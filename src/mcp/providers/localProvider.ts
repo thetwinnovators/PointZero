@@ -27,8 +27,7 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
 
 function riskToPermissionMode(risk: MCPToolRiskLevel): ToolPermissionMode {
   if (risk === 'read') return 'auto'
-  if (risk === 'publish') return 'restricted'
-  return 'approval_required'
+  return 'approval_required'  // both 'write' and 'publish' require approval at the permissionMode layer; riskLevel further distinguishes
 }
 
 // Subscribe to the daemon's SSE stream until the job terminates.
@@ -67,7 +66,13 @@ export const localProvider: MCPIntegrationProvider = {
     const r = await call('/tools')
     if (!r.ok) throw new Error(`/tools failed: ${r.status}`)
     const body = await r.json() as {
-      tools: Array<{ id: string; displayName: string; description: string; risk: MCPToolRiskLevel }>
+      tools: Array<{
+        id: string
+        displayName: string
+        description: string
+        risk: MCPToolRiskLevel
+        group?: string
+      }>
     }
     return body.tools.map((t): MCPToolDefinition => ({
       id: t.id,
@@ -78,6 +83,8 @@ export const localProvider: MCPIntegrationProvider = {
       riskLevel: t.risk,
       permissionMode: riskToPermissionMode(t.risk),
       tags: ['local', t.id.split('.')[0] ?? 'misc'],
+      capabilityGroup: (t.group as MCPToolDefinition['capabilityGroup']) ?? 'general',
+      toolSource: 'native',
     }))
   },
 
