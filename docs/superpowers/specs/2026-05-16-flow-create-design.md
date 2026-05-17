@@ -31,10 +31,14 @@ The rest of the app only ever calls `mediaGeneration.js`. The HuggingFace provid
 generateImage(request)  // { prompt, model, width, height }
 generateVideo(request)  // { prompt, sourceImageDataUrl, model, mode }
 getJobStatus(jobId)     // returns job record
-cancelJob(jobId)        // updates job status to 'cancelled'
+cancelJob(jobId)        // see Cancellation behaviour below
 ```
 
 `mediaGeneration.js` resolves the active provider from config (initially always `'huggingface'`) and delegates to the matching adapter in `src/lib/providers/`.
+
+**Cancellation behaviour:** `cancelJob(jobId)` always updates the local job record status to `'cancelled'` immediately. For v1/HuggingFace, no upstream cancellation call is made — HuggingFace's async inference API does not expose a reliable job-cancel endpoint. The provider adapter documents whether upstream cancellation is supported; it is not for HuggingFace v1. Polling for a cancelled job stops immediately on the client side.
+
+**Concurrency rule (v1):** One active image job and one active video job are permitted at a time. "Active" means status is `'queued'` or `'generating'`. Attempting to start a second job of the same type while one is active is blocked at the service layer — the Generate button is disabled and shows "Image generating…" or "Video in queue…" as appropriate. The two types (image, video) are independent and do not block each other.
 
 ---
 
@@ -44,7 +48,9 @@ Every generation — image or video — is a job record. Stored in localStorage 
 
 ```js
 {
-  id:              string,   // crypto.randomUUID()
+  id:              string,   // crypto.randomUUID() — local identifier
+  providerJobId:   string | null,  // external ID returned by the provider (e.g. HF async job ID)
+                                   // required for polling; null for synchronous generations
   type:            'image' | 'video',
   mode:            'text-to-image' | 'image-to-video' | 'text-to-video',
   provider:        'huggingface',
@@ -76,6 +82,21 @@ History cap: 50 jobs in localStorage. Oldest evicted first.
 - Left rail "Flow Create" item acts as a toggle — click again or press Escape to close.
 - Panel state (open/closed, active tab) does not affect routing. Persists across page navigation within the session.
 - Renders at the app root via a `createPortal` so it sits above all content.
+
+### Active job state rule
+
+The panel tracks two independent state values:
+
+```js
+activeImageJobId  // string | null — the job currently displayed in the Image tab
+activeVideoJobId  // string | null — the job currently displayed in the Video tab
+```
+
+**Rules:**
+- When a new generation is submitted, `activeJobId` for that type is set to the new job's `id`.
+- When the user clicks a history thumbnail, `activeJobId` is updated to that job's `id` — the result area reflects that historical job.
+- When a job completes or errors, `activeJobId` remains pointing at it so the result stays visible until the user starts a new generation.
+- On panel open after a reload: `activeJobId` is restored from the most recent `done` job in localStorage for each type (so the last successful result is always shown, not a blank panel).
 
 ---
 
