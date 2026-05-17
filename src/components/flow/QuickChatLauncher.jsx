@@ -67,6 +67,7 @@ export default function QuickChatLauncher() {
   const autoSendAfterTranscribeRef = useRef(false) // set by Enter-while-listening for hands-free send
   const conversationModeRef = useRef(false)   // mirror for use inside SR callbacks
   const pendingSendRef = useRef('')           // utterance to flush on `onend`
+  const pendingMicRef = useRef(false)         // set when Ctrl+T opens the panel from closed state
   conversationModeRef.current = conversationMode
 
   // STT support check — we use MediaRecorder + a local Whisper container
@@ -148,12 +149,24 @@ export default function QuickChatLauncher() {
     setModelPickerOpen(false)
   }
 
-  // Global keyboard shortcuts (panel must be open):
-  //   Escape          → stop generation/voice, or close panel
-  //   Ctrl+T          → toggle mic on/off
+  // Global keyboard shortcuts:
+  //   Ctrl+T  → if closed: open panel + start mic immediately
+  //             if open: toggle mic (start/stop)
+  //   Escape  → (open only) stop generation/voice, or close panel
   useEffect(() => {
-    if (!open) return
     function onKey(e) {
+      if (e.key === 't' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault()
+        if (!open) {
+          // Open the panel and flag that mic should auto-start once rendered.
+          pendingMicRef.current = true
+          setOpen(true)
+        } else if (!busy && !transcribing) {
+          toggleMic()
+        }
+        return
+      }
+      if (!open) return
       if (e.key === 'Escape') {
         if (busy || voicePlaying) {
           if (busy && abortRef.current) abortRef.current.abort()
@@ -161,16 +174,19 @@ export default function QuickChatLauncher() {
         } else {
           setOpen(false)
         }
-        return
-      }
-      if (e.key === 't' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault()
-        if (!busy && !transcribing) toggleMic()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, busy, voicePlaying, listening, transcribing])
+
+  // When the panel just opened via Ctrl+T, auto-start the mic after it renders.
+  useEffect(() => {
+    if (!open || !pendingMicRef.current) return
+    pendingMicRef.current = false
+    const tid = setTimeout(startMic, 150)
+    return () => clearTimeout(tid)
+  }, [open])
 
   function stopAll() {
     if (busy && abortRef.current) {
