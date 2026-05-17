@@ -23,9 +23,8 @@ const NAV_GROUPS = [
   [
     { to: '/education',    label: 'Flow Academy', icon: GraduationCap },
     { to: '/code-academy', label: 'Flow Code',    icon: Code2         },
-    { to: '/chat',         label: 'Ask Flow.AI',  icon: Bot           },
   ],
-  // Flow Trade / Globe / Flow Create rendered separately below the loop
+  // Flow Create + Ask Flow.AI / Flow Trade / Globe rendered separately below the loop
 ]
 
 function NavItem({ to, label, icon: Icon, collapsed }) {
@@ -54,30 +53,7 @@ function NavItem({ to, label, icon: Icon, collapsed }) {
   )
 }
 
-function CreateItem({ onClick, isActive, collapsed }) {
-  return (
-    <button
-      onClick={onClick}
-      title={collapsed ? 'Flow Create' : undefined}
-      className={[
-        'w-full flex items-center rounded-lg text-sm transition-colors',
-        collapsed ? 'justify-center p-2' : 'gap-3 px-3 py-2',
-        isActive
-          ? 'text-[color:var(--color-text-primary)]'
-          : 'text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-bg-glass)] hover:text-[color:var(--color-text-primary)]',
-      ].join(' ')}
-      style={isActive ? {
-        background: 'linear-gradient(90deg, rgba(255,255,255,0.04) 0%, rgba(139,92,246,0.22) 100%)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-      } : undefined}
-    >
-      <Wand2 size={17} className="flex-shrink-0" />
-      {!collapsed && <span>Flow Create</span>}
-    </button>
-  )
-}
-
-export default function LeftRail({ onToggleCreate = () => {}, createOpen }) {
+export default function LeftRail() {
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('fm_nav_collapsed') === '1' } catch { return false }
   })
@@ -136,16 +112,18 @@ export default function LeftRail({ onToggleCreate = () => {}, createOpen }) {
           </div>
         ))}
 
-        {/* Flow Trade + Flow Globe + Flow Create */}
+        {/* Flow Create + Ask Flow.AI */}
+        <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
+        <div className="flex flex-col gap-1">
+          <NavItem to="/create" label="Flow Create" icon={Wand2} collapsed={collapsed} />
+          <NavItem to="/chat" label="Ask Flow.AI" icon={Bot} collapsed={collapsed} />
+        </div>
+
+        {/* Flow Trade + Flow Globe */}
         <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
         <div className="flex flex-col gap-1">
           <NavItem to="/flow-trade" label="Flow Trade" icon={TrendingUp} collapsed={collapsed} />
           <NavItem to="/globe"      label="Flow Globe" icon={Globe}      collapsed={collapsed} />
-          <CreateItem
-            onClick={onToggleCreate}
-            isActive={createOpen}
-            collapsed={collapsed}
-          />
         </div>
       </nav>
 

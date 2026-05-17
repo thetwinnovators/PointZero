@@ -45,6 +45,7 @@ const FlowTrade              = lazy(() => import('./views/FlowTrade.jsx'))
 const GlobeView              = lazy(() => import('./views/GlobeView.jsx'))
 const TerminalControlView    = lazy(() => import('./views/TerminalControlView.jsx'))
 const OperatorSettings       = lazy(() => import('./views/OperatorSettings.jsx'))
+const FlowCreatePage         = lazy(() => import('./views/FlowCreate.jsx'))
 
 // ─── Scroll restoration ───────────────────────────────────────────────────────
 // Scrolls the main content panel to the top on every route change so the user
@@ -97,6 +98,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/connections/log"               element={<MCPExecutionLogPage />} />
           <Route path="/connections/use-cases"         element={<MCPUseCasesPage />} />
           <Route path="/connections/:id"               element={<MCPIntegrationDetailPage />} />
+          <Route path="/create"                        element={<FlowCreatePage />} />
         </Routes>
       </div>
     </Suspense>
@@ -195,16 +197,30 @@ function AppShell() {
   // Flow Create panel
   const [createOpen, setCreateOpen] = useState(false)
   const [createTab,  setCreateTab ] = useState('image')
+  const [focusJob,   setFocusJob  ] = useState(null)
 
   // Resume any interrupted video polling jobs from a previous session
   useEffect(() => { resumeInterruptedJobs() }, [])
 
   function toggleCreate() { setCreateOpen(v => !v) }
 
+  // Listen for programmatic open requests from chat commands / cards
+  useEffect(() => {
+    function onFlowCreateOpen(e) {
+      setCreateOpen(true)
+      if (e.detail?.tab) setCreateTab(e.detail.tab)
+      if (e.detail?.jobId) {
+        setFocusJob({ id: e.detail.jobId, tab: e.detail.tab ?? 'image', nonce: Date.now() })
+      }
+    }
+    window.addEventListener('flow-create:open', onFlowCreateOpen)
+    return () => window.removeEventListener('flow-create:open', onFlowCreateOpen)
+  }, [])
+
   return (
     <>
       <div className="flex h-full">
-        <LeftRail onToggleCreate={toggleCreate} createOpen={createOpen} />
+        <LeftRail />
         <div className="flex flex-col flex-1 min-w-0">
           <TopBar />
           <main
@@ -224,6 +240,7 @@ function AppShell() {
         onClose={() => setCreateOpen(false)}
         tab={createTab}
         onTabChange={setCreateTab}
+        focusJob={focusJob}
       />
     </>
   )

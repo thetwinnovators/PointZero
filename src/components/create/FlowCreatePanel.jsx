@@ -139,7 +139,7 @@ function NoFalKeyPrompt() {
 
 // ── Image Tab ─────────────────────────────────────────────────────────────────
 
-function ImageTab() {
+function ImageTab({ focusJobId, focusNonce }) {
   const [_initJob]                    = useState(() => getLastDoneJob('image'))
   const [prompt,      setPrompt     ] = useState(() => _initJob?.prompt ?? '')
   const [model,       setModel      ] = useState(() => _initJob?.model || IMAGE_MODELS[0].id)
@@ -177,6 +177,19 @@ function ImageTab() {
       })
     }
   }, [job?.status, job?.resultUrl])
+
+  // Focus an externally-specified job (from chat command or GenerationCard)
+  useEffect(() => {
+    if (!focusJobId) return
+    const j = getJobStatus(focusJobId)
+    if (j) {
+      setActiveJobId(j.id)
+      setJob(j)
+      if (j.prompt) setPrompt(j.prompt)
+      if (j.model)  setModel(j.model)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusNonce])
 
   async function handleGenerate() {
     const trimmed = prompt.trim()
@@ -364,7 +377,7 @@ function ImageTab() {
 
 // ── Video Tab ─────────────────────────────────────────────────────────────────
 
-function VideoTab() {
+function VideoTab({ focusJobId, focusNonce }) {
   const [_initVideoJob]                   = useState(() => getActiveJob('video') ?? getLastDoneJob('video'))
   const [videoMode,    setVideoMode     ] = useState('i2v') // 'i2v' | 'ttv'
   const [showExp,      setShowExp       ] = useState(false)
@@ -419,6 +432,18 @@ function VideoTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [job?.status]
   )
+
+  // Focus an externally-specified job (from chat command or GenerationCard)
+  useEffect(() => {
+    if (!focusJobId) return
+    const j = getJobStatus(focusJobId)
+    if (j) {
+      setActiveJobId(j.id)
+      setJob(j)
+      if (j.prompt) setPrompt(j.prompt)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusNonce])
 
   function handleImageDrop(e) {
     e.preventDefault()
@@ -663,8 +688,11 @@ function VideoTab() {
 
 // ── Main panel ────────────────────────────────────────────────────────────────
 
-export default function FlowCreatePanel({ open, onClose, tab, onTabChange }) {
-  const panelRef = useRef(null)
+export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focusJob }) {
+  const panelRef   = useRef(null)
+  const dragStateRef = useRef(null)
+  const [pos, setPos] = useState(() => ({ x: Math.max(0, window.innerWidth - 400), y: 70 }))
+  const [dragging, setDragging] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -672,6 +700,12 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
+
+  // Auto-switch tab when focusJob arrives
+  useEffect(() => {
+    if (focusJob?.tab && focusJob.tab !== tab) onTabChange(focusJob.tab)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusJob?.nonce])
 
   const [hasToken,  setHasToken ] = useState(() => Boolean(HF_CONFIG.token))
   const [hasFalKey, setHasFalKey] = useState(() => Boolean(FAL_CONFIG.key))
@@ -681,73 +715,120 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange }) {
     return () => { unsubHf(); unsubFal() }
   }, [])
 
+  function onHeaderMouseDown(e) {
+    if (e.button !== 0) return
+    e.preventDefault()
+    dragStateRef.current = { startX: e.clientX - pos.x, startY: e.clientY - pos.y }
+    setDragging(true)
+
+    function onMouseMove(ev) {
+      if (!dragStateRef.current) return
+      setPos({
+        x: Math.max(0, Math.min(window.innerWidth  - 380, ev.clientX - dragStateRef.current.startX)),
+        y: Math.max(0, Math.min(window.innerHeight -  60, ev.clientY - dragStateRef.current.startY)),
+      })
+    }
+
+    function onMouseUp() {
+      dragStateRef.current = null
+      setDragging(false)
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup',   onMouseUp)
+    }
+
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup',   onMouseUp)
+  }
+
   return createPortal(
-    <>
-      {open && <div className="fixed inset-0 z-[79] bg-black/30" onClick={onClose} />}
-
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Flow Create"
+      style={{
+        position: 'fixed',
+        left: pos.x,
+        top:  pos.y,
+        width: 380,
+        maxHeight: `calc(100vh - ${pos.y + 20}px)`,
+        zIndex: 80,
+        display: 'flex',
+        flexDirection: 'column',
+        background: 'linear-gradient(160deg, rgba(12,14,26,0.98) 0%, rgba(6,8,16,0.99) 100%)',
+        backdropFilter: 'blur(40px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(40px) saturate(160%)',
+        border: '1px solid rgba(255,255,255,0.10)',
+        borderRadius: 16,
+        boxShadow: '0 8px 40px rgba(0,0,0,0.60), 0 0 0 1px rgba(255,255,255,0.04)',
+        opacity: open ? 1 : 0,
+        transform: open ? 'scale(1)' : 'scale(0.95)',
+        pointerEvents: open ? 'auto' : 'none',
+        transition: 'opacity 0.2s ease, transform 0.2s ease',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Header — drag handle */}
       <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Flow Create"
-        className={`fixed inset-y-0 right-0 z-[80] flex flex-col w-full sm:w-[380px] transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : 'translate-x-full'
-        }`}
-        style={{
-          background: 'linear-gradient(160deg, rgba(12,14,26,0.98) 0%, rgba(6,8,16,0.99) 100%)',
-          backdropFilter: 'blur(40px) saturate(160%)',
-          WebkitBackdropFilter: 'blur(40px) saturate(160%)',
-          borderLeft: '1px solid rgba(255,255,255,0.08)',
-          boxShadow: '-8px 0 32px rgba(0,0,0,0.50)',
-        }}
+        onMouseDown={onHeaderMouseDown}
+        className="flex items-center justify-between px-4 py-3 border-b border-white/[0.07] flex-shrink-0"
+        style={{ cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none' }}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.07] flex-shrink-0">
-          <span className="text-[13px] font-semibold text-white/80 tracking-tight">Flow Create</span>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] transition-colors"
-          >
-            <X size={14} />
-          </button>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex border-b border-white/[0.07] flex-shrink-0">
-          {[
-            { id: 'image', label: 'Image', Icon: Image, beta: false },
-            { id: 'video', label: 'Video', Icon: Video, beta: true  },
-          ].map(({ id, label, Icon, beta }) => (
-            <button
-              key={id}
-              onClick={() => onTabChange(id)}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors border-b-2 ${
-                tab === id
-                  ? 'border-violet-500 text-white/80'
-                  : 'border-transparent text-white/30 hover:text-white/55'
-              }`}
-            >
-              <Icon size={12} />
-              {label}
-              {beta && (
-                <span className="text-[9px] font-bold px-1 py-px rounded bg-amber-500/20 border border-amber-400/30 text-amber-300/80 uppercase tracking-wide">
-                  Beta
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto flex flex-col min-h-0 p-3">
-          {tab === 'image' ? (
-            !hasToken ? <NoTokenPrompt /> : <ImageTab />
-          ) : (
-            !hasFalKey ? <NoFalKeyPrompt /> : <VideoTab />
-          )}
-        </div>
+        <span className="text-[13px] font-semibold text-white/80 tracking-tight">Flow Create</span>
+        <button
+          onMouseDown={e => e.stopPropagation()}
+          onClick={onClose}
+          className="p-1.5 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] transition-colors"
+        >
+          <X size={14} />
+        </button>
       </div>
-    </>,
+
+      {/* Tabs */}
+      <div className="flex border-b border-white/[0.07] flex-shrink-0">
+        {[
+          { id: 'image', label: 'Image', Icon: Image, beta: false },
+          { id: 'video', label: 'Video', Icon: Video, beta: true  },
+        ].map(({ id, label, Icon, beta }) => (
+          <button
+            key={id}
+            onClick={() => onTabChange(id)}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors border-b-2 ${
+              tab === id
+                ? 'border-violet-500 text-white/80'
+                : 'border-transparent text-white/30 hover:text-white/55'
+            }`}
+          >
+            <Icon size={12} />
+            {label}
+            {beta && (
+              <span className="text-[9px] font-bold px-1 py-px rounded bg-amber-500/20 border border-amber-400/30 text-amber-300/80 uppercase tracking-wide">
+                Beta
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 overflow-y-auto flex flex-col min-h-0 p-3">
+        {tab === 'image' ? (
+          !hasToken ? <NoTokenPrompt /> : (
+            <ImageTab
+              focusJobId={focusJob?.tab === 'image' ? focusJob?.id : null}
+              focusNonce={focusJob?.nonce}
+            />
+          )
+        ) : (
+          !hasFalKey ? <NoFalKeyPrompt /> : (
+            <VideoTab
+              focusJobId={focusJob?.tab === 'video' ? focusJob?.id : null}
+              focusNonce={focusJob?.nonce}
+            />
+          )
+        )}
+      </div>
+    </div>,
     document.body
   )
 }
