@@ -1,0 +1,102 @@
+// src/lib/mediaGeneration.js
+import { createJob, saveJob, updateJob, getJob, getActiveJob, loadJobs } from './generationHistory.js'
+import * as hf from './providers/huggingface.js'
+
+const _providers = { huggingface: hf }
+function _provider() { return _providers.huggingface }
+
+// jobId → intervalId for active video polling loops
+const _polls = new Map()
+
+// ── Images ──────────────────────────────────────────────────────────────────
+
+export async function generateImage({ prompt, model, width, height }) {
+  if (getActiveJob('image')) throw { code: 'busy', message: 'Image is already generating…' }
+
+  const job = createJob({ type: 'image', mode: 'text-to-image', provider: 'huggingface', model, prompt })
+  saveJob(job)
+
+  try {
+    updateJob(job.id, { status: 'generating' })
+    const { resultUrl } = await _provider().generateImage({ prompt, model, width, height })
+    return updateJob(job.id, { status: 'done', resultUrl })
+  } catch (err) {
+    return updateJob(job.id, { status: 'error', error: err.message ?? JSON.stringify(err) })
+  }
+}
+
+// ── Video ────────────────────────────────────────────────────────────────────
+
+export async function generateVideo({ prompt, sourceImageUrl, model, mode }) {
+  if (getActiveJob('video')) throw { code: 'busy', message: 'Video is already generating…' }
+
+  const job = createJob({
+    type: 'video', mode, provider: 'huggingface', model,
+    prompt, sourceImageUrl: sourceImageUrl ?? null,
+  })
+  saveJob(job)
+
+  try {
+    updateJob(job.id, { status: 'generating' })
+    const { providerJobId, immediateUrl } = await _provider().startVideoJob({ prompt, sourceImageUrl, model })
+
+    if (immediateUrl) return updateJob(job.id, { status: 'done', resultUrl: immediateUrl })
+
+    updateJob(job.id, { providerJobId })
+    _startPoll(job.id, providerJobId)
+    return getJob(job.id)
+  } catch (err) {
+    return updateJob(job.id, { status: 'error', error: err.message ?? JSON.stringify(err) })
+  }
+}
+
+function _startPoll(jobId, providerJobId) {
+  const id = setInterval(async () => {
+    const current = getJob(jobId)
+    if (!current || current.status === 'cancelled' || current.status === 'error') {
+      clearInterval(id); _polls.delete(jobId); return
+    }
+    try {
+      const result = await _provider().pollVideoJob(providerJobId)
+      if (result.status === 'done') {
+        updateJob(jobId, { status: 'done', resultUrl: result.resultUrl })
+        clearInterval(id); _polls.delete(jobId)
+      } else if (result.status === 'error') {
+        updateJob(jobId, { status: 'error', error: result.error })
+        clearInterval(id); _polls.delete(jobId)
+      }
+      // 'generating' → keep polling
+    } catch (err) {
+      updateJob(jobId, { status: 'error', error: err.message ?? JSON.stringify(err) })
+      clearInterval(id); _polls.delete(jobId)
+    }
+  }, 15_000)
+  _polls.set(jobId, id)
+}
+
+// ── Shared ───────────────────────────────────────────────────────────────────
+
+export function getJobStatus(jobId) {
+  return getJob(jobId)
+}
+
+// Local-only cancellation. HuggingFace does not support upstream job cancel.
+export function cancelJob(jobId) {
+  const id = _polls.get(jobId)
+  if (id) { clearInterval(id); _polls.delete(jobId) }
+  return updateJob(jobId, { status: 'cancelled' })
+}
+
+// Call once on app startup.
+// Image jobs cannot be resumed (they were synchronous HTTP calls).
+// Video jobs with a providerJobId can resume polling.
+export function resumeInterruptedJobs() {
+  for (const job of loadJobs()) {
+    if (job.status !== 'queued' && job.status !== 'generating') continue
+    if (job.type === 'video' && job.providerJobId) {
+      _startPoll(job.id, job.providerJobId)
+    } else {
+      updateJob(job.id, { status: 'error', error: 'Generation interrupted by page reload.' })
+    }
+  }
+}
