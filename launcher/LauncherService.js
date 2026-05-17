@@ -16,6 +16,7 @@ const STARTUP_TIMEOUT_MS    = 30_000
 const ONLINE_POLL_MS        = 5_000
 const HEALTH_FAIL_THRESHOLD = 3
 const STOP_KILL_TIMEOUT_MS  = 5_000
+const ERROR_RETRY_MS        = 15_000 // retry adopting a daemon that appeared after an error
 
 export class LauncherService {
   #state        = 'offline'
@@ -123,6 +124,17 @@ export class LauncherService {
     this.#pollTimer = setTimeout(tick, ONLINE_POLL_MS)
   }
 
+  // After an error, retry once in case an external daemon has come up in the
+  // meantime (e.g. the user ran `npm run daemon` in a separate terminal).
+  #scheduleErrorRetry() {
+    this.#stopPollTimer()
+    this.#pollTimer = setTimeout(async () => {
+      if (this.#state !== 'error' && this.#state !== 'offline') return
+      this.#log('[launcher] retrying daemon adoption after error…')
+      await this.#doStart()
+    }, ERROR_RETRY_MS)
+  }
+
   // ── Public lifecycle ───────────────────────────────────────────────────────
 
   start() {
@@ -159,16 +171,21 @@ export class LauncherService {
       this.#lastError = 'daemon directory not found'
       this.#log(`[launcher] error: ${this.#lastError}`)
       this.#setState('error')
+      this.#scheduleErrorRetry()
       return
     }
     if (!existsSync(tsxCli)) {
       this.#lastError = 'tsx not found — run npm install in daemon/'
       this.#log(`[launcher] error: ${this.#lastError}`)
       this.#setState('error')
+      this.#scheduleErrorRetry()
       return
     }
 
-    const proc = spawn(process.execPath, [tsxCli, serverEntry], {
+    // Pass --use-system-ca so the daemon process trusts Windows system CA certs
+    // for outbound HTTPS calls (same reason as the Vite dev-server startup flag).
+    const nodeArgs = ['--use-system-ca', tsxCli, serverEntry]
+    const proc = spawn(process.execPath, nodeArgs, {
       cwd:   DAEMON_DIR,
       env:   process.env,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -221,6 +238,7 @@ export class LauncherService {
           this.#log(`[launcher] error: ${this.#lastError}`)
           this.#setState('error')
           if (this.#proc) try { this.#proc.kill('SIGTERM') } catch {}
+          this.#scheduleErrorRetry()
           resolve()
           return
         }
