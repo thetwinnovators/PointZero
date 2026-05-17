@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { Download, Upload, Database, Globe, Sparkles, Check, AlertCircle, Sun, Moon, RefreshCw, Volume2, ShieldCheck, TrendingUp } from 'lucide-react'
+import { Download, Upload, Database, Globe, Sparkles, Check, AlertCircle, Sun, Moon, RefreshCw, Volume2, ShieldCheck, TrendingUp, Cpu, Video } from 'lucide-react'
 import { downloadSnapshot, readSnapshotFile, validateSnapshot, summarizeSnapshot, importSnapshotReplace } from '../../lib/snapshot.js'
 import { SEARCH_CONFIG, setSearxngEnabled } from '../../lib/search/searchConfig.js'
 import { OLLAMA_CONFIG, setOllamaEnabled, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { VOICE_CONFIG, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
 import { VT_CONFIG, setVtApiKey } from '../../lib/virustotal.js'
+import { HF_CONFIG, setHfToken } from '../../lib/hfConfig.js'
+import { FAL_CONFIG, setFalKey } from '../../lib/falConfig.js'
 import { flowTradeApi } from '../../flow-trade/api.js'
 import { stopVoice } from '../../lib/voice/player.js'
 import { getTheme, setTheme } from '../../lib/theme.js'
@@ -40,6 +42,8 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
   const [model, setModelState] = useState(OLLAMA_CONFIG.model)
   const [availableModels, setAvailableModels] = useState([])
   const [vtKey, setVtKeyState] = useState(VT_CONFIG.apiKey)
+  const [hfToken, setHfTokenState] = useState(HF_CONFIG.token)
+  const [falKey,  setFalKeyState]  = useState(FAL_CONFIG.key)
   const [alpacaKey,        setAlpacaKey]        = useState('')
   const [alpacaSecret,     setAlpacaSecret]     = useState('')
   const [alpacaHint,       setAlpacaHint]       = useState(null)
@@ -61,6 +65,8 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
     setVoiceEnabledState(VOICE_CONFIG.enabled)
     setThemeState(getTheme())
     setVtKeyState(VT_CONFIG.apiKey)
+    setHfTokenState(HF_CONFIG.token)
+    setFalKeyState(FAL_CONFIG.key)
     setAlpacaSaveStatus(null)
 
     // Pre-fill from previously saved credentials so the user never has to retype
@@ -336,6 +342,36 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
             onBlur={() => setVtApiKey(vtKey.trim())}
             onKeyDown={(e) => { if (e.key === 'Enter') { setVtApiKey(vtKey.trim()); e.target.blur() } }}
             placeholder="API key…"
+            className="flex-1 min-w-0 bg-white/[0.05] border border-white/[0.10] rounded px-2 py-0.5 text-[11px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25"
+          />
+        </div>
+
+        {/* HuggingFace token — used for image generation */}
+        <div className="flex items-center gap-2.5 px-3 py-2">
+          <Cpu size={14} className="text-[color:var(--color-text-tertiary)] flex-shrink-0" />
+          <span className="text-sm text-white/90 flex-shrink-0">HuggingFace</span>
+          <input
+            type="password"
+            value={hfToken}
+            onChange={(e) => setHfTokenState(e.target.value)}
+            onBlur={() => setHfToken(hfToken.trim())}
+            onKeyDown={(e) => { if (e.key === 'Enter') { setHfToken(hfToken.trim()); e.target.blur() } }}
+            placeholder="hf_… READ token"
+            className="flex-1 min-w-0 bg-white/[0.05] border border-white/[0.10] rounded px-2 py-0.5 text-[11px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25"
+          />
+        </div>
+
+        {/* Fal.ai key — used for video generation */}
+        <div className="flex items-center gap-2.5 px-3 py-2">
+          <Video size={14} className="text-[color:var(--color-text-tertiary)] flex-shrink-0" />
+          <span className="text-sm text-white/90 flex-shrink-0">Fal.ai</span>
+          <input
+            type="password"
+            value={falKey}
+            onChange={(e) => setFalKeyState(e.target.value)}
+            onBlur={() => setFalKey(falKey.trim())}
+            onKeyDown={(e) => { if (e.key === 'Enter') { setFalKey(falKey.trim()); e.target.blur() } }}
+            placeholder="fal_… API key"
             className="flex-1 min-w-0 bg-white/[0.05] border border-white/[0.10] rounded px-2 py-0.5 text-[11px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25"
           />
         </div>

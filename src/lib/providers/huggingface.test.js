@@ -41,7 +41,7 @@ describe('generateImage', () => {
     })
 
     expect(fetch).toHaveBeenCalledWith(
-      'https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell',
+      'https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell',
       expect.objectContaining({
         method: 'POST',
         headers: expect.objectContaining({

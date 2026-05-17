@@ -1,7 +1,9 @@
 // src/lib/providers/huggingface.js
 import { HF_CONFIG } from '../hfConfig.js'
 
-const BASE = 'https://api-inference.huggingface.co'
+// HuggingFace migrated from api-inference.huggingface.co to router.huggingface.co/hf-inference
+// (which has correct CORS headers for browser-side requests).
+const BASE = 'https://router.huggingface.co/hf-inference'
 
 // HuggingFace's async inference API has no reliable cancel endpoint.
 // cancelJob() in mediaGeneration.js only cancels locally.
@@ -32,7 +34,11 @@ export async function generateImage({ prompt, model, width, height }) {
   const headers = _authHeaders()
 
   async function attempt() {
-    return fetch(`${BASE}/models/${model}`, { method: 'POST', headers, body })
+    try {
+      return await fetch(`${BASE}/models/${model}`, { method: 'POST', headers, body })
+    } catch (err) {
+      throw { code: 'network', message: 'Could not reach HuggingFace — check your internet connection.' }
+    }
   }
 
   let res = await attempt()
@@ -77,11 +83,16 @@ export async function startVideoJob({ prompt, sourceImageUrl, model }) {
     ? { inputs: sourceImageUrl, parameters: { prompt } }
     : { inputs: prompt }
 
-  const res = await fetch(`${BASE}/models/${model}`, {
-    method:  'POST',
-    headers: { ..._authHeaders(), 'X-Wait-For-Model': 'false' },
-    body:    JSON.stringify(inputs),
-  })
+  let res
+  try {
+    res = await fetch(`${BASE}/models/${model}`, {
+      method:  'POST',
+      headers: { ..._authHeaders(), 'X-Wait-For-Model': 'false' },
+      body:    JSON.stringify(inputs),
+    })
+  } catch (err) {
+    throw { code: 'network', message: 'Could not reach HuggingFace — check your internet connection.' }
+  }
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}))
@@ -102,12 +113,18 @@ export async function startVideoJob({ prompt, sourceImageUrl, model }) {
 //          { status: 'done', resultUrl: string }
 //          { status: 'error', error: string }
 // Throws:  { code, message } on HTTP error
-export async function pollVideoJob(providerJobId) {
+// _model is accepted for interface parity with falai.js but unused here.
+export async function pollVideoJob(providerJobId, _model) {
   if (!HF_CONFIG.token) throw { code: 'no_token', message: 'Add your HuggingFace token in Settings.' }
 
-  const res = await fetch(`${BASE}/v1/async/jobs/${providerJobId}`, {
-    headers: { 'Authorization': `Bearer ${HF_CONFIG.token}` },
-  })
+  let res
+  try {
+    res = await fetch(`${BASE}/v1/async/jobs/${providerJobId}`, {
+      headers: { 'Authorization': `Bearer ${HF_CONFIG.token}` },
+    })
+  } catch (err) {
+    throw { code: 'network', message: 'Could not reach HuggingFace — check your internet connection.' }
+  }
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}))

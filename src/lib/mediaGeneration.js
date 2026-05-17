@@ -1,9 +1,12 @@
 // src/lib/mediaGeneration.js
 import { createJob, saveJob, updateJob, getJob, getActiveJob, loadJobs } from './generationHistory.js'
 import * as hf from './providers/huggingface.js'
+import * as fal from './providers/falai.js'
 
-const _providers = { huggingface: hf }
-function _provider() { return _providers.huggingface }
+// Images → HuggingFace (free tier supports FLUX / SDXL)
+// Video  → Fal.ai     (HF free tier doesn't host video models)
+const _imageProvider = () => hf
+const _videoProvider = () => fal
 
 // jobId → intervalId for active video polling loops
 const _polls = new Map()
@@ -18,7 +21,7 @@ export async function generateImage({ prompt, model, width, height }) {
 
   try {
     updateJob(job.id, { status: 'generating' })
-    const { resultUrl } = await _provider().generateImage({ prompt, model, width, height })
+    const { resultUrl } = await _imageProvider().generateImage({ prompt, model, width, height })
     return updateJob(job.id, { status: 'done', resultUrl })
   } catch (err) {
     return updateJob(job.id, { status: 'error', error: err.message ?? JSON.stringify(err) })
@@ -31,7 +34,7 @@ export async function generateVideo({ prompt, sourceImageUrl, model, mode }) {
   if (getActiveJob('video')) throw { code: 'busy', message: 'Video is already generating…' }
 
   const job = createJob({
-    type: 'video', mode, provider: 'huggingface', model,
+    type: 'video', mode, provider: 'falai', model,
     prompt, sourceImageUrl: sourceImageUrl ?? null,
   })
   // Note: the getActiveJob → createJob → saveJob sequence runs synchronously
@@ -43,7 +46,7 @@ export async function generateVideo({ prompt, sourceImageUrl, model, mode }) {
 
   try {
     updateJob(job.id, { status: 'generating' })
-    const { providerJobId, immediateUrl } = await _provider().startVideoJob({ prompt, sourceImageUrl, model })
+    const { providerJobId, immediateUrl } = await _videoProvider().startVideoJob({ prompt, sourceImageUrl, model })
 
     if (immediateUrl) return updateJob(job.id, { status: 'done', resultUrl: immediateUrl })
 
@@ -62,7 +65,9 @@ function _startPoll(jobId, providerJobId) {
       clearInterval(id); _polls.delete(jobId); return
     }
     try {
-      const result = await _provider().pollVideoJob(providerJobId)
+      // model is passed so the provider can construct model-scoped poll URLs
+      // (required by Fal.ai; HuggingFace ignores the second argument).
+      const result = await _videoProvider().pollVideoJob(providerJobId, current.model)
       if (result.status === 'done') {
         updateJob(jobId, { status: 'done', resultUrl: result.resultUrl })
         clearInterval(id); _polls.delete(jobId)

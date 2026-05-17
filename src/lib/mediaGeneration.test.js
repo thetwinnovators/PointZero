@@ -1,7 +1,9 @@
 // src/lib/mediaGeneration.test.js
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import * as hf from './providers/huggingface.js'
-import { HF_CONFIG } from './hfConfig.js'
+import * as hf  from './providers/huggingface.js'
+import * as fal from './providers/falai.js'
+import { HF_CONFIG }  from './hfConfig.js'
+import { FAL_CONFIG } from './falConfig.js'
 import {
   generateImage, generateVideo, getJobStatus, cancelJob,
   resumeInterruptedJobs, _resetPollsForTest,
@@ -9,6 +11,7 @@ import {
 
 beforeEach(() => {
   HF_CONFIG.token = 'hf_test_token'
+  FAL_CONFIG.key  = 'fal_test_key'
   localStorage.clear()
   vi.useFakeTimers()
 })
@@ -51,27 +54,26 @@ describe('generateImage', () => {
 
 describe('generateVideo', () => {
   it('creates a generating job and starts polling when providerJobId is returned', async () => {
-    vi.spyOn(hf, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-1' })
-    vi.spyOn(hf, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
+    vi.spyOn(fal, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-1' })
+    vi.spyOn(fal, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
 
     const job = await generateVideo({
       prompt: 'waves', sourceImageUrl: 'data:image/jpeg;base64,/9j/abc',
-      model: 'Wan-AI/Wan2.1-I2V-14B-720P', mode: 'image-to-video',
+      model: 'fal-ai/wan/v2.1/1.3b/image-to-video', mode: 'image-to-video',
     })
     expect(job.status).toBe('generating')
     expect(job.providerJobId).toBe('pj-1')
+    expect(job.provider).toBe('falai')
   })
 
   it('marks job done when polling returns succeeded', async () => {
-    vi.spyOn(hf, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-2' })
-    vi.spyOn(hf, 'pollVideoJob')
+    vi.spyOn(fal, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-2' })
+    vi.spyOn(fal, 'pollVideoJob')
       .mockResolvedValueOnce({ status: 'generating' })
-      .mockResolvedValueOnce({ status: 'done', resultUrl: 'https://hf.co/video.mp4' })
+      .mockResolvedValueOnce({ status: 'done', resultUrl: 'https://cdn.fal.run/video.mp4' })
 
-    const job = await generateVideo({
-      prompt: 'rain', sourceImageUrl: null,
-      model: 'Wan-AI/Wan2.1-T2V-14B', mode: 'text-to-video',
-    })
+    const model = 'fal-ai/wan/v2.1/1.3b/text-to-video'
+    const job = await generateVideo({ prompt: 'rain', sourceImageUrl: null, model, mode: 'text-to-video' })
 
     // Advance two polling intervals (15 s each)
     await vi.advanceTimersByTimeAsync(15_000)
@@ -79,30 +81,30 @@ describe('generateVideo', () => {
 
     const updated = getJobStatus(job.id)
     expect(updated.status).toBe('done')
-    expect(updated.resultUrl).toBe('https://hf.co/video.mp4')
+    expect(updated.resultUrl).toBe('https://cdn.fal.run/video.mp4')
   })
 })
 
 describe('cancelJob', () => {
   it('marks the job as cancelled in localStorage', async () => {
-    vi.spyOn(hf, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-3' })
-    vi.spyOn(hf, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
+    vi.spyOn(fal, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-3' })
+    vi.spyOn(fal, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
 
     const job = await generateVideo({
       prompt: 'fire', sourceImageUrl: null,
-      model: 'Wan-AI/Wan2.1-T2V-14B', mode: 'text-to-video',
+      model: 'fal-ai/wan/v2.1/1.3b/text-to-video', mode: 'text-to-video',
     })
     cancelJob(job.id)
     expect(getJobStatus(job.id).status).toBe('cancelled')
   })
 
   it('stops polling after cancel — pollVideoJob not called after cancel', async () => {
-    vi.spyOn(hf, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-4' })
-    const pollSpy = vi.spyOn(hf, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
+    vi.spyOn(fal, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-4' })
+    const pollSpy = vi.spyOn(fal, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
 
     const job = await generateVideo({
       prompt: 'storm', sourceImageUrl: null,
-      model: 'Wan-AI/Wan2.1-T2V-14B', mode: 'text-to-video',
+      model: 'fal-ai/wan/v2.1/1.3b/text-to-video', mode: 'text-to-video',
     })
     cancelJob(job.id)
     const callsBefore = pollSpy.mock.calls.length
@@ -114,12 +116,12 @@ describe('cancelJob', () => {
 
 describe('_startPoll error handling', () => {
   it('marks job as error and stops polling when pollVideoJob rejects', async () => {
-    vi.spyOn(hf, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-err' })
-    const pollSpy = vi.spyOn(hf, 'pollVideoJob').mockRejectedValue({ code: 'unknown', message: 'Network error' })
+    vi.spyOn(fal, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-err' })
+    const pollSpy = vi.spyOn(fal, 'pollVideoJob').mockRejectedValue({ code: 'unknown', message: 'Network error' })
 
     const job = await generateVideo({
       prompt: 'storm', sourceImageUrl: null,
-      model: 'Wan-AI/Wan2.1-T2V-14B', mode: 'text-to-video',
+      model: 'fal-ai/wan/v2.1/1.3b/text-to-video', mode: 'text-to-video',
     })
 
     await vi.advanceTimersByTimeAsync(15_000)
@@ -135,12 +137,12 @@ describe('_startPoll error handling', () => {
   })
 
   it('self-clears the interval when job is externally marked error before the tick fires', async () => {
-    vi.spyOn(hf, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-ext' })
-    const pollSpy = vi.spyOn(hf, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
+    vi.spyOn(fal, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-ext' })
+    const pollSpy = vi.spyOn(fal, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
 
     const job = await generateVideo({
       prompt: 'ext', sourceImageUrl: null,
-      model: 'Wan-AI/Wan2.1-T2V-14B', mode: 'text-to-video',
+      model: 'fal-ai/wan/v2.1/1.3b/text-to-video', mode: 'text-to-video',
     })
 
     // Externally mark the job as error (simulates another caller failing it)
@@ -172,19 +174,20 @@ describe('resumeInterruptedJobs', () => {
 
   it('resumes polling for video jobs with a providerJobId', async () => {
     const { createJob, saveJob } = await import('./generationHistory.js')
+    const model = 'fal-ai/wan/v2.1/1.3b/text-to-video'
     const videoJob = createJob({
       type: 'video', status: 'generating',
-      providerJobId: 'resume-pj-1', model: 'Wan-AI/Wan2.1-T2V-14B',
+      providerJobId: 'resume-pj-1', model,
       prompt: 'resumable',
     })
     saveJob(videoJob)
 
-    const pollSpy = vi.spyOn(hf, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
+    const pollSpy = vi.spyOn(fal, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
 
     resumeInterruptedJobs()
 
-    // Advance one polling interval — pollVideoJob should have been called
+    // Advance one polling interval — pollVideoJob should have been called with (providerJobId, model)
     await vi.advanceTimersByTimeAsync(15_000)
-    expect(pollSpy).toHaveBeenCalledWith('resume-pj-1')
+    expect(pollSpy).toHaveBeenCalledWith('resume-pj-1', model)
   })
 })

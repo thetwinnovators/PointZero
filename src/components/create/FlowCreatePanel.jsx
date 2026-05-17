@@ -5,6 +5,7 @@ import { X, Image, Video, Download, RotateCcw, AlertCircle, Settings2, Clock } f
 import { generateImage as svcGenerateImage, generateVideo as svcGenerateVideo, getJobStatus, cancelJob } from '../../lib/mediaGeneration.js'
 import { loadJobs, getLastDoneJob, getActiveJob, makeThumbnailFromImage, makeThumbnailFromVideo, updateJob } from '../../lib/generationHistory.js'
 import { HF_CONFIG, onHfTokenChange } from '../../lib/hfConfig.js'
+import { FAL_CONFIG, onFalKeyChange } from '../../lib/falConfig.js'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -20,14 +21,16 @@ const ASPECT_RATIOS = [
   { id: '9:16', label: '9:16', width: 576,  height: 1024 },
 ]
 
+// Fal.ai model IDs — video generation routes through Fal.ai (not HuggingFace).
+// The 1.3B variants are fast and cheap; 14B is higher quality but slower/costlier.
 const VIDEO_I2V_MODELS = [
-  { id: 'Wan-AI/Wan2.1-I2V-14B-720P', label: 'Wan 2.1 I2V · primary'   },
-  { id: 'THUDM/CogVideoX-5b-I2V',     label: 'CogVideoX I2V · fallback' },
+  { id: 'fal-ai/wan/v2.1/1.3b/image-to-video', label: 'Wan 2.1 I2V · fast'    },
+  { id: 'fal-ai/wan/v2.1/14b/image-to-video',  label: 'Wan 2.1 I2V · quality' },
 ]
 
 const VIDEO_T2V_MODELS = [
-  { id: 'Wan-AI/Wan2.1-T2V-14B', label: 'Wan 2.1 T2V' },
-  { id: 'THUDM/CogVideoX-5b',    label: 'CogVideoX 5B' },
+  { id: 'fal-ai/wan/v2.1/1.3b/text-to-video', label: 'Wan 2.1 T2V · fast' },
+  { id: 'fal-ai/wan/v2.1/14b/text-to-video',  label: 'Wan 2.1 T2V · quality' },
 ]
 
 function fmtElapsed(s) {
@@ -105,6 +108,29 @@ function NoTokenPrompt() {
         <p className="text-[11px] text-white/25 mt-1 leading-relaxed">
           Open <span className="text-white/45">Settings ⚙</span> and paste your{' '}
           <code className="font-mono text-white/40">hf_…</code> READ token.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function NoFalKeyPrompt() {
+  return (
+    <div className="flex flex-col items-center justify-center flex-1 gap-3 text-center px-6">
+      <Settings2 size={24} className="text-white/15" />
+      <div>
+        <p className="text-[12px] text-white/50 font-medium">Fal.ai key required for video</p>
+        <p className="text-[11px] text-white/25 mt-1 leading-relaxed">
+          Open <span className="text-white/45">Settings ⚙</span> and paste your{' '}
+          <code className="font-mono text-white/40">fal_…</code> API key.{' '}
+          <a
+            href="https://fal.ai/dashboard/keys"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-violet-400/60 hover:text-violet-400/90 transition-colors"
+          >
+            Get one free →
+          </a>
         </p>
       </div>
     </div>
@@ -647,9 +673,12 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  const [hasToken, setHasToken] = useState(() => Boolean(HF_CONFIG.token))
+  const [hasToken,  setHasToken ] = useState(() => Boolean(HF_CONFIG.token))
+  const [hasFalKey, setHasFalKey] = useState(() => Boolean(FAL_CONFIG.key))
   useEffect(() => {
-    return onHfTokenChange(token => setHasToken(Boolean(token)))
+    const unsubHf  = onHfTokenChange(token => setHasToken(Boolean(token)))
+    const unsubFal = onFalKeyChange(key    => setHasFalKey(Boolean(key)))
+    return () => { unsubHf(); unsubFal() }
   }, [])
 
   return createPortal(
@@ -711,12 +740,10 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange }) {
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto flex flex-col min-h-0 p-3">
-          {!hasToken ? (
-            <NoTokenPrompt />
-          ) : tab === 'image' ? (
-            <ImageTab />
+          {tab === 'image' ? (
+            !hasToken ? <NoTokenPrompt /> : <ImageTab />
           ) : (
-            <VideoTab />
+            !hasFalKey ? <NoFalKeyPrompt /> : <VideoTab />
           )}
         </div>
       </div>
