@@ -29,6 +29,7 @@ describe('generateImage', () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce({
       ok: true,
       status: 200,
+      headers: { get: (key) => key.toLowerCase() === 'content-type' ? 'image/jpeg' : null },
       blob: async () => blob,
     })
 
@@ -41,7 +42,12 @@ describe('generateImage', () => {
 
     expect(fetch).toHaveBeenCalledWith(
       'https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell',
-      expect.objectContaining({ method: 'POST' })
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'Authorization': 'Bearer hf_test_token',
+        }),
+      })
     )
     expect(result.resultUrl).toBe('blob:http://localhost/fake')
   })
@@ -101,6 +107,28 @@ describe('startVideoJob', () => {
     })
     expect(result.providerJobId).toBe('hf-async-job-abc123')
     expect(result.immediateUrl).toBeUndefined()
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/models/Wan-AI/Wan2.1-I2V-14B-720P'),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'X-Wait-For-Model': 'false',
+        }),
+      })
+    )
+  })
+
+  it('returns providerJobId: null and immediateUrl when model responds synchronously', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true, status: 200,
+      json: async () => ({ url: 'https://cdn.hf.co/videos/sync.mp4' }),
+    })
+    const result = await startVideoJob({
+      prompt: 'rippling water',
+      sourceImageUrl: null,
+      model: 'Wan-AI/Wan2.1-T2V-14B',
+    })
+    expect(result.providerJobId).toBeNull()
+    expect(result.immediateUrl).toBe('https://cdn.hf.co/videos/sync.mp4')
   })
 })
 
@@ -132,5 +160,12 @@ describe('pollVideoJob', () => {
     const result = await pollVideoJob('job-xyz')
     expect(result.status).toBe('error')
     expect(result.error).toBe('CUDA OOM')
+  })
+
+  it('throws normalised error on non-ok HTTP response', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: false, status: 401, json: async () => ({}),
+    })
+    await expect(pollVideoJob('job-abc')).rejects.toMatchObject({ code: 'auth' })
   })
 })

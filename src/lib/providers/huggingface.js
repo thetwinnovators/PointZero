@@ -52,6 +52,12 @@ export async function generateImage({ prompt, model, width, height }) {
     throw _normaliseError(res, errBody)
   }
 
+  const contentType = res.headers.get('content-type') ?? ''
+  if (!contentType.includes('image/')) {
+    const errBody = await res.json().catch(() => ({}))
+    throw _normaliseError({ status: res.status }, errBody)
+  }
+
   const blob = await res.blob()
   return { resultUrl: URL.createObjectURL(blob) }
 }
@@ -63,6 +69,10 @@ export async function generateImage({ prompt, model, width, height }) {
 export async function startVideoJob({ prompt, sourceImageUrl, model }) {
   if (!HF_CONFIG.token) throw { code: 'no_token', message: 'Add your HuggingFace token in Settings.' }
 
+  // NOTE: Some HF I2V models (e.g. Wan2.1-I2V-14B-720P) may require a publicly
+  // accessible HTTPS image URL rather than a base64 data URI. If the model
+  // rejects the request, the caller (mediaGeneration.js) should upload the image
+  // to a temporary store first. For models that accept data URIs, this works as-is.
   const inputs = sourceImageUrl
     ? { inputs: sourceImageUrl, parameters: { prompt } }
     : { inputs: prompt }
