@@ -2,6 +2,7 @@ import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { request as httprequest } from 'node:http'
+import { request as httpsrequest } from 'node:https'
 import { LauncherService } from './launcher/LauncherService.js'
 
 // Exposes the local operator daemon's connection info ({port, token}) to the
@@ -142,6 +143,50 @@ export default function daemonInfo() {
             res.statusCode = 502
             res.setHeader('content-type', 'application/json')
             res.end(JSON.stringify({ error: `Daemon proxy error: ${err.message}` }))
+          } else {
+            res.destroy()
+          }
+        })
+
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          req.pipe(proxyReq)
+        } else {
+          proxyReq.end()
+        }
+      })
+
+      // ── /api/higgsfield — HTTPS proxy to api.higgsfield.ai ───────────────
+      // Vite's built-in proxy uses undici which fails on some Windows setups
+      // with SSL errors. This middleware uses Node's native https.request which
+      // correctly resolves system CA certs and avoids the issue.
+      server.middlewares.use('/api/higgsfield', (req, res) => {
+        const targetPath = (req.url ?? '/').replace(/^\/api\/higgsfield/, '') || '/'
+
+        const forwardHeaders = { ...req.headers }
+        delete forwardHeaders['host']
+        delete forwardHeaders['connection']
+        delete forwardHeaders['transfer-encoding']
+        delete forwardHeaders['upgrade']
+
+        const proxyReq = httpsrequest({
+          hostname: 'api.higgsfield.ai',
+          port: 443,
+          path: targetPath,
+          method: req.method,
+          headers: forwardHeaders,
+        }, (proxyRes) => {
+          const outHeaders = { ...proxyRes.headers }
+          delete outHeaders['transfer-encoding']
+          res.writeHead(proxyRes.statusCode || 200, outHeaders)
+          proxyRes.pipe(res)
+          req.on('close', () => { proxyReq.destroy(); proxyRes.destroy() })
+        })
+
+        proxyReq.on('error', (err) => {
+          if (!res.headersSent) {
+            res.statusCode = 502
+            res.setHeader('content-type', 'application/json')
+            res.end(JSON.stringify({ error: `Higgsfield proxy error: ${err.message}` }))
           } else {
             res.destroy()
           }

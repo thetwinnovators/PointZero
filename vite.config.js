@@ -37,11 +37,8 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/github/, ''),
       },
-      '/api/higgsfield': {
-        target: 'https://api.higgsfield.ai',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/higgsfield/, ''),
-      },
+      // NOTE: /api/higgsfield is handled by vite-plugin-daemon-info.js using
+      // Node's native https.request (avoids undici SSL failures on Windows).
       // NOTE: 127.0.0.1 instead of `localhost` because Node's resolver on Windows
       // can pick ::1 (IPv6) first while Docker port mappings only bind on IPv4 →
       // Vite returns 502 to the client. Explicit IPv4 sidesteps that.
