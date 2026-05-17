@@ -1,0 +1,145 @@
+// daemon/src/notifications/types.ts
+
+export type Severity = 'info' | 'success' | 'warning' | 'critical'
+export type ChannelType = 'in_app' | 'telegram'
+export type ConnectionState = 'connected' | 'unconfigured' | 'error'
+export type DeliveryStatus =
+  | 'pending'
+  | 'delivered'
+  | 'failed'
+  | 'skipped_unconfigured'
+  | 'skipped_disabled'
+
+export interface TelegramChannelConfig {
+  token: string
+  chatId: string
+}
+
+export interface NotificationChannel {
+  id: string
+  channelType: ChannelType
+  enabled: boolean
+  connectionState: ConnectionState
+  config: TelegramChannelConfig | null  // null for in_app
+  lastTestAt: number | null
+  lastTestStatus: 'ok' | 'failed' | null
+  lastTestError: string | null
+  createdAt: number
+  updatedAt: number
+}
+
+export interface NotificationPolicy {
+  id: string
+  inAppEnabled: boolean
+  telegramEnabled: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export interface NotificationEventPreference {
+  id: number
+  policyId: string
+  eventType: string
+  inAppEnabled: boolean
+  telegramEnabled: boolean
+  severityMin: Severity
+}
+
+export interface NotificationAlert {
+  id: string
+  eventType: string
+  severity: Severity
+  title: string
+  body: string | null
+  sourceType: 'scheduler' | 'launcher' | 'operator' | 'user' | null
+  sourceId: string | null
+  metadata: Record<string, unknown> | null
+  readAt: number | null
+  occurredAt: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface NotificationDelivery {
+  id: string
+  alertId: string
+  channelType: ChannelType
+  channelId: string | null
+  status: DeliveryStatus
+  providerMessageId: string | null
+  errorMessage: string | null
+  attemptedAt: number | null
+  deliveredAt: number | null
+  createdAt: number
+  updatedAt: number
+}
+
+// ── Emit payload ──────────────────────────────────────────────────────────────
+
+export interface NotificationEmitPayload {
+  eventType: string
+  severity: Severity
+  title: string
+  body?: string
+  sourceType?: 'scheduler' | 'launcher' | 'operator' | 'user'
+  sourceId?: string
+  occurredAt?: number   // unix ms; defaults to Date.now()
+  metadata?: Record<string, unknown>
+}
+
+export interface EmitResult {
+  alertId: string
+  deliveries: Array<{ channelType: ChannelType; status: DeliveryStatus }>
+}
+
+// ── Query / page types ────────────────────────────────────────────────────────
+
+export interface AlertQuery {
+  limit?: number          // default 50, max 200
+  before?: string         // alert ID cursor
+  eventType?: string
+  severity?: Severity
+  unreadOnly?: boolean
+  sourceType?: string
+  sourceId?: string
+}
+
+export interface AlertPage {
+  alerts: NotificationAlert[]
+  totalUnread: number
+  hasMore: boolean
+  nextCursor: string | null
+}
+
+export interface DeliveryQuery {
+  limit?: number
+  before?: string         // delivery ID cursor
+  alertId?: string
+  channelType?: ChannelType
+  status?: DeliveryStatus
+}
+
+export interface DeliveryPage {
+  deliveries: NotificationDelivery[]
+  hasMore: boolean
+  nextCursor: string | null
+}
+
+export interface TestResult {
+  ok: boolean
+  error?: string
+  providerMessageId?: string
+}
+
+export interface ChannelPatch {
+  enabled?: boolean
+  config?: TelegramChannelConfig
+}
+
+export interface EventPreferencePatch {
+  policyId?: string
+  eventType: string
+  inAppEnabled?: boolean
+  telegramEnabled?: boolean
+  severityMin?: Severity
+}
