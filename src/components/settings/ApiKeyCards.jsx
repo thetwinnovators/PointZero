@@ -45,13 +45,40 @@ function Card({ icon, name, description, connected, children }) {
   )
 }
 
+// ── Shared save-button row ────────────────────────────────────────────────────
+
+function SaveRow({ onSave, disabled, saved }) {
+  return (
+    <div className="flex items-center gap-3">
+      <button
+        onClick={onSave}
+        disabled={disabled}
+        className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300/90 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors"
+      >
+        Save & connect
+      </button>
+      {saved && (
+        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
+          <Check size={11} />
+          Saved!
+        </span>
+      )}
+    </div>
+  )
+}
+
 // ── HuggingFace ───────────────────────────────────────────────────────────────
 
 export function HuggingFaceCard() {
   const [value, setValue] = useState(() => HF_CONFIG.token)
+  const [saved, setSaved] = useState(false)
 
   function save() {
-    setHfToken(value.trim())
+    const trimmed = value.trim()
+    if (!trimmed) return
+    setHfToken(trimmed)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2500)
   }
 
   return (
@@ -65,11 +92,11 @@ export function HuggingFaceCard() {
         type="password"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        onBlur={save}
         onKeyDown={(e) => { if (e.key === 'Enter') { save(); e.target.blur() } }}
         placeholder="hf_… READ token"
         className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
       />
+      <SaveRow onSave={save} disabled={!value.trim()} saved={saved} />
       <p className="text-[11px] text-white/25">
         Paste a HuggingFace READ token. Free tier — no billing required.
       </p>
@@ -81,9 +108,14 @@ export function HuggingFaceCard() {
 
 export function FalAiCard() {
   const [value, setValue] = useState(() => FAL_CONFIG.key)
+  const [saved, setSaved] = useState(false)
 
   function save() {
-    setFalKey(value.trim())
+    const trimmed = value.trim()
+    if (!trimmed) return
+    setFalKey(trimmed)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2500)
   }
 
   return (
@@ -97,11 +129,11 @@ export function FalAiCard() {
         type="password"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        onBlur={save}
         onKeyDown={(e) => { if (e.key === 'Enter') { save(); e.target.blur() } }}
         placeholder="fal_… API key"
         className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
       />
+      <SaveRow onSave={save} disabled={!value.trim()} saved={saved} />
       <p className="text-[11px] text-white/25">
         Get a key at{' '}
         <a
@@ -122,9 +154,14 @@ export function FalAiCard() {
 
 export function VirusTotalCard() {
   const [value, setValue] = useState(() => VT_CONFIG.apiKey)
+  const [saved, setSaved] = useState(false)
 
   function save() {
-    setVtApiKey(value.trim())
+    const trimmed = value.trim()
+    if (!trimmed) return
+    setVtApiKey(trimmed)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2500)
   }
 
   return (
@@ -138,11 +175,11 @@ export function VirusTotalCard() {
         type="password"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        onBlur={save}
         onKeyDown={(e) => { if (e.key === 'Enter') { save(); e.target.blur() } }}
         placeholder="VirusTotal API key…"
         className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
       />
+      <SaveRow onSave={save} disabled={!value.trim()} saved={saved} />
       <p className="text-[11px] text-white/25">
         Free public API key available at{' '}
         <a
