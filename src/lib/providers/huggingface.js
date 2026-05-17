@@ -14,23 +14,19 @@ function _authHeaders() {
   }
 }
 
-function _mkError(code, message) {
-  return Object.assign(new Error(message), { code, message })
-}
-
 function _normaliseError(res, body) {
-  if (res.status === 401) return _mkError('auth',       'Invalid HuggingFace token. Check Settings.')
-  if (res.status === 429) return _mkError('rate_limit', 'HuggingFace rate limit hit — try again in a moment.')
-  if (res.status === 503) return _mkError('loading',    'Model is warming up — retrying…')
+  if (res.status === 401) return { code: 'auth',       message: 'Invalid HuggingFace token. Check Settings.' }
+  if (res.status === 429) return { code: 'rate_limit', message: 'HuggingFace rate limit hit — try again in a moment.' }
+  if (res.status === 503) return { code: 'loading',    message: 'Model is warming up — retrying…' }
   const msg = body?.error ?? body?.message ?? `Request failed (HTTP ${res.status})`
-  return _mkError('unknown', msg)
+  return { code: 'unknown', message: msg }
 }
 
 // Synchronous image generation.
 // Returns: { resultUrl: string }   (blob URL)
 // Throws:  { code: string, message: string }
 export async function generateImage({ prompt, model, width, height }) {
-  if (!HF_CONFIG.token) throw _mkError('no_token', 'Add your HuggingFace token in Settings.')
+  if (!HF_CONFIG.token) throw { code: 'no_token', message: 'Add your HuggingFace token in Settings.' }
 
   const body = JSON.stringify({ inputs: prompt, parameters: { width, height } })
   const headers = _authHeaders()
@@ -50,7 +46,7 @@ export async function generateImage({ prompt, model, width, height }) {
     }
   }
 
-  if (res.status === 503) throw _mkError('loading', 'Model failed to load after 3 retries.')
+  if (res.status === 503) throw { code: 'loading', message: 'Model failed to load after 3 retries.' }
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}))
     throw _normaliseError(res, errBody)
@@ -65,7 +61,7 @@ export async function generateImage({ prompt, model, width, height }) {
 //          { providerJobId: null, immediateUrl: string } if the model responded synchronously
 // Throws:  { code, message }
 export async function startVideoJob({ prompt, sourceImageUrl, model }) {
-  if (!HF_CONFIG.token) throw _mkError('no_token', 'Add your HuggingFace token in Settings.')
+  if (!HF_CONFIG.token) throw { code: 'no_token', message: 'Add your HuggingFace token in Settings.' }
 
   const inputs = sourceImageUrl
     ? { inputs: sourceImageUrl, parameters: { prompt } }
@@ -97,7 +93,7 @@ export async function startVideoJob({ prompt, sourceImageUrl, model }) {
 //          { status: 'error', error: string }
 // Throws:  { code, message } on HTTP error
 export async function pollVideoJob(providerJobId) {
-  if (!HF_CONFIG.token) throw _mkError('no_token', 'Add your HuggingFace token in Settings.')
+  if (!HF_CONFIG.token) throw { code: 'no_token', message: 'Add your HuggingFace token in Settings.' }
 
   const res = await fetch(`${BASE}/v1/async/jobs/${providerJobId}`, {
     headers: { 'Authorization': `Bearer ${HF_CONFIG.token}` },

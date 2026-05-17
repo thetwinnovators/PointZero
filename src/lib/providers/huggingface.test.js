@@ -66,12 +66,17 @@ describe('generateImage', () => {
 
   it('retries 3 times on HTTP 503 then throws loading error', async () => {
     const mock503 = { ok: false, status: 503, json: async () => ({}) }
-    vi.spyOn(global, 'fetch')
-      .mockResolvedValue(mock503)
+    vi.spyOn(global, 'fetch').mockResolvedValue(mock503)
     vi.useFakeTimers()
+
+    let caughtError = null
     const promise = generateImage({ prompt: 'p', model: 'm', width: 512, height: 512 })
+      .catch(err => { caughtError = err })
+
     await vi.runAllTimersAsync()
-    await expect(promise).rejects.toMatchObject({ code: 'loading' })
+    await promise
+
+    expect(caughtError).toMatchObject({ code: 'loading' })
     vi.useRealTimers()
   })
 })
