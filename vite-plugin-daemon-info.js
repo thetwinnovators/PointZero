@@ -21,17 +21,14 @@ export default function daemonInfo() {
       server.httpServer?.once('close', () => launcher.stop())
 
       // ── /api/daemon/info — daemon connection details ──────────────────────
-      server.middlewares.use('/api/daemon/info', (_req, res) => {
-        // Gate on launcher's live state first — if the daemon process is not
-        // known to be up, return 404 immediately so clients skip the proxy
-        // entirely instead of getting a 502 from a stale daemon.json port.
+      server.middlewares.use('/api/daemon/info', async (_req, res) => {
+        // Prefer the launcher's live state for a definitive answer.
+        // During the ~1 s startup window before the first adoption poll fires,
+        // fall back to an inline health-check so the first page load doesn't
+        // get a 404 that flashes the "daemon offline" banner unnecessarily.
         const liveStates = ['online', 'paused', 'degraded']
-        if (!liveStates.includes(launcher.state)) {
-          res.statusCode = 404
-          res.setHeader('content-type', 'application/json')
-          res.end(JSON.stringify({ error: `daemon not started (state: ${launcher.state})` }))
-          return
-        }
+        const launcherKnowsUp = liveStates.includes(launcher.state)
+
         try {
           const file = join(homedir(), '.flowmap', 'daemon.json')
           if (!existsSync(file)) {
@@ -41,6 +38,27 @@ export default function daemonInfo() {
             return
           }
           const cfg = JSON.parse(readFileSync(file, 'utf8'))
+
+          // If the launcher already knows the daemon is up, serve immediately.
+          // Otherwise do a quick inline ping so we don't 404 during startup.
+          if (!launcherKnowsUp) {
+            const alive = await new Promise((resolve) => {
+              const req2 = httprequest(
+                { hostname: '127.0.0.1', port: cfg.port, path: '/health', method: 'GET' },
+                (r) => { resolve(r.statusCode === 200); r.resume() },
+              )
+              req2.on('error', () => resolve(false))
+              req2.setTimeout(1_500, () => { req2.destroy(); resolve(false) })
+              req2.end()
+            })
+            if (!alive) {
+              res.statusCode = 404
+              res.setHeader('content-type', 'application/json')
+              res.end(JSON.stringify({ error: `daemon not started (state: ${launcher.state})` }))
+              return
+            }
+          }
+
           res.setHeader('content-type', 'application/json')
           res.end(JSON.stringify({ port: cfg.port, token: cfg.token }))
         } catch (err) {
