@@ -3,7 +3,7 @@ import { flowTradeApi } from './api.js'
 import { useFlowTradeSSE } from './useFlowTradeSSE.js'
 import { SignalCard } from './SignalCard.jsx'
 
-export function SignalFeed({ isBlocked, refreshTick = 0 }) {
+export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null }) {
   const [signals,         setSignals]         = useState([])
   const [positionSymbols, setPositionSymbols] = useState(new Set())
   const [pendingSymbols,  setPendingSymbols]  = useState(new Set())
@@ -45,7 +45,9 @@ export function SignalFeed({ isBlocked, refreshTick = 0 }) {
     if (!existing || s.fired_at > existing.fired_at) acc.set(key, s)
     return acc
   }, new Map())
-  const visibleSignals = Array.from(deduped.values()).sort((a, b) => b.fired_at.localeCompare(a.fired_at))
+  const visibleSignals = Array.from(deduped.values())
+    .filter((s) => !watchlistSymbols || watchlistSymbols.has(s.symbol))
+    .sort((a, b) => b.fired_at.localeCompare(a.fired_at))
 
   return (
     <div className="flex flex-col gap-3 h-full overflow-y-auto">

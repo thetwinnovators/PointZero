@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Pin, PinOff, X, Plus } from 'lucide-react'
 import { flowTradeApi } from './api.js'
 
-export function WatchlistPanel() {
+export function WatchlistPanel({ onWatchlistChange } = {}) {
   const [watchlist,   setWatchlist]   = useState([])
   const [input,       setInput]       = useState('')
   const [removingId,  setRemovingId]  = useState(null)
@@ -10,8 +10,11 @@ export function WatchlistPanel() {
   const [adding,      setAdding]      = useState(false)
   const [addError,    setAddError]    = useState(null)
 
-  const load = () => flowTradeApi.getWatchlist().then(setWatchlist).catch(() => {})
-  useEffect(() => { load() }, [])
+  const load = () => flowTradeApi.getWatchlist().then((wl) => {
+    setWatchlist(wl)
+    onWatchlistChange?.(wl)
+  }).catch(() => {})
+  useEffect(() => { load() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   async function addSymbol() {
     const sym = input.trim().toUpperCase()

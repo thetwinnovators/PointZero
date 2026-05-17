@@ -158,9 +158,14 @@ function OfflineShell({ message, icon: Icon, children }) {
 export default function FlowTrade() {
   const { status, refresh } = useStatus()
   useDailyStockReport()
-  const [isBlocked,   setIsBlocked]   = useState(false)
-  const [rightTab,    setRightTab]    = useState('risk')
-  const [refreshTick, setRefreshTick] = useState(0)
+  const [isBlocked,        setIsBlocked]        = useState(false)
+  const [rightTab,         setRightTab]         = useState('risk')
+  const [refreshTick,      setRefreshTick]      = useState(0)
+  const [watchlistSymbols, setWatchlistSymbols] = useState(null)
+
+  const handleWatchlistChange = useCallback((wl) => {
+    setWatchlistSymbols(new Set(wl.filter((e) => e.active).map((e) => e.symbol)))
+  }, [])
 
   const handleRefresh = useCallback(() => {
     window.location.reload()
@@ -305,12 +310,12 @@ export default function FlowTrade() {
         <div className="flex flex-1 min-h-0">
           {/* Watchlist — narrow left column */}
           <div className="w-[220px] flex-shrink-0 border-r border-white/[0.05] p-3 overflow-y-auto" style={{ background: 'rgba(0,0,0,0.28)' }}>
-            <WatchlistPanel />
+            <WatchlistPanel onWatchlistChange={handleWatchlistChange} />
           </div>
 
           {/* Signal feed — main content */}
           <div className="flex-1 min-w-0 overflow-y-auto p-4">
-            <SignalFeed isBlocked={isBlocked} refreshTick={refreshTick} />
+            <SignalFeed isBlocked={isBlocked} refreshTick={refreshTick} watchlistSymbols={watchlistSymbols} />
           </div>
 
           {/* Right panel — tabbed Risk / AI Chat */}
