@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   createJob, saveJob, loadJobs, updateJob, getJob,
   getLastDoneJob, getActiveJob,
+  makeThumbnailFromImage, makeThumbnailFromVideo,
 } from './generationHistory.js'
 
 beforeEach(() => { localStorage.clear() })
@@ -22,6 +23,8 @@ describe('createJob', () => {
     expect(job.id.length).toBeGreaterThan(0)
     expect(typeof job.createdAt).toBe('number')
     expect(typeof job.updatedAt).toBe('number')
+    expect(job.sourceImageUrl).toBeNull()
+    expect(job.model).toBe('')
   })
 
   it('allows overriding any default via partial', () => {
@@ -132,5 +135,85 @@ describe('getActiveJob', () => {
   it('returns null when active job is of a different type', () => {
     saveJob(createJob({ type: 'image', status: 'generating' }))
     expect(getActiveJob('video')).toBeNull()
+  })
+})
+
+describe('makeThumbnailFromImage', () => {
+  it('resolves to a base64 JPEG when image loads', async () => {
+    // Mock HTMLImageElement load path
+    vi.spyOn(global, 'Image').mockImplementation(function () {
+      return {
+        set src(_url) { setTimeout(() => this.onload?.(), 0) },
+        onload: null, onerror: null,
+      }
+    })
+    const mockCanvas = {
+      width: 0, height: 0,
+      getContext: () => ({ drawImage: () => {} }),
+      toDataURL: () => 'data:image/jpeg;base64,FAKE',
+    }
+    vi.spyOn(document, 'createElement').mockImplementation((tag) =>
+      tag === 'canvas' ? mockCanvas : document.createElement.wrappedJSObject?.(tag) ?? {}
+    )
+    const result = await makeThumbnailFromImage('blob:fake-url')
+    expect(result).toBe('data:image/jpeg;base64,FAKE')
+    vi.restoreAllMocks()
+  })
+
+  it('resolves to null when the image fails to load', async () => {
+    vi.spyOn(global, 'Image').mockImplementation(function () {
+      return {
+        set src(_url) { setTimeout(() => this.onerror?.(), 0) },
+        onload: null, onerror: null,
+      }
+    })
+    const result = await makeThumbnailFromImage('blob:bad-url')
+    expect(result).toBeNull()
+    vi.restoreAllMocks()
+  })
+})
+
+describe('makeThumbnailFromVideo', () => {
+  it('resolves to a base64 JPEG when video seeks successfully', async () => {
+    const mockCanvas = {
+      width: 0, height: 0,
+      getContext: () => ({ drawImage: () => {} }),
+      toDataURL: () => 'data:image/jpeg;base64,FAKEVID',
+    }
+    const mockVideo = {
+      muted: false,
+      currentTime: 0,
+      onloadedmetadata: null,
+      onseeked: null,
+      onerror: null,
+      set src(_url) {
+        setTimeout(() => {
+          this.onloadedmetadata?.()
+          setTimeout(() => this.onseeked?.(), 0)
+        }, 0)
+      },
+    }
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+      if (tag === 'canvas') return mockCanvas
+      if (tag === 'video')  return mockVideo
+      return {}
+    })
+    const result = await makeThumbnailFromVideo('blob:fake-video')
+    expect(result).toBe('data:image/jpeg;base64,FAKEVID')
+    vi.restoreAllMocks()
+  })
+
+  it('resolves to null when the video errors', async () => {
+    const mockVideo = {
+      muted: false, currentTime: 0,
+      onloadedmetadata: null, onseeked: null, onerror: null,
+      set src(_url) { setTimeout(() => this.onerror?.(), 0) },
+    }
+    vi.spyOn(document, 'createElement').mockImplementation((tag) =>
+      tag === 'video' ? mockVideo : {}
+    )
+    const result = await makeThumbnailFromVideo('blob:bad-video')
+    expect(result).toBeNull()
+    vi.restoreAllMocks()
   })
 })
