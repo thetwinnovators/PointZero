@@ -20,7 +20,7 @@ export interface NotificationChannel {
   channelType: ChannelType
   enabled: boolean
   connectionState: ConnectionState
-  config: TelegramChannelConfig | null  // null for in_app
+  config: TelegramChannelConfig | null  // null for in_app; populated for telegram. Check channelType before use.
   lastTestAt: number | null
   lastTestStatus: 'ok' | 'failed' | null
   lastTestError: string | null
@@ -37,7 +37,7 @@ export interface NotificationPolicy {
 }
 
 export interface NotificationEventPreference {
-  id: number
+  id: number  // SQLite AUTOINCREMENT rowid — intentionally numeric, not a UUID
   policyId: string
   eventType: string
   inAppEnabled: boolean
@@ -136,7 +136,7 @@ export interface ChannelPatch {
   config?: TelegramChannelConfig
 }
 
-export interface EventPreferencePatch {
+export interface EventPreferenceUpsert {
   policyId?: string
   eventType: string
   inAppEnabled?: boolean
