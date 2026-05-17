@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Image, Video, Download, RotateCcw, AlertCircle, Settings2, Clock } from 'lucide-react'
-import { generateImage as svcGenerateImage, getJobStatus } from '../../lib/mediaGeneration.js'
-import { loadJobs, getLastDoneJob, makeThumbnailFromImage, updateJob } from '../../lib/generationHistory.js'
+import { generateImage as svcGenerateImage, generateVideo as svcGenerateVideo, getJobStatus, cancelJob } from '../../lib/mediaGeneration.js'
+import { loadJobs, getLastDoneJob, makeThumbnailFromImage, makeThumbnailFromVideo, updateJob } from '../../lib/generationHistory.js'
 import { HF_CONFIG, onHfTokenChange } from '../../lib/hfConfig.js'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -18,6 +18,16 @@ const ASPECT_RATIOS = [
   { id: '1:1',  label: '1:1',  width: 1024, height: 1024 },
   { id: '16:9', label: '16:9', width: 1024, height: 576  },
   { id: '9:16', label: '9:16', width: 576,  height: 1024 },
+]
+
+const VIDEO_I2V_MODELS = [
+  { id: 'Wan-AI/Wan2.1-I2V-14B-720P', label: 'Wan 2.1 I2V · primary'   },
+  { id: 'THUDM/CogVideoX-5b-I2V',     label: 'CogVideoX I2V · fallback' },
+]
+
+const VIDEO_T2V_MODELS = [
+  { id: 'Wan-AI/Wan2.1-T2V-14B', label: 'Wan 2.1 T2V' },
+  { id: 'THUDM/CogVideoX-5b',    label: 'CogVideoX 5B' },
 ]
 
 // ── Shimmer skeleton ──────────────────────────────────────────────────────────
@@ -321,6 +331,321 @@ function ImageTab() {
   )
 }
 
+// ── Video Tab ─────────────────────────────────────────────────────────────────
+
+function VideoTab() {
+  const [_initVideoJob]                   = useState(() => getLastDoneJob('video'))
+  const [videoMode,    setVideoMode     ] = useState('i2v') // 'i2v' | 'ttv'
+  const [showExp,      setShowExp       ] = useState(false)
+  const [prompt,       setPrompt        ] = useState(() => _initVideoJob?.prompt ?? '')
+  const [sourceImage,  setSourceImage   ] = useState(null)  // { dataUrl, name }
+  const [i2vModel,     setI2vModel      ] = useState(VIDEO_I2V_MODELS[0].id)
+  const [t2vModel,     setT2vModel      ] = useState(VIDEO_T2V_MODELS[0].id)
+  const [duration,     setDuration      ] = useState(3)
+  const [activeJobId,  setActiveJobId   ] = useState(() => _initVideoJob?.id ?? null)
+  const [job,          setJob           ] = useState(() => _initVideoJob?.id ? getJobStatus(_initVideoJob.id) : null)
+  const [startedAt,    setStartedAt     ] = useState(null)
+  const [elapsed,      setElapsed       ] = useState(0)
+  const dropRef = useRef(null)
+
+  const isActive = job?.status === 'queued' || job?.status === 'generating'
+
+  // Poll while active
+  useEffect(() => {
+    if (!isActive || !activeJobId) return
+    const id = setInterval(() => {
+      const updated = getJobStatus(activeJobId)
+      if (updated) setJob(updated)
+    }, 2000)
+    return () => clearInterval(id)
+  }, [isActive, activeJobId])
+
+  // Elapsed timer
+  useEffect(() => {
+    if (!isActive) { setElapsed(0); return }
+    if (!startedAt) return
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000)
+    return () => clearInterval(id)
+  }, [isActive, startedAt])
+
+  // Generate thumbnail once video job is done
+  useEffect(() => {
+    if (job?.status === 'done' && job.id && job.resultUrl && !job.thumbnailUrl) {
+      makeThumbnailFromVideo(job.resultUrl).then(thumb => {
+        if (thumb) updateJob(job.id, { thumbnailUrl: thumb })
+      })
+    }
+  }, [job?.status, job?.resultUrl])
+
+  // Memoize history jobs
+  const historyJobs = useMemo(
+    () => loadJobs()
+      .filter(j => j.type === 'video' && (j.status === 'done' || j.status === 'error'))
+      .reverse()
+      .slice(0, 20),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [job?.status]
+  )
+
+  function fmtElapsed(s) {
+    const m = Math.floor(s / 60), sec = s % 60
+    return m > 0 ? `${m}m ${sec}s` : `${sec}s`
+  }
+
+  function handleImageDrop(e) {
+    e.preventDefault()
+    const file = e.dataTransfer?.files?.[0] ?? e.target.files?.[0]
+    if (!file || !file.type.startsWith('image/')) return
+    const reader = new FileReader()
+    reader.onload = () => setSourceImage({ dataUrl: reader.result, name: file.name })
+    reader.readAsDataURL(file)
+  }
+
+  async function handleGenerate() {
+    const trimmed = prompt.trim()
+    const mode    = videoMode === 'i2v' ? 'image-to-video' : 'text-to-video'
+    const model   = videoMode === 'i2v' ? i2vModel : t2vModel
+
+    if (videoMode === 'i2v' && !sourceImage) return
+    if (!trimmed && videoMode === 'ttv') return
+
+    setStartedAt(Date.now())
+    try {
+      const newJob = await svcGenerateVideo({
+        prompt: trimmed || '.',
+        sourceImageUrl: sourceImage?.dataUrl ?? null,
+        model,
+        mode,
+      })
+      setActiveJobId(newJob.id)
+      setJob(newJob)
+    } catch (err) {
+      setJob({ status: 'error', error: err.message ?? 'Could not start generation.' })
+    }
+  }
+
+  function handleSelectHistory(histJob) {
+    setActiveJobId(histJob.id)
+    setJob(histJob)
+    if (histJob.prompt) setPrompt(histJob.prompt)
+  }
+
+  function handleCancel() {
+    if (!activeJobId) return
+    cancelJob(activeJobId)
+    setJob(j => j ? { ...j, status: 'cancelled' } : j)
+  }
+
+  function handleDownload() {
+    if (!job?.resultUrl) return
+    const a = document.createElement('a')
+    a.href = job.resultUrl
+    a.download = `flowcreate-video-${job.id.slice(0, 8)}.mp4`
+    a.click()
+  }
+
+  return (
+    <div className="flex flex-col h-full gap-3">
+      {/* Beta subtitle */}
+      <p className="text-[10px] text-amber-300/50 italic px-0.5">
+        Short clips · image-to-video · experimental · 2–10 min
+      </p>
+
+      {/* Mode toggle */}
+      <div className="flex gap-1.5 p-1 rounded-xl" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+        <button
+          onClick={() => setVideoMode('i2v')}
+          className={`flex-1 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+            videoMode === 'i2v'
+              ? 'bg-amber-500/15 border border-amber-500/30 text-amber-300/90'
+              : 'text-white/30 hover:text-white/55'
+          }`}
+        >
+          Image → Video
+        </button>
+        {showExp && (
+          <button
+            onClick={() => setVideoMode('ttv')}
+            className={`flex-1 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+              videoMode === 'ttv'
+                ? 'bg-red-500/10 border border-red-400/25 text-red-300/80'
+                : 'text-white/30 hover:text-white/55'
+            }`}
+          >
+            Text → Clip
+            <span className="ml-1.5 text-[8px] font-bold px-1 py-px rounded bg-red-500/15 text-red-300/70 uppercase">Exp</span>
+          </button>
+        )}
+      </div>
+
+      {/* Image → Video: source image drop zone */}
+      {videoMode === 'i2v' && (
+        <div
+          ref={dropRef}
+          onDragOver={e => e.preventDefault()}
+          onDrop={handleImageDrop}
+          onClick={() => dropRef.current?.querySelector('input')?.click()}
+          className="rounded-xl border-2 border-dashed border-white/[0.10] hover:border-violet-500/35 transition-colors cursor-pointer flex flex-col items-center justify-center gap-2 py-4"
+          style={{ background: 'rgba(255,255,255,0.02)' }}
+        >
+          <input type="file" accept="image/*" className="hidden" onChange={handleImageDrop} />
+          {sourceImage ? (
+            <>
+              <img src={sourceImage.dataUrl} alt="" className="w-20 h-20 object-cover rounded-lg" />
+              <p className="text-[10px] text-white/35 max-w-[180px] truncate">{sourceImage.name}</p>
+              <button
+                onClick={e => { e.stopPropagation(); setSourceImage(null) }}
+                className="text-[10px] text-white/25 hover:text-white/55"
+              >
+                Remove
+              </button>
+            </>
+          ) : (
+            <>
+              <Image size={20} className="text-white/15" />
+              <p className="text-[11px] text-white/25">Drop an image or click to choose</p>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Motion / text prompt */}
+      <textarea
+        value={prompt}
+        onChange={e => setPrompt(e.target.value)}
+        placeholder={videoMode === 'i2v' ? 'Motion prompt — e.g. "camera slowly zooms in"' : 'Describe the clip…'}
+        rows={2}
+        className="w-full resize-none rounded-xl px-3 py-2.5 text-[12px] text-white/80 placeholder:text-white/20 outline-none transition-colors"
+        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)' }}
+        onFocus={e => { e.target.style.borderColor = 'rgba(245,158,11,0.35)' }}
+        onBlur={e => { e.target.style.borderColor = 'rgba(255,255,255,0.09)' }}
+      />
+
+      {/* Model + duration row */}
+      <div className="flex gap-2">
+        <select
+          value={videoMode === 'i2v' ? i2vModel : t2vModel}
+          onChange={e => videoMode === 'i2v' ? setI2vModel(e.target.value) : setT2vModel(e.target.value)}
+          className="flex-1 rounded-lg px-2 py-1.5 text-[10px] text-white/65 outline-none"
+          style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }}
+        >
+          {(videoMode === 'i2v' ? VIDEO_I2V_MODELS : VIDEO_T2V_MODELS).map(m => (
+            <option key={m.id} value={m.id} style={{ background: '#0a0c18' }}>{m.label}</option>
+          ))}
+        </select>
+        <div className="flex gap-1">
+          {[3, 5].map(s => (
+            <button
+              key={s}
+              onClick={() => setDuration(s)}
+              className={`px-2.5 py-1.5 rounded-lg text-[10px] font-medium transition-colors border ${
+                duration === s
+                  ? 'text-amber-300/90 border-amber-500/35 bg-amber-500/12'
+                  : 'text-white/30 border-white/[0.08] hover:text-white/55'
+              }`}
+            >
+              {s}s
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Active status bar */}
+      {isActive && (
+        <div className="rounded-xl px-3 py-2.5 flex items-center gap-2" style={{ background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.18)' }}>
+          <div className="w-3 h-3 rounded-full border-2 border-amber-400/40 border-t-amber-400/90 animate-spin flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-[11px] text-amber-300/80">Generating video… {fmtElapsed(elapsed)}</p>
+            <p className="text-[9px] text-amber-300/40 mt-0.5">Typical wait: 2–10 min</p>
+          </div>
+          <button onClick={handleCancel} className="text-[10px] text-white/30 hover:text-white/60 flex-shrink-0">Cancel</button>
+        </div>
+      )}
+
+      {/* Generate / disabled-while-active button */}
+      {!isActive && (
+        <button
+          onClick={handleGenerate}
+          disabled={videoMode === 'i2v' ? !sourceImage : !prompt.trim()}
+          className="w-full py-2 rounded-xl text-[12px] font-semibold transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+          style={{
+            background: 'linear-gradient(135deg, rgba(245,158,11,0.22), rgba(239,68,68,0.16))',
+            border: '1px solid rgba(245,158,11,0.35)',
+            color: 'rgba(253,230,138,0.9)',
+            boxShadow: '0 0 14px rgba(245,158,11,0.12)',
+          }}
+        >
+          <Video size={13} />
+          Generate Clip
+        </button>
+      )}
+
+      {/* Result area */}
+      <div className="flex-1 min-h-0 flex flex-col gap-2">
+        {job?.status === 'done' && job.resultUrl && (
+          <>
+            <video
+              src={job.resultUrl}
+              controls
+              loop
+              muted
+              className="w-full rounded-xl border border-white/[0.07]"
+              style={{ maxHeight: 220 }}
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={handleDownload}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] text-white/60 hover:text-white/90 bg-white/[0.05] hover:bg-white/[0.09] transition-colors border border-white/[0.08]"
+              >
+                <Download size={11} /> Download
+              </button>
+            </div>
+          </>
+        )}
+
+        {job?.status === 'done' && !job.resultUrl && (
+          <div className="rounded-xl border border-white/[0.07] p-4 flex flex-col items-center gap-2 text-center" style={{ background: 'rgba(255,255,255,0.02)' }}>
+            <Clock size={18} className="text-white/15" />
+            <p className="text-[11px] text-white/35">Clip expired after reload</p>
+            <button onClick={handleGenerate} className="text-[11px] text-amber-300/70 hover:text-amber-300/90">Re-run</button>
+          </div>
+        )}
+
+        {job?.status === 'cancelled' && (
+          <p className="text-[11px] text-white/25 text-center">Generation cancelled.</p>
+        )}
+
+        {job?.status === 'error' && (
+          <div className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-[11px] text-rose-300/80 border border-rose-500/20 bg-rose-500/[0.07]">
+            <AlertCircle size={12} className="flex-shrink-0 mt-0.5" />
+            <span className="leading-relaxed">{job.error}</span>
+          </div>
+        )}
+
+        {!job && !isActive && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center py-6">
+            <Video size={22} className="text-white/10" />
+            <p className="text-[11px] text-white/20 leading-relaxed">
+              Drop a source image, add a motion prompt,<br />and hit Generate Clip.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* History strip */}
+      <HistoryStrip jobs={historyJobs} type="video" activeJobId={activeJobId} onSelect={handleSelectHistory} />
+
+      {/* Experimental toggle — tucked at the bottom */}
+      <button
+        onClick={() => setShowExp(v => !v)}
+        className="text-[9px] text-white/15 hover:text-white/35 transition-colors self-start mt-auto"
+      >
+        {showExp ? '▾ Hide experimental modes' : '▸ Show experimental modes'}
+      </button>
+    </div>
+  )
+}
+
 // ── Main panel ────────────────────────────────────────────────────────────────
 
 export default function FlowCreatePanel({ open, onClose, tab, onTabChange }) {
@@ -402,10 +727,7 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange }) {
           ) : tab === 'image' ? (
             <ImageTab />
           ) : (
-            <div className="flex flex-col items-center justify-center flex-1 gap-2 text-center">
-              <Video size={22} className="text-white/15" />
-              <p className="text-[11px] text-white/25">Video generation coming in the next task.</p>
-            </div>
+            <VideoTab />
           )}
         </div>
       </div>
