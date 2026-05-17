@@ -40,10 +40,41 @@ export default function FlowGraph({
     const ro = new ResizeObserver(resize)
     ro.observe(canvas)
 
+    // Compute zoom so all nodes fit inside the viewport on first load.
+    // We evaluate each node's projection at (rotY=0, rotX=0, zoom=1) and
+    // find the tightest constraint, then cap it just below 1.0 so there's
+    // always a little breathing room at the edges.
+    function computeFitZoom() {
+      const ns = propsRef.current.nodes
+      if (!ns.length) return 0.75
+      const MARGIN   = 44   // px gap from each edge
+      const LABEL_PX = 22   // extra bottom margin for node label text
+      const base     = Math.min(W, H) * 0.195  // unit scale at zoom=1
+      let minZoom    = Infinity
+
+      for (const n of ns) {
+        const denom = CAM_D + n.bz
+        if (denom <= 0.1) continue
+        const scale = CAM_D * base / denom   // screen-px per world-unit at zoom=1
+
+        if (Math.abs(n.bx) > 0.01) {
+          const z = (W / 2 - MARGIN) / (Math.abs(n.bx) * scale)
+          if (z < minZoom) minZoom = z
+        }
+        if (Math.abs(n.by) > 0.01) {
+          const extra = n.by > 0 ? LABEL_PX : 0
+          const z = (H / 2 - MARGIN - extra) / (Math.abs(n.by) * scale)
+          if (z < minZoom) minZoom = z
+        }
+      }
+
+      return Math.max(0.3, Math.min(0.92, isFinite(minZoom) ? minZoom : 0.75))
+    }
+
     let rotY = 0, rotX = 0
     let rotYVel = 0, rotXVel = 0
     let panX = 0, panY = 0
-    let zoom = 1
+    let zoom = computeFitZoom()
     let dragging = false, dragStart = null, dragMode = null, didDrag = false
     let hoverId = null
     let lastInteract = performance.now()
