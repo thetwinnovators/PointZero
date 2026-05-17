@@ -1,15 +1,17 @@
 // PDF text extraction via pdfjs-dist.
 // Loaded lazily by extract.js so the worker + main bundle don't ship with
 // every page load — only when the user uploads a PDF.
+//
+// The worker URL MUST be a static top-level import so Vite resolves it to a
+// real asset URL. A dynamic import('…?url') inside an async function returns
+// the module object, not the URL string — causing pdfjs v5's string/URL type
+// guard to throw "Invalid `workerSrc` type."
+import PDFJS_WORKER_URL from 'pdfjs-dist/build/pdf.worker.mjs?url'
 
 export async function extractPdf(file) {
   const pdfjs = await import('pdfjs-dist')
-  // Vite resolves this to a static asset URL at build time. Without this,
-  // pdfjs falls back to fetching the worker from a CDN, which a local-first
-  // tool shouldn't depend on.
   if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    const workerUrl = (await import('pdfjs-dist/build/pdf.worker.mjs?url')).default
-    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+    pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL
   }
 
   const buf = await file.arrayBuffer()
