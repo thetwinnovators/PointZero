@@ -1,10 +1,10 @@
 // src/components/create/FlowCreatePanel.jsx
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Image, Video, Download, RotateCcw, AlertCircle, Settings2, Clock } from 'lucide-react'
-import { generateImage as svcGenerateImage, getJobStatus, cancelJob } from '../../lib/mediaGeneration.js'
+import { generateImage as svcGenerateImage, getJobStatus } from '../../lib/mediaGeneration.js'
 import { loadJobs, getLastDoneJob, makeThumbnailFromImage, updateJob } from '../../lib/generationHistory.js'
-import { HF_CONFIG } from '../../lib/hfConfig.js'
+import { HF_CONFIG, onHfTokenChange } from '../../lib/hfConfig.js'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -33,12 +33,7 @@ function Shimmer({ className = '' }) {
 
 // ── History strip ─────────────────────────────────────────────────────────────
 
-function HistoryStrip({ type, activeJobId, onSelect }) {
-  const jobs = loadJobs()
-    .filter(j => j.type === type && (j.status === 'done' || j.status === 'error'))
-    .reverse()
-    .slice(0, 20)
-
+function HistoryStrip({ jobs, activeJobId, onSelect, type }) {
   if (jobs.length === 0) return null
 
   return (
@@ -104,12 +99,22 @@ function NoTokenPrompt() {
 // ── Image Tab ─────────────────────────────────────────────────────────────────
 
 function ImageTab() {
-  const [prompt,      setPrompt     ] = useState('')
-  const [model,       setModel      ] = useState(IMAGE_MODELS[0].id)
+  const [_initJob]                    = useState(() => getLastDoneJob('image'))
+  const [prompt,      setPrompt     ] = useState(() => _initJob?.prompt ?? '')
+  const [model,       setModel      ] = useState(() => _initJob?.model || IMAGE_MODELS[0].id)
   const [ratio,       setRatio      ] = useState(ASPECT_RATIOS[0].id)
-  const [activeJobId, setActiveJobId] = useState(() => getLastDoneJob('image')?.id ?? null)
-  const [job,         setJob        ] = useState(() => activeJobId ? getJobStatus(activeJobId) : null)
+  const [activeJobId, setActiveJobId] = useState(() => _initJob?.id ?? null)
+  const [job,         setJob        ] = useState(() => _initJob?.id ? getJobStatus(_initJob.id) : null)
   const [generating,  setGenerating ] = useState(false)
+
+  const historyJobs = useMemo(
+    () => loadJobs()
+      .filter(j => j.type === 'image' && (j.status === 'done' || j.status === 'error'))
+      .reverse()
+      .slice(0, 20),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [job?.status]  // recompute when active job transitions state
+  )
 
   const isActive = job?.status === 'queued' || job?.status === 'generating'
 
@@ -125,7 +130,7 @@ function ImageTab() {
 
   // Generate thumbnail once job is done
   useEffect(() => {
-    if (job?.status === 'done' && job.resultUrl && !job.thumbnailUrl) {
+    if (job?.status === 'done' && job.id && job.resultUrl && !job.thumbnailUrl) {
       makeThumbnailFromImage(job.resultUrl).then(thumb => {
         if (thumb) updateJob(job.id, { thumbnailUrl: thumb })
       })
@@ -311,7 +316,7 @@ function ImageTab() {
       </div>
 
       {/* History strip */}
-      <HistoryStrip type="image" activeJobId={activeJobId} onSelect={handleSelectHistory} />
+      <HistoryStrip jobs={historyJobs} type="image" activeJobId={activeJobId} onSelect={handleSelectHistory} />
     </div>
   )
 }
@@ -328,7 +333,10 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  const hasToken = Boolean(HF_CONFIG.token)
+  const [hasToken, setHasToken] = useState(() => Boolean(HF_CONFIG.token))
+  useEffect(() => {
+    return onHfTokenChange(token => setHasToken(Boolean(token)))
+  }, [])
 
   return createPortal(
     <>
