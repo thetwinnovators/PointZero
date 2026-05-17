@@ -8,7 +8,25 @@ import { request } from 'node:http'
 import { homedir } from 'node:os'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const DAEMON_DIR = join(__dirname, '..', 'daemon')
+
+// Walk up from __dirname until we find a daemon/ that has tsx installed.
+// This handles git worktrees where daemon/node_modules doesn't exist — the
+// walk continues up to the main project root where the real install lives.
+function resolveDaemonDir() {
+  let dir = join(__dirname, '..')
+  for (let i = 0; i < 8; i++) {
+    const candidate = join(dir, 'daemon')
+    if (existsSync(join(candidate, 'node_modules', 'tsx', 'dist', 'cli.mjs'))) {
+      return candidate
+    }
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  return join(__dirname, '..', 'daemon') // fallback (will surface the normal error)
+}
+
+const DAEMON_DIR = resolveDaemonDir()
 
 const MAX_LOGS              = 200
 const STARTUP_POLL_MS       = 1_000
