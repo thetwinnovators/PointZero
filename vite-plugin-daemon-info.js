@@ -22,6 +22,16 @@ export default function daemonInfo() {
 
       // ── /api/daemon/info — daemon connection details ──────────────────────
       server.middlewares.use('/api/daemon/info', (_req, res) => {
+        // Gate on launcher's live state first — if the daemon process is not
+        // known to be up, return 404 immediately so clients skip the proxy
+        // entirely instead of getting a 502 from a stale daemon.json port.
+        const liveStates = ['online', 'paused', 'degraded']
+        if (!liveStates.includes(launcher.state)) {
+          res.statusCode = 404
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify({ error: `daemon not started (state: ${launcher.state})` }))
+          return
+        }
         try {
           const file = join(homedir(), '.flowmap', 'daemon.json')
           if (!existsSync(file)) {
