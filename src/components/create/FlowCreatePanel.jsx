@@ -27,7 +27,10 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange }) {
       {/* Slide-over panel */}
       <div
         ref={panelRef}
-        className={`fixed inset-y-0 right-0 z-[80] flex flex-col w-[380px] transition-transform duration-300 ease-out ${
+        role="dialog"
+        aria-modal="true"
+        aria-label="Flow Create"
+        className={`fixed inset-y-0 right-0 z-[80] flex flex-col w-full sm:w-[380px] transition-transform duration-300 ease-out ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
         style={{

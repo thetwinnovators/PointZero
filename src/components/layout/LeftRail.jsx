@@ -77,7 +77,7 @@ function CreateItem({ onClick, isActive, collapsed }) {
   )
 }
 
-export default function LeftRail({ onToggleCreate, createOpen }) {
+export default function LeftRail({ onToggleCreate = () => {}, createOpen }) {
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('fm_nav_collapsed') === '1' } catch { return false }
   })
