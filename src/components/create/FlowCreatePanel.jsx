@@ -1,18 +1,17 @@
 // src/components/create/FlowCreatePanel.jsx
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { X, Image, Video, Download, RotateCcw, AlertCircle, Settings2, Clock } from 'lucide-react'
 import { generateImage as svcGenerateImage, generateVideo as svcGenerateVideo, getJobStatus, cancelJob } from '../../lib/mediaGeneration.js'
 import { loadJobs, getLastDoneJob, getActiveJob, makeThumbnailFromImage, makeThumbnailFromVideo, updateJob } from '../../lib/generationHistory.js'
-import { HF_CONFIG, onHfTokenChange } from '../../lib/hfConfig.js'
-import { FAL_CONFIG, onFalKeyChange } from '../../lib/falConfig.js'
+import { isConnected as higgsfieldConnected, onHiggsfieldKeyChange } from '../../lib/higgsfieldConfig.js'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const IMAGE_MODELS = [
-  { id: 'black-forest-labs/FLUX.1-schnell', label: 'FLUX.1-schnell · fast',    default: true },
-  { id: 'black-forest-labs/FLUX.1-dev',     label: 'FLUX.1-dev · best quality'               },
-  { id: 'stabilityai/stable-diffusion-xl-base-1.0', label: 'Stable Diffusion XL'             },
+  { id: 'higgsfield/image-v1',      label: 'Standard · recommended', default: true },
+  { id: 'higgsfield/image-v1-hd',   label: 'HD · higher detail'                   },
 ]
 
 const ASPECT_RATIOS = [
@@ -21,16 +20,14 @@ const ASPECT_RATIOS = [
   { id: '9:16', label: '9:16', width: 576,  height: 1024 },
 ]
 
-// Fal.ai model IDs — video generation routes through Fal.ai (not HuggingFace).
-// The 1.3B variants are fast and cheap; 14B is higher quality but slower/costlier.
 const VIDEO_I2V_MODELS = [
-  { id: 'fal-ai/wan/v2.1/1.3b/image-to-video', label: 'Wan 2.1 I2V · fast'    },
-  { id: 'fal-ai/wan/v2.1/14b/image-to-video',  label: 'Wan 2.1 I2V · quality' },
+  { id: 'higgsfield/cosmos-1.5b', label: 'Cosmos 1.5B · fast'    },
+  { id: 'higgsfield/cosmos-7b',   label: 'Cosmos 7B · quality' },
 ]
 
 const VIDEO_T2V_MODELS = [
-  { id: 'fal-ai/wan/v2.1/1.3b/text-to-video', label: 'Wan 2.1 T2V · fast' },
-  { id: 'fal-ai/wan/v2.1/14b/text-to-video',  label: 'Wan 2.1 T2V · quality' },
+  { id: 'higgsfield/cosmos-1.5b', label: 'Cosmos 1.5B · fast' },
+  { id: 'higgsfield/cosmos-7b',   label: 'Cosmos 7B · quality' },
 ]
 
 function fmtElapsed(s) {
@@ -99,38 +96,21 @@ function HistoryStrip({ jobs, activeJobId, onSelect, type }) {
 
 // ── No-token prompt ───────────────────────────────────────────────────────────
 
-function NoTokenPrompt() {
+function NoHiggsKeyPrompt() {
   return (
     <div className="flex flex-col items-center justify-center flex-1 gap-3 text-center px-6">
       <Settings2 size={24} className="text-white/15" />
       <div>
-        <p className="text-[12px] text-white/50 font-medium">HuggingFace token required</p>
+        <p className="text-[12px] text-white/50 font-medium">Higgsfield API key required</p>
         <p className="text-[11px] text-white/25 mt-1 leading-relaxed">
-          Open <span className="text-white/45">Settings ⚙</span> and paste your{' '}
-          <code className="font-mono text-white/40">hf_…</code> READ token.
-        </p>
-      </div>
-    </div>
-  )
-}
-
-function NoFalKeyPrompt() {
-  return (
-    <div className="flex flex-col items-center justify-center flex-1 gap-3 text-center px-6">
-      <Settings2 size={24} className="text-white/15" />
-      <div>
-        <p className="text-[12px] text-white/50 font-medium">Fal.ai key required for video</p>
-        <p className="text-[11px] text-white/25 mt-1 leading-relaxed">
-          Open <span className="text-white/45">Settings ⚙</span> and paste your{' '}
-          <code className="font-mono text-white/40">fal_…</code> API key.{' '}
-          <a
-            href="https://fal.ai/dashboard/keys"
-            target="_blank"
-            rel="noopener noreferrer"
+          Go to{' '}
+          <Link
+            to="/connections"
             className="text-violet-400/60 hover:text-violet-400/90 transition-colors"
           >
-            Get one free →
-          </a>
+            Connections
+          </Link>
+          {' '}and add your Higgsfield Key ID and Key Secret.
         </p>
       </div>
     </div>
@@ -363,7 +343,7 @@ function ImageTab({ focusJobId, focusNonce }) {
           <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center py-8">
             <Image size={24} className="text-white/10" />
             <p className="text-[11px] text-white/20 leading-relaxed">
-              Enter a prompt and hit Generate.<br />FLUX.1-schnell produces results in ~5–10 seconds.
+              Enter a prompt and hit Generate.<br />Higgsfield typically returns in ~5–15 seconds.
             </p>
           </div>
         )}
@@ -707,12 +687,10 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusJob?.nonce])
 
-  const [hasToken,  setHasToken ] = useState(() => Boolean(HF_CONFIG.token))
-  const [hasFalKey, setHasFalKey] = useState(() => Boolean(FAL_CONFIG.key))
+  const [hasKey, setHasKey] = useState(() => higgsfieldConnected())
   useEffect(() => {
-    const unsubHf  = onHfTokenChange(token => setHasToken(Boolean(token)))
-    const unsubFal = onFalKeyChange(key    => setHasFalKey(Boolean(key)))
-    return () => { unsubHf(); unsubFal() }
+    const unsub = onHiggsfieldKeyChange(() => setHasKey(higgsfieldConnected()))
+    return unsub
   }, [])
 
   function onHeaderMouseDown(e) {
@@ -774,7 +752,12 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
         className="flex items-center justify-between px-4 py-3 border-b border-white/[0.07] flex-shrink-0"
         style={{ cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none' }}
       >
-        <span className="text-[13px] font-semibold text-white/80 tracking-tight">Flow Create</span>
+        <div className="flex items-center gap-2">
+          <span className="text-[13px] font-semibold text-white/80 tracking-tight">Flow Create</span>
+          <span className="text-[9px] font-medium px-1.5 py-0.5 rounded-full border border-violet-500/25 text-violet-300/60" style={{ background: 'rgba(139,92,246,0.08)' }}>
+            Higgsfield
+          </span>
+        </div>
         <button
           onMouseDown={e => e.stopPropagation()}
           onClick={onClose}
@@ -813,14 +796,14 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
       {/* Body */}
       <div className="flex-1 overflow-y-auto flex flex-col min-h-0 p-3">
         {tab === 'image' ? (
-          !hasToken ? <NoTokenPrompt /> : (
+          !hasKey ? <NoHiggsKeyPrompt /> : (
             <ImageTab
               focusJobId={focusJob?.tab === 'image' ? focusJob?.id : null}
               focusNonce={focusJob?.nonce}
             />
           )
         ) : (
-          !hasFalKey ? <NoFalKeyPrompt /> : (
+          !hasKey ? <NoHiggsKeyPrompt /> : (
             <VideoTab
               focusJobId={focusJob?.tab === 'video' ? focusJob?.id : null}
               focusNonce={focusJob?.nonce}

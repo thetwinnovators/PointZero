@@ -5,6 +5,7 @@
  * what Memory enables, what's coming in Phase 3, and how the approval model works.
  */
 
+import { useState, useEffect } from 'react'
 import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
 import {
   Sparkles,
@@ -20,7 +21,11 @@ import {
   Eye,
   Send,
   Pencil,
+  Video,
+  Image,
 } from 'lucide-react'
+import { isConnected as higgsfieldConnected, onHiggsfieldKeyChange } from '../../lib/higgsfieldConfig.js'
+import { FAL_CONFIG, onFalKeyChange } from '../../lib/falConfig.js'
 
 // ─── data ─────────────────────────────────────────────────────────────────────
 
@@ -97,6 +102,41 @@ const WORKING_SECTIONS = [
     note: 'Available tools depend on which Docker MCP servers you have running. Flow AI discovers them automatically.',
   },
 ]
+
+const HIGGSFIELD_SECTION = {
+  id: 'higgsfield',
+  icon: Video,
+  color: 'text-pink-400',
+  bg: 'bg-pink-500/5',
+  border: 'border-pink-500/20',
+  label: 'Higgsfield AI',
+  sublabel: 'Image and video generation from Flow AI',
+  badge: 'Connected',
+  items: [
+    { use: 'Generate an image from a topic',     prompt: 'Generate a cover image for my AI infrastructure research topic', approval: true },
+    { use: 'Create a text-to-video clip',        prompt: 'Make a short video showing the growth of AI chip stocks in 2025',  approval: true },
+    { use: 'Animate a chart or screenshot',      prompt: 'Turn this candlestick screenshot into a short video',               approval: true },
+    { use: 'Check generation progress',          prompt: 'What\'s the status of my last Higgsfield job?',                     approval: false },
+  ],
+  note: undefined,
+}
+
+const FALAI_SECTION = {
+  id: 'falai',
+  icon: Image,
+  color: 'text-violet-400',
+  bg: 'bg-violet-500/5',
+  border: 'border-violet-500/20',
+  label: 'Fal.ai',
+  sublabel: 'Wan 2.1 video generation — text-to-video and image-to-video',
+  badge: 'Connected',
+  items: [
+    { use: 'Generate a video from a prompt',     prompt: 'Generate a 5-second video of a trading floor during a market crash', approval: true },
+    { use: 'Animate an image into video',        prompt: 'Convert this chart image to a looping video animation',              approval: true },
+    { use: 'Check a video job',                  prompt: 'Is my Fal.ai video generation done yet?',                            approval: false },
+  ],
+  note: undefined,
+}
 
 const MEMORY_ITEMS = [
   { use: 'Set a research preference', prompt: 'Always prioritise AI/automation signals over other topics' },
@@ -240,6 +280,21 @@ function SectionCard({
 // ─── page ─────────────────────────────────────────────────────────────────────
 
 export default function MCPUseCasesPage() {
+  const [hasHiggsfield, setHasHiggsfield] = useState(() => higgsfieldConnected())
+  const [hasFalai,      setHasFalai     ] = useState(() => Boolean(FAL_CONFIG.key))
+
+  useEffect(() => {
+    const u1 = onHiggsfieldKeyChange(() => setHasHiggsfield(higgsfieldConnected()))
+    const u2 = onFalKeyChange((k)          => setHasFalai(Boolean(k)))
+    return () => { u1(); u2() }
+  }, [])
+
+  const activeSections = [
+    ...WORKING_SECTIONS,
+    ...(hasHiggsfield ? [HIGGSFIELD_SECTION] : []),
+    ...(hasFalai      ? [FALAI_SECTION]      : []),
+  ]
+
   return (
     <div className="p-6 max-w-4xl mx-auto">
       <ConnectionsSubNav />
@@ -263,7 +318,7 @@ export default function MCPUseCasesPage() {
           <h2 className="text-[13px] font-semibold text-white uppercase tracking-wider">Working Today</h2>
         </div>
         <div className="grid gap-4">
-          {WORKING_SECTIONS.map((s) => (
+          {activeSections.map((s) => (
             <SectionCard key={s.id} {...s} />
           ))}
         </div>

@@ -13,6 +13,7 @@ export interface JobQueueOptions {
 export class JobQueue {
   private active = 0
   private waiting: QueueEntry[] = []
+  private paused = false
 
   constructor(private opts: JobQueueOptions) {}
 
@@ -23,7 +24,12 @@ export class JobQueue {
     })
   }
 
+  pause()  { this.paused = true }
+  resume() { this.paused = false; this.tick() }
+  get isPaused(): boolean { return this.paused }
+
   private tick(): void {
+    if (this.paused) return
     while (this.active < this.opts.concurrency && this.waiting.length > 0) {
       const entry = this.waiting.shift()!
       this.active++

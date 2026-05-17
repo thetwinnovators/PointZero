@@ -32,6 +32,12 @@ export class EventLog {
     return [...(this.hist.get(jobId) ?? [])]
   }
 
+  listAll(limit = 100): JobEvent[] {
+    const all: JobEvent[] = []
+    for (const events of this.hist.values()) all.push(...events)
+    return all.slice(-limit)
+  }
+
   clearHistory(jobId: string): void {
     this.hist.delete(jobId)
   }

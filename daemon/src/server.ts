@@ -295,6 +295,58 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     await new Promise<void>(() => {})
   })
 
+  // ── /system/* — health, control, and shutdown endpoints ──────────────────────
+
+  app.get('/system/health', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const recentErrors = 0 // in-memory only for v1
+    return {
+      status:           recentErrors > 0 ? 'degraded' : 'online',
+      version:          '0.0.1',
+      uptimeSec:        Math.floor(process.uptime()),
+      lastHeartbeatAt:  Date.now(),
+      scheduler:        { status: queue.isPaused ? 'paused' : 'running', queueDepth: queue.pendingCount },
+      execution:        { status: 'online', activeRuns: queue.activeCount, paused: queue.isPaused },
+      database:         { status: 'online', engine: 'sqlite' },
+      recentErrors,
+    }
+  })
+
+  app.get('/system/status', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return {
+      status:     queue.isPaused ? 'paused' : 'online',
+      uptimeSec:  Math.floor(process.uptime()),
+      activeRuns: queue.activeCount,
+      queueDepth: queue.pendingCount,
+    }
+  })
+
+  app.post('/system/pause-scheduler', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    queue.pause()
+    flowTrade.pause()
+    return { ok: true, paused: true }
+  })
+
+  app.post('/system/resume-scheduler', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    queue.resume()
+    flowTrade.resume()
+    return { ok: true, paused: false }
+  })
+
+  app.get('/system/logs', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return { logs: eventLog.listAll(100) }
+  })
+
+  app.post('/system/shutdown', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    reply.send({ ok: true })
+    setTimeout(() => process.exit(0), 500)
+  })
+
   app.addHook('onClose', async () => {
     await registry.shutdown()
     await mcpManager.shutdown()

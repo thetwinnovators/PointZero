@@ -1,19 +1,24 @@
 import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { useMCPTools } from '../hooks/useMCPTools.js'
+import { useApiKeyTools, API_KEY_INTEGRATION_NAMES } from '../hooks/useApiKeyTools.js'
 import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 import { ToolCatalogList } from '../components/ToolCatalogList.js'
 import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
 
 export default function MCPToolCatalogPage() {
-  const { tools } = useMCPTools()
+  const { tools: mcpTools } = useMCPTools()
+  const { tools: apiKeyTools } = useApiKeyTools()
+  const tools = [...mcpTools, ...apiKeyTools]
   const { integrations } = useMCPIntegrations()
   const [query, setQuery] = useState('')
   const [filterIntegration, setFilterIntegration] = useState('')
   const [filterGroup, setFilterGroup] = useState<string>('')
 
   function integrationName(id: string): string {
-    return integrations.find((i) => i.id === id)?.name ?? id
+    return API_KEY_INTEGRATION_NAMES[id]
+      ?? integrations.find((i) => i.id === id)?.name
+      ?? id
   }
 
   const filtered = tools.filter((t) => {
@@ -28,6 +33,16 @@ export default function MCPToolCatalogPage() {
   })
 
   const connectedIntegrations = integrations.filter((i) => i.status === 'connected')
+
+  // Synthetic entries for API-key integrations that have active tools
+  const apiKeyIntegrations = [...new Set(apiKeyTools.map((t) => t.integrationId))].map((id) => ({
+    id,
+    name: API_KEY_INTEGRATION_NAMES[id] ?? id,
+  }))
+  const allFilterableIntegrations = [
+    ...connectedIntegrations,
+    ...apiKeyIntegrations,
+  ]
 
   return (
     <div className="p-6">
@@ -88,14 +103,14 @@ export default function MCPToolCatalogPage() {
             className="glass-input w-full pl-8 text-[13px]"
           />
         </div>
-        {connectedIntegrations.length > 0 ? (
+        {allFilterableIntegrations.length > 0 ? (
           <select
             value={filterIntegration}
             onChange={(e) => setFilterIntegration(e.target.value)}
             className="glass-input text-[13px]"
           >
             <option value="">All integrations</option>
-            {connectedIntegrations.map((i) => (
+            {allFilterableIntegrations.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.name}
               </option>

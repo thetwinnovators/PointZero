@@ -144,15 +144,6 @@ const SEED_INTEGRATIONS: MCPIntegration[] = [
     scopes: ['docs.create', 'docs.edit'],
   },
   {
-    id: 'integ_higgsfield',
-    type: 'higgsfield',
-    name: 'Higgsfield AI',
-    description: 'Generate AI video content from research topics and summaries.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['video.generate'],
-  },
-  {
     id: 'integ_instagram',
     type: 'instagram',
     name: 'Instagram',

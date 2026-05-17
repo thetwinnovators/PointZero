@@ -1,12 +1,10 @@
 // src/lib/mediaGeneration.js
 import { createJob, saveJob, updateJob, getJob, getActiveJob, loadJobs } from './generationHistory.js'
-import * as hf from './providers/huggingface.js'
-import * as fal from './providers/falai.js'
+import * as higgsfield from './providers/higgsfield.js'
 
-// Images → HuggingFace (free tier supports FLUX / SDXL)
-// Video  → Fal.ai     (HF free tier doesn't host video models)
-const _imageProvider = () => hf
-const _videoProvider = () => fal
+// Images + Video → Higgsfield AI
+const _imageProvider = () => higgsfield
+const _videoProvider = () => higgsfield
 
 // jobId → intervalId for active video polling loops
 const _polls = new Map()
@@ -16,7 +14,7 @@ const _polls = new Map()
 export async function generateImage({ prompt, model, width, height }) {
   if (getActiveJob('image')) throw { code: 'busy', message: 'Image is already generating…' }
 
-  const job = createJob({ type: 'image', mode: 'text-to-image', provider: 'huggingface', model, prompt })
+  const job = createJob({ type: 'image', mode: 'text-to-image', provider: 'higgsfield', model, prompt })
   saveJob(job)
 
   try {
@@ -34,7 +32,7 @@ export async function generateVideo({ prompt, sourceImageUrl, model, mode }) {
   if (getActiveJob('video')) throw { code: 'busy', message: 'Video is already generating…' }
 
   const job = createJob({
-    type: 'video', mode, provider: 'falai', model,
+    type: 'video', mode, provider: 'higgsfield', model,
     prompt, sourceImageUrl: sourceImageUrl ?? null,
   })
   // Note: the getActiveJob → createJob → saveJob sequence runs synchronously
@@ -90,7 +88,7 @@ export function getJobStatus(jobId) {
   return getJob(jobId)
 }
 
-// Local-only cancellation. HuggingFace does not support upstream job cancel.
+// Local-only cancellation. Higgsfield does not expose a cancel endpoint.
 // Note: a poll tick already past the `await pollVideoJob` call may still write
 // a final 'done' status after cancellation. This is an accepted limitation.
 export function cancelJob(jobId) {

@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom'
 import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot, Compass,
   Plug, Activity, GraduationCap, Code2,
-  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Wand2,
+  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Wand2, Server,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -130,7 +130,8 @@ export default function LeftRail() {
       {/* Bottom links — always pinned, never scrolls away */}
       <div className="flex-shrink-0 flex flex-col gap-1">
         <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
-        <NavItem to="/connections" label="Connections" icon={Plug} collapsed={collapsed} />
+        <NavItem to="/connections" label="Connections" icon={Plug}    collapsed={collapsed} />
+        <NavItem to="/system"      label="System"      icon={Server}  collapsed={collapsed} />
       </div>
     </aside>
   )

@@ -9,6 +9,7 @@ import QuickChatLauncher from './components/flow/QuickChatLauncher.jsx'
 import FlowCreatePanel from './components/create/FlowCreatePanel.jsx'
 import { resumeInterruptedJobs } from './lib/mediaGeneration.js'
 import RouteLoadingBar from './components/ui/RouteLoadingBar.jsx'
+import DaemonOfflineBanner from './components/layout/DaemonOfflineBanner.jsx'
 import { useStore } from './store/useStore.js'
 import { useIngestionWorker } from './flow-ai/hooks/useIngestionWorker.js'
 import { useMemoryIndex } from './memory-index/useMemoryIndex.js'
@@ -46,6 +47,7 @@ const GlobeView              = lazy(() => import('./views/GlobeView.jsx'))
 const TerminalControlView    = lazy(() => import('./views/TerminalControlView.jsx'))
 const OperatorSettings       = lazy(() => import('./views/OperatorSettings.jsx'))
 const FlowCreatePage         = lazy(() => import('./views/FlowCreate.jsx'))
+const SystemPanelPage        = lazy(() => import('./views/SystemPanel.jsx'))
 
 // ─── Scroll restoration ───────────────────────────────────────────────────────
 // Scrolls the main content panel to the top on every route change so the user
@@ -99,6 +101,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/connections/use-cases"         element={<MCPUseCasesPage />} />
           <Route path="/connections/:id"               element={<MCPIntegrationDetailPage />} />
           <Route path="/create"                        element={<FlowCreatePage />} />
+          <Route path="/system"                        element={<SystemPanelPage />} />
         </Routes>
       </div>
     </Suspense>
@@ -223,6 +226,7 @@ function AppShell() {
         <LeftRail />
         <div className="flex flex-col flex-1 min-w-0">
           <TopBar />
+          <DaemonOfflineBanner />
           <main
             ref={mainRef}
             className={`flex-1 m-3 mt-3 ${isWorkspace ? 'overflow-hidden' : 'overflow-auto'}`}

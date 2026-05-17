@@ -1,11 +1,12 @@
 // src/components/settings/ApiKeyCards.jsx
 // Individual cards for API key / credential connections shown on /connections.
 import { useEffect, useState } from 'react'
-import { Check, AlertCircle, Cpu, ShieldCheck, TrendingUp, Video, AudioWaveform } from 'lucide-react'
-import { HF_CONFIG, setHfToken } from '../../lib/hfConfig.js'
+import { Check, AlertCircle, ShieldCheck, TrendingUp, Video, AudioWaveform, PlaySquare } from 'lucide-react'
+import { HIGGSFIELD_CONFIG, setHiggsfieldCreds } from '../../lib/higgsfieldConfig.js'
 import { FAL_CONFIG, setFalKey } from '../../lib/falConfig.js'
 import { VT_CONFIG, setVtApiKey } from '../../lib/virustotal.js'
 import { ELEVEN_CONFIG, setElevenKey } from '../../lib/voice/elevenLabsConfig.js'
+import { YOUTUBE_CONFIG, setYoutubeKey } from '../../lib/youtubeConfig.js'
 import { flowTradeApi } from '../../flow-trade/api.js'
 
 const ALPACA_LS_KEY = 'fm_alpaca_paper_creds'
@@ -68,38 +69,91 @@ function SaveRow({ onSave, disabled, saved }) {
   )
 }
 
-// ── HuggingFace ───────────────────────────────────────────────────────────────
+// ── Higgsfield AI ─────────────────────────────────────────────────────────────
 
-export function HuggingFaceCard() {
-  const [value, setValue] = useState(() => HF_CONFIG.token)
-  const [saved, setSaved] = useState(false)
+function HiggsfieldIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="hfg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#7C3AED"/>
+          <stop offset="100%" stopColor="#EC4899"/>
+        </linearGradient>
+      </defs>
+      <rect width="24" height="24" rx="6" fill="url(#hfg)"/>
+      <path d="M7 17V7l10 5-10 5z" fill="#fff"/>
+      <circle cx="18" cy="7" r="2.5" fill="#fff" opacity=".85"/>
+    </svg>
+  )
+}
+
+export function HiggsFieldCard() {
+  const [keyId,      setKeyId     ] = useState(() => HIGGSFIELD_CONFIG.keyId)
+  const [keySecret,  setKeySecret ] = useState(() => HIGGSFIELD_CONFIG.keySecret)
+  const [saved,      setSaved     ] = useState(false)
+  const [saveStatus, setSaveStatus] = useState(null)
 
   function save() {
-    const trimmed = value.trim()
-    if (!trimmed) return
-    setHfToken(trimmed)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2500)
+    const id  = keyId.trim()
+    const sec = keySecret.trim()
+    if (!id || !sec) return
+    setHiggsfieldCreds(id, sec)
+    setSaveStatus({ ok: true, message: 'Connected!' })
+    setTimeout(() => setSaveStatus(null), 3000)
   }
+
+  const isConnected = Boolean(HIGGSFIELD_CONFIG.keyId && HIGGSFIELD_CONFIG.keySecret)
 
   return (
     <Card
-      icon={<Cpu size={16} className="text-white/50" />}
-      name="HuggingFace"
-      description="Image generation — FLUX.1-schnell, FLUX.1-dev, Stable Diffusion XL"
-      connected={Boolean(HF_CONFIG.token)}
+      icon={<HiggsfieldIcon />}
+      name="Higgsfield AI"
+      description="Image & video generation — text-to-video, image-to-video"
+      connected={isConnected}
     >
-      <input
-        type="password"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') { save(); e.target.blur() } }}
-        placeholder="hf_… READ token"
-        className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
-      />
-      <SaveRow onSave={save} disabled={!value.trim()} saved={saved} />
+      <div className="flex flex-col gap-2">
+        <input
+          type="text"
+          value={keyId}
+          onChange={(e) => setKeyId(e.target.value)}
+          placeholder="API Key ID (cf6e…)"
+          className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] font-mono text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
+        />
+        <input
+          type="password"
+          value={keySecret}
+          onChange={(e) => setKeySecret(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') save() }}
+          placeholder="API Key Secret…"
+          className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
+        />
+        <div className="flex items-center gap-3">
+          <button
+            onClick={save}
+            disabled={!keyId.trim() || !keySecret.trim()}
+            className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300/90 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors"
+          >
+            Save & connect
+          </button>
+          {saveStatus && (
+            <span className={`inline-flex items-center gap-1 text-[11px] ${saveStatus.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+              {saveStatus.ok ? <Check size={11} /> : <AlertCircle size={11} />}
+              {saveStatus.message}
+            </span>
+          )}
+        </div>
+      </div>
       <p className="text-[11px] text-white/25">
-        Paste a HuggingFace READ token. Free tier — no billing required.
+        Create keys at{' '}
+        <a
+          href="https://higgsfield.ai"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-violet-400/60 hover:text-violet-400/90 transition-colors"
+        >
+          higgsfield.ai
+        </a>
+        . Paste both the Key ID and Key Secret.
       </p>
     </Card>
   )
@@ -238,6 +292,52 @@ export function ElevenLabsCard() {
           elevenlabs.io
         </a>
         . Enables voice responses in chat — no server restart needed.
+      </p>
+    </Card>
+  )
+}
+
+// ── YouTube ───────────────────────────────────────────────────────────────────
+
+export function YouTubeCard() {
+  const [value, setValue] = useState(() => YOUTUBE_CONFIG.key)
+  const [saved, setSaved] = useState(false)
+
+  function save() {
+    const trimmed = value.trim()
+    if (!trimmed) return
+    setYoutubeKey(trimmed)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2500)
+  }
+
+  return (
+    <Card
+      icon={<PlaySquare size={16} className="text-white/50" />}
+      name="YouTube"
+      description="Latest Signals — scan recent videos by topic for emerging patterns"
+      connected={Boolean(YOUTUBE_CONFIG.key)}
+    >
+      <input
+        type="password"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { save(); e.target.blur() } }}
+        placeholder="AIza… Data API v3 key"
+        className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
+      />
+      <SaveRow onSave={save} disabled={!value.trim()} saved={saved} />
+      <p className="text-[11px] text-white/25">
+        Free quota at{' '}
+        <a
+          href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-violet-400/60 hover:text-violet-400/90 transition-colors"
+        >
+          Google Cloud Console
+        </a>
+        . Enable YouTube Data API v3, create an API key.
       </p>
     </Card>
   )

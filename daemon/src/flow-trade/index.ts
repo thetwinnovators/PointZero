@@ -19,6 +19,7 @@ export class FlowTradeModule {
   private bridge:               AlpacaBridge | null = null
   private setupRequired = false
   private accountBalance = 100_000
+  private _paused = false
 
   constructor(dbPath: string) {
     this.db         = openFlowTradeDb(dbPath)
@@ -43,6 +44,20 @@ export class FlowTradeModule {
     this.bridge?.stop()
     this.scheduler.clear()
   }
+
+  pause(): void {
+    this._paused = true
+    this.scheduler.clear()
+  }
+
+  resume(): void {
+    if (!this._paused) return
+    this._paused = false
+    this.scheduleReset()
+    this.scheduleSweep()
+  }
+
+  get isPaused(): boolean { return this._paused }
 
   async reconnect(): Promise<{ connected: boolean; error?: string }> {
     this.bridge?.stop()

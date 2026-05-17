@@ -1,0 +1,42 @@
+import { Link } from 'react-router-dom'
+import { AlertTriangle, Play, Loader2 } from 'lucide-react'
+import { useDaemonStatus } from '../../hooks/useDaemonStatus.js'
+
+export default function DaemonOfflineBanner() {
+  const { state, start } = useDaemonStatus()
+
+  if (state === 'online' || state === 'paused' || state === 'degraded') return null
+
+  const isStarting = state === 'starting' || state === 'stopping'
+
+  return (
+    <div
+      className="flex items-center gap-3 px-4 py-2 text-[12px] flex-shrink-0"
+      style={{
+        background: 'rgba(245,158,11,0.08)',
+        borderBottom: '1px solid rgba(245,158,11,0.18)',
+      }}
+    >
+      <AlertTriangle size={13} className="text-amber-400/80 flex-shrink-0" />
+      <span className="text-amber-200/70 flex-1 min-w-0 truncate">
+        FlowAI daemon is offline. Start it to enable scheduled tasks, notifications, and operator tools.
+      </span>
+      <button
+        onClick={start}
+        disabled={isStarting}
+        className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-medium transition-all disabled:opacity-50 flex-shrink-0"
+        style={{ background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.30)', color: 'rgba(253,230,138,0.9)' }}
+      >
+        {isStarting
+          ? <><Loader2 size={11} className="animate-spin" /> Starting…</>
+          : <><Play size={11} /> Start daemon</>}
+      </button>
+      <Link
+        to="/system"
+        className="text-[11px] text-amber-300/50 hover:text-amber-300/80 transition-colors flex-shrink-0 underline"
+      >
+        Diagnostics
+      </Link>
+    </div>
+  )
+}
