@@ -30,6 +30,11 @@ const VIDEO_T2V_MODELS = [
   { id: 'THUDM/CogVideoX-5b',    label: 'CogVideoX 5B' },
 ]
 
+function fmtElapsed(s) {
+  const m = Math.floor(s / 60), sec = s % 60
+  return m > 0 ? `${m}m ${sec}s` : `${sec}s`
+}
+
 // ── Shimmer skeleton ──────────────────────────────────────────────────────────
 
 function Shimmer({ className = '' }) {
@@ -341,7 +346,6 @@ function VideoTab() {
   const [sourceImage,  setSourceImage   ] = useState(null)  // { dataUrl, name }
   const [i2vModel,     setI2vModel      ] = useState(VIDEO_I2V_MODELS[0].id)
   const [t2vModel,     setT2vModel      ] = useState(VIDEO_T2V_MODELS[0].id)
-  const [duration,     setDuration      ] = useState(3)
   const [activeJobId,  setActiveJobId   ] = useState(() => _initVideoJob?.id ?? null)
   const [job,          setJob           ] = useState(() => _initVideoJob?.id ? getJobStatus(_initVideoJob.id) : null)
   const [startedAt,    setStartedAt     ] = useState(null)
@@ -386,11 +390,6 @@ function VideoTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [job?.status]
   )
-
-  function fmtElapsed(s) {
-    const m = Math.floor(s / 60), sec = s % 60
-    return m > 0 ? `${m}m ${sec}s` : `${sec}s`
-  }
 
   function handleImageDrop(e) {
     e.preventDefault()
@@ -521,34 +520,17 @@ function VideoTab() {
         onBlur={e => { e.target.style.borderColor = 'rgba(255,255,255,0.09)' }}
       />
 
-      {/* Model + duration row */}
-      <div className="flex gap-2">
-        <select
-          value={videoMode === 'i2v' ? i2vModel : t2vModel}
-          onChange={e => videoMode === 'i2v' ? setI2vModel(e.target.value) : setT2vModel(e.target.value)}
-          className="flex-1 rounded-lg px-2 py-1.5 text-[10px] text-white/65 outline-none"
-          style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }}
-        >
-          {(videoMode === 'i2v' ? VIDEO_I2V_MODELS : VIDEO_T2V_MODELS).map(m => (
-            <option key={m.id} value={m.id} style={{ background: '#0a0c18' }}>{m.label}</option>
-          ))}
-        </select>
-        <div className="flex gap-1">
-          {[3, 5].map(s => (
-            <button
-              key={s}
-              onClick={() => setDuration(s)}
-              className={`px-2.5 py-1.5 rounded-lg text-[10px] font-medium transition-colors border ${
-                duration === s
-                  ? 'text-amber-300/90 border-amber-500/35 bg-amber-500/12'
-                  : 'text-white/30 border-white/[0.08] hover:text-white/55'
-              }`}
-            >
-              {s}s
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* Model */}
+      <select
+        value={videoMode === 'i2v' ? i2vModel : t2vModel}
+        onChange={e => videoMode === 'i2v' ? setI2vModel(e.target.value) : setT2vModel(e.target.value)}
+        className="w-full rounded-lg px-2 py-1.5 text-[10px] text-white/65 outline-none"
+        style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }}
+      >
+        {(videoMode === 'i2v' ? VIDEO_I2V_MODELS : VIDEO_T2V_MODELS).map(m => (
+          <option key={m.id} value={m.id} style={{ background: '#0a0c18' }}>{m.label}</option>
+        ))}
+      </select>
 
       {/* Active status bar */}
       {isActive && (
@@ -607,7 +589,11 @@ function VideoTab() {
           <div className="rounded-xl border border-white/[0.07] p-4 flex flex-col items-center gap-2 text-center" style={{ background: 'rgba(255,255,255,0.02)' }}>
             <Clock size={18} className="text-white/15" />
             <p className="text-[11px] text-white/35">Clip expired after reload</p>
-            <button onClick={handleGenerate} className="text-[11px] text-amber-300/70 hover:text-amber-300/90">Re-run</button>
+            {job.mode === 'image-to-video' && !sourceImage ? (
+              <p className="text-[10px] text-white/20 leading-relaxed">Re-add a source image above to re-run this clip.</p>
+            ) : (
+              <button onClick={handleGenerate} className="text-[11px] text-amber-300/70 hover:text-amber-300/90">Re-run</button>
+            )}
           </div>
         )}
 
