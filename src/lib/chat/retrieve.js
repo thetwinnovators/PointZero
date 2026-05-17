@@ -166,14 +166,18 @@ export function buildIdentityBlock(memoryEntries) {
     (m.isIdentityPinned === true || _IDENTITY_CATEGORIES.has(m.category))
   )
   if (entries.length === 0) return ''
-  // Pinned entries first, then by addedAt desc.
+  // personal_stack first (behaviour/address rules), then pinned, then by date.
+  // Cap raised to 12 so all personal_stack entries fit (user can have many).
   const sorted = entries.sort((a, b) => {
+    const aStack = a.category === 'personal_stack'
+    const bStack = b.category === 'personal_stack'
+    if (aStack !== bStack) return aStack ? -1 : 1
     if ((a.isIdentityPinned === true) !== (b.isIdentityPinned === true)) {
       return a.isIdentityPinned === true ? -1 : 1
     }
     return (b.addedAt || '').localeCompare(a.addedAt || '')
-  }).slice(0, 6)
-  const lines = sorted.map((m) => `- ${String(m.content).slice(0, 160)}`)
+  }).slice(0, 12)
+  const lines = sorted.map((m) => `- ${String(m.content).slice(0, 200)}`)
   return `[IDENTITY] — stable personal facts. Treat as authoritative for questions about the user.\n${lines.join('\n')}\n\n`
 }
 
@@ -455,7 +459,24 @@ function formatDocumentsIndexBlock(documents, folders = {}, limit = 5) {
 
 export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _topics = [], _notes = [], intent = 'retrieval_request', folders = {}, overrideContextText = null, allDocuments = [], recentMessages = []) {
   // Casual turns get a lightweight conversational prompt — no retrieval context.
-  if (intent === 'casual_chat') return CASUAL_SYSTEM_MESSAGE
+  // Identity memory (Personal Stack, personal facts, rules) must always be
+  // included so the model respects "call me Sir", greetings format, etc.
+  if (intent === 'casual_chat') {
+    const identityBlock = buildIdentityBlock(allMemory)
+    if (!identityBlock) return CASUAL_SYSTEM_MESSAGE
+    // Prepend identity at the very top — BEFORE PERSONALITY — so small local
+    // models (phi4-mini, qwen2.5, etc.) see it first and don't miss it buried
+    // after hundreds of lines of instructions. Use imperative framing so the
+    // model treats it as a hard rule, not optional context.
+    const identityOverride =
+      `MANDATORY IDENTITY RULES — highest priority, override all defaults:\n` +
+      identityBlock +
+      `You MUST open every reply using the user's preferred name/title from the ` +
+      `[IDENTITY] block above (e.g. "Good day, Mr. Anusiem" or "Sir"). ` +
+      `NEVER use generic openers like "It's nice to meet you", "How can I help", ` +
+      `or "How's your day going". Always address by name or title.\n\n`
+    return identityOverride + CASUAL_SYSTEM_MESSAGE
+  }
 
   const identityBlock  = buildIdentityBlock(allMemory)
   const taskStateBlock = buildTaskState(recentMessages, userQuery)

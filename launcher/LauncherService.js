@@ -132,6 +132,23 @@ export class LauncherService {
 
   async #doStart() {
     this.#stopPollTimer()
+
+    // If a daemon is already running (externally or from a previous session),
+    // adopt it instead of spawning a second one.
+    const existingCfg = this.#readDaemonCfg()
+    if (existingCfg) {
+      const alive = await this.#pingHealth(existingCfg.port)
+      if (alive) {
+        this.#port      = existingCfg.port
+        this.#startedAt = Date.now()
+        this.#lastError = null
+        this.#log(`[launcher] found existing daemon on port ${existingCfg.port} — adopting`)
+        this.#setState('online')
+        this.#scheduleOnlinePoll()
+        return
+      }
+    }
+
     this.#setState('starting')
     this.#log('[launcher] starting daemon…')
 

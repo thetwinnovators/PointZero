@@ -269,10 +269,6 @@ export default function MapSearch({ addPins, addArcs, flyTo, onResult }) {
         endLat:   endCoords.lat,   endLng:   endCoords.lng,
         label: `${origin} → ${dest}`,
       }])
-      addPins?.([
-        { lat: startCoords.lat, lng: startCoords.lng, label: origin, color: 'rgba(14,210,238,0.9)' },
-        { lat: endCoords.lat,   lng: endCoords.lng,   label: dest,   color: 'rgba(14,210,238,0.9)' },
-      ])
       flyTo?.({
         lat: (startCoords.lat + endCoords.lat) / 2,
         lng: (startCoords.lng + endCoords.lng) / 2,

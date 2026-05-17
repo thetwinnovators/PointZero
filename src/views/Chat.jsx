@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
-import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video } from 'lucide-react'
+import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume2, VolumeX } from 'lucide-react'
 import { generateImage, generateVideo, getJobStatus } from '../lib/mediaGeneration.js'
 import { useMicTranscription } from '../lib/voice/useMicTranscription.js'
 import { useStore } from '../store/useStore.js'
@@ -10,8 +10,8 @@ import { streamChat, probeOllama } from '../lib/llm/ollama.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent, retrieveWithPipeline } from '../lib/chat/retrieve.js'
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
-import { VOICE_CONFIG } from '../lib/voice/voiceConfig.js'
-import { playTtsForReply, stopVoice, subscribeVoicePlaying } from '../lib/voice/player.js'
+import { VOICE_CONFIG, setVoiceEnabled } from '../lib/voice/voiceConfig.js'
+import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../lib/voice/player.js'
 import { generateFollowUps } from '../flow-ai/services/followUpService.js'
 import SuggestedPrompts from '../components/chat/SuggestedPrompts.jsx'
 import StarterPromptGrid from '../components/chat/StarterPromptGrid.jsx'
@@ -503,6 +503,7 @@ function ModelPicker({ value, options, disabled, onChange }) {
 function Composer({ onSend, onStop, disabled, busy, voicePlaying }) {
   const [text, setText] = useState('')
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
+  const [voiceOn, setVoiceOn] = useState(VOICE_CONFIG.enabled)
   const [availableModels, setAvailableModels] = useState([])
   const [allTools,    setAllTools]    = useState([])
   const [toolQuery,   setToolQuery]   = useState('')
@@ -682,6 +683,27 @@ function Composer({ onSend, onStop, disabled, busy, voicePlaying }) {
               onChange={onChangeModel}
             />
             <div className="flex items-center gap-2 flex-shrink-0">
+              {/* Voice on/off indicator — click to toggle */}
+              <button
+                onClick={() => {
+                  const next = !voiceOn
+                  setVoiceEnabled(next)
+                  setVoiceOn(next)
+                  if (!next) stopVoice()
+                }}
+                className={`relative h-10 w-10 flex items-center justify-center rounded-lg transition-colors ${
+                  voiceOn
+                    ? 'text-emerald-400 hover:bg-emerald-500/15'
+                    : 'text-white/30 hover:text-white/60 hover:bg-white/[0.08]'
+                }`}
+                title={voiceOn ? 'Voice responses ON — click to turn off' : 'Voice responses OFF — click to turn on'}
+                aria-label="Toggle voice responses"
+              >
+                {voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                {voiceOn && (
+                  <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                )}
+              </button>
               {mic.supported ? (
                 <button
                   onClick={mic.toggleMic}
@@ -1008,6 +1030,9 @@ export default function Chat() {
   }
 
   async function handleSend(text, pinnedToolIds = []) {
+    // Unlock Web Audio Context while still in the user-gesture frame so TTS
+    // can play even if the AI reply arrives several seconds later.
+    unlockAudio()
     let convId = id
     // Auto-create conversation on first message
     if (!convId) {

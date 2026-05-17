@@ -7,6 +7,7 @@ import { SEARCH_CONFIG, setSearxngEnabled } from '../../lib/search/searchConfig.
 import { OLLAMA_CONFIG, setOllamaEnabled, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { VOICE_CONFIG, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
 import { stopVoice } from '../../lib/voice/player.js'
+import { ELEVEN_CONFIG } from '../../lib/voice/elevenLabsConfig.js'
 import { getTheme, setTheme } from '../../lib/theme.js'
 import { syncState, subscribeSyncStatus, pullSyncedState } from '../../store/useStore.js'
 import { useConfirm } from '../ui/ConfirmProvider.jsx'
@@ -209,7 +210,7 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
         <button
           onClick={onToggleVoice}
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-white/90 hover:bg-white/[0.06] transition-colors"
-          title="Speak assistant replies aloud via ElevenLabs TTS. Requires ELEVENLABS_API_KEY on the dev server."
+          title="Speak assistant replies aloud via ElevenLabs TTS. Set your API key on the Connections page."
         >
           <Volume2 size={14} className="text-[color:var(--color-text-tertiary)]" />
           <span className="flex-1 text-left">Voice responses</span>
@@ -223,6 +224,16 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
             {voiceEnabled ? 'on' : 'off'}
           </span>
         </button>
+        {voiceEnabled && !ELEVEN_CONFIG.key && (
+          <Link
+            to="/connections"
+            onClick={onClose}
+            className="flex items-center gap-1.5 mx-3 mb-1 text-[11px] text-amber-300/70 hover:text-amber-300 transition-colors"
+          >
+            <AlertCircle size={10} />
+            No ElevenLabs key — add one in Connections
+          </Link>
+        )}
 
         <div className="my-1.5 border-t border-white/[0.08]" />
 

@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { request as httprequest } from 'node:http'
@@ -37,6 +37,27 @@ export default function daemonInfo() {
           res.setHeader('content-type', 'application/json')
           res.end(JSON.stringify({ error: String(err) }))
         }
+      })
+
+      // ── /api/save-alpaca-creds — write credentials file directly ────────────
+      // Bypasses the daemon so the AlpacaCard can save even when daemon is offline.
+      server.middlewares.use('/api/save-alpaca-creds', (req, res) => {
+        if (req.method !== 'POST') { json(res, { error: 'method not allowed' }, 405); return }
+        let body = ''
+        req.on('data', (chunk) => { body += chunk })
+        req.on('end', () => {
+          try {
+            const { key, secret } = JSON.parse(body)
+            if (!key?.trim() || !secret?.trim()) { json(res, { error: 'key and secret required' }, 400); return }
+            const dir  = join(homedir(), '.flowmap')
+            const file = join(dir, 'alpaca-paper.json')
+            mkdirSync(dir, { recursive: true })
+            writeFileSync(file, JSON.stringify({ key: key.trim(), secret: secret.trim() }, null, 2), 'utf-8')
+            json(res, { saved: true })
+          } catch (err) {
+            json(res, { error: String(err) }, 500)
+          }
+        })
       })
 
       // ── /api/launcher/* — lifecycle control ───────────────────────────────

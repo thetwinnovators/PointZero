@@ -3,7 +3,7 @@
 // API docs: https://higgsfield.ai/docs/api
 import { HIGGSFIELD_CONFIG } from '../higgsfieldConfig.js'
 
-const BASE = 'https://api.higgsfield.ai/v1'
+const BASE = '/api/higgsfield/v1'
 
 export const SUPPORTS_CANCEL = false
 

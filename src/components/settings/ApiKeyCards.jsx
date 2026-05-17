@@ -375,11 +375,23 @@ export function AlpacaCard() {
     setSaving(true)
     setSaveStatus(null)
     try {
-      const result = await flowTradeApi.saveCredentials(k, s)
+      // Try daemon first (live reconnect); fall back to direct file write when daemon is offline.
+      let connected = false
+      try {
+        const result = await flowTradeApi.saveCredentials(k, s)
+        connected = result?.connected ?? false
+      } catch {
+        const r = await fetch('/api/save-alpaca-creds', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ key: k, secret: s }),
+        })
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'Save failed')
+      }
       localStorage.setItem(ALPACA_LS_KEY, JSON.stringify({ key: k, secret: s }))
       setHint(k.slice(0, 4) + '…')
-      setSaveStatus({ ok: true, message: result?.connected ? 'Connected!' : 'Saved.' })
-      setTimeout(() => setSaveStatus(null), 3000)
+      setSaveStatus({ ok: true, message: connected ? 'Connected!' : 'Saved — start daemon to activate.' })
+      setTimeout(() => setSaveStatus(null), 4000)
     } catch (err) {
       setSaveStatus({ ok: false, message: err?.message ?? 'Save failed' })
       setTimeout(() => setSaveStatus(null), 4000)

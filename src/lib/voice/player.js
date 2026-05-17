@@ -6,13 +6,23 @@
 import { VOICE_CONFIG } from './voiceConfig.js'
 import { ELEVEN_CONFIG } from './elevenLabsConfig.js'
 
+// unlockAudio — called on every send gesture so browsers that require a user
+// activation before audio can play have a chance to unblock. No-op if audio
+// is already allowed; safe to call multiple times.
+let _ctx = null
+export function unlockAudio() {
+  try {
+    if (!_ctx) _ctx = new (window.AudioContext || window.webkitAudioContext)()
+    if (_ctx.state === 'suspended') _ctx.resume().catch(() => {})
+  } catch {}
+}
+
 let currentAudio = null
 let currentUrl = null
 let currentAbort = null
 
 // Tiny pub/sub so other parts of the UI (e.g. the FlowGraph edge pulse) can
-// react to "voice is currently speaking" without polling. Mirrors the
-// subscribeSyncStatus pattern in useStore.js.
+// react to "voice is currently speaking" without polling.
 const playingListeners = new Set()
 let _isPlaying = false
 function setPlaying(next) {
@@ -24,8 +34,6 @@ function setPlaying(next) {
 }
 export function subscribeVoicePlaying(fn) {
   playingListeners.add(fn)
-  // Push current state immediately so subscribers don't have to handle
-  // "what's the value before the first event?" themselves.
   try { fn(_isPlaying) } catch {}
   return () => playingListeners.delete(fn)
 }
@@ -34,7 +42,6 @@ function devWarn(...args) {
   if (typeof console !== 'undefined') console.warn('[voice]', ...args)
 }
 
-// Replace any in-flight playback / fetch with this new one.
 function cancelCurrent() {
   if (currentAbort) {
     try { currentAbort.abort() } catch {}
@@ -54,10 +61,6 @@ function cancelCurrent() {
 
 // Fetch TTS bytes for `text` and play them. Returns the Audio element so the
 // caller can listen for `ended` / `error` if it wants finer control.
-//
-// Plays through a Blob URL fed to <audio>, which is the simplest path that
-// also works under autoplay restrictions IF the call is initiated by a recent
-// user gesture (sending a chat message counts; FlowMap chat input qualifies).
 export async function playTtsForReply(text, opts = {}) {
   const trimmed = String(text || '').trim()
   if (!trimmed) return null
@@ -66,23 +69,34 @@ export async function playTtsForReply(text, opts = {}) {
   const ctrl = new AbortController()
   currentAbort = ctrl
 
+  const voiceId = opts.voiceId || VOICE_CONFIG.voiceId
+  const modelId = opts.modelId || VOICE_CONFIG.modelId
+
   let res
   try {
-    res = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        // ElevenLabs hard-caps a single TTS call around ~5000 chars; clip
-        // generously below that to leave room for normalization on their end.
-        text: trimmed.slice(0, 4500),
-        voiceId: opts.voiceId || VOICE_CONFIG.voiceId,
-        modelId: opts.modelId || VOICE_CONFIG.modelId,
-        // Forward the browser-stored key so the Vite middleware can use it
-        // when ELEVENLABS_API_KEY is not set in the server environment.
-        ...(ELEVEN_CONFIG.key ? { apiKey: ELEVEN_CONFIG.key } : {}),
-      }),
-      signal: ctrl.signal,
-    })
+    if (ELEVEN_CONFIG.key) {
+      // Call ElevenLabs directly from the browser when a key is available.
+      // This avoids Node.js SSL/network issues on some Windows setups where
+      // the Vite plugin's server-side fetch fails to reach api.elevenlabs.io.
+      res = await fetch(
+        `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+        {
+          method: 'POST',
+          headers: { 'xi-api-key': ELEVEN_CONFIG.key, 'content-type': 'application/json', accept: 'audio/mpeg' },
+          body: JSON.stringify({ text: trimmed.slice(0, 4500), model_id: modelId }),
+          signal: ctrl.signal,
+        }
+      )
+    } else {
+      // Fall back to the Vite plugin proxy when the key is only set server-side
+      // via ELEVENLABS_API_KEY in .env.local.
+      res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: trimmed.slice(0, 4500), voiceId, modelId }),
+        signal: ctrl.signal,
+      })
+    }
   } catch (err) {
     if (err?.name !== 'AbortError') devWarn('tts fetch failed:', err?.message || err)
     return null
@@ -127,8 +141,6 @@ export async function playTtsForReply(text, opts = {}) {
     await audio.play()
     setPlaying(true)
   } catch (err) {
-    // Browsers block play() if there's no recent user gesture. Surface this
-    // so the chat UI can fall back to a "click to play" affordance later.
     devWarn('play() blocked:', err?.message || err)
   }
   return audio
@@ -144,16 +156,7 @@ function base64ToBytes(b64) {
 }
 
 // Group character-level alignment into word-level chunks so callers can
-// highlight progressively without strobing every glyph. Each word carries
-// the start time of its first non-whitespace character and the end time of
-// its last; whitespace is preserved as separate "tokens" so the rendered
-// caption keeps natural spacing.
-//
-// Alignment shape from ElevenLabs:
-//   { characters: ['H','i'], character_start_times_seconds:[0,0.05],
-//     character_end_times_seconds:[0.05,0.1] }
-//
-// Returns: [{ text, start, end, isSpace }, ...]
+// highlight progressively without strobing every glyph.
 export function tokenizeAlignment(alignment) {
   if (!alignment || !alignment.characters) return []
   const chars = alignment.characters
@@ -179,11 +182,7 @@ export function tokenizeAlignment(alignment) {
   return out
 }
 
-// Speak `text` AND get back the alignment data so the caller can render
-// closed captions. Resolves with:
-//   { audio, alignment, tokens, abort } — abort() cancels playback + fetch.
-// On failure (no key, network error, blocked autoplay), returns null and
-// logs via [voice] so the UI can fall back to plain text without a TTS read.
+// Speak `text` AND get back alignment data for closed captions.
 export async function playTtsWithCaptions(text, opts = {}) {
   const trimmed = String(text || '').trim()
   if (!trimmed) return null
@@ -267,8 +266,7 @@ export async function playTtsWithCaptions(text, opts = {}) {
   }
 }
 
-// Public stop — used by chat when the user clicks "stop voice" or starts a
-// new conversation.
+// Public stop — used by chat when the user clicks "stop voice" or starts a new conversation.
 export function stopVoice() {
   cancelCurrent()
 }

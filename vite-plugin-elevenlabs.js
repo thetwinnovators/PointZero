@@ -185,9 +185,12 @@ export default function elevenlabsPlugin() {
           }
         } catch (err) {
           const status = Number(err?.status) || 502
+          const cause = err?.cause?.message || err?.cause?.code || ''
+          const detail = cause ? `${err?.message || 'tts failed'}: ${cause}` : (err?.message || 'tts failed')
+          console.error('[elevenlabs]', detail)
           res.statusCode = status
           res.setHeader('content-type', 'application/json')
-          res.end(JSON.stringify({ error: err?.message || 'tts failed' }))
+          res.end(JSON.stringify({ error: detail }))
         }
       })
     },

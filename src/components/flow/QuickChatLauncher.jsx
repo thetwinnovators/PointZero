@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, PanelRight, Minimize2, Zap, Hash } from 'lucide-react'
+import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, PanelRight, Minimize2, Zap, Hash, Volume2, VolumeX } from 'lucide-react'
 import { renderInlineText } from '../chat/ChatMessage.jsx'
 import { setChatPanelState } from '../../lib/chatPanelState.js'
 import { loadVsConcepts, saveVsConcept } from '../../venture-scope/storage/ventureScopeStorage.js'
@@ -10,7 +10,7 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
 import { VOICE_CONFIG, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
-import { playTtsForReply, stopVoice, subscribeVoicePlaying } from '../../lib/voice/player.js'
+import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../../lib/voice/player.js'
 import { startRecording, transcribeBlob } from '../../lib/voice/stt.js'
 import { getActiveMCPTools, buildToolSystemBlock, processToolCalls } from '../../lib/chat/mcpTools.js'
 import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../../lib/chat/daemonTools.js'
@@ -40,6 +40,7 @@ export default function QuickChatLauncher() {
   // on by clicking the launcher pill (instead of just opening the chat).
   const [conversationMode, setConversationMode] = useState(false)
   const [voicePlaying, setVoicePlaying] = useState(false)
+  const [voiceOn, setVoiceOn] = useState(VOICE_CONFIG.enabled)
   const [panelMode, setPanelMode] = useState('floating') // 'floating' | 'side'
   const [sideWidth, setSideWidth] = useState(480)
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
@@ -223,6 +224,9 @@ export default function QuickChatLauncher() {
   async function send(overrideText) {
     const text = String(overrideText ?? draft).trim()
     if (!text || busy) return
+    // Unlock Web Audio Context NOW while we're still in a user-gesture frame,
+    // before the async AI+TTS round-trip that can take several seconds.
+    unlockAudio()
 
     if (DOCKER_MCP_PHRASES.test(text)) {
       setMessages((m) => [...m,
@@ -970,6 +974,28 @@ export default function QuickChatLauncher() {
             </div>
             {/* Right-side buttons */}
             <div className="flex items-center gap-1">
+            {/* Voice on/off indicator — click to toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !voiceOn
+                setVoiceEnabled(next)
+                setVoiceOn(next)
+                if (!next) stopVoice()
+              }}
+              className={`relative p-1.5 rounded-md transition-colors ${
+                voiceOn
+                  ? 'text-emerald-400 hover:bg-emerald-500/15'
+                  : 'text-white/25 hover:text-white/50 hover:bg-white/[0.06]'
+              }`}
+              title={voiceOn ? 'Voice responses ON — click to turn off' : 'Voice responses OFF — click to turn on'}
+              aria-label="Toggle voice responses"
+            >
+              {voiceOn ? <Volume2 size={13} /> : <VolumeX size={13} />}
+              {voiceOn && (
+                <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              )}
+            </button>
             {speechSupported ? (
               <button
                 onClick={toggleMic}
