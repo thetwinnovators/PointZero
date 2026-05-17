@@ -8,6 +8,7 @@ import { VT_CONFIG, setVtApiKey } from '../../lib/virustotal.js'
 import { ELEVEN_CONFIG, setElevenKey } from '../../lib/voice/elevenLabsConfig.js'
 import { YOUTUBE_CONFIG, setYoutubeKey } from '../../lib/youtubeConfig.js'
 import { flowTradeApi } from '../../flow-trade/api.js'
+import { saveConnectionToServer } from '../../lib/connectionsSync.js'
 
 const ALPACA_LS_KEY = 'fm_alpaca_paper_creds'
 
@@ -98,6 +99,7 @@ export function HiggsFieldCard() {
     const sec = keySecret.trim()
     if (!id || !sec) return
     setHiggsfieldCreds(id, sec)
+    saveConnectionToServer('higgsfield', { keyId: id, keySecret: sec })
     setSaveStatus({ ok: true, message: 'Connected!' })
     setTimeout(() => setSaveStatus(null), 3000)
   }
@@ -169,6 +171,7 @@ export function FalAiCard() {
     const trimmed = value.trim()
     if (!trimmed) return
     setFalKey(trimmed)
+    saveConnectionToServer('fal', { key: trimmed })
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
   }
@@ -215,6 +218,7 @@ export function VirusTotalCard() {
     const trimmed = value.trim()
     if (!trimmed) return
     setVtApiKey(trimmed)
+    saveConnectionToServer('virustotal', { key: trimmed })
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
   }
@@ -261,6 +265,7 @@ export function ElevenLabsCard() {
     const trimmed = value.trim()
     if (!trimmed) return
     setElevenKey(trimmed)
+    saveConnectionToServer('elevenlabs', { key: trimmed })
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
   }
@@ -307,6 +312,7 @@ export function YouTubeCard() {
     const trimmed = value.trim()
     if (!trimmed) return
     setYoutubeKey(trimmed)
+    saveConnectionToServer('youtube', { key: trimmed })
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
   }

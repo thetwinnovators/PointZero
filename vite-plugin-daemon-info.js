@@ -50,6 +50,50 @@ export default function daemonInfo() {
         }
       })
 
+      // ── /api/connections — durable API-key store in ~/.flowmap/connections.json
+      // All non-secret-level keys (Higgsfield, ElevenLabs, Fal, VirusTotal,
+      // YouTube) are persisted here so they survive browser localStorage clears.
+      const CONNECTIONS_FILE = join(homedir(), '.flowmap', 'connections.json')
+
+      function readConnections() {
+        try {
+          if (!existsSync(CONNECTIONS_FILE)) return {}
+          return JSON.parse(readFileSync(CONNECTIONS_FILE, 'utf8'))
+        } catch { return {} }
+      }
+
+      server.middlewares.use('/api/connections', (req, res) => {
+        if (req.method === 'GET') {
+          json(res, readConnections())
+          return
+        }
+        if (req.method !== 'POST') { json(res, { error: 'method not allowed' }, 405); return }
+        let body = ''
+        req.on('data', (chunk) => { body += chunk })
+        req.on('end', () => {
+          try {
+            const incoming = JSON.parse(body || '{}')
+            const current  = readConnections()
+            // Deep-merge: top-level keys are provider names, values are objects.
+            for (const [provider, creds] of Object.entries(incoming)) {
+              current[provider] = { ...(current[provider] ?? {}), ...creds }
+            }
+            // Scrub empty strings so the file stays clean.
+            for (const [provider, creds] of Object.entries(current)) {
+              for (const [k, v] of Object.entries(creds)) {
+                if (v === '' || v == null) delete creds[k]
+              }
+              if (!Object.keys(creds).length) delete current[provider]
+            }
+            mkdirSync(join(homedir(), '.flowmap'), { recursive: true })
+            writeFileSync(CONNECTIONS_FILE, JSON.stringify(current, null, 2), 'utf-8')
+            json(res, { saved: true })
+          } catch (err) {
+            json(res, { error: String(err) }, 500)
+          }
+        })
+      })
+
       // ── /api/save-alpaca-creds — write credentials file directly ────────────
       // Bypasses the daemon so the AlpacaCard can save even when daemon is offline.
       server.middlewares.use('/api/save-alpaca-creds', (req, res) => {

@@ -8,6 +8,7 @@ import BackToTop from './components/ui/BackToTop.jsx'
 import QuickChatLauncher from './components/flow/QuickChatLauncher.jsx'
 import FlowCreatePanel from './components/create/FlowCreatePanel.jsx'
 import { resumeInterruptedJobs } from './lib/mediaGeneration.js'
+import { loadConnectionsFromServer } from './lib/connectionsSync.js'
 import RouteLoadingBar from './components/ui/RouteLoadingBar.jsx'
 import DaemonOfflineBanner from './components/layout/DaemonOfflineBanner.jsx'
 import { useStore } from './store/useStore.js'
@@ -201,6 +202,10 @@ function AppShell() {
   const [createOpen, setCreateOpen] = useState(false)
   const [createTab,  setCreateTab ] = useState('image')
   const [focusJob,   setFocusJob  ] = useState(null)
+
+  // Load API keys from ~/.flowmap/connections.json on startup so they survive
+  // browser localStorage clears. Runs once; populates all config singletons.
+  useEffect(() => { loadConnectionsFromServer() }, [])
 
   // Resume any interrupted video polling jobs from a previous session
   useEffect(() => { resumeInterruptedJobs() }, [])
