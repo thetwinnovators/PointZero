@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as hf from './providers/huggingface.js'
 import {
   generateImage, generateVideo, getJobStatus, cancelJob,
-  resumeInterruptedJobs,
+  resumeInterruptedJobs, _resetPollsForTest,
 } from './mediaGeneration.js'
 
 beforeEach(() => {
@@ -11,6 +11,7 @@ beforeEach(() => {
   vi.useFakeTimers()
 })
 afterEach(() => {
+  _resetPollsForTest()
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
@@ -120,5 +121,23 @@ describe('resumeInterruptedJobs', () => {
 
     const { getJob } = await import('./generationHistory.js')
     expect(getJob(stale.id).status).toBe('error')
+  })
+
+  it('resumes polling for video jobs with a providerJobId', async () => {
+    const { createJob, saveJob } = await import('./generationHistory.js')
+    const videoJob = createJob({
+      type: 'video', status: 'generating',
+      providerJobId: 'resume-pj-1', model: 'Wan-AI/Wan2.1-T2V-14B',
+      prompt: 'resumable',
+    })
+    saveJob(videoJob)
+
+    const pollSpy = vi.spyOn(hf, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
+
+    resumeInterruptedJobs()
+
+    // Advance one polling interval — pollVideoJob should have been called
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(pollSpy).toHaveBeenCalledWith('resume-pj-1')
   })
 })

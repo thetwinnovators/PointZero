@@ -34,6 +34,8 @@ export async function generateVideo({ prompt, sourceImageUrl, model, mode }) {
     type: 'video', mode, provider: 'huggingface', model,
     prompt, sourceImageUrl: sourceImageUrl ?? null,
   })
+  // Intentionally synchronous block: getActiveJob → createJob → saveJob run
+  // atomically before the first await, so no concurrent call can sneak through.
   saveJob(job)
 
   try {
@@ -81,6 +83,8 @@ export function getJobStatus(jobId) {
 }
 
 // Local-only cancellation. HuggingFace does not support upstream job cancel.
+// Note: a poll tick already past the `await pollVideoJob` call may still write
+// a final 'done' status after cancellation. This is an accepted limitation.
 export function cancelJob(jobId) {
   const id = _polls.get(jobId)
   if (id) { clearInterval(id); _polls.delete(jobId) }
@@ -99,4 +103,10 @@ export function resumeInterruptedJobs() {
       updateJob(job.id, { status: 'error', error: 'Generation interrupted by page reload.' })
     }
   }
+}
+
+// Test helper — clears all active poll intervals. Call in afterEach.
+export function _resetPollsForTest() {
+  for (const id of _polls.values()) clearInterval(id)
+  _polls.clear()
 }
