@@ -4,6 +4,7 @@
 // in-flight request and any audio still playing — no overlapping voices.
 
 import { VOICE_CONFIG } from './voiceConfig.js'
+import { ELEVEN_CONFIG } from './elevenLabsConfig.js'
 
 let currentAudio = null
 let currentUrl = null
@@ -76,6 +77,9 @@ export async function playTtsForReply(text, opts = {}) {
         text: trimmed.slice(0, 4500),
         voiceId: opts.voiceId || VOICE_CONFIG.voiceId,
         modelId: opts.modelId || VOICE_CONFIG.modelId,
+        // Forward the browser-stored key so the Vite middleware can use it
+        // when ELEVENLABS_API_KEY is not set in the server environment.
+        ...(ELEVEN_CONFIG.key ? { apiKey: ELEVEN_CONFIG.key } : {}),
       }),
       signal: ctrl.signal,
     })
@@ -198,6 +202,7 @@ export async function playTtsWithCaptions(text, opts = {}) {
         voiceId: opts.voiceId || VOICE_CONFIG.voiceId,
         modelId: opts.modelId || VOICE_CONFIG.modelId,
         withTimestamps: true,
+        ...(ELEVEN_CONFIG.key ? { apiKey: ELEVEN_CONFIG.key } : {}),
       }),
       signal: ctrl.signal,
     })

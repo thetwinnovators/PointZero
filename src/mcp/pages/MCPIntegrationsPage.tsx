@@ -3,7 +3,7 @@ import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 import { useMCPTools } from '../hooks/useMCPTools.js'
 import { IntegrationCard } from '../components/IntegrationCard.js'
 import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
-import { HuggingFaceCard, FalAiCard, VirusTotalCard, AlpacaCard } from '../../components/settings/ApiKeyCards.jsx'
+import { HuggingFaceCard, FalAiCard, VirusTotalCard, ElevenLabsCard, AlpacaCard } from '../../components/settings/ApiKeyCards.jsx'
 
 
 export default function MCPIntegrationsPage() {
@@ -38,6 +38,7 @@ export default function MCPIntegrationsPage() {
           <HuggingFaceCard />
           <FalAiCard />
           <VirusTotalCard />
+          <ElevenLabsCard />
           <AlpacaCard />
         </div>
       </section>

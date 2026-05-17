@@ -1,10 +1,11 @@
 // src/components/settings/ApiKeyCards.jsx
 // Individual cards for API key / credential connections shown on /connections.
 import { useEffect, useState } from 'react'
-import { Check, AlertCircle, Cpu, ShieldCheck, TrendingUp, Video } from 'lucide-react'
+import { Check, AlertCircle, Cpu, ShieldCheck, TrendingUp, Video, AudioWaveform } from 'lucide-react'
 import { HF_CONFIG, setHfToken } from '../../lib/hfConfig.js'
 import { FAL_CONFIG, setFalKey } from '../../lib/falConfig.js'
 import { VT_CONFIG, setVtApiKey } from '../../lib/virustotal.js'
+import { ELEVEN_CONFIG, setElevenKey } from '../../lib/voice/elevenLabsConfig.js'
 import { flowTradeApi } from '../../flow-trade/api.js'
 
 const ALPACA_LS_KEY = 'fm_alpaca_paper_creds'
@@ -191,6 +192,52 @@ export function VirusTotalCard() {
           virustotal.com
         </a>
         .
+      </p>
+    </Card>
+  )
+}
+
+// ── ElevenLabs ────────────────────────────────────────────────────────────────
+
+export function ElevenLabsCard() {
+  const [value, setValue] = useState(() => ELEVEN_CONFIG.key)
+  const [saved, setSaved] = useState(false)
+
+  function save() {
+    const trimmed = value.trim()
+    if (!trimmed) return
+    setElevenKey(trimmed)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2500)
+  }
+
+  return (
+    <Card
+      icon={<AudioWaveform size={16} className="text-white/50" />}
+      name="ElevenLabs"
+      description="Voice responses — text-to-speech for Flow AI replies"
+      connected={Boolean(ELEVEN_CONFIG.key)}
+    >
+      <input
+        type="password"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { save(); e.target.blur() } }}
+        placeholder="sk_… API key"
+        className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
+      />
+      <SaveRow onSave={save} disabled={!value.trim()} saved={saved} />
+      <p className="text-[11px] text-white/25">
+        Get a key at{' '}
+        <a
+          href="https://elevenlabs.io/app/settings/api-keys"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-violet-400/60 hover:text-violet-400/90 transition-colors"
+        >
+          elevenlabs.io
+        </a>
+        . Enables voice responses in chat — no server restart needed.
       </p>
     </Card>
   )

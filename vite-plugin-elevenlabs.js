@@ -165,7 +165,10 @@ export default function elevenlabsPlugin() {
         }
 
         try {
-          const result = await synthesizeSpeech(body, apiKey)
+          // Prefer the server-side env key; fall back to the key forwarded from
+          // the browser (stored in localStorage via the Connections page card).
+          const resolvedKey = apiKey || (typeof body.apiKey === 'string' ? body.apiKey : '')
+          const result = await synthesizeSpeech(body, resolvedKey)
           if (result && result.json) {
             // withTimestamps mode — return the ElevenLabs JSON envelope
             // (audio_base64 + alignment) so the browser can drive captions.
