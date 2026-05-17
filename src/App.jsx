@@ -6,6 +6,8 @@ import ConfirmProvider from './components/ui/ConfirmProvider.jsx'
 import { ApprovalDialogProvider } from './components/ui/ApprovalDialog.jsx'
 import BackToTop from './components/ui/BackToTop.jsx'
 import QuickChatLauncher from './components/flow/QuickChatLauncher.jsx'
+import FlowCreatePanel from './components/create/FlowCreatePanel.jsx'
+import { resumeInterruptedJobs } from './lib/mediaGeneration.js'
 import RouteLoadingBar from './components/ui/RouteLoadingBar.jsx'
 import { useStore } from './store/useStore.js'
 import { useIngestionWorker } from './flow-ai/hooks/useIngestionWorker.js'
@@ -190,10 +192,19 @@ function AppShell() {
   const mainRef = useRef(null)
   const isWorkspace = WORKSPACE_ROUTES.includes(location.pathname)
 
+  // Flow Create panel
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createTab,  setCreateTab ] = useState('image')
+
+  // Resume any interrupted video polling jobs from a previous session
+  useEffect(() => { resumeInterruptedJobs() }, [])
+
+  function toggleCreate() { setCreateOpen(v => !v) }
+
   return (
     <>
       <div className="flex h-full">
-        <LeftRail />
+        <LeftRail onToggleCreate={toggleCreate} createOpen={createOpen} />
         <div className="flex flex-col flex-1 min-w-0">
           <TopBar />
           <main
@@ -207,9 +218,13 @@ function AppShell() {
         </div>
       </div>
       <BackToTop scrollRef={mainRef} />
-      {/* Only show the floating chat launcher when no embedded AI is already on screen.
-          Hidden on workspace views (/globe, /flow-trade) and the full chat page. */}
       {!isWorkspace && !location.pathname.startsWith('/chat') && <QuickChatLauncher />}
+      <FlowCreatePanel
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        tab={createTab}
+        onTabChange={setCreateTab}
+      />
     </>
   )
 }
