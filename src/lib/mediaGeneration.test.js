@@ -1,12 +1,14 @@
 // src/lib/mediaGeneration.test.js
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as hf from './providers/huggingface.js'
+import { HF_CONFIG } from './hfConfig.js'
 import {
   generateImage, generateVideo, getJobStatus, cancelJob,
   resumeInterruptedJobs, _resetPollsForTest,
 } from './mediaGeneration.js'
 
 beforeEach(() => {
+  HF_CONFIG.token = 'hf_test_token'
   localStorage.clear()
   vi.useFakeTimers()
 })
@@ -107,6 +109,51 @@ describe('cancelJob', () => {
 
     await vi.advanceTimersByTimeAsync(30_000) // two polling intervals
     expect(pollSpy.mock.calls.length).toBe(callsBefore) // no new polls
+  })
+})
+
+describe('_startPoll error handling', () => {
+  it('marks job as error and stops polling when pollVideoJob rejects', async () => {
+    vi.spyOn(hf, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-err' })
+    const pollSpy = vi.spyOn(hf, 'pollVideoJob').mockRejectedValue({ code: 'unknown', message: 'Network error' })
+
+    const job = await generateVideo({
+      prompt: 'storm', sourceImageUrl: null,
+      model: 'Wan-AI/Wan2.1-T2V-14B', mode: 'text-to-video',
+    })
+
+    await vi.advanceTimersByTimeAsync(15_000)
+
+    const updated = getJobStatus(job.id)
+    expect(updated.status).toBe('error')
+    expect(updated.error).toContain('Network error')
+
+    // No further polls after error
+    const callsBefore = pollSpy.mock.calls.length
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(pollSpy.mock.calls.length).toBe(callsBefore)
+  })
+
+  it('self-clears the interval when job is externally marked error before the tick fires', async () => {
+    vi.spyOn(hf, 'startVideoJob').mockResolvedValueOnce({ providerJobId: 'pj-ext' })
+    const pollSpy = vi.spyOn(hf, 'pollVideoJob').mockResolvedValue({ status: 'generating' })
+
+    const job = await generateVideo({
+      prompt: 'ext', sourceImageUrl: null,
+      model: 'Wan-AI/Wan2.1-T2V-14B', mode: 'text-to-video',
+    })
+
+    // Externally mark the job as error (simulates another caller failing it)
+    const { updateJob } = await import('./generationHistory.js')
+    updateJob(job.id, { status: 'error', error: 'External error' })
+
+    // Advance one interval — the poll tick should see the error status and self-clear
+    await vi.advanceTimersByTimeAsync(15_000)
+    const callsAfterOneTick = pollSpy.mock.calls.length
+
+    await vi.advanceTimersByTimeAsync(15_000)
+    // No additional polls after self-clear
+    expect(pollSpy.mock.calls.length).toBe(callsAfterOneTick)
   })
 })
 

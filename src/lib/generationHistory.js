@@ -78,10 +78,12 @@ export function makeThumbnailFromImage(imageUrl) {
   return new Promise((resolve) => {
     const img = new Image()
     img.onload = () => {
-      const c = document.createElement('canvas')
-      c.width = 64; c.height = 64
-      c.getContext('2d').drawImage(img, 0, 0, 64, 64)
-      resolve(c.toDataURL('image/jpeg', 0.7))
+      try {
+        const c = document.createElement('canvas')
+        c.width = 64; c.height = 64
+        c.getContext('2d').drawImage(img, 0, 0, 64, 64)
+        resolve(c.toDataURL('image/jpeg', 0.7))
+      } catch { resolve(null) }
     }
     img.onerror = () => resolve(null)
     img.src = imageUrl
@@ -94,10 +96,12 @@ export function makeThumbnailFromVideo(videoUrl) {
     const video = document.createElement('video')
     video.muted = true
     video.onseeked = () => {
-      const c = document.createElement('canvas')
-      c.width = 64; c.height = 64
-      c.getContext('2d').drawImage(video, 0, 0, 64, 64)
-      resolve(c.toDataURL('image/jpeg', 0.7))
+      try {
+        const c = document.createElement('canvas')
+        c.width = 64; c.height = 64
+        c.getContext('2d').drawImage(video, 0, 0, 64, 64)
+        resolve(c.toDataURL('image/jpeg', 0.7))
+      } catch { resolve(null) }
     }
     video.onerror = () => resolve(null)
     video.onloadedmetadata = () => { video.currentTime = 0.1 }

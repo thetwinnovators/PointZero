@@ -34,8 +34,11 @@ export async function generateVideo({ prompt, sourceImageUrl, model, mode }) {
     type: 'video', mode, provider: 'huggingface', model,
     prompt, sourceImageUrl: sourceImageUrl ?? null,
   })
-  // Intentionally synchronous block: getActiveJob → createJob → saveJob run
-  // atomically before the first await, so no concurrent call can sneak through.
+  // Note: the getActiveJob → createJob → saveJob sequence runs synchronously
+  // (no await between them), so two sequential same-tick calls are safely
+  // serialised. However, two truly concurrent callers (e.g. in tests that don't
+  // await the first call) both see no active job before either persists — the UI
+  // busy guard is the intended last line of defence for the concurrent case.
   saveJob(job)
 
   try {
@@ -96,9 +99,15 @@ export function cancelJob(jobId) {
 // Video jobs with a providerJobId can resume polling.
 export function resumeInterruptedJobs() {
   for (const job of loadJobs()) {
+    // Null out session-only blob URLs — they become stale after a reload.
+    if (job.resultUrl?.startsWith('blob:')) {
+      updateJob(job.id, { resultUrl: null })
+    }
+
     if (job.status !== 'queued' && job.status !== 'generating') continue
+
     if (job.type === 'video' && job.providerJobId) {
-      _startPoll(job.id, job.providerJobId)
+      if (!_polls.has(job.id)) _startPoll(job.id, job.providerJobId)
     } else {
       updateJob(job.id, { status: 'error', error: 'Generation interrupted by page reload.' })
     }

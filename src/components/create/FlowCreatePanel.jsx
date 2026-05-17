@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Image, Video, Download, RotateCcw, AlertCircle, Settings2, Clock } from 'lucide-react'
 import { generateImage as svcGenerateImage, generateVideo as svcGenerateVideo, getJobStatus, cancelJob } from '../../lib/mediaGeneration.js'
-import { loadJobs, getLastDoneJob, makeThumbnailFromImage, makeThumbnailFromVideo, updateJob } from '../../lib/generationHistory.js'
+import { loadJobs, getLastDoneJob, getActiveJob, makeThumbnailFromImage, makeThumbnailFromVideo, updateJob } from '../../lib/generationHistory.js'
 import { HF_CONFIG, onHfTokenChange } from '../../lib/hfConfig.js'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -339,7 +339,7 @@ function ImageTab() {
 // ── Video Tab ─────────────────────────────────────────────────────────────────
 
 function VideoTab() {
-  const [_initVideoJob]                   = useState(() => getLastDoneJob('video'))
+  const [_initVideoJob]                   = useState(() => getActiveJob('video') ?? getLastDoneJob('video'))
   const [videoMode,    setVideoMode     ] = useState('i2v') // 'i2v' | 'ttv'
   const [showExp,      setShowExp       ] = useState(false)
   const [prompt,       setPrompt        ] = useState(() => _initVideoJob?.prompt ?? '')
@@ -348,7 +348,10 @@ function VideoTab() {
   const [t2vModel,     setT2vModel      ] = useState(VIDEO_T2V_MODELS[0].id)
   const [activeJobId,  setActiveJobId   ] = useState(() => _initVideoJob?.id ?? null)
   const [job,          setJob           ] = useState(() => _initVideoJob?.id ? getJobStatus(_initVideoJob.id) : null)
-  const [startedAt,    setStartedAt     ] = useState(null)
+  const [startedAt,    setStartedAt     ] = useState(() => {
+    const v = getActiveJob('video')
+    return v ? v.createdAt : null
+  })
   const [elapsed,      setElapsed       ] = useState(0)
   const dropRef = useRef(null)
 
