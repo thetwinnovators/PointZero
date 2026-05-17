@@ -3,6 +3,7 @@ import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 import { useMCPTools } from '../hooks/useMCPTools.js'
 import { IntegrationCard } from '../components/IntegrationCard.js'
 import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
+import { HuggingFaceCard, FalAiCard, VirusTotalCard, AlpacaCard } from '../../components/settings/ApiKeyCards.jsx'
 
 
 export default function MCPIntegrationsPage() {
@@ -29,6 +30,17 @@ export default function MCPIntegrationsPage() {
       </div>
 
       <ConnectionsSubNav />
+
+      {/* API keys & credentials */}
+      <section className="mb-8">
+        <h2 className="text-[11px] uppercase tracking-wide text-white/40 mb-3">API Keys</h2>
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+          <HuggingFaceCard />
+          <FalAiCard />
+          <VirusTotalCard />
+          <AlpacaCard />
+        </div>
+      </section>
 
       {connected.length > 0 ? (
         <section className="mb-8">
