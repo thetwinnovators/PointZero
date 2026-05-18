@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { useStore, unreadBriefCount } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
 import SettingsMenu from './SettingsMenu.jsx'
+import NotificationBell from '../../notifications/NotificationBell.jsx'
 import BriefsDropdown from '../briefs/BriefsDropdown.jsx'
 import BriefModal from '../briefs/BriefModal.jsx'
 import { useDailyDigestCheck } from '../briefs/useDailyDigestCheck.js'
@@ -473,6 +474,7 @@ export default function TopBar() {
               </span>
             )}
           </div>
+        <NotificationBell />
         <button
           ref={settingsBtnRef}
           onClick={() => setMenuOpen((v) => !v)}

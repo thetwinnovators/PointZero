@@ -1,9 +1,34 @@
+import { useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Play, Loader2 } from 'lucide-react'
 import { useDaemonStatus } from '../../hooks/useDaemonStatus.js'
+import { emit } from '../../notifications/notificationsApi.js'
 
 export default function DaemonOfflineBanner() {
   const { state, start } = useDaemonStatus()
+
+  const prevStateRef = useRef(state)
+  useEffect(() => {
+    const prev = prevStateRef.current
+    prevStateRef.current = state
+    if (prev === state) return  // no transition
+
+    if (state === 'offline' && prev !== 'offline') {
+      emit({
+        eventType: 'daemon_offline',
+        severity: 'warning',
+        title: 'FlowAI daemon went offline',
+        sourceType: 'launcher',
+      }).catch(() => {})
+    } else if (state === 'degraded' && prev !== 'degraded') {
+      emit({
+        eventType: 'daemon_degraded',
+        severity: 'warning',
+        title: 'FlowAI daemon is degraded',
+        sourceType: 'launcher',
+      }).catch(() => {})
+    }
+  }, [state])
 
   if (state === 'online' || state === 'paused' || state === 'degraded') return null
 

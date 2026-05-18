@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom'
 import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot, Compass,
   Plug, Activity, GraduationCap, Code2,
-  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Wand2, Server,
+  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Wand2, Server, Bell,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -14,6 +14,7 @@ const NAV_GROUPS = [
   [
     { to: '/discover',       label: 'Discover',       icon: Compass   },
     { to: '/signals',        label: 'Latest Signals', icon: Activity  },
+    { to: '/alerts',         label: 'Alerts',         icon: Bell      },
     { to: '/venture-scope',  label: 'Venture Scope',  icon: Telescope },
   ],
   [
