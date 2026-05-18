@@ -74,20 +74,41 @@ const INDEXES = [
   `CREATE INDEX IF NOT EXISTS idx_nd_status       ON notification_deliveries(status)`,
 ]
 
-// Default event preferences seeded on first boot
-const DEFAULT_PREFS: Array<{ eventType: string; inApp: number; telegram: number }> = [
-  { eventType: 'task_completed',   inApp: 1, telegram: 1 },
-  { eventType: 'task_failed',      inApp: 1, telegram: 1 },
-  { eventType: 'approval_needed',  inApp: 1, telegram: 1 },
-  { eventType: 'daemon_offline',   inApp: 1, telegram: 1 },
-  { eventType: 'daemon_degraded',  inApp: 1, telegram: 0 },
-  { eventType: 'task_started',     inApp: 1, telegram: 0 },
-  { eventType: 'digest_ready',     inApp: 1, telegram: 0 },
+// Safe ALTER TABLE — silently ignores "duplicate column" errors (column already exists).
+function addColumnSafe(db: Database.Database, table: string, col: string, def: string): void {
+  try {
+    db.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`).run()
+  } catch { /* column already exists — idempotent */ }
+}
+
+// Event seeds: [eventType, inApp, telegram, email]
+const DEFAULT_PREFS: Array<{ eventType: string; inApp: number; telegram: number; email: number }> = [
+  { eventType: 'task_completed',    inApp: 1, telegram: 1, email: 0 },
+  { eventType: 'task_failed',       inApp: 1, telegram: 1, email: 0 },
+  { eventType: 'approval_needed',   inApp: 1, telegram: 1, email: 0 },
+  { eventType: 'daemon_offline',    inApp: 1, telegram: 1, email: 0 },
+  { eventType: 'daemon_degraded',   inApp: 1, telegram: 0, email: 0 },
+  { eventType: 'task_started',      inApp: 1, telegram: 0, email: 0 },
+  { eventType: 'digest_ready',      inApp: 1, telegram: 0, email: 0 },
+  // v2 additions
+  { eventType: 'approval_overdue',  inApp: 1, telegram: 1, email: 1 },
+  { eventType: 'calendar_reminder', inApp: 1, telegram: 0, email: 0 },
+  { eventType: 'market_alert',      inApp: 1, telegram: 0, email: 0 },
+  { eventType: 'billing_alert',     inApp: 1, telegram: 1, email: 1 },
+  { eventType: 'content_ready',     inApp: 1, telegram: 1, email: 0 },
 ]
 
 export function initNotificationDb(db: Database.Database): void {
   for (const sql of TABLES)  db.prepare(sql).run()
   for (const sql of INDEXES) db.prepare(sql).run()
+
+  // ── Column migrations (idempotent — safe to run on existing DBs) ─────────────
+  addColumnSafe(db, 'notification_policies', 'email_enabled',                     'INTEGER NOT NULL DEFAULT 0')
+  addColumnSafe(db, 'notification_policies', 'quiet_hours_start',                 'TEXT')
+  addColumnSafe(db, 'notification_policies', 'quiet_hours_end',                   'TEXT')
+  addColumnSafe(db, 'notification_policies', 'quiet_hours_timezone',              'TEXT')
+  addColumnSafe(db, 'notification_policies', 'allow_critical_during_quiet_hours', 'INTEGER NOT NULL DEFAULT 1')
+  addColumnSafe(db, 'notification_event_preferences', 'email_enabled',            'INTEGER NOT NULL DEFAULT 0')
 
   const now = Date.now()
 
@@ -108,13 +129,18 @@ export function initNotificationDb(db: Database.Database): void {
     VALUES ('chan_telegram', 'telegram', 0, 'unconfigured', ?, ?)
   `).run(now, now)
 
-  // Seed event preferences
+  db.prepare(`
+    INSERT OR IGNORE INTO notification_channels (id, channel_type, enabled, connection_state, created_at, updated_at)
+    VALUES ('chan_email', 'email', 0, 'unconfigured', ?, ?)
+  `).run(now, now)
+
+  // Seed event preferences (email_enabled defaults to 0 for existing rows via ALTER TABLE above)
   const upsertPref = db.prepare(`
     INSERT OR IGNORE INTO notification_event_preferences
-      (policy_id, event_type, in_app_enabled, telegram_enabled, severity_min)
-    VALUES ('default', ?, ?, ?, 'info')
+      (policy_id, event_type, in_app_enabled, telegram_enabled, email_enabled, severity_min)
+    VALUES ('default', ?, ?, ?, ?, 'info')
   `)
   for (const p of DEFAULT_PREFS) {
-    upsertPref.run(p.eventType, p.inApp, p.telegram)
+    upsertPref.run(p.eventType, p.inApp, p.telegram, p.email)
   }
 }
