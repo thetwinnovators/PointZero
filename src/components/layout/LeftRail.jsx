@@ -16,7 +16,7 @@ const NAV_GROUPS = [
     { to: '/signals',        label: 'Latest Signals', icon: Activity  },
     { to: '/alerts',         label: 'Alerts',         icon: Bell      },
     { to: '/flowtask',       label: 'FlowTask',        icon: ListTodo  },
-    { to: '/venture-scope',  label: 'Venture Scope',  icon: Telescope },
+    { to: '/venture-flow',   label: 'Venture Flow',   icon: Telescope },
   ],
   [
     { to: '/topics',    label: 'My Topics',    icon: BookOpen  },

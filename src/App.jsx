@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import LeftRail from './components/layout/LeftRail.jsx'
 import TopBar from './components/layout/TopBar.jsx'
 import ConfirmProvider from './components/ui/ConfirmProvider.jsx'
@@ -44,7 +44,8 @@ const CodeAcademy            = lazy(() => import('./views/CodeAcademy.jsx'))
 // Briefs is now a tab inside the Alerts page — keeping the import for any direct
 // links that still reference /briefs (rendered via Alerts with defaultTab="briefs")
 const Briefs                 = lazy(() => import('./views/Briefs.jsx'))
-const VentureScope           = lazy(() => import('./views/VentureScope.jsx'))
+const VentureFlow            = lazy(() => import('./views/VentureFlow.jsx'))
+const VentureFlowDetail      = lazy(() => import('./views/VentureFlowDetail.jsx'))
 const OperatorWorkspace      = lazy(() => import('./views/OperatorWorkspace.jsx'))
 const FlowTrade              = lazy(() => import('./views/FlowTrade.jsx'))
 const GlobeView              = lazy(() => import('./views/GlobeView.jsx'))
@@ -83,7 +84,9 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/flow"                          element={<FlowMap />} />
           <Route path="/discover"                      element={<Discover />} />
           <Route path="/signals"                       element={<Signals />} />
-          <Route path="/venture-scope"                 element={<VentureScope />} />
+          <Route path="/venture-flow"                  element={<VentureFlow />} />
+          <Route path="/venture-flow/:id"              element={<VentureFlowDetail />} />
+          <Route path="/venture-scope"                 element={<Navigate to="/venture-flow" replace />} />
           <Route path="/search"                        element={<Search />} />
           <Route path="/topics"                        element={<Topics />} />
           <Route path="/topic/:slug"                   element={<Topic />} />
