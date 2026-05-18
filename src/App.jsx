@@ -17,6 +17,7 @@ import { useMemoryIndex } from './memory-index/useMemoryIndex.js'
 import { localMCPStorage } from './mcp/storage/localMCPStorage.js'
 import { startPolling, stopPolling } from './mcp/services/telegramPollingService.js'
 import { processTelegramCommand } from './mcp/services/telegramBotResponder.js'
+import ToastContainer from './notifications/ToastContainer.jsx'
 
 // ─── Lazy route chunks ────────────────────────────────────────────────────────
 // Each view is fetched on first visit and cached for the session. This splits
@@ -264,6 +265,7 @@ export default function App() {
         <ApprovalDialogProvider>
           <DeferredWorkers />
           <AppShell />
+          <ToastContainer />
         </ApprovalDialogProvider>
       </ConfirmProvider>
     </BrowserRouter>
