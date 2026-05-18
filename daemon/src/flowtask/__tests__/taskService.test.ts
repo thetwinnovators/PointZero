@@ -15,27 +15,30 @@ function makeDb() {
 describe('initFlowTaskDb', () => {
   it('creates all four tables', () => {
     const { db, cleanup } = makeDb()
-    initFlowTaskDb(db)
-    const tables = (db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all() as any[]).map((r) => r.name)
-    expect(tables).toContain('flow_tasks')
-    expect(tables).toContain('flow_task_runs')
-    expect(tables).toContain('flow_task_checklist_items')
-    expect(tables).toContain('flow_task_events')
-    cleanup()
+    try {
+      initFlowTaskDb(db)
+      const tables = (db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all() as any[]).map((r) => r.name)
+      expect(tables).toContain('flow_tasks')
+      expect(tables).toContain('flow_task_runs')
+      expect(tables).toContain('flow_task_checklist_items')
+      expect(tables).toContain('flow_task_events')
+    } finally { cleanup() }
   })
 
   it('is idempotent — calling twice does not throw', () => {
     const { db, cleanup } = makeDb()
-    expect(() => { initFlowTaskDb(db); initFlowTaskDb(db) }).not.toThrow()
-    cleanup()
+    try {
+      expect(() => { initFlowTaskDb(db); initFlowTaskDb(db) }).not.toThrow()
+    } finally { cleanup() }
   })
 
   it('flow_tasks has next_run_at column', () => {
     const { db, cleanup } = makeDb()
-    initFlowTaskDb(db)
-    const cols = (db.prepare('PRAGMA table_info(flow_tasks)').all() as any[]).map((c) => c.name)
-    expect(cols).toContain('next_run_at')
-    cleanup()
+    try {
+      initFlowTaskDb(db)
+      const cols = (db.prepare('PRAGMA table_info(flow_tasks)').all() as any[]).map((c) => c.name)
+      expect(cols).toContain('next_run_at')
+    } finally { cleanup() }
   })
 })
 
@@ -156,6 +159,24 @@ describe('TaskService', () => {
     const detail = svc.getRunDetail(run.id)!
     expect(detail.events.length).toBeGreaterThanOrEqual(2) // started + completed
     expect(detail.events[0].eventType).toBe('started')
+    cleanup()
+  })
+
+  it('executeRun throws for unknown taskId', () => {
+    const { svc, cleanup } = makeService()
+    expect(() => svc.executeRun('task_does_not_exist', 'manual')).toThrow('not found')
+    cleanup()
+  })
+
+  it('updateTask with checklist-only input persists updated_at', async () => {
+    const { svc, cleanup } = makeService()
+    const task = svc.createTask({ title: 'T', scheduleType: 'manual' })
+    const before = task.updatedAt
+    // Brief wait to ensure timestamp advances
+    await new Promise((r) => setTimeout(r, 10))
+    svc.updateTask(task.id, { checklist: [{ label: 'New Step' }] })
+    const updated = svc.getTask(task.id)!
+    expect(updated.updatedAt).toBeGreaterThanOrEqual(before)
     cleanup()
   })
 

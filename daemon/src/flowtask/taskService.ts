@@ -185,7 +185,7 @@ export class TaskService {
     sets.push('next_run_at = ?'); vals.push(nextRunAt)
     sets.push('updated_at = ?');  vals.push(now)
     vals.push(id)
-    if (sets.length > 2) {
+    if (sets.length > 0) {
       this.db.prepare(`UPDATE flow_tasks SET ${sets.join(', ')} WHERE id = ?`).run(...vals)
     }
     if (input.checklist !== undefined) {
@@ -290,13 +290,16 @@ export class TaskService {
     const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
     const todayEnd   = new Date(); todayEnd.setHours(23, 59, 59, 999)
 
+    const params: any[] = []
     let where = ''
     switch (tab) {
       case 'today':
-        where = `WHERE ft.next_run_at >= ${todayStart.getTime()} AND ft.next_run_at <= ${todayEnd.getTime()}`
+        where = `WHERE ft.next_run_at >= ? AND ft.next_run_at <= ?`
+        params.push(todayStart.getTime(), todayEnd.getTime())
         break
       case 'upcoming':
-        where = `WHERE ft.next_run_at > ${now} AND ft.enabled = 1`
+        where = `WHERE ft.next_run_at > ? AND ft.enabled = 1`
+        params.push(now)
         break
       case 'running':
         where = `WHERE lrs.status = 'running'`
@@ -333,7 +336,7 @@ export class TaskService {
       ${where}
       ORDER BY ft.next_run_at ASC NULLS LAST, ft.created_at DESC
       LIMIT ? OFFSET ?
-    `).all(opts.limit ?? 50, opts.offset ?? 0) as any[]
+    `).all(...params, opts.limit ?? 50, opts.offset ?? 0) as any[]
 
     return rows.map((row) => ({
       ...rowToTask(row),
