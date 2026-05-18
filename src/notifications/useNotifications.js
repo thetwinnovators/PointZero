@@ -1,0 +1,109 @@
+// src/notifications/useNotifications.js
+import { useCallback, useEffect, useRef, useState } from 'react'
+import * as api from './notificationsApi.js'
+
+const UNREAD_POLL_MS  = 5_000
+const TRAY_POLL_MS    = 5_000
+const PAGE_REFRESH_MS = 30_000
+
+export function useNotifications({ trayOpen = false, pageVisible = false } = {}) {
+  const [unreadCount, setUnreadCount]   = useState(0)
+  const [alerts, setAlerts]             = useState([])
+  const [loading, setLoading]           = useState(false)
+  const [error, setError]               = useState(null)
+
+  // Detect daemon online state via existing /api/daemon/info endpoint
+  const [daemonOnline, setDaemonOnline] = useState(true)
+  const daemonCheckRef                  = useRef(null)
+
+  const checkDaemon = useCallback(async () => {
+    try {
+      const res = await fetch('/api/daemon/info')
+      setDaemonOnline(res.ok)
+    } catch {
+      setDaemonOnline(false)
+    }
+  }, [])
+
+  // ── Unread count poll ──────────────────────────────────────────────────────
+  const unreadTimerRef = useRef(null)
+
+  const refreshUnread = useCallback(async () => {
+    if (!daemonOnline) return
+    try {
+      const { count } = await api.getUnreadCount()
+      setUnreadCount(count)
+    } catch { /* silent */ }
+  }, [daemonOnline])
+
+  useEffect(() => {
+    refreshUnread()
+    unreadTimerRef.current = setInterval(refreshUnread, UNREAD_POLL_MS)
+    return () => clearInterval(unreadTimerRef.current)
+  }, [refreshUnread])
+
+  // ── Tray / page alerts poll ────────────────────────────────────────────────
+  const alertsTimerRef = useRef(null)
+
+  const refreshAlerts = useCallback(async (query = {}) => {
+    if (!daemonOnline) return
+    setLoading(true)
+    setError(null)
+    try {
+      const page = await api.listAlerts({ limit: 20, ...query })
+      setAlerts(page.alerts)
+      setUnreadCount(page.totalUnread)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [daemonOnline])
+
+  useEffect(() => {
+    clearInterval(alertsTimerRef.current)
+    if (!trayOpen && !pageVisible) return
+    refreshAlerts()
+    const interval = pageVisible ? PAGE_REFRESH_MS : TRAY_POLL_MS
+    alertsTimerRef.current = setInterval(() => refreshAlerts(), interval)
+    return () => clearInterval(alertsTimerRef.current)
+  }, [trayOpen, pageVisible, refreshAlerts])
+
+  // ── Write actions (optimistic) ─────────────────────────────────────────────
+  const markRead = useCallback(async (alertId) => {
+    // Optimistic
+    setAlerts((prev) => prev.map((a) => a.id === alertId ? { ...a, readAt: Date.now() } : a))
+    setUnreadCount((c) => Math.max(0, c - 1))
+    try {
+      await api.markRead(alertId)
+    } catch {
+      // Reconcile on next poll — no manual rollback needed
+      refreshAlerts()
+    }
+  }, [refreshAlerts])
+
+  const markAllRead = useCallback(async () => {
+    const now = Date.now()
+    setAlerts((prev) => prev.map((a) => ({ ...a, readAt: a.readAt ?? now })))
+    setUnreadCount(0)
+    try {
+      await api.markAllRead()
+    } catch {
+      refreshAlerts()
+    }
+  }, [refreshAlerts])
+
+  const emitEvent = useCallback((payload) => api.emit(payload).catch(() => {}), [])
+
+  return {
+    unreadCount,
+    alerts,
+    loading,
+    error,
+    daemonOnline,
+    markRead,
+    markAllRead,
+    refresh: refreshAlerts,
+    emit: emitEvent,
+  }
+}
