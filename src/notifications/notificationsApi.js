@@ -1,14 +1,27 @@
 // src/notifications/notificationsApi.js
 const BASE = '/api/daemon-proxy/notifications'
 
+let _tokenCache = null
+async function getToken() {
+  if (_tokenCache) return _tokenCache
+  const r = await fetch('/api/daemon/info')
+  if (!r.ok) return ''
+  const info = await r.json()
+  _tokenCache = info.token ?? ''
+  return _tokenCache
+}
+
 async function call(path, opts = {}) {
   const { method = 'GET', body, query } = opts
   const url = query
     ? `${BASE}${path}?${new URLSearchParams(Object.fromEntries(Object.entries(query).filter(([, v]) => v != null))).toString()}`
     : `${BASE}${path}`
+  const token = await getToken()
+  const headers = { ...(body ? { 'content-type': 'application/json' } : {}) }
+  if (token) headers['authorization'] = `Bearer ${token}`
   const res = await fetch(url, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : {},
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!res.ok) throw new Error(`notifications ${path}: HTTP ${res.status}`)
