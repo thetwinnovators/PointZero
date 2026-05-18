@@ -148,6 +148,8 @@ export class NotificationService {
       if (pref.telegramEnabled !== undefined) { fields.push('telegram_enabled = ?'); vals.push(pref.telegramEnabled ? 1 : 0) }
       if (pref.severityMin !== undefined)     { fields.push('severity_min = ?');     vals.push(pref.severityMin) }
       if (!fields.length) return
+      fields.push('updated_at = ?')
+      vals.push(now)
       this.db.prepare(`UPDATE notification_event_preferences SET ${fields.join(', ')} WHERE policy_id = 'default' AND event_type = ?`)
         .run(...vals, pref.eventType)
     } else {
@@ -199,13 +201,15 @@ export class NotificationService {
     const { token, chatId } = JSON.parse(row.config_json) as TelegramChannelConfig
     try {
       const msgId = await sendTelegramMessage(token, chatId, '✅ <b>FlowMap test notification</b>\n\nAlerts & Messaging is connected.')
+      const done = Date.now()
       this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_telegram'`)
-        .run(now, now)
+        .run(done, done)
       return { ok: true, providerMessageId: msgId }
     } catch (err: any) {
+      const done = Date.now()
       const msg = err?.message ?? 'unknown error'
       this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_telegram'`)
-        .run(now, msg, now)
+        .run(done, msg, done)
       return { ok: false, error: msg }
     }
   }
