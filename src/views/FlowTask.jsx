@@ -112,7 +112,7 @@ export default function FlowTask() {
             tasks={tasks}
             loading={loading}
             tab={inboxTab}
-            onTabChange={(t) => { setInboxTab(t); setSelectedId(null) }}
+            onTabChange={(t) => { setInboxTab(t); setSelectedId(null); setTasks([]) }}
             selectedId={selectedId}
             onSelect={(id) => setSelectedId(selectedId === id ? null : id)}
             onRunNow={handleRunNow}

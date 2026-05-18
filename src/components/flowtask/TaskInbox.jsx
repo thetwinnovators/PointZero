@@ -48,8 +48,10 @@ function formatRelative(ms) {
 function ScheduleLabel({ task }) {
   if (task.scheduleType === 'cron' && task.cronExpr)
     return <span className="text-[11px] text-white/30 font-mono">{task.cronExpr}</span>
-  if (task.scheduleType === 'once' && task.scheduledAt)
-    return <span className="text-[11px] text-white/30">{new Date(task.scheduledAt).toLocaleString()}</span>
+  if (task.scheduleType === 'once')
+    return <span className="text-[11px] text-white/30">
+      {task.scheduledAt ? new Date(task.scheduledAt).toLocaleString() : 'date not set'}
+    </span>
   return <span className="text-[11px] text-white/20">manual</span>
 }
 
