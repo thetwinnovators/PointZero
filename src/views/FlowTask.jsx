@@ -1,5 +1,6 @@
 // src/views/FlowTask.jsx
 import { useState, useEffect, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ListTodo, CalendarDays, Plus, RefreshCw } from 'lucide-react'
 import TaskInbox from '../components/flowtask/TaskInbox.jsx'
 import TaskDetail from '../components/flowtask/TaskDetail.jsx'
@@ -12,14 +13,31 @@ const VIEWS = [
   { id: 'calendar', label: 'Calendar', Icon: CalendarDays },
 ]
 
+// Format a Date to the value expected by <input type="datetime-local">
+function toDateTimeLocal(date) {
+  const d = new Date(date)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export default function FlowTask() {
-  const [view, setView] = useState('inbox')
-  const [tasks, setTasks] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [selectedId, setSelectedId] = useState(null)
-  const [inboxTab, setInboxTab] = useState('all')
-  const [editorOpen, setEditorOpen] = useState(false)
-  const [editingTask, setEditingTask] = useState(null)
+  const [searchParams] = useSearchParams()
+
+  const [view,          setView]          = useState('calendar')
+  const [tasks,         setTasks]         = useState([])
+  const [loading,       setLoading]       = useState(false)
+  const [selectedId,    setSelectedId]    = useState(null)
+  const [inboxTab,      setInboxTab]      = useState('all')
+  const [editorOpen,    setEditorOpen]    = useState(false)
+  const [editingTask,   setEditingTask]   = useState(null)
+  // Pre-fill values when opening the editor from a calendar day click
+  const [editorDefaults, setEditorDefaults] = useState(null)
+
+  // Auto-select a task when navigated from a notification (?taskId=...)
+  useEffect(() => {
+    const id = searchParams.get('taskId')
+    if (id) setSelectedId(id)
+  }, [searchParams])
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -56,9 +74,23 @@ export default function FlowTask() {
       await refresh()
       setEditorOpen(false)
       setEditingTask(null)
+      setEditorDefaults(null)
     } catch (err) {
       alert(`Failed to save: ${err.message}`)
     }
+  }
+
+  // Called when the user clicks an empty future day on the calendar
+  function handleDayClick(date) {
+    // Default to 9:00 AM on the clicked day
+    const d = new Date(date)
+    d.setHours(9, 0, 0, 0)
+    setEditingTask(null)
+    setEditorDefaults({
+      scheduleType: 'once',
+      scheduledAt:  toDateTimeLocal(d),
+    })
+    setEditorOpen(true)
   }
 
   return (
@@ -69,7 +101,6 @@ export default function FlowTask() {
         <div className="flex items-center justify-between px-6 pt-6 pb-4 flex-shrink-0">
           <div className="flex items-center gap-3">
             <h1 className="text-lg font-semibold">FlowTask</h1>
-            {/* View switcher */}
             <div className="flex items-center gap-0.5 rounded-lg p-0.5"
               style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
               {VIEWS.map(({ id, label, Icon }) => (
@@ -92,7 +123,7 @@ export default function FlowTask() {
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             </button>
             <button
-              onClick={() => { setEditingTask(null); setEditorOpen(true) }}
+              onClick={() => { setEditingTask(null); setEditorDefaults(null); setEditorOpen(true) }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium"
               style={{
                 background: 'rgba(13,148,136,0.15)',
@@ -119,7 +150,10 @@ export default function FlowTask() {
             onToggleEnabled={handleToggleEnabled}
           />
         ) : (
-          <TaskCalendar onTaskClick={(task) => setSelectedId(task.id)} />
+          <TaskCalendar
+            onTaskClick={(task) => setSelectedId(task.id)}
+            onDayClick={handleDayClick}
+          />
         )}
       </div>
 
@@ -128,7 +162,7 @@ export default function FlowTask() {
         <TaskDetail
           taskId={selectedId}
           onClose={() => setSelectedId(null)}
-          onEdit={(task) => { setEditingTask(task); setEditorOpen(true) }}
+          onEdit={(task) => { setEditingTask(task); setEditorDefaults(null); setEditorOpen(true) }}
           onRunNow={() => handleRunNow(selectedId)}
           onRefresh={refresh}
         />
@@ -138,8 +172,9 @@ export default function FlowTask() {
       {editorOpen && (
         <TaskEditor
           task={editingTask}
+          defaults={editorDefaults}
           onSave={handleSave}
-          onClose={() => { setEditorOpen(false); setEditingTask(null) }}
+          onClose={() => { setEditorOpen(false); setEditingTask(null); setEditorDefaults(null) }}
         />
       )}
     </div>

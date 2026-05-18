@@ -3,14 +3,13 @@
 // API docs: https://higgsfield.ai/docs/api
 import { HIGGSFIELD_CONFIG } from '../higgsfieldConfig.js'
 
-const BASE = '/api/higgsfield/v1'
+const BASE = '/api/higgsfield'
 
 export const SUPPORTS_CANCEL = false
 
 function _authHeaders() {
   return {
-    'Authorization': `Bearer ${HIGGSFIELD_CONFIG.keySecret}`,
-    'X-Api-Key-Id': HIGGSFIELD_CONFIG.keyId,
+    'Authorization': `Key ${HIGGSFIELD_CONFIG.keyId}:${HIGGSFIELD_CONFIG.keySecret}`,
     'Content-Type': 'application/json',
   }
 }
@@ -26,15 +25,18 @@ function _normaliseError(res, body) {
 // Synchronous image generation.
 // Returns: { resultUrl: string }  (blob URL from returned image bytes, or HTTPS URL)
 // Throws:  { code, message }
-export async function generateImage({ prompt, model, width, height }) {
+export async function generateImage({ prompt, model: _model, width, height }) {
   if (!HIGGSFIELD_CONFIG.keyId || !HIGGSFIELD_CONFIG.keySecret) throw { code: 'no_token', message: 'Add your Higgsfield credentials in Connections.' }
+
+  // Higgsfield uses aspect_ratio strings, not pixel dimensions
+  const aspect_ratio = width === height ? '1:1' : width > height ? '16:9' : '9:16'
 
   let res
   try {
-    res = await fetch(`${BASE}/generation/text-to-image`, {
+    res = await fetch(`${BASE}/v1/text2image/soul`, {
       method: 'POST',
       headers: _authHeaders(),
-      body: JSON.stringify({ prompt, model, width, height }),
+      body: JSON.stringify({ prompt, aspect_ratio }),
     })
   } catch {
     throw { code: 'network', message: 'Could not reach Higgsfield — check your internet connection.' }
@@ -64,13 +66,18 @@ export async function generateImage({ prompt, model, width, height }) {
 export async function startVideoJob({ prompt, sourceImageUrl, model }) {
   if (!HIGGSFIELD_CONFIG.keyId || !HIGGSFIELD_CONFIG.keySecret) throw { code: 'no_token', message: 'Add your Higgsfield credentials in Connections.' }
 
-  const endpoint = sourceImageUrl
-    ? `${BASE}/generation/image-to-video`
-    : `${BASE}/generation/text-to-video`
+  // Map internal model IDs → Higgsfield DOP model names
+  const MODEL_MAP = {
+    'higgsfield/cosmos-1.5b': 'dop-lite',
+    'higgsfield/cosmos-7b':   'dop-preview',
+  }
+  const higgsfieldModel = MODEL_MAP[model] ?? 'dop-lite'
+
+  const endpoint = `${BASE}/v1/image2video/dop`
 
   const payload = sourceImageUrl
-    ? { prompt, image_url: sourceImageUrl, model }
-    : { prompt, model }
+    ? { prompt, model: higgsfieldModel, input_images: [sourceImageUrl], enhance_prompt: true }
+    : { prompt, model: higgsfieldModel, enhance_prompt: true }
 
   let res
   try {
@@ -111,11 +118,8 @@ export async function pollVideoJob(providerJobId, _model) {
 
   let res
   try {
-    res = await fetch(`${BASE}/generation/${providerJobId}`, {
-      headers: {
-        'Authorization': `Bearer ${HIGGSFIELD_CONFIG.keySecret}`,
-        'X-Api-Key-Id': HIGGSFIELD_CONFIG.keyId,
-      },
+    res = await fetch(`${BASE}/requests/${providerJobId}/status`, {
+      headers: _authHeaders(),
     })
   } catch {
     throw { code: 'network', message: 'Could not reach Higgsfield — check your internet connection.' }
@@ -135,8 +139,9 @@ export async function pollVideoJob(providerJobId, _model) {
     return { status: 'done', resultUrl: url }
   }
 
-  if (status === 'failed' || status === 'error') {
-    const errMsg = data?.error ?? data?.message ?? 'Video generation failed on Higgsfield.'
+  if (status === 'failed' || status === 'error' || status === 'nsfw' || status === 'canceled') {
+    const errMsg = data?.error ?? data?.message
+      ?? (status === 'nsfw' ? 'Content rejected by Higgsfield safety filter.' : 'Video generation failed on Higgsfield.')
     return { status: 'error', error: typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg) }
   }
 

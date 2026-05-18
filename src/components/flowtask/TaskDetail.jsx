@@ -38,9 +38,9 @@ function Section({ title, defaultOpen = true, children }) {
         className="flex items-center gap-2 w-full px-4 py-3 text-left hover:bg-white/[0.02] transition-colors"
       >
         {open
-          ? <ChevronDown  size={11} className="text-white/25 flex-shrink-0" />
-          : <ChevronRight size={11} className="text-white/25 flex-shrink-0" />}
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-white/35">{title}</span>
+          ? <ChevronDown  size={12} className="text-white/25 flex-shrink-0" />
+          : <ChevronRight size={12} className="text-white/25 flex-shrink-0" />}
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-white/35">{title}</span>
       </button>
       {open && <div className="pb-4">{children}</div>}
     </div>
@@ -106,9 +106,9 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
       <div className="flex items-start gap-2 px-4 py-3 border-b flex-shrink-0"
         style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
         <div className="flex-1 min-w-0">
-          <div className="text-[13px] font-semibold text-white/90 leading-snug line-clamp-2">{task.title}</div>
+          <div className="text-[15px] font-semibold text-white/90 leading-snug line-clamp-2">{task.title}</div>
           {task.description && (
-            <div className="text-[11px] text-white/35 mt-0.5 leading-snug line-clamp-2">{task.description}</div>
+            <div className="text-[12px] text-white/35 mt-0.5 leading-snug line-clamp-2">{task.description}</div>
           )}
         </div>
         <div className="flex items-center gap-1 flex-shrink-0 mt-0.5">
@@ -138,24 +138,24 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
               ['Expected',  task.expectedDurationSec != null ? `${task.expectedDurationSec}s` : '—'],
             ].map(([label, value]) => (
               <div key={label}>
-                <div className="text-[9px] uppercase tracking-wide text-white/25">{label}</div>
-                <div className="text-[12px] text-white/70 mt-0.5 truncate">{value}</div>
+                <div className="text-[10px] uppercase tracking-wide text-white/25">{label}</div>
+                <div className="text-[13px] text-white/70 mt-0.5 truncate">{value}</div>
               </div>
             ))}
           </div>
           {task.goal && (
             <div className="px-4 mt-3">
-              <div className="text-[9px] uppercase tracking-wide text-white/25 mb-1">Goal</div>
-              <div className="text-[12px] text-white/55 leading-snug">{task.goal}</div>
+              <div className="text-[10px] uppercase tracking-wide text-white/25 mb-1">Goal</div>
+              <div className="text-[13px] text-white/55 leading-snug">{task.goal}</div>
             </div>
           )}
           {task.toolPlan?.length > 0 && (
             <div className="px-4 mt-3">
-              <div className="text-[9px] uppercase tracking-wide text-white/25 mb-1">Tool Plan</div>
+              <div className="text-[10px] uppercase tracking-wide text-white/25 mb-1">Tool Plan</div>
               <div className="flex flex-wrap gap-1">
                 {task.toolPlan.map((t) => (
-                  <span key={t} className="text-[10px] px-1.5 py-0.5 rounded font-mono"
-                    style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.4)' }}>
+                  <span key={t} className="text-[11px] px-2 py-0.5 rounded font-mono"
+                    style={{ background: 'rgba(236,72,153,0.12)', color: '#f0abfc', border: '1px solid rgba(236,72,153,0.25)' }}>
                     {t}
                   </span>
                 ))}
@@ -182,11 +182,11 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
                 >
                   <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: c }} />
                   <div className="flex-1 min-w-0">
-                    <div className="text-[12px] text-white/70 capitalize">{run.status}</div>
-                    <div className="text-[10px] text-white/25">{fmt(run.createdAt)}</div>
+                    <div className="text-[13px] text-white/70 capitalize">{run.status}</div>
+                    <div className="text-[11px] text-white/25">{fmt(run.createdAt)}</div>
                   </div>
                   {run.durationMs != null && (
-                    <span className="text-[10px] text-white/25 flex-shrink-0">{dur(run.durationMs)}</span>
+                    <span className="text-[11px] text-white/25 flex-shrink-0">{dur(run.durationMs)}</span>
                   )}
                   {run.status === 'failed' && (
                     <button
@@ -217,9 +217,9 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
                   <div key={item.id} className="flex items-center gap-2.5 py-1.5">
                     <cm.Icon size={13} style={{ color: cm.color }}
                       className={item.status === 'active' ? 'animate-spin' : ''} />
-                    <span className="text-[12px] text-white/65 flex-1">{item.label}</span>
+                    <span className="text-[13px] text-white/65 flex-1">{item.label}</span>
                     {item.toolRef && (
-                      <span className="text-[10px] font-mono text-white/25">{item.toolRef}</span>
+                      <span className="text-[11px] font-mono text-white/25">{item.toolRef}</span>
                     )}
                   </div>
                 )
@@ -236,8 +236,8 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
                 <div key={ev.id} className="flex gap-3">
                   <div className="w-1 flex-shrink-0 rounded-full mt-1" style={{ background: 'rgba(255,255,255,0.08)', minHeight: 32 }} />
                   <div>
-                    <div className="text-[11px] text-white/55 leading-snug">{ev.message}</div>
-                    <div className="text-[10px] text-white/20 mt-0.5">{fmt(ev.createdAt)}</div>
+                    <div className="text-[12px] text-white/55 leading-snug">{ev.message}</div>
+                    <div className="text-[11px] text-white/20 mt-0.5">{fmt(ev.createdAt)}</div>
                   </div>
                 </div>
               ))}

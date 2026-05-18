@@ -1,10 +1,76 @@
 // src/views/VentureFlowDetail.jsx
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Download, RefreshCw, Clock, Telescope } from 'lucide-react'
+import { ArrowLeft, Download, RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles } from 'lucide-react'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
-import MarkdownView from '../components/content/MarkdownView.jsx'
+import ChatMessage from '../components/chat/ChatMessage.jsx'
+import { useStore } from '../store/useStore.js'
+
+// ── Score helpers ──────────────────────────────────────────────────────────────
+
+function scoreColor(n) {
+  if (n >= 75) return '#2dd4bf'   // teal   — strong
+  if (n >= 60) return '#a78bfa'   // violet — promising
+  if (n >= 45) return '#fbbf24'   // amber  — needs work
+  return '#f87171'                // red    — early stage
+}
+
+const WEDGE_LABELS = {
+  TRUCKING:         '🚛 Trucking',
+  LAW:              '⚖️ Law',
+  REAL_ESTATE:      '🏠 Real Estate',
+  PERSONAL_FINANCE: '💰 Personal Finance',
+  CONSUMER_FINANCE: '💰 Consumer Finance',
+  FINTECH:          '💳 Fintech',
+  HEALTHCARE:       '🏥 Healthcare',
+  EDUCATION:        '📚 Education',
+  ECOMMERCE:        '🛒 E-Commerce',
+  HOSPITALITY:      '🏨 Hospitality',
+}
+
+function wedgeLabel(wedge) {
+  if (!wedge) return null
+  if (WEDGE_LABELS[wedge]) return WEDGE_LABELS[wedge]
+  return wedge.split('_').map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(' ')
+}
+
+function scoreLabel(n) {
+  if (n >= 75) return 'Strong concept'
+  if (n >= 60) return 'Promising — needs sharpening'
+  if (n >= 45) return 'Early stage — key gaps remain'
+  return 'Needs significant rethinking'
+}
+
+function ScoreRing({ score }) {
+  const r    = 28
+  const circ = 2 * Math.PI * r
+  const fill = circ * (score / 100)
+  const col  = scoreColor(score)
+
+  return (
+    <svg width="72" height="72" viewBox="0 0 72 72" style={{ flexShrink: 0 }}>
+      {/* track */}
+      <circle cx="36" cy="36" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="5" />
+      {/* fill */}
+      <circle
+        cx="36" cy="36" r={r}
+        fill="none"
+        stroke={col}
+        strokeWidth="5"
+        strokeDasharray={`${fill} ${circ - fill}`}
+        strokeLinecap="round"
+        transform="rotate(-90 36 36)"
+        style={{ opacity: 0.9, transition: 'stroke-dasharray 0.6s ease' }}
+      />
+      {/* number */}
+      <text x="36" y="41" textAnchor="middle" fill={col}
+        fontSize="17" fontWeight="700" fontFamily="system-ui, sans-serif">
+        {score}
+      </text>
+    </svg>
+  )
+}
 
 function timeAgo(iso) {
   const diff = Date.now() - new Date(iso).getTime()
@@ -24,9 +90,11 @@ const STATUS_BADGE = {
 export default function VentureFlowDetail() {
   const { id }       = useParams()
   const navigate     = useNavigate()
+  const { createConversation } = useStore()
   const [item, setItem]           = useState(null)
   const [running, setRunning]     = useState(false)
   const [progressMsg, setProgressMsg] = useState('')
+  const [copied, setCopied]       = useState(false)
   const abortRef = useRef(null)
 
   // Abort any in-flight run when the component unmounts (e.g. user navigates away)
@@ -79,6 +147,15 @@ export default function VentureFlowDetail() {
     }
   }
 
+  async function handleCopy() {
+    if (!item?.markdownOutput) return
+    try {
+      await navigator.clipboard.writeText(item.markdownOutput)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch { /* clipboard unavailable */ }
+  }
+
   function handleExport() {
     if (!item?.markdownOutput) return
     const blob = new Blob([item.markdownOutput], { type: 'text/markdown' })
@@ -88,6 +165,17 @@ export default function VentureFlowDetail() {
     a.download = `${item.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-venture-flow.md`
     a.click()
     URL.revokeObjectURL(url)
+  }
+
+  function handleEnhance() {
+    if (!item?.markdownOutput) return
+    const conceptName = item.conceptTitle || item.title
+    const prompt = [
+      `I just completed a VentureFlow analysis on a concept called "${conceptName}". Give me your critical perspective in exactly these three sections — no exceptions:\n\n## What this analysis got right\n2–3 sentences on the strongest points.\n\n## What it missed or underestimated\nAt least 3 bullet points covering blind spots, unexamined risks, or assumptions that need more scrutiny.\n\n## The one thing to validate first\nOne specific, actionable validation step — not generic advice.`,
+      `---\n\nHere is the full analysis:\n\n${item.markdownOutput}`,
+    ].join('\n\n')
+    const conv = createConversation()
+    navigate(`/chat/${conv.id}`, { state: { autoSend: prompt } })
   }
 
   if (!item) return null
@@ -100,7 +188,7 @@ export default function VentureFlowDetail() {
       {/* Back + header */}
       <div className="flex items-center gap-3 mb-6">
         <button
-          onClick={() => navigate('/venture-flow')}
+          onClick={() => navigate('/venture-flow', { state: { tab: 'ideas' } })}
           className="p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors flex-shrink-0"
           style={{ color: 'rgba(255,255,255,0.4)' }}
           title="Back"
@@ -109,12 +197,18 @@ export default function VentureFlowDetail() {
         </button>
 
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-wrap">
             <h1 className="text-[16px] font-semibold truncate">{item.title}</h1>
             <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
               style={{ background: badge.bg, color: badge.color, border: `1px solid ${badge.border}` }}>
               {badge.label}
             </span>
+            {item.wedge && (
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded flex-shrink-0"
+                style={{ background: 'rgba(99,102,241,0.1)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.2)' }}>
+                {wedgeLabel(item.wedge)}
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-1 text-[10px] text-white/20 mt-0.5">
             <Clock size={9} /> {timeAgo(item.createdAt)}
@@ -123,13 +217,36 @@ export default function VentureFlowDetail() {
 
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {item.markdownOutput && (
-            <button
-              onClick={handleExport}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
-              style={{ color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.08)' }}
-            >
-              <Download size={12} /> Export
-            </button>
+            <>
+              <button
+                onClick={handleCopy}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
+                style={{ color: copied ? '#2dd4bf' : 'rgba(255,255,255,0.45)', border: `1px solid ${copied ? 'rgba(45,212,191,0.3)' : 'rgba(255,255,255,0.08)'}` }}
+                title="Copy to clipboard"
+              >
+                {copied ? <Check size={12} /> : <Clipboard size={12} />}
+                {copied ? 'Copied!' : 'Copy'}
+              </button>
+              <button
+                onClick={handleExport}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
+                style={{ color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.08)' }}
+              >
+                <Download size={12} /> Export
+              </button>
+              <button
+                onClick={handleEnhance}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
+                style={{
+                  background: 'rgba(99,102,241,0.12)',
+                  border:     '1px solid rgba(99,102,241,0.25)',
+                  color:      '#a5b4fc',
+                }}
+                title="Send to Ask Flow.AI for critical review"
+              >
+                <Sparkles size={12} /> Enhance
+              </button>
+            </>
           )}
           <button
             onClick={handleRerun}
@@ -156,6 +273,25 @@ export default function VentureFlowDetail() {
           {item.problemStatement}
         </p>
       </div>
+
+      {/* Idea Score */}
+      {item.ideaScore != null && (
+        <div className="glass-panel p-5 mb-5 flex items-center gap-5"
+          style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
+          <ScoreRing score={item.ideaScore} />
+          <div className="flex-1 min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">
+              Idea Score
+            </div>
+            <div className="text-[22px] font-bold leading-none mb-1" style={{ color: scoreColor(item.ideaScore) }}>
+              {item.ideaScore}<span className="text-[13px] font-normal text-white/25 ml-1">/ 100</span>
+            </div>
+            <div className="text-[12px]" style={{ color: scoreColor(item.ideaScore), opacity: 0.75 }}>
+              {scoreLabel(item.ideaScore)}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Assumptions (shown when complete) */}
       {item.assumptions?.length > 0 && (
@@ -203,10 +339,11 @@ export default function VentureFlowDetail() {
         </div>
       )}
 
-      {/* Markdown output */}
+      {/* Markdown output — light-mode reading panel, same style as Ask Flow.AI chat */}
       {item.markdownOutput && (
-        <div className="glass-panel p-6" style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-          <MarkdownView markdown={item.markdownOutput} />
+        <div className="rounded-2xl p-6 bg-white"
+          style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9)' }}>
+          <ChatMessage content={item.markdownOutput} />
         </div>
       )}
 

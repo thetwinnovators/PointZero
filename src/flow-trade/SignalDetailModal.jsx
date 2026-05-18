@@ -40,13 +40,13 @@ function useNextSteps(signal, enabled) {
   return steps
 }
 
-// ── Inline markdown renderer — light-mode colours (used inside StepsRenderer) ─
+// ── Inline markdown renderer — Ask Flow.AI chat colours ─────────────────────
 function renderInline(text) {
   const parts = text.split(/(\*\*.*?\*\*|\$[\d,]+(?:\.\d{1,4})?)/g)
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**'))
       return (
-        <strong key={i} style={{ fontWeight: 700, color: '#1a120a' }}>
+        <strong key={i} style={{ fontWeight: 700, color: '#0f172a' }}>
           {part.slice(2, -2)}
         </strong>
       )
@@ -55,10 +55,9 @@ function renderInline(text) {
         <span
           key={i}
           style={{
-            fontFamily: '"Lora", Georgia, serif',
             fontWeight: 600,
-            color: '#8b5a14',
-            background: 'rgba(180,110,20,0.09)',
+            color: '#0d7377',
+            background: 'rgba(13,115,119,0.08)',
             borderRadius: '3px',
             padding: '0 3px',
           }}
@@ -72,7 +71,7 @@ function renderInline(text) {
 
 function StepsRenderer({ text }) {
   if (!text) return (
-    <p style={{ fontFamily: '"Lora", Georgia, serif', fontSize: 13, color: '#b8a48a', fontStyle: 'italic' }}>
+    <p style={{ fontSize: 13, color: '#94a3b8', fontStyle: 'italic' }}>
       Generating…
     </p>
   )
@@ -91,8 +90,8 @@ function StepsRenderer({ text }) {
               style={{
                 display: 'flex',
                 gap: '14px',
-                padding: '13px 0',
-                borderBottom: isLast ? 'none' : '1px solid rgba(160,130,90,0.13)',
+                padding: '12px 0',
+                borderBottom: isLast ? 'none' : '1px solid rgba(0,0,0,0.06)',
                 alignItems: 'flex-start',
               }}
             >
@@ -100,10 +99,9 @@ function StepsRenderer({ text }) {
               <span
                 style={{
                   flexShrink: 0,
-                  fontFamily: '"Lora", Georgia, serif',
                   fontSize: 11,
-                  fontWeight: 600,
-                  color: '#c4a87a',
+                  fontWeight: 700,
+                  color: '#64748b',
                   minWidth: 18,
                   paddingTop: 3,
                   lineHeight: 1,
@@ -116,11 +114,10 @@ function StepsRenderer({ text }) {
               <p
                 style={{
                   flex: 1,
-                  fontFamily: '"Lora", Georgia, serif',
                   fontSize: 13.5,
                   fontWeight: 400,
                   lineHeight: 1.72,
-                  color: '#2c1f0e',
+                  color: '#334155',
                   margin: 0,
                 }}
               >
@@ -134,10 +131,9 @@ function StepsRenderer({ text }) {
           <p
             key={i}
             style={{
-              fontFamily: '"Lora", Georgia, serif',
               fontSize: 12,
               fontStyle: 'italic',
-              color: '#9a8060',
+              color: '#94a3b8',
               marginBottom: 10,
               lineHeight: 1.6,
             }}
@@ -299,9 +295,9 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
           <div
             style={{
               borderRadius: 14,
-              background: 'linear-gradient(160deg, #fdf9f3 0%, #f7f0e6 100%)',
-              border: '1px solid rgba(190,155,100,0.22)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.10), inset 0 1px 0 rgba(255,255,255,0.90)',
+              background: '#ffffff',
+              border: '1px solid rgba(0,0,0,0.08)',
+              boxShadow: '0 2px 12px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9)',
               overflow: 'clip',
               marginBottom: 8,
             }}
@@ -312,26 +308,25 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                padding: '11px 18px 10px',
-                borderBottom: '1px solid rgba(190,155,100,0.14)',
-                background: 'rgba(255,255,255,0.40)',
+                padding: '10px 18px 9px',
+                borderBottom: '1px solid rgba(0,0,0,0.06)',
+                background: 'rgba(248,250,252,0.9)',
               }}
             >
-              <ArrowRight size={11} style={{ color: '#c4a060' }} />
+              <ArrowRight size={11} style={{ color: '#94a3b8' }} />
               <span
                 style={{
-                  fontFamily: '"Lora", Georgia, serif',
                   fontSize: 10,
                   fontWeight: 600,
                   letterSpacing: '0.14em',
                   textTransform: 'uppercase',
-                  color: '#a07840',
+                  color: '#64748b',
                 }}
               >
                 Next Steps
               </span>
               {/* decorative line */}
-              <div style={{ flex: 1, height: 1, background: 'rgba(190,155,100,0.18)', marginLeft: 4 }} />
+              <div style={{ flex: 1, height: 1, background: 'rgba(0,0,0,0.06)', marginLeft: 4 }} />
             </div>
 
             {/* Card body */}

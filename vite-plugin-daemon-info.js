@@ -227,7 +227,7 @@ export default function daemonInfo() {
         }
       })
 
-      // ── /api/higgsfield — HTTPS proxy to api.higgsfield.ai ───────────────
+      // ── /api/higgsfield — HTTPS proxy to platform.higgsfield.ai ──────────
       // Vite's built-in proxy uses undici which fails on some Windows setups
       // with SSL errors. This middleware uses Node's native https.request which
       // correctly resolves system CA certs and avoids the issue.
@@ -241,7 +241,7 @@ export default function daemonInfo() {
         delete forwardHeaders['upgrade']
 
         const proxyReq = httpsrequest({
-          hostname: 'api.higgsfield.ai',
+          hostname: 'platform.higgsfield.ai',
           port: 443,
           path: targetPath,
           method: req.method,

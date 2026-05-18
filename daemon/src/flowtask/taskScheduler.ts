@@ -39,7 +39,7 @@ export class TaskScheduler {
             title: `Task completed: ${task.title}`,
             body: run.resultSummary ?? undefined,
             sourceType: 'scheduler',
-            sourceId: run.id,
+            sourceId: task.id,
           }).catch(() => {})
         } catch (err: any) {
           console.error('[TaskScheduler] task failed:', task.id, err?.message ?? err)

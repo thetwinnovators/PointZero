@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Bell, X, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2 } from 'lucide-react'
+import { Bell, X, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2, ChevronRight } from 'lucide-react'
 import { resolveAlertDestination } from './resolveAlertDestination.js'
 
 // ── Severity tokens ───────────────────────────────────────────────────────────
@@ -58,27 +58,27 @@ function AlertRow({ alert, onClick, onDelete }) {
 
   return (
     <div
-      className="group relative flex items-start gap-3 px-4 py-3 border-b transition-colors hover:bg-white/[0.025]"
-      style={{ borderColor: 'rgba(255,255,255,0.05)', opacity: isUnread ? 1 : 0.4 }}
+      className="group relative flex items-center border-b transition-colors hover:bg-white/[0.03]"
+      style={{ borderColor: 'rgba(255,255,255,0.05)', opacity: isUnread ? 1 : 0.45 }}
     >
       {isUnread && (
         <span style={{
           position: 'absolute', left: 5, top: '50%', transform: 'translateY(-50%)',
-          width: 5, height: 5, borderRadius: '50%', background: '#0d9488', flexShrink: 0,
+          width: 5, height: 5, borderRadius: '50%', background: '#0d9488',
         }} />
       )}
 
-      {/* Clickable area */}
-      <button onClick={onClick} className="flex items-start gap-3 flex-1 min-w-0 text-left">
-        {/* Severity icon box */}
+      {/* Clickable body */}
+      <button onClick={onClick} className="flex items-start gap-3 flex-1 min-w-0 text-left pl-5 pr-2 py-3.5">
+        {/* Severity icon */}
         <span
-          className="flex-shrink-0 flex items-center justify-center rounded-[10px]"
-          style={{ width: 36, height: 36, background: s.iconBg, border: `1px solid ${s.iconBorder}` }}
+          className="flex-shrink-0 flex items-center justify-center rounded-[9px] mt-0.5"
+          style={{ width: 34, height: 34, background: s.iconBg, border: `1px solid ${s.iconBorder}` }}
         >
-          <Icon size={15} style={{ color: s.iconColor }} />
+          <Icon size={14} style={{ color: s.iconColor }} />
         </span>
 
-        {/* Body */}
+        {/* Content */}
         <div className="flex-1 min-w-0">
           {label && (
             <div className="text-[10px] font-semibold uppercase tracking-wide mb-0.5" style={{ color: s.labelColor }}>
@@ -88,10 +88,14 @@ function AlertRow({ alert, onClick, onDelete }) {
           <div className="text-[13px] font-semibold truncate" style={{ color: 'rgba(255,255,255,0.85)' }}>
             {alert.title}
           </div>
-          {alert.body && (
-            <div className="text-[12px] mt-0.5 leading-snug"
-              style={{ color: 'rgba(255,255,255,0.35)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          {alert.body ? (
+            <div className="text-[11px] mt-0.5 leading-snug"
+              style={{ color: 'rgba(255,255,255,0.38)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
               {alert.body}
+            </div>
+          ) : (
+            <div className="text-[11px] mt-0.5" style={{ color: 'rgba(255,255,255,0.22)' }}>
+              Tap to view details →
             </div>
           )}
           <div className="flex items-center gap-2 mt-1.5">
@@ -106,12 +110,15 @@ function AlertRow({ alert, onClick, onDelete }) {
             </span>
           </div>
         </div>
+
+        {/* Navigation chevron */}
+        <ChevronRight size={13} className="self-center flex-shrink-0 ml-1 opacity-20 group-hover:opacity-55 transition-opacity" />
       </button>
 
-      {/* Delete button — visible on row hover */}
+      {/* Delete — reveal on hover */}
       <button
         onClick={(e) => { e.stopPropagation(); onDelete(alert.id) }}
-        className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-white/[0.06] mt-0.5"
+        className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-md hover:bg-white/[0.07] mr-2"
         title="Dismiss"
         style={{ color: 'rgba(255,255,255,0.3)' }}
       >

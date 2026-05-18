@@ -1,11 +1,38 @@
 // src/views/VentureFlow.jsx
 import { useState, useCallback, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2 } from 'lucide-react'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2, PenLine, LayoutGrid } from 'lucide-react'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 
 // ── helpers ────────────────────────────────────────────────────────────────────
+
+function scoreColor(n) {
+  if (n >= 75) return '#2dd4bf'
+  if (n >= 60) return '#a78bfa'
+  if (n >= 45) return '#fbbf24'
+  return '#f87171'
+}
+
+const WEDGE_LABELS = {
+  TRUCKING:         '🚛 Trucking',
+  LAW:              '⚖️ Law',
+  REAL_ESTATE:      '🏠 Real Estate',
+  PERSONAL_FINANCE: '💰 Personal Finance',
+  CONSUMER_FINANCE: '💰 Consumer Finance',
+  FINTECH:          '💳 Fintech',
+  HEALTHCARE:       '🏥 Healthcare',
+  EDUCATION:        '📚 Education',
+  ECOMMERCE:        '🛒 E-Commerce',
+  HOSPITALITY:      '🏨 Hospitality',
+}
+
+function wedgeLabel(wedge) {
+  if (!wedge) return null
+  if (WEDGE_LABELS[wedge]) return WEDGE_LABELS[wedge]
+  // Unknown — format "PERSONAL_FINANCE" → "Personal Finance"
+  return wedge.split('_').map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(' ')
+}
 
 function timeAgo(iso) {
   const diff = Date.now() - new Date(iso).getTime()
@@ -21,6 +48,11 @@ const STATUS_BADGE = {
   complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: '#2dd4bf', border: 'rgba(45,212,191,0.2)'  },
   failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: '#f87171', border: 'rgba(239,68,68,0.2)'   },
 }
+
+const TABS = [
+  { id: 'submit', label: 'Submit a Problem', Icon: PenLine    },
+  { id: 'ideas',  label: 'Venture Ideas',    Icon: LayoutGrid },
+]
 
 function StatusBadge({ status }) {
   const s = STATUS_BADGE[status] ?? STATUS_BADGE.draft
@@ -58,9 +90,17 @@ function VentureCard({ item, onOpen, onDelete }) {
         </div>
       </div>
 
-      {item.conceptTitle && (
-        <div className="text-[11px] font-medium text-teal-400/70">{item.conceptTitle}</div>
-      )}
+      <div className="flex items-center gap-2 flex-wrap">
+        {item.wedge && (
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded"
+            style={{ background: 'rgba(99,102,241,0.1)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.2)' }}>
+            {wedgeLabel(item.wedge)}
+          </span>
+        )}
+        {item.conceptTitle && (
+          <div className="text-[11px] font-medium text-teal-400/70">{item.conceptTitle}</div>
+        )}
+      </div>
 
       {item.shortSummary && (
         <p className="text-[12px] text-white/40 line-clamp-2 leading-relaxed">{item.shortSummary}</p>
@@ -77,6 +117,27 @@ function VentureCard({ item, onOpen, onDelete }) {
         <p className="text-[11px] text-red-400/70 truncate">{item.error}</p>
       )}
 
+      {/* Idea Score band */}
+      {item.ideaScore != null && (
+        <div className="flex items-center gap-3 py-2.5 px-3 rounded-lg"
+          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
+          <span className="text-[30px] font-bold tabular-nums leading-none flex-shrink-0"
+            style={{ color: scoreColor(item.ideaScore) }}>
+            {item.ideaScore}
+          </span>
+          <div className="flex-1 min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1.5">
+              Idea Score
+            </div>
+            <div className="h-[3px] rounded-full" style={{ background: 'rgba(255,255,255,0.07)' }}>
+              <div className="h-[3px] rounded-full"
+                style={{ width: `${item.ideaScore}%`, background: scoreColor(item.ideaScore), opacity: 0.75 }} />
+            </div>
+          </div>
+          <span className="text-[11px] text-white/20 flex-shrink-0 tabular-nums">/100</span>
+        </div>
+      )}
+
       <div className="flex items-center justify-between pt-2 border-t border-white/[0.05]">
         <div className="flex items-center gap-1 text-[10px] text-white/20">
           <Clock size={9} /> {timeAgo(item.createdAt)}
@@ -91,7 +152,9 @@ function VentureCard({ item, onOpen, onDelete }) {
 
 export default function VentureFlow() {
   const navigate = useNavigate()
+  const location = useLocation()
 
+  const [tab,         setTab        ] = useState(location.state?.tab ?? 'submit')
   const [items,       setItems      ] = useState(() =>
     loadItems().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   )
@@ -118,6 +181,8 @@ export default function VentureFlow() {
     setTitle('')
     setProblem('')
     refresh()
+    // Switch to Ideas tab so the user sees the card running
+    setTab('ideas')
 
     try {
       await runVentureFlow(
@@ -141,6 +206,7 @@ export default function VentureFlow() {
     setTitle('')
     setProblem('')
     refresh()
+    setTab('ideas')
   }
 
   function handleDelete(id) {
@@ -152,117 +218,153 @@ export default function VentureFlow() {
     <div className="px-6 py-6 max-w-3xl mx-auto">
 
       {/* Page header */}
-      <div className="mb-8">
+      <div className="mb-6">
         <div className="flex items-center gap-2 mb-1">
           <Telescope size={18} className="text-white/35" />
           <h1 className="text-xl font-semibold">Venture Flow</h1>
         </div>
         <p className="text-[13px] text-white/30 leading-relaxed">
-          Describe the problem, friction, workflow breakdown, unmet need, or opportunity you want
-          Flow AI to explore. It will return a full venture analysis and app concept.
+          Describe a problem or opportunity. Flow AI returns a full venture analysis, product concept, and idea score.
         </p>
       </div>
 
-      {/* Input form */}
-      <form
-        onSubmit={handleRun}
-        className="glass-panel p-5 mb-8 space-y-4"
-        style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}
-      >
-        <h2 className="text-[14px] font-semibold text-white/80">Enter your problem statement</h2>
-
-        <div>
-          <label className="block text-[10px] font-semibold text-white/30 uppercase tracking-wider mb-1.5">
-            Problem Title
-          </label>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Flight search is too fragmented for budget travellers"
-            className="glass-input w-full text-sm"
-            disabled={running}
-          />
-        </div>
-
-        <div>
-          <label className="block text-[10px] font-semibold text-white/30 uppercase tracking-wider mb-1.5">
-            Problem Statement
-          </label>
-          <textarea
-            value={problem}
-            onChange={(e) => setProblem(e.target.value)}
-            placeholder="Describe the problem in detail — who faces it, how often, what they currently do, what's broken or missing, and the real cost of the gap…"
-            rows={5}
-            className="glass-input w-full text-sm resize-none"
-            disabled={running}
-          />
-        </div>
-
-        {running && progressMsg && (
-          <p className="text-[12px] text-indigo-400/80 flex items-center gap-2">
-            <RefreshCw size={11} className="animate-spin flex-shrink-0" />
-            {progressMsg}
-          </p>
-        )}
-
-        <div className="flex items-center gap-2 pt-1">
+      {/* Tab bar */}
+      <div className="flex items-center gap-0.5 rounded-lg p-0.5 mb-6 w-fit"
+        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+        {TABS.map(({ id, label, Icon }) => (
           <button
-            type="submit"
-            disabled={!title.trim() || !problem.trim() || running}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold disabled:opacity-40 transition-opacity"
-            style={{
-              background: 'rgba(13,148,136,0.18)',
-              border:     '1px solid rgba(45,212,191,0.3)',
-              color:      '#2dd4bf',
-            }}
+            key={id}
+            onClick={() => setTab(id)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors ${
+              tab === id ? 'bg-white/[0.08] text-white' : 'text-white/40 hover:text-white/70'
+            }`}
           >
-            {running
-              ? <><RefreshCw size={12} className="animate-spin" /> Running…</>
-              : <><Plus size={12} /> Run Venture Flow</>
-            }
+            <Icon size={13} />
+            {label}
+            {id === 'ideas' && items.length > 0 && (
+              <span className="ml-0.5 text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
+                style={{
+                  background: tab === 'ideas' ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.06)',
+                  color: 'rgba(255,255,255,0.4)',
+                }}>
+                {items.length}
+              </span>
+            )}
           </button>
+        ))}
+      </div>
 
-          {running ? (
-            <button
-              type="button"
-              onClick={() => abortRef.current?.abort()}
-              className="px-3 py-2 rounded-lg text-[13px] text-white/35 hover:text-white/65 transition-colors"
-            >
-              Cancel
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              disabled={!title.trim() || running}
-              className="px-3 py-2 rounded-lg text-[13px] text-white/35 hover:text-white/65 transition-colors disabled:opacity-40"
-            >
-              Save draft
-            </button>
-          )}
-        </div>
-      </form>
+      {/* ── Submit a Problem tab ── */}
+      {tab === 'submit' && (
+        <form
+          onSubmit={handleRun}
+          className="glass-panel p-5 space-y-4"
+          style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}
+        >
+          <h2 className="text-[14px] font-semibold text-white/80">Enter your problem statement</h2>
 
-      {/* Cards */}
-      {items.length === 0 ? (
-        <div className="py-16 text-center">
-          <Telescope size={32} className="mx-auto mb-3 text-white/10" />
-          <p className="text-[13px] text-white/25">No venture analyses yet.</p>
-          <p className="text-[12px] text-white/15 mt-1">
-            Enter a problem above and click "Run Venture Flow" to get started.
-          </p>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {items.map((item) => (
-            <VentureCard
-              key={item.id}
-              item={item}
-              onOpen={(it) => navigate(`/venture-flow/${it.id}`)}
-              onDelete={handleDelete}
+          <div>
+            <label className="block text-[10px] font-semibold text-white/30 uppercase tracking-wider mb-1.5">
+              Problem Title
+            </label>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Flight search is too fragmented for budget travellers"
+              className="glass-input w-full text-sm"
+              disabled={running}
             />
-          ))}
-        </div>
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-semibold text-white/30 uppercase tracking-wider mb-1.5">
+              Problem Statement
+            </label>
+            <textarea
+              value={problem}
+              onChange={(e) => setProblem(e.target.value)}
+              placeholder="Describe the problem in detail — who faces it, how often, what they currently do, what's broken or missing, and the real cost of the gap…"
+              rows={5}
+              className="glass-input w-full text-sm resize-none"
+              disabled={running}
+            />
+          </div>
+
+          {running && progressMsg && (
+            <p className="text-[12px] text-indigo-400/80 flex items-center gap-2">
+              <RefreshCw size={11} className="animate-spin flex-shrink-0" />
+              {progressMsg}
+            </p>
+          )}
+
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="submit"
+              disabled={!title.trim() || !problem.trim() || running}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold disabled:opacity-40 transition-opacity"
+              style={{
+                background: 'rgba(13,148,136,0.18)',
+                border:     '1px solid rgba(45,212,191,0.3)',
+                color:      '#2dd4bf',
+              }}
+            >
+              {running
+                ? <><RefreshCw size={12} className="animate-spin" /> Running…</>
+                : <><Plus size={12} /> Run Venture Flow</>
+              }
+            </button>
+
+            {running ? (
+              <button
+                type="button"
+                onClick={() => abortRef.current?.abort()}
+                className="px-3 py-2 rounded-lg text-[13px] text-white/35 hover:text-white/65 transition-colors"
+              >
+                Cancel
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSaveDraft}
+                disabled={!title.trim() || running}
+                className="px-3 py-2 rounded-lg text-[13px] text-white/35 hover:text-white/65 transition-colors disabled:opacity-40"
+              >
+                Save draft
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+
+      {/* ── Venture Ideas tab ── */}
+      {tab === 'ideas' && (
+        items.length === 0 ? (
+          <div className="py-16 text-center">
+            <Telescope size={32} className="mx-auto mb-3 text-white/10" />
+            <p className="text-[13px] text-white/25">No venture analyses yet.</p>
+            <p className="text-[12px] text-white/15 mt-1">
+              Go to{' '}
+              <button
+                onClick={() => setTab('submit')}
+                className="underline underline-offset-2 hover:text-white/35 transition-colors"
+              >
+                Submit a Problem
+              </button>
+              {' '}to get started.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {items.map((item) => (
+              <VentureCard
+                key={item.id}
+                item={item}
+                onOpen={(it) => navigate(`/venture-flow/${it.id}`)}
+                onDelete={handleDelete}
+              />
+            ))}
+          </div>
+        )
       )}
     </div>
   )

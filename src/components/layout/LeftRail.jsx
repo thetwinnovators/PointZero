@@ -1,35 +1,46 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
-  BookOpen, LayoutDashboard, Brain, FileText, Bot, Compass,
+  BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
   TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Wand2, Server, Bell, ListTodo,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
   [
-    { to: '/',         label: 'Flow Graph',        icon: LayoutDashboard },
-    { to: '/memory',   label: 'Knowledge Base',   icon: Brain           },
+    { to: '/',         label: 'Flow Graph',      icon: LayoutDashboard },
+    { to: '/memory',   label: 'Knowledge Base',  icon: Brain           },
   ],
   [
-    { to: '/discover',       label: 'Discover',       icon: Compass   },
-    { to: '/signals',        label: 'Latest Signals', icon: Activity  },
-    { to: '/alerts',         label: 'Alerts',         icon: Bell      },
-    { to: '/flowtask',       label: 'FlowTask',        icon: ListTodo  },
-    { to: '/venture-flow',   label: 'Venture Flow',   icon: Telescope },
+    { to: '/signals',      label: 'Latest Signals', icon: Activity  },
+    { to: '/alerts',       label: 'Alerts',         icon: Bell      },
+    { to: '/flowtask',     label: 'FlowTask',       icon: ListTodo  },
+    { to: '/venture-flow', label: 'Venture Flow',   icon: Telescope },
   ],
   [
-    { to: '/topics',    label: 'My Topics',    icon: BookOpen  },
-    { to: '/documents', label: 'My Documents', icon: FileText  },
+    { to: '/topics',    label: 'My Topics',    icon: BookOpen },
+    { to: '/documents', label: 'My Documents', icon: FileText },
   ],
   [
     { to: '/education',    label: 'Flow Academy', icon: GraduationCap },
     { to: '/code-academy', label: 'Flow Code',    icon: Code2         },
   ],
-  // Flow Create + Ask Flow.AI / Flow Trade / Globe rendered separately below the loop
 ]
 
-function NavItem({ to, label, icon: Icon, collapsed }) {
+// Daemon state → dot appearance
+const DAEMON_DOT = {
+  online:   { color: '#34d399', pulse: false },
+  degraded: { color: '#fbbf24', pulse: false },
+  paused:   { color: '#38bdf8', pulse: false },
+  starting: { color: '#fbbf24', pulse: true  },
+  stopping: { color: '#fb923c', pulse: true  },
+  error:    { color: '#f87171', pulse: false },
+}
+
+// ── NavItem ───────────────────────────────────────────────────────────────────
+// badge:     a count number shown to the right (or as icon overlay when collapsed)
+// statusDot: { color, pulse } shown as a small circle indicator
+function NavItem({ to, label, icon: Icon, collapsed, badge, statusDot }) {
   return (
     <NavLink
       to={to}
@@ -49,20 +60,87 @@ function NavItem({ to, label, icon: Icon, collapsed }) {
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
       } : undefined}
     >
-      <Icon size={17} className="flex-shrink-0" />
-      {!collapsed && <span>{label}</span>}
+      {/* Icon — with overlay badges in collapsed mode */}
+      <span className="relative flex-shrink-0">
+        <Icon size={17} />
+        {collapsed && statusDot && (
+          <span
+            className={`absolute -top-[3px] -right-[3px] w-[7px] h-[7px] rounded-full border border-[#0d1020] ${statusDot.pulse ? 'animate-pulse' : ''}`}
+            style={{ background: statusDot.color }}
+          />
+        )}
+        {collapsed && !statusDot && badge > 0 && (
+          <span className="absolute -top-[4px] -right-[4px] min-w-[13px] h-[13px] flex items-center justify-center rounded-full text-[8px] font-bold text-white leading-none"
+            style={{ background: 'rgba(99,102,241,0.9)', padding: '0 2px' }}>
+            {badge}
+          </span>
+        )}
+      </span>
+
+      {/* Label + right-side indicators (expanded mode) */}
+      {!collapsed && <span className="flex-1 min-w-0 truncate">{label}</span>}
+      {!collapsed && statusDot && (
+        <span
+          className={`w-[7px] h-[7px] rounded-full flex-shrink-0 ${statusDot.pulse ? 'animate-pulse' : ''}`}
+          style={{ background: statusDot.color }}
+        />
+      )}
+      {!collapsed && !statusDot && badge > 0 && (
+        <span
+          className="text-[10px] font-semibold px-[6px] py-[2px] rounded-full flex-shrink-0 leading-none"
+          style={{ background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.45)' }}
+        >
+          {badge}
+        </span>
+      )}
     </NavLink>
   )
 }
 
+// ── LeftRail ──────────────────────────────────────────────────────────────────
 export default function LeftRail() {
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('fm_nav_collapsed') === '1' } catch { return false }
   })
 
+  // Daemon state — poll every 8 s
+  const [daemonState, setDaemonState] = useState('offline')
+  useEffect(() => {
+    let alive = true
+    async function poll() {
+      try {
+        const r = await fetch('/api/launcher/status')
+        if (r.ok && alive) {
+          const d = await r.json()
+          setDaemonState(d.state ?? 'offline')
+        }
+      } catch { /* silent — dev server may not be up */ }
+    }
+    poll()
+    const id = setInterval(poll, 8_000)
+    return () => { alive = false; clearInterval(id) }
+  }, [])
+
+  // Connection count — fetch once on mount
+  const [connCount, setConnCount] = useState(0)
+  useEffect(() => {
+    fetch('/api/connections')
+      .then((r) => r.ok ? r.json() : {})
+      .then((data) => {
+        // Count providers that have at least one non-empty value
+        const n = Object.values(data).filter(
+          (creds) => creds && typeof creds === 'object' && Object.values(creds).some(Boolean)
+        ).length
+        setConnCount(n)
+      })
+      .catch(() => {})
+  }, [])
+
   useEffect(() => {
     try { localStorage.setItem('fm_nav_collapsed', collapsed ? '1' : '0') } catch {}
   }, [collapsed])
+
+  const dotForDaemon = DAEMON_DOT[daemonState] ?? null
 
   const toggleBtn = (
     <button
@@ -99,7 +177,7 @@ export default function LeftRail() {
         {toggleBtn}
       </div>
 
-      {/* Navigation groups — scrolls when viewport is short */}
+      {/* Navigation groups */}
       <nav className="flex flex-col flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         {NAV_GROUPS.map((group, gi) => (
           <div key={gi}>
@@ -118,7 +196,7 @@ export default function LeftRail() {
         <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
         <div className="flex flex-col gap-1">
           <NavItem to="/create" label="Flow Create" icon={Wand2} collapsed={collapsed} />
-          <NavItem to="/chat" label="Ask Flow.AI" icon={Bot} collapsed={collapsed} />
+          <NavItem to="/chat"   label="Ask Flow.AI" icon={Bot}   collapsed={collapsed} />
         </div>
 
         {/* Flow Trade + Flow Globe */}
@@ -129,11 +207,23 @@ export default function LeftRail() {
         </div>
       </nav>
 
-      {/* Bottom links — always pinned, never scrolls away */}
+      {/* Bottom — pinned */}
       <div className="flex-shrink-0 flex flex-col gap-1">
         <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
-        <NavItem to="/connections" label="Connections" icon={Plug}    collapsed={collapsed} />
-        <NavItem to="/system"      label="System"      icon={Server}  collapsed={collapsed} />
+        <NavItem
+          to="/connections"
+          label="Connections"
+          icon={Plug}
+          collapsed={collapsed}
+          badge={connCount}
+        />
+        <NavItem
+          to="/system"
+          label="System"
+          icon={Server}
+          collapsed={collapsed}
+          statusDot={dotForDaemon}
+        />
       </div>
     </aside>
   )

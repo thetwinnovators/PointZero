@@ -1,7 +1,7 @@
 // src/notifications/resolveAlertDestination.js
 
 const SOURCE_ROUTES = {
-  scheduler: (sourceId) => sourceId ? `/operator?taskId=${sourceId}` : null,
+  scheduler: (sourceId) => sourceId ? `/flowtask?taskId=${sourceId}` : '/flowtask',
   operator:  (sourceId) => sourceId ? `/operator?jobId=${sourceId}`  : null,
   launcher:  ()         => '/system',
   user:      ()         => null,

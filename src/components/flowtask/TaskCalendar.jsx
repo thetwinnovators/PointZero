@@ -1,6 +1,6 @@
 // src/components/flowtask/TaskCalendar.jsx
 import { useEffect, useState, useCallback } from 'react'
-import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Calendar, Plus } from 'lucide-react'
 import * as api from '../../flowtask/flowtaskApi.js'
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -10,9 +10,17 @@ const STATUS_COLOR = {
   queued: '#fbbf24', scheduled: '#94a3b8', awaiting_approval: '#fbbf24',
 }
 
+// ── Date helpers ──────────────────────────────────────────────────────────────
 function startOfWeek(date) {
   const d = new Date(date)
   d.setDate(d.getDate() - d.getDay())
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+
+function startOfMonth(date) {
+  const d = new Date(date)
+  d.setDate(1)
   d.setHours(0, 0, 0, 0)
   return d
 }
@@ -21,6 +29,19 @@ function addDays(date, n) {
   const d = new Date(date)
   d.setDate(d.getDate() + n)
   return d
+}
+
+function addMonths(date, n) {
+  const d = new Date(date)
+  d.setMonth(d.getMonth() + n)
+  return d
+}
+
+// Returns the 42-cell grid (6 rows × 7 cols) for the month containing `anchor`
+function getMonthGrid(anchor) {
+  const monthStart = startOfMonth(anchor)
+  const gridStart  = startOfWeek(monthStart)
+  return Array.from({ length: 42 }, (_, i) => addDays(gridStart, i))
 }
 
 function groupByDay(tasks) {
@@ -33,31 +54,46 @@ function groupByDay(tasks) {
   return map
 }
 
+// ── Shared chip ───────────────────────────────────────────────────────────────
 function TaskChip({ task, onTaskClick }) {
   const color = STATUS_COLOR[task.latestRun?.status ?? 'scheduled'] ?? '#94a3b8'
   return (
     <button
       onClick={() => onTaskClick?.(task)}
       title={task.title}
-      className="w-full text-left px-1.5 py-0.5 rounded text-[10px] truncate transition-opacity hover:opacity-70 mb-0.5"
-      style={{ background: `${color}1a`, color, border: `1px solid ${color}2a` }}
+      className="w-full text-left px-1.5 py-[3px] text-[10px] font-medium truncate transition-colors hover:brightness-125 mb-[2px] block"
+      style={{
+        borderLeft:   `2px solid ${color}`,
+        background:   `${color}14`,
+        color:        'rgba(255,255,255,0.68)',
+        borderRadius: '0 3px 3px 0',
+      }}
     >
       {task.title}
     </button>
   )
 }
 
-export default function TaskCalendar({ onTaskClick }) {
-  const [calView, setCalView] = useState('week')
-  const [anchor, setAnchor] = useState(() => startOfWeek(new Date()))
-  const [tasks, setTasks] = useState([])
+// ── Main component ────────────────────────────────────────────────────────────
+export default function TaskCalendar({ onTaskClick, onDayClick }) {
+  const [calView, setCalView] = useState('month')
+  const [anchor, setAnchor]   = useState(() => startOfMonth(new Date()))
+  const [tasks,  setTasks]    = useState([])
   const [loading, setLoading] = useState(false)
 
   const loadTasks = useCallback(async () => {
     setLoading(true)
     try {
-      const from = anchor.getTime()
-      const to   = addDays(anchor, calView === 'week' ? 7 : 14).getTime()
+      let from, to
+      if (calView === 'month') {
+        const grid = getMonthGrid(anchor)
+        from = grid[0].getTime()
+        to   = addDays(grid[41], 1).getTime()
+      } else {
+        const step = calView === 'week' ? 7 : 14
+        from = anchor.getTime()
+        to   = addDays(anchor, step).getTime()
+      }
       const { tasks: data } = await api.getCalendar({ from, to })
       setTasks(data)
     } catch { /* silent */ }
@@ -66,35 +102,75 @@ export default function TaskCalendar({ onTaskClick }) {
 
   useEffect(() => { loadTasks() }, [loadTasks])
 
-  const step    = calView === 'week' ? 7 : 14
-  const today   = new Date().toDateString()
-  const byDay   = groupByDay(tasks)
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(anchor, i))
+  // Navigation
+  function navPrev() {
+    if (calView === 'month') setAnchor((a) => startOfMonth(addMonths(a, -1)))
+    else                     setAnchor((a) => addDays(a, calView === 'week' ? -7 : -14))
+  }
+  function navNext() {
+    if (calView === 'month') setAnchor((a) => startOfMonth(addMonths(a, 1)))
+    else                     setAnchor((a) => addDays(a, calView === 'week' ? 7 : 14))
+  }
+  function navToday() {
+    if (calView === 'month') setAnchor(startOfMonth(new Date()))
+    else                     setAnchor(startOfWeek(new Date()))
+  }
+  function switchView(v) {
+    setCalView(v)
+    if (v === 'month') setAnchor(startOfMonth(new Date()))
+    else               setAnchor(startOfWeek(new Date()))
+  }
+
+  const today  = new Date().toDateString()
+  const byDay  = groupByDay(tasks)
+
+  // Header label
+  const headerLabel = calView === 'month'
+    ? anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    : anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+
+  // Week / agenda helpers
+  const step      = calView === 'week' ? 7 : 14
+  const weekDays  = Array.from({ length: 7 },  (_, i) => addDays(anchor, i))
   const agendaDays = Array.from({ length: step }, (_, i) => addDays(anchor, i))
     .filter((d) => byDay[d.toDateString()])
 
   return (
     <div className="flex flex-col flex-1 min-h-0 px-4 pb-4 overflow-hidden">
+
       {/* Toolbar */}
       <div className="flex items-center gap-2 mb-4 flex-shrink-0">
-        <button onClick={() => setAnchor((a) => addDays(a, -step))} className="btn p-1.5">
-          <ChevronLeft size={14} />
-        </button>
-        <button onClick={() => setAnchor(startOfWeek(new Date()))}
-          className="text-[12px] text-white/45 hover:text-white/70 px-2 py-1 rounded transition-colors">
-          Today
-        </button>
-        <button onClick={() => setAnchor((a) => addDays(a, step))} className="btn p-1.5">
-          <ChevronRight size={14} />
-        </button>
-        <span className="flex-1 text-[13px] text-white/50">
-          {anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-        </span>
+        <div className="flex items-center gap-0.5">
+          <button
+            onClick={navPrev}
+            className="p-1.5 rounded-md hover:bg-white/[0.06] transition-colors"
+            style={{ color: 'rgba(255,255,255,0.4)' }}
+          >
+            <ChevronLeft size={14} />
+          </button>
+          <button
+            onClick={navToday}
+            className="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
+            style={{ color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.1)' }}
+          >
+            Today
+          </button>
+          <button
+            onClick={navNext}
+            className="p-1.5 rounded-md hover:bg-white/[0.06] transition-colors"
+            style={{ color: 'rgba(255,255,255,0.4)' }}
+          >
+            <ChevronRight size={14} />
+          </button>
+        </div>
+
+        <span className="flex-1 text-[14px] font-semibold text-white/65 pl-1">{headerLabel}</span>
+
         {/* View switcher */}
         <div className="flex items-center gap-0.5 rounded-lg p-0.5"
           style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-          {['week', 'agenda'].map((v) => (
-            <button key={v} onClick={() => setCalView(v)}
+          {['month', 'week', 'agenda'].map((v) => (
+            <button key={v} onClick={() => switchView(v)}
               className={`px-3 py-1 rounded-md text-[12px] font-medium capitalize transition-colors ${
                 calView === v ? 'bg-white/[0.08] text-white' : 'text-white/40 hover:text-white/70'
               }`}>
@@ -104,23 +180,121 @@ export default function TaskCalendar({ onTaskClick }) {
         </div>
       </div>
 
-      {/* Week view: 7 equal columns */}
+      {/* ── Month view ── */}
+      {calView === 'month' && (() => {
+        const grid          = getMonthGrid(anchor)
+        const currentMonth  = anchor.getMonth()
+        const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0)
+        return (
+          <div className="flex-1 overflow-y-auto">
+            {/* Day-of-week header */}
+            <div className="grid grid-cols-7 mb-1">
+              {DAY_LABELS.map((l) => (
+                <div key={l} className="text-center text-[10px] font-semibold uppercase tracking-widest py-1.5"
+                  style={{ color: 'rgba(255,255,255,0.38)' }}>
+                  {l}
+                </div>
+              ))}
+            </div>
+            {/* 6-week grid — proper bordered cells */}
+            <div className="grid grid-cols-7 rounded-lg overflow-hidden"
+              style={{ border: '1px solid rgba(255,255,255,0.10)' }}>
+              {grid.map((day, idx) => {
+                const ds         = day.toDateString()
+                const isToday    = ds === today
+                const inMonth    = day.getMonth() === currentMonth
+                const isPast     = day < todayMidnight
+                const dayTasks   = byDay[ds] ?? []
+                const overflow   = dayTasks.length > 3
+                const visible    = dayTasks.slice(0, 3)
+                const canAdd     = !isPast && onDayClick
+                const isLastCol  = (idx + 1) % 7 === 0
+                const isLastRow  = idx >= 35
+
+                return (
+                  <div
+                    key={ds}
+                    onClick={() => canAdd && onDayClick(day)}
+                    className={`group min-h-[90px] p-1.5 relative transition-colors ${canAdd ? 'cursor-pointer' : ''}`}
+                    style={{
+                      background:   isToday
+                        ? 'rgba(13,148,136,0.13)'
+                        : inMonth ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)',
+                      borderRight:  isLastCol ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                      borderBottom: isLastRow ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                      borderTop:    isToday   ? '2px solid rgba(45,212,191,0.55)' : undefined,
+                    }}
+                    onMouseEnter={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'rgba(13,148,136,0.18)' : 'rgba(255,255,255,0.055)' } : undefined}
+                    onMouseLeave={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'rgba(13,148,136,0.13)' : inMonth ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)' } : undefined}
+                  >
+                    {/* Date number */}
+                    <div className="flex items-center justify-between mb-1">
+                      <div className={`
+                        text-[12px] font-medium w-6 h-6 flex items-center justify-center rounded-full
+                        ${isToday
+                          ? 'bg-teal-500 text-white font-semibold'
+                          : isPast ? 'text-white/30'
+                          : inMonth ? 'text-white/70' : 'text-white/25'}
+                      `}>
+                        {day.getDate()}
+                      </div>
+                      {canAdd && (
+                        <div className="opacity-0 group-hover:opacity-60 transition-opacity w-4 h-4 flex items-center justify-center"
+                          style={{ color: 'rgba(255,255,255,0.35)' }}>
+                          <Plus size={11} />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Task chips */}
+                    {visible.map((t) => (
+                      <div key={t.id} onClick={(e) => e.stopPropagation()}>
+                        <TaskChip task={t} onTaskClick={onTaskClick} />
+                      </div>
+                    ))}
+                    {overflow && (
+                      <div className="text-[9px] text-white/25 px-1 mt-0.5">
+                        +{dayTasks.length - 3} more
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* ── Week view ── */}
       {calView === 'week' && (
         <div className="flex-1 overflow-y-auto">
-          <div className="grid grid-cols-7" style={{ gap: 1, background: 'rgba(255,255,255,0.04)' }}>
-            {weekDays.map((day) => {
-              const ds       = day.toDateString()
-              const isToday  = ds === today
-              const dayTasks = byDay[ds] ?? []
+          <div className="grid grid-cols-7 rounded-lg overflow-hidden"
+            style={{ border: '1px solid rgba(255,255,255,0.10)' }}>
+            {weekDays.map((day, idx) => {
+              const ds        = day.toDateString()
+              const isToday   = ds === today
+              const dayTasks  = byDay[ds] ?? []
+              const isLastCol = idx === 6
               return (
-                <div key={ds} className="min-h-[130px] p-2" style={{ background: '#0b0e1a' }}>
-                  <div className="text-center mb-2">
-                    <div className="text-[10px] text-white/25">{DAY_LABELS[day.getDay()]}</div>
-                    <div className={`text-[14px] font-medium ${isToday ? 'text-teal-400' : 'text-white/45'}`}>
+                <div key={ds} style={{
+                  borderRight:  isLastCol ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                  background:   isToday ? 'rgba(13,148,136,0.13)' : 'rgba(255,255,255,0.03)',
+                  borderTop:    isToday ? '2px solid rgba(45,212,191,0.55)' : undefined,
+                }}>
+                  {/* Column header */}
+                  <div className="text-center py-2.5 border-b" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
+                    <div className="text-[10px] uppercase tracking-widest mb-0.5"
+                      style={{ color: 'rgba(255,255,255,0.38)' }}>
+                      {DAY_LABELS[day.getDay()]}
+                    </div>
+                    <div className={`text-[18px] font-semibold leading-none ${isToday ? 'text-teal-400' : 'text-white/65'}`}>
                       {day.getDate()}
                     </div>
                   </div>
-                  {dayTasks.map((t) => <TaskChip key={t.id} task={t} onTaskClick={onTaskClick} />)}
+                  {/* Tasks */}
+                  <div className="p-1.5 min-h-[110px]">
+                    {dayTasks.map((t) => <TaskChip key={t.id} task={t} onTaskClick={onTaskClick} />)}
+                  </div>
                 </div>
               )
             })}
@@ -128,7 +302,7 @@ export default function TaskCalendar({ onTaskClick }) {
         </div>
       )}
 
-      {/* Agenda view */}
+      {/* ── Agenda view ── */}
       {calView === 'agenda' && (
         <div className="flex-1 overflow-y-auto">
           {loading && <div className="text-[12px] text-white/25 text-center py-10">Loading…</div>}
@@ -144,33 +318,50 @@ export default function TaskCalendar({ onTaskClick }) {
             const dayTasks = byDay[ds] ?? []
             return (
               <div key={ds} className="mb-5">
-                <div className={`text-[12px] font-semibold mb-2 px-1 ${isToday ? 'text-teal-400' : 'text-white/35'}`}>
-                  {isToday
-                    ? 'Today'
-                    : day.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                {/* Day heading */}
+                <div className="flex items-center gap-3 mb-2 px-1">
+                  {isToday ? (
+                    <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
+                      style={{ background: 'rgba(13,148,136,0.2)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.2)' }}>
+                      Today
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-[12px] font-semibold text-white/40 flex-shrink-0">
+                        {day.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                      </span>
+                      <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.05)' }} />
+                    </>
+                  )}
                 </div>
+                {/* Task cards */}
                 <div className="space-y-1.5">
                   {dayTasks.map((task) => {
-                    const color = STATUS_COLOR[task.latestRun?.status ?? 'scheduled'] ?? '#94a3b8'
+                    const status = task.latestRun?.status ?? 'scheduled'
+                    const color  = STATUS_COLOR[status] ?? '#94a3b8'
                     return (
                       <button
                         key={task.id}
                         onClick={() => onTaskClick?.(task)}
-                        className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-white/[0.03]"
-                        style={{ border: '1px solid rgba(255,255,255,0.06)' }}
+                        className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-white/[0.04]"
+                        style={{ border: '1px solid rgba(255,255,255,0.07)', borderLeft: `3px solid ${color}` }}
                       >
-                        <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
                         <div className="flex-1 min-w-0">
-                          <div className="text-[13px] text-white/80">{task.title}</div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[13px] font-medium text-white/80 truncate">{task.title}</span>
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[4px] flex-shrink-0 capitalize"
+                              style={{ background: `${color}1a`, color, border: `1px solid ${color}33` }}>
+                              {status}
+                            </span>
+                          </div>
                           {task.description && (
-                            <div className="text-[11px] text-white/30 truncate">{task.description}</div>
+                            <div className="text-[11px] text-white/30 truncate mt-0.5">{task.description}</div>
                           )}
                         </div>
-                        <span className="text-[11px] text-white/25 flex-shrink-0">
-                          {new Date(task.nextRunAt).toLocaleTimeString('en-US', {
-                            hour: 'numeric', minute: '2-digit',
-                          })}
+                        <span className="text-[11px] text-white/30 flex-shrink-0">
+                          {new Date(task.nextRunAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
                         </span>
+                        <ChevronRight size={12} style={{ color: 'rgba(255,255,255,0.2)', flexShrink: 0 }} />
                       </button>
                     )
                   })}

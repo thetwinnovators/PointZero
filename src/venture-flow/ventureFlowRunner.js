@@ -3,34 +3,66 @@ import { streamChat } from '../lib/llm/ollama.js'
 import { saveItem }   from './ventureFlowStorage.js'
 import { buildVentureFlowSystemPrompt } from './ventureFlowPrompt.js'
 
-// Parse the "## Assumptions" block out of the generated markdown.
-// Returns an array of bullet-point strings.
+// Parse the Assumptions block — handles ## or ### heading, optional bold, optional "Block" suffix.
 function extractAssumptions(markdown) {
-  const block = markdown.match(/##\s*Assumptions\s*\n([\s\S]*?)(?=\n##\s|\n###\s|$)/i)
+  const block = markdown.match(/#{1,4}\s*\*{0,2}Assumptions(?:\s*Block)?\*{0,2}\s*\n([\s\S]*?)(?=\n#{1,4}\s|$)/i)
   if (!block) return []
   return block[1]
     .split('\n')
-    .map((l) => l.replace(/^[-*•]\s*/, '').trim())
-    .filter(Boolean)
+    .map((l) => l.replace(/^[-*•>]\s*/, '').replace(/\*\*/g, '').trim())
+    .filter((l) => l && !l.startsWith('#') && l.length > 5)
     .slice(0, 10)
 }
 
-// Extract first 200 chars from the "Venture Concept Overview" section.
+// Extract first 200 chars from the "1. Venture Concept Overview" section.
+// Handles 1–4 hash heading levels. Skips blockquote lines (>) so assumptions
+// text is never returned as the summary.
 function extractShortSummary(markdown) {
-  const section = markdown.match(/##\s*1\.\s*Venture Concept Overview[\s\S]*?\n+([\s\S]*?)(?=\n##\s|\n###\s|$)/i)
+  const section = markdown.match(/#{1,4}\s*1[\.\)]\s*Venture Concept Overview[\s\S]*?\n+([\s\S]*?)(?=\n#{1,4}\s|$)/i)
   if (section) {
-    const text = section[1].replace(/^#+.*/gm, '').replace(/[*_`]/g, '').trim()
-    return text.slice(0, 200) + (text.length > 200 ? '…' : '')
+    const text = section[1]
+      .replace(/^#+.*$/gm, '')   // strip sub-headings
+      .replace(/^>.*$/gm, '')    // strip blockquote lines
+      .replace(/[*_`]/g, '')     // strip markdown formatting
+      .trim()
+    if (text.length > 10) return text.slice(0, 200) + (text.length > 200 ? '…' : '')
   }
-  // Fallback: first non-empty non-heading line
-  const fallback = markdown.split('\n').find((l) => l.trim() && !l.startsWith('#'))
-  return fallback ? fallback.trim().slice(0, 200) : ''
+  // Fallback: first non-empty, non-heading, non-blockquote, non-control line
+  const fallback = markdown.split('\n').find(
+    (l) => l.trim() && !l.startsWith('#') && !l.startsWith('>') && !l.match(/^V1_WEDGE:/i)
+  )
+  return fallback ? fallback.trim().replace(/[*_`]/g, '').slice(0, 200) : ''
 }
 
 // Extract the concept/product name from section 1, first bold phrase.
 function extractConceptTitle(markdown) {
-  const section = markdown.match(/##\s*1\.\s*Venture Concept Overview[\s\S]*?\n+\*\*([^*]+)\*\*/)
+  const section = markdown.match(/#{1,4}\s*1[\.\)]\s*Venture Concept Overview[\s\S]*?\n+\*\*([^*\n]+)\*\*/)
   return section ? section[1].trim() : null
+}
+
+// Extract the Idea Score (0–100) from section 25. Handles:
+//   **Score: NN/100**          — primary format (bold, integer)
+//   Score: NN/100              — no bold
+//   **Score: NN.N/100**        — decimal → rounded
+//   matrix total **X.XX / 10** — multiply by 10
+function extractIdeaScore(markdown) {
+  // Bold integer  **Score: NN/100**
+  let m = markdown.match(/\*\*Score:\s*(\d{1,3})\s*\/\s*100\*\*/i)
+  if (m) { const n = parseInt(m[1], 10);   if (!isNaN(n) && n >= 0 && n <= 100) return n }
+
+  // Plain         Score: NN/100
+  m = markdown.match(/^Score:\s*(\d{1,3})\s*\/\s*100\s*$/im)
+  if (m) { const n = parseInt(m[1], 10);   if (!isNaN(n) && n >= 0 && n <= 100) return n }
+
+  // Decimal       **Score: NN.N/100**
+  m = markdown.match(/\*\*Score:\s*(\d+\.\d+)\s*\/\s*100\*\*/i)
+  if (m) { const n = Math.round(parseFloat(m[1])); if (!isNaN(n) && n >= 0 && n <= 100) return n }
+
+  // Matrix total row  | **Total** | ... | **X.XX / 10** |
+  m = markdown.match(/\|\s*\*{0,2}Total\*{0,2}\s*\|[\s\S]*?\|\s*\**(\d+\.?\d*)\s*\/\s*10\**\s*\|/i)
+  if (m) { const n = Math.round(parseFloat(m[1]) * 10); if (!isNaN(n) && n >= 0 && n <= 100) return n }
+
+  return null
 }
 
 const PROGRESS_STEPS = [
@@ -98,17 +130,26 @@ export async function runVentureFlow(item, onProgress, signal) {
       )
     }
 
-    const assumptions  = extractAssumptions(markdown)
-    const shortSummary = extractShortSummary(markdown)
-    const conceptTitle = extractConceptTitle(markdown)
+    // Strip the control line "V1_WEDGE: ..." from the rendered output.
+    // Capture any wedge value the model outputs — not just the three predefined ones.
+    const wedgeMatch    = markdown.match(/^V1_WEDGE:\s*([^\n]+)\n?/i)
+    const wedge         = wedgeMatch ? wedgeMatch[1].trim().toUpperCase() : null
+    const cleanMarkdown = wedgeMatch ? markdown.slice(wedgeMatch[0].length).trimStart() : markdown
+
+    const assumptions  = extractAssumptions(cleanMarkdown)
+    const shortSummary = extractShortSummary(cleanMarkdown)
+    const conceptTitle = extractConceptTitle(cleanMarkdown)
+    const ideaScore    = extractIdeaScore(cleanMarkdown)
 
     saveItem({
       ...item,
       status:        'complete',
-      markdownOutput: markdown,
+      markdownOutput: cleanMarkdown,
+      wedge,
       shortSummary,
       conceptTitle,
       assumptions,
+      ideaScore,
       toolsUsed:     ['ollama'],
       updatedAt:     new Date().toISOString(),
       runLogs:       ['Analysis complete'],

@@ -1,7 +1,232 @@
 // src/components/flowtask/TaskEditor.jsx
-import { useEffect, useState } from 'react'
-import { X, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { X, Plus, Trash2, ChevronDown, Check } from 'lucide-react'
+import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 
+// ── Built-in automation tool catalogue ───────────────────────────────────────
+// These are always available regardless of which MCP integrations are connected.
+const BUILTIN_TOOLS = [
+  { toolName: 'web_research',       displayName: 'Web Research',       group: 'Research'  },
+  { toolName: 'web_scrape',         displayName: 'Web Scrape',         group: 'Research'  },
+  { toolName: 'rss_fetch',          displayName: 'RSS Fetch',          group: 'Research'  },
+  { toolName: 'file_read',          displayName: 'File Read',          group: 'Files'     },
+  { toolName: 'file_write',         displayName: 'File Write',         group: 'Files'     },
+  { toolName: 'file_append',        displayName: 'File Append',        group: 'Files'     },
+  { toolName: 'telegram_notify',    displayName: 'Telegram Notify',    group: 'Notify'    },
+  { toolName: 'email_send',         displayName: 'Email Send',         group: 'Notify'    },
+  { toolName: 'flowmap_summarise',  displayName: 'FlowMap Summarise',  group: 'FlowMap'   },
+  { toolName: 'flowmap_save_signal',displayName: 'FlowMap Save Signal',group: 'FlowMap'   },
+  { toolName: 'llm_run',            displayName: 'LLM Run',            group: 'AI'        },
+  { toolName: 'code_exec',          displayName: 'Code Exec',          group: 'AI'        },
+  { toolName: 'schedule_cron',      displayName: 'Schedule Cron',      group: 'System'    },
+  { toolName: 'http_request',       displayName: 'HTTP Request',       group: 'System'    },
+]
+
+// ── ToolPlanPicker ────────────────────────────────────────────────────────────
+function ToolPlanPicker({ value, onChange }) {
+  const [open, setOpen]       = useState(false)
+  const [query, setQuery]     = useState('')
+  const containerRef          = useRef(null)
+  const inputRef              = useRef(null)
+
+  // Merge live MCP tools with builtins (dedup by toolName)
+  const mcpTools = localMCPStorage.listTools().map((t) => ({
+    toolName:    t.toolName,
+    displayName: t.displayName,
+    group:       t.tags?.[0] ?? 'MCP',
+  }))
+  const allTools = [...mcpTools]
+  const builtinNames = new Set(mcpTools.map((t) => t.toolName))
+  for (const b of BUILTIN_TOOLS) {
+    if (!builtinNames.has(b.toolName)) allTools.push(b)
+  }
+
+  // Filter by query
+  const q = query.toLowerCase()
+  const filtered = q
+    ? allTools.filter((t) =>
+        t.toolName.toLowerCase().includes(q) ||
+        t.displayName.toLowerCase().includes(q)
+      )
+    : allTools
+
+  // Group for display
+  const groups = {}
+  for (const t of filtered) {
+    if (!groups[t.group]) groups[t.group] = []
+    groups[t.group].push(t)
+  }
+
+  // Close on outside click / Escape
+  useEffect(() => {
+    if (!open) return
+    function onDown(e) {
+      if (containerRef.current && !containerRef.current.contains(e.target)) setOpen(false)
+    }
+    function onKey(e) { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  function toggle(toolName) {
+    onChange(
+      value.includes(toolName)
+        ? value.filter((n) => n !== toolName)
+        : [...value, toolName]
+    )
+  }
+
+  function addCustom() {
+    const name = query.trim()
+    if (!name || value.includes(name)) return
+    onChange([...value, name])
+    setQuery('')
+  }
+
+  // Is the typed query a new custom name?
+  const isCustomNew = query.trim() && !allTools.some(
+    (t) => t.toolName.toLowerCase() === query.trim().toLowerCase()
+  )
+
+  return (
+    <div ref={containerRef} className="relative">
+      {/* Pill container (acts as the trigger) */}
+      <div
+        className="glass-input w-full min-h-[36px] flex flex-wrap items-center gap-1 px-2 py-1.5 cursor-text"
+        style={{ paddingRight: 28 }}
+        onClick={() => { setOpen(true); setTimeout(() => inputRef.current?.focus(), 0) }}
+      >
+        {value.length === 0 && !open && (
+          <span className="text-[13px]" style={{ color: 'rgba(255,255,255,0.2)' }}>
+            Select tools…
+          </span>
+        )}
+        {value.map((name) => {
+          const meta = allTools.find((t) => t.toolName === name)
+          return (
+            <span
+              key={name}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium flex-shrink-0"
+              style={{
+                background: 'rgba(99,102,241,0.15)',
+                border:     '1px solid rgba(99,102,241,0.3)',
+                color:      '#a5b4fc',
+              }}
+            >
+              {meta?.displayName ?? name}
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); toggle(name) }}
+                className="hover:opacity-70 transition-opacity"
+                style={{ color: 'rgba(165,180,252,0.6)', lineHeight: 1 }}
+              >
+                <X size={9} />
+              </button>
+            </span>
+          )
+        })}
+        {open && (
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); if (isCustomNew) addCustom() }
+            }}
+            placeholder="Search or type custom…"
+            className="flex-1 min-w-[120px] bg-transparent outline-none text-[12px]"
+            style={{ color: 'rgba(255,255,255,0.75)' }}
+          />
+        )}
+        {/* Chevron */}
+        <ChevronDown
+          size={13}
+          style={{
+            position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
+            color: 'rgba(255,255,255,0.2)', pointerEvents: 'none',
+            transition: 'transform 0.15s',
+            ...(open ? { transform: 'translateY(-50%) rotate(180deg)' } : {}),
+          }}
+        />
+      </div>
+
+      {/* Dropdown */}
+      {open && (
+        <div
+          className="absolute left-0 right-0 z-[10001] bottom-full mb-1 rounded-xl overflow-hidden"
+          style={{
+            background:  '#0e1224',
+            border:      '1px solid rgba(255,255,255,0.10)',
+            boxShadow:   '0 12px 32px rgba(0,0,0,0.6)',
+            maxHeight:   220,
+            overflowY:   'auto',
+          }}
+        >
+          {/* "Add custom" row */}
+          {isCustomNew && (
+            <button
+              type="button"
+              onClick={addCustom}
+              className="w-full text-left flex items-center gap-2 px-3 py-2 text-[12px] hover:bg-white/[0.04] transition-colors border-b"
+              style={{ borderColor: 'rgba(255,255,255,0.06)', color: '#a5b4fc' }}
+            >
+              <Plus size={11} />
+              Add "{query.trim()}" as custom tool
+            </button>
+          )}
+
+          {filtered.length === 0 && !isCustomNew && (
+            <div className="px-3 py-4 text-[12px] text-center" style={{ color: 'rgba(255,255,255,0.2)' }}>
+              No tools found
+            </div>
+          )}
+
+          {Object.entries(groups).map(([group, tools]) => (
+            <div key={group}>
+              <div className="px-3 py-1.5 text-[9px] font-semibold uppercase tracking-widest"
+                style={{ color: 'rgba(255,255,255,0.2)' }}>
+                {group}
+              </div>
+              {tools.map((t) => {
+                const selected = value.includes(t.toolName)
+                return (
+                  <button
+                    key={t.toolName}
+                    type="button"
+                    onClick={() => toggle(t.toolName)}
+                    className="w-full text-left flex items-center gap-2.5 px-3 py-2 text-[12px] transition-colors hover:bg-white/[0.04]"
+                    style={{ color: selected ? '#a5b4fc' : 'rgba(255,255,255,0.65)' }}
+                  >
+                    <span
+                      className="flex-shrink-0 w-4 h-4 rounded flex items-center justify-center"
+                      style={{
+                        background: selected ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.05)',
+                        border:     selected ? '1px solid rgba(99,102,241,0.5)' : '1px solid rgba(255,255,255,0.12)',
+                      }}
+                    >
+                      {selected && <Check size={9} style={{ color: '#a5b4fc' }} />}
+                    </span>
+                    <span className="flex-1 truncate">{t.displayName}</span>
+                    <span className="text-[10px] font-mono" style={{ color: 'rgba(255,255,255,0.2)' }}>
+                      {t.toolName}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Form constants ────────────────────────────────────────────────────────────
 const SCHEDULE_TYPES = [
   { id: 'cron',   label: 'Recurring (Cron)' },
   { id: 'once',   label: 'One-time'          },
@@ -9,11 +234,11 @@ const SCHEDULE_TYPES = [
 ]
 
 const CRON_PRESETS = [
-  { label: 'Every hour',           value: '0 * * * *'   },
-  { label: 'Daily at 9am',         value: '0 9 * * *'   },
-  { label: 'Weekdays at 9am',      value: '0 9 * * 1-5' },
-  { label: 'Monday 9am',           value: '0 9 * * 1'   },
-  { label: '1st of month 8am',     value: '0 8 1 * *'   },
+  { label: 'Every hour',       value: '0 * * * *'   },
+  { label: 'Daily at 9am',     value: '0 9 * * *'   },
+  { label: 'Weekdays at 9am',  value: '0 9 * * 1-5' },
+  { label: 'Monday 9am',       value: '0 9 * * 1'   },
+  { label: '1st of month 8am', value: '0 8 1 * *'   },
 ]
 
 const TIMEZONES = [
@@ -26,10 +251,12 @@ const EMPTY_FORM = {
   title: '', description: '', goal: '', scheduleType: 'cron',
   cronExpr: '0 9 * * *', scheduledAt: '', timezone: 'UTC',
   enabled: true, requiresApproval: false, expectedDurationSec: '',
-  toolPlan: '', checklist: [],
+  toolPlan: [],   // array of tool names
+  checklist: [],
 }
 
-export default function TaskEditor({ task, onSave, onClose }) {
+// ── Main editor ───────────────────────────────────────────────────────────────
+export default function TaskEditor({ task, defaults, onSave, onClose }) {
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
 
@@ -47,16 +274,17 @@ export default function TaskEditor({ task, onSave, onClose }) {
         enabled:             task.enabled ?? true,
         requiresApproval:    task.requiresApproval ?? false,
         expectedDurationSec: task.expectedDurationSec != null ? String(task.expectedDurationSec) : '',
-        toolPlan:            task.toolPlan?.join(', ') ?? '',
+        toolPlan:            Array.isArray(task.toolPlan) ? task.toolPlan : (task.toolPlan ?? []),
         checklist:           task.checklist?.map((c) => ({
           label:   c.label   ?? '',
           toolRef: c.toolRef ?? '',
         })) ?? [],
       })
     } else {
-      setForm(EMPTY_FORM)
+      // Merge any pre-fill defaults (e.g. from clicking a calendar day)
+      setForm({ ...EMPTY_FORM, ...(defaults ?? {}) })
     }
-  }, [task])
+  }, [task, defaults])
 
   function set(key, val) { setForm((f) => ({ ...f, [key]: val })) }
 
@@ -85,8 +313,7 @@ export default function TaskEditor({ task, onSave, onClose }) {
         enabled:             form.enabled,
         requiresApproval:    form.requiresApproval,
         expectedDurationSec: form.expectedDurationSec ? Number(form.expectedDurationSec) : null,
-        toolPlan:            form.toolPlan.trim()
-          ? form.toolPlan.split(',').map((s) => s.trim()).filter(Boolean) : null,
+        toolPlan:            form.toolPlan.length > 0 ? form.toolPlan : null,
         checklist:           form.checklist
           .filter((c) => c.label.trim())
           .map((c) => ({ label: c.label.trim(), toolRef: c.toolRef.trim() || undefined })),
@@ -96,13 +323,14 @@ export default function TaskEditor({ task, onSave, onClose }) {
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center"
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center"
       style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="w-[520px] max-h-[85vh] flex flex-col rounded-2xl overflow-hidden"
+      <div className="w-[540px] flex flex-col rounded-2xl overflow-hidden"
         style={{
+          maxHeight: 'min(92vh, 820px)',
           background: '#0b0e1a',
           border: '1px solid rgba(255,255,255,0.10)',
           boxShadow: '0 24px 60px rgba(0,0,0,0.7)',
@@ -217,12 +445,13 @@ export default function TaskEditor({ task, onSave, onClose }) {
               placeholder="e.g. 300" className="glass-input w-full text-sm" />
           </div>
 
-          {/* Tool plan */}
+          {/* Tool plan — multi-select picker */}
           <div>
-            <label className="block text-[11px] text-white/35 uppercase tracking-wide mb-1">Tool Plan (comma-separated)</label>
-            <input value={form.toolPlan} onChange={(e) => set('toolPlan', e.target.value)}
-              placeholder="web_research, file_write, telegram_notify"
-              className="glass-input w-full text-sm" />
+            <label className="block text-[11px] text-white/35 uppercase tracking-wide mb-1">Tool Plan</label>
+            <ToolPlanPicker
+              value={form.toolPlan}
+              onChange={(tools) => set('toolPlan', tools)}
+            />
           </div>
 
           {/* Checklist */}
@@ -272,6 +501,7 @@ export default function TaskEditor({ task, onSave, onClose }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
