@@ -123,11 +123,31 @@ function ChannelsTab() {
   const [testing, setTesting]       = useState({})
   const [testResult, setTestResult] = useState({})
   const [saving, setSaving]         = useState({})
-  const [tgToken, setTgToken]       = useState('')
-  const [tgChatId, setTgChatId]     = useState('')
+  // Telegram form
+  const [tgToken, setTgToken]     = useState('')
+  const [tgChatId, setTgChatId]   = useState('')
+  // Email form
+  const [emHost, setEmHost]       = useState('')
+  const [emPort, setEmPort]       = useState('587')
+  const [emUser, setEmUser]       = useState('')
+  const [emPass, setEmPass]       = useState('')
+  const [emFrom, setEmFrom]       = useState('')
+  const [emTo,   setEmTo  ]       = useState('')
 
   useEffect(() => {
-    api.getChannels().then(({ channels }) => setChannels(channels)).catch(() => {})
+    api.getChannels().then(({ channels: chs }) => {
+      setChannels(chs)
+      // Pre-fill Telegram if already configured
+      const tg = chs.find((c) => c.channelType === 'telegram')
+      if (tg?.config) { setTgToken(tg.config.token ?? ''); setTgChatId(tg.config.chatId ?? '') }
+      // Pre-fill email if already configured
+      const em = chs.find((c) => c.channelType === 'email')
+      if (em?.config) {
+        setEmHost(em.config.smtpHost ?? ''); setEmPort(String(em.config.smtpPort ?? 587))
+        setEmUser(em.config.smtpUser ?? ''); setEmPass(em.config.smtpPass ?? '')
+        setEmFrom(em.config.fromAddress ?? ''); setEmTo(em.config.toAddress ?? '')
+      }
+    }).catch(() => {})
   }, [])
 
   async function handleTest(type) {
@@ -140,20 +160,37 @@ function ChannelsTab() {
   async function saveTelegram() {
     setSaving((s) => ({ ...s, telegram: true }))
     try {
-      await api.updateChannel('telegram', { enabled: true, config: { token: tgToken, chatId: tgChatId } })
+      await api.updateChannel('telegram', { enabled: true, config: { token: tgToken.trim(), chatId: tgChatId.trim() } })
       const { channels: fresh } = await api.getChannels()
       setChannels(fresh)
-    } catch (err) {
-      alert('Save failed: ' + err.message)
-    } finally {
-      setSaving((s) => ({ ...s, telegram: false }))
-    }
+    } catch (err) { alert('Save failed: ' + err.message) }
+    finally { setSaving((s) => ({ ...s, telegram: false })) }
   }
+
+  async function saveEmail() {
+    setSaving((s) => ({ ...s, email: true }))
+    try {
+      await api.updateChannel('email', {
+        enabled: true,
+        config: {
+          smtpHost: emHost.trim(), smtpPort: Number(emPort) || 587,
+          smtpUser: emUser.trim(), smtpPass: emPass.trim(),
+          fromAddress: emFrom.trim(), toAddress: emTo.trim(),
+        },
+      })
+      const { channels: fresh } = await api.getChannels()
+      setChannels(fresh)
+    } catch (err) { alert('Save failed: ' + err.message) }
+    finally { setSaving((s) => ({ ...s, email: false })) }
+  }
+
+  const inputCls = 'w-full text-xs bg-white/[0.04] border border-white/10 rounded px-3 py-2 text-white/80 placeholder:text-white/30 outline-none focus:border-white/20'
 
   return (
     <div className="space-y-4">
       {channels.map((ch) => (
         <div key={ch.id} className="rounded-xl border border-white/10 p-4">
+          {/* Channel header */}
           <div className="flex items-center gap-2 mb-3">
             {ch.connectionState === 'connected'
               ? <Wifi size={14} className="text-green-400" />
@@ -164,29 +201,50 @@ function ChannelsTab() {
             </span>
           </div>
 
-          {ch.channelType === 'telegram' && ch.connectionState !== 'connected' && (
+          {/* Telegram config form */}
+          {ch.channelType === 'telegram' && (
             <div className="space-y-2 mb-3">
-              <input value={tgToken} onChange={(e) => setTgToken(e.target.value)} placeholder="Bot token"
-                className="w-full text-xs bg-white/[0.04] border border-white/10 rounded px-3 py-2 text-white/80" />
-              <input value={tgChatId} onChange={(e) => setTgChatId(e.target.value)} placeholder="Chat ID"
-                className="w-full text-xs bg-white/[0.04] border border-white/10 rounded px-3 py-2 text-white/80" />
+              <input value={tgToken} onChange={(e) => setTgToken(e.target.value)} placeholder="Bot token (123456:ABC…)" className={inputCls} />
+              <input value={tgChatId} onChange={(e) => setTgChatId(e.target.value)} placeholder="Chat ID (e.g. 123456789)" className={inputCls} />
               <button onClick={saveTelegram} disabled={!tgToken || !tgChatId || saving.telegram}
                 className="btn btn-primary text-xs px-4 py-1.5 disabled:opacity-40">
-                {saving.telegram ? 'Saving…' : 'Connect Telegram'}
+                {saving.telegram ? 'Saving…' : 'Save Telegram'}
               </button>
             </div>
           )}
 
+          {/* Email config form */}
+          {ch.channelType === 'email' && (
+            <div className="space-y-2 mb-3">
+              <div className="grid grid-cols-2 gap-2">
+                <input value={emHost} onChange={(e) => setEmHost(e.target.value)} placeholder="SMTP host (smtp.gmail.com)" className={inputCls} />
+                <input value={emPort} onChange={(e) => setEmPort(e.target.value)} placeholder="Port (587)" className={inputCls} type="number" />
+              </div>
+              <input value={emUser} onChange={(e) => setEmUser(e.target.value)} placeholder="SMTP username (optional)" className={inputCls} />
+              <input value={emPass} onChange={(e) => setEmPass(e.target.value)} placeholder="SMTP password (optional)" type="password" className={inputCls} />
+              <input value={emFrom} onChange={(e) => setEmFrom(e.target.value)} placeholder="From address (alerts@example.com)" className={inputCls} />
+              <input value={emTo}   onChange={(e) => setEmTo(e.target.value)}   placeholder="To address (me@example.com)"    className={inputCls} />
+              <button onClick={saveEmail} disabled={!emHost || !emFrom || !emTo || saving.email}
+                className="btn btn-primary text-xs px-4 py-1.5 disabled:opacity-40">
+                {saving.email ? 'Saving…' : 'Save Email'}
+              </button>
+            </div>
+          )}
+
+          {/* Test button */}
           <div className="flex items-center gap-2">
             <button onClick={() => handleTest(ch.channelType)} disabled={testing[ch.channelType]}
               className="flex items-center gap-1 text-xs text-white/50 hover:text-white/80 transition-colors disabled:opacity-40">
               <TestTube2 size={12} />
-              {testing[ch.channelType] ? 'Sending…' : 'Test'}
+              {testing[ch.channelType] ? 'Sending…' : 'Send test'}
             </button>
             {testResult[ch.channelType] && (
               <span className={`text-xs ${testResult[ch.channelType].ok ? 'text-green-400' : 'text-red-400'}`}>
                 {testResult[ch.channelType].ok ? '✓ Sent' : `✗ ${testResult[ch.channelType].error}`}
               </span>
+            )}
+            {ch.lastTestAt && !testResult[ch.channelType] && (
+              <span className="text-[11px] text-white/25 ml-auto">Last tested {timeAgo(ch.lastTestAt)}</span>
             )}
           </div>
         </div>
