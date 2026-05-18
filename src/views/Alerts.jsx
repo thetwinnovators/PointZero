@@ -1,39 +1,62 @@
 // src/views/Alerts.jsx
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CheckCheck, Wifi, WifiOff, TestTube2, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2, MoreHorizontal } from 'lucide-react'
+import {
+  Bell, CheckCheck, Wifi, WifiOff, TestTube2,
+  Info, CheckCircle, AlertTriangle, AlertCircle, Trash2,
+  Settings, Newspaper, BookOpen, SlidersHorizontal, Moon,
+  ChevronDown, ChevronRight,
+} from 'lucide-react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useNotifications } from '../notifications/useNotifications.js'
 import { resolveAlertDestination } from '../notifications/resolveAlertDestination.js'
 import * as api from '../notifications/notificationsApi.js'
+import { useStore, allBriefsSorted, unreadBriefCount } from '../store/useStore.js'
+import BriefModal from '../components/briefs/BriefModal.jsx'
 
-const TABS = ['alerts', 'delivery-log', 'channels', 'preferences', 'quiet-hours']
+// ── Constants ────────────────────────────────────────────────────────────────
+const CONTENT_TABS  = ['alerts', 'briefs', 'delivery-log']
+const SETTINGS_TABS = ['channels', 'preferences', 'quiet-hours']
+const ALL_TABS      = [...CONTENT_TABS, ...SETTINGS_TABS]
+
 const TAB_LABELS = {
-  alerts: 'Alerts', 'delivery-log': 'Delivery Log',
+  alerts: 'Alerts', briefs: 'Briefs', 'delivery-log': 'Delivery Log',
   channels: 'Channels', preferences: 'Preferences', 'quiet-hours': 'Quiet Hours',
 }
+
+const SETTINGS_ITEMS = [
+  { id: 'channels',    label: 'Channels',    Icon: Wifi,              desc: 'Telegram & email delivery' },
+  { id: 'preferences', label: 'Preferences', Icon: SlidersHorizontal, desc: 'Per-event routing rules'   },
+  { id: 'quiet-hours', label: 'Quiet Hours', Icon: Moon,              desc: 'Silence external channels' },
+]
+
 const SEVERITY_ICON = {
   info:     { Icon: Info,          color: '#a5b4fc' },
   success:  { Icon: CheckCircle,   color: '#2dd4bf' },
   warning:  { Icon: AlertTriangle, color: '#fbbf24' },
   critical: { Icon: AlertCircle,   color: '#f87171' },
 }
+
 const STATUS_COLOR = {
-  delivered: 'text-green-400', failed: 'text-red-400',
-  pending: 'text-yellow-400', skipped_unconfigured: 'text-white/30', skipped_disabled: 'text-white/30',
+  delivered:            'text-green-400',
+  failed:               'text-red-400',
+  pending:              'text-yellow-400',
+  skipped_unconfigured: 'text-white/30',
+  skipped_disabled:     'text-white/30',
 }
 
 function timeAgo(ms) {
   const diff = Date.now() - ms
-  if (diff < 60_000) return 'just now'
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`
+  if (diff < 60_000)     return 'just now'
+  if (diff < 3_600_000)  return `${Math.floor(diff / 60_000)}m ago`
   if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`
   return `${Math.floor(diff / 86_400_000)}d ago`
 }
 
-// ── Alerts tab ────────────────────────────────────────────────────────────────
+// ── Alerts tab ───────────────────────────────────────────────────────────────
 function AlertsTab() {
   const navigate = useNavigate()
-  const { alerts, loading, markRead, markAllRead, deleteAlert, refresh } = useNotifications({ pageVisible: true })
+  const { alerts, loading, markRead, markAllRead, deleteAlert, refresh } =
+    useNotifications({ pageVisible: true })
   const [filter, setFilter] = useState({ unreadOnly: false, severity: '' })
 
   function handleClick(alert) {
@@ -49,42 +72,64 @@ function AlertsTab() {
 
   return (
     <div>
-      {/* Filter row */}
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <label className="flex items-center gap-1.5 text-xs text-white/60 cursor-pointer">
-          <input type="checkbox" checked={filter.unreadOnly} onChange={(e) => setFilter((f) => ({ ...f, unreadOnly: e.target.checked }))} />
+          <input
+            type="checkbox"
+            checked={filter.unreadOnly}
+            onChange={(e) => setFilter((f) => ({ ...f, unreadOnly: e.target.checked }))}
+          />
           Unread only
         </label>
-        <select value={filter.severity} onChange={(e) => setFilter((f) => ({ ...f, severity: e.target.value }))}
-          className="text-xs bg-white/[0.04] border border-white/10 rounded px-2 py-1 text-white/70">
+        <select
+          value={filter.severity}
+          onChange={(e) => setFilter((f) => ({ ...f, severity: e.target.value }))}
+          className="text-xs bg-white/[0.04] border border-white/10 rounded px-2 py-1 text-white/70"
+        >
           <option value="">All severities</option>
-          {['info', 'success', 'warning', 'critical'].map((s) => <option key={s} value={s}>{s}</option>)}
+          {['info', 'success', 'warning', 'critical'].map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
         </select>
-        <button onClick={() => markAllRead()} className="ml-auto flex items-center gap-1 text-xs text-white/40 hover:text-white/70">
+        <button
+          onClick={() => markAllRead()}
+          className="ml-auto flex items-center gap-1 text-xs text-white/40 hover:text-white/70"
+        >
           <CheckCheck size={12} /> Mark all read
         </button>
-        <button onClick={() => refresh()} className="text-xs text-white/40 hover:text-white/70">Refresh</button>
+        <button onClick={() => refresh()} className="text-xs text-white/40 hover:text-white/70">
+          Refresh
+        </button>
       </div>
 
-      {/* Alert rows */}
       {loading && <p className="text-xs text-white/30 py-8 text-center">Loading…</p>}
-      {!loading && filtered.length === 0 && <p className="text-xs text-white/30 py-8 text-center">No alerts match your filters.</p>}
+      {!loading && filtered.length === 0 && (
+        <p className="text-xs text-white/30 py-8 text-center">No alerts match your filters.</p>
+      )}
       <div className="space-y-1">
         {filtered.map((alert) => {
-          const sev = SEVERITY_ICON[alert.severity] ?? SEVERITY_ICON.info
+          const sev     = SEVERITY_ICON[alert.severity] ?? SEVERITY_ICON.info
           const SevIcon = sev.Icon
           return (
-            <div key={alert.id}
-              className="group w-full text-left px-4 py-3 rounded-lg border border-white/[0.06] hover:bg-white/[0.03] transition-colors flex items-start gap-3">
+            <div
+              key={alert.id}
+              className="group w-full text-left px-4 py-3 rounded-lg border border-white/[0.06] hover:bg-white/[0.03] transition-colors flex items-start gap-3"
+            >
               <SevIcon size={16} style={{ color: sev.color }} className="mt-0.5 flex-shrink-0" />
               <button onClick={() => handleClick(alert)} className="flex-1 min-w-0 text-left">
                 <div className="flex items-center gap-2">
                   {!alert.readAt && <span className="w-2 h-2 rounded-full bg-teal-400 flex-shrink-0" />}
                   <p className="text-sm font-medium text-white/85">{alert.title}</p>
-                  <span className="ml-auto text-[11px] text-white/30 flex-shrink-0">{timeAgo(alert.occurredAt)}</span>
+                  <span className="ml-auto text-[11px] text-white/30 flex-shrink-0">
+                    {timeAgo(alert.occurredAt)}
+                  </span>
                 </div>
                 {alert.body && <p className="text-xs text-white/50 mt-0.5">{alert.body}</p>}
-                {alert.sourceType && <p className="text-[11px] text-white/25 mt-0.5">{alert.sourceType}{alert.sourceId ? ` / ${alert.sourceId}` : ''}</p>}
+                {alert.sourceType && (
+                  <p className="text-[11px] text-white/25 mt-0.5">
+                    {alert.sourceType}{alert.sourceId ? ` / ${alert.sourceId}` : ''}
+                  </p>
+                )}
               </button>
               <button
                 onClick={() => deleteAlert(alert.id)}
@@ -102,9 +147,143 @@ function AlertsTab() {
   )
 }
 
+// ── Briefs tab ───────────────────────────────────────────────────────────────
+function BriefRow({ brief, onOpen, onDelete }) {
+  const isUnread = brief.readAt == null
+  const isNews   = brief.type === 'news_digest'
+
+  return (
+    <div
+      className="group flex items-start gap-4 p-4 rounded-xl transition-colors cursor-pointer"
+      style={{
+        background: 'rgba(255,255,255,0.02)',
+        border: '1px solid rgba(255,255,255,0.05)',
+        opacity: isUnread ? 1 : 0.55,
+      }}
+      onClick={onOpen}
+    >
+      {isUnread && (
+        <span
+          className="mt-2 flex-shrink-0"
+          style={{ width: 6, height: 6, borderRadius: '50%', background: '#0d9488', marginLeft: -2 }}
+        />
+      )}
+      <div
+        className="flex-shrink-0 flex items-center justify-center rounded-[10px] text-base"
+        style={{
+          width: 40, height: 40,
+          background: isNews
+            ? 'linear-gradient(135deg,rgba(99,102,241,0.2),rgba(168,85,247,0.12))'
+            : 'linear-gradient(135deg,rgba(13,148,136,0.18),rgba(6,182,212,0.1))',
+          border: isNews ? '1px solid rgba(99,102,241,0.25)' : '1px solid rgba(45,212,191,0.18)',
+        }}
+      >
+        {isNews ? '📰' : '🧠'}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div
+          className="text-[10px] font-semibold uppercase tracking-wide mb-0.5"
+          style={{ color: isNews ? 'rgba(167,139,250,0.7)' : 'rgba(45,212,191,0.6)' }}
+        >
+          {isNews ? 'AI News Digest' : 'Topic Brief'}
+        </div>
+        <div className="text-[14px] font-semibold truncate" style={{ color: 'rgba(255,255,255,0.88)' }}>
+          {brief.title}
+        </div>
+        <div className="text-[12px] mt-0.5" style={{ color: 'rgba(255,255,255,0.3)' }}>
+          {timeAgo(new Date(brief.generatedAt).getTime())}
+        </div>
+      </div>
+      <button
+        onClick={(e) => { e.stopPropagation(); onDelete(brief.id) }}
+        className="flex-shrink-0 opacity-0 group-hover:opacity-100 p-1.5 rounded-lg transition-opacity"
+        style={{ color: 'rgba(255,255,255,0.3)' }}
+        aria-label="Delete brief"
+      >
+        <Trash2 size={14} />
+      </button>
+    </div>
+  )
+}
+
+function BriefsTab() {
+  const { briefs, deleteBrief, markBriefRead } = useStore()
+  const [activeBrief, setActiveBrief]         = useState(null)
+
+  const sorted      = allBriefsSorted(briefs)
+  const topicBriefs = sorted.filter((b) => b.type !== 'news_digest')
+  const newsDigests = sorted.filter((b) => b.type === 'news_digest')
+
+  function openBrief(b) {
+    markBriefRead(b.id)
+    setActiveBrief(b)
+  }
+
+  return (
+    <div>
+      {sorted.length === 0 && (
+        <div
+          className="flex flex-col items-center justify-center py-20 text-center rounded-2xl"
+          style={{ border: '1px dashed rgba(255,255,255,0.07)' }}
+        >
+          <BookOpen size={32} style={{ color: 'rgba(255,255,255,0.15)', marginBottom: 12 }} />
+          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.25)' }}>
+            No briefs yet — generate one from a topic or let the daily digest run.
+          </p>
+        </div>
+      )}
+
+      {newsDigests.length > 0 && (
+        <section className="mb-8">
+          <div className="flex items-center gap-2 mb-3">
+            <Newspaper size={14} style={{ color: 'rgba(167,139,250,0.7)' }} />
+            <h2
+              className="text-[11px] font-semibold uppercase tracking-widest"
+              style={{ color: 'rgba(167,139,250,0.7)' }}
+            >
+              News Digests
+            </h2>
+          </div>
+          <div className="flex flex-col gap-2">
+            {newsDigests.map((b) => (
+              <BriefRow key={b.id} brief={b} onOpen={() => openBrief(b)} onDelete={deleteBrief} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {topicBriefs.length > 0 && (
+        <section>
+          <div className="flex items-center gap-2 mb-3">
+            <BookOpen size={14} style={{ color: 'rgba(45,212,191,0.6)' }} />
+            <h2
+              className="text-[11px] font-semibold uppercase tracking-widest"
+              style={{ color: 'rgba(45,212,191,0.6)' }}
+            >
+              Topic Briefs
+            </h2>
+          </div>
+          <div className="flex flex-col gap-2">
+            {topicBriefs.map((b) => (
+              <BriefRow key={b.id} brief={b} onOpen={() => openBrief(b)} onDelete={deleteBrief} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <BriefModal
+        brief={activeBrief}
+        onClose={() => setActiveBrief(null)}
+        onRefresh={null}
+        refreshing={false}
+      />
+    </div>
+  )
+}
+
 // ── Delivery Log tab ──────────────────────────────────────────────────────────
 function DeliveryLogTab() {
-  const [page, setPage] = useState({ deliveries: [], hasMore: false, nextCursor: null })
+  const [page, setPage]     = useState({ deliveries: [], hasMore: false, nextCursor: null })
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
@@ -129,7 +308,9 @@ function DeliveryLogTab() {
             </span>
             <span className="text-white/50 capitalize">{d.channelType.replace('_', ' ')}</span>
             <span className="text-white/30 ml-auto">{d.attemptedAt ? timeAgo(d.attemptedAt) : '—'}</span>
-            {d.errorMessage && <span className="text-red-400/70 truncate max-w-[200px]">{d.errorMessage}</span>}
+            {d.errorMessage && (
+              <span className="text-red-400/70 truncate max-w-[200px]">{d.errorMessage}</span>
+            )}
           </div>
         ))}
       </div>
@@ -143,22 +324,19 @@ function ChannelsTab() {
   const [testing, setTesting]       = useState({})
   const [testResult, setTestResult] = useState({})
   const [saving, setSaving]         = useState({})
-  // Email form
-  const [emHost, setEmHost]       = useState('')
-  const [emPort, setEmPort]       = useState('587')
-  const [emUser, setEmUser]       = useState('')
-  const [emPass, setEmPass]       = useState('')
-  const [emFrom, setEmFrom]       = useState('')
-  const [emTo,   setEmTo  ]       = useState('')
+  const [emHost, setEmHost] = useState('')
+  const [emPort, setEmPort] = useState('587')
+  const [emUser, setEmUser] = useState('')
+  const [emPass, setEmPass] = useState('')
+  const [emFrom, setEmFrom] = useState('')
+  const [emTo,   setEmTo  ] = useState('')
 
   useEffect(() => {
     api.getChannels().then(async ({ channels: chs }) => {
-      // Backfill: if Telegram MCP is connected in localStorage but the daemon channel
-      // is still 'unconfigured' (two stores were never synced), push the credentials now.
       const tgCh = chs.find((c) => c.channelType === 'telegram')
       if (tgCh && tgCh.connectionState !== 'connected') {
         try {
-          const stored = JSON.parse(localStorage.getItem('fm_mcp_integrations') ?? '[]')
+          const stored  = JSON.parse(localStorage.getItem('fm_mcp_integrations') ?? '[]')
           const tgInteg = stored.find((i) => i.id === 'integ_telegram')
           if (tgInteg?.status === 'connected' && tgInteg.config?.token && tgInteg.config?.chatId) {
             await api.updateChannel('telegram', {
@@ -167,13 +345,11 @@ function ChannelsTab() {
             })
             const { channels: synced } = await api.getChannels()
             setChannels(synced)
-            // Use synced list for the email pre-fill below
             chs = synced
           }
         } catch {}
       }
       setChannels(chs)
-      // Pre-fill email if already configured
       const em = chs.find((c) => c.channelType === 'email')
       if (em?.config) {
         setEmHost(em.config.smtpHost ?? ''); setEmPort(String(em.config.smtpPort ?? 587))
@@ -213,18 +389,20 @@ function ChannelsTab() {
     <div className="space-y-4">
       {channels.map((ch) => (
         <div key={ch.id} className="rounded-xl border border-white/10 p-4">
-          {/* Channel header */}
           <div className="flex items-center gap-2 mb-3">
             {ch.connectionState === 'connected'
               ? <Wifi size={14} className="text-green-400" />
               : <WifiOff size={14} className="text-white/30" />}
             <span className="text-sm font-medium capitalize">{ch.channelType.replace('_', '-')}</span>
-            <span className={`ml-auto text-xs px-2 py-0.5 rounded-full ${ch.connectionState === 'connected' ? 'bg-green-500/10 text-green-400' : 'bg-white/[0.04] text-white/30'}`}>
+            <span className={`ml-auto text-xs px-2 py-0.5 rounded-full ${
+              ch.connectionState === 'connected'
+                ? 'bg-green-500/10 text-green-400'
+                : 'bg-white/[0.04] text-white/30'
+            }`}>
               {ch.connectionState}
             </span>
           </div>
 
-          {/* Telegram — configured in Connections */}
           {ch.channelType === 'telegram' && ch.connectionState !== 'connected' && (
             <p className="text-xs text-white/40 mb-3">
               Set up your bot token and chat ID in{' '}
@@ -234,7 +412,6 @@ function ChannelsTab() {
             </p>
           )}
 
-          {/* Email config form */}
           {ch.channelType === 'email' && (
             <div className="space-y-2 mb-3">
               <div className="grid grid-cols-2 gap-2">
@@ -245,17 +422,22 @@ function ChannelsTab() {
               <input value={emPass} onChange={(e) => setEmPass(e.target.value)} placeholder="SMTP password (optional)" type="password" className={inputCls} />
               <input value={emFrom} onChange={(e) => setEmFrom(e.target.value)} placeholder="From address (alerts@example.com)" className={inputCls} />
               <input value={emTo}   onChange={(e) => setEmTo(e.target.value)}   placeholder="To address (me@example.com)"    className={inputCls} />
-              <button onClick={saveEmail} disabled={!emHost || !emFrom || !emTo || saving.email}
-                className="btn btn-primary text-xs px-4 py-1.5 disabled:opacity-40">
+              <button
+                onClick={saveEmail}
+                disabled={!emHost || !emFrom || !emTo || saving.email}
+                className="btn btn-primary text-xs px-4 py-1.5 disabled:opacity-40"
+              >
                 {saving.email ? 'Saving…' : 'Save Email'}
               </button>
             </div>
           )}
 
-          {/* Test button */}
           <div className="flex items-center gap-2">
-            <button onClick={() => handleTest(ch.channelType)} disabled={testing[ch.channelType]}
-              className="flex items-center gap-1 text-xs text-white/50 hover:text-white/80 transition-colors disabled:opacity-40">
+            <button
+              onClick={() => handleTest(ch.channelType)}
+              disabled={testing[ch.channelType]}
+              className="flex items-center gap-1 text-xs text-white/50 hover:text-white/80 transition-colors disabled:opacity-40"
+            >
               <TestTube2 size={12} />
               {testing[ch.channelType] ? 'Sending…' : 'Send test'}
             </button>
@@ -276,7 +458,7 @@ function ChannelsTab() {
 
 // ── Preferences tab ───────────────────────────────────────────────────────────
 function PreferencesTab() {
-  const [prefs, setPrefs] = useState(null)
+  const [prefs, setPrefs]   = useState(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -293,8 +475,8 @@ function PreferencesTab() {
   async function toggleEventPref(eventType, channel) {
     if (!prefs) return
     const existing = prefs.eventPreferences.find((ep) => ep.eventType === eventType)
-    const current = existing?.[channel] ?? (channel === 'inAppEnabled')
-    const patch = { eventType, [channel]: !current }
+    const current  = existing?.[channel] ?? (channel === 'inAppEnabled')
+    const patch    = { eventType, [channel]: !current }
     setPrefs((p) => {
       const updated = p.eventPreferences.map((ep) =>
         ep.eventType === eventType ? { ...ep, [channel]: !current } : ep
@@ -318,7 +500,6 @@ function PreferencesTab() {
 
   return (
     <div className="space-y-6">
-      {/* Global policy */}
       <div>
         <h3 className="text-xs font-semibold uppercase text-white/40 mb-3">Global Policy</h3>
         <div className="space-y-2">
@@ -340,7 +521,6 @@ function PreferencesTab() {
         </div>
       </div>
 
-      {/* Event matrix */}
       <div>
         <h3 className="text-xs font-semibold uppercase text-white/40 mb-3">Event Preferences</h3>
         <div className="rounded-xl border border-white/10 overflow-hidden">
@@ -355,7 +535,7 @@ function PreferencesTab() {
             </thead>
             <tbody>
               {eventTypes.map((et) => {
-                const ep = prefs.eventPreferences.find((p) => p.eventType === et)
+                const ep       = prefs.eventPreferences.find((p) => p.eventType === et)
                 const inApp    = ep?.inAppEnabled    ?? true
                 const telegram = ep?.telegramEnabled ?? false
                 const email    = ep?.emailEnabled    ?? false
@@ -363,13 +543,13 @@ function PreferencesTab() {
                   <tr key={et} className="border-b border-white/[0.04] last:border-0">
                     <td className="px-4 py-2.5 text-white/65 font-mono">{et}</td>
                     <td className="px-3 py-2.5 text-center">
-                      <input type="checkbox" checked={inApp} onChange={() => toggleEventPref(et, 'inAppEnabled')} className="accent-teal-500" />
+                      <input type="checkbox" checked={inApp}    onChange={() => toggleEventPref(et, 'inAppEnabled')}    className="accent-teal-500" />
                     </td>
                     <td className="px-3 py-2.5 text-center">
                       <input type="checkbox" checked={telegram} onChange={() => toggleEventPref(et, 'telegramEnabled')} className="accent-teal-500" />
                     </td>
                     <td className="px-3 py-2.5 text-center">
-                      <input type="checkbox" checked={email} onChange={() => toggleEventPref(et, 'emailEnabled')} className="accent-teal-500" />
+                      <input type="checkbox" checked={email}    onChange={() => toggleEventPref(et, 'emailEnabled')}    className="accent-teal-500" />
                     </td>
                   </tr>
                 )
@@ -384,9 +564,9 @@ function PreferencesTab() {
 
 // ── Quiet Hours tab ───────────────────────────────────────────────────────────
 function QuietHoursTab() {
-  const [policy, setPolicy]   = useState(null)
-  const [saving, setSaving]   = useState(false)
-  const [saved,  setSaved]    = useState(false)
+  const [policy, setPolicy] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [saved,  setSaved]  = useState(false)
 
   useEffect(() => {
     api.getPreferences().then(({ policy: p }) => setPolicy(p)).catch(() => {})
@@ -397,9 +577,9 @@ function QuietHoursTab() {
     setSaving(true)
     try {
       await api.updatePolicy({
-        quietHoursStart:  policy.quietHoursStart  || null,
-        quietHoursEnd:    policy.quietHoursEnd    || null,
-        quietHoursTimezone: policy.quietHoursTimezone || null,
+        quietHoursStart:              policy.quietHoursStart  || null,
+        quietHoursEnd:                policy.quietHoursEnd    || null,
+        quietHoursTimezone:           policy.quietHoursTimezone || null,
         allowCriticalDuringQuietHours: policy.allowCriticalDuringQuietHours,
       })
       setSaved(true)
@@ -408,9 +588,7 @@ function QuietHoursTab() {
     finally { setSaving(false) }
   }
 
-  function update(key, value) {
-    setPolicy((p) => ({ ...p, [key]: value }))
-  }
+  function update(key, value) { setPolicy((p) => ({ ...p, [key]: value })) }
 
   if (!policy) return <p className="text-xs text-white/30 py-8 text-center">Loading…</p>
 
@@ -419,51 +597,49 @@ function QuietHoursTab() {
 
   return (
     <div className="space-y-6 max-w-md">
-      <div>
-        <p className="text-xs text-white/40 mb-4">
-          External channels (Telegram, email) are suppressed during quiet hours.
-          In-app alerts are still recorded. Critical events can bypass this if enabled below.
-        </p>
+      <p className="text-xs text-white/40">
+        External channels (Telegram, email) are suppressed during quiet hours.
+        In-app alerts are still recorded. Critical events can bypass this if enabled below.
+      </p>
 
-        <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            <label className="text-sm text-white/70 w-20">Start</label>
-            <input
-              type="time"
-              value={policy.quietHoursStart ?? ''}
-              onChange={(e) => update('quietHoursStart', e.target.value || null)}
-              className={inputCls}
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            <label className="text-sm text-white/70 w-20">End</label>
-            <input
-              type="time"
-              value={policy.quietHoursEnd ?? ''}
-              onChange={(e) => update('quietHoursEnd', e.target.value || null)}
-              className={inputCls}
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            <label className="text-sm text-white/70 w-20">Timezone</label>
-            <select
-              value={policy.quietHoursTimezone ?? 'UTC'}
-              onChange={(e) => update('quietHoursTimezone', e.target.value)}
-              className={`${inputCls} w-56`}
-            >
-              {[
-                'UTC',
-                'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
-                'America/Sao_Paulo', 'America/Toronto', 'America/Vancouver',
-                'Europe/London', 'Europe/Dublin', 'Europe/Paris', 'Europe/Berlin',
-                'Europe/Amsterdam', 'Europe/Rome', 'Europe/Madrid', 'Europe/Moscow',
-                'Africa/Johannesburg', 'Africa/Lagos', 'Africa/Cairo',
-                'Asia/Dubai', 'Asia/Kolkata', 'Asia/Dhaka', 'Asia/Bangkok',
-                'Asia/Singapore', 'Asia/Shanghai', 'Asia/Tokyo', 'Asia/Seoul',
-                'Australia/Sydney', 'Australia/Melbourne', 'Pacific/Auckland', 'Pacific/Honolulu',
-              ].map((tz) => <option key={tz} value={tz}>{tz}</option>)}
-            </select>
-          </div>
+      <div className="space-y-3">
+        <div className="flex items-center gap-3">
+          <label className="text-sm text-white/70 w-20">Start</label>
+          <input
+            type="time"
+            value={policy.quietHoursStart ?? ''}
+            onChange={(e) => update('quietHoursStart', e.target.value || null)}
+            className={inputCls}
+          />
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="text-sm text-white/70 w-20">End</label>
+          <input
+            type="time"
+            value={policy.quietHoursEnd ?? ''}
+            onChange={(e) => update('quietHoursEnd', e.target.value || null)}
+            className={inputCls}
+          />
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="text-sm text-white/70 w-20">Timezone</label>
+          <select
+            value={policy.quietHoursTimezone ?? 'UTC'}
+            onChange={(e) => update('quietHoursTimezone', e.target.value)}
+            className={`${inputCls} w-56`}
+          >
+            {[
+              'UTC',
+              'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
+              'America/Sao_Paulo', 'America/Toronto', 'America/Vancouver',
+              'Europe/London', 'Europe/Dublin', 'Europe/Paris', 'Europe/Berlin',
+              'Europe/Amsterdam', 'Europe/Rome', 'Europe/Madrid', 'Europe/Moscow',
+              'Africa/Johannesburg', 'Africa/Lagos', 'Africa/Cairo',
+              'Asia/Dubai', 'Asia/Kolkata', 'Asia/Dhaka', 'Asia/Bangkok',
+              'Asia/Singapore', 'Asia/Shanghai', 'Asia/Tokyo', 'Asia/Seoul',
+              'Australia/Sydney', 'Australia/Melbourne', 'Pacific/Auckland', 'Pacific/Honolulu',
+            ].map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+          </select>
         </div>
       </div>
 
@@ -511,11 +687,12 @@ function QuietHoursTab() {
   )
 }
 
-// ── Meatball menu ─────────────────────────────────────────────────────────────
-function AlertsMenu({ onSelect }) {
+// ── Settings dropdown ─────────────────────────────────────────────────────────
+function SettingsMenu({ activeTab, onSelect }) {
   const [open, setOpen] = useState(false)
-  const btnRef = useRef(null)
+  const btnRef  = useRef(null)
   const menuRef = useRef(null)
+  const isActive = SETTINGS_TABS.includes(activeTab)
 
   useEffect(() => {
     if (!open) return
@@ -526,41 +703,90 @@ function AlertsMenu({ onSelect }) {
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
-  const items = TABS.map((t) => ({ id: t, label: TAB_LABELS[t] }))
-
   return (
-    <div className="relative mb-px pb-1">
+    <div className="relative">
       <button
         ref={btnRef}
         onClick={() => setOpen((v) => !v)}
-        className={`p-1.5 rounded-md transition-colors hover:bg-white/[0.06] ${open ? 'bg-white/[0.06]' : ''}`}
-        style={{ color: 'rgba(255,255,255,0.4)' }}
-        title="Quick navigation"
+        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+          isActive || open
+            ? 'bg-white/[0.08] text-white/80'
+            : 'text-white/40 hover:bg-white/[0.04] hover:text-white/60'
+        }`}
       >
-        <MoreHorizontal size={15} />
+        <Settings size={13} />
+        <span>{isActive ? TAB_LABELS[activeTab] : 'Settings'}</span>
+        <ChevronDown
+          size={11}
+          style={{ transition: 'transform 0.15s', transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}
+        />
       </button>
 
       {open && (
         <div
           ref={menuRef}
-          className="absolute right-0 top-full mt-1 rounded-xl overflow-hidden z-50"
+          className="absolute right-0 top-full mt-1.5 rounded-xl overflow-hidden z-50"
           style={{
             background: '#0b0e1a',
             border: '1px solid rgba(255,255,255,0.10)',
-            boxShadow: '0 16px 40px rgba(0,0,0,0.6)',
-            minWidth: 160,
+            boxShadow: '0 16px 40px rgba(0,0,0,0.65)',
+            minWidth: 228,
           }}
         >
-          {items.map(({ id, label }) => (
-            <button
-              key={id}
-              onClick={() => { onSelect(id); setOpen(false) }}
-              className="w-full text-left px-4 py-2.5 text-[13px] transition-colors hover:bg-white/[0.05]"
-              style={{ color: 'rgba(255,255,255,0.65)' }}
+          {/* Dropdown header */}
+          <div
+            className="px-4 py-2.5 border-b"
+            style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+          >
+            <span
+              className="text-[10px] font-semibold uppercase tracking-widest"
+              style={{ color: 'rgba(255,255,255,0.28)' }}
             >
-              {label}
-            </button>
-          ))}
+              Alert Settings
+            </span>
+          </div>
+
+          {/* Items */}
+          {SETTINGS_ITEMS.map(({ id, label, Icon, desc }, i) => {
+            const active = activeTab === id
+            return (
+              <button
+                key={id}
+                onClick={() => { onSelect(id); setOpen(false) }}
+                className="w-full flex items-center gap-3 px-4 py-3 transition-colors hover:bg-white/[0.04]"
+                style={{
+                  borderBottom: i < SETTINGS_ITEMS.length - 1
+                    ? '1px solid rgba(255,255,255,0.04)'
+                    : 'none',
+                }}
+              >
+                <span
+                  className="flex-shrink-0 flex items-center justify-center rounded-lg"
+                  style={{
+                    width: 30, height: 30,
+                    background: active ? 'rgba(45,212,191,0.1)' : 'rgba(255,255,255,0.04)',
+                    border: `1px solid ${active ? 'rgba(45,212,191,0.2)' : 'rgba(255,255,255,0.08)'}`,
+                  }}
+                >
+                  <Icon size={13} style={{ color: active ? '#2dd4bf' : 'rgba(255,255,255,0.4)' }} />
+                </span>
+                <div className="flex-1 text-left min-w-0">
+                  <div
+                    className="text-[13px] font-medium"
+                    style={{ color: active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.65)' }}
+                  >
+                    {label}
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
+                    {desc}
+                  </div>
+                </div>
+                {active && (
+                  <ChevronRight size={12} className="flex-shrink-0" style={{ color: '#2dd4bf' }} />
+                )}
+              </button>
+            )
+          })}
         </div>
       )}
     </div>
@@ -568,10 +794,15 @@ function AlertsMenu({ onSelect }) {
 }
 
 // ── Page shell ────────────────────────────────────────────────────────────────
-export default function Alerts() {
-  const [tab, setTab] = useState(() =>
-    localStorage.getItem('fm_alerts_tab') ?? 'alerts'
-  )
+export default function Alerts({ defaultTab = null }) {
+  const [tab, setTab] = useState(() => {
+    if (defaultTab && ALL_TABS.includes(defaultTab)) return defaultTab
+    const saved = localStorage.getItem('fm_alerts_tab') ?? 'alerts'
+    return ALL_TABS.includes(saved) ? saved : 'alerts'
+  })
+
+  const { briefs } = useStore()
+  const unreadBriefs = unreadBriefCount(briefs)
 
   function selectTab(t) {
     setTab(t)
@@ -580,29 +811,51 @@ export default function Alerts() {
 
   return (
     <div className="p-6 max-w-3xl mx-auto">
+      {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <Bell size={18} className="text-teal-400" />
+        <Bell size={18} className="text-teal-400" aria-hidden="true" />
         <h1 className="text-lg font-semibold">Alerts &amp; Messaging</h1>
+        <div className="ml-auto">
+          <SettingsMenu activeTab={tab} onSelect={selectTab} />
+        </div>
       </div>
 
-      {/* Tab bar + meatball menu */}
+      {/* Content tab bar */}
       <div className="flex items-end mb-6 border-b border-white/[0.06]">
-        <div className="flex gap-1 flex-1">
-          {TABS.map((t) => (
-            <button key={t} onClick={() => selectTab(t)}
-              className={`px-4 py-2 text-sm transition-colors rounded-t-lg -mb-px border-b-2 ${
+        {CONTENT_TABS.map((t) => {
+          const badge = t === 'briefs' ? unreadBriefs : 0
+          return (
+            <button
+              key={t}
+              onClick={() => selectTab(t)}
+              className={`flex items-center gap-1.5 px-4 py-2 text-sm transition-colors rounded-t-lg -mb-px border-b-2 ${
                 tab === t
                   ? 'text-white border-teal-400'
                   : 'text-white/40 border-transparent hover:text-white/70'
-              }`}>
+              }`}
+            >
               {TAB_LABELS[t]}
+              {badge > 0 && (
+                <span
+                  className="text-[9px] font-bold px-1.5 py-0.5 rounded-full leading-none"
+                  style={{
+                    background: 'linear-gradient(135deg,#0d9488,#6366f1)',
+                    color: '#fff',
+                    minWidth: 16,
+                    textAlign: 'center',
+                  }}
+                >
+                  {badge > 99 ? '99+' : badge}
+                </span>
+              )}
             </button>
-          ))}
-        </div>
-        <AlertsMenu onSelect={selectTab} />
+          )
+        })}
       </div>
 
+      {/* Panel content */}
       {tab === 'alerts'       && <AlertsTab />}
+      {tab === 'briefs'       && <BriefsTab />}
       {tab === 'delivery-log' && <DeliveryLogTab />}
       {tab === 'channels'     && <ChannelsTab />}
       {tab === 'preferences'  && <PreferencesTab />}
