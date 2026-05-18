@@ -15,7 +15,7 @@ export class TaskScheduler {
   start(): void {
     if (this.timer) return
     // Tick immediately on start, then on interval
-    this.tick().catch(() => {})
+    this.tick().catch((e) => console.error('[TaskScheduler] tick error', e))
     this.timer = setInterval(() => this.tick().catch((e) => console.error('[TaskScheduler] tick error', e)), this.intervalMs)
   }
 
