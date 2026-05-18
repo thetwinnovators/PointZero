@@ -12,6 +12,7 @@ import { useMCPExecutions } from '../hooks/useMCPExecutions.js'
 import type { MCPToolDefinition } from '../types.js'
 import { useTelegramCommands } from '../hooks/useTelegramCommands.js'
 import { IntegrationStatusBadge } from '../components/IntegrationStatusBadge.js'
+import * as notificationsApi from '../../notifications/notificationsApi.js'
 import { ToolCatalogList } from '../components/ToolCatalogList.js'
 import { ExecutionRecordList } from '../components/ExecutionRecordList.js'
 import DockerMCPPanel from '../components/DockerMCPPanel.jsx'
@@ -98,6 +99,20 @@ export default function MCPIntegrationDetailPage() {
     setChatId(integration?.config?.['chatId'] ?? '')
   }, [integration?.config?.['token'], integration?.config?.['chatId']])
 
+  // Backfill: push already-stored Telegram credentials to the notifications daemon
+  // on mount so Alerts → Channels reflects connected state without re-connecting.
+  useEffect(() => {
+    if (!isTelegram || !isConnected) return
+    const t = integration.config?.['token'] as string | undefined
+    const c = integration.config?.['chatId'] as string | undefined
+    if (!t || !c) return
+    notificationsApi.updateChannel('telegram', {
+      enabled: true,
+      config: { token: t, chatId: c },
+    }).catch(() => {})
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isTelegram, isConnected])
+
   // Auto-discover tools whenever this integration is connected
   useEffect(() => {
     if (!integration || integration.status !== 'connected') return
@@ -124,6 +139,14 @@ export default function MCPIntegrationDetailPage() {
     try {
       const config = isTelegram ? { token, chatId } : undefined
       await connect(integrationId, config)
+      // Sync Telegram credentials to the notifications daemon so Alerts → Channels
+      // reflects the correct connected state without manual re-entry.
+      if (isTelegram) {
+        notificationsApi.updateChannel('telegram', {
+          enabled: true,
+          config: { token: token.trim(), chatId: chatId.trim() },
+        }).catch(() => {})
+      }
     } catch (e) {
       setConnectError((e as Error).message)
     } finally {

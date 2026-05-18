@@ -135,7 +135,26 @@ function ChannelsTab() {
   const [emTo,   setEmTo  ]       = useState('')
 
   useEffect(() => {
-    api.getChannels().then(({ channels: chs }) => {
+    api.getChannels().then(async ({ channels: chs }) => {
+      // Backfill: if Telegram MCP is connected in localStorage but the daemon channel
+      // is still 'unconfigured' (two stores were never synced), push the credentials now.
+      const tgCh = chs.find((c) => c.channelType === 'telegram')
+      if (tgCh && tgCh.connectionState !== 'connected') {
+        try {
+          const stored = JSON.parse(localStorage.getItem('fm_mcp_integrations') ?? '[]')
+          const tgInteg = stored.find((i) => i.id === 'integ_telegram')
+          if (tgInteg?.status === 'connected' && tgInteg.config?.token && tgInteg.config?.chatId) {
+            await api.updateChannel('telegram', {
+              enabled: true,
+              config: { token: tgInteg.config.token, chatId: tgInteg.config.chatId },
+            })
+            const { channels: synced } = await api.getChannels()
+            setChannels(synced)
+            // Use synced list for the email pre-fill below
+            chs = synced
+          }
+        } catch {}
+      }
       setChannels(chs)
       // Pre-fill email if already configured
       const em = chs.find((c) => c.channelType === 'email')
