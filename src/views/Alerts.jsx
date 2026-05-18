@@ -1,7 +1,7 @@
 // src/views/Alerts.jsx
 import { useEffect, useState } from 'react'
 import { Bell, CheckCheck, Wifi, WifiOff, TestTube2 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { useNotifications } from '../notifications/useNotifications.js'
 import { resolveAlertDestination } from '../notifications/resolveAlertDestination.js'
 import * as api from '../notifications/notificationsApi.js'
@@ -126,9 +126,6 @@ function ChannelsTab() {
   const [testing, setTesting]       = useState({})
   const [testResult, setTestResult] = useState({})
   const [saving, setSaving]         = useState({})
-  // Telegram form
-  const [tgToken, setTgToken]     = useState('')
-  const [tgChatId, setTgChatId]   = useState('')
   // Email form
   const [emHost, setEmHost]       = useState('')
   const [emPort, setEmPort]       = useState('587')
@@ -140,9 +137,6 @@ function ChannelsTab() {
   useEffect(() => {
     api.getChannels().then(({ channels: chs }) => {
       setChannels(chs)
-      // Pre-fill Telegram if already configured
-      const tg = chs.find((c) => c.channelType === 'telegram')
-      if (tg?.config) { setTgToken(tg.config.token ?? ''); setTgChatId(tg.config.chatId ?? '') }
       // Pre-fill email if already configured
       const em = chs.find((c) => c.channelType === 'email')
       if (em?.config) {
@@ -158,16 +152,6 @@ function ChannelsTab() {
     const res = await api.testChannel(type)
     setTestResult((r) => ({ ...r, [type]: res }))
     setTesting((t) => ({ ...t, [type]: false }))
-  }
-
-  async function saveTelegram() {
-    setSaving((s) => ({ ...s, telegram: true }))
-    try {
-      await api.updateChannel('telegram', { enabled: true, config: { token: tgToken.trim(), chatId: tgChatId.trim() } })
-      const { channels: fresh } = await api.getChannels()
-      setChannels(fresh)
-    } catch (err) { alert('Save failed: ' + err.message) }
-    finally { setSaving((s) => ({ ...s, telegram: false })) }
   }
 
   async function saveEmail() {
@@ -204,16 +188,14 @@ function ChannelsTab() {
             </span>
           </div>
 
-          {/* Telegram config form */}
-          {ch.channelType === 'telegram' && (
-            <div className="space-y-2 mb-3">
-              <input value={tgToken} onChange={(e) => setTgToken(e.target.value)} placeholder="Bot token (123456:ABC…)" className={inputCls} />
-              <input value={tgChatId} onChange={(e) => setTgChatId(e.target.value)} placeholder="Chat ID (e.g. 123456789)" className={inputCls} />
-              <button onClick={saveTelegram} disabled={!tgToken || !tgChatId || saving.telegram}
-                className="btn btn-primary text-xs px-4 py-1.5 disabled:opacity-40">
-                {saving.telegram ? 'Saving…' : 'Save Telegram'}
-              </button>
-            </div>
+          {/* Telegram — configured in Connections */}
+          {ch.channelType === 'telegram' && ch.connectionState !== 'connected' && (
+            <p className="text-xs text-white/40 mb-3">
+              Set up your bot token and chat ID in{' '}
+              <Link to="/connections/integ_telegram" className="text-white/60 underline underline-offset-2 hover:text-white/90 transition-colors">
+                Connections →
+              </Link>
+            </p>
           )}
 
           {/* Email config form */}
