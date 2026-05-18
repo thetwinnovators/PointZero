@@ -22,6 +22,10 @@ async function call(path, opts = {}) {
   const headers = { ...(body ? { 'content-type': 'application/json' } : {}) }
   if (token) headers['authorization'] = `Bearer ${token}`
   const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  if (res.status === 401) {
+    _tokenCache = null  // invalidate stale token (e.g. daemon restarted) and retry once
+    return call(path, opts)
+  }
   if (!res.ok) throw new Error(`flowtask ${path}: HTTP ${res.status}`)
   return res.json()
 }
