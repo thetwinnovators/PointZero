@@ -49,6 +49,10 @@ const PROGRESS_STEPS = [
  * @param {AbortSignal} signal   Optional AbortSignal to cancel mid-stream
  */
 export async function runVentureFlow(item, onProgress, signal) {
+  if (!item?.title || !item?.problemStatement) {
+    throw new Error('VentureFlowItem is missing required fields: title and problemStatement must be set.')
+  }
+
   const systemPrompt = buildVentureFlowSystemPrompt()
   const userMessage  =
     `## Problem Title\n${item.title}\n\n## Problem Statement\n${item.problemStatement}`
@@ -59,7 +63,7 @@ export async function runVentureFlow(item, onProgress, signal) {
   ]
 
   // Advance the progress label every ~8 s so the UI feels alive
-  let stepIdx = 0
+  let stepIdx = 1   // 0 already emitted directly below
   const stepInterval = setInterval(() => {
     if (stepIdx < PROGRESS_STEPS.length) {
       onProgress?.(PROGRESS_STEPS[stepIdx++])
@@ -79,6 +83,12 @@ export async function runVentureFlow(item, onProgress, signal) {
 
     for await (const chunk of streamChat(messages, { signal, temperature: 0.4 })) {
       markdown += chunk
+    }
+
+    // Check abort before the empty-output guard — streamChat silently returns
+    // nothing when aborted, so we must detect it here rather than via a thrown AbortError.
+    if (signal?.aborted) {
+      throw new DOMException('Cancelled by user', 'AbortError')
     }
 
     if (!markdown.trim()) {
