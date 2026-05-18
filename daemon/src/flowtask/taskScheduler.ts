@@ -16,11 +16,12 @@ export class TaskScheduler {
     if (this.timer) return
     // Tick immediately on start, then on interval
     this.tick().catch(() => {})
-    this.timer = setInterval(() => this.tick().catch(() => {}), this.intervalMs)
+    this.timer = setInterval(() => this.tick().catch((e) => console.error('[TaskScheduler] tick error', e)), this.intervalMs)
   }
 
   stop(): void {
     if (this.timer) { clearInterval(this.timer); this.timer = null }
+    this.ticking = false
   }
 
   async tick(): Promise<void> {
@@ -41,6 +42,7 @@ export class TaskScheduler {
             sourceId: run.id,
           }).catch(() => {})
         } catch (err: any) {
+          console.error('[TaskScheduler] task failed:', task.id, err?.message ?? err)
           await this.notifSvc.emit({
             eventType: 'task_failed',
             severity: 'warning',
