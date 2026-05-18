@@ -1,0 +1,120 @@
+// src/venture-flow/ventureFlowRunner.js
+import { streamChat } from '../lib/llm/ollama.js'
+import { saveItem }   from './ventureFlowStorage.js'
+import { buildVentureFlowSystemPrompt } from './ventureFlowPrompt.js'
+
+// Parse the "## Assumptions" block out of the generated markdown.
+// Returns an array of bullet-point strings.
+function extractAssumptions(markdown) {
+  const block = markdown.match(/##\s*Assumptions\s*\n([\s\S]*?)(?=\n##\s|\n###\s|$)/i)
+  if (!block) return []
+  return block[1]
+    .split('\n')
+    .map((l) => l.replace(/^[-*•]\s*/, '').trim())
+    .filter(Boolean)
+    .slice(0, 10)
+}
+
+// Extract first 200 chars from the "Venture Concept Overview" section.
+function extractShortSummary(markdown) {
+  const section = markdown.match(/##\s*1\.\s*Venture Concept Overview[\s\S]*?\n+([\s\S]*?)(?=\n##\s|\n###\s|$)/i)
+  if (section) {
+    const text = section[1].replace(/^#+.*/gm, '').replace(/[*_`]/g, '').trim()
+    return text.slice(0, 200) + (text.length > 200 ? '…' : '')
+  }
+  // Fallback: first non-empty non-heading line
+  const fallback = markdown.split('\n').find((l) => l.trim() && !l.startsWith('#'))
+  return fallback ? fallback.trim().slice(0, 200) : ''
+}
+
+// Extract the concept/product name from section 1, first bold phrase.
+function extractConceptTitle(markdown) {
+  const section = markdown.match(/##\s*1\.\s*Venture Concept Overview[\s\S]*?\n+\*\*([^*]+)\*\*/)
+  return section ? section[1].trim() : null
+}
+
+const PROGRESS_STEPS = [
+  'Understanding the problem…',
+  'Researching market opportunity…',
+  'Analysing competitive landscape…',
+  'Shaping product concept…',
+  'Writing venture analysis…',
+]
+
+/**
+ * Run a Venture Flow analysis for `item`.
+ *
+ * @param {object}   item        VentureFlowItem from ventureFlowStorage.createItem()
+ * @param {Function} onProgress  Called with a status string as analysis progresses
+ * @param {AbortSignal} signal   Optional AbortSignal to cancel mid-stream
+ */
+export async function runVentureFlow(item, onProgress, signal) {
+  const systemPrompt = buildVentureFlowSystemPrompt()
+  const userMessage  =
+    `## Problem Title\n${item.title}\n\n## Problem Statement\n${item.problemStatement}`
+
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    { role: 'user',   content: userMessage  },
+  ]
+
+  // Advance the progress label every ~8 s so the UI feels alive
+  let stepIdx = 0
+  const stepInterval = setInterval(() => {
+    if (stepIdx < PROGRESS_STEPS.length) {
+      onProgress?.(PROGRESS_STEPS[stepIdx++])
+    }
+  }, 8_000)
+
+  let markdown = ''
+
+  try {
+    onProgress?.(PROGRESS_STEPS[0])
+    saveItem({
+      ...item,
+      status:    'running',
+      updatedAt: new Date().toISOString(),
+      runLogs:   ['Starting analysis…'],
+    })
+
+    for await (const chunk of streamChat(messages, { signal, temperature: 0.4 })) {
+      markdown += chunk
+    }
+
+    if (!markdown.trim()) {
+      // streamChat returned nothing — Ollama is likely not running or not enabled
+      throw new Error(
+        'No output received from Flow AI. Make sure Ollama is running and a model is loaded (Settings → System).',
+      )
+    }
+
+    const assumptions  = extractAssumptions(markdown)
+    const shortSummary = extractShortSummary(markdown)
+    const conceptTitle = extractConceptTitle(markdown)
+
+    saveItem({
+      ...item,
+      status:        'complete',
+      markdownOutput: markdown,
+      shortSummary,
+      conceptTitle,
+      assumptions,
+      toolsUsed:     ['ollama'],
+      updatedAt:     new Date().toISOString(),
+      runLogs:       ['Analysis complete'],
+      error:         null,
+    })
+  } catch (err) {
+    const msg = err?.name === 'AbortError' ? 'Cancelled by user' : (err?.message ?? 'Unknown error')
+    saveItem({
+      ...item,
+      status:    err?.name === 'AbortError' ? 'draft' : 'failed',
+      error:     msg,
+      updatedAt: new Date().toISOString(),
+      runLogs:   [msg],
+    })
+    throw err
+  } finally {
+    clearInterval(stepInterval)
+  }
+}
