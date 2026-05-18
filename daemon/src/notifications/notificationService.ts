@@ -398,6 +398,28 @@ export class NotificationService {
     }
   }
 
+  private isQuietHours(policy: NotificationPolicy): boolean {
+    if (!policy.quietHoursStart || !policy.quietHoursEnd) return false
+    const tz = policy.quietHoursTimezone ?? 'UTC'
+    const now = new Date()
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      hour12: false, hour: '2-digit', minute: '2-digit', timeZone: tz,
+    })
+    const parts = formatter.formatToParts(now)
+    const h = parseInt(parts.find((p) => p.type === 'hour')!.value, 10)
+    const m = parseInt(parts.find((p) => p.type === 'minute')!.value, 10)
+    const nowMins   = h * 60 + m
+    const [sh, sm]  = policy.quietHoursStart.split(':').map(Number)
+    const [eh, em]  = policy.quietHoursEnd.split(':').map(Number)
+    const startMins = sh * 60 + sm
+    const endMins   = eh * 60 + em
+
+    if (startMins <= endMins) {
+      return nowMins >= startMins && nowMins < endMins
+    }
+    return nowMins >= startMins || nowMins < endMins
+  }
+
   // ── Core emit ────────────────────────────────────────────────────────────────
 
   async emit(payload: NotificationEmitPayload): Promise<EmitResult> {
@@ -418,7 +440,7 @@ export class NotificationService {
     )
 
     // Resolve channels
-    const policy = this.getPolicy()
+    const policy  = this.getPolicy()
     const prefRow = this.db.prepare(
       `SELECT * FROM notification_event_preferences WHERE policy_id = 'default' AND event_type = ?`
     ).get(payload.eventType) as any
@@ -426,6 +448,11 @@ export class NotificationService {
     const inAppEnabled    = prefRow ? Boolean(prefRow.in_app_enabled)   : policy.inAppEnabled
     const telegramEnabled = prefRow ? Boolean(prefRow.telegram_enabled) : policy.telegramEnabled
     const emailEnabled    = prefRow ? Boolean(prefRow.email_enabled)    : policy.emailEnabled
+
+    // Quiet hours: suppress external channels for non-critical events
+    const quiet           = this.isQuietHours(policy)
+    const bypassQuiet     = policy.allowCriticalDuringQuietHours && payload.severity === 'critical'
+    const suppressExternal = quiet && !bypassQuiet
 
     const results: EmitResult['deliveries'] = []
 
@@ -444,7 +471,7 @@ export class NotificationService {
     }
 
     // ── telegram delivery ────────────────────────────────────────────────────
-    if (telegramEnabled) {
+    if (telegramEnabled && !suppressExternal) {
       const delivId = genId('deliv')
       const chanRow = this.db.prepare(`SELECT * FROM notification_channels WHERE id = 'chan_telegram'`).get() as any
 
@@ -500,7 +527,7 @@ export class NotificationService {
     }
 
     // ── email delivery ───────────────────────────────────────────────────────
-    if (emailEnabled) {
+    if (emailEnabled && !suppressExternal) {
       const delivId = genId('deliv')
       const emailRow = this.db.prepare(`SELECT * FROM notification_channels WHERE id = 'chan_email'`).get() as any
 
