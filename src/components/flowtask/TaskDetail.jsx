@@ -1,5 +1,5 @@
 // src/components/flowtask/TaskDetail.jsx
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X, Play, Edit2, Loader2, CheckCircle2, XCircle, Clock, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import * as api from '../../flowtask/flowtaskApi.js'
 
@@ -48,6 +48,9 @@ function Section({ title, defaultOpen = true, children }) {
 }
 
 export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefresh }) {
+  const mountedRef = useRef(true)
+  useEffect(() => { return () => { mountedRef.current = false } }, [])
+
   const [task, setTask] = useState(null)
   const [runs, setRuns] = useState([])
   const [runDetail, setRunDetail] = useState(null)
@@ -72,7 +75,7 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
     setSelectedRunId(runId)
     try {
       const d = await api.getRunDetail(runId)
-      setRunDetail(d)
+      if (mountedRef.current) setRunDetail(d)
     } catch { /* silent */ }
   }
 

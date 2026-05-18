@@ -33,6 +33,20 @@ function groupByDay(tasks) {
   return map
 }
 
+function TaskChip({ task, onTaskClick }) {
+  const color = STATUS_COLOR[task.latestRun?.status ?? 'scheduled'] ?? '#94a3b8'
+  return (
+    <button
+      onClick={() => onTaskClick?.(task)}
+      title={task.title}
+      className="w-full text-left px-1.5 py-0.5 rounded text-[10px] truncate transition-opacity hover:opacity-70 mb-0.5"
+      style={{ background: `${color}1a`, color, border: `1px solid ${color}2a` }}
+    >
+      {task.title}
+    </button>
+  )
+}
+
 export default function TaskCalendar({ onTaskClick }) {
   const [calView, setCalView] = useState('week')
   const [anchor, setAnchor] = useState(() => startOfWeek(new Date()))
@@ -58,20 +72,6 @@ export default function TaskCalendar({ onTaskClick }) {
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(anchor, i))
   const agendaDays = Array.from({ length: step }, (_, i) => addDays(anchor, i))
     .filter((d) => byDay[d.toDateString()])
-
-  function TaskChip({ task }) {
-    const color = STATUS_COLOR[task.latestRun?.status ?? 'scheduled'] ?? '#94a3b8'
-    return (
-      <button
-        onClick={() => onTaskClick?.(task)}
-        title={task.title}
-        className="w-full text-left px-1.5 py-0.5 rounded text-[10px] truncate transition-opacity hover:opacity-70 mb-0.5"
-        style={{ background: `${color}1a`, color, border: `1px solid ${color}2a` }}
-      >
-        {task.title}
-      </button>
-    )
-  }
 
   return (
     <div className="flex flex-col flex-1 min-h-0 px-4 pb-4 overflow-hidden">
@@ -120,7 +120,7 @@ export default function TaskCalendar({ onTaskClick }) {
                       {day.getDate()}
                     </div>
                   </div>
-                  {dayTasks.map((t) => <TaskChip key={t.id} task={t} />)}
+                  {dayTasks.map((t) => <TaskChip key={t.id} task={t} onTaskClick={onTaskClick} />)}
                 </div>
               )
             })}

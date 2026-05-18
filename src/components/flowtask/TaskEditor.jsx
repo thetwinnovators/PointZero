@@ -48,7 +48,10 @@ export default function TaskEditor({ task, onSave, onClose }) {
         requiresApproval:    task.requiresApproval ?? false,
         expectedDurationSec: task.expectedDurationSec != null ? String(task.expectedDurationSec) : '',
         toolPlan:            task.toolPlan?.join(', ') ?? '',
-        checklist:           [],
+        checklist:           task.checklist?.map((c) => ({
+          label:   c.label   ?? '',
+          toolRef: c.toolRef ?? '',
+        })) ?? [],
       })
     } else {
       setForm(EMPTY_FORM)
