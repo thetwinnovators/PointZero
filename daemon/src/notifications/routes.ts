@@ -71,7 +71,17 @@ export function registerNotificationRoutes(
   app.put('/notifications/preferences/policy', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const b = req.body as any
-    svc.updatePolicy({ inAppEnabled: b.inAppEnabled, telegramEnabled: b.telegramEnabled })
+    svc.updatePolicy({
+      inAppEnabled:    b.inAppEnabled,
+      telegramEnabled: b.telegramEnabled,
+      emailEnabled:    b.emailEnabled,
+      ...(b.quietHoursStart    !== undefined && { quietHoursStart:    b.quietHoursStart }),
+      ...(b.quietHoursEnd      !== undefined && { quietHoursEnd:      b.quietHoursEnd }),
+      ...(b.quietHoursTimezone !== undefined && { quietHoursTimezone: b.quietHoursTimezone }),
+      ...(b.allowCriticalDuringQuietHours !== undefined && {
+        allowCriticalDuringQuietHours: b.allowCriticalDuringQuietHours,
+      }),
+    })
     return { ok: true }
   })
 
@@ -79,7 +89,13 @@ export function registerNotificationRoutes(
     if (!requireAuth(req, reply)) return
     const b = req.body as any
     const { eventType } = req.params as any
-    svc.upsertEventPreference({ eventType, inAppEnabled: b.inAppEnabled, telegramEnabled: b.telegramEnabled, severityMin: b.severityMin })
+    svc.upsertEventPreference({
+      eventType,
+      inAppEnabled:    b.inAppEnabled,
+      telegramEnabled: b.telegramEnabled,
+      emailEnabled:    b.emailEnabled,
+      severityMin:     b.severityMin,
+    })
     return { ok: true }
   })
 

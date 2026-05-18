@@ -409,10 +409,10 @@ export class NotificationService {
     const h = parseInt(parts.find((p) => p.type === 'hour')!.value, 10)
     const m = parseInt(parts.find((p) => p.type === 'minute')!.value, 10)
     const nowMins   = h * 60 + m
-    const [sh, sm]  = policy.quietHoursStart.split(':').map(Number)
-    const [eh, em]  = policy.quietHoursEnd.split(':').map(Number)
-    const startMins = sh * 60 + sm
-    const endMins   = eh * 60 + em
+    const startParts = policy.quietHoursStart.split(':').map(Number)
+    const endParts   = policy.quietHoursEnd.split(':').map(Number)
+    const startMins  = startParts[0]! * 60 + startParts[1]!
+    const endMins    = endParts[0]! * 60 + endParts[1]!
 
     if (startMins <= endMins) {
       return nowMins >= startMins && nowMins < endMins
