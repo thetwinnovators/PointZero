@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "huggingface": {
+      "type": "sse",
+      "url": "https://huggingface.co/mcp",
+      "headers": {
+        "Authorization": "Bearer ${HF_TOKEN}"
+      }
+    }
+  }
+}
