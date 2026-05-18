@@ -53,6 +53,7 @@ const OperatorSettings       = lazy(() => import('./views/OperatorSettings.jsx')
 const FlowCreatePage         = lazy(() => import('./views/FlowCreate.jsx'))
 const SystemPanelPage        = lazy(() => import('./views/SystemPanel.jsx'))
 const Alerts                 = lazy(() => import('./views/Alerts.jsx'))
+const FlowTask               = lazy(() => import('./views/FlowTask.jsx'))
 
 // ─── Scroll restoration ───────────────────────────────────────────────────────
 // Scrolls the main content panel to the top on every route change so the user
@@ -108,6 +109,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/create"                        element={<FlowCreatePage />} />
           <Route path="/system"                        element={<SystemPanelPage />} />
           <Route path="/alerts"                        element={<Alerts />} />
+          <Route path="/flowtask"                      element={<FlowTask />} />
         </Routes>
       </div>
     </Suspense>
