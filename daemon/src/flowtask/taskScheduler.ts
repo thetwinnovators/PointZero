@@ -1,0 +1,58 @@
+// daemon/src/flowtask/taskScheduler.ts
+import type { TaskService } from './taskService.js'
+import type { NotificationService } from '../notifications/notificationService.js'
+
+export class TaskScheduler {
+  private timer: ReturnType<typeof setInterval> | null = null
+  private ticking = false
+
+  constructor(
+    private readonly svc: TaskService,
+    private readonly notifSvc: NotificationService,
+    private readonly intervalMs = 60_000,
+  ) {}
+
+  start(): void {
+    if (this.timer) return
+    // Tick immediately on start, then on interval
+    this.tick().catch(() => {})
+    this.timer = setInterval(() => this.tick().catch(() => {}), this.intervalMs)
+  }
+
+  stop(): void {
+    if (this.timer) { clearInterval(this.timer); this.timer = null }
+  }
+
+  async tick(): Promise<void> {
+    // Guard against overlapping ticks if a task takes > intervalMs
+    if (this.ticking) return
+    this.ticking = true
+    try {
+      const dueTasks = this.svc.getDueTasks()
+      for (const task of dueTasks) {
+        try {
+          const run = this.svc.executeRun(task.id, 'scheduler')
+          await this.notifSvc.emit({
+            eventType: 'task_completed',
+            severity: 'success',
+            title: `Task completed: ${task.title}`,
+            body: run.resultSummary ?? undefined,
+            sourceType: 'scheduler',
+            sourceId: run.id,
+          }).catch(() => {})
+        } catch (err: any) {
+          await this.notifSvc.emit({
+            eventType: 'task_failed',
+            severity: 'warning',
+            title: `Task failed: ${task.title}`,
+            body: err?.message ?? String(err),
+            sourceType: 'scheduler',
+            sourceId: task.id,
+          }).catch(() => {})
+        }
+      }
+    } finally {
+      this.ticking = false
+    }
+  }
+}
