@@ -4,6 +4,10 @@ export type TaskStatus =
   | 'draft' | 'scheduled' | 'queued' | 'awaiting_approval'
   | 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped' | 'paused'
 
+export type RunStatus =
+  | 'queued' | 'awaiting_approval' | 'running'
+  | 'completed' | 'failed' | 'cancelled' | 'skipped'
+
 export type ScheduleType = 'cron' | 'once' | 'manual'
 export type ChecklistStatus = 'pending' | 'active' | 'completed' | 'failed' | 'skipped'
 
@@ -19,6 +23,7 @@ export interface FlowTask {
   enabled: boolean
   requiresApproval: boolean
   expectedDurationSec: number | null
+  /** Deserialized from `tool_plan_json` TEXT column by the service layer. */
   toolPlan: string[] | null
   nextRunAt: number | null
   createdAt: number
@@ -28,7 +33,7 @@ export interface FlowTask {
 export interface FlowTaskRun {
   id: string
   taskId: string
-  status: TaskStatus
+  status: RunStatus
   startedAt: number | null
   completedAt: number | null
   durationMs: number | null
