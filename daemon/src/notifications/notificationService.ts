@@ -1,0 +1,398 @@
+// daemon/src/notifications/notificationService.ts
+import Database from 'better-sqlite3'
+import { request as httpsRequest } from 'node:https'
+import { initNotificationDb } from './db.js'
+import type {
+  NotificationAlert, NotificationChannel, NotificationDelivery,
+  NotificationEmitPayload, NotificationEventPreference, NotificationPolicy,
+  EmitResult, AlertQuery, AlertPage, DeliveryQuery, DeliveryPage,
+  TestResult, ChannelPatch, EventPreferenceUpsert, TelegramChannelConfig,
+  DeliveryStatus,
+} from './types.js'
+
+function genId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
+}
+
+const SEVERITY_EMOJI: Record<string, string> = {
+  info: 'ℹ️', success: '✅', warning: '⚠️', critical: '🔴',
+}
+
+// ── Row mappers ───────────────────────────────────────────────────────────────
+
+function rowToAlert(row: any): NotificationAlert {
+  return {
+    id: row.id, eventType: row.event_type, severity: row.severity,
+    title: row.title, body: row.body ?? null,
+    sourceType: row.source_type ?? null, sourceId: row.source_id ?? null,
+    metadata: row.metadata_json ? JSON.parse(row.metadata_json) : null,
+    readAt: row.read_at ?? null, occurredAt: row.occurred_at,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  }
+}
+
+function rowToDelivery(row: any): NotificationDelivery {
+  return {
+    id: row.id, alertId: row.alert_id, channelType: row.channel_type,
+    channelId: row.channel_id ?? null, status: row.status,
+    providerMessageId: row.provider_message_id ?? null,
+    errorMessage: row.error_message ?? null,
+    attemptedAt: row.attempted_at ?? null, deliveredAt: row.delivered_at ?? null,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  }
+}
+
+function rowToChannel(row: any): NotificationChannel {
+  let config = null
+  if (row.config_json) {
+    try { config = JSON.parse(row.config_json) } catch {}
+  }
+  return {
+    id: row.id, channelType: row.channel_type,
+    enabled: Boolean(row.enabled), connectionState: row.connection_state,
+    config, lastTestAt: row.last_test_at ?? null,
+    lastTestStatus: row.last_test_status ?? null,
+    lastTestError: row.last_test_error ?? null,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  }
+}
+
+// ── Telegram HTTP helper (Promise-based wrapper over node:https) ──────────────
+
+function sendTelegramMessage(token: string, chatId: string, text: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' })
+    const req = httpsRequest(
+      {
+        hostname: 'api.telegram.org',
+        port: 443,
+        path: `/bot${token}/sendMessage`,
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) },
+      },
+      (res) => {
+        let data = ''
+        res.on('data', (chunk) => { data += chunk })
+        res.on('end', () => {
+          try {
+            const json = JSON.parse(data)
+            if (json.ok) resolve(String(json.result?.message_id ?? ''))
+            else reject(new Error(json.description ?? 'Telegram error'))
+          } catch (e) {
+            reject(e)
+          }
+        })
+      },
+    )
+    req.on('error', reject)
+    req.write(body)
+    req.end()
+  })
+}
+
+// ── NotificationService ───────────────────────────────────────────────────────
+
+export class NotificationService {
+  private db: Database.Database
+
+  constructor(dbPath: string) {
+    this.db = new Database(dbPath)
+    this.db.pragma('journal_mode = WAL')
+    initNotificationDb(this.db)
+  }
+
+  // ── Policy ──────────────────────────────────────────────────────────────────
+
+  getPolicy(): NotificationPolicy {
+    const row = this.db.prepare(`SELECT * FROM notification_policies WHERE id = 'default'`).get() as any
+    return {
+      id: row.id, inAppEnabled: Boolean(row.in_app_enabled),
+      telegramEnabled: Boolean(row.telegram_enabled),
+      createdAt: row.created_at, updatedAt: row.updated_at,
+    }
+  }
+
+  updatePolicy(patch: { inAppEnabled?: boolean; telegramEnabled?: boolean }): void {
+    const now = Date.now()
+    if (patch.inAppEnabled !== undefined) {
+      this.db.prepare(`UPDATE notification_policies SET in_app_enabled = ?, updated_at = ? WHERE id = 'default'`)
+        .run(patch.inAppEnabled ? 1 : 0, now)
+    }
+    if (patch.telegramEnabled !== undefined) {
+      this.db.prepare(`UPDATE notification_policies SET telegram_enabled = ?, updated_at = ? WHERE id = 'default'`)
+        .run(patch.telegramEnabled ? 1 : 0, now)
+    }
+  }
+
+  // ── Event preferences ────────────────────────────────────────────────────────
+
+  getEventPreferences(): NotificationEventPreference[] {
+    const rows = this.db.prepare(`SELECT * FROM notification_event_preferences WHERE policy_id = 'default'`).all() as any[]
+    return rows.map((r) => ({
+      id: r.id, policyId: r.policy_id, eventType: r.event_type,
+      inAppEnabled: Boolean(r.in_app_enabled),
+      telegramEnabled: Boolean(r.telegram_enabled),
+      severityMin: r.severity_min,
+    }))
+  }
+
+  upsertEventPreference(pref: EventPreferenceUpsert): void {
+    const now = Date.now()
+    const existing = this.db.prepare(
+      `SELECT * FROM notification_event_preferences WHERE policy_id = 'default' AND event_type = ?`
+    ).get(pref.eventType) as any
+    if (existing) {
+      const fields: string[] = []
+      const vals: any[] = []
+      if (pref.inAppEnabled !== undefined)    { fields.push('in_app_enabled = ?');   vals.push(pref.inAppEnabled ? 1 : 0) }
+      if (pref.telegramEnabled !== undefined) { fields.push('telegram_enabled = ?'); vals.push(pref.telegramEnabled ? 1 : 0) }
+      if (pref.severityMin !== undefined)     { fields.push('severity_min = ?');     vals.push(pref.severityMin) }
+      if (!fields.length) return
+      this.db.prepare(`UPDATE notification_event_preferences SET ${fields.join(', ')} WHERE policy_id = 'default' AND event_type = ?`)
+        .run(...vals, pref.eventType)
+    } else {
+      this.db.prepare(`
+        INSERT INTO notification_event_preferences (policy_id, event_type, in_app_enabled, telegram_enabled, severity_min)
+        VALUES ('default', ?, ?, ?, ?)
+      `).run(pref.eventType, pref.inAppEnabled ? 1 : 0, pref.telegramEnabled ? 1 : 0, pref.severityMin ?? 'info')
+    }
+  }
+
+  // ── Channels ─────────────────────────────────────────────────────────────────
+
+  getChannels(): NotificationChannel[] {
+    const rows = this.db.prepare(`SELECT * FROM notification_channels ORDER BY created_at`).all() as any[]
+    return rows.map(rowToChannel)
+  }
+
+  updateChannel(type: string, patch: ChannelPatch): void {
+    const now = Date.now()
+    const id = type === 'telegram' ? 'chan_telegram' : 'chan_inapp'
+    if (patch.enabled !== undefined) {
+      this.db.prepare(`UPDATE notification_channels SET enabled = ?, updated_at = ? WHERE id = ?`)
+        .run(patch.enabled ? 1 : 0, now, id)
+    }
+    if (patch.config && type === 'telegram') {
+      const { token, chatId } = patch.config as TelegramChannelConfig
+      if (!token?.trim() || !chatId?.trim()) throw new Error('token and chatId are required')
+      const configJson = JSON.stringify({ token: token.trim(), chatId: chatId.trim() })
+      this.db.prepare(
+        `UPDATE notification_channels SET config_json = ?, connection_state = 'connected', updated_at = ? WHERE id = ?`
+      ).run(configJson, now, id)
+    }
+  }
+
+  async testChannel(type: string): Promise<TestResult> {
+    const id = type === 'telegram' ? 'chan_telegram' : 'chan_inapp'
+    const now = Date.now()
+    if (type === 'in_app') {
+      this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = ?`)
+        .run(now, now, id)
+      return { ok: true }
+    }
+    const row = this.db.prepare(`SELECT config_json FROM notification_channels WHERE id = 'chan_telegram'`).get() as any
+    if (!row?.config_json) {
+      this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_telegram'`)
+        .run(now, 'not configured', now)
+      return { ok: false, error: 'not configured' }
+    }
+    const { token, chatId } = JSON.parse(row.config_json) as TelegramChannelConfig
+    try {
+      const msgId = await sendTelegramMessage(token, chatId, '✅ <b>FlowMap test notification</b>\n\nAlerts & Messaging is connected.')
+      this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_telegram'`)
+        .run(now, now)
+      return { ok: true, providerMessageId: msgId }
+    } catch (err: any) {
+      const msg = err?.message ?? 'unknown error'
+      this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_telegram'`)
+        .run(now, msg, now)
+      return { ok: false, error: msg }
+    }
+  }
+
+  // ── Alerts ───────────────────────────────────────────────────────────────────
+
+  listAlerts(opts: AlertQuery = {}): AlertPage {
+    const limit = Math.min(opts.limit ?? 50, 200)
+    const conditions: string[] = []
+    const params: any[] = []
+
+    if (opts.before) {
+      const cur = this.db.prepare(`SELECT occurred_at FROM notification_alerts WHERE id = ?`).get(opts.before) as any
+      if (cur) { conditions.push('occurred_at < ?'); params.push(cur.occurred_at) }
+    }
+    if (opts.eventType)  { conditions.push('event_type = ?');   params.push(opts.eventType) }
+    if (opts.severity)   { conditions.push('severity = ?');     params.push(opts.severity) }
+    if (opts.unreadOnly) { conditions.push('read_at IS NULL') }
+    if (opts.sourceType) { conditions.push('source_type = ?');  params.push(opts.sourceType) }
+    if (opts.sourceId)   { conditions.push('source_id = ?');    params.push(opts.sourceId) }
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+    const rows = this.db.prepare(
+      `SELECT * FROM notification_alerts ${where} ORDER BY occurred_at DESC LIMIT ?`
+    ).all(...params, limit + 1) as any[]
+
+    const hasMore = rows.length > limit
+    const alerts = rows.slice(0, limit).map(rowToAlert)
+    const totalUnread = (this.db.prepare(`SELECT COUNT(*) as c FROM notification_alerts WHERE read_at IS NULL`).get() as any).c
+
+    return {
+      alerts,
+      totalUnread,
+      hasMore,
+      nextCursor: hasMore ? alerts[alerts.length - 1]?.id ?? null : null,
+    }
+  }
+
+  getAlert(id: string): NotificationAlert | null {
+    const row = this.db.prepare(`SELECT * FROM notification_alerts WHERE id = ?`).get(id)
+    return row ? rowToAlert(row) : null
+  }
+
+  getUnreadCount(): number {
+    return (this.db.prepare(`SELECT COUNT(*) as c FROM notification_alerts WHERE read_at IS NULL`).get() as any).c
+  }
+
+  markRead(alertId: string): void {
+    const now = Date.now()
+    this.db.prepare(`UPDATE notification_alerts SET read_at = ?, updated_at = ? WHERE id = ? AND read_at IS NULL`)
+      .run(now, now, alertId)
+  }
+
+  markAllRead(): void {
+    const now = Date.now()
+    this.db.prepare(`UPDATE notification_alerts SET read_at = ?, updated_at = ? WHERE read_at IS NULL`)
+      .run(now, now)
+  }
+
+  // ── Deliveries ───────────────────────────────────────────────────────────────
+
+  listDeliveries(opts: DeliveryQuery = {}): DeliveryPage {
+    const limit = Math.min(opts.limit ?? 50, 200)
+    const conditions: string[] = []
+    const params: any[] = []
+
+    if (opts.before) {
+      const cur = this.db.prepare(`SELECT created_at FROM notification_deliveries WHERE id = ?`).get(opts.before) as any
+      if (cur) { conditions.push('created_at < ?'); params.push(cur.created_at) }
+    }
+    if (opts.alertId)     { conditions.push('alert_id = ?');     params.push(opts.alertId) }
+    if (opts.channelType) { conditions.push('channel_type = ?'); params.push(opts.channelType) }
+    if (opts.status)      { conditions.push('status = ?');       params.push(opts.status) }
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+    const rows = this.db.prepare(
+      `SELECT * FROM notification_deliveries ${where} ORDER BY created_at DESC LIMIT ?`
+    ).all(...params, limit + 1) as any[]
+
+    const hasMore = rows.length > limit
+    return {
+      deliveries: rows.slice(0, limit).map(rowToDelivery),
+      hasMore,
+      nextCursor: hasMore ? rows[limit - 1]?.id ?? null : null,
+    }
+  }
+
+  // ── Core emit ────────────────────────────────────────────────────────────────
+
+  async emit(payload: NotificationEmitPayload): Promise<EmitResult> {
+    const now = Date.now()
+    const alertId = genId('alert')
+    const occurredAt = payload.occurredAt ?? now
+
+    // Insert alert
+    this.db.prepare(`
+      INSERT INTO notification_alerts
+        (id, event_type, severity, title, body, source_type, source_id, metadata_json, occurred_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      alertId, payload.eventType, payload.severity, payload.title,
+      payload.body ?? null, payload.sourceType ?? null, payload.sourceId ?? null,
+      payload.metadata ? JSON.stringify(payload.metadata) : null,
+      occurredAt, now, now,
+    )
+
+    // Resolve channels
+    const policy = this.getPolicy()
+    const prefRow = this.db.prepare(
+      `SELECT * FROM notification_event_preferences WHERE policy_id = 'default' AND event_type = ?`
+    ).get(payload.eventType) as any
+
+    const inAppEnabled    = prefRow ? Boolean(prefRow.in_app_enabled)   : policy.inAppEnabled
+    const telegramEnabled = prefRow ? Boolean(prefRow.telegram_enabled) : policy.telegramEnabled
+
+    const results: EmitResult['deliveries'] = []
+
+    // ── in_app delivery ──────────────────────────────────────────────────────
+    {
+      const delivId = genId('deliv')
+      let status: DeliveryStatus = 'delivered'
+      if (!inAppEnabled) status = 'skipped_disabled'
+
+      this.db.prepare(`
+        INSERT INTO notification_deliveries
+          (id, alert_id, channel_type, channel_id, status, delivered_at, attempted_at, created_at, updated_at)
+        VALUES (?, ?, 'in_app', 'chan_inapp', ?, ?, ?, ?, ?)
+      `).run(delivId, alertId, status, status === 'delivered' ? now : null, now, now, now)
+      results.push({ channelType: 'in_app', status })
+    }
+
+    // ── telegram delivery ────────────────────────────────────────────────────
+    if (telegramEnabled) {
+      const delivId = genId('deliv')
+      const chanRow = this.db.prepare(`SELECT * FROM notification_channels WHERE id = 'chan_telegram'`).get() as any
+
+      if (!chanRow?.enabled) {
+        this.db.prepare(`
+          INSERT INTO notification_deliveries
+            (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
+          VALUES (?, ?, 'telegram', 'chan_telegram', 'skipped_disabled', ?, ?, ?)
+        `).run(delivId, alertId, now, now, now)
+        results.push({ channelType: 'telegram', status: 'skipped_disabled' })
+      } else if (!chanRow.config_json) {
+        this.db.prepare(`
+          INSERT INTO notification_deliveries
+            (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
+          VALUES (?, ?, 'telegram', 'chan_telegram', 'skipped_unconfigured', ?, ?, ?)
+        `).run(delivId, alertId, now, now, now)
+        results.push({ channelType: 'telegram', status: 'skipped_unconfigured' })
+      } else {
+        // Insert pending row first
+        this.db.prepare(`
+          INSERT INTO notification_deliveries
+            (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
+          VALUES (?, ?, 'telegram', 'chan_telegram', 'pending', ?, ?, ?)
+        `).run(delivId, alertId, now, now, now)
+
+        const { token, chatId } = JSON.parse(chanRow.config_json) as TelegramChannelConfig
+        const emoji = SEVERITY_EMOJI[payload.severity] ?? 'ℹ️'
+        const text = [
+          `${emoji} <b>${payload.title}</b>`,
+          payload.body ? `\n${payload.body}` : '',
+          payload.sourceType && payload.sourceId ? `\nSource: ${payload.sourceType} / ${payload.sourceId}` : '',
+        ].filter(Boolean).join('')
+
+        try {
+          const msgId = await sendTelegramMessage(token, chatId, text)
+          const done = Date.now()
+          this.db.prepare(`
+            UPDATE notification_deliveries
+            SET status = 'delivered', provider_message_id = ?, delivered_at = ?, updated_at = ?
+            WHERE id = ?
+          `).run(msgId, done, done, delivId)
+          results.push({ channelType: 'telegram', status: 'delivered' })
+        } catch (err: any) {
+          const done = Date.now()
+          this.db.prepare(`
+            UPDATE notification_deliveries
+            SET status = 'failed', error_message = ?, updated_at = ?
+            WHERE id = ?
+          `).run(err?.message ?? 'unknown', done, delivId)
+          results.push({ channelType: 'telegram', status: 'failed' })
+        }
+      }
+    }
+
+    return { alertId, deliveries: results }
+  }
+}
