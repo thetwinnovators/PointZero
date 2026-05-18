@@ -194,9 +194,9 @@ export class NotificationService {
     }
     if (patch.config && type === 'email') {
       const { smtpHost, smtpPort, smtpUser, smtpPass, fromAddress, toAddress } = patch.config as EmailChannelConfig
-      if (!smtpHost?.trim() || !smtpUser?.trim() || !smtpPass?.trim() || !fromAddress?.trim() || !toAddress?.trim()) {
-        throw new Error('smtpHost, smtpUser, smtpPass, fromAddress, and toAddress are required')
-      }
+      if (!smtpHost?.trim()) throw new Error('smtpHost is required')
+      if (!fromAddress?.trim()) throw new Error('fromAddress is required')
+      if (!toAddress?.trim()) throw new Error('toAddress is required')
       const configJson = JSON.stringify({
         smtpHost: smtpHost.trim(),
         smtpPort: smtpPort || 587,
