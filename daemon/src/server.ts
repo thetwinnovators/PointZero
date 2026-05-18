@@ -13,6 +13,8 @@ import { EventLog } from './logging/eventLog.js'
 import { ServerManager } from './mcp/serverManager.js'
 import { WorkspaceRoots } from './workspace/workspaceRoots.js'
 import type { Job, JobEvent, ErrorCode } from './types.js'
+import { NotificationService } from './notifications/notificationService.js'
+import { registerNotificationRoutes } from './notifications/routes.js'
 
 export interface ServerOptions {
   token: string
@@ -58,6 +60,34 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const eventLog = new EventLog()
   const cancellers = new Map<string, AbortController>()
 
+  // ── Notifications ─────────────────────────────────────────────────────────
+  const notifSvc = new NotificationService(opts.dbPath)
+
+  // Hook into EventLog to emit notifications on job completion/failure.
+  // EventLog.emit is the single outbound path for all job state changes.
+  const _origEmit = eventLog.emit.bind(eventLog)
+  eventLog.emit = (event: any) => {
+    _origEmit(event)
+    if (event.type === 'done') {
+      notifSvc.emit({
+        eventType: 'task_completed',
+        severity: 'success',
+        title: `Task completed`,
+        sourceType: 'scheduler',
+        sourceId: event.jobId ?? undefined,
+      }).catch(() => {})
+    } else if (event.type === 'failed') {
+      notifSvc.emit({
+        eventType: 'task_failed',
+        severity: 'warning',
+        title: `Task failed`,
+        body: event.error?.message ?? event.error ?? undefined,
+        sourceType: 'scheduler',
+        sourceId: event.jobId ?? undefined,
+      }).catch(() => {})
+    }
+  }
+
   const flowTrade = new FlowTradeModule(join(CONFIG_DIR, 'flow-trade.db'))
   flowTrade.start().catch((err) => {
     console.warn('flow-trade init:', err?.message ?? err)
@@ -72,6 +102,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   }
 
   flowTrade.registerRoutes(app, requireAuth)
+  registerNotificationRoutes(app, notifSvc, requireAuth)
 
   app.get('/health', async () => ({ ok: true, version: '0.0.1' }))
 
