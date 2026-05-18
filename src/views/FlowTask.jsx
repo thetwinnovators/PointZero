@@ -1,0 +1,147 @@
+// src/views/FlowTask.jsx
+import { useState, useEffect, useCallback } from 'react'
+import { ListTodo, CalendarDays, Plus, RefreshCw } from 'lucide-react'
+import TaskInbox from '../components/flowtask/TaskInbox.jsx'
+import TaskDetail from '../components/flowtask/TaskDetail.jsx'
+import TaskCalendar from '../components/flowtask/TaskCalendar.jsx'
+import TaskEditor from '../components/flowtask/TaskEditor.jsx'
+import * as api from '../flowtask/flowtaskApi.js'
+
+const VIEWS = [
+  { id: 'inbox',    label: 'Inbox',    Icon: ListTodo     },
+  { id: 'calendar', label: 'Calendar', Icon: CalendarDays },
+]
+
+export default function FlowTask() {
+  const [view, setView] = useState('inbox')
+  const [tasks, setTasks] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [selectedId, setSelectedId] = useState(null)
+  const [inboxTab, setInboxTab] = useState('all')
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editingTask, setEditingTask] = useState(null)
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    try {
+      const { tasks: data } = await api.getInbox({ tab: inboxTab })
+      setTasks(data)
+    } catch { /* daemon may be offline — fail silently */ }
+    finally { setLoading(false) }
+  }, [inboxTab])
+
+  useEffect(() => { refresh() }, [refresh])
+
+  async function handleRunNow(taskId) {
+    try {
+      await api.runNow(taskId)
+      await refresh()
+    } catch (err) {
+      alert(`Failed to run: ${err.message}`)
+    }
+  }
+
+  async function handleToggleEnabled(task) {
+    try {
+      if (task.enabled) await api.disableTask(task.id)
+      else await api.enableTask(task.id)
+      await refresh()
+    } catch { /* silent */ }
+  }
+
+  async function handleSave(data) {
+    try {
+      if (editingTask) await api.updateTask(editingTask.id, data)
+      else             await api.createTask(data)
+      await refresh()
+      setEditorOpen(false)
+      setEditingTask(null)
+    } catch (err) {
+      alert(`Failed to save: ${err.message}`)
+    }
+  }
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      {/* Left pane */}
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 pt-6 pb-4 flex-shrink-0">
+          <div className="flex items-center gap-3">
+            <h1 className="text-lg font-semibold">FlowTask</h1>
+            {/* View switcher */}
+            <div className="flex items-center gap-0.5 rounded-lg p-0.5"
+              style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+              {VIEWS.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  onClick={() => setView(id)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors ${
+                    view === id ? 'bg-white/[0.08] text-white' : 'text-white/40 hover:text-white/70'
+                  }`}
+                >
+                  <Icon size={13} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button onClick={refresh} disabled={loading} className="btn p-2" title="Refresh">
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            </button>
+            <button
+              onClick={() => { setEditingTask(null); setEditorOpen(true) }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium"
+              style={{
+                background: 'rgba(13,148,136,0.15)',
+                border: '1px solid rgba(45,212,191,0.25)',
+                color: '#2dd4bf',
+              }}
+            >
+              <Plus size={13} />
+              New Task
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        {view === 'inbox' ? (
+          <TaskInbox
+            tasks={tasks}
+            loading={loading}
+            tab={inboxTab}
+            onTabChange={(t) => { setInboxTab(t); setSelectedId(null) }}
+            selectedId={selectedId}
+            onSelect={(id) => setSelectedId(selectedId === id ? null : id)}
+            onRunNow={handleRunNow}
+            onToggleEnabled={handleToggleEnabled}
+          />
+        ) : (
+          <TaskCalendar onTaskClick={(task) => setSelectedId(task.id)} />
+        )}
+      </div>
+
+      {/* Right pane: detail panel */}
+      {selectedId && (
+        <TaskDetail
+          taskId={selectedId}
+          onClose={() => setSelectedId(null)}
+          onEdit={(task) => { setEditingTask(task); setEditorOpen(true) }}
+          onRunNow={() => handleRunNow(selectedId)}
+          onRefresh={refresh}
+        />
+      )}
+
+      {/* Task editor modal */}
+      {editorOpen && (
+        <TaskEditor
+          task={editingTask}
+          onSave={handleSave}
+          onClose={() => { setEditorOpen(false); setEditingTask(null) }}
+        />
+      )}
+    </div>
+  )
+}
