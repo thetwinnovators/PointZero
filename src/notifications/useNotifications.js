@@ -25,6 +25,13 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
     }
   }, [])
 
+  // ── Daemon online check ────────────────────────────────────────────────────
+  useEffect(() => {
+    checkDaemon()
+    daemonCheckRef.current = setInterval(checkDaemon, 15_000)
+    return () => clearInterval(daemonCheckRef.current)
+  }, [checkDaemon])
+
   // ── Unread count poll ──────────────────────────────────────────────────────
   const unreadTimerRef = useRef(null)
 
