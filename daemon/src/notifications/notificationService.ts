@@ -117,16 +117,34 @@ export class NotificationService {
     }
   }
 
-  updatePolicy(patch: { inAppEnabled?: boolean; telegramEnabled?: boolean }): void {
+  updatePolicy(patch: {
+    inAppEnabled?: boolean
+    telegramEnabled?: boolean
+    emailEnabled?: boolean
+    quietHoursStart?: string | null
+    quietHoursEnd?: string | null
+    quietHoursTimezone?: string | null
+    allowCriticalDuringQuietHours?: boolean
+  }): void {
     const now = Date.now()
-    if (patch.inAppEnabled !== undefined) {
-      this.db.prepare(`UPDATE notification_policies SET in_app_enabled = ?, updated_at = ? WHERE id = 'default'`)
-        .run(patch.inAppEnabled ? 1 : 0, now)
+    const sets: string[] = []
+    const vals: any[] = []
+
+    if (patch.inAppEnabled !== undefined)    { sets.push('in_app_enabled = ?');   vals.push(patch.inAppEnabled ? 1 : 0) }
+    if (patch.telegramEnabled !== undefined) { sets.push('telegram_enabled = ?'); vals.push(patch.telegramEnabled ? 1 : 0) }
+    if (patch.emailEnabled !== undefined)    { sets.push('email_enabled = ?');    vals.push(patch.emailEnabled ? 1 : 0) }
+    if ('quietHoursStart' in patch)          { sets.push('quiet_hours_start = ?');  vals.push(patch.quietHoursStart ?? null) }
+    if ('quietHoursEnd' in patch)            { sets.push('quiet_hours_end = ?');    vals.push(patch.quietHoursEnd ?? null) }
+    if ('quietHoursTimezone' in patch)       { sets.push('quiet_hours_timezone = ?'); vals.push(patch.quietHoursTimezone ?? null) }
+    if (patch.allowCriticalDuringQuietHours !== undefined) {
+      sets.push('allow_critical_during_quiet_hours = ?')
+      vals.push(patch.allowCriticalDuringQuietHours ? 1 : 0)
     }
-    if (patch.telegramEnabled !== undefined) {
-      this.db.prepare(`UPDATE notification_policies SET telegram_enabled = ?, updated_at = ? WHERE id = 'default'`)
-        .run(patch.telegramEnabled ? 1 : 0, now)
-    }
+
+    if (!sets.length) return
+    sets.push('updated_at = ?')
+    vals.push(now)
+    this.db.prepare(`UPDATE notification_policies SET ${sets.join(', ')} WHERE id = 'default'`).run(...vals)
   }
 
   // ── Event preferences ────────────────────────────────────────────────────────
@@ -200,8 +218,8 @@ export class NotificationService {
       const configJson = JSON.stringify({
         smtpHost: smtpHost.trim(),
         smtpPort: smtpPort || 587,
-        smtpUser: smtpUser.trim(),
-        smtpPass: smtpPass.trim(),
+        smtpUser: smtpUser?.trim() ?? '',
+        smtpPass: smtpPass?.trim() ?? '',
         fromAddress: fromAddress.trim(),
         toAddress: toAddress.trim(),
       })
