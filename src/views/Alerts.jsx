@@ -6,8 +6,11 @@ import { useNotifications } from '../notifications/useNotifications.js'
 import { resolveAlertDestination } from '../notifications/resolveAlertDestination.js'
 import * as api from '../notifications/notificationsApi.js'
 
-const TABS = ['alerts', 'delivery-log', 'channels', 'preferences']
-const TAB_LABELS = { alerts: 'Alerts', 'delivery-log': 'Delivery Log', channels: 'Channels', preferences: 'Preferences' }
+const TABS = ['alerts', 'delivery-log', 'channels', 'preferences', 'quiet-hours']
+const TAB_LABELS = {
+  alerts: 'Alerts', 'delivery-log': 'Delivery Log',
+  channels: 'Channels', preferences: 'Preferences', 'quiet-hours': 'Quiet Hours',
+}
 const SEVERITY_EMOJI = { info: 'ℹ️', success: '✅', warning: '⚠️', critical: '🔴' }
 const STATUS_COLOR = {
   delivered: 'text-green-400', failed: 'text-red-400',
@@ -290,7 +293,9 @@ function PreferencesTab() {
 
   const eventTypes = [...new Set([
     ...prefs.eventPreferences.map((ep) => ep.eventType),
-    'task_completed', 'task_failed', 'approval_needed', 'daemon_offline', 'daemon_degraded',
+    'task_completed', 'task_failed', 'approval_needed', 'approval_overdue',
+    'daemon_offline', 'daemon_degraded', 'task_started',
+    'calendar_reminder', 'market_alert', 'billing_alert', 'content_ready', 'digest_ready',
   ])]
 
   return (
@@ -299,7 +304,11 @@ function PreferencesTab() {
       <div>
         <h3 className="text-xs font-semibold uppercase text-white/40 mb-3">Global Policy</h3>
         <div className="space-y-2">
-          {[['inAppEnabled', 'In-app alerts'], ['telegramEnabled', 'Telegram delivery']].map(([field, label]) => (
+          {[
+            ['inAppEnabled',    'In-app alerts'],
+            ['telegramEnabled', 'Telegram delivery'],
+            ['emailEnabled',    'Email delivery'],
+          ].map(([field, label]) => (
             <label key={field} className="flex items-center justify-between py-2">
               <span className="text-sm text-white/70">{label}</span>
               <button
@@ -323,13 +332,15 @@ function PreferencesTab() {
                 <th className="text-left px-4 py-2 text-white/40 font-normal">Event</th>
                 <th className="px-3 py-2 text-white/40 font-normal">In-app</th>
                 <th className="px-3 py-2 text-white/40 font-normal">Telegram</th>
+                <th className="px-3 py-2 text-white/40 font-normal">Email</th>
               </tr>
             </thead>
             <tbody>
               {eventTypes.map((et) => {
                 const ep = prefs.eventPreferences.find((p) => p.eventType === et)
-                const inApp    = ep?.inAppEnabled   ?? true
+                const inApp    = ep?.inAppEnabled    ?? true
                 const telegram = ep?.telegramEnabled ?? false
+                const email    = ep?.emailEnabled    ?? false
                 return (
                   <tr key={et} className="border-b border-white/[0.04] last:border-0">
                     <td className="px-4 py-2.5 text-white/65 font-mono">{et}</td>
@@ -339,12 +350,134 @@ function PreferencesTab() {
                     <td className="px-3 py-2.5 text-center">
                       <input type="checkbox" checked={telegram} onChange={() => toggleEventPref(et, 'telegramEnabled')} className="accent-purple-500" />
                     </td>
+                    <td className="px-3 py-2.5 text-center">
+                      <input type="checkbox" checked={email} onChange={() => toggleEventPref(et, 'emailEnabled')} className="accent-purple-500" />
+                    </td>
                   </tr>
                 )
               })}
             </tbody>
           </table>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Quiet Hours tab ───────────────────────────────────────────────────────────
+function QuietHoursTab() {
+  const [policy, setPolicy]   = useState(null)
+  const [saving, setSaving]   = useState(false)
+  const [saved,  setSaved]    = useState(false)
+
+  useEffect(() => {
+    api.getPreferences().then(({ policy: p }) => setPolicy(p)).catch(() => {})
+  }, [])
+
+  async function handleSave() {
+    if (!policy) return
+    setSaving(true)
+    try {
+      await api.updatePolicy({
+        quietHoursStart:  policy.quietHoursStart  || null,
+        quietHoursEnd:    policy.quietHoursEnd    || null,
+        quietHoursTimezone: policy.quietHoursTimezone || null,
+        allowCriticalDuringQuietHours: policy.allowCriticalDuringQuietHours,
+      })
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2500)
+    } catch (err) { alert('Save failed: ' + err.message) }
+    finally { setSaving(false) }
+  }
+
+  function update(key, value) {
+    setPolicy((p) => ({ ...p, [key]: value }))
+  }
+
+  if (!policy) return <p className="text-xs text-white/30 py-8 text-center">Loading…</p>
+
+  const inputCls = 'bg-white/[0.04] border border-white/10 rounded px-3 py-2 text-xs text-white/80 outline-none focus:border-white/20'
+  const isEnabled = Boolean(policy.quietHoursStart && policy.quietHoursEnd)
+
+  return (
+    <div className="space-y-6 max-w-md">
+      <div>
+        <p className="text-xs text-white/40 mb-4">
+          External channels (Telegram, email) are suppressed during quiet hours.
+          In-app alerts are still recorded. Critical events can bypass this if enabled below.
+        </p>
+
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <label className="text-sm text-white/70 w-20">Start</label>
+            <input
+              type="time"
+              value={policy.quietHoursStart ?? ''}
+              onChange={(e) => update('quietHoursStart', e.target.value || null)}
+              className={inputCls}
+            />
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="text-sm text-white/70 w-20">End</label>
+            <input
+              type="time"
+              value={policy.quietHoursEnd ?? ''}
+              onChange={(e) => update('quietHoursEnd', e.target.value || null)}
+              className={inputCls}
+            />
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="text-sm text-white/70 w-20">Timezone</label>
+            <input
+              type="text"
+              value={policy.quietHoursTimezone ?? ''}
+              onChange={(e) => update('quietHoursTimezone', e.target.value || null)}
+              placeholder="UTC, Europe/London, America/New_York…"
+              className={`${inputCls} w-56`}
+            />
+          </div>
+        </div>
+      </div>
+
+      <label className="flex items-center justify-between py-2">
+        <div>
+          <span className="text-sm text-white/70">Allow critical alerts during quiet hours</span>
+          <p className="text-[11px] text-white/30 mt-0.5">
+            Critical severity events will still be sent via all enabled channels.
+          </p>
+        </div>
+        <button
+          onClick={() => update('allowCriticalDuringQuietHours', !policy.allowCriticalDuringQuietHours)}
+          className={`w-9 h-5 rounded-full transition-colors flex-shrink-0 ${policy.allowCriticalDuringQuietHours ? 'bg-purple-500' : 'bg-white/10'}`}
+        >
+          <span className={`block w-3.5 h-3.5 rounded-full bg-white shadow transition-transform mx-0.5 ${policy.allowCriticalDuringQuietHours ? 'translate-x-4' : 'translate-x-0'}`} />
+        </button>
+      </label>
+
+      {isEnabled && (
+        <p className="text-xs text-purple-400/70">
+          Quiet hours active: {policy.quietHoursStart} – {policy.quietHoursEnd}
+          {policy.quietHoursTimezone ? ` (${policy.quietHoursTimezone})` : ''}
+        </p>
+      )}
+
+      <div className="flex items-center gap-3">
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="px-4 py-1.5 rounded-lg text-xs font-medium bg-purple-500/15 border border-purple-500/30 text-purple-300 hover:bg-purple-500/25 disabled:opacity-40 transition-colors"
+        >
+          {saving ? 'Saving…' : 'Save quiet hours'}
+        </button>
+        {saved && <span className="text-xs text-green-400">✓ Saved</span>}
+        {isEnabled && (
+          <button
+            onClick={() => { update('quietHoursStart', null); update('quietHoursEnd', null) }}
+            className="text-xs text-white/30 hover:text-white/60 transition-colors ml-auto"
+          >
+            Clear
+          </button>
+        )}
       </div>
     </div>
   )
@@ -386,6 +519,7 @@ export default function Alerts() {
       {tab === 'delivery-log' && <DeliveryLogTab />}
       {tab === 'channels'     && <ChannelsTab />}
       {tab === 'preferences'  && <PreferencesTab />}
+      {tab === 'quiet-hours'  && <QuietHoursTab />}
     </div>
   )
 }
