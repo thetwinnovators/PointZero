@@ -19,6 +19,11 @@ describe('resolveAlertDestination', () => {
     expect(result).toBe('/alerts/alert_001')
   })
 
+  it('routes operator events with sourceId to operator job view', () => {
+    const result = resolveAlertDestination({ ...base, sourceType: 'operator', sourceId: 'job_xyz' })
+    expect(result).toBe('/operator?jobId=job_xyz')
+  })
+
   it('routes launcher events to /system', () => {
     const result = resolveAlertDestination({ ...base, sourceType: 'launcher', sourceId: null })
     expect(result).toBe('/system')
