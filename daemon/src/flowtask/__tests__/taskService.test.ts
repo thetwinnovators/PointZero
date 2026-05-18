@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { initFlowTaskDb } from '../db.js'
+import { TaskService, computeNextRunAt } from '../taskService.js'
 
 function makeDb() {
   const dir = mkdtempSync(join(tmpdir(), 'flowtask-test-'))
@@ -34,6 +35,138 @@ describe('initFlowTaskDb', () => {
     initFlowTaskDb(db)
     const cols = (db.prepare('PRAGMA table_info(flow_tasks)').all() as any[]).map((c) => c.name)
     expect(cols).toContain('next_run_at')
+    cleanup()
+  })
+})
+
+describe('computeNextRunAt', () => {
+  it('returns null for manual schedule type', () => {
+    expect(computeNextRunAt({ scheduleType: 'manual', cronExpr: null, scheduledAt: null, timezone: 'UTC' })).toBeNull()
+  })
+
+  it('returns null for once with past scheduledAt', () => {
+    expect(computeNextRunAt({ scheduleType: 'once', cronExpr: null, scheduledAt: Date.now() - 10_000, timezone: 'UTC' })).toBeNull()
+  })
+
+  it('returns future scheduledAt for once with future scheduledAt', () => {
+    const future = Date.now() + 60_000
+    const result = computeNextRunAt({ scheduleType: 'once', cronExpr: null, scheduledAt: future, timezone: 'UTC' })
+    expect(result).toBe(future)
+  })
+
+  it('returns a future timestamp for a valid cron expression', () => {
+    const result = computeNextRunAt({ scheduleType: 'cron', cronExpr: '0 9 * * *', scheduledAt: null, timezone: 'UTC' })
+    expect(typeof result).toBe('number')
+    expect(result!).toBeGreaterThan(Date.now())
+  })
+
+  it('returns null for an invalid cron expression', () => {
+    expect(computeNextRunAt({ scheduleType: 'cron', cronExpr: 'not-a-cron', scheduledAt: null, timezone: 'UTC' })).toBeNull()
+  })
+})
+
+describe('TaskService', () => {
+  function makeService() {
+    const dir = mkdtempSync(join(tmpdir(), 'flowtask-svc-'))
+    const dbPath = join(dir, 'test.db')
+    const svc = new TaskService(dbPath)
+    return { svc, cleanup: () => { svc.close(); rmSync(dir, { recursive: true }) } }
+  }
+
+  it('createTask stores a task and returns it', () => {
+    const { svc, cleanup } = makeService()
+    const task = svc.createTask({ title: 'My Task', scheduleType: 'manual' })
+    expect(task.id).toMatch(/^task_/)
+    expect(task.title).toBe('My Task')
+    expect(task.scheduleType).toBe('manual')
+    expect(task.enabled).toBe(true)
+    cleanup()
+  })
+
+  it('createTask with cron sets nextRunAt', () => {
+    const { svc, cleanup } = makeService()
+    const task = svc.createTask({ title: 'Cron Task', scheduleType: 'cron', cronExpr: '0 9 * * *' })
+    expect(task.nextRunAt).not.toBeNull()
+    expect(task.nextRunAt!).toBeGreaterThan(Date.now())
+    cleanup()
+  })
+
+  it('createTask with checklist saves template items', () => {
+    const { svc, cleanup } = makeService()
+    const task = svc.createTask({
+      title: 'Checked Task', scheduleType: 'manual',
+      checklist: [{ label: 'Step A', toolRef: 'browser' }, { label: 'Step B' }],
+    })
+    // Template items have run_id = NULL
+    const items = svc['db'].prepare(
+      `SELECT * FROM flow_task_checklist_items WHERE task_id = ? AND run_id IS NULL ORDER BY order_index`
+    ).all(task.id) as any[]
+    expect(items).toHaveLength(2)
+    expect(items[0].label).toBe('Step A')
+    expect(items[0].tool_ref).toBe('browser')
+    expect(items[1].label).toBe('Step B')
+    cleanup()
+  })
+
+  it('getTask returns null for unknown id', () => {
+    const { svc, cleanup } = makeService()
+    expect(svc.getTask('does_not_exist')).toBeNull()
+    cleanup()
+  })
+
+  it('disableTask sets enabled=false', () => {
+    const { svc, cleanup } = makeService()
+    const task = svc.createTask({ title: 'T', scheduleType: 'manual' })
+    svc.disableTask(task.id)
+    expect(svc.getTask(task.id)!.enabled).toBe(false)
+    cleanup()
+  })
+
+  it('enableTask restores enabled=true and recomputes nextRunAt', () => {
+    const { svc, cleanup } = makeService()
+    const task = svc.createTask({ title: 'T', scheduleType: 'cron', cronExpr: '0 9 * * *' })
+    svc.disableTask(task.id)
+    svc.enableTask(task.id)
+    const updated = svc.getTask(task.id)!
+    expect(updated.enabled).toBe(true)
+    expect(updated.nextRunAt).not.toBeNull()
+    cleanup()
+  })
+
+  it('executeRun creates a completed run and auto-completes checklist items', () => {
+    const { svc, cleanup } = makeService()
+    const task = svc.createTask({
+      title: 'Run Me', scheduleType: 'manual',
+      checklist: [{ label: 'Step 1' }, { label: 'Step 2' }],
+    })
+    const run = svc.executeRun(task.id, 'manual')
+    expect(run.status).toBe('completed')
+    expect(run.durationMs).toBeGreaterThanOrEqual(0)
+    // Run-scoped checklist items should exist and be completed
+    const detail = svc.getRunDetail(run.id)!
+    expect(detail.checklist).toHaveLength(2)
+    expect(detail.checklist.every((c) => c.status === 'completed')).toBe(true)
+    cleanup()
+  })
+
+  it('executeRun logs events', () => {
+    const { svc, cleanup } = makeService()
+    const task = svc.createTask({ title: 'T', scheduleType: 'manual' })
+    const run = svc.executeRun(task.id, 'manual')
+    const detail = svc.getRunDetail(run.id)!
+    expect(detail.events.length).toBeGreaterThanOrEqual(2) // started + completed
+    expect(detail.events[0].eventType).toBe('started')
+    cleanup()
+  })
+
+  it('getDueTasks returns tasks whose nextRunAt <= now', () => {
+    const { svc, cleanup } = makeService()
+    // Manually insert a task with a past nextRunAt
+    const task = svc.createTask({ title: 'Due', scheduleType: 'manual' })
+    svc['db'].prepare(`UPDATE flow_tasks SET next_run_at = ?, enabled = 1 WHERE id = ?`)
+      .run(Date.now() - 5000, task.id)
+    const due = svc.getDueTasks()
+    expect(due.some((t) => t.id === task.id)).toBe(true)
     cleanup()
   })
 })

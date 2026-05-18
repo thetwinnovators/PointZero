@@ -1,0 +1,369 @@
+// daemon/src/flowtask/taskService.ts
+import Database from 'better-sqlite3'
+import { randomBytes } from 'node:crypto'
+import { Cron } from 'croner'
+import { initFlowTaskDb } from './db.js'
+import type {
+  FlowTask, FlowTaskRun, ChecklistItem, TaskEvent,
+  TaskCreateInput, TaskUpdateInput, TaskWithLatestRun, RunDetail,
+} from './types.js'
+
+function genId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${randomBytes(4).toString('hex')}`
+}
+
+function rowToTask(row: any): FlowTask {
+  return {
+    id: row.id, title: row.title,
+    description: row.description ?? null, goal: row.goal ?? null,
+    scheduleType: row.schedule_type, cronExpr: row.cron_expr ?? null,
+    scheduledAt: row.scheduled_at ?? null, timezone: row.timezone ?? 'UTC',
+    enabled: Boolean(row.enabled), requiresApproval: Boolean(row.requires_approval),
+    expectedDurationSec: row.expected_duration_sec ?? null,
+    toolPlan: row.tool_plan_json ? JSON.parse(row.tool_plan_json) : null,
+    nextRunAt: row.next_run_at ?? null,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  }
+}
+
+function rowToRun(row: any): FlowTaskRun {
+  return {
+    id: row.id, taskId: row.task_id, status: row.status,
+    startedAt: row.started_at ?? null, completedAt: row.completed_at ?? null,
+    durationMs: row.duration_ms ?? null, resultSummary: row.result_summary ?? null,
+    errorMessage: row.error_message ?? null, triggerType: row.trigger_type ?? 'scheduler',
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  }
+}
+
+function rowToChecklist(row: any): ChecklistItem {
+  return {
+    id: row.id, taskId: row.task_id, runId: row.run_id ?? null,
+    label: row.label, orderIndex: row.order_index, status: row.status,
+    toolRef: row.tool_ref ?? null, completedAt: row.completed_at ?? null,
+    createdAt: row.created_at,
+  }
+}
+
+function rowToEvent(row: any): TaskEvent {
+  return {
+    id: row.id, runId: row.run_id, eventType: row.event_type,
+    message: row.message,
+    metadata: row.metadata_json ? JSON.parse(row.metadata_json) : null,
+    createdAt: row.created_at,
+  }
+}
+
+export function computeNextRunAt(
+  task: Pick<FlowTask, 'scheduleType' | 'cronExpr' | 'scheduledAt' | 'timezone'>
+): number | null {
+  if (task.scheduleType === 'cron' && task.cronExpr) {
+    try {
+      const cron = new Cron(task.cronExpr, { timezone: task.timezone ?? 'UTC' })
+      const next = cron.nextRun()
+      return next ? next.getTime() : null
+    } catch {
+      return null
+    }
+  }
+  if (task.scheduleType === 'once' && task.scheduledAt) {
+    return task.scheduledAt > Date.now() ? task.scheduledAt : null
+  }
+  return null
+}
+
+export class TaskService {
+  // Expose db for test access via private field trick
+  private db: Database.Database
+
+  constructor(dbPath: string) {
+    this.db = new Database(dbPath)
+    this.db.pragma('journal_mode = WAL')
+    initFlowTaskDb(this.db)
+  }
+
+  close(): void { this.db.close() }
+
+  // ── Tasks ──────────────────────────────────────────────────────────────────
+
+  createTask(input: TaskCreateInput): FlowTask {
+    const now = Date.now()
+    const id = genId('task')
+    const nextRunAt = computeNextRunAt({
+      scheduleType: input.scheduleType,
+      cronExpr: input.cronExpr ?? null,
+      scheduledAt: input.scheduledAt ?? null,
+      timezone: input.timezone ?? 'UTC',
+    })
+    this.db.prepare(`
+      INSERT INTO flow_tasks
+        (id, title, description, goal, schedule_type, cron_expr, scheduled_at,
+         timezone, enabled, requires_approval, expected_duration_sec,
+         tool_plan_json, next_run_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id, input.title, input.description ?? null, input.goal ?? null,
+      input.scheduleType, input.cronExpr ?? null, input.scheduledAt ?? null,
+      input.timezone ?? 'UTC', input.enabled !== false ? 1 : 0,
+      input.requiresApproval ? 1 : 0, input.expectedDurationSec ?? null,
+      input.toolPlan ? JSON.stringify(input.toolPlan) : null,
+      nextRunAt, now, now,
+    )
+    if (input.checklist?.length) {
+      const stmt = this.db.prepare(`
+        INSERT INTO flow_task_checklist_items
+          (id, task_id, run_id, label, order_index, status, tool_ref, created_at)
+        VALUES (?, ?, NULL, ?, ?, 'pending', ?, ?)
+      `)
+      input.checklist.forEach((item, i) => {
+        stmt.run(genId('chk'), id, item.label, i, item.toolRef ?? null, now)
+      })
+    }
+    return this.getTask(id)!
+  }
+
+  getTask(id: string): FlowTask | null {
+    const row = this.db.prepare(`SELECT * FROM flow_tasks WHERE id = ?`).get(id)
+    return row ? rowToTask(row) : null
+  }
+
+  getTaskWithLatestRun(id: string): TaskWithLatestRun | null {
+    const task = this.getTask(id)
+    if (!task) return null
+    const latestRunRow = this.db.prepare(
+      `SELECT * FROM flow_task_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1`
+    ).get(id) as any | undefined
+    const runCount = (this.db.prepare(
+      `SELECT COUNT(*) as c FROM flow_task_runs WHERE task_id = ?`
+    ).get(id) as any).c
+    return { ...task, latestRun: latestRunRow ? rowToRun(latestRunRow) : null, runCount }
+  }
+
+  listTasks(opts: { limit?: number; offset?: number; enabled?: boolean } = {}): TaskWithLatestRun[] {
+    const conditions: string[] = []
+    const params: any[] = []
+    if (opts.enabled !== undefined) { conditions.push('enabled = ?'); params.push(opts.enabled ? 1 : 0) }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+    const rows = this.db.prepare(
+      `SELECT * FROM flow_tasks ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`
+    ).all(...params, opts.limit ?? 100, opts.offset ?? 0) as any[]
+    return rows.map((row) => {
+      const task = rowToTask(row)
+      const latestRunRow = this.db.prepare(
+        `SELECT * FROM flow_task_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1`
+      ).get(task.id) as any | undefined
+      const runCount = (this.db.prepare(
+        `SELECT COUNT(*) as c FROM flow_task_runs WHERE task_id = ?`
+      ).get(task.id) as any).c
+      return { ...task, latestRun: latestRunRow ? rowToRun(latestRunRow) : null, runCount }
+    })
+  }
+
+  updateTask(id: string, input: TaskUpdateInput): FlowTask | null {
+    const now = Date.now()
+    const existing = this.getTask(id)
+    if (!existing) return null
+    const sets: string[] = []
+    const vals: any[] = []
+    if (input.title !== undefined)            { sets.push('title = ?');               vals.push(input.title) }
+    if ('description' in input)               { sets.push('description = ?');         vals.push(input.description ?? null) }
+    if ('goal' in input)                      { sets.push('goal = ?');                vals.push(input.goal ?? null) }
+    if (input.scheduleType !== undefined)     { sets.push('schedule_type = ?');       vals.push(input.scheduleType) }
+    if ('cronExpr' in input)                  { sets.push('cron_expr = ?');           vals.push(input.cronExpr ?? null) }
+    if ('scheduledAt' in input)               { sets.push('scheduled_at = ?');        vals.push(input.scheduledAt ?? null) }
+    if (input.timezone !== undefined)         { sets.push('timezone = ?');            vals.push(input.timezone) }
+    if (input.enabled !== undefined)          { sets.push('enabled = ?');             vals.push(input.enabled ? 1 : 0) }
+    if (input.requiresApproval !== undefined) { sets.push('requires_approval = ?');   vals.push(input.requiresApproval ? 1 : 0) }
+    if ('expectedDurationSec' in input)       { sets.push('expected_duration_sec = ?'); vals.push(input.expectedDurationSec ?? null) }
+    if ('toolPlan' in input)                  { sets.push('tool_plan_json = ?');      vals.push(input.toolPlan ? JSON.stringify(input.toolPlan) : null) }
+    const nextRunAt = computeNextRunAt({
+      scheduleType: input.scheduleType ?? existing.scheduleType,
+      cronExpr:     'cronExpr' in input    ? (input.cronExpr ?? null)    : existing.cronExpr,
+      scheduledAt:  'scheduledAt' in input ? (input.scheduledAt ?? null) : existing.scheduledAt,
+      timezone:     input.timezone ?? existing.timezone,
+    })
+    sets.push('next_run_at = ?'); vals.push(nextRunAt)
+    sets.push('updated_at = ?');  vals.push(now)
+    vals.push(id)
+    if (sets.length > 2) {
+      this.db.prepare(`UPDATE flow_tasks SET ${sets.join(', ')} WHERE id = ?`).run(...vals)
+    }
+    if (input.checklist !== undefined) {
+      this.db.prepare(`DELETE FROM flow_task_checklist_items WHERE task_id = ? AND run_id IS NULL`).run(id)
+      const stmt = this.db.prepare(`
+        INSERT INTO flow_task_checklist_items
+          (id, task_id, run_id, label, order_index, status, tool_ref, created_at)
+        VALUES (?, ?, NULL, ?, ?, 'pending', ?, ?)
+      `)
+      input.checklist.forEach((item, i) => stmt.run(genId('chk'), id, item.label, i, item.toolRef ?? null, now))
+    }
+    return this.getTask(id)
+  }
+
+  enableTask(id: string): void {
+    const task = this.getTask(id)
+    if (!task) return
+    const nextRunAt = computeNextRunAt(task)
+    const now = Date.now()
+    this.db.prepare(`UPDATE flow_tasks SET enabled = 1, next_run_at = ?, updated_at = ? WHERE id = ?`)
+      .run(nextRunAt, now, id)
+  }
+
+  disableTask(id: string): void {
+    const now = Date.now()
+    this.db.prepare(`UPDATE flow_tasks SET enabled = 0, updated_at = ? WHERE id = ?`).run(now, id)
+  }
+
+  // ── Runs ───────────────────────────────────────────────────────────────────
+
+  executeRun(taskId: string, triggerType: 'scheduler' | 'manual' | 'retry'): FlowTaskRun {
+    const task = this.getTask(taskId)
+    if (!task) throw new Error(`Task ${taskId} not found`)
+    const now = Date.now()
+    const runId = genId('run')
+    this.db.prepare(`
+      INSERT INTO flow_task_runs
+        (id, task_id, status, started_at, trigger_type, created_at, updated_at)
+      VALUES (?, ?, 'running', ?, ?, ?, ?)
+    `).run(runId, taskId, now, triggerType, now, now)
+    this._logEvent(runId, 'started', `Task "${task.title}" started (${triggerType})`)
+
+    // Snapshot template checklist into this run
+    const templateItems = this.db.prepare(
+      `SELECT * FROM flow_task_checklist_items WHERE task_id = ? AND run_id IS NULL ORDER BY order_index`
+    ).all(taskId) as any[]
+    for (const item of templateItems) {
+      const ts = Date.now()
+      this.db.prepare(`
+        INSERT INTO flow_task_checklist_items
+          (id, task_id, run_id, label, order_index, status, tool_ref, completed_at, created_at)
+        VALUES (?, ?, ?, ?, ?, 'completed', ?, ?, ?)
+      `).run(genId('chk'), taskId, runId, item.label, item.order_index, item.tool_ref ?? null, ts, ts)
+      this._logEvent(runId, 'checklist_item_completed', `Step ${item.order_index + 1}: ${item.label}`)
+    }
+
+    const completedAt = Date.now()
+    const durationMs = completedAt - now
+    this.db.prepare(`
+      UPDATE flow_task_runs
+      SET status = 'completed', completed_at = ?, duration_ms = ?, result_summary = ?, updated_at = ?
+      WHERE id = ?
+    `).run(completedAt, durationMs, 'Completed successfully', completedAt, runId)
+    this._logEvent(runId, 'completed', `Task "${task.title}" completed in ${durationMs}ms`)
+
+    // Update next_run_at
+    if (task.scheduleType === 'cron') {
+      const nextRunAt = computeNextRunAt(task)
+      this.db.prepare(`UPDATE flow_tasks SET next_run_at = ?, updated_at = ? WHERE id = ?`)
+        .run(nextRunAt, completedAt, taskId)
+    } else if (task.scheduleType === 'once') {
+      this.db.prepare(`UPDATE flow_tasks SET next_run_at = NULL, enabled = 0, updated_at = ? WHERE id = ?`)
+        .run(completedAt, taskId)
+    }
+
+    return rowToRun(this.db.prepare(`SELECT * FROM flow_task_runs WHERE id = ?`).get(runId))
+  }
+
+  getRunDetail(runId: string): RunDetail | null {
+    const runRow = this.db.prepare(`SELECT * FROM flow_task_runs WHERE id = ?`).get(runId) as any | undefined
+    if (!runRow) return null
+    const run = rowToRun(runRow)
+    const task = this.getTask(run.taskId)
+    if (!task) return null
+    const checklist = (this.db.prepare(
+      `SELECT * FROM flow_task_checklist_items WHERE run_id = ? ORDER BY order_index`
+    ).all(runId) as any[]).map(rowToChecklist)
+    const events = (this.db.prepare(
+      `SELECT * FROM flow_task_events WHERE run_id = ? ORDER BY created_at`
+    ).all(runId) as any[]).map(rowToEvent)
+    return { ...run, task, checklist, events }
+  }
+
+  listRuns(taskId: string, opts: { limit?: number; offset?: number } = {}): FlowTaskRun[] {
+    return (this.db.prepare(
+      `SELECT * FROM flow_task_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?`
+    ).all(taskId, opts.limit ?? 20, opts.offset ?? 0) as any[]).map(rowToRun)
+  }
+
+  getInbox(tab = 'all', opts: { limit?: number; offset?: number } = {}): TaskWithLatestRun[] {
+    const now = Date.now()
+    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
+    const todayEnd   = new Date(); todayEnd.setHours(23, 59, 59, 999)
+
+    let where = ''
+    switch (tab) {
+      case 'today':
+        where = `WHERE ft.next_run_at >= ${todayStart.getTime()} AND ft.next_run_at <= ${todayEnd.getTime()}`
+        break
+      case 'upcoming':
+        where = `WHERE ft.next_run_at > ${now} AND ft.enabled = 1`
+        break
+      case 'running':
+        where = `WHERE lrs.status = 'running'`
+        break
+      case 'awaiting':
+        where = `WHERE ft.requires_approval = 1 AND (lrs.status IS NULL OR lrs.status IN ('scheduled','queued','awaiting_approval'))`
+        break
+      case 'completed':
+        where = `WHERE lrs.status = 'completed'`
+        break
+      case 'failed':
+        where = `WHERE lrs.status = 'failed'`
+        break
+      default:
+        where = ''
+    }
+
+    const rows = this.db.prepare(`
+      SELECT ft.*,
+             lrs.id as lr_id, lrs.status as lr_status,
+             lrs.started_at as lr_started_at, lrs.completed_at as lr_completed_at,
+             lrs.duration_ms as lr_duration_ms, lrs.result_summary as lr_result_summary,
+             lrs.error_message as lr_error_message, lrs.trigger_type as lr_trigger_type,
+             lrs.created_at as lr_created_at, lrs.updated_at as lr_updated_at,
+             COALESCE(rc.run_count, 0) as run_count
+      FROM flow_tasks ft
+      LEFT JOIN (
+        SELECT task_id, MAX(created_at) as max_ca FROM flow_task_runs GROUP BY task_id
+      ) lrm ON ft.id = lrm.task_id
+      LEFT JOIN flow_task_runs lrs ON ft.id = lrs.task_id AND lrs.created_at = lrm.max_ca
+      LEFT JOIN (
+        SELECT task_id, COUNT(*) as run_count FROM flow_task_runs GROUP BY task_id
+      ) rc ON ft.id = rc.task_id
+      ${where}
+      ORDER BY ft.next_run_at ASC NULLS LAST, ft.created_at DESC
+      LIMIT ? OFFSET ?
+    `).all(opts.limit ?? 50, opts.offset ?? 0) as any[]
+
+    return rows.map((row) => ({
+      ...rowToTask(row),
+      latestRun: row.lr_id ? {
+        id: row.lr_id, taskId: row.id, status: row.lr_status,
+        startedAt: row.lr_started_at ?? null, completedAt: row.lr_completed_at ?? null,
+        durationMs: row.lr_duration_ms ?? null, resultSummary: row.lr_result_summary ?? null,
+        errorMessage: row.lr_error_message ?? null, triggerType: row.lr_trigger_type ?? 'scheduler',
+        createdAt: row.lr_created_at, updatedAt: row.lr_updated_at,
+      } : null,
+      runCount: row.run_count ?? 0,
+    }))
+  }
+
+  getCalendarTasks(from: number, to: number): Array<FlowTask & { nextRunAt: number }> {
+    return (this.db.prepare(
+      `SELECT * FROM flow_tasks WHERE next_run_at >= ? AND next_run_at <= ? ORDER BY next_run_at ASC`
+    ).all(from, to) as any[]).map((row) => ({ ...rowToTask(row), nextRunAt: row.next_run_at as number }))
+  }
+
+  getDueTasks(): FlowTask[] {
+    return (this.db.prepare(
+      `SELECT * FROM flow_tasks WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ?`
+    ).all(Date.now()) as any[]).map(rowToTask)
+  }
+
+  private _logEvent(runId: string, eventType: string, message: string, metadata?: object): void {
+    this.db.prepare(`
+      INSERT INTO flow_task_events (run_id, event_type, message, metadata_json, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(runId, eventType, message, metadata ? JSON.stringify(metadata) : null, Date.now())
+  }
+}
