@@ -15,6 +15,9 @@ import { WorkspaceRoots } from './workspace/workspaceRoots.js'
 import type { Job, JobEvent, ErrorCode } from './types.js'
 import { NotificationService } from './notifications/notificationService.js'
 import { registerNotificationRoutes } from './notifications/routes.js'
+import { TaskService } from './flowtask/taskService.js'
+import { TaskScheduler } from './flowtask/taskScheduler.js'
+import { registerFlowTaskRoutes } from './flowtask/routes.js'
 
 export interface ServerOptions {
   token: string
@@ -103,6 +106,12 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   flowTrade.registerRoutes(app, requireAuth)
   registerNotificationRoutes(app, notifSvc, requireAuth)
+
+  // ── FlowTask ──────────────────────────────────────────────────────────────
+  const flowTaskSvc = new TaskService(opts.dbPath)
+  const flowTaskScheduler = new TaskScheduler(flowTaskSvc, notifSvc)
+  flowTaskScheduler.start()
+  registerFlowTaskRoutes(app, flowTaskSvc, requireAuth)
 
   app.get('/health', async () => ({ ok: true, version: '0.0.1' }))
 
@@ -379,6 +388,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   })
 
   app.addHook('onClose', async () => {
+    flowTaskScheduler.stop()
+    flowTaskSvc.close()
     await registry.shutdown()
     await mcpManager.shutdown()
   })
