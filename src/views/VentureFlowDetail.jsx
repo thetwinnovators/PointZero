@@ -29,6 +29,11 @@ export default function VentureFlowDetail() {
   const [progressMsg, setProgressMsg] = useState('')
   const abortRef = useRef(null)
 
+  // Abort any in-flight run when the component unmounts (e.g. user navigates away)
+  useEffect(() => {
+    return () => { abortRef.current?.abort() }
+  }, [])
+
   useEffect(() => {
     const found = loadItems().find((x) => x.id === id)
     if (!found) { navigate('/venture-flow', { replace: true }); return }
