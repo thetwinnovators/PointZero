@@ -1,6 +1,6 @@
 // src/views/Alerts.jsx
-import { useEffect, useState, useCallback } from 'react'
-import { Bell, CheckCheck, History, Wifi, WifiOff, TestTube2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Bell, CheckCheck, Wifi, WifiOff, TestTube2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useNotifications } from '../notifications/useNotifications.js'
 import { resolveAlertDestination } from '../notifications/resolveAlertDestination.js'
@@ -216,12 +216,15 @@ function PreferencesTab() {
     const existing = prefs.eventPreferences.find((ep) => ep.eventType === eventType)
     const current = existing?.[channel] ?? (channel === 'inAppEnabled')
     const patch = { eventType, [channel]: !current }
-    setPrefs((p) => ({
-      ...p,
-      eventPreferences: p.eventPreferences.map((ep) =>
+    setPrefs((p) => {
+      const updated = p.eventPreferences.map((ep) =>
         ep.eventType === eventType ? { ...ep, [channel]: !current } : ep
-      ),
-    }))
+      )
+      if (!updated.find((ep) => ep.eventType === eventType)) {
+        updated.push({ eventType, inAppEnabled: true, telegramEnabled: false, [channel]: !current })
+      }
+      return { ...p, eventPreferences: updated }
+    })
     await api.upsertEventPreference(patch).catch(() => {})
   }
 
