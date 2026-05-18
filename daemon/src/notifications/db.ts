@@ -109,6 +109,7 @@ export function initNotificationDb(db: Database.Database): void {
   addColumnSafe(db, 'notification_policies', 'quiet_hours_timezone',              'TEXT')
   addColumnSafe(db, 'notification_policies', 'allow_critical_during_quiet_hours', 'INTEGER NOT NULL DEFAULT 1')
   addColumnSafe(db, 'notification_event_preferences', 'email_enabled',            'INTEGER NOT NULL DEFAULT 0')
+  addColumnSafe(db, 'notification_event_preferences', 'updated_at',               'INTEGER')
 
   const now = Date.now()
 

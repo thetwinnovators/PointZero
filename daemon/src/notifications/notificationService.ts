@@ -1,6 +1,7 @@
 // daemon/src/notifications/notificationService.ts
 import Database from 'better-sqlite3'
 import { request as httpsRequest } from 'node:https'
+import { createTransport as nodemailerCreateTransport } from 'nodemailer'
 import { initNotificationDb } from './db.js'
 import type {
   NotificationAlert, NotificationChannel, NotificationDelivery,
@@ -99,6 +100,10 @@ export class NotificationService {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
     initNotificationDb(this.db)
+  }
+
+  close(): void {
+    this.db.close()
   }
 
   // ── Policy ──────────────────────────────────────────────────────────────────
@@ -229,51 +234,85 @@ export class NotificationService {
     }
   }
 
-  async testChannel(type: string): Promise<TestResult> {
-    let id = 'chan_inapp'
-    if (type === 'telegram') id = 'chan_telegram'
-    else if (type === 'email') id = 'chan_email'
+  private async sendEmailMessage(cfg: EmailChannelConfig, subject: string, text: string): Promise<string> {
+    const transporter = nodemailerCreateTransport({
+      host: cfg.smtpHost,
+      port: cfg.smtpPort,
+      secure: cfg.smtpPort === 465,
+      auth: cfg.smtpUser ? { user: cfg.smtpUser, pass: cfg.smtpPass } : undefined,
+    })
+    const info = await transporter.sendMail({
+      from: cfg.fromAddress,
+      to: cfg.toAddress,
+      subject,
+      text,
+    })
+    return (info as any).messageId ?? ''
+  }
 
+  async testChannel(type: string): Promise<TestResult> {
     const now = Date.now()
+
     if (type === 'in_app') {
-      this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = ?`)
-        .run(now, now, id)
+      this.db.prepare(
+        `UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_inapp'`
+      ).run(now, now)
       return { ok: true }
+    }
+
+    if (type === 'telegram') {
+      const row = this.db.prepare(`SELECT config_json FROM notification_channels WHERE id = 'chan_telegram'`).get() as any
+      if (!row?.config_json) {
+        this.db.prepare(
+          `UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_telegram'`
+        ).run(now, 'not configured', now)
+        return { ok: false, error: 'not configured' }
+      }
+      const { token, chatId } = JSON.parse(row.config_json) as TelegramChannelConfig
+      try {
+        const msgId = await sendTelegramMessage(token, chatId, '✅ <b>FlowMap test notification</b>\n\nAlerts & Messaging is connected.')
+        const done = Date.now()
+        this.db.prepare(
+          `UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_telegram'`
+        ).run(done, done)
+        return { ok: true, providerMessageId: msgId }
+      } catch (err: any) {
+        const done = Date.now()
+        const msg = err?.message ?? 'unknown error'
+        this.db.prepare(
+          `UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_telegram'`
+        ).run(done, msg, done)
+        return { ok: false, error: msg }
+      }
     }
 
     if (type === 'email') {
       const row = this.db.prepare(`SELECT config_json FROM notification_channels WHERE id = 'chan_email'`).get() as any
       if (!row?.config_json) {
-        this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_email'`)
-          .run(now, 'not configured', now)
+        this.db.prepare(
+          `UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_email'`
+        ).run(now, 'not configured', now)
         return { ok: false, error: 'not configured' }
       }
-      // Email test stub—placeholder for future SMTP integration
-      this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_email'`)
-        .run(now, now)
-      return { ok: true }
+      const cfg = JSON.parse(row.config_json) as EmailChannelConfig
+      try {
+        const msgId = await this.sendEmailMessage(cfg, 'FlowMap test notification', '✅ Alerts & Messaging email delivery is connected.')
+        const done = Date.now()
+        this.db.prepare(
+          `UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_email'`
+        ).run(done, done)
+        return { ok: true, providerMessageId: msgId }
+      } catch (err: any) {
+        const done = Date.now()
+        const msg = err?.message ?? 'unknown error'
+        this.db.prepare(
+          `UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_email'`
+        ).run(done, msg, done)
+        return { ok: false, error: msg }
+      }
     }
 
-    const row = this.db.prepare(`SELECT config_json FROM notification_channels WHERE id = 'chan_telegram'`).get() as any
-    if (!row?.config_json) {
-      this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_telegram'`)
-        .run(now, 'not configured', now)
-      return { ok: false, error: 'not configured' }
-    }
-    const { token, chatId } = JSON.parse(row.config_json) as TelegramChannelConfig
-    try {
-      const msgId = await sendTelegramMessage(token, chatId, '✅ <b>FlowMap test notification</b>\n\nAlerts & Messaging is connected.')
-      const done = Date.now()
-      this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_telegram'`)
-        .run(done, done)
-      return { ok: true, providerMessageId: msgId }
-    } catch (err: any) {
-      const done = Date.now()
-      const msg = err?.message ?? 'unknown error'
-      this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_telegram'`)
-        .run(done, msg, done)
-      return { ok: false, error: msg }
-    }
+    return { ok: false, error: `unknown channel type: ${type}` }
   }
 
   // ── Alerts ───────────────────────────────────────────────────────────────────
@@ -463,16 +502,16 @@ export class NotificationService {
     // ── email delivery ───────────────────────────────────────────────────────
     if (emailEnabled) {
       const delivId = genId('deliv')
-      const chanRow = this.db.prepare(`SELECT * FROM notification_channels WHERE id = 'chan_email'`).get() as any
+      const emailRow = this.db.prepare(`SELECT * FROM notification_channels WHERE id = 'chan_email'`).get() as any
 
-      if (!chanRow?.enabled) {
+      if (!emailRow?.enabled) {
         this.db.prepare(`
           INSERT INTO notification_deliveries
             (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
           VALUES (?, ?, 'email', 'chan_email', 'skipped_disabled', ?, ?, ?)
         `).run(delivId, alertId, now, now, now)
         results.push({ channelType: 'email', status: 'skipped_disabled' })
-      } else if (!chanRow.config_json) {
+      } else if (!emailRow.config_json) {
         this.db.prepare(`
           INSERT INTO notification_deliveries
             (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
@@ -480,20 +519,39 @@ export class NotificationService {
         `).run(delivId, alertId, now, now, now)
         results.push({ channelType: 'email', status: 'skipped_unconfigured' })
       } else {
-        // Insert pending row first
         this.db.prepare(`
           INSERT INTO notification_deliveries
             (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
           VALUES (?, ?, 'email', 'chan_email', 'pending', ?, ?, ?)
         `).run(delivId, alertId, now, now, now)
 
-        // Email delivery stub—placeholder for future SMTP integration
-        this.db.prepare(`
-          UPDATE notification_deliveries
-          SET status = 'skipped_unconfigured', updated_at = ?
-          WHERE id = ?
-        `).run(now, delivId)
-        results.push({ channelType: 'email', status: 'skipped_unconfigured' })
+        const cfg = JSON.parse(emailRow.config_json) as EmailChannelConfig
+        const emoji = SEVERITY_EMOJI[payload.severity] ?? 'ℹ️'
+        const subject = `${emoji} FlowMap: ${payload.title}`
+        const body = [
+          payload.title,
+          payload.body ?? '',
+          payload.sourceType
+            ? `Source: ${payload.sourceType}${payload.sourceId ? '/' + payload.sourceId : ''}`
+            : '',
+        ].filter(Boolean).join('\n\n')
+
+        try {
+          const msgId = await this.sendEmailMessage(cfg, subject, body)
+          const done = Date.now()
+          this.db.prepare(`
+            UPDATE notification_deliveries
+            SET status = 'delivered', provider_message_id = ?, delivered_at = ?, updated_at = ?
+            WHERE id = ?
+          `).run(msgId, done, done, delivId)
+          results.push({ channelType: 'email', status: 'delivered' })
+        } catch (err: any) {
+          const done = Date.now()
+          this.db.prepare(`
+            UPDATE notification_deliveries SET status = 'failed', error_message = ?, updated_at = ? WHERE id = ?
+          `).run(err?.message ?? 'unknown', done, delivId)
+          results.push({ channelType: 'email', status: 'failed' })
+        }
       }
     }
 
