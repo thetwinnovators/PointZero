@@ -1,6 +1,6 @@
 // src/views/Alerts.jsx
-import { useEffect, useState } from 'react'
-import { Bell, CheckCheck, Wifi, WifiOff, TestTube2, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Bell, CheckCheck, Wifi, WifiOff, TestTube2, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2, MoreHorizontal } from 'lucide-react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useNotifications } from '../notifications/useNotifications.js'
 import { resolveAlertDestination } from '../notifications/resolveAlertDestination.js'
@@ -483,7 +483,7 @@ function QuietHoursTab() {
       </label>
 
       {isEnabled && (
-        <p className="text-xs text-purple-400/70">
+        <p className="text-xs text-teal-400/70">
           Quiet hours active: {policy.quietHoursStart} – {policy.quietHoursEnd}
           {policy.quietHoursTimezone ? ` (${policy.quietHoursTimezone})` : ''}
         </p>
@@ -493,7 +493,7 @@ function QuietHoursTab() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="px-4 py-1.5 rounded-lg text-xs font-medium bg-teal-500/15 border border-purple-500/30 text-purple-300 hover:bg-teal-500/25 disabled:opacity-40 transition-colors"
+          className="px-4 py-1.5 rounded-lg text-xs font-medium bg-teal-500/15 border border-teal-500/30 text-teal-300 hover:bg-teal-500/25 disabled:opacity-40 transition-colors"
         >
           {saving ? 'Saving…' : 'Save quiet hours'}
         </button>
@@ -507,6 +507,62 @@ function QuietHoursTab() {
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+// ── Meatball menu ─────────────────────────────────────────────────────────────
+function AlertsMenu({ onSelect }) {
+  const [open, setOpen] = useState(false)
+  const btnRef = useRef(null)
+  const menuRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onDown(e) {
+      if (!menuRef.current?.contains(e.target) && !btnRef.current?.contains(e.target)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  const items = TABS.map((t) => ({ id: t, label: TAB_LABELS[t] }))
+
+  return (
+    <div className="relative mb-px pb-1">
+      <button
+        ref={btnRef}
+        onClick={() => setOpen((v) => !v)}
+        className={`p-1.5 rounded-md transition-colors hover:bg-white/[0.06] ${open ? 'bg-white/[0.06]' : ''}`}
+        style={{ color: 'rgba(255,255,255,0.4)' }}
+        title="Quick navigation"
+      >
+        <MoreHorizontal size={15} />
+      </button>
+
+      {open && (
+        <div
+          ref={menuRef}
+          className="absolute right-0 top-full mt-1 rounded-xl overflow-hidden z-50"
+          style={{
+            background: '#0b0e1a',
+            border: '1px solid rgba(255,255,255,0.10)',
+            boxShadow: '0 16px 40px rgba(0,0,0,0.6)',
+            minWidth: 160,
+          }}
+        >
+          {items.map(({ id, label }) => (
+            <button
+              key={id}
+              onClick={() => { onSelect(id); setOpen(false) }}
+              className="w-full text-left px-4 py-2.5 text-[13px] transition-colors hover:bg-white/[0.05]"
+              style={{ color: 'rgba(255,255,255,0.65)' }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -525,22 +581,25 @@ export default function Alerts() {
   return (
     <div className="p-6 max-w-3xl mx-auto">
       <div className="flex items-center gap-3 mb-6">
-        <Bell size={18} className="text-purple-400" />
+        <Bell size={18} className="text-teal-400" />
         <h1 className="text-lg font-semibold">Alerts &amp; Messaging</h1>
       </div>
 
-      {/* Tab bar */}
-      <div className="flex gap-1 mb-6 border-b border-white/[0.06]">
-        {TABS.map((t) => (
-          <button key={t} onClick={() => selectTab(t)}
-            className={`px-4 py-2 text-sm transition-colors rounded-t-lg -mb-px border-b-2 ${
-              tab === t
-                ? 'text-white border-purple-400'
-                : 'text-white/40 border-transparent hover:text-white/70'
-            }`}>
-            {TAB_LABELS[t]}
-          </button>
-        ))}
+      {/* Tab bar + meatball menu */}
+      <div className="flex items-end mb-6 border-b border-white/[0.06]">
+        <div className="flex gap-1 flex-1">
+          {TABS.map((t) => (
+            <button key={t} onClick={() => selectTab(t)}
+              className={`px-4 py-2 text-sm transition-colors rounded-t-lg -mb-px border-b-2 ${
+                tab === t
+                  ? 'text-white border-teal-400'
+                  : 'text-white/40 border-transparent hover:text-white/70'
+              }`}>
+              {TAB_LABELS[t]}
+            </button>
+          ))}
+        </div>
+        <AlertsMenu onSelect={selectTab} />
       </div>
 
       {tab === 'alerts'       && <AlertsTab />}
