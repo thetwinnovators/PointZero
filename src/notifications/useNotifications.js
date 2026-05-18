@@ -108,6 +108,17 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
     }
   }, [refreshAlerts])
 
+  const deleteAlert = useCallback(async (alertId) => {
+    const wasUnread = alerts.some((a) => a.id === alertId && !a.readAt)
+    setAlerts((prev) => prev.filter((a) => a.id !== alertId))
+    if (wasUnread) setUnreadCount((c) => Math.max(0, c - 1))
+    try {
+      await api.deleteAlert(alertId)
+    } catch {
+      refreshAlerts()
+    }
+  }, [alerts, refreshAlerts])
+
   const emitEvent = useCallback((payload) => api.emit(payload).catch(() => {}), [])
 
   return {
@@ -118,6 +129,7 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
     daemonOnline,
     markRead,
     markAllRead,
+    deleteAlert,
     refresh: refreshAlerts,
     emit: emitEvent,
   }

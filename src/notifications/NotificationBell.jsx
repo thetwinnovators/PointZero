@@ -2,14 +2,20 @@
 import { useRef, useState } from 'react'
 import { Bell } from 'lucide-react'
 import { useNotifications } from './useNotifications.js'
+import { useStore, allBriefsSorted, unreadBriefCount } from '../store/useStore.js'
 import NotificationTray from './NotificationTray.jsx'
 
-export default function NotificationBell() {
+export default function NotificationBell({ onOpenBrief, onViewAllBriefs }) {
   const [trayOpen, setTrayOpen] = useState(false)
   const btnRef = useRef(null)
 
-  const { unreadCount, alerts, loading, markRead, markAllRead } =
+  const { unreadCount, alerts, loading, markRead, markAllRead, deleteAlert } =
     useNotifications({ trayOpen })
+
+  const { briefs, markBriefRead, markAllBriefsRead } = useStore()
+  const sortedBriefs = allBriefsSorted(briefs)
+  const unreadBriefs = unreadBriefCount(briefs)
+  const totalUnread  = unreadCount + unreadBriefs
 
   return (
     <>
@@ -21,9 +27,17 @@ export default function NotificationBell() {
         aria-expanded={trayOpen}
       >
         <Bell size={15} />
-        {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-0.5 rounded-full bg-purple-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">
-            {unreadCount > 99 ? '99+' : unreadCount}
+        {totalUnread > 0 && (
+          <span
+            className="absolute flex items-center justify-center text-[9px] font-bold text-white leading-none"
+            style={{
+              top: -4, right: -4,
+              minWidth: 16, height: 16, borderRadius: 8, padding: '0 3px',
+              background: 'linear-gradient(135deg,#0d9488,#6366f1)',
+              border: '2px solid var(--color-bg, #070a14)',
+            }}
+          >
+            {totalUnread > 99 ? '99+' : totalUnread}
           </span>
         )}
       </button>
@@ -35,7 +49,14 @@ export default function NotificationBell() {
           loading={loading}
           onMarkRead={markRead}
           onMarkAllRead={markAllRead}
+          onDeleteAlert={deleteAlert}
           onClose={() => setTrayOpen(false)}
+          briefs={sortedBriefs}
+          unreadBriefs={unreadBriefs}
+          onMarkBriefRead={markBriefRead}
+          onMarkAllBriefsRead={markAllBriefsRead}
+          onOpenBrief={(b) => { setTrayOpen(false); onOpenBrief?.(b) }}
+          onViewAllBriefs={() => { setTrayOpen(false); onViewAllBriefs?.() }}
         />
       )}
     </>

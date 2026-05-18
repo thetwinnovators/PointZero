@@ -1,71 +1,66 @@
 // src/notifications/NotificationTray.jsx
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Bell } from 'lucide-react'
+import { Bell, X, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2 } from 'lucide-react'
 import { resolveAlertDestination } from './resolveAlertDestination.js'
 
-// ── Severity → visual tokens ──────────────────────────────────────────────────
+// ── Severity tokens ───────────────────────────────────────────────────────────
 const SEV = {
   info: {
-    emoji: 'ℹ️',
+    Icon: Info,
     iconBg:     'linear-gradient(135deg,rgba(99,102,241,0.2),rgba(168,85,247,0.12))',
     iconBorder: 'rgba(99,102,241,0.25)',
+    iconColor:  '#a5b4fc',
     labelColor: 'rgba(167,139,250,0.7)',
-    tagBg:      'rgba(99,102,241,0.18)',
-    tagColor:   '#a5b4fc',
-    tagBorder:  'rgba(99,102,241,0.25)',
+    tagBg:      'rgba(99,102,241,0.18)', tagColor: '#a5b4fc', tagBorder: 'rgba(99,102,241,0.25)',
   },
   success: {
-    emoji: '✅',
+    Icon: CheckCircle,
     iconBg:     'linear-gradient(135deg,rgba(13,148,136,0.18),rgba(6,182,212,0.1))',
     iconBorder: 'rgba(45,212,191,0.18)',
+    iconColor:  '#2dd4bf',
     labelColor: 'rgba(45,212,191,0.7)',
-    tagBg:      'rgba(13,148,136,0.18)',
-    tagColor:   '#2dd4bf',
-    tagBorder:  'rgba(45,212,191,0.2)',
+    tagBg:      'rgba(13,148,136,0.18)', tagColor: '#2dd4bf', tagBorder: 'rgba(45,212,191,0.2)',
   },
   warning: {
-    emoji: '⚠️',
+    Icon: AlertTriangle,
     iconBg:     'linear-gradient(135deg,rgba(245,158,11,0.2),rgba(251,191,36,0.1))',
     iconBorder: 'rgba(245,158,11,0.25)',
+    iconColor:  '#fbbf24',
     labelColor: 'rgba(251,191,36,0.75)',
-    tagBg:      'rgba(245,158,11,0.18)',
-    tagColor:   '#fbbf24',
-    tagBorder:  'rgba(245,158,11,0.25)',
+    tagBg:      'rgba(245,158,11,0.18)', tagColor: '#fbbf24', tagBorder: 'rgba(245,158,11,0.25)',
   },
   critical: {
-    emoji: '🔴',
+    Icon: AlertCircle,
     iconBg:     'linear-gradient(135deg,rgba(239,68,68,0.2),rgba(220,38,38,0.1))',
     iconBorder: 'rgba(239,68,68,0.25)',
+    iconColor:  '#f87171',
     labelColor: 'rgba(248,113,113,0.8)',
-    tagBg:      'rgba(239,68,68,0.18)',
-    tagColor:   '#f87171',
-    tagBorder:  'rgba(239,68,68,0.25)',
+    tagBg:      'rgba(239,68,68,0.18)', tagColor: '#f87171', tagBorder: 'rgba(239,68,68,0.25)',
   },
 }
 
 function timeAgo(ms) {
   const diff = Date.now() - ms
-  if (diff < 60_000)      return 'just now'
-  if (diff < 3_600_000)   return `${Math.floor(diff / 60_000)}m ago`
-  if (diff < 86_400_000)  return `${Math.floor(diff / 3_600_000)}h ago`
+  if (diff < 60_000)     return 'just now'
+  if (diff < 3_600_000)  return `${Math.floor(diff / 60_000)}m ago`
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`
   return `${Math.floor(diff / 86_400_000)}d ago`
 }
 
-// ── Single alert row ──────────────────────────────────────────────────────────
-function AlertItem({ alert, onClick }) {
+// ── Alert row ─────────────────────────────────────────────────────────────────
+function AlertRow({ alert, onClick, onDelete }) {
   const isUnread = alert.readAt == null
   const s = SEV[alert.severity] ?? SEV.info
-  const label = alert.category ?? alert.source ?? alert.severity?.toUpperCase()
+  const label = alert.category ?? alert.sourceType ?? alert.severity?.toUpperCase()
+  const { Icon } = s
 
   return (
-    <button
-      onClick={onClick}
-      className="w-full text-left flex items-start gap-3 px-4 py-3 border-b transition-colors hover:bg-white/[0.025]"
-      style={{ borderColor: 'rgba(255,255,255,0.05)', opacity: isUnread ? 1 : 0.4, position: 'relative' }}
+    <div
+      className="group relative flex items-start gap-3 px-4 py-3 border-b transition-colors hover:bg-white/[0.025]"
+      style={{ borderColor: 'rgba(255,255,255,0.05)', opacity: isUnread ? 1 : 0.4 }}
     >
-      {/* Unread dot */}
       {isUnread && (
         <span style={{
           position: 'absolute', left: 5, top: '50%', transform: 'translateY(-50%)',
@@ -73,49 +68,120 @@ function AlertItem({ alert, onClick }) {
         }} />
       )}
 
-      {/* Severity icon box */}
-      <span
-        className="flex-shrink-0 flex items-center justify-center text-base rounded-[10px]"
-        style={{ width: 36, height: 36, background: s.iconBg, border: `1px solid ${s.iconBorder}` }}
-      >
-        {s.emoji}
-      </span>
+      {/* Clickable area */}
+      <button onClick={onClick} className="flex items-start gap-3 flex-1 min-w-0 text-left">
+        {/* Severity icon box */}
+        <span
+          className="flex-shrink-0 flex items-center justify-center rounded-[10px]"
+          style={{ width: 36, height: 36, background: s.iconBg, border: `1px solid ${s.iconBorder}` }}
+        >
+          <Icon size={15} style={{ color: s.iconColor }} />
+        </span>
 
-      {/* Body */}
-      <div className="flex-1 min-w-0">
-        {label && (
-          <div className="text-[10px] font-semibold uppercase tracking-wide mb-0.5" style={{ color: s.labelColor }}>
-            {label}
+        {/* Body */}
+        <div className="flex-1 min-w-0">
+          {label && (
+            <div className="text-[10px] font-semibold uppercase tracking-wide mb-0.5" style={{ color: s.labelColor }}>
+              {label}
+            </div>
+          )}
+          <div className="text-[13px] font-semibold truncate" style={{ color: 'rgba(255,255,255,0.85)' }}>
+            {alert.title}
           </div>
-        )}
-        <div className="text-[13px] font-semibold truncate" style={{ color: 'rgba(255,255,255,0.85)' }}>
-          {alert.title}
+          {alert.body && (
+            <div className="text-[12px] mt-0.5 leading-snug"
+              style={{ color: 'rgba(255,255,255,0.35)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+              {alert.body}
+            </div>
+          )}
+          <div className="flex items-center gap-2 mt-1.5">
+            {isUnread && (
+              <span className="text-[10px] font-semibold px-[7px] py-0.5 rounded-[5px]"
+                style={{ background: s.tagBg, color: s.tagColor, border: `1px solid ${s.tagBorder}` }}>
+                New
+              </span>
+            )}
+            <span className="text-[10px] ml-auto" style={{ color: 'rgba(255,255,255,0.2)' }}>
+              {timeAgo(alert.occurredAt)}
+            </span>
+          </div>
         </div>
-        {alert.body && (
-          <div
-            className="text-[12px] mt-1 leading-snug"
-            style={{
-              color: 'rgba(255,255,255,0.35)',
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden',
-            }}
-          >
-            {alert.body}
+      </button>
+
+      {/* Delete button — visible on row hover */}
+      <button
+        onClick={(e) => { e.stopPropagation(); onDelete(alert.id) }}
+        className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-white/[0.06] mt-0.5"
+        title="Dismiss"
+        style={{ color: 'rgba(255,255,255,0.3)' }}
+      >
+        <Trash2 size={12} />
+      </button>
+    </div>
+  )
+}
+
+// ── Brief row (reuses same shell as BriefsDropdown.BriefItem) ─────────────────
+function BriefRow({ brief, onClick }) {
+  const isUnread = brief.readAt == null
+  const isNews = brief.type === 'news_digest'
+
+  const preview = (() => {
+    const s = brief.sections?.find((s) => s.type === 'overview' || s.type === 'highlights')
+    if (!s) return ''
+    if (s.content) return s.content
+    if (Array.isArray(s.items))
+      return s.items.slice(0, 2).map((it) => (typeof it === 'string' ? it : (it?.text ?? ''))).join(' ')
+    return ''
+  })()
+
+  return (
+    <button
+      onClick={onClick}
+      className="w-full text-left flex items-start gap-3 px-4 py-3 border-b transition-colors hover:bg-white/[0.025]"
+      style={{ borderColor: 'rgba(255,255,255,0.05)', opacity: isUnread ? 1 : 0.4, position: 'relative' }}
+    >
+      {isUnread && (
+        <span style={{
+          position: 'absolute', left: 5, top: '50%', transform: 'translateY(-50%)',
+          width: 5, height: 5, borderRadius: '50%', background: '#0d9488', flexShrink: 0,
+        }} />
+      )}
+      <span className="flex-shrink-0 flex items-center justify-center text-base rounded-[10px]"
+        style={{
+          width: 36, height: 36,
+          background: isNews
+            ? 'linear-gradient(135deg,rgba(99,102,241,0.2),rgba(168,85,247,0.12))'
+            : 'linear-gradient(135deg,rgba(13,148,136,0.18),rgba(6,182,212,0.1))',
+          border: isNews ? '1px solid rgba(99,102,241,0.25)' : '1px solid rgba(45,212,191,0.18)',
+        }}>
+        {isNews ? '📰' : '🧠'}
+      </span>
+      <div className="flex-1 min-w-0">
+        <div className="text-[10px] font-semibold uppercase tracking-wide mb-0.5"
+          style={{ color: isNews ? 'rgba(167,139,250,0.7)' : 'rgba(45,212,191,0.6)' }}>
+          {isNews ? 'AI News Digest' : 'Topic Brief'}
+        </div>
+        <div className="text-[13px] font-semibold truncate" style={{ color: 'rgba(255,255,255,0.85)' }}>
+          {brief.title}
+        </div>
+        {preview && (
+          <div className="text-[12px] mt-1 leading-snug"
+            style={{ color: 'rgba(255,255,255,0.35)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            {preview}
           </div>
         )}
         <div className="flex items-center gap-2 mt-1.5">
           {isUnread && (
-            <span
-              className="text-[10px] font-semibold px-[7px] py-0.5 rounded-[5px]"
-              style={{ background: s.tagBg, color: s.tagColor, border: `1px solid ${s.tagBorder}` }}
-            >
-              New
+            <span className="text-[10px] font-semibold px-[7px] py-0.5 rounded-[5px]"
+              style={isNews
+                ? { background: 'rgba(99,102,241,0.18)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.25)' }
+                : { background: 'rgba(13,148,136,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.2)' }}>
+              {isNews ? 'Daily' : `+${brief.newItemCount ?? 0} new`}
             </span>
           )}
           <span className="text-[10px] ml-auto" style={{ color: 'rgba(255,255,255,0.2)' }}>
-            {timeAgo(alert.occurredAt)}
+            {timeAgo(brief.generatedAt)}
           </span>
         </div>
       </div>
@@ -124,9 +190,16 @@ function AlertItem({ alert, onClick }) {
 }
 
 // ── Tray shell ────────────────────────────────────────────────────────────────
-export default function NotificationTray({ anchorRef, alerts = [], loading, onMarkRead, onMarkAllRead, onClose }) {
+export default function NotificationTray({
+  anchorRef, alerts = [], loading, onMarkRead, onMarkAllRead, onDeleteAlert, onClose,
+  briefs = [], unreadBriefs = 0, onMarkBriefRead, onMarkAllBriefsRead, onOpenBrief, onViewAllBriefs,
+}) {
   const trayRef = useRef(null)
   const navigate = useNavigate()
+
+  // Default to "alerts" tab; auto-switch to "briefs" only if alerts is empty and briefs has unread
+  const defaultTab = alerts.length === 0 && unreadBriefs > 0 ? 'briefs' : 'alerts'
+  const [tab, setTab] = useState(defaultTab)
 
   const anchorRect = anchorRef.current?.getBoundingClientRect()
   const posStyle = anchorRect
@@ -134,8 +207,8 @@ export default function NotificationTray({ anchorRef, alerts = [], loading, onMa
     : { display: 'none' }
 
   useEffect(() => {
-    function onKey(e)   { if (e.key === 'Escape') onClose() }
-    function onDown(e)  {
+    function onKey(e)  { if (e.key === 'Escape') onClose() }
+    function onDown(e) {
       if (trayRef.current && !trayRef.current.contains(e.target) &&
           anchorRef.current && !anchorRef.current.contains(e.target)) onClose()
     }
@@ -153,57 +226,113 @@ export default function NotificationTray({ anchorRef, alerts = [], loading, onMa
     onClose()
   }
 
+  const unreadAlerts = alerts.filter((a) => !a.readAt).length
+
   return createPortal(
-    <div
-      ref={trayRef}
-      style={{
-        ...posStyle,
-        width: 340,
-        background: '#0b0e1a',
-        border: '1px solid rgba(255,255,255,0.10)',
-        borderRadius: 14,
-        boxShadow: '0 24px 60px rgba(0,0,0,0.7)',
-        overflow: 'hidden',
-      }}
-    >
+    <div ref={trayRef} style={{
+      ...posStyle,
+      width: 360,
+      background: '#0b0e1a',
+      border: '1px solid rgba(255,255,255,0.10)',
+      borderRadius: 14,
+      boxShadow: '0 24px 60px rgba(0,0,0,0.7)',
+      overflow: 'hidden',
+    }}>
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
-        <span className="text-[13px] font-bold" style={{ color: 'rgba(255,255,255,0.85)' }}>Alerts</span>
+      <div className="flex items-center gap-1 px-4 py-3 border-b" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        {/* Tabs */}
+        <div className="flex items-center gap-1 flex-1">
+          {[
+            { id: 'alerts', label: 'Alerts', count: unreadAlerts },
+            { id: 'briefs', label: 'Briefs', count: unreadBriefs },
+          ].map(({ id, label, count }) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-semibold transition-colors"
+              style={tab === id
+                ? { background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.9)' }
+                : { color: 'rgba(255,255,255,0.35)' }}
+            >
+              {label}
+              {count > 0 && (
+                <span className="text-[9px] font-bold px-1 py-0.5 rounded-full"
+                  style={{ background: 'linear-gradient(135deg,#0d9488,#6366f1)', color: '#fff', minWidth: 14, textAlign: 'center' }}>
+                  {count}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* Mark all read */}
         <button
-          onClick={onMarkAllRead}
-          className="text-[11px] font-medium transition-opacity hover:opacity-100"
+          onClick={tab === 'alerts' ? onMarkAllRead : onMarkAllBriefsRead}
+          className="text-[11px] font-medium transition-opacity hover:opacity-100 mr-2"
           style={{ color: 'rgba(45,212,191,0.7)' }}
         >
           Mark all read
         </button>
+
+        {/* Close */}
+        <button
+          onClick={onClose}
+          className="p-1 rounded-md hover:bg-white/[0.06] transition-colors"
+          style={{ color: 'rgba(255,255,255,0.35)' }}
+          title="Close"
+        >
+          <X size={13} />
+        </button>
       </div>
 
-      {/* List */}
+      {/* Content */}
       <div style={{ maxHeight: 380, overflowY: 'auto' }}>
-        {loading && alerts.length === 0 && (
-          <div className="px-4 py-6 text-center text-[12px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-            Loading…
-          </div>
+        {tab === 'alerts' ? (
+          <>
+            {loading && alerts.length === 0 && (
+              <div className="px-4 py-6 text-center text-[12px]" style={{ color: 'rgba(255,255,255,0.25)' }}>Loading…</div>
+            )}
+            {!loading && alerts.length === 0 && (
+              <div className="px-4 py-6 text-center text-[12px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
+                <Bell size={20} className="mx-auto mb-2 opacity-30" />
+                No alerts yet
+              </div>
+            )}
+            {alerts.map((alert) => (
+              <AlertRow
+                key={alert.id}
+                alert={alert}
+                onClick={() => handleAlertClick(alert)}
+                onDelete={onDeleteAlert}
+              />
+            ))}
+          </>
+        ) : (
+          <>
+            {briefs.length === 0 && (
+              <div className="px-4 py-6 text-center text-[12px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
+                No briefs yet — save 3+ items to a topic to get your first brief.
+              </div>
+            )}
+            {briefs.map((brief) => (
+              <BriefRow
+                key={brief.id}
+                brief={brief}
+                onClick={() => { onMarkBriefRead(brief.id); onOpenBrief?.(brief) }}
+              />
+            ))}
+          </>
         )}
-        {!loading && alerts.length === 0 && (
-          <div className="px-4 py-6 text-center text-[12px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-            <Bell size={20} className="mx-auto mb-2 opacity-30" />
-            No alerts yet
-          </div>
-        )}
-        {alerts.map((alert) => (
-          <AlertItem key={alert.id} alert={alert} onClick={() => handleAlertClick(alert)} />
-        ))}
       </div>
 
       {/* Footer */}
       <button
-        onClick={() => { navigate('/alerts'); onClose() }}
+        onClick={() => { tab === 'alerts' ? (navigate('/alerts'), onClose()) : onViewAllBriefs?.() }}
         className="w-full px-4 py-2.5 text-center border-t transition-colors hover:bg-white/[0.03]"
         style={{ borderColor: 'rgba(255,255,255,0.06)' }}
       >
         <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
-          View all alerts →
+          {tab === 'alerts' ? 'View all alerts →' : 'View all briefs →'}
         </span>
       </button>
     </div>,

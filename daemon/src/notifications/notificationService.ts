@@ -370,6 +370,10 @@ export class NotificationService {
       .run(now, now)
   }
 
+  deleteAlert(alertId: string): void {
+    this.db.prepare(`DELETE FROM notification_alerts WHERE id = ?`).run(alertId)
+  }
+
   // ── Deliveries ───────────────────────────────────────────────────────────────
 
   listDeliveries(opts: DeliveryQuery = {}): DeliveryPage {

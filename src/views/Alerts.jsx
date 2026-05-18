@@ -1,6 +1,6 @@
 // src/views/Alerts.jsx
 import { useEffect, useState } from 'react'
-import { Bell, CheckCheck, Wifi, WifiOff, TestTube2 } from 'lucide-react'
+import { Bell, CheckCheck, Wifi, WifiOff, TestTube2, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2 } from 'lucide-react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useNotifications } from '../notifications/useNotifications.js'
 import { resolveAlertDestination } from '../notifications/resolveAlertDestination.js'
@@ -11,7 +11,12 @@ const TAB_LABELS = {
   alerts: 'Alerts', 'delivery-log': 'Delivery Log',
   channels: 'Channels', preferences: 'Preferences', 'quiet-hours': 'Quiet Hours',
 }
-const SEVERITY_EMOJI = { info: 'ℹ️', success: '✅', warning: '⚠️', critical: '🔴' }
+const SEVERITY_ICON = {
+  info:     { Icon: Info,          color: '#a5b4fc' },
+  success:  { Icon: CheckCircle,   color: '#2dd4bf' },
+  warning:  { Icon: AlertTriangle, color: '#fbbf24' },
+  critical: { Icon: AlertCircle,   color: '#f87171' },
+}
 const STATUS_COLOR = {
   delivered: 'text-green-400', failed: 'text-red-400',
   pending: 'text-yellow-400', skipped_unconfigured: 'text-white/30', skipped_disabled: 'text-white/30',
@@ -28,7 +33,7 @@ function timeAgo(ms) {
 // ── Alerts tab ────────────────────────────────────────────────────────────────
 function AlertsTab() {
   const navigate = useNavigate()
-  const { alerts, loading, markRead, markAllRead, refresh } = useNotifications({ pageVisible: true })
+  const { alerts, loading, markRead, markAllRead, deleteAlert, refresh } = useNotifications({ pageVisible: true })
   const [filter, setFilter] = useState({ unreadOnly: false, severity: '' })
 
   function handleClick(alert) {
@@ -65,21 +70,33 @@ function AlertsTab() {
       {loading && <p className="text-xs text-white/30 py-8 text-center">Loading…</p>}
       {!loading && filtered.length === 0 && <p className="text-xs text-white/30 py-8 text-center">No alerts match your filters.</p>}
       <div className="space-y-1">
-        {filtered.map((alert) => (
-          <button key={alert.id} onClick={() => handleClick(alert)}
-            className="w-full text-left px-4 py-3 rounded-lg border border-white/[0.06] hover:bg-white/[0.03] transition-colors flex items-start gap-3">
-            <span className="text-base mt-0.5">{SEVERITY_EMOJI[alert.severity] ?? 'ℹ️'}</span>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                {!alert.readAt && <span className="w-2 h-2 rounded-full bg-purple-400 flex-shrink-0" />}
-                <p className="text-sm font-medium text-white/85">{alert.title}</p>
-                <span className="ml-auto text-[11px] text-white/30 flex-shrink-0">{timeAgo(alert.occurredAt)}</span>
-              </div>
-              {alert.body && <p className="text-xs text-white/50 mt-0.5 truncate">{alert.body}</p>}
-              {alert.sourceType && <p className="text-[11px] text-white/25 mt-0.5">{alert.sourceType}{alert.sourceId ? ` / ${alert.sourceId}` : ''}</p>}
+        {filtered.map((alert) => {
+          const sev = SEVERITY_ICON[alert.severity] ?? SEVERITY_ICON.info
+          const SevIcon = sev.Icon
+          return (
+            <div key={alert.id}
+              className="group w-full text-left px-4 py-3 rounded-lg border border-white/[0.06] hover:bg-white/[0.03] transition-colors flex items-start gap-3">
+              <SevIcon size={16} style={{ color: sev.color }} className="mt-0.5 flex-shrink-0" />
+              <button onClick={() => handleClick(alert)} className="flex-1 min-w-0 text-left">
+                <div className="flex items-center gap-2">
+                  {!alert.readAt && <span className="w-2 h-2 rounded-full bg-teal-400 flex-shrink-0" />}
+                  <p className="text-sm font-medium text-white/85">{alert.title}</p>
+                  <span className="ml-auto text-[11px] text-white/30 flex-shrink-0">{timeAgo(alert.occurredAt)}</span>
+                </div>
+                {alert.body && <p className="text-xs text-white/50 mt-0.5">{alert.body}</p>}
+                {alert.sourceType && <p className="text-[11px] text-white/25 mt-0.5">{alert.sourceType}{alert.sourceId ? ` / ${alert.sourceId}` : ''}</p>}
+              </button>
+              <button
+                onClick={() => deleteAlert(alert.id)}
+                className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-white/[0.06] mt-0.5 flex-shrink-0"
+                title="Delete"
+                style={{ color: 'rgba(255,255,255,0.3)' }}
+              >
+                <Trash2 size={13} />
+              </button>
             </div>
-          </button>
-        ))}
+          )
+        })}
       </div>
     </div>
   )
@@ -314,7 +331,7 @@ function PreferencesTab() {
               <span className="text-sm text-white/70">{label}</span>
               <button
                 onClick={() => togglePolicy(field)}
-                className={`w-9 h-5 rounded-full transition-colors ${prefs.policy[field] ? 'bg-purple-500' : 'bg-white/10'}`}
+                className={`w-9 h-5 rounded-full transition-colors ${prefs.policy[field] ? 'bg-teal-500' : 'bg-white/10'}`}
               >
                 <span className={`block w-3.5 h-3.5 rounded-full bg-white shadow transition-transform mx-0.5 ${prefs.policy[field] ? 'translate-x-4' : 'translate-x-0'}`} />
               </button>
@@ -346,13 +363,13 @@ function PreferencesTab() {
                   <tr key={et} className="border-b border-white/[0.04] last:border-0">
                     <td className="px-4 py-2.5 text-white/65 font-mono">{et}</td>
                     <td className="px-3 py-2.5 text-center">
-                      <input type="checkbox" checked={inApp} onChange={() => toggleEventPref(et, 'inAppEnabled')} className="accent-purple-500" />
+                      <input type="checkbox" checked={inApp} onChange={() => toggleEventPref(et, 'inAppEnabled')} className="accent-teal-500" />
                     </td>
                     <td className="px-3 py-2.5 text-center">
-                      <input type="checkbox" checked={telegram} onChange={() => toggleEventPref(et, 'telegramEnabled')} className="accent-purple-500" />
+                      <input type="checkbox" checked={telegram} onChange={() => toggleEventPref(et, 'telegramEnabled')} className="accent-teal-500" />
                     </td>
                     <td className="px-3 py-2.5 text-center">
-                      <input type="checkbox" checked={email} onChange={() => toggleEventPref(et, 'emailEnabled')} className="accent-purple-500" />
+                      <input type="checkbox" checked={email} onChange={() => toggleEventPref(et, 'emailEnabled')} className="accent-teal-500" />
                     </td>
                   </tr>
                 )
@@ -429,13 +446,23 @@ function QuietHoursTab() {
           </div>
           <div className="flex items-center gap-3">
             <label className="text-sm text-white/70 w-20">Timezone</label>
-            <input
-              type="text"
-              value={policy.quietHoursTimezone ?? ''}
-              onChange={(e) => update('quietHoursTimezone', e.target.value || null)}
-              placeholder="UTC, Europe/London, America/New_York…"
+            <select
+              value={policy.quietHoursTimezone ?? 'UTC'}
+              onChange={(e) => update('quietHoursTimezone', e.target.value)}
               className={`${inputCls} w-56`}
-            />
+            >
+              {[
+                'UTC',
+                'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
+                'America/Sao_Paulo', 'America/Toronto', 'America/Vancouver',
+                'Europe/London', 'Europe/Dublin', 'Europe/Paris', 'Europe/Berlin',
+                'Europe/Amsterdam', 'Europe/Rome', 'Europe/Madrid', 'Europe/Moscow',
+                'Africa/Johannesburg', 'Africa/Lagos', 'Africa/Cairo',
+                'Asia/Dubai', 'Asia/Kolkata', 'Asia/Dhaka', 'Asia/Bangkok',
+                'Asia/Singapore', 'Asia/Shanghai', 'Asia/Tokyo', 'Asia/Seoul',
+                'Australia/Sydney', 'Australia/Melbourne', 'Pacific/Auckland', 'Pacific/Honolulu',
+              ].map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+            </select>
           </div>
         </div>
       </div>
@@ -449,7 +476,7 @@ function QuietHoursTab() {
         </div>
         <button
           onClick={() => update('allowCriticalDuringQuietHours', !policy.allowCriticalDuringQuietHours)}
-          className={`w-9 h-5 rounded-full transition-colors flex-shrink-0 ${policy.allowCriticalDuringQuietHours ? 'bg-purple-500' : 'bg-white/10'}`}
+          className={`w-9 h-5 rounded-full transition-colors flex-shrink-0 ${policy.allowCriticalDuringQuietHours ? 'bg-teal-500' : 'bg-white/10'}`}
         >
           <span className={`block w-3.5 h-3.5 rounded-full bg-white shadow transition-transform mx-0.5 ${policy.allowCriticalDuringQuietHours ? 'translate-x-4' : 'translate-x-0'}`} />
         </button>
@@ -466,7 +493,7 @@ function QuietHoursTab() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="px-4 py-1.5 rounded-lg text-xs font-medium bg-purple-500/15 border border-purple-500/30 text-purple-300 hover:bg-purple-500/25 disabled:opacity-40 transition-colors"
+          className="px-4 py-1.5 rounded-lg text-xs font-medium bg-teal-500/15 border border-purple-500/30 text-purple-300 hover:bg-teal-500/25 disabled:opacity-40 transition-colors"
         >
           {saving ? 'Saving…' : 'Save quiet hours'}
         </button>
