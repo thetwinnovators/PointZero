@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useNotifications } from '../useNotifications.js'
 import * as api from '../notificationsApi.js'
+import { showToast } from '../toastStore.js'
 
 vi.mock('../notificationsApi.js', () => ({
   getUnreadCount:  vi.fn(),
@@ -10,6 +11,10 @@ vi.mock('../notificationsApi.js', () => ({
   markRead:        vi.fn(),
   markAllRead:     vi.fn(),
   emit:            vi.fn(),
+}))
+
+vi.mock('../toastStore.js', () => ({
+  showToast: vi.fn(),
 }))
 
 vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true })))
@@ -65,5 +70,34 @@ describe('useNotifications', () => {
     await act(async () => { await result.current.markAllRead() })
     expect(result.current.unreadCount).toBe(0)
     expect(result.current.alerts.every((a) => a.readAt !== null)).toBe(true)
+  })
+
+  it('fires showToast for each new alert when unread count increases', async () => {
+    vi.useFakeTimers()
+    api.getUnreadCount
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce({ count: 2 })
+    api.listAlerts.mockResolvedValue({
+      alerts: [
+        { id: 'a1', severity: 'success', title: 'Job done', body: null, readAt: null, occurredAt: Date.now() },
+        { id: 'a2', severity: 'warning', title: 'Task failed', body: 'error msg', readAt: null, occurredAt: Date.now() },
+      ],
+      totalUnread: 2, hasMore: false, nextCursor: null,
+    })
+
+    const { result } = renderHook(() => useNotifications())
+
+    // First poll initializes prevUnreadRef to 0 — no toasts
+    // Advance past the mount effects (daemon check + first unread poll)
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    expect(showToast).not.toHaveBeenCalled()
+
+    // Second poll — advance past UNREAD_POLL_MS (5000ms) to trigger next poll
+    // count rises from 0 to 2 → toasts should fire
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
+    expect(showToast).toHaveBeenCalledTimes(2)
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success', title: 'Job done' }))
+
+    vi.useRealTimers()
   })
 })

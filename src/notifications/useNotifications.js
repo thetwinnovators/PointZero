@@ -1,6 +1,7 @@
 // src/notifications/useNotifications.js
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './notificationsApi.js'
+import { showToast } from './toastStore.js'
 
 const UNREAD_POLL_MS  = 5_000
 const TRAY_POLL_MS    = 5_000
@@ -15,6 +16,7 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
   // Detect daemon online state via existing /api/daemon/info endpoint
   const [daemonOnline, setDaemonOnline] = useState(true)
   const daemonCheckRef                  = useRef(null)
+  const prevUnreadRef                   = useRef(null)  // null = not yet initialized (suppress toasts on first load)
 
   const checkDaemon = useCallback(async () => {
     try {
@@ -39,6 +41,12 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
     if (!daemonOnline) return
     try {
       const { count } = await api.getUnreadCount()
+      if (prevUnreadRef.current !== null && count > prevUnreadRef.current) {
+        const newCount = count - prevUnreadRef.current
+        const page = await api.listAlerts({ limit: Math.min(newCount, 5), unreadOnly: true })
+        page.alerts.forEach((a) => showToast({ severity: a.severity, title: a.title, body: a.body ?? undefined }))
+      }
+      prevUnreadRef.current = count
       setUnreadCount(count)
     } catch { /* silent */ }
   }, [daemonOnline])
