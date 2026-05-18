@@ -1,7 +1,7 @@
 // daemon/src/notifications/types.ts
 
 export type Severity = 'info' | 'success' | 'warning' | 'critical'
-export type ChannelType = 'in_app' | 'telegram'
+export type ChannelType = 'in_app' | 'telegram' | 'email'
 export type ConnectionState = 'connected' | 'unconfigured' | 'error'
 export type DeliveryStatus =
   | 'pending'
@@ -15,12 +15,21 @@ export interface TelegramChannelConfig {
   chatId: string
 }
 
+export interface EmailChannelConfig {
+  smtpHost: string
+  smtpPort: number
+  smtpUser: string
+  smtpPass: string
+  fromAddress: string
+  toAddress: string
+}
+
 export interface NotificationChannel {
   id: string
   channelType: ChannelType
   enabled: boolean
   connectionState: ConnectionState
-  config: TelegramChannelConfig | null  // null for in_app; populated for telegram. Check channelType before use.
+  config: TelegramChannelConfig | EmailChannelConfig | null
   lastTestAt: number | null
   lastTestStatus: 'ok' | 'failed' | null
   lastTestError: string | null
@@ -32,6 +41,11 @@ export interface NotificationPolicy {
   id: string
   inAppEnabled: boolean
   telegramEnabled: boolean
+  emailEnabled: boolean
+  quietHoursStart: string | null   // "HH:MM" 24-hour, e.g. "22:00"
+  quietHoursEnd: string | null     // "HH:MM" 24-hour, e.g. "08:00"
+  quietHoursTimezone: string | null
+  allowCriticalDuringQuietHours: boolean
   createdAt: number
   updatedAt: number
 }
@@ -42,6 +56,7 @@ export interface NotificationEventPreference {
   eventType: string
   inAppEnabled: boolean
   telegramEnabled: boolean
+  emailEnabled: boolean
   severityMin: Severity
 }
 
@@ -133,7 +148,7 @@ export interface TestResult {
 
 export interface ChannelPatch {
   enabled?: boolean
-  config?: TelegramChannelConfig
+  config?: TelegramChannelConfig | EmailChannelConfig
 }
 
 export interface EventPreferenceUpsert {
@@ -141,5 +156,6 @@ export interface EventPreferenceUpsert {
   eventType: string
   inAppEnabled?: boolean
   telegramEnabled?: boolean
+  emailEnabled?: boolean
   severityMin?: Severity
 }

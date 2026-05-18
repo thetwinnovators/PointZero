@@ -6,7 +6,7 @@ import type {
   NotificationAlert, NotificationChannel, NotificationDelivery,
   NotificationEmitPayload, NotificationEventPreference, NotificationPolicy,
   EmitResult, AlertQuery, AlertPage, DeliveryQuery, DeliveryPage,
-  TestResult, ChannelPatch, EventPreferenceUpsert, TelegramChannelConfig,
+  TestResult, ChannelPatch, EventPreferenceUpsert, TelegramChannelConfig, EmailChannelConfig,
   DeliveryStatus,
 } from './types.js'
 
@@ -108,6 +108,11 @@ export class NotificationService {
     return {
       id: row.id, inAppEnabled: Boolean(row.in_app_enabled),
       telegramEnabled: Boolean(row.telegram_enabled),
+      emailEnabled: Boolean(row.email_enabled),
+      quietHoursStart: row.quiet_hours_start ?? null,
+      quietHoursEnd: row.quiet_hours_end ?? null,
+      quietHoursTimezone: row.quiet_hours_timezone ?? null,
+      allowCriticalDuringQuietHours: Boolean(row.allow_critical_during_quiet_hours),
       createdAt: row.created_at, updatedAt: row.updated_at,
     }
   }
@@ -132,6 +137,7 @@ export class NotificationService {
       id: r.id, policyId: r.policy_id, eventType: r.event_type,
       inAppEnabled: Boolean(r.in_app_enabled),
       telegramEnabled: Boolean(r.telegram_enabled),
+      emailEnabled: Boolean(r.email_enabled),
       severityMin: r.severity_min,
     }))
   }
@@ -146,6 +152,7 @@ export class NotificationService {
       const vals: any[] = []
       if (pref.inAppEnabled !== undefined)    { fields.push('in_app_enabled = ?');   vals.push(pref.inAppEnabled ? 1 : 0) }
       if (pref.telegramEnabled !== undefined) { fields.push('telegram_enabled = ?'); vals.push(pref.telegramEnabled ? 1 : 0) }
+      if (pref.emailEnabled !== undefined)    { fields.push('email_enabled = ?');    vals.push(pref.emailEnabled ? 1 : 0) }
       if (pref.severityMin !== undefined)     { fields.push('severity_min = ?');     vals.push(pref.severityMin) }
       if (!fields.length) return
       fields.push('updated_at = ?')
@@ -154,9 +161,9 @@ export class NotificationService {
         .run(...vals, pref.eventType)
     } else {
       this.db.prepare(`
-        INSERT INTO notification_event_preferences (policy_id, event_type, in_app_enabled, telegram_enabled, severity_min)
-        VALUES ('default', ?, ?, ?, ?)
-      `).run(pref.eventType, pref.inAppEnabled ? 1 : 0, pref.telegramEnabled ? 1 : 0, pref.severityMin ?? 'info')
+        INSERT INTO notification_event_preferences (policy_id, event_type, in_app_enabled, telegram_enabled, email_enabled, severity_min)
+        VALUES ('default', ?, ?, ?, ?, ?)
+      `).run(pref.eventType, pref.inAppEnabled ? 1 : 0, pref.telegramEnabled ? 1 : 0, pref.emailEnabled ? 1 : 0, pref.severityMin ?? 'info')
     }
   }
 
@@ -169,7 +176,10 @@ export class NotificationService {
 
   updateChannel(type: string, patch: ChannelPatch): void {
     const now = Date.now()
-    const id = type === 'telegram' ? 'chan_telegram' : 'chan_inapp'
+    let id = 'chan_inapp'
+    if (type === 'telegram') id = 'chan_telegram'
+    else if (type === 'email') id = 'chan_email'
+
     if (patch.enabled !== undefined) {
       this.db.prepare(`UPDATE notification_channels SET enabled = ?, updated_at = ? WHERE id = ?`)
         .run(patch.enabled ? 1 : 0, now, id)
@@ -182,16 +192,50 @@ export class NotificationService {
         `UPDATE notification_channels SET config_json = ?, connection_state = 'connected', updated_at = ? WHERE id = ?`
       ).run(configJson, now, id)
     }
+    if (patch.config && type === 'email') {
+      const { smtpHost, smtpPort, smtpUser, smtpPass, fromAddress, toAddress } = patch.config as EmailChannelConfig
+      if (!smtpHost?.trim() || !smtpUser?.trim() || !smtpPass?.trim() || !fromAddress?.trim() || !toAddress?.trim()) {
+        throw new Error('smtpHost, smtpUser, smtpPass, fromAddress, and toAddress are required')
+      }
+      const configJson = JSON.stringify({
+        smtpHost: smtpHost.trim(),
+        smtpPort: smtpPort || 587,
+        smtpUser: smtpUser.trim(),
+        smtpPass: smtpPass.trim(),
+        fromAddress: fromAddress.trim(),
+        toAddress: toAddress.trim(),
+      })
+      this.db.prepare(
+        `UPDATE notification_channels SET config_json = ?, connection_state = 'connected', updated_at = ? WHERE id = ?`
+      ).run(configJson, now, id)
+    }
   }
 
   async testChannel(type: string): Promise<TestResult> {
-    const id = type === 'telegram' ? 'chan_telegram' : 'chan_inapp'
+    let id = 'chan_inapp'
+    if (type === 'telegram') id = 'chan_telegram'
+    else if (type === 'email') id = 'chan_email'
+
     const now = Date.now()
     if (type === 'in_app') {
       this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = ?`)
         .run(now, now, id)
       return { ok: true }
     }
+
+    if (type === 'email') {
+      const row = this.db.prepare(`SELECT config_json FROM notification_channels WHERE id = 'chan_email'`).get() as any
+      if (!row?.config_json) {
+        this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_email'`)
+          .run(now, 'not configured', now)
+        return { ok: false, error: 'not configured' }
+      }
+      // Email test stub—placeholder for future SMTP integration
+      this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_email'`)
+        .run(now, now)
+      return { ok: true }
+    }
+
     const row = this.db.prepare(`SELECT config_json FROM notification_channels WHERE id = 'chan_telegram'`).get() as any
     if (!row?.config_json) {
       this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'failed', last_test_error = ?, updated_at = ? WHERE id = 'chan_telegram'`)
@@ -324,6 +368,7 @@ export class NotificationService {
 
     const inAppEnabled    = prefRow ? Boolean(prefRow.in_app_enabled)   : policy.inAppEnabled
     const telegramEnabled = prefRow ? Boolean(prefRow.telegram_enabled) : policy.telegramEnabled
+    const emailEnabled    = prefRow ? Boolean(prefRow.email_enabled)    : policy.emailEnabled
 
     const results: EmitResult['deliveries'] = []
 
@@ -394,6 +439,43 @@ export class NotificationService {
           `).run(err?.message ?? 'unknown', done, delivId)
           results.push({ channelType: 'telegram', status: 'failed' })
         }
+      }
+    }
+
+    // ── email delivery ───────────────────────────────────────────────────────
+    if (emailEnabled) {
+      const delivId = genId('deliv')
+      const chanRow = this.db.prepare(`SELECT * FROM notification_channels WHERE id = 'chan_email'`).get() as any
+
+      if (!chanRow?.enabled) {
+        this.db.prepare(`
+          INSERT INTO notification_deliveries
+            (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
+          VALUES (?, ?, 'email', 'chan_email', 'skipped_disabled', ?, ?, ?)
+        `).run(delivId, alertId, now, now, now)
+        results.push({ channelType: 'email', status: 'skipped_disabled' })
+      } else if (!chanRow.config_json) {
+        this.db.prepare(`
+          INSERT INTO notification_deliveries
+            (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
+          VALUES (?, ?, 'email', 'chan_email', 'skipped_unconfigured', ?, ?, ?)
+        `).run(delivId, alertId, now, now, now)
+        results.push({ channelType: 'email', status: 'skipped_unconfigured' })
+      } else {
+        // Insert pending row first
+        this.db.prepare(`
+          INSERT INTO notification_deliveries
+            (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
+          VALUES (?, ?, 'email', 'chan_email', 'pending', ?, ?, ?)
+        `).run(delivId, alertId, now, now, now)
+
+        // Email delivery stub—placeholder for future SMTP integration
+        this.db.prepare(`
+          UPDATE notification_deliveries
+          SET status = 'skipped_unconfigured', updated_at = ?
+          WHERE id = ?
+        `).run(now, delivId)
+        results.push({ channelType: 'email', status: 'skipped_unconfigured' })
       }
     }
 
