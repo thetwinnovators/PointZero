@@ -1,0 +1,40 @@
+// src/notifications/notificationsApi.js
+const BASE = '/api/daemon-proxy/notifications'
+
+async function call(path, opts = {}) {
+  const { method = 'GET', body, query } = opts
+  const url = query
+    ? `${BASE}${path}?${new URLSearchParams(Object.fromEntries(Object.entries(query).filter(([, v]) => v != null))).toString()}`
+    : `${BASE}${path}`
+  const res = await fetch(url, {
+    method,
+    headers: body ? { 'content-type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (!res.ok) throw new Error(`notifications ${path}: HTTP ${res.status}`)
+  return res.json()
+}
+
+// Alerts
+export const getUnreadCount  = () => call('/alerts/unread-count')
+export const listAlerts      = (q = {}) => call('/alerts', { query: q })
+export const getAlert        = (id)  => call(`/alerts/${id}`)
+export const markRead        = (id)  => call(`/alerts/${id}/read`, { method: 'PATCH' })
+export const markAllRead     = ()    => call('/alerts/read-all', { method: 'POST' })
+
+// Emit (browser-originated events)
+export const emit = (payload) => call('/emit', { method: 'POST', body: payload })
+
+// Preferences
+export const getPreferences = () => call('/preferences')
+export const updatePolicy   = (patch) => call('/preferences/policy', { method: 'PUT', body: patch })
+export const upsertEventPreference = (pref) =>
+  call(`/preferences/events/${pref.eventType}`, { method: 'PUT', body: pref })
+
+// Channels
+export const getChannels    = ()           => call('/channels')
+export const updateChannel  = (type, patch) => call(`/channels/${type}`, { method: 'PUT', body: patch })
+export const testChannel    = (type)       => call(`/channels/${type}/test`, { method: 'POST' })
+
+// Delivery log
+export const listDeliveries = (q = {}) => call('/deliveries', { query: q })

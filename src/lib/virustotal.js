@@ -6,12 +6,20 @@ function readKey() {
 
 export const VT_CONFIG = { apiKey: readKey() }
 
+const _listeners = new Set()
+
+export function onVtKeyChange(fn) {
+  _listeners.add(fn)
+  return () => _listeners.delete(fn)
+}
+
 export function setVtApiKey(key) {
   VT_CONFIG.apiKey = key || ''
   try {
     if (key) localStorage.setItem(KEY_STORAGE, key)
     else localStorage.removeItem(KEY_STORAGE)
   } catch { /* in-memory only */ }
+  _listeners.forEach(fn => fn(VT_CONFIG.apiKey))
 }
 
 function urlId(url) {

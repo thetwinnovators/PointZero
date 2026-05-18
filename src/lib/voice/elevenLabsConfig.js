@@ -14,6 +14,13 @@ function readKey() {
 
 export const ELEVEN_CONFIG = { key: readKey() }
 
+const _listeners = new Set()
+
+export function onElevenKeyChange(fn) {
+  _listeners.add(fn)
+  return () => _listeners.delete(fn)
+}
+
 export function setElevenKey(key) {
   ELEVEN_CONFIG.key = key || ''
   try {
@@ -25,4 +32,5 @@ export function setElevenKey(key) {
       }
     }
   } catch { /* runtime value still applies for this session */ }
+  _listeners.forEach(fn => fn(ELEVEN_CONFIG.key))
 }
