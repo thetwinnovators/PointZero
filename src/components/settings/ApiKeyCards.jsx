@@ -2,11 +2,11 @@
 // Individual cards for API key / credential connections shown on /connections.
 import { useEffect, useState } from 'react'
 import { Check, AlertCircle, ShieldCheck, TrendingUp, Video, AudioWaveform, PlaySquare } from 'lucide-react'
-import { HIGGSFIELD_CONFIG, setHiggsfieldCreds } from '../../lib/higgsfieldConfig.js'
-import { FAL_CONFIG, setFalKey } from '../../lib/falConfig.js'
-import { VT_CONFIG, setVtApiKey } from '../../lib/virustotal.js'
-import { ELEVEN_CONFIG, setElevenKey } from '../../lib/voice/elevenLabsConfig.js'
-import { YOUTUBE_CONFIG, setYoutubeKey } from '../../lib/youtubeConfig.js'
+import { HIGGSFIELD_CONFIG, setHiggsfieldCreds, onHiggsfieldKeyChange } from '../../lib/higgsfieldConfig.js'
+import { FAL_CONFIG, setFalKey, onFalKeyChange } from '../../lib/falConfig.js'
+import { VT_CONFIG, setVtApiKey, onVtKeyChange } from '../../lib/virustotal.js'
+import { ELEVEN_CONFIG, setElevenKey, onElevenKeyChange } from '../../lib/voice/elevenLabsConfig.js'
+import { YOUTUBE_CONFIG, setYoutubeKey, onYoutubeKeyChange } from '../../lib/youtubeConfig.js'
 import { flowTradeApi } from '../../flow-trade/api.js'
 import { saveConnectionToServer } from '../../lib/connectionsSync.js'
 
@@ -94,6 +94,12 @@ export function HiggsFieldCard() {
   const [saved,      setSaved     ] = useState(false)
   const [saveStatus, setSaveStatus] = useState(null)
 
+  // Re-hydrate when loadConnectionsFromServer() resolves after mount
+  useEffect(() => onHiggsfieldKeyChange((cfg) => {
+    setKeyId(cfg.keyId)
+    setKeySecret(cfg.keySecret)
+  }), [])
+
   function save() {
     const id  = keyId.trim()
     const sec = keySecret.trim()
@@ -167,6 +173,8 @@ export function FalAiCard() {
   const [value, setValue] = useState(() => FAL_CONFIG.key)
   const [saved, setSaved] = useState(false)
 
+  useEffect(() => onFalKeyChange((key) => setValue(key)), [])
+
   function save() {
     const trimmed = value.trim()
     if (!trimmed) return
@@ -213,6 +221,8 @@ export function FalAiCard() {
 export function VirusTotalCard() {
   const [value, setValue] = useState(() => VT_CONFIG.apiKey)
   const [saved, setSaved] = useState(false)
+
+  useEffect(() => onVtKeyChange((key) => setValue(key)), [])
 
   function save() {
     const trimmed = value.trim()
@@ -261,6 +271,8 @@ export function ElevenLabsCard() {
   const [value, setValue] = useState(() => ELEVEN_CONFIG.key)
   const [saved, setSaved] = useState(false)
 
+  useEffect(() => onElevenKeyChange((key) => setValue(key)), [])
+
   function save() {
     const trimmed = value.trim()
     if (!trimmed) return
@@ -307,6 +319,8 @@ export function ElevenLabsCard() {
 export function YouTubeCard() {
   const [value, setValue] = useState(() => YOUTUBE_CONFIG.key)
   const [saved, setSaved] = useState(false)
+
+  useEffect(() => onYoutubeKeyChange((key) => setValue(key)), [])
 
   function save() {
     const trimmed = value.trim()

@@ -14,6 +14,13 @@ function readKey() {
 
 export const YOUTUBE_CONFIG = { key: readKey() }
 
+const _listeners = new Set()
+
+export function onYoutubeKeyChange(fn) {
+  _listeners.add(fn)
+  return () => _listeners.delete(fn)
+}
+
 export function setYoutubeKey(key) {
   YOUTUBE_CONFIG.key = key || ''
   try {
@@ -22,4 +29,5 @@ export function setYoutubeKey(key) {
       else localStorage.removeItem(KEY_STORAGE)
     }
   } catch {}
+  _listeners.forEach(fn => fn(YOUTUBE_CONFIG.key))
 }
