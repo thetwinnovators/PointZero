@@ -94,6 +94,12 @@ export default function MCPIntegrationDetailPage() {
   const [detecting, setDetecting] = useState(false)
   const [detectMsg, setDetectMsg] = useState<string | null>(null)
 
+  // Derived flags — declared here (before the useEffects that depend on them)
+  // to avoid the temporal dead zone. Optional chaining is safe because integration
+  // may be undefined on first render; the effects guard against that explicitly.
+  const isTelegram  = integration?.type === 'telegram'
+  const isConnected = integration?.status === 'connected'
+
   useEffect(() => {
     setToken(integration?.config?.['token'] ?? '')
     setChatId(integration?.config?.['chatId'] ?? '')
@@ -128,9 +134,7 @@ export default function MCPIntegrationDetailPage() {
   }
 
   const integrationId = integration.id
-  const isTelegram = integration.type === 'telegram'
-  const isDockerMCP = integration.type === 'docker-mcp'
-  const isConnected = integration.status === 'connected'
+  const isDockerMCP   = integration.type === 'docker-mcp'
   const hasProvider = !!getProvider(integration.type)
 
   async function handleConnect() {

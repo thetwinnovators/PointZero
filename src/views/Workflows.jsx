@@ -1,9 +1,11 @@
 // src/views/Workflows.jsx
 import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Zap, Calendar } from 'lucide-react'
+import { Zap } from 'lucide-react'
 import WorkflowsTab from './workflows/WorkflowsTab.jsx'
+import ScheduledTab from './workflows/ScheduledTab.jsx'
 
+import WorkflowExecutionsTab from './workflows/WorkflowExecutionsTab.jsx'
 const MCPExecutionLogPage = lazy(() => import('../mcp/pages/MCPExecutionLogPage.jsx'))
 const MCPToolCatalogPage  = lazy(() => import('../mcp/pages/MCPToolCatalogPage.jsx'))
 const MCPUseCasesPage     = lazy(() => import('../mcp/pages/MCPUseCasesPage.jsx'))
@@ -17,18 +19,6 @@ const TABS = [
   { id: 'tools',      label: 'Tools'      },
   { id: 'use-cases',  label: 'Use Cases'  },
 ]
-
-// ── Scheduled empty state ──────────────────────────────────────────────────────
-
-function ScheduledEmptyState() {
-  return (
-    <div className="flex flex-col items-center justify-center py-24 gap-3">
-      <Calendar size={32} className="text-white/20" />
-      <div className="text-white/60 font-medium">Scheduling coming soon</div>
-      <div className="text-[13px] text-white/30">Schedule recurring workflows in Phase 4.</div>
-    </div>
-  )
-}
 
 // ── Workflows page ─────────────────────────────────────────────────────────────
 
@@ -75,12 +65,8 @@ export default function Workflows() {
 
       {/* Tab content */}
       {tab === 'workflows'  && <WorkflowsTab />}
-      {tab === 'scheduled'  && <ScheduledEmptyState />}
-      {tab === 'executions' && (
-        <Suspense fallback={null}>
-          <MCPExecutionLogPage />
-        </Suspense>
-      )}
+      {tab === 'scheduled'  && <ScheduledTab />}
+      {tab === 'executions' && <WorkflowExecutionsTab />}
       {tab === 'tools' && (
         <Suspense fallback={null}>
           <MCPToolCatalogPage />

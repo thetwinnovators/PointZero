@@ -1,236 +1,661 @@
 // src/views/workflows/WorkflowsTab.jsx
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
-  Play, Clock, CheckCircle2, AlertCircle, ChevronRight,
-  Filter, Zap, TrendingUp, DollarSign, BarChart2,
-  MessageSquare, FileText, Lightbulb, Calendar,
+  Play, SlidersHorizontal, Pin, PinOff, X, Clock,
+  Database, Sparkles, Cpu, SendHorizontal, ShieldCheck, Zap as ZapExec,
+  ScrollText, CalendarClock, CheckCircle2, XCircle, TrendingUp,
 } from 'lucide-react'
 import { WORKFLOWS } from './workflowData.js'
+import { useWorkflowStatus } from './useWorkflowStatus.js'
+import { setWorkflowPin, getPinnedIds } from './workflowStorage.js'
+import { useMCPIntegrations } from '../../mcp/hooks/useMCPIntegrations.js'
+import WorkflowRunModal from './WorkflowRunModal.jsx'
+import { getExecutions } from './executionStorage.js'
 
-// ── helpers ────────────────────────────────────────────────────────────────────
+// ── Integration label helpers ──────────────────────────────────────────────────
 
-function approvalChipStyle(approvalMode) {
-  switch (approvalMode) {
-    case 'Auto':              return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-    case 'Approval required': return 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-    case 'Read only':         return 'bg-sky-500/10 text-sky-400 border-sky-500/20'
-    case 'Restricted':        return 'bg-red-500/10 text-red-400 border-red-500/20'
-    default:                  return 'bg-white/5 text-white/40 border-white/10'
+const INTEGRATION_TYPE_MAP = {
+  telegram: 'telegram', daemon: 'local', docker_mcp: 'docker-mcp',
+  higgsfield: 'higgsfield', fal: 'fal', 'google-drive': 'google-drive', gmail: 'gmail',
+  'google-calendar': 'google-calendar', desktop_commander: 'desktop-commander',
+}
+const INTEGRATION_DISPLAY = {
+  telegram: 'Telegram', daemon: 'Daemon', docker_mcp: 'Docker MCP',
+  higgsfield: 'Higgsfield', fal: 'Fal.ai', 'google-drive': 'Google Drive', gmail: 'Gmail',
+  'google-calendar': 'Google Calendar', desktop_commander: 'Desktop Commander',
+}
+
+// ── Step type config ───────────────────────────────────────────────────────────
+
+const STEP_CONFIG = {
+  read:     { Icon: Database,       color: 'text-sky-400',     bg: 'bg-sky-500/10' },
+  ai:       { Icon: Sparkles,       color: 'text-purple-400',  bg: 'bg-purple-500/10' },
+  compute:  { Icon: Cpu,            color: 'text-indigo-400',  bg: 'bg-indigo-500/10' },
+  send:     { Icon: SendHorizontal, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
+  approval: { Icon: ShieldCheck,    color: 'text-amber-400',   bg: 'bg-amber-500/10' },
+  exec:     { Icon: ZapExec,        color: 'text-red-400',     bg: 'bg-red-500/10' },
+}
+
+// ── Style helpers ──────────────────────────────────────────────────────────────
+
+export function approvalColor(mode) {
+  switch (mode) {
+    case 'Auto':              return 'text-emerald-400'
+    case 'Approval required': return 'text-amber-400'
+    case 'Read only':         return 'text-sky-400'
+    case 'Restricted':        return 'text-red-400'
+    default:                  return 'text-white/35'
   }
 }
 
-function valueLevelStyle(valueLevel) {
-  switch (valueLevel) {
-    case 'High':   return 'bg-purple-500/10 text-purple-300/80 border-purple-500/20'
-    case 'Medium': return 'bg-indigo-500/10 text-indigo-300/60 border-indigo-500/20'
-    case 'Low':    return 'bg-white/5 text-white/30 border-white/10'
-    default:       return 'bg-white/5 text-white/30 border-white/10'
-  }
+export function dotClass(state) {
+  return state === 'runnable' ? 'bg-emerald-400' : state === 'degraded' ? 'bg-amber-400' : 'bg-red-400/70'
 }
 
-function riskLevelStyle(riskLevel) {
-  switch (riskLevel) {
-    case 'Low':    return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-    case 'Medium': return 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-    case 'High':   return 'bg-red-500/10 text-red-400 border-red-500/20'
-    default:       return 'bg-white/5 text-white/30 border-white/10'
-  }
+export function dotTitle(state, missing) {
+  if (state === 'runnable') return 'All integrations connected'
+  if (state === 'degraded') return `Missing: ${missing.join(', ')}`
+  return `Offline — connect: ${missing.join(', ')}`
 }
 
-// ── WorkflowRow ────────────────────────────────────────────────────────────────
+// ── WorkflowCard ───────────────────────────────────────────────────────────────
 
-function WorkflowRow({ workflow }) {
+function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun }) {
+  const { connectionState, isRunnable, missingIntegrations } = useWorkflowStatus(workflow)
+
   function handleRun(e) {
     e.stopPropagation()
-    console.log('run workflow', workflow.id)
+    onRun?.(workflow)
+  }
+
+  function handlePin(e) {
+    e.stopPropagation()
+    onPin(workflow.id, !isPinned)
   }
 
   return (
-    <div className="flex items-center gap-4 px-4 py-3 border-b border-white/[0.04] hover:bg-white/[0.02] transition-colors last:border-0">
-      {/* Left: name + description */}
-      <div className="flex-1 min-w-0">
-        <div className="text-[13px] font-semibold text-white/85 truncate">{workflow.name}</div>
-        <div className="text-[12px] text-white/40 truncate mt-0.5">{workflow.description}</div>
+    <div
+      className="group relative flex flex-col rounded-xl p-4 transition-all cursor-pointer bg-white/[0.025] border border-white/[0.07] hover:bg-white/[0.045] hover:border-white/[0.15]"
+      onClick={onClick}
+    >
+      <button
+        onClick={handlePin}
+        className={`absolute top-3 right-3 p-1 rounded transition-all ${
+          isPinned
+            ? 'opacity-100 text-indigo-400 hover:text-indigo-300'
+            : 'opacity-0 group-hover:opacity-100 text-white/25 hover:text-white/60'
+        }`}
+        title={isPinned ? 'Unpin' : 'Pin to top'}
+      >
+        {isPinned ? <PinOff size={11} /> : <Pin size={11} />}
+      </button>
+
+      <div className="text-[13px] font-semibold text-white/85 pr-5 leading-snug">{workflow.name}</div>
+      <div className="text-[11.5px] text-white/40 mt-1.5 leading-relaxed line-clamp-2 flex-1 min-h-[2.75rem]">
+        {workflow.description}
       </div>
 
-      {/* Middle: chips */}
-      <div className="hidden sm:flex items-center gap-1.5 flex-shrink-0 flex-wrap max-w-[320px]">
-        <span className="text-[10px] px-1.5 py-0.5 rounded border bg-white/5 text-white/35 border-white/10">
-          {workflow.category}
-        </span>
-        <span className="text-[10px] px-1.5 py-0.5 rounded border bg-white/5 text-white/35 border-white/10">
-          {workflow.triggerType}
-        </span>
-        <span className={`text-[10px] px-1.5 py-0.5 rounded border ${approvalChipStyle(workflow.approvalMode)}`}>
-          {workflow.approvalMode}
-        </span>
-        <span className="text-[10px] px-1.5 py-0.5 rounded border bg-white/5 text-white/35 border-white/10">
-          {workflow.moneyImpactType}
-        </span>
-      </div>
-
-      {/* Right: value badge + run + risk */}
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <span className={`text-[10px] px-1.5 py-0.5 rounded border ${valueLevelStyle(workflow.valueLevel)}`}>
-          {workflow.valueLevel}
-        </span>
-
-        {workflow.isRunnable && (
-          <button
-            onClick={handleRun}
-            className="p-1 rounded text-indigo-400 hover:bg-indigo-500/10 hover:text-indigo-300 transition-colors"
-            title={`Run ${workflow.name}`}
-          >
-            <Play size={13} />
-          </button>
-        )}
-
-        <span className={`text-[10px] px-1.5 py-0.5 rounded border ${riskLevelStyle(workflow.riskLevel)}`}>
-          {workflow.riskLevel}
-        </span>
+      <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/[0.05]">
+        <div className="flex items-center gap-1.5">
+          <span
+            className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${dotClass(connectionState)}`}
+            title={dotTitle(connectionState, missingIntegrations)}
+          />
+          <span className={`text-[10px] font-medium ${approvalColor(workflow.approvalMode)}`}>
+            {workflow.approvalMode}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-white/25">{workflow.triggerType}</span>
+          {isRunnable && (
+            <button
+              onClick={handleRun}
+              className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 hover:text-indigo-300 transition-colors"
+              title={`Run ${workflow.name}`}
+            >
+              <Play size={10} />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )
 }
 
-// ── CategoryGroup ──────────────────────────────────────────────────────────────
+// ── WorkflowDrawer ─────────────────────────────────────────────────────────────
 
-function CategoryGroup({ category, workflows }) {
+// ── Drawer helpers ─────────────────────────────────────────────────────────────
+
+function relativeTime(ts) {
+  if (!ts) return null
+  const s = Math.floor((Date.now() - ts) / 1000)
+  if (s < 60)  return `${s}s ago`
+  const m = Math.floor(s / 60)
+  if (m < 60)  return `${m}m ago`
+  const h = Math.floor(m / 60)
+  if (h < 24)  return `${h}h ago`
+  return `${Math.floor(h / 24)}d ago`
+}
+
+function inferOutputDestination(workflow) {
+  const hasSend = (workflow.steps ?? []).some((s) => s.type === 'send')
+  if (!hasSend) return 'Local log'
+  if (workflow.requiredIntegrations?.includes('telegram')) return 'Telegram'
+  if (workflow.requiredIntegrations?.includes('gmail'))    return 'Gmail'
+  return 'Local log'
+}
+
+function DrawerRow({ label, children }) {
+  return (
+    <div className="flex items-center justify-between py-[5px]">
+      <span className="text-[10.5px] text-white/30">{label}</span>
+      <span className="text-[10.5px] text-white/65 text-right">{children}</span>
+    </div>
+  )
+}
+
+// ── WorkflowDrawer ─────────────────────────────────────────────────────────────
+
+export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinned, onRun }) {
+  const { connectionState, isRunnable } = useWorkflowStatus(workflow)
+  const navigate = useNavigate()
+
+  // Last execution for this workflow
+  const lastExec = getExecutions().find((e) => e.workflowId === workflow.id) ?? null
+  const lastRunLabel = lastExec ? relativeTime(lastExec.startedAt) : 'Never run'
+  const outputDest   = inferOutputDestination(workflow)
+
   return (
     <div
-      className="mb-4 rounded-xl overflow-hidden"
-      style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
+      className="flex-shrink-0 flex flex-col self-start sticky top-4 rounded-xl overflow-hidden"
+      style={{ width: '360px', maxHeight: 'calc(100vh - 100px)', background: 'rgb(13,13,21)', border: '1px solid rgba(255,255,255,0.08)' }}
     >
-      <div className="text-[10px] uppercase tracking-wide text-white/30 px-4 pt-4 pb-2">
-        {category} <span className="text-white/20">({workflows.length})</span>
+        {/* Header */}
+        <div
+          className="flex items-start gap-3 px-5 pt-5 pb-4"
+          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          <div className="flex-1 min-w-0">
+            <div className="text-[14px] font-semibold text-white/90 leading-snug">{workflow.name}</div>
+            <div className="text-[11.5px] text-white/45 mt-1 leading-relaxed">{workflow.description}</div>
+          </div>
+          <button
+            onClick={onClose}
+            className="flex-shrink-0 mt-0.5 p-1.5 rounded text-white/25 hover:text-white/60 transition-colors"
+          >
+            <X size={14} />
+          </button>
+        </div>
+
+        {/* Meta chips */}
+        <div
+          className="px-5 py-3 flex flex-wrap gap-1.5"
+          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          {[workflow.category, workflow.subgroup, workflow.triggerType, `${workflow.valueLevel} value`, `${workflow.riskLevel} risk`]
+            .filter(Boolean)
+            .map((label) => (
+              <span key={label} className="text-[10px] px-2 py-0.5 rounded border bg-white/[0.04] text-white/45 border-white/10">
+                {label}
+              </span>
+            ))}
+          <span className={`text-[10px] px-2 py-0.5 rounded border bg-white/[0.04] border-white/10 ${approvalColor(workflow.approvalMode)}`}>
+            {workflow.approvalMode}
+          </span>
+          {workflow.moneyImpactType && (
+            <span className="text-[10px] px-2 py-0.5 rounded border bg-emerald-500/[0.07] text-emerald-400/70 border-emerald-500/15 inline-flex items-center gap-1">
+              <TrendingUp size={8} />
+              {workflow.moneyImpactType}
+            </span>
+          )}
+        </div>
+
+        {/* Run status */}
+        <div
+          className="px-5 py-3"
+          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-1.5">Run status</div>
+          <DrawerRow label="Last run">
+            {lastExec ? (
+              <span className="flex items-center gap-1.5">
+                {lastExec.status === 'success'
+                  ? <CheckCircle2 size={10} className="text-emerald-400" />
+                  : <XCircle      size={10} className="text-red-400" />
+                }
+                <span className={lastExec.status === 'success' ? 'text-emerald-400' : 'text-red-400'}>
+                  {lastRunLabel}
+                </span>
+              </span>
+            ) : '—'}
+          </DrawerRow>
+          <DrawerRow label="Next run">
+            {workflow.schedule ?? (workflow.triggerType === 'Manual' ? 'On demand' : workflow.triggerType === 'Event-based' ? 'On event' : '—')}
+          </DrawerRow>
+          <DrawerRow label="Output to">{outputDest}</DrawerRow>
+          <DrawerRow label="Money impact">{workflow.moneyImpactType ?? '—'}</DrawerRow>
+        </div>
+
+        {/* Integrations */}
+        <div
+          className="px-5 py-3"
+          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-2">Required integrations</div>
+          {workflow.requiredIntegrations.map((key) => {
+            const type = INTEGRATION_TYPE_MAP[key] ?? key
+            const integration = integrations.find((i) => i.type === type)
+            const status = integration?.status ?? 'disconnected'
+            const d =
+              status === 'connected' ? 'bg-emerald-400' :
+              status === 'error'     ? 'bg-red-400' :
+              status === 'pending'   ? 'bg-amber-400' : 'bg-white/20'
+            return (
+              <div key={key} className="flex items-center justify-between py-1">
+                <span className="text-[11.5px] text-white/60">{INTEGRATION_DISPLAY[key] ?? key}</span>
+                <div className="flex items-center gap-1.5">
+                  <span className={`w-1.5 h-1.5 rounded-full ${d}`} />
+                  <span className="text-[10px] text-white/35 capitalize">{status}</span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Tools */}
+        {workflow.requiredTools?.length > 0 && (
+          <div
+            className="px-5 py-3"
+            style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+          >
+            <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-2">Tools used</div>
+            <div className="flex flex-wrap gap-1.5">
+              {workflow.requiredTools.map((tool) => (
+                <span
+                  key={tool}
+                  className="text-[10px] px-2 py-0.5 rounded font-mono text-white/45 border border-white/8"
+                  style={{ background: 'rgba(255,255,255,0.04)' }}
+                >
+                  {tool}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Steps */}
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-3">Workflow steps</div>
+          {(workflow.steps ?? []).map((step, i) => {
+            const cfg = STEP_CONFIG[step.type] ?? STEP_CONFIG.read
+            const { Icon } = cfg
+            const isLast = i === (workflow.steps?.length ?? 0) - 1
+            return (
+              <div key={step.id} className="flex gap-3">
+                <div className="flex flex-col items-center flex-shrink-0">
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center ${cfg.bg}`}>
+                    <Icon size={10} className={cfg.color} />
+                  </div>
+                  {!isLast && <div className="w-px flex-1 my-1 min-h-[14px]" style={{ background: 'rgba(255,255,255,0.07)' }} />}
+                </div>
+                <div className="pb-3 min-w-0">
+                  <div className="text-[12px] font-medium text-white/75 leading-snug">{step.label}</div>
+                  {step.detail && (
+                    <div className="text-[11px] text-white/35 mt-0.5 leading-relaxed">{step.detail}</div>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+          {!workflow.steps?.length && (
+            <div className="text-[11.5px] text-white/25 italic">No steps defined yet.</div>
+          )}
+        </div>
+
+        {/* Footer actions */}
+        <div
+          className="px-5 py-4 flex flex-col gap-2"
+          style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          {/* Primary: Run / Connect */}
+          {isRunnable ? (
+            <button
+              onClick={() => onRun?.(workflow)}
+              className="flex items-center justify-center gap-2 py-2 rounded-xl text-[12px] font-medium text-indigo-300 transition-colors hover:brightness-110"
+              style={{ background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.2)' }}
+            >
+              <Play size={12} />
+              Run now
+            </button>
+          ) : (
+            <div
+              className="flex items-center justify-center py-2 rounded-xl text-[11px] text-white/25"
+              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}
+            >
+              Connect integrations to run
+            </div>
+          )}
+
+          {/* Secondary: View log + Edit schedule + Pin */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => { onClose(); navigate('/workflows?tab=executions') }}
+              className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] text-white/40 border border-white/[0.08] hover:text-white/65 hover:border-white/15 transition-colors"
+            >
+              <ScrollText size={11} />
+              View log
+            </button>
+            {workflow.triggerType === 'Scheduled' && (
+              <button
+                onClick={() => { onClose(); navigate('/workflows?tab=scheduled') }}
+                className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] text-white/40 border border-white/[0.08] hover:text-white/65 hover:border-white/15 transition-colors"
+              >
+                <CalendarClock size={11} />
+                Edit schedule
+              </button>
+            )}
+            <button
+              onClick={() => onPin(workflow.id, !isPinned)}
+              className={`p-1.5 rounded-lg border transition-colors ${
+                isPinned
+                  ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400 hover:bg-indigo-500/15'
+                  : 'border-white/[0.08] text-white/30 hover:text-white/60 hover:border-white/15'
+              }`}
+              title={isPinned ? 'Unpin' : 'Pin to top'}
+            >
+              {isPinned ? <PinOff size={13} /> : <Pin size={13} />}
+            </button>
+          </div>
+        </div>
+    </div>
+  )
+}
+
+// ── Filter panel helpers ───────────────────────────────────────────────────────
+
+function CheckItem({ label, checked, onToggle }) {
+  return (
+    <label className="flex items-center gap-2 py-[5px] cursor-pointer group select-none">
+      <div
+        className={`w-3.5 h-3.5 rounded flex items-center justify-center border flex-shrink-0 transition-colors ${
+          checked ? 'bg-indigo-500 border-indigo-400' : 'border-white/20 group-hover:border-white/40'
+        }`}
+        onClick={onToggle}
+      >
+        {checked && (
+          <svg width="8" height="6" viewBox="0 0 8 6" fill="none">
+            <path d="M1 3L3 5L7 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
       </div>
-      {workflows.map((wf) => (
-        <WorkflowRow key={wf.id} workflow={wf} />
+      <span className="text-[11px] text-white/50 group-hover:text-white/75 transition-colors leading-none" onClick={onToggle}>
+        {label}
+      </span>
+    </label>
+  )
+}
+
+function FilterSection({ title, options, selected, onToggle, onClear }) {
+  return (
+    <div className="mb-4">
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-[9.5px] uppercase tracking-wider text-white/25 font-medium">{title}</span>
+        {selected.length > 0 && (
+          <button onClick={onClear} className="text-[9.5px] text-indigo-400/60 hover:text-indigo-400 transition-colors">
+            Clear
+          </button>
+        )}
+      </div>
+      {options.map((opt) => (
+        <CheckItem key={opt} label={opt} checked={selected.includes(opt)} onToggle={() => onToggle(opt)} />
       ))}
     </div>
   )
 }
+
+// ── ScheduleToggle ────────────────────────────────────────────────────────────
+
+export function ScheduleToggle({ enabled, onToggle }) {
+  return (
+    <button
+      onClick={(e) => { e.stopPropagation(); onToggle() }}
+      className={`relative flex-shrink-0 w-8 h-[18px] rounded-full transition-colors ${
+        enabled ? 'bg-indigo-500' : 'bg-white/15 hover:bg-white/25'
+      }`}
+      title={enabled ? 'Disable schedule' : 'Enable schedule'}
+    >
+      <span
+        className={`absolute top-[3px] w-3 h-3 rounded-full bg-white shadow transition-all ${
+          enabled ? 'left-[17px]' : 'left-[3px]'
+        }`}
+      />
+    </button>
+  )
+}
+
+// ── ScheduledRow ──────────────────────────────────────────────────────────────
+
+export function ScheduledRow({ workflow, isEnabled, onToggle, onOpen }) {
+  const { connectionState, missingIntegrations } = useWorkflowStatus(workflow)
+
+  return (
+    <div
+      className="flex items-center gap-4 px-4 py-3 rounded-xl cursor-pointer transition-colors hover:bg-white/[0.03]"
+      onClick={() => onOpen(workflow)}
+    >
+      <ScheduleToggle enabled={isEnabled} onToggle={onToggle} />
+
+      {/* Name + description */}
+      <div className="flex-1 min-w-0">
+        <div className="text-[12.5px] font-medium text-white/80 truncate leading-snug">{workflow.name}</div>
+        <div className="text-[10.5px] text-white/30 mt-0.5 truncate">{workflow.description}</div>
+      </div>
+
+      {/* Schedule */}
+      <div className="flex items-center gap-1.5 flex-shrink-0 w-36">
+        <Clock size={10} className="text-white/20 flex-shrink-0" />
+        <span className="text-[11px] text-white/50 font-mono">{workflow.schedule ?? '—'}</span>
+      </div>
+
+      {/* Category */}
+      <span
+        className="text-[10px] px-2 py-0.5 rounded flex-shrink-0 border border-white/[0.07] text-white/35"
+        style={{ background: 'rgba(255,255,255,0.03)' }}
+      >
+        {workflow.category}
+      </span>
+
+      {/* Approval */}
+      <span className={`text-[10px] flex-shrink-0 w-32 ${approvalColor(workflow.approvalMode)}`}>
+        {workflow.approvalMode}
+      </span>
+
+      {/* Connection */}
+      <div className="flex items-center gap-1.5 flex-shrink-0 w-20">
+        <span
+          className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${dotClass(connectionState)}`}
+          title={dotTitle(connectionState, missingIntegrations)}
+        />
+        <span className="text-[10px] text-white/30 capitalize">{connectionState}</span>
+      </div>
+
+      {/* Last run */}
+      <div className="text-[10px] text-white/20 flex-shrink-0 w-14 text-right">—</div>
+      {/* Next run */}
+      <div className="text-[10px] text-white/20 flex-shrink-0 w-14 text-right">—</div>
+    </div>
+  )
+}
+
+// ── Shared constants (also used by ScheduledTab) ─────────────────────────────
+
+export const SCHEDULED = WORKFLOWS.filter((w) => w.triggerType === 'Scheduled')
 
 // ── WorkflowsTab ───────────────────────────────────────────────────────────────
 
 const ALL_CATEGORIES = [...new Set(WORKFLOWS.map((w) => w.category))]
 const ALL_APPROVAL   = [...new Set(WORKFLOWS.map((w) => w.approvalMode))]
 const ALL_TRIGGERS   = [...new Set(WORKFLOWS.map((w) => w.triggerType))]
-
-function FilterButton({ label, active, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`text-[11px] px-2.5 py-1 rounded-md border transition-colors ${
-        active
-          ? 'bg-white/10 text-white/80 border-white/15'
-          : 'bg-transparent text-white/35 border-white/8 hover:text-white/55 hover:border-white/15'
-      }`}
-    >
-      {label}
-    </button>
-  )
-}
+const ALL_SUBGROUPS  = [...new Set(WORKFLOWS.map((w) => w.subgroup).filter(Boolean))]
 
 export default function WorkflowsTab() {
-  const [filterCategory, setFilterCategory] = useState('all')
-  const [filterApproval, setFilterApproval] = useState('all')
-  const [filterTrigger,  setFilterTrigger]  = useState('all')
+  const { integrations } = useMCPIntegrations()
+
+  const [activeTab,        setActiveTab]        = useState('workflows')
+  const [filterOpen,       setFilterOpen]       = useState(false)
+  const [selCategories,    setSelCategories]    = useState([])
+  const [selApproval,      setSelApproval]      = useState([])
+  const [selTriggers,      setSelTriggers]      = useState([])
+  const [selSubgroups,     setSelSubgroups]     = useState([])
+  const [pinnedIds,        setPinnedIds]        = useState(() => getPinnedIds())
+  const [selectedWorkflow, setSelectedWorkflow] = useState(null)
+  const [runningWorkflow,  setRunningWorkflow]  = useState(null)
+  function toggle(setter, value) {
+    setter((prev) => prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value])
+  }
+
+  function handlePin(id, pinned) {
+    setWorkflowPin(id, pinned)
+    setPinnedIds(getPinnedIds())
+    // Keep drawer in sync if pinning from within the drawer
+    if (selectedWorkflow?.id === id) {
+      setSelectedWorkflow((wf) => wf ? { ...wf } : null)
+    }
+  }
+
+  const activeCount = selCategories.length + selApproval.length + selTriggers.length + selSubgroups.length
 
   const filtered = WORKFLOWS.filter((w) => {
-    if (filterCategory !== 'all' && w.category    !== filterCategory) return false
-    if (filterApproval  !== 'all' && w.approvalMode !== filterApproval)  return false
-    if (filterTrigger   !== 'all' && w.triggerType  !== filterTrigger)   return false
+    if (selCategories.length && !selCategories.includes(w.category))         return false
+    if (selApproval.length   && !selApproval.includes(w.approvalMode))       return false
+    if (selTriggers.length   && !selTriggers.includes(w.triggerType))        return false
+    if (selSubgroups.length  && !selSubgroups.includes(w.subgroup ?? ''))    return false
     return true
   })
 
   const runnableCount  = filtered.filter((w) => w.isRunnable).length
   const scheduledCount = filtered.filter((w) => w.triggerType === 'Scheduled').length
 
-  // Group by category preserving insertion order
-  const grouped = filtered.reduce((acc, wf) => {
-    if (!acc[wf.category]) acc[wf.category] = []
-    acc[wf.category].push(wf)
-    return acc
-  }, {})
+  const pinnedFiltered = filtered.filter((w) => pinnedIds.includes(w.id))
+  const unpinned       = filtered.filter((w) => !pinnedIds.includes(w.id))
 
   return (
-    <div>
-      {/* Summary bar */}
-      <div className="flex items-center gap-4 mb-4 text-[11px] text-white/30">
-        <span>{filtered.length} workflow{filtered.length !== 1 ? 's' : ''}</span>
-        <span className="text-white/15">·</span>
-        <span>{runnableCount} runnable</span>
-        <span className="text-white/15">·</span>
-        <span>{scheduledCount} scheduled</span>
-      </div>
+    <>
+      <div className="flex gap-5 items-start">
+        {/* Filter sidebar — LEFT */}
+        {filterOpen && (
+          <div
+            className="flex-shrink-0 w-[196px]"
+            style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '14px 16px' }}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[11px] font-medium text-white/50">Filters</span>
+              <button onClick={() => setFilterOpen(false)} className="text-white/20 hover:text-white/55 transition-colors">
+                <X size={12} />
+              </button>
+            </div>
+            <FilterSection title="Category" options={ALL_CATEGORIES} selected={selCategories} onToggle={(v) => toggle(setSelCategories, v)} onClear={() => setSelCategories([])} />
+            <FilterSection title="Approval" options={ALL_APPROVAL}   selected={selApproval}   onToggle={(v) => toggle(setSelApproval, v)}   onClear={() => setSelApproval([])} />
+            <FilterSection title="Trigger"  options={ALL_TRIGGERS}   selected={selTriggers}   onToggle={(v) => toggle(setSelTriggers, v)}   onClear={() => setSelTriggers([])} />
+            {ALL_SUBGROUPS.length > 0 && (
+              <FilterSection title="Subgroup" options={ALL_SUBGROUPS} selected={selSubgroups} onToggle={(v) => toggle(setSelSubgroups, v)} onClear={() => setSelSubgroups([])} />
+            )}
+            {activeCount > 0 && (
+              <button
+                onClick={() => { setSelCategories([]); setSelApproval([]); setSelTriggers([]); setSelSubgroups([]) }}
+                className="w-full mt-1 text-[11px] py-1.5 rounded-lg border border-white/10 text-white/35 hover:text-white/60 hover:border-white/20 transition-colors"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+        )}
 
-      {/* Filter row */}
-      <div className="flex items-center gap-2 flex-wrap mb-5">
-        <span className="text-[10px] text-white/25 flex-shrink-0 flex items-center gap-1">
-          <Filter size={10} /> Filters
-        </span>
+        {/* Main content */}
+        <div className="flex-1 min-w-0">
+          {/* Top bar */}
+          <div className="flex items-center gap-3 mb-5">
+            <button
+              onClick={() => setFilterOpen((o) => !o)}
+              className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1.5 rounded-lg border transition-colors flex-shrink-0 ${
+                filterOpen || activeCount > 0
+                  ? 'bg-indigo-500/10 text-indigo-300 border-indigo-500/25'
+                  : 'text-white/35 border-white/10 hover:text-white/60 hover:border-white/20'
+              }`}
+            >
+              <SlidersHorizontal size={11} />
+              Filter
+              {activeCount > 0 && (
+                <span className="w-4 h-4 rounded-full bg-indigo-500/30 text-indigo-200 text-[9px] flex items-center justify-center font-bold">
+                  {activeCount}
+                </span>
+              )}
+            </button>
+            <div className="flex items-center gap-3 text-[11px] text-white/30">
+              <span>{filtered.length} workflow{filtered.length !== 1 ? 's' : ''}</span>
+              <span className="text-white/15">·</span>
+              <span>{runnableCount} runnable</span>
+              <span className="text-white/15">·</span>
+              <span>{scheduledCount} scheduled</span>
+            </div>
+          </div>
 
-        {/* Category */}
-        <FilterButton
-          label="All Categories"
-          active={filterCategory === 'all'}
-          onClick={() => setFilterCategory('all')}
-        />
-        {ALL_CATEGORIES.map((cat) => (
-          <FilterButton
-            key={cat}
-            label={cat}
-            active={filterCategory === cat}
-            onClick={() => setFilterCategory(cat)}
-          />
-        ))}
+          {/* Pinned */}
+          {pinnedFiltered.length > 0 && (
+            <div className="mb-6">
+              <div className="flex items-center gap-1.5 text-[9.5px] uppercase tracking-wider text-white/25 mb-3">
+                <Pin size={9} /> Pinned
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                {pinnedFiltered.map((wf) => (
+                  <WorkflowCard key={wf.id} workflow={wf} onPin={handlePin} isPinned onClick={() => setSelectedWorkflow(wf)} onRun={setRunningWorkflow} />
+                ))}
+              </div>
+              <div className="mt-5 h-px bg-white/[0.04]" />
+            </div>
+          )}
 
-        <span className="text-white/10">|</span>
-
-        {/* Approval */}
-        <FilterButton
-          label="All Approval"
-          active={filterApproval === 'all'}
-          onClick={() => setFilterApproval('all')}
-        />
-        {ALL_APPROVAL.map((a) => (
-          <FilterButton
-            key={a}
-            label={a}
-            active={filterApproval === a}
-            onClick={() => setFilterApproval(a)}
-          />
-        ))}
-
-        <span className="text-white/10">|</span>
-
-        {/* Trigger */}
-        <FilterButton
-          label="All Triggers"
-          active={filterTrigger === 'all'}
-          onClick={() => setFilterTrigger('all')}
-        />
-        {ALL_TRIGGERS.map((t) => (
-          <FilterButton
-            key={t}
-            label={t}
-            active={filterTrigger === t}
-            onClick={() => setFilterTrigger(t)}
-          />
-        ))}
-      </div>
-
-      {/* Grouped workflow list */}
-      {Object.entries(grouped).map(([category, workflows]) => (
-        <CategoryGroup key={category} category={category} workflows={workflows} />
-      ))}
-
-      {filtered.length === 0 && (
-        <div className="text-center py-16 text-white/25 text-sm">
-          No workflows match the selected filters.
+          {/* Grid */}
+          {unpinned.length > 0 ? (
+            <div className="grid grid-cols-3 gap-3">
+              {unpinned.map((wf) => (
+                <WorkflowCard
+                  key={wf.id}
+                  workflow={wf}
+                  onPin={handlePin}
+                  isPinned={pinnedIds.includes(wf.id)}
+                  onClick={() => setSelectedWorkflow(wf)}
+                  onRun={setRunningWorkflow}
+                />
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-16 text-white/25 text-sm">No workflows match the selected filters.</div>
+          ) : null}
         </div>
+
+      {/* Detail sidebar */}
+      {selectedWorkflow && (
+        <WorkflowDrawer
+          workflow={selectedWorkflow}
+          integrations={integrations}
+          onClose={() => setSelectedWorkflow(null)}
+          onPin={handlePin}
+          isPinned={pinnedIds.includes(selectedWorkflow.id)}
+          onRun={setRunningWorkflow}
+        />
       )}
     </div>
+
+    {/* Run modal */}
+      {runningWorkflow && (
+        <WorkflowRunModal
+          workflow={runningWorkflow}
+          trigger={runningWorkflow.isRunnable ? 'Manual' : 'Simulated'}
+          onClose={() => setRunningWorkflow(null)}
+        />
+      )}
+    </>
   )
 }

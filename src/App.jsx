@@ -15,7 +15,7 @@ import { useStore } from './store/useStore.js'
 import { useIngestionWorker } from './flow-ai/hooks/useIngestionWorker.js'
 import { useMemoryIndex } from './memory-index/useMemoryIndex.js'
 import { localMCPStorage } from './mcp/storage/localMCPStorage.js'
-import { startPolling, stopPolling } from './mcp/services/telegramPollingService.js'
+import { startPolling, stopPolling, isPolling } from './mcp/services/telegramPollingService.js'
 import { processTelegramCommand } from './mcp/services/telegramBotResponder.js'
 import ToastContainer from './notifications/ToastContainer.jsx'
 
@@ -131,7 +131,7 @@ function TelegramPollingWorker() {
     let retryTimer = null
 
     function tryStart() {
-      if (startPolling._running) return  // already up
+      if (isPolling()) return  // already up
       const integration = localMCPStorage.getIntegration('integ_telegram')
       const token  = integration?.config?.['token']  ?? ''
       const chatId = integration?.config?.['chatId'] ?? ''

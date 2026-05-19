@@ -55,6 +55,24 @@ export async function startPolling(
   abortController = new AbortController()
   const { signal } = abortController
 
+  // On first start (offset never saved), drain any accumulated messages without
+  // processing them. This prevents the bot replying to old messages (e.g. a
+  // /start or test message from setup) every time the app loads fresh.
+  if (getOffset() === -1) {
+    try {
+      const drain = await fetchUpdates(token, 0, signal)
+      if (drain.ok && drain.result.length > 0) {
+        saveOffset(drain.result[drain.result.length - 1].update_id)
+      } else if (drain.ok) {
+        // No pending messages — store a sentinel so we know we've drained
+        saveOffset(0)
+      }
+    } catch {
+      /* network error on drain — proceed; old messages will be processed once */
+    }
+    if (signal.aborted) { looping = false; return }
+  }
+
   while (looping && !signal.aborted) {
     try {
       const offset = getOffset() + 1
