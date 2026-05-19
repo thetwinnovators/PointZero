@@ -98,6 +98,48 @@ function getExamplePrompts(tool: MCPToolDefinition): string[] {
       "Show me what's in the signals directory",
     ]
 
+  if (combined.includes('sequentialthinking') || combined.includes('sequential_thinking') || combined.includes('sequential thinking'))
+    return [
+      "Break down the best approach to building a momentum trading strategy — think through it step by step",
+      "Walk me through every factor I should weigh before entering a trade on NVDA right now",
+      "Think through the key risks and opportunities in the current AI infrastructure sector",
+    ]
+
+  if (combined.includes('memory') && (combined.includes('docker') || combined.includes('mcp')))
+    return [
+      "Remember that I only trade during the first 90 minutes of market open",
+      "Store a rule: never risk more than 2% of my account on a single trade",
+      "What do you currently know about my trading preferences?",
+    ]
+
+  if (combined.includes('brave') && combined.includes('search'))
+    return [
+      "Search the web for today's most important market-moving headlines",
+      "Find recent analyst upgrades and downgrades for semiconductor stocks",
+      "Look up what happened to NVDA after its last earnings report",
+    ]
+
+  if (combined.includes('filesystem') || (combined.includes('file') && !combined.includes('write_file') && !combined.includes('read_file')))
+    return [
+      "List the files in my trades exports folder",
+      "Read my watchlist CSV and show me all tickers",
+      "Save today's research digest to a new markdown file",
+    ]
+
+  if (combined.includes('github'))
+    return [
+      "List open issues in my FlowMap repo",
+      "Show me recent commits on the main branch",
+      "Search for FlowMap issues related to performance",
+    ]
+
+  if (combined.includes('postgres') || combined.includes('sqlite') || combined.includes('mysql'))
+    return [
+      "Query my database for signals generated in the last 7 days",
+      "Show me the top 10 performing setups from my trade history",
+      "How many trades have I made in each sector this month?",
+    ]
+
   if (combined.includes('higgsfield') || combined.includes('image2video') || combined.includes('text2image'))
     return [
       "Generate a cover image for my AI infrastructure research topic",

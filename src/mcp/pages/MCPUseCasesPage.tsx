@@ -42,13 +42,69 @@ const WORKING_SECTIONS = [
     sublabel: 'No integrations required — just chat',
     badge: null,
     items: [
-      { use: 'Explain a signal or strategy',    prompt: 'What does VWAP Reclaim mean and when is it reliable?', approval: null },
-      { use: 'Summarise a topic or concept',    prompt: 'Summarise what I should know about options flow before market open', approval: null },
-      { use: 'Break down news impact',           prompt: 'How does a Fed rate hold affect tech stocks short-term?', approval: null },
-      { use: 'Compare two tickers',              prompt: 'Compare NVDA vs AMD momentum setups right now', approval: null },
-      { use: 'Draft a trading plan',             prompt: 'Help me build a rules-based plan for ORB breakouts', approval: null },
-      { use: 'Explain a pending order',          prompt: 'Why is my QQQ bracket order still pending?', approval: null },
-      { use: 'Debug a signal',                   prompt: 'My AMZN signal fired but the order didn\'t fill — what happened?', approval: null },
+      {
+        use: 'Explain a signal or strategy',
+        prompts: [
+          'What does VWAP Reclaim mean and when is it reliable?',
+          'Explain the 3-8-13 EMA setup and how to use it for entries',
+          "What's the difference between a bull flag and a pennant?",
+        ],
+        approval: null,
+      },
+      {
+        use: 'Summarise a topic or concept',
+        prompts: [
+          'Summarise what I should know about options flow before market open',
+          'Give me a quick overview of how AI agent infrastructure is evolving',
+          'What do I need to understand about the current macro environment?',
+        ],
+        approval: null,
+      },
+      {
+        use: 'Break down news impact',
+        prompts: [
+          'How does a Fed rate hold affect tech stocks short-term?',
+          'NVDA just beat earnings — what sectors does this lift?',
+          'Tariffs were raised on semiconductors — how does this affect my AI topic?',
+        ],
+        approval: null,
+      },
+      {
+        use: 'Compare two tickers',
+        prompts: [
+          'Compare NVDA vs AMD momentum setups right now',
+          'Which looks stronger technically — MSFT or GOOGL this week?',
+          'Compare the risk/reward of TSLA vs RIVN for a swing trade',
+        ],
+        approval: null,
+      },
+      {
+        use: 'Draft a trading plan',
+        prompts: [
+          'Help me build a rules-based plan for ORB breakouts',
+          'Create a simple morning routine checklist before I start trading',
+          'Draft a position sizing framework for a $50k account',
+        ],
+        approval: null,
+      },
+      {
+        use: 'Explain a pending order',
+        prompts: [
+          'Why is my QQQ bracket order still pending?',
+          'My limit order didn\'t fill during the spike — what happened?',
+          'What\'s the difference between a stop-limit and a stop-market order?',
+        ],
+        approval: null,
+      },
+      {
+        use: 'Debug a signal',
+        prompts: [
+          'My AMZN signal fired but the order didn\'t fill — what happened?',
+          'The scanner triggered but price moved before I could enter — how do I fix this?',
+          'My trailing stop moved too early — how should I have set it up?',
+        ],
+        approval: null,
+      },
     ],
   },
   {
@@ -61,10 +117,42 @@ const WORKING_SECTIONS = [
     sublabel: 'Send messages and reports to your Telegram',
     badge: 'Connected',
     items: [
-      { use: 'Send yourself a daily summary',   prompt: 'Send me a Telegram with today\'s open positions and P&L', approval: true },
-      { use: 'Alert on a trade outcome',        prompt: 'Message me on Telegram when this trade closes', approval: true },
-      { use: 'Push a research digest',          prompt: 'Summarise my AI topic signals and send to Telegram', approval: true },
-      { use: 'Send a document link',            prompt: 'Forward this article to my Telegram', approval: true },
+      {
+        use: 'Send yourself a daily summary',
+        prompts: [
+          'Send me a Telegram with today\'s open positions and P&L',
+          'Message me my top 3 signals from today\'s scan',
+          'Send a Telegram digest of my AI topic alerts from the last 24 hours',
+        ],
+        approval: true,
+      },
+      {
+        use: 'Alert on a trade outcome',
+        prompts: [
+          'Message me on Telegram when this trade closes',
+          'Alert me on Telegram if NVDA drops more than 2% today',
+          'Notify me when my pending order fills',
+        ],
+        approval: true,
+      },
+      {
+        use: 'Push a research digest',
+        prompts: [
+          'Summarise my AI topic signals and send to Telegram',
+          'Send me the top 5 articles in my FlowMap research queue',
+          'Push a morning brief with today\'s key market catalysts to Telegram',
+        ],
+        approval: true,
+      },
+      {
+        use: 'Send a document link',
+        prompts: [
+          'Forward this article to my Telegram',
+          'Send a link to this analysis to my Telegram channel',
+          'Message me the URL of the current page on Telegram',
+        ],
+        approval: true,
+      },
     ],
   },
   {
@@ -77,12 +165,60 @@ const WORKING_SECTIONS = [
     sublabel: 'Live trading data from your FlowMap daemon',
     badge: 'Connected',
     items: [
-      { use: 'Check open positions',     prompt: 'What positions do I have open right now?', approval: false },
-      { use: 'Check daily P&L',          prompt: 'How am I doing today? Show my P&L', approval: false },
-      { use: 'View pending orders',      prompt: 'What orders are still pending?', approval: false },
-      { use: 'Cancel a pending order',   prompt: 'Cancel my QQQ bracket order', approval: true },
-      { use: 'Trigger a research sweep', prompt: 'Run a fresh scan on my AI topic', approval: true },
-      { use: 'Check watchlist',          prompt: 'What\'s on my watchlist?', approval: false },
+      {
+        use: 'Check open positions',
+        prompts: [
+          'What positions do I have open right now?',
+          'Show me my current exposure by sector',
+          'Which of my positions is the biggest winner today?',
+        ],
+        approval: false,
+      },
+      {
+        use: 'Check daily P&L',
+        prompts: [
+          'How am I doing today? Show my P&L',
+          'What\'s my biggest winner and loser today?',
+          'Show me my realised vs unrealised P&L',
+        ],
+        approval: false,
+      },
+      {
+        use: 'View pending orders',
+        prompts: [
+          'What orders are still pending?',
+          'Show me all my limit orders that haven\'t filled',
+          'Are any of my stop-losses at risk of being triggered today?',
+        ],
+        approval: false,
+      },
+      {
+        use: 'Cancel a pending order',
+        prompts: [
+          'Cancel my QQQ bracket order',
+          'Remove all my pending limit orders on TSLA',
+          'Cancel the stop order I placed this morning',
+        ],
+        approval: true,
+      },
+      {
+        use: 'Trigger a research sweep',
+        prompts: [
+          'Run a fresh scan on my AI topic',
+          'Kick off a new research sweep for semiconductor stocks',
+          'Rescan my watchlist and show me new signals',
+        ],
+        approval: true,
+      },
+      {
+        use: 'Check watchlist',
+        prompts: [
+          "What's on my watchlist?",
+          'Which watchlist stocks are up more than 2% today?',
+          'Any earnings coming up for my watchlist tickers?',
+        ],
+        approval: false,
+      },
     ],
   },
   {
@@ -95,11 +231,51 @@ const WORKING_SECTIONS = [
     sublabel: 'Dynamic — discovers tools at runtime',
     badge: 'Connected',
     items: [
-      { use: 'Web search',        prompt: 'Search the web for the latest news on AI infrastructure stocks', approval: false },
-      { use: 'Code execution',    prompt: 'Run this Python snippet and show me the output', approval: true },
-      { use: 'Database queries',  prompt: 'Query the local DB for signals from the last 7 days', approval: false },
-      { use: 'File I/O',          prompt: 'Read my exported trades CSV and calculate net P&L', approval: false },
-      { use: 'Generate a video (InVideo)', prompt: 'Generate a video from this script: [paste your script]', approval: true },
+      {
+        use: 'Web search',
+        prompts: [
+          'Search the web for the latest news on AI infrastructure stocks',
+          'Find recent analyst upgrades and downgrades for semiconductor ETFs',
+          "Look up today's key economic data releases",
+        ],
+        approval: false,
+      },
+      {
+        use: 'Code execution',
+        prompts: [
+          'Run this Python snippet and show me the output',
+          'Calculate the Sharpe ratio for these 20 trades: [paste data]',
+          'Plot my P&L curve for the past month',
+        ],
+        approval: true,
+      },
+      {
+        use: 'Database queries',
+        prompts: [
+          'Query the local DB for signals from the last 7 days',
+          'Show me the top 10 signals by score this week',
+          'How many trades have I made in each sector this month?',
+        ],
+        approval: false,
+      },
+      {
+        use: 'File I/O',
+        prompts: [
+          'Read my exported trades CSV and calculate net P&L',
+          'Save today\'s research digest to a markdown file',
+          'Load my watchlist file and show me all tickers',
+        ],
+        approval: false,
+      },
+      {
+        use: 'Generate a video (InVideo)',
+        prompts: [
+          'Generate a video from this script: [paste your script]',
+          'Create a short explainer video about my AI signals strategy',
+          "Make a 30-second summary video of this week's top stories",
+        ],
+        approval: true,
+      },
     ],
     note: 'Available tools depend on which Docker MCP servers you have running. Flow AI discovers them automatically.',
   },
@@ -115,10 +291,40 @@ const HIGGSFIELD_SECTION = {
   sublabel: 'Image and video generation from Flow AI',
   badge: 'Connected',
   items: [
-    { use: 'Generate an image from a topic',     prompt: 'Generate a cover image for my AI infrastructure research topic', approval: true },
-    { use: 'Create a text-to-video clip',        prompt: 'Make a short video showing the growth of AI chip stocks in 2025',  approval: true },
-    { use: 'Animate a chart or screenshot',      prompt: 'Turn this candlestick screenshot into a short video',               approval: true },
-    { use: 'Check generation progress',          prompt: 'What\'s the status of my last Higgsfield job?',                     approval: false },
+    {
+      use: 'Generate an image from a topic',
+      prompts: [
+        'Generate a cover image for my AI infrastructure research topic',
+        'Create a dramatic image representing the semiconductor supply chain',
+        'Make an image that visualises exponential AI growth',
+      ],
+      approval: true,
+    },
+    {
+      use: 'Create a text-to-video clip',
+      prompts: [
+        'Make a short video showing the growth of AI chip stocks in 2025',
+        'Generate a 5-second cinematic clip of a trading floor at market open',
+        'Create a looping animation representing data flowing through a neural network',
+      ],
+      approval: true,
+    },
+    {
+      use: 'Animate a chart or screenshot',
+      prompts: [
+        'Turn this candlestick screenshot into a short video',
+        'Animate this chart image into a zooming video',
+      ],
+      approval: true,
+    },
+    {
+      use: 'Check generation progress',
+      prompts: [
+        "What's the status of my last Higgsfield job?",
+        'Show me my recent Higgsfield generations',
+      ],
+      approval: false,
+    },
   ],
   note: undefined,
 }
@@ -133,19 +339,76 @@ const FALAI_SECTION = {
   sublabel: 'Wan 2.1 video generation — text-to-video and image-to-video',
   badge: 'Connected',
   items: [
-    { use: 'Generate a video from a prompt',     prompt: 'Generate a 5-second video of a trading floor during a market crash', approval: true },
-    { use: 'Animate an image into video',        prompt: 'Convert this chart image to a looping video animation',              approval: true },
-    { use: 'Check a video job',                  prompt: 'Is my Fal.ai video generation done yet?',                            approval: false },
+    {
+      use: 'Generate a video from a prompt',
+      prompts: [
+        'Generate a 5-second video of a trading floor during a market crash',
+        'Create a short cinematic clip of a futuristic data centre',
+        'Make a video of glowing financial charts scrolling across screens',
+      ],
+      approval: true,
+    },
+    {
+      use: 'Animate an image into video',
+      prompts: [
+        'Convert this chart image to a looping video animation',
+        'Animate this screenshot with a slow zoom and light motion',
+      ],
+      approval: true,
+    },
+    {
+      use: 'Check a video job',
+      prompts: [
+        'Is my Fal.ai video generation done yet?',
+        'Show me the status of my last Fal.ai job',
+      ],
+      approval: false,
+    },
   ],
   note: undefined,
 }
 
 const MEMORY_ITEMS = [
-  { use: 'Set a research preference', prompt: 'Always prioritise AI/automation signals over other topics' },
-  { use: 'Define a personal rule',    prompt: 'Never suggest trades with more than 2% account risk' },
-  { use: 'Save a personal fact',      prompt: 'My paper account balance is $100,000' },
-  { use: 'Store a stack preference',  prompt: 'I prefer React + TypeScript for any code you write' },
-  { use: 'Save a trading rule',       prompt: 'I only trade during the first 90 minutes of market open' },
+  {
+    use: 'Set a research preference',
+    prompts: [
+      'Always prioritise AI/automation signals over other topics',
+      'Focus on US tech stocks only — ignore international markets',
+      'Show me both bullish and bearish perspectives for every topic',
+    ],
+  },
+  {
+    use: 'Define a personal rule',
+    prompts: [
+      'Never suggest trades with more than 2% account risk',
+      'Always remind me to check earnings dates before suggesting entries',
+      "Don't recommend trades in the last 30 minutes of market close",
+    ],
+  },
+  {
+    use: 'Save a personal fact',
+    prompts: [
+      'My paper account balance is $100,000',
+      'I trade on a 15-minute timeframe primarily',
+      'My broker is Alpaca Paper Trading',
+    ],
+  },
+  {
+    use: 'Store a stack preference',
+    prompts: [
+      'I prefer React + TypeScript for any code you write',
+      'Use Python for all data analysis scripts',
+      'Keep code examples concise — I understand the basics',
+    ],
+  },
+  {
+    use: 'Save a trading rule',
+    prompts: [
+      'I only trade during the first 90 minutes of market open',
+      'I never hold positions overnight',
+      "I only trade stocks with average daily volume above 1 million",
+    ],
+  },
 ]
 
 const COMING_SOON = [
@@ -226,12 +489,12 @@ function ApprovalPill({ approval }: { approval: boolean | null }) {
   )
 }
 
-function UseCaseRow({ use, prompt, approval }: { use: string; prompt: string; approval: boolean | null }) {
+function UseCaseRow({ use, prompts, approval }: { use: string; prompts: string[]; approval: boolean | null }) {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const { createConversation } = useStore()
 
-  function handleTry(e: React.MouseEvent) {
+  function handleTry(e: React.MouseEvent, prompt: string) {
     e.stopPropagation()
     const conv = createConversation()
     navigate(`/chat/${conv.id}`, { state: { autoSend: prompt } })
@@ -251,31 +514,34 @@ function UseCaseRow({ use, prompt, approval }: { use: string; prompt: string; ap
         <div className="flex-1 min-w-0">
           <div className="text-[13px] text-white/80 font-medium leading-snug">{use}</div>
           {!open && (
-            <div className="mt-0.5 text-[11px] text-white/35 italic truncate">"{prompt}"</div>
+            <div className="mt-0.5 text-[11px] text-white/35 italic truncate">"{prompts[0]}"</div>
           )}
         </div>
         <ApprovalPill approval={approval} />
       </button>
 
-      {/* Expanded prompt + Try button */}
+      {/* Expanded prompts — each with its own Try button */}
       {open && (
-        <div className="pb-3 pl-5 pr-1">
-          <div
-            className="rounded-lg px-3 py-2.5 mb-2.5"
-            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
-          >
-            <p className="text-[12px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.6)', fontStyle: 'italic' }}>
-              "{prompt}"
-            </p>
-          </div>
-          <button
-            onClick={handleTry}
-            className="flex items-center gap-1.5 text-[12px] font-medium transition-colors hover:opacity-80"
-            style={{ color: '#a5b4fc' }}
-          >
-            <Sparkles size={11} />
-            Try in Ask Flow.AI →
-          </button>
+        <div className="pb-3 pl-5 pr-1 space-y-1.5">
+          {prompts.map((p, i) => (
+            <div
+              key={i}
+              className="group/prompt flex items-start gap-2 rounded-lg px-3 py-2.5"
+              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+            >
+              <Sparkles size={10} className="mt-[3px] flex-shrink-0 text-indigo-400/30 group-hover/prompt:text-indigo-400/60 transition-colors" />
+              <p className="flex-1 min-w-0 text-[12px] leading-relaxed italic" style={{ color: 'rgba(255,255,255,0.55)' }}>
+                "{p}"
+              </p>
+              <button
+                onClick={(e) => handleTry(e, p)}
+                className="flex-shrink-0 text-[11px] font-medium opacity-0 group-hover/prompt:opacity-100 transition-opacity"
+                style={{ color: '#a5b4fc' }}
+              >
+                Try →
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -388,7 +654,7 @@ export default function MCPUseCasesPage() {
           </div>
           <div className="px-4 py-1">
             {MEMORY_ITEMS.map((item) => (
-              <UseCaseRow key={item.use} use={item.use} prompt={item.prompt} approval={null} />
+              <UseCaseRow key={item.use} use={item.use} prompts={item.prompts} approval={null} />
             ))}
           </div>
           <div className="px-4 pb-3">
