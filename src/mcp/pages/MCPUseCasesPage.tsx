@@ -1,5 +1,5 @@
 /**
- * MCPUseCasesPage — Flow AI use cases reference page.
+ * MCPUseCasesPage — Flow AI use cases reference page. v2
  *
  * Shows what Flow AI can do right now (no integration, Telegram, Daemon, Docker),
  * what Memory enables, what's coming in Phase 3, and how the approval model works.
@@ -24,6 +24,8 @@ import {
   Pencil,
   Video,
   Image,
+  Copy,
+  Check,
 } from 'lucide-react'
 import { isConnected as higgsfieldConnected, onHiggsfieldKeyChange } from '../../lib/higgsfieldConfig.js'
 import { FAL_CONFIG, onFalKeyChange } from '../../lib/falConfig.js'
@@ -491,6 +493,7 @@ function ApprovalPill({ approval }: { approval: boolean | null }) {
 
 function UseCaseRow({ use, prompts, approval }: { use: string; prompts: string[]; approval: boolean | null }) {
   const [open, setOpen] = useState(false)
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null)
   const navigate = useNavigate()
   const { createConversation } = useStore()
 
@@ -498,6 +501,13 @@ function UseCaseRow({ use, prompts, approval }: { use: string; prompts: string[]
     e.stopPropagation()
     const conv = createConversation()
     navigate(`/chat/${conv.id}`, { state: { autoSend: prompt } })
+  }
+
+  function handleCopy(e: React.MouseEvent, prompt: string, idx: number) {
+    e.stopPropagation()
+    navigator.clipboard.writeText(prompt)
+    setCopiedIdx(idx)
+    setTimeout(() => setCopiedIdx(null), 1500)
   }
 
   return (
@@ -520,7 +530,7 @@ function UseCaseRow({ use, prompts, approval }: { use: string; prompts: string[]
         <ApprovalPill approval={approval} />
       </button>
 
-      {/* Expanded prompts — each with its own Try button */}
+      {/* Expanded prompts — each with Copy + Try buttons */}
       {open && (
         <div className="pb-3 pl-5 pr-1 space-y-1.5">
           {prompts.map((p, i) => (
@@ -533,13 +543,23 @@ function UseCaseRow({ use, prompts, approval }: { use: string; prompts: string[]
               <p className="flex-1 min-w-0 text-[12px] leading-relaxed italic" style={{ color: 'rgba(255,255,255,0.55)' }}>
                 "{p}"
               </p>
-              <button
-                onClick={(e) => handleTry(e, p)}
-                className="flex-shrink-0 text-[11px] font-medium opacity-0 group-hover/prompt:opacity-100 transition-opacity"
-                style={{ color: '#a5b4fc' }}
-              >
-                Try →
-              </button>
+              <div className="flex-shrink-0 flex items-center gap-1.5 opacity-0 group-hover/prompt:opacity-100 transition-opacity">
+                <button
+                  onClick={(e) => handleCopy(e, p, i)}
+                  title="Copy prompt"
+                  className="flex items-center justify-center w-6 h-6 rounded-md transition-colors"
+                  style={{ color: copiedIdx === i ? '#86efac' : 'rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.06)' }}
+                >
+                  {copiedIdx === i ? <Check size={10} /> : <Copy size={10} />}
+                </button>
+                <button
+                  onClick={(e) => handleTry(e, p)}
+                  className="flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md transition-colors"
+                  style={{ color: '#a5b4fc', background: 'rgba(165,180,252,0.08)' }}
+                >
+                  Try →
+                </button>
+              </div>
             </div>
           ))}
         </div>

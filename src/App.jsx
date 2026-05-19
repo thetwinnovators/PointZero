@@ -121,42 +121,55 @@ function AnimatedRoutes({ isWorkspace }) {
 
 // ─── Background workers ───────────────────────────────────────────────────────
 
-// Keeps the Telegram bot polling alive for the whole session, not just while
-// the /connections/telegram page is open. Mounts once inside DeferredWorkers.
+// Keeps the Telegram bot polling alive for the whole session regardless of
+// which page is open. Retries after the connections-sync completes so it isn't
+// blocked by a race between the idle-callback mount and loadConnectionsFromServer.
 function TelegramPollingWorker() {
   useEffect(() => {
-    const integration = localMCPStorage.getIntegration('integ_telegram')
-    const token  = integration?.config?.['token'] ?? ''
-    const chatId = integration?.config?.['chatId'] ?? ''
-    if (!token || !chatId || integration?.status !== 'connected') return
+    let retryTimer = null
 
-    startPolling(token, chatId, async (text, fromName) => {
-      // Save inbound to local log
-      localMCPStorage.saveTelegramMessage({
-        id: `tcm_in_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        chatId,
-        messageText: `${fromName}: ${text}`,
-        receivedAt: new Date().toISOString(),
-        status: 'received',
+    function tryStart() {
+      if (startPolling._running) return  // already up
+      const integration = localMCPStorage.getIntegration('integ_telegram')
+      const token  = integration?.config?.['token']  ?? ''
+      const chatId = integration?.config?.['chatId'] ?? ''
+      if (!token || !chatId || integration?.status !== 'connected') return
+
+      startPolling(token, chatId, async (text, fromName) => {
+        localMCPStorage.saveTelegramMessage({
+          id: `tcm_in_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          chatId,
+          messageText: `${fromName}: ${text}`,
+          receivedAt: new Date().toISOString(),
+          status: 'received',
+        })
+        window.dispatchEvent(new CustomEvent('fm-telegram-inbound'))
+
+        const reply = await processTelegramCommand(text, fromName)
+
+        localMCPStorage.saveTelegramMessage({
+          id: `tcm_out_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          chatId,
+          messageText: `FlowMap AI: ${reply.replace(/<[^>]+>/g, '')}`,
+          receivedAt: new Date().toISOString(),
+          status: 'processed',
+        })
+        window.dispatchEvent(new CustomEvent('fm-telegram-inbound'))
+
+        return reply
       })
-      window.dispatchEvent(new CustomEvent('fm-telegram-inbound'))
+    }
 
-      const reply = await processTelegramCommand(text, fromName)
+    // First attempt: credentials may already be in localStorage
+    tryStart()
+    // Retry after 3 s to catch the window where loadConnectionsFromServer()
+    // hasn't finished writing credentials to localStorage yet
+    retryTimer = setTimeout(tryStart, 3000)
 
-      localMCPStorage.saveTelegramMessage({
-        id: `tcm_out_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        chatId,
-        messageText: `FlowMap AI: ${reply.replace(/<[^>]+>/g, '')}`,
-        receivedAt: new Date().toISOString(),
-        status: 'processed',
-      })
-      window.dispatchEvent(new CustomEvent('fm-telegram-inbound'))
-
-      return reply
-    })
-
-    return () => stopPolling()
-  // Run once on mount — config is read from localStorage, won't change mid-session
+    return () => {
+      clearTimeout(retryTimer)
+      stopPolling()
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Sparkles } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Sparkles, Copy, Check } from 'lucide-react'
 import { useMCPTools } from '../hooks/useMCPTools.js'
 import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 import { useMCPExecutions } from '../hooks/useMCPExecutions.js'
@@ -242,10 +243,17 @@ function ExamplePrompts({ tool }: { tool: MCPToolDefinition }) {
   const navigate  = useNavigate()
   const { createConversation } = useStore()
   const prompts = getExamplePrompts(tool)
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null)
 
   function handleTry(prompt: string) {
     const conv = createConversation()
     navigate(`/chat/${conv.id}`, { state: { autoSend: prompt } })
+  }
+
+  function handleCopy(prompt: string, idx: number) {
+    navigator.clipboard.writeText(prompt)
+    setCopiedIdx(idx)
+    setTimeout(() => setCopiedIdx(null), 1500)
   }
 
   return (
@@ -261,13 +269,23 @@ function ExamplePrompts({ tool }: { tool: MCPToolDefinition }) {
             <p className="flex-1 min-w-0 text-[12px] text-white/50 italic leading-relaxed group-hover:text-white/70 transition-colors">
               "{prompt}"
             </p>
-            <button
-              onClick={() => handleTry(prompt)}
-              className="flex-shrink-0 flex items-center gap-1 text-[11px] font-medium opacity-0 group-hover:opacity-100 transition-opacity"
-              style={{ color: '#a5b4fc' }}
-            >
-              Try →
-            </button>
+            <div className="flex-shrink-0 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button
+                onClick={() => handleCopy(prompt, i)}
+                title="Copy prompt"
+                className="flex items-center justify-center w-6 h-6 rounded-md transition-colors"
+                style={{ color: copiedIdx === i ? '#86efac' : 'rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.06)' }}
+              >
+                {copiedIdx === i ? <Check size={11} /> : <Copy size={11} />}
+              </button>
+              <button
+                onClick={() => handleTry(prompt)}
+                className="flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md transition-colors"
+                style={{ color: '#a5b4fc', background: 'rgba(165,180,252,0.08)' }}
+              >
+                Try →
+              </button>
+            </div>
           </div>
         ))}
       </div>
