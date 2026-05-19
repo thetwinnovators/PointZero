@@ -77,18 +77,25 @@ export async function startPolling(
 
         if (!text || incomingChatId !== chatId) continue
 
-        // Process the command and send a reply
-        const reply = await onMessage(text, fromName, incomingChatId)
-        await fetch(`${BASE}/bot${token}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: reply,
-            parse_mode: 'HTML',
-          }),
-          signal,
-        })
+        // Process and reply — isolated try/catch so one bad message never
+        // kills the polling loop or swallows subsequent messages.
+        try {
+          const reply = await onMessage(text, fromName, incomingChatId)
+          await fetch(`${BASE}/bot${token}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: chatId,
+              text: reply,
+              parse_mode: 'HTML',
+            }),
+            signal,
+          })
+        } catch (msgErr: unknown) {
+          // Re-throw abort so the outer loop can exit cleanly
+          if ((msgErr as Error)?.name === 'AbortError') throw msgErr
+          console.error('[telegram] failed to process/send message:', msgErr)
+        }
 
         // Notify UI that a new inbound message arrived
         window.dispatchEvent(new CustomEvent('fm-telegram-inbound'))

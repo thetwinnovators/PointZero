@@ -107,7 +107,12 @@ export async function processTelegramCommand(
     `${fromName} asks: "${text}"\n\n` +
     `Reply in 1–3 sentences. Plain text only, no markdown.`
 
-  const reply = await generateResponse(prompt)
+  let reply: string | null | undefined
+  try {
+    reply = await generateResponse(prompt)
+  } catch {
+    reply = null
+  }
 
   if (!reply?.trim()) {
     return (
