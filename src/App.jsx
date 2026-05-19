@@ -46,6 +46,7 @@ const CodeAcademy            = lazy(() => import('./views/CodeAcademy.jsx'))
 const Briefs                 = lazy(() => import('./views/Briefs.jsx'))
 const VentureFlow            = lazy(() => import('./views/VentureFlow.jsx'))
 const VentureFlowDetail      = lazy(() => import('./views/VentureFlowDetail.jsx'))
+const Workflows              = lazy(() => import('./views/Workflows.jsx'))
 const OperatorWorkspace      = lazy(() => import('./views/OperatorWorkspace.jsx'))
 const FlowTrade              = lazy(() => import('./views/FlowTrade.jsx'))
 const GlobeView              = lazy(() => import('./views/GlobeView.jsx'))
@@ -84,6 +85,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/flow"                          element={<FlowMap />} />
           <Route path="/discover"                      element={<Discover />} />
           <Route path="/signals"                       element={<Signals />} />
+          <Route path="/workflows"                     element={<Workflows />} />
           <Route path="/venture-flow"                  element={<VentureFlow />} />
           <Route path="/venture-flow/:id"              element={<VentureFlowDetail />} />
           <Route path="/venture-scope"                 element={<Navigate to="/venture-flow" replace />} />
