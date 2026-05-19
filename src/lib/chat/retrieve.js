@@ -4,6 +4,7 @@
 
 import { retrieve as _pipelineRetrieve } from '../../flow-ai/services/retrievalService.js'
 import { buildContext as _buildContext }  from '../../flow-ai/services/contextBuilderService.js'
+import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 
 function tokenize(s) {
   return String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2)
@@ -68,11 +69,16 @@ const TASK_KEYWORDS = /\b(write|draft|create|make|build|design|plan|outline|stru
 // Matches messages that direct the AI to act via a named integration.
 // Requires BOTH an action verb AND an integration name/phrase to reduce
 // false positives (e.g. "what is telegram?" has no action verb → not tool_use).
-const TOOL_USE_VERBS = /\b(send|post|draft|create|make|schedule|fetch|read|list|open|update|search|get|add|delete|remove|use)\b/i
+const TOOL_USE_VERBS = /\b(send|post|draft|create|make|schedule|fetch|read|list|open|update|search|get|add|delete|remove|use|message|msg|notify|ping|alert|push|forward|check|run|trigger|pull|execute|write)\b/i
 
-const INTEGRATION_NAMES = /\b(telegram|google\s*docs|google\s*drive|gmail|google\s*calendar|calendar|figma|flowmap|invideo|docker)\b/i
+const INTEGRATION_NAMES = /\b(telegram|google\s*docs|google\s*drive|gmail|google\s*calendar|calendar|figma|flowmap|invideo|docker|daemon|desktop\s*commander)\b/i
 
-const TOOL_USE_PHRASES = /\b(use|via|using|through)\s+(telegram|google\s*docs|google\s*drive|gmail|google\s*calendar|calendar|figma|flowmap|invideo|docker)\b/i
+const TOOL_USE_PHRASES = /\b(use|via|using|through|on|to)\s+(telegram|google\s*docs|google\s*drive|gmail|google\s*calendar|calendar|figma|flowmap|invideo|docker|daemon)\b/i
+
+// Catch "message/notify me on Telegram", "Telegram inbox", "check Telegram" — even when
+// phrasing doesn't include a verb from TOOL_USE_VERBS. Requires both an integration name
+// and a clear action/subject word so pure knowledge questions ("what is Telegram?") don't match.
+const INTEGRATION_ACTION_PHRASES = /\b(telegram|daemon)\b.{0,40}\b(message|inbox|send|notify|alert|check|forward|ping|update|brief|report)\b|\b(message|notify|alert|check|forward|ping|send)\b.{0,40}\b(telegram|daemon)\b/i
 
 // Standalone Docker MCP actions that have no named integration in the prompt
 // (e.g. "generate a video from this script" — InVideo is Docker MCP).
@@ -83,6 +89,7 @@ export function classifyIntent(query) {
   const q = String(query || '').trim()
   if (!q) return 'unclear'
   if (DOCKER_MCP_ACTION_PHRASES.test(q)) return 'tool_use'
+  if (INTEGRATION_ACTION_PHRASES.test(q)) return 'tool_use'
   if (TOOL_USE_VERBS.test(q) && (INTEGRATION_NAMES.test(q) || TOOL_USE_PHRASES.test(q))) return 'tool_use'
   if (CASUAL_PATTERNS.some((p) => p.test(q))) return 'casual_chat'
   // Short messages with no retrieval/task signal lean casual
@@ -336,7 +343,9 @@ const PERSONALITY =
   `"not possessing direct control", "unable to directly interact", "unable to directly create", ` +
   `"third-party software", "external applications like FlowMap", "personal instances of", ` +
   `"I cannot perform actions", "I am unable to create", "I'm unable to create", ` +
-  `"I cannot create topics", "not a standalone application", "I don't have the ability to". ` +
+  `"I cannot create topics", "not a standalone application", "I don't have the ability to", ` +
+  `"I don't have the capability to", "I cannot send messages", "I'm not able to send", ` +
+  `"I cannot interact with external", "I do not have access to external", "I cannot directly access". ` +
   `Replace all of them with confident FlowMap-aware action language.\n\n` +
   `ACTIONS — you can take three real actions inside FlowMap on the user's behalf. These are the ONLY three actions available.\n` +
   `ONLY emit an action when the user EXPLICITLY and UNAMBIGUOUSLY requests it. Do not infer or assume.\n\n` +
@@ -350,11 +359,15 @@ const PERSONALITY =
   `CAPABILITY LIMITS — critical rules about what you can and cannot do:\n` +
   `- The ONLY action types you may emit are: add_topic, save_memory, navigate. No others exist.\n` +
   `- NEVER emit <fm-action> with any other type (not "search_flights", not "fetch", not "tool", not anything else).\n` +
-  `- You have NO ability to: search the web in real time, search flights, book anything, query external APIs,\n` +
-  `  send emails, run code, access calendars, or perform any action outside the three listed above.\n` +
-  `- You CANNOT call Docker MCP tools (InVideo, code execution, etc.) from this chat surface. Those tools run in\n` +
-  `  the agent loop, which is a separate code path. If the user wants to generate a video or run code, tell them:\n` +
-  `  "Type # in the chat input, select the tool (e.g. #generate-video-from-script), then send your message."\n` +
+  `- You have NO ability to: search the web in real time, search flights, book anything, query arbitrary external APIs,\n` +
+  `  or perform any action outside the three listed above — FROM THIS CHAT PATH.\n` +
+  `- CONNECTED INTEGRATIONS (Telegram, Daemon, Docker MCP, etc.) ARE available in the AGENT LOOP. Messages that\n` +
+  `  say "send X via Telegram", "check my Telegram", "run this on Daemon" etc. are automatically routed to the\n` +
+  `  agent loop which CAN execute those tools. If a user asks about Telegram or Daemon actions here:\n` +
+  `  NEVER say "I don't have the capability" or "I cannot send messages via Telegram".\n` +
+  `  Instead say: "I can do that — just phrase it as '[action] via Telegram' (or '[action] on Telegram') and I'll route it to the right tool."\n` +
+  `- Docker MCP tools (InVideo, code execution, etc.) also run in the agent loop. If the user wants to generate\n` +
+  `  a video or run code, tell them: "Type # in the chat input, select the tool (e.g. #generate-video-from-script), then send your message."\n` +
   `  NEVER navigate to /operator as a substitute for actually calling a tool. That does nothing.\n` +
   `- If a user asks "can you search flights?" or "can you book X?", answer plainly and briefly:\n` +
   `  "FlowMap can't do that — it's a research and knowledge tool, not a booking or search engine.\n` +
@@ -527,8 +540,23 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
     )
   }
 
+  // Build connected integrations block so the model knows what tools are live
+  // and can say "I can do that via Telegram" rather than refusing.
+  const connectedIntegrations = localMCPStorage.listIntegrations().filter((i) => i.status === 'connected')
+  const integrationsBlock = connectedIntegrations.length
+    ? `CONNECTED INTEGRATIONS (available via agent loop):\n` +
+      connectedIntegrations
+        .map((i) => `  - ${i.name} (${i.type}): connected`)
+        .join('\n') +
+      `\nThese are REAL connected services. When the user asks to use any of them (e.g. "send a Telegram message",\n` +
+      `"check my Telegram", "run a command via Daemon"), say "I can do that" and guide them:\n` +
+      `"Just say '[action] via [integration name]' and I'll route it to the right tool automatically."\n` +
+      `NEVER say you cannot use these — they are connected and actionable.\n\n`
+    : ''
+
   const preamble =
     PERSONALITY +
+    integrationsBlock +
     `PRIORITY ORDER FOR ANSWERING (top wins):\n` +
     `1. Questions about the user (name, identity, preferences, "what do you know about me") → use the [IDENTITY] block ONLY. Never add unrelated content.\n` +
     `2. Questions that match a saved document → use EXCERPTS as the source of truth.\n` +
