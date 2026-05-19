@@ -36,6 +36,8 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
   const [sync, setSync] = useState({ ...syncState })
   const [model, setModelState] = useState(OLLAMA_CONFIG.model)
   const [availableModels, setAvailableModels] = useState([])
+  // null = checking, true = reachable, false = unreachable
+  const [ollamaReachable, setOllamaReachable] = useState(null)
 
   // Subscribe to live sync status updates so the menu's pip reflects pushes/pulls.
   useEffect(() => {
@@ -52,6 +54,29 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
     setVoiceEnabledState(VOICE_CONFIG.enabled)
     setThemeState(getTheme())
   }, [open])
+
+  // Live Ollama reachability check — pings /api/ollama/api/tags (fast, no model load)
+  // each time the menu opens so the dot always reflects the current state.
+  useEffect(() => {
+    if (!open || !ollamaEnabled) { setOllamaReachable(null); return }
+    setOllamaReachable(null)
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 3000)
+    fetch('/api/ollama/api/tags', { signal: ctrl.signal })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error('not ok')))
+      .then(data => {
+        clearTimeout(timer)
+        setOllamaReachable(true)
+        if (Array.isArray(data?.models)) {
+          setAvailableModels(data.models.map(m => m.name).filter(Boolean))
+        }
+      })
+      .catch(() => {
+        clearTimeout(timer)
+        setOllamaReachable(false)
+      })
+    return () => { clearTimeout(timer); ctrl.abort() }
+  }, [open, ollamaEnabled])
 
   // Close on outside click + Escape
   useEffect(() => {
@@ -191,16 +216,30 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
         <button
           onClick={onToggleOllama}
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-white/90 hover:bg-white/[0.06] transition-colors"
+          title={ollamaEnabled
+            ? ollamaReachable === null ? 'Checking Ollama…'
+            : ollamaReachable ? 'Ollama is running and reachable'
+            : 'Ollama is enabled but not reachable — is Docker running?'
+            : 'Ollama is disabled'}
         >
           <Sparkles size={14} className="text-[color:var(--color-text-tertiary)]" />
           <span className="flex-1 text-left">Ollama AI summaries</span>
           <span
-            className={`text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded border ${
+            className={`flex items-center gap-1.5 text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded border ${
               ollamaEnabled
-                ? 'text-emerald-300 border-emerald-400/40 bg-emerald-500/10'
+                ? ollamaReachable === false
+                  ? 'text-amber-300 border-amber-400/40 bg-amber-500/10'
+                  : 'text-emerald-300 border-emerald-400/40 bg-emerald-500/10'
                 : 'text-[color:var(--color-text-tertiary)] border-white/15 bg-white/[0.04]'
             }`}
           >
+            {ollamaEnabled && (
+              <span className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                ollamaReachable === null  ? 'bg-white/40 animate-pulse' :
+                ollamaReachable          ? 'bg-emerald-400' :
+                                           'bg-amber-400'
+              }`} />
+            )}
             {ollamaEnabled ? 'on' : 'off'}
           </span>
         </button>
