@@ -1,5 +1,5 @@
 // src/lib/providers/higgsfield.js
-// Higgsfield AI adapter — image and video generation.
+// Higgsfield AI adapter — image and video generation. v2
 // API docs: https://higgsfield.ai/docs/api
 import { HIGGSFIELD_CONFIG } from '../higgsfieldConfig.js'
 
@@ -25,18 +25,26 @@ function _normaliseError(res, body) {
 // Synchronous image generation.
 // Returns: { resultUrl: string }  (blob URL from returned image bytes, or HTTPS URL)
 // Throws:  { code, message }
-export async function generateImage({ prompt, model: _model, width, height }) {
+// Higgsfield requires specific resolution literals — inferred from aspect ratio + model tier.
+const _IMAGE_RES = {
+  '1:1':  { standard: '1536x1536', hd: '2048x2048' },
+  '16:9': { standard: '1696x960',  hd: '2048x1152' },
+  '9:16': { standard: '960x1696',  hd: '1152x2048' },
+}
+
+export async function generateImage({ prompt, model, width, height }) {
   if (!HIGGSFIELD_CONFIG.keyId || !HIGGSFIELD_CONFIG.keySecret) throw { code: 'no_token', message: 'Add your Higgsfield credentials in Connections.' }
 
-  // Higgsfield uses aspect_ratio strings, not pixel dimensions
   const aspect_ratio = width === height ? '1:1' : width > height ? '16:9' : '9:16'
+  const tier = (model ?? '').includes('hd') ? 'hd' : 'standard'
+  const width_and_height = _IMAGE_RES[aspect_ratio]?.[tier] ?? '1536x1536'
 
   let res
   try {
     res = await fetch(`${BASE}/v1/text2image/soul`, {
       method: 'POST',
       headers: _authHeaders(),
-      body: JSON.stringify({ params: { prompt, aspect_ratio } }),
+      body: JSON.stringify({ params: { prompt, aspect_ratio, width_and_height } }),
     })
   } catch {
     throw { code: 'network', message: 'Could not reach Higgsfield — check your internet connection.' }
