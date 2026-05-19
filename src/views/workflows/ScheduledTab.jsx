@@ -46,13 +46,11 @@ export default function ScheduledTab() {
         <span>{dailyCount} daily · {weeklyCount} weekly</span>
       </div>
 
-      {/* Table + detail sidebar */}
-      <div className="flex gap-5 items-start">
-        {/* Table */}
-        <div
-          className="flex-1 min-w-0 rounded-xl overflow-hidden"
-          style={{ border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}
-        >
+      {/* Table */}
+      <div
+        className="rounded-xl overflow-hidden"
+        style={{ border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}
+      >
           {/* Column headers */}
           <div
             className="flex items-center gap-4 px-4 py-2.5"
@@ -84,17 +82,16 @@ export default function ScheduledTab() {
           ))}
         </div>
 
-        {/* Detail sidebar */}
-        {selectedWorkflow && (
-          <WorkflowDrawer
-            workflow={selectedWorkflow}
-            integrations={integrations}
-            onClose={() => setSelectedWorkflow(null)}
-            onPin={handlePin}
-            isPinned={pinnedIds.includes(selectedWorkflow.id)}
-          />
-        )}
-      </div>
+      {/* Copilot sidebar — fixed to right edge of viewport */}
+      {selectedWorkflow && (
+        <WorkflowDrawer
+          workflow={selectedWorkflow}
+          integrations={integrations}
+          onClose={() => setSelectedWorkflow(null)}
+          onPin={handlePin}
+          isPinned={pinnedIds.includes(selectedWorkflow.id)}
+        />
+      )}
     </>
   )
 }

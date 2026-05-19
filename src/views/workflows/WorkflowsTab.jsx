@@ -1,5 +1,6 @@
 // src/views/workflows/WorkflowsTab.jsx
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import {
   Play, SlidersHorizontal, Pin, PinOff, X, Clock,
@@ -166,10 +167,12 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
   const lastRunLabel = lastExec ? relativeTime(lastExec.startedAt) : 'Never run'
   const outputDest   = inferOutputDestination(workflow)
 
-  return (
+  // Mount via portal so the sidebar escapes fm-page-enter's transform context
+  // and positions correctly relative to the viewport (not the animated ancestor).
+  return createPortal(
     <div
-      className="flex-shrink-0 flex flex-col self-start sticky top-4 rounded-xl overflow-hidden"
-      style={{ width: '360px', maxHeight: 'calc(100vh - 100px)', background: 'rgb(13,13,21)', border: '1px solid rgba(255,255,255,0.08)' }}
+      className="fixed right-0 flex flex-col overflow-hidden"
+      style={{ top: '81px', height: 'calc(100vh - 81px)', width: '380px', zIndex: 35, background: 'rgb(13,13,21)', borderLeft: '1px solid rgba(255,255,255,0.08)', boxShadow: '-12px 0 40px rgba(0,0,0,0.5)' }}
     >
         {/* Header */}
         <div
@@ -368,7 +371,8 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
             </button>
           </div>
         </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -635,18 +639,19 @@ export default function WorkflowsTab() {
           ) : null}
         </div>
 
-      {/* Detail sidebar */}
-      {selectedWorkflow && (
-        <WorkflowDrawer
-          workflow={selectedWorkflow}
-          integrations={integrations}
-          onClose={() => setSelectedWorkflow(null)}
-          onPin={handlePin}
-          isPinned={pinnedIds.includes(selectedWorkflow.id)}
-          onRun={setRunningWorkflow}
-        />
-      )}
     </div>
+
+    {/* Copilot sidebar — fixed to right edge of viewport */}
+    {selectedWorkflow && (
+      <WorkflowDrawer
+        workflow={selectedWorkflow}
+        integrations={integrations}
+        onClose={() => setSelectedWorkflow(null)}
+        onPin={handlePin}
+        isPinned={pinnedIds.includes(selectedWorkflow.id)}
+        onRun={setRunningWorkflow}
+      />
+    )}
 
     {/* Run modal */}
       {runningWorkflow && (
