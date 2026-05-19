@@ -4,7 +4,6 @@ import { useMCPTools } from '../hooks/useMCPTools.js'
 import { useApiKeyTools, API_KEY_INTEGRATION_NAMES } from '../hooks/useApiKeyTools.js'
 import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 import { ToolCatalogList } from '../components/ToolCatalogList.js'
-import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
 
 export default function MCPToolCatalogPage() {
   const { tools: mcpTools } = useMCPTools()
@@ -55,8 +54,6 @@ export default function MCPToolCatalogPage() {
           Connect tools and services to FlowMap. Run actions from chat, research canvases, and Telegram.
         </p>
       </div>
-
-      <ConnectionsSubNav />
 
       <div className="flex gap-1.5 mb-4 flex-wrap">
         {[

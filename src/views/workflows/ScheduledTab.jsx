@@ -2,31 +2,20 @@
 // Scheduled tab — list of all scheduled workflows with toggles, schedule strings, and connection status.
 
 import { useState } from 'react'
-import { useMCPIntegrations } from '../../mcp/hooks/useMCPIntegrations.js'
-import { setWorkflowPin, getPinnedIds, getEnabledScheduleIds, toggleScheduleEnabled } from './workflowStorage.js'
+import { getEnabledScheduleIds, toggleScheduleEnabled } from './workflowStorage.js'
 import {
-  WorkflowDrawer,
   ScheduleToggle,
   ScheduledRow,
   SCHEDULED,
 } from './WorkflowsTab.jsx'
 
-export default function ScheduledTab() {
-  const { integrations } = useMCPIntegrations()
-  const [pinnedIds,        setPinnedIds]        = useState(() => getPinnedIds())
-  const [selectedWorkflow, setSelectedWorkflow] = useState(null)
-  const [enabledIds,       setEnabledIds]       = useState(
+export default function ScheduledTab({ onWorkflowSelect }) {
+  const [enabledIds, setEnabledIds] = useState(
     () => getEnabledScheduleIds(SCHEDULED.filter((w) => w.isEnabled).map((w) => w.id))
   )
 
   function toggleSchedule(id) {
     setEnabledIds((prev) => toggleScheduleEnabled(id, prev))
-  }
-
-  function handlePin(id, pinned) {
-    setWorkflowPin(id, pinned)
-    setPinnedIds(getPinnedIds())
-    if (selectedWorkflow?.id === id) setSelectedWorkflow((wf) => wf ? { ...wf } : null)
   }
 
   const enabledCount = enabledIds.length
@@ -76,22 +65,11 @@ export default function ScheduledTab() {
                 workflow={wf}
                 isEnabled={enabledIds.includes(wf.id)}
                 onToggle={() => toggleSchedule(wf.id)}
-                onOpen={() => setSelectedWorkflow(wf)}
+                onOpen={() => onWorkflowSelect?.(wf)}
               />
             </div>
           ))}
         </div>
-
-      {/* Copilot sidebar — fixed to right edge of viewport */}
-      {selectedWorkflow && (
-        <WorkflowDrawer
-          workflow={selectedWorkflow}
-          integrations={integrations}
-          onClose={() => setSelectedWorkflow(null)}
-          onPin={handlePin}
-          isPinned={pinnedIds.includes(selectedWorkflow.id)}
-        />
-      )}
     </>
   )
 }

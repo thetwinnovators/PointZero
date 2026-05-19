@@ -7,7 +7,6 @@
 
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
 import {
   Sparkles,
   MessageCircle,
@@ -628,8 +627,6 @@ export default function MCPUseCasesPage() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <ConnectionsSubNav />
-
       {/* hero */}
       <div className="mb-8">
         <div className="flex items-center gap-2.5 mb-1.5">

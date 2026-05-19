@@ -1,6 +1,6 @@
 // src/views/workflows/WorkflowsTab.jsx
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
+
 import { useNavigate } from 'react-router-dom'
 import {
   Play, SlidersHorizontal, Pin, PinOff, X, Clock,
@@ -9,9 +9,6 @@ import {
 } from 'lucide-react'
 import { WORKFLOWS } from './workflowData.js'
 import { useWorkflowStatus } from './useWorkflowStatus.js'
-import { setWorkflowPin, getPinnedIds } from './workflowStorage.js'
-import { useMCPIntegrations } from '../../mcp/hooks/useMCPIntegrations.js'
-import WorkflowRunModal from './WorkflowRunModal.jsx'
 import { getExecutions } from './executionStorage.js'
 
 // ── Integration label helpers ──────────────────────────────────────────────────
@@ -167,12 +164,10 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
   const lastRunLabel = lastExec ? relativeTime(lastExec.startedAt) : 'Never run'
   const outputDest   = inferOutputDestination(workflow)
 
-  // Mount via portal so the sidebar escapes fm-page-enter's transform context
-  // and positions correctly relative to the viewport (not the animated ancestor).
-  return createPortal(
+  return (
     <div
-      className="fixed right-0 flex flex-col overflow-hidden"
-      style={{ top: '81px', height: 'calc(100vh - 81px)', width: '380px', zIndex: 35, background: 'rgb(13,13,21)', borderLeft: '1px solid rgba(255,255,255,0.08)', boxShadow: '-12px 0 40px rgba(0,0,0,0.5)' }}
+      className="flex-shrink-0 flex flex-col overflow-hidden"
+      style={{ width: '380px', background: 'rgb(13,13,21)', borderLeft: '1px solid rgba(255,255,255,0.08)', boxShadow: '-12px 0 40px rgba(0,0,0,0.4)' }}
     >
         {/* Header */}
         <div
@@ -371,8 +366,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
             </button>
           </div>
         </div>
-    </div>,
-    document.body
+    </div>
   )
 }
 
@@ -503,29 +497,15 @@ const ALL_APPROVAL   = [...new Set(WORKFLOWS.map((w) => w.approvalMode))]
 const ALL_TRIGGERS   = [...new Set(WORKFLOWS.map((w) => w.triggerType))]
 const ALL_SUBGROUPS  = [...new Set(WORKFLOWS.map((w) => w.subgroup).filter(Boolean))]
 
-export default function WorkflowsTab() {
-  const { integrations } = useMCPIntegrations()
-
-  const [activeTab,        setActiveTab]        = useState('workflows')
+export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, onRun }) {
   const [filterOpen,       setFilterOpen]       = useState(false)
   const [selCategories,    setSelCategories]    = useState([])
   const [selApproval,      setSelApproval]      = useState([])
   const [selTriggers,      setSelTriggers]      = useState([])
   const [selSubgroups,     setSelSubgroups]     = useState([])
-  const [pinnedIds,        setPinnedIds]        = useState(() => getPinnedIds())
-  const [selectedWorkflow, setSelectedWorkflow] = useState(null)
-  const [runningWorkflow,  setRunningWorkflow]  = useState(null)
+
   function toggle(setter, value) {
     setter((prev) => prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value])
-  }
-
-  function handlePin(id, pinned) {
-    setWorkflowPin(id, pinned)
-    setPinnedIds(getPinnedIds())
-    // Keep drawer in sync if pinning from within the drawer
-    if (selectedWorkflow?.id === id) {
-      setSelectedWorkflow((wf) => wf ? { ...wf } : null)
-    }
   }
 
   const activeCount = selCategories.length + selApproval.length + selTriggers.length + selSubgroups.length
@@ -613,7 +593,7 @@ export default function WorkflowsTab() {
               </div>
               <div className="grid grid-cols-3 gap-3">
                 {pinnedFiltered.map((wf) => (
-                  <WorkflowCard key={wf.id} workflow={wf} onPin={handlePin} isPinned onClick={() => setSelectedWorkflow(wf)} onRun={setRunningWorkflow} />
+                  <WorkflowCard key={wf.id} workflow={wf} onPin={onPin} isPinned onClick={() => onWorkflowSelect?.(wf)} onRun={onRun} />
                 ))}
               </div>
               <div className="mt-5 h-px bg-white/[0.04]" />
@@ -627,10 +607,10 @@ export default function WorkflowsTab() {
                 <WorkflowCard
                   key={wf.id}
                   workflow={wf}
-                  onPin={handlePin}
+                  onPin={onPin}
                   isPinned={pinnedIds.includes(wf.id)}
-                  onClick={() => setSelectedWorkflow(wf)}
-                  onRun={setRunningWorkflow}
+                  onClick={() => onWorkflowSelect?.(wf)}
+                  onRun={onRun}
                 />
               ))}
             </div>
@@ -641,26 +621,6 @@ export default function WorkflowsTab() {
 
     </div>
 
-    {/* Copilot sidebar — fixed to right edge of viewport */}
-    {selectedWorkflow && (
-      <WorkflowDrawer
-        workflow={selectedWorkflow}
-        integrations={integrations}
-        onClose={() => setSelectedWorkflow(null)}
-        onPin={handlePin}
-        isPinned={pinnedIds.includes(selectedWorkflow.id)}
-        onRun={setRunningWorkflow}
-      />
-    )}
-
-    {/* Run modal */}
-      {runningWorkflow && (
-        <WorkflowRunModal
-          workflow={runningWorkflow}
-          trigger={runningWorkflow.isRunnable ? 'Manual' : 'Simulated'}
-          onClose={() => setRunningWorkflow(null)}
-        />
-      )}
     </>
   )
 }

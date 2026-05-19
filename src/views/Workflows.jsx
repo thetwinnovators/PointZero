@@ -1,12 +1,14 @@
 // src/views/Workflows.jsx
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Zap } from 'lucide-react'
-import WorkflowsTab from './workflows/WorkflowsTab.jsx'
+import WorkflowsTab, { WorkflowDrawer } from './workflows/WorkflowsTab.jsx'
 import ScheduledTab from './workflows/ScheduledTab.jsx'
-
 import WorkflowExecutionsTab from './workflows/WorkflowExecutionsTab.jsx'
-const MCPExecutionLogPage = lazy(() => import('../mcp/pages/MCPExecutionLogPage.jsx'))
+import WorkflowRunModal from './workflows/WorkflowRunModal.jsx'
+import { useMCPIntegrations } from '../mcp/hooks/useMCPIntegrations.js'
+import { setWorkflowPin, getPinnedIds } from './workflows/workflowStorage.js'
+
 const MCPToolCatalogPage  = lazy(() => import('../mcp/pages/MCPToolCatalogPage.jsx'))
 const MCPUseCasesPage     = lazy(() => import('../mcp/pages/MCPUseCasesPage.jsx'))
 
@@ -26,56 +28,103 @@ export default function Workflows() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') ?? 'workflows'
 
+  const { integrations } = useMCPIntegrations()
+  const [selectedWorkflow, setSelectedWorkflow] = useState(null)
+  const [pinnedIds,        setPinnedIds]        = useState(() => getPinnedIds())
+  const [runningWorkflow,  setRunningWorkflow]  = useState(null)
+
   function selectTab(id) {
+    if (id !== tab) setSelectedWorkflow(null)
     setSearchParams({ tab: id }, { replace: true })
   }
 
+  function handlePin(id, pinned) {
+    setWorkflowPin(id, pinned)
+    setPinnedIds(getPinnedIds())
+    if (selectedWorkflow?.id === id) setSelectedWorkflow((wf) => wf ? { ...wf } : null)
+  }
+
   return (
-    <div className="p-6">
-      {/* Page header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
-          <Zap size={20} className="text-[color:var(--color-creator)]" />
-          Workflows
-        </h1>
-        <p className="text-[13px] text-white/45 mt-1">
-          Reusable actions that make or save money. Powered by your connected tools.
-        </p>
+    <div className="flex" style={{ minHeight: '100%' }}>
+      {/* Left: page content */}
+      <div className="flex-1 min-w-0 p-6">
+        {/* Page header */}
+        <div className="mb-6">
+          <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
+            <Zap size={20} className="text-[color:var(--color-creator)]" />
+            Workflows
+          </h1>
+          <p className="text-[13px] text-white/45 mt-1">
+            Reusable actions that make or save money. Powered by your connected tools.
+          </p>
+        </div>
+
+        {/* Pill tab bar */}
+        <div
+          className="flex items-center gap-1 mb-6 p-1 rounded-xl w-fit"
+          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => selectTab(t.id)}
+              className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
+                tab === t.id
+                  ? 'bg-white/10 text-white/80'
+                  : 'text-white/30 hover:text-white/50'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Tab content */}
+        {tab === 'workflows'  && (
+          <WorkflowsTab
+            onWorkflowSelect={setSelectedWorkflow}
+            pinnedIds={pinnedIds}
+            onPin={handlePin}
+            onRun={setRunningWorkflow}
+          />
+        )}
+        {tab === 'scheduled'  && (
+          <ScheduledTab
+            onWorkflowSelect={setSelectedWorkflow}
+          />
+        )}
+        {tab === 'executions' && <WorkflowExecutionsTab />}
+        {tab === 'tools' && (
+          <Suspense fallback={null}>
+            <MCPToolCatalogPage />
+          </Suspense>
+        )}
+        {tab === 'use-cases' && (
+          <Suspense fallback={null}>
+            <MCPUseCasesPage />
+          </Suspense>
+        )}
       </div>
 
-      {/* Pill tab bar */}
-      <div
-        className="flex items-center gap-1 mb-6 p-1 rounded-xl w-fit"
-        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
-      >
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => selectTab(t.id)}
-            className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
-              tab === t.id
-                ? 'bg-white/10 text-white/80'
-                : 'text-white/30 hover:text-white/50'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab content */}
-      {tab === 'workflows'  && <WorkflowsTab />}
-      {tab === 'scheduled'  && <ScheduledTab />}
-      {tab === 'executions' && <WorkflowExecutionsTab />}
-      {tab === 'tools' && (
-        <Suspense fallback={null}>
-          <MCPToolCatalogPage />
-        </Suspense>
+      {/* Right: copilot-style drawer — layout sibling, not overlay */}
+      {selectedWorkflow && (
+        <WorkflowDrawer
+          workflow={selectedWorkflow}
+          integrations={integrations}
+          onClose={() => setSelectedWorkflow(null)}
+          onPin={handlePin}
+          isPinned={pinnedIds.includes(selectedWorkflow.id)}
+          onRun={setRunningWorkflow}
+        />
       )}
-      {tab === 'use-cases' && (
-        <Suspense fallback={null}>
-          <MCPUseCasesPage />
-        </Suspense>
+
+      {/* Run modal */}
+      {runningWorkflow && (
+        <WorkflowRunModal
+          workflow={runningWorkflow}
+          trigger={runningWorkflow.isRunnable ? 'Manual' : 'Simulated'}
+          onClose={() => setRunningWorkflow(null)}
+        />
       )}
     </div>
   )
