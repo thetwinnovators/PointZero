@@ -116,6 +116,59 @@ function getExamplePrompts(tool: MCPToolDefinition): string[] {
       "Create a short explainer video about my AI signals strategy",
     ]
 
+  // ── Google Maps tool patterns ──
+  if (combined.includes('maps_directions') || combined.includes('directions') && (combined.includes('google') || combined.includes('maps_')))
+    return [
+      "Get directions from London Heathrow to Canary Wharf avoiding motorways",
+      "How do I drive from Manchester Piccadilly to Sheffield city centre?",
+      "Find the fastest walking route from King's Cross to the British Museum",
+    ]
+
+  if (combined.includes('maps_geocode') && !combined.includes('reverse'))
+    return [
+      "What are the coordinates for 10 Downing Street, London?",
+      "Geocode this address: One Canada Square, Canary Wharf, London E14 5AB",
+      "Get the latitude and longitude for NASDAQ headquarters, New York",
+    ]
+
+  if (combined.includes('maps_reverse_geocode') || combined.includes('reverse_geocode'))
+    return [
+      "What address is at coordinates 51.5074, -0.1278?",
+      "Reverse geocode these coords to find the nearest street: 40.7580, -73.9855",
+    ]
+
+  if (combined.includes('maps_search_places') || combined.includes('maps_find_place') || combined.includes('nearby_search'))
+    return [
+      "Find the top-rated co-working spaces near Shoreditch, London",
+      "Search for data centres within 10 miles of Frankfurt city centre",
+      "List all financial district coffee shops near 1 Churchill Place, London",
+    ]
+
+  if (combined.includes('maps_place_details') || combined.includes('place_details'))
+    return [
+      "Get full details for the London Stock Exchange — address, hours, and phone",
+      "Look up place details for the NYSE using its Google Maps place ID",
+    ]
+
+  if (combined.includes('maps_distance_matrix') || combined.includes('distance_matrix'))
+    return [
+      "Calculate driving distances from our London office to Birmingham, Manchester, and Leeds",
+      "How long does it take to commute from Canary Wharf to 5 other London tech hubs by transit?",
+    ]
+
+  if (combined.includes('maps_elevation') || combined.includes('elevation'))
+    return [
+      "What is the elevation of Ben Nevis in Scotland?",
+      "Get the elevation profile along this route: London to Oxford",
+    ]
+
+  if (combined.includes('google-maps') || combined.includes('google_maps') || combined.includes('maps_'))
+    return [
+      "Use Google Maps to find the nearest data centres to Slough Trading Estate",
+      "What's the drive time from City of London to Heathrow Terminal 5 during rush hour?",
+      "Find offices of the top 5 AI companies in London and get their addresses",
+    ]
+
   if (combined.includes('search') || combined.includes('lookup'))
     return [
       `Use ${tool.displayName} to search for the latest AI and market news`,

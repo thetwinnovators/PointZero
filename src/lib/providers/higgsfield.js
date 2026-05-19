@@ -36,7 +36,7 @@ export async function generateImage({ prompt, model: _model, width, height }) {
     res = await fetch(`${BASE}/v1/text2image/soul`, {
       method: 'POST',
       headers: _authHeaders(),
-      body: JSON.stringify({ prompt, aspect_ratio }),
+      body: JSON.stringify({ params: { prompt, aspect_ratio } }),
     })
   } catch {
     throw { code: 'network', message: 'Could not reach Higgsfield — check your internet connection.' }
@@ -84,7 +84,7 @@ export async function startVideoJob({ prompt, sourceImageUrl, model }) {
     res = await fetch(endpoint, {
       method: 'POST',
       headers: _authHeaders(),
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ params: payload }),
     })
   } catch {
     throw { code: 'network', message: 'Could not reach Higgsfield — check your internet connection.' }
