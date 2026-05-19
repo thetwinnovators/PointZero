@@ -1,10 +1,11 @@
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Sparkles } from 'lucide-react'
 import { useMCPTools } from '../hooks/useMCPTools.js'
 import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 import { useMCPExecutions } from '../hooks/useMCPExecutions.js'
 import { ExecutionRecordList } from '../components/ExecutionRecordList.js'
-import type { MCPToolRiskLevel, ToolPermissionMode } from '../types.js'
+import { useStore } from '../../store/useStore.js'
+import type { MCPToolRiskLevel, ToolPermissionMode, MCPToolDefinition } from '../types.js'
 
 const RISK_META: Record<MCPToolRiskLevel, { label: string; colorClass: string }> = {
   read:    { label: 'Read',    colorClass: 'text-sky-300 bg-sky-400/10 border-sky-400/20' },
@@ -21,6 +22,162 @@ function policyLabel(riskLevel: MCPToolRiskLevel | undefined, permissionMode: To
   if (permissionMode === 'read_only')         return 'Read-only — auto-run'
   if (permissionMode === 'restricted')        return 'Restricted — cannot run'
   return '—'
+}
+
+// ─── example prompts ──────────────────────────────────────────────────────────
+
+function getExamplePrompts(tool: MCPToolDefinition): string[] {
+  const id = (tool.id ?? tool.toolName ?? '').toLowerCase()
+  const tags = (tool.tags ?? []).join(' ').toLowerCase()
+  const combined = `${id} ${tags}`
+
+  // ── specific tool patterns ──
+  if (combined.includes('perplexity'))
+    return [
+      "What's the latest news on AI infrastructure stocks? Use Perplexity to search.",
+      "Use Perplexity to research NVDA earnings expectations for next quarter",
+      "Search for recent regulatory changes in autonomous vehicles using Perplexity",
+    ]
+
+  if (combined.includes('brave') && combined.includes('search'))
+    return [
+      "Search the web for today's most important market-moving headlines",
+      "Find recent analyst upgrades and downgrades for semiconductor stocks",
+    ]
+
+  if (combined.includes('telegram') && (combined.includes('send') || combined.includes('message')))
+    return [
+      "Send me a Telegram message summarising my open positions and today's P&L",
+      "Message me on Telegram when this research sweep is complete",
+    ]
+
+  if (combined.includes('telegram'))
+    return [
+      "Check my Telegram integration status",
+      "List recent Telegram commands I've sent",
+    ]
+
+  if (combined.includes('fetch') || combined.includes('web_fetch') || combined.includes('url'))
+    return [
+      "Fetch the latest article from TechCrunch about AI funding and summarise it",
+      "Pull the current price page for NVDA from Yahoo Finance",
+    ]
+
+  if (combined.includes('python') || combined.includes('execute') || combined.includes('run_code'))
+    return [
+      "Run a Python snippet to calculate the Sharpe ratio for my last 20 trades",
+      "Execute this code to plot my P&L curve over the past month",
+    ]
+
+  if (combined.includes('sql') || combined.includes('database') || combined.includes('query'))
+    return [
+      "Query my local database for signals generated in the last 7 days",
+      "Pull the top 10 performing setups from my trade history table",
+    ]
+
+  if (combined.includes('read_file') || (combined.includes('read') && combined.includes('file')))
+    return [
+      "Read my exported trades CSV and calculate my net P&L",
+      "Load my watchlist file and show me the tickers",
+    ]
+
+  if (combined.includes('write_file') || (combined.includes('write') && combined.includes('file')))
+    return [
+      "Save a summary of today's research signals to a markdown file",
+      "Append today's trade notes to my trading journal file",
+    ]
+
+  if (combined.includes('create_file') || combined.includes('new_file'))
+    return [
+      "Create a new file with a structured template for my weekly trade review",
+    ]
+
+  if (combined.includes('list_files') || combined.includes('list_dir') || combined.includes('ls'))
+    return [
+      "List the files in my trades exports folder",
+      "Show me what's in the signals directory",
+    ]
+
+  if (combined.includes('higgsfield') || combined.includes('image2video') || combined.includes('text2image'))
+    return [
+      "Generate a cover image for my AI infrastructure research topic",
+      "Create a short video clip showing the growth of AI chip stocks in 2025",
+    ]
+
+  if (combined.includes('fal') || combined.includes('wan'))
+    return [
+      "Generate a 5-second video of a trading floor during a market crash",
+      "Convert this chart screenshot into a looping video animation",
+    ]
+
+  if (combined.includes('invideo') || combined.includes('video') && combined.includes('generate'))
+    return [
+      "Generate a video from this script: [paste your script]",
+      "Create a short explainer video about my AI signals strategy",
+    ]
+
+  if (combined.includes('search') || combined.includes('lookup'))
+    return [
+      `Use ${tool.displayName} to search for the latest AI and market news`,
+      `Search for upcoming earnings announcements using ${tool.displayName}`,
+    ]
+
+  if (combined.includes('send') || combined.includes('notify') || combined.includes('alert'))
+    return [
+      `Use ${tool.displayName} to send me a digest of today's top signals`,
+    ]
+
+  if (combined.includes('list') || combined.includes('get') || combined.includes('fetch'))
+    return [
+      `Use ${tool.displayName} to retrieve and summarise the latest available data`,
+    ]
+
+  if (combined.includes('create') || combined.includes('add') || combined.includes('insert'))
+    return [
+      `Use ${tool.displayName} to create a new entry based on my current research`,
+    ]
+
+  // ── generic fallback ──
+  const shortDesc = tool.description?.split('.')[0]
+  if (shortDesc) return [`Ask Flow.AI: "${shortDesc} using ${tool.displayName}"`]
+  return [`Ask Flow.AI to use ${tool.displayName} and summarise the result`]
+}
+
+function ExamplePrompts({ tool }: { tool: MCPToolDefinition }) {
+  const navigate  = useNavigate()
+  const { createConversation } = useStore()
+  const prompts = getExamplePrompts(tool)
+
+  function handleTry(prompt: string) {
+    const conv = createConversation()
+    navigate(`/chat/${conv.id}`, { state: { autoSend: prompt } })
+  }
+
+  return (
+    <div className="mb-6">
+      <p className="text-[10px] uppercase tracking-wide text-white/30 mb-2">Example Prompts</p>
+      <div className="rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
+        {prompts.map((prompt, i) => (
+          <div
+            key={i}
+            className="group flex items-start gap-3 px-3 py-3 border-b border-white/[0.04] last:border-0"
+          >
+            <Sparkles size={11} className="mt-[2px] flex-shrink-0 text-indigo-400/40 group-hover:text-indigo-400/70 transition-colors" />
+            <p className="flex-1 min-w-0 text-[12px] text-white/50 italic leading-relaxed group-hover:text-white/70 transition-colors">
+              "{prompt}"
+            </p>
+            <button
+              onClick={() => handleTry(prompt)}
+              className="flex-shrink-0 flex items-center gap-1 text-[11px] font-medium opacity-0 group-hover:opacity-100 transition-opacity"
+              style={{ color: '#a5b4fc' }}
+            >
+              Try →
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export default function MCPToolDetailPage() {
@@ -83,6 +240,9 @@ export default function MCPToolDetailPage() {
         <p className="text-[10px] uppercase tracking-wide text-white/30 mb-1.5">Execution policy</p>
         <p className="text-[13px] text-white/60">{policyLabel(tool.riskLevel, tool.permissionMode)}</p>
       </div>
+
+      {/* Example prompts */}
+      <ExamplePrompts tool={tool} />
 
       {/* Input parameters */}
       {tool.inputSchema && Object.keys(tool.inputSchema).length > 0 ? (
