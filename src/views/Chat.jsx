@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume2, VolumeX } from 'lucide-react'
 import { generateImage, generateVideo, getJobStatus } from '../lib/mediaGeneration.js'
+import { isConnected as higgsfieldConnected } from '../lib/higgsfieldConfig.js'
+import { FAL_CONFIG } from '../lib/falConfig.js'
 import { useMicTranscription } from '../lib/voice/useMicTranscription.js'
 import { useStore } from '../store/useStore.js'
 import { useSeed } from '../store/useSeed.js'
@@ -1270,9 +1272,74 @@ export default function Chat() {
     // excerpts), so we only have room for the last few turns of dialogue.
     const MAX_HISTORY = 12 // 6 user+assistant pairs
     const recent = allRecent.length > MAX_HISTORY ? allRecent.slice(-MAX_HISTORY) : allRecent
+    // ── Media generation tools (Higgsfield / Fal.ai) ─────────────────────────
+    const higgsfieldOk = higgsfieldConnected()
+    const falOk = Boolean(FAL_CONFIG.key)
+    const mediaTools = []
+    if (higgsfieldOk) {
+      mediaTools.push({ toolName: 'generate_image', description: 'Generate an image from a text prompt using Higgsfield AI. Args: prompt (string, required).' })
+    }
+    if (higgsfieldOk || falOk) {
+      mediaTools.push({ toolName: 'generate_video', description: 'Generate a short video clip from a text prompt using Fal.ai. Args: prompt (string, required).' })
+    }
+
+    // Build custom handlers so processToolCalls can invoke media generation
+    const customHandlers = new Map()
+    if (higgsfieldOk) {
+      customHandlers.set('generate_image', async (args) => {
+        const imgPrompt = args.prompt ?? args.text ?? ''
+        if (!imgPrompt) return { success: false, error: 'No prompt provided' }
+        const imgMsgId = crypto.randomUUID()
+        addChatMessage(convId, {
+          id: imgMsgId, role: 'assistant', content: '',
+          generationType: 'image', generationStatus: 'generating',
+          generationJobId: null, generationThumbnail: null, generationError: null,
+        })
+        try {
+          const job = await generateImage({ prompt: imgPrompt, model: 'black-forest-labs/FLUX.1-schnell', width: 1024, height: 1024 })
+          patchChatMessage(convId, imgMsgId, {
+            generationStatus: job?.status === 'done' ? 'done' : 'error',
+            generationJobId: job?.id ?? null,
+            generationThumbnail: job?.thumbnailUrl ?? null,
+            generationError: job?.error ?? null,
+          })
+          return { success: true, output: 'Image generated and displayed above in the chat.' }
+        } catch (err) {
+          patchChatMessage(convId, imgMsgId, { generationStatus: 'error', generationError: err.message ?? String(err) })
+          return { success: false, error: err.message ?? String(err) }
+        }
+      })
+    }
+    if (higgsfieldOk || falOk) {
+      customHandlers.set('generate_video', async (args) => {
+        const vidPrompt = args.prompt ?? args.text ?? ''
+        if (!vidPrompt) return { success: false, error: 'No prompt provided' }
+        const vidMsgId = crypto.randomUUID()
+        addChatMessage(convId, {
+          id: vidMsgId, role: 'assistant', content: '',
+          generationType: 'video', generationStatus: 'generating',
+          generationJobId: null, generationThumbnail: null, generationError: null,
+        })
+        try {
+          const job = await generateVideo({ prompt: vidPrompt, sourceImageUrl: null, model: 'fal-ai/wan/v2.1/1.3b/text-to-video', mode: 'text-to-video' })
+          patchChatMessage(convId, vidMsgId, {
+            generationStatus: job?.status ?? 'generating',
+            generationJobId: job?.id ?? null,
+            generationThumbnail: job?.thumbnailUrl ?? null,
+            generationError: job?.error ?? null,
+          })
+          return { success: true, output: `Video generation started. The result will appear in the chat when ready.` }
+        } catch (err) {
+          patchChatMessage(convId, vidMsgId, { generationStatus: 'error', generationError: err.message ?? String(err) })
+          return { success: false, error: err.message ?? String(err) }
+        }
+      })
+    }
+
     const mcpTools = [
       ...getActiveMCPTools(),
       ...daemonMCPTools.map(daemonToolToMCPShape),
+      ...mediaTools,
     ]
     const toolBlock = buildToolSystemBlock(mcpTools)
     const llmMessages = [
@@ -1298,7 +1365,7 @@ export default function Chat() {
       if (mcpTools.length > 0 && assistantText.includes('<tool_call>') && !ctrl.signal.aborted) {
         setStreamingText('')
         try {
-          const { hasToolCalls, processedText, toolResultBlock } = await processToolCalls(assistantText, daemonToolMapRef.current)
+          const { hasToolCalls, processedText, toolResultBlock } = await processToolCalls(assistantText, daemonToolMapRef.current, customHandlers)
           if (hasToolCalls) {
             const ctrl2 = new AbortController()
             abortRef.current = ctrl2

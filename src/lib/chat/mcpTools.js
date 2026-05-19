@@ -9,7 +9,7 @@ export function getActiveMCPTools() {
 
 export function buildToolSystemBlock(tools) {
   if (!tools || tools.length === 0) return ''
-  const list = tools.slice(0, 24)
+  const list = tools // no arbitrary cap — show all available tools
   return [
     '',
     '## Tools you can use',
@@ -66,7 +66,7 @@ export async function runMCPTool(toolName, args) {
  *        built by buildDaemonToolMap() in daemonTools.js. When provided, calls whose name
  *        matches a key in this map are routed to the daemon instead of local MCP storage.
  */
-export async function processToolCalls(responseText, daemonToolMap = null) {
+export async function processToolCalls(responseText, daemonToolMap = null, customHandlers = null) {
   const calls = parseToolCalls(responseText)
   if (calls.length === 0) return { hasToolCalls: false, processedText: responseText, toolResultBlock: '' }
 
@@ -76,8 +76,15 @@ export async function processToolCalls(responseText, daemonToolMap = null) {
   for (const call of calls) {
     let result
 
+    // Route: custom handlers first (e.g. generate_image, generate_video)
+    if (customHandlers && customHandlers.has(call.name)) {
+      try {
+        result = await customHandlers.get(call.name)(call.args)
+      } catch (err) {
+        result = { success: false, error: err?.message ?? String(err) }
+      }
     // Route: daemon docker_mcp tools take priority when a map is supplied
-    if (daemonToolMap && daemonToolMap.has(call.name)) {
+    } else if (daemonToolMap && daemonToolMap.has(call.name)) {
       const dt = daemonToolMap.get(call.name)
       result = await executeDaemonTool(dt.id, call.args)
     } else {
