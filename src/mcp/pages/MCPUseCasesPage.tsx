@@ -6,6 +6,7 @@
  */
 
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
 import {
   Sparkles,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react'
 import { isConnected as higgsfieldConnected, onHiggsfieldKeyChange } from '../../lib/higgsfieldConfig.js'
 import { FAL_CONFIG, onFalKeyChange } from '../../lib/falConfig.js'
+import { useStore } from '../../store/useStore.js'
 
 // ─── data ─────────────────────────────────────────────────────────────────────
 
@@ -225,14 +227,57 @@ function ApprovalPill({ approval }: { approval: boolean | null }) {
 }
 
 function UseCaseRow({ use, prompt, approval }: { use: string; prompt: string; approval: boolean | null }) {
+  const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
+  const { createConversation } = useStore()
+
+  function handleTry(e: React.MouseEvent) {
+    e.stopPropagation()
+    const conv = createConversation()
+    navigate(`/chat/${conv.id}`, { state: { autoSend: prompt } })
+  }
+
   return (
-    <div className="group flex items-start gap-3 py-2.5 border-b border-white/[0.04] last:border-0">
-      <ChevronRight size={12} className="mt-[3px] text-white/20 flex-shrink-0 group-hover:text-white/40 transition-colors" />
-      <div className="flex-1 min-w-0">
-        <div className="text-[13px] text-white/80 font-medium leading-snug">{use}</div>
-        <div className="mt-0.5 text-[11px] text-white/35 italic truncate">"{prompt}"</div>
-      </div>
-      <ApprovalPill approval={approval} />
+    <div className="border-b border-white/[0.04] last:border-0">
+      {/* Clickable header row */}
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="group w-full flex items-start gap-3 py-2.5 text-left cursor-pointer rounded-lg"
+      >
+        <ChevronRight
+          size={12}
+          className={`mt-[3px] flex-shrink-0 transition-all duration-150 ${open ? 'rotate-90 text-white/50' : 'text-white/20 group-hover:text-white/40'}`}
+        />
+        <div className="flex-1 min-w-0">
+          <div className="text-[13px] text-white/80 font-medium leading-snug">{use}</div>
+          {!open && (
+            <div className="mt-0.5 text-[11px] text-white/35 italic truncate">"{prompt}"</div>
+          )}
+        </div>
+        <ApprovalPill approval={approval} />
+      </button>
+
+      {/* Expanded prompt + Try button */}
+      {open && (
+        <div className="pb-3 pl-5 pr-1">
+          <div
+            className="rounded-lg px-3 py-2.5 mb-2.5"
+            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
+          >
+            <p className="text-[12px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.6)', fontStyle: 'italic' }}>
+              "{prompt}"
+            </p>
+          </div>
+          <button
+            onClick={handleTry}
+            className="flex items-center gap-1.5 text-[12px] font-medium transition-colors hover:opacity-80"
+            style={{ color: '#a5b4fc' }}
+          >
+            <Sparkles size={11} />
+            Try in Ask Flow.AI →
+          </button>
+        </div>
+      )}
     </div>
   )
 }
