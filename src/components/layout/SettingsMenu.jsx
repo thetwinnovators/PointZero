@@ -10,6 +10,7 @@ import { stopVoice } from '../../lib/voice/player.js'
 import { ELEVEN_CONFIG } from '../../lib/voice/elevenLabsConfig.js'
 import { getTheme, setTheme } from '../../lib/theme.js'
 import { syncState, subscribeSyncStatus, pullSyncedState } from '../../store/useStore.js'
+import { startOllama, enableOllamaAutoRestart } from '../../lib/daemon/systemApi.js'
 import { useConfirm } from '../ui/ConfirmProvider.jsx'
 import LocalOperatorPanel from '../settings/LocalOperatorPanel.jsx'
 
@@ -38,6 +39,8 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
   const [availableModels, setAvailableModels] = useState([])
   // null = checking, true = reachable, false = unreachable
   const [ollamaReachable, setOllamaReachable] = useState(null)
+  const [ollamaStarting, setOllamaStarting] = useState(false)
+  const [ollamaAutoRestartDone, setOllamaAutoRestartDone] = useState(false)
 
   // Subscribe to live sync status updates so the menu's pip reflects pushes/pulls.
   useEffect(() => {
@@ -53,6 +56,8 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
     setOllamaEnabledState(OLLAMA_CONFIG.enabled)
     setVoiceEnabledState(VOICE_CONFIG.enabled)
     setThemeState(getTheme())
+    setOllamaStarting(false)
+    setOllamaAutoRestartDone(false)
   }, [open])
 
   // Live Ollama reachability check — pings /api/ollama/api/tags (fast, no model load)
@@ -166,6 +171,30 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
     setThemeState(next)
   }
 
+  async function onStartOllama() {
+    setOllamaStarting(true)
+    try {
+      await startOllama()
+      // Give the container a few seconds to initialise before re-pinging
+      setTimeout(() => {
+        setOllamaStarting(false)
+        setOllamaReachable(null) // triggers the health-check effect
+      }, 4000)
+    } catch {
+      setOllamaStarting(false)
+      setStatus({ kind: 'error', message: 'Could not start Ollama — is the daemon running?' })
+    }
+  }
+
+  async function onEnableAutoRestart() {
+    try {
+      await enableOllamaAutoRestart()
+      setOllamaAutoRestartDone(true)
+    } catch {
+      setStatus({ kind: 'error', message: 'Could not set auto-restart — is the daemon running?' })
+    }
+  }
+
   return createPortal(
     <div
       ref={menuRef}
@@ -243,6 +272,30 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
             {ollamaEnabled ? 'on' : 'off'}
           </span>
         </button>
+
+        {/* Ollama recovery actions — only shown when enabled but unreachable */}
+        {ollamaEnabled && ollamaReachable === false && (
+          <div className="mx-2 mb-1 px-3 py-2 rounded-lg flex items-center gap-2" style={{ background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.15)' }}>
+            <span className="flex-1 text-[11px] text-amber-300/80">Docker container stopped</span>
+            <button
+              onClick={onStartOllama}
+              disabled={ollamaStarting}
+              className="text-[11px] font-medium px-2 py-1 rounded-md transition-colors disabled:opacity-50"
+              style={{ color: '#fbbf24', background: 'rgba(251,191,36,0.12)' }}
+            >
+              {ollamaStarting ? 'Starting…' : 'Start'}
+            </button>
+            <button
+              onClick={onEnableAutoRestart}
+              disabled={ollamaAutoRestartDone}
+              className="text-[11px] font-medium px-2 py-1 rounded-md transition-colors disabled:opacity-50"
+              style={{ color: 'rgba(255,255,255,0.45)', background: 'rgba(255,255,255,0.06)' }}
+              title="Run 'docker update --restart=always ollama' so the container starts automatically with Docker"
+            >
+              {ollamaAutoRestartDone ? '✓ Auto-restart set' : 'Always run'}
+            </button>
+          </div>
+        )}
 
         <LocalOperatorPanel />
 

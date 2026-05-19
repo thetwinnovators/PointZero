@@ -18,9 +18,11 @@ async function call(path, method = 'GET') {
   return res.json()
 }
 
-export const getDaemonHealth    = () => call('/health')
-export const getDaemonStatus    = () => call('/status')
-export const pauseScheduler     = () => call('/pause-scheduler',  'POST')
-export const resumeScheduler    = () => call('/resume-scheduler', 'POST')
-export const getDaemonLogs      = () => call('/logs')
-export const shutdownDaemon     = () => call('/shutdown', 'POST')
+export const getDaemonHealth         = () => call('/health')
+export const getDaemonStatus         = () => call('/status')
+export const pauseScheduler          = () => call('/pause-scheduler',          'POST')
+export const resumeScheduler         = () => call('/resume-scheduler',         'POST')
+export const getDaemonLogs           = () => call('/logs')
+export const shutdownDaemon          = () => call('/shutdown',                 'POST')
+export const startOllama             = () => call('/ollama/start',             'POST')
+export const enableOllamaAutoRestart = () => call('/ollama/enable-autorestart','POST')

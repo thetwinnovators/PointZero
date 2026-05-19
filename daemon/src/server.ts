@@ -387,6 +387,44 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     setTimeout(() => process.exit(0), 500)
   })
 
+  // ── Ollama Docker helpers ─────────────────────────────────────────────────
+  // These are narrow, targeted helpers — they only control the single `ollama`
+  // container and do not expose arbitrary Docker access.
+
+  function spawnDockerCmd(args: string[]): Promise<{ ok: boolean; stderr: string }> {
+    return new Promise((resolve) => {
+      const { spawn } = require('node:child_process') as typeof import('node:child_process')
+      let stderr = ''
+      const child = spawn('docker', args, { shell: false, windowsHide: true })
+      child.stderr?.on('data', (d: Buffer) => { stderr += d.toString('utf8') })
+      child.on('error', () => resolve({ ok: false, stderr }))
+      child.on('close', (code: number | null) => resolve({ ok: code === 0, stderr }))
+    })
+  }
+
+  // Start the Ollama container if it's stopped (idempotent — safe to call if running).
+  app.post('/system/ollama/start', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const result = await spawnDockerCmd(['start', 'ollama'])
+    if (!result.ok) {
+      reply.code(500)
+      return { error: result.stderr || 'docker start ollama failed' }
+    }
+    return { ok: true }
+  })
+
+  // Set Docker restart policy to always so the container auto-starts with Docker.
+  // Only needs to be called once — persists in Docker's container config.
+  app.post('/system/ollama/enable-autorestart', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const result = await spawnDockerCmd(['update', '--restart=always', 'ollama'])
+    if (!result.ok) {
+      reply.code(500)
+      return { error: result.stderr || 'docker update failed' }
+    }
+    return { ok: true }
+  })
+
   app.addHook('onClose', async () => {
     flowTaskScheduler.stop()
     flowTaskSvc.close()
