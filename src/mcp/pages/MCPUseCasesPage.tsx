@@ -29,6 +29,7 @@ import {
 import { isConnected as higgsfieldConnected, onHiggsfieldKeyChange } from '../../lib/higgsfieldConfig.js'
 import { FAL_CONFIG, onFalKeyChange } from '../../lib/falConfig.js'
 import { useStore } from '../../store/useStore.js'
+import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 
 // ─── data ─────────────────────────────────────────────────────────────────────
 
@@ -369,6 +370,56 @@ const FALAI_SECTION = {
   note: undefined,
 }
 
+const BUFFER_SECTION = {
+  id: 'buffer',
+  icon: Send,
+  color: 'text-blue-400',
+  bg: 'bg-blue-500/5',
+  border: 'border-blue-500/20',
+  label: 'Buffer',
+  sublabel: 'Schedule and publish social posts from any workflow',
+  badge: 'Connected',
+  note: undefined,
+  items: [
+    {
+      use: 'Schedule a post from research',
+      prompts: [
+        'Turn my latest AI infrastructure signal into a LinkedIn post and queue it in Buffer',
+        'Draft a tweet thread from this topic summary and schedule it for tomorrow morning',
+        'Take this research highlight and schedule it as an Instagram caption in Buffer',
+      ],
+      approval: true,
+    },
+    {
+      use: 'Check your post queue',
+      prompts: [
+        "What posts do I have scheduled in Buffer this week?",
+        'Show me my pending Buffer queue for LinkedIn',
+        'How many posts are queued across my Buffer profiles?',
+      ],
+      approval: false,
+    },
+    {
+      use: 'Publish an insight immediately',
+      prompts: [
+        'Publish this market observation to my Twitter profile right now',
+        'Send this one-liner to LinkedIn immediately — no queue',
+        'Post this breaking signal to my Buffer profile now',
+      ],
+      approval: true,
+    },
+    {
+      use: 'Delete a queued post',
+      prompts: [
+        'Remove the last post I queued in Buffer',
+        "Delete the LinkedIn post I scheduled for Friday — it's no longer relevant",
+        'Clear all queued Buffer posts for this week',
+      ],
+      approval: true,
+    },
+  ],
+}
+
 const MEMORY_ITEMS = [
   {
     use: 'Set a research preference',
@@ -612,6 +663,7 @@ function SectionCard({
 export default function MCPUseCasesPage() {
   const [hasHiggsfield, setHasHiggsfield] = useState(() => higgsfieldConnected())
   const [hasFalai,      setHasFalai     ] = useState(() => Boolean(FAL_CONFIG.key))
+  const { integrations } = useMCPIntegrations()
 
   useEffect(() => {
     const u1 = onHiggsfieldKeyChange(() => setHasHiggsfield(higgsfieldConnected()))
@@ -619,10 +671,13 @@ export default function MCPUseCasesPage() {
     return () => { u1(); u2() }
   }, [])
 
+  const hasBuffer = integrations.some((i) => i.id === 'integ_buffer' && i.status === 'connected')
+
   const activeSections = [
     ...WORKING_SECTIONS,
     ...(hasHiggsfield ? [HIGGSFIELD_SECTION] : []),
     ...(hasFalai      ? [FALAI_SECTION]      : []),
+    ...(hasBuffer     ? [BUFFER_SECTION]     : []),
   ]
 
   return (

@@ -17,7 +17,8 @@ export default function MCPToolCatalogPage() {
   function integrationName(id: string): string {
     return API_KEY_INTEGRATION_NAMES[id]
       ?? integrations.find((i) => i.id === id)?.name
-      ?? id
+      // Humanise raw storage IDs like "integ_google_workspace" → "Google Workspace"
+      ?? id.replace(/^integ_/i, '').replace(/_/g, ' ')
   }
 
   const filtered = tools.filter((t) => {

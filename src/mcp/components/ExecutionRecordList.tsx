@@ -1,5 +1,53 @@
 import type { MCPExecutionRecord, ExecutionStatus } from '../types.js'
 
+// ── Output formatting ─────────────────────────────────────────────────────────
+// Truncated JSON blobs arrive as raw strings. Turn them into readable summaries.
+function formatSummary(raw: string | undefined | null): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+
+  // 1. Try full JSON parse
+  try {
+    const parsed = JSON.parse(trimmed)
+    if (Array.isArray(parsed)) {
+      const names = parsed
+        .slice(0, 3)
+        .map((i: unknown) => {
+          if (typeof i !== 'object' || i === null) return null
+          const o = i as Record<string, unknown>
+          return String(o.name ?? o.title ?? o.slug ?? '').trim() || null
+        })
+        .filter(Boolean)
+      const count = parsed.length
+      return names.length
+        ? `${count} item${count !== 1 ? 's' : ''}: ${names.join(', ')}`
+        : `${count} item${count !== 1 ? 's' : ''}`
+    }
+    if (typeof parsed === 'object' && parsed !== null) {
+      const o = parsed as Record<string, unknown>
+      const name = String(o.name ?? o.title ?? o.slug ?? o.id ?? '').trim()
+      return name || trimmed.slice(0, 120)
+    }
+    return String(parsed).slice(0, 120)
+  } catch { /* fall through */ }
+
+  // 2. Truncated JSON — extract "name"/"title"/"slug" via regex
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+    const nameMatches = [...trimmed.matchAll(/"(?:name|title|slug)"\s*:\s*"([^"]+)"/g)].map(m => m[1])
+    const itemCount   = (trimmed.match(/\{"/g) ?? []).length
+    if (nameMatches.length > 0) {
+      const preview = nameMatches.slice(0, 3).join(', ')
+      return itemCount > 0
+        ? `${itemCount} item${itemCount !== 1 ? 's' : ''}: ${preview}`
+        : preview
+    }
+    if (itemCount > 0) return `${itemCount} item${itemCount !== 1 ? 's' : ''}`
+  }
+
+  // 3. Plain string
+  return trimmed.slice(0, 120)
+}
+
 const STATUS_CONFIG: Record<ExecutionStatus, { label: string; color: string }> = {
   queued: { label: 'Queued', color: 'text-amber-300' },
   running: { label: 'Running', color: 'text-amber-300' },
@@ -34,7 +82,8 @@ export function ExecutionRecordList({ records, toolName }: Props) {
   return (
     <div className="space-y-2">
       {records.map((rec) => {
-        const s = STATUS_CONFIG[rec.status]
+        const s       = STATUS_CONFIG[rec.status]
+        const summary = formatSummary(rec.outputSummary)
         return (
           <div
             key={rec.id}
@@ -57,8 +106,8 @@ export function ExecutionRecordList({ records, toolName }: Props) {
             {rec.errorMessage ? (
               <p className="text-[11px] text-rose-300/80 mt-1 truncate">{rec.errorMessage}</p>
             ) : null}
-            {rec.outputSummary && !rec.errorMessage ? (
-              <p className="text-[11px] text-white/35 mt-1 truncate">{rec.outputSummary}</p>
+            {!rec.errorMessage && summary ? (
+              <p className="text-[11px] text-white/35 mt-1 truncate">{summary}</p>
             ) : null}
           </div>
         )

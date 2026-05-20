@@ -1127,7 +1127,14 @@ export default function Chat() {
     // Upgrade to tool_use when the message explicitly names a connected tool
     // (e.g. "Use generate-video-from-script with script=…"). classifyIntent
     // pattern-matches on action phrases only; it can't know what tools exist.
+    // Guard: long messages (>60 words) are never agent-loop tasks — tool-use
+    // commands are short action phrases; long analytical/diagnostic prompts may
+    // coincidentally contain integration keywords and must not be rerouted.
+    // Exception: explicit Docker video/code phrases are always tool_use.
+    const DOCKER_EXPLICIT = /\b(generate|create|make|produce)\s+(?:a\s+)?(?:short\s+)?video\b|\brun\s+(?:this\s+)?(?:python|script|code)\b|\bexecute\s+(?:this\s+)?(?:code|script)\b/i
     const resolvedIntent = (() => {
+      const wordCount = text.split(/\s+/).filter(Boolean).length
+      if (wordCount > 60 && !DOCKER_EXPLICIT.test(text)) return 'task_request'
       if (intent === 'tool_use') return 'tool_use'
       const msgLower = text.toLowerCase()
       const hasToolName = localMCPStorage.listTools().some(

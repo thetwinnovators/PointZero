@@ -4,6 +4,7 @@ import { runTool } from '../../mcp/services/mcpExecutionService.js'
 import { discoverTools } from '../../mcp/services/mcpToolRegistry.js'
 import { writeAgentResult } from '../../mcp/services/mcpMemoryService.js'
 import { buildAgentSystemPrompt } from './agentSystemPrompt.js'
+import { captureError } from '../../diagnostics/errorStore.js'
 
 // ─── Docker MCP auto-refresh ──────────────────────────────────────────────────
 // Docker MCP tools are only cached when the user visits Connections → Docker MCP.
@@ -198,7 +199,7 @@ export async function runAgentLoop(
     let parsed: ModelResponse | null = null
     for (let attempt = 0; attempt < 2; attempt++) {
       if (ctrl.signal.aborted) break
-      const raw = await chatJson(fullMessages, { signal: ctrl.signal })
+      const raw = await chatJson(fullMessages, { signal: ctrl.signal, num_ctx: 16384 })
       if (isValidResponse(raw)) {
         parsed = raw
         break
@@ -345,10 +346,22 @@ export async function runAgentLoop(
     }>
     if (step >= MAX_STEPS && doneSteps.length) {
       finalAnswer = `Hit the ${MAX_STEPS}-step limit before reaching a final answer. Steps taken: ${doneSteps.map((s) => s.resultSummary).join('; ')}`
+      captureError({
+        type: 'manual',
+        message: `Flow.AI agent hit ${MAX_STEPS}-step limit (made ${doneSteps.length} step${doneSteps.length !== 1 ? 's' : ''}). Steps: ${doneSteps.map((s) => s.toolName).join(', ')}`,
+      })
     } else if (step >= MAX_STEPS) {
       finalAnswer = `Hit the ${MAX_STEPS}-step limit without making progress. The local model struggled to produce a usable response — try rephrasing or switch to a larger model in the model picker.`
+      captureError({
+        type: 'manual',
+        message: `Flow.AI agent hit ${MAX_STEPS}-step limit with no progress — local model failed to produce a usable action. Try a larger model.`,
+      })
     } else {
       finalAnswer = "The model returned an empty answer. This usually means the local model is too small to follow the prompt — try rephrasing or switching to a 7B+ model in the chat panel's model picker."
+      captureError({
+        type: 'manual',
+        message: 'Flow.AI agent: model returned an empty answer. Local model is likely too small to handle tool-calling prompts. Switch to a 7B+ model.',
+      })
     }
     emit({ type: 'done', answer: finalAnswer })
   }

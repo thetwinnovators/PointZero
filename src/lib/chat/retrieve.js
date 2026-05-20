@@ -71,9 +71,11 @@ const TASK_KEYWORDS = /\b(write|draft|create|make|build|design|plan|outline|stru
 // false positives (e.g. "what is telegram?" has no action verb → not tool_use).
 const TOOL_USE_VERBS = /\b(send|post|draft|create|make|schedule|fetch|read|list|open|update|search|get|add|delete|remove|use|message|msg|notify|ping|alert|push|forward|check|run|trigger|pull|execute|write)\b/i
 
-const INTEGRATION_NAMES = /\b(telegram|google\s*docs|google\s*drive|gmail|google\s*calendar|calendar|figma|flowmap|invideo|docker|daemon|desktop\s*commander)\b/i
+// "flowmap" intentionally excluded — it's the app name, not an MCP integration,
+// and mentioning it in a question/diagnostic prompt must not trigger tool routing.
+const INTEGRATION_NAMES = /\b(telegram|google\s*docs|google\s*drive|gmail|google\s*calendar|calendar|figma|invideo|docker|daemon|desktop\s*commander|buffer)\b/i
 
-const TOOL_USE_PHRASES = /\b(use|via|using|through|on|to)\s+(telegram|google\s*docs|google\s*drive|gmail|google\s*calendar|calendar|figma|flowmap|invideo|docker|daemon)\b/i
+const TOOL_USE_PHRASES = /\b(use|via|using|through|on|to)\s+(telegram|google\s*docs|google\s*drive|gmail|google\s*calendar|calendar|figma|invideo|docker|daemon|buffer)\b/i
 
 // Catch "message/notify me on Telegram", "Telegram inbox", "check Telegram" — even when
 // phrasing doesn't include a verb from TOOL_USE_VERBS. Requires both an integration name
