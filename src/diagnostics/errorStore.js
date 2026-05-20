@@ -107,6 +107,7 @@ export function captureError({ type, message, stack, source, lineno, colno, rout
     count:         1,
     lastOccurredAt: Date.now(),
     dedupKey,
+    fixStatus:     'none',
   }
 
   _errors = [..._errors.slice(-(MAX_ERRORS - 1)), err]
@@ -211,6 +212,24 @@ export function clearErrors() {
 /** Remove a single error by id (mark as resolved). */
 export function dismissError(id) {
   _errors = _errors.filter(e => e.id !== id)
+  save()
+  notify()
+}
+
+/** Mark an error as fixed (diff approved and applied). Row stays in the log with a Fixed badge. */
+export function markFixed(id) {
+  const existing = _errors.find(e => e.id === id)
+  if (!existing) return
+  existing.fixStatus = 'fixed'
+  save()
+  notify()
+}
+
+/** Mark an error fix as rejected (user clicked Reject on the diff). */
+export function markRejected(id) {
+  const existing = _errors.find(e => e.id === id)
+  if (!existing) return
+  existing.fixStatus = 'rejected'
   save()
   notify()
 }
