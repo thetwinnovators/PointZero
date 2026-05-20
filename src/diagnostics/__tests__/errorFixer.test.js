@@ -32,14 +32,18 @@ describe('parseStack', () => {
 // ── getProjectRoot ─────────────────────────────────────────────────────────────
 
 describe('getProjectRoot', () => {
-  beforeEach(() => { localStorage.clear() })
+  beforeEach(() => {
+    localStorage.clear()
+    vi.unstubAllEnvs()
+  })
 
   it('returns null when neither env var nor localStorage is set', () => {
-    // import.meta.env.VITE_PROJECT_ROOT is undefined in test env
+    vi.stubEnv('VITE_PROJECT_ROOT', '')
     expect(getProjectRoot()).toBeNull()
   })
 
   it('returns value from localStorage fm_project_root', () => {
+    vi.stubEnv('VITE_PROJECT_ROOT', '')
     localStorage.setItem('fm_project_root', 'C:/Users/Test/FlowMap')
     expect(getProjectRoot()).toBe('C:/Users/Test/FlowMap')
   })
@@ -50,6 +54,7 @@ describe('getProjectRoot', () => {
 describe('triageError', () => {
   beforeEach(() => {
     localStorage.clear()
+    vi.unstubAllEnvs()
     // Set project root so code-class errors can return kind:'code'
     localStorage.setItem('fm_project_root', 'C:/FlowMap')
   })
@@ -126,6 +131,7 @@ describe('triageError', () => {
 
   it('returns none/insufficient_context for code errors when project root not set', () => {
     localStorage.clear() // no project root
+    vi.stubEnv('VITE_PROJECT_ROOT', '')
     const err = {
       type: 'uncaught',
       message: 'Cannot read properties of undefined',
