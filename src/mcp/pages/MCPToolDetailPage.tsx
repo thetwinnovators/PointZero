@@ -33,6 +33,15 @@ function getExamplePrompts(tool: MCPToolDefinition): string[] {
   const combined = `${id} ${tags}`
 
   // ── specific tool patterns ──
+  if (combined.includes('desktop') || combined.includes('desktop_commander') || combined.includes('desktop-commander'))
+    return [
+      "Read the README in my current project and summarise what it does",
+      "List the files in my notes folder and tell me which ones look stale",
+      "Scan my project folder and identify any obvious dead code or unused imports",
+      "Run a repo health check and save the report to docs/health-report.md",
+      "Read my last daily notes file and extract all the action items",
+    ]
+
   if (combined.includes('buffer'))
     return [
       "Check my Buffer queue and show me what posts are scheduled this week",

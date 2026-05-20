@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import {
   Server, Activity, Database, Play, Square, RotateCcw,
-  PauseCircle, PlayCircle, Terminal, AlertCircle, Loader2,
+  PauseCircle, PlayCircle, Terminal, AlertCircle, Loader2, Bell,
 } from 'lucide-react'
 import { useDaemonStatus } from '../hooks/useDaemonStatus.js'
 
@@ -136,7 +136,7 @@ export default function SystemPanel() {
       </div>
 
       {/* Subsystem cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <SubsystemCard
           Icon={Activity}
           label="Scheduler"
@@ -154,6 +154,18 @@ export default function SystemPanel() {
           label="Database"
           status={health?.database?.status ?? (isUp ? 'unknown' : null)}
           detail={health?.database?.engine ?? undefined}
+        />
+        <SubsystemCard
+          Icon={Bell}
+          label="Notifications"
+          status={health?.notifications?.status ?? (isUp ? 'unknown' : null)}
+          detail={health?.notifications
+            ? [
+                health.notifications.telegram && 'Telegram',
+                health.notifications.email    && 'Email',
+                health.notifications.inApp    && 'In-app',
+              ].filter(Boolean).join(' · ') || 'No channels active'
+            : undefined}
         />
       </div>
 

@@ -117,6 +117,15 @@ const SEED_INTEGRATIONS: MCPIntegration[] = [
     updatedAt: new Date().toISOString(),
     scopes: ['tools.list', 'tools.execute'],
   },
+  {
+    id: 'integ_desktop_commander',
+    type: 'desktop-commander',
+    name: 'Desktop Commander',
+    description: 'Local execution layer for file operations, terminal commands, and script orchestration. Requires daemon.',
+    status: 'disconnected',
+    updatedAt: new Date().toISOString(),
+    scopes: ['file_read', 'file_write', 'file_move', 'dir_list', 'shell_run', 'script_run', 'process_check', 'artifact_prepare'],
+  },
 ]
 
 function makeSeedTelegramMessages(): TelegramCommandMessage[] {
@@ -132,28 +141,28 @@ function makeSeedTelegramMessages(): TelegramCommandMessage[] {
     {
       id: 'tcm_2',
       chatId: 'demo',
-      messageText: 'Create a research canvas called AI competitors',
+      messageText: 'What are the top signals on my AI agents topic?',
       receivedAt: new Date(ts - 60_000 * 15).toISOString(),
       status: 'received',
     },
     {
       id: 'tcm_3',
       chatId: 'demo',
-      messageText: 'Send me 3 caption ideas for this topic',
+      messageText: 'Send me 3 LinkedIn caption ideas for this week',
       receivedAt: new Date(ts - 60_000 * 45).toISOString(),
       status: 'failed',
     },
     {
       id: 'tcm_4',
       chatId: 'demo',
-      messageText: "What's on my calendar today?",
+      messageText: "Run my weekly research digest",
       receivedAt: new Date(ts - 60_000 * 90).toISOString(),
       status: 'processed',
     },
     {
       id: 'tcm_5',
       chatId: 'demo',
-      messageText: 'Create a Google Doc from my last note',
+      messageText: 'What opportunities did I save this week?',
       receivedAt: new Date(ts - 60_000 * 180).toISOString(),
       status: 'processed',
     },
