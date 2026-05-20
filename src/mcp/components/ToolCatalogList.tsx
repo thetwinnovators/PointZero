@@ -23,7 +23,7 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
   if (tools.length === 0) {
     return (
       <p className="text-[12px] text-white/35 py-8 text-center">
-        No tools available. Connect an integration to discover tools.
+        No tools match your filters.
       </p>
     )
   }

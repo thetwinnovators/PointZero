@@ -96,7 +96,7 @@ export default function Workflows() {
         {tab === 'executions' && <WorkflowExecutionsTab />}
         {tab === 'tools' && (
           <Suspense fallback={null}>
-            <MCPToolCatalogPage />
+            <MCPToolCatalogPage embedded />
           </Suspense>
         )}
         {tab === 'use-cases' && (

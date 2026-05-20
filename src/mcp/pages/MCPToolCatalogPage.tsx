@@ -1,11 +1,30 @@
 import { useState } from 'react'
-import { Search } from 'lucide-react'
+import { Search, Wrench } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useMCPTools } from '../hooks/useMCPTools.js'
 import { useApiKeyTools, API_KEY_INTEGRATION_NAMES } from '../hooks/useApiKeyTools.js'
 import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 import { ToolCatalogList } from '../components/ToolCatalogList.js'
+import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
 
-export default function MCPToolCatalogPage() {
+interface Props {
+  /** When true (default), renders the page header and ConnectionsSubNav.
+   *  Set to false when embedding inside another page (e.g. Workflows Tools tab). */
+  embedded?: boolean
+}
+
+const CAPABILITY_GROUPS = [
+  { value: '',           label: 'All'        },
+  { value: 'file',       label: 'Files'      },
+  { value: 'system',     label: 'System'     },
+  { value: 'browser',    label: 'Browser'    },
+  { value: 'git',        label: 'Git'        },
+  { value: 'code',       label: 'Code'       },
+  { value: 'docker_mcp', label: 'Docker MCP' },
+  { value: 'general',    label: 'Other'      },
+]
+
+export default function MCPToolCatalogPage({ embedded = false }: Props) {
   const { tools: mcpTools } = useMCPTools()
   const { tools: apiKeyTools } = useApiKeyTools()
   const tools = [...mcpTools, ...apiKeyTools]
@@ -17,7 +36,6 @@ export default function MCPToolCatalogPage() {
   function integrationName(id: string): string {
     return API_KEY_INTEGRATION_NAMES[id]
       ?? integrations.find((i) => i.id === id)?.name
-      // Humanise raw storage IDs like "integ_google_workspace" → "Google Workspace"
       ?? id.replace(/^integ_/i, '').replace(/_/g, ' ')
   }
 
@@ -39,34 +57,92 @@ export default function MCPToolCatalogPage() {
     id,
     name: API_KEY_INTEGRATION_NAMES[id] ?? id,
   }))
-  const allFilterableIntegrations = [
-    ...connectedIntegrations,
-    ...apiKeyIntegrations,
-  ]
+  const allFilterableIntegrations = [...connectedIntegrations, ...apiKeyIntegrations]
+
+  const integrationCount = allFilterableIntegrations.length
+
+  // ── no tools at all ─────────────────────────────────────────────────────────
+  if (tools.length === 0) {
+    return (
+      <div className={embedded ? '' : 'p-6'}>
+        {!embedded && (
+          <>
+            <div className="mb-6">
+              <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
+                <Wrench size={20} className="text-[color:var(--color-creator)]" />
+                Tools
+              </h1>
+              <p className="text-[13px] text-white/45 mt-1">
+                All callable tools across your connected integrations.
+              </p>
+            </div>
+            <ConnectionsSubNav />
+          </>
+        )}
+        <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
+          <Wrench size={28} className="text-white/20" />
+          <p className="text-[14px] text-white/50 font-medium">No tools connected</p>
+          <p className="text-[12px] text-white/30 max-w-xs">
+            Connect an integration to unlock callable tools for Flow.AI, workflows, and Telegram.
+          </p>
+          {!embedded && (
+            <Link
+              to="/connections"
+              className="mt-2 px-4 py-1.5 rounded-lg text-[12px] font-medium bg-white/08 hover:bg-white/12 text-white/70 hover:text-white transition-colors border border-white/10"
+            >
+              Go to Connections
+            </Link>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
-          <span className="text-[color:var(--color-creator)]">⚡</span>
-          Connections
-        </h1>
-        <p className="text-[13px] text-white/45 mt-1">
-          Connect tools and services to FlowMap. Run actions from chat, research canvases, and Telegram.
-        </p>
+    <div className={embedded ? '' : 'p-6'}>
+      {!embedded && (
+        <>
+          <div className="mb-6">
+            <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
+              <Wrench size={20} className="text-[color:var(--color-creator)]" />
+              Tools
+            </h1>
+            <p className="text-[13px] text-white/45 mt-1">
+              All callable tools across your connected integrations.
+            </p>
+          </div>
+          <ConnectionsSubNav />
+        </>
+      )}
+
+      {/* Stats bar */}
+      <div className="flex items-center gap-4 mb-4">
+        <span className="text-[12px] text-white/40">
+          <span className="text-white/70 font-medium">{tools.length}</span>{' '}
+          tool{tools.length !== 1 ? 's' : ''}
+        </span>
+        {integrationCount > 0 && (
+          <>
+            <span className="text-white/15">·</span>
+            <span className="text-[12px] text-white/40">
+              <span className="text-white/70 font-medium">{integrationCount}</span>{' '}
+              integration{integrationCount !== 1 ? 's' : ''}
+            </span>
+          </>
+        )}
+        {filtered.length !== tools.length && (
+          <>
+            <span className="text-white/15">·</span>
+            <span className="text-[12px] text-white/40">
+              <span className="text-white/70 font-medium">{filtered.length}</span> shown
+            </span>
+          </>
+        )}
       </div>
 
+      {/* Capability group filter chips */}
       <div className="flex gap-1.5 mb-4 flex-wrap">
-        {[
-          { value: '', label: 'All' },
-          { value: 'file', label: 'File' },
-          { value: 'system', label: 'System' },
-          { value: 'browser', label: 'Browser' },
-          { value: 'git', label: 'Git' },
-          { value: 'code', label: 'Code' },
-          { value: 'docker_mcp', label: 'Docker MCP' },
-          { value: 'general', label: 'Other' },
-        ].map(({ value, label }) => (
+        {CAPABILITY_GROUPS.map(({ value, label }) => (
           <button
             key={value}
             onClick={() => setFilterGroup(value)}
@@ -82,18 +158,10 @@ export default function MCPToolCatalogPage() {
         ))}
       </div>
 
-      <div className="mb-4">
-        <p className="text-[13px] text-white/45">
-          {tools.length} tool{tools.length !== 1 ? 's' : ''} available across connected integrations.
-        </p>
-      </div>
-
-      <div className="flex gap-2 mb-4">
+      {/* Search + integration filter */}
+      <div className="flex gap-2 mb-5">
         <div className="relative flex-1">
-          <Search
-            size={13}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35"
-          />
+          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -101,7 +169,7 @@ export default function MCPToolCatalogPage() {
             className="glass-input w-full pl-8 text-[13px]"
           />
         </div>
-        {allFilterableIntegrations.length > 0 ? (
+        {allFilterableIntegrations.length > 1 && (
           <select
             value={filterIntegration}
             onChange={(e) => setFilterIntegration(e.target.value)}
@@ -114,7 +182,7 @@ export default function MCPToolCatalogPage() {
               </option>
             ))}
           </select>
-        ) : null}
+        )}
       </div>
 
       <ToolCatalogList tools={filtered} integrationName={integrationName} />
