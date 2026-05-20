@@ -60,13 +60,15 @@ function ErrorContext({ err, plan, guidance }) {
       </div>
 
       {/* Triage decision chip */}
-      <div className="text-[10px] text-white/25 flex items-center gap-1.5">
-        <Wrench size={9} />
-        {plan.kind === 'service' && plan.action.mode === 'repair' && 'Service repair'}
-        {plan.kind === 'service' && plan.action.mode === 'assist' && 'Navigation assist'}
-        {plan.kind === 'code'    && 'Code fix'}
-        {plan.kind === 'none'   && 'Guidance only'}
-      </div>
+      {plan && (
+        <div className="text-[10px] text-white/25 flex items-center gap-1.5">
+          <Wrench size={9} />
+          {plan.kind === 'service' && plan.action.mode === 'repair' && 'Service repair'}
+          {plan.kind === 'service' && plan.action.mode === 'assist' && 'Navigation assist'}
+          {plan.kind === 'code'    && 'Code fix'}
+          {plan.kind === 'none'   && 'Guidance only'}
+        </div>
+      )}
 
       {/* Stack trace */}
       {err.stack && (
@@ -383,8 +385,7 @@ export function ErrorFixPanel({ error, onClose }) {
                  plan.action.op === 'focus-integration'  ? '/connections'     :
                  '/connections'
     navigate(dest)
-    onClose()
-  }, [plan, navigate, onClose])
+  }, [plan, navigate])
 
   const handleApprove = useCallback(async () => {
     if (!fixResult) return
@@ -445,10 +446,8 @@ export function ErrorFixPanel({ error, onClose }) {
 
         {/* Body — two columns */}
         <div className="flex gap-5 p-5 overflow-hidden flex-1 min-h-0">
-          {/* Left: error context */}
-          {plan && (
-            <ErrorContext err={error} plan={plan} guidance={guidance} />
-          )}
+          {/* Left: error context — always visible */}
+          <ErrorContext err={error} plan={plan} guidance={guidance} />
 
           {/* Divider */}
           <div className="w-px flex-shrink-0" style={{ background: 'rgba(255,255,255,0.07)' }} />
