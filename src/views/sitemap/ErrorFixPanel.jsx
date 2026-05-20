@@ -338,6 +338,8 @@ export function ErrorFixPanel({ error, onClose }) {
 
   // Run triage synchronously on mount, then kick off async code read if needed
   useEffect(() => {
+    let cancelled = false
+
     const fp = triageError(error)
     setPlan(fp)
 
@@ -348,6 +350,7 @@ export function ErrorFixPanel({ error, onClose }) {
     } else if (fp.kind === 'code') {
       setPhase('code_loading')
       runCodeFix(error).then(result => {
+        if (cancelled) return
         if (!result) {
           setPhase('cannot_inspect')
           return
@@ -361,6 +364,8 @@ export function ErrorFixPanel({ error, onClose }) {
         setPhase('code_ready')
       })
     }
+
+    return () => { cancelled = true }
   }, [error.id]) // re-run only when a different error is opened
 
   const handleServiceConfirm = useCallback(async () => {
