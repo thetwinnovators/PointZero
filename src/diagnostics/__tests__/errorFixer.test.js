@@ -193,3 +193,120 @@ describe('appendFixLog / getFixLog', () => {
     expect(getFixLog()).toEqual([])
   })
 })
+
+// ── runCodeFix ────────────────────────────────────────────────────────────────
+
+import { runCodeFix, applyFix } from '../errorFixer.js'
+
+// Mock runTool and chatJson — these call external services
+vi.mock('../../mcp/services/mcpExecutionService.js', () => ({
+  runTool: vi.fn(),
+}))
+vi.mock('../../lib/llm/ollama.js', () => ({
+  chatJson: vi.fn(),
+}))
+
+import { runTool } from '../../mcp/services/mcpExecutionService.js'
+import { chatJson } from '../../lib/llm/ollama.js'
+
+// Mock localMCPStorage.listTools to return a fake Desktop Commander tool
+vi.mock('../../mcp/storage/localMCPStorage.js', () => ({
+  localMCPStorage: {
+    listTools: vi.fn(() => [
+      { id: 'dc_read_file', integrationId: 'desktop_commander', toolName: 'read_file', displayName: 'Read File', riskLevel: 'read', permissionMode: 'auto' },
+      { id: 'dc_edit_block', integrationId: 'desktop_commander', toolName: 'edit_block', displayName: 'Edit Block', riskLevel: 'write', permissionMode: 'auto' },
+    ]),
+  },
+}))
+
+const DEFAULT_DC_TOOLS = [
+  { id: 'dc_read_file', integrationId: 'desktop_commander', toolName: 'read_file', displayName: 'Read File', riskLevel: 'read', permissionMode: 'auto' },
+  { id: 'dc_edit_block', integrationId: 'desktop_commander', toolName: 'edit_block', displayName: 'Edit Block', riskLevel: 'write', permissionMode: 'auto' },
+]
+
+describe('runCodeFix', () => {
+  beforeEach(async () => {
+    localStorage.clear()
+    localStorage.setItem('fm_project_root', 'C:/FlowMap')
+    vi.clearAllMocks()
+    const { localMCPStorage } = await import('../../mcp/storage/localMCPStorage.js')
+    localMCPStorage.listTools.mockReturnValue(DEFAULT_DC_TOOLS)
+  })
+
+  it('returns null when project root is not set', async () => {
+    localStorage.clear()
+    const err = { type: 'uncaught', message: 'Cannot read properties of null', stack: 'at Foo (src/Foo.jsx:10:5)', count: 1 }
+    expect(await runCodeFix(err)).toBeNull()
+  })
+
+  it('returns null when stack has no src/ path', async () => {
+    const err = { type: 'uncaught', message: 'error', stack: 'at node_modules/react:1:1', count: 1 }
+    expect(await runCodeFix(err)).toBeNull()
+  })
+
+  it('returns null when read_file tool is not found', async () => {
+    const { localMCPStorage } = await import('../../mcp/storage/localMCPStorage.js')
+    localMCPStorage.listTools.mockReturnValue([]) // no tools
+    const err = { type: 'uncaught', message: 'error', stack: 'at Foo (src/Foo.jsx:10:5)', count: 1 }
+    expect(await runCodeFix(err)).toBeNull()
+  })
+
+  it('returns null when Desktop Commander read_file fails', async () => {
+    runTool.mockResolvedValue({ success: false, executionId: 'x', error: 'not connected' })
+    const err = { type: 'uncaught', message: 'error', stack: 'at Foo (src/Foo.jsx:10:5)', count: 1 }
+    expect(await runCodeFix(err)).toBeNull()
+  })
+
+  it('returns null when Ollama chatJson returns null', async () => {
+    runTool.mockResolvedValue({ success: true, executionId: 'x', output: 'const x = 1;' })
+    chatJson.mockResolvedValue(null)
+    const err = { type: 'uncaught', message: 'error', stack: 'at Foo (src/Foo.jsx:10:5)', count: 1 }
+    expect(await runCodeFix(err)).toBeNull()
+  })
+
+  it('returns a CodeFixResult when pipeline succeeds', async () => {
+    runTool.mockResolvedValue({ success: true, executionId: 'x', output: 'const x = nme;' })
+    chatJson.mockResolvedValue({
+      explanation: 'Variable was misspelled',
+      original: 'nme',
+      replacement: 'name',
+      confidence: 'high',
+    })
+    const err = {
+      type: 'uncaught',
+      message: 'ReferenceError: nme is not defined',
+      stack: 'at Foo (src/Foo.jsx:1:9)',
+      count: 1,
+    }
+    const result = await runCodeFix(err)
+    expect(result).not.toBeNull()
+    expect(result.explanation).toBe('Variable was misspelled')
+    expect(result.original).toBe('nme')
+    expect(result.replacement).toBe('name')
+    expect(result.confidence).toBe('high')
+    expect(result.filePath).toBe('src/Foo.jsx')
+    expect(result.fileContent).toBe('const x = nme;')
+  })
+})
+
+describe('applyFix', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    const { localMCPStorage } = await import('../../mcp/storage/localMCPStorage.js')
+    localMCPStorage.listTools.mockReturnValue(DEFAULT_DC_TOOLS)
+  })
+
+  it('calls edit_block with correct params', async () => {
+    runTool.mockResolvedValue({ success: true, executionId: 'x' })
+    await applyFix('C:/FlowMap/src/Foo.jsx', 'nme', 'name')
+    expect(runTool).toHaveBeenCalledWith(expect.objectContaining({
+      toolId: 'dc_edit_block',
+      input: { path: 'C:/FlowMap/src/Foo.jsx', old_string: 'nme', new_string: 'name' },
+    }))
+  })
+
+  it('throws when edit_block returns failure', async () => {
+    runTool.mockResolvedValue({ success: false, executionId: 'x', error: 'file changed' })
+    await expect(applyFix('C:/FlowMap/src/Foo.jsx', 'nme', 'name')).rejects.toThrow('file changed')
+  })
+})
