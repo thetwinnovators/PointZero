@@ -103,7 +103,7 @@ export function triageError(err) {
     }
     const priorConfidence =
       category === 'Null reference' || category === 'Undefined reference' ? 'high' :
-      category === 'React render loop' ? 'medium' : 'medium'
+      category === 'React render loop' ? 'medium' : 'low'
     return { kind: 'code', filePath: parsed.filePath, line: parsed.line, priorConfidence }
   }
 
@@ -125,6 +125,9 @@ export function triageError(err) {
 export function validateDiff(original, replacement, fileContent) {
   if (!original || typeof original !== 'string' || original.length === 0) {
     return { ok: false, reason: 'empty-original' }
+  }
+  if (!fileContent || typeof fileContent !== 'string') {
+    return { ok: false, reason: 'no-file-content' }
   }
   if (!fileContent.includes(original)) {
     return { ok: false, reason: 'not-found' }

@@ -1,6 +1,6 @@
 // src/diagnostics/__tests__/errorFixer.test.js
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { parseStack, triageError, getProjectRoot, validateDiff } from '../errorFixer.js'
+import { parseStack, triageError, getProjectRoot, validateDiff, appendFixLog, getFixLog } from '../errorFixer.js'
 
 // ── parseStack ────────────────────────────────────────────────────────────────
 
@@ -164,5 +164,32 @@ describe('validateDiff', () => {
     const result = validateDiff('', 'something', fileContent)
     expect(result.ok).toBe(false)
     expect(result.reason).toBe('empty-original')
+  })
+
+  it('fails when the patched content has badly unbalanced brackets', () => {
+    const content = 'function foo() {\n  return 1\n}\n'
+    // replacement introduces 5 extra unclosed braces — triggers > 4 imbalance
+    const result = validateDiff('return 1', 'return {\n  a: {\n    b: {\n      c: {\n        d: {', content)
+    expect(result.ok).toBe(false)
+    expect(result.reason).toBe('syntax-imbalance')
+  })
+})
+
+// ── appendFixLog / getFixLog ──────────────────────────────────────────────────
+
+describe('appendFixLog / getFixLog', () => {
+  beforeEach(() => { sessionStorage.clear() })
+
+  it('persists an entry and retrieves it', () => {
+    appendFixLog({ kind: 'code', filePath: 'src/Foo.jsx', applied: true, outcome: 'approved' })
+    const log = getFixLog()
+    expect(log).toHaveLength(1)
+    expect(log[0].kind).toBe('code')
+    expect(log[0].filePath).toBe('src/Foo.jsx')
+    expect(log[0].timestamp).toBeDefined()
+  })
+
+  it('returns an empty array when nothing has been logged', () => {
+    expect(getFixLog()).toEqual([])
   })
 })
