@@ -174,11 +174,42 @@ export function getFixLog() {
 }
 
 // ── Desktop Commander tool lookup ─────────────────────────────────────────────
+// Matches direct DC integrations and Docker-MCP-routed DC.
+// Docker MCP tool IDs have the form docker_mcp::<serverId>::<toolName>; the
+// server ID for Desktop Commander contains "desktop" (e.g. "desktop-commander").
 function findDesktopCommanderTool(toolName) {
-  return localMCPStorage.listTools().find(
-    t => t.toolName === toolName &&
-         (t.integrationId === 'desktop_commander' || t.integrationId.toLowerCase().includes('desktop'))
-  ) ?? null
+  return localMCPStorage.listTools().find(t => {
+    if (t.toolName !== toolName) return false
+    if (t.integrationId === 'desktop_commander' || t.integrationId.toLowerCase().includes('desktop')) return true
+    if (t.toolSource === 'docker_mcp') {
+      const serverId = (t.id.split('::')[1] ?? '').toLowerCase()
+      return serverId.includes('desktop')
+    }
+    return false
+  }) ?? null
+}
+
+// ── Model selection for switch-model repair ───────────────────────────────────
+// Returns the best available Ollama model >= 7B, or the current model if it
+// already meets the bar. Returns null if Ollama is unreachable or no qualifying
+// model is installed — caller degrades to guidance rather than switching blindly.
+const SIZE_7B_RE = /\b([7-9]\d*|[1-9]\d+)b\b/i
+
+function is7bPlus(modelName) {
+  return SIZE_7B_RE.test(String(modelName))
+}
+
+export async function pickBetterOllamaModel() {
+  if (is7bPlus(OLLAMA_CONFIG.model)) return OLLAMA_CONFIG.model
+  try {
+    const r = await fetch(`${OLLAMA_CONFIG.baseUrl}/api/tags`)
+    if (r.ok) {
+      const data = await r.json()
+      const bigger = (data?.models ?? []).find(m => is7bPlus(m.name ?? ''))
+      if (bigger) return bigger.name
+    }
+  } catch { /* Ollama offline */ }
+  return null
 }
 
 // ── Code fix pipeline ─────────────────────────────────────────────────────────

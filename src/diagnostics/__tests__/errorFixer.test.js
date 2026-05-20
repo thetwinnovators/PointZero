@@ -1,6 +1,7 @@
 // src/diagnostics/__tests__/errorFixer.test.js
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { parseStack, triageError, getProjectRoot, validateDiff, appendFixLog, getFixLog } from '../errorFixer.js'
+import { parseStack, triageError, getProjectRoot, validateDiff, appendFixLog, getFixLog, pickBetterOllamaModel } from '../errorFixer.js'
+import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 
 // ── parseStack ────────────────────────────────────────────────────────────────
 
@@ -270,6 +271,20 @@ describe('runCodeFix', () => {
     expect(await runCodeFix(err)).toBeNull()
   })
 
+  it('finds Desktop Commander tool when registered via Docker MCP', async () => {
+    const { localMCPStorage } = await import('../../mcp/storage/localMCPStorage.js')
+    localMCPStorage.listTools.mockReturnValue([
+      { id: 'docker_mcp::desktop_commander::read_file', integrationId: 'integ_docker_mcp', toolName: 'read_file', toolSource: 'docker_mcp', displayName: 'read_file (Desktop Commander)', riskLevel: 'read', permissionMode: 'auto' },
+      { id: 'docker_mcp::desktop_commander::edit_block', integrationId: 'integ_docker_mcp', toolName: 'edit_block', toolSource: 'docker_mcp', displayName: 'edit_block (Desktop Commander)', riskLevel: 'write', permissionMode: 'auto' },
+    ])
+    runTool.mockResolvedValue({ success: true, executionId: 'x', output: 'const x = nme;' })
+    chatJson.mockResolvedValue({ explanation: 'typo', original: 'nme', replacement: 'name', confidence: 'high' })
+    const err = { type: 'uncaught', message: 'ReferenceError: nme is not defined', stack: 'at Foo (src/Foo.jsx:1:9)', count: 1 }
+    const result = await runCodeFix(err)
+    expect(result).not.toBeNull()
+    expect(result.original).toBe('nme')
+  })
+
   it('returns a CodeFixResult when pipeline succeeds', async () => {
     runTool.mockResolvedValue({ success: true, executionId: 'x', output: 'const x = nme;' })
     chatJson.mockResolvedValue({
@@ -314,8 +329,73 @@ describe('applyFix', () => {
     }))
   })
 
+  it('finds edit_block when registered via Docker MCP', async () => {
+    const { localMCPStorage } = await import('../../mcp/storage/localMCPStorage.js')
+    localMCPStorage.listTools.mockReturnValue([
+      { id: 'docker_mcp::desktop_commander::read_file', integrationId: 'integ_docker_mcp', toolName: 'read_file', toolSource: 'docker_mcp', riskLevel: 'read', permissionMode: 'auto' },
+      { id: 'docker_mcp::desktop_commander::edit_block', integrationId: 'integ_docker_mcp', toolName: 'edit_block', toolSource: 'docker_mcp', riskLevel: 'write', permissionMode: 'auto' },
+    ])
+    runTool.mockResolvedValue({ success: true, executionId: 'x' })
+    await applyFix('C:/FlowMap/src/Foo.jsx', 'nme', 'name')
+    expect(runTool).toHaveBeenCalledWith(expect.objectContaining({
+      toolId: 'docker_mcp::desktop_commander::edit_block',
+    }))
+  })
+
   it('throws when edit_block returns failure', async () => {
     runTool.mockResolvedValue({ success: false, executionId: 'x', error: 'file changed' })
     await expect(applyFix('C:/FlowMap/src/Foo.jsx', 'nme', 'name')).rejects.toThrow('file changed')
+  })
+})
+
+// ── pickBetterOllamaModel ─────────────────────────────────────────────────────
+
+describe('pickBetterOllamaModel', () => {
+  let originalModel
+  let mockFetch
+
+  beforeEach(() => {
+    originalModel = OLLAMA_CONFIG.model
+    mockFetch = vi.fn()
+    vi.stubGlobal('fetch', mockFetch)
+  })
+
+  afterEach(() => {
+    OLLAMA_CONFIG.model = originalModel
+    vi.unstubAllGlobals()
+  })
+
+  it('returns current model without fetching when already 7B+', async () => {
+    OLLAMA_CONFIG.model = 'llama3.1:8b'
+    const result = await pickBetterOllamaModel()
+    expect(result).toBe('llama3.1:8b')
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('returns first 7B+ model from Ollama /api/tags', async () => {
+    OLLAMA_CONFIG.model = 'llama3.2:3b'
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ models: [{ name: 'llama3.2:3b' }, { name: 'qwen2.5:7b' }] }),
+    })
+    const result = await pickBetterOllamaModel()
+    expect(result).toBe('qwen2.5:7b')
+  })
+
+  it('returns null when no 7B+ model is installed', async () => {
+    OLLAMA_CONFIG.model = 'llama3.2:3b'
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ models: [{ name: 'llama3.2:3b' }, { name: 'phi3:mini' }] }),
+    })
+    const result = await pickBetterOllamaModel()
+    expect(result).toBeNull()
+  })
+
+  it('returns null when Ollama is unreachable', async () => {
+    OLLAMA_CONFIG.model = 'llama3.2:3b'
+    mockFetch.mockRejectedValue(new Error('Failed to fetch'))
+    const result = await pickBetterOllamaModel()
+    expect(result).toBeNull()
   })
 })

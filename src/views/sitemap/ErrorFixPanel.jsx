@@ -15,7 +15,7 @@ import {
   Bot, ExternalLink, Info,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { triageError, runCodeFix, applyFix, validateDiff } from '../../diagnostics/errorFixer.js'
+import { triageError, runCodeFix, applyFix, validateDiff, pickBetterOllamaModel } from '../../diagnostics/errorFixer.js'
 import { getFixGuidance, markFixed, markRejected } from '../../diagnostics/errorStore.js'
 import { setOllamaModel, OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { DiffView } from './DiffView.jsx'
@@ -309,8 +309,9 @@ function StateApplied({ filePath, onClose }) {
       <div className="text-center">
         <p className="text-[13px] text-white/70 font-medium">Fix applied</p>
         <p className="text-[11px] text-white/35 mt-1">
-          <code className="text-white/45">{filePath}</code> has been updated.
-          The error row is marked as fixed — it will disappear when you clear resolved errors.
+          {filePath && <><code className="text-white/45">{filePath}</code>{' '}</>}
+          {filePath ? 'has been updated.' : 'Setting applied.'}
+          {' '}The error row is marked as fixed — it will disappear when you clear resolved errors.
         </p>
       </div>
       <button
@@ -373,16 +374,24 @@ export function ErrorFixPanel({ error, onClose }) {
     setBusy(true)
     try {
       if (plan.action.op === 'switch-model') {
-        setOllamaModel('llama3.1:8b')
+        const newModel = await pickBetterOllamaModel()
+        if (!newModel) {
+          setPlan({ kind: 'none', reason: 'unknown',
+            suggestion: 'No 7B+ model found in Ollama. Pull one first: ollama pull qwen2.5:7b' })
+          setPhase('none')
+          return
+        }
+        if (newModel !== OLLAMA_CONFIG.model) setOllamaModel(newModel)
       } else if (plan.action.op === 'reload-app') {
         window.location.reload()
         return
       }
+      markFixed(error.id)
       setPhase('applied')
     } finally {
       setBusy(false)
     }
-  }, [plan])
+  }, [plan, error.id])
 
   const handleAssistGo = useCallback(() => {
     if (!plan || plan.kind !== 'service') return
