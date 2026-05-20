@@ -286,6 +286,9 @@ describe('runCodeFix', () => {
     expect(result.confidence).toBe('high')
     expect(result.filePath).toBe('src/Foo.jsx')
     expect(result.fileContent).toBe('const x = nme;')
+    expect(result.absolutePath).toBe('C:/FlowMap/src/Foo.jsx')
+    expect(result.line).toBe(1)
+    expect(result.model).toBeDefined()
   })
 })
 
