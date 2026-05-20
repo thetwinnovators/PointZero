@@ -5,25 +5,23 @@ import { useMCPIntegrations } from '../../mcp/hooks/useMCPIntegrations.js'
 
 // Workflow requiredIntegrations key -> MCPIntegration.type
 const INTEGRATION_TYPE_MAP = {
-  telegram: 'telegram',
-  daemon: 'local',
-  docker_mcp: 'docker-mcp',
-  higgsfield: 'higgsfield',
-  fal: 'fal',
-  'google-drive': 'google-drive',
-  gmail: 'gmail',
-  'google-calendar': 'google-calendar',
+  telegram:          'telegram',
+  daemon:            'local',
+  docker_mcp:        'docker-mcp',
+  higgsfield:        'higgsfield',
+  fal:               'fal',
+  buffer:            'buffer',
+  desktop_commander: 'desktop-commander',
 }
 
 const INTEGRATION_DISPLAY_NAME = {
-  telegram: 'Telegram',
-  daemon: 'Daemon',
-  docker_mcp: 'Docker MCP',
-  higgsfield: 'Higgsfield',
-  fal: 'Fal.ai',
-  'google-drive': 'Google Drive',
-  gmail: 'Gmail',
-  'google-calendar': 'Google Calendar',
+  telegram:          'Telegram',
+  daemon:            'Daemon',
+  docker_mcp:        'Docker MCP',
+  higgsfield:        'Higgsfield',
+  fal:               'Fal.ai',
+  buffer:            'Buffer',
+  desktop_commander: 'Desktop Commander',
 }
 
 export function useWorkflowStatus(workflow) {

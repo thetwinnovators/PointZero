@@ -140,7 +140,7 @@ function inferOutputDestination(workflow) {
   const hasSend = (workflow.steps ?? []).some((s) => s.type === 'send')
   if (!hasSend) return 'Local log'
   if (workflow.requiredIntegrations?.includes('telegram')) return 'Telegram'
-  if (workflow.requiredIntegrations?.includes('gmail'))    return 'Gmail'
+  if (workflow.requiredIntegrations?.includes('buffer'))   return 'Buffer'
   return 'Local log'
 }
 

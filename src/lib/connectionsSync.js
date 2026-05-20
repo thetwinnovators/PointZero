@@ -50,7 +50,7 @@ export async function loadConnectionsFromServer() {
 
 /**
  * Persist a single provider's credentials to disk.
- * provider: 'higgsfield' | 'elevenlabs' | 'fal' | 'virustotal' | 'youtube'
+ * provider: 'higgsfield' | 'elevenlabs' | 'fal' | 'virustotal' | 'buffer'
  * creds: plain object of key/value pairs for that provider
  */
 export async function saveConnectionToServer(provider, creds) {
