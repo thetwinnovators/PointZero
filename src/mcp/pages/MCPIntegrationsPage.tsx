@@ -3,7 +3,7 @@ import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 import { useMCPTools } from '../hooks/useMCPTools.js'
 import { IntegrationCard } from '../components/IntegrationCard.js'
 import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
-import { HiggsFieldCard, FalAiCard, VirusTotalCard, ElevenLabsCard, YouTubeCard, AlpacaCard } from '../../components/settings/ApiKeyCards.jsx'
+import { HiggsFieldCard, FalAiCard, VirusTotalCard, ElevenLabsCard, BufferCard, AlpacaCard } from '../../components/settings/ApiKeyCards.jsx'
 
 
 export default function MCPIntegrationsPage() {
@@ -37,9 +37,9 @@ export default function MCPIntegrationsPage() {
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
           <HiggsFieldCard />
           <FalAiCard />
-          <VirusTotalCard />
           <ElevenLabsCard />
-          <YouTubeCard />
+          <BufferCard />
+          <VirusTotalCard />
           <AlpacaCard />
         </div>
       </section>

@@ -33,22 +33,30 @@ function getExamplePrompts(tool: MCPToolDefinition): string[] {
   const combined = `${id} ${tags}`
 
   // ── specific tool patterns ──
+  if (combined.includes('buffer'))
+    return [
+      "Check my Buffer queue and show me what posts are scheduled this week",
+      "Turn my latest research signal into a LinkedIn post and add it to Buffer",
+      "Schedule this caption to my Instagram profile in Buffer for tomorrow at 9am",
+      "Delete the post I queued yesterday — it's no longer relevant",
+    ]
+
   if (combined.includes('perplexity'))
     return [
-      "What's the latest news on AI infrastructure stocks? Use Perplexity to search.",
-      "Use Perplexity to research NVDA earnings expectations for next quarter",
-      "Search for recent regulatory changes in autonomous vehicles using Perplexity",
+      "Use Perplexity to find the latest developments in AI agent frameworks",
+      "Search for recent coverage of my research topics using Perplexity",
+      "Use Perplexity to look up what founders are building in the automation space",
     ]
 
   if (combined.includes('brave') && combined.includes('search'))
     return [
-      "Search the web for today's most important market-moving headlines",
-      "Find recent analyst upgrades and downgrades for semiconductor stocks",
+      "Search the web for the latest developments in AI agent frameworks",
+      "Find recent coverage and commentary on my top research topics",
     ]
 
   if (combined.includes('telegram') && (combined.includes('send') || combined.includes('message')))
     return [
-      "Send me a Telegram message summarising my open positions and today's P&L",
+      "Send me a Telegram message with a summary of today's top research signals",
       "Message me on Telegram when this research sweep is complete",
     ]
 
@@ -66,26 +74,26 @@ function getExamplePrompts(tool: MCPToolDefinition): string[] {
 
   if (combined.includes('python') || combined.includes('execute') || combined.includes('run_code'))
     return [
-      "Run a Python snippet to calculate the Sharpe ratio for my last 20 trades",
-      "Execute this code to plot my P&L curve over the past month",
+      "Run this Python snippet and show me the output",
+      "Execute this code to analyse and chart this dataset: [paste data]",
     ]
 
   if (combined.includes('sql') || combined.includes('database') || combined.includes('query'))
     return [
-      "Query my local database for signals generated in the last 7 days",
-      "Pull the top 10 performing setups from my trade history table",
+      "Query my local database for research signals generated in the last 7 days",
+      "Pull the top 10 saved articles from my knowledge base by relevance score",
     ]
 
   if (combined.includes('read_file') || (combined.includes('read') && combined.includes('file')))
     return [
-      "Read my exported trades CSV and calculate my net P&L",
-      "Load my watchlist file and show me the tickers",
+      "Read my research notes file and extract the key insights",
+      "Load my content ideas file and help me prioritise what to work on next",
     ]
 
   if (combined.includes('write_file') || (combined.includes('write') && combined.includes('file')))
     return [
       "Save a summary of today's research signals to a markdown file",
-      "Append today's trade notes to my trading journal file",
+      "Append today's key findings to my research journal file",
     ]
 
   if (combined.includes('create_file') || combined.includes('new_file'))
@@ -108,22 +116,15 @@ function getExamplePrompts(tool: MCPToolDefinition): string[] {
 
   if (combined.includes('memory') && (combined.includes('docker') || combined.includes('mcp')))
     return [
-      "Remember that I only trade during the first 90 minutes of market open",
-      "Store a rule: never risk more than 2% of my account on a single trade",
-      "What do you currently know about my trading preferences?",
-    ]
-
-  if (combined.includes('brave') && combined.includes('search'))
-    return [
-      "Search the web for today's most important market-moving headlines",
-      "Find recent analyst upgrades and downgrades for semiconductor stocks",
-      "Look up what happened to NVDA after its last earnings report",
+      "Remember that I prefer concise summaries with bullet points",
+      "Store a rule: always ask me before publishing anything publicly",
+      "What do you currently know about my research preferences?",
     ]
 
   if (combined.includes('filesystem') || (combined.includes('file') && !combined.includes('write_file') && !combined.includes('read_file')))
     return [
-      "List the files in my trades exports folder",
-      "Read my watchlist CSV and show me all tickers",
+      "List the files in my research exports folder",
+      "Read my notes file and extract the key action items",
       "Save today's research digest to a new markdown file",
     ]
 
@@ -136,80 +137,80 @@ function getExamplePrompts(tool: MCPToolDefinition): string[] {
 
   if (combined.includes('postgres') || combined.includes('sqlite') || combined.includes('mysql'))
     return [
-      "Query my database for signals generated in the last 7 days",
-      "Show me the top 10 performing setups from my trade history",
-      "How many trades have I made in each sector this month?",
+      "Query my database for research signals generated in the last 7 days",
+      "Show me the top 10 saved items from my knowledge base by score",
+      "How many research items have I saved in each topic this month?",
     ]
 
   if (combined.includes('higgsfield') || combined.includes('image2video') || combined.includes('text2image'))
     return [
       "Generate a cover image for my AI infrastructure research topic",
-      "Create a short video clip showing the growth of AI chip stocks in 2025",
+      "Create a short cinematic clip showing the evolution of AI tooling in 2025",
     ]
 
   if (combined.includes('fal') || combined.includes('wan'))
     return [
-      "Generate a 5-second video of a trading floor during a market crash",
-      "Convert this chart screenshot into a looping video animation",
+      "Generate a 5-second cinematic video about the future of AI automation",
+      "Animate this research graphic into a looping video for social media",
     ]
 
   if (combined.includes('invideo') || combined.includes('video') && combined.includes('generate'))
     return [
       "Generate a video from this script: [paste your script]",
-      "Create a short explainer video about my AI signals strategy",
+      "Create a short explainer video about my research topic",
     ]
 
   // ── Google Maps tool patterns ──
   if (combined.includes('maps_directions') || combined.includes('directions') && (combined.includes('google') || combined.includes('maps_')))
     return [
-      "Get directions from London Heathrow to Canary Wharf avoiding motorways",
-      "How do I drive from Manchester Piccadilly to Sheffield city centre?",
-      "Find the fastest walking route from King's Cross to the British Museum",
+      "Get directions from the airport to downtown San Francisco avoiding highways",
+      "How do I drive from New York City to Boston via the scenic coastal route?",
+      "Find the fastest walking route between these two conference venues: [addresses]",
     ]
 
   if (combined.includes('maps_geocode') && !combined.includes('reverse'))
     return [
-      "What are the coordinates for 10 Downing Street, London?",
-      "Geocode this address: One Canada Square, Canary Wharf, London E14 5AB",
-      "Get the latitude and longitude for NASDAQ headquarters, New York",
+      "What are the coordinates for the address: [your address]?",
+      "Geocode this location: 1 Infinite Loop, Cupertino, CA",
+      "Get the latitude and longitude for OpenAI headquarters, San Francisco",
     ]
 
   if (combined.includes('maps_reverse_geocode') || combined.includes('reverse_geocode'))
     return [
-      "What address is at coordinates 51.5074, -0.1278?",
-      "Reverse geocode these coords to find the nearest street: 40.7580, -73.9855",
+      "What address is at these coordinates: [lat, lng]?",
+      "Reverse geocode these coords to find the nearest named location",
     ]
 
   if (combined.includes('maps_search_places') || combined.includes('maps_find_place') || combined.includes('nearby_search'))
     return [
-      "Find the top-rated co-working spaces near Shoreditch, London",
-      "Search for data centres within 10 miles of Frankfurt city centre",
-      "List all financial district coffee shops near 1 Churchill Place, London",
+      "Find the top-rated co-working spaces near downtown Austin, Texas",
+      "Search for AI company offices within 5 miles of San Francisco city centre",
+      "List coffee shops with fast wifi near [your location]",
     ]
 
   if (combined.includes('maps_place_details') || combined.includes('place_details'))
     return [
-      "Get full details for the London Stock Exchange — address, hours, and phone",
-      "Look up place details for the NYSE using its Google Maps place ID",
+      "Get full details for this business — address, hours, and reviews: [place name]",
+      "Look up place details using this Google Maps place ID: [id]",
     ]
 
   if (combined.includes('maps_distance_matrix') || combined.includes('distance_matrix'))
     return [
-      "Calculate driving distances from our London office to Birmingham, Manchester, and Leeds",
-      "How long does it take to commute from Canary Wharf to 5 other London tech hubs by transit?",
+      "Calculate driving distances from my home office to 5 potential client locations",
+      "How long does it take to reach each of these venues by transit: [list addresses]?",
     ]
 
   if (combined.includes('maps_elevation') || combined.includes('elevation'))
     return [
-      "What is the elevation of Ben Nevis in Scotland?",
-      "Get the elevation profile along this route: London to Oxford",
+      "What is the elevation of Mount Whitney in California?",
+      "Get the elevation profile along this hiking route: [start, end]",
     ]
 
   if (combined.includes('google-maps') || combined.includes('google_maps') || combined.includes('maps_'))
     return [
-      "Use Google Maps to find the nearest data centres to Slough Trading Estate",
-      "What's the drive time from City of London to Heathrow Terminal 5 during rush hour?",
-      "Find offices of the top 5 AI companies in London and get their addresses",
+      "Use Google Maps to find the nearest AI company offices to my current location",
+      "What's the drive time between these two conference venues during rush hour?",
+      "Find offices of the top 5 tech companies in New York and get their addresses",
     ]
 
   if (combined.includes('search') || combined.includes('lookup'))

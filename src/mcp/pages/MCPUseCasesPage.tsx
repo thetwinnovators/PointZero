@@ -45,65 +45,56 @@ const WORKING_SECTIONS = [
     badge: null,
     items: [
       {
-        use: 'Explain a signal or strategy',
+        use: 'Explain a topic or concept',
         prompts: [
-          'What does VWAP Reclaim mean and when is it reliable?',
-          'Explain the 3-8-13 EMA setup and how to use it for entries',
-          "What's the difference between a bull flag and a pennant?",
-        ],
-        approval: null,
-      },
-      {
-        use: 'Summarise a topic or concept',
-        prompts: [
-          'Summarise what I should know about options flow before market open',
           'Give me a quick overview of how AI agent infrastructure is evolving',
-          'What do I need to understand about the current macro environment?',
+          'What are the key trends shaping the creator economy right now?',
+          'Explain the difference between RAG and fine-tuning for LLMs',
         ],
         approval: null,
       },
       {
-        use: 'Break down news impact',
+        use: 'Summarise and synthesise research',
         prompts: [
-          'How does a Fed rate hold affect tech stocks short-term?',
-          'NVDA just beat earnings — what sectors does this lift?',
-          'Tariffs were raised on semiconductors — how does this affect my AI topic?',
+          'Summarise the key signals from my AI infrastructure topic this week',
+          'What patterns are emerging across my saved articles?',
+          'Distil the most important takeaways from my recent research saves',
         ],
         approval: null,
       },
       {
-        use: 'Compare two tickers',
+        use: 'Analyse an opportunity or idea',
         prompts: [
-          'Compare NVDA vs AMD momentum setups right now',
-          'Which looks stronger technically — MSFT or GOOGL this week?',
-          'Compare the risk/reward of TSLA vs RIVN for a swing trade',
+          'What are the strongest market signals for building in the AI automation space?',
+          'Analyse this startup idea — what are the risks and opportunities?',
+          'What would make this topic worth investing more research time in?',
         ],
         approval: null,
       },
       {
-        use: 'Draft a trading plan',
+        use: 'Draft content from research',
         prompts: [
-          'Help me build a rules-based plan for ORB breakouts',
-          'Create a simple morning routine checklist before I start trading',
-          'Draft a position sizing framework for a $50k account',
+          'Turn my latest research signals into a LinkedIn post draft',
+          'Write a 3-sentence insight summary I can post on X',
+          'Draft a short thread about the trends I\'ve been tracking this week',
         ],
         approval: null,
       },
       {
-        use: 'Explain a pending order',
+        use: 'Plan next steps',
         prompts: [
-          'Why is my QQQ bracket order still pending?',
-          'My limit order didn\'t fill during the spike — what happened?',
-          'What\'s the difference between a stop-limit and a stop-market order?',
+          'Based on my research, what should I focus on building next?',
+          'Recommend 3 topics I should start tracking based on my current interests',
+          'What actions should I take from this week\'s research findings?',
         ],
         approval: null,
       },
       {
-        use: 'Debug a signal',
+        use: 'Evaluate a workflow or process',
         prompts: [
-          'My AMZN signal fired but the order didn\'t fill — what happened?',
-          'The scanner triggered but price moved before I could enter — how do I fix this?',
-          'My trailing stop moved too early — how should I have set it up?',
+          'Review my weekly content workflow and suggest improvements',
+          'Is there a faster way to turn research signals into published posts?',
+          'How can I make my research-to-action pipeline more efficient?',
         ],
         approval: null,
       },
@@ -120,34 +111,34 @@ const WORKING_SECTIONS = [
     badge: 'Connected',
     items: [
       {
-        use: 'Send yourself a daily summary',
+        use: 'Send yourself a daily research digest',
         prompts: [
-          'Send me a Telegram with today\'s open positions and P&L',
-          'Message me my top 3 signals from today\'s scan',
-          'Send a Telegram digest of my AI topic alerts from the last 24 hours',
+          'Send me a Telegram digest of my top research signals from the last 24 hours',
+          'Message me a summary of what I\'ve saved and tracked this week',
+          'Push a morning brief with my top 3 topic highlights to Telegram',
         ],
         approval: true,
       },
       {
-        use: 'Alert on a trade outcome',
+        use: 'Get notified on key events',
         prompts: [
-          'Message me on Telegram when this trade closes',
-          'Alert me on Telegram if NVDA drops more than 2% today',
-          'Notify me when my pending order fills',
+          'Alert me on Telegram when a new signal matches my AI infrastructure topic',
+          'Notify me when a workflow finishes running',
+          'Message me when this research sweep is complete',
         ],
         approval: true,
       },
       {
-        use: 'Push a research digest',
+        use: 'Push content drafts for review',
         prompts: [
-          'Summarise my AI topic signals and send to Telegram',
-          'Send me the top 5 articles in my FlowMap research queue',
-          'Push a morning brief with today\'s key market catalysts to Telegram',
+          'Send the LinkedIn post draft to my Telegram for review',
+          'Push today\'s content ideas to Telegram so I can approve from my phone',
+          'Send me the top 5 articles from my research queue on Telegram',
         ],
         approval: true,
       },
       {
-        use: 'Send a document link',
+        use: 'Share a link or document',
         prompts: [
           'Forward this article to my Telegram',
           'Send a link to this analysis to my Telegram channel',
@@ -168,56 +159,38 @@ const WORKING_SECTIONS = [
     badge: 'Connected',
     items: [
       {
-        use: 'Check open positions',
+        use: 'Check research status',
         prompts: [
-          'What positions do I have open right now?',
-          'Show me my current exposure by sector',
-          'Which of my positions is the biggest winner today?',
+          'What topics am I currently tracking?',
+          'Show me signals from the last 24 hours across all topics',
+          'Which of my topics has the most new content today?',
         ],
         approval: false,
-      },
-      {
-        use: 'Check daily P&L',
-        prompts: [
-          'How am I doing today? Show my P&L',
-          'What\'s my biggest winner and loser today?',
-          'Show me my realised vs unrealised P&L',
-        ],
-        approval: false,
-      },
-      {
-        use: 'View pending orders',
-        prompts: [
-          'What orders are still pending?',
-          'Show me all my limit orders that haven\'t filled',
-          'Are any of my stop-losses at risk of being triggered today?',
-        ],
-        approval: false,
-      },
-      {
-        use: 'Cancel a pending order',
-        prompts: [
-          'Cancel my QQQ bracket order',
-          'Remove all my pending limit orders on TSLA',
-          'Cancel the stop order I placed this morning',
-        ],
-        approval: true,
       },
       {
         use: 'Trigger a research sweep',
         prompts: [
-          'Run a fresh scan on my AI topic',
-          'Kick off a new research sweep for semiconductor stocks',
-          'Rescan my watchlist and show me new signals',
+          'Run a fresh scan on my AI infrastructure topic',
+          'Kick off a new research sweep for my saved topics',
+          'Rescan and show me any new high-signal content from this week',
         ],
         approval: true,
       },
       {
-        use: 'Check watchlist',
+        use: 'Review saved content',
         prompts: [
-          "What's on my watchlist?",
-          'Which watchlist stocks are up more than 2% today?',
-          'Any earnings coming up for my watchlist tickers?',
+          'What have I saved to my knowledge base recently?',
+          'Show me the last 10 articles I bookmarked',
+          'Which saved items have I not reviewed yet?',
+        ],
+        approval: false,
+      },
+      {
+        use: 'Check system health',
+        prompts: [
+          'Is the local daemon running and connected?',
+          'Show me the last 5 workflow execution results',
+          'Are there any failed background jobs I should know about?',
         ],
         approval: false,
       },
@@ -236,9 +209,9 @@ const WORKING_SECTIONS = [
       {
         use: 'Web search',
         prompts: [
-          'Search the web for the latest news on AI infrastructure stocks',
-          'Find recent analyst upgrades and downgrades for semiconductor ETFs',
-          "Look up today's key economic data releases",
+          'Search the web for the latest developments in AI agent frameworks',
+          'Find recent coverage of the topics I\'m currently tracking',
+          'Look up what\'s trending in the creator tools space right now',
         ],
         approval: false,
       },
@@ -246,26 +219,17 @@ const WORKING_SECTIONS = [
         use: 'Code execution',
         prompts: [
           'Run this Python snippet and show me the output',
-          'Calculate the Sharpe ratio for these 20 trades: [paste data]',
-          'Plot my P&L curve for the past month',
+          'Analyse this dataset and summarise the key patterns',
+          'Calculate and chart the distribution of this data: [paste data]',
         ],
         approval: true,
       },
       {
-        use: 'Database queries',
+        use: 'File read and write',
         prompts: [
-          'Query the local DB for signals from the last 7 days',
-          'Show me the top 10 signals by score this week',
-          'How many trades have I made in each sector this month?',
-        ],
-        approval: false,
-      },
-      {
-        use: 'File I/O',
-        prompts: [
-          'Read my exported trades CSV and calculate net P&L',
+          'Read my research notes file and extract the key action items',
           'Save today\'s research digest to a markdown file',
-          'Load my watchlist file and show me all tickers',
+          'Load my content ideas file and help me prioritise them',
         ],
         approval: false,
       },
@@ -273,7 +237,7 @@ const WORKING_SECTIONS = [
         use: 'Generate a video (InVideo)',
         prompts: [
           'Generate a video from this script: [paste your script]',
-          'Create a short explainer video about my AI signals strategy',
+          'Create a short explainer video about my research topic',
           "Make a 30-second summary video of this week's top stories",
         ],
         approval: true,
@@ -425,24 +389,24 @@ const MEMORY_ITEMS = [
     use: 'Set a research preference',
     prompts: [
       'Always prioritise AI/automation signals over other topics',
-      'Focus on US tech stocks only — ignore international markets',
-      'Show me both bullish and bearish perspectives for every topic',
+      'Focus on practical tools and products, not theory',
+      'Show me contrarian perspectives alongside mainstream coverage',
     ],
   },
   {
     use: 'Define a personal rule',
     prompts: [
-      'Never suggest trades with more than 2% account risk',
-      'Always remind me to check earnings dates before suggesting entries',
-      "Don't recommend trades in the last 30 minutes of market close",
+      'Always ask me to review content before publishing anywhere',
+      'Summarise articles in 3 bullet points unless I ask for more detail',
+      "Never suggest posting more than once per day on any platform",
     ],
   },
   {
     use: 'Save a personal fact',
     prompts: [
-      'My paper account balance is $100,000',
-      'I trade on a 15-minute timeframe primarily',
-      'My broker is Alpaca Paper Trading',
+      'My primary audience is founders and indie hackers',
+      'I build in public and document my process on LinkedIn',
+      'My main research focus areas are AI tools, automation, and creator tech',
     ],
   },
   {
@@ -454,40 +418,30 @@ const MEMORY_ITEMS = [
     ],
   },
   {
-    use: 'Save a trading rule',
+    use: 'Set a content tone',
     prompts: [
-      'I only trade during the first 90 minutes of market open',
-      'I never hold positions overnight',
-      "I only trade stocks with average daily volume above 1 million",
+      'Write all posts in a direct, first-person founder voice',
+      'Avoid jargon — write as if explaining to a smart non-technical reader',
+      'Keep LinkedIn posts under 200 words and lead with the insight',
     ],
   },
 ]
 
 const COMING_SOON = [
   {
-    icon: '📧',
-    label: 'Gmail',
-    items: ['Search your inbox by topic or sender', 'Draft and send emails (with your approval)', 'Summarise email threads'],
+    icon: '🤝',
+    label: 'LinkedIn',
+    items: ['Post thought leadership content', 'Draft responses to inbound messages', 'Monitor topic trends in your feed'],
   },
   {
-    icon: '📅',
-    label: 'Google Calendar',
-    items: ['List upcoming events', 'Create new events from AI suggestions', 'Cancel events'],
+    icon: '🗂️',
+    label: 'Notion',
+    items: ['Save research to a database', 'Create pages from AI-generated content', 'Search and retrieve notes'],
   },
   {
-    icon: '📄',
-    label: 'Google Docs',
-    items: ['Read a document', 'Append notes or summaries to an existing doc', 'Create a new doc from AI output'],
-  },
-  {
-    icon: '💾',
-    label: 'Google Drive',
-    items: ['List files in a folder', 'Upload a file or AI-generated content', 'Organise into folders'],
-  },
-  {
-    icon: '🎨',
-    label: 'Figma',
-    items: ['Inspect layers, frames, and file structure', 'Read comments on a file', 'Extract design tokens'],
+    icon: '🎙️',
+    label: 'Transcription',
+    items: ['Transcribe voice memos and meetings', 'Extract action items from recordings', 'Convert audio to searchable notes'],
   },
 ]
 
@@ -742,7 +696,7 @@ export default function MCPUseCasesPage() {
         <div className="flex items-center gap-2 mb-4">
           <Clock size={14} className="text-white/40" />
           <h2 className="text-[13px] font-semibold text-white uppercase tracking-wider">Coming Soon</h2>
-          <span className="text-[11px] text-white/35">— Phase 3, needs OAuth</span>
+          <span className="text-[11px] text-white/35">— in development</span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {COMING_SOON.map((cs) => (
@@ -756,7 +710,7 @@ export default function MCPUseCasesPage() {
                   <div className="text-[12px] font-semibold text-white/70">{cs.label}</div>
                   <div className="flex items-center gap-1 mt-0.5">
                     <Lock size={9} className="text-white/25" />
-                    <span className="text-[10px] text-white/25">OAuth required</span>
+                    <span className="text-[10px] text-white/25">Coming soon</span>
                   </div>
                 </div>
               </div>

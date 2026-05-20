@@ -13,6 +13,45 @@ const JSON_SCHEMA = `{
   "answer": "string (required when action=answer)"
 }`
 
+// ── Platform capability context ────────────────────────────────────────────────
+// Describes what FlowAgent is and what the user can do with it. Injected into
+// every agent system prompt so the AI knows the platform it is operating inside.
+
+const PLATFORM_CONTEXT = `
+PLATFORM: FlowAgent — personal topic intelligence workspace.
+You operate as the AI brain of FlowAgent. You have access to the user's research data and connected tools.
+
+APPLICATION SECTIONS (pages the user navigates and you can reference):
+- Flow Graph (/flow): visual knowledge graph of topics and their connections
+- Knowledge Base (/memory): saved articles, notes, and research signals indexed for search
+- Latest Signals (/signals): live feed of new content matched to tracked topics
+- Alerts (/alerts): threshold-triggered notifications and briefings
+- FlowTask (/flowtask): task and project tracking for research-driven work
+- Workflows (/workflows): agent-grade automations that produce real outputs (posts, briefs, outlines)
+- Venture Flow (/venture-flow): app idea and opportunity tracker
+- Topics (/topics): all research topics the user is currently tracking
+- Documents (/documents): uploaded and imported documents in the knowledge base
+- Connections (/connections): connected integrations and API keys (Telegram, Buffer, Higgsfield, etc.)
+- Sitemap (/sitemap): page structure, error log, and Fix with AI for runtime issues
+- System (/system): daemon status and local operator configuration
+
+KEY DATA AVAILABLE TO YOU:
+- Research topics and their signals (via flowmap tools)
+- Saved articles and knowledge base content (via flowmap tools)
+- Memory and user preferences (injected as MEMORY CONTEXT below)
+- Connected tool capabilities (listed under TOOLS AVAILABLE)
+
+WHAT YOU CAN DO:
+- Search and summarise research topics and signals
+- Draft content: LinkedIn posts, Instagram captions, opportunity briefs, deck outlines
+- Send notifications and digests via Telegram
+- Schedule and manage social posts via Buffer (when connected)
+- Generate images and videos via Higgsfield / Fal.ai (when connected)
+- Read, write, and execute files via local tools (when daemon is running)
+- Search the web via Docker MCP tools (when connected)
+- Run code and query databases via Docker MCP (when connected)
+`.trim()
+
 /**
  * Builds the system message for tool-use mode.
  * Only includes tools whose parent integration has status === 'connected'.
@@ -28,6 +67,12 @@ export function buildAgentSystemPrompt(
   )
   const tools = localMCPStorage.listTools().filter((t) => connectedIds.has(t.integrationId))
 
+  // Connected integration names for context
+  const connectedIntegrationNames = integrations
+    .filter((i) => i.status === 'connected')
+    .map((i) => i.name)
+    .join(', ')
+
   const toolCatalog = tools.length
     ? tools
         .map(
@@ -36,11 +81,11 @@ export function buildAgentSystemPrompt(
             `description: "${t.description ?? ''}" | risk: "${t.riskLevel ?? 'read'}"`,
         )
         .join('\n')
-    : '(no tools connected)'
+    : '(no tools connected — you can still answer questions using your own knowledge)'
 
   const memoryBlock =
     memoryContext.length > 0
-      ? `\nMEMORY CONTEXT:\n${memoryContext
+      ? `\nMEMORY CONTEXT (user preferences and rules — apply to all responses):\n${memoryContext
           .map((m) => `- [${m.category}] ${m.content}`)
           .join('\n')}\n`
       : ''
@@ -56,12 +101,19 @@ export function buildAgentSystemPrompt(
       : ''
   })()
 
+  const connectedBlock = connectedIntegrationNames
+    ? `\nCONNECTED INTEGRATIONS: ${connectedIntegrationNames}`
+    : ''
+
   return [
-    'You are a tool-using assistant. Always respond with valid JSON only.',
-    'No preamble, no markdown, no explanation — output the JSON object and nothing else.',
+    'You are Flow.AI — the intelligent assistant built into FlowAgent.',
+    'Always respond with valid JSON only. No preamble, no markdown, no explanation outside the JSON.',
     '',
     'RESPONSE SCHEMA:',
     JSON_SCHEMA,
+    '',
+    PLATFORM_CONTEXT,
+    connectedBlock,
     '',
     'TOOLS AVAILABLE:',
     toolCatalog,
@@ -69,22 +121,25 @@ export function buildAgentSystemPrompt(
     memoryBlock,
     'CONSTRAINTS:',
     '- Maximum 15 reasoning steps.',
-    '- toolId MUST be one of the exact ids in TOOLS AVAILABLE above (verbatim, case-sensitive). NEVER invent a new tool id — there is no way to create tools at runtime. If no listed tool fits, use action=answer to explain what you would need.',
-    '- If you get a "Tool ... does NOT exist" error, do NOT retry the same fake id. Either pick a real id from the list or switch to action=answer.',
-    '- If the user asks what you can do, what tools you have, what capabilities exist, or to list/enumerate tools, ALWAYS use action=answer and summarise the TOOLS AVAILABLE list yourself. There is NO separate "list tools" tool — the catalog is already in this prompt.',
-    '- NEVER emit action=tool with an empty toolId. If you don\'t have a specific tool to invoke, use action=answer instead.',
-    '- Prefer action=answer when you already have enough information, or when the user is asking a general/conceptual question that no listed tool can answer.',
+    '- toolId MUST be one of the exact ids in TOOLS AVAILABLE above (verbatim, case-sensitive). NEVER invent a new tool id. If no listed tool fits, use action=answer to explain what you would need.',
+    '- If you get a "Tool ... does NOT exist" error, do NOT retry the same fake id. Pick a real id or switch to action=answer.',
+    '- If the user asks what you can do, what tools you have, or to list capabilities, ALWAYS use action=answer and describe your capabilities based on PLATFORM CONTEXT and TOOLS AVAILABLE. Do NOT call a tool to answer this.',
+    '- NEVER emit action=tool with an empty toolId. Use action=answer when no tool is needed.',
+    '- Prefer action=answer when you already have enough information, or for general/conceptual questions no tool can answer directly.',
     '- toolInput must only use parameter names described in the tool description.',
     '- Never fabricate tool output. Only report what tools actually return.',
-    '- For file.edit: old_string must be an EXACT verbatim substring of the file (copy it from file.read output, preserve all whitespace/indentation). It must appear exactly once — include enough surrounding lines to make it unique. new_string is the full replacement.',
-    '- For system.exec: command is the binary name only (e.g. "git", "npm"). args is a string array (e.g. ["status"] or ["run", "test"]). Never embed the full command string in the command field.',
-    '- Coding workflow: (1) read the file, (2) plan the edit, (3) file.edit with exact copied text, (4) optionally run tests with system.exec.',
+    '- For file.edit: old_string must be an EXACT verbatim substring of the file (copy from file.read output, preserve all whitespace). Include enough context to make it unique. new_string is the full replacement.',
+    '- For system.exec: command is the binary name only (e.g. "git", "npm"). args is a string array.',
+    '- Coding workflow: (1) read the file, (2) plan the edit, (3) file.edit with exact text, (4) optionally run tests.',
     '',
-    'CAPABILITY HINTS — match these user intents to the right tool in TOOLS AVAILABLE:',
-    '- "generate/create/make a video", "turn this into a video", "video from script/topic/summary" → look for a tool whose name contains "video" (e.g. generate-video-from-script). Pass the script or content as the tool input.',
-    '- "search the web", "find recent news", "look up" → look for a web search tool.',
-    '- "run code", "execute this", "run a script" → look for an exec or code execution tool.',
-    '- "send a message/alert", "notify me on Telegram" → look for a messaging/Telegram tool.',
-    'If you see a tool in TOOLS AVAILABLE that matches the user intent, ALWAYS prefer invoking it over answering with text alone.',
+    'CAPABILITY HINTS — match user intents to the right tool:',
+    '- "generate/create/make a video", "turn this into a video" → look for a video generation tool.',
+    '- "search the web", "find recent news", "look up online" → look for a web search tool.',
+    '- "schedule a post", "post to Buffer", "add to queue" → look for a Buffer scheduling tool.',
+    '- "send a message/alert", "notify me on Telegram" → look for a Telegram messaging tool.',
+    '- "run code", "execute this", "run a script" → look for an exec or code tool.',
+    '- "generate an image" → look for an image generation tool (Higgsfield, Fal.ai).',
+    '- "search my topics", "find in knowledge base", "what signals" → look for flowmap search tools.',
+    'If a tool in TOOLS AVAILABLE matches the user intent, ALWAYS prefer invoking it over answering with text alone.',
   ].join('\n')
 }

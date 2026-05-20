@@ -15,13 +15,13 @@ import { getExecutions } from './executionStorage.js'
 
 const INTEGRATION_TYPE_MAP = {
   telegram: 'telegram', daemon: 'local', docker_mcp: 'docker-mcp',
-  higgsfield: 'higgsfield', fal: 'fal', 'google-drive': 'google-drive', gmail: 'gmail',
-  'google-calendar': 'google-calendar', desktop_commander: 'desktop-commander',
+  higgsfield: 'higgsfield', fal: 'fal', buffer: 'buffer',
+  desktop_commander: 'desktop-commander',
 }
 const INTEGRATION_DISPLAY = {
   telegram: 'Telegram', daemon: 'Daemon', docker_mcp: 'Docker MCP',
-  higgsfield: 'Higgsfield', fal: 'Fal.ai', 'google-drive': 'Google Drive', gmail: 'Gmail',
-  'google-calendar': 'Google Calendar', desktop_commander: 'Desktop Commander',
+  higgsfield: 'Higgsfield', fal: 'Fal.ai', buffer: 'Buffer',
+  desktop_commander: 'Desktop Commander',
 }
 
 // ── Step type config ───────────────────────────────────────────────────────────

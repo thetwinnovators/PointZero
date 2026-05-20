@@ -9,9 +9,8 @@ import { useNavigate } from 'react-router-dom'
 import {
   Map, AlertTriangle, CheckCircle2, XCircle, Circle,
   ChevronRight, ExternalLink, Trash2, RefreshCw, X,
-  Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Bot, Wrench,
+  Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Wrench,
 } from 'lucide-react'
-import { useStore } from '../store/useStore.js'
 import {
   PAGE_REGISTRY, SECTION_REGISTRY,
   getSectionTopPages, getChildPages, getPageById,
@@ -861,7 +860,7 @@ function DetailPanel({ page, errors, onClose }) {
 }
 
 // ── Error log table ───────────────────────────────────────────────────────────
-function ErrorLogTable({ errors, onSelectPage, onDebugError, onFixError }) {
+function ErrorLogTable({ errors, onSelectPage, onFixError }) {
   const [expanded, setExpanded] = useState(null)
 
   if (errors.length === 0) {
@@ -931,21 +930,6 @@ function ErrorLogTable({ errors, onSelectPage, onDebugError, onFixError }) {
                 )}
                 <ChevronRight size={11} className={`flex-shrink-0 text-white/20 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
               </button>
-
-              {/* Debug with AI — opens a new chat pre-loaded with this error */}
-              {onDebugError && (
-                <button
-                  title="Debug with AI"
-                  onClick={(e) => { e.stopPropagation(); onDebugError(err) }}
-                  className="flex-shrink-0 flex items-center justify-center w-10 border-l transition-colors hover:bg-indigo-500/10 group"
-                  style={{ borderColor: 'rgba(255,255,255,0.05)' }}
-                >
-                  <Bot
-                    size={13}
-                    className="text-white/15 group-hover:text-indigo-400 transition-colors"
-                  />
-                </button>
-              )}
 
               {/* Fix with AI */}
               {onFixError && err.fixStatus !== 'fixed' && (
@@ -1383,59 +1367,6 @@ function DataFlowDiagram({ errors = [] }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 // ── AI debug helpers ──────────────────────────────────────────────────────────
 
-// Sanitize route paths so they don't accidentally trigger the chat intent
-// classifier (e.g. "/connections/tools/buffer_send_now" contains "send"+"buffer").
-function sanitizeRoute(route) {
-  return route ? route.replace(/\/connections\/tools\/[^\s)]+/g, '/connections/tools/…') : route
-}
-
-function buildSingleErrorPrompt(err) {
-  const guidance = getFixGuidance(err)
-  const lines = [
-    `Help me debug this runtime error in my FlowMap app:`,
-    ``,
-    `**Type:** ${err.type}`,
-    `**Message:** ${err.message}`,
-    `**Page:** ${err.pageLabel} (${sanitizeRoute(err.routePath)})`,
-    `**Occurrences:** ${err.count}`,
-  ]
-  if (err.source) lines.push(`**Source:** ${err.source}${err.lineno ? ':' + err.lineno : ''}${err.colno ? ':' + err.colno : ''}`)
-  if (err.stack)  lines.push(``, `**Stack trace:**`, '```', err.stack.slice(0, 800), '```')
-  lines.push(
-    ``,
-    `**Auto-diagnosis:** ${guidance.category} (${guidance.severity} severity)`,
-    `**Pattern suggestion:** ${guidance.suggestion}`,
-    ``,
-    `Please give me a more detailed diagnosis and concrete step-by-step fix.`,
-  )
-  return lines.join('\n')
-}
-
-function buildAllErrorsPrompt(errors) {
-  const sorted = [...errors].sort((a, b) => {
-    const sev = { critical: 0, high: 1, medium: 2, low: 3 }
-    return (sev[getFixGuidance(a).severity] ?? 2) - (sev[getFixGuidance(b).severity] ?? 2)
-  })
-  const lines = [
-    `I'm looking at FlowMap's runtime error log. Analyze these ${errors.length} error${errors.length !== 1 ? 's' : ''}, prioritize the most critical ones, and give me specific fix steps for each.`,
-    ``,
-    `---`,
-  ]
-  sorted.forEach((err, i) => {
-    const g = getFixGuidance(err)
-    lines.push(
-      ``,
-      `**${i + 1}. [${err.type.toUpperCase()}] ${err.message.slice(0, 180)}${err.message.length > 180 ? '…' : ''}**`,
-      `- Severity: ${g.severity} | Category: ${g.category}`,
-      `- Page: ${err.pageLabel} (${sanitizeRoute(err.routePath)}) | Count: ×${err.count}`,
-      `- Pattern suggestion: ${g.suggestion}`,
-    )
-    if (err.stack) lines.push(`- Stack (truncated): \`${err.stack.slice(0, 200).replace(/\n/g, ' ')}\``)
-  })
-  lines.push(``, `---`, ``, `Focus on errors blocking functionality or causing crashes. For each, explain what's happening and give concrete steps to fix it.`)
-  return lines.join('\n')
-}
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function Sitemap() {
   const [errors,      setErrors     ] = useState(() => getErrors())
@@ -1456,25 +1387,11 @@ export default function Sitemap() {
     return () => clearInterval(id)
   }, [])
 
-  const navigate = useNavigate()
   const [fixingError, setFixingError] = useState(null)
-  const { createConversation } = useStore()
 
   const handleClearErrors = useCallback(() => {
     clearErrors()
   }, [])
-
-  // ── AI debug actions ───────────────────────────────────────────────────────
-  const debugAllWithAI = useCallback(() => {
-    if (errors.length === 0) return
-    const conv = createConversation()
-    navigate(`/chat/${conv.id}`, { state: { autoSend: buildAllErrorsPrompt(errors) } })
-  }, [errors, createConversation, navigate])
-
-  const debugOneWithAI = useCallback((err) => {
-    const conv = createConversation()
-    navigate(`/chat/${conv.id}`, { state: { autoSend: buildSingleErrorPrompt(err) } })
-  }, [createConversation, navigate])
 
   // ── Stats ──────────────────────────────────────────────────────────────────
   const totalPages    = PAGE_REGISTRY.length
@@ -1678,21 +1595,10 @@ export default function Sitemap() {
             ) : (
               <span />
             )}
-            {errors.length > 0 && (
-              <button
-                onClick={debugAllWithAI}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium text-indigo-300/70 hover:text-indigo-300 transition-colors flex-shrink-0"
-                style={{ background: 'rgba(99,102,241,0.10)', border: '1px solid rgba(99,102,241,0.20)' }}
-              >
-                <Bot size={12} />
-                Analyze all with AI
-              </button>
-            )}
           </div>
           <ErrorLogTable
             errors={errors}
             onSelectPage={(p) => { setSelectedPage(p); setActiveTab('sitemap') }}
-            onDebugError={debugOneWithAI}
             onFixError={(err) => { setSelectedPage(null); setFixingError(err) }}
           />
         </div>

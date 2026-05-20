@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom'
 import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
-  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Wand2, Server, Bell, ListTodo, Zap,
+  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Wand2, Server, Bell, ListTodo, Zap, Map,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -217,6 +217,12 @@ export default function LeftRail() {
           icon={Plug}
           collapsed={collapsed}
           badge={connCount}
+        />
+        <NavItem
+          to="/sitemap"
+          label="Sitemap"
+          icon={Map}
+          collapsed={collapsed}
         />
         <NavItem
           to="/system"

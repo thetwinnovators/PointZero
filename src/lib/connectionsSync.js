@@ -17,7 +17,7 @@ import { setHiggsfieldCreds } from './higgsfieldConfig.js'
 import { setElevenKey }        from './voice/elevenLabsConfig.js'
 import { setFalKey }           from './falConfig.js'
 import { setVtApiKey }         from './virustotal.js'
-import { setYoutubeKey }       from './youtubeConfig.js'
+import { setBufferKey }        from './bufferConfig.js'
 
 /**
  * Fetch saved connections from the server and hydrate each config module.
@@ -42,8 +42,8 @@ export async function loadConnectionsFromServer() {
     if (data.virustotal?.key) {
       setVtApiKey(data.virustotal.key)
     }
-    if (data.youtube?.key) {
-      setYoutubeKey(data.youtube.key)
+    if (data.buffer?.key) {
+      setBufferKey(data.buffer.key)
     }
   } catch { /* silent — local-first fallback is localStorage */ }
 }

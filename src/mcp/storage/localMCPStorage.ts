@@ -81,85 +81,13 @@ const SEED_INTEGRATIONS: MCPIntegration[] = [
     scopes: ['send_message', 'send_document'],
   },
   {
-    id: 'integ_figma',
-    type: 'figma',
-    name: 'Figma',
-    description: 'Inspect files, pull layer data, push content to canvases.',
+    id: 'integ_buffer',
+    type: 'buffer',
+    name: 'Buffer',
+    description: 'Schedule and publish posts to LinkedIn, Instagram, Twitter/X, and more.',
     status: 'disconnected',
     updatedAt: new Date().toISOString(),
-    scopes: ['file.read', 'canvas.write'],
-  },
-  {
-    id: 'integ_google_drive',
-    type: 'google-drive',
-    name: 'Google Drive',
-    description: 'Browse, upload, and organize files. Attach Drive links to research notes.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['drive.read', 'drive.upload'],
-  },
-  {
-    id: 'integ_gmail',
-    type: 'gmail',
-    name: 'Gmail',
-    description: 'Send research summaries, drafts, and reports directly from FlowMap.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['gmail.send', 'gmail.read'],
-  },
-  {
-    id: 'integ_google_calendar',
-    type: 'google-calendar',
-    name: 'Google Calendar',
-    description: 'Schedule research sessions, reminders, and deadlines from FlowMap.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['calendar.read', 'calendar.create'],
-  },
-  {
-    id: 'integ_google_slides',
-    type: 'google-slides',
-    name: 'Google Slides',
-    description: 'Export research summaries and topic overviews as presentation decks.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['slides.create', 'slides.edit'],
-  },
-  {
-    id: 'integ_youtube',
-    type: 'youtube',
-    name: 'YouTube',
-    description: 'Save videos to topics, pull transcripts, and track creator signals.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['youtube.read', 'youtube.save'],
-  },
-  {
-    id: 'integ_google_docs',
-    type: 'google-docs',
-    name: 'Google Docs',
-    description: 'Create, edit, and sync research notes and summaries with Google Docs.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['docs.create', 'docs.edit'],
-  },
-  {
-    id: 'integ_instagram',
-    type: 'instagram',
-    name: 'Instagram',
-    description: 'Track creator posts, monitor hashtag trends, and save content to topics.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['instagram.read'],
-  },
-  {
-    id: 'integ_facebook',
-    type: 'facebook',
-    name: 'Facebook',
-    description: 'Monitor pages, groups, and trend signals from your Facebook feed.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['facebook.read'],
+    scopes: ['posts.create', 'posts.read', 'profiles.read'],
   },
   {
     id: 'integ_flowmap',
@@ -233,7 +161,12 @@ function makeSeedTelegramMessages(): TelegramCommandMessage[] {
 }
 
 // IDs that have been retired and should be removed from existing storage.
-const REMOVED_IDS = new Set(['integ_google_workspace', 'integ_canva', 'integ_generic_mcp'])
+const REMOVED_IDS = new Set([
+  'integ_google_workspace', 'integ_canva', 'integ_generic_mcp',
+  'integ_figma', 'integ_google_drive', 'integ_gmail',
+  'integ_google_calendar', 'integ_google_slides', 'integ_youtube',
+  'integ_google_docs', 'integ_instagram', 'integ_facebook',
+])
 
 // ── One-time storage migration ────────────────────────────────────────────────
 // Older versions persisted full inputSchema blobs in fm_mcp_tools, which

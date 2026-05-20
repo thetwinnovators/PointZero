@@ -1,12 +1,12 @@
 // src/components/settings/ApiKeyCards.jsx
 // Individual cards for API key / credential connections shown on /connections.
 import { useEffect, useState } from 'react'
-import { Check, AlertCircle, ShieldCheck, TrendingUp, Video, AudioWaveform, PlaySquare } from 'lucide-react'
+import { Check, AlertCircle, ShieldCheck, TrendingUp, Video, AudioWaveform, Share2 } from 'lucide-react'
 import { HIGGSFIELD_CONFIG, setHiggsfieldCreds, onHiggsfieldKeyChange } from '../../lib/higgsfieldConfig.js'
 import { FAL_CONFIG, setFalKey, onFalKeyChange } from '../../lib/falConfig.js'
 import { VT_CONFIG, setVtApiKey, onVtKeyChange } from '../../lib/virustotal.js'
 import { ELEVEN_CONFIG, setElevenKey, onElevenKeyChange } from '../../lib/voice/elevenLabsConfig.js'
-import { YOUTUBE_CONFIG, setYoutubeKey, onYoutubeKeyChange } from '../../lib/youtubeConfig.js'
+import { BUFFER_CONFIG, setBufferKey, onBufferKeyChange } from '../../lib/bufferConfig.js'
 import { flowTradeApi } from '../../flow-trade/api.js'
 import { saveConnectionToServer } from '../../lib/connectionsSync.js'
 
@@ -314,50 +314,59 @@ export function ElevenLabsCard() {
   )
 }
 
-// ── YouTube ───────────────────────────────────────────────────────────────────
+// ── Buffer ────────────────────────────────────────────────────────────────────
 
-export function YouTubeCard() {
-  const [value, setValue] = useState(() => YOUTUBE_CONFIG.key)
+export function BufferCard() {
+  const [value, setValue] = useState(() => BUFFER_CONFIG.key)
   const [saved, setSaved] = useState(false)
 
-  useEffect(() => onYoutubeKeyChange((key) => setValue(key)), [])
+  useEffect(() => onBufferKeyChange((key) => setValue(key)), [])
 
   function save() {
     const trimmed = value.trim()
     if (!trimmed) return
-    setYoutubeKey(trimmed)
-    saveConnectionToServer('youtube', { key: trimmed })
+    setBufferKey(trimmed)
+    saveConnectionToServer('buffer', { key: trimmed })
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
   }
 
   return (
     <Card
-      icon={<PlaySquare size={16} className="text-white/50" />}
-      name="YouTube"
-      description="Latest Signals — scan recent videos by topic for emerging patterns"
-      connected={Boolean(YOUTUBE_CONFIG.key)}
+      icon={<Share2 size={16} className="text-white/50" />}
+      name="Buffer"
+      description="Schedule and publish social posts from any workflow or Flow.AI chat"
+      connected={Boolean(BUFFER_CONFIG.key)}
     >
       <input
         type="password"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { save(); e.target.blur() } }}
-        placeholder="AIza… Data API v3 key"
+        placeholder="Buffer access token…"
         className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
       />
       <SaveRow onSave={save} disabled={!value.trim()} saved={saved} />
       <p className="text-[11px] text-white/25">
-        Free quota at{' '}
+        Get your access token at{' '}
         <a
-          href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
+          href="https://publish.buffer.com/settings/api"
           target="_blank"
           rel="noopener noreferrer"
           className="text-violet-400/60 hover:text-violet-400/90 transition-colors"
         >
-          Google Cloud Console
+          publish.buffer.com/settings/api
         </a>
-        . Enable YouTube Data API v3, create an API key.
+        . See{' '}
+        <a
+          href="https://developers.buffer.com/guides/getting-started.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-violet-400/60 hover:text-violet-400/90 transition-colors"
+        >
+          developer docs
+        </a>
+        {' '}for scopes.
       </p>
     </Card>
   )
