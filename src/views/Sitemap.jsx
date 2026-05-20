@@ -1693,7 +1693,7 @@ export default function Sitemap() {
             errors={errors}
             onSelectPage={(p) => { setSelectedPage(p); setActiveTab('sitemap') }}
             onDebugError={debugOneWithAI}
-            onFixError={setFixingError}
+            onFixError={(err) => { setSelectedPage(null); setFixingError(err) }}
           />
         </div>
       )}
