@@ -35,7 +35,7 @@ export function DiffView({ original, replacement, filePath }) {
 
       {/* Diff rows */}
       <div
-        className="grid overflow-y-auto"
+        className="grid overflow-y-auto overflow-x-auto"
         style={{ gridTemplateColumns: '1fr 1fr', maxHeight: 320 }}
       >
         {Array.from({ length: rowCount }, (_, i) => {
