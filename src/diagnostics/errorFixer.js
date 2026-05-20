@@ -187,96 +187,100 @@ function findDesktopCommanderTool(toolName) {
 //
 // CodeFixResult: { explanation, original, replacement, confidence, filePath, line, absolutePath, fileContent, model }
 export async function runCodeFix(err) {
-  const projectRoot = getProjectRoot()
-  if (!projectRoot) return null
+  try {
+    const projectRoot = getProjectRoot()
+    if (!projectRoot) return null
 
-  const parsed = parseStack(err.stack)
-  if (!parsed) return null
+    const parsed = parseStack(err.stack)
+    if (!parsed) return null
 
-  const { filePath, line } = parsed
-  const absolutePath = `${projectRoot}/${filePath}`
+    const { filePath, line } = parsed
+    const absolutePath = `${projectRoot}/${filePath}`
 
-  // Stage 1 — read file via Desktop Commander
-  const readTool = findDesktopCommanderTool('read_file')
-  if (!readTool) return null
+    // Stage 1 — read file via Desktop Commander
+    const readTool = findDesktopCommanderTool('read_file')
+    if (!readTool) return null
 
-  const readResult = await runTool({ toolId: readTool.id, input: { path: absolutePath }, sourceSurface: 'other' })
-  if (!readResult.success) return null
+    const readResult = await runTool({ toolId: readTool.id, input: { path: absolutePath }, sourceSurface: 'other' })
+    if (!readResult.success) return null
 
-  const fileContent =
-    typeof readResult.output === 'string' ? readResult.output :
-    typeof readResult.output?.content === 'string' ? readResult.output.content : null
-  if (!fileContent) return null
+    const fileContent =
+      typeof readResult.output === 'string' ? readResult.output :
+      typeof readResult.output?.content === 'string' ? readResult.output.content : null
+    if (!fileContent) return null
 
-  // Stage 2 — optionally read imported files for cross-module errors
-  let extraContext = ''
-  const needsMultiFile = /is not a function|is not exported|has no exported member/i.test(err.message ?? '')
-  if (needsMultiFile) {
-    const importMatches = [...fileContent.matchAll(/^import\s+.*?from\s+['"](\.[^'"]+)['"]/gm)]
-    const localImports  = importMatches.map(m => m[1]).filter(Boolean).slice(0, 3)
-    for (const imp of localImports) {
-      const dir          = absolutePath.replace(/\/[^/]+$/, '')
-      const candidate    = imp.replace(/^\.\//, '')
-      const resolved     = `${dir}/${candidate}`
-      const withExt      = resolved.match(/\.[jt]sx?$/) ? resolved : `${resolved}.js`
-      const extra = await runTool({ toolId: readTool.id, input: { path: withExt }, sourceSurface: 'other' })
-      if (extra.success) {
-        const content = typeof extra.output === 'string' ? extra.output : extra.output?.content
-        if (content) extraContext += `\n\n// Imported file: ${imp}\n${String(content).slice(0, 3000)}`
+    // Stage 2 — optionally read imported files for cross-module errors
+    let extraContext = ''
+    const needsMultiFile = /is not a function|is not exported|has no exported member/i.test(err.message ?? '')
+    if (needsMultiFile) {
+      const importMatches = [...fileContent.matchAll(/^import\s+.*?from\s+['"](\.\/[^'"]+)['"]/gm)]
+      const localImports  = importMatches.map(m => m[1]).filter(Boolean).slice(0, 3)
+      for (const imp of localImports) {
+        const dir          = absolutePath.replace(/\/[^/]+$/, '')
+        const candidate    = imp.replace(/^\.\//, '')
+        const resolved     = `${dir}/${candidate}`
+        const withExt      = resolved.match(/\.[jt]sx?$/) ? resolved : `${resolved}.js`
+        const extra = await runTool({ toolId: readTool.id, input: { path: withExt }, sourceSurface: 'other' })
+        if (extra.success) {
+          const content = typeof extra.output === 'string' ? extra.output : extra.output?.content
+          if (content) extraContext += `\n\n// Imported file: ${imp}\n${String(content).slice(0, 3000)}`
+        }
       }
     }
-  }
 
-  // Stage 3 — structured JSON prompt to Ollama
-  const topFrames = (err.stack ?? '').split('\n')
-    .filter(l => l.includes('src/'))
-    .slice(0, 3)
-    .join('\n')
+    // Stage 3 — structured JSON prompt to Ollama
+    const topFrames = (err.stack ?? '').split('\n')
+      .filter(l => l.includes('src/'))
+      .slice(0, 3)
+      .join('\n')
 
-  const messages = [
-    {
-      role: 'system',
-      content:
-        'You are a precise code repair agent for a React/TypeScript codebase.\n' +
-        'Return ONLY valid JSON — no explanation, no markdown, no text outside the object.\n' +
-        'Do not invent imports, variables, or helper functions unless they already exist in the file.\n' +
-        'Prefer the smallest exact patch over a rewrite.',
-    },
-    {
-      role: 'user',
-      content:
-        `Error type: ${err.type}\n` +
-        `Message: ${err.message}\n` +
-        `File: ${filePath} (line ${line ?? 'unknown'}, treat as a hint only)\n` +
-        `Stack (top src/ frames):\n${topFrames}\n\n` +
-        `File content:\n${fileContent.slice(0, 12000)}${extraContext}\n\n` +
-        `Return JSON:\n` +
-        `{\n` +
-        `  "explanation": "one sentence — what was wrong and why this fixes it",\n` +
-        `  "original": "exact contiguous lines from the file to replace (copy verbatim)",\n` +
-        `  "replacement": "corrected lines",\n` +
-        `  "confidence": "high | medium | low"\n` +
-        `}\n\n` +
-        `Rules:\n` +
-        `- "original" must be a verbatim substring of the file content above\n` +
-        `- minimal change only — fix the error, nothing else\n` +
-        `- if you cannot produce a targeted fix, return { "confidence": "low", "original": "", "replacement": "", "explanation": "reason" }`,
-    },
-  ]
+    const messages = [
+      {
+        role: 'system',
+        content:
+          'You are a precise code repair agent for a React/TypeScript codebase.\n' +
+          'Return ONLY valid JSON — no explanation, no markdown, no text outside the object.\n' +
+          'Do not invent imports, variables, or helper functions unless they already exist in the file.\n' +
+          'Prefer the smallest exact patch over a rewrite.',
+      },
+      {
+        role: 'user',
+        content:
+          `Error type: ${err.type}\n` +
+          `Message: ${err.message}\n` +
+          `File: ${filePath} (line ${line ?? 'unknown'}, treat as a hint only)\n` +
+          `Stack (top src/ frames):\n${topFrames}\n\n` +
+          `File content:\n${fileContent.slice(0, 12000)}${extraContext}\n\n` +
+          `Return JSON:\n` +
+          `{\n` +
+          `  "explanation": "one sentence — what was wrong and why this fixes it",\n` +
+          `  "original": "exact contiguous lines from the file to replace (copy verbatim)",\n` +
+          `  "replacement": "corrected lines",\n` +
+          `  "confidence": "high | medium | low"\n` +
+          `}\n\n` +
+          `Rules:\n` +
+          `- "original" must be a verbatim substring of the file content above\n` +
+          `- minimal change only — fix the error, nothing else\n` +
+          `- if you cannot produce a targeted fix, return { "confidence": "low", "original": "", "replacement": "", "explanation": "reason" }`,
+      },
+    ]
 
-  const result = await chatJson(messages, { num_ctx: 16384 })
-  if (!result) return null
+    const result = await chatJson(messages, { num_ctx: 16384 })
+    if (!result) return null
 
-  return {
-    explanation:  String(result.explanation  ?? ''),
-    original:     String(result.original     ?? ''),
-    replacement:  String(result.replacement  ?? ''),
-    confidence:   ['high', 'medium', 'low'].includes(result.confidence) ? result.confidence : 'low',
-    filePath,
-    line,
-    absolutePath,
-    fileContent,
-    model:        OLLAMA_CONFIG.model,
+    return {
+      explanation:  String(result.explanation  ?? ''),
+      original:     String(result.original     ?? ''),
+      replacement:  String(result.replacement  ?? ''),
+      confidence:   ['high', 'medium', 'low'].includes(result.confidence) ? result.confidence : 'low',
+      filePath,
+      line,
+      absolutePath,
+      fileContent,
+      model:        OLLAMA_CONFIG.model,
+    }
+  } catch {
+    return null
   }
 }
 
