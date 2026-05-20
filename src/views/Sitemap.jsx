@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Map, AlertTriangle, CheckCircle2, XCircle, Circle,
   ChevronRight, ExternalLink, Trash2, RefreshCw, X,
-  Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Bot,
+  Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Bot, Wrench,
 } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import {
@@ -21,6 +21,7 @@ import {
 import {
   getErrors, clearErrors, dismissError, onErrorsChange, offErrorsChange, getFixGuidance,
 } from '../diagnostics/errorStore.js'
+import { ErrorFixPanel } from './sitemap/ErrorFixPanel.jsx'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -860,7 +861,7 @@ function DetailPanel({ page, errors, onClose }) {
 }
 
 // ── Error log table ───────────────────────────────────────────────────────────
-function ErrorLogTable({ errors, onSelectPage, onDebugError }) {
+function ErrorLogTable({ errors, onSelectPage, onDebugError, onFixError }) {
   const [expanded, setExpanded] = useState(null)
 
   if (errors.length === 0) {
@@ -920,6 +921,14 @@ function ErrorLogTable({ errors, onSelectPage, onDebugError }) {
                     ×{err.count}
                   </span>
                 )}
+                {err.fixStatus === 'fixed' && (
+                  <span
+                    className="flex-shrink-0 text-[9px] px-1.5 py-px rounded font-medium"
+                    style={{ background: 'rgba(52,211,153,0.12)', color: 'rgba(110,231,183,0.70)' }}
+                  >
+                    Fixed
+                  </span>
+                )}
                 <ChevronRight size={11} className={`flex-shrink-0 text-white/20 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
               </button>
 
@@ -934,6 +943,21 @@ function ErrorLogTable({ errors, onSelectPage, onDebugError }) {
                   <Bot
                     size={13}
                     className="text-white/15 group-hover:text-indigo-400 transition-colors"
+                  />
+                </button>
+              )}
+
+              {/* Fix with AI */}
+              {onFixError && err.fixStatus !== 'fixed' && (
+                <button
+                  title="Fix with AI"
+                  onClick={(e) => { e.stopPropagation(); onFixError(err) }}
+                  className="flex-shrink-0 flex items-center justify-center w-10 border-l transition-colors hover:bg-violet-500/10 group"
+                  style={{ borderColor: 'rgba(255,255,255,0.05)' }}
+                >
+                  <Wrench
+                    size={12}
+                    className="text-white/15 group-hover:text-violet-400 transition-colors"
                   />
                 </button>
               )}
@@ -1433,6 +1457,7 @@ export default function Sitemap() {
   }, [])
 
   const navigate = useNavigate()
+  const [fixingError, setFixingError] = useState(null)
   const { createConversation } = useStore()
 
   const handleClearErrors = useCallback(() => {
@@ -1668,6 +1693,7 @@ export default function Sitemap() {
             errors={errors}
             onSelectPage={(p) => { setSelectedPage(p); setActiveTab('sitemap') }}
             onDebugError={debugOneWithAI}
+            onFixError={setFixingError}
           />
         </div>
       )}
@@ -1678,6 +1704,14 @@ export default function Sitemap() {
           page={selectedPage}
           errors={errors}
           onClose={() => setSelectedPage(null)}
+        />
+      )}
+
+      {/* Fix with AI panel */}
+      {fixingError && (
+        <ErrorFixPanel
+          error={fixingError}
+          onClose={() => setFixingError(null)}
         />
       )}
     </div>
