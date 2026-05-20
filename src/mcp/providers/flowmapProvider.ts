@@ -166,12 +166,73 @@ export const flowmapProvider: MCPIntegrationProvider = {
     return TOOLS.map((t) => ({ ...t, integrationId: integration.id }))
   },
 
-  async executeTool({ tool }) {
-    // FlowMap is always "connected" (it's the app itself).
-    // Real execution routes through the app's own store — wired in Phase 2.
-    return {
-      success: false,
-      error: `FlowMap tool "${tool.displayName}" execution will be wired in Phase 2 (direct store bridge).`,
+  async executeTool({ tool, input }) {
+    // Read operations are wired directly to the FlowMap localStorage store.
+    // Write operations still require a Phase 3 store mutation bridge.
+    try {
+      const raw = localStorage.getItem('flowmap.v1')
+      const state = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
+
+      switch (tool.id) {
+        case 'flowmap_get_topics': {
+          const topics = Object.values((state.userTopics as Record<string, unknown>) ?? {})
+          const limit = ((input.limit as number) ?? 20)
+          return { success: true, output: topics.slice(0, limit) }
+        }
+        case 'flowmap_search_content': {
+          const query = String((input.query as string) ?? '').toLowerCase()
+          const limit = ((input.limit as number) ?? 10)
+          const saves  = Object.values((state.saves  as Record<string, unknown>) ?? {})
+          const manual = Object.values((state.manualContent as Record<string, unknown>) ?? {})
+          const all    = [...saves, ...manual]
+          const filtered = query
+            ? all.filter((item) => JSON.stringify(item).toLowerCase().includes(query))
+            : all
+          return { success: true, output: filtered.slice(0, limit) }
+        }
+        case 'flowmap_get_saved_items': {
+          const items   = Object.values((state.saves as Record<string, unknown>) ?? {})
+          const limit   = ((input.limit as number) ?? 20)
+          const topicId = (input.topicId as string | undefined)
+          const filtered = topicId
+            ? items.filter((item: any) =>
+                item?.topicId === topicId ||
+                (Array.isArray(item?.topicIds) && item.topicIds.includes(topicId)),
+              )
+            : items
+          return { success: true, output: filtered.slice(0, limit) }
+        }
+        case 'flowmap_get_memory': {
+          const entries  = Object.values((state.memoryEntries as Record<string, unknown>) ?? {})
+          const limit    = ((input.limit as number) ?? 20)
+          const category = (input.category as string | undefined)
+          const filtered = category
+            ? entries.filter((e: any) => e?.category === category)
+            : entries
+          return { success: true, output: filtered.slice(0, limit) }
+        }
+        case 'flowmap_export_summary': {
+          const topicId  = (input.topicId as string | undefined)
+          const limit    = ((input.maxItems as number) ?? 10)
+          const topics   = Object.values((state.userTopics as Record<string, unknown>) ?? {})
+          const topic: any = topicId
+            ? topics.find((t: any) => t?.id === topicId || t?.slug === topicId)
+            : topics[0]
+          if (!topic) return { success: false, error: 'Topic not found' }
+          const saves = Object.values((state.saves as Record<string, unknown>) ?? {})
+            .filter((s: any) => s?.topicId === (topic.id ?? topicId))
+            .slice(0, limit)
+          const summary = `# ${topic.name ?? 'Topic'} — Export\n\n${saves.length} saved items.`
+          return { success: true, output: summary }
+        }
+        default:
+          return {
+            success: false,
+            error: `FlowMap write tool "${tool.displayName}" requires Phase 3 store-mutation bridge.`,
+          }
+      }
+    } catch (e) {
+      return { success: false, error: `FlowMap provider error: ${e instanceof Error ? e.message : String(e)}` }
     }
   },
 

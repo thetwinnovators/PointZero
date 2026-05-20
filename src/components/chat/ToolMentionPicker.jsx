@@ -20,7 +20,7 @@ export default function ToolMentionPicker({ tools, query, activeIdx, onSelect })
           t.toolName.toLowerCase().includes(q) ||
           t.displayName.toLowerCase().includes(q),
       )
-      .slice(0, 9)
+      .slice(0, 40)
   }, [tools, query])
 
   const isEmpty = !filtered.length
@@ -47,35 +47,37 @@ export default function ToolMentionPicker({ tools, query, activeIdx, onSelect })
           </p>
         </div>
       ) : null}
-      {filtered.map((tool, idx) => {
-        const source = tool.displayName.replace(tool.toolName, '').replace(/[()]/g, '').trim()
-        return (
-          <button
-            key={tool.id}
-            onClick={() => onSelect(tool)}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors ${
-              idx === activeIdx ? 'bg-indigo-500/20' : 'hover:bg-white/[0.04]'
-            }`}
-          >
-            <Hash size={10} className="text-indigo-400/60 flex-shrink-0" />
-            <div className="flex-1 min-w-0">
-              <span className="text-[12px] font-medium text-white/85">{tool.toolName}</span>
-              {source && (
-                <span className="text-[11px] text-white/35 ml-1.5">{source}</span>
-              )}
-            </div>
-            <span
-              className={`text-[9px] font-medium px-1.5 py-0.5 rounded flex-shrink-0 ${
-                tool.riskLevel === 'write' || tool.riskLevel === 'publish'
-                  ? 'text-teal-300 bg-teal-400/10'
-                  : 'text-emerald-300 bg-emerald-400/10'
+      <div className="overflow-y-auto" style={{ maxHeight: '260px' }}>
+        {filtered.map((tool, idx) => {
+          const source = tool.displayName.replace(tool.toolName, '').replace(/[()]/g, '').trim()
+          return (
+            <button
+              key={tool.id}
+              onClick={() => onSelect(tool)}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors ${
+                idx === activeIdx ? 'bg-indigo-500/20' : 'hover:bg-white/[0.04]'
               }`}
             >
-              {tool.riskLevel ?? 'read'}
-            </span>
-          </button>
-        )
-      })}
+              <Hash size={10} className="text-indigo-400/60 flex-shrink-0" />
+              <div className="flex-1 min-w-0">
+                <span className="text-[12px] font-medium text-white/85">{tool.toolName}</span>
+                {source && (
+                  <span className="text-[11px] text-white/35 ml-1.5">{source}</span>
+                )}
+              </div>
+              <span
+                className={`text-[9px] font-medium px-1.5 py-0.5 rounded flex-shrink-0 ${
+                  tool.riskLevel === 'write' || tool.riskLevel === 'publish'
+                    ? 'text-teal-300 bg-teal-400/10'
+                    : 'text-emerald-300 bg-emerald-400/10'
+                }`}
+              >
+                {tool.riskLevel ?? 'read'}
+              </span>
+            </button>
+          )
+        })}
+      </div>
       {!isEmpty && (
         <div className="px-3 py-1 border-t border-white/[0.06] text-[10px] text-white/20">
           ↑↓ navigate · Enter select · Esc close

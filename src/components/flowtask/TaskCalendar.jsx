@@ -1,7 +1,9 @@
 // src/components/flowtask/TaskCalendar.jsx
 import { useEffect, useState, useCallback } from 'react'
-import { ChevronLeft, ChevronRight, Calendar, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Calendar, Plus, Zap } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import * as api from '../../flowtask/flowtaskApi.js'
+import { getWorkflowCalendarEvents } from '../../views/workflows/workflowCalendarUtils.js'
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -54,7 +56,7 @@ function groupByDay(tasks) {
   return map
 }
 
-// ── Shared chip ───────────────────────────────────────────────────────────────
+// ── Chips ─────────────────────────────────────────────────────────────────────
 function TaskChip({ task, onTaskClick }) {
   const color = STATUS_COLOR[task.latestRun?.status ?? 'scheduled'] ?? '#94a3b8'
   return (
@@ -72,6 +74,62 @@ function TaskChip({ task, onTaskClick }) {
       {task.title}
     </button>
   )
+}
+
+function WorkflowChip({ task }) {
+  const navigate = useNavigate()
+  return (
+    <button
+      onClick={() => navigate('/workflows?tab=scheduled')}
+      title={`${task.title} · ${task.schedule}`}
+      className="w-full text-left px-1.5 py-[3px] text-[10px] font-medium transition-colors hover:brightness-125 mb-[2px] flex items-center gap-1"
+      style={{
+        borderLeft:   '2px solid rgb(99,102,241)',
+        background:   'rgba(99,102,241,0.08)',
+        color:        'rgba(255,255,255,0.68)',
+        borderRadius: '0 3px 3px 0',
+      }}
+    >
+      <Zap size={8} className="flex-shrink-0 text-indigo-400" style={{ flexShrink: 0 }} />
+      <span className="truncate">{task.title}</span>
+    </button>
+  )
+}
+
+function WorkflowAgendaCard({ task }) {
+  const navigate = useNavigate()
+  return (
+    <button
+      onClick={() => navigate('/workflows?tab=scheduled')}
+      className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-white/[0.04]"
+      style={{ border: '1px solid rgba(255,255,255,0.07)', borderLeft: '3px solid rgb(99,102,241)' }}
+    >
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Zap size={11} className="text-indigo-400 flex-shrink-0" />
+          <span className="text-[13px] font-medium text-white/80 truncate">{task.title}</span>
+          <span
+            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[4px] flex-shrink-0"
+            style={{ background: 'rgba(99,102,241,0.15)', color: 'rgb(129,140,248)', border: '1px solid rgba(99,102,241,0.3)' }}
+          >
+            Workflow
+          </span>
+        </div>
+        {task.schedule && (
+          <div className="text-[11px] text-white/30 truncate mt-0.5">{task.schedule}</div>
+        )}
+      </div>
+      <span className="text-[11px] text-white/30 flex-shrink-0">
+        {new Date(task.nextRunAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+      </span>
+      <ChevronRight size={12} style={{ color: 'rgba(255,255,255,0.2)', flexShrink: 0 }} />
+    </button>
+  )
+}
+
+function EventChip({ task, onTaskClick }) {
+  if (task.isWorkflow) return <WorkflowChip task={task} />
+  return <TaskChip task={task} onTaskClick={onTaskClick} />
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
@@ -95,7 +153,8 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
         to   = addDays(anchor, step).getTime()
       }
       const { tasks: data } = await api.getCalendar({ from, to })
-      setTasks(data)
+      const wfEvents = getWorkflowCalendarEvents(from, to)
+      setTasks([...data, ...wfEvents])
     } catch { /* silent */ }
     finally { setLoading(false) }
   }, [anchor, calView])
@@ -246,10 +305,10 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                       )}
                     </div>
 
-                    {/* Task chips */}
+                    {/* Event chips */}
                     {visible.map((t) => (
                       <div key={t.id} onClick={(e) => e.stopPropagation()}>
-                        <TaskChip task={t} onTaskClick={onTaskClick} />
+                        <EventChip task={t} onTaskClick={onTaskClick} />
                       </div>
                     ))}
                     {overflow && (
@@ -291,9 +350,9 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                       {day.getDate()}
                     </div>
                   </div>
-                  {/* Tasks */}
+                  {/* Events */}
                   <div className="p-1.5 min-h-[110px]">
-                    {dayTasks.map((t) => <TaskChip key={t.id} task={t} onTaskClick={onTaskClick} />)}
+                    {dayTasks.map((t) => <EventChip key={t.id} task={t} onTaskClick={onTaskClick} />)}
                   </div>
                 </div>
               )
@@ -334,9 +393,10 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                     </>
                   )}
                 </div>
-                {/* Task cards */}
+                {/* Event cards */}
                 <div className="space-y-1.5">
                   {dayTasks.map((task) => {
+                    if (task.isWorkflow) return <WorkflowAgendaCard key={task.id} task={task} />
                     const status = task.latestRun?.status ?? 'scheduled'
                     const color  = STATUS_COLOR[status] ?? '#94a3b8'
                     return (

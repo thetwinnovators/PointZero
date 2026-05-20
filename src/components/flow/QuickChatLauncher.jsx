@@ -712,7 +712,7 @@ export default function QuickChatLauncher() {
       )}
     <div
       id="quick-chat-panel"
-      className={`flex flex-col overflow-hidden${isSide ? '' : ' w-[min(420px,calc(100vw-2rem))] rounded-2xl'}`}
+      className={`flex flex-col${isSide ? '' : ' w-[min(420px,calc(100vw-2rem))] rounded-2xl'}`}
       style={isSide
         ? {
             width: sideWidth,
