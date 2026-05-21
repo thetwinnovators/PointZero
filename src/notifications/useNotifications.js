@@ -109,15 +109,13 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
   }, [refreshAlerts])
 
   const deleteAlert = useCallback(async (alertId) => {
+    // Optimistic removal first — keep it in place regardless of API outcome so
+    // the UI responds immediately. The scheduled poll will reconcile if needed.
     const wasUnread = alerts.some((a) => a.id === alertId && !a.readAt)
     setAlerts((prev) => prev.filter((a) => a.id !== alertId))
     if (wasUnread) setUnreadCount((c) => Math.max(0, c - 1))
-    try {
-      await api.deleteAlert(alertId)
-    } catch {
-      refreshAlerts()
-    }
-  }, [alerts, refreshAlerts])
+    await api.deleteAlert(alertId).catch(() => {/* silent — optimistic state stands */})
+  }, [alerts])
 
   const emitEvent = useCallback((payload) => api.emit(payload).catch(() => {}), [])
 

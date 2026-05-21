@@ -25,6 +25,9 @@ async function call(path, opts = {}) {
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!res.ok) throw new Error(`notifications ${path}: HTTP ${res.status}`)
+  // 204 No Content or empty body — return empty object instead of throwing a JSON parse error
+  const ct = res.headers.get('content-type') ?? ''
+  if (res.status === 204 || !ct.includes('json')) return {}
   return res.json()
 }
 
