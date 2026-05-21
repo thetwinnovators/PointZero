@@ -81,15 +81,6 @@ const SEED_INTEGRATIONS: MCPIntegration[] = [
     scopes: ['send_message', 'send_document'],
   },
   {
-    id: 'integ_buffer',
-    type: 'buffer',
-    name: 'Buffer',
-    description: 'Schedule and publish posts to LinkedIn, Instagram, Twitter/X, and more.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['posts.create', 'posts.read', 'profiles.read'],
-  },
-  {
     id: 'integ_flowmap',
     type: 'flowmap',
     name: 'FlowMap',
@@ -116,15 +107,6 @@ const SEED_INTEGRATIONS: MCPIntegration[] = [
     status: 'disconnected',
     updatedAt: new Date().toISOString(),
     scopes: ['tools.list', 'tools.execute'],
-  },
-  {
-    id: 'integ_desktop_commander',
-    type: 'desktop-commander',
-    name: 'Desktop Commander',
-    description: 'Local execution layer for file operations, terminal commands, and script orchestration. Requires daemon.',
-    status: 'disconnected',
-    updatedAt: new Date().toISOString(),
-    scopes: ['file_read', 'file_write', 'file_move', 'dir_list', 'shell_run', 'script_run', 'process_check', 'artifact_prepare'],
   },
 ]
 
@@ -175,6 +157,7 @@ const REMOVED_IDS = new Set([
   'integ_figma', 'integ_google_drive', 'integ_gmail',
   'integ_google_calendar', 'integ_google_slides', 'integ_youtube',
   'integ_google_docs', 'integ_instagram', 'integ_facebook',
+  'integ_buffer', 'integ_desktop_commander',
 ])
 
 // ── One-time storage migration ────────────────────────────────────────────────

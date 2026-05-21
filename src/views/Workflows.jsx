@@ -1,5 +1,5 @@
 // src/views/Workflows.jsx
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Zap } from 'lucide-react'
 import WorkflowsTab, { WorkflowDrawer } from './workflows/WorkflowsTab.jsx'
@@ -9,17 +9,12 @@ import WorkflowRunModal from './workflows/WorkflowRunModal.jsx'
 import { useMCPIntegrations } from '../mcp/hooks/useMCPIntegrations.js'
 import { setWorkflowPin, getPinnedIds } from './workflows/workflowStorage.js'
 
-const MCPToolCatalogPage  = lazy(() => import('../mcp/pages/MCPToolCatalogPage.jsx'))
-const MCPUseCasesPage     = lazy(() => import('../mcp/pages/MCPUseCasesPage.jsx'))
-
 // ── tab config ─────────────────────────────────────────────────────────────────
 
 const TABS = [
   { id: 'workflows',  label: 'Workflows'  },
   { id: 'scheduled',  label: 'Scheduled'  },
   { id: 'executions', label: 'Executions' },
-  { id: 'tools',      label: 'Tools'      },
-  { id: 'use-cases',  label: 'Use Cases'  },
 ]
 
 // ── Workflows page ─────────────────────────────────────────────────────────────
@@ -94,16 +89,6 @@ export default function Workflows() {
           />
         )}
         {tab === 'executions' && <WorkflowExecutionsTab />}
-        {tab === 'tools' && (
-          <Suspense fallback={null}>
-            <MCPToolCatalogPage embedded />
-          </Suspense>
-        )}
-        {tab === 'use-cases' && (
-          <Suspense fallback={null}>
-            <MCPUseCasesPage />
-          </Suspense>
-        )}
       </div>
 
       {/* Right: copilot-style drawer — layout sibling, not overlay */}
