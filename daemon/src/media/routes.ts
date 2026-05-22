@@ -7,6 +7,8 @@ export function registerMediaRoutes(
   svc: MediaService,
   requireAuth: (req: any, reply: any) => boolean,
 ): void {
+  // Note: media route errors use { code, message } rather than the codebase-standard
+  // { error } shape, so the browser client can perform typed error handling by code.
 
   app.post('/media/generate-image', async (req, reply) => {
     if (!requireAuth(req, reply)) return
