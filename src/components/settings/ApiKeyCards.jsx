@@ -2,8 +2,7 @@
 // Individual cards for API key / credential connections shown on /connections.
 import { useEffect, useState } from 'react'
 import { Check, AlertCircle, ShieldCheck, TrendingUp, Video, AudioWaveform, Share2 } from 'lucide-react'
-import { HIGGSFIELD_CONFIG, setHiggsfieldCreds, onHiggsfieldKeyChange } from '../../lib/higgsfieldConfig.js'
-import { FAL_CONFIG, setFalKey, onFalKeyChange } from '../../lib/falConfig.js'
+import { getProviderStatus } from '../../lib/mediaGeneration.js'
 import { VT_CONFIG, setVtApiKey, onVtKeyChange } from '../../lib/virustotal.js'
 import { ELEVEN_CONFIG, setElevenKey, onElevenKeyChange } from '../../lib/voice/elevenLabsConfig.js'
 import { BUFFER_CONFIG, setBufferKey, onBufferKeyChange } from '../../lib/bufferConfig.js'
@@ -89,28 +88,36 @@ function HiggsfieldIcon() {
 }
 
 export function HiggsFieldCard() {
-  const [keyId,      setKeyId     ] = useState(() => HIGGSFIELD_CONFIG.keyId)
-  const [keySecret,  setKeySecret ] = useState(() => HIGGSFIELD_CONFIG.keySecret)
-  const [saved,      setSaved     ] = useState(false)
+  const [keyId,      setKeyId     ] = useState('')
+  const [keySecret,  setKeySecret ] = useState('')
+  const [connected,  setConnected ] = useState(false)
   const [saveStatus, setSaveStatus] = useState(null)
 
-  // Re-hydrate when loadConnectionsFromServer() resolves after mount
-  useEffect(() => onHiggsfieldKeyChange((cfg) => {
-    setKeyId(cfg.keyId)
-    setKeySecret(cfg.keySecret)
-  }), [])
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/connections').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      getProviderStatus().catch(() => ({ higgsfield: false })),
+    ]).then(([data, status]) => {
+      if (data?.higgsfield?.keyId) setKeyId(data.higgsfield.keyId)
+      if (data?.higgsfield?.keySecret) setKeySecret(data.higgsfield.keySecret)
+      setConnected(status.higgsfield)
+    })
+  }, [])
 
-  function save() {
+  async function save() {
     const id  = keyId.trim()
     const sec = keySecret.trim()
     if (!id || !sec) return
-    setHiggsfieldCreds(id, sec)
-    saveConnectionToServer('higgsfield', { keyId: id, keySecret: sec })
-    setSaveStatus({ ok: true, message: 'Connected!' })
-    setTimeout(() => setSaveStatus(null), 3000)
+    await saveConnectionToServer('higgsfield', { keyId: id, keySecret: sec })
+    setTimeout(async () => {
+      const status = await getProviderStatus().catch(() => ({ higgsfield: false }))
+      setConnected(status.higgsfield)
+    }, 300)
+    setSaveStatus({ ok: true, message: 'Saved!' })
+    setTimeout(() => setSaveStatus(null), 2500)
   }
 
-  const isConnected = Boolean(HIGGSFIELD_CONFIG.keyId && HIGGSFIELD_CONFIG.keySecret)
+  const isConnected = connected
 
   return (
     <Card
@@ -170,16 +177,31 @@ export function HiggsFieldCard() {
 // ── Fal.ai ────────────────────────────────────────────────────────────────────
 
 export function FalAiCard() {
-  const [value, setValue] = useState(() => FAL_CONFIG.key)
-  const [saved, setSaved] = useState(false)
+  const [value,     setValue    ] = useState('')
+  const [connected, setConnected] = useState(false)
+  const [saved,     setSaved    ] = useState(false)
 
-  useEffect(() => onFalKeyChange((key) => setValue(key)), [])
+  useEffect(() => {
+    // Load existing key (to pre-populate) and check connected status in parallel
+    Promise.all([
+      fetch('/api/connections').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      getProviderStatus().catch(() => ({ falai: false })),
+    ]).then(([data, status]) => {
+      const existingKey = data?.falai?.key ?? data?.fal?.key ?? ''
+      if (existingKey) setValue(existingKey)
+      setConnected(status.falai)
+    })
+  }, [])
 
-  function save() {
+  async function save() {
     const trimmed = value.trim()
     if (!trimmed) return
-    setFalKey(trimmed)
-    saveConnectionToServer('fal', { key: trimmed })
+    await saveConnectionToServer('falai', { key: trimmed })
+    // Re-check after a short delay (daemon reads connections.json fresh on each call)
+    setTimeout(async () => {
+      const status = await getProviderStatus().catch(() => ({ falai: false }))
+      setConnected(status.falai)
+    }, 300)
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
   }
@@ -189,7 +211,7 @@ export function FalAiCard() {
       icon={<Video size={16} className="text-white/50" />}
       name="Fal.ai"
       description="Video generation — Wan 2.1 image-to-video and text-to-video"
-      connected={Boolean(FAL_CONFIG.key)}
+      connected={connected}
     >
       <input
         type="password"
