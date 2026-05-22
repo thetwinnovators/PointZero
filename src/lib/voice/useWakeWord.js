@@ -5,7 +5,7 @@
 // Lifecycle:
 //   - Starts SpeechRecognition on mount when enabled=true
 //   - Auto-restarts when Chrome stops recognition after silence (onend)
-//   - Stops cleanly on unmount or when enabled flips false→true (effect re-runs)
+//   - Stops cleanly on unmount or when enabled flips true→false (effect re-runs)
 //   - 3-second cooldown between consecutive wake-word fires (prevents double-trigger)
 //   - Silently no-ops when SpeechRecognition is unavailable (Firefox, old browsers)
 //   - Sets errorRef on 'not-allowed' to stop the restart loop permanently

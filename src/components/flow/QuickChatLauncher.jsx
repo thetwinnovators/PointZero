@@ -72,6 +72,7 @@ export default function QuickChatLauncher() {
   const pendingSendRef = useRef('')           // utterance to flush on `onend`
   const pendingMicRef = useRef(false)         // set when Ctrl+T opens the panel from closed state
   const openRef = useRef(false)               // mirrors `open` state for use in [] effects
+  const openedByWakeWordRef = useRef(false)   // true when panel opened via wake word trigger
   conversationModeRef.current = conversationMode
   openRef.current = open
 
@@ -559,12 +560,29 @@ export default function QuickChatLauncher() {
   useEffect(() => {
     function handleWakeWord() {
       if (openRef.current) return    // panel already open — ignore
+      // Release SpeechRecognition mic before Whisper's MediaRecorder grabs it.
+      // The 150ms open-transition delay gives Chrome time to release the mic
+      // after recognition.stop() before startMic() calls getUserMedia.
+      openedByWakeWordRef.current = true
+      window.dispatchEvent(new CustomEvent('fm-wake-word-toggle', { detail: false }))
       pendingMicRef.current = true
       setOpen(true)
     }
     window.addEventListener('fm-wake-word', handleWakeWord)
     return () => window.removeEventListener('fm-wake-word', handleWakeWord)
   }, [])
+
+  // Re-enable the background wake-word listener when the panel closes after
+  // being opened via wake word (handleWakeWord stopped it to free the mic).
+  useEffect(() => {
+    if (open) return                          // panel is open — nothing to do yet
+    if (!openedByWakeWordRef.current) return  // not opened via wake word — skip
+    openedByWakeWordRef.current = false
+    // Only re-enable if the user hasn't toggled wake word off while the panel was open
+    if (WAKE_WORD_CONFIG.enabled) {
+      window.dispatchEvent(new CustomEvent('fm-wake-word-toggle', { detail: true }))
+    }
+  }, [open])
 
   // When the panel opens, flush any pending injected message and auto-send
   useEffect(() => {
