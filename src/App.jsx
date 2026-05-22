@@ -18,6 +18,8 @@ import { localMCPStorage } from './mcp/storage/localMCPStorage.js'
 import { startPolling, stopPolling, isPolling } from './mcp/services/telegramPollingService.js'
 import { processTelegramCommand } from './mcp/services/telegramBotResponder.js'
 import ToastContainer from './notifications/ToastContainer.jsx'
+import useWakeWord from './lib/voice/useWakeWord.js'
+import { WAKE_WORD_CONFIG } from './lib/voice/wakeWordConfig.js'
 
 // ─── Lazy route chunks ────────────────────────────────────────────────────────
 // Each view is fetched on first visit and cached for the session. This splits
@@ -191,6 +193,21 @@ function MemoryIndexUpdater() {
   return null
 }
 
+// Mounts the wake-word listener at app root so it stays alive even when
+// QuickChatLauncher is closed. Listens for fm-wake-word-toggle events so
+// the gear toggle inside QuickChatLauncher can restart the hook with the
+// new enabled value.
+function WakeWordListener() {
+  const [enabled, setEnabled] = useState(WAKE_WORD_CONFIG.enabled)
+  useEffect(() => {
+    const handler = (e) => setEnabled(Boolean(e.detail))
+    window.addEventListener('fm-wake-word-toggle', handler)
+    return () => window.removeEventListener('fm-wake-word-toggle', handler)
+  }, [])
+  useWakeWord({ enabled })
+  return null
+}
+
 // requestIdleCallback polyfill — Safari doesn't support rIC; fall back to a
 // short setTimeout so workers still mount soon but after the first paint.
 const rIC = typeof window !== 'undefined' && window.requestIdleCallback
@@ -287,6 +304,7 @@ export default function App() {
     <BrowserRouter>
       <ConfirmProvider>
         <ApprovalDialogProvider>
+          <WakeWordListener />
           <DeferredWorkers />
           <AppShell />
           <ToastContainer />
