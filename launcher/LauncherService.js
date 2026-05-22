@@ -205,7 +205,7 @@ export class LauncherService {
     const nodeArgs = ['--use-system-ca', tsxCli, serverEntry]
     const proc = spawn(process.execPath, nodeArgs, {
       cwd:   DAEMON_DIR,
-      env:   process.env,
+      env:   { ...process.env, NODE_TLS_REJECT_UNAUTHORIZED: '0' },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     this.#proc = proc

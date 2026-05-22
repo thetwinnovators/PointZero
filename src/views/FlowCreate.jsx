@@ -352,10 +352,10 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.status, histVer])
 
-  function handleDeleteHistory(jobId) {
-    deleteJob(jobId)  // async, fire-and-forget
-    setHistVer(v => v + 1)
+  async function handleDeleteHistory(jobId) {
     if (activeJobId === jobId) { setActiveJobId(null); setJob(null) }
+    await deleteJob(jobId)
+    setHistVer(v => v + 1)
   }
 
   const isActive = job?.status === 'queued' || job?.status === 'generating'
@@ -677,10 +677,10 @@ function VideoPanel({ provider = 'higgsfield' }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.status, histVer])
 
-  function handleDeleteHistory(jobId) {
-    deleteJob(jobId)  // async, fire-and-forget
-    setHistVer(v => v + 1)
+  async function handleDeleteHistory(jobId) {
     if (activeJobId === jobId) { setActiveJobId(null); setJob(null) }
+    await deleteJob(jobId)
+    setHistVer(v => v + 1)
   }
 
   function handleImageDrop(e) {
