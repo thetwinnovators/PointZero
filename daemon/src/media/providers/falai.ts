@@ -14,9 +14,16 @@ function authHeaders(c: FalCreds): Record<string, string> {
 
 function throwNormalised(status: number, body: unknown): never {
   const b = body as Record<string, unknown> | null
-  if (status === 401 || status === 403) throw { code: 'auth',         message: 'Invalid Fal.ai credentials — check Connections.' }
-  if (status === 429)                   throw { code: 'rate_limit',   message: 'Fal.ai rate limit hit — try again in a moment.' }
-  if (status === 402)                   throw { code: 'no_credits',   message: 'Fal.ai account has no credits remaining.' }
+  if (status === 401) throw { code: 'auth', message: 'Invalid Fal.ai credentials — check Connections.' }
+  if (status === 402) throw { code: 'no_credits', message: 'Fal.ai account has no credits remaining.' }
+  if (status === 429) throw { code: 'rate_limit', message: 'Fal.ai rate limit hit — try again in a moment.' }
+  if (status === 403) {
+    const detail = (b?.['detail'] as string | undefined) ?? ''
+    if (/locked|balance|credit|exhaust/i.test(detail)) {
+      throw { code: 'no_credits', message: 'Fal.ai account has no credits remaining.' }
+    }
+    throw { code: 'auth', message: 'Invalid Fal.ai credentials — check Connections.' }
+  }
   const msg = b?.['message'] ?? b?.['error'] ?? b?.['detail'] ?? `Request failed (HTTP ${status})`
   throw { code: 'provider_error', message: typeof msg === 'string' ? msg : JSON.stringify(msg) }
 }
