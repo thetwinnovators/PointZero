@@ -35,13 +35,16 @@ export interface CreateMediaJobParams {
 
 export class MediaStore {
   private db: Database.Database
+  private readonly ownsDb: boolean
 
   constructor(dbOrPath: string | Database.Database) {
     if (typeof dbOrPath === 'string') {
       this.db = new Database(dbOrPath)
       this.db.pragma('journal_mode = WAL')
+      this.ownsDb = true
     } else {
       this.db = dbOrPath
+      this.ownsDb = false
     }
     initMediaDb(this.db)
   }
@@ -81,6 +84,7 @@ export class MediaStore {
     if (!this.get(id)) return null
     const now = new Date().toISOString()
     const keys = Object.keys(patch) as Array<keyof typeof patch>
+    if (keys.length === 0) return this.get(id)
     const sets = keys.map(k => `${k} = @${k}`).join(', ')
     this.db.prepare(`UPDATE media_jobs SET ${sets}, updatedAt = @updatedAt WHERE id = @id`)
       .run({ ...patch, updatedAt: now, id })
@@ -94,6 +98,10 @@ export class MediaStore {
 
   delete(id: string): void {
     this.db.prepare(`DELETE FROM media_jobs WHERE id = ?`).run(id)
+  }
+
+  close(): void {
+    if (this.ownsDb) this.db.close()
   }
 
   private _row(r: any): MediaJob {

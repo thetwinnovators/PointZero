@@ -53,6 +53,13 @@ describe('MediaStore', () => {
     expect(store.update('nope', { status: 'done' })).toBeNull()
   })
 
+  it('update with empty patch is a no-op and returns current job', () => {
+    const job = store.create({ provider: 'higgsfield', type: 'image', mode: 'text-to-image', model: 'soul', prompt: 'x' })
+    const result = store.update(job.id, {})
+    expect(result?.id).toBe(job.id)
+    expect(result?.status).toBe('queued')
+  })
+
   it('list returns jobs ordered by createdAt DESC', async () => {
     store.create({ provider: 'higgsfield', type: 'image', mode: 'text-to-image', model: 'soul', prompt: 'first' })
     await new Promise(r => setTimeout(r, 5))
