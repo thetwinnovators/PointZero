@@ -174,10 +174,11 @@ function HistoryStrip({ jobs, activeJobId, onSelect, onDelete, type }) {
             )}
           </button>
 
-          {/* Delete button — visible on hover */}
+          {/* Delete button — visible on hover; kept inside group boundary so
+              group-hover stays active while the cursor moves to click it */}
           <button
             onClick={(e) => { e.stopPropagation(); onDelete(job.id) }}
-            className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 hover:opacity-100 transition-opacity z-10"
             style={{ background: 'rgba(30,20,50,0.95)', border: '1px solid rgba(255,255,255,0.18)' }}
             title="Remove from history"
           >
