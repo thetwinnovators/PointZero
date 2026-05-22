@@ -56,7 +56,7 @@ export class MediaService {
       }
       return this.store.update(job.id, { status: 'done', resultUrl: result.resultUrl })!
     } catch (err: any) {
-      return this.store.update(job.id, { status: 'error', error: err.message ?? JSON.stringify(err) })!
+      return this.store.update(job.id, { status: 'error', error: err?.message ?? err?.error ?? String(err) })!
     }
   }
 
@@ -92,7 +92,7 @@ export class MediaService {
       this._startPoll(job.id, vjob.providerJobId, params.provider, params.model)
       return this.store.get(job.id)!
     } catch (err: any) {
-      return this.store.update(job.id, { status: 'error', error: err.message ?? JSON.stringify(err) })!
+      return this.store.update(job.id, { status: 'error', error: err?.message ?? err?.error ?? String(err) })!
     }
   }
 
@@ -105,10 +105,13 @@ export class MediaService {
   }
 
   cancelJob(id: string): MediaJob | null {
-    const timer = this.polls.get(id)
-    if (timer) { clearInterval(timer); this.polls.delete(id) }
     const job = this.store.get(id)
-    if (job?.providerJobId && job.provider === 'higgsfield') {
+    if (!job) return null
+    // Don't overwrite terminal states — cancelling a done or errored job is a no-op
+    if (['done', 'error', 'cancelled'].includes(job.status)) return job
+    const timer = this.polls.get(id)
+    if (timer !== undefined) { clearInterval(timer); this.polls.delete(id) }
+    if (job.providerJobId && job.provider === 'higgsfield') {
       const creds = readMediaCredentials()
       if (creds.higgsfield) higgsfield.cancelJob(creds.higgsfield, job.providerJobId).catch(() => {})
     }
@@ -145,26 +148,26 @@ export class MediaService {
         let result: { status: 'generating' | 'done' | 'error'; resultUrl?: string; error?: string }
         if (provider === 'higgsfield') {
           if (!creds.higgsfield) {
-            this.store.update(jobId, { status: 'error', error: 'Higgsfield credentials removed.' })
+            if (!this._closed) this.store.update(jobId, { status: 'error', error: 'Higgsfield credentials removed.' })
             clearInterval(timer); this.polls.delete(jobId); return
           }
           result = await higgsfield.pollVideoJob(creds.higgsfield, providerJobId)
         } else {
           if (!creds.falai) {
-            this.store.update(jobId, { status: 'error', error: 'Fal.ai credentials removed.' })
+            if (!this._closed) this.store.update(jobId, { status: 'error', error: 'Fal.ai credentials removed.' })
             clearInterval(timer); this.polls.delete(jobId); return
           }
           result = await falai.pollVideoJob(creds.falai, providerJobId, model)
         }
         if (result.status === 'done') {
-          this.store.update(jobId, { status: 'done', resultUrl: result.resultUrl ?? null })
+          if (!this._closed) this.store.update(jobId, { status: 'done', resultUrl: result.resultUrl ?? null })
           clearInterval(timer); this.polls.delete(jobId)
         } else if (result.status === 'error') {
-          this.store.update(jobId, { status: 'error', error: result.error ?? 'Unknown error' })
+          if (!this._closed) this.store.update(jobId, { status: 'error', error: result.error ?? 'Unknown error' })
           clearInterval(timer); this.polls.delete(jobId)
         }
       } catch (err: any) {
-        this.store.update(jobId, { status: 'error', error: err.message ?? JSON.stringify(err) })
+        if (!this._closed) this.store.update(jobId, { status: 'error', error: err?.message ?? err?.error ?? String(err) })
         clearInterval(timer); this.polls.delete(jobId)
       }
     }, 15_000)

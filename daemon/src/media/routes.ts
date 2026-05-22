@@ -14,7 +14,7 @@ export function registerMediaRoutes(
     if (!requireAuth(req, reply)) return
     const body = req.body as any
     if (!body?.provider || !body?.model || !body?.prompt) {
-      return reply.code(400).send({ error: 'provider, model, and prompt are required' })
+      return reply.code(400).send({ code: 'invalid_request', message: 'provider, model, and prompt are required' })
     }
     try {
       return await svc.generateImage({ provider: body.provider, model: body.model, prompt: body.prompt, width: body.width, height: body.height })
@@ -27,7 +27,7 @@ export function registerMediaRoutes(
     if (!requireAuth(req, reply)) return
     const body = req.body as any
     if (!body?.provider || !body?.model || !body?.prompt || !body?.mode) {
-      return reply.code(400).send({ error: 'provider, model, prompt, and mode are required' })
+      return reply.code(400).send({ code: 'invalid_request', message: 'provider, model, prompt, and mode are required' })
     }
     try {
       return await svc.generateVideo({ provider: body.provider, model: body.model, prompt: body.prompt, mode: body.mode, sourceImageUrl: body.sourceImageUrl ?? null })
