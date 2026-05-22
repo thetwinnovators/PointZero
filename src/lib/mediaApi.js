@@ -29,8 +29,9 @@ async function _get(path) {
 }
 
 async function _delete(path) {
-  const headers = await _getHeaders()
-  const res = await fetch(`${BASE}${path}`, { method: 'DELETE', headers })
+  const { 'Content-Type': _ct, ...authHeader } = await _getHeaders()
+  // DELETE has no body — omit Content-Type to avoid Fastify's empty-JSON-body error
+  const res = await fetch(`${BASE}${path}`, { method: 'DELETE', headers: authHeader })
   const data = await res.json()
   if (!res.ok) throw { code: data.code ?? 'error', message: data.message ?? data.error ?? `HTTP ${res.status}` }
   return data
