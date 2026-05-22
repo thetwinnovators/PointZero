@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, PanelRight, Minimize2, Zap, Hash, Volume2, VolumeX } from 'lucide-react'
+import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, PanelRight, Minimize2, Zap, Hash, Volume2, VolumeX, Radio } from 'lucide-react'
 import { renderInlineText } from '../chat/ChatMessage.jsx'
 import { setChatPanelState } from '../../lib/chatPanelState.js'
 import { loadVsConcepts, saveVsConcept } from '../../venture-scope/storage/ventureScopeStorage.js'
@@ -10,6 +10,7 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
 import { VOICE_CONFIG, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
+import { WAKE_WORD_CONFIG, setWakeWordEnabled } from '../../lib/voice/wakeWordConfig.js'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../../lib/voice/player.js'
 import { startRecording, transcribeBlob } from '../../lib/voice/stt.js'
 import { getActiveMCPTools, buildToolSystemBlock, processToolCalls } from '../../lib/chat/mcpTools.js'
@@ -41,6 +42,7 @@ export default function QuickChatLauncher() {
   const [conversationMode, setConversationMode] = useState(false)
   const [voicePlaying, setVoicePlaying] = useState(false)
   const [voiceOn, setVoiceOn] = useState(VOICE_CONFIG.enabled)
+  const [wakeWordOn, setWakeWordOn] = useState(WAKE_WORD_CONFIG.enabled)
   const [panelMode, setPanelMode] = useState('floating') // 'floating' | 'side'
   const [sideWidth, setSideWidth] = useState(480)
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
@@ -69,7 +71,9 @@ export default function QuickChatLauncher() {
   const conversationModeRef = useRef(false)   // mirror for use inside SR callbacks
   const pendingSendRef = useRef('')           // utterance to flush on `onend`
   const pendingMicRef = useRef(false)         // set when Ctrl+T opens the panel from closed state
+  const openRef = useRef(false)               // mirrors `open` state for use in [] effects
   conversationModeRef.current = conversationMode
+  openRef.current = open
 
   // STT support check — we use MediaRecorder + a local Whisper container
   // (whisper-asr-webservice on :9000, proxied via /api/stt). The only thing
@@ -549,6 +553,19 @@ export default function QuickChatLauncher() {
     return () => window.removeEventListener('fm-chat-inject', handleInject)
   }, [])
 
+  // Listen for wake-word events fired by useWakeWord (background SpeechRecognition).
+  // Mirrors the Ctrl+T path: set pendingMicRef so the open-transition effect
+  // calls startMic() automatically once the panel renders.
+  useEffect(() => {
+    function handleWakeWord() {
+      if (openRef.current) return    // panel already open — ignore
+      pendingMicRef.current = true
+      setOpen(true)
+    }
+    window.addEventListener('fm-wake-word', handleWakeWord)
+    return () => window.removeEventListener('fm-wake-word', handleWakeWord)
+  }, [])
+
   // When the panel opens, flush any pending injected message and auto-send
   useEffect(() => {
     if (!open || !pendingInjectRef.current) return
@@ -994,6 +1011,29 @@ export default function QuickChatLauncher() {
               {voiceOn ? <Volume2 size={13} /> : <VolumeX size={13} />}
               {voiceOn && (
                 <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              )}
+            </button>
+            {/* Wake word toggle — say "FlowAgent" to open panel + start mic */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !wakeWordOn
+                setWakeWordEnabled(next)
+                setWakeWordOn(next)
+                // Notify WakeWordListener in App.jsx to restart/stop the hook
+                window.dispatchEvent(new CustomEvent('fm-wake-word-toggle', { detail: next }))
+              }}
+              className={`relative p-1.5 rounded-md transition-colors ${
+                wakeWordOn
+                  ? 'text-violet-400 hover:bg-violet-500/15'
+                  : 'text-white/25 hover:text-white/50 hover:bg-white/[0.06]'
+              }`}
+              title={wakeWordOn ? 'Wake word ON — say "FlowAgent" to activate' : 'Wake word OFF — click to enable "FlowAgent" trigger'}
+              aria-label="Toggle wake word"
+            >
+              <Radio size={13} />
+              {wakeWordOn && (
+                <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-violet-400" />
               )}
             </button>
             {speechSupported ? (
