@@ -68,10 +68,15 @@ export async function pollVideoJob(c: FalCreds, providerJobId: string, model: st
   const data = await res.json() as Record<string, unknown>
   const status = (data?.['status'] as string | undefined) ?? ''
   if (status === 'COMPLETED') {
-    const resultRes = await fetch(`${QUEUE_BASE}/${model}/requests/${providerJobId}`, {
-      headers: { 'Authorization': `Key ${c.key}` },
-    })
-    if (!resultRes.ok) throw { code: 'provider_error', message: 'Failed to fetch Fal.ai result.' }
+    let resultRes: Response
+    try {
+      resultRes = await fetch(`${QUEUE_BASE}/${model}/requests/${providerJobId}`, {
+        headers: { 'Authorization': `Key ${c.key}` },
+      })
+    } catch {
+      throw { code: 'network', message: 'Could not reach Fal.ai — check your internet connection.' }
+    }
+    if (!resultRes.ok) throwNormalised(resultRes.status, await resultRes.json().catch(() => ({})))
     const result = await resultRes.json() as Record<string, unknown>
     const video = result?.['video'] as { url?: string } | undefined
     const output = result?.['output'] as { video?: { url?: string } } | undefined

@@ -104,6 +104,13 @@ describe('falai provider', () => {
     expect(result.status).toBe('generating')
   })
 
+  it('pollVideoJob returns generating for IN_PROGRESS', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'IN_PROGRESS' }) }))
+    const { pollVideoJob } = await import('../providers/falai.js')
+    const result = await pollVideoJob(creds, 'req1', 'fal-ai/kling-video/v3/standard/text-to-video')
+    expect(result.status).toBe('generating')
+  })
+
   it('pollVideoJob fetches result URL on COMPLETED', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'COMPLETED' }) })
