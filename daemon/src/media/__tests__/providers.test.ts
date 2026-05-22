@@ -60,3 +60,66 @@ describe('higgsfield provider', () => {
     expect(result.error).toBe('oops')
   })
 })
+
+// ── Fal.ai ────────────────────────────────────────────────────────────────────
+
+describe('falai provider', () => {
+  const creds = { key: 'fal-abc-123' }
+
+  beforeEach(() => { vi.restoreAllMocks() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('generateImage sends correct auth header and returns resultUrl', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, json: async () => ({ images: [{ url: 'https://fal.test/out.jpg' }] })
+    }))
+    const { generateImage } = await import('../providers/falai.js')
+    const result = await generateImage(creds, { prompt: 'a cat', model: 'fal-ai/flux/schnell', imageSize: 'square_hd' })
+    expect(result.resultUrl).toBe('https://fal.test/out.jpg')
+    const [url, opts] = (globalThis.fetch as any).mock.calls[0]
+    expect(url).toContain('fal.run/fal-ai/flux/schnell')
+    expect((opts.headers as Record<string,string>)['Authorization']).toBe('Key fal-abc-123')
+  })
+
+  it('generateImage throws auth error on 401', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }))
+    const { generateImage } = await import('../providers/falai.js')
+    await expect(generateImage(creds, { prompt: 'x', model: 'fal-ai/flux/schnell', imageSize: 'square_hd' }))
+      .rejects.toMatchObject({ code: 'auth' })
+  })
+
+  it('startVideoJob posts to queue and returns providerJobId', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ request_id: 'fal-vid-1' }) }))
+    const { startVideoJob } = await import('../providers/falai.js')
+    const result = await startVideoJob(creds, { prompt: 'waves', model: 'fal-ai/kling-video/v3/standard/text-to-video' })
+    expect(result.providerJobId).toBe('fal-vid-1')
+    const [url] = (globalThis.fetch as any).mock.calls[0]
+    expect(url).toContain('queue.fal.run')
+  })
+
+  it('pollVideoJob returns generating for IN_QUEUE', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'IN_QUEUE' }) }))
+    const { pollVideoJob } = await import('../providers/falai.js')
+    const result = await pollVideoJob(creds, 'req1', 'fal-ai/kling-video/v3/standard/text-to-video')
+    expect(result.status).toBe('generating')
+  })
+
+  it('pollVideoJob fetches result URL on COMPLETED', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'COMPLETED' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ video: { url: 'https://fal.test/vid.mp4' } }) })
+    vi.stubGlobal('fetch', fetchMock)
+    const { pollVideoJob } = await import('../providers/falai.js')
+    const result = await pollVideoJob(creds, 'req1', 'fal-ai/kling-video/v3/standard/text-to-video')
+    expect(result.status).toBe('done')
+    expect(result.resultUrl).toBe('https://fal.test/vid.mp4')
+  })
+
+  it('pollVideoJob returns error on FAILED', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'FAILED', error: 'bad' }) }))
+    const { pollVideoJob } = await import('../providers/falai.js')
+    const result = await pollVideoJob(creds, 'req1', 'fal-ai/kling-video/v3/standard/text-to-video')
+    expect(result.status).toBe('error')
+    expect(result.error).toBe('bad')
+  })
+})
