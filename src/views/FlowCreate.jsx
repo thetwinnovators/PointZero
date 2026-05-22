@@ -600,6 +600,8 @@ function VideoPanel({ provider = 'higgsfield' }) {
   const [elapsed,      setElapsed        ] = useState(0)
   const [historyJobs,  setHistoryJobs    ] = useState([])
   const [histVer,      setHistVer        ] = useState(0)
+  const dropRef = useRef(null)
+  const textareaRef = useRef(null)
 
   // Reset to i2v if provider switches away from one that supports T2V
   useEffect(() => { if (!supportsT2V) setVideoMode('i2v') }, [supportsT2V])
@@ -612,8 +614,6 @@ function VideoPanel({ provider = 'higgsfield' }) {
   useEffect(() => {
     if (!t2vModels.find(m => m.id === t2vModel)) setT2vModel(t2vModels[0].id)
   }, [t2vModels, t2vModel])
-  const dropRef = useRef(null)
-  const textareaRef = useRef(null)
 
   const isActive = job?.status === 'queued' || job?.status === 'generating'
 
