@@ -45,8 +45,19 @@ function makeThumbnailFromVideo(videoUrl) {
 // ── Thumbnail localStorage cache (client-side only, not stored in daemon) ─────
 
 const THUMB_CACHE_KEY = 'flowmap.media.thumbnails'
+const THUMB_CACHE_MAX = 200
 function _thumbCache() { try { return JSON.parse(localStorage.getItem(THUMB_CACHE_KEY) || '{}') } catch { return {} } }
-function saveThumb(id, dataUrl) { const c = _thumbCache(); c[id] = dataUrl; localStorage.setItem(THUMB_CACHE_KEY, JSON.stringify(c)) }
+function saveThumb(id, dataUrl) {
+  let c = _thumbCache()
+  c[id] = dataUrl
+  const keys = Object.keys(c)
+  if (keys.length > THUMB_CACHE_MAX) {
+    // Drop the oldest entries (first keys) to stay under the cap
+    const toDelete = keys.slice(0, keys.length - THUMB_CACHE_MAX)
+    for (const k of toDelete) delete c[k]
+  }
+  try { localStorage.setItem(THUMB_CACHE_KEY, JSON.stringify(c)) } catch { /* quota */ }
+}
 function getCachedThumb(id) { return _thumbCache()[id] ?? null }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -578,8 +589,17 @@ function VideoPanel({ provider = 'higgsfield' }) {
   // Higgsfield has no T2V — all models need an image
   const supportsT2V = provider === 'falai'
 
-  const [initJob, _setInitJob] = useState(null)
   const [videoMode,    setVideoMode      ] = useState('i2v')
+  const [prompt,       setPrompt         ] = useState('')
+  const [sourceImage,  setSourceImage    ] = useState(null)
+  const [i2vModel,     setI2vModel       ] = useState(i2vModels[0].id)
+  const [t2vModel,     setT2vModel       ] = useState(t2vModels[0].id)
+  const [activeJobId,  setActiveJobId    ] = useState(null)
+  const [job,          setJob            ] = useState(null)
+  const [startedAt,    setStartedAt      ] = useState(null)
+  const [elapsed,      setElapsed        ] = useState(0)
+  const [historyJobs,  setHistoryJobs    ] = useState([])
+  const [histVer,      setHistVer        ] = useState(0)
 
   // Reset to i2v if provider switches away from one that supports T2V
   useEffect(() => { if (!supportsT2V) setVideoMode('i2v') }, [supportsT2V])
@@ -592,16 +612,6 @@ function VideoPanel({ provider = 'higgsfield' }) {
   useEffect(() => {
     if (!t2vModels.find(m => m.id === t2vModel)) setT2vModel(t2vModels[0].id)
   }, [t2vModels, t2vModel])
-  const [prompt,       setPrompt         ] = useState('')
-  const [sourceImage,  setSourceImage    ] = useState(null)
-  const [i2vModel,     setI2vModel       ] = useState(i2vModels[0].id)
-  const [t2vModel,     setT2vModel       ] = useState(t2vModels[0].id)
-  const [activeJobId,  setActiveJobId    ] = useState(null)
-  const [job,          setJob            ] = useState(null)
-  const [startedAt,    setStartedAt      ] = useState(null)
-  const [elapsed,      setElapsed        ] = useState(0)
-  const [historyJobs,  setHistoryJobs    ] = useState([])
-  const [histVer,      setHistVer        ] = useState(0)
   const dropRef = useRef(null)
   const textareaRef = useRef(null)
 
