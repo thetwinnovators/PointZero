@@ -1,6 +1,6 @@
 // daemon/src/media/mediaService.ts
 import { readMediaCredentials } from './credentialsReader.js'
-import { MediaStore, MediaJob, CreateMediaJobParams, MediaProvider } from './mediaStore.js'
+import { MediaStore, MediaJob, MediaProvider } from './mediaStore.js'
 import * as higgsfield from './providers/higgsfield.js'
 import * as falai from './providers/falai.js'
 
@@ -23,6 +23,7 @@ export interface GenerateVideoParams {
 export class MediaService {
   private store: MediaStore
   private polls = new Map<string, ReturnType<typeof setInterval>>()
+  private _closed = false
 
   constructor(dbPath: string) {
     this.store = new MediaStore(dbPath)
@@ -126,6 +127,7 @@ export class MediaService {
   }
 
   shutdown(): void {
+    this._closed = true
     for (const t of this.polls.values()) clearInterval(t)
     this.polls.clear()
     this.store.close()
@@ -133,6 +135,7 @@ export class MediaService {
 
   private _startPoll(jobId: string, providerJobId: string, provider: MediaProvider, model: string): void {
     const timer = setInterval(async () => {
+      if (this._closed) return
       const job = this.store.get(jobId)
       if (!job || job.status === 'cancelled' || job.status === 'error') {
         clearInterval(timer); this.polls.delete(jobId); return
