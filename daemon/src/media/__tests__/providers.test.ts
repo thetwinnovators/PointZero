@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // ── Higgsfield ────────────────────────────────────────────────────────────────
 
@@ -6,6 +6,7 @@ describe('higgsfield provider', () => {
   const creds = { keyId: 'kid', keySecret: 'ksec' }
 
   beforeEach(() => { vi.restoreAllMocks() })
+  afterEach(() => { vi.useRealTimers() })
 
   it('generateImage sends correct auth header', async () => {
     vi.useFakeTimers()
@@ -20,7 +21,6 @@ describe('higgsfield provider', () => {
     expect(result.resultUrl).toBe('https://img.test/1.jpg')
     const initArg = fetchMock.mock.calls[0]?.[1] as RequestInit
     expect((initArg.headers as Record<string, string>)['Authorization']).toBe('Key kid:ksec')
-    vi.useRealTimers()
   })
 
   it('generateImage throws auth error on 403', async () => {

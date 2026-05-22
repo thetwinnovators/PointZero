@@ -58,9 +58,9 @@ async function pollUntilDone(c: HiggsfieldCreds, requestId: string, timeoutMs = 
   throw { code: 'timeout', message: 'Image generation timed out after 3 minutes.' }
 }
 
-export async function generateImage(c: HiggsfieldCreds, p: { prompt: string; model: string; aspectRatio: string }, _pollIntervalMs = 3_000): Promise<ImageResult> {
+export async function generateImage(c: HiggsfieldCreds, p: { prompt: string; model: string; aspectRatio: string }): Promise<ImageResult> {
   const requestId = await submitJob(c, p.model, { prompt: p.prompt, aspect_ratio: p.aspectRatio, resolution: '720p' })
-  const completed = await pollUntilDone(c, requestId, 180_000, _pollIntervalMs)
+  const completed = await pollUntilDone(c, requestId)
   const images = completed?.['images'] as Array<{ url?: string }> | undefined
   const url = images?.[0]?.url ?? null
   if (!url) throw { code: 'provider_error', message: 'Higgsfield completed but returned no image URL.' }
