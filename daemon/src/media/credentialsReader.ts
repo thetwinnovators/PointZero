@@ -27,8 +27,10 @@ export function readMediaCredentials(homeDir?: string): MediaCredentials {
     if (raw?.higgsfield?.keyId && raw?.higgsfield?.keySecret) {
       result.higgsfield = { keyId: raw.higgsfield.keyId, keySecret: raw.higgsfield.keySecret }
     }
-    if (raw?.falai?.key) {
-      result.falai = { key: raw.falai.key }
+    // Accept both 'falai' and legacy 'fal' key names
+    const falRaw = raw?.falai ?? raw?.fal
+    if (falRaw?.key) {
+      result.falai = { key: falRaw.key }
     }
     return result
   } catch {

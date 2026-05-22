@@ -12,10 +12,17 @@ function authHeaders(c: HiggsfieldCreds): Record<string, string> {
 }
 
 function throwNormalised(status: number, body: unknown): never {
-  if (status === 401 || status === 403) throw { code: 'auth',       message: 'Invalid Higgsfield credentials — check Connections.' }
-  if (status === 429)                   throw { code: 'rate_limit', message: 'Higgsfield rate limit hit — try again in a moment.' }
-  if (status === 402)                   throw { code: 'no_credits', message: 'Higgsfield account has no credits remaining.' }
+  if (status === 401)  throw { code: 'auth',       message: 'Invalid Higgsfield credentials — check Connections.' }
+  if (status === 402)  throw { code: 'no_credits', message: 'Higgsfield account has no credits remaining.' }
+  if (status === 429)  throw { code: 'rate_limit', message: 'Higgsfield rate limit hit — try again in a moment.' }
   const b = body as Record<string, unknown> | null
+  if (status === 403) {
+    const detail = b?.['detail'] as string | undefined
+    if (typeof detail === 'string' && detail.toLowerCase().includes('credit')) {
+      throw { code: 'no_credits', message: 'Higgsfield account has no credits remaining.' }
+    }
+    throw { code: 'auth', message: 'Invalid Higgsfield credentials — check Connections.' }
+  }
   const msg = b?.['message'] ?? b?.['error'] ?? b?.['detail'] ?? `Request failed (HTTP ${status})`
   throw { code: 'provider_error', message: typeof msg === 'string' ? msg : JSON.stringify(msg) }
 }
