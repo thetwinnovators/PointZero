@@ -23,7 +23,7 @@ export default function useWakeWord({ enabled }) {
 
     if (!SpeechAPI || !enabled) return
 
-    errorRef.current = false  // reset on re-enable
+    errorRef.current = false  // reset each time effect re-runs (e.g. user re-enables)
 
     const recognition = new SpeechAPI()
     recognition.continuous     = true

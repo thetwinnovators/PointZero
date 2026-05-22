@@ -66,6 +66,18 @@ describe('useWakeWord', () => {
     window.removeEventListener('fm-wake-word', handler)
   })
 
+  it('does NOT fire a second event within the 3s cooldown window', () => {
+    vi.useFakeTimers()
+    renderHook(() => useWakeWord({ enabled: true }))
+    const handler = vi.fn()
+    window.addEventListener('fm-wake-word', handler)
+    act(() => { mockRecognition.onresult(fakeResultEvent('FlowAgent')) })
+    act(() => { mockRecognition.onresult(fakeResultEvent('FlowAgent')) })
+    expect(handler).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+    window.removeEventListener('fm-wake-word', handler)
+  })
+
   it('nulls onend and stops recognition on unmount', () => {
     const { unmount } = renderHook(() => useWakeWord({ enabled: true }))
     unmount()
