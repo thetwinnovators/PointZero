@@ -18,7 +18,7 @@ const CREATE_TABLE = `
     updatedAt      TEXT NOT NULL
   )
 `
-const CREATE_INDEX = `CREATE INDEX IF NOT EXISTS media_jobs_createdAt_idx ON media_jobs (createdAt DESC)`
+const CREATE_INDEX = `CREATE INDEX IF NOT EXISTS media_jobs_createdAt_idx ON media_jobs (createdAt)`
 
 export function initMediaDb(db: Database.Database): void {
   db.prepare(CREATE_TABLE).run()
