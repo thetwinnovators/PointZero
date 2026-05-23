@@ -2,6 +2,10 @@ import { vi, describe, it, expect, afterEach } from 'vitest'
 
 // Re-import fresh each test group to avoid module-level caching
 describe('VOICE_CAPS constants', () => {
+  afterEach(() => {
+    vi.resetModules()
+  })
+
   it('exports the three expected capability strings', async () => {
     const { VOICE_CAPS } = await import('./voiceCapability.js')
     expect(VOICE_CAPS.WAKE_WORD_SUPPORTED).toBe('wake_word_supported')
@@ -12,8 +16,17 @@ describe('VOICE_CAPS constants', () => {
 
 describe('getVoiceCapability', () => {
   afterEach(() => {
+    vi.resetModules()
     delete window.__FLOWMAP_DESKTOP__
     delete window.electronAPI
+    // Restore navigator.mediaDevices if we made it configurable
+    try {
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      })
+    } catch {}
   })
 
   it('returns push_to_talk_only when mediaDevices is present and no desktop flag', async () => {
@@ -58,7 +71,16 @@ describe('getVoiceCapability', () => {
 
 describe('isWakeWordSupported', () => {
   afterEach(() => {
+    vi.resetModules()
     delete window.__FLOWMAP_DESKTOP__
+    // Restore navigator.mediaDevices if we made it configurable
+    try {
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      })
+    } catch {}
   })
 
   it('returns false in a normal browser environment', async () => {
