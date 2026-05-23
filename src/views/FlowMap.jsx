@@ -168,8 +168,6 @@ export default function FlowMap() {
         </span>
       </header>
 
-      <PipelineStrip counts={{ discover: followedCount, parse: totalContent, classify: edges.length, retain: retainCount }} />
-
       <div className="relative" style={{ height: '55vh', minHeight: 380 }}>
         <div
           ref={networkRef}
@@ -216,6 +214,8 @@ export default function FlowMap() {
           </div>
         </div>
       </div>
+
+      <PipelineStrip counts={{ discover: followedCount, parse: totalContent, classify: edges.length, retain: retainCount }} />
 
       <KpiRow items={kpis} />
 
