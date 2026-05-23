@@ -38,6 +38,7 @@ export const getAlert        = (id)  => call(`/alerts/${id}`)
 export const markRead        = (id)  => call(`/alerts/${id}/read`, { method: 'PATCH' })
 export const markAllRead     = ()    => call('/alerts/read-all', { method: 'POST' })
 export const deleteAlert     = (id)  => call(`/alerts/${id}`, { method: 'DELETE' })
+export const deleteAllAlerts = ()    => call('/alerts',       { method: 'DELETE' })
 
 // Emit (browser-originated events)
 export const emit = (payload) => call('/emit', { method: 'POST', body: payload })

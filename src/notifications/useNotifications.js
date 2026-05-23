@@ -117,6 +117,13 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
     await api.deleteAlert(alertId).catch(() => {/* silent — optimistic state stands */})
   }, [alerts])
 
+  const clearAllAlerts = useCallback(() => {
+    // Wipe local state immediately; fire a single "delete all" on the server.
+    setAlerts([])
+    setUnreadCount(0)
+    api.deleteAllAlerts().catch(() => {})
+  }, [])
+
   const emitEvent = useCallback((payload) => api.emit(payload).catch(() => {}), [])
 
   return {
@@ -128,6 +135,7 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
     markRead,
     markAllRead,
     deleteAlert,
+    clearAllAlerts,
     refresh: refreshAlerts,
     emit: emitEvent,
   }

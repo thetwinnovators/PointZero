@@ -62,6 +62,12 @@ export function registerNotificationRoutes(
     return { ok: true }
   })
 
+  app.delete('/notifications/alerts', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    svc.deleteAllAlerts()
+    return reply.code(204).send()
+  })
+
   app.delete('/notifications/alerts/:id', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     svc.deleteAlert((req.params as any).id)

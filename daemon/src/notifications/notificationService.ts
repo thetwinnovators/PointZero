@@ -378,6 +378,14 @@ export class NotificationService {
     del(alertId)
   }
 
+  deleteAllAlerts(): void {
+    const del = this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM notification_deliveries`).run()
+      this.db.prepare(`DELETE FROM notification_alerts`).run()
+    })
+    del()
+  }
+
   // ── Deliveries ───────────────────────────────────────────────────────────────
 
   listDeliveries(opts: DeliveryQuery = {}): DeliveryPage {
