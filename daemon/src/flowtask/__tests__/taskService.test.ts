@@ -204,6 +204,50 @@ describe('TaskService', () => {
     cleanup()
   })
 
+  it('listTasksCursor: second page starts after last item of first page', async () => {
+    const { svc, cleanup } = makeService()
+    try {
+      // Create 5 tasks (created in order, so created_at increases)
+      for (let i = 0; i < 5; i++) {
+        svc.createTask({ title: `Task ${i}`, scheduleType: 'manual' })
+        await new Promise((r) => setTimeout(r, 1))
+      }
+      const page1 = svc.listTasksCursor({ limit: 3 })
+      expect(page1.tasks).toHaveLength(3)
+      expect(page1.hasMore).toBe(true)
+      expect(page1.nextCursor).not.toBeNull()
+
+      const page2 = svc.listTasksCursor({ limit: 3, cursor: page1.nextCursor! })
+      expect(page2.tasks).toHaveLength(2)
+      expect(page2.hasMore).toBe(false)
+      expect(page2.nextCursor).toBeNull()
+
+      // No overlap between pages
+      const ids1 = page1.tasks.map((t) => t.id)
+      const ids2 = page2.tasks.map((t) => t.id)
+      expect(ids1.some((id) => ids2.includes(id))).toBe(false)
+    } finally { cleanup() }
+  })
+
+  it('listRunsCursor: paginates runs for a task', async () => {
+    const { svc, cleanup } = makeService()
+    try {
+      const task = svc.createTask({ title: 'T', scheduleType: 'manual' })
+      for (let i = 0; i < 5; i++) {
+        svc.executeRun(task.id, 'manual')
+        await new Promise((r) => setTimeout(r, 1))
+      }
+
+      const page1 = svc.listRunsCursor(task.id, { limit: 3 })
+      expect(page1.runs).toHaveLength(3)
+      expect(page1.hasMore).toBe(true)
+
+      const page2 = svc.listRunsCursor(task.id, { limit: 3, cursor: page1.nextCursor! })
+      expect(page2.runs).toHaveLength(2)
+      expect(page2.hasMore).toBe(false)
+    } finally { cleanup() }
+  })
+
   it('listTasks issues exactly one SQL statement regardless of task count', () => {
     const { svc, cleanup } = makeService()
     try {

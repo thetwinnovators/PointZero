@@ -13,7 +13,20 @@ export function registerFlowTaskRoutes(
   app.get('/flowtask/tasks', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const q = req.query as any
-    return { tasks: svc.listTasks({ limit: q.limit ? Number(q.limit) : 50, offset: q.offset ? Number(q.offset) : 0 }) }
+    if (q.cursor !== undefined) {
+      // Cursor-based pagination (preferred for incremental loading)
+      return svc.listTasksCursor({
+        limit:   q.limit   ? Number(q.limit) : 25,
+        cursor:  q.cursor  || null,
+        enabled: q.enabled !== undefined ? q.enabled === 'true' : undefined,
+      })
+    }
+    // Offset pagination (kept for backwards compatibility)
+    return { tasks: svc.listTasks({
+      limit:   q.limit  ? Number(q.limit)  : 50,
+      offset:  q.offset ? Number(q.offset) : 0,
+      enabled: q.enabled !== undefined ? q.enabled === 'true' : undefined,
+    }) }
   })
 
   app.post('/flowtask/tasks', async (req, reply) => {
@@ -67,7 +80,17 @@ export function registerFlowTaskRoutes(
   app.get('/flowtask/tasks/:id/runs', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const q = req.query as any
-    return { runs: svc.listRuns((req.params as any).id, { limit: q.limit ? Number(q.limit) : 20, offset: q.offset ? Number(q.offset) : 0 }) }
+    const taskId = (req.params as any).id
+    if (q.cursor !== undefined) {
+      return svc.listRunsCursor(taskId, {
+        limit:  q.limit  ? Number(q.limit)  : 20,
+        cursor: q.cursor || null,
+      })
+    }
+    return { runs: svc.listRuns(taskId, {
+      limit:  q.limit  ? Number(q.limit)  : 20,
+      offset: q.offset ? Number(q.offset) : 0,
+    }) }
   })
 
   // ── Runs ───────────────────────────────────────────────────────────────────
