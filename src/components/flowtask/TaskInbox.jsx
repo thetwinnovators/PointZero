@@ -1,6 +1,7 @@
 // src/components/flowtask/TaskInbox.jsx
-import { useState } from 'react'
+import { memo } from 'react'
 import { Clock, CheckCircle2, XCircle, AlertTriangle, Play, Loader2, ListFilter, Pause, ChevronRight, Timer } from 'lucide-react'
+import VirtualList from '../ui/VirtualList.jsx'
 
 const TABS = [
   { id: 'all',       label: 'All'       },
@@ -55,7 +56,7 @@ function ScheduleLabel({ task }) {
   return <span className="text-[11px] text-white/20">manual</span>
 }
 
-function TaskRow({ task, selected, onSelect, onRunNow, onToggleEnabled }) {
+const TaskRow = memo(function TaskRow({ task, selected, onSelect, onRunNow, onToggleEnabled }) {
   const meta = STATUS_META[task.latestRun?.status ?? 'scheduled'] ?? STATUS_META.scheduled
   const { Icon, color } = meta
 
@@ -132,7 +133,7 @@ function TaskRow({ task, selected, onSelect, onRunNow, onToggleEnabled }) {
       {selected && <ChevronRight size={13} className="flex-shrink-0 text-white/25" />}
     </div>
   )
-}
+})
 
 export default function TaskInbox({ tasks, loading, tab, onTabChange, selectedId, onSelect, onRunNow, onToggleEnabled }) {
   return (
@@ -156,7 +157,7 @@ export default function TaskInbox({ tasks, loading, tab, onTabChange, selectedId
       </div>
 
       {/* Task list */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
         {loading && tasks.length === 0 && (
           <div className="px-4 py-12 text-center text-[12px] text-white/25">Loading…</div>
         )}
@@ -166,16 +167,23 @@ export default function TaskInbox({ tasks, loading, tab, onTabChange, selectedId
             <div className="text-[12px] text-white/25">No tasks in this view</div>
           </div>
         )}
-        {tasks.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            selected={selectedId === task.id}
-            onSelect={() => onSelect(task.id)}
-            onRunNow={() => onRunNow(task.id)}
-            onToggleEnabled={() => onToggleEnabled(task)}
+        {tasks.length > 0 && (
+          <VirtualList
+            items={tasks}
+            rowHeight={60}
+            style={{ height: '100%', minHeight: 0, flex: 1 }}
+            renderRow={(task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                selected={selectedId === task.id}
+                onSelect={() => onSelect(task.id)}
+                onRunNow={() => onRunNow(task.id)}
+                onToggleEnabled={() => onToggleEnabled(task)}
+              />
+            )}
           />
-        ))}
+        )}
       </div>
     </div>
   )
