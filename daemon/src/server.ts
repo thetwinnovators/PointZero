@@ -79,17 +79,21 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
         eventType: 'task_completed',
         severity: 'success',
         title: `Task completed`,
+        sourceLabel: 'Scheduler',
         sourceType: 'scheduler',
         sourceId: event.jobId ?? undefined,
+        deepLink: event.jobId ? `/tasks/${event.jobId}` : undefined,
       }).catch(() => {})
     } else if (event.type === 'failed') {
       notifSvc.emit({
         eventType: 'task_failed',
         severity: 'warning',
         title: `Task failed`,
-        body: event.error?.message ?? event.error ?? undefined,
+        sourceLabel: 'Scheduler',
         sourceType: 'scheduler',
         sourceId: event.jobId ?? undefined,
+        body: event.error?.message ?? event.error ?? undefined,
+        deepLink: event.jobId ? `/tasks/${event.jobId}` : undefined,
       }).catch(() => {})
     }
   }

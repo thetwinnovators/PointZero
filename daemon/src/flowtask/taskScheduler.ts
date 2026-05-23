@@ -37,9 +37,14 @@ export class TaskScheduler {
             eventType: 'task_completed',
             severity: 'success',
             title: `Task completed: ${task.title}`,
-            body: run.resultSummary ?? undefined,
+            taskTitle: task.title,
+            sourceLabel: 'Scheduler',
             sourceType: 'scheduler',
             sourceId: task.id,
+            body: run.resultSummary ?? undefined,
+            resultSummary: run.resultSummary ?? undefined,
+            durationMs: run.durationMs ?? undefined,
+            deepLink: `/tasks/${task.id}`,
           }).catch(() => {})
         } catch (err: any) {
           console.error('[TaskScheduler] task failed:', task.id, err?.message ?? err)
@@ -47,9 +52,12 @@ export class TaskScheduler {
             eventType: 'task_failed',
             severity: 'warning',
             title: `Task failed: ${task.title}`,
-            body: err?.message ?? String(err),
+            taskTitle: task.title,
+            sourceLabel: 'Scheduler',
             sourceType: 'scheduler',
             sourceId: task.id,
+            body: err?.message ?? String(err),
+            deepLink: `/tasks/${task.id}`,
           }).catch(() => {})
         }
       }
