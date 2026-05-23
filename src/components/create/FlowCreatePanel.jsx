@@ -1,11 +1,9 @@
 // src/components/create/FlowCreatePanel.jsx
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { X, Image, Video, Download, RotateCcw, AlertCircle, Settings2, Clock } from 'lucide-react'
-import { generateImage as svcGenerateImage, generateVideo as svcGenerateVideo, getJobStatus, cancelJob } from '../../lib/mediaGeneration.js'
-import { loadJobs, getLastDoneJob, getActiveJob, makeThumbnailFromImage, makeThumbnailFromVideo, updateJob } from '../../lib/generationHistory.js'
-import { isConnected as higgsfieldConnected, onHiggsfieldKeyChange } from '../../lib/higgsfieldConfig.js'
+import { generateImage as svcGenerateImage, generateVideo as svcGenerateVideo, getJobStatus, cancelJob, loadJobs, getProviderStatus } from '../../lib/mediaGeneration.js'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -120,54 +118,48 @@ function NoHiggsKeyPrompt() {
 // ── Image Tab ─────────────────────────────────────────────────────────────────
 
 function ImageTab({ focusJobId, focusNonce }) {
-  const [_initJob]                    = useState(() => getLastDoneJob('image'))
-  const [prompt,      setPrompt     ] = useState(() => _initJob?.prompt ?? '')
-  const [model,       setModel      ] = useState(() => _initJob?.model || IMAGE_MODELS[0].id)
+  const [prompt,      setPrompt     ] = useState('')
+  const [model,       setModel      ] = useState(IMAGE_MODELS[0].id)
   const [ratio,       setRatio      ] = useState(ASPECT_RATIOS[0].id)
-  const [activeJobId, setActiveJobId] = useState(() => _initJob?.id ?? null)
-  const [job,         setJob        ] = useState(() => _initJob?.id ? getJobStatus(_initJob.id) : null)
+  const [activeJobId, setActiveJobId] = useState(null)
+  const [job,         setJob        ] = useState(null)
   const [generating,  setGenerating ] = useState(false)
-
-  const historyJobs = useMemo(
-    () => loadJobs()
-      .filter(j => j.type === 'image' && (j.status === 'done' || j.status === 'error'))
-      .reverse()
-      .slice(0, 20),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [job?.status]  // recompute when active job transitions state
-  )
+  const [historyJobs, setHistoryJobs] = useState([])
 
   const isActive = job?.status === 'queued' || job?.status === 'generating'
+
+  // Refresh history when a job transitions state
+  useEffect(() => {
+    loadJobs().then((all) => {
+      setHistoryJobs(
+        all.filter(j => j.type === 'image' && (j.status === 'done' || j.status === 'error'))
+          .reverse().slice(0, 20)
+      )
+    })
+  }, [job?.status])
 
   // Poll while active
   useEffect(() => {
     if (!isActive || !activeJobId) return
     const id = setInterval(() => {
-      const updated = getJobStatus(activeJobId)
-      if (updated) setJob(updated)
+      getJobStatus(activeJobId).then((updated) => {
+        if (updated) setJob(updated)
+      })
     }, 2000)
     return () => clearInterval(id)
   }, [isActive, activeJobId])
 
-  // Generate thumbnail once job is done
-  useEffect(() => {
-    if (job?.status === 'done' && job.id && job.resultUrl && !job.thumbnailUrl) {
-      makeThumbnailFromImage(job.resultUrl).then(thumb => {
-        if (thumb) updateJob(job.id, { thumbnailUrl: thumb })
-      })
-    }
-  }, [job?.status, job?.resultUrl])
-
   // Focus an externally-specified job (from chat command or GenerationCard)
   useEffect(() => {
     if (!focusJobId) return
-    const j = getJobStatus(focusJobId)
-    if (j) {
-      setActiveJobId(j.id)
-      setJob(j)
-      if (j.prompt) setPrompt(j.prompt)
-      if (j.model)  setModel(j.model)
-    }
+    getJobStatus(focusJobId).then((j) => {
+      if (j) {
+        setActiveJobId(j.id)
+        setJob(j)
+        if (j.prompt) setPrompt(j.prompt)
+        if (j.model)  setModel(j.model)
+      }
+    })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusNonce])
 
@@ -358,30 +350,38 @@ function ImageTab({ focusJobId, focusNonce }) {
 // ── Video Tab ─────────────────────────────────────────────────────────────────
 
 function VideoTab({ focusJobId, focusNonce }) {
-  const [_initVideoJob]                   = useState(() => getActiveJob('video') ?? getLastDoneJob('video'))
   const [videoMode,    setVideoMode     ] = useState('i2v') // 'i2v' | 'ttv'
   const [showExp,      setShowExp       ] = useState(false)
-  const [prompt,       setPrompt        ] = useState(() => _initVideoJob?.prompt ?? '')
+  const [prompt,       setPrompt        ] = useState('')
   const [sourceImage,  setSourceImage   ] = useState(null)  // { dataUrl, name }
   const [i2vModel,     setI2vModel      ] = useState(VIDEO_I2V_MODELS[0].id)
   const [t2vModel,     setT2vModel      ] = useState(VIDEO_T2V_MODELS[0].id)
-  const [activeJobId,  setActiveJobId   ] = useState(() => _initVideoJob?.id ?? null)
-  const [job,          setJob           ] = useState(() => _initVideoJob?.id ? getJobStatus(_initVideoJob.id) : null)
-  const [startedAt,    setStartedAt     ] = useState(() => {
-    const v = getActiveJob('video')
-    return v ? v.createdAt : null
-  })
+  const [activeJobId,  setActiveJobId   ] = useState(null)
+  const [job,          setJob           ] = useState(null)
+  const [startedAt,    setStartedAt     ] = useState(null)
   const [elapsed,      setElapsed       ] = useState(0)
+  const [historyJobs,  setHistoryJobs   ] = useState([])
   const dropRef = useRef(null)
 
   const isActive = job?.status === 'queued' || job?.status === 'generating'
+
+  // Refresh history when a job transitions state
+  useEffect(() => {
+    loadJobs().then((all) => {
+      setHistoryJobs(
+        all.filter(j => j.type === 'video' && (j.status === 'done' || j.status === 'error'))
+          .reverse().slice(0, 20)
+      )
+    })
+  }, [job?.status])
 
   // Poll while active
   useEffect(() => {
     if (!isActive || !activeJobId) return
     const id = setInterval(() => {
-      const updated = getJobStatus(activeJobId)
-      if (updated) setJob(updated)
+      getJobStatus(activeJobId).then((updated) => {
+        if (updated) setJob(updated)
+      })
     }, 2000)
     return () => clearInterval(id)
   }, [isActive, activeJobId])
@@ -394,34 +394,16 @@ function VideoTab({ focusJobId, focusNonce }) {
     return () => clearInterval(id)
   }, [isActive, startedAt])
 
-  // Generate thumbnail once video job is done
-  useEffect(() => {
-    if (job?.status === 'done' && job.id && job.resultUrl && !job.thumbnailUrl) {
-      makeThumbnailFromVideo(job.resultUrl).then(thumb => {
-        if (thumb) updateJob(job.id, { thumbnailUrl: thumb })
-      })
-    }
-  }, [job?.status, job?.resultUrl])
-
-  // Memoize history jobs
-  const historyJobs = useMemo(
-    () => loadJobs()
-      .filter(j => j.type === 'video' && (j.status === 'done' || j.status === 'error'))
-      .reverse()
-      .slice(0, 20),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [job?.status]
-  )
-
   // Focus an externally-specified job (from chat command or GenerationCard)
   useEffect(() => {
     if (!focusJobId) return
-    const j = getJobStatus(focusJobId)
-    if (j) {
-      setActiveJobId(j.id)
-      setJob(j)
-      if (j.prompt) setPrompt(j.prompt)
-    }
+    getJobStatus(focusJobId).then((j) => {
+      if (j) {
+        setActiveJobId(j.id)
+        setJob(j)
+        if (j.prompt) setPrompt(j.prompt)
+      }
+    })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusNonce])
 
@@ -687,10 +669,9 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusJob?.nonce])
 
-  const [hasKey, setHasKey] = useState(() => higgsfieldConnected())
+  const [hasKey, setHasKey] = useState(false)
   useEffect(() => {
-    const unsub = onHiggsfieldKeyChange(() => setHasKey(higgsfieldConnected()))
-    return unsub
+    getProviderStatus().then((s) => setHasKey(s.higgsfield))
   }, [])
 
   function onHeaderMouseDown(e) {

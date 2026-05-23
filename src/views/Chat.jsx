@@ -778,7 +778,7 @@ function Composer({
                   <Radio size={14} />
                 </button>
               )}
-              {mic.supported ? (
+              {!convActive && (mic.supported ? (
                 <button
                   onClick={mic.toggleMic}
                   disabled={disabled || busy || mic.transcribing}
@@ -810,7 +810,7 @@ function Composer({
                 >
                   <MicOff size={14} />
                 </button>
-              )}
+              ))}
               {busy || voicePlaying ? (
                 <button
                   onClick={onStop}
@@ -1517,7 +1517,10 @@ export default function Chat() {
             notes: allNotes,
           },
         })
-        if (VOICE_CONFIG.enabled) {
+        // In conversational voice mode the orchestrator plays TTS sentence-by-sentence
+        // via _drainTts → playTtsAndWait. Firing playTtsForReply here would call
+        // cancelCurrent() and abort the in-progress sentence fetch. Skip it.
+        if (VOICE_CONFIG.enabled && !convActive) {
           playTtsForReply(displayText).catch(() => { /* logged inside */ })
         }
       } else {

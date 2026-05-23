@@ -25,11 +25,12 @@ import {
   Image,
   Copy,
   Check,
+  Plug,
 } from 'lucide-react'
-import { isConnected as higgsfieldConnected, onHiggsfieldKeyChange } from '../../lib/higgsfieldConfig.js'
-import { FAL_CONFIG, onFalKeyChange } from '../../lib/falConfig.js'
+import { getProviderStatus } from '../../lib/mediaGeneration.js'
 import { useStore } from '../../store/useStore.js'
 import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
+import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
 
 // ─── data ─────────────────────────────────────────────────────────────────────
 
@@ -615,14 +616,15 @@ function SectionCard({
 // ─── page ─────────────────────────────────────────────────────────────────────
 
 export default function MCPUseCasesPage() {
-  const [hasHiggsfield, setHasHiggsfield] = useState(() => higgsfieldConnected())
-  const [hasFalai,      setHasFalai     ] = useState(() => Boolean(FAL_CONFIG.key))
+  const [hasHiggsfield, setHasHiggsfield] = useState(false)
+  const [hasFalai,      setHasFalai     ] = useState(false)
   const { integrations } = useMCPIntegrations()
 
   useEffect(() => {
-    const u1 = onHiggsfieldKeyChange(() => setHasHiggsfield(higgsfieldConnected()))
-    const u2 = onFalKeyChange((k)          => setHasFalai(Boolean(k)))
-    return () => { u1(); u2() }
+    getProviderStatus().then((s) => {
+      setHasHiggsfield(s.higgsfield)
+      setHasFalai(s.falai)
+    })
   }, [])
 
   const hasBuffer = integrations.some((i) => i.id === 'integ_buffer' && i.status === 'connected')
@@ -635,12 +637,26 @@ export default function MCPUseCasesPage() {
   ]
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
+    <div className="p-6">
+      {/* Standard Connections header */}
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
+          <Plug size={20} className="text-[color:var(--color-creator)]" />
+          Connections
+        </h1>
+        <p className="text-[13px] text-white/45 mt-1">
+          Connect tools and services to FlowMap. Run actions from chat, research canvases, and Telegram.
+        </p>
+      </div>
+
+      <ConnectionsSubNav />
+
+      <div className="max-w-4xl">
       {/* hero */}
       <div className="mb-8">
         <div className="flex items-center gap-2.5 mb-1.5">
           <Sparkles size={18} className="text-purple-400" />
-          <h1 className="text-[18px] font-semibold text-white">Flow AI — What Can It Do For You?</h1>
+          <h2 className="text-[18px] font-semibold text-white">Flow AI — What Can It Do For You?</h2>
         </div>
         <p className="text-[13px] text-white/45 leading-relaxed max-w-2xl">
           A complete reference of every task Flow AI can handle today, what integrations each one needs,
@@ -750,6 +766,7 @@ export default function MCPUseCasesPage() {
           All tool calls are logged in the MCP execution history. Maximum 15 reasoning steps per turn.
         </p>
       </section>
+      </div>
     </div>
   )
 }

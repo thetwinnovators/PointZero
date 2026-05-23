@@ -13,9 +13,7 @@
  *      fast read-cache for the same session.
  */
 
-import { setHiggsfieldCreds } from './higgsfieldConfig.js'
-import { setElevenKey }        from './voice/elevenLabsConfig.js'
-import { setFalKey }           from './falConfig.js'
+import { setElevenKey } from './voice/elevenLabsConfig.js'
 import { setVtApiKey }         from './virustotal.js'
 import { setBufferKey }        from './bufferConfig.js'
 
@@ -30,14 +28,8 @@ export async function loadConnectionsFromServer() {
     if (!r.ok) return
     const data = await r.json()
 
-    if (data.higgsfield?.keyId && data.higgsfield?.keySecret) {
-      setHiggsfieldCreds(data.higgsfield.keyId, data.higgsfield.keySecret)
-    }
     if (data.elevenlabs?.key) {
       setElevenKey(data.elevenlabs.key)
-    }
-    if (data.fal?.key) {
-      setFalKey(data.fal.key)
     }
     if (data.virustotal?.key) {
       setVtApiKey(data.virustotal.key)
