@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom'
 import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
-  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, ListTodo, Zap, Map,
+  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, ListTodo, Zap, Map, Wand2,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -197,6 +197,12 @@ export default function LeftRail() {
         <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
         <div className="flex flex-col gap-1">
           <NavItem to="/chat" label="Ask Flow.AI" icon={Bot} collapsed={collapsed} />
+        </div>
+
+        {/* Flow Create */}
+        <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
+        <div className="flex flex-col gap-1">
+          <NavItem to="/create" label="Flow Create" icon={Wand2} collapsed={collapsed} />
         </div>
 
         {/* Flow Trade + Flow Globe */}
