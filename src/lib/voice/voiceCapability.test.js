@@ -1,0 +1,82 @@
+import { vi, describe, it, expect, afterEach } from 'vitest'
+
+// Re-import fresh each test group to avoid module-level caching
+describe('VOICE_CAPS constants', () => {
+  it('exports the three expected capability strings', async () => {
+    const { VOICE_CAPS } = await import('./voiceCapability.js')
+    expect(VOICE_CAPS.WAKE_WORD_SUPPORTED).toBe('wake_word_supported')
+    expect(VOICE_CAPS.PUSH_TO_TALK_ONLY).toBe('push_to_talk_only')
+    expect(VOICE_CAPS.VOICE_UNAVAILABLE).toBe('voice_unavailable')
+  })
+})
+
+describe('getVoiceCapability', () => {
+  afterEach(() => {
+    delete window.__FLOWMAP_DESKTOP__
+    delete window.electronAPI
+  })
+
+  it('returns push_to_talk_only when mediaDevices is present and no desktop flag', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn() },
+      configurable: true, writable: true,
+    })
+    const { getVoiceCapability, VOICE_CAPS } = await import('./voiceCapability.js')
+    expect(getVoiceCapability()).toBe(VOICE_CAPS.PUSH_TO_TALK_ONLY)
+  })
+
+  it('returns voice_unavailable when navigator.mediaDevices is absent', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: undefined,
+      configurable: true, writable: true,
+    })
+    const { getVoiceCapability, VOICE_CAPS } = await import('./voiceCapability.js')
+    expect(getVoiceCapability()).toBe(VOICE_CAPS.VOICE_UNAVAILABLE)
+  })
+
+  it('returns wake_word_supported when window.__FLOWMAP_DESKTOP__ is set', async () => {
+    window.__FLOWMAP_DESKTOP__ = true
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn() },
+      configurable: true, writable: true,
+    })
+    const { getVoiceCapability, VOICE_CAPS } = await import('./voiceCapability.js')
+    expect(getVoiceCapability()).toBe(VOICE_CAPS.WAKE_WORD_SUPPORTED)
+  })
+
+  it('returns wake_word_supported when window.electronAPI is present', async () => {
+    window.electronAPI = {}
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn() },
+      configurable: true, writable: true,
+    })
+    const { getVoiceCapability, VOICE_CAPS } = await import('./voiceCapability.js')
+    expect(getVoiceCapability()).toBe(VOICE_CAPS.WAKE_WORD_SUPPORTED)
+    delete window.electronAPI
+  })
+})
+
+describe('isWakeWordSupported', () => {
+  afterEach(() => {
+    delete window.__FLOWMAP_DESKTOP__
+  })
+
+  it('returns false in a normal browser environment', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn() },
+      configurable: true, writable: true,
+    })
+    const { isWakeWordSupported } = await import('./voiceCapability.js')
+    expect(isWakeWordSupported()).toBe(false)
+  })
+
+  it('returns true when __FLOWMAP_DESKTOP__ is set', async () => {
+    window.__FLOWMAP_DESKTOP__ = true
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn() },
+      configurable: true, writable: true,
+    })
+    const { isWakeWordSupported } = await import('./voiceCapability.js')
+    expect(isWakeWordSupported()).toBe(true)
+  })
+})
