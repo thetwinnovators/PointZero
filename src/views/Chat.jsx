@@ -25,6 +25,7 @@ import { getActiveMCPTools, buildToolSystemBlock, processToolCalls } from '../li
 import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../lib/chat/daemonTools.js'
 import { localMCPStorage } from '../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../components/chat/ToolMentionPicker.jsx'
+import { mark, measure } from '../lib/perf.js'
 
 function relativeDate(iso) {
   if (!iso) return ''
@@ -1412,9 +1413,15 @@ export default function Chat() {
     setBusy(true)
     setStreamingText('')
     let assistantText = ''
+    mark('llm.request_start')
+    let firstToken = true
     try {
       try {
         for await (const chunk of streamChat(llmMessages, { signal: ctrl.signal })) {
+          if (firstToken) {
+            measure('llm.first_token', 'llm.request_start')
+            firstToken = false
+          }
           assistantText += chunk
           setStreamingText(assistantText)
           onToken?.(chunk)   // feed conversational voice sentence splitter
