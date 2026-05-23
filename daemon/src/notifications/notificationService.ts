@@ -19,6 +19,19 @@ const SEVERITY_EMOJI: Record<string, string> = {
   info: 'ℹ️', success: '✅', warning: '⚠️', critical: '🔴',
 }
 
+// ── Display title resolver ────────────────────────────────────────────────────
+
+function resolveNotificationDisplayTitle(payload: NotificationEmitPayload): string {
+  if (payload.taskTitle?.trim())    return payload.taskTitle.trim()
+  if (payload.workflowName?.trim()) return payload.workflowName.trim()
+  if (payload.runTitle?.trim())     return payload.runTitle.trim()
+  if (payload.title?.trim())        return payload.title.trim()
+  // Synthesized fallback
+  const shortId = payload.sourceId ? `#${payload.sourceId.slice(0, 8)}` : ''
+  const entityWord = payload.sourceType === 'scheduler' ? 'Scheduled task' : 'Task'
+  return `${entityWord} ${shortId} completed`.trim()
+}
+
 // ── Row mappers ───────────────────────────────────────────────────────────────
 
 function rowToAlert(row: any): NotificationAlert {
@@ -60,6 +73,38 @@ function rowToChannel(row: any): NotificationChannel {
     lastTestError: row.last_test_error ?? null,
     createdAt: row.created_at, updatedAt: row.updated_at,
   }
+}
+
+// ── Telegram message formatter ────────────────────────────────────────────────
+
+function formatTelegramMessage(
+  alert: { severity: string; eventType: string },
+  entityTitle: string,
+  payload: {
+    sourceLabel?: string | null
+    durationMs?: number | null
+    resultSummary?: string | null
+    deepLink?: string | null
+  }
+): string {
+  const emoji = SEVERITY_EMOJI[alert.severity] ?? 'ℹ️'
+
+  // Human-readable event label
+  const eventLabel = alert.eventType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+
+  const lines: string[] = [
+    `${emoji} <b>${eventLabel}</b>`,
+    entityTitle,
+  ]
+  if (payload.sourceLabel)   lines.push(`Source: ${payload.sourceLabel}`)
+  if (payload.durationMs != null) {
+    const secs = (payload.durationMs / 1000).toFixed(1).replace(/\.0$/, '')
+    lines.push(`Duration: ${secs}s`)
+  }
+  if (payload.resultSummary) lines.push(payload.resultSummary)
+  if (payload.deepLink)      lines.push(`<a href="http://localhost:3333${payload.deepLink}">View in Flow Agent</a>`)
+
+  return lines.join('\n')
 }
 
 // ── Telegram HTTP helper (Promise-based wrapper over node:https) ──────────────
@@ -447,14 +492,29 @@ export class NotificationService {
     const alertId = genId('alert')
     const occurredAt = payload.occurredAt ?? now
 
+    // Resolve human-readable entity title for this event
+    const entityTitle = resolveNotificationDisplayTitle(payload)
+
+    // Compute a stable dedupe key to prevent duplicate Telegram sends
+    const dedupeKey = payload.sourceId
+      ? `${payload.eventType}:${payload.sourceType ?? 'unknown'}:${payload.sourceId}`
+      : null
+
     // Insert alert
     this.db.prepare(`
       INSERT INTO notification_alerts
-        (id, event_type, severity, title, body, source_type, source_id, metadata_json, occurred_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, event_type, severity, title, body, source_type, source_id,
+         entity_title, source_label, result_summary, deep_link, duration_ms,
+         metadata_json, occurred_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       alertId, payload.eventType, payload.severity, payload.title,
       payload.body ?? null, payload.sourceType ?? null, payload.sourceId ?? null,
+      entityTitle,
+      payload.sourceLabel ?? null,
+      payload.resultSummary ?? null,
+      payload.deepLink ?? null,
+      payload.durationMs ?? null,
       payload.metadata ? JSON.stringify(payload.metadata) : null,
       occurredAt, now, now,
     )
@@ -510,38 +570,62 @@ export class NotificationService {
         `).run(delivId, alertId, now, now, now)
         results.push({ channelType: 'telegram', status: 'skipped_unconfigured' })
       } else {
-        // Insert pending row first
-        this.db.prepare(`
-          INSERT INTO notification_deliveries
-            (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
-          VALUES (?, ?, 'telegram', 'chan_telegram', 'pending', ?, ?, ?)
-        `).run(delivId, alertId, now, now, now)
+        // Dedupe: if this exact event was already delivered (or is pending) on Telegram, skip it
+        let telegramDedupedOrSkipped = false
+        if (dedupeKey) {
+          const existing = this.db.prepare(
+            `SELECT id FROM notification_deliveries
+             WHERE channel_type = 'telegram' AND dedupe_key = ? AND status IN ('delivered', 'pending')`
+          ).get(dedupeKey) as any
+          if (existing) {
+            this.db.prepare(`
+              INSERT INTO notification_deliveries
+                (id, alert_id, channel_type, channel_id, status, dedupe_key, attempted_at, created_at, updated_at)
+              VALUES (?, ?, 'telegram', 'chan_telegram', 'deduped', ?, ?, ?, ?)
+            `).run(delivId, alertId, dedupeKey, now, now, now)
+            results.push({ channelType: 'telegram', status: 'deduped' })
+            telegramDedupedOrSkipped = true
+          }
+        }
 
-        const { token, chatId } = JSON.parse(chanRow.config_json) as TelegramChannelConfig
-        const emoji = SEVERITY_EMOJI[payload.severity] ?? 'ℹ️'
-        const text = [
-          `${emoji} <b>${payload.title}</b>`,
-          payload.body ? `\n${payload.body}` : '',
-          payload.sourceType && payload.sourceId ? `\nSource: ${payload.sourceType} / ${payload.sourceId}` : '',
-        ].filter(Boolean).join('')
+        if (!telegramDedupedOrSkipped) {
+          // Insert pending row first, including dedupe_key
+          this.db.prepare(`
+            INSERT INTO notification_deliveries
+              (id, alert_id, channel_type, channel_id, status, dedupe_key, attempted_at, created_at, updated_at)
+            VALUES (?, ?, 'telegram', 'chan_telegram', 'pending', ?, ?, ?, ?)
+          `).run(delivId, alertId, dedupeKey ?? null, now, now, now)
 
-        try {
-          const msgId = await sendTelegramMessage(token, chatId, text)
-          const done = Date.now()
-          this.db.prepare(`
-            UPDATE notification_deliveries
-            SET status = 'delivered', provider_message_id = ?, delivered_at = ?, updated_at = ?
-            WHERE id = ?
-          `).run(msgId, done, done, delivId)
-          results.push({ channelType: 'telegram', status: 'delivered' })
-        } catch (err: any) {
-          const done = Date.now()
-          this.db.prepare(`
-            UPDATE notification_deliveries
-            SET status = 'failed', error_message = ?, updated_at = ?
-            WHERE id = ?
-          `).run(err?.message ?? 'unknown', done, delivId)
-          results.push({ channelType: 'telegram', status: 'failed' })
+          const { token, chatId } = JSON.parse(chanRow.config_json) as TelegramChannelConfig
+          const text = formatTelegramMessage(
+            { severity: payload.severity, eventType: payload.eventType },
+            entityTitle,
+            {
+              sourceLabel:   payload.sourceLabel,
+              durationMs:    payload.durationMs,
+              resultSummary: payload.resultSummary,
+              deepLink:      payload.deepLink,
+            }
+          )
+
+          try {
+            const msgId = await sendTelegramMessage(token, chatId, text)
+            const done = Date.now()
+            this.db.prepare(`
+              UPDATE notification_deliveries
+              SET status = 'delivered', provider_message_id = ?, delivered_at = ?, updated_at = ?
+              WHERE id = ?
+            `).run(msgId, done, done, delivId)
+            results.push({ channelType: 'telegram', status: 'delivered' })
+          } catch (err: any) {
+            const done = Date.now()
+            this.db.prepare(`
+              UPDATE notification_deliveries
+              SET status = 'failed', error_message = ?, updated_at = ?
+              WHERE id = ?
+            `).run(err?.message ?? 'unknown', done, delivId)
+            results.push({ channelType: 'telegram', status: 'failed' })
+          }
         }
       }
     }
