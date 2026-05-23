@@ -8,11 +8,15 @@ import {
   ScheduledRow,
   SCHEDULED,
 } from './WorkflowsTab.jsx'
+import Pagination from '../../components/ui/Pagination.jsx'
+
+const SCHEDULED_PAGE_SIZE = 15
 
 export default function ScheduledTab({ onWorkflowSelect }) {
   const [enabledIds, setEnabledIds] = useState(
     () => getEnabledScheduleIds(SCHEDULED.filter((w) => w.isEnabled).map((w) => w.id))
   )
+  const [page, setPage] = useState(1)
 
   function toggleSchedule(id) {
     setEnabledIds((prev) => toggleScheduleEnabled(id, prev))
@@ -21,6 +25,9 @@ export default function ScheduledTab({ onWorkflowSelect }) {
   const enabledCount = enabledIds.length
   const dailyCount   = SCHEDULED.filter((w) => w.schedule?.startsWith('Daily')).length
   const weeklyCount  = SCHEDULED.filter((w) => w.schedule?.startsWith('Weekly')).length
+
+  const schPageCount   = Math.ceil(SCHEDULED.length / SCHEDULED_PAGE_SIZE)
+  const pagedScheduled = SCHEDULED.slice((page - 1) * SCHEDULED_PAGE_SIZE, page * SCHEDULED_PAGE_SIZE)
 
   return (
     <>
@@ -56,10 +63,10 @@ export default function ScheduledTab({ onWorkflowSelect }) {
           </div>
 
           {/* Rows */}
-          {SCHEDULED.map((wf, i) => (
+          {pagedScheduled.map((wf, i) => (
             <div
               key={wf.id}
-              style={i < SCHEDULED.length - 1 ? { borderBottom: '1px solid rgba(255,255,255,0.04)' } : {}}
+              style={i < pagedScheduled.length - 1 ? { borderBottom: '1px solid rgba(255,255,255,0.04)' } : {}}
             >
               <ScheduledRow
                 workflow={wf}
@@ -70,6 +77,16 @@ export default function ScheduledTab({ onWorkflowSelect }) {
             </div>
           ))}
         </div>
+
+      {schPageCount > 1 && (
+        <Pagination
+          page={page}
+          pageCount={schPageCount}
+          total={SCHEDULED.length}
+          pageSize={SCHEDULED_PAGE_SIZE}
+          onChange={setPage}
+        />
+      )}
     </>
   )
 }

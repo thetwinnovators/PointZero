@@ -4,6 +4,9 @@
 import { useState, useEffect } from 'react'
 import { CheckCircle2, XCircle, Loader2, Zap, Calendar, Hand } from 'lucide-react'
 import { getExecutions } from './executionStorage.js'
+import Pagination from '../../components/ui/Pagination.jsx'
+
+const EXEC_PAGE_SIZE = 20
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -72,6 +75,7 @@ function EmptyState() {
 
 export default function WorkflowExecutionsTab() {
   const [executions, setExecutions] = useState(() => getExecutions())
+  const [page, setPage] = useState(1)
 
   // Refresh when tab becomes visible (catches runs from other tabs)
   useEffect(() => {
@@ -93,6 +97,9 @@ export default function WorkflowExecutionsTab() {
   const running  = executions.filter((e) => e.status === 'running').length
   const success  = executions.filter((e) => e.status === 'success').length
   const failed   = executions.filter((e) => e.status === 'failed').length
+
+  const execPageCount   = Math.ceil(executions.length / EXEC_PAGE_SIZE)
+  const pagedExecutions = executions.slice((page - 1) * EXEC_PAGE_SIZE, page * EXEC_PAGE_SIZE)
 
   return (
     <>
@@ -133,11 +140,11 @@ export default function WorkflowExecutionsTab() {
           </div>
 
           {/* Rows */}
-          {executions.map((exec, i) => (
+          {pagedExecutions.map((exec, i) => (
             <div
               key={exec.id}
               className="flex items-center gap-4 px-4 py-3"
-              style={i < executions.length - 1 ? { borderBottom: '1px solid rgba(255,255,255,0.04)' } : {}}
+              style={i < pagedExecutions.length - 1 ? { borderBottom: '1px solid rgba(255,255,255,0.04)' } : {}}
             >
               {/* Workflow name + category */}
               <div className="flex-1 min-w-0">
@@ -170,6 +177,16 @@ export default function WorkflowExecutionsTab() {
             </div>
           ))}
         </div>
+      )}
+
+      {execPageCount > 1 && (
+        <Pagination
+          page={page}
+          pageCount={execPageCount}
+          total={executions.length}
+          pageSize={EXEC_PAGE_SIZE}
+          onChange={setPage}
+        />
       )}
     </>
   )

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
 import { useStore } from '../store/useStore.js'
@@ -6,9 +6,12 @@ import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown,
 import TopicCover from '../components/topic/TopicCover.jsx'
 import NewTopicModal from '../components/topic/NewTopicModal.jsx'
 import { getCached } from '../lib/search/cache.js'
+import Pagination from '../components/ui/Pagination.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
 import { generateSummary } from '../lib/llm/ollama.js'
+
+const PAGE_SIZE = 24
 
 // ─── cover gradient helper (mirrors TopicCover palette) ──────────────────────
 
@@ -107,6 +110,10 @@ export default function Topics() {
   const [showRecommendModal, setShowRecommendModal] = useState(false)
   const [recommendPrefill, setRecommendPrefill] = useState(null)
   const [recommendLoading, setRecommendLoading] = useState(false)
+  const [page, setPage] = useState(1)
+
+  // Reset to page 1 whenever sort order or view mode changes
+  useEffect(() => { setPage(1) }, [sortBy, viewMode])
 
   function handleViewMode(mode) {
     setViewMode(mode)
@@ -212,6 +219,9 @@ export default function Topics() {
     return (aFollowed ? 0 : 1) - (bFollowed ? 0 : 1)
   })
 
+  const pageCount = Math.ceil(sorted.length / PAGE_SIZE)
+  const paged     = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
   return (
     <div className="p-6">
       <header className="mb-6 flex items-start justify-between gap-4">
@@ -285,7 +295,7 @@ export default function Topics() {
 
       {viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {sorted.map((t, idx) => {
+          {paged.map((t, idx) => {
             const followed = t.isUserAdded ? t.followed : isFollowing(t.id)
             const count = t.isUserAdded ? null : contentByTopic(t.id).length
             return (
@@ -354,13 +364,13 @@ export default function Topics() {
       ) : (
         /* ── list view ── */
         <div className="flex flex-col gap-px">
-          {sorted.map((t, idx) => {
+          {paged.map((t, idx) => {
             const followed = t.isUserAdded ? t.followed : isFollowing(t.id)
             const count    = t.isUserAdded ? null : contentByTopic(t.id).length
             const cover    = coversById[t.id]
             const gradient = coverGradient(t.slug, t.name)
             const isFirst  = idx === 0
-            const isLast   = idx === sorted.length - 1
+            const isLast   = idx === paged.length - 1
             const radius   = isFirst && isLast ? 'rounded-xl'
               : isFirst ? 'rounded-t-xl rounded-b-none'
               : isLast  ? 'rounded-t-none rounded-b-xl'
@@ -437,6 +447,16 @@ export default function Topics() {
             )
           })}
         </div>
+      )}
+
+      {pageCount > 1 && (
+        <Pagination
+          page={page}
+          pageCount={pageCount}
+          total={sorted.length}
+          pageSize={PAGE_SIZE}
+          onChange={setPage}
+        />
       )}
 
       <NewTopicModal open={showNew} onClose={() => setShowNew(false)} />

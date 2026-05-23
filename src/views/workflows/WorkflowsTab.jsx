@@ -1,5 +1,5 @@
 // src/views/workflows/WorkflowsTab.jsx
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 import { useNavigate } from 'react-router-dom'
 import {
@@ -8,6 +8,7 @@ import {
   ScrollText, CalendarClock, CheckCircle2, XCircle, TrendingUp,
 } from 'lucide-react'
 import { WORKFLOWS } from './workflowData.js'
+import Pagination from '../../components/ui/Pagination.jsx'
 import { useWorkflowStatus } from './useWorkflowStatus.js'
 import { getExecutions } from './executionStorage.js'
 
@@ -490,6 +491,8 @@ export function ScheduledRow({ workflow, isEnabled, onToggle, onOpen }) {
 
 export const SCHEDULED = WORKFLOWS.filter((w) => w.triggerType === 'Scheduled')
 
+const WORKFLOWS_PAGE_SIZE = 12
+
 // ── WorkflowsTab ───────────────────────────────────────────────────────────────
 
 const ALL_CATEGORIES = [...new Set(WORKFLOWS.map((w) => w.category))]
@@ -503,10 +506,19 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
   const [selApproval,      setSelApproval]      = useState([])
   const [selTriggers,      setSelTriggers]      = useState([])
   const [selSubgroups,     setSelSubgroups]     = useState([])
+  const [page,             setPage]             = useState(1)
 
   function toggle(setter, value) {
     setter((prev) => prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value])
   }
+
+  // Reset to page 1 whenever any filter changes
+  useEffect(() => { setPage(1) }, [
+    selCategories.join(','),
+    selApproval.join(','),
+    selTriggers.join(','),
+    selSubgroups.join(','),
+  ])
 
   const activeCount = selCategories.length + selApproval.length + selTriggers.length + selSubgroups.length
 
@@ -523,6 +535,9 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
 
   const pinnedFiltered = filtered.filter((w) => pinnedIds.includes(w.id))
   const unpinned       = filtered.filter((w) => !pinnedIds.includes(w.id))
+
+  const wfPageCount  = Math.ceil(unpinned.length / WORKFLOWS_PAGE_SIZE)
+  const pagedUnpinned = unpinned.slice((page - 1) * WORKFLOWS_PAGE_SIZE, page * WORKFLOWS_PAGE_SIZE)
 
   return (
     <>
@@ -602,18 +617,29 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
 
           {/* Grid */}
           {unpinned.length > 0 ? (
-            <div className="grid grid-cols-3 gap-3">
-              {unpinned.map((wf) => (
-                <WorkflowCard
-                  key={wf.id}
-                  workflow={wf}
-                  onPin={onPin}
-                  isPinned={pinnedIds.includes(wf.id)}
-                  onClick={() => onWorkflowSelect?.(wf)}
-                  onRun={onRun}
+            <>
+              <div className="grid grid-cols-3 gap-3">
+                {pagedUnpinned.map((wf) => (
+                  <WorkflowCard
+                    key={wf.id}
+                    workflow={wf}
+                    onPin={onPin}
+                    isPinned={pinnedIds.includes(wf.id)}
+                    onClick={() => onWorkflowSelect?.(wf)}
+                    onRun={onRun}
+                  />
+                ))}
+              </div>
+              {wfPageCount > 1 && (
+                <Pagination
+                  page={page}
+                  pageCount={wfPageCount}
+                  total={unpinned.length}
+                  pageSize={WORKFLOWS_PAGE_SIZE}
+                  onChange={setPage}
                 />
-              ))}
-            </div>
+              )}
+            </>
           ) : filtered.length === 0 ? (
             <div className="text-center py-16 text-white/25 text-sm">No workflows match the selected filters.</div>
           ) : null}

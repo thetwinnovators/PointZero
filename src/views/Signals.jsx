@@ -4,9 +4,10 @@ import {
   Activity, Plus, Play, Pin, VolumeX, ChevronDown, ChevronUp,
   X, ExternalLink, AlertTriangle, Video, Bell, Clock, TrendingUp,
   TrendingDown, Minus, Loader2, CheckCircle, BookOpen, RefreshCw,
-  Zap, BarChart2, Sparkles, ChevronLeft, ChevronRight,
+  Zap, BarChart2, Sparkles,
   LayoutGrid, List,
 } from 'lucide-react'
+import Pagination from '../components/ui/Pagination.jsx'
 import { localSignalsStorage, hydrateSignalsFromDisk } from '../signals/storage/localSignalsStorage.js'
 import { runYoutubeScan, runYoutubeScanFromUserTopics } from '../signals/services/signalDetectionService.js'
 import { useStore } from '../store/useStore.js'
@@ -1175,64 +1176,6 @@ function EmptyState({ icon: Icon, title, description, action, onAction, actionLo
           {action}
         </button>
       )}
-    </div>
-  )
-}
-
-function Pagination({ page, pageCount, total, pageSize, onChange }) {
-  const from = (page - 1) * pageSize + 1
-  const to   = Math.min(page * pageSize, total)
-
-  // Build page number list with ellipsis
-  function pages() {
-    if (pageCount <= 7) return Array.from({ length: pageCount }, (_, i) => i + 1)
-    const result = []
-    result.push(1)
-    if (page > 3) result.push('…')
-    for (let i = Math.max(2, page - 1); i <= Math.min(pageCount - 1, page + 1); i++) result.push(i)
-    if (page < pageCount - 2) result.push('…')
-    result.push(pageCount)
-    return result
-  }
-
-  return (
-    <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/[0.06]">
-      <span className="text-[11px] text-white/30">
-        {from}–{to} of {total}
-      </span>
-      <div className="flex items-center gap-1">
-        <button
-          onClick={() => onChange(page - 1)}
-          disabled={page === 1}
-          className="flex items-center justify-center w-7 h-7 rounded-lg border border-white/[0.08] bg-white/[0.03] text-white/40 hover:text-white hover:bg-white/[0.08] transition-colors disabled:opacity-25 disabled:pointer-events-none"
-        >
-          <ChevronLeft size={13} />
-        </button>
-        {pages().map((p, i) =>
-          p === '…' ? (
-            <span key={`ellipsis-${i}`} className="w-7 text-center text-[11px] text-white/25">…</span>
-          ) : (
-            <button
-              key={p}
-              onClick={() => onChange(p)}
-              className={`w-7 h-7 rounded-lg text-[11px] font-medium border transition-colors ${
-                p === page
-                  ? 'bg-[color:var(--color-topic)]/20 border-[color:var(--color-topic)]/40 text-white'
-                  : 'border-white/[0.08] bg-white/[0.03] text-white/45 hover:text-white hover:bg-white/[0.08]'
-              }`}
-            >
-              {p}
-            </button>
-          )
-        )}
-        <button
-          onClick={() => onChange(page + 1)}
-          disabled={page === pageCount}
-          className="flex items-center justify-center w-7 h-7 rounded-lg border border-white/[0.08] bg-white/[0.03] text-white/40 hover:text-white hover:bg-white/[0.08] transition-colors disabled:opacity-25 disabled:pointer-events-none"
-        >
-          <ChevronRight size={13} />
-        </button>
-      </div>
     </div>
   )
 }
