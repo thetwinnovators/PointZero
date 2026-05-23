@@ -371,7 +371,11 @@ export class NotificationService {
   }
 
   deleteAlert(alertId: string): void {
-    this.db.prepare(`DELETE FROM notification_alerts WHERE id = ?`).run(alertId)
+    const del = this.db.transaction((id: string) => {
+      this.db.prepare(`DELETE FROM notification_deliveries WHERE alert_id = ?`).run(id)
+      this.db.prepare(`DELETE FROM notification_alerts WHERE id = ?`).run(id)
+    })
+    del(alertId)
   }
 
   // ── Deliveries ───────────────────────────────────────────────────────────────

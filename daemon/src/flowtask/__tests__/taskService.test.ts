@@ -158,7 +158,7 @@ describe('TaskService', () => {
     const run = svc.executeRun(task.id, 'manual')
     const detail = svc.getRunDetail(run.id)!
     expect(detail.events.length).toBeGreaterThanOrEqual(2) // started + completed
-    expect(detail.events[0].eventType).toBe('started')
+    expect(detail.events[0]?.eventType).toBe('started')
     cleanup()
   })
 
