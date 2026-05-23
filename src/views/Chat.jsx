@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
-import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume2, VolumeX } from 'lucide-react'
-import { generateImage, generateVideo, getJobStatus } from '../lib/mediaGeneration.js'
-import { isConnected as higgsfieldConnected } from '../lib/higgsfieldConfig.js'
-import { FAL_CONFIG } from '../lib/falConfig.js'
+import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume2, VolumeX, Settings2 } from 'lucide-react'
+import { generateImage, generateVideo, getJobStatus, getProviderStatus } from '../lib/mediaGeneration.js'
 import { useMicTranscription } from '../lib/voice/useMicTranscription.js'
 import { useStore } from '../store/useStore.js'
 import { useSeed } from '../store/useSeed.js'
@@ -13,7 +11,10 @@ import { retrieveDocuments, buildSystemMessage, classifyIntent, retrieveWithPipe
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import { VOICE_CONFIG, setVoiceEnabled } from '../lib/voice/voiceConfig.js'
+import VoiceSettingsPanel from '../components/chat/VoiceSettingsPanel.jsx'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../lib/voice/player.js'
+import ConversationalModeButton from '../components/chat/ConversationalModeButton.jsx'
+import { useConversationalVoice, CONV_STATE } from '../hooks/useConversationalVoice.js'
 import { generateFollowUps } from '../flow-ai/services/followUpService.js'
 import SuggestedPrompts from '../components/chat/SuggestedPrompts.jsx'
 import StarterPromptGrid from '../components/chat/StarterPromptGrid.jsx'
@@ -502,10 +503,16 @@ function ModelPicker({ value, options, disabled, onChange }) {
   )
 }
 
-function Composer({ onSend, onStop, disabled, busy, voicePlaying }) {
+function Composer({
+  onSend, onStop, disabled, busy, voicePlaying,
+  // conversational voice
+  convActive, convState, convInterim, onConvToggle,
+}) {
   const [text, setText] = useState('')
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
-  const [voiceOn, setVoiceOn] = useState(VOICE_CONFIG.enabled)
+  const [voiceOn,           setVoiceOn]           = useState(VOICE_CONFIG.enabled)
+  const [voiceSettingsOpen, setVoiceSettingsOpen] = useState(false)
+  const voiceSettingsBtnRef = useRef(null)
   const [availableModels, setAvailableModels] = useState([])
   const [allTools,    setAllTools]    = useState([])
   const [toolQuery,   setToolQuery]   = useState('')
@@ -667,7 +674,7 @@ function Composer({ onSend, onStop, disabled, busy, voicePlaying }) {
             placeholder={
               disabled ? 'Enable Ollama in the gear menu to chat.'
               : mic.listening ? 'Listening… click mic again to transcribe'
-              : mic.transcribing ? 'Transcribing with Whisper…'
+              : mic.transcribing ? 'Refining transcript with Whisper…'
               : pinnedTools.length
                 ? `Message with ${pinnedTools.map((t) => '#' + t.toolName).join(', ')} pinned…`
                 : 'Ask anything… type # to pin a tool (Enter to send, Shift+Enter for newline)'
@@ -685,27 +692,56 @@ function Composer({ onSend, onStop, disabled, busy, voicePlaying }) {
               onChange={onChangeModel}
             />
             <div className="flex items-center gap-2 flex-shrink-0">
-              {/* Voice on/off indicator — click to toggle */}
-              <button
-                onClick={() => {
-                  const next = !voiceOn
-                  setVoiceEnabled(next)
-                  setVoiceOn(next)
-                  if (!next) stopVoice()
-                }}
-                className={`relative h-10 w-10 flex items-center justify-center rounded-lg transition-colors ${
-                  voiceOn
-                    ? 'text-emerald-400 hover:bg-emerald-500/15'
-                    : 'text-white/30 hover:text-white/60 hover:bg-white/[0.08]'
-                }`}
-                title={voiceOn ? 'Voice responses ON — click to turn off' : 'Voice responses OFF — click to turn on'}
-                aria-label="Toggle voice responses"
-              >
-                {voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
-                {voiceOn && (
-                  <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              {/* Conversational voice mode toggle */}
+              <ConversationalModeButton
+                isActive={convActive}
+                convState={convState}
+                interimTranscript={convInterim}
+                onClick={onConvToggle}
+                disabled={disabled}
+              />
+              {/* Voice toggle + settings */}
+              <div className="relative flex items-center">
+                {voiceSettingsOpen && (
+                  <VoiceSettingsPanel
+                    anchorRef={voiceSettingsBtnRef}
+                    onClose={() => setVoiceSettingsOpen(false)}
+                  />
                 )}
-              </button>
+                <button
+                  onClick={() => {
+                    const next = !voiceOn
+                    setVoiceEnabled(next)
+                    setVoiceOn(next)
+                    if (!next) stopVoice()
+                  }}
+                  className={`relative h-10 w-10 flex items-center justify-center rounded-lg transition-colors ${
+                    voiceOn
+                      ? 'text-emerald-400 hover:bg-emerald-500/15'
+                      : 'text-white/30 hover:text-white/60 hover:bg-white/[0.08]'
+                  }`}
+                  title={voiceOn ? 'Voice responses ON — click to turn off' : 'Voice responses OFF — click to turn on'}
+                  aria-label="Toggle voice responses"
+                >
+                  {voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                  {voiceOn && (
+                    <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  )}
+                </button>
+                <button
+                  ref={voiceSettingsBtnRef}
+                  onClick={() => setVoiceSettingsOpen((v) => !v)}
+                  className={`h-6 w-5 flex items-center justify-center rounded transition-colors -ml-1 ${
+                    voiceSettingsOpen
+                      ? 'text-white/70 bg-white/[0.08]'
+                      : 'text-white/20 hover:text-white/50 hover:bg-white/[0.06]'
+                  }`}
+                  title="Voice settings"
+                  aria-label="Voice settings"
+                >
+                  <Settings2 size={11} />
+                </button>
+              </div>
               {mic.supported ? (
                 <button
                   onClick={mic.toggleMic}
@@ -895,6 +931,19 @@ export default function Chat() {
     stopVoice()
   }
 
+  // ── Conversational voice mode ────────────────────────────────────────────
+  // Keep a stable ref to handleSend so the hook doesn't re-create its onSend
+  // callback on every render (handleSend captures the component closure).
+  const handleSendRef = useRef(null)
+  // Ref is assigned later, after handleSend is defined.
+
+  const {
+    isActive:          convActive,
+    convState,
+    interimTranscript: convInterim,
+    toggle:            toggleConv,
+  } = useConversationalVoice(handleSendRef, stopAll)
+
   // Esc hotkey at the chat root — only active while there's actually
   // something to stop. Doesn't interfere with the textarea otherwise.
   useEffect(() => {
@@ -1031,7 +1080,12 @@ export default function Chat() {
     setActionQueue((q) => q.slice(1))
   }
 
-  async function handleSend(text, pinnedToolIds = []) {
+  // Keep conversational voice ref current on every render so the hook's
+  // onSend callback always calls the latest closure.
+  // This assignment runs before handleSend body, but the ref is only
+  // read asynchronously so the value is always up-to-date by then.
+
+  async function handleSend(text, pinnedToolIds = [], { onToken, onStreamEnd } = {}) {
     // Unlock Web Audio Context while still in the user-gesture frame so TTS
     // can play even if the AI reply arrives several seconds later.
     unlockAudio()
@@ -1280,8 +1334,9 @@ export default function Chat() {
     const MAX_HISTORY = 12 // 6 user+assistant pairs
     const recent = allRecent.length > MAX_HISTORY ? allRecent.slice(-MAX_HISTORY) : allRecent
     // ── Media generation tools (Higgsfield / Fal.ai) ─────────────────────────
-    const higgsfieldOk = higgsfieldConnected()
-    const falOk = Boolean(FAL_CONFIG.key)
+    const providerStatus = await getProviderStatus()
+    const higgsfieldOk = providerStatus.higgsfield
+    const falOk = providerStatus.falai
     const mediaTools = []
     if (higgsfieldOk) {
       mediaTools.push({ toolName: 'generate_image', description: 'Generate an image from a text prompt using Higgsfield AI. Args: prompt (string, required).' })
@@ -1362,8 +1417,10 @@ export default function Chat() {
         for await (const chunk of streamChat(llmMessages, { signal: ctrl.signal })) {
           assistantText += chunk
           setStreamingText(assistantText)
+          onToken?.(chunk)   // feed conversational voice sentence splitter
         }
       } catch { /* devWarn already fired in adapter */ }
+      onStreamEnd?.()        // flush sentence splitter remainder
 
       // ── MCP tool-call round ────────────────────────────────────────────────
       // If the model emitted <tool_call> blocks, run them and do one follow-up
@@ -1453,6 +1510,10 @@ export default function Chat() {
       }).catch(() => {})
     }
   }
+
+  // Keep handleSendRef current so conversational voice always calls
+  // the latest closure (handleSend captures component state).
+  handleSendRef.current = handleSend
 
   // Auto-send when arriving from "Enhance with FlowAI" on Opportunity Radar
   const autoSendFiredRef = useRef(false)
@@ -1601,6 +1662,10 @@ export default function Chat() {
                   disabled={ollamaOff}
                   busy={busy}
                   voicePlaying={voicePlaying}
+                  convActive={convActive}
+                  convState={convState}
+                  convInterim={convInterim}
+                  onConvToggle={toggleConv}
                 />
               </div>
 
@@ -1717,6 +1782,10 @@ export default function Chat() {
                 disabled={ollamaOff}
                 busy={busy}
                 voicePlaying={voicePlaying}
+                convActive={convActive}
+                convState={convState}
+                convInterim={convInterim}
+                onConvToggle={toggleConv}
               />
             </div>
           </>
