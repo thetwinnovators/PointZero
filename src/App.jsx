@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { mark } from './lib/perf.js'
 import LeftRail from './components/layout/LeftRail.jsx'
 import TopBar from './components/layout/TopBar.jsx'
 import ConfirmProvider from './components/ui/ConfirmProvider.jsx'
@@ -66,6 +67,7 @@ const FlowTask               = lazy(() => import('./views/FlowTask.jsx'))
 function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => {
+    mark('route.enter')
     document.querySelector('main')?.scrollTo({ top: 0, behavior: 'instant' })
   }, [pathname])
   return null
