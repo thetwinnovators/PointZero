@@ -1,50 +1,78 @@
 // src/lib/voice/useWakeWord.js
-// Wake-word detection hook with capability gating.
+// Wake-word detection hook using Web Speech API continuous recognition.
 //
-// !! ARCHITECTURE DECISION !!
-// The previous implementation used Web Speech API in continuous mode as the
-// wake-word detector. That design is REJECTED. Do not restore it.
-// Reasons:
-//   1. SpeechRecognition is not a dedicated wake-word engine.
-//   2. Continuous browser speech recognition is unreliable for Alexa-style use.
-//   3. Dual-mic-path handoff (SpeechRecognition → Whisper) is non-deterministic.
+// Browser implementation with accepted limitations:
+//   - Uses SpeechRecognition (browser SR), not a dedicated wake-word engine.
+//   - Chrome auto-stops recognition after ~60 s of silence; onend restarts it
+//     with a 500 ms delay to prevent tight spin-loops on rapid auto-stops.
+//   - The mic handoff on detection: recognition.stop() fires, QuickChatLauncher
+//     waits 150 ms, then MediaRecorder.getUserMedia() starts — that gap is
+//     enough for Chrome to release the mic between the two capture paths.
+//   - 3-second cooldown between consecutive wake-word fires (prevents double-trigger).
+//   - Silently no-ops when SpeechRecognition is unavailable (Firefox, old browsers).
+//   - Permanently stops restart loop on 'not-allowed' mic permission error.
 //
-// Current behavior (browser mode, always):
-//   - This hook is a no-op. Nothing listens for a wake word.
-//   - The UI shows "Desktop only" for the wake-word toggle.
-//   - Push-to-talk and click-to-talk continue to work unchanged.
-//
-// Future behavior (desktop shell):
-//   - When window.__FLOWMAP_DESKTOP__ === true (set by Electron preload),
-//     this hook will initialize a dedicated wake-word detector (e.g. Porcupine).
-//   - The detector will emit 'fm-wake-word' CustomEvents, just like the old design.
-//   - Only one audio pipeline will own the mic at a time (VoiceSessionController).
+// Wake phrase: "FlowAgent" (whitespace is collapsed so "Flow Agent" also works).
 
-import { useEffect } from 'react'
-import { isWakeWordSupported } from './voiceCapability.js'
+import { useEffect, useRef } from 'react'
 
-/**
- * Wake-word detection hook.
- * No-op in browser mode. Will activate in future desktop shell.
- *
- * @param {{ enabled: boolean }} options
- */
 export default function useWakeWord({ enabled }) {
-  useEffect(() => {
-    if (!enabled) return
-    if (!isWakeWordSupported()) return
+  const errorRef    = useRef(false)  // true after 'not-allowed' — stops restarts
+  const cooldownRef = useRef(false)  // true for 3 s after a wake-word fires
+  const activeRef   = useRef(false)  // flipped false on cleanup to guard the restart timer
 
-    // ── Desktop wake-word implementation (future Electron build) ──────────────
-    // This branch is unreachable in the current browser-only build.
-    // When a desktop shell is added:
-    //   1. Import the wake-word detector here.
-    //   2. Start it on a single long-lived MediaStream from VoiceSessionController.
-    //   3. On detection, emit: window.dispatchEvent(new CustomEvent('fm-wake-word'))
-    //   4. Stop the detector on cleanup.
-    // See voiceCapability.js for how to signal desktop availability.
+  useEffect(() => {
+    const SpeechAPI = typeof window !== 'undefined'
+      && (window.SpeechRecognition || window.webkitSpeechRecognition)
+
+    if (!SpeechAPI || !enabled) return
+
+    errorRef.current  = false   // reset on re-enable
+    activeRef.current = true
+
+    const recognition = new SpeechAPI()
+    recognition.continuous     = true
+    recognition.interimResults = true   // process partial results for faster detection
+    recognition.lang           = 'en-US'
+
+    recognition.onresult = (event) => {
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript
+          .toLowerCase()
+          .replace(/\s+/g, '')  // collapse spaces so "Flow Agent" matches "flowagent"
+        if (transcript.includes('flowagent') && !cooldownRef.current) {
+          cooldownRef.current = true
+          setTimeout(() => { cooldownRef.current = false }, 3000)
+          window.dispatchEvent(new CustomEvent('fm-wake-word'))
+          break
+        }
+      }
+    }
+
+    recognition.onerror = (e) => {
+      if (e.error === 'not-allowed') {
+        errorRef.current = true  // mic permission denied — stop restart loop permanently
+      }
+      // Other errors (network, aborted) are handled by onend restarting naturally
+    }
+
+    recognition.onend = () => {
+      // Chrome stops recognition after long silence even with continuous=true.
+      // Restart after a short delay so a rapid sequence of auto-stops doesn't
+      // create a tight loop that pegs the CPU.
+      if (!activeRef.current || errorRef.current) return
+      setTimeout(() => {
+        if (!activeRef.current || errorRef.current) return
+        try { recognition.start() } catch { /* race: already started */ }
+      }, 500)
+    }
+
+    try { recognition.start() } catch { /* may fail if mic already in use on load */ }
 
     return () => {
-      // Cleanup placeholder — will stop detector when implemented.
+      activeRef.current = false
+      recognition.onend = null   // prevent the restart timer from firing after cleanup
+      try { recognition.stop() } catch {}
     }
   }, [enabled])
 }

@@ -19,6 +19,8 @@ describe('getVoiceCapability', () => {
     vi.resetModules()
     delete window.__FLOWMAP_DESKTOP__
     delete window.electronAPI
+    delete window.SpeechRecognition
+    delete window.webkitSpeechRecognition
     // Restore navigator.mediaDevices if we made it configurable
     try {
       Object.defineProperty(navigator, 'mediaDevices', {
@@ -67,12 +69,46 @@ describe('getVoiceCapability', () => {
     expect(getVoiceCapability()).toBe(VOICE_CAPS.WAKE_WORD_SUPPORTED)
     delete window.electronAPI
   })
+
+  it('returns wake_word_supported when SpeechRecognition is present in browser (no desktop flag)', async () => {
+    window.SpeechRecognition = vi.fn()
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn() },
+      configurable: true, writable: true,
+    })
+    const { getVoiceCapability, VOICE_CAPS } = await import('./voiceCapability.js')
+    expect(getVoiceCapability()).toBe(VOICE_CAPS.WAKE_WORD_SUPPORTED)
+  })
+
+  it('returns wake_word_supported when webkitSpeechRecognition is present', async () => {
+    window.webkitSpeechRecognition = vi.fn()
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn() },
+      configurable: true, writable: true,
+    })
+    const { getVoiceCapability, VOICE_CAPS } = await import('./voiceCapability.js')
+    expect(getVoiceCapability()).toBe(VOICE_CAPS.WAKE_WORD_SUPPORTED)
+  })
+
+  it('returns push_to_talk_only when no SR API and no desktop flag', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn() },
+      configurable: true, writable: true,
+    })
+    // Ensure no SR API present (jsdom doesn't add it, but be explicit)
+    delete window.SpeechRecognition
+    delete window.webkitSpeechRecognition
+    const { getVoiceCapability, VOICE_CAPS } = await import('./voiceCapability.js')
+    expect(getVoiceCapability()).toBe(VOICE_CAPS.PUSH_TO_TALK_ONLY)
+  })
 })
 
 describe('isWakeWordSupported', () => {
   afterEach(() => {
     vi.resetModules()
     delete window.__FLOWMAP_DESKTOP__
+    delete window.SpeechRecognition
+    delete window.webkitSpeechRecognition
     // Restore navigator.mediaDevices if we made it configurable
     try {
       Object.defineProperty(navigator, 'mediaDevices', {
@@ -83,7 +119,10 @@ describe('isWakeWordSupported', () => {
     } catch {}
   })
 
-  it('returns false in a normal browser environment', async () => {
+  it('returns false in a plain browser without SpeechRecognition', async () => {
+    // jsdom does not add SpeechRecognition; explicitly clear to be safe
+    delete window.SpeechRecognition
+    delete window.webkitSpeechRecognition
     Object.defineProperty(navigator, 'mediaDevices', {
       value: { getUserMedia: vi.fn() },
       configurable: true, writable: true,
@@ -94,6 +133,16 @@ describe('isWakeWordSupported', () => {
 
   it('returns true when __FLOWMAP_DESKTOP__ is set', async () => {
     window.__FLOWMAP_DESKTOP__ = true
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: vi.fn() },
+      configurable: true, writable: true,
+    })
+    const { isWakeWordSupported } = await import('./voiceCapability.js')
+    expect(isWakeWordSupported()).toBe(true)
+  })
+
+  it('returns true when SpeechRecognition is present in browser', async () => {
+    window.SpeechRecognition = vi.fn()
     Object.defineProperty(navigator, 'mediaDevices', {
       value: { getUserMedia: vi.fn() },
       configurable: true, writable: true,

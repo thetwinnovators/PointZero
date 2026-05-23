@@ -39,7 +39,15 @@ export function getVoiceCapability() {
     return VOICE_CAPS.WAKE_WORD_SUPPORTED
   }
 
-  // Plain browser tab — push-to-talk only
+  // Browser with Web Speech API — wake word via SpeechRecognition
+  // Accepted limitations: not a dedicated engine, may restart after Chrome
+  // auto-stops on silence, shares mic permission with Whisper dictation.
+  // Functional enough for personal single-user use without a desktop shell.
+  if (window.SpeechRecognition || window.webkitSpeechRecognition) {
+    return VOICE_CAPS.WAKE_WORD_SUPPORTED
+  }
+
+  // Plain browser with no speech API at all — push-to-talk only
   return VOICE_CAPS.PUSH_TO_TALK_ONLY
 }
 

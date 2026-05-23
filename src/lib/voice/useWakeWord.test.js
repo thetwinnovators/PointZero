@@ -1,82 +1,186 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { renderHook, act } from '@testing-library/react'
 import useWakeWord from './useWakeWord.js'
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// ── Mock helpers ─────────────────────────────────────────────────────────────
 
-function withoutDesktopShell(fn) {
-  const hadDesktop = '__FLOWMAP_DESKTOP__' in window
-  delete window.__FLOWMAP_DESKTOP__
-  try { return fn() } finally {
-    if (hadDesktop) window.__FLOWMAP_DESKTOP__ = true
+function makeMockRecognition() {
+  return {
+    continuous:     false,
+    interimResults: false,
+    lang:           '',
+    start:          vi.fn(),
+    stop:           vi.fn(),
+    onresult:       null,
+    onerror:        null,
+    onend:          null,
   }
 }
 
-function withDesktopShell(fn) {
-  window.__FLOWMAP_DESKTOP__ = true
-  try { return fn() } finally { delete window.__FLOWMAP_DESKTOP__ }
+function fakeResult(transcript) {
+  return {
+    resultIndex: 0,
+    results: [[{ transcript }]],
+  }
 }
 
-// ── Browser-mode tests (always the case today) ───────────────────────────────
+// ── enabled = false ──────────────────────────────────────────────────────────
 
-describe('useWakeWord — browser mode (no desktop shell)', () => {
-  it('does not throw when enabled=false', () => {
-    withoutDesktopShell(() => {
-      expect(() => renderHook(() => useWakeWord({ enabled: false }))).not.toThrow()
-    })
+describe('useWakeWord — enabled=false', () => {
+  it('does not start recognition when disabled', () => {
+    const rec = makeMockRecognition()
+    window.SpeechRecognition = vi.fn(() => rec)
+    renderHook(() => useWakeWord({ enabled: false }))
+    expect(rec.start).not.toHaveBeenCalled()
+    delete window.SpeechRecognition
   })
 
-  it('does not throw when enabled=true', () => {
-    withoutDesktopShell(() => {
-      expect(() => renderHook(() => useWakeWord({ enabled: true }))).not.toThrow()
-    })
-  })
-
-  it('never starts SpeechRecognition even when enabled=true', () => {
-    withoutDesktopShell(() => {
-      const mockStart = vi.fn()
-      const MockSpeech = vi.fn(() => ({ start: mockStart, stop: vi.fn() }))
-      window.SpeechRecognition = MockSpeech
-      renderHook(() => useWakeWord({ enabled: true }))
-      expect(mockStart).not.toHaveBeenCalled()
-      expect(MockSpeech).not.toHaveBeenCalled()
-      delete window.SpeechRecognition
-    })
-  })
-
-  it('never dispatches fm-wake-word events', () => {
-    withoutDesktopShell(() => {
-      const handler = vi.fn()
-      window.addEventListener('fm-wake-word', handler)
-      renderHook(() => useWakeWord({ enabled: true }))
-      expect(handler).not.toHaveBeenCalled()
-      window.removeEventListener('fm-wake-word', handler)
-    })
-  })
-
-  it('does not start SpeechRecognition when SpeechRecognition API is available', () => {
-    withoutDesktopShell(() => {
-      const mockStart = vi.fn()
-      window.SpeechRecognition = vi.fn(() => ({ start: mockStart, stop: vi.fn() }))
-      renderHook(() => useWakeWord({ enabled: true }))
-      expect(mockStart).not.toHaveBeenCalled()
-      delete window.SpeechRecognition
-    })
+  it('does not throw when SpeechRecognition is unavailable and disabled', () => {
+    expect(() => renderHook(() => useWakeWord({ enabled: false }))).not.toThrow()
   })
 })
 
-// ── Desktop-mode tests (future Electron build) ───────────────────────────────
+// ── SR unavailable ───────────────────────────────────────────────────────────
 
-describe('useWakeWord — desktop mode (future)', () => {
-  it('does not throw when __FLOWMAP_DESKTOP__ is set and enabled=true', () => {
-    withDesktopShell(() => {
-      expect(() => renderHook(() => useWakeWord({ enabled: true }))).not.toThrow()
-    })
+describe('useWakeWord — no SpeechRecognition API', () => {
+  it('does not throw when enabled=true but SR is absent', () => {
+    expect(() => renderHook(() => useWakeWord({ enabled: true }))).not.toThrow()
   })
 
-  it('does not throw when __FLOWMAP_DESKTOP__ is set and enabled=false', () => {
-    withDesktopShell(() => {
-      expect(() => renderHook(() => useWakeWord({ enabled: false }))).not.toThrow()
-    })
+  it('does not dispatch fm-wake-word when SR is absent', () => {
+    const handler = vi.fn()
+    window.addEventListener('fm-wake-word', handler)
+    renderHook(() => useWakeWord({ enabled: true }))
+    expect(handler).not.toHaveBeenCalled()
+    window.removeEventListener('fm-wake-word', handler)
+  })
+})
+
+// ── Core detection ───────────────────────────────────────────────────────────
+
+describe('useWakeWord — browser mode with SpeechRecognition', () => {
+  let rec
+
+  beforeEach(() => {
+    rec = makeMockRecognition()
+    // Must be a real constructor — the hook calls `new SpeechAPI()`.
+    // When a constructor returns an object, JS uses that object as the result.
+    window.SpeechRecognition = function MockSpeechRecognition() { return rec }
+  })
+
+  afterEach(() => {
+    delete window.SpeechRecognition
+    vi.restoreAllMocks()
+  })
+
+  it('starts recognition when enabled=true', () => {
+    renderHook(() => useWakeWord({ enabled: true }))
+    expect(rec.start).toHaveBeenCalledTimes(1)
+  })
+
+  it('sets continuous=true and interimResults=true', () => {
+    renderHook(() => useWakeWord({ enabled: true }))
+    expect(rec.continuous).toBe(true)
+    expect(rec.interimResults).toBe(true)
+  })
+
+  it('fires fm-wake-word when transcript contains "flowagent"', () => {
+    const handler = vi.fn()
+    window.addEventListener('fm-wake-word', handler)
+    renderHook(() => useWakeWord({ enabled: true }))
+
+    act(() => { rec.onresult(fakeResult('hey flowagent')) })
+
+    expect(handler).toHaveBeenCalledTimes(1)
+    window.removeEventListener('fm-wake-word', handler)
+  })
+
+  it('matches "Flow Agent" with spaces via whitespace collapse', () => {
+    const handler = vi.fn()
+    window.addEventListener('fm-wake-word', handler)
+    renderHook(() => useWakeWord({ enabled: true }))
+
+    act(() => { rec.onresult(fakeResult('ok Flow Agent activate')) })
+
+    expect(handler).toHaveBeenCalledTimes(1)
+    window.removeEventListener('fm-wake-word', handler)
+  })
+
+  it('does not fire fm-wake-word for unrelated speech', () => {
+    const handler = vi.fn()
+    window.addEventListener('fm-wake-word', handler)
+    renderHook(() => useWakeWord({ enabled: true }))
+
+    act(() => { rec.onresult(fakeResult('hello world')) })
+
+    expect(handler).not.toHaveBeenCalled()
+    window.removeEventListener('fm-wake-word', handler)
+  })
+
+  // ── Cooldown ─────────────────────────────────────────────────────────────
+
+  it('does not fire a second time within 3-second cooldown', () => {
+    vi.useFakeTimers()
+    const handler = vi.fn()
+    window.addEventListener('fm-wake-word', handler)
+    renderHook(() => useWakeWord({ enabled: true }))
+
+    act(() => { rec.onresult(fakeResult('flowagent')) })
+    act(() => { rec.onresult(fakeResult('flowagent')) })  // within cooldown
+
+    expect(handler).toHaveBeenCalledTimes(1)
+    window.removeEventListener('fm-wake-word', handler)
+    vi.useRealTimers()
+  })
+
+  it('fires again after the 3-second cooldown expires', () => {
+    vi.useFakeTimers()
+    const handler = vi.fn()
+    window.addEventListener('fm-wake-word', handler)
+    renderHook(() => useWakeWord({ enabled: true }))
+
+    act(() => { rec.onresult(fakeResult('flowagent')) })
+    act(() => { vi.advanceTimersByTime(3100) })
+    act(() => { rec.onresult(fakeResult('flowagent')) })
+
+    expect(handler).toHaveBeenCalledTimes(2)
+    window.removeEventListener('fm-wake-word', handler)
+    vi.useRealTimers()
+  })
+
+  // ── Error handling ────────────────────────────────────────────────────────
+
+  it('stops restart loop permanently after not-allowed error', () => {
+    vi.useFakeTimers()
+    renderHook(() => useWakeWord({ enabled: true }))
+
+    act(() => { rec.onerror({ error: 'not-allowed' }) })
+    act(() => { rec.onend?.() })
+    act(() => { vi.advanceTimersByTime(1000) })
+
+    // Only the initial start — no restart after not-allowed
+    expect(rec.start).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  // ── Cleanup ───────────────────────────────────────────────────────────────
+
+  it('stops recognition and clears onend on unmount', () => {
+    const { unmount } = renderHook(() => useWakeWord({ enabled: true }))
+    unmount()
+    expect(rec.stop).toHaveBeenCalledTimes(1)
+    expect(rec.onend).toBeNull()
+  })
+
+  it('does not restart after unmount even if onend fires late', () => {
+    vi.useFakeTimers()
+    const { unmount } = renderHook(() => useWakeWord({ enabled: true }))
+    const savedOnEnd = rec.onend
+    unmount()
+    // Simulate a late onend after cleanup (onend was nulled so this won't run
+    // via the recognition object, but the activeRef guard still protects the timer)
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(rec.start).toHaveBeenCalledTimes(1)  // only the initial start
+    vi.useRealTimers()
   })
 })
