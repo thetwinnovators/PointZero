@@ -6,7 +6,7 @@ import {
   Settings, Newspaper, BookOpen, SlidersHorizontal, Moon,
   ChevronDown, ChevronRight,
 } from 'lucide-react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { useNotifications } from '../notifications/useNotifications.js'
 import { resolveAlertDestination } from '../notifications/resolveAlertDestination.js'
 import * as api from '../notifications/notificationsApi.js'
@@ -795,18 +795,18 @@ function SettingsMenu({ activeTab, onSelect }) {
 
 // ── Page shell ────────────────────────────────────────────────────────────────
 export default function Alerts({ defaultTab = null }) {
-  const [tab, setTab] = useState(() => {
-    if (defaultTab && ALL_TABS.includes(defaultTab)) return defaultTab
-    const saved = localStorage.getItem('fm_alerts_tab') ?? 'alerts'
-    return ALL_TABS.includes(saved) ? saved : 'alerts'
-  })
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') ?? 'alerts'
 
   const { briefs } = useStore()
   const unreadBriefs = unreadBriefCount(briefs)
 
   function selectTab(t) {
-    setTab(t)
-    localStorage.setItem('fm_alerts_tab', t)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('tab', t)
+      return next
+    }, { replace: true })
   }
 
   return (
