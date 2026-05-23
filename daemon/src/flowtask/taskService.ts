@@ -142,21 +142,58 @@ export class TaskService {
   listTasks(opts: { limit?: number; offset?: number; enabled?: boolean } = {}): TaskWithLatestRun[] {
     const conditions: string[] = []
     const params: any[] = []
-    if (opts.enabled !== undefined) { conditions.push('enabled = ?'); params.push(opts.enabled ? 1 : 0) }
+    if (opts.enabled !== undefined) {
+      conditions.push('ft.enabled = ?')
+      params.push(opts.enabled ? 1 : 0)
+    }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
-    const rows = this.db.prepare(
-      `SELECT * FROM flow_tasks ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`
-    ).all(...params, opts.limit ?? 100, opts.offset ?? 0) as any[]
-    return rows.map((row) => {
-      const task = rowToTask(row)
-      const latestRunRow = this.db.prepare(
-        `SELECT * FROM flow_task_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1`
-      ).get(task.id) as any | undefined
-      const runCount = (this.db.prepare(
-        `SELECT COUNT(*) as c FROM flow_task_runs WHERE task_id = ?`
-      ).get(task.id) as any).c
-      return { ...task, latestRun: latestRunRow ? rowToRun(latestRunRow) : null, runCount }
-    })
+
+    const rows = this.db.prepare(`
+      SELECT ft.*,
+             lrs.id            AS lr_id,
+             lrs.status        AS lr_status,
+             lrs.started_at    AS lr_started_at,
+             lrs.completed_at  AS lr_completed_at,
+             lrs.duration_ms   AS lr_duration_ms,
+             lrs.result_summary AS lr_result_summary,
+             lrs.error_message AS lr_error_message,
+             lrs.trigger_type  AS lr_trigger_type,
+             lrs.created_at    AS lr_created_at,
+             lrs.updated_at    AS lr_updated_at,
+             COALESCE(rc.run_count, 0) AS run_count
+      FROM flow_tasks ft
+      LEFT JOIN (
+        SELECT task_id, MAX(created_at) AS max_ca
+        FROM flow_task_runs GROUP BY task_id
+      ) lrm ON ft.id = lrm.task_id
+      LEFT JOIN flow_task_runs lrs
+        ON ft.id = lrs.task_id AND lrs.created_at = lrm.max_ca
+      LEFT JOIN (
+        SELECT task_id, COUNT(*) AS run_count
+        FROM flow_task_runs GROUP BY task_id
+      ) rc ON ft.id = rc.task_id
+      ${where}
+      ORDER BY ft.created_at DESC
+      LIMIT ? OFFSET ?
+    `).all(...params, opts.limit ?? 100, opts.offset ?? 0) as any[]
+
+    return rows.map((row) => ({
+      ...rowToTask(row),
+      latestRun: row.lr_id ? {
+        id:            row.lr_id,
+        taskId:        row.id,
+        status:        row.lr_status,
+        startedAt:     row.lr_started_at   ?? null,
+        completedAt:   row.lr_completed_at ?? null,
+        durationMs:    row.lr_duration_ms  ?? null,
+        resultSummary: row.lr_result_summary ?? null,
+        errorMessage:  row.lr_error_message  ?? null,
+        triggerType:   row.lr_trigger_type   ?? 'scheduler',
+        createdAt:     row.lr_created_at,
+        updatedAt:     row.lr_updated_at,
+      } : null,
+      runCount: row.run_count ?? 0,
+    }))
   }
 
   updateTask(id: string, input: TaskUpdateInput): FlowTask | null {

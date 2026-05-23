@@ -203,4 +203,26 @@ describe('TaskService', () => {
     expect(due.some((t) => t.id === task.id)).toBe(true)
     cleanup()
   })
+
+  it('listTasks issues exactly one SQL statement regardless of task count', () => {
+    const { svc, cleanup } = makeService()
+    try {
+      // Create 5 tasks with runs
+      for (let i = 0; i < 5; i++) {
+        const t = svc.createTask({ title: `T${i}`, scheduleType: 'manual' })
+        svc.executeRun(t.id, 'manual')
+      }
+      // Count prepare() calls during listTasks
+      let prepCount = 0
+      const origPrepare = svc['db'].prepare.bind(svc['db'])
+      svc['db'].prepare = (...args: any[]) => {
+        prepCount++
+        return origPrepare(...args)
+      }
+      svc.listTasks({ limit: 10 })
+      // The important assertion: it must NOT scale with task count.
+      // We ensure it is < 3 (one for the JOIN query, possibly one for a count).
+      expect(prepCount).toBeLessThan(3)
+    } finally { cleanup() }
+  })
 })
