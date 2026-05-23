@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { Bell, X, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2, ChevronRight } from 'lucide-react'
 import { resolveAlertDestination } from './resolveAlertDestination.js'
+import VirtualList from '../components/ui/VirtualList.jsx'
 
 // ── Severity tokens ───────────────────────────────────────────────────────────
 const SEV = {
@@ -198,7 +199,7 @@ function BriefRow({ brief, onClick }) {
 
 // ── Tray shell ────────────────────────────────────────────────────────────────
 export default function NotificationTray({
-  anchorRef, alerts = [], loading, onMarkRead, onMarkAllRead, onDeleteAlert, onClose,
+  anchorRef, alerts = [], loading, onMarkRead, onMarkAllRead, onDeleteAlert, onClearAllAlerts, onClose,
   briefs = [], unreadBriefs = 0, onMarkBriefRead, onMarkAllBriefsRead, onOpenBrief, onViewAllBriefs,
 }) {
   const trayRef = useRef(null)
@@ -275,11 +276,23 @@ export default function NotificationTray({
         {/* Mark all read */}
         <button
           onClick={tab === 'alerts' ? onMarkAllRead : onMarkAllBriefsRead}
-          className="text-[11px] font-medium transition-opacity hover:opacity-100 mr-2"
+          className="text-[11px] font-medium transition-opacity hover:opacity-100"
           style={{ color: 'rgba(45,212,191,0.7)' }}
         >
           Mark all read
         </button>
+
+        {/* Clear all — alerts tab only */}
+        {tab === 'alerts' && alerts.length > 0 && (
+          <button
+            onClick={onClearAllAlerts}
+            className="text-[11px] font-medium transition-opacity hover:opacity-100 mr-2"
+            style={{ color: 'rgba(248,113,113,0.6)' }}
+            title="Delete all alerts"
+          >
+            Clear all
+          </button>
+        )}
 
         {/* Close */}
         <button
@@ -293,7 +306,7 @@ export default function NotificationTray({
       </div>
 
       {/* Content */}
-      <div style={{ maxHeight: 380, overflowY: 'auto' }}>
+      <div style={{ height: 380, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {tab === 'alerts' ? (
           <>
             {loading && alerts.length === 0 && (
@@ -305,14 +318,21 @@ export default function NotificationTray({
                 No alerts yet
               </div>
             )}
-            {alerts.map((alert) => (
-              <AlertRow
-                key={alert.id}
-                alert={alert}
-                onClick={() => handleAlertClick(alert)}
-                onDelete={onDeleteAlert}
+            {alerts.length > 0 && (
+              <VirtualList
+                items={alerts}
+                rowHeight={72}
+                style={{ height: '100%', minHeight: 0 }}
+                renderRow={(alert) => (
+                  <AlertRow
+                    key={alert.id}
+                    alert={alert}
+                    onClick={() => handleAlertClick(alert)}
+                    onDelete={onDeleteAlert}
+                  />
+                )}
               />
-            ))}
+            )}
           </>
         ) : (
           <>
