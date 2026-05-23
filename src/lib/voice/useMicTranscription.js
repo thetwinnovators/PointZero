@@ -39,7 +39,12 @@ export function useMicTranscription({ getDraft, setDraft }) {
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         if (e.results[i].isFinal) {
-          previewTextRef.current += e.results[i][0].transcript
+          const t = e.results[i][0].transcript.trim()
+          if (t) {
+            previewTextRef.current = previewTextRef.current
+              ? `${previewTextRef.current} ${t}`
+              : t
+          }
         }
       }
     }
@@ -103,6 +108,9 @@ export function useMicTranscription({ getDraft, setDraft }) {
         baseTextRef.current = base + sep + text
       }
     } catch (err) {
+      // Whisper failed — reset draft back to the pre-recording baseline so a
+      // bad Web Speech preview (e.g. repeated "you") doesn't stay in the input.
+      setDraft(baseTextRef.current)
       const msg = err?.status === 502 || err?.status === 503
         ? 'Whisper container unreachable. Is it running on :9000?'
         : `Transcription failed: ${err?.message || err}`
