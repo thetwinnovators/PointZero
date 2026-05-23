@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
-import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume2, VolumeX, Settings2 } from 'lucide-react'
+import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume2, VolumeX, Settings2, Radio } from 'lucide-react'
 import { generateImage, generateVideo, getJobStatus, getProviderStatus } from '../lib/mediaGeneration.js'
 import { useMicTranscription } from '../lib/voice/useMicTranscription.js'
 import { useStore } from '../store/useStore.js'
@@ -11,6 +11,8 @@ import { retrieveDocuments, buildSystemMessage, classifyIntent, retrieveWithPipe
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import { VOICE_CONFIG, setVoiceEnabled } from '../lib/voice/voiceConfig.js'
+import { WAKE_WORD_CONFIG, setWakeWordEnabled } from '../lib/voice/wakeWordConfig.js'
+import { isWakeWordSupported } from '../lib/voice/voiceCapability.js'
 import VoiceSettingsPanel from '../components/chat/VoiceSettingsPanel.jsx'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../lib/voice/player.js'
 import ConversationalModeButton from '../components/chat/ConversationalModeButton.jsx'
@@ -513,6 +515,7 @@ function Composer({
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
   const [voiceOn,           setVoiceOn]           = useState(VOICE_CONFIG.enabled)
   const [voiceSettingsOpen, setVoiceSettingsOpen] = useState(false)
+  const [wakeWordOn,        setWakeWordOn]        = useState(WAKE_WORD_CONFIG.enabled)
   const voiceSettingsBtnRef = useRef(null)
   const [availableModels, setAvailableModels] = useState([])
   const [allTools,    setAllTools]    = useState([])
@@ -743,6 +746,38 @@ function Composer({
                   <Settings2 size={11} />
                 </button>
               </div>
+              {/* Wake word toggle */}
+              {isWakeWordSupported() ? (
+                <button
+                  onClick={() => {
+                    const next = !wakeWordOn
+                    setWakeWordEnabled(next)
+                    setWakeWordOn(next)
+                    window.dispatchEvent(new CustomEvent('fm-wake-word-toggle', { detail: next }))
+                  }}
+                  className={`relative h-10 w-10 flex items-center justify-center rounded-lg transition-colors ${
+                    wakeWordOn
+                      ? 'text-violet-400 hover:bg-violet-500/15'
+                      : 'text-white/30 hover:text-white/60 hover:bg-white/[0.08]'
+                  }`}
+                  title={wakeWordOn ? 'Wake word ON — say "FlowAgent" to activate' : 'Wake word OFF — click to enable'}
+                  aria-label="Toggle wake word"
+                >
+                  <Radio size={14} />
+                  {wakeWordOn && (
+                    <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-violet-400" />
+                  )}
+                </button>
+              ) : (
+                <button
+                  disabled
+                  className="relative h-10 w-10 flex items-center justify-center rounded-lg text-white/15 cursor-not-allowed"
+                  title="Wake word: needs browser SpeechRecognition API"
+                  aria-label="Wake word (unavailable)"
+                >
+                  <Radio size={14} />
+                </button>
+              )}
               {mic.supported ? (
                 <button
                   onClick={mic.toggleMic}
