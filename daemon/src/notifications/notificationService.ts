@@ -590,41 +590,62 @@ export class NotificationService {
 
         if (!telegramDedupedOrSkipped) {
           // Insert pending row first, including dedupe_key
-          this.db.prepare(`
-            INSERT INTO notification_deliveries
-              (id, alert_id, channel_type, channel_id, status, dedupe_key, attempted_at, created_at, updated_at)
-            VALUES (?, ?, 'telegram', 'chan_telegram', 'pending', ?, ?, ?, ?)
-          `).run(delivId, alertId, dedupeKey ?? null, now, now, now)
-
-          const { token, chatId } = JSON.parse(chanRow.config_json) as TelegramChannelConfig
-          const text = formatTelegramMessage(
-            { severity: payload.severity, eventType: payload.eventType },
-            entityTitle,
-            {
-              sourceLabel:   payload.sourceLabel,
-              durationMs:    payload.durationMs,
-              resultSummary: payload.resultSummary,
-              deepLink:      payload.deepLink,
-            }
-          )
-
+          // Wrap in try/catch to handle concurrent dedup constraint violations
+          let insertedPending = false
           try {
-            const msgId = await sendTelegramMessage(token, chatId, text)
-            const done = Date.now()
             this.db.prepare(`
-              UPDATE notification_deliveries
-              SET status = 'delivered', provider_message_id = ?, delivered_at = ?, updated_at = ?
-              WHERE id = ?
-            `).run(msgId, done, done, delivId)
-            results.push({ channelType: 'telegram', status: 'delivered' })
+              INSERT INTO notification_deliveries
+                (id, alert_id, channel_type, channel_id, status, dedupe_key, attempted_at, created_at, updated_at)
+              VALUES (?, ?, 'telegram', 'chan_telegram', 'pending', ?, ?, ?, ?)
+            `).run(delivId, alertId, dedupeKey ?? null, now, now, now)
+            insertedPending = true
           } catch (err: any) {
-            const done = Date.now()
-            this.db.prepare(`
-              UPDATE notification_deliveries
-              SET status = 'failed', error_message = ?, updated_at = ?
-              WHERE id = ?
-            `).run(err?.message ?? 'unknown', done, delivId)
-            results.push({ channelType: 'telegram', status: 'failed' })
+            if (err?.code === 'SQLITE_CONSTRAINT_UNIQUE' || err?.code === 'SQLITE_CONSTRAINT') {
+              // Another concurrent emit already won the race — record as deduped
+              const dupId = genId('deliv')
+              this.db.prepare(`
+                INSERT OR IGNORE INTO notification_deliveries
+                  (id, alert_id, channel_type, channel_id, status, attempted_at, created_at, updated_at)
+                VALUES (?, ?, 'telegram', 'chan_telegram', 'deduped', ?, ?, ?)
+              `).run(dupId, alertId, now, now, now)
+              results.push({ channelType: 'telegram', status: 'deduped' })
+            } else {
+              throw err
+            }
+          }
+
+          // Only proceed with actual send if insert succeeded
+          if (insertedPending) {
+            const { token, chatId } = JSON.parse(chanRow.config_json) as TelegramChannelConfig
+            const text = formatTelegramMessage(
+              { severity: payload.severity, eventType: payload.eventType },
+              entityTitle,
+              {
+                sourceLabel:   payload.sourceLabel,
+                durationMs:    payload.durationMs,
+                resultSummary: payload.resultSummary,
+                deepLink:      payload.deepLink,
+              }
+            )
+
+            try {
+              const msgId = await sendTelegramMessage(token, chatId, text)
+              const done = Date.now()
+              this.db.prepare(`
+                UPDATE notification_deliveries
+                SET status = 'delivered', provider_message_id = ?, delivered_at = ?, updated_at = ?
+                WHERE id = ?
+              `).run(msgId, done, done, delivId)
+              results.push({ channelType: 'telegram', status: 'delivered' })
+            } catch (err: any) {
+              const done = Date.now()
+              this.db.prepare(`
+                UPDATE notification_deliveries
+                SET status = 'failed', error_message = ?, updated_at = ?
+                WHERE id = ?
+              `).run(err?.message ?? 'unknown', done, delivId)
+              results.push({ channelType: 'telegram', status: 'failed' })
+            }
           }
         }
       }
