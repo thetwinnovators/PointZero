@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { startRecording, transcribeBlob } from './stt.js'
 import { VOICE_CONFIG } from './voiceConfig.js'
+import { mark, measure } from '../perf.js'
 
 // React hook wrapping local-Whisper STT with Web Speech API preview.
 //
@@ -92,7 +93,9 @@ export function useMicTranscription({ getDraft, setDraft }) {
     setError(null)
     try {
       const blob = await ctl.stop()
+      mark('stt.request_start')
       const text = await transcribeBlob(blob, { mode: VOICE_CONFIG.sttMode ?? 'interactive' })
+      measure('stt.duration', 'stt.request_start')
       if (text) {
         const base = baseTextRef.current
         const sep  = base && !/\s$/.test(base) ? ' ' : ''
