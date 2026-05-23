@@ -21,17 +21,26 @@ function toDateTimeLocal(date) {
 }
 
 export default function FlowTask() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [view,          setView]          = useState('calendar')
   const [tasks,         setTasks]         = useState([])
   const [loading,       setLoading]       = useState(false)
   const [selectedId,    setSelectedId]    = useState(null)
-  const [inboxTab,      setInboxTab]      = useState('all')
   const [editorOpen,    setEditorOpen]    = useState(false)
   const [editingTask,   setEditingTask]   = useState(null)
   // Pre-fill values when opening the editor from a calendar day click
   const [editorDefaults, setEditorDefaults] = useState(null)
+
+  // Derive inbox tab from URL; default to 'all'
+  const inboxTab = searchParams.get('tab') ?? 'all'
+  function setInboxTab(tab) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('tab', tab)
+      return next
+    }, { replace: true })
+  }
 
   // Auto-select a task when navigated from a notification (?taskId=...)
   useEffect(() => {
