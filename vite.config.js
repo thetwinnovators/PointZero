@@ -65,6 +65,11 @@ export default defineConfig({
       //   docker run -d --name whisper --gpus all -p 9000:9000 \
       //     -e ASR_MODEL=base.en -e ASR_ENGINE=faster_whisper \
       //     onerahmet/openai-whisper-asr-webservice:latest-gpu
+      '/api/stt-fast': {
+        target: 'http://127.0.0.1:9000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/stt-fast/, ''),
+      },
       '/api/stt': {
         target: 'http://127.0.0.1:9000',
         changeOrigin: true,

@@ -14,9 +14,27 @@
 // Voice IDs are public ElevenLabs identifiers. The default below is "Rachel"
 // (one of ElevenLabs' built-in legacy voices) — pick whatever fits your tone.
 
-const ENABLED_KEY = 'flowmap.voice.enabled'
-const VOICE_ID_KEY = 'flowmap.voice.voiceId'
-const MODEL_ID_KEY = 'flowmap.voice.modelId'
+const ENABLED_KEY       = 'flowmap.voice.enabled'
+const VOICE_ID_KEY      = 'flowmap.voice.voiceId'
+const MODEL_ID_KEY      = 'flowmap.voice.modelId'
+const SPEED_KEY         = 'flowmap.voice.speed'
+const CONV_MODE_KEY     = 'flowmap.voice.conversationalMode'
+
+// Curated ElevenLabs premade voices — label → voiceId.
+// These are ElevenLabs legacy/built-in voices available on any account.
+export const VOICE_PRESETS = [
+  { id: 'JBFqnCBsd6RMkjVDRZzb', label: 'Rachel',   desc: 'Neutral · female'      },
+  { id: 'pNInz6obpgDQGcFmaJgB', label: 'Adam',     desc: 'Professional · male'   },
+  { id: 'EXAVITQu4vr4xnSDxMaL', label: 'Bella',    desc: 'Warm · female'         },
+  { id: 'ErXwobaYiN019PkySvjV', label: 'Antoni',   desc: 'Energetic · male'      },
+  { id: 'MF3mGyEYCl7XYWbV9V6O', label: 'Elli',     desc: 'Calm · female'         },
+]
+
+export const SPEED_PRESETS = [
+  { value: 0.75, label: 'Slow'   },
+  { value: 1.0,  label: 'Normal' },
+  { value: 1.25, label: 'Fast'   },
+]
 
 function readBoolOverride(key) {
   try {
@@ -34,9 +52,11 @@ function readStringOverride(key) {
   } catch { return null }
 }
 
-const _enabledOverride = readBoolOverride(ENABLED_KEY)
-const _voiceIdOverride = readStringOverride(VOICE_ID_KEY)
-const _modelIdOverride = readStringOverride(MODEL_ID_KEY)
+const _enabledOverride   = readBoolOverride(ENABLED_KEY)
+const _voiceIdOverride   = readStringOverride(VOICE_ID_KEY)
+const _modelIdOverride   = readStringOverride(MODEL_ID_KEY)
+const _speedOverride     = readStringOverride(SPEED_KEY)
+const _convModeOverride  = readBoolOverride(CONV_MODE_KEY)
 
 export const VOICE_CONFIG = {
   // Default OFF — speaking aloud is opt-in. User flips on in the gear menu
@@ -50,6 +70,19 @@ export const VOICE_CONFIG = {
   // for chat-length replies. Override via setVoiceModel('eleven_turbo_v2_5')
   // or 'eleven_multilingual_v2' for higher fidelity.
   modelId: _modelIdOverride || 'eleven_flash_v2_5',
+
+  // Playback speed — passed as voice_settings.speed to ElevenLabs.
+  // 1.0 is normal; supported range is roughly 0.5–2.0.
+  speed: _speedOverride ? parseFloat(_speedOverride) : 1.0,
+
+  // Real-time conversational mode — streaming STT + incremental TTS.
+  // Persisted so the toggle survives reloads.
+  conversationalMode: _convModeOverride !== null ? _convModeOverride : false,
+
+  // STT model quality mode.
+  // 'interactive' — fast, uses tiny.en Whisper via /api/stt-fast (lower latency)
+  // 'accurate'    — default, uses base.en Whisper via /api/stt (better quality)
+  sttMode: 'interactive',
 }
 
 export function setVoiceEnabled(enabled) {
@@ -77,4 +110,27 @@ export function setVoiceModel(modelId) {
       localStorage.setItem(MODEL_ID_KEY, VOICE_CONFIG.modelId)
     }
   } catch {}
+}
+
+export function setVoiceSpeed(speed) {
+  const clamped = Math.max(0.5, Math.min(2.0, Number(speed) || 1.0))
+  VOICE_CONFIG.speed = clamped
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(SPEED_KEY, String(clamped))
+    }
+  } catch {}
+}
+
+export function setConversationalMode(enabled) {
+  VOICE_CONFIG.conversationalMode = !!enabled
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(CONV_MODE_KEY, String(!!enabled))
+    }
+  } catch {}
+}
+
+export function setSttMode(mode) {
+  VOICE_CONFIG.sttMode = mode === 'interactive' ? 'interactive' : 'accurate'
 }

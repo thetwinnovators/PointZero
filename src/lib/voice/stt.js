@@ -18,7 +18,12 @@
 //   ?task=transcribe&output=json&language=en
 //   -> { text: '…', segments: [...], language: 'en' }
 
-const ENDPOINT = '/api/stt/asr?task=transcribe&output=json&language=en'
+const ENDPOINT_ACCURATE    = '/api/stt/asr?task=transcribe&output=json&language=en'
+const ENDPOINT_INTERACTIVE = '/api/stt-fast/asr?task=transcribe&output=json&language=en'
+
+function getEndpoint(mode) {
+  return mode === 'interactive' ? ENDPOINT_INTERACTIVE : ENDPOINT_ACCURATE
+}
 // Cap recording length so a forgotten "stop" doesn't ship a giant blob to
 // the Whisper container. 60s is plenty for a chat utterance.
 const MAX_RECORD_MS = 60_000
@@ -92,10 +97,11 @@ export async function startRecording() {
 // Throws on non-2xx responses so callers can surface the failure mode.
 export async function transcribeBlob(blob, opts = {}) {
   if (!blob || blob.size === 0) return ''
+  const endpoint = getEndpoint(opts.mode)
   const form = new FormData()
   // Filename is informational; whisper-asr-webservice sniffs by content.
   form.append('audio_file', blob, opts.filename || 'utterance.webm')
-  const res = await fetch(ENDPOINT, { method: 'POST', body: form, signal: opts.signal })
+  const res = await fetch(endpoint, { method: 'POST', body: form, signal: opts.signal })
   if (!res.ok) {
     let detail = ''
     try { detail = (await res.text()).slice(0, 300) } catch {}
