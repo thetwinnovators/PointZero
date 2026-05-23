@@ -555,7 +555,7 @@ export default function QuickChatLauncher() {
     return () => window.removeEventListener('fm-chat-inject', handleInject)
   }, [])
 
-  // Listen for wake-word events fired by useWakeWord (background SpeechRecognition).
+  // Listen for wake-word events fired by useWakeWord (desktop shell only; no-op in browser).
   // Mirrors the Ctrl+T path: set pendingMicRef so the open-transition effect
   // calls startMic() automatically once the panel renders.
   useEffect(() => {
