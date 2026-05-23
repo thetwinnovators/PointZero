@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   Server, Activity, Database, Play, Square, RotateCcw,
   PauseCircle, PlayCircle, Terminal, AlertCircle, Loader2, Bell,
+  FolderOpen, Plus, X, ShieldCheck,
 } from 'lucide-react'
 import { useDaemonStatus } from '../hooks/useDaemonStatus.js'
+import { daemonApi } from '../mcp/services/daemonApi.js'
+import { getMeasures, getAvg, getAllMetricNames } from '../lib/perf.js'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -68,6 +71,77 @@ function ConfirmInline({ message, onConfirm, onCancel }) {
   )
 }
 
+// ── Latency card ───────────────────────────────────────────────────────────────
+
+function useLatencyData() {
+  const [data, setData] = useState({})
+  useEffect(() => {
+    function refresh() {
+      const result = {}
+      for (const name of getAllMetricNames()) {
+        const samples = getMeasures(name)
+        result[name] = {
+          avg: getAvg(name, 5),
+          last: samples.at(-1)?.durationMs ?? null,
+          count: samples.length,
+        }
+      }
+      setData(result)
+    }
+    refresh()
+    const id = setInterval(refresh, 2000)
+    return () => clearInterval(id)
+  }, [])
+  return data
+}
+
+// Target thresholds for pass/fail coloring
+const LATENCY_TARGETS = {
+  'llm.first_token':    2000,
+  'stt.duration':       1000,
+  'tts.playback_start': 1000,
+}
+
+function LatencyCard() {
+  const data = useLatencyData()
+  const metrics = Object.entries(data)
+
+  if (!metrics.length) {
+    return (
+      <div className="rounded-xl border border-white/10 p-4 bg-white/[0.02]">
+        <h3 className="text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">Latency</h3>
+        <p className="text-xs text-white/30">No samples yet — use Chat or FlowTask to capture metrics.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="rounded-xl border border-white/10 p-4 bg-white/[0.02]">
+      <h3 className="text-xs font-semibold text-white/50 uppercase tracking-wider mb-3">Latency (last 5 samples)</h3>
+      <div className="space-y-2">
+        {metrics.map(([name, { avg, last, count }]) => {
+          const target = LATENCY_TARGETS[name]
+          const ok = target ? (avg ?? 0) <= target : true
+          return (
+            <div key={name} className="flex items-center justify-between text-xs">
+              <span className="text-white/60 font-mono">{name}</span>
+              <div className="flex items-center gap-3">
+                <span className="text-white/30">{count} samples</span>
+                <span className={`font-mono font-medium ${ok ? 'text-teal-400' : 'text-red-400'}`}>
+                  {avg != null ? `${avg}ms avg` : '—'}
+                </span>
+                {last != null && avg !== last && (
+                  <span className="text-white/40 font-mono">last: {last}ms</span>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function SystemPanel() {
@@ -79,6 +153,14 @@ export default function SystemPanel() {
   const [confirmRestart,  setConfirmRestart ] = useState(false)
   const [busy,            setBusy           ] = useState(null)
 
+  // Workspace roots
+  const [roots,       setRoots      ] = useState([])
+  const [rootsError,  setRootsError ] = useState(null)
+  const [addingRoot,  setAddingRoot ] = useState(false)
+  const [newRootPath, setNewRootPath] = useState('')
+  const [rootBusy,    setRootBusy   ] = useState(false)
+  const newRootRef = useRef(null)
+
   const isUp      = state === 'online' || state === 'degraded' || state === 'paused'
   const isPaused  = state === 'paused' || health?.execution?.paused === true
   const activeRuns = health?.execution?.activeRuns ?? 0
@@ -88,6 +170,44 @@ export default function SystemPanel() {
     if (!logsOpen) return
     getLogs().then((r) => setLogLines(Array.isArray(r?.logs) ? r.logs : r ?? [])).catch(() => {})
   }, [logsOpen, getLogs])
+
+  // Load workspace roots when daemon is up
+  useEffect(() => {
+    if (!isUp) return
+    daemonApi.listWorkspaceRoots()
+      .then(setRoots)
+      .catch((e) => setRootsError(e?.message ?? 'Failed to load allowed directories'))
+  }, [isUp])
+
+  async function handleAddRoot() {
+    const p = newRootPath.trim()
+    if (!p) return
+    setRootBusy(true)
+    try {
+      const updated = await daemonApi.addWorkspaceRoot(p)
+      setRoots(updated)
+      setNewRootPath('')
+      setAddingRoot(false)
+      setRootsError(null)
+    } catch (e) {
+      setRootsError(e?.message ?? 'Failed to add directory')
+    } finally {
+      setRootBusy(false)
+    }
+  }
+
+  async function handleRemoveRoot(path) {
+    setRootBusy(true)
+    try {
+      const updated = await daemonApi.removeWorkspaceRoot(path)
+      setRoots(updated)
+      setRootsError(null)
+    } catch (e) {
+      setRootsError(e?.message ?? 'Failed to remove directory')
+    } finally {
+      setRootBusy(false)
+    }
+  }
 
   async function doAction(fn, key) {
     setBusy(key)
@@ -212,10 +332,10 @@ export default function SystemPanel() {
             <button
               onClick={handleStop}
               disabled={busy === 'stop'}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium transition-all disabled:opacity-50 border border-rose-500/30 text-rose-400/70 hover:text-rose-300 hover:bg-rose-500/10"
             >
               {busy === 'stop' ? <Loader2 size={13} className="animate-spin" /> : <Square size={13} />}
-              Stop
+              Stop daemon
             </button>
           )
         )}
@@ -235,7 +355,7 @@ export default function SystemPanel() {
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
             >
               {busy === 'restart' ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
-              Restart
+              Restart daemon
             </button>
           )
         )}
@@ -264,6 +384,87 @@ export default function SystemPanel() {
         </button>
       </div>
 
+      {/* Allowed Directories (workspace roots) */}
+      {isUp && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck size={14} className="text-white/30 flex-shrink-0" />
+            <span className="text-[13px] font-medium text-white/60">Allowed Directories</span>
+            <span className="text-[11px] text-white/25 ml-1">Desktop Commander can only access these paths</span>
+            <button
+              onClick={() => { setAddingRoot(true); setTimeout(() => newRootRef.current?.focus(), 50) }}
+              className="ml-auto flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg transition-colors text-white/35 hover:text-white/60 hover:bg-white/[0.05] border border-white/[0.07]"
+            >
+              <Plus size={11} /> Add path
+            </button>
+          </div>
+
+          {rootsError && (
+            <p className="text-[11px] text-rose-300/70 flex items-center gap-1.5">
+              <AlertCircle size={11} /> {rootsError}
+            </p>
+          )}
+
+          <div className="flex flex-col gap-1.5">
+            {roots.length === 0 && !addingRoot && (
+              <p className="text-[11px] text-white/20 italic px-1">
+                No directories configured — Desktop Commander has no file access until at least one is added.
+              </p>
+            )}
+            {roots.map((root) => (
+              <div
+                key={root}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-white/[0.06] group"
+                style={{ background: 'rgba(255,255,255,0.025)' }}
+              >
+                <FolderOpen size={12} className="text-white/25 flex-shrink-0" />
+                <span className="flex-1 min-w-0 text-[12px] font-mono text-white/55 truncate">{root}</span>
+                <button
+                  onClick={() => handleRemoveRoot(root)}
+                  disabled={rootBusy}
+                  className="opacity-0 group-hover:opacity-100 transition-opacity text-white/25 hover:text-rose-400 disabled:opacity-30"
+                  title="Remove"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+
+            {addingRoot && (
+              <div className="flex items-center gap-2">
+                <FolderOpen size={12} className="text-white/25 flex-shrink-0" />
+                <input
+                  ref={newRootRef}
+                  type="text"
+                  value={newRootPath}
+                  onChange={(e) => setNewRootPath(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleAddRoot()
+                    if (e.key === 'Escape') { setAddingRoot(false); setNewRootPath('') }
+                  }}
+                  placeholder="C:\Users\you\projects\my-project"
+                  className="flex-1 min-w-0 text-[12px] font-mono bg-transparent border-b border-white/20 focus:border-white/40 outline-none text-white/70 placeholder-white/20 py-1"
+                />
+                <button
+                  onClick={handleAddRoot}
+                  disabled={rootBusy || !newRootPath.trim()}
+                  className="text-[11px] px-2.5 py-1 rounded-lg disabled:opacity-40 transition-colors"
+                  style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
+                >
+                  {rootBusy ? <Loader2 size={11} className="animate-spin" /> : 'Add'}
+                </button>
+                <button
+                  onClick={() => { setAddingRoot(false); setNewRootPath('') }}
+                  className="text-white/25 hover:text-white/50 transition-colors"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Logs drawer */}
       {logsOpen && (
         <div className="rounded-xl border border-white/[0.08] overflow-hidden" style={{ background: 'rgba(0,0,0,0.45)' }}>
@@ -280,6 +481,9 @@ export default function SystemPanel() {
           </div>
         </div>
       )}
+
+      {/* Latency */}
+      <LatencyCard />
     </div>
   )
 }
