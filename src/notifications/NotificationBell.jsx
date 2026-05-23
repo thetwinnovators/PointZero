@@ -9,7 +9,7 @@ export default function NotificationBell({ onOpenBrief, onViewAllBriefs }) {
   const [trayOpen, setTrayOpen] = useState(false)
   const btnRef = useRef(null)
 
-  const { unreadCount, alerts, loading, markRead, markAllRead, deleteAlert } =
+  const { unreadCount, alerts, loading, markRead, markAllRead, deleteAlert, clearAllAlerts } =
     useNotifications({ trayOpen })
 
   const { briefs, markBriefRead, markAllBriefsRead } = useStore()
@@ -50,6 +50,7 @@ export default function NotificationBell({ onOpenBrief, onViewAllBriefs }) {
           onMarkRead={markRead}
           onMarkAllRead={markAllRead}
           onDeleteAlert={deleteAlert}
+          onClearAllAlerts={clearAllAlerts}
           onClose={() => setTrayOpen(false)}
           briefs={sortedBriefs}
           unreadBriefs={unreadBriefs}
