@@ -9,6 +9,7 @@ export type DeliveryStatus =
   | 'failed'
   | 'skipped_unconfigured'
   | 'skipped_disabled'
+  | 'deduped'
 
 export interface TelegramChannelConfig {
   token: string
@@ -73,6 +74,12 @@ export interface NotificationAlert {
   occurredAt: number
   createdAt: number
   updatedAt: number
+  // Display fields
+  entityTitle: string | null
+  sourceLabel: string | null
+  resultSummary: string | null
+  deepLink: string | null
+  durationMs: number | null
 }
 
 export interface NotificationDelivery {
@@ -87,6 +94,7 @@ export interface NotificationDelivery {
   deliveredAt: number | null
   createdAt: number
   updatedAt: number
+  dedupeKey: string | null
 }
 
 // ── Emit payload ──────────────────────────────────────────────────────────────
@@ -100,6 +108,14 @@ export interface NotificationEmitPayload {
   sourceId?: string
   occurredAt?: number   // unix ms; defaults to Date.now()
   metadata?: Record<string, unknown>
+  // Display identity fields — used by resolveNotificationDisplayTitle()
+  taskTitle?: string | null
+  workflowName?: string | null
+  runTitle?: string | null
+  sourceLabel?: string | null
+  resultSummary?: string | null
+  deepLink?: string | null
+  durationMs?: number | null
 }
 
 export interface EmitResult {

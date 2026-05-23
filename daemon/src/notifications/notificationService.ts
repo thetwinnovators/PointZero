@@ -29,6 +29,9 @@ function rowToAlert(row: any): NotificationAlert {
     metadata: row.metadata_json ? JSON.parse(row.metadata_json) : null,
     readAt: row.read_at ?? null, occurredAt: row.occurred_at,
     createdAt: row.created_at, updatedAt: row.updated_at,
+    entityTitle: row.entity_title ?? null, sourceLabel: row.source_label ?? null,
+    resultSummary: row.result_summary ?? null, deepLink: row.deep_link ?? null,
+    durationMs: row.duration_ms ?? null,
   }
 }
 
@@ -40,6 +43,7 @@ function rowToDelivery(row: any): NotificationDelivery {
     errorMessage: row.error_message ?? null,
     attemptedAt: row.attempted_at ?? null, deliveredAt: row.delivered_at ?? null,
     createdAt: row.created_at, updatedAt: row.updated_at,
+    dedupeKey: row.dedupe_key ?? null,
   }
 }
 

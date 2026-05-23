@@ -111,6 +111,23 @@ export function initNotificationDb(db: Database.Database): void {
   addColumnSafe(db, 'notification_event_preferences', 'email_enabled',            'INTEGER NOT NULL DEFAULT 0')
   addColumnSafe(db, 'notification_event_preferences', 'updated_at',               'INTEGER')
 
+  // Display fields for notification_alerts
+  addColumnSafe(db, 'notification_alerts', 'entity_title',    'TEXT')
+  addColumnSafe(db, 'notification_alerts', 'source_label',    'TEXT')
+  addColumnSafe(db, 'notification_alerts', 'result_summary',  'TEXT')
+  addColumnSafe(db, 'notification_alerts', 'deep_link',       'TEXT')
+  addColumnSafe(db, 'notification_alerts', 'duration_ms',     'INTEGER')
+
+  // Deduplication key for notification_deliveries
+  addColumnSafe(db, 'notification_deliveries', 'dedupe_key', 'TEXT')
+
+  // Partial index for deduplication (idempotent via IF NOT EXISTS)
+  db.prepare(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_nd_dedupe
+      ON notification_deliveries(channel_type, dedupe_key)
+      WHERE dedupe_key IS NOT NULL
+  `).run()
+
   const now = Date.now()
 
   // Seed default policy (INSERT OR IGNORE so it's idempotent)
