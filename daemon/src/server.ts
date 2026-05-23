@@ -41,6 +41,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     origin: true,
     methods: ['GET', 'POST', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['authorization', 'content-type'],
+    exposedHeaders: ['X-Query-Time'],
   })
 
   const workspaceRoots = new WorkspaceRoots({

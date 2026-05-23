@@ -2,6 +2,12 @@
 import type { FastifyInstance } from 'fastify'
 import type { TaskService } from './taskService.js'
 
+function withTiming<T>(fn: () => T): { result: T; ms: number } {
+  const start = Date.now()
+  const result = fn()
+  return { result, ms: Date.now() - start }
+}
+
 export function registerFlowTaskRoutes(
   app: FastifyInstance,
   svc: TaskService,
@@ -15,18 +21,22 @@ export function registerFlowTaskRoutes(
     const q = req.query as any
     if (q.cursor !== undefined) {
       // Cursor-based pagination (preferred for incremental loading)
-      return svc.listTasksCursor({
+      const { result, ms } = withTiming(() => svc.listTasksCursor({
         limit:   q.limit   ? Number(q.limit) : 25,
         cursor:  q.cursor  || null,
         enabled: q.enabled !== undefined ? q.enabled === 'true' : undefined,
-      })
+      }))
+      reply.header('X-Query-Time', `${ms}ms`)
+      return result
     }
     // Offset pagination (kept for backwards compatibility)
-    return { tasks: svc.listTasks({
+    const { result, ms } = withTiming(() => svc.listTasks({
       limit:   q.limit  ? Number(q.limit)  : 50,
       offset:  q.offset ? Number(q.offset) : 0,
       enabled: q.enabled !== undefined ? q.enabled === 'true' : undefined,
-    }) }
+    }))
+    reply.header('X-Query-Time', `${ms}ms`)
+    return { tasks: result }
   })
 
   app.post('/flowtask/tasks', async (req, reply) => {
@@ -82,15 +92,19 @@ export function registerFlowTaskRoutes(
     const q = req.query as any
     const taskId = (req.params as any).id
     if (q.cursor !== undefined) {
-      return svc.listRunsCursor(taskId, {
+      const { result, ms } = withTiming(() => svc.listRunsCursor(taskId, {
         limit:  q.limit  ? Number(q.limit)  : 20,
         cursor: q.cursor || null,
-      })
+      }))
+      reply.header('X-Query-Time', `${ms}ms`)
+      return result
     }
-    return { runs: svc.listRuns(taskId, {
+    const { result, ms } = withTiming(() => svc.listRuns(taskId, {
       limit:  q.limit  ? Number(q.limit)  : 20,
       offset: q.offset ? Number(q.offset) : 0,
-    }) }
+    }))
+    reply.header('X-Query-Time', `${ms}ms`)
+    return { runs: result }
   })
 
   // ── Runs ───────────────────────────────────────────────────────────────────
@@ -118,12 +132,12 @@ export function registerFlowTaskRoutes(
   app.get('/flowtask/inbox', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const q = req.query as any
-    return {
-      tasks: svc.getInbox(q.tab ?? 'all', {
-        limit: q.limit ? Number(q.limit) : 50,
-        offset: q.offset ? Number(q.offset) : 0,
-      }),
-    }
+    const { result, ms } = withTiming(() => svc.getInbox(q.tab ?? 'all', {
+      limit: q.limit ? Number(q.limit) : 50,
+      offset: q.offset ? Number(q.offset) : 0,
+    }))
+    reply.header('X-Query-Time', `${ms}ms`)
+    return { tasks: result }
   })
 
   // ── Calendar ───────────────────────────────────────────────────────────────
