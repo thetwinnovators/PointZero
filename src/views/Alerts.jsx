@@ -110,6 +110,15 @@ function AlertsTab() {
         {filtered.map((alert) => {
           const sev     = SEVERITY_ICON[alert.severity] ?? SEVERITY_ICON.info
           const SevIcon = sev.Icon
+
+          const displayTitle   = alert.entityTitle ?? alert.title
+          const showEventLabel = alert.entityTitle && alert.entityTitle !== alert.title
+          const bodyText       = alert.resultSummary ?? alert.body
+          const sourceLabel    = alert.sourceLabel ?? alert.sourceType
+          const durationLabel  = alert.durationMs != null
+            ? `${(alert.durationMs / 1000).toFixed(1).replace(/\.0$/, '')}s`
+            : null
+
           return (
             <div
               key={alert.id}
@@ -119,15 +128,24 @@ function AlertsTab() {
               <button onClick={() => handleClick(alert)} className="flex-1 min-w-0 text-left">
                 <div className="flex items-center gap-2">
                   {!alert.readAt && <span className="w-2 h-2 rounded-full bg-teal-400 flex-shrink-0" />}
-                  <p className="text-sm font-medium text-white/85">{alert.title}</p>
+                  <div className="flex-1 min-w-0">
+                    {showEventLabel && (
+                      <p className="text-[11px] text-white/40 leading-tight">{alert.title}</p>
+                    )}
+                    <p className="text-sm font-medium text-white/85 truncate">{displayTitle}</p>
+                  </div>
                   <span className="ml-auto text-[11px] text-white/30 flex-shrink-0">
                     {timeAgo(alert.occurredAt)}
                   </span>
                 </div>
-                {alert.body && <p className="text-xs text-white/50 mt-0.5">{alert.body}</p>}
-                {alert.sourceType && (
+                {(bodyText || durationLabel) && (
+                  <p className="text-xs text-white/50 mt-0.5">
+                    {bodyText}{durationLabel && bodyText ? ` • ${durationLabel}` : durationLabel}
+                  </p>
+                )}
+                {sourceLabel && (
                   <p className="text-[11px] text-white/25 mt-0.5">
-                    {alert.sourceType}{alert.sourceId ? ` / ${alert.sourceId}` : ''}
+                    {sourceLabel}{alert.sourceId ? ` / ${alert.sourceId}` : ''}
                   </p>
                 )}
               </button>

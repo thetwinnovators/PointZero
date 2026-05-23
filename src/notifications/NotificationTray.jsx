@@ -54,8 +54,16 @@ function timeAgo(ms) {
 function AlertRow({ alert, onClick, onDelete }) {
   const isUnread = alert.readAt == null
   const s = SEV[alert.severity] ?? SEV.info
-  const label = alert.category ?? alert.sourceType ?? alert.severity?.toUpperCase()
+  const label = alert.sourceLabel ?? alert.category ?? alert.sourceType ?? alert.severity?.toUpperCase()
   const { Icon } = s
+
+  const displayTitle   = alert.entityTitle ?? alert.title
+  const showEventLabel = alert.entityTitle && alert.entityTitle !== alert.title
+
+  const bodyText = alert.resultSummary ?? alert.body
+  const durationLabel = alert.durationMs != null
+    ? `${(alert.durationMs / 1000).toFixed(1).replace(/\.0$/, '')}s`
+    : null
 
   return (
     <div
@@ -86,13 +94,18 @@ function AlertRow({ alert, onClick, onDelete }) {
               {label}
             </div>
           )}
+          {showEventLabel && (
+            <div className="text-[10px] font-medium mb-0.5" style={{ color: 'rgba(255,255,255,0.4)' }}>
+              {alert.title}
+            </div>
+          )}
           <div className="text-[13px] font-semibold truncate" style={{ color: 'rgba(255,255,255,0.85)' }}>
-            {alert.title}
+            {displayTitle}
           </div>
-          {alert.body ? (
+          {bodyText || durationLabel ? (
             <div className="text-[11px] mt-0.5 leading-snug"
               style={{ color: 'rgba(255,255,255,0.38)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-              {alert.body}
+              {bodyText}{durationLabel && bodyText ? ` • ${durationLabel}` : durationLabel}
             </div>
           ) : (
             <div className="text-[11px] mt-0.5" style={{ color: 'rgba(255,255,255,0.22)' }}>
