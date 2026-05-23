@@ -62,6 +62,10 @@ const INDEXES = [
   `CREATE INDEX IF NOT EXISTS idx_ftci_task_id     ON flow_task_checklist_items(task_id)`,
   `CREATE INDEX IF NOT EXISTS idx_ftci_run_id      ON flow_task_checklist_items(run_id)`,
   `CREATE INDEX IF NOT EXISTS idx_fte_run_id       ON flow_task_events(run_id)`,
+  // New composite indexes for list query performance
+  `CREATE INDEX IF NOT EXISTS idx_ft_created_at           ON flow_tasks(created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_ftr_task_id_created_at  ON flow_task_runs(task_id, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_ftr_status_created_at   ON flow_task_runs(status, created_at DESC)`,
 ]
 
 export function initFlowTaskDb(db: Database.Database): void {

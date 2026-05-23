@@ -40,6 +40,19 @@ describe('initFlowTaskDb', () => {
       expect(cols).toContain('next_run_at')
     } finally { cleanup() }
   })
+
+  it('has composite indexes for tasks and runs', () => {
+    const { db, cleanup } = makeDb()
+    try {
+      initFlowTaskDb(db)
+      const idxNames = (db.prepare(
+        `SELECT name FROM sqlite_master WHERE type='index'`
+      ).all() as any[]).map((r) => r.name)
+      expect(idxNames).toContain('idx_ft_created_at')
+      expect(idxNames).toContain('idx_ftr_task_id_created_at')
+      expect(idxNames).toContain('idx_ftr_status_created_at')
+    } finally { cleanup() }
+  })
 })
 
 describe('computeNextRunAt', () => {
