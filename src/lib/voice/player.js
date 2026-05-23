@@ -266,6 +266,28 @@ export async function playTtsWithCaptions(text, opts = {}) {
   }
 }
 
+// Play `text` via TTS and resolve only after the audio finishes (or is stopped).
+// Used by ConversationalVoice to serialise sentence-by-sentence playback.
+export async function playTtsAndWait(text, opts = {}) {
+  const audio = await playTtsForReply(text, opts)
+  if (!audio) return
+  await new Promise((resolve) => {
+    const cleanup = () => {
+      audio.removeEventListener('ended', cleanup)
+      audio.removeEventListener('error', cleanup)
+      audio.removeEventListener('pause', onPause)
+      resolve()
+    }
+    const onPause = () => {
+      // Resolve early if audio was stopped externally (e.g. stopVoice call)
+      if (audio.paused) cleanup()
+    }
+    audio.addEventListener('ended', cleanup)
+    audio.addEventListener('error', cleanup)
+    audio.addEventListener('pause', onPause)
+  })
+}
+
 // Public stop — used by chat when the user clicks "stop voice" or starts a new conversation.
 export function stopVoice() {
   cancelCurrent()
