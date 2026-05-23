@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { mark, getMeasures, clearMeasures, measure } from './perf.js'
+import { mark, getMeasures, clearMeasures, measure, recordRaw, getAvg } from './perf.js'
 
 describe('perf', () => {
   beforeEach(() => clearMeasures())
@@ -29,5 +29,25 @@ describe('perf', () => {
       measure('perf.test', 'perf.test')
     }
     expect(getMeasures('perf.test').length).toBe(20)
+  })
+
+  it('recordRaw() stores a sample directly', () => {
+    recordRaw('raw.test', 42)
+    const samples = getMeasures('raw.test')
+    expect(samples.length).toBe(1)
+    expect(samples[0].durationMs).toBe(42)
+  })
+
+  it('getAvg() returns the average of recent samples', () => {
+    recordRaw('avg.test', 100)
+    recordRaw('avg.test', 200)
+    recordRaw('avg.test', 300)
+    expect(getAvg('avg.test', 3)).toBe(200)
+  })
+
+  it('clearMeasures() empties all stored samples', () => {
+    recordRaw('clear.test', 10)
+    clearMeasures()
+    expect(getMeasures('clear.test').length).toBe(0)
   })
 })

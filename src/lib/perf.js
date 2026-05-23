@@ -30,6 +30,8 @@ export function mark(markName) {
   }
 }
 
+let _seq = 0
+
 /**
  * Record a named measurement from a start mark to now.
  * @param {string} name      Metric name used for storage (e.g. 'llm.first_token')
@@ -40,11 +42,12 @@ export function measure(name, startMark) {
   if (typeof performance === 'undefined') return -1
   let durationMs = -1
   try {
-    const endMark = `${name}_end_${Date.now()}`
+    const endMark = `${name}_end_${++_seq}`
     performance.mark(endMark)
     const m = performance.measure(name, startMark, endMark)
     durationMs = Math.round(m.duration)
     try { performance.clearMarks(endMark) } catch {}
+    try { performance.clearMarks(startMark) } catch {}
   } catch {
     return -1
   }
@@ -62,8 +65,8 @@ export function recordRaw(name, durationMs) {
 }
 
 function _record(name, durationMs) {
-  if (!_buffer.has(name)) _buffer.set(name, [])
-  const buf = _buffer.get(name)
+  let buf = _buffer.get(name)
+  if (!buf) { buf = []; _buffer.set(name, buf) }
   buf.push({ durationMs, timestamp: Date.now() })
   if (buf.length > BUFFER_SIZE) buf.shift()
 }
@@ -74,7 +77,7 @@ function _record(name, durationMs) {
  * @returns {Array<{ durationMs: number; timestamp: number }>}
  */
 export function getMeasures(name) {
-  return _buffer.get(name) ?? []
+  return [...(_buffer.get(name) ?? [])]
 }
 
 /**
