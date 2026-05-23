@@ -11,6 +11,7 @@ import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
 import { VOICE_CONFIG, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled } from '../../lib/voice/wakeWordConfig.js'
+import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../../lib/voice/player.js'
 import { startRecording, transcribeBlob } from '../../lib/voice/stt.js'
 import { getActiveMCPTools, buildToolSystemBlock, processToolCalls } from '../../lib/chat/mcpTools.js'
@@ -1031,29 +1032,40 @@ export default function QuickChatLauncher() {
                 <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
               )}
             </button>
-            {/* Wake word toggle — say "FlowAgent" to open panel + start mic */}
-            <button
-              type="button"
-              onClick={() => {
-                const next = !wakeWordOn
-                setWakeWordEnabled(next)
-                setWakeWordOn(next)
-                // Notify WakeWordListener in App.jsx to restart/stop the hook
-                window.dispatchEvent(new CustomEvent('fm-wake-word-toggle', { detail: next }))
-              }}
-              className={`relative p-1.5 rounded-md transition-colors ${
-                wakeWordOn
-                  ? 'text-violet-400 hover:bg-violet-500/15'
-                  : 'text-white/25 hover:text-white/50 hover:bg-white/[0.06]'
-              }`}
-              title={wakeWordOn ? 'Wake word ON — say "FlowAgent" to activate' : 'Wake word OFF — click to enable "FlowAgent" trigger'}
-              aria-label="Toggle wake word"
-            >
-              <Radio size={13} />
-              {wakeWordOn && (
-                <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-violet-400" />
-              )}
-            </button>
+            {/* Wake word toggle — desktop only; shows capability status in browser */}
+            {isWakeWordSupported() ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !wakeWordOn
+                  setWakeWordEnabled(next)
+                  setWakeWordOn(next)
+                  window.dispatchEvent(new CustomEvent('fm-wake-word-toggle', { detail: next }))
+                }}
+                className={`relative p-1.5 rounded-md transition-colors ${
+                  wakeWordOn
+                    ? 'text-violet-400 hover:bg-violet-500/15'
+                    : 'text-white/25 hover:text-white/50 hover:bg-white/[0.06]'
+                }`}
+                title={wakeWordOn ? 'Wake word ON — say "FlowAgent" to activate' : 'Wake word OFF — click to enable'}
+                aria-label="Toggle wake word"
+              >
+                <Radio size={13} />
+                {wakeWordOn && (
+                  <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-violet-400" />
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="relative p-1.5 rounded-md text-white/15 cursor-not-allowed"
+                title="Wake word: Desktop app only — use push-to-talk in browser"
+                aria-label="Wake word (desktop only)"
+              >
+                <Radio size={13} />
+              </button>
+            )}
             {speechSupported ? (
               <button
                 onClick={toggleMic}
