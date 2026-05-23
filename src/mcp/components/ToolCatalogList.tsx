@@ -1,18 +1,27 @@
 import { Link } from 'react-router-dom'
-import type { MCPToolDefinition, ToolPermissionMode, MCPToolRiskLevel } from '../types.js'
+import type { MCPToolDefinition } from '../types.js'
 
-const RISK_COLORS: Record<MCPToolRiskLevel, string> = {
-  read:    'text-sky-300 bg-sky-400/10',
-  write:   'text-teal-300 bg-teal-400/10',
-  publish: 'text-amber-300 bg-amber-400/10',
+// ── execution type helpers ────────────────────────────────────────────────────
+
+type ExecType = 'read' | 'write' | 'publish'
+
+const EXEC_ORDER: Record<ExecType, number> = { read: 0, write: 1, publish: 2 }
+
+const EXEC_META: Record<ExecType, { label: string; badge: string; header: string }> = {
+  read:    { label: 'Read',    badge: 'text-sky-300 bg-sky-400/10 border border-sky-400/20',       header: 'text-sky-400/70'   },
+  write:   { label: 'Write',   badge: 'text-teal-300 bg-teal-400/10 border border-teal-400/20',    header: 'text-teal-400/70'  },
+  publish: { label: 'Publish', badge: 'text-amber-300 bg-amber-400/10 border border-amber-400/20', header: 'text-amber-400/70' },
 }
 
-const MODE_LABELS: Record<ToolPermissionMode, { label: string; color: string }> = {
-  auto:             { label: 'Auto',       color: 'text-teal-300 bg-teal-400/10' },
-  approval_required:{ label: 'Approval',   color: 'text-amber-300 bg-amber-400/10' },
-  read_only:        { label: 'Read-only',  color: 'text-sky-300 bg-sky-400/10' },
-  restricted:       { label: 'Restricted', color: 'text-rose-300 bg-rose-400/10' },
+function getExecType(tool: MCPToolDefinition): ExecType {
+  if (tool.riskLevel === 'read' || tool.riskLevel === 'write' || tool.riskLevel === 'publish')
+    return tool.riskLevel
+  if (tool.permissionMode === 'read_only')         return 'read'
+  if (tool.permissionMode === 'approval_required') return 'publish'
+  return 'write'
 }
+
+// ── component ─────────────────────────────────────────────────────────────────
 
 interface Props {
   tools: MCPToolDefinition[]
@@ -28,82 +37,144 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
     )
   }
 
-  // Group tools by integration, preserving insertion order
-  const groups: [string, MCPToolDefinition[]][] = []
-  const seen = new Map<string, MCPToolDefinition[]>()
-  for (const tool of tools) {
-    if (!seen.has(tool.integrationId)) {
+  // Sort: execution type order → integration name → display name
+  const sorted = [...tools].sort((a, b) => {
+    const ta = getExecType(a)
+    const tb = getExecType(b)
+    const ord = EXEC_ORDER[ta] - EXEC_ORDER[tb]
+    if (ord !== 0) return ord
+    const ia = integrationName ? integrationName(a.integrationId) : a.integrationId
+    const ib = integrationName ? integrationName(b.integrationId) : b.integrationId
+    const nc = ia.localeCompare(ib)
+    if (nc !== 0) return nc
+    return a.displayName.localeCompare(b.displayName)
+  })
+
+  // Group into [execType, tools[]] preserving sorted order
+  const groups: [ExecType, MCPToolDefinition[]][] = []
+  const seen = new Map<ExecType, MCPToolDefinition[]>()
+  for (const tool of sorted) {
+    const type = getExecType(tool)
+    if (!seen.has(type)) {
       const list: MCPToolDefinition[] = []
-      seen.set(tool.integrationId, list)
-      groups.push([tool.integrationId, list])
+      seen.set(type, list)
+      groups.push([type, list])
     }
-    seen.get(tool.integrationId)!.push(tool)
+    seen.get(type)!.push(tool)
   }
 
   return (
-    <div className="flex flex-wrap gap-4 items-start">
-      {groups.map(([integId, groupTools]) => {
-        const label = integrationName ? integrationName(integId) : integId
+    <div className="flex flex-col gap-8">
+      {groups.map(([execType, groupTools]) => {
+        const meta = EXEC_META[execType]
+
+        // Sub-group by integration within the execution type
+        const integrations: [string, MCPToolDefinition[]][] = []
+        const integSeen = new Map<string, MCPToolDefinition[]>()
+        for (const tool of groupTools) {
+          if (!integSeen.has(tool.integrationId)) {
+            const list: MCPToolDefinition[] = []
+            integSeen.set(tool.integrationId, list)
+            integrations.push([tool.integrationId, list])
+          }
+          integSeen.get(tool.integrationId)!.push(tool)
+        }
 
         return (
-          <div
-            key={integId}
-            className="w-[400px] rounded-2xl bg-white/[0.03] border border-white/[0.07] p-4"
-          >
-            {/* Group header */}
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-[11px] uppercase tracking-wide font-semibold text-white/50">
-                {label}
+          <section key={execType}>
+            {/* Execution type header */}
+            <div className="flex items-center gap-3 mb-3">
+              <span className={`text-[10px] font-bold uppercase tracking-widest ${meta.header}`}>
+                {meta.label}
               </span>
-              <span className="text-[10px] text-white/25">{groupTools.length}</span>
+              <div className="flex-1 h-px bg-white/[0.06]" />
+              <span className="text-[10px] text-white/20">{groupTools.length}</span>
             </div>
 
-            {/* Tool rows */}
-            <div className="flex flex-col gap-px">
-              {groupTools.map((tool, idx) => {
-                const badgeClass = tool.riskLevel
-                  ? RISK_COLORS[tool.riskLevel]
-                  : MODE_LABELS[tool.permissionMode].color
-                const badgeLabel = tool.riskLevel
-                  ? tool.riskLevel.charAt(0).toUpperCase() + tool.riskLevel.slice(1)
-                  : MODE_LABELS[tool.permissionMode].label
+            {/* Table */}
+            <div
+              className="rounded-xl overflow-hidden"
+              style={{ border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}
+            >
+              {integrations.map(([integId, integTools], gi) => (
+                <div key={integId}>
+                  {/* Integration sub-header — only shown when >1 integration in this exec-type group */}
+                  {integrations.length > 1 && (
+                    <div
+                      className="px-4 py-1.5 flex items-center gap-2"
+                      style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}
+                    >
+                      <span className="text-[9.5px] uppercase tracking-wider font-semibold text-white/30">
+                        {integrationName ? integrationName(integId) : integId}
+                      </span>
+                      <span className="text-[9px] text-white/15">{integTools.length}</span>
+                    </div>
+                  )}
 
-                const isFirst = idx === 0
-                const isLast  = idx === groupTools.length - 1
-                const radius  = isFirst && isLast
-                  ? 'rounded-xl'
-                  : isFirst
-                    ? 'rounded-t-xl rounded-b-none'
-                    : isLast
-                      ? 'rounded-t-none rounded-b-xl'
-                      : 'rounded-none'
+                  {integTools.map((tool, idx) => {
+                    const isLast =
+                      gi === integrations.length - 1 &&
+                      idx === integTools.length - 1
+                    const integLabel = integrationName
+                      ? integrationName(tool.integrationId)
+                      : tool.integrationId
 
-                return (
-                  <Link
-                    key={tool.id}
-                    to={`/connections/tools/${tool.id}`}
-                    className={`flex items-center gap-2.5 px-3 py-2.5 bg-white/[0.03] hover:bg-white/[0.07] transition-colors ${radius}`}
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[12px] font-medium text-white/85 truncate">
+                    return (
+                      <Link
+                        key={tool.id}
+                        to={`/connections/tools/${tool.id}`}
+                        className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.04] transition-colors group"
+                        style={!isLast ? { borderBottom: '1px solid rgba(255,255,255,0.04)' } : {}}
+                      >
+                        {/* Badge */}
+                        <span
+                          className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${meta.badge}`}
+                          style={{ minWidth: '46px', textAlign: 'center' }}
+                        >
+                          {meta.label}
+                        </span>
+
+                        {/* Integration: ToolName */}
+                        <span className="text-[12px] text-white/85 font-medium shrink-0 hidden sm:inline">
+                          {integrations.length === 1 ? integLabel : ''}
+                          {integrations.length === 1 && <span className="text-white/20 mx-1">:</span>}
+                          <span className="group-hover:text-white transition-colors">
+                            {tool.displayName}
+                          </span>
+                        </span>
+                        <span className="text-[12px] text-white/85 font-medium shrink-0 sm:hidden">
                           {tool.displayName}
                         </span>
-                        <span className={`text-[9px] font-medium px-1.5 py-0.5 rounded flex-shrink-0 ${badgeClass}`}>
-                          {badgeLabel}
-                        </span>
-                      </div>
-                      {tool.description ? (
-                        <p className="text-[10px] text-white/40 mt-0.5 truncate">
-                          {tool.description}
-                        </p>
-                      ) : null}
-                    </div>
-                  </Link>
-                )
-              })}
+
+                        {/* Description */}
+                        {tool.description ? (
+                          <span className="flex-1 min-w-0 text-[11px] text-white/35 truncate">
+                            — {tool.description.split('\n')[0].trim()}
+                          </span>
+                        ) : (
+                          <span className="flex-1" />
+                        )}
+
+                        {/* Tags */}
+                        {tool.tags && tool.tags.length > 0 && (
+                          <div className="flex items-center gap-1 shrink-0 hidden md:flex">
+                            {tool.tags.slice(0, 3).map((tag) => (
+                              <span
+                                key={tag}
+                                className="text-[9px] text-white/25 font-mono"
+                              >
+                                #{tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </Link>
+                    )
+                  })}
+                </div>
+              ))}
             </div>
-          </div>
+          </section>
         )
       })}
     </div>

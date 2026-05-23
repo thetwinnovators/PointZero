@@ -25,6 +25,113 @@ function policyLabel(riskLevel: MCPToolRiskLevel | undefined, permissionMode: To
   return '—'
 }
 
+// ─── description formatter ───────────────────────────────────────────────────
+// Parses raw MCP tool descriptions (which contain \n, numbered lists, bullet
+// points, and ALL-CAPS section headers) into readable formatted markup.
+
+type Segment =
+  | { kind: 'heading'; text: string }
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'numbered'; items: string[] }
+  | { kind: 'bullets'; items: string[] }
+
+function parseDescription(raw: string): Segment[] {
+  const lines = raw.split('\n')
+  const segments: Segment[] = []
+  let i = 0
+
+  while (i < lines.length) {
+    const line = lines[i].trim()
+
+    if (!line) { i++; continue }
+
+    // ALL-CAPS section header — e.g. "SIMPLIFIED ONBOARDING V2:" or "USAGE:"
+    if (/^[A-Z][A-Z0-9 _]+:?\s*$/.test(line)) {
+      segments.push({ kind: 'heading', text: line })
+      i++
+      continue
+    }
+
+    // Numbered list block
+    if (/^\d+\.\s/.test(line)) {
+      const items: string[] = []
+      while (i < lines.length && /^\d+\.\s/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s*/, ''))
+        i++
+      }
+      segments.push({ kind: 'numbered', items })
+      continue
+    }
+
+    // Bullet list block (- or •)
+    if (/^[-•]\s/.test(line)) {
+      const items: string[] = []
+      while (i < lines.length && /^[-•]\s/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-•]\s*/, ''))
+        i++
+      }
+      segments.push({ kind: 'bullets', items })
+      continue
+    }
+
+    // Regular paragraph
+    segments.push({ kind: 'paragraph', text: line })
+    i++
+  }
+
+  return segments
+}
+
+function DescriptionBlock({ text }: { text: string }) {
+  const segments = parseDescription(text)
+
+  return (
+    <div className="space-y-3">
+      {segments.map((seg, i) => {
+        if (seg.kind === 'heading') {
+          return (
+            <p key={i} className="text-[11px] font-semibold uppercase tracking-wide text-white/55 pt-1">
+              {seg.text}
+            </p>
+          )
+        }
+        if (seg.kind === 'paragraph') {
+          return (
+            <p key={i} className="text-[13px] text-white/45 leading-relaxed">
+              {seg.text}
+            </p>
+          )
+        }
+        if (seg.kind === 'numbered') {
+          return (
+            <ol key={i} className="space-y-1">
+              {seg.items.map((item, j) => (
+                <li key={j} className="flex gap-2.5 text-[12px] text-white/45 leading-relaxed">
+                  <span className="text-white/25 font-mono shrink-0 w-4 text-right">{j + 1}.</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ol>
+          )
+        }
+        if (seg.kind === 'bullets') {
+          return (
+            <ul key={i} className="space-y-1">
+              {seg.items.map((item, j) => (
+                <li key={j} className="flex gap-2.5 text-[12px] text-white/45 leading-relaxed">
+                  <span className="text-white/20 shrink-0 mt-[3px]">·</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+        return null
+      })}
+    </div>
+  )
+}
+
 // ─── example prompts ──────────────────────────────────────────────────────────
 
 function getExamplePrompts(tool: MCPToolDefinition): string[] {
@@ -334,7 +441,9 @@ export default function MCPToolDetailPage() {
         <div>
           <h1 className="text-xl font-semibold text-white">{tool.displayName}</h1>
           {tool.description ? (
-            <p className="text-[13px] text-white/45 mt-1">{tool.description}</p>
+            <div className="mt-3">
+              <DescriptionBlock text={tool.description} />
+            </div>
           ) : null}
         </div>
         {riskMeta ? (
