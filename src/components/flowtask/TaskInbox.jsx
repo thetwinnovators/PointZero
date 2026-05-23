@@ -135,6 +135,23 @@ const TaskRow = memo(function TaskRow({ task, selected, onSelect, onRunNow, onTo
   )
 })
 
+function TaskListSkeleton() {
+  return (
+    <div className="flex flex-col gap-0">
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3 px-4 py-3 border-b animate-pulse"
+          style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
+          <div className="w-8 h-8 rounded-lg bg-white/[0.06]" />
+          <div className="flex-1 space-y-1.5">
+            <div className="h-3 w-2/3 rounded bg-white/[0.06]" />
+            <div className="h-2.5 w-1/3 rounded bg-white/[0.04]" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function TaskInbox({ tasks, loading, tab, onTabChange, selectedId, onSelect, onRunNow, onToggleEnabled }) {
   return (
     <div className="flex flex-col flex-1 min-h-0">
@@ -158,9 +175,7 @@ export default function TaskInbox({ tasks, loading, tab, onTabChange, selectedId
 
       {/* Task list */}
       <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-        {loading && tasks.length === 0 && (
-          <div className="px-4 py-12 text-center text-[12px] text-white/25">Loading…</div>
-        )}
+        {loading && tasks.length === 0 && <TaskListSkeleton />}
         {!loading && tasks.length === 0 && (
           <div className="px-4 py-12 text-center">
             <ListFilter size={22} className="mx-auto mb-2 text-white/15" />
