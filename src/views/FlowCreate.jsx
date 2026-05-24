@@ -641,6 +641,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
   const [elapsed,      setElapsed        ] = useState(0)
   const [historyJobs,  setHistoryJobs    ] = useState([])
   const [histVer,      setHistVer        ] = useState(0)
+  const [generating,   setGenerating     ] = useState(false)
   const dropRef = useRef(null)
   const textareaRef = useRef(null)
 
@@ -744,11 +745,12 @@ function VideoPanel({ provider = 'higgsfield' }) {
   }
 
   async function handleGenerate() {
-    if (!generateGate.ok) return
+    if (!generateGate.ok || isActive || generating) return
     const trimmed = prompt.trim()
     const mode    = videoMode === 'i2v' ? 'image-to-video' : 'text-to-video'
     const model   = videoMode === 'i2v' ? i2vModel : t2vModel
     setStartedAt(Date.now())
+    setGenerating(true)
     try {
       const newJob = await generateVideo({
         prompt: trimmed,
@@ -761,6 +763,8 @@ function VideoPanel({ provider = 'higgsfield' }) {
       setJob(newJob)
     } catch (err) {
       setJob({ status: 'error', error: err.message ?? 'Could not start generation.', prompt: trimmed })
+    } finally {
+      setGenerating(false)
     }
   }
 
@@ -865,7 +869,8 @@ function VideoPanel({ provider = 'higgsfield' }) {
               <div className="flex gap-2 mt-2 flex-wrap justify-center">
                 <button
                   onClick={handleGenerate}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  disabled={isActive || generating}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors disabled:opacity-40"
                   style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
                 >
                   Try again
