@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 
 import { useNavigate } from 'react-router-dom'
 import {
-  Play, SlidersHorizontal, Pin, PinOff, X, Clock,
+  Play, SlidersHorizontal, Pin, PinOff, X, Clock, Pencil,
   Database, Sparkles, Cpu, SendHorizontal, ShieldCheck, Zap as ZapExec,
   ScrollText, CalendarClock, CheckCircle2, XCircle, TrendingUp,
 } from 'lucide-react'
@@ -60,7 +60,7 @@ export function dotTitle(state, missing) {
 
 // ── WorkflowCard ───────────────────────────────────────────────────────────────
 
-function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun }) {
+function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun, onEditWorkflow }) {
   const { connectionState, isRunnable, missingIntegrations } = useWorkflowStatus(workflow)
 
   function handleRun(e) {
@@ -107,6 +107,13 @@ function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun }) {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[10px] text-white/25">{workflow.triggerType}</span>
+          <button
+            onClick={(e) => { e.stopPropagation(); onEditWorkflow?.(workflow) }}
+            className="p-1 rounded text-white/30 hover:text-white/70 transition-colors"
+            title="Edit workflow"
+          >
+            <Pencil size={13} />
+          </button>
           {isRunnable && (
             <button
               onClick={handleRun}
@@ -500,7 +507,7 @@ const ALL_APPROVAL   = [...new Set(WORKFLOWS.map((w) => w.approvalMode))]
 const ALL_TRIGGERS   = [...new Set(WORKFLOWS.map((w) => w.triggerType))]
 const ALL_SUBGROUPS  = [...new Set(WORKFLOWS.map((w) => w.subgroup).filter(Boolean))]
 
-export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, onRun }) {
+export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, onRun, onEditWorkflow }) {
   const [filterOpen,       setFilterOpen]       = useState(false)
   const [selCategories,    setSelCategories]    = useState([])
   const [selApproval,      setSelApproval]      = useState([])
@@ -608,7 +615,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
               </div>
               <div className="grid grid-cols-3 gap-3">
                 {pinnedFiltered.map((wf) => (
-                  <WorkflowCard key={wf.id} workflow={wf} onPin={onPin} isPinned onClick={() => onWorkflowSelect?.(wf)} onRun={onRun} />
+                  <WorkflowCard key={wf.id} workflow={wf} onPin={onPin} isPinned onClick={() => onWorkflowSelect?.(wf)} onRun={onRun} onEditWorkflow={onEditWorkflow} />
                 ))}
               </div>
               <div className="mt-5 h-px bg-white/[0.04]" />
@@ -627,6 +634,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
                     isPinned={pinnedIds.includes(wf.id)}
                     onClick={() => onWorkflowSelect?.(wf)}
                     onRun={onRun}
+                    onEditWorkflow={onEditWorkflow}
                   />
                 ))}
               </div>
