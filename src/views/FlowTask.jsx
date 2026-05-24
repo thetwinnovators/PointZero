@@ -10,6 +10,7 @@ import TaskEditor from '../components/flowtask/TaskEditor.jsx'
 import * as api from '../flowtask/flowtaskApi.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import { showToast } from '../notifications/toastStore.js'
+import PillTabs from '../components/ui/PillTabs.jsx'
 
 const VIEWS = [
   { id: 'today',    label: 'Today',     Icon: Sun          },
@@ -116,21 +117,7 @@ export default function FlowTask() {
         <div className="flex items-center justify-between px-6 pt-6 pb-4 flex-shrink-0">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight">FlowTask</h1>
-            <div className="flex items-center gap-0.5 rounded-lg p-0.5"
-              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}>
-              {VIEWS.map(({ id, label, Icon }) => (
-                <button
-                  key={id}
-                  onClick={() => setView(id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors ${
-                    view === id ? 'bg-white/[0.08] text-white' : 'text-white/40 hover:text-white/70'
-                  }`}
-                >
-                  <Icon size={13} />
-                  {label}
-                </button>
-              ))}
-            </div>
+            <PillTabs tabs={VIEWS} value={view} onChange={setView} />
           </div>
 
           <div className="flex items-center gap-2">
