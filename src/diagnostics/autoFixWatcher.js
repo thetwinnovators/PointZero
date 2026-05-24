@@ -9,6 +9,11 @@ const RATE_LIMIT_MS = 30_000   // max 1 notification per 30s
 
 export function initAutoFixWatcher() {
   onErrorsChange((errors) => {
+    // Respect the user's autofix policy setting
+    const policy = (() => {
+      try { return localStorage.getItem('fm_autofix_policy') || 'notify' } catch { return 'notify' }
+    })()
+    if (policy === 'off') return
     if (!errors.length) return
     const newest = errors[errors.length - 1]
     if (!newest || newest.id === lastSeenId) return

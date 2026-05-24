@@ -2,6 +2,7 @@
 import { streamChat } from '../lib/llm/ollama.js'
 import { saveItem }   from './ventureFlowStorage.js'
 import { buildVentureFlowSystemPrompt } from './ventureFlowPrompt.js'
+import { captureError } from '../diagnostics/errorStore.js'
 
 // Parse the Assumptions block — handles ## or ### heading, optional bold, optional "Block" suffix.
 function extractAssumptions(markdown) {
@@ -64,6 +65,14 @@ function extractIdeaScore(markdown) {
 
   // None of the known formats matched — log the tail so the dev can add a new pattern.
   console.debug('[VentureFlow] extractIdeaScore: no format matched. Last 500 chars of markdown:', markdown.slice(-500))
+  // When output mentions "score" but we can't parse it, capture for diagnostics.
+  if (/score/i.test(markdown)) {
+    captureError({
+      type:    'venture-flow.score-extract',
+      message: 'extractIdeaScore: unrecognised score format. Last 300 chars: ' + markdown.slice(-300),
+      source:  'ventureFlowRunner.js',
+    })
+  }
   return null
 }
 
