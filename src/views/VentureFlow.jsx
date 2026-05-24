@@ -183,8 +183,10 @@ export default function VentureFlow() {
 
   // Initial load + zombie recovery
   useEffect(() => {
-    refresh().then(async () => {
+    async function init() {
       const all = await loadItems()
+      setItems(all.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
+
       const FIVE_MIN = 5 * 60 * 1000
       const zombies = all.filter(
         (it) => it.status === 'running' && Date.now() - new Date(it.updatedAt).getTime() > FIVE_MIN
@@ -198,8 +200,9 @@ export default function VentureFlow() {
           updatedAt: new Date().toISOString(),
         })
       ))
-      refresh()
-    })
+      await refresh()
+    }
+    init()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleRun(e) {
