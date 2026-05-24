@@ -68,7 +68,7 @@ describe('WorkflowService CRUD', () => {
       steps: [{ id: 's1', type: 'ai', label: 'Draft post', detail: '' }],
     })
     expect(updated?.name).toBe('Renamed')
-    expect(updated?.steps[0].label).toBe('Draft post')
+    expect(updated?.steps[0]?.label).toBe('Draft post')
   })
 
   it('deletes a workflow', () => {
@@ -144,7 +144,7 @@ describe('WorkflowService getDueWorkflows', () => {
 
     const due = svc.getDueWorkflows()
     expect(due.length).toBe(1)
-    expect(due[0].id).toBe(wf.id)
+    expect(due[0]?.id).toBe(wf.id)
   })
 
   it('does not return disabled workflows', () => {
