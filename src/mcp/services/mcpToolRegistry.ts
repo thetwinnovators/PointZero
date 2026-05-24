@@ -33,6 +33,9 @@ const PROVIDERS: Partial<Record<IntegrationType, MCPIntegrationProvider>> = {
 }
 
 export function getProvider(type: IntegrationType): MCPIntegrationProvider | undefined {
+  if (GOOGLE_STUB_TYPES.has(type) && import.meta.env.VITE_GOOGLE_OAUTH_READY !== 'true') {
+    return undefined
+  }
   return PROVIDERS[type]
 }
 
