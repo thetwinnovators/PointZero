@@ -2,9 +2,10 @@
 // Cinematic Sora-style full-screen creator — vertical stack, no sidebar.
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Image, Video, Download, RotateCcw, AlertCircle, Wand2, Settings2, X, ChevronDown } from 'lucide-react'
+import { Image, Video, Download, RotateCcw, AlertCircle, Wand2, Settings2, X, ChevronDown, Loader } from 'lucide-react'
 import { generateImage, generateVideo, getJobStatus, cancelJob, deleteJob, loadJobs, getProviderStatus } from '../lib/mediaGeneration.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
+import HowItWorks from '../components/ui/HowItWorks.jsx'
 import { showToast } from '../notifications/toastStore.js'
 
 // ── Thumbnail helpers (browser canvas utilities, not storage concerns) ─────────
@@ -1199,6 +1200,25 @@ export default function FlowCreate() {
       {/* ── Daemon status ── */}
       <div className="px-6 flex-shrink-0">
         <DaemonStatusPill feature="media generation" />
+      </div>
+
+      {/* ── How it works ── */}
+      <div className="px-6 flex-shrink-0">
+        <HowItWorks
+          pageKey="flow-create"
+          title="How Flow Create works"
+          oneLiner="Generate images and video clips from a prompt — routed to Higgsfield or Fal.ai based on your provider selection."
+          steps={[
+            { icon: Settings2, title: 'Pick provider', body: 'Select Higgsfield (image-to-video) or Fal.ai (text-to-video or image generation) in the panel.' },
+            { icon: Wand2,     title: 'Write prompt',  body: 'Describe what you want. For image-to-video, drop a source image first.' },
+            { icon: Loader,    title: 'Render',        body: "Renders take 30s–5min. The result rehydrates if you reload the page — it won't be lost." },
+            { icon: Download,  title: 'Save',          body: 'Download the clip or push it to My Documents for long-term storage.' },
+          ]}
+          caveats={[
+            'Renders cost provider credits — check your API key balance before a long session.',
+            'Output quality varies by prompt specificity and provider model version.',
+          ]}
+        />
       </div>
 
       {/* ── Content area ── */}

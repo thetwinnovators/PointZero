@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
-import { TrendingUp, WifiOff, AlertTriangle, Bot, BarChart2, Copy, Check, RefreshCw, Terminal } from 'lucide-react'
+import { TrendingUp, WifiOff, AlertTriangle, Bot, BarChart2, Copy, Check, RefreshCw, Terminal, List } from 'lucide-react'
+import HowItWorks from '../components/ui/HowItWorks.jsx'
 import { WatchlistPanel } from '../flow-trade/WatchlistPanel.jsx'
 import { SignalFeed } from '../flow-trade/SignalFeed.jsx'
 import { RiskDashboard } from '../flow-trade/RiskDashboard.jsx'
@@ -240,6 +241,23 @@ export default function FlowTrade() {
           </button>
         </div>
       </div>
+
+      {/* How it works */}
+      <HowItWorks
+        pageKey="flow-trade"
+        title="How Flow Trade works"
+        oneLiner="Stock signals, watchlists, and a daily risk report — built for learning, not for execution."
+        steps={[
+          { icon: List,          title: 'Add to watchlist', body: 'Search for tickers and save them to your watchlist for tracking.' },
+          { icon: TrendingUp,    title: 'Read signals',     body: 'Flow AI surfaces buy/sell signals and momentum scores from market data.' },
+          { icon: AlertTriangle, title: 'Review risk',      body: 'The risk dashboard flags overweight positions and unusual volatility.' },
+          { icon: Check,         title: 'Decide',           body: 'Research decisions with AI help — FlowAgent never executes trades.' },
+        ]}
+        caveats={[
+          'Not financial advice. FlowAgent does not execute trades. Always validate with your broker and a licensed advisor before risking capital.',
+          'Signal quality depends on data freshness — check the last-updated timestamp.',
+        ]}
+      />
 
       {/* Body */}
       {status === null ? (

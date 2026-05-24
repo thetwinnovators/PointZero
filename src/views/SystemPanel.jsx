@@ -7,6 +7,7 @@ import {
 import { useDaemonStatus } from '../hooks/useDaemonStatus.js'
 import { daemonApi } from '../mcp/services/daemonApi.js'
 import { getMeasures, getAvg, getAllMetricNames } from '../lib/perf.js'
+import HowItWorks from '../components/ui/HowItWorks.jsx'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -239,6 +240,22 @@ export default function SystemPanel() {
           FlowAgent daemon — manages scheduled tasks, operator tools, and background processing.
         </p>
       </div>
+
+      {/* How it works */}
+      <HowItWorks
+        pageKey="system"
+        title="How System Panel works"
+        oneLiner="Real-time health of every FlowAgent subsystem — daemon, providers, models, and storage."
+        steps={[
+          { icon: Activity, title: 'Check status',  body: "Each card shows a subsystem's current state: Online, Degraded, or Offline." },
+          { icon: Play,     title: 'Start daemon',  body: 'If the daemon is offline, click Start to launch it. The daemon powers Operator, file ops, and scheduled runs.' },
+          { icon: Server,   title: 'Drill down',    body: 'Click any subsystem card to see latency history, error counts, and recent log lines.' },
+        ]}
+        caveats={[
+          'Latency spikes can be transient — wait for the 5-second graph to settle before alarming.',
+          'Restarting the daemon clears its in-memory state but not SQLite-backed data.',
+        ]}
+      />
 
       {/* Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

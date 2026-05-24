@@ -1,7 +1,8 @@
 ﻿import { useState, useRef, useEffect } from 'react'
-import { Terminal, Play, Loader } from 'lucide-react'
+import { Terminal, Play, Loader, Eye } from 'lucide-react'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
+import HowItWorks from '../components/ui/HowItWorks.jsx'
 import { localMCPStorage } from '../mcp/storage/localMCPStorage.js'
 import { getProvider } from '../mcp/services/mcpToolRegistry.js'
 
@@ -132,6 +133,21 @@ export default function TerminalControlView() {
       <p className="text-[13px] text-white/45">
         Run allowlisted commands via the operator daemon. Output is captured to the panel below — commands run in the daemon workspace.
       </p>
+
+      <HowItWorks
+        pageKey="operator"
+        title="How Operator Terminal works"
+        oneLiner="Run allowlisted shell commands on your local machine — safe, logged, and reversible."
+        steps={[
+          { icon: Terminal, title: 'Type command',  body: 'Enter a command from the allowlist: python, node, npm, git, or curl.' },
+          { icon: Play,     title: 'Run it',        body: 'The daemon executes the command in your workspace root and captures all output.' },
+          { icon: Eye,      title: 'Review output', body: 'stdout and stderr are shown inline. Errors are highlighted in red.' },
+        ]}
+        caveats={[
+          'Only allowlisted commands run — use Workspace Roots in Settings to configure the working directory.',
+          'Commands run as the daemon user — check file permissions if edits fail.',
+        ]}
+      />
 
       <div className="rounded-lg border border-white/8 overflow-hidden flex flex-col min-h-[320px] max-h-[540px]">
         <div className="flex-1 overflow-auto p-4 flex flex-col gap-1 bg-black/30">

@@ -22,6 +22,7 @@ import {
 } from '../diagnostics/errorStore.js'
 import { ErrorFixPanel } from './sitemap/ErrorFixPanel.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
+import HowItWorks from '../components/ui/HowItWorks.jsx'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -1452,6 +1453,22 @@ export default function Sitemap() {
             </button>
           </div>
         }
+      />
+
+      {/* How it works */}
+      <HowItWorks
+        pageKey="sitemap"
+        title="How Sitemap works"
+        oneLiner="A live map of every route, data path, and recent error in FlowAgent — with one-click AI-assisted repair."
+        steps={[
+          { icon: Map,          title: 'Browse routes',  body: 'The left tree lists every page in FlowAgent with its status and direct link.' },
+          { icon: AlertTriangle, title: 'Inspect errors', body: 'Errors captured since last reload appear in the right panel with stack traces and context.' },
+          { icon: Wrench,       title: 'Fix with AI',    body: 'Click "Fix with AI" on any error. Flow AI reads the source file, proposes a diff, and waits for your approval before writing.' },
+        ]}
+        caveats={[
+          'Auto-fix proposals are AI-generated — always review the diff before approving.',
+          'Error counts reset on page reload; check the daemon logs for persistent errors.',
+        ]}
       />
 
       {/* Stats bar */}
