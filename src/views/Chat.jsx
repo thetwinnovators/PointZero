@@ -335,6 +335,17 @@ function MessageBubble({ message }) {
     </button>
   )
 
+  const StopTtsButton = !isUser ? (
+    <button
+      onClick={(e) => { e.stopPropagation(); stopVoice() }}
+      className="self-end mb-1 rounded-lg p-1.5 opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-all flex-shrink-0"
+      title="Stop speaking"
+      aria-label="Stop TTS"
+    >
+      <VolumeX size={13} />
+    </button>
+  ) : null
+
   return (
     <div className={`flex flex-col mb-4 ${isUser ? 'items-end' : 'items-start'}`}>
       <div className={`group flex items-end gap-1 ${isUser ? 'justify-end' : 'justify-start'}`}>
@@ -351,7 +362,7 @@ function MessageBubble({ message }) {
             : (message.content ? <ChatMessage content={message.content} /> : <span className="text-white/40 italic">empty</span>)
           }
         </div>
-        {!isUser ? CopyButton : null}
+        {!isUser ? <>{CopyButton}{StopTtsButton}</> : null}
       </div>
       {!isUser && message.context ? <MessageContextPanel context={message.context} /> : null}
     </div>
