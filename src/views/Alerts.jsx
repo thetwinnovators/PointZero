@@ -370,6 +370,7 @@ function ChannelsTab() {
   const [emTo,   setEmTo  ] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [verifyingEmail, setVerifyingEmail] = useState(false)
+  const verifyingRef = useRef(false)   // synchronous guard against rapid double-click
 
   useEffect(() => {
     api.getChannels().then(async ({ channels: chs }) => {
@@ -403,8 +404,9 @@ function ChannelsTab() {
     const errors = {}
     if (!emHost.trim()) errors.emHost = 'SMTP host required'
     if (!emPort || isNaN(Number(emPort))) errors.emPort = 'Port must be a number'
-    if (!emUser.trim()) errors.emUser = 'Username required'
-    if (!emPass) errors.emPass = 'Password required'
+    // smtpUser is optional — daemon supports anonymous SMTP (no auth).
+    // Only require a password when a username is provided.
+    if (emUser.trim() && !emPass) errors.emPass = 'Password required when username is set'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emFrom)) errors.emFrom = 'Invalid from address'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emTo)) errors.emTo = 'Invalid to address'
     return errors
@@ -449,8 +451,10 @@ function ChannelsTab() {
   }
 
   async function verifyAndSave() {
+    if (verifyingRef.current) return          // guard against rapid double-click
+    verifyingRef.current = true
     const errors = validateEmail()
-    if (Object.keys(errors).length) { setFieldErrors(errors); return }
+    if (Object.keys(errors).length) { setFieldErrors(errors); verifyingRef.current = false; return }
     setFieldErrors({})
     const emailConfig = {
       smtpHost: emHost.trim(), smtpPort: Number(emPort) || 587,
@@ -480,6 +484,7 @@ function ChannelsTab() {
       showToast({ severity: 'error', title: 'Verify & Save failed', body: err?.message })
     } finally {
       setVerifyingEmail(false)
+      verifyingRef.current = false
     }
   }
 
