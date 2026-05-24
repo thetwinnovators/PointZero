@@ -156,7 +156,23 @@ function ApprovalAlertRow({ alert, onDelete }) {
   const approvalId = alert.metadata?.approvalId
   const [decided, setDecided] = useState(false)
 
-  const isPending = !decided && approvalId ? pendingApprovalsStore.has(approvalId) : false
+  // isPending must be reactive — if the user approves via the modal while the
+  // tray is open, the store entry is deleted and the buttons must clear.
+  // A 1-second poll is cheap (the tray is small) and avoids coupling the store
+  // to a React signal/event bus.
+  const [isPending, setIsPending] = useState(
+    () => Boolean(!decided && approvalId && pendingApprovalsStore.has(approvalId)),
+  )
+  useEffect(() => {
+    if (!approvalId || decided) return
+    const id = setInterval(() => {
+      if (!pendingApprovalsStore.has(approvalId)) {
+        setIsPending(false)
+        clearInterval(id)
+      }
+    }, 1_000)
+    return () => clearInterval(id)
+  }, [approvalId, decided])
 
   function handleDecision(ok) {
     const entry = pendingApprovalsStore.get(approvalId)
