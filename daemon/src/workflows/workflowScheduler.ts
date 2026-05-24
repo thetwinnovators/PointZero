@@ -26,7 +26,7 @@ export class WorkflowScheduler {
     this.ticking = false
   }
 
-  private async tick(): Promise<void> {
+  async tick(): Promise<void> {
     // Guard against overlapping ticks if processing takes > intervalMs
     if (this.ticking) return
     this.ticking = true
@@ -42,12 +42,13 @@ export class WorkflowScheduler {
             eventType: 'workflow_due',
             severity: 'info',
             title: wf.name,
-            body: 'Scheduled workflow is ready to run.',
+            workflowName: wf.name,
+            body: wf.cronExpr ? `cron: ${wf.cronExpr}` : 'One-time scheduled run.',
             sourceLabel: 'Workflow Scheduler',
             sourceType: 'scheduler',
             sourceId: wf.id,
             deepLink: `/workflows?run=${run.id}`,
-          }).catch(() => {})
+          }).catch((e: any) => console.error('[WorkflowScheduler] notify failed:', wf.id, e?.message ?? e))
 
           // Advance the cron cursor so next tick doesn't re-fire the same workflow
           this.svc.advanceNextRunAt(wf.id)
