@@ -399,12 +399,20 @@ function ChannelsTab() {
 
   async function handleTest(type) {
     setTesting((t) => ({ ...t, [type]: true }))
-    const res = await api.testChannel(type)
-    setTestResult((r) => ({
-      ...r,
-      [type]: { success: res.ok, detail: res.error ?? null, at: Date.now() },
-    }))
-    setTesting((t) => ({ ...t, [type]: false }))
+    try {
+      const res = await api.testChannel(type)
+      setTestResult((r) => ({
+        ...r,
+        [type]: { success: res.ok, detail: res.error ?? null, at: Date.now() },
+      }))
+    } catch (err) {
+      setTestResult((r) => ({
+        ...r,
+        [type]: { success: false, detail: err.message ?? null, at: Date.now() },
+      }))
+    } finally {
+      setTesting((t) => ({ ...t, [type]: false }))
+    }
   }
 
   async function saveEmail() {
