@@ -680,8 +680,10 @@ function SignalPulse({ signals, clusters = [] }) {
   const highCount = signals.filter(s => (s.intensityScore ?? 0) >= 7).length
   const emerging  = clusters.filter(c => c.status === 'emerging')
 
-  // Update last visit on render
-  try { localStorage.setItem('flowagent.kb.signals.lastVisit', String(Date.now())) } catch {}
+  // Update last visit once on mount
+  useEffect(() => {
+    try { localStorage.setItem('flowagent.kb.signals.lastVisit', String(Date.now())) } catch {}
+  }, [])
 
   // Top signals — sorted by intensityScore desc, then recency
   const topSignals = [...signals]
@@ -785,7 +787,7 @@ function SignalPulse({ signals, clusters = [] }) {
           <div className="flex-1 min-w-0">
             <div className="text-[12px] font-medium text-white/80 truncate">{cluster.clusterName}</div>
             <div className="text-[10px] text-white/35 mt-0.5">
-              {cluster.signalCount} signals · {cluster.sourceDiversity} source{cluster.sourceDiversity !== 1 ? 's' : ''} · avg {cluster.avgIntensity.toFixed(1)}/10
+              {cluster.signalCount} signals · {cluster.sourceDiversity} source{cluster.sourceDiversity !== 1 ? 's' : ''} · avg {(cluster.avgIntensity ?? 0).toFixed(1)}/10
             </div>
           </div>
           <span className="text-[11px] font-mono text-amber-400/70 flex-shrink-0 tabular-nums">
