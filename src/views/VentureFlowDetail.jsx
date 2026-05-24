@@ -1,11 +1,12 @@
 ﻿// src/views/VentureFlowDetail.jsx
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Download, RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil } from 'lucide-react'
+import { ArrowLeft, Download, RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil, FileText } from 'lucide-react'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import ChatMessage from '../components/chat/ChatMessage.jsx'
 import { useStore } from '../store/useStore.js'
+import { PROCESSING_VERSION } from '../lib/document/normalizeMarkdown.js'
 
 // ── Score helpers ──────────────────────────────────────────────────────────────
 
@@ -91,10 +92,12 @@ export default function VentureFlowDetail() {
   const { id }       = useParams()
   const navigate     = useNavigate()
   const { createConversation } = useStore()
+  const addDocument  = useStore((s) => s.addDocument)
   const [item, setItem]             = useState(null)
   const [running, setRunning]       = useState(false)
   const [progressMsg, setProgressMsg] = useState('')
   const [copied, setCopied]         = useState(false)
+  const [saved,  setSaved]          = useState(false)
   const [editingProblem, setEditingProblem] = useState(false)
   const [editedProblem,  setEditedProblem]  = useState('')
   const abortRef = useRef(null)
@@ -183,6 +186,20 @@ export default function VentureFlowDetail() {
     } catch { /* clipboard unavailable */ }
   }
 
+  async function handleSaveToDocuments() {
+    if (!item?.markdownOutput) return
+    addDocument({
+      title:             (item.conceptTitle || item.title).slice(0, 80),
+      plainText:         item.markdownOutput,
+      sourceType:        'venture-flow',
+      normalizedMarkdown: item.markdownOutput,
+      processingStatus:  'done',
+      processingVersion: PROCESSING_VERSION,
+    })
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2000)
+  }
+
   function handleExport() {
     if (!item?.markdownOutput) return
     const blob = new Blob([item.markdownOutput], { type: 'text/markdown' })
@@ -260,6 +277,15 @@ export default function VentureFlowDetail() {
                 style={{ color: 'rgba(255,255,255,0.45)', border: '1px solid var(--color-border-subtle)' }}
               >
                 <Download size={12} /> Export
+              </button>
+              <button
+                onClick={handleSaveToDocuments}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
+                style={{ color: saved ? 'var(--color-success)' : 'rgba(255,255,255,0.45)', border: `1px solid ${saved ? 'rgba(45,212,191,0.3)' : 'var(--color-border-subtle)'}` }}
+                title="Save a copy to My Documents"
+              >
+                {saved ? <Check size={12} /> : <FileText size={12} />}
+                {saved ? 'Saved!' : 'Save to Docs'}
               </button>
               <button
                 onClick={handleEnhance}
