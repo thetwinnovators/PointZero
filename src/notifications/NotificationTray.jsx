@@ -153,7 +153,7 @@ function AlertRow({ alert, onClick, onDelete }) {
 // Renders inline Approve/Deny buttons when the pending approval is still live in
 // the module-level store. Shows "no longer pending" if the store entry is gone.
 function ApprovalAlertRow({ alert, onDelete }) {
-  const approvalId = alert.meta?.approvalId
+  const approvalId = alert.metadata?.approvalId
   const [decided, setDecided] = useState(false)
 
   const isPending = !decided && approvalId ? pendingApprovalsStore.has(approvalId) : false
@@ -191,7 +191,7 @@ function ApprovalAlertRow({ alert, onDelete }) {
             Approval Required
           </div>
           <div className="text-[13px] font-semibold truncate" style={{ color: 'rgba(255,255,255,0.85)' }}>
-            {alert.meta?.toolName ?? alert.title}
+            {alert.metadata?.toolName ?? alert.title}
           </div>
         </div>
         {/* Dismiss */}
