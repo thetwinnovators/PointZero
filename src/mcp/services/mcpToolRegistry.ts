@@ -11,6 +11,12 @@ import { flowagentProvider } from '../providers/flowagentProvider.js'
 import { dockerMCPProvider } from '../providers/dockerMCPProvider.js'
 import { localProvider } from '../providers/localProvider.js'
 
+// Google providers are stub-only until OAuth ships.
+// Filtered from getTools() unless VITE_GOOGLE_OAUTH_READY=true.
+const GOOGLE_STUB_TYPES = new Set([
+  'google-drive', 'gmail', 'google-docs', 'google-calendar',
+])
+
 // Only integrations with a real or mock provider are registered here.
 // Adding a new integration to the seed does NOT require a provider entry —
 // omit it until the adapter is built.
@@ -44,5 +50,10 @@ export async function discoverTools(integration: MCPIntegration): Promise<MCPToo
 }
 
 export function getTools(integrationId?: string): MCPToolDefinition[] {
-  return localMCPStorage.listTools(integrationId)
+  const tools = localMCPStorage.listTools(integrationId)
+  if (import.meta.env.VITE_GOOGLE_OAUTH_READY === 'true') return tools
+  return tools.filter((t) => {
+    const integration = localMCPStorage.getIntegration(t.integrationId)
+    return !integration || !GOOGLE_STUB_TYPES.has(integration.type as string)
+  })
 }

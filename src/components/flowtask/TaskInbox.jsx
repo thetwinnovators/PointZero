@@ -1,7 +1,8 @@
 // src/components/flowtask/TaskInbox.jsx
 import { memo } from 'react'
-import { Clock, CheckCircle2, XCircle, AlertTriangle, Play, Loader2, ListFilter, Pause, ChevronRight, Timer } from 'lucide-react'
+import { Play, ListFilter, Pause, ChevronRight, Timer } from 'lucide-react'
 import VirtualList from '../ui/VirtualList.jsx'
+import { STATUS_META } from './statusMeta.js'
 
 const TABS = [
   { id: 'all',       label: 'All'       },
@@ -12,17 +13,6 @@ const TABS = [
   { id: 'completed', label: 'Completed' },
   { id: 'failed',    label: 'Failed'    },
 ]
-
-const STATUS_META = {
-  completed:         { Icon: CheckCircle2, color: '#2dd4bf' },
-  running:           { Icon: Loader2,      color: '#6366f1' },
-  failed:            { Icon: XCircle,      color: '#f87171' },
-  queued:            { Icon: Clock,        color: '#fbbf24' },
-  scheduled:         { Icon: Clock,        color: '#94a3b8' },
-  awaiting_approval: { Icon: AlertTriangle, color: '#fbbf24' },
-  cancelled:         { Icon: XCircle,      color: '#64748b' },
-  draft:             { Icon: Clock,        color: '#64748b' },
-}
 
 function formatDuration(ms) {
   if (!ms) return null
