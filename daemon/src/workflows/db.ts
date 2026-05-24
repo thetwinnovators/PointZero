@@ -5,7 +5,7 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS workflows (
     id                    TEXT PRIMARY KEY,
     name                  TEXT NOT NULL,
-    slug                  TEXT NOT NULL,
+    slug                  TEXT NOT NULL UNIQUE,
     description           TEXT,
     category              TEXT,
     trigger_type          TEXT NOT NULL DEFAULT 'manual',
@@ -58,6 +58,7 @@ const INDEXES = [
 ]
 
 export function initWorkflowDb(db: Database.Database): void {
+  db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   for (const sql of TABLES)  db.prepare(sql).run()
   for (const sql of INDEXES) db.prepare(sql).run()
