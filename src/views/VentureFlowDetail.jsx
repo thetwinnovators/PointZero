@@ -1,7 +1,7 @@
 // src/views/VentureFlowDetail.jsx
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Download, RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles } from 'lucide-react'
+import { ArrowLeft, Download, RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil } from 'lucide-react'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import ChatMessage from '../components/chat/ChatMessage.jsx'
@@ -91,10 +91,12 @@ export default function VentureFlowDetail() {
   const { id }       = useParams()
   const navigate     = useNavigate()
   const { createConversation } = useStore()
-  const [item, setItem]           = useState(null)
-  const [running, setRunning]     = useState(false)
+  const [item, setItem]             = useState(null)
+  const [running, setRunning]       = useState(false)
   const [progressMsg, setProgressMsg] = useState('')
-  const [copied, setCopied]       = useState(false)
+  const [copied, setCopied]         = useState(false)
+  const [editingProblem, setEditingProblem] = useState(false)
+  const [editedProblem,  setEditedProblem]  = useState('')
   const abortRef = useRef(null)
 
   // Abort any in-flight run when the component unmounts (e.g. user navigates away)
@@ -113,14 +115,18 @@ export default function VentureFlowDetail() {
     if (found) setItem({ ...found })
   }
 
-  async function handleRerun() {
-    if (running || !item) return
+  // baseItem allows callers to pass an updated item directly (e.g. after an
+  // in-place problem-statement edit) without depending on React state having
+  // flushed before the async call begins.
+  async function handleRerun(baseItem) {
+    const base = baseItem ?? item
+    if (running || !base) return
     const ctrl = new AbortController()
     abortRef.current = ctrl
     setRunning(true)
 
     const reset = {
-      ...item,
+      ...base,
       status:        'draft',
       markdownOutput: null,
       shortSummary:  null,
@@ -145,6 +151,26 @@ export default function VentureFlowDetail() {
       abortRef.current = null
       reload()
     }
+  }
+
+  function startEditProblem() {
+    setEditedProblem(item.problemStatement ?? '')
+    setEditingProblem(true)
+  }
+
+  function cancelEditProblem() {
+    setEditingProblem(false)
+  }
+
+  // andRerun = true: persist edited text then immediately re-run the analysis.
+  async function saveProblem(andRerun = false) {
+    const trimmed = editedProblem.trim()
+    if (!trimmed) return
+    const updated = { ...item, problemStatement: trimmed }
+    saveItem(updated)
+    setItem(updated)
+    setEditingProblem(false)
+    if (andRerun) await handleRerun(updated)
   }
 
   async function handleCopy() {
@@ -266,12 +292,54 @@ export default function VentureFlowDetail() {
 
       {/* Problem statement */}
       <div className="glass-panel p-5 mb-5" style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-2">
-          Problem Statement
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-2 flex items-center justify-between">
+          <span>Problem Statement</span>
+          {!editingProblem && !running && (
+            <button
+              onClick={startEditProblem}
+              className="p-1 rounded hover:bg-white/[0.06] transition-colors"
+              style={{ color: 'rgba(255,255,255,0.25)' }}
+              title="Edit problem statement"
+            >
+              <Pencil size={11} />
+            </button>
+          )}
         </div>
-        <p className="text-[13px] text-white/60 leading-relaxed whitespace-pre-wrap">
-          {item.problemStatement}
-        </p>
+        {editingProblem ? (
+          <>
+            <textarea
+              value={editedProblem}
+              onChange={(e) => setEditedProblem(e.target.value)}
+              className="w-full text-[13px] text-white/80 leading-relaxed bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 resize-y outline-none focus:border-white/20 mb-3"
+              rows={5}
+              autoFocus
+            />
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => saveProblem(false)}
+                disabled={!editedProblem.trim()}
+                className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-teal-500/15 border border-teal-500/30 text-teal-300 hover:bg-teal-500/25 disabled:opacity-40 transition-colors"
+              >
+                Save
+              </button>
+              <button
+                onClick={() => saveProblem(true)}
+                disabled={!editedProblem.trim() || running}
+                className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25 disabled:opacity-40 transition-colors"
+              >
+                Save &amp; Re-run
+              </button>
+              <button
+                onClick={cancelEditProblem}
+                className="px-3 py-1.5 rounded-lg text-[12px] font-medium text-white/30 hover:text-white/60 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="text-[13px] text-white/60 leading-relaxed whitespace-pre-wrap">{item.problemStatement}</p>
+        )}
       </div>
 
       {/* Idea Score */}
