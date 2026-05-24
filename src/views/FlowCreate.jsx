@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Image, Video, Download, RotateCcw, AlertCircle, Wand2, Settings2, X, ChevronDown } from 'lucide-react'
 import { generateImage, generateVideo, getJobStatus, cancelJob, deleteJob, loadJobs, getProviderStatus } from '../lib/mediaGeneration.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
+import { showToast } from '../notifications/toastStore.js'
 
 // ── Thumbnail helpers (browser canvas utilities, not storage concerns) ─────────
 
@@ -333,6 +334,10 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
       setModel(m)
       setActiveJobId(found.id)
       setJob({ ...found, thumbnailUrl: getCachedThumb(found.id) })
+      // Show a cue when the job finished while the page was closed
+      if (!active && last) {
+        showToast({ severity: 'success', title: 'Image ready', body: 'Your last generation finished — scroll down to see it.' })
+      }
     }).catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -678,6 +683,10 @@ function VideoPanel({ provider = 'higgsfield' }) {
       if (found.prompt) setPrompt(found.prompt)
       if (found.status === 'queued' || found.status === 'generating') {
         setStartedAt(found.createdAt ? Date.parse(found.createdAt) : Date.now())
+      }
+      // Show a cue when the job finished while the page was closed
+      if (!active && last) {
+        showToast({ severity: 'success', title: 'Video ready', body: 'Your last generation finished — scroll down to see it.' })
       }
     }).catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps

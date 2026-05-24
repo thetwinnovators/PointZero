@@ -160,6 +160,12 @@ export class MediaService {
           result = await falai.pollVideoJob(creds.falai, providerJobId, model)
         }
         if (result.status === 'done') {
+          // Re-read the job before writing 'done' — the user may have cancelled
+          // while this async poll iteration was in flight.
+          const current = this.store.get(jobId)
+          if (current?.status === 'cancelled') {
+            clearInterval(timer); this.polls.delete(jobId); return
+          }
           if (!this._closed) this.store.update(jobId, { status: 'done', resultUrl: result.resultUrl ?? null })
           clearInterval(timer); this.polls.delete(jobId)
         } else if (result.status === 'error') {
