@@ -1,11 +1,11 @@
 import { useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Play, Loader2 } from 'lucide-react'
-import { useDaemonStatus } from '../../hooks/useDaemonStatus.js'
+import { useDaemonStatusContext } from '../../context/DaemonStatusContext.jsx'
 import { emit } from '../../notifications/notificationsApi.js'
 
 export default function DaemonOfflineBanner() {
-  const { state, start } = useDaemonStatus()
+  const { state, start } = useDaemonStatusContext()
 
   const prevStateRef = useRef(state)
   useEffect(() => {

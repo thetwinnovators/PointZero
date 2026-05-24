@@ -13,6 +13,7 @@ import { loadConnectionsFromServer } from './lib/connectionsSync.js'
 import { seedSystemWorkflowsToDaemon } from './views/workflows/workflowSeed.js'
 import RouteLoadingBar from './components/ui/RouteLoadingBar.jsx'
 import DaemonOfflineBanner from './components/layout/DaemonOfflineBanner.jsx'
+import { DaemonStatusProvider } from './context/DaemonStatusContext.jsx'
 import { useStore } from './store/useStore.js'
 import { useIngestionWorker } from './flow-ai/hooks/useIngestionWorker.js'
 import { useMemoryIndex } from './memory-index/useMemoryIndex.js'
@@ -305,14 +306,16 @@ function AppShell() {
 export default function App() {
   return (
     <BrowserRouter>
-      <ConfirmProvider>
-        <ApprovalDialogProvider>
-          <WakeWordListener />
-          <DeferredWorkers />
-          <AppShell />
-          <ToastContainer />
-        </ApprovalDialogProvider>
-      </ConfirmProvider>
+      <DaemonStatusProvider>
+        <ConfirmProvider>
+          <ApprovalDialogProvider>
+            <WakeWordListener />
+            <DeferredWorkers />
+            <AppShell />
+            <ToastContainer />
+          </ApprovalDialogProvider>
+        </ConfirmProvider>
+      </DaemonStatusProvider>
     </BrowserRouter>
   )
 }

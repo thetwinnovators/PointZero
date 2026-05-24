@@ -7,6 +7,7 @@ import TaskDetail from '../components/flowtask/TaskDetail.jsx'
 import TaskCalendar from '../components/flowtask/TaskCalendar.jsx'
 import TaskEditor from '../components/flowtask/TaskEditor.jsx'
 import * as api from '../flowtask/flowtaskApi.js'
+import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 
 const VIEWS = [
   { id: 'inbox',    label: 'Inbox',    Icon: ListTodo     },
@@ -144,6 +145,11 @@ export default function FlowTask() {
               New Task
             </button>
           </div>
+        </div>
+
+        {/* Daemon status */}
+        <div className="px-6 flex-shrink-0">
+          <DaemonStatusPill feature="FlowTask" />
         </div>
 
         {/* Content */}
