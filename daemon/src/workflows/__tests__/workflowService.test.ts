@@ -30,3 +30,59 @@ describe('initWorkflowDb', () => {
     expect(() => initWorkflowDb(db)).not.toThrow()
   })
 })
+
+import { WorkflowService } from '../workflowService.js'
+
+describe('WorkflowService CRUD', () => {
+  let svc: WorkflowService
+
+  beforeEach(() => { svc = new WorkflowService(':memory:') })
+  afterEach(() => { svc.close() })
+
+  it('creates and retrieves a workflow', () => {
+    const wf = svc.createWorkflow({ name: 'Test Workflow', createdBy: 'user' })
+    expect(wf.id).toMatch(/^wf_/)
+    expect(wf.name).toBe('Test Workflow')
+    expect(wf.scheduleType).toBe('manual')
+    expect(wf.enabled).toBe(true)
+    expect(wf.steps).toEqual([])
+    const fetched = svc.getWorkflow(wf.id)
+    expect(fetched?.id).toBe(wf.id)
+  })
+
+  it('returns null for unknown id', () => {
+    expect(svc.getWorkflow('wf_nonexistent')).toBeNull()
+  })
+
+  it('lists workflows', () => {
+    svc.createWorkflow({ name: 'A', createdBy: 'system' })
+    svc.createWorkflow({ name: 'B', createdBy: 'user' })
+    const { workflows } = svc.listWorkflows()
+    expect(workflows.length).toBe(2)
+  })
+
+  it('updates a workflow name and steps', () => {
+    const wf = svc.createWorkflow({ name: 'Original', createdBy: 'user' })
+    const updated = svc.updateWorkflow(wf.id, {
+      name: 'Renamed',
+      steps: [{ id: 's1', type: 'ai', label: 'Draft post', detail: '' }],
+    })
+    expect(updated?.name).toBe('Renamed')
+    expect(updated?.steps[0].label).toBe('Draft post')
+  })
+
+  it('deletes a workflow', () => {
+    const wf = svc.createWorkflow({ name: 'ToDelete', createdBy: 'user' })
+    svc.deleteWorkflow(wf.id)
+    expect(svc.getWorkflow(wf.id)).toBeNull()
+  })
+
+  it('upsertSystemWorkflow is idempotent — does not overwrite user edits to name', () => {
+    const wf = svc.upsertSystemWorkflow({ id: 'wf_sys_1', name: 'System WF', isSystem: true, createdBy: 'system' })
+    svc.updateWorkflow(wf.id, { name: 'User-Renamed' })
+    svc.upsertSystemWorkflow({ id: 'wf_sys_1', name: 'System WF', isSystem: true, createdBy: 'system' })
+    // name should remain as user renamed it
+    const fetched = svc.getWorkflow(wf.id)
+    expect(fetched?.name).toBe('User-Renamed')
+  })
+})
