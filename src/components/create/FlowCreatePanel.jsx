@@ -427,7 +427,7 @@ function VideoTab({ focusJobId, focusNonce }) {
     setStartedAt(Date.now())
     try {
       const newJob = await svcGenerateVideo({
-        prompt: trimmed || '.',
+        prompt: trimmed,
         sourceImageUrl: sourceImage?.dataUrl ?? null,
         model,
         mode,
