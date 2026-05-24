@@ -306,7 +306,7 @@ export default function Documents() {
                 {showMoveMenu ? (
                   <div
                     ref={moveMenuRef}
-                    className="glass-panel absolute right-0 top-full mt-1 z-50 w-52 rounded-lg overflow-hidden shadow-xl"
+                    className="glass-panel-strong absolute right-0 top-full mt-1 z-50 w-52 overflow-hidden"
                   >
                     <div className="py-1">
                       <p className="text-[10px] uppercase tracking-wide text-white/40 font-medium px-3 pt-2 pb-1">
@@ -424,7 +424,7 @@ export default function Documents() {
       ) : null}
 
       {/* Filter bar */}
-      <div className="glass-panel p-3 mb-6 flex items-center gap-3 flex-wrap">
+      <div className="p-3 mb-6 flex items-center gap-3 flex-wrap">
         <input
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}

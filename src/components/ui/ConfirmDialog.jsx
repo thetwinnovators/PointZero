@@ -2,17 +2,6 @@
 import { createPortal } from 'react-dom'
 import { AlertTriangle } from 'lucide-react'
 
-const LIQUID_GLASS = {
-  background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, var(--color-bg-glass) 50%, var(--color-bg-glass-strong) 100%)',
-  backdropFilter: 'blur(40px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(40px) saturate(180%)',
-  border: '1px solid rgba(255,255,255,0.15)',
-  boxShadow:
-    '0 30px 80px rgba(0,0,0,0.65),' +
-    '0 8px 24px rgba(0,0,0,0.35),' +
-    'inset 0 1px 0 rgba(255,255,255,0.20),' +
-    'inset 0 -1px 0 rgba(255,255,255,0.05)',
-}
 
 export default function ConfirmDialog({
   open,
@@ -45,8 +34,7 @@ export default function ConfirmDialog({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[480px] rounded-xl overflow-hidden"
-        style={LIQUID_GLASS}
+        className="glass-panel-strong relative w-full max-w-[480px] overflow-hidden"
       >
         <div className="absolute top-0 left-[12%] right-[12%] h-px bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none z-10" />
 
