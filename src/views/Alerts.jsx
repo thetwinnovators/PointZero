@@ -17,7 +17,6 @@ import BriefModal from '../components/briefs/BriefModal.jsx'
 // ── Constants ────────────────────────────────────────────────────────────────
 const CONTENT_TABS  = ['alerts', 'briefs', 'delivery-log', 'preferences', 'quiet-hours']
 const SETTINGS_TABS = ['channels']
-const ALL_TABS      = [...CONTENT_TABS, ...SETTINGS_TABS]
 
 const TAB_LABELS = {
   alerts: 'Alerts', briefs: 'Briefs', 'delivery-log': 'Delivery Log',
