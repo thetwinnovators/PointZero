@@ -50,6 +50,7 @@ const VentureFlow            = lazy(() => import('./views/VentureFlow.jsx'))
 const VentureFlowDetail      = lazy(() => import('./views/VentureFlowDetail.jsx'))
 const Workflows              = lazy(() => import('./views/Workflows.jsx'))
 const OperatorWorkspace      = lazy(() => import('./views/OperatorWorkspace.jsx'))
+const OperatorShell          = lazy(() => import('./views/OperatorShell.jsx'))
 const FlowTrade              = lazy(() => import('./views/FlowTrade.jsx'))
 const GlobeView              = lazy(() => import('./views/GlobeView.jsx'))
 const TerminalControlView    = lazy(() => import('./views/TerminalControlView.jsx'))
@@ -103,9 +104,11 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/education"                     element={<Education />} />
           <Route path="/code-academy"                  element={<CodeAcademy />} />
           <Route path="/briefs"                        element={<Alerts defaultTab="briefs" />} />
-          <Route path="/operator"                      element={<OperatorWorkspace />} />
-          <Route path="/operator/terminal"             element={<TerminalControlView />} />
-          <Route path="/operator/settings"             element={<OperatorSettings />} />
+          <Route path="/operator" element={<OperatorShell />}>
+            <Route index element={<Navigate to="terminal" replace />} />
+            <Route path="terminal" element={<TerminalControlView />} />
+            <Route path="settings" element={<OperatorSettings />} />
+          </Route>
           <Route path="/flow-trade"                    element={<FlowTrade />} />
           <Route path="/globe"                         element={<GlobeView />} />
           <Route path="/memory"                        element={<Memory />} />

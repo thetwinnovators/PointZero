@@ -15,8 +15,8 @@ import { useStore, allBriefsSorted, unreadBriefCount } from '../store/useStore.j
 import BriefModal from '../components/briefs/BriefModal.jsx'
 
 // ── Constants ────────────────────────────────────────────────────────────────
-const CONTENT_TABS  = ['alerts', 'briefs', 'delivery-log']
-const SETTINGS_TABS = ['channels', 'preferences', 'quiet-hours']
+const CONTENT_TABS  = ['alerts', 'briefs', 'delivery-log', 'preferences', 'quiet-hours']
+const SETTINGS_TABS = ['channels']
 const ALL_TABS      = [...CONTENT_TABS, ...SETTINGS_TABS]
 
 const TAB_LABELS = {
@@ -25,10 +25,13 @@ const TAB_LABELS = {
 }
 
 const SETTINGS_ITEMS = [
-  { id: 'channels',    label: 'Channels',    Icon: Wifi,              desc: 'Telegram & email delivery' },
-  { id: 'preferences', label: 'Preferences', Icon: SlidersHorizontal, desc: 'Per-event routing rules'   },
-  { id: 'quiet-hours', label: 'Quiet Hours', Icon: Moon,              desc: 'Silence external channels' },
+  { id: 'channels', label: 'Channels', Icon: Wifi, desc: 'Telegram & email delivery' },
 ]
+
+const TAB_ICONS = {
+  preferences:   SlidersHorizontal,
+  'quiet-hours': Moon,
+}
 
 const SEVERITY_ICON = {
   info:     { Icon: Info,          color: '#a5b4fc' },
@@ -858,6 +861,7 @@ export default function Alerts({ defaultTab = null }) {
                   : 'text-white/40 border-transparent hover:text-white/70'
               }`}
             >
+              {TAB_ICONS[t] && <TAB_ICONS[t] size={12} />}
               {TAB_LABELS[t]}
               {badge > 0 && (
                 <span
