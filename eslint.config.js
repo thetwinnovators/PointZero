@@ -17,5 +17,18 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      'no-restricted-syntax': [
+        'warn',
+        {
+          selector: "Property[key.name='backdropFilter']",
+          message: "Do not use inline backdropFilter. Use .glass-panel, .glass-panel-strong, or a CSS class defined in index.css instead.",
+        },
+        {
+          selector: "Property[key.name='backdrop-filter']",
+          message: "Do not use inline backdrop-filter. Use .glass-panel, .glass-panel-strong, or a CSS class defined in index.css instead.",
+        },
+      ],
+    },
   },
 ])
