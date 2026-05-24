@@ -5,13 +5,14 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import {
-  BookmarkCheck, Brain, FileText, MessageCircle,
-  Play, RefreshCw, Search, TrendingUp, Zap, Cpu,
+  BookmarkCheck, Brain, ExternalLink, FileText, MessageCircle,
+  Play, Plus, RefreshCw, Search, Sparkles, TrendingUp, Zap, Cpu,
 } from 'lucide-react'
 import Pill from '../ui/Pill.jsx'
 import { useStore, pullSyncedState, subscribeSyncStatus, syncState } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
-import { loadSignals } from '../../opportunity-radar/storage/radarStorage.js'
+import { Link } from 'react-router-dom'
+import { loadSignals, loadClusters } from '../../opportunity-radar/storage/radarStorage.js'
 import { OLLAMA_CONFIG, setOllamaModel, setOllamaEnabled, getTokenUsage, getTokenHistory, get7DayUsage } from '../../lib/llm/ollamaConfig.js'
 
 // ─── design tokens (mirror index.css) ────────────────────────────────────────
@@ -650,33 +651,160 @@ function RecentCaptures({ saves, contentById }) {
 
 // ─── Signal pulse ─────────────────────────────────────────────────────────────
 
-const SIG_TONE  = { reddit: 'warning', hackernews: 'accent', youtube: 'danger' }
-// Source-specific tint dots — Reddit orange, HN amber, YouTube signal red
-const SIG_COLOR = { reddit: '#f97316', hackernews: '#f59e0b', youtube: C.signal }
+const SIG_COLOR = {
+  reddit:       '#f97316',
+  hackernews:   '#f59e0b',
+  youtube:      '#ef4444',
+  stackoverflow:'#f48024',
+  github:       '#94a3b8',
+  producthunt:  '#da552f',
+  indiehackers: '#0e7490',
+  g2:           '#ff492c',
+  capterra:     '#ff9d28',
+  twitter:      '#1d9bf0',
+  linkedin:     '#0a66c2',
+  discord:      '#5865f2',
+  mobbin:       '#a78bfa',
+  behance:      '#1769ff',
+  dribbble:     '#ea4c89',
+  thefwa:       '#22c55e',
+  corpus:       '#38bdf8',
+}
 
-function SignalPulse({ signals }) {
+function SignalPulse({ signals, clusters = [] }) {
+  // "New since last visit" count
+  const lastVisit = (() => {
+    try { return Number(localStorage.getItem('flowagent.kb.signals.lastVisit') || 0) } catch { return 0 }
+  })()
+  const newCount  = signals.filter(s => new Date(s.detectedAt).getTime() > lastVisit).length
+  const highCount = signals.filter(s => (s.intensityScore ?? 0) >= 7).length
+  const emerging  = clusters.filter(c => c.status === 'emerging')
+
+  // Update last visit once on mount
+  useEffect(() => {
+    try { localStorage.setItem('flowagent.kb.signals.lastVisit', String(Date.now())) } catch {}
+  }, [])
+
+  // Top signals — sorted by intensityScore desc, then recency
+  const topSignals = [...signals]
+    .sort((a, b) => ((b.intensityScore ?? 0) - (a.intensityScore ?? 0)) || b.detectedAt.localeCompare(a.detectedAt))
+    .slice(0, 4)
+
   if (!signals.length) return (
-    <p className="text-[13px] text-[color:var(--color-text-tertiary)] py-2">
-      No signals yet — run a scan from Opportunity Radar.
-    </p>
+    <div className="py-6 text-center">
+      <span className="text-[12px] text-white/40 block mb-3">No signals captured yet.</span>
+      <Link to="/radar" className="btn text-[11px] inline-flex items-center gap-1">
+        <Plus size={11} /> Run your first scan
+      </Link>
+    </div>
   )
 
   return (
-    <ul>
-      {[...signals].sort((a, b) => b.detectedAt.localeCompare(a.detectedAt)).slice(0, 6).map((s) => (
-        <li key={s.id}
-          className="flex items-start gap-3 py-2.5 border-t border-[color:var(--color-border-subtle)] first:border-t-0">
-          <span className="flex-shrink-0 w-1.5 h-1.5 rounded-full mt-[5px]"
-            style={{ background: SIG_COLOR[s.source] ?? 'rgba(255,255,255,0.3)',
-              opacity: 0.4 + (s.intensityScore / 10) * 0.6 }} />
-          <span className="chip text-[10px] flex-shrink-0">{s.source.toUpperCase()}</span>
-          <p className="text-[12px] leading-snug line-clamp-1 text-[color:var(--color-text-secondary)] flex-1 min-w-0">
-            {s.painText.length > 80 ? `${s.painText.slice(0, 80)}…` : s.painText}
-          </p>
-          <Pill tone={SIG_TONE[s.source] ?? 'neutral'}>{timeAgo(s.detectedAt)}</Pill>
-        </li>
+    <div>
+      {/* Hero stats strip */}
+      <div className="flex items-center gap-3 mb-3 text-[11px] text-white/40">
+        {newCount > 0 && (
+          <span className="text-teal-300/80 font-medium">{newCount} new</span>
+        )}
+        {emerging.length > 0 && (
+          <span>{emerging.length} emerging cluster{emerging.length !== 1 ? 's' : ''}</span>
+        )}
+        {highCount > 0 && (
+          <span>{highCount} high-intensity</span>
+        )}
+        <Link to="/radar" className="ml-auto text-[11px] text-white/30 hover:text-white/60 transition-colors">
+          Scan →
+        </Link>
+      </div>
+
+      {/* Top signals */}
+      {topSignals.map((s) => {
+        const color = SIG_COLOR[s.source] ?? 'rgba(255,255,255,0.3)'
+        const intensity = s.intensityScore ?? 0
+        const innerPct = Math.round((intensity / 10) * 100)
+        const topPct   = 100 - innerPct
+        const Row = s.sourceUrl ? 'a' : 'div'
+        const rowProps = s.sourceUrl
+          ? { href: s.sourceUrl, target: '_blank', rel: 'noopener noreferrer' }
+          : {}
+        return (
+          <Row
+            key={s.id}
+            {...rowProps}
+            className="group flex items-start gap-3 py-2.5 border-t hover:bg-white/[0.03] rounded-md px-1.5 -mx-1.5 transition-colors"
+            style={{ borderColor: 'rgba(255,255,255,0.05)' }}
+          >
+            {/* Intensity bar */}
+            <div className="flex flex-col items-center gap-0.5 flex-shrink-0 mt-1">
+              <div className="w-1 h-7 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+                <div className="w-full rounded-full" style={{
+                  height: `${innerPct}%`,
+                  background: color,
+                  marginTop: `${topPct}%`,
+                }} />
+              </div>
+              <span className="text-[9px] font-mono text-white/30 tabular-nums">{intensity.toFixed(1)}</span>
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                <span className="chip text-[10px]">{s.source.toUpperCase()}</span>
+                {s.painType && (
+                  <span className="text-[10px] text-white/40">{s.painType}</span>
+                )}
+                {s.corpusTopicName && (
+                  <span className="text-[10px] truncate" style={{ color: 'var(--color-topic)' }}>
+                    · {s.corpusTopicName}
+                  </span>
+                )}
+                <span className="text-[10px] text-white/25 ml-auto flex-shrink-0">{timeAgo(s.detectedAt)}</span>
+              </div>
+              <p className="text-[12px] leading-snug line-clamp-2 text-[color:var(--color-text-secondary)] group-hover:text-white/80 transition-colors">
+                {s.painText}
+              </p>
+              {s.author && (
+                <p className="text-[10px] text-white/25 mt-0.5">— {s.author}</p>
+              )}
+            </div>
+
+            {s.sourceUrl && (
+              <ExternalLink size={11} className="text-white/15 group-hover:text-white/45 mt-1.5 flex-shrink-0 transition-colors" />
+            )}
+          </Row>
+        )
+      })}
+
+      {/* Emerging clusters */}
+      {emerging.slice(0, 2).map((cluster) => (
+        <Link
+          key={cluster.id}
+          to={`/radar`}
+          className="flex items-center gap-3 py-2 border-t hover:bg-white/[0.03] rounded-md px-1.5 -mx-1.5 transition-colors"
+          style={{ borderColor: 'rgba(255,255,255,0.05)' }}
+        >
+          <Sparkles size={12} className="text-amber-400 flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <div className="text-[12px] font-medium text-white/80 truncate">{cluster.clusterName}</div>
+            <div className="text-[10px] text-white/35 mt-0.5">
+              {cluster.signalCount} signals · {cluster.sourceDiversity} source{cluster.sourceDiversity !== 1 ? 's' : ''} · avg {(cluster.avgIntensity ?? 0).toFixed(1)}/10
+            </div>
+          </div>
+          <span className="text-[11px] font-mono text-amber-400/70 flex-shrink-0 tabular-nums">
+            {Math.round(cluster.opportunityScore)}
+          </span>
+        </Link>
       ))}
-    </ul>
+
+      {/* Footer */}
+      <div className="flex items-center justify-between pt-2 mt-1 border-t text-[11px]"
+        style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
+        <span className="text-white/25">{signals.length} total signals</span>
+        <Link to="/radar" className="text-white/35 hover:text-white/60 transition-colors inline-flex items-center gap-1">
+          Open Opportunity Radar <ExternalLink size={10} />
+        </Link>
+      </div>
+    </div>
   )
 }
 
@@ -1491,6 +1619,7 @@ export default function KnowledgeOverview() {
   } = useStore()
   const { contentById, seedMemory } = useSeed()
   const [signals, setSignals] = useState([])
+  const [clusters, setClusters] = useState([])
   const [restoring, setRestoring] = useState(false)
   const [restoreMsg, setRestoreMsg] = useState(null)
   const [sync, setSync] = useState(() => ({ ...syncState }))
@@ -1499,6 +1628,7 @@ export default function KnowledgeOverview() {
 
   useEffect(() => {
     try { setSignals(loadSignals()) } catch {}
+    try { setClusters(loadClusters()) } catch {}
   }, [])
 
   const allMemory = useMemo(() => {
@@ -1611,7 +1741,7 @@ export default function KnowledgeOverview() {
         </div>
         <div className="glass-panel p-5">
           <SectionHead title="Signal pulse" sub="latest from radar scans" />
-          <SignalPulse signals={signals} />
+          <SignalPulse signals={signals} clusters={clusters} />
         </div>
       </div>
 

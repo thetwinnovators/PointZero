@@ -1,8 +1,9 @@
 // src/views/FlowTask.jsx
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ListTodo, CalendarDays, Plus, RefreshCw } from 'lucide-react'
+import { ListTodo, CalendarDays, Sun, Plus, RefreshCw } from 'lucide-react'
 import TaskInbox from '../components/flowtask/TaskInbox.jsx'
+import TaskToday from '../components/flowtask/TaskToday.jsx'
 import TaskDetail from '../components/flowtask/TaskDetail.jsx'
 import TaskCalendar from '../components/flowtask/TaskCalendar.jsx'
 import TaskEditor from '../components/flowtask/TaskEditor.jsx'
@@ -11,8 +12,9 @@ import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import { showToast } from '../notifications/toastStore.js'
 
 const VIEWS = [
-  { id: 'inbox',    label: 'Inbox',    Icon: ListTodo     },
-  { id: 'calendar', label: 'Calendar', Icon: CalendarDays },
+  { id: 'today',    label: 'Today',     Icon: Sun          },
+  { id: 'calendar', label: 'Calendar',  Icon: CalendarDays },
+  { id: 'inbox',    label: 'All Tasks', Icon: ListTodo     },
 ]
 
 // Format a Date to the value expected by <input type="datetime-local">
@@ -25,7 +27,7 @@ function toDateTimeLocal(date) {
 export default function FlowTask() {
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const [view,          setView]          = useState('calendar')
+  const [view,          setView]          = useState('today')
   const [tasks,         setTasks]         = useState([])
   const [loading,       setLoading]       = useState(false)
   const [selectedId,    setSelectedId]    = useState(null)
@@ -156,7 +158,14 @@ export default function FlowTask() {
         </div>
 
         {/* Content */}
-        {view === 'inbox' ? (
+        {view === 'today' ? (
+          <TaskToday
+            onRunNow={handleRunNow}
+            onEdit={(task) => { setEditingTask(task); setEditorDefaults(null); setEditorOpen(true) }}
+            onSelect={(id) => setSelectedId(selectedId === id ? null : id)}
+            onRefresh={refresh}
+          />
+        ) : view === 'inbox' ? (
           <TaskInbox
             tasks={tasks}
             loading={loading}

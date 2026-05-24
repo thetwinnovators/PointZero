@@ -21,6 +21,8 @@ import { localMCPStorage } from './mcp/storage/localMCPStorage.js'
 import { startPolling, stopPolling, isPolling } from './mcp/services/telegramPollingService.js'
 import { processTelegramCommand } from './mcp/services/telegramBotResponder.js'
 import ToastContainer from './notifications/ToastContainer.jsx'
+import AutoFixToast from './components/diagnostics/AutoFixToast.jsx'
+import { initAutoFixWatcher } from './diagnostics/autoFixWatcher.js'
 import useWakeWord from './lib/voice/useWakeWord.js'
 import { WAKE_WORD_CONFIG } from './lib/voice/wakeWordConfig.js'
 
@@ -307,6 +309,7 @@ function AppShell() {
 }
 
 export default function App() {
+  useEffect(() => { initAutoFixWatcher() }, [])
   return (
     <BrowserRouter>
       <DaemonStatusProvider>
@@ -316,6 +319,7 @@ export default function App() {
             <DeferredWorkers />
             <AppShell />
             <ToastContainer />
+            <AutoFixToast />
           </ApprovalDialogProvider>
         </ConfirmProvider>
       </DaemonStatusProvider>

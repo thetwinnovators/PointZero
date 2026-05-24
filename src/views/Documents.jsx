@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FileText, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, Loader2 } from 'lucide-react'
+import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, Loader2 } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStore } from '../store/useStore.js'
 import PasteDocumentModal from '../components/document/PasteDocumentModal.jsx'
@@ -306,12 +306,7 @@ export default function Documents() {
                 {showMoveMenu ? (
                   <div
                     ref={moveMenuRef}
-                    className="absolute right-0 top-full mt-1 z-50 w-52 rounded-xl overflow-hidden shadow-xl"
-                    style={{
-                      background: 'linear-gradient(160deg,rgba(15,17,28,0.97) 0%,rgba(8,10,18,0.99) 100%)',
-                      border: '1px solid rgba(255,255,255,0.11)',
-                      backdropFilter: 'blur(32px)',
-                    }}
+                    className="glass-panel absolute right-0 top-full mt-1 z-50 w-52 rounded-xl overflow-hidden shadow-xl"
                   >
                     <div className="py-1">
                       <p className="text-[10px] uppercase tracking-wide text-white/40 font-medium px-3 pt-2 pb-1">
@@ -321,7 +316,7 @@ export default function Documents() {
                         onClick={() => bulkMove(null)}
                         className="w-full text-left px-3 py-2 text-sm text-white/80 hover:bg-white/[0.07] flex items-center gap-2"
                       >
-                        <span className="text-white/40">📂</span> Unfiled (root)
+                        <Inbox size={13} className="text-white/40 flex-shrink-0" /> Unfiled (root)
                       </button>
                       {allFolders.filter(f => f.name !== 'AI Memory').map((folder) => (
                         <button
@@ -329,7 +324,7 @@ export default function Documents() {
                           onClick={() => bulkMove(folder.id)}
                           className="w-full text-left px-3 py-2 text-sm text-white/80 hover:bg-white/[0.07] flex items-center gap-2"
                         >
-                          <span className="text-white/40">📁</span> {folder.name}
+                          <Folder size={13} className="text-white/40 flex-shrink-0" /> {folder.name}
                         </button>
                       ))}
                       {allFolders.filter(f => f.name !== 'AI Memory').length === 0 ? (
@@ -469,8 +464,8 @@ export default function Documents() {
           >
             Documents
           </button>
-          <ChevronRight size={13} className="text-gray-400" />
-          <span className="font-medium text-gray-700">
+          <ChevronRight size={13} className="text-white/30" />
+          <span className="font-medium text-white/80">
             {(folders || {})[activeFolderId]?.name || 'Folder'}
           </span>
         </div>
@@ -599,7 +594,8 @@ export default function Documents() {
                     {(d.tags || []).map((tag, i) => (
                       <span
                         key={`tag-${i}`}
-                        className="text-[10px] text-gray-700 px-1.5 py-0.5 rounded border border-gray-200 bg-gray-50"
+                        className="text-[10px] text-white/70 px-1.5 py-0.5 rounded"
+                        style={{ border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.04)' }}
                       >
                         #{tag}
                       </span>
