@@ -7,7 +7,7 @@ import { getWorkflowCalendarEvents } from '../../views/workflows/workflowCalenda
 import { STATUS_META } from './statusMeta.js'
 
 // Worst-first status priority for the heatmap border
-const STATUS_PRIORITY = ['failed', 'timeout', 'error', 'cancelled', 'running', 'success', 'scheduled']
+const STATUS_PRIORITY = ['failed', 'awaiting_approval', 'cancelled', 'running', 'queued', 'completed', 'scheduled', 'draft']
 
 function worstStatusColor(tasks) {
   for (const s of STATUS_PRIORITY) {
@@ -247,19 +247,21 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
           ))}
         </div>
 
-        {/* Density toggle */}
-        <button
-          onClick={() => setDense(d => !d)}
-          className="px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
-          style={{
-            color: dense ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.38)',
-            border: `1px solid ${dense ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.07)'}`,
-            background: dense ? 'rgba(255,255,255,0.06)' : 'transparent',
-          }}
-          title={dense ? 'Switch to normal density' : 'Switch to compact (fewer chips per day)'}
-        >
-          Compact
-        </button>
+        {/* Density toggle — month view only */}
+        {calView === 'month' && (
+          <button
+            onClick={() => setDense(d => !d)}
+            className="px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
+            style={{
+              color: dense ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.38)',
+              border: `1px solid ${dense ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.07)'}`,
+              background: dense ? 'rgba(255,255,255,0.06)' : 'transparent',
+            }}
+            title={dense ? 'Switch to normal density' : 'Switch to compact (fewer chips per day)'}
+          >
+            Compact
+          </button>
+        )}
       </div>
 
       {/* ── Month view ── */}
