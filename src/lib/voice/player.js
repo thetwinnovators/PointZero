@@ -38,6 +38,69 @@ export function subscribeVoicePlaying(fn) {
   return () => playingListeners.delete(fn)
 }
 
+// ---------------------------------------------------------------------------
+// Replay ring buffer — last 5 spoken audio Blobs kept in memory.
+// Blobs outlive their Object URLs; we create a fresh URL on each replay.
+// ---------------------------------------------------------------------------
+const REPLAY_MAX = 5
+const _replayBuffer = []
+const replayListeners = new Set()
+
+function notifyReplayAvailable() {
+  const avail = _replayBuffer.length > 0
+  for (const fn of replayListeners) {
+    try { fn(avail) } catch {}
+  }
+}
+
+function pushReplay(blob) {
+  _replayBuffer.push(blob)
+  if (_replayBuffer.length > REPLAY_MAX) _replayBuffer.shift()
+  notifyReplayAvailable()
+}
+
+/** Subscribe to replay-available changes. Returns an unsubscribe fn. */
+export function subscribeReplayAvailable(fn) {
+  replayListeners.add(fn)
+  try { fn(_replayBuffer.length > 0) } catch {}
+  return () => replayListeners.delete(fn)
+}
+
+/** Replay the most recently spoken response. No-op if buffer is empty. */
+export async function replayLast() {
+  const blob = _replayBuffer[_replayBuffer.length - 1]
+  if (!blob) return
+  cancelCurrent()
+  const url = URL.createObjectURL(blob)
+  const audio = new Audio(url)
+  currentAudio = audio
+  currentUrl = url
+  audio.addEventListener('play', () => { if (currentAudio === audio) setPlaying(true) })
+  audio.addEventListener('ended', () => {
+    if (currentAudio === audio) {
+      currentAudio = null
+      try { URL.revokeObjectURL(url) } catch {}
+      if (currentUrl === url) currentUrl = null
+    }
+    setPlaying(false)
+  })
+  audio.addEventListener('error', () => {
+    devWarn('replay audio error')
+    if (currentAudio === audio) {
+      currentAudio = null
+      try { URL.revokeObjectURL(url) } catch {}
+      if (currentUrl === url) currentUrl = null
+    }
+    setPlaying(false)
+  })
+  try {
+    await audio.play()
+    setPlaying(true)
+  } catch (err) {
+    devWarn('replay play() blocked:', err?.message || err)
+  }
+}
+
 function devWarn(...args) {
   if (typeof console !== 'undefined') console.warn('[voice]', ...args)
 }
@@ -111,6 +174,10 @@ export async function playTtsForReply(text, opts = {}) {
 
   const blob = await res.blob()
   if (ctrl.signal.aborted) return null
+
+  // Only push full AI responses — not voice previews (noReplay:true) or individual
+  // conversational-mode sentence fragments (caller passes noReplay:true via playTtsAndWait).
+  if (!opts.noReplay) pushReplay(blob)
 
   const url = URL.createObjectURL(blob)
   const audio = new Audio(url)
@@ -226,6 +293,8 @@ export async function playTtsWithCaptions(text, opts = {}) {
 
   const audioBytes = base64ToBytes(payload.audio_base64 || '')
   const blob = new Blob([audioBytes], { type: 'audio/mpeg' })
+  if (!opts.noReplay) pushReplay(blob)
+
   const url = URL.createObjectURL(blob)
   const audio = new Audio(url)
   currentAudio = audio
@@ -269,7 +338,10 @@ export async function playTtsWithCaptions(text, opts = {}) {
 // Play `text` via TTS and resolve only after the audio finishes (or is stopped).
 // Used by ConversationalVoice to serialise sentence-by-sentence playback.
 export async function playTtsAndWait(text, opts = {}) {
-  const audio = await playTtsForReply(text, opts)
+  // Sentence-by-sentence playback — suppress replay-buffer push so the buffer
+  // holds whole AI responses (pushed by the direct playTtsForReply callers in
+  // Chat.jsx and QuickChatLauncher), not sentence fragments.
+  const audio = await playTtsForReply(text, { ...opts, noReplay: true })
   if (!audio) return
   await new Promise((resolve) => {
     const cleanup = () => {
