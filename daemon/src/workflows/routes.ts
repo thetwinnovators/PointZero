@@ -93,7 +93,14 @@ export function registerWorkflowRoutes(
     if (!existing || existing.workflowId !== workflowId) {
       return reply.code(404).send({ error: 'not found' })
     }
-    const run = svc.updateRun(runId, req.body as any)
+    const body = req.body as any
+    // Whitelist status values so arbitrary strings can't corrupt last_outcome
+    const VALID_STATUS = ['pending', 'running', 'success', 'failure', 'cancelled'] as const
+    const patch: Record<string, any> = { ...body }
+    if (patch.status !== undefined && !VALID_STATUS.includes(patch.status)) {
+      return reply.code(400).send({ error: `Invalid status '${patch.status}'` })
+    }
+    const run = svc.updateRun(runId, patch)
     if (!run) return reply.code(404).send({ error: 'not found' })
     return run
   })

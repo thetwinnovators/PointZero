@@ -16,6 +16,14 @@ function isKnownPreset(cron) {
   return SCHEDULE_PRESETS.some((p) => p.value === (cron ?? ''))
 }
 
+// Basic 5-field cron syntax check. Accepts standard cron expressions like
+// "0 8 * * *" or "0 9 * * 1-5". Does not validate field ranges exhaustively —
+// the daemon will return null for nextRunAt on genuinely invalid expressions.
+const CRON_RE = /^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)$/
+function isValidCronSyntax(expr) {
+  return !expr || CRON_RE.test(expr.trim())
+}
+
 export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
   const isNew = !workflow?.id
 
@@ -44,6 +52,10 @@ export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
   async function handleSave() {
     setError(null)
     if (!name.trim()) { setError('Name is required'); return }
+    if (cronExpr && !isValidCronSyntax(cronExpr)) {
+      setError('Invalid cron expression — expected 5 fields, e.g. "0 8 * * *"')
+      return
+    }
     let parsedSteps
     try { parsedSteps = JSON.parse(stepsJson) }
     catch (e) { setJsonError(e.message); return }
