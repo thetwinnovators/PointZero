@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Bell, CheckCheck, Check, Wifi, WifiOff, TestTube2,
   Info, CheckCircle, AlertTriangle, AlertCircle, Trash2,
-  Settings, Newspaper, BookOpen, SlidersHorizontal, Moon,
-  ChevronDown, ChevronRight,
+  Newspaper, BookOpen, SlidersHorizontal, Moon,
 } from 'lucide-react'
 import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { useNotifications } from '../notifications/useNotifications.js'
@@ -15,19 +14,16 @@ import { useStore, allBriefsSorted, unreadBriefCount } from '../store/useStore.j
 import BriefModal from '../components/briefs/BriefModal.jsx'
 
 // ── Constants ────────────────────────────────────────────────────────────────
-const CONTENT_TABS  = ['alerts', 'briefs', 'delivery-log', 'preferences', 'quiet-hours']
-const SETTINGS_TABS = ['channels']
+const CONTENT_TABS = ['alerts', 'briefs', 'delivery-log']
+const SETUP_TABS   = ['channels', 'preferences', 'quiet-hours']
 
 const TAB_LABELS = {
   alerts: 'Alerts', briefs: 'Briefs', 'delivery-log': 'Delivery Log',
   channels: 'Channels', preferences: 'Preferences', 'quiet-hours': 'Quiet Hours',
 }
 
-const SETTINGS_ITEMS = [
-  { id: 'channels', label: 'Channels', Icon: Wifi, desc: 'Telegram & email delivery' },
-]
-
 const TAB_ICONS = {
+  channels:      Wifi,
   preferences:   SlidersHorizontal,
   'quiet-hours': Moon,
 }
@@ -791,116 +787,10 @@ function QuietHoursTab() {
   )
 }
 
-// ── Settings dropdown ─────────────────────────────────────────────────────────
-function SettingsMenu({ activeTab, onSelect }) {
-  const [open, setOpen] = useState(false)
-  const btnRef  = useRef(null)
-  const menuRef = useRef(null)
-  const isActive = SETTINGS_TABS.includes(activeTab)
-
-  useEffect(() => {
-    if (!open) return
-    function onDown(e) {
-      if (!menuRef.current?.contains(e.target) && !btnRef.current?.contains(e.target)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
-
-  return (
-    <div className="relative">
-      <button
-        ref={btnRef}
-        onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-          isActive || open
-            ? 'bg-white/[0.08] text-white/80'
-            : 'text-white/40 hover:bg-white/[0.04] hover:text-white/60'
-        }`}
-      >
-        <Settings size={13} />
-        <span>{isActive ? TAB_LABELS[activeTab] : 'Settings'}</span>
-        <ChevronDown
-          size={11}
-          style={{ transition: 'transform 0.15s', transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}
-        />
-      </button>
-
-      {open && (
-        <div
-          ref={menuRef}
-          className="absolute right-0 top-full mt-1.5 rounded-xl overflow-hidden z-50"
-          style={{
-            background: '#0b0e1a',
-            border: '1px solid rgba(255,255,255,0.10)',
-            boxShadow: '0 16px 40px rgba(0,0,0,0.65)',
-            minWidth: 228,
-          }}
-        >
-          {/* Dropdown header */}
-          <div
-            className="px-4 py-2.5 border-b"
-            style={{ borderColor: 'rgba(255,255,255,0.06)' }}
-          >
-            <span
-              className="text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.28)' }}
-            >
-              Alert Settings
-            </span>
-          </div>
-
-          {/* Items */}
-          {SETTINGS_ITEMS.map(({ id, label, Icon, desc }, i) => {
-            const active = activeTab === id
-            return (
-              <button
-                key={id}
-                onClick={() => { onSelect(id); setOpen(false) }}
-                className="w-full flex items-center gap-3 px-4 py-3 transition-colors hover:bg-white/[0.04]"
-                style={{
-                  borderBottom: i < SETTINGS_ITEMS.length - 1
-                    ? '1px solid rgba(255,255,255,0.04)'
-                    : 'none',
-                }}
-              >
-                <span
-                  className="flex-shrink-0 flex items-center justify-center rounded-lg"
-                  style={{
-                    width: 30, height: 30,
-                    background: active ? 'rgba(45,212,191,0.1)' : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${active ? 'rgba(45,212,191,0.2)' : 'rgba(255,255,255,0.08)'}`,
-                  }}
-                >
-                  <Icon size={13} style={{ color: active ? '#2dd4bf' : 'rgba(255,255,255,0.4)' }} />
-                </span>
-                <div className="flex-1 text-left min-w-0">
-                  <div
-                    className="text-[13px] font-medium"
-                    style={{ color: active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.65)' }}
-                  >
-                    {label}
-                  </div>
-                  <div className="text-[11px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
-                    {desc}
-                  </div>
-                </div>
-                {active && (
-                  <ChevronRight size={12} className="flex-shrink-0" style={{ color: '#2dd4bf' }} />
-                )}
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ── Page shell ────────────────────────────────────────────────────────────────
 export default function Alerts({ defaultTab = null }) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') ?? 'alerts'
+  const tab = searchParams.get('tab') ?? defaultTab ?? 'alerts'
 
   const { briefs } = useStore()
   const unreadBriefs = unreadBriefCount(briefs)
@@ -919,15 +809,13 @@ export default function Alerts({ defaultTab = null }) {
       <div className="flex items-center gap-3 mb-6">
         <Bell size={18} className="text-teal-400" aria-hidden="true" />
         <h1 className="text-lg font-semibold">Alerts &amp; Messaging</h1>
-        <div className="ml-auto">
-          <SettingsMenu activeTab={tab} onSelect={selectTab} />
-        </div>
       </div>
 
-      {/* Content tab bar */}
+      {/* Unified tab bar — content tabs | setup tabs */}
       <div className="flex items-end mb-6 border-b border-white/[0.06]">
         {CONTENT_TABS.map((t) => {
           const badge = t === 'briefs' ? unreadBriefs : 0
+          const Icon  = TAB_ICONS[t]
           return (
             <button
               key={t}
@@ -938,7 +826,7 @@ export default function Alerts({ defaultTab = null }) {
                   : 'text-white/40 border-transparent hover:text-white/70'
               }`}
             >
-              {TAB_ICONS[t] && <TAB_ICONS[t] size={12} />}
+              {Icon && <Icon size={12} />}
               {TAB_LABELS[t]}
               {badge > 0 && (
                 <span
@@ -953,6 +841,25 @@ export default function Alerts({ defaultTab = null }) {
                   {badge > 99 ? '99+' : badge}
                 </span>
               )}
+            </button>
+          )
+        })}
+        {/* Visual separator between content and setup tabs */}
+        <span className="mx-2 self-center h-4 w-px flex-shrink-0 bg-white/[0.08]" />
+        {SETUP_TABS.map((t) => {
+          const Icon = TAB_ICONS[t]
+          return (
+            <button
+              key={t}
+              onClick={() => selectTab(t)}
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs transition-colors rounded-t-lg -mb-px border-b-2 ${
+                tab === t
+                  ? 'text-white border-teal-400'
+                  : 'text-white/40 border-transparent hover:text-white/70'
+              }`}
+            >
+              {Icon && <Icon size={12} />}
+              {TAB_LABELS[t]}
             </button>
           )
         })}
