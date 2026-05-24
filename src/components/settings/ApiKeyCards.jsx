@@ -8,6 +8,7 @@ import { ELEVEN_CONFIG, setElevenKey, onElevenKeyChange } from '../../lib/voice/
 import { BUFFER_CONFIG, setBufferKey, onBufferKeyChange } from '../../lib/bufferConfig.js'
 import { flowTradeApi } from '../../flow-trade/api.js'
 import { saveConnectionToServer } from '../../lib/connectionsSync.js'
+import { validateBeforeSave } from '../../lib/credentials/validateOnSave.js'
 
 const ALPACA_LS_KEY = 'fm_alpaca_paper_creds'
 
@@ -108,12 +109,19 @@ export function HiggsFieldCard() {
     const id  = keyId.trim()
     const sec = keySecret.trim()
     if (!id || !sec) return
+    setSaveStatus({ pending: true, message: 'Verifying…' })
+    const result = await validateBeforeSave('higgsfield', { keyId: id, keySecret: sec })
+    if (!result.valid) {
+      setSaveStatus({ ok: false, message: result.reason ?? 'Validation failed' })
+      setTimeout(() => setSaveStatus(null), 4000)
+      return
+    }
     await saveConnectionToServer('higgsfield', { keyId: id, keySecret: sec })
     setTimeout(async () => {
       const status = await getProviderStatus().catch(() => ({ higgsfield: false }))
       setConnected(status.higgsfield)
     }, 300)
-    setSaveStatus({ ok: true, message: 'Saved!' })
+    setSaveStatus({ ok: true, message: result.detail ?? 'Saved!' })
     setTimeout(() => setSaveStatus(null), 2500)
   }
 
@@ -145,12 +153,12 @@ export function HiggsFieldCard() {
         <div className="flex items-center gap-3">
           <button
             onClick={save}
-            disabled={!keyId.trim() || !keySecret.trim()}
+            disabled={!keyId.trim() || !keySecret.trim() || saveStatus?.pending}
             className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300/90 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors"
           >
-            Save & connect
+            {saveStatus?.pending ? 'Verifying…' : 'Save & connect'}
           </button>
-          {saveStatus && (
+          {saveStatus && !saveStatus.pending && (
             <span className={`inline-flex items-center gap-1 text-[11px] ${saveStatus.ok ? 'text-emerald-400' : 'text-red-400'}`}>
               {saveStatus.ok ? <Check size={11} /> : <AlertCircle size={11} />}
               {saveStatus.message}
@@ -177,9 +185,9 @@ export function HiggsFieldCard() {
 // ── Fal.ai ────────────────────────────────────────────────────────────────────
 
 export function FalAiCard() {
-  const [value,     setValue    ] = useState('')
-  const [connected, setConnected] = useState(false)
-  const [saved,     setSaved    ] = useState(false)
+  const [value,      setValue     ] = useState('')
+  const [connected,  setConnected ] = useState(false)
+  const [saveStatus, setSaveStatus] = useState(null)
 
   useEffect(() => {
     // Load existing key (to pre-populate) and check connected status in parallel
@@ -196,14 +204,21 @@ export function FalAiCard() {
   async function save() {
     const trimmed = value.trim()
     if (!trimmed) return
+    setSaveStatus({ pending: true, message: 'Verifying…' })
+    const result = await validateBeforeSave('falai', { key: trimmed })
+    if (!result.valid) {
+      setSaveStatus({ ok: false, message: result.reason ?? 'Validation failed' })
+      setTimeout(() => setSaveStatus(null), 4000)
+      return
+    }
     await saveConnectionToServer('falai', { key: trimmed })
     // Re-check after a short delay (daemon reads connections.json fresh on each call)
     setTimeout(async () => {
       const status = await getProviderStatus().catch(() => ({ falai: false }))
       setConnected(status.falai)
     }, 300)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2500)
+    setSaveStatus({ ok: true, message: result.detail ?? 'Saved!' })
+    setTimeout(() => setSaveStatus(null), 2500)
   }
 
   return (
@@ -221,7 +236,21 @@ export function FalAiCard() {
         placeholder="fal_… API key"
         className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
       />
-      <SaveRow onSave={save} disabled={!value.trim()} saved={saved} />
+      <div className="flex items-center gap-3">
+        <button
+          onClick={save}
+          disabled={!value.trim() || saveStatus?.pending}
+          className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300/90 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors"
+        >
+          {saveStatus?.pending ? 'Verifying…' : 'Save & connect'}
+        </button>
+        {saveStatus && !saveStatus.pending && (
+          <span className={`inline-flex items-center gap-1 text-[11px] ${saveStatus.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+            {saveStatus.ok ? <Check size={11} /> : <AlertCircle size={11} />}
+            {saveStatus.message}
+          </span>
+        )}
+      </div>
       <p className="text-[11px] text-white/25">
         Get a key at{' '}
         <a
@@ -290,18 +319,25 @@ export function VirusTotalCard() {
 // ── ElevenLabs ────────────────────────────────────────────────────────────────
 
 export function ElevenLabsCard() {
-  const [value, setValue] = useState(() => ELEVEN_CONFIG.key)
-  const [saved, setSaved] = useState(false)
+  const [value,      setValue     ] = useState(() => ELEVEN_CONFIG.key)
+  const [saveStatus, setSaveStatus] = useState(null)
 
   useEffect(() => onElevenKeyChange((key) => setValue(key)), [])
 
-  function save() {
+  async function save() {
     const trimmed = value.trim()
     if (!trimmed) return
+    setSaveStatus({ pending: true, message: 'Verifying…' })
+    const result = await validateBeforeSave('elevenlabs', { key: trimmed })
+    if (!result.valid) {
+      setSaveStatus({ ok: false, message: result.reason ?? 'Validation failed' })
+      setTimeout(() => setSaveStatus(null), 4000)
+      return
+    }
     setElevenKey(trimmed)
-    saveConnectionToServer('elevenlabs', { key: trimmed })
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2500)
+    await saveConnectionToServer('elevenlabs', { key: trimmed })
+    setSaveStatus({ ok: true, message: result.detail ? `Connected — ${result.detail}` : 'Saved!' })
+    setTimeout(() => setSaveStatus(null), 2500)
   }
 
   return (
@@ -319,7 +355,21 @@ export function ElevenLabsCard() {
         placeholder="sk_… API key"
         className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
       />
-      <SaveRow onSave={save} disabled={!value.trim()} saved={saved} />
+      <div className="flex items-center gap-3">
+        <button
+          onClick={save}
+          disabled={!value.trim() || saveStatus?.pending}
+          className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300/90 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors"
+        >
+          {saveStatus?.pending ? 'Verifying…' : 'Save & connect'}
+        </button>
+        {saveStatus && !saveStatus.pending && (
+          <span className={`inline-flex items-center gap-1 text-[11px] ${saveStatus.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+            {saveStatus.ok ? <Check size={11} /> : <AlertCircle size={11} />}
+            {saveStatus.message}
+          </span>
+        )}
+      </div>
       <p className="text-[11px] text-white/25">
         Get a key at{' '}
         <a
