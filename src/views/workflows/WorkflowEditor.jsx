@@ -1,5 +1,5 @@
 // src/views/workflows/WorkflowEditor.jsx
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { X, Save, Loader2, AlertCircle } from 'lucide-react'
 import { createWorkflow, updateWorkflow } from './workflowApi.js'
 
@@ -12,6 +12,10 @@ const SCHEDULE_PRESETS = [
   { label: 'Custom…', value: '__custom__' },
 ]
 
+function isKnownPreset(cron) {
+  return SCHEDULE_PRESETS.some((p) => p.value === (cron ?? ''))
+}
+
 export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
   const isNew = !workflow?.id
 
@@ -23,16 +27,14 @@ export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
       ? JSON.stringify(workflow.steps, null, 2)
       : '[]'
   )
-  const [customCron, setCustomCron]   = useState(false)
+  // Derive initial customCron from the incoming workflow value once — no useEffect needed.
+  // Using useState initializer avoids the stale-dep problem of useEffect([workflow]).
+  const [customCron, setCustomCron]   = useState(
+    () => !isKnownPreset(workflow?.cronExpr) && !!(workflow?.cronExpr)
+  )
   const [saving, setSaving]           = useState(false)
   const [error, setError]             = useState(null)
   const [jsonError, setJsonError]     = useState(null)
-
-  // Determine if the current cron value is a known preset or custom
-  useEffect(() => {
-    const isKnown = SCHEDULE_PRESETS.some((p) => p.value === (workflow?.cronExpr ?? ''))
-    setCustomCron(!isKnown && !!(workflow?.cronExpr))
-  }, [workflow])
 
   function validateStepsJson(val) {
     try { JSON.parse(val); setJsonError(null); return true }
@@ -42,7 +44,9 @@ export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
   async function handleSave() {
     setError(null)
     if (!name.trim()) { setError('Name is required'); return }
-    if (!validateStepsJson(stepsJson)) return
+    let parsedSteps
+    try { parsedSteps = JSON.parse(stepsJson) }
+    catch (e) { setJsonError(e.message); return }
     const scheduleType = cronExpr ? 'cron' : 'manual'
     setSaving(true)
     try {
@@ -51,7 +55,7 @@ export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
         description: description.trim() || undefined,
         scheduleType,
         cronExpr: cronExpr || null,
-        steps: JSON.parse(stepsJson),
+        steps: parsedSteps,
       }
       const saved = isNew
         ? await createWorkflow({ ...payload, createdBy: 'user' })
@@ -72,7 +76,7 @@ export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
         <h2 className="text-sm font-semibold text-white">
           {isNew ? 'New Workflow' : 'Edit Workflow'}
         </h2>
-        <button onClick={onClose} className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/[0.06] transition-colors">
+        <button onClick={onClose} disabled={saving} className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/[0.06] transition-colors disabled:opacity-40 disabled:pointer-events-none">
           <X size={16} />
         </button>
       </div>
@@ -170,7 +174,8 @@ export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
       <div className="border-t border-white/10 px-5 py-4 flex items-center justify-end gap-3">
         <button
           onClick={onClose}
-          className="px-3.5 py-1.5 text-sm rounded-lg text-white/50 hover:text-white transition-colors"
+          disabled={saving}
+          className="px-3.5 py-1.5 text-sm rounded-lg text-white/50 hover:text-white transition-colors disabled:opacity-40 disabled:pointer-events-none"
         >
           Cancel
         </button>
