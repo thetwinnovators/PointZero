@@ -29,7 +29,7 @@ function LessonFrame({ children, onHome }) {
 
       {/* Light-mode white card */}
       <div
-        className="rounded-2xl border border-slate-300/60 shadow-sm overflow-hidden"
+        className="rounded-xl border border-slate-300/60 shadow-sm overflow-hidden"
         style={{ background: '#eef0f4', color: '#0f172a' }}
       >
         <div className="px-10 pt-8 pb-12">
@@ -104,7 +104,7 @@ export default function CodeAcademyPage({ academy }) {
           </p>
           <button
             onClick={backToHome}
-            className="px-6 py-3 rounded-xl text-sm font-semibold text-white"
+            className="px-6 py-3 rounded-lg text-sm font-semibold text-white"
             style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
           >
             Pick next lesson
@@ -149,7 +149,7 @@ export default function CodeAcademyPage({ academy }) {
 
             {/* What you'll learn — teal box matching Flow Academy */}
             {lesson.objectives?.length > 0 && (
-              <div className="mb-6 p-5 rounded-xl bg-teal-50 border border-teal-100">
+              <div className="mb-6 p-5 rounded-lg bg-teal-50 border border-teal-100">
                 <h3 className="text-xs font-semibold text-teal-700 uppercase tracking-widest mb-3 flex items-center gap-1.5">
                   <Target size={11} /> What you will learn
                 </h3>
@@ -211,7 +211,7 @@ export default function CodeAcademyPage({ academy }) {
             {/* Start exercises CTA */}
             <button
               onClick={beginExercises}
-              className="w-full py-3.5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+              className="w-full py-3.5 rounded-lg text-sm font-semibold text-white flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
               style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
             >
               Start {lesson.exercises?.length ?? 0} exercises →

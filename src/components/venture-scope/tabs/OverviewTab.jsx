@@ -290,7 +290,7 @@ function ClusterDetailModal({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[680px] rounded-2xl overflow-hidden flex flex-col"
+        className="relative w-full max-w-[680px] rounded-xl overflow-hidden flex flex-col"
         style={{ ...LIQUID_GLASS, height: '85vh' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -320,7 +320,7 @@ function ClusterDetailModal({
 
           {/* Dark data strip */}
           <div
-            className="overflow-hidden rounded-xl border border-white/[0.09]"
+            className="overflow-hidden rounded-lg border border-white/[0.09]"
             style={{
               background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)',
               boxShadow: 'rgba(0,0,0,0.50) 0px 8px 24px, var(--color-bg-glass-strong) 0px 1px 0px inset',
@@ -365,7 +365,7 @@ function ClusterDetailModal({
 
           {/* Entity evidence chips */}
           {hasEntities && (
-            <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-2.5">
+            <div className="p-3.5 rounded-lg bg-white/[0.03] border border-white/[0.06] space-y-2.5">
               <p className="text-xs font-medium uppercase tracking-wide text-white/25 mb-1">
                 Evidence context
               </p>
@@ -398,7 +398,7 @@ function ClusterDetailModal({
 
           {/* Linked concept preview — if generated */}
           {concept && (
-            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3.5">
+            <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-3.5">
               <p className="text-xs font-medium uppercase tracking-wide text-white/25 mb-1.5">
                 Generated concept
               </p>

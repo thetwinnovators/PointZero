@@ -23,7 +23,7 @@ function BriefRow({ brief, onClick, onDelete }) {
 
   return (
     <div
-      className="group flex items-start gap-4 p-4 rounded-xl transition-colors cursor-pointer"
+      className="group flex items-start gap-4 p-4 rounded-lg transition-colors cursor-pointer"
       style={{
         background: 'rgba(255,255,255,0.02)',
         border: '1px solid rgba(255,255,255,0.05)',
@@ -41,7 +41,7 @@ function BriefRow({ brief, onClick, onDelete }) {
 
       {/* Icon */}
       <div
-        className="flex-shrink-0 flex items-center justify-center rounded-[10px] text-base"
+        className="flex-shrink-0 flex items-center justify-center rounded-lg text-base"
         style={{
           width: 40,
           height: 40,
@@ -114,7 +114,7 @@ export default function Briefs() {
 
       {sorted.length === 0 && (
         <div
-          className="flex flex-col items-center justify-center py-20 text-center rounded-2xl"
+          className="flex flex-col items-center justify-center py-20 text-center rounded-xl"
           style={{ border: '1px dashed var(--color-bg-glass-strong)' }}
         >
           <BookOpen size={32} style={{ color: 'rgba(255,255,255,0.15)', marginBottom: 12 }} />

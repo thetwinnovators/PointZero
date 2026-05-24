@@ -46,7 +46,7 @@ function NextUpCard({ task, onRunNow, onEdit, onSelect }) {
 
   return (
     <div
-      className="mx-4 mb-1 rounded-xl p-4 cursor-pointer"
+      className="mx-4 mb-1 rounded-lg p-4 cursor-pointer"
       style={{ background: 'rgba(45,212,191,0.06)', border: '1px solid rgba(45,212,191,0.18)' }}
       onClick={() => onSelect(task.id)}
     >

@@ -192,7 +192,7 @@ function BriefRow({ brief, onOpen, onDelete }) {
 
   return (
     <div
-      className="group flex items-start gap-4 p-4 rounded-xl transition-colors cursor-pointer"
+      className="group flex items-start gap-4 p-4 rounded-lg transition-colors cursor-pointer"
       style={{
         background: 'rgba(255,255,255,0.02)',
         border: '1px solid rgba(255,255,255,0.05)',
@@ -207,7 +207,7 @@ function BriefRow({ brief, onOpen, onDelete }) {
         />
       )}
       <div
-        className="flex-shrink-0 flex items-center justify-center rounded-[10px] text-base"
+        className="flex-shrink-0 flex items-center justify-center rounded-lg text-base"
         style={{
           width: 40, height: 40,
           background: isNews
@@ -261,7 +261,7 @@ function BriefsTab() {
     <div>
       {sorted.length === 0 && (
         <div
-          className="flex flex-col items-center justify-center py-20 text-center rounded-2xl"
+          className="flex flex-col items-center justify-center py-20 text-center rounded-xl"
           style={{ border: '1px dashed var(--color-bg-glass-strong)' }}
         >
           <BookOpen size={32} style={{ color: 'rgba(255,255,255,0.15)', marginBottom: 12 }} />
@@ -493,7 +493,7 @@ function ChannelsTab() {
   return (
     <div className="space-y-4">
       {channels.map((ch) => (
-        <div key={ch.id} className="rounded-xl border border-white/10 p-4">
+        <div key={ch.id} className="rounded-lg border border-white/10 p-4">
           <div className="flex items-center gap-2 mb-3">
             {ch.connectionState === 'connected'
               ? <Wifi size={14} className="text-green-400" />
@@ -673,7 +673,7 @@ function PreferencesTab() {
 
       <div>
         <h3 className="text-xs font-semibold uppercase text-white/40 mb-3">Event Preferences</h3>
-        <div className="rounded-xl border border-white/10 overflow-hidden">
+        <div className="rounded-lg border border-white/10 overflow-hidden">
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-white/[0.06]">

@@ -181,7 +181,7 @@ function PlaceInput({ value, onChange, onSelect, placeholder }) {
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
             border: '1px solid var(--color-border-subtle)',
-            borderRadius: 10,
+            borderRadius: 'var(--radius-lg)',
             overflow: 'hidden',
             boxShadow: '0 16px 48px rgba(0,0,0,0.75), 0 0 0 1px rgba(14,210,238,0.04)',
           }}
@@ -287,7 +287,7 @@ export default function MapSearch({ addPins, addArcs, flyTo, onResult }) {
 
       {/* Glass form card */}
       <div
-        className="m-3 rounded-2xl flex-shrink-0"
+        className="m-3 rounded-xl flex-shrink-0"
         style={{
           background: 'var(--color-bg-glass)',
           backdropFilter: 'blur(12px)',
@@ -361,7 +361,7 @@ export default function MapSearch({ addPins, addArcs, flyTo, onResult }) {
           <div className="space-y-2">
             {/* Stats strip */}
             <div
-              className="rounded-xl border border-white/[0.07] px-3 py-2.5 flex items-center justify-between"
+              className="rounded-lg border border-white/[0.07] px-3 py-2.5 flex items-center justify-between"
               style={{ background: 'rgba(255,255,255,0.03)' }}
             >
               <div className="flex gap-5">
@@ -391,7 +391,7 @@ export default function MapSearch({ addPins, addArcs, flyTo, onResult }) {
 
             {/* Google Maps embed */}
             <div
-              className="rounded-xl overflow-hidden border border-white/[0.07]"
+              className="rounded-lg overflow-hidden border border-white/[0.07]"
               style={{ height: 320 }}
             >
               <iframe

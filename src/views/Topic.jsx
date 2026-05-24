@@ -42,7 +42,7 @@ function ContentListCard({ item, onOpen, isFirst, isLast }) {
   const creator     = item.type === 'video' ? creatorById?.(item.creatorId) : null
   const sourceLabel = creator?.name ?? item.source ?? ''
 
-  const radius = isFirst && isLast ? 'rounded-xl'
+  const radius = isFirst && isLast ? 'rounded-lg'
     : isFirst ? 'rounded-t-xl rounded-b-none'
     : isLast  ? 'rounded-t-none rounded-b-xl'
     : 'rounded-none'
@@ -481,7 +481,7 @@ export default function Topic() {
               viewMode === 'grid' ? (
                 <div className="grid grid-cols-[repeat(auto-fill,300px)] gap-3">
                   {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="rounded-2xl border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] p-4 h-32 animate-pulse" />
+                    <div key={i} className="rounded-xl border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] p-4 h-32 animate-pulse" />
                   ))}
                 </div>
               ) : (

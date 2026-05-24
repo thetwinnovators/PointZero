@@ -55,7 +55,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
     return (
       <div className="flex flex-col gap-4">
         <p className="text-sm leading-relaxed" style={{ color: 'rgba(255,255,255,0.8)' }}>{challenge.prompt}</p>
-        <button onClick={onComplete} className="py-2.5 rounded-xl text-sm font-semibold" style={{ background: '#0d9488', color: '#fff' }}>
+        <button onClick={onComplete} className="py-2.5 rounded-lg text-sm font-semibold" style={{ background: '#0d9488', color: '#fff' }}>
           Continue →
         </button>
       </div>
@@ -79,7 +79,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
           onChange={(e) => { setCode(e.target.value); setResult(null) }}
           spellCheck={false}
           rows={6}
-          className="w-full rounded-xl p-3 text-[13px] resize-y outline-none font-mono"
+          className="w-full rounded-lg p-3 text-[13px] resize-y outline-none font-mono"
           style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.09)', color: '#a5d6ff' }}
         />
       )}
@@ -90,7 +90,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
             <button
               key={i}
               onClick={() => { setSelectedOption(i); setResult(null) }}
-              className="text-left px-4 py-2.5 rounded-xl text-sm transition-all"
+              className="text-left px-4 py-2.5 rounded-lg text-sm transition-all"
               style={{
                 background: selectedOption === i ? 'rgba(13,148,136,0.2)'          : 'rgba(255,255,255,0.03)',
                 border:     selectedOption === i ? '1px solid rgba(45,212,191,0.4)' : '1px solid var(--color-bg-glass-strong)',
@@ -109,14 +109,14 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
           value={fillValue}
           onChange={(e) => { setFillValue(e.target.value); setResult(null) }}
           placeholder="Type your answer…"
-          className="px-4 py-2.5 rounded-xl text-sm outline-none"
+          className="px-4 py-2.5 rounded-lg text-sm outline-none"
           style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.85)' }}
         />
       )}
 
       {result && (
         <div
-          className="flex items-start gap-2 px-4 py-3 rounded-xl text-sm"
+          className="flex items-start gap-2 px-4 py-3 rounded-lg text-sm"
           style={{
             background: result.passed ? 'rgba(13,148,136,0.12)'           : 'rgba(239,68,68,0.1)',
             border:     result.passed ? '1px solid rgba(45,212,191,0.25)' : '1px solid rgba(239,68,68,0.25)',
@@ -157,7 +157,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
         <button
           onClick={handleRun}
           disabled={loading || !canCheck}
-          className="py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40"
+          className="py-2.5 rounded-lg text-sm font-semibold disabled:opacity-40"
           style={{ background: '#0d9488', color: '#fff', cursor: loading ? 'default' : 'pointer' }}
         >
           {loading ? 'Running…' : challenge.type === 'code_run' ? 'Run' : 'Check'}
@@ -165,7 +165,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
       )}
 
       {result?.passed && (
-        <button onClick={onComplete} className="py-2.5 rounded-xl text-sm font-semibold" style={{ background: '#0d9488', color: '#fff' }}>
+        <button onClick={onComplete} className="py-2.5 rounded-lg text-sm font-semibold" style={{ background: '#0d9488', color: '#fff' }}>
           Continue →
         </button>
       )}
@@ -190,7 +190,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
       )}
 
       {showSolution && (
-        <div className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-border-subtle)' }}>
+        <div className="rounded-lg p-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-border-subtle)' }}>
           <p className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: 'rgba(255,255,255,0.3)' }}>Solution</p>
           <pre className="text-[13px] whitespace-pre-wrap font-mono" style={{ color: '#a5d6ff' }}>
             {challenge.solution}

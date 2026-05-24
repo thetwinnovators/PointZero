@@ -1,4 +1,4 @@
-// src/notifications/ToastContainer.jsx
+﻿// src/notifications/ToastContainer.jsx
 // Fixed-position toast notification renderer.
 // Reads from toastStore; auto-dismisses are handled by the store.
 import { useEffect, useState } from 'react'
@@ -25,7 +25,7 @@ export default function ToastContainer() {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`flex items-start gap-2.5 px-4 py-3 rounded-xl border backdrop-blur-sm shadow-2xl pointer-events-auto ${SEVERITY_BORDER[t.severity] ?? SEVERITY_BORDER.info}`}
+          className={`flex items-start gap-2.5 px-4 py-3 rounded-lg border backdrop-blur-sm shadow-2xl pointer-events-auto ${SEVERITY_BORDER[t.severity] ?? SEVERITY_BORDER.info}`}
         >
           <span className="text-sm mt-0.5 flex-shrink-0">
             {SEVERITY_EMOJI[t.severity] ?? 'ℹ️'}

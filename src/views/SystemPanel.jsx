@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+﻿import { useState, useEffect, useRef } from 'react'
 import {
   Server, Activity, Database, Play, Square, RotateCcw,
   PauseCircle, PlayCircle, Terminal, AlertCircle, Loader2, Bell,
@@ -47,7 +47,7 @@ function SubsystemCard({ Icon, label, status, detail }) {
     status             ? 'bg-white/25'   : 'bg-white/10'
 
   return (
-    <div className="rounded-xl p-4 flex flex-col gap-2 border border-white/[0.08]" style={{ background: 'rgba(255,255,255,0.03)' }}>
+    <div className="rounded-lg p-4 flex flex-col gap-2 border border-white/[0.08]" style={{ background: 'rgba(255,255,255,0.03)' }}>
       <div className="flex items-center gap-2">
         <Icon size={14} className="text-white/35 flex-shrink-0" />
         <span className="text-[12px] text-white/55 font-medium">{label}</span>
@@ -108,7 +108,7 @@ function LatencyCard() {
 
   if (!metrics.length) {
     return (
-      <div className="rounded-xl border border-white/10 p-4 bg-white/[0.02]">
+      <div className="rounded-lg border border-white/10 p-4 bg-white/[0.02]">
         <h3 className="text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">Latency</h3>
         <p className="text-xs text-white/30">No samples yet — use Chat or FlowTask to capture metrics.</p>
       </div>
@@ -116,7 +116,7 @@ function LatencyCard() {
   }
 
   return (
-    <div className="rounded-xl border border-white/10 p-4 bg-white/[0.02]">
+    <div className="rounded-lg border border-white/10 p-4 bg-white/[0.02]">
       <h3 className="text-xs font-semibold text-white/50 uppercase tracking-wider mb-3">Latency (last 5 samples)</h3>
       <div className="space-y-2">
         {metrics.map(([name, { avg, last, count }]) => {
@@ -248,7 +248,7 @@ export default function SystemPanel() {
           { label: 'Active jobs', value: String(health?.execution?.activeRuns ?? 0)               },
           { label: 'Queue depth', value: String(health?.scheduler?.queueDepth ?? 0)               },
         ].map(({ label, value }) => (
-          <div key={label} className="rounded-xl p-3 border border-white/[0.07]" style={{ background: 'rgba(255,255,255,0.025)' }}>
+          <div key={label} className="rounded-lg p-3 border border-white/[0.07]" style={{ background: 'rgba(255,255,255,0.025)' }}>
             <p className="text-[10px] text-white/30 uppercase tracking-wide">{label}</p>
             <p className="text-[18px] font-semibold text-white/80 mt-0.5 tabular-nums">{value}</p>
           </div>
@@ -312,7 +312,7 @@ export default function SystemPanel() {
           <button
             onClick={() => doAction(start, 'start')}
             disabled={busy === 'start'}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium transition-all disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50"
             style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
           >
             {busy === 'start' ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
@@ -332,7 +332,7 @@ export default function SystemPanel() {
             <button
               onClick={handleStop}
               disabled={busy === 'stop'}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium transition-all disabled:opacity-50 border border-rose-500/30 text-rose-400/70 hover:text-rose-300 hover:bg-rose-500/10"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-rose-500/30 text-rose-400/70 hover:text-rose-300 hover:bg-rose-500/10"
             >
               {busy === 'stop' ? <Loader2 size={13} className="animate-spin" /> : <Square size={13} />}
               Stop daemon
@@ -352,7 +352,7 @@ export default function SystemPanel() {
             <button
               onClick={handleRestart}
               disabled={busy === 'restart'}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
             >
               {busy === 'restart' ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
               Restart daemon
@@ -365,7 +365,7 @@ export default function SystemPanel() {
           <button
             onClick={() => isPaused ? doAction(resume, 'resume') : doAction(pause, 'pause')}
             disabled={busy === 'pause' || busy === 'resume'}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
           >
             {(busy === 'pause' || busy === 'resume')
               ? <Loader2 size={13} className="animate-spin" />
@@ -377,7 +377,7 @@ export default function SystemPanel() {
         {/* View logs */}
         <button
           onClick={() => setLogsOpen((v) => !v)}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-medium transition-all border border-white/[0.08] text-white/35 hover:text-white/60 hover:bg-white/[0.05]"
+          className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all border border-white/[0.08] text-white/35 hover:text-white/60 hover:bg-white/[0.05]"
         >
           <Terminal size={13} />
           {logsOpen ? 'Hide logs' : 'View logs'}
@@ -467,7 +467,7 @@ export default function SystemPanel() {
 
       {/* Logs drawer */}
       {logsOpen && (
-        <div className="rounded-xl border border-white/[0.08] overflow-hidden" style={{ background: 'rgba(0,0,0,0.45)' }}>
+        <div className="rounded-lg border border-white/[0.08] overflow-hidden" style={{ background: 'rgba(0,0,0,0.45)' }}>
           <div className="px-3 py-2 border-b border-white/[0.07] flex items-center gap-2">
             <Terminal size={11} className="text-white/25" />
             <span className="text-[10px] text-white/25 uppercase tracking-wide">Launcher logs</span>

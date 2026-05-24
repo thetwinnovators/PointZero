@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+﻿import { useRef } from 'react'
 import { CheckCircle, XCircle, RotateCcw, ArrowRight } from 'lucide-react'
 import { useStore } from '../../store/useStore.js'
 
@@ -36,7 +36,7 @@ export default function QuizResults({ course, lesson, result, onRetry, onContinu
   return (
     <div className="max-w-2xl">
       {/* Score hero */}
-      <div className={`mb-7 p-8 rounded-2xl border text-center ${
+      <div className={`mb-7 p-8 rounded-xl border text-center ${
         passed
           ? 'border-emerald-200 bg-emerald-50'
           : 'border-amber-200 bg-amber-50'
@@ -55,7 +55,7 @@ export default function QuizResults({ course, lesson, result, onRetry, onContinu
 
       {/* Course completion banner */}
       {passed && allNowPassed && (
-        <div className="mb-7 p-5 rounded-xl border border-teal-200 bg-teal-50 text-center">
+        <div className="mb-7 p-5 rounded-lg border border-teal-200 bg-teal-50 text-center">
           <p className="text-sm font-semibold text-teal-800">🎓 Course complete! All lessons passed.</p>
         </div>
       )}
@@ -70,7 +70,7 @@ export default function QuizResults({ course, lesson, result, onRetry, onContinu
             {missedQuestions.map((q) => (
               <div
                 key={q.id}
-                className="p-4 rounded-xl border border-slate-200 bg-white/70"
+                className="p-4 rounded-lg border border-slate-200 bg-white/70"
               >
                 <p className="text-sm font-medium text-slate-800 mb-1">{q.question}</p>
                 <p className="text-xs text-slate-600 leading-relaxed">{q.explanation}</p>
@@ -85,7 +85,7 @@ export default function QuizResults({ course, lesson, result, onRetry, onContinu
         {passed && !allNowPassed && (
           <button
             onClick={onContinue}
-            className="w-full py-3.5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
+            className="w-full py-3.5 rounded-lg text-sm font-semibold text-white flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
             style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
           >
             Continue to next lesson <ArrowRight size={14} />
@@ -94,7 +94,7 @@ export default function QuizResults({ course, lesson, result, onRetry, onContinu
         {passed && allNowPassed && (
           <button
             onClick={onBackToSyllabus}
-            className="w-full py-3.5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
+            className="w-full py-3.5 rounded-lg text-sm font-semibold text-white flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
             style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
           >
             View completed course
@@ -103,7 +103,7 @@ export default function QuizResults({ course, lesson, result, onRetry, onContinu
         {!passed && (
           <button
             onClick={onRetry}
-            className="w-full py-3.5 rounded-xl text-sm font-semibold bg-slate-800 text-white flex items-center justify-center gap-2 hover:bg-slate-900 transition-colors"
+            className="w-full py-3.5 rounded-lg text-sm font-semibold bg-slate-800 text-white flex items-center justify-center gap-2 hover:bg-slate-900 transition-colors"
           >
             <RotateCcw size={14} /> Review lesson and retry quiz
           </button>

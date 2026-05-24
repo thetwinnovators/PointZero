@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Folder, Plus, X, RefreshCw, AlertCircle } from 'lucide-react'
 import { daemonApi } from '../../mcp/services/daemonApi.js'
 
@@ -37,7 +37,7 @@ export default function WorkspaceRootsPanel() {
   }
 
   return (
-    <div className="rounded-xl border border-white/8 p-5 bg-white/3">
+    <div className="rounded-lg border border-white/8 p-5 bg-white/3">
       <div className="flex items-center justify-between mb-3">
         <div>
           <h2 className="text-[14px] font-medium text-white/90">Workspace Roots</h2>

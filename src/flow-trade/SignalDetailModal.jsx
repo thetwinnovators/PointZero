@@ -58,7 +58,7 @@ function renderInline(text) {
             fontWeight: 600,
             color: '#0d7377',
             background: 'rgba(13,115,119,0.08)',
-            borderRadius: '3px',
+            borderRadius: 'var(--radius-sm)',
             padding: '0 3px',
           }}
         >
@@ -180,7 +180,7 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[780px] rounded-2xl overflow-hidden flex flex-col"
+        className="relative w-full max-w-[780px] rounded-xl overflow-hidden flex flex-col"
         style={{ ...LIQUID_GLASS, height: '85vh' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -219,7 +219,7 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
 
           {/* Price level strip — pipeline style */}
           <div
-            className="overflow-hidden rounded-xl border border-white/[0.09]"
+            className="overflow-hidden rounded-lg border border-white/[0.09]"
             style={{
               background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)',
               boxShadow: 'rgba(0,0,0,0.50) 0px 8px 24px, var(--color-bg-glass-strong) 0px 1px 0px inset',
@@ -285,7 +285,7 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
 
           {/* AI quick take */}
           {recommendation && (
-            <div className="flex items-start gap-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] px-4 py-3">
+            <div className="flex items-start gap-2.5 rounded-lg bg-white/[0.04] border border-white/[0.08] px-4 py-3">
               <Sparkles size={14} className="text-violet-400 mt-0.5 flex-shrink-0" />
               <p className="text-[13px] text-white/65 leading-relaxed">{recommendation}</p>
             </div>
@@ -294,7 +294,7 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
           {/* Next steps — paper card */}
           <div
             style={{
-              borderRadius: 14,
+              borderRadius: 'var(--radius-xl)',
               background: '#ffffff',
               border: '1px solid rgba(0,0,0,0.08)',
               boxShadow: '0 2px 12px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9)',
@@ -343,7 +343,7 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
         >
           {/* ── Order placed ── */}
           {orderState === 'success' ? (
-            <div className="rounded-xl border border-emerald-500/25 px-4 py-3 flex items-start gap-2.5"
+            <div className="rounded-lg border border-emerald-500/25 px-4 py-3 flex items-start gap-2.5"
               style={{ background: 'rgba(52,211,153,0.07)' }}>
               <Check size={14} className="text-emerald-400 mt-0.5 flex-shrink-0" />
               <div>

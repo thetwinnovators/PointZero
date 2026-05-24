@@ -117,7 +117,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
 
       {/* ── Section 1: Create from scratch ─────────────────────────── */}
       <div
-        className="rounded-2xl border border-teal-500/20 overflow-hidden"
+        className="rounded-xl border border-teal-500/20 overflow-hidden"
         style={{ background: 'linear-gradient(135deg, rgba(13,148,136,0.12) 0%, rgba(99,102,241,0.07) 100%)' }}
       >
         {/* Top accent bar */}
@@ -126,7 +126,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
         <div className="p-5">
           {/* Section header */}
           <div className="flex items-center gap-3 mb-1">
-            <div className="p-2 rounded-xl bg-teal-500/20 border border-teal-400/20">
+            <div className="p-2 rounded-lg bg-teal-500/20 border border-teal-400/20">
               <PenLine size={15} className="text-teal-300" />
             </div>
             <div>
@@ -154,7 +154,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
             <button
               onClick={() => handleGenerate(input)}
               disabled={stage === 'generating' || !input.trim()}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white disabled:opacity-40 transition-opacity hover:opacity-90 whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40 transition-opacity hover:opacity-90 whitespace-nowrap"
               style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
             >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
@@ -173,7 +173,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
               placeholder="e.g. I want to understand how to apply this in my daily life, focusing on practical examples…"
               rows={2}
               disabled={stage === 'generating'}
-              className="w-full rounded-xl border border-white/[0.08] bg-white/[0.04] text-sm text-white/80 placeholder-white/20 px-3 py-2.5 resize-none focus:outline-none focus:border-teal-500/40 focus:ring-1 focus:ring-teal-500/20 disabled:opacity-40 transition-colors leading-relaxed"
+              className="w-full rounded-lg border border-white/[0.08] bg-white/[0.04] text-sm text-white/80 placeholder-white/20 px-3 py-2.5 resize-none focus:outline-none focus:border-teal-500/40 focus:ring-1 focus:ring-teal-500/20 disabled:opacity-40 transition-colors leading-relaxed"
             />
           </div>
 
@@ -182,7 +182,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
           {/* ── Clarification panel ──────────────────────────────────────── */}
           {(stage === 'clarifying' || stage === 'picking') && (
             <div
-              className="mt-3 rounded-xl border border-white/[0.08] overflow-hidden"
+              className="mt-3 rounded-lg border border-white/[0.08] overflow-hidden"
               style={{ background: 'rgba(6,8,18,0.60)' }}
             >
               {stage === 'clarifying' ? (
@@ -292,7 +292,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
 
       {/* ── Section 2: Topics from your FlowAgent ─────────────────────── */}
       <div
-        className="rounded-2xl border border-indigo-500/20 overflow-hidden"
+        className="rounded-xl border border-indigo-500/20 overflow-hidden"
         style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.10) 0%, rgba(168,85,247,0.07) 100%)' }}
       >
         {/* Top accent bar */}
@@ -301,7 +301,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
         <div className="p-5">
           {/* Section header */}
           <div className="flex items-center gap-3 mb-1">
-            <div className="p-2 rounded-xl bg-indigo-500/20 border border-indigo-400/20">
+            <div className="p-2 rounded-lg bg-indigo-500/20 border border-indigo-400/20">
               <BookMarked size={15} className="text-indigo-300" />
             </div>
             <div>
@@ -346,12 +346,12 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
 
           {/* ── Section 3: Import a shared course ───────────────────────── */}
           <div
-            className="rounded-2xl border border-white/[0.07] overflow-hidden"
+            className="rounded-xl border border-white/[0.07] overflow-hidden"
             style={{ background: 'rgba(255,255,255,0.025)' }}
           >
             <div className="p-5 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 rounded-xl bg-white/[0.06] border border-white/[0.08] flex-shrink-0">
+                <div className="p-2 rounded-lg bg-white/[0.06] border border-white/[0.08] flex-shrink-0">
                   <Download size={15} className="text-white/40" />
                 </div>
                 <div className="min-w-0">
@@ -363,7 +363,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
               </div>
               <button
                 onClick={onImportClick}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all"
+                className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all"
                 style={{
                   background: 'var(--color-bg-glass-strong)',
                   border: '1px solid rgba(255,255,255,0.11)',
@@ -389,7 +389,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
 
       {/* ── Ollama not enabled warning ───────────────────────────────── */}
       {!OLLAMA_CONFIG.enabled && (
-        <div className="p-4 rounded-xl border border-amber-400/20 bg-amber-500/5">
+        <div className="p-4 rounded-lg border border-amber-400/20 bg-amber-500/5">
           <p className="text-amber-200/90 font-medium mb-1 text-sm">Ollama is not enabled</p>
           <p className="text-amber-200/60 text-xs leading-relaxed">
             Flow Academy uses your local Ollama AI to generate courses. Enable Ollama in Settings

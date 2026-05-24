@@ -1,4 +1,4 @@
-import { useState, Fragment } from 'react'
+﻿import { useState, Fragment } from 'react'
 import { Loader2, ArrowUpDown, Lightbulb, LightbulbOff, ChevronRight, Zap } from 'lucide-react'
 
 const SORT_OPTIONS = [
@@ -120,7 +120,7 @@ export default function PatternTable({
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-xl border border-white/5 bg-white/[0.02] p-6 text-center text-white/30 text-sm">
+      <div className="rounded-lg border border-white/5 bg-white/[0.02] p-6 text-center text-white/30 text-sm">
         No patterns match current filters.
       </div>
     )
@@ -183,7 +183,7 @@ export default function PatternTable({
       </div>
 
       {/* ── Table ─────────────────────────────────────────────────────────── */}
-      <div className="rounded-xl border border-white/5 overflow-hidden">
+      <div className="rounded-lg border border-white/5 overflow-hidden">
         <table className="w-full text-xs">
           <thead>
             <tr className="border-b border-white/5 text-white/30 text-left">

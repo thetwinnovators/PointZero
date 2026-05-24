@@ -28,7 +28,7 @@ const OVERLAY = {
 
 const PANEL = {
   width: '100%', maxWidth: 500,
-  borderRadius: 20,
+  borderRadius: 'var(--radius-xl)',
   background: 'linear-gradient(160deg, rgba(15,17,28,0.97) 0%, rgba(8,10,18,0.98) 100%)',
   border: '1px solid var(--color-border-subtle)',
   boxShadow: '0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px var(--color-bg-glass) inset',
@@ -41,7 +41,7 @@ function ModeCard({ id, icon: Icon, label, description, selected, onClick }) {
   return (
     <button
       onClick={() => onClick(id)}
-      className="w-full text-left rounded-xl border p-4 transition-all"
+      className="w-full text-left rounded-lg border p-4 transition-all"
       style={{
         background: selected
           ? 'linear-gradient(135deg, rgba(13,148,136,0.18) 0%, rgba(99,102,241,0.12) 100%)'
@@ -109,7 +109,7 @@ function ViewerModeSelect({ value, onChange }) {
   ]
 
   return (
-    <div className="mt-3 rounded-xl overflow-hidden border border-white/[0.07]">
+    <div className="mt-3 rounded-lg overflow-hidden border border-white/[0.07]">
       {opts.map((o, i) => (
         <button
           key={o.id}
@@ -201,7 +201,7 @@ export default function ShareCourseModal({ open, course, onClose }) {
 
         {/* Lesson generation warning */}
         {generatedCount < totalLessons && (
-          <div className="mx-6 mb-4 px-4 py-3 rounded-xl border border-amber-400/20 bg-amber-400/[0.06]">
+          <div className="mx-6 mb-4 px-4 py-3 rounded-lg border border-amber-400/20 bg-amber-400/[0.06]">
             <p className="text-[12px] text-amber-300/80 leading-snug">
               <span className="font-semibold">{totalLessons - generatedCount} lesson{totalLessons - generatedCount !== 1 ? 's' : ''}</span>
               {' '}haven't been generated yet. Recipients will see empty lessons for those.{' '}
@@ -250,7 +250,7 @@ export default function ShareCourseModal({ open, course, onClose }) {
           )}
 
           {/* Options */}
-          <div className="mb-6 rounded-xl border border-white/[0.07] px-4">
+          <div className="mb-6 rounded-lg border border-white/[0.07] px-4">
             <ToggleRow
               icon={includeProgress ? Unlock : Lock}
               label="Include my progress"
@@ -279,7 +279,7 @@ export default function ShareCourseModal({ open, course, onClose }) {
             <button
               onClick={handleDownload}
               disabled={downloading}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-sm transition-all"
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-lg font-semibold text-sm transition-all"
               style={{
                 background: downloading
                   ? 'rgba(13,148,136,0.3)'

@@ -35,7 +35,7 @@ function LessonCard({ progress, onResume, onDelete }) {
 
   return (
     <div
-      className="relative group w-full text-left rounded-xl border overflow-hidden cursor-pointer transition-all hover:scale-[1.01] hover:shadow-lg"
+      className="relative group w-full text-left rounded-lg border overflow-hidden cursor-pointer transition-all hover:scale-[1.01] hover:shadow-lg"
       style={{
         background:  confirming
           ? 'linear-gradient(160deg, rgba(30,10,10,0.85) 0%, rgba(18,6,6,0.92) 100%)'
@@ -239,7 +239,7 @@ export default function CodeAcademyHome({ onStart, onDelete, isLoading, error, p
 
             {/* Step 1: Language */}
             <div
-              className="rounded-2xl border border-teal-500/20 overflow-hidden"
+              className="rounded-xl border border-teal-500/20 overflow-hidden"
               style={{ background: 'linear-gradient(135deg, rgba(13,148,136,0.10) 0%, rgba(99,102,241,0.06) 100%)' }}
             >
               <div className="h-0.5 w-full" style={{ background: 'linear-gradient(90deg, #0d9488 0%, #6366f1 100%)' }} />
@@ -252,7 +252,7 @@ export default function CodeAcademyHome({ onStart, onDelete, isLoading, error, p
                     <button
                       key={lang.id}
                       onClick={() => { setSelectedLanguage(lang.id); setSelectedConcept('') }}
-                      className="px-4 py-2 rounded-xl text-sm font-semibold border transition-all"
+                      className="px-4 py-2 rounded-lg text-sm font-semibold border transition-all"
                       style={{
                         borderColor: selectedLanguage === lang.id ? lang.color : 'rgba(255,255,255,0.12)',
                         background:  selectedLanguage === lang.id ? `${lang.color}22` : 'var(--color-bg-glass)',
@@ -274,7 +274,7 @@ export default function CodeAcademyHome({ onStart, onDelete, isLoading, error, p
             {/* Step 2: Concept */}
             {selectedLanguage && (
               <div
-                className="rounded-2xl border border-indigo-500/20 overflow-hidden"
+                className="rounded-xl border border-indigo-500/20 overflow-hidden"
                 style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.08) 0%, rgba(168,85,247,0.05) 100%)' }}
               >
                 <div className="h-0.5 w-full" style={{ background: 'linear-gradient(90deg, #6366f1 0%, #a855f7 100%)' }} />
@@ -322,7 +322,7 @@ export default function CodeAcademyHome({ onStart, onDelete, isLoading, error, p
             )}
 
             {/* Quick goals */}
-            <div className="rounded-2xl border border-white/[0.07] p-5" style={{ background: 'rgba(255,255,255,0.025)' }}>
+            <div className="rounded-xl border border-white/[0.07] p-5" style={{ background: 'rgba(255,255,255,0.025)' }}>
               <p className="text-xs font-semibold text-white/30 uppercase tracking-wider mb-3 flex items-center gap-1.5">
                 <Sparkles size={11} /> Or pick a goal
               </p>
@@ -341,7 +341,7 @@ export default function CodeAcademyHome({ onStart, onDelete, isLoading, error, p
 
             {/* Error */}
             {error && (
-              <div className="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-400/25 text-sm text-amber-300">
+              <div className="px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-400/25 text-sm text-amber-300">
                 {error}
               </div>
             )}
@@ -351,7 +351,7 @@ export default function CodeAcademyHome({ onStart, onDelete, isLoading, error, p
               <button
                 onClick={() => onStart(selectedLanguage, selectedConcept)}
                 disabled={isLoading}
-                className="w-full py-3.5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-50 hover:opacity-90 transition-opacity"
+                className="w-full py-3.5 rounded-lg text-sm font-semibold text-white flex items-center justify-center gap-2 disabled:opacity-50 hover:opacity-90 transition-opacity"
                 style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
               >
                 {isLoading

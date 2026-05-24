@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+﻿import { useRef, useState } from 'react'
 import { Highlight, themes } from 'prism-react-renderer'
 import { Loader2, MessageCircle, Send, X } from 'lucide-react'
 import { scoreQuiz } from '../quizEngine.js'
@@ -46,7 +46,7 @@ const QUIZ_THEME = {
 
 function QuizCodeBlock({ code, language = 'python' }) {
   return (
-    <div className="mt-3 rounded-xl overflow-hidden font-mono" style={{ background: '#1a1d2e' }}>
+    <div className="mt-3 rounded-lg overflow-hidden font-mono" style={{ background: '#1a1d2e' }}>
       {/* Traffic-light header */}
       <div className="flex items-center gap-3 px-4 py-2 border-b border-white/[0.05]">
         <div className="flex gap-1.5">
@@ -175,7 +175,7 @@ function QuestionChat({ lesson, question }) {
               /* User bubble — right-aligned */
               <div key={i} className="flex justify-end">
                 <div
-                  className="max-w-[78%] rounded-2xl rounded-tr-sm px-3 py-2 text-xs leading-relaxed text-white"
+                  className="max-w-[78%] rounded-xl rounded-tr-sm px-3 py-2 text-xs leading-relaxed text-white"
                   style={{ background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)' }}
                 >
                   {m.content}
@@ -186,7 +186,7 @@ function QuestionChat({ lesson, question }) {
               <div key={i} className="flex flex-col gap-0.5">
                 <span className="text-[10px] font-semibold text-indigo-500 uppercase tracking-wide ml-1">Flow AI</span>
                 <div
-                  className="rounded-2xl rounded-tl-sm px-3 py-2.5 text-xs leading-relaxed text-slate-700"
+                  className="rounded-xl rounded-tl-sm px-3 py-2.5 text-xs leading-relaxed text-slate-700"
                   style={{ background: 'rgba(99,102,241,0.07)', border: '1px solid rgba(99,102,241,0.13)' }}
                 >
                   {m.content}
@@ -200,7 +200,7 @@ function QuestionChat({ lesson, question }) {
             <div className="flex flex-col gap-0.5">
               <span className="text-[10px] font-semibold text-indigo-500 uppercase tracking-wide ml-1">Flow AI</span>
               <div
-                className="rounded-2xl rounded-tl-sm px-3 py-2.5 text-xs leading-relaxed text-slate-700"
+                className="rounded-xl rounded-tl-sm px-3 py-2.5 text-xs leading-relaxed text-slate-700"
                 style={{ background: 'rgba(99,102,241,0.07)', border: '1px solid rgba(99,102,241,0.13)' }}
               >
                 {streaming}
@@ -285,7 +285,7 @@ export default function QuizView({ lesson, onSubmit }) {
           return (
           <div
             key={q.id}
-            className="p-5 rounded-xl border border-slate-200 bg-white/70 shadow-xs"
+            className="p-5 rounded-lg border border-slate-200 bg-white/70 shadow-xs"
           >
             <div className="mb-4">
               <p className="text-[15px] font-semibold text-slate-900 leading-snug">
@@ -329,7 +329,7 @@ export default function QuizView({ lesson, onSubmit }) {
       <button
         onClick={handleSubmit}
         disabled={!allAnswered || submitted}
-        className={`w-full py-3.5 rounded-xl text-sm font-semibold transition-all ${
+        className={`w-full py-3.5 rounded-lg text-sm font-semibold transition-all ${
           allAnswered && !submitted
             ? 'text-white shadow-sm hover:opacity-90'
             : 'text-slate-400 bg-slate-200 cursor-not-allowed'

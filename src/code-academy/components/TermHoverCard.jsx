@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+﻿import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 
 const PAD = 12   // min distance from viewport edge
@@ -64,7 +64,7 @@ export default function TermHoverCard({ term, definition }) {
         <span
           ref={tooltipRef}
           onMouseLeave={hide}
-          className="fixed z-[9999] w-80 p-3.5 rounded-xl text-xs text-slate-800 leading-relaxed shadow-xl pointer-events-none"
+          className="fixed z-[9999] w-80 p-3.5 rounded-lg text-xs text-slate-800 leading-relaxed shadow-xl pointer-events-none"
           style={{
             background: '#fff',
             border: '1px solid rgba(13,148,136,0.2)',

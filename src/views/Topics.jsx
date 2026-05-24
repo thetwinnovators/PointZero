@@ -371,7 +371,7 @@ export default function Topics() {
             const gradient = coverGradient(t.slug, t.name)
             const isFirst  = idx === 0
             const isLast   = idx === paged.length - 1
-            const radius   = isFirst && isLast ? 'rounded-xl'
+            const radius   = isFirst && isLast ? 'rounded-lg'
               : isFirst ? 'rounded-t-xl rounded-b-none'
               : isLast  ? 'rounded-t-none rounded-b-xl'
               : 'rounded-none'

@@ -93,7 +93,7 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
 
             {/* Table */}
             <div
-              className="rounded-xl overflow-hidden"
+              className="rounded-lg overflow-hidden"
               style={{ border: '1px solid var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.015)' }}
             >
               {integrations.map(([integId, integTools], gi) => (

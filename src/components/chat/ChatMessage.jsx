@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+﻿import { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Copy, Check, ExternalLink } from 'lucide-react'
 import { Highlight, themes } from 'prism-react-renderer'
@@ -214,7 +214,7 @@ function CodeBlock({ lang, code }) {
   }
 
   return (
-    <div className="rounded-xl bg-white/[0.05] border border-white/[0.08] overflow-hidden mb-4">
+    <div className="rounded-lg bg-white/[0.05] border border-white/[0.08] overflow-hidden mb-4">
       {/* Toolbar */}
       <div className="flex items-center justify-between px-4 py-2 bg-white/[0.04] border-b border-white/[0.06]">
         <span className="text-[11px] text-white/40 font-mono">{lang || 'code'}</span>

@@ -32,7 +32,7 @@ export default function NotificationBell({ onOpenBrief, onViewAllBriefs }) {
             className="absolute flex items-center justify-center text-[9px] font-bold text-white leading-none"
             style={{
               top: -4, right: -4,
-              minWidth: 16, height: 16, borderRadius: 8, padding: '0 3px',
+              minWidth: 16, height: 16, borderRadius: 'var(--radius-md)', padding: '0 3px',
               background: 'linear-gradient(135deg,#0d9488,#6366f1)',
               border: '2px solid var(--color-bg, #070a14)',
             }}

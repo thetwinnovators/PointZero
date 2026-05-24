@@ -411,7 +411,7 @@ export default function VentureFlowDetail() {
 
       {/* Markdown output — light-mode reading panel, same style as Ask Flow.AI chat */}
       {item.markdownOutput && (
-        <div className="rounded-2xl p-6 bg-white"
+        <div className="rounded-xl p-6 bg-white"
           style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9)' }}>
           <ChatMessage content={item.markdownOutput} />
         </div>

@@ -578,7 +578,7 @@ function KnowledgeGrowthChart({ saves, manualContent, memoryEntries }) {
               top:  Math.max(4, tip.y - 14),
             }}
           >
-            <div className="rounded-xl border border-white/[0.1] px-3 py-2.5 shadow-2xl space-y-1.5"
+            <div className="rounded-lg border border-white/[0.1] px-3 py-2.5 shadow-2xl space-y-1.5"
               style={{ background: 'rgba(10,12,22,0.96)', backdropFilter: 'blur(14px)' }}>
               <p className="text-[10px] font-semibold text-white/40 tracking-wide uppercase mb-2">
                 {baseMeta[hoveredIdx]?.tipLabel}
@@ -919,7 +919,7 @@ function ContentMix({ saves }) {
       ) : (
         <>
           {/* Mini line chart — dark inset background */}
-          <div className="rounded-xl overflow-hidden p-3 pb-1" style={{ background: 'rgba(6,8,16,0.75)', border: '1px solid rgba(255,255,255,0.05)' }}>
+          <div className="rounded-lg overflow-hidden p-3 pb-1" style={{ background: 'rgba(6,8,16,0.75)', border: '1px solid rgba(255,255,255,0.05)' }}>
             <svg key={mountKey} viewBox={`0 0 ${VB2_W} ${VB2_H}`} style={{ width: '100%', height: 'auto', display: 'block' }}
               aria-label={rangeDays != null ? `Content mix over last ${rangeDays} days` : 'Content mix all time'}>
               <defs>
@@ -1676,7 +1676,7 @@ export default function KnowledgeOverview() {
 
       {/* ── Missing-data restore banner ──────────────────────────────────── */}
       {(showRestoreHint || restoreMsg) && (
-        <div className={`flex items-center justify-between gap-4 px-4 py-3 rounded-xl border text-sm fm-fade-up ${
+        <div className={`flex items-center justify-between gap-4 px-4 py-3 rounded-lg border text-sm fm-fade-up ${
           restoreMsg?.kind === 'err'
             ? 'border-amber-500/30 bg-amber-500/5 text-amber-200/90'
             : restoreMsg?.kind === 'ok'

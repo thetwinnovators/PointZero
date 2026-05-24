@@ -9,7 +9,7 @@ export default function PlaceholderModal({ language, onClose, onContinueWithPyth
       onClick={onClose}
     >
       <div
-        className="rounded-2xl p-8 max-w-sm w-full mx-4"
+        className="rounded-xl p-8 max-w-sm w-full mx-4"
         style={{ background: '#0f1221', border: '1px solid rgba(255,255,255,0.1)' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -22,14 +22,14 @@ export default function PlaceholderModal({ language, onClose, onContinueWithPyth
         <div className="flex flex-col gap-2">
           <button
             onClick={onContinueWithPython}
-            className="w-full py-2.5 rounded-xl text-sm font-semibold"
+            className="w-full py-2.5 rounded-lg text-sm font-semibold"
             style={{ background: '#0d9488', color: '#fff' }}
           >
             Continue with Python
           </button>
           <button
             onClick={onClose}
-            className="w-full py-2.5 rounded-xl text-sm font-medium"
+            className="w-full py-2.5 rounded-lg text-sm font-medium"
             style={{ background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.6)' }}
           >
             Back

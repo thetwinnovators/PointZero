@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+﻿import { useState, useRef, useEffect } from 'react'
 import { Send, AlertCircle, Square, Terminal, Hash, X } from 'lucide-react'
 import { runAgentLoop } from '../../flow-ai/services/agentLoopService.js'
 import AgentEventList from './AgentEventList.jsx'
@@ -206,14 +206,14 @@ export default function AgentChatPanel({ placeholder, onFileRead, onShellExec, f
                   ))}
                 </div>
               )}
-              <div className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.08] text-[13px] text-white/85">
+              <div className="px-3 py-2 rounded-lg bg-white/[0.06] border border-white/[0.08] text-[13px] text-white/85">
                 {turn.userMessage}
               </div>
             </div>
 
             {/* Direct shell result */}
             {turn.shellResult && (
-              <div className="rounded-xl border border-white/[0.07] overflow-hidden" style={{ background: 'rgba(0,0,0,0.28)' }}>
+              <div className="rounded-lg border border-white/[0.07] overflow-hidden" style={{ background: 'rgba(0,0,0,0.28)' }}>
                 <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-white/[0.06]" style={{ background: 'rgba(0,0,0,0.2)' }}>
                   <Terminal size={10} className="text-emerald-400" />
                   <span className="font-mono text-[11px] text-emerald-400/70">{turn.shellResult.command}</span>
@@ -231,7 +231,7 @@ export default function AgentChatPanel({ placeholder, onFileRead, onShellExec, f
 
             {/* Final answer */}
             {turn.finalAnswer && (
-              <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 text-[13px] text-white/85 whitespace-pre-wrap">
+              <div className="p-4 rounded-lg border border-emerald-500/20 bg-emerald-500/5 text-[13px] text-white/85 whitespace-pre-wrap">
                 {turn.finalAnswer}
               </div>
             )}

@@ -105,7 +105,7 @@ function ErrorBadge({ count, errors = [] }) {
           zIndex: 9999, width: 258,
           background: 'rgba(11,12,22,0.97)',
           border: '1px solid rgba(239,68,68,0.22)',
-          borderRadius: 10, padding: '10px 12px',
+          borderRadius: 'var(--radius-lg)', padding: '10px 12px',
           boxShadow: '0 10px 40px rgba(0,0,0,0.65)',
           pointerEvents: 'none', backdropFilter: 'blur(14px)',
         }}>
@@ -293,7 +293,7 @@ function PageNode({ page, errors, selectedId, onSelect, depth = 0 }) {
             width:          234,
             background:     'rgba(11,12,22,0.97)',
             border:         '1px solid rgba(255,255,255,0.12)',
-            borderRadius:   10,
+            borderRadius:   'var(--radius-lg)',
             padding:        '10px 12px',
             boxShadow:      '0 10px 40px rgba(0,0,0,0.65)',
             pointerEvents:  'none',
@@ -516,7 +516,7 @@ function ModalNode({ modal }) {
           zIndex: 9999, width: 234,
           background: 'rgba(11,12,22,0.97)',
           border: '1px solid rgba(192,132,252,0.2)',
-          borderRadius: 10, padding: '10px 12px',
+          borderRadius: 'var(--radius-lg)', padding: '10px 12px',
           boxShadow: '0 10px 40px rgba(0,0,0,0.65)',
           pointerEvents: 'none', backdropFilter: 'blur(14px)',
         }}>
@@ -599,7 +599,7 @@ function DetailPanel({ page, errors, onClose }) {
     >
       {/* Modal panel — LIQUID_GLASS from SignalDetailModal */}
       <div
-        className="relative flex flex-col w-full max-w-[640px] rounded-2xl overflow-hidden"
+        className="relative flex flex-col w-full max-w-[640px] rounded-xl overflow-hidden"
         style={{
           height: '85vh',
           background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, var(--color-bg-glass) 50%, var(--color-bg-glass-strong) 100%)',
@@ -875,7 +875,7 @@ function ErrorLogTable({ errors, onSelectPage, onFixError }) {
   const sorted = [...errors].sort((a, b) => b.lastOccurredAt - a.lastOccurredAt)
 
   return (
-    <div className="flex flex-col gap-0 rounded-xl overflow-hidden" style={{ border: '1px solid var(--color-bg-glass-strong)' }}>
+    <div className="flex flex-col gap-0 rounded-lg overflow-hidden" style={{ border: '1px solid var(--color-bg-glass-strong)' }}>
       {sorted.map((err, i) => {
         const guidance   = getFixGuidance(err)
         const isExpanded = expanded === err.id
@@ -1154,7 +1154,7 @@ function DataFlowDiagram({ errors = [] }) {
       <div
         style={{
           overflowX: 'auto',
-          borderRadius: 12,
+          borderRadius: 'var(--radius-lg)',
           background: 'rgba(0,0,0,0.18)',
           border: '1px solid var(--color-bg-glass-strong)',
         }}
@@ -1478,7 +1478,7 @@ export default function Sitemap() {
 
       {/* Tab bar */}
       <div
-        className="flex items-center gap-1 p-1 rounded-xl w-fit"
+        className="flex items-center gap-1 p-1 rounded-lg w-fit"
         style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}
       >
         {TABS.map(t => (
@@ -1503,7 +1503,7 @@ export default function Sitemap() {
           {/* Root node row — FlowAgent card + global modals + Legend */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingLeft: 82, paddingRight: 8, marginBottom: 0 }}>
             <div
-              className="rounded-xl px-5 py-3 cursor-pointer transition-colors hover:bg-white/[0.07] flex-shrink-0"
+              className="rounded-lg px-5 py-3 cursor-pointer transition-colors hover:bg-white/[0.07] flex-shrink-0"
               style={{
                 background: 'rgba(129,140,248,0.12)',
                 border: '1px solid rgba(129,140,248,0.35)',

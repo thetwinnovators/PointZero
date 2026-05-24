@@ -58,7 +58,7 @@ function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center py-24 text-center">
       <div
-        className="w-12 h-12 rounded-xl flex items-center justify-center mb-4"
+        className="w-12 h-12 rounded-lg flex items-center justify-center mb-4"
         style={{ background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.15)' }}
       >
         <Zap size={20} className="text-indigo-400/60" />
@@ -124,7 +124,7 @@ export default function WorkflowExecutionsTab() {
         <EmptyState />
       ) : (
         <div
-          className="rounded-xl overflow-hidden"
+          className="rounded-lg overflow-hidden"
           style={{ border: '1px solid var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.015)' }}
         >
           {/* Column headers */}

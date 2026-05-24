@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Bookmark, BookmarkCheck, EyeOff, FileText } from 'lucide-react'
 import { useStore } from '../../store/useStore.js'
 import { getOgImage } from '../../lib/search/ogImage.js'
@@ -28,7 +28,7 @@ export default function ArticleCard({ item, onOpen }) {
   return (
     <article
       onClick={() => onOpen?.(item)}
-      className="group cursor-pointer rounded-2xl overflow-hidden border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors flex flex-col"
+      className="group cursor-pointer rounded-xl overflow-hidden border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors flex flex-col"
     >
       {showImage ? (
         <div className="relative aspect-video bg-black/40 overflow-hidden">

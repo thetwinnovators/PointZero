@@ -148,7 +148,7 @@ export default function SummaryModal({ open, topic, items, onClose }) {
     >
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
       <div
-        className="relative w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl"
+        className="relative w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl"
         style={LIQUID_GLASS}
         onClick={(e) => e.stopPropagation()}
         role="dialog"

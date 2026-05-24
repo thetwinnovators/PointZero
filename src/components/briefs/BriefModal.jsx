@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ExternalLink } from 'lucide-react'
 
@@ -50,7 +50,7 @@ function ArticleThumbnail({ url }) {
   const domain = url ? (() => { try { return new URL(url).hostname } catch { return null } })() : null
 
   const base = {
-    width: 72, height: 50, borderRadius: 8, flexShrink: 0,
+    width: 72, height: 50, borderRadius: 'var(--radius-md)', flexShrink: 0,
     overflow: 'hidden', background: '#f1f5f9',
     border: '1px solid #e2e8f0',
   }
@@ -125,7 +125,7 @@ function WhatChangedSection({ section }) {
 function SignalCard({ signal }) {
   const isStrong = signal.strength === 'Strong'
   return (
-    <div className="rounded-xl p-3.5" style={{ background: '#eef0f4', border: '1px solid #d8dde6' }}>
+    <div className="rounded-lg p-3.5" style={{ background: '#eef0f4', border: '1px solid #d8dde6' }}>
       <div className="flex items-center gap-2 mb-1.5">
         <span
           className="text-[12px] font-bold px-2 py-0.5 rounded-md"
@@ -173,7 +173,7 @@ function RisksSection({ section }) {
   return (
     <div className="px-7 py-5">
       <SectionLabel>Risks &amp; Counterpoints</SectionLabel>
-      <div className="rounded-xl p-4" style={{ background: '#fffbeb', border: '1px solid #fde68a' }}>
+      <div className="rounded-lg p-4" style={{ background: '#fffbeb', border: '1px solid #fde68a' }}>
         <p className="text-[15px] leading-relaxed" style={{ color: '#92400e' }}>{section.content}</p>
       </div>
     </div>
@@ -233,7 +233,7 @@ function TopSignalSection({ section }) {
   return (
     <div className="px-7 py-5">
       <SectionLabel>Strongest Signal</SectionLabel>
-      <div className="rounded-xl p-4" style={{ background: '#f0fdfa', border: '1px solid #99f6e4' }}>
+      <div className="rounded-lg p-4" style={{ background: '#f0fdfa', border: '1px solid #99f6e4' }}>
         <p className="text-[15px] leading-relaxed font-medium" style={{ color: '#0f766e' }}>{section.content}</p>
       </div>
     </div>
@@ -264,7 +264,7 @@ function ActionBtn({ label, variant = 'secondary', onClick }) {
   return (
     <button
       onClick={onClick}
-      className="flex items-center gap-1.5 px-3 py-[7px] rounded-[9px] text-[13px] font-semibold transition-colors hover:opacity-80"
+      className="flex items-center gap-1.5 px-3 py-[7px] rounded-lg text-[13px] font-semibold transition-colors hover:opacity-80"
       style={styles[variant]}
     >
       {label}
@@ -309,7 +309,7 @@ export default function BriefModal({ brief, onClose, onRefresh, refreshing }) {
           zIndex: 301, width: '100%', maxWidth: 640, maxHeight: '90vh',
           background: '#f4f6f9',
           border: '1px solid #d8dde6',
-          borderRadius: 20,
+          borderRadius: 'var(--radius-xl)',
           boxShadow: '0 24px 60px rgba(15,23,42,0.18), 0 4px 16px rgba(15,23,42,0.08)',
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
         }}
@@ -319,7 +319,7 @@ export default function BriefModal({ brief, onClose, onRefresh, refreshing }) {
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               <div
-                className="flex-shrink-0 flex items-center justify-center text-xl rounded-[13px]"
+                className="flex-shrink-0 flex items-center justify-center text-xl rounded-xl"
                 style={{
                   width: 44, height: 44,
                   background: isNews ? '#ede9fe' : '#ccfbf1',

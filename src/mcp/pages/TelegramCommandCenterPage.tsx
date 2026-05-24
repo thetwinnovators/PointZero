@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { CheckCircle, XCircle, Radio, AlertCircle } from 'lucide-react'
 import { useTelegramCommands } from '../hooks/useTelegramCommands.js'
 import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
@@ -50,7 +50,7 @@ export default function TelegramCommandCenterPage() {
         </p>
 
         {/* Status card */}
-        <div className="glass-panel p-4 rounded-xl mb-4 flex items-center justify-between">
+        <div className="glass-panel p-4 rounded-lg mb-4 flex items-center justify-between">
           <div>
             <div className="text-[13px] font-medium text-white/80">Bot Status</div>
             {telegramIntegration?.config?.['chatId'] ? (

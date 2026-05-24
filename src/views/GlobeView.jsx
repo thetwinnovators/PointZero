@@ -302,7 +302,7 @@ export default function GlobeView() {
             zIndex:   9998,
             display:  'flex',
             flexDirection: 'column',
-            borderRadius: '12px',
+            borderRadius: 'var(--radius-lg)',
             overflow: 'hidden',
             border: '1px solid rgba(255,255,255,0.13)',
             boxShadow: '0 28px 80px rgba(0,0,0,0.85), 0 0 0 1px rgba(14,210,238,0.06)',

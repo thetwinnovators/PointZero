@@ -80,7 +80,7 @@ export default function FlowAgent() {
         height: '100%',
         background: '#05070f',
         borderColor: 'var(--color-bg-glass-strong)',
-        borderRadius: '1rem',
+        borderRadius: 'var(--radius-xl)',
         boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)',
       }
     : {
@@ -97,7 +97,7 @@ export default function FlowAgent() {
               left: capturedRect?.left ?? 0,
               right: capturedRect?.right ?? 0,
               bottom: capturedRect?.bottom ?? 0,
-              borderRadius: '1rem',
+              borderRadius: 'var(--radius-xl)',
             }),
       }
 

@@ -229,7 +229,7 @@ function AirportInput({ value, onChange, placeholder, required }) {
       {open && suggestions.length > 0 && (
         <div
           ref={listRef}
-          className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl overflow-hidden overflow-y-auto"
+          className="absolute left-0 right-0 top-full mt-1 z-50 rounded-lg overflow-hidden overflow-y-auto"
           style={{
             maxHeight: 256,
             background: 'rgba(4,12,26,0.96)',
@@ -381,7 +381,7 @@ function WatchCard({ watch: w, checking, onRemove, onLogPrice, onEdit }) {
 
   return (
     <div
-      className="rounded-xl px-4 py-3 space-y-2"
+      className="rounded-lg px-4 py-3 space-y-2"
       style={{
         background: dropped ? 'rgba(52,211,153,0.06)' : 'rgba(255,255,255,0.03)',
         border:     dropped ? '1px solid rgba(52,211,153,0.22)' : '1px solid var(--color-bg-glass-strong)',
@@ -415,7 +415,7 @@ function WatchCard({ watch: w, checking, onRemove, onLogPrice, onEdit }) {
           {menuOpen && (
             <div
               ref={menuRef}
-              className="absolute right-0 top-7 z-50 rounded-xl overflow-hidden"
+              className="absolute right-0 top-7 z-50 rounded-lg overflow-hidden"
               style={{
                 width: 216,
                 background: 'rgba(6,11,22,0.97)',
@@ -473,7 +473,7 @@ function WatchCard({ watch: w, checking, onRemove, onLogPrice, onEdit }) {
                 {/* Toggle pill */}
                 <div
                   style={{
-                    flexShrink: 0, width: 28, height: 16, borderRadius: 8, position: 'relative',
+                    flexShrink: 0, width: 28, height: 16, borderRadius: 'var(--radius-md)', position: 'relative',
                     background: w.tgRemind ? 'rgba(13,148,136,0.80)' : 'rgba(255,255,255,0.13)',
                     transition: 'background 0.18s',
                   }}
@@ -835,7 +835,7 @@ export default function FlightSearch() {
 
       {/* ── Search form card ─────────────────────────────────────────────── */}
       <div
-        className="m-3 rounded-2xl flex-shrink-0"
+        className="m-3 rounded-xl flex-shrink-0"
         style={{
           background: 'var(--color-bg-glass)',
           backdropFilter: 'blur(12px)',
@@ -959,7 +959,7 @@ export default function FlightSearch() {
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 transition-all group"
+                className="flex items-center justify-between gap-3 rounded-lg px-3.5 py-3 transition-all group"
                 style={{ background: link.bg, border: `1px solid ${link.border}` }}
               >
                 <div className="flex items-center gap-2.5">
@@ -1002,7 +1002,7 @@ export default function FlightSearch() {
 
               {/* Inline form when adding, otherwise the add button */}
               {addingAlert ? (
-                <div className="flex items-center gap-1.5 rounded-xl px-3 py-2"
+                <div className="flex items-center gap-1.5 rounded-lg px-3 py-2"
                   style={{ background: 'rgba(14,210,238,0.05)', border: '1px solid rgba(14,210,238,0.12)' }}>
                   <Bell size={10} className="text-teal-400/60 flex-shrink-0" />
                   <span className="text-[10px] text-white/40 flex-shrink-0">Alert below $</span>

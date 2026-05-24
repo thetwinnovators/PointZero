@@ -30,7 +30,7 @@ const DATA_STRIP = {
 // ── Paper card — matches Flow Trade's "Next Steps" paper card ─────────────────
 
 const PAPER_CARD = {
-  borderRadius: 14,
+  borderRadius: 'var(--radius-xl)',
   background: 'linear-gradient(160deg, #fdf9f3 0%, #f7f0e6 100%)',
   border: '1px solid rgba(190,155,100,0.22)',
   boxShadow: '0 4px 20px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.10), inset 0 1px 0 rgba(255,255,255,0.90)',
@@ -530,7 +530,7 @@ function ConceptModal({ concept, clusterName, storeSlice, onClose, onRegenerate,
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[720px] rounded-2xl overflow-hidden flex flex-col"
+        className="relative w-full max-w-[720px] rounded-xl overflow-hidden flex flex-col"
         style={{ ...LIQUID_GLASS, height: '85vh' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -604,7 +604,7 @@ function ConceptModal({ concept, clusterName, storeSlice, onClose, onRegenerate,
 
           {/* ── Dark data strip (mirrors Flow Trade price-level strip) ── */}
           <div
-            className="overflow-hidden rounded-xl border border-white/[0.09]"
+            className="overflow-hidden rounded-lg border border-white/[0.09]"
             style={DATA_STRIP}
           >
             <div className="grid grid-cols-4 divide-x divide-white/[0.06]">

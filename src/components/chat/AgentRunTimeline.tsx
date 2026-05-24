@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { ChevronDown, ChevronRight, Zap, Loader2, Check, X } from 'lucide-react'
 import type { AgentStep, PendingApprovalState } from '../../flow-ai/services/agentLoopService.js'
 
@@ -59,7 +59,7 @@ export default function AgentRunTimeline({
 
       {/* ── Approval card ───────────────────────────────────────────────────── */}
       {pendingApproval ? (
-        <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.04] p-4 max-w-sm">
+        <div className="mt-2 rounded-lg border border-white/10 bg-white/[0.04] p-4 max-w-sm">
           <div className="flex items-center gap-2 mb-2">
             <Zap className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
             <span className="text-xs font-medium text-white/80">Approval needed</span>

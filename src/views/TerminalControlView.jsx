@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+﻿import { useState, useRef, useEffect } from 'react'
 import { Terminal, Play, Loader } from 'lucide-react'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import { localMCPStorage } from '../mcp/storage/localMCPStorage.js'
@@ -132,7 +132,7 @@ export default function TerminalControlView() {
         Run allowlisted commands via the operator daemon. Output is captured to the panel below — commands run in the daemon workspace.
       </p>
 
-      <div className="rounded-xl border border-white/8 overflow-hidden flex flex-col min-h-[320px] max-h-[540px]">
+      <div className="rounded-lg border border-white/8 overflow-hidden flex flex-col min-h-[320px] max-h-[540px]">
         <div className="flex-1 overflow-auto p-4 flex flex-col gap-1 bg-black/30">
           {history.length === 0 && (
             <div className="text-[12px] text-white/25 font-mono">Ready. Type a command below and press Run.</div>

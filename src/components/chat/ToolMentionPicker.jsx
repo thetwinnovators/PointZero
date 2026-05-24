@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+﻿import { useMemo } from 'react'
 import { Hash } from 'lucide-react'
 
 /**
@@ -27,7 +27,7 @@ export default function ToolMentionPicker({ tools, query, activeIdx, onSelect })
 
   return (
     <div
-      className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-white/[0.10] overflow-hidden z-50 shadow-2xl"
+      className="absolute bottom-full left-0 right-0 mb-2 rounded-lg border border-white/[0.10] overflow-hidden z-50 shadow-2xl"
       style={{ background: 'rgba(10,12,22,0.97)', backdropFilter: 'blur(24px)' }}
     >
       <div className="px-3 py-1.5 border-b border-white/[0.06] flex items-center gap-1.5">

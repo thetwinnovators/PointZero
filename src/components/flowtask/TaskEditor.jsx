@@ -158,7 +158,7 @@ function ToolPlanPicker({ value, onChange }) {
       {/* Dropdown */}
       {open && (
         <div
-          className="absolute left-0 right-0 z-[10001] bottom-full mb-1 rounded-xl overflow-hidden"
+          className="absolute left-0 right-0 z-[10001] bottom-full mb-1 rounded-lg overflow-hidden"
           style={{
             background:  '#0e1224',
             border:      '1px solid var(--color-border-subtle)',
@@ -328,7 +328,7 @@ export default function TaskEditor({ task, defaults, onSave, onClose }) {
       style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="w-[540px] flex flex-col rounded-2xl overflow-hidden"
+      <div className="w-[540px] flex flex-col rounded-xl overflow-hidden"
         style={{
           maxHeight: 'min(92vh, 820px)',
           background: '#0b0e1a',

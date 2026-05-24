@@ -22,7 +22,7 @@ export function ConnectionsNav() {
 
   return (
     <div
-      className="flex items-center gap-1 mb-5 p-1 rounded-xl w-fit"
+      className="flex items-center gap-1 mb-5 p-1 rounded-lg w-fit"
       style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}
     >
       {TABS.map((tab) => {

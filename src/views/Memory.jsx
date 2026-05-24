@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Bookmark, BookmarkX, Database, Sparkles, Link as LinkIcon, Brain, Pin } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
@@ -163,7 +163,7 @@ export default function Memory() {
                 const isFirst = idx === 0
                 const isLast  = idx === allFollowed.length - 1
                 const radius  = isFirst && isLast
-                  ? 'rounded-xl'
+                  ? 'rounded-lg'
                   : isFirst
                     ? 'rounded-t-xl rounded-b-none'
                     : isLast

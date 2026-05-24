@@ -94,7 +94,7 @@ export default function SubLessonView({ groupId, subLessonId, progress, onBack, 
           </div>
 
           <div
-            className="rounded-xl overflow-hidden mb-6"
+            className="rounded-lg overflow-hidden mb-6"
             style={{
               background: '#0d0f18',
               border: '1px solid rgba(45,212,191,0.2)',

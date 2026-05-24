@@ -111,7 +111,7 @@ const ASPECT_RATIOS = [
 function Shimmer({ className = '' }) {
   return (
     <div
-      className={`w-full h-full rounded-[24px] ${className}`}
+      className={`w-full h-full rounded-xl ${className}`}
       style={{
         background: `linear-gradient(
           105deg,
@@ -146,7 +146,7 @@ function HistoryStrip({ jobs, activeJobId, onSelect, onDelete, type }) {
         >
           <button
             onClick={() => onSelect(job)}
-            className="w-full h-full rounded-xl overflow-hidden transition-all hover:scale-105 hover:opacity-90"
+            className="w-full h-full rounded-lg overflow-hidden transition-all hover:scale-105 hover:opacity-90"
             style={{
               outline: job.id === activeJobId ? '2px solid rgba(139,92,246,0.75)' : '1px solid var(--color-bg-glass-strong)',
               outlineOffset: 2,
@@ -259,7 +259,7 @@ function ModelPill({ models, value, onChange, accent = 'violet' }) {
 
       {open && (
         <div
-          className="absolute bottom-full mb-2 left-0 rounded-xl py-1 z-50 min-w-[160px]"
+          className="absolute bottom-full mb-2 left-0 rounded-lg py-1 z-50 min-w-[160px]"
           style={{ background: '#141520', border: '1px solid var(--color-border-subtle)', boxShadow: '0 8px 32px rgba(0,0,0,0.6)' }}
         >
           {models.map(m => (
@@ -286,7 +286,7 @@ function NoKeyPrompt({ provider }) {
   return (
     <div className="flex flex-col items-center justify-center flex-1 gap-5 text-center">
       <div
-        className="w-16 h-16 rounded-2xl flex items-center justify-center"
+        className="w-16 h-16 rounded-xl flex items-center justify-center"
         style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-bg-glass-strong)' }}
       >
         <Settings2 size={28} className="text-white/15" />
@@ -450,7 +450,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
       {/* Output canvas — takes remaining vertical space */}
       <div className="flex-1 min-h-0 mx-6 relative">
         <div
-          className="w-full h-full rounded-[24px] flex items-center justify-center overflow-hidden relative"
+          className="w-full h-full rounded-xl flex items-center justify-center overflow-hidden relative"
           style={{
             background: 'rgba(255,255,255,0.02)',
             border: '1px solid var(--color-bg-glass-strong)',
@@ -463,13 +463,13 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
               <img
                 src={job.resultUrl}
                 alt={job.prompt}
-                className="w-full h-full object-contain rounded-[24px]"
+                className="w-full h-full object-contain rounded-xl"
               />
               {/* Floating action buttons */}
               <div className="absolute bottom-4 right-4 flex gap-2">
                 <button
                   onClick={handleDownload}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-[12px] text-white/70 hover:text-white transition-colors backdrop-blur-sm"
+                  className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-[12px] text-white/70 hover:text-white transition-colors backdrop-blur-sm"
                   style={{ background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.12)' }}
                 >
                   <Download size={13} /> Download
@@ -477,7 +477,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
                 <button
                   onClick={handleGenerate}
                   disabled={busy}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-[12px] text-white/70 hover:text-white transition-colors backdrop-blur-sm disabled:opacity-40"
+                  className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-[12px] text-white/70 hover:text-white transition-colors backdrop-blur-sm disabled:opacity-40"
                   style={{ background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.12)' }}
                 >
                   <RotateCcw size={13} /> Retry
@@ -492,7 +492,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
               <button
                 onClick={handleGenerate}
                 disabled={busy}
-                className="px-5 py-2.5 rounded-xl text-[12px] text-violet-300/80 transition-colors"
+                className="px-5 py-2.5 rounded-lg text-[12px] text-violet-300/80 transition-colors"
                 style={{ background: 'rgba(139,92,246,0.10)', border: '1px solid rgba(139,92,246,0.25)' }}
               >
                 Re-run this prompt
@@ -509,21 +509,21 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
                 <button
                   onClick={handleGenerate}
                   disabled={busy}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
                   style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
                 >
                   Try again
                 </button>
                 <button
                   onClick={() => { if (job.prompt) { setPrompt(job.prompt) } setJob(null) }}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
                   style={{ background: 'var(--color-bg-glass-strong)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
                 >
                   Edit prompt
                 </button>
                 <button
                   onClick={() => setJob(null)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
                   style={{ background: 'transparent', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.4)' }}
                 >
                   Dismiss
@@ -535,7 +535,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
           {!job && !generating && (
             <div className="flex flex-col items-center gap-4 text-center p-8 select-none">
               <div
-                className="w-20 h-20 rounded-2xl flex items-center justify-center"
+                className="w-20 h-20 rounded-xl flex items-center justify-center"
                 style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.05)' }}
               >
                 <Image size={32} className="text-white/10" />
@@ -551,7 +551,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
       {/* Prompt zone */}
       <div className="flex-shrink-0 mx-6">
         <div
-          className="rounded-2xl px-4 pt-3 pb-3 transition-all"
+          className="rounded-xl px-4 pt-3 pb-3 transition-all"
           style={{
             background: 'rgba(255,255,255,0.035)',
             border: '1px solid var(--color-border-subtle)',
@@ -824,7 +824,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
       {/* Output canvas */}
       <div className="flex-1 min-h-0 mx-6 relative">
         <div
-          className="w-full h-full rounded-[24px] flex items-center justify-center overflow-hidden relative"
+          className="w-full h-full rounded-xl flex items-center justify-center overflow-hidden relative"
           style={{
             background: 'rgba(255,255,255,0.02)',
             border: '1px solid var(--color-bg-glass-strong)',
@@ -860,13 +860,13 @@ function VideoPanel({ provider = 'higgsfield' }) {
                 controls
                 loop
                 muted
-                className="w-full h-full rounded-[24px]"
+                className="w-full h-full rounded-xl"
                 style={{ objectFit: 'contain' }}
               />
               <div className="absolute bottom-4 right-4 flex gap-2">
                 <button
                   onClick={handleDownload}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-[12px] text-white/70 hover:text-white transition-colors backdrop-blur-sm"
+                  className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-[12px] text-white/70 hover:text-white transition-colors backdrop-blur-sm"
                   style={{ background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.12)' }}
                 >
                   <Download size={13} /> Download
@@ -899,21 +899,21 @@ function VideoPanel({ provider = 'higgsfield' }) {
                 <button
                   onClick={handleGenerate}
                   disabled={isActive || generating}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors disabled:opacity-40"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors disabled:opacity-40"
                   style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
                 >
                   Try again
                 </button>
                 <button
                   onClick={() => { if (job.prompt) { setPrompt(job.prompt) } setJob(null) }}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
                   style={{ background: 'var(--color-bg-glass-strong)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
                 >
                   Edit prompt
                 </button>
                 <button
                   onClick={() => setJob(null)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
                   style={{ background: 'transparent', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.4)' }}
                 >
                   Dismiss
@@ -926,14 +926,14 @@ function VideoPanel({ provider = 'higgsfield' }) {
             <div className="flex flex-col items-center gap-4 text-center p-8 select-none">
               {sourceImage ? (
                 <div className="relative">
-                  <img src={sourceImage.dataUrl} alt="" className="w-32 h-32 object-cover rounded-2xl opacity-40" />
+                  <img src={sourceImage.dataUrl} alt="" className="w-32 h-32 object-cover rounded-xl opacity-40" />
                   <div className="absolute inset-0 flex items-center justify-center">
                     <Video size={28} className="text-amber-300/50" />
                   </div>
                 </div>
               ) : (
                 <div
-                  className="w-20 h-20 rounded-2xl flex items-center justify-center"
+                  className="w-20 h-20 rounded-xl flex items-center justify-center"
                   style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.05)' }}
                 >
                   <Video size={32} className="text-white/10" />
@@ -952,7 +952,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
       {/* Prompt zone */}
       <div className="flex-shrink-0 mx-6">
         <div
-          className="rounded-2xl px-4 pt-3 pb-3 transition-all"
+          className="rounded-xl px-4 pt-3 pb-3 transition-all"
           style={{
             background: 'rgba(255,255,255,0.035)',
             border: '1px solid var(--color-border-subtle)',
@@ -979,7 +979,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
                   onDragOver={e => e.preventDefault()}
                   onDrop={handleImageDrop}
                   onClick={() => dropRef.current?.querySelector('input')?.click()}
-                  className="flex items-center gap-3 py-2.5 px-3 rounded-xl cursor-pointer transition-colors hover:border-violet-500/30"
+                  className="flex items-center gap-3 py-2.5 px-3 rounded-lg cursor-pointer transition-colors hover:border-violet-500/30"
                   style={{ background: 'rgba(255,255,255,0.02)', border: '1.5px dashed var(--color-border-subtle)' }}
                 >
                   <input type="file" accept="image/*" className="hidden" onChange={handleImageDrop} />

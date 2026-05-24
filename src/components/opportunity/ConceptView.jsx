@@ -120,7 +120,7 @@ export default function ConceptView({ concept, onClose }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-2xl max-h-[85vh] rounded-2xl overflow-hidden flex flex-col"
+        className="relative w-full max-w-2xl max-h-[85vh] rounded-xl overflow-hidden flex flex-col"
         style={LIQUID_GLASS}
       >
         {/* Top shimmer line */}

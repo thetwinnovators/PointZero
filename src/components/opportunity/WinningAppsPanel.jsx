@@ -32,7 +32,7 @@ function AppForm({ initial = EMPTY_FORM, onSave, onCancel }) {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
   const inputStyle = {
-    width: '100%', padding: '6px 10px', borderRadius: 7, fontSize: 12,
+    width: '100%', padding: '6px 10px', borderRadius: 'var(--radius-md)', fontSize: 12,
     background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)',
     color: 'rgba(255,255,255,0.85)', outline: 'none', boxSizing: 'border-box',
   }
@@ -40,7 +40,7 @@ function AppForm({ initial = EMPTY_FORM, onSave, onCancel }) {
 
   return (
     <div style={{
-      borderRadius: 10, background: 'rgba(255,255,255,0.05)',
+      borderRadius: 'var(--radius-lg)', background: 'rgba(255,255,255,0.05)',
       border: '1px solid rgba(255,255,255,0.12)', padding: '14px 14px 12px',
       marginBottom: 12,
     }}>
@@ -74,14 +74,14 @@ function AppForm({ initial = EMPTY_FORM, onSave, onCancel }) {
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <button onClick={onCancel} style={{
           display: 'flex', alignItems: 'center', gap: 4,
-          padding: '5px 12px', borderRadius: 7, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+          padding: '5px 12px', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 600, cursor: 'pointer',
           background: 'rgba(255,255,255,0.05)', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.50)',
         }}>
           <X size={11} /> Cancel
         </button>
         <button onClick={() => form.name.trim() && onSave(form)} style={{
           display: 'flex', alignItems: 'center', gap: 4,
-          padding: '5px 12px', borderRadius: 7, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+          padding: '5px 12px', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 600, cursor: 'pointer',
           background: 'rgba(13,148,136,0.20)', border: '1px solid rgba(13,148,136,0.35)', color: '#5eead4',
           opacity: form.name.trim() ? 1 : 0.4,
         }}>
@@ -129,7 +129,7 @@ export default function WinningAppsPanel({ onWinningAppsUpdated }) {
     return (
       <span style={{
         fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
-        padding: '2px 6px', borderRadius: 4,
+        padding: '2px 6px', borderRadius: 'var(--radius-sm)',
         background: c.bg, color: c.color, border: `1px solid ${c.border}`,
       }}>
         {PRICING_LABELS[model] ?? model}
@@ -140,7 +140,7 @@ export default function WinningAppsPanel({ onWinningAppsUpdated }) {
   const categoryBadge = (cat) => (
     <span style={{
       fontSize: 9, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em',
-      padding: '2px 6px', borderRadius: 4,
+      padding: '2px 6px', borderRadius: 'var(--radius-sm)',
       background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.45)',
       border: '1px solid var(--color-border-subtle)',
     }}>
@@ -156,7 +156,7 @@ export default function WinningAppsPanel({ onWinningAppsUpdated }) {
           onClick={() => { setShowForm(true); setEditingId(null) }}
           style={{
             display: 'flex', alignItems: 'center', gap: 5,
-            padding: '6px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+            padding: '6px 12px', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 600, cursor: 'pointer',
             background: 'rgba(13,148,136,0.12)', border: '1px solid rgba(13,148,136,0.25)', color: '#5eead4',
             marginBottom: 12,
           }}
@@ -189,7 +189,7 @@ export default function WinningAppsPanel({ onWinningAppsUpdated }) {
               <div
                 key={app.id}
                 style={{
-                  borderRadius: 10, padding: '10px 12px',
+                  borderRadius: 'var(--radius-lg)', padding: '10px 12px',
                   background: 'var(--color-bg-glass)',
                   border: '1px solid var(--color-border-subtle)',
                 }}

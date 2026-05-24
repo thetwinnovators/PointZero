@@ -431,7 +431,7 @@ export function ErrorFixPanel({ error, onClose }) {
       onClick={onClose}
     >
       <div
-        className="relative flex flex-col w-full rounded-2xl overflow-hidden"
+        className="relative flex flex-col w-full rounded-xl overflow-hidden"
         style={{
           maxWidth: 900,
           height: '85vh',

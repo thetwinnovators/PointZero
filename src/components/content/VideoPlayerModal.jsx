@@ -69,7 +69,7 @@ export default function VideoPlayerModal({ item, onClose }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[1100px] max-h-[92vh] flex flex-col rounded-3xl overflow-hidden"
+        className="relative w-full max-w-[1100px] max-h-[92vh] flex flex-col rounded-xl overflow-hidden"
         style={LIQUID_GLASS}
       >
         <div className="absolute top-0 left-[12%] right-[12%] h-px bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none z-10" />

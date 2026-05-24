@@ -88,7 +88,7 @@ function AlertRow({ alert, onClick, onDelete }) {
       <button onClick={onClick} className="flex items-start gap-3 flex-1 min-w-0 text-left pl-5 pr-2 py-3.5">
         {/* Severity icon */}
         <span
-          className="flex-shrink-0 flex items-center justify-center rounded-[9px] mt-0.5"
+          className="flex-shrink-0 flex items-center justify-center rounded-lg mt-0.5"
           style={{ width: 34, height: 34, background: s.iconBg, border: `1px solid ${s.iconBorder}` }}
         >
           <Icon size={14} style={{ color: s.iconColor }} />
@@ -121,7 +121,7 @@ function AlertRow({ alert, onClick, onDelete }) {
           )}
           <div className="flex items-center gap-2 mt-1.5">
             {isUnread && (
-              <span className="text-[10px] font-semibold px-[7px] py-0.5 rounded-[5px]"
+              <span className="text-[10px] font-semibold px-[7px] py-0.5 rounded-sm"
                 style={{ background: s.tagBg, color: s.tagColor, border: `1px solid ${s.tagBorder}` }}>
                 New
               </span>
@@ -197,7 +197,7 @@ function ApprovalAlertRow({ alert, onDelete }) {
       {/* Header row */}
       <div className="flex items-center gap-2 mb-1">
         <span
-          className="flex-shrink-0 flex items-center justify-center rounded-[9px]"
+          className="flex-shrink-0 flex items-center justify-center rounded-lg"
           style={{ width: 28, height: 28, background: 'linear-gradient(135deg,rgba(245,158,11,0.2),rgba(251,191,36,0.1))', border: '1px solid rgba(245,158,11,0.25)' }}
         >
           <AlertTriangle size={13} style={{ color: 'var(--color-warning)' }} />
@@ -287,7 +287,7 @@ function BriefRow({ brief, onClick }) {
           width: 5, height: 5, borderRadius: '50%', background: '#0d9488', flexShrink: 0,
         }} />
       )}
-      <span className="flex-shrink-0 flex items-center justify-center text-base rounded-[10px]"
+      <span className="flex-shrink-0 flex items-center justify-center text-base rounded-lg"
         style={{
           width: 36, height: 36,
           background: isNews
@@ -313,7 +313,7 @@ function BriefRow({ brief, onClick }) {
         )}
         <div className="flex items-center gap-2 mt-1.5">
           {isUnread && (
-            <span className="text-[10px] font-semibold px-[7px] py-0.5 rounded-[5px]"
+            <span className="text-[10px] font-semibold px-[7px] py-0.5 rounded-sm"
               style={isNews
                 ? { background: 'rgba(99,102,241,0.18)', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.25)' }
                 : { background: 'rgba(13,148,136,0.18)', color: 'var(--color-success)', border: '1px solid rgba(45,212,191,0.2)' }}>
@@ -374,7 +374,7 @@ export default function NotificationTray({
       width: 360,
       background: '#0b0e1a',
       border: '1px solid var(--color-border-subtle)',
-      borderRadius: 14,
+      borderRadius: 'var(--radius-xl)',
       boxShadow: '0 24px 60px rgba(0,0,0,0.7)',
       overflow: 'hidden',
     }}>

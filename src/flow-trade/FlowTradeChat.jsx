@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+﻿import { useState, useEffect, useRef, useCallback } from 'react'
 import { Send, Bot, Loader2, Globe } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
 import { useFlowTradeSSE } from './useFlowTradeSSE.js'
@@ -77,7 +77,7 @@ function Message({ msg }) {
           <Bot size={11} className="text-violet-400" />
         </div>
       )}
-      <div className={`max-w-[85%] text-[12px] leading-relaxed rounded-xl px-3 py-2 ${
+      <div className={`max-w-[85%] text-[12px] leading-relaxed rounded-lg px-3 py-2 ${
         isUser
           ? 'bg-white/[0.08] text-white/80 rounded-br-sm'
           : 'bg-white/[0.04] text-white/70 rounded-bl-sm'

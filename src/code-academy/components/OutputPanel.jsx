@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle, Eye } from 'lucide-react'
+﻿import { CheckCircle2, XCircle, Eye } from 'lucide-react'
 import { buildIframeSrc } from '../validatorEngine.js'
 
 /**
@@ -11,7 +11,7 @@ export default function OutputPanel({ language, userCode, validationResult, hasR
 
   if (!hasRun && !showPreview) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center py-10">
+      <div className="rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center py-10">
         <p className="text-sm text-slate-400">Run your code to see output here.</p>
       </div>
     )
@@ -21,7 +21,7 @@ export default function OutputPanel({ language, userCode, validationResult, hasR
     <div className="space-y-3">
       {/* HTML/CSS live preview */}
       {showPreview && (
-        <div className="rounded-xl border border-slate-200 overflow-hidden">
+        <div className="rounded-lg border border-slate-200 overflow-hidden">
           <div className="flex items-center gap-2 px-3 py-2 bg-slate-100 border-b border-slate-200">
             <Eye size={12} className="text-slate-500" />
             <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Preview</span>
@@ -39,7 +39,7 @@ export default function OutputPanel({ language, userCode, validationResult, hasR
       {/* Validation result */}
       {validationResult && (
         <div
-          className={`flex items-start gap-3 px-4 py-3.5 rounded-xl border ${
+          className={`flex items-start gap-3 px-4 py-3.5 rounded-lg border ${
             validationResult.passed
               ? 'bg-emerald-50 border-emerald-200'
               : 'bg-red-50 border-red-200'

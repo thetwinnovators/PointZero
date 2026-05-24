@@ -136,7 +136,7 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
         width: 260,
         background: '#0f1220',
         border: '1px solid var(--color-border-subtle)',
-        borderRadius: 12,
+        borderRadius: 'var(--radius-lg)',
         boxShadow: '0 16px 48px rgba(0,0,0,0.65)',
         overflow: 'hidden',
       }}

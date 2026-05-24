@@ -28,7 +28,7 @@ const OVERLAY = {
 
 const PANEL = {
   width: '100%', maxWidth: 460,
-  borderRadius: 20,
+  borderRadius: 'var(--radius-xl)',
   background: 'linear-gradient(160deg, rgba(15,17,28,0.97) 0%, rgba(8,10,18,0.98) 100%)',
   border: '1px solid var(--color-border-subtle)',
   boxShadow: '0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px var(--color-bg-glass) inset',
@@ -80,7 +80,7 @@ function DropZone({ onFile, dragging, onDragOver, onDragLeave, onDrop }) {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       onClick={() => inputRef.current?.click()}
-      className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed py-10 cursor-pointer transition-all"
+      className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed py-10 cursor-pointer transition-all"
       style={{
         borderColor: dragging ? 'rgba(45,212,191,0.6)' : 'rgba(255,255,255,0.12)',
         background: dragging ? 'rgba(45,212,191,0.06)' : 'rgba(255,255,255,0.02)',
@@ -259,7 +259,7 @@ export default function ImportCourseModal({ open, onClose, onImport }) {
               </div>
               <button
                 onClick={() => setPhase(IDLE)}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-white/10 text-sm text-white/60 hover:text-white hover:border-white/20 transition-all"
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border border-white/10 text-sm text-white/60 hover:text-white hover:border-white/20 transition-all"
               >
                 <RotateCcw size={14} /> Try another file
               </button>
@@ -271,7 +271,7 @@ export default function ImportCourseModal({ open, onClose, onImport }) {
             <div>
               {/* Course summary card */}
               <div
-                className="rounded-xl border border-white/[0.08] px-4 py-1 mb-4"
+                className="rounded-lg border border-white/[0.08] px-4 py-1 mb-4"
                 style={{ background: 'rgba(255,255,255,0.03)' }}
               >
                 <MetaRow label="Title"   value={parseResult.meta.title} />
@@ -298,7 +298,7 @@ export default function ImportCourseModal({ open, onClose, onImport }) {
 
               {/* Progress toggle — only relevant when package includes progress */}
               {parseResult.meta.hasProgress && (
-                <div className="mb-5 rounded-xl border border-white/[0.07] px-4">
+                <div className="mb-5 rounded-lg border border-white/[0.07] px-4">
                   <ToggleRow
                     label="Start fresh"
                     hint={startFresh
@@ -314,13 +314,13 @@ export default function ImportCourseModal({ open, onClose, onImport }) {
               <div className="flex gap-2">
                 <button
                   onClick={() => setPhase(IDLE)}
-                  className="flex-1 py-2.5 rounded-xl border border-white/10 text-sm text-white/50 hover:text-white hover:border-white/20 transition-all"
+                  className="flex-1 py-2.5 rounded-lg border border-white/10 text-sm text-white/50 hover:text-white hover:border-white/20 transition-all"
                 >
                   Change file
                 </button>
                 <button
                   onClick={handleImport}
-                  className="flex-[2] flex items-center justify-center gap-2 py-2.5 rounded-xl font-semibold text-sm text-white transition-all"
+                  className="flex-[2] flex items-center justify-center gap-2 py-2.5 rounded-lg font-semibold text-sm text-white transition-all"
                   style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
                 >
                   <Upload size={14} /> Import course
@@ -347,13 +347,13 @@ export default function ImportCourseModal({ open, onClose, onImport }) {
               <div className="flex gap-2 w-full">
                 <button
                   onClick={onClose}
-                  className="flex-1 py-2.5 rounded-xl border border-white/10 text-sm text-white/50 hover:text-white hover:border-white/20 transition-all"
+                  className="flex-1 py-2.5 rounded-lg border border-white/10 text-sm text-white/50 hover:text-white hover:border-white/20 transition-all"
                 >
                   Done
                 </button>
                 <button
                   onClick={handleOpenCourse}
-                  className="flex-[2] flex items-center justify-center gap-2 py-2.5 rounded-xl font-semibold text-sm text-white transition-all"
+                  className="flex-[2] flex items-center justify-center gap-2 py-2.5 rounded-lg font-semibold text-sm text-white transition-all"
                   style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
                 >
                   <GraduationCap size={14} /> Open course

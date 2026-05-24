@@ -1,4 +1,4 @@
-import type { MCPExecutionRecord, ExecutionStatus } from '../types.js'
+﻿import type { MCPExecutionRecord, ExecutionStatus } from '../types.js'
 
 // ── Output formatting ─────────────────────────────────────────────────────────
 // Truncated JSON blobs arrive as raw strings. Turn them into readable summaries.
@@ -87,7 +87,7 @@ export function ExecutionRecordList({ records, toolName }: Props) {
         return (
           <div
             key={rec.id}
-            className="px-4 py-3 rounded-xl bg-white/[0.03] border border-white/[0.06]"
+            className="px-4 py-3 rounded-lg bg-white/[0.03] border border-white/[0.06]"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">

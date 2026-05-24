@@ -196,7 +196,7 @@ export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultT
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[640px] max-h-[90vh] flex flex-col rounded-3xl overflow-hidden"
+        className="relative w-full max-w-[640px] max-h-[90vh] flex flex-col rounded-xl overflow-hidden"
         style={LIQUID_GLASS}
       >
         <div className="absolute top-0 left-[12%] right-[12%] h-px bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none z-10" />
@@ -254,7 +254,7 @@ export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultT
                   Banner image <span className="text-white/30 normal-case ml-1">(optional)</span>
                 </label>
                 {banner ? (
-                  <div className="relative rounded-xl overflow-hidden border border-white/10 aspect-video bg-black/40">
+                  <div className="relative rounded-lg overflow-hidden border border-white/10 aspect-video bg-black/40">
                     <img src={banner} alt="Banner preview" className="w-full h-full object-cover" />
                     <button
                       type="button"
@@ -270,7 +270,7 @@ export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultT
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full aspect-video rounded-xl border border-dashed border-white/15 bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/25 transition-colors flex flex-col items-center justify-center gap-2 text-[color:var(--color-text-tertiary)] hover:text-white"
+                    className="w-full aspect-video rounded-lg border border-dashed border-white/15 bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/25 transition-colors flex flex-col items-center justify-center gap-2 text-[color:var(--color-text-tertiary)] hover:text-white"
                   >
                     <ImageIcon size={20} />
                     <span className="text-[12px]">Click to upload an image</span>

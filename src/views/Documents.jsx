@@ -306,7 +306,7 @@ export default function Documents() {
                 {showMoveMenu ? (
                   <div
                     ref={moveMenuRef}
-                    className="glass-panel absolute right-0 top-full mt-1 z-50 w-52 rounded-xl overflow-hidden shadow-xl"
+                    className="glass-panel absolute right-0 top-full mt-1 z-50 w-52 rounded-lg overflow-hidden shadow-xl"
                   >
                     <div className="py-1">
                       <p className="text-[10px] uppercase tracking-wide text-white/40 font-medium px-3 pt-2 pb-1">

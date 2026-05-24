@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import { Highlight, themes } from 'prism-react-renderer'
 import { Loader2, BookOpen, Target, Lightbulb, RotateCcw, Play, FileText } from 'lucide-react'
 import { useStore } from '../../store/useStore.js'
@@ -22,7 +22,7 @@ function GlossaryTerm({ term, definition }) {
       </span>
       {visible && (
         <span
-          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-56 p-3 rounded-xl text-xs text-white/90 leading-relaxed z-50 pointer-events-none"
+          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-56 p-3 rounded-lg text-xs text-white/90 leading-relaxed z-50 pointer-events-none"
           style={{
             background: 'rgba(12,14,26,0.97)',
             boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
@@ -127,7 +127,7 @@ const LESSON_THEME = {
 function CodeBlock({ code, language }) {
   const lang = language || 'python'
   return (
-    <div className="rounded-xl overflow-hidden font-mono text-sm" style={{ background: '#1a1d2e' }}>
+    <div className="rounded-lg overflow-hidden font-mono text-sm" style={{ background: '#1a1d2e' }}>
       {/* macOS-style header */}
       <div className="flex items-center gap-3 px-4 py-2.5 border-b border-white/[0.05]">
         <div className="flex gap-1.5">
@@ -407,7 +407,7 @@ export default function LessonView({ course, lesson, onTakeQuiz }) {
 
       {/* What you will learn */}
       {lesson.objectives.length > 0 && (
-        <div className="mb-7 p-5 rounded-xl bg-teal-50 border border-teal-100">
+        <div className="mb-7 p-5 rounded-lg bg-teal-50 border border-teal-100">
           <h3 className="text-xs font-semibold text-teal-700 uppercase tracking-widest mb-3 flex items-center gap-1.5">
             <Target size={11} /> What you will learn
           </h3>
@@ -462,7 +462,7 @@ export default function LessonView({ course, lesson, onTakeQuiz }) {
                 }
 
                 return (
-                  <div key={i} className="rounded-xl border border-indigo-100 overflow-hidden">
+                  <div key={i} className="rounded-lg border border-indigo-100 overflow-hidden">
                     {/* Description strip — regular weight; container already provides separation */}
                     <div className="px-5 py-4 bg-indigo-50">
                       <p className="text-sm leading-relaxed text-slate-700">
@@ -490,7 +490,7 @@ export default function LessonView({ course, lesson, onTakeQuiz }) {
 
         {/* Quick recap */}
         {lesson.recap && (
-          <div className="mb-9 p-5 rounded-xl border border-slate-200 bg-slate-50">
+          <div className="mb-9 p-5 rounded-lg border border-slate-200 bg-slate-50">
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2.5 flex items-center gap-1.5" style={{ fontFamily: 'var(--font-sans)' }}>
               <BookOpen size={11} /> Quick recap
             </h3>
@@ -510,7 +510,7 @@ export default function LessonView({ course, lesson, onTakeQuiz }) {
               <button
                 key={item.id}
                 onClick={() => openItem(item)}
-                className="w-full text-left flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-white/80 hover:border-slate-300 hover:bg-white transition-all group"
+                className="w-full text-left flex items-start gap-3 p-3.5 rounded-lg border border-slate-200 bg-white/80 hover:border-slate-300 hover:bg-white transition-all group"
               >
                 <div className={`mt-0.5 flex-shrink-0 p-1.5 rounded-lg ${
                   item.type === 'video' ? 'bg-pink-50 text-pink-500' : 'bg-indigo-50 text-indigo-500'
@@ -543,7 +543,7 @@ export default function LessonView({ course, lesson, onTakeQuiz }) {
           href={`https://www.youtube.com/results?search_query=${encodeURIComponent(lesson.title + ' ' + course.topic)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-full text-left flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-white/80 hover:border-slate-300 hover:bg-white transition-all group"
+          className="w-full text-left flex items-center gap-3 p-3.5 rounded-lg border border-slate-200 bg-white/80 hover:border-slate-300 hover:bg-white transition-all group"
         >
           <div className="flex-shrink-0 p-1.5 rounded-lg bg-red-50 text-red-500">
             <Play size={12} className="fill-current" />
@@ -562,7 +562,7 @@ export default function LessonView({ course, lesson, onTakeQuiz }) {
       {lesson.quiz && (
         <button
           onClick={onTakeQuiz}
-          className="w-full py-3.5 rounded-xl text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 flex items-center justify-center gap-2"
+          className="w-full py-3.5 rounded-lg text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 flex items-center justify-center gap-2"
           style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
         >
           Take the lesson quiz — {lesson.quiz.questions.length} questions

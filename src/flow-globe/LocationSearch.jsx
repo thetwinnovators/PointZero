@@ -73,7 +73,7 @@ export default function LocationSearch({ addPins, flyTo, onResult }) {
 
       {/* Search card */}
       <div
-        className="m-3 rounded-2xl flex-shrink-0"
+        className="m-3 rounded-xl flex-shrink-0"
         style={{
           background: 'var(--color-bg-glass)',
           backdropFilter: 'blur(12px)',
@@ -115,7 +115,7 @@ export default function LocationSearch({ addPins, flyTo, onResult }) {
             key={i}
             type="button"
             onClick={() => flyToResult(r)}
-            className="w-full text-left rounded-xl border border-white/[0.06] px-3 py-2.5 flex items-start gap-2.5 transition-colors hover:border-teal-500/30 hover:bg-teal-500/5 group"
+            className="w-full text-left rounded-lg border border-white/[0.06] px-3 py-2.5 flex items-start gap-2.5 transition-colors hover:border-teal-500/30 hover:bg-teal-500/5 group"
             style={{ background: 'rgba(255,255,255,0.02)' }}
           >
             <MapPin size={12} className="text-teal-400/60 flex-shrink-0 mt-0.5 group-hover:text-teal-400" />

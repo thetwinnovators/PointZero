@@ -75,7 +75,7 @@ function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun, onEditWorkflo
 
   return (
     <div
-      className="group relative flex flex-col rounded-xl p-4 transition-all cursor-pointer bg-white/[0.025] border border-white/[0.07] hover:bg-white/[0.045] hover:border-white/[0.15]"
+      className="group relative flex flex-col rounded-lg p-4 transition-all cursor-pointer bg-white/[0.025] border border-white/[0.07] hover:bg-white/[0.045] hover:border-white/[0.15]"
       onClick={onClick}
     >
       <button
@@ -328,7 +328,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
           {isRunnable ? (
             <button
               onClick={() => onRun?.(workflow)}
-              className="flex items-center justify-center gap-2 py-2 rounded-xl text-[12px] font-medium text-indigo-300 transition-colors hover:brightness-110"
+              className="flex items-center justify-center gap-2 py-2 rounded-lg text-[12px] font-medium text-indigo-300 transition-colors hover:brightness-110"
               style={{ background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.2)' }}
             >
               <Play size={12} />
@@ -336,7 +336,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
             </button>
           ) : (
             <div
-              className="flex items-center justify-center py-2 rounded-xl text-[11px] text-white/25"
+              className="flex items-center justify-center py-2 rounded-lg text-[11px] text-white/25"
               style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-bg-glass-strong)' }}
             >
               Connect integrations to run
@@ -447,7 +447,7 @@ export function ScheduledRow({ workflow, isEnabled, onToggle, onOpen }) {
 
   return (
     <div
-      className="flex items-center gap-4 px-4 py-3 rounded-xl cursor-pointer transition-colors hover:bg-white/[0.03]"
+      className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer transition-colors hover:bg-white/[0.03]"
       onClick={() => onOpen(workflow)}
     >
       <ScheduleToggle enabled={isEnabled} onToggle={onToggle} />
@@ -553,7 +553,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
         {filterOpen && (
           <div
             className="flex-shrink-0 w-[196px]"
-            style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--color-bg-glass-strong)', borderRadius: '12px', padding: '14px 16px' }}
+            style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--color-bg-glass-strong)', borderRadius: 'var(--radius-lg)', padding: '14px 16px' }}
           >
             <div className="flex items-center justify-between mb-4">
               <span className="text-[11px] font-medium text-white/50">Filters</span>

@@ -92,7 +92,7 @@ function CourseCard({ course, onOpen }) {
 
   return (
     <div
-      className="relative group w-full text-left rounded-xl border overflow-hidden cursor-pointer transition-all hover:scale-[1.01] hover:shadow-lg"
+      className="relative group w-full text-left rounded-lg border overflow-hidden cursor-pointer transition-all hover:scale-[1.01] hover:shadow-lg"
       style={{
         background: 'linear-gradient(160deg, rgba(15,17,28,0.75) 0%, rgba(8,10,18,0.85) 100%)',
         borderColor: isCompleted ? 'rgba(52,211,153,0.25)' : 'var(--color-border-subtle)',
@@ -253,7 +253,7 @@ function CourseFrame({ children, onHome, actions }) {
       </div>
 
       <div
-        className="rounded-2xl border border-slate-300/60 shadow-sm overflow-hidden"
+        className="rounded-xl border border-slate-300/60 shadow-sm overflow-hidden"
         style={{ background: '#eef0f4', color: '#0f172a' }}
       >
         <div className="px-10 pt-8 pb-12">

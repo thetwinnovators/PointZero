@@ -63,7 +63,7 @@ export default function AutoFixToast() {
 
   return (
     <div
-      className="fixed bottom-6 right-6 z-[9999] w-80 rounded-xl shadow-2xl overflow-hidden"
+      className="fixed bottom-6 right-6 z-[9999] w-80 rounded-lg shadow-2xl overflow-hidden"
       style={{ background: 'rgba(15,17,28,0.97)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(24px)' }}
       role="alert"
       aria-live="assertive"

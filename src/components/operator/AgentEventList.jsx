@@ -1,4 +1,4 @@
-import { Brain, Wrench, Check, X } from 'lucide-react'
+﻿import { Brain, Wrench, Check, X } from 'lucide-react'
 
 function StepLine({ icon: Icon, label, text, tone = 'default' }) {
   const colorMap = {
@@ -23,7 +23,7 @@ function StepLine({ icon: Icon, label, text, tone = 'default' }) {
 export default function AgentEventList({ steps }) {
   if (!steps?.length) return null
   return (
-    <div className="flex flex-col gap-2 py-3 px-4 rounded-xl border border-white/8 bg-white/2">
+    <div className="flex flex-col gap-2 py-3 px-4 rounded-lg border border-white/8 bg-white/2">
       {steps.map((s, i) => {
         if (s.type === 'thought')
           return <StepLine key={i} icon={Brain} label="Thinking" text={s.text} tone="thought" />

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+﻿import { useState, useEffect, useCallback } from 'react'
 import { flowTradeApi } from './api.js'
 import { useFlowTradeSSE } from './useFlowTradeSSE.js'
 import { SignalCard } from './SignalCard.jsx'
@@ -52,7 +52,7 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
   return (
     <div className="flex flex-col gap-3 h-full overflow-y-auto">
       {isBlocked && (
-        <div className="sticky top-0 z-10 rounded-xl border border-red-500/30 bg-red-500/15 px-4 py-3 text-[13px] font-medium text-red-300">
+        <div className="sticky top-0 z-10 rounded-lg border border-red-500/30 bg-red-500/15 px-4 py-3 text-[13px] font-medium text-red-300">
           Risk limit reached — no new entries today
         </div>
       )}
