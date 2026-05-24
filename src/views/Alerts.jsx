@@ -58,7 +58,7 @@ function timeAgo(ms) {
 // ── Alerts tab ───────────────────────────────────────────────────────────────
 function AlertsTab() {
   const navigate = useNavigate()
-  const { alerts, loading, markRead, markAllRead, deleteAlert, refresh } =
+  const { alerts, loading, daemonOnline, markRead, markAllRead, deleteAlert, refresh } =
     useNotifications({ pageVisible: true })
   const [filter, setFilter] = useState({ unreadOnly: false, severity: '' })
 
@@ -106,7 +106,10 @@ function AlertsTab() {
       </div>
 
       {loading && <p className="text-xs text-white/30 py-8 text-center">Loading…</p>}
-      {!loading && alerts.length === 0 && (
+      {!loading && !daemonOnline && (
+        <p className="text-xs text-white/30 py-8 text-center">Daemon offline — alerts unavailable.</p>
+      )}
+      {!loading && daemonOnline && alerts.length === 0 && (
         <div className="py-16 flex flex-col items-center gap-3 text-center">
           <Bell size={28} className="text-white/15"/>
           <div className="text-body">No alerts yet</div>
@@ -119,7 +122,7 @@ function AlertsTab() {
           </Link>
         </div>
       )}
-      {!loading && alerts.length > 0 && filtered.length === 0 && (
+      {!loading && daemonOnline && alerts.length > 0 && filtered.length === 0 && (
         <p className="text-xs text-white/30 py-8 text-center">No alerts match your filters.</p>
       )}
       <div className="space-y-1">

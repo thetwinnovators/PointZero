@@ -19,6 +19,7 @@ const VOICE_ID_KEY      = 'flowagent.voice.voiceId'
 const MODEL_ID_KEY      = 'flowagent.voice.modelId'
 const SPEED_KEY         = 'flowagent.voice.speed'
 const CONV_MODE_KEY     = 'flowagent.voice.conversationalMode'
+const STT_MODE_KEY      = 'flowagent.voice.sttMode'
 
 // Curated ElevenLabs premade voices — label → voiceId.
 // These are ElevenLabs legacy/built-in voices available on any account.
@@ -57,6 +58,7 @@ const _voiceIdOverride   = readStringOverride(VOICE_ID_KEY)
 const _modelIdOverride   = readStringOverride(MODEL_ID_KEY)
 const _speedOverride     = readStringOverride(SPEED_KEY)
 const _convModeOverride  = readBoolOverride(CONV_MODE_KEY)
+const _sttModeOverride   = readStringOverride(STT_MODE_KEY)
 
 export const VOICE_CONFIG = {
   // Default OFF — speaking aloud is opt-in. User flips on in the gear menu
@@ -81,8 +83,10 @@ export const VOICE_CONFIG = {
 
   // STT model quality mode.
   // 'interactive' — fast, uses tiny.en Whisper via /api/stt-fast (lower latency)
-  // 'accurate'    — default, uses base.en Whisper via /api/stt (better quality)
-  sttMode: 'interactive',
+  // 'accurate'    — better quality, uses base.en Whisper via /api/stt
+  sttMode: (_sttModeOverride === 'accurate' || _sttModeOverride === 'interactive')
+    ? _sttModeOverride
+    : 'interactive',
 }
 
 export function setVoiceEnabled(enabled) {
@@ -133,4 +137,9 @@ export function setConversationalMode(enabled) {
 
 export function setSttMode(mode) {
   VOICE_CONFIG.sttMode = mode === 'interactive' ? 'interactive' : 'accurate'
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(STT_MODE_KEY, VOICE_CONFIG.sttMode)
+    }
+  } catch {}
 }
