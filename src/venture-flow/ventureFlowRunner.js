@@ -106,7 +106,7 @@ export async function runVentureFlow(item, onProgress, signal) {
 
   try {
     onProgress?.(PROGRESS_STEPS[0])
-    saveItem({
+    await saveItem({
       ...item,
       status:    'running',
       updatedAt: new Date().toISOString(),
@@ -141,7 +141,7 @@ export async function runVentureFlow(item, onProgress, signal) {
     const conceptTitle = extractConceptTitle(cleanMarkdown)
     const ideaScore    = extractIdeaScore(cleanMarkdown)
 
-    saveItem({
+    await saveItem({
       ...item,
       status:        'complete',
       markdownOutput: cleanMarkdown,
@@ -157,7 +157,7 @@ export async function runVentureFlow(item, onProgress, signal) {
     })
   } catch (err) {
     const msg = err?.name === 'AbortError' ? 'Cancelled by user' : (err?.message ?? 'Unknown error')
-    saveItem({
+    await saveItem({
       ...item,
       status:    err?.name === 'AbortError' ? 'draft' : 'failed',
       error:     msg,

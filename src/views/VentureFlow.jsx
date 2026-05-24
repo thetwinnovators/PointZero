@@ -1,8 +1,9 @@
 // src/views/VentureFlow.jsx
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2, PenLine, LayoutGrid } from 'lucide-react'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
+import { showToast } from '../notifications/toastStore.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 
@@ -67,7 +68,7 @@ function StatusBadge({ status }) {
 
 // ── VentureCard ────────────────────────────────────────────────────────────────
 
-function VentureCard({ item, onOpen, onDelete }) {
+function VentureCard({ item, onOpen, onDelete, onRetry }) {
   return (
     <div
       onClick={() => onOpen(item)}
@@ -115,7 +116,20 @@ function VentureCard({ item, onOpen, onDelete }) {
       )}
 
       {item.status === 'failed' && item.error && (
-        <p className="text-[11px] text-red-400/70 truncate">{item.error}</p>
+        <div className="flex items-center gap-2">
+          <p className="text-[11px] text-red-400/70 truncate flex-1">{item.error}</p>
+          <button
+            onClick={(e) => { e.stopPropagation(); onRetry(item) }}
+            className="flex-shrink-0 text-[10px] font-semibold px-2 py-1 rounded"
+            style={{
+              background: 'rgba(99,102,241,0.12)',
+              border: '1px solid rgba(99,102,241,0.25)',
+              color: '#a5b4fc',
+            }}
+          >
+            Retry
+          </button>
+        </div>
       )}
 
       {/* Idea Score band */}
@@ -156,18 +170,44 @@ export default function VentureFlow() {
   const location = useLocation()
 
   const [tab,         setTab        ] = useState(location.state?.tab ?? 'submit')
-  const [items,       setItems      ] = useState(() =>
-    loadItems().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-  )
+  const [items,       setItems      ] = useState([])
   const [title,       setTitle      ] = useState('')
   const [problem,     setProblem    ] = useState('')
   const [running,     setRunning    ] = useState(false)
   const [progressMsg, setProgressMsg] = useState('')
   const abortRef = useRef(null)
 
-  const refresh = useCallback(() => {
-    setItems(loadItems().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
+  const refresh = useCallback(async () => {
+    const all = await loadItems()
+    setItems(all.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
   }, [])
+
+  // Initial load + zombie recovery
+  useEffect(() => {
+    let cancelled = false
+    async function init() {
+      const all = await loadItems()
+      if (cancelled) return
+      setItems(all.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
+
+      const FIVE_MIN = 5 * 60 * 1000
+      const zombies = all.filter(
+        (it) => it.status === 'running' && Date.now() - new Date(it.updatedAt).getTime() > FIVE_MIN
+      )
+      if (zombies.length === 0) return
+      await Promise.all(zombies.map((it) =>
+        saveItem({
+          ...it,
+          status:    'failed',
+          error:     'Run was interrupted (tab closed). Click Retry to start over.',
+          updatedAt: new Date().toISOString(),
+        })
+      ))
+      if (!cancelled) await refresh()
+    }
+    init()
+    return () => { cancelled = true }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleRun(e) {
     e.preventDefault()
@@ -178,7 +218,7 @@ export default function VentureFlow() {
     setRunning(true)
 
     const item = createItem(title.trim(), problem.trim())
-    saveItem(item)
+    await saveItem(item)
     setTitle('')
     setProblem('')
     refresh()
@@ -200,19 +240,56 @@ export default function VentureFlow() {
     }
   }
 
-  function handleSaveDraft(e) {
+  async function handleSaveDraft(e) {
     e.preventDefault()
     if (!title.trim()) return
-    saveItem(createItem(title.trim(), problem.trim()))
+    await saveItem(createItem(title.trim(), problem.trim()))
     setTitle('')
     setProblem('')
     refresh()
     setTab('ideas')
   }
 
-  function handleDelete(id) {
-    deleteItem(id)
+  async function handleDelete(id) {
+    try {
+      await deleteItem(id)
+      refresh()
+    } catch {
+      showToast({ severity: 'error', title: 'Delete failed', body: 'Could not reach the daemon. Try again when it is online.' })
+    }
+  }
+
+  async function handleRetry(item) {
+    if (running) return
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
+    setRunning(true)
+
+    // Reset the item back to running state
+    const resetItem = {
+      ...item,
+      status:    'running',
+      error:     null,
+      runLogs:   ['Retrying analysis…'],
+      updatedAt: new Date().toISOString(),
+    }
+    await saveItem(resetItem)
     refresh()
+    setTab('ideas')
+
+    try {
+      await runVentureFlow(
+        resetItem,
+        (msg) => { setProgressMsg(msg); refresh() },
+        ctrl.signal,
+      )
+    } catch { /* errors already persisted on item */ }
+    finally {
+      setRunning(false)
+      abortRef.current = null
+      setProgressMsg('')
+      refresh()
+    }
   }
 
   return (
@@ -363,6 +440,7 @@ export default function VentureFlow() {
                 item={item}
                 onOpen={(it) => navigate(`/venture-flow/${it.id}`)}
                 onDelete={handleDelete}
+                onRetry={handleRetry}
               />
             ))}
           </div>
