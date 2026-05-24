@@ -70,24 +70,27 @@ describe('getVoiceCapability', () => {
     delete window.electronAPI
   })
 
-  it('returns wake_word_supported when SpeechRecognition is present in browser (no desktop flag)', async () => {
+  it('returns push_to_talk_only when SpeechRecognition is present in browser (no desktop flag)', async () => {
+    // SpeechRecognition is one-shot, not always-listening — NOT wake-word capable.
+    // Browser context without __FA_SHELL__ must be PUSH_TO_TALK_ONLY.
     window.SpeechRecognition = vi.fn()
     Object.defineProperty(navigator, 'mediaDevices', {
       value: { getUserMedia: vi.fn() },
       configurable: true, writable: true,
     })
     const { getVoiceCapability, VOICE_CAPS } = await import('./voiceCapability.js')
-    expect(getVoiceCapability()).toBe(VOICE_CAPS.WAKE_WORD_SUPPORTED)
+    expect(getVoiceCapability()).toBe(VOICE_CAPS.PUSH_TO_TALK_ONLY)
   })
 
-  it('returns wake_word_supported when webkitSpeechRecognition is present', async () => {
+  it('returns push_to_talk_only when webkitSpeechRecognition is present (no desktop flag)', async () => {
+    // Same reasoning — browser webkit SR is not a wake-word engine.
     window.webkitSpeechRecognition = vi.fn()
     Object.defineProperty(navigator, 'mediaDevices', {
       value: { getUserMedia: vi.fn() },
       configurable: true, writable: true,
     })
     const { getVoiceCapability, VOICE_CAPS } = await import('./voiceCapability.js')
-    expect(getVoiceCapability()).toBe(VOICE_CAPS.WAKE_WORD_SUPPORTED)
+    expect(getVoiceCapability()).toBe(VOICE_CAPS.PUSH_TO_TALK_ONLY)
   })
 
   it('returns push_to_talk_only when no SR API and no desktop flag', async () => {
@@ -141,13 +144,14 @@ describe('isWakeWordSupported', () => {
     expect(isWakeWordSupported()).toBe(true)
   })
 
-  it('returns true when SpeechRecognition is present in browser', async () => {
+  it('returns false when SpeechRecognition is present in browser (no desktop flag)', async () => {
+    // Browser SR is not a wake-word engine — must return false in browser context.
     window.SpeechRecognition = vi.fn()
     Object.defineProperty(navigator, 'mediaDevices', {
       value: { getUserMedia: vi.fn() },
       configurable: true, writable: true,
     })
     const { isWakeWordSupported } = await import('./voiceCapability.js')
-    expect(isWakeWordSupported()).toBe(true)
+    expect(isWakeWordSupported()).toBe(false)
   })
 })

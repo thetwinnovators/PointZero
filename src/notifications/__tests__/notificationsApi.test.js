@@ -5,7 +5,12 @@ const mockFetch = vi.fn()
 vi.stubGlobal('fetch', mockFetch)
 
 function ok(body) {
-  return Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
+  return Promise.resolve({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    json: () => Promise.resolve(body),
+  })
 }
 
 beforeEach(() => {
@@ -52,7 +57,8 @@ describe('notificationsApi', () => {
     mockFetch.mockReturnValue(ok({ alerts: [], totalUnread: 0, hasMore: false, nextCursor: null }))
     const { listAlerts } = await import('../notificationsApi.js')
     await listAlerts({ unreadOnly: true, limit: 10 })
-    const calledUrl = mockFetch.mock.calls[0][0]
+    // calls[0] is the token fetch (/api/daemon/info); calls[1] is the actual listAlerts request
+    const calledUrl = mockFetch.mock.calls[1][0]
     expect(calledUrl).toContain('unreadOnly=true')
     expect(calledUrl).toContain('limit=10')
   })

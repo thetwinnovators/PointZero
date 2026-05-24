@@ -111,8 +111,13 @@ function AlertsTab() {
           const sev     = SEVERITY_ICON[alert.severity] ?? SEVERITY_ICON.info
           const SevIcon = sev.Icon
 
-          const displayTitle   = alert.entityTitle ?? alert.title
-          const showEventLabel = alert.entityTitle && alert.entityTitle !== alert.title
+          // Strip generic daemon prefixes ("Task completed: X" → "X") for alerts
+          // that predate the entity_title field — matches tray + toast behaviour.
+          const _stripped = !alert.entityTitle && alert.title
+            ? alert.title.replace(/^(?:Task (?:completed|failed|started)|Workflow (?:completed|failed)|Approval needed):\s*/i, '').trim()
+            : null
+          const displayTitle   = alert.entityTitle ?? (_stripped && _stripped !== alert.title ? _stripped : alert.title)
+          const showEventLabel = displayTitle !== alert.title
           const bodyText       = alert.resultSummary ?? alert.body
           const sourceLabel    = alert.sourceLabel ?? alert.sourceType
           const durationLabel  = alert.durationMs != null
