@@ -790,7 +790,7 @@ function QuietHoursTab() {
 // ── Page shell ────────────────────────────────────────────────────────────────
 export default function Alerts({ defaultTab = null }) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') ?? 'alerts'
+  const tab = searchParams.get('tab') ?? defaultTab ?? 'alerts'
 
   const { briefs } = useStore()
   const unreadBriefs = unreadBriefCount(briefs)
