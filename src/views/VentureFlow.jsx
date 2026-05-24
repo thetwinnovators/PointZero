@@ -3,6 +3,7 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2, PenLine, LayoutGrid } from 'lucide-react'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
+import { showToast } from '../notifications/toastStore.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 
@@ -183,8 +184,10 @@ export default function VentureFlow() {
 
   // Initial load + zombie recovery
   useEffect(() => {
+    let cancelled = false
     async function init() {
       const all = await loadItems()
+      if (cancelled) return
       setItems(all.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
 
       const FIVE_MIN = 5 * 60 * 1000
@@ -200,9 +203,10 @@ export default function VentureFlow() {
           updatedAt: new Date().toISOString(),
         })
       ))
-      await refresh()
+      if (!cancelled) await refresh()
     }
     init()
+    return () => { cancelled = true }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleRun(e) {
@@ -247,11 +251,16 @@ export default function VentureFlow() {
   }
 
   async function handleDelete(id) {
-    await deleteItem(id)
-    refresh()
+    try {
+      await deleteItem(id)
+      refresh()
+    } catch {
+      showToast({ severity: 'error', title: 'Delete failed', body: 'Could not reach the daemon. Try again when it is online.' })
+    }
   }
 
   async function handleRetry(item) {
+    if (running) return
     const ctrl = new AbortController()
     abortRef.current = ctrl
     setRunning(true)

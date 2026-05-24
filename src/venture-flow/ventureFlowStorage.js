@@ -49,8 +49,9 @@ migrateIfNeeded()
 
 export async function loadItems() {
   try {
-    const { items } = await api.listItems({ limit: MAX_ITEMS })
-    return items ?? []
+    const data = await api.listItems({ limit: MAX_ITEMS })
+    if (!data?.items) return lsRead()
+    return data.items
   } catch {
     return lsRead()
   }
@@ -69,11 +70,7 @@ export async function saveItem(item) {
 }
 
 export async function deleteItem(id) {
-  try {
-    await api.deleteItem(id)
-  } catch {
-    lsPersist(lsRead().filter((x) => x.id !== id))
-  }
+  await api.deleteItem(id)
 }
 
 /**
