@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+﻿import { useState, useRef, useEffect, useCallback } from 'react'
 import { Plane, ArrowLeftRight, ExternalLink, Search, Loader2, Bell, RefreshCw, Bookmark, BookmarkCheck, X, Pencil, Send, MoreHorizontal } from 'lucide-react'
 import { searchAirports } from './airportData.js'
 import { getWatches, addWatch, removeWatch, patchWatch } from './priceWatches.js'
@@ -235,7 +235,7 @@ function AirportInput({ value, onChange, placeholder, required }) {
             background: 'rgba(4,12,26,0.96)',
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
-            border: '1px solid rgba(255,255,255,0.10)',
+            border: '1px solid var(--color-border-subtle)',
             boxShadow: '0 12px 40px rgba(0,0,0,0.7)',
           }}
         >
@@ -248,7 +248,7 @@ function AirportInput({ value, onChange, placeholder, required }) {
               className="w-full text-left px-3 py-2.5 flex items-center gap-3 transition-colors"
               style={{
                 background:   i === active ? 'rgba(14,210,238,0.08)' : 'transparent',
-                borderBottom: i < suggestions.length - 1 ? '1px solid rgba(255,255,255,0.04)' : 'none',
+                borderBottom: i < suggestions.length - 1 ? '1px solid var(--color-bg-glass)' : 'none',
               }}
             >
               <span className="text-[11px] font-mono font-bold flex-shrink-0 w-8 text-center"
@@ -384,7 +384,7 @@ function WatchCard({ watch: w, checking, onRemove, onLogPrice, onEdit }) {
       className="rounded-xl px-4 py-3 space-y-2"
       style={{
         background: dropped ? 'rgba(52,211,153,0.06)' : 'rgba(255,255,255,0.03)',
-        border:     dropped ? '1px solid rgba(52,211,153,0.22)' : '1px solid rgba(255,255,255,0.07)',
+        border:     dropped ? '1px solid rgba(52,211,153,0.22)' : '1px solid var(--color-bg-glass-strong)',
       }}
     >
       {/* Header row */}
@@ -455,7 +455,7 @@ function WatchCard({ watch: w, checking, onRemove, onLogPrice, onEdit }) {
                 {tgState === 'sent' ? 'Sent!' : tgState === 'sending' ? 'Sending…' : 'Send to Telegram'}
               </button>
 
-              <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', margin: '2px 0' }} />
+              <div style={{ height: 1, background: 'var(--color-bg-glass-strong)', margin: '2px 0' }} />
 
               {/* Remind me via Telegram toggle */}
               <button
@@ -490,7 +490,7 @@ function WatchCard({ watch: w, checking, onRemove, onLogPrice, onEdit }) {
                 </div>
               </button>
 
-              <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', margin: '2px 0' }} />
+              <div style={{ height: 1, background: 'var(--color-bg-glass-strong)', margin: '2px 0' }} />
 
               {/* Edit alert */}
               <button
@@ -837,10 +837,10 @@ export default function FlightSearch() {
       <div
         className="m-3 rounded-2xl flex-shrink-0"
         style={{
-          background: 'rgba(255,255,255,0.04)',
+          background: 'var(--color-bg-glass)',
           backdropFilter: 'blur(12px)',
           WebkitBackdropFilter: 'blur(12px)',
-          border: '1px solid rgba(255,255,255,0.07)',
+          border: '1px solid var(--color-bg-glass-strong)',
         }}
       >
         <form onSubmit={handleSearch} className="p-3 space-y-2.5">
@@ -911,8 +911,8 @@ export default function FlightSearch() {
                   key={r.id}
                   className="flex items-center gap-0 rounded-lg overflow-hidden"
                   style={{
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.07)',
+                    background: 'var(--color-bg-glass)',
+                    border: '1px solid var(--color-bg-glass-strong)',
                   }}
                 >
                   <button

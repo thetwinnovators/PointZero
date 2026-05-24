@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+﻿import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Maximize2, Minimize2, LayoutDashboard } from 'lucide-react'
 import FlowGraph from '../components/flow/FlowGraph.jsx'
@@ -79,7 +79,7 @@ export default function FlowAgent() {
         width: '100%',
         height: '100%',
         background: '#05070f',
-        borderColor: 'rgba(255,255,255,0.07)',
+        borderColor: 'var(--color-bg-glass-strong)',
         borderRadius: '1rem',
         boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)',
       }
@@ -87,7 +87,7 @@ export default function FlowAgent() {
         position: 'fixed',
         zIndex: 100,
         background: '#05070f',
-        borderColor: 'rgba(255,255,255,0.07)',
+        borderColor: 'var(--color-bg-glass-strong)',
         boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)',
         transition: fsTransition,
         ...(fsPhase === 'full'
@@ -190,7 +190,7 @@ export default function FlowAgent() {
             setSelectedNodeId={setSelectedNodeId}
             onPrimaryAction={onPrimaryAction}
           />
-          <div className="px-6 h-12 border-b flex items-center justify-between flex-shrink-0" style={{ borderColor: 'rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.02)' }}>
+          <div className="px-6 h-12 border-b flex items-center justify-between flex-shrink-0" style={{ borderColor: 'var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.02)' }}>
             <h2 className="text-[13px] font-semibold text-white/70 tracking-wide">Network</h2>
             <div className="flex items-center gap-3">
               <span className="text-[10px] text-white/30">Drag to rotate · Shift+drag to pan · Click a node to inspect</span>

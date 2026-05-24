@@ -1,4 +1,4 @@
-// src/views/workflows/ScheduledTab.jsx
+﻿// src/views/workflows/ScheduledTab.jsx
 // Scheduled tab — list of all scheduled workflows with toggles, schedule strings, and connection status.
 
 import { useState } from 'react'
@@ -48,12 +48,12 @@ export default function ScheduledTab({ onWorkflowSelect }) {
       {/* Table */}
       <div
         className="rounded-xl overflow-hidden"
-        style={{ border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}
+        style={{ border: '1px solid var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.015)' }}
       >
           {/* Column headers */}
           <div
             className="flex items-center gap-4 px-4 py-2.5"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.02)' }}
+            style={{ borderBottom: '1px solid var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.02)' }}
           >
             <div className="w-8 flex-shrink-0" />
             <div className="flex-1 text-[9.5px] uppercase tracking-wider text-white/20 font-medium">Workflow</div>
@@ -69,7 +69,7 @@ export default function ScheduledTab({ onWorkflowSelect }) {
           {pagedScheduled.map((wf, i) => (
             <div
               key={wf.id}
-              style={i < pagedScheduled.length - 1 ? { borderBottom: '1px solid rgba(255,255,255,0.04)' } : {}}
+              style={i < pagedScheduled.length - 1 ? { borderBottom: '1px solid var(--color-bg-glass)' } : {}}
             >
               <ScheduledRow
                 workflow={wf}

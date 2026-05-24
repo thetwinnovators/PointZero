@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Play, RotateCcw } from 'lucide-react'
 import { runPython } from '../runtime/pyodideService'
 
@@ -52,7 +52,7 @@ export default function TryItEditor({ starterCode, mocks }) {
       style={{
         background: '#0d0f18',
         border: '1px solid rgba(45,212,191,0.2)',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.04)',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.18), inset 0 1px 0 var(--color-bg-glass)',
       }}
     >
       {/* Header */}
@@ -106,12 +106,12 @@ export default function TryItEditor({ starterCode, mocks }) {
           className="flex items-center gap-1.5 px-3 py-1 rounded-md text-[12px] font-semibold"
           style={{
             background: loading ? 'rgba(13,148,136,0.08)' : 'rgba(13,148,136,0.2)',
-            color: loading ? 'rgba(45,212,191,0.35)' : '#2dd4bf',
+            color: loading ? 'rgba(45,212,191,0.35)' : 'var(--color-success)',
             border: '1px solid rgba(45,212,191,0.3)',
             cursor: loading ? 'default' : 'pointer',
           }}
         >
-          {loading ? '…' : <><Play size={10} fill="#2dd4bf" /> Run</>}
+          {loading ? '…' : <><Play size={10} fill="var(--color-success)" /> Run</>}
         </button>
       </div>
 
@@ -124,7 +124,7 @@ export default function TryItEditor({ starterCode, mocks }) {
           >
             <span style={{
               width: 5, height: 5, borderRadius: '50%',
-              background: isError ? '#f87171' : '#2dd4bf',
+              background: isError ? 'var(--color-danger)' : 'var(--color-success)',
               opacity: 0.8, flexShrink: 0, display: 'inline-block',
             }} />
             <span className="text-[10px] font-semibold uppercase tracking-widest" style={{
@@ -138,7 +138,7 @@ export default function TryItEditor({ starterCode, mocks }) {
             className="px-4 py-3 text-[13px] font-mono"
             style={{
               background: '#080a12',
-              color: isError ? '#f87171' : '#34d399',
+              color: isError ? 'var(--color-danger)' : '#34d399',
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
             }}

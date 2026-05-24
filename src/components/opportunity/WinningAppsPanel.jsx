@@ -1,4 +1,4 @@
-// src/components/opportunity/WinningAppsPanel.jsx
+﻿// src/components/opportunity/WinningAppsPanel.jsx
 import { useState } from 'react'
 import { Plus, Edit2, Trash2, X, Check } from 'lucide-react'
 import radarStorage from '../../opportunity-radar/storage/radarStorage.js'
@@ -19,7 +19,7 @@ const PRICING_LABELS = {
 
 const PRICING_COLORS = {
   free: { bg: 'rgba(100,116,139,0.15)', color: '#94a3b8', border: 'rgba(100,116,139,0.25)' },
-  subscription: { bg: 'rgba(99,102,241,0.15)', color: '#a5b4fc', border: 'rgba(99,102,241,0.25)' },
+  subscription: { bg: 'rgba(99,102,241,0.15)', color: 'var(--color-info)', border: 'rgba(99,102,241,0.25)' },
   iap: { bg: 'rgba(245,158,11,0.15)', color: '#fcd34d', border: 'rgba(245,158,11,0.25)' },
   mixed: { bg: 'rgba(20,184,166,0.15)', color: '#5eead4', border: 'rgba(20,184,166,0.25)' },
   one_time: { bg: 'rgba(34,197,94,0.15)', color: '#86efac', border: 'rgba(34,197,94,0.25)' },
@@ -75,7 +75,7 @@ function AppForm({ initial = EMPTY_FORM, onSave, onCancel }) {
         <button onClick={onCancel} style={{
           display: 'flex', alignItems: 'center', gap: 4,
           padding: '5px 12px', borderRadius: 7, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-          background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.10)', color: 'rgba(255,255,255,0.50)',
+          background: 'rgba(255,255,255,0.05)', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.50)',
         }}>
           <X size={11} /> Cancel
         </button>
@@ -141,8 +141,8 @@ export default function WinningAppsPanel({ onWinningAppsUpdated }) {
     <span style={{
       fontSize: 9, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em',
       padding: '2px 6px', borderRadius: 4,
-      background: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.45)',
-      border: '1px solid rgba(255,255,255,0.10)',
+      background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.45)',
+      border: '1px solid var(--color-border-subtle)',
     }}>
       {CATEGORY_LABELS[cat] ?? cat}
     </span>
@@ -190,8 +190,8 @@ export default function WinningAppsPanel({ onWinningAppsUpdated }) {
                 key={app.id}
                 style={{
                   borderRadius: 10, padding: '10px 12px',
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--color-bg-glass)',
+                  border: '1px solid var(--color-border-subtle)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>

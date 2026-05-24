@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, TrendingUp, TrendingDown, Sparkles, ArrowRight, Zap, Check, Loader, ArrowUpRight, Scale } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
@@ -6,7 +6,7 @@ import { StockChart } from './StockChart.jsx'
 import { flowTradeApi } from './api.js'
 
 const LIQUID_GLASS = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.04) 50%, rgba(255,255,255,0.07) 100%)',
+  background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, var(--color-bg-glass) 50%, var(--color-bg-glass-strong) 100%)',
   backdropFilter: 'blur(40px) saturate(180%)',
   WebkitBackdropFilter: 'blur(40px) saturate(180%)',
   border: '1px solid rgba(255,255,255,0.13)',
@@ -222,7 +222,7 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
             className="overflow-hidden rounded-xl border border-white/[0.09]"
             style={{
               background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)',
-              boxShadow: 'rgba(0,0,0,0.50) 0px 8px 24px, rgba(255,255,255,0.07) 0px 1px 0px inset',
+              boxShadow: 'rgba(0,0,0,0.50) 0px 8px 24px, var(--color-bg-glass-strong) 0px 1px 0px inset',
             }}
           >
             <div className="grid grid-cols-4 divide-x divide-white/[0.06]">
@@ -386,7 +386,7 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
                 className="flex-shrink-0 flex items-center gap-1.5 px-5 py-2.5 rounded-lg text-[13px] font-semibold opacity-30 cursor-not-allowed"
                 style={{
                   background: 'rgba(255,255,255,0.05)',
-                  border: '1px solid rgba(255,255,255,0.10)',
+                  border: '1px solid var(--color-border-subtle)',
                   color: 'rgba(255,255,255,0.5)',
                 }}
               >
@@ -404,9 +404,9 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
                   type="number" min="1" value={qty}
                   onChange={(e) => setQty(Math.max(1, parseInt(e.target.value) || 1))}
                   className="w-[68px] rounded-lg px-3 py-2 text-[13px] font-mono text-white/85 outline-none transition-colors"
-                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.10)' }}
+                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--color-border-subtle)' }}
                   onFocus={(e) => e.target.style.borderColor = 'rgba(255,255,255,0.25)'}
-                  onBlur={(e)  => e.target.style.borderColor = 'rgba(255,255,255,0.10)'}
+                  onBlur={(e)  => e.target.style.borderColor = 'var(--color-border-subtle)'}
                 />
               </div>
               <div className="flex-1 text-[11px] text-white/30 leading-relaxed">

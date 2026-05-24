@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { Volume2, X, Loader2, Play, Square } from 'lucide-react'
 import { playTtsWithCaptions, stopVoice } from '../../lib/voice/player.js'
 import { VOICE_CONFIG } from '../../lib/voice/voiceConfig.js'
@@ -78,7 +78,7 @@ export default function NodeVoicePanel({ node, autoplay = false, onClose }) {
       className="absolute top-12 right-0 bottom-0 w-[320px] flex flex-col z-20 pointer-events-auto"
       style={{
         background: 'linear-gradient(180deg, rgba(11,13,24,0.92) 0%, rgba(5,7,15,0.96) 100%)',
-        borderLeft: '1px solid rgba(255,255,255,0.06)',
+        borderLeft: '1px solid var(--color-bg-glass-strong)',
         backdropFilter: 'blur(40px) saturate(180%)',
         WebkitBackdropFilter: 'blur(40px) saturate(180%)',
       }}

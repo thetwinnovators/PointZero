@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+﻿import { useState, useCallback, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
 import { useStore } from '../store/useStore.js'
@@ -299,7 +299,7 @@ export default function Topics() {
             const followed = t.isUserAdded ? t.followed : isFollowing(t.id)
             const count = t.isUserAdded ? null : contentByTopic(t.id).length
             return (
-              <article key={t.id} className="fm-fade-up glass-panel p-4 flex flex-col gap-3 [box-shadow:inset_0_1px_0_rgba(255,255,255,0.06)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_rgba(255,255,255,0.06)] transition-shadow" style={{ '--fm-delay': `${idx * 35}ms` }}>
+              <article key={t.id} className="fm-fade-up glass-panel p-4 flex flex-col gap-3 [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow" style={{ '--fm-delay': `${idx * 35}ms` }}>
                 <Link to={`/topic/${t.slug}`} className="block">
                   <TopicCover
                     slug={t.slug}

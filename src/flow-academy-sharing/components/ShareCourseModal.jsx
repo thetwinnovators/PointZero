@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ShareCourseModal — lets the user export the current course as HTML, JSON, or both.
  *
  * Props:
@@ -30,8 +30,8 @@ const PANEL = {
   width: '100%', maxWidth: 500,
   borderRadius: 20,
   background: 'linear-gradient(160deg, rgba(15,17,28,0.97) 0%, rgba(8,10,18,0.98) 100%)',
-  border: '1px solid rgba(255,255,255,0.10)',
-  boxShadow: '0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.04) inset',
+  border: '1px solid var(--color-border-subtle)',
+  boxShadow: '0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px var(--color-bg-glass) inset',
   overflow: 'hidden',
 }
 
@@ -46,7 +46,7 @@ function ModeCard({ id, icon: Icon, label, description, selected, onClick }) {
         background: selected
           ? 'linear-gradient(135deg, rgba(13,148,136,0.18) 0%, rgba(99,102,241,0.12) 100%)'
           : 'rgba(255,255,255,0.03)',
-        borderColor: selected ? 'rgba(45,212,191,0.45)' : 'rgba(255,255,255,0.08)',
+        borderColor: selected ? 'rgba(45,212,191,0.45)' : 'var(--color-border-subtle)',
         boxShadow: selected ? '0 0 0 1px rgba(45,212,191,0.15) inset' : 'none',
       }}
     >
@@ -59,8 +59,8 @@ function ModeCard({ id, icon: Icon, label, description, selected, onClick }) {
         <div
           className="flex-shrink-0 mt-0.5 w-4 h-4 rounded-full border-2 transition-all"
           style={{
-            borderColor: selected ? '#2dd4bf' : 'rgba(255,255,255,0.2)',
-            background: selected ? '#2dd4bf' : 'transparent',
+            borderColor: selected ? 'var(--color-success)' : 'rgba(255,255,255,0.2)',
+            background: selected ? 'var(--color-success)' : 'transparent',
           }}
         />
       </div>
@@ -117,7 +117,7 @@ function ViewerModeSelect({ value, onChange }) {
           className="w-full flex items-start gap-3 px-4 py-3 text-left transition-colors"
           style={{
             background: value === o.id ? 'rgba(99,102,241,0.12)' : 'rgba(255,255,255,0.03)',
-            borderTop: i > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none',
+            borderTop: i > 0 ? '1px solid var(--color-bg-glass-strong)' : 'none',
           }}
         >
           <div

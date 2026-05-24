@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { Folder, Pencil, Trash2, Brain } from 'lucide-react'
 
 const PALETTE = [
   '#e879f9', '#a78bfa', '#60a5fa', '#34d399',
-  '#fb923c', '#f472b6', '#facc15', '#2dd4bf',
+  '#fb923c', '#f472b6', '#facc15', 'var(--color-success)',
 ]
 
 const AI_MEMORY_NAME = 'AI Memory'

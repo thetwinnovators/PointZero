@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Filter, X, Loader2, Compass, RefreshCw, AlertTriangle } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
@@ -200,7 +200,7 @@ export default function Discover() {
           background: 'linear-gradient(160deg, rgba(11,13,24,0.88) 0%, rgba(5,7,15,0.92) 100%)',
           backdropFilter: 'blur(40px) saturate(180%)',
           WebkitBackdropFilter: 'blur(40px) saturate(180%)',
-          boxShadow: '0 16px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.10)',
+          boxShadow: '0 16px 48px rgba(0,0,0,0.55), inset 0 1px 0 var(--color-border-subtle)',
         }}
       >
         <Filter size={14} className="text-[color:var(--color-text-tertiary)]" />

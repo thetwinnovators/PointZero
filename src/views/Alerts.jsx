@@ -1,4 +1,4 @@
-// src/views/Alerts.jsx
+﻿// src/views/Alerts.jsx
 import { useEffect, useRef, useState } from 'react'
 import {
   Bell, CheckCheck, Check, Wifi, WifiOff, TestTube2,
@@ -29,10 +29,10 @@ const TAB_ICONS = {
 }
 
 const SEVERITY_ICON = {
-  info:     { Icon: Info,          color: '#a5b4fc' },
-  success:  { Icon: CheckCircle,   color: '#2dd4bf' },
-  warning:  { Icon: AlertTriangle, color: '#fbbf24' },
-  critical: { Icon: AlertCircle,   color: '#f87171' },
+  info:     { Icon: Info,          color: 'var(--color-info)' },
+  success:  { Icon: CheckCircle,   color: 'var(--color-success)' },
+  warning:  { Icon: AlertTriangle, color: 'var(--color-warning)' },
+  critical: { Icon: AlertCircle,   color: 'var(--color-danger)' },
 }
 
 const STATUS_COLOR = {
@@ -262,7 +262,7 @@ function BriefsTab() {
       {sorted.length === 0 && (
         <div
           className="flex flex-col items-center justify-center py-20 text-center rounded-2xl"
-          style={{ border: '1px dashed rgba(255,255,255,0.07)' }}
+          style={{ border: '1px dashed var(--color-bg-glass-strong)' }}
         >
           <BookOpen size={32} style={{ color: 'rgba(255,255,255,0.15)', marginBottom: 12 }} />
           <p className="text-sm" style={{ color: 'rgba(255,255,255,0.25)' }}>

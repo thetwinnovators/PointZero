@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+﻿import { Link } from 'react-router-dom'
 import type { MCPToolDefinition } from '../types.js'
 
 // ── execution type helpers ────────────────────────────────────────────────────
@@ -94,7 +94,7 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
             {/* Table */}
             <div
               className="rounded-xl overflow-hidden"
-              style={{ border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.015)' }}
+              style={{ border: '1px solid var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.015)' }}
             >
               {integrations.map(([integId, integTools], gi) => (
                 <div key={integId}>
@@ -124,7 +124,7 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
                         key={tool.id}
                         to={`/connections/tools/${tool.id}`}
                         className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.04] transition-colors group"
-                        style={!isLast ? { borderBottom: '1px solid rgba(255,255,255,0.04)' } : {}}
+                        style={!isLast ? { borderBottom: '1px solid var(--color-bg-glass)' } : {}}
                       >
                         {/* Badge */}
                         <span

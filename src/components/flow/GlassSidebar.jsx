@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search, ChevronRight, ArrowRight, Play, BookOpen, MessageCircle, ExternalLink } from 'lucide-react'
 import { NODE_TYPES, TIERS, getTypeMeta } from '../../lib/graph/nodeTaxonomy.js'
@@ -61,7 +61,7 @@ export default function GlassSidebar({
           background: 'rgba(6,10,22,0.68)',
           backdropFilter: 'blur(8px) saturate(1.3)',
           border: '1px solid rgba(255,255,255,0.11)',
-          boxShadow: '0 8px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)',
+          boxShadow: '0 8px 40px rgba(0,0,0,0.45), inset 0 1px 0 var(--color-bg-glass-strong)',
         }}
       >
         <div className="px-3 py-2 border-b border-white/5 flex items-center justify-between">
@@ -142,7 +142,7 @@ export default function GlassSidebar({
         background: 'rgba(6,10,22,0.68)',
         backdropFilter: 'blur(8px) saturate(1.3)',
         border: '1px solid rgba(255,255,255,0.11)',
-        boxShadow: '0 8px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)',
+        boxShadow: '0 8px 40px rgba(0,0,0,0.45), inset 0 1px 0 var(--color-bg-glass-strong)',
       }}
     >
       <div className="px-3 py-2 border-b border-white/5 relative">

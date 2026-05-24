@@ -1,4 +1,4 @@
-// src/views/workflows/WorkflowsTab.jsx
+﻿// src/views/workflows/WorkflowsTab.jsx
 import { useState, useEffect } from 'react'
 
 import { useNavigate } from 'react-router-dom'
@@ -175,12 +175,12 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
   return (
     <div
       className="flex-shrink-0 flex flex-col overflow-hidden"
-      style={{ width: '380px', background: 'rgb(13,13,21)', borderLeft: '1px solid rgba(255,255,255,0.08)', boxShadow: '-12px 0 40px rgba(0,0,0,0.4)' }}
+      style={{ width: '380px', background: 'rgb(13,13,21)', borderLeft: '1px solid var(--color-border-subtle)', boxShadow: '-12px 0 40px rgba(0,0,0,0.4)' }}
     >
         {/* Header */}
         <div
           className="flex items-start gap-3 px-5 pt-5 pb-4"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+          style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
           <div className="flex-1 min-w-0">
             <div className="text-[14px] font-semibold text-white/90 leading-snug">{workflow.name}</div>
@@ -197,7 +197,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
         {/* Meta chips */}
         <div
           className="px-5 py-3 flex flex-wrap gap-1.5"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+          style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
           {[workflow.category, workflow.subgroup, workflow.triggerType, `${workflow.valueLevel} value`, `${workflow.riskLevel} risk`]
             .filter(Boolean)
@@ -220,7 +220,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
         {/* Run status */}
         <div
           className="px-5 py-3"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+          style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
           <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-1.5">Run status</div>
           <DrawerRow label="Last run">
@@ -246,7 +246,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
         {/* Integrations */}
         <div
           className="px-5 py-3"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+          style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
           <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-2">Required integrations</div>
           {workflow.requiredIntegrations.map((key) => {
@@ -273,7 +273,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
         {workflow.requiredTools?.length > 0 && (
           <div
             className="px-5 py-3"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+            style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
           >
             <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-2">Tools used</div>
             <div className="flex flex-wrap gap-1.5">
@@ -281,7 +281,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
                 <span
                   key={tool}
                   className="text-[10px] px-2 py-0.5 rounded font-mono text-white/45 border border-white/8"
-                  style={{ background: 'rgba(255,255,255,0.04)' }}
+                  style={{ background: 'var(--color-bg-glass)' }}
                 >
                   {tool}
                 </span>
@@ -303,7 +303,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
                   <div className={`w-6 h-6 rounded-full flex items-center justify-center ${cfg.bg}`}>
                     <Icon size={10} className={cfg.color} />
                   </div>
-                  {!isLast && <div className="w-px flex-1 my-1 min-h-[14px]" style={{ background: 'rgba(255,255,255,0.07)' }} />}
+                  {!isLast && <div className="w-px flex-1 my-1 min-h-[14px]" style={{ background: 'var(--color-bg-glass-strong)' }} />}
                 </div>
                 <div className="pb-3 min-w-0">
                   <div className="text-[12px] font-medium text-white/75 leading-snug">{step.label}</div>
@@ -322,7 +322,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
         {/* Footer actions */}
         <div
           className="px-5 py-4 flex flex-col gap-2"
-          style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
+          style={{ borderTop: '1px solid var(--color-bg-glass-strong)' }}
         >
           {/* Primary: Run / Connect */}
           {isRunnable ? (
@@ -337,7 +337,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
           ) : (
             <div
               className="flex items-center justify-center py-2 rounded-xl text-[11px] text-white/25"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}
+              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-bg-glass-strong)' }}
             >
               Connect integrations to run
             </div>
@@ -553,7 +553,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
         {filterOpen && (
           <div
             className="flex-shrink-0 w-[196px]"
-            style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '14px 16px' }}
+            style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--color-bg-glass-strong)', borderRadius: '12px', padding: '14px 16px' }}
           >
             <div className="flex items-center justify-between mb-4">
               <span className="text-[11px] font-medium text-white/50">Filters</span>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, Loader2 } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
@@ -595,7 +595,7 @@ export default function Documents() {
                       <span
                         key={`tag-${i}`}
                         className="text-[10px] text-white/70 px-1.5 py-0.5 rounded"
-                        style={{ border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.04)' }}
+                        style={{ border: '1px solid rgba(255,255,255,0.2)', background: 'var(--color-bg-glass)' }}
                       >
                         #{tag}
                       </span>

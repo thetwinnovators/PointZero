@@ -1,4 +1,4 @@
-// src/components/flowtask/TaskCalendar.jsx
+﻿// src/components/flowtask/TaskCalendar.jsx
 import { useEffect, useState, useCallback } from 'react'
 import { ChevronLeft, ChevronRight, Calendar, Plus, Zap } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -110,7 +110,7 @@ function WorkflowAgendaCard({ task }) {
     <button
       onClick={() => navigate('/workflows?tab=scheduled')}
       className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-white/[0.04]"
-      style={{ border: '1px solid rgba(255,255,255,0.07)', borderLeft: '3px solid rgb(99,102,241)' }}
+      style={{ border: '1px solid var(--color-bg-glass-strong)', borderLeft: '3px solid rgb(99,102,241)' }}
     >
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
@@ -236,7 +236,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
 
         {/* View switcher */}
         <div className="flex items-center gap-0.5 rounded-lg p-0.5"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}>
           {['month', 'week', 'agenda'].map((v) => (
             <button key={v} onClick={() => switchView(v)}
               className={`px-3 py-1 rounded-md text-[12px] font-medium capitalize transition-colors ${
@@ -254,8 +254,8 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
             className="px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
             style={{
               color: dense ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.38)',
-              border: `1px solid ${dense ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.07)'}`,
-              background: dense ? 'rgba(255,255,255,0.06)' : 'transparent',
+              border: `1px solid ${dense ? 'rgba(255,255,255,0.14)' : 'var(--color-bg-glass-strong)'}`,
+              background: dense ? 'var(--color-bg-glass-strong)' : 'transparent',
             }}
             title={dense ? 'Switch to normal density' : 'Switch to compact (fewer chips per day)'}
           >
@@ -282,7 +282,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
             </div>
             {/* 6-week grid — proper bordered cells */}
             <div className="grid grid-cols-7 rounded-lg overflow-hidden"
-              style={{ border: '1px solid rgba(255,255,255,0.10)' }}>
+              style={{ border: '1px solid var(--color-border-subtle)' }}>
               {grid.map((day, idx) => {
                 const ds         = day.toDateString()
                 const isToday    = ds === today
@@ -308,8 +308,8 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                         : isPast && inMonth ? 'rgba(255,255,255,0.015)'
                         : inMonth ? 'rgba(255,255,255,0.03)'
                         : 'rgba(0,0,0,0.12)',
-                      borderRight:  isLastCol ? 'none' : '1px solid rgba(255,255,255,0.08)',
-                      borderBottom: isLastRow ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                      borderRight:  isLastCol ? 'none' : '1px solid var(--color-border-subtle)',
+                      borderBottom: isLastRow ? 'none' : '1px solid var(--color-border-subtle)',
                       borderTop:    isToday
                         ? '2px solid var(--color-success, rgba(45,212,191,0.55))'
                         : statusColor ? `2px solid ${statusColor}60`
@@ -360,7 +360,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
       {calView === 'week' && (
         <div className="flex-1 overflow-y-auto">
           <div className="grid grid-cols-7 rounded-lg overflow-hidden"
-            style={{ border: '1px solid rgba(255,255,255,0.10)' }}>
+            style={{ border: '1px solid var(--color-border-subtle)' }}>
             {weekDays.map((day, idx) => {
               const ds        = day.toDateString()
               const isToday   = ds === today
@@ -368,12 +368,12 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
               const isLastCol = idx === 6
               return (
                 <div key={ds} style={{
-                  borderRight:  isLastCol ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                  borderRight:  isLastCol ? 'none' : '1px solid var(--color-border-subtle)',
                   background:   isToday ? 'rgba(13,148,136,0.13)' : 'rgba(255,255,255,0.03)',
                   borderTop:    isToday ? '2px solid rgba(45,212,191,0.55)' : undefined,
                 }}>
                   {/* Column header */}
-                  <div className="text-center py-2.5 border-b" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
+                  <div className="text-center py-2.5 border-b" style={{ borderColor: 'var(--color-border-subtle)' }}>
                     <div className="text-[10px] uppercase tracking-widest mb-0.5"
                       style={{ color: 'rgba(255,255,255,0.38)' }}>
                       {DAY_LABELS[day.getDay()]}
@@ -413,7 +413,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                 <div className="flex items-center gap-3 mb-2 px-1">
                   {isToday ? (
                     <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
-                      style={{ background: 'rgba(13,148,136,0.2)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.2)' }}>
+                      style={{ background: 'rgba(13,148,136,0.2)', color: 'var(--color-success)', border: '1px solid rgba(45,212,191,0.2)' }}>
                       Today
                     </span>
                   ) : (
@@ -436,7 +436,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                         key={task.id}
                         onClick={() => onTaskClick?.(task)}
                         className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-white/[0.04]"
-                        style={{ border: '1px solid rgba(255,255,255,0.07)', borderLeft: `3px solid ${color}` }}
+                        style={{ border: '1px solid var(--color-bg-glass-strong)', borderLeft: `3px solid ${color}` }}
                       >
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">

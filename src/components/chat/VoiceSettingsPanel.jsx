@@ -1,4 +1,4 @@
-// src/components/chat/VoiceSettingsPanel.jsx
+﻿// src/components/chat/VoiceSettingsPanel.jsx
 // Floating panel for voice preferences — voice selection and playback speed.
 // Rendered by Composer; positioned above the voice-settings trigger button.
 import { useEffect, useRef, useState } from 'react'
@@ -58,7 +58,7 @@ function VoiceRow({ preset, active, onPick, disabled }) {
             border: active ? '1px solid rgba(20,184,166,0.6)' : '1px solid rgba(255,255,255,0.12)',
           }}
         >
-          {active && <Check size={9} style={{ color: '#2dd4bf' }} />}
+          {active && <Check size={9} style={{ color: 'var(--color-success)' }} />}
         </span>
         <div className="min-w-0">
           <div
@@ -135,7 +135,7 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
       style={{
         width: 260,
         background: '#0f1220',
-        border: '1px solid rgba(255,255,255,0.10)',
+        border: '1px solid var(--color-border-subtle)',
         borderRadius: 12,
         boxShadow: '0 16px 48px rgba(0,0,0,0.65)',
         overflow: 'hidden',
@@ -144,7 +144,7 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
       {/* Header */}
       <div
         className="px-3.5 py-2.5 flex items-center justify-between"
-        style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+        style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
       >
         <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'rgba(255,255,255,0.35)' }}>
           Voice
@@ -193,7 +193,7 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
       )}
 
       {/* Speed */}
-      <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ borderTop: '1px solid var(--color-bg-glass-strong)' }}>
         <div
           className="px-3.5 pt-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider"
           style={{ color: 'rgba(255,255,255,0.35)' }}
@@ -209,9 +209,9 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
                 onClick={() => pickSpeed(value)}
                 className="flex-1 py-1.5 rounded-lg text-[12px] font-medium transition-colors"
                 style={{
-                  background: active ? 'rgba(20,184,166,0.15)' : 'rgba(255,255,255,0.04)',
-                  border: active ? '1px solid rgba(20,184,166,0.4)' : '1px solid rgba(255,255,255,0.07)',
-                  color: active ? '#2dd4bf' : 'rgba(255,255,255,0.45)',
+                  background: active ? 'rgba(20,184,166,0.15)' : 'var(--color-bg-glass)',
+                  border: active ? '1px solid rgba(20,184,166,0.4)' : '1px solid var(--color-bg-glass-strong)',
+                  color: active ? 'var(--color-success)' : 'rgba(255,255,255,0.45)',
                 }}
               >
                 {label}
@@ -222,7 +222,7 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
       </div>
 
       {/* Transcription quality */}
-      <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ borderTop: '1px solid var(--color-bg-glass-strong)' }}>
         <div className="px-3.5 pt-2.5 pb-1 flex items-center justify-between">
           <span
             className="text-[11px] font-semibold uppercase tracking-wider"
@@ -250,7 +250,7 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
       </div>
 
       {/* Wake Word */}
-      <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+      <div style={{ borderTop: '1px solid var(--color-bg-glass-strong)' }}>
         <div
           className="px-3.5 pt-2.5 pb-1 flex items-center justify-between"
         >
@@ -263,8 +263,8 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
           <span
             className="text-[10px] font-medium px-2 py-0.5 rounded-full"
             style={{
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.10)',
+              background: 'var(--color-bg-glass)',
+              border: '1px solid var(--color-border-subtle)',
               color: 'rgba(255,255,255,0.30)',
             }}
           >

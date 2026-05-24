@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { CheckCircle2, XCircle, ChevronDown } from 'lucide-react'
 import { validate } from '../validator'
 import { runPython } from '../runtime/pyodideService'
@@ -67,7 +67,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <div className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: '#2dd4bf' }}>Challenge</div>
+        <div className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: 'var(--color-success)' }}>Challenge</div>
         <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'rgba(255,255,255,0.8)' }}>
           {challenge.prompt}
         </p>
@@ -93,7 +93,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
               className="text-left px-4 py-2.5 rounded-xl text-sm transition-all"
               style={{
                 background: selectedOption === i ? 'rgba(13,148,136,0.2)'          : 'rgba(255,255,255,0.03)',
-                border:     selectedOption === i ? '1px solid rgba(45,212,191,0.4)' : '1px solid rgba(255,255,255,0.07)',
+                border:     selectedOption === i ? '1px solid rgba(45,212,191,0.4)' : '1px solid var(--color-bg-glass-strong)',
                 color:      selectedOption === i ? '#e2f8f5'                        : 'rgba(255,255,255,0.7)',
               }}
             >
@@ -110,7 +110,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
           onChange={(e) => { setFillValue(e.target.value); setResult(null) }}
           placeholder="Type your answer…"
           className="px-4 py-2.5 rounded-xl text-sm outline-none"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.85)' }}
+          style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.85)' }}
         />
       )}
 
@@ -123,8 +123,8 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
           }}
         >
           {result.passed
-            ? <CheckCircle2 size={16} style={{ color: '#2dd4bf', flexShrink: 0, marginTop: 1 }} />
-            : <XCircle      size={16} style={{ color: '#f87171', flexShrink: 0, marginTop: 1 }} />}
+            ? <CheckCircle2 size={16} style={{ color: 'var(--color-success)', flexShrink: 0, marginTop: 1 }} />
+            : <XCircle      size={16} style={{ color: 'var(--color-danger)', flexShrink: 0, marginTop: 1 }} />}
           <div className="flex flex-col gap-1 min-w-0">
             {result.passed ? (
               <span style={{ color: '#6ee7b7' }}>Correct!</span>
@@ -133,7 +133,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
                 <span style={{ color: '#fca5a5' }}>Python error:</span>
                 <pre
                   className="text-[11px] mt-1 whitespace-pre-wrap break-words font-mono"
-                  style={{ color: '#f87171', opacity: 0.85 }}
+                  style={{ color: 'var(--color-danger)', opacity: 0.85 }}
                 >
                   {result.error}
                 </pre>
@@ -144,7 +144,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
                 {challenge.expectedOutput != null && result.userOutput != null && (
                   <div className="mt-1 text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>
                     Expected: <code style={{ color: '#6ee7b7' }}>{challenge.expectedOutput}</code>
-                    {' · '}Got: <code style={{ color: '#f87171' }}>{result.userOutput}</code>
+                    {' · '}Got: <code style={{ color: 'var(--color-danger)' }}>{result.userOutput}</code>
                   </div>
                 )}
               </>
@@ -190,7 +190,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
       )}
 
       {showSolution && (
-        <div className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+        <div className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-border-subtle)' }}>
           <p className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: 'rgba(255,255,255,0.3)' }}>Solution</p>
           <pre className="text-[13px] whitespace-pre-wrap font-mono" style={{ color: '#a5d6ff' }}>
             {challenge.solution}

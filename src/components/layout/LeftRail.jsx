@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
@@ -31,11 +31,11 @@ const NAV_GROUPS = [
 // Daemon state → dot appearance
 const DAEMON_DOT = {
   online:   { color: '#34d399', pulse: false },
-  degraded: { color: '#fbbf24', pulse: false },
+  degraded: { color: 'var(--color-warning)', pulse: false },
   paused:   { color: '#38bdf8', pulse: false },
-  starting: { color: '#fbbf24', pulse: true  },
+  starting: { color: 'var(--color-warning)', pulse: true  },
   stopping: { color: '#fb923c', pulse: true  },
-  error:    { color: '#f87171', pulse: false },
+  error:    { color: 'var(--color-danger)', pulse: false },
 }
 
 // ── NavItem ───────────────────────────────────────────────────────────────────
@@ -57,8 +57,8 @@ function NavItem({ to, label, icon: Icon, collapsed, badge, statusDot }) {
         ].join(' ')
       }
       style={({ isActive }) => isActive ? {
-        background: 'linear-gradient(90deg, rgba(255,255,255,0.04) 0%, rgba(217,70,239,0.22) 100%)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+        background: 'linear-gradient(90deg, var(--color-bg-glass) 0%, rgba(217,70,239,0.22) 100%)',
+        boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)',
       } : undefined}
     >
       {/* Icon — with overlay badges in collapsed mode */}
@@ -89,7 +89,7 @@ function NavItem({ to, label, icon: Icon, collapsed, badge, statusDot }) {
       {!collapsed && !statusDot && badge > 0 && (
         <span
           className="text-[10px] font-semibold px-[6px] py-[2px] rounded-full flex-shrink-0 leading-none"
-          style={{ background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.45)' }}
+          style={{ background: 'var(--color-border-subtle)', color: 'rgba(255,255,255,0.45)' }}
         >
           {badge}
         </span>

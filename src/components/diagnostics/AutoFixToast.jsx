@@ -1,4 +1,4 @@
-// src/components/diagnostics/AutoFixToast.jsx
+﻿// src/components/diagnostics/AutoFixToast.jsx
 import { useEffect, useState } from 'react'
 import { AlertTriangle, X, Wrench, ExternalLink } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -55,8 +55,8 @@ export default function AutoFixToast() {
   }
 
   const severityColor = {
-    critical: '#f87171',
-    high:     '#fbbf24',
+    critical: 'var(--color-danger)',
+    high:     'var(--color-warning)',
     medium:   '#94a3b8',
     low:      '#64748b',
   }[proposal.severity] ?? '#94a3b8'
@@ -70,7 +70,7 @@ export default function AutoFixToast() {
     >
       {/* Header */}
       <div className="flex items-center gap-2 px-4 pt-3 pb-2"
-        style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+        style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}>
         <AlertTriangle size={13} style={{ color: severityColor, flexShrink: 0 }} />
         <span className="text-[12px] font-semibold text-white/85 flex-1">Flow AI caught an error</span>
         <button onClick={dismiss} className="p-0.5 rounded hover:bg-white/[0.08] text-white/35 hover:text-white/70 transition-colors">
@@ -113,7 +113,7 @@ export default function AutoFixToast() {
           onClick={handleAutoFix}
           disabled={busy}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors disabled:opacity-50"
-          style={{ background: 'rgba(45,212,191,0.12)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.22)' }}
+          style={{ background: 'rgba(45,212,191,0.12)', color: 'var(--color-success)', border: '1px solid rgba(45,212,191,0.22)' }}
         >
           <Wrench size={11} />{busy ? 'Working…' : 'Auto-fix'}
         </button>

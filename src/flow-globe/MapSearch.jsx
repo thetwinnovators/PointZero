@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+﻿import { useState, useRef, useEffect } from 'react'
 import { Navigation, Loader2, AlertCircle, Car, PersonStanding, TrainFront, ExternalLink } from 'lucide-react'
 
 // ── Free routing stack (no API keys required) ─────────────────────────────────
@@ -180,7 +180,7 @@ function PlaceInput({ value, onChange, onSelect, placeholder }) {
             background: 'rgba(5,12,26,0.97)',
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
-            border: '1px solid rgba(255,255,255,0.10)',
+            border: '1px solid var(--color-border-subtle)',
             borderRadius: 10,
             overflow: 'hidden',
             boxShadow: '0 16px 48px rgba(0,0,0,0.75), 0 0 0 1px rgba(14,210,238,0.04)',
@@ -289,10 +289,10 @@ export default function MapSearch({ addPins, addArcs, flyTo, onResult }) {
       <div
         className="m-3 rounded-2xl flex-shrink-0"
         style={{
-          background: 'rgba(255,255,255,0.04)',
+          background: 'var(--color-bg-glass)',
           backdropFilter: 'blur(12px)',
           WebkitBackdropFilter: 'blur(12px)',
-          border: '1px solid rgba(255,255,255,0.07)',
+          border: '1px solid var(--color-bg-glass-strong)',
         }}
       >
         <form onSubmit={handleDirections} className="p-3 space-y-2">

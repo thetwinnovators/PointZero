@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Sparkles, Copy, Check } from 'lucide-react'
 import { useMCPTools } from '../hooks/useMCPTools.js'
@@ -376,7 +376,7 @@ function ExamplePrompts({ tool }: { tool: MCPToolDefinition }) {
   return (
     <div className="mb-6">
       <p className="text-[10px] uppercase tracking-wide text-white/30 mb-2">Example Prompts</p>
-      <div className="rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div className="rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--color-bg-glass-strong)' }}>
         {prompts.map((prompt, i) => (
           <div
             key={i}
@@ -391,14 +391,14 @@ function ExamplePrompts({ tool }: { tool: MCPToolDefinition }) {
                 onClick={() => handleCopy(prompt, i)}
                 title="Copy prompt"
                 className="flex items-center justify-center w-6 h-6 rounded-md transition-colors"
-                style={{ color: copiedIdx === i ? '#86efac' : 'rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.06)' }}
+                style={{ color: copiedIdx === i ? '#86efac' : 'rgba(255,255,255,0.35)', background: 'var(--color-bg-glass-strong)' }}
               >
                 {copiedIdx === i ? <Check size={11} /> : <Copy size={11} />}
               </button>
               <button
                 onClick={() => handleTry(prompt)}
                 className="flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md transition-colors"
-                style={{ color: '#a5b4fc', background: 'rgba(165,180,252,0.08)' }}
+                style={{ color: 'var(--color-info)', background: 'rgba(165,180,252,0.08)' }}
               >
                 Try →
               </button>

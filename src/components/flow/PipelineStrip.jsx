@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Compass, Filter, Tags, Brain } from 'lucide-react'
 
 const STAGES = [
@@ -132,7 +132,7 @@ export default function PipelineStrip({ counts = {} }) {
       className="glass-panel overflow-hidden border-white/[0.09]"
       style={{
         background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)',
-        boxShadow: 'rgba(0,0,0,0.65) 0px 18px 48px, rgba(0,0,0,0.45) 0px 6px 16px, rgba(255,255,255,0.10) 0px 1px 0px inset',
+        boxShadow: 'rgba(0,0,0,0.65) 0px 18px 48px, rgba(0,0,0,0.45) 0px 6px 16px, var(--color-border-subtle) 0px 1px 0px inset',
       }}
     >
       <div className="px-5 py-2.5 border-b border-[color:var(--color-border-subtle)] flex items-center justify-between">

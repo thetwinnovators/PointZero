@@ -1,4 +1,4 @@
-// src/views/sitemap/DiffView.jsx
+﻿// src/views/sitemap/DiffView.jsx
 // Two-column "Before / After" diff renderer.
 // Renders original and replacement as parallel line tables — no external diff
 // library needed because original/replacement are exact verbatim strings.
@@ -11,13 +11,13 @@ export function DiffView({ original, replacement, filePath }) {
   return (
     <div
       className="rounded-lg overflow-hidden text-[11px] font-mono w-full"
-      style={{ border: '1px solid rgba(255,255,255,0.08)' }}
+      style={{ border: '1px solid var(--color-border-subtle)' }}
     >
       {/* Header row */}
       <div className="grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
         <div
           className="px-3 py-1.5 text-[10px] font-sans text-rose-300/60 tracking-wide"
-          style={{ background: 'rgba(239,68,68,0.06)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+          style={{ background: 'rgba(239,68,68,0.06)', borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
           Before — {filePath}
         </div>
@@ -25,8 +25,8 @@ export function DiffView({ original, replacement, filePath }) {
           className="px-3 py-1.5 text-[10px] font-sans text-emerald-300/60 tracking-wide"
           style={{
             background: 'rgba(52,211,153,0.06)',
-            borderBottom: '1px solid rgba(255,255,255,0.06)',
-            borderLeft: '1px solid rgba(255,255,255,0.06)',
+            borderBottom: '1px solid var(--color-bg-glass-strong)',
+            borderLeft: '1px solid var(--color-bg-glass-strong)',
           }}
         >
           After

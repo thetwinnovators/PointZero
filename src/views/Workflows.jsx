@@ -1,4 +1,4 @@
-// src/views/Workflows.jsx
+﻿// src/views/Workflows.jsx
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Zap, Plus } from 'lucide-react'
@@ -78,7 +78,7 @@ export default function Workflows() {
         {/* Pill tab bar */}
         <div
           className="flex items-center gap-1 mb-6 p-1 rounded-xl w-fit"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
+          style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}
         >
           {TABS.map((t) => (
             <button

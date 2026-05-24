@@ -1,4 +1,4 @@
-// src/views/workflows/WorkflowRunModal.jsx
+﻿// src/views/workflows/WorkflowRunModal.jsx
 // Executes a workflow step-by-step.
 // isRunnable workflows → real MCP tool calls (Ollama + Telegram + FlowAgent store).
 // Non-runnable workflows → simulation with realistic timing.
@@ -149,7 +149,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
         {/* Header */}
         <div
           className="flex items-start gap-3 px-5 pt-5 pb-4"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+          style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -249,7 +249,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
         {pendingApproval && (
           <div
             className="px-5 py-4 flex items-center gap-3"
-            style={{ borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(251,191,36,0.04)' }}
+            style={{ borderTop: '1px solid var(--color-bg-glass-strong)', background: 'rgba(251,191,36,0.04)' }}
           >
             <ShieldCheck size={15} className="text-amber-400 flex-shrink-0" />
             <div className="flex-1 min-w-0">
@@ -275,7 +275,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
         {phase !== 'running' && !pendingApproval && (
           <div
             className="px-5 py-4 flex items-center justify-between"
-            style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
+            style={{ borderTop: '1px solid var(--color-bg-glass-strong)' }}
           >
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center gap-2">

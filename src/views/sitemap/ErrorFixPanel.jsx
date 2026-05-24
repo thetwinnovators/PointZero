@@ -1,4 +1,4 @@
-// src/views/sitemap/ErrorFixPanel.jsx
+﻿// src/views/sitemap/ErrorFixPanel.jsx
 // Side-by-side fix panel. Left column: error context. Right column: fix surface.
 // Nine states: triaging | service/repair | service/assist | code/loading |
 //              code/ready | code/reasoning-only | cannot-inspect-file |
@@ -22,7 +22,7 @@ import { DiffView } from './DiffView.jsx'
 
 // ── Severity colours ──────────────────────────────────────────────────────────
 const SEVERITY_COLOR = {
-  critical: '#f87171',
+  critical: 'var(--color-danger)',
   high:     '#fb923c',
   medium:   '#facc15',
   low:      '#60a5fa',
@@ -50,7 +50,7 @@ function ErrorContext({ err, plan, guidance }) {
       {/* Guidance */}
       <div
         className="rounded-lg p-3 text-[11px] text-white/45 leading-relaxed"
-        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-bg-glass-strong)' }}
       >
         <div className="flex items-center gap-1.5 mb-1 text-white/30">
           <Info size={10} />
@@ -224,7 +224,7 @@ function StateCodeReady({ fixResult, onApprove, onReject, busy }) {
           onClick={onReject}
           disabled={busy}
           className="px-4 py-2.5 rounded-lg text-[13px] text-white/40 hover:text-white/60 transition-colors disabled:opacity-30"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
+          style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
         >
           Reject
         </button>
@@ -273,7 +273,7 @@ function StateCannotInspect() {
       <button
         onClick={() => navigate('/connections')}
         className="mt-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[13px] text-white/60 hover:text-white/80 transition-colors"
-        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
+        style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
       >
         <ExternalLink size={13} />
         Open /connections
@@ -287,7 +287,7 @@ function StateNeedsContext({ plan }) {
     <div className="flex flex-col gap-4 h-full">
       <div
         className="rounded-lg p-3 text-[11px] text-white/40 leading-relaxed"
-        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-bg-glass-strong)' }}
       >
         <div className="font-medium text-white/50 mb-1">
           {plan.reason === 'server_only' && 'Server-side change required'}
@@ -317,7 +317,7 @@ function StateApplied({ filePath, onClose }) {
       <button
         onClick={onClose}
         className="mt-2 px-5 py-2 rounded-lg text-[12px] text-white/60 hover:text-white/80 transition-colors"
-        style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.10)' }}
+        style={{ background: 'var(--color-bg-glass-strong)', border: '1px solid var(--color-border-subtle)' }}
       >
         Close
       </button>
@@ -435,7 +435,7 @@ export function ErrorFixPanel({ error, onClose }) {
         style={{
           maxWidth: 900,
           height: '85vh',
-          background: 'linear-gradient(160deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.04) 50%, rgba(255,255,255,0.07) 100%)',
+          background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, var(--color-bg-glass) 50%, var(--color-bg-glass-strong) 100%)',
           backdropFilter: 'blur(40px) saturate(180%)',
           WebkitBackdropFilter: 'blur(40px) saturate(180%)',
           border: '1px solid rgba(255,255,255,0.13)',
@@ -446,7 +446,7 @@ export function ErrorFixPanel({ error, onClose }) {
         {/* Header */}
         <div
           className="flex items-center gap-3 px-5 py-3.5 flex-shrink-0"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}
+          style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
           <Wrench size={14} className="text-indigo-400/60" />
           <span className="text-[13px] font-medium text-white/60">Fix with AI</span>
@@ -464,7 +464,7 @@ export function ErrorFixPanel({ error, onClose }) {
           <ErrorContext err={error} plan={plan} guidance={guidance} />
 
           {/* Divider */}
-          <div className="w-px flex-shrink-0" style={{ background: 'rgba(255,255,255,0.07)' }} />
+          <div className="w-px flex-shrink-0" style={{ background: 'var(--color-bg-glass-strong)' }} />
 
           {/* Right: fix surface */}
           <div className="flex-1 overflow-y-auto">

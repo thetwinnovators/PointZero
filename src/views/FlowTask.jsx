@@ -1,4 +1,4 @@
-// src/views/FlowTask.jsx
+﻿// src/views/FlowTask.jsx
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ListTodo, CalendarDays, Sun, Plus, RefreshCw } from 'lucide-react'
@@ -117,7 +117,7 @@ export default function FlowTask() {
           <div className="flex items-center gap-3">
             <h1 className="text-lg font-semibold">FlowTask</h1>
             <div className="flex items-center gap-0.5 rounded-lg p-0.5"
-              style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}>
               {VIEWS.map(({ id, label, Icon }) => (
                 <button
                   key={id}
@@ -143,7 +143,7 @@ export default function FlowTask() {
               style={{
                 background: 'rgba(13,148,136,0.15)',
                 border: '1px solid rgba(45,212,191,0.25)',
-                color: '#2dd4bf',
+                color: 'var(--color-success)',
               }}
             >
               <Plus size={13} />

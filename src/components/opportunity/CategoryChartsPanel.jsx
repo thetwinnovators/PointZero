@@ -1,4 +1,4 @@
-// src/components/opportunity/CategoryChartsPanel.jsx
+﻿// src/components/opportunity/CategoryChartsPanel.jsx
 import { useState, useEffect, useCallback } from 'react'
 import { RefreshCw, AlertTriangle } from 'lucide-react'
 import { fetchCharts } from '../../opportunity-radar/services/appleChartService.js'
@@ -82,7 +82,7 @@ export default function CategoryChartsPanel({ onChartsUpdated }) {
     cursor: 'pointer',
     border: '1px solid',
     transition: 'all 0.15s',
-    background:   active ? 'rgba(13,148,136,0.15)' : 'rgba(255,255,255,0.04)',
+    background:   active ? 'rgba(13,148,136,0.15)' : 'var(--color-bg-glass)',
     color:        active ? '#5eead4' : 'rgba(255,255,255,0.45)',
     borderColor:  active ? 'rgba(13,148,136,0.35)' : 'rgba(255,255,255,0.09)',
   })
@@ -124,11 +124,11 @@ export default function CategoryChartsPanel({ onChartsUpdated }) {
       {/* Sync status */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11 }}>
         {syncError ? (
-          <span style={{ color: '#f87171', display: 'flex', alignItems: 'center', gap: 4 }}>
+          <span style={{ color: 'var(--color-danger)', display: 'flex', alignItems: 'center', gap: 4 }}>
             <AlertTriangle size={11} /> Last sync failed — showing cached data
           </span>
         ) : activeChart ? (
-          <span style={{ color: isStale ? '#fbbf24' : 'rgba(255,255,255,0.35)' }}>
+          <span style={{ color: isStale ? 'var(--color-warning)' : 'rgba(255,255,255,0.35)' }}>
             {isStale && '⚠ '}Synced {formatSyncAge(activeChart.fetchedAt)}
           </span>
         ) : (
@@ -153,7 +153,7 @@ export default function CategoryChartsPanel({ onChartsUpdated }) {
       {activeChart ? (
         <div style={{
           borderRadius: 10,
-          border: '1px solid rgba(255,255,255,0.07)',
+          border: '1px solid var(--color-bg-glass-strong)',
           overflow: 'hidden',
           maxHeight: 420,
           overflowY: 'auto',
@@ -185,7 +185,7 @@ export default function CategoryChartsPanel({ onChartsUpdated }) {
         </div>
       ) : (
         <div style={{
-          borderRadius: 10, border: '1px solid rgba(255,255,255,0.07)',
+          borderRadius: 10, border: '1px solid var(--color-bg-glass-strong)',
           padding: '32px 16px', textAlign: 'center',
           color: 'rgba(255,255,255,0.25)', fontSize: 13,
         }}>

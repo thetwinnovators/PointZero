@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+﻿import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Activity, Plus, Play, Pin, VolumeX, ChevronDown, ChevronUp,
@@ -105,7 +105,7 @@ function SignalCard({ signal, topics, onPin, onMute, onDetail }) {
   if (signal.muted) return null
   return (
     <div
-      className="glass-panel p-5 flex flex-col gap-4 cursor-pointer [box-shadow:inset_0_1px_0_rgba(255,255,255,0.06)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_rgba(255,255,255,0.06)] transition-shadow"
+      className="glass-panel p-5 flex flex-col gap-4 cursor-pointer [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow"
       style={{}}
       onClick={() => onDetail(signal)}
     >
@@ -171,7 +171,7 @@ function SignalListCard({ signal, topics, onPin, onMute, onDetail }) {
   if (signal.muted) return null
   return (
     <div
-      className="glass-panel px-4 py-3 flex items-center gap-3 cursor-pointer [box-shadow:inset_0_1px_0_rgba(255,255,255,0.06)] hover:[box-shadow:0_6px_28px_rgba(0,0,0,0.40),_inset_0_1px_0_rgba(255,255,255,0.06)] transition-shadow group"
+      className="glass-panel px-4 py-3 flex items-center gap-3 cursor-pointer [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_6px_28px_rgba(0,0,0,0.40),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow group"
       onClick={() => onDetail(signal)}
     >
       {/* score + direction */}
@@ -308,7 +308,7 @@ function StatStrip({ risingCount, newThisWeek, repeatingHooks, sourcesLen, pinne
       className="glass-panel overflow-hidden border-white/[0.09]"
       style={{
         background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)',
-        boxShadow: 'rgba(0,0,0,0.65) 0px 18px 48px, rgba(0,0,0,0.45) 0px 6px 16px, rgba(255,255,255,0.10) 0px 1px 0px inset',
+        boxShadow: 'rgba(0,0,0,0.65) 0px 18px 48px, rgba(0,0,0,0.45) 0px 6px 16px, var(--color-border-subtle) 0px 1px 0px inset',
       }}
     >
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 divide-x-0 sm:divide-x divide-[color:var(--color-border-subtle)]">
@@ -338,7 +338,7 @@ function StatStrip({ risingCount, newThisWeek, repeatingHooks, sourcesLen, pinne
 // ─── signal detail modal ─────────────────────────────────────────────────────
 
 const LIQUID_GLASS = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.04) 50%, rgba(255,255,255,0.07) 100%)',
+  background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, var(--color-bg-glass) 50%, var(--color-bg-glass-strong) 100%)',
   backdropFilter: 'blur(40px) saturate(180%)',
   WebkitBackdropFilter: 'blur(40px) saturate(180%)',
   border: '1px solid rgba(255,255,255,0.13)',

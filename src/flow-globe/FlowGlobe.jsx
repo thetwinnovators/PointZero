@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, useMemo, useState } from 'react'
+﻿import { useEffect, useRef, useCallback, useMemo, useState } from 'react'
 import Globe from 'react-globe.gl'
 import * as THREE from 'three'
 import { GEO_LABELS } from './geoLabels.js'
@@ -807,7 +807,7 @@ export default function FlowGlobe({
         display: 'flex', alignItems: 'center', gap: 6,
         background: 'rgba(0,0,0,0.50)',
         backdropFilter: 'blur(10px)',
-        border: '1px solid rgba(255,255,255,0.08)',
+        border: '1px solid var(--color-border-subtle)',
         borderRadius: 8, padding: '5px 10px',
         pointerEvents: 'none',
       }}>

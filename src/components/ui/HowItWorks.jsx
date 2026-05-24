@@ -1,4 +1,4 @@
-// src/components/ui/HowItWorks.jsx
+﻿// src/components/ui/HowItWorks.jsx
 import { useState } from 'react'
 import { HelpCircle, X } from 'lucide-react'
 
@@ -54,9 +54,9 @@ export default function HowItWorks({ pageKey, title, oneLiner, steps = [], cavea
             <div
               key={i}
               className="flex-1 flex items-start gap-2 rounded-lg p-2.5"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-bg-glass-strong)' }}
             >
-              <step.icon size={14} style={{ color: '#2dd4bf' }} className="flex-shrink-0 mt-0.5" />
+              <step.icon size={14} style={{ color: 'var(--color-success)' }} className="flex-shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold text-white/70 mb-0.5">{step.title}</div>
                 <div className="text-[11px] text-white/45 leading-relaxed">{step.body}</div>

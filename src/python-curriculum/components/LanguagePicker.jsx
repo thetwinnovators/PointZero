@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Lock } from 'lucide-react'
 import PlaceholderModal from './PlaceholderModal'
 
@@ -24,14 +24,14 @@ function LanguageCard({ lang, active, onClick }) {
       className="relative flex flex-col gap-2 p-5 rounded-2xl text-left transition-all hover:brightness-105"
       style={{
         background: active ? 'rgba(53,114,165,0.15)'         : 'rgba(255,255,255,0.02)',
-        border:     active ? '1px solid rgba(53,114,165,0.5)' : '1px solid rgba(255,255,255,0.07)',
+        border:     active ? '1px solid rgba(53,114,165,0.5)' : '1px solid var(--color-bg-glass-strong)',
         opacity:    active ? 1 : 0.5,
       }}
     >
       {!active && (
         <span
           className="absolute top-3 right-3 flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full"
-          style={{ background: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.35)' }}
+          style={{ background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.35)' }}
         >
           <Lock size={9} /> Coming soon
         </span>
@@ -48,7 +48,7 @@ function LanguageCard({ lang, active, onClick }) {
       {active && (
         <span
           className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full self-start"
-          style={{ background: 'rgba(13,148,136,0.2)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
+          style={{ background: 'rgba(13,148,136,0.2)', color: 'var(--color-success)', border: '1px solid rgba(45,212,191,0.3)' }}
         >
           Available now
         </span>

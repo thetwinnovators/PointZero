@@ -1,4 +1,4 @@
-import { Highlight, themes } from 'prism-react-renderer'
+﻿import { Highlight, themes } from 'prism-react-renderer'
 
 const THEME = {
   ...themes.oneDark,
@@ -69,7 +69,7 @@ export default function WorkedExampleCard({ example }) {
       {example.expectedOutput && (
         <div
           className="px-5 py-2.5"
-          style={{ background: '#111520', borderTop: '1px solid rgba(255,255,255,0.06)' }}
+          style={{ background: '#111520', borderTop: '1px solid var(--color-bg-glass-strong)' }}
         >
           <span
             className="text-[10px] uppercase tracking-wider mr-2"

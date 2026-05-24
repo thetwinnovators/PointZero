@@ -1,4 +1,4 @@
-/**
+﻿/**
  * KnowledgeOverview — "Overview" tab on the Knowledge Base page.
  * Design language: glass-panel, SparkArc KPI cards, chip labels, Pill values,
  * fm-fade-up stagger. Hero 7-day multi-series line chart at the top.
@@ -364,7 +364,7 @@ function KnowledgeGrowthChart({ saves, manualContent, memoryEntries }) {
         <div className="flex items-center gap-3 flex-wrap">
           {/* Range picker */}
           <div className="flex items-center gap-0.5 rounded-lg p-0.5"
-            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+            style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}>
             {RANGE_PRESETS.map(({ days, label }) => (
               <button
                 key={label}
@@ -426,10 +426,10 @@ function KnowledgeGrowthChart({ saves, manualContent, memoryEntries }) {
             const x = PAD.l + i * (PLOT_W / N)
             return slot.dayLabel ? (
               <line key={i} x1={x} y1={PAD.t} x2={x} y2={PAD.t + PLOT_H}
-                stroke="rgba(255,255,255,0.10)" strokeWidth="0.5" />
+                stroke="var(--color-border-subtle)" strokeWidth="0.5" />
             ) : (
               <line key={i} x1={x} y1={PAD.t} x2={x} y2={PAD.t + PLOT_H}
-                stroke="rgba(255,255,255,0.04)" strokeWidth="0.5" strokeDasharray="2 4" />
+                stroke="var(--color-bg-glass)" strokeWidth="0.5" strokeDasharray="2 4" />
             )
           })}
 
@@ -439,7 +439,7 @@ function KnowledgeGrowthChart({ saves, manualContent, memoryEntries }) {
             return (
               <g key={tick}>
                 <line x1={PAD.l} y1={y} x2={PAD.l + PLOT_W} y2={y}
-                  stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+                  stroke="var(--color-bg-glass-strong)" strokeWidth="1" />
                 <text x={PAD.l - 4} y={y + 3.5} textAnchor="end"
                   fontSize="4.5" fill="rgba(255,255,255,0.28)">
                   {tick}
@@ -450,12 +450,12 @@ function KnowledgeGrowthChart({ saves, manualContent, memoryEntries }) {
 
           {/* Baseline */}
           <line x1={PAD.l} y1={PAD.t + PLOT_H} x2={PAD.l + PLOT_W} y2={PAD.t + PLOT_H}
-            stroke="rgba(255,255,255,0.10)" strokeWidth="1" />
+            stroke="var(--color-border-subtle)" strokeWidth="1" />
 
           {/* Empty state dashed baseline */}
           {isEmpty && (
             <line x1={PAD.l} y1={PAD.t + PLOT_H} x2={PAD.l + PLOT_W} y2={PAD.t + PLOT_H}
-              stroke="rgba(255,255,255,0.06)" strokeWidth="1.5" strokeDasharray="4 4" />
+              stroke="var(--color-bg-glass-strong)" strokeWidth="1.5" strokeDasharray="4 4" />
           )}
 
           {/* Per-series fills + dots — revealed by sliding clipPath */}
@@ -736,7 +736,7 @@ function SignalPulse({ signals, clusters = [] }) {
           >
             {/* Intensity bar */}
             <div className="flex flex-col items-center gap-0.5 flex-shrink-0 mt-1">
-              <div className="w-1 h-7 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+              <div className="w-1 h-7 rounded-full overflow-hidden" style={{ background: 'var(--color-bg-glass-strong)' }}>
                 <div className="w-full rounded-full" style={{
                   height: `${innerPct}%`,
                   background: color,
@@ -879,7 +879,7 @@ function ContentMix({ saves }) {
   // Shared range picker (same pill style as KnowledgeGrowthChart)
   const rangePicker = (
     <div className="flex items-center gap-0.5 rounded-lg p-0.5"
-      style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}>
       {RANGE_PRESETS.map(({ days, label }) => (
         <button
           key={label}
@@ -946,7 +946,7 @@ function ContentMix({ saves }) {
                   <g key={idx}>
                     {frac > 0 && (
                       <line x1={PAD2.l} y1={y} x2={PAD2.l + PLT2_W} y2={y}
-                        stroke="rgba(255,255,255,0.06)" strokeWidth="1" strokeDasharray="2 3" />
+                        stroke="var(--color-bg-glass-strong)" strokeWidth="1" strokeDasharray="2 3" />
                     )}
                     <text x={PAD2.l - 2} y={y + (idx === 0 ? -2 : 2.5)}
                       textAnchor="end" fontSize="6" fill="rgba(255,255,255,0.20)">{val}</text>
@@ -956,7 +956,7 @@ function ContentMix({ saves }) {
 
               {/* Baseline */}
               <line x1={PAD2.l} y1={miniBase} x2={PAD2.l + PLT2_W} y2={miniBase}
-                stroke="rgba(255,255,255,0.10)" strokeWidth="1" />
+                stroke="var(--color-border-subtle)" strokeWidth="1" />
 
               {/* Fills — revealed by sliding clipPath */}
               <g clipPath="url(#cm-reveal)">
@@ -1201,7 +1201,7 @@ function MiniUsageChart({ data, color }) {
           className="flex-1 rounded-sm transition-all"
           style={{
             height: v > 0 ? `${Math.max(3, Math.round((v / max) * 14))}px` : '2px',
-            background: v > 0 ? color : 'rgba(255,255,255,0.07)',
+            background: v > 0 ? color : 'var(--color-bg-glass-strong)',
           }}
         />
       ))}
@@ -1528,16 +1528,16 @@ function StorageDonut() {
 
           {/* Subtle back-edge hint (upper half of outer ellipse) */}
           <ellipse cx={CX} cy={CY} rx={OR} ry={OR * ISO_SQ}
-            fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="0.7" />
+            fill="none" stroke="var(--color-border-subtle)" strokeWidth="0.7" />
 
           {/* ── Top donut face ── */}
           {/* Remaining segment */}
           {!fullUsed && hasUsed && (
-            <path d={topSector(OR, IR, U, S + 2 * Math.PI)} fill="rgba(255,255,255,0.07)" />
+            <path d={topSector(OR, IR, U, S + 2 * Math.PI)} fill="var(--color-bg-glass-strong)" />
           )}
           {/* Full remaining (pct ≈ 0) */}
           {!hasUsed && (
-            <path d={topSector(OR, IR, S, S + 2 * Math.PI - 0.001)} fill="rgba(255,255,255,0.07)" />
+            <path d={topSector(OR, IR, S, S + 2 * Math.PI - 0.001)} fill="var(--color-bg-glass-strong)" />
           )}
           {/* Used segment */}
           {hasUsed && !fullUsed && (
@@ -1583,7 +1583,7 @@ function StorageDonut() {
               label: 'Available',
               bytes: remBytes,
               pct: 1 - pct,
-              gradient: 'rgba(255,255,255,0.10)',
+              gradient: 'var(--color-border-subtle)',
               dot: 'rgba(255,255,255,0.12)',
             },
           ].map(({ label, bytes, pct: p, gradient, dot }) => (
@@ -1595,7 +1595,7 @@ function StorageDonut() {
                 </div>
                 <span className="text-[12px] font-medium tabular-nums text-white/65">{fmtBytes(bytes)}</span>
               </div>
-              <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+              <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'var(--color-bg-glass-strong)' }}>
                 <div className="h-full rounded-full transition-all duration-500"
                   style={{ width: `${p * 100}%`, background: gradient }} />
               </div>

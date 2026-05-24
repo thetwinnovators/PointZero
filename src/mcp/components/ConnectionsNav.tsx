@@ -1,4 +1,4 @@
-// src/mcp/components/ConnectionsNav.tsx
+﻿// src/mcp/components/ConnectionsNav.tsx
 // Shared tab bar rendered at the top of every /connections sub-page.
 // Lets users navigate between Integrations, Tools, Log, and Use Cases.
 
@@ -23,7 +23,7 @@ export function ConnectionsNav() {
   return (
     <div
       className="flex items-center gap-1 mb-5 p-1 rounded-xl w-fit"
-      style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
+      style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}
     >
       {TABS.map((tab) => {
         const isActive = activeTab?.path === tab.path
