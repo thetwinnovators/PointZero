@@ -321,16 +321,18 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
   const [histVer,     setHistVer    ] = useState(0)
   const textareaRef = useRef(null)
 
-  // Load last done job on mount
+  // Restore last job (active or done) on mount
   useEffect(() => {
     loadJobs(50).then(jobs => {
-      const last = jobs.find(j => j.type === 'image' && j.status === 'done')
-      if (!last) return
-      setPrompt(last.prompt ?? '')
-      const m = imageModels.find(m => m.id === last.model) ? last.model : imageModels[0].id
+      const active = jobs.find(j => j.type === 'image' && (j.status === 'queued' || j.status === 'generating'))
+      const last   = jobs.find(j => j.type === 'image' && j.status === 'done')
+      const found  = active ?? last
+      if (!found) return
+      setPrompt(found.prompt ?? '')
+      const m = imageModels.find(m => m.id === found.model) ? found.model : imageModels[0].id
       setModel(m)
-      setActiveJobId(last.id)
-      setJob({ ...last, thumbnailUrl: getCachedThumb(last.id) })
+      setActiveJobId(found.id)
+      setJob({ ...found, thumbnailUrl: getCachedThumb(found.id) })
     }).catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -363,6 +365,11 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
   const isActive = job?.status === 'queued' || job?.status === 'generating'
   const busy = isActive || generating
 
+  const generateGate = useMemo(() => {
+    if (!prompt.trim()) return { ok: false, reason: 'Enter a prompt to describe the image.' }
+    return { ok: true, reason: null }
+  }, [prompt])
+
   // Poll while active
   useEffect(() => {
     if (!isActive || !activeJobId) return
@@ -393,8 +400,8 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
   }, [prompt])
 
   async function handleGenerate() {
+    if (!generateGate.ok || busy) return
     const trimmed = prompt.trim()
-    if (!trimmed || busy) return
     const { width, height } = ASPECT_RATIOS.find(r => r.id === ratio)
     setGenerating(true)
     try {
@@ -478,9 +485,33 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
           )}
 
           {job?.status === 'error' && (
-            <div className="flex flex-col items-center gap-4 p-8 text-center">
-              <AlertCircle size={28} className="text-rose-400/60" />
-              <p className="text-[13px] text-rose-300/70 leading-relaxed max-w-sm">{job.error}</p>
+            <div className="flex flex-col items-center gap-3 p-8 max-w-sm text-center">
+              <AlertCircle size={28} className="text-rose-400/70" />
+              <div className="text-[14px] font-medium text-rose-200/85">Generation failed</div>
+              <div className="text-[12px] text-white/50 leading-relaxed">{job.error}</div>
+              <div className="flex gap-2 mt-2 flex-wrap justify-center">
+                <button
+                  onClick={handleGenerate}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
+                >
+                  Try again
+                </button>
+                <button
+                  onClick={() => { if (job.prompt) { setPrompt(job.prompt) } setJob(null) }}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
+                >
+                  Edit prompt
+                </button>
+                <button
+                  onClick={() => setJob(null)}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.4)' }}
+                >
+                  Dismiss
+                </button>
+              </div>
             </div>
           )}
 
@@ -549,30 +580,36 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
             <div className="flex-1" />
 
             {/* Generate button */}
-            <button
-              onClick={handleGenerate}
-              disabled={busy || !prompt.trim()}
-              className="flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold transition-all disabled:opacity-35 flex-shrink-0"
-              style={{
-                background: busy
-                  ? 'rgba(139,92,246,0.15)'
-                  : 'linear-gradient(135deg, #7c3aed, #4f46e5)',
-                color: 'white',
-                boxShadow: busy ? 'none' : '0 0 22px rgba(124,58,237,0.38)',
-              }}
-            >
-              {busy ? (
-                <>
-                  <div className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white/90 animate-spin" />
-                  Generating…
-                </>
-              ) : (
-                <>
-                  <Image size={14} />
-                  Generate
-                </>
+            <>
+              <button
+                onClick={handleGenerate}
+                disabled={busy || !generateGate.ok}
+                title={!generateGate.ok ? generateGate.reason : 'Generate'}
+                className="flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold transition-all disabled:opacity-35 flex-shrink-0"
+                style={{
+                  background: busy
+                    ? 'rgba(139,92,246,0.15)'
+                    : 'linear-gradient(135deg, #7c3aed, #4f46e5)',
+                  color: 'white',
+                  boxShadow: busy ? 'none' : '0 0 22px rgba(124,58,237,0.38)',
+                }}
+              >
+                {busy ? (
+                  <>
+                    <div className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white/90 animate-spin" />
+                    Generating…
+                  </>
+                ) : (
+                  <>
+                    <Image size={14} />
+                    Generate
+                  </>
+                )}
+              </button>
+              {!busy && !generateGate.ok && (
+                <p className="text-[11px] text-white/40 mt-1.5 text-center w-full">{generateGate.reason}</p>
               )}
-            </button>
+            </>
           </div>
         </div>
       </div>
