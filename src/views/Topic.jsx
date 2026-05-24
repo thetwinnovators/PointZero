@@ -1,4 +1,4 @@
-import { useParams, Link } from 'react-router-dom'
+﻿import { useParams, Link } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bookmark, BookmarkCheck, ChevronLeft, Loader2, AlertCircle, Sparkles, Trash2, LinkIcon, Pencil, Save, X, FilePlus, LayoutGrid, List, Play, FileText, EyeOff, MessageSquare } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -307,7 +307,7 @@ export default function Topic() {
           boxShadow:
             '0 18px 48px rgba(0,0,0,0.65),' +
             '0 6px 16px rgba(0,0,0,0.45),' +
-            'inset 0 1px 0 rgba(255,255,255,0.10)',
+            'inset 0 1px 0 var(--color-border-subtle)',
         }}
       >
         <div className="flex-1">

@@ -1,4 +1,4 @@
-// src/views/Sitemap.jsx
+﻿// src/views/Sitemap.jsx
 // Real app sitemap + runtime error log.
 // Tree is derived from PAGE_REGISTRY (wired to the actual router).
 // Errors are captured live via errorStore (console.error, window.onerror, etc.)
@@ -37,11 +37,11 @@ const STATUS_META = {
   nav:      { label: 'Sidebar nav',    color: '#34d399', dotCls: 'bg-emerald-400' },
   child:    { label: 'Child page',     color: '#38bdf8', dotCls: 'bg-sky-400'     },
   tab:      { label: 'Tab / sub-view', color: '#38bdf8', dotCls: 'bg-sky-400'     },
-  orphaned: { label: 'Unlinked',       color: '#fbbf24', dotCls: 'bg-amber-400'   },
+  orphaned: { label: 'Unlinked',       color: 'var(--color-warning)', dotCls: 'bg-amber-400'   },
   redirect: { label: 'Redirect',       color: '#94a3b8', dotCls: 'bg-slate-400'   },
 }
 
-const SEVERITY_COLOR = { critical: '#ef4444', high: '#f87171', medium: '#fbbf24', low: '#38bdf8' }
+const SEVERITY_COLOR = { critical: '#ef4444', high: 'var(--color-danger)', medium: 'var(--color-warning)', low: '#38bdf8' }
 const ERROR_TYPE_LABEL = {
   'console.error':      'console.error',
   'uncaught':           'Uncaught',
@@ -116,7 +116,7 @@ function ErrorBadge({ count, errors = [] }) {
           {errors.slice(0, 2).map((err, i) => {
             const g = getFixGuidance(err)
             return (
-              <div key={err.id} style={{ marginTop: i > 0 ? 7 : 0, paddingTop: i > 0 ? 7 : 0, borderTop: i > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+              <div key={err.id} style={{ marginTop: i > 0 ? 7 : 0, paddingTop: i > 0 ? 7 : 0, borderTop: i > 0 ? '1px solid var(--color-bg-glass-strong)' : 'none' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
                   <span style={{
                     fontSize: 8, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em',
@@ -220,12 +220,12 @@ function PageNode({ page, errors, selectedId, onSelect, depth = 0 }) {
                 <span
                   key={w.id}
                   className="inline-flex items-center gap-0.5 text-[8.5px] font-medium px-1.5 py-px rounded-full"
-                  style={{ background: 'transparent', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.2)' }}
+                  style={{ background: 'transparent', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.2)' }}
                   title={w.description}
                 >
                   <svg width="7" height="7" viewBox="0 0 8 8" fill="none" style={{ flexShrink: 0 }}>
-                    <circle cx="4" cy="4" r="3.5" stroke="#a5b4fc" strokeWidth="1"/>
-                    <path d="M2.5 4h3M4 2.5l1.5 1.5L4 5.5" stroke="#a5b4fc" strokeWidth="0.8" strokeLinecap="round"/>
+                    <circle cx="4" cy="4" r="3.5" stroke="var(--color-info)" strokeWidth="1"/>
+                    <path d="M2.5 4h3M4 2.5l1.5 1.5L4 5.5" stroke="var(--color-info)" strokeWidth="0.8" strokeLinecap="round"/>
                   </svg>
                   {w.label}
                 </span>
@@ -317,12 +317,12 @@ function PageNode({ page, errors, selectedId, onSelect, depth = 0 }) {
               {statusMeta.label}
             </span>
             {pageErrors.length > 0 && (
-              <span style={{ fontSize: 9.5, color: '#f87171' }}>
+              <span style={{ fontSize: 9.5, color: 'var(--color-danger)' }}>
                 {pageErrors.length} error{pageErrors.length !== 1 ? 's' : ''}
               </span>
             )}
             {outWidgets.length > 0 && (
-              <span style={{ fontSize: 9.5, color: '#a5b4fc' }}>
+              <span style={{ fontSize: 9.5, color: 'var(--color-info)' }}>
                 {outWidgets.length} widget link{outWidgets.length !== 1 ? 's' : ''}
               </span>
             )}
@@ -493,7 +493,7 @@ function ModalNode({ modal }) {
           <div className="flex flex-wrap gap-1 mt-1.5 pl-3">
             {triggerPages.map(pg => (
               <span key={pg} className="text-[7.5px] px-1.5 py-px rounded"
-                style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.25)' }}>
+                style={{ background: 'var(--color-bg-glass)', color: 'rgba(255,255,255,0.25)' }}>
                 {pg}
               </span>
             ))}
@@ -602,7 +602,7 @@ function DetailPanel({ page, errors, onClose }) {
         className="relative flex flex-col w-full max-w-[640px] rounded-2xl overflow-hidden"
         style={{
           height: '85vh',
-          background: 'linear-gradient(160deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.04) 50%, rgba(255,255,255,0.07) 100%)',
+          background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, var(--color-bg-glass) 50%, var(--color-bg-glass-strong) 100%)',
           backdropFilter: 'blur(40px) saturate(180%)',
           WebkitBackdropFilter: 'blur(40px) saturate(180%)',
           border: '1px solid rgba(255,255,255,0.13)',
@@ -615,7 +615,7 @@ function DetailPanel({ page, errors, onClose }) {
         {/* Header */}
         <div
           className="flex items-start gap-3 px-5 pt-5 pb-4 flex-shrink-0"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}
+          style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
           <div className="flex-1 min-w-0">
             <div className="text-[14px] font-semibold text-white/90 truncate">{page.label}</div>
@@ -689,7 +689,7 @@ function DetailPanel({ page, errors, onClose }) {
                     {i > 0 && <ArrowRight size={10} className="text-white/20" />}
                     <span
                       className="text-[10px] font-mono px-1.5 py-0.5 rounded"
-                      style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.5)' }}
+                      style={{ background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.5)' }}
                     >
                       {segment === '/' ? 'Landing (/)' : segment}
                     </span>
@@ -875,7 +875,7 @@ function ErrorLogTable({ errors, onSelectPage, onFixError }) {
   const sorted = [...errors].sort((a, b) => b.lastOccurredAt - a.lastOccurredAt)
 
   return (
-    <div className="flex flex-col gap-0 rounded-xl overflow-hidden" style={{ border: '1px solid rgba(255,255,255,0.07)' }}>
+    <div className="flex flex-col gap-0 rounded-xl overflow-hidden" style={{ border: '1px solid var(--color-bg-glass-strong)' }}>
       {sorted.map((err, i) => {
         const guidance   = getFixGuidance(err)
         const isExpanded = expanded === err.id
@@ -916,7 +916,7 @@ function ErrorLogTable({ errors, onSelectPage, onFixError }) {
                 </span>
                 <span className="flex-shrink-0 text-[10px] text-white/20">{timeAgo(err.lastOccurredAt)}</span>
                 {err.count > 1 && (
-                  <span className="flex-shrink-0 text-[9px] px-1.5 py-px rounded" style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.3)' }}>
+                  <span className="flex-shrink-0 text-[9px] px-1.5 py-px rounded" style={{ background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.3)' }}>
                     ×{err.count}
                   </span>
                 )}
@@ -1004,7 +1004,7 @@ function Legend() {
       <div className="flex items-center gap-1.5">
         <span
           className="text-[8.5px] font-medium px-1.5 py-px rounded-full"
-          style={{ background: 'rgba(99,102,241,0.2)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.3)' }}
+          style={{ background: 'rgba(99,102,241,0.2)', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.3)' }}
         >
           → Widget
         </span>
@@ -1131,8 +1131,8 @@ function DataFlowDiagram({ errors = [] }) {
               onMouseLeave={() => setHoveredType(null)}
               className="flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-full transition-all"
               style={{
-                background:   active ? `${meta.color}22` : 'rgba(255,255,255,0.04)',
-                border:       `1px solid ${active ? meta.color + '55' : 'rgba(255,255,255,0.08)'}`,
+                background:   active ? `${meta.color}22` : 'var(--color-bg-glass)',
+                border:       `1px solid ${active ? meta.color + '55' : 'var(--color-border-subtle)'}`,
                 color:        active ? meta.color : 'rgba(255,255,255,0.35)',
               }}
             >
@@ -1156,7 +1156,7 @@ function DataFlowDiagram({ errors = [] }) {
           overflowX: 'auto',
           borderRadius: 12,
           background: 'rgba(0,0,0,0.18)',
-          border: '1px solid rgba(255,255,255,0.06)',
+          border: '1px solid var(--color-bg-glass-strong)',
         }}
       >
         <svg width={SVG_W} height={svgH} style={{ display: 'block' }}>
@@ -1232,7 +1232,7 @@ function DataFlowDiagram({ errors = [] }) {
               >
                 <rect
                   width={PAGE_W} height={NODE_H} rx={4}
-                  fill={hov ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.02)'}
+                  fill={hov ? 'var(--color-bg-glass-strong)' : 'rgba(255,255,255,0.02)'}
                   stroke={sc}
                   strokeWidth={hov ? 1.2 : 0.5}
                   strokeOpacity={dimmed ? 0.1 : (hov ? 0.85 : (hasConn ? 0.38 : 0.18))}
@@ -1463,11 +1463,11 @@ export default function Sitemap() {
           { label: 'Total pages',      value: totalPages,    color: 'rgba(255,255,255,0.5)'  },
           { label: 'Sidebar nav',      value: navPages,      color: '#34d399'                },
           { label: 'Child / tab',      value: childPages,    color: '#38bdf8'                },
-          { label: 'Unlinked',         value: orphanPages,   color: '#fbbf24'                },
+          { label: 'Unlinked',         value: orphanPages,   color: 'var(--color-warning)'                },
           { label: 'Redirects',        value: redirectPages, color: '#94a3b8'                },
-          { label: 'Widget links',     value: widgetEdges,   color: '#a5b4fc'                },
+          { label: 'Widget links',     value: widgetEdges,   color: 'var(--color-info)'                },
           { label: 'Overlays',         value: modalCount,    color: '#c084fc'                },
-          { label: 'Errors (session)', value: errorCount,    color: errorCount > 0 ? '#f87171' : '#34d399' },
+          { label: 'Errors (session)', value: errorCount,    color: errorCount > 0 ? 'var(--color-danger)' : '#34d399' },
         ].map(({ label, value, color }) => (
           <div key={label} className="rounded-lg px-3 py-2 border border-white/[0.07] flex items-center gap-2.5" style={{ background: 'rgba(255,255,255,0.025)' }}>
             <p className="text-[16px] font-semibold tabular-nums leading-none" style={{ color }}>{value}</p>
@@ -1479,7 +1479,7 @@ export default function Sitemap() {
       {/* Tab bar */}
       <div
         className="flex items-center gap-1 p-1 rounded-xl w-fit"
-        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
+        style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}
       >
         {TABS.map(t => (
           <button

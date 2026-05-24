@@ -1,4 +1,4 @@
-// src/views/VentureFlowDetail.jsx
+﻿// src/views/VentureFlowDetail.jsx
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Download, RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil } from 'lucide-react'
@@ -10,10 +10,10 @@ import { useStore } from '../store/useStore.js'
 // ── Score helpers ──────────────────────────────────────────────────────────────
 
 function scoreColor(n) {
-  if (n >= 75) return '#2dd4bf'   // teal   — strong
+  if (n >= 75) return 'var(--color-success)'   // teal   — strong
   if (n >= 60) return '#a78bfa'   // violet — promising
-  if (n >= 45) return '#fbbf24'   // amber  — needs work
-  return '#f87171'                // red    — early stage
+  if (n >= 45) return 'var(--color-warning)'   // amber  — needs work
+  return 'var(--color-danger)'                // red    — early stage
 }
 
 const WEDGE_LABELS = {
@@ -51,7 +51,7 @@ function ScoreRing({ score }) {
   return (
     <svg width="72" height="72" viewBox="0 0 72 72" style={{ flexShrink: 0 }}>
       {/* track */}
-      <circle cx="36" cy="36" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="5" />
+      <circle cx="36" cy="36" r={r} fill="none" stroke="var(--color-bg-glass-strong)" strokeWidth="5" />
       {/* fill */}
       <circle
         cx="36" cy="36" r={r}
@@ -82,9 +82,9 @@ function timeAgo(iso) {
 
 const STATUS_BADGE = {
   draft:    { label: 'Draft',    bg: 'rgba(148,163,184,0.12)', color: '#94a3b8', border: 'rgba(148,163,184,0.2)'  },
-  running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: '#a5b4fc', border: 'rgba(99,102,241,0.25)' },
-  complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: '#2dd4bf', border: 'rgba(45,212,191,0.2)'  },
-  failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: '#f87171', border: 'rgba(239,68,68,0.2)'   },
+  running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: 'var(--color-info)', border: 'rgba(99,102,241,0.25)' },
+  complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: 'var(--color-success)', border: 'rgba(45,212,191,0.2)'  },
+  failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: 'var(--color-danger)', border: 'rgba(239,68,68,0.2)'   },
 }
 
 export default function VentureFlowDetail() {
@@ -232,7 +232,7 @@ export default function VentureFlowDetail() {
             </span>
             {item.wedge && (
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded flex-shrink-0"
-                style={{ background: 'rgba(99,102,241,0.1)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.2)' }}>
+                style={{ background: 'rgba(99,102,241,0.1)', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.2)' }}>
                 {wedgeLabel(item.wedge)}
               </span>
             )}
@@ -248,7 +248,7 @@ export default function VentureFlowDetail() {
               <button
                 onClick={handleCopy}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
-                style={{ color: copied ? '#2dd4bf' : 'rgba(255,255,255,0.45)', border: `1px solid ${copied ? 'rgba(45,212,191,0.3)' : 'rgba(255,255,255,0.08)'}` }}
+                style={{ color: copied ? 'var(--color-success)' : 'rgba(255,255,255,0.45)', border: `1px solid ${copied ? 'rgba(45,212,191,0.3)' : 'var(--color-border-subtle)'}` }}
                 title="Copy to clipboard"
               >
                 {copied ? <Check size={12} /> : <Clipboard size={12} />}
@@ -257,7 +257,7 @@ export default function VentureFlowDetail() {
               <button
                 onClick={handleExport}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
-                style={{ color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.08)' }}
+                style={{ color: 'rgba(255,255,255,0.45)', border: '1px solid var(--color-border-subtle)' }}
               >
                 <Download size={12} /> Export
               </button>
@@ -267,7 +267,7 @@ export default function VentureFlowDetail() {
                 style={{
                   background: 'rgba(99,102,241,0.12)',
                   border:     '1px solid rgba(99,102,241,0.25)',
-                  color:      '#a5b4fc',
+                  color:      'var(--color-info)',
                 }}
                 title="Send to Ask Flow.AI for critical review"
               >
@@ -282,7 +282,7 @@ export default function VentureFlowDetail() {
             style={{
               background: 'rgba(13,148,136,0.15)',
               border:     '1px solid rgba(45,212,191,0.25)',
-              color:      '#2dd4bf',
+              color:      'var(--color-success)',
             }}
           >
             <RefreshCw size={12} className={running ? 'animate-spin' : ''} />
@@ -292,7 +292,7 @@ export default function VentureFlowDetail() {
       </div>
 
       {/* Problem statement */}
-      <div className="glass-panel p-5 mb-5" style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
+      <div className="glass-panel p-5 mb-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
         <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-2 flex items-center justify-between">
           <span>Problem Statement</span>
           {!editingProblem && !running && (
@@ -347,7 +347,7 @@ export default function VentureFlowDetail() {
       {/* Idea Score */}
       {item.ideaScore != null && (
         <div className="glass-panel p-5 mb-5 flex items-center gap-5"
-          style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
+          style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
           <ScoreRing score={item.ideaScore} />
           <div className="flex-1 min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">
@@ -365,7 +365,7 @@ export default function VentureFlowDetail() {
 
       {/* Assumptions (shown when complete) */}
       {item.assumptions?.length > 0 && (
-        <div className="glass-panel p-5 mb-5" style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
+        <div className="glass-panel p-5 mb-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
           <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-2">
             Assumptions Flow AI Made
           </div>
@@ -382,7 +382,7 @@ export default function VentureFlowDetail() {
       {/* Running state */}
       {item.status === 'running' && (
         <div className="glass-panel p-5 mb-5 flex items-center gap-3"
-          style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
+          style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
           <RefreshCw size={14} className="animate-spin text-indigo-400 flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-[13px] text-white/65">Flow AI is analysing your problem…</div>

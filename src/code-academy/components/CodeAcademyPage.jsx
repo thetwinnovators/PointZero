@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import {
   ArrowLeft, Play, RotateCcw, Lightbulb,
   Loader2, PartyPopper, ChevronRight, Code2, Target,
@@ -20,7 +20,7 @@ function LessonFrame({ children, onHome }) {
           onClick={onHome}
           className="text-sm font-semibold tracking-wide transition-colors"
           style={{ color: 'var(--color-text-secondary)' }}
-          onMouseEnter={e => e.currentTarget.style.color = '#2dd4bf'}
+          onMouseEnter={e => e.currentTarget.style.color = 'var(--color-success)'}
           onMouseLeave={e => e.currentTarget.style.color = 'var(--color-text-secondary)'}
         >
           Flow Code
@@ -232,7 +232,7 @@ export default function CodeAcademyPage({ academy }) {
       {/* Action bar */}
       <div
         className="flex items-center gap-2 px-4 py-2 flex-shrink-0"
-        style={{ background: '#161b27', borderBottom: '1px solid rgba(255,255,255,0.07)' }}
+        style={{ background: '#161b27', borderBottom: '1px solid var(--color-bg-glass-strong)' }}
       >
         <button
           onClick={backToHome}
@@ -261,9 +261,9 @@ export default function CodeAcademyPage({ academy }) {
                 borderRadius: '50%',
                 transition:   'background 0.3s',
                 background:   i < exerciseIndex
-                  ? '#2dd4bf'
+                  ? 'var(--color-success)'
                   : i === exerciseIndex
-                    ? (passed ? '#2dd4bf' : 'rgba(255,255,255,0.75)')
+                    ? (passed ? 'var(--color-success)' : 'rgba(255,255,255,0.75)')
                     : 'rgba(255,255,255,0.14)',
               }}
             />
@@ -367,7 +367,7 @@ export default function CodeAcademyPage({ academy }) {
       <div className="flex flex-1 overflow-hidden">
 
         {/* Left — live syntax-highlighted editor */}
-        <div className="flex-1 overflow-hidden" style={{ borderRight: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="flex-1 overflow-hidden" style={{ borderRight: '1px solid var(--color-bg-glass-strong)' }}>
           <CodeEditorPanel
             code={userCode}
             language={lesson.language}
@@ -381,13 +381,13 @@ export default function CodeAcademyPage({ academy }) {
         <div className="flex-1 overflow-auto flex flex-col" style={{ background: '#0f1117' }}>
           <div
             className="flex items-center px-5 py-2.5 flex-shrink-0 text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: 'rgba(255,255,255,0.22)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+            style={{ color: 'rgba(255,255,255,0.22)', borderBottom: '1px solid var(--color-bg-glass-strong)' }}
           >
             Output
             {hasRun && (
               <span
                 className="ml-auto font-bold text-[11px]"
-                style={{ color: validationResult?.passed ? '#2dd4bf' : '#f87171' }}
+                style={{ color: validationResult?.passed ? 'var(--color-success)' : 'var(--color-danger)' }}
               >
                 {validationResult?.passed ? '✓ Passed' : '✗ Failed'}
               </span>
@@ -400,7 +400,7 @@ export default function CodeAcademyPage({ academy }) {
                 Press{' '}
                 <kbd
                   className="px-1.5 py-0.5 rounded text-[10px]"
-                  style={{ background: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.28)' }}
+                  style={{ background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.28)' }}
                 >
                   Ctrl+Enter
                 </kbd>{' '}
@@ -429,7 +429,7 @@ export default function CodeAcademyPage({ academy }) {
                     </p>
 
                     {!validationResult.passed && (aiFeedback || isFetchingFeedback) && (
-                      <div className="mt-4 pt-4" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                      <div className="mt-4 pt-4" style={{ borderTop: '1px solid var(--color-bg-glass-strong)' }}>
                         <p
                           className="text-[10px] font-semibold uppercase tracking-wider mb-2"
                           style={{ color: 'rgba(255,255,255,0.2)' }}

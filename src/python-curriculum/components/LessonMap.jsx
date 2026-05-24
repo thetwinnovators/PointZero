@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from 'react'
+﻿import { useState, useMemo, useRef, useEffect } from 'react'
 import { ArrowLeft, Search, CheckCircle2 } from 'lucide-react'
 import { PYTHON_CURRICULUM } from '../curriculum/python'
 
@@ -13,8 +13,8 @@ function lessonStatus(p) {
 function cardStyle(status) {
   if (status === 'completed')   return { background: 'rgba(13,148,136,0.12)', border: '1px solid rgba(45,212,191,0.3)' }
   if (status === 'in_progress') return { background: 'rgba(255,255,255,0.03)', borderLeft: '3px solid #0d9488', border: '1px solid transparent' }
-  if (status === 'skipped')     return { background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', opacity: 0.5 }
-  return { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }
+  if (status === 'skipped')     return { background: 'rgba(255,255,255,0.02)', border: '1px solid var(--color-bg-glass-strong)', opacity: 0.5 }
+  return { background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-bg-glass-strong)' }
 }
 
 export default function LessonMap({ progress, onSelectLesson, onBack, initialScrollTop, onScrollChange }) {
@@ -72,7 +72,7 @@ export default function LessonMap({ progress, onSelectLesson, onBack, initialScr
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm outline-none"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.8)' }}
+          style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.8)' }}
         />
       </div>
 
@@ -93,7 +93,7 @@ export default function LessonMap({ progress, onSelectLesson, onBack, initialScr
               </h2>
               <span
                 className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                style={{ background: done === total ? 'rgba(13,148,136,0.2)' : 'rgba(255,255,255,0.06)', color: done === total ? '#2dd4bf' : 'rgba(255,255,255,0.35)' }}
+                style={{ background: done === total ? 'rgba(13,148,136,0.2)' : 'var(--color-bg-glass-strong)', color: done === total ? 'var(--color-success)' : 'rgba(255,255,255,0.35)' }}
               >
                 {done} / {total}
               </span>
@@ -110,7 +110,7 @@ export default function LessonMap({ progress, onSelectLesson, onBack, initialScr
                     className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition-all hover:brightness-110"
                     style={cardStyle(status)}
                   >
-                    {status === 'completed' && <CheckCircle2 size={13} style={{ color: '#2dd4bf', flexShrink: 0 }} />}
+                    {status === 'completed' && <CheckCircle2 size={13} style={{ color: 'var(--color-success)', flexShrink: 0 }} />}
                     <span style={{
                       color:          status === 'skipped' ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.8)',
                       textDecoration: status === 'skipped' ? 'line-through' : 'none',

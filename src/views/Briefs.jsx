@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { useStore, allBriefsSorted } from '../store/useStore.js'
 import BriefModal from '../components/briefs/BriefModal.jsx'
 import { BookOpen, Newspaper, Trash2 } from 'lucide-react'
@@ -115,7 +115,7 @@ export default function Briefs() {
       {sorted.length === 0 && (
         <div
           className="flex flex-col items-center justify-center py-20 text-center rounded-2xl"
-          style={{ border: '1px dashed rgba(255,255,255,0.07)' }}
+          style={{ border: '1px dashed var(--color-bg-glass-strong)' }}
         >
           <BookOpen size={32} style={{ color: 'rgba(255,255,255,0.15)', marginBottom: 12 }} />
           <p className="text-sm" style={{ color: 'rgba(255,255,255,0.25)' }}>

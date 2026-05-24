@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+﻿import { useMemo, useState } from 'react'
 import { Clock, GraduationCap, Trash2, Share2 } from 'lucide-react'
 import { useStore } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
@@ -95,7 +95,7 @@ function CourseCard({ course, onOpen }) {
       className="relative group w-full text-left rounded-xl border overflow-hidden cursor-pointer transition-all hover:scale-[1.01] hover:shadow-lg"
       style={{
         background: 'linear-gradient(160deg, rgba(15,17,28,0.75) 0%, rgba(8,10,18,0.85) 100%)',
-        borderColor: isCompleted ? 'rgba(52,211,153,0.25)' : 'rgba(255,255,255,0.08)',
+        borderColor: isCompleted ? 'rgba(52,211,153,0.25)' : 'var(--color-border-subtle)',
         boxShadow: isCompleted ? '0 0 0 1px rgba(52,211,153,0.1) inset' : 'none',
       }}
       onClick={() => !confirming && onOpen(course.id)}
@@ -204,9 +204,9 @@ function CourseCard({ course, onOpen }) {
                   width:  l.status === 'passed' ? 8 : 6,
                   height: l.status === 'passed' ? 8 : 6,
                   background:
-                    l.status === 'passed'   ? '#2dd4bf' :
+                    l.status === 'passed'   ? 'var(--color-success)' :
                     l.status === 'unlocked' ? 'transparent' :
-                    'rgba(255,255,255,0.08)',
+                    'var(--color-border-subtle)',
                   border:
                     l.status === 'unlocked' ? '1.5px solid rgba(45,212,191,0.45)' : 'none',
                 }}
@@ -335,7 +335,7 @@ export default function AcademyHome() {
                 style={{
                   background: 'rgba(13,148,136,0.15)',
                   border: '1px solid rgba(45,212,191,0.25)',
-                  color: '#2dd4bf',
+                  color: 'var(--color-success)',
                 }}
               >
                 <Share2 size={12} /> Share

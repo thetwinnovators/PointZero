@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Sparkles, ArrowRight } from 'lucide-react'
 import { openChatWithMessage } from '../../../lib/chatPanelState.js'
@@ -10,7 +10,7 @@ import { formatClusterName } from '../../../venture-scope/utils/formatClusterNam
 // ── Shared modal styles — matches Flow Trade / BriefTab treatment ─────────────
 
 const LIQUID_GLASS = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.04) 50%, rgba(255,255,255,0.07) 100%)',
+  background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, var(--color-bg-glass) 50%, var(--color-bg-glass-strong) 100%)',
   backdropFilter: 'blur(40px) saturate(180%)',
   WebkitBackdropFilter: 'blur(40px) saturate(180%)',
   border: '1px solid rgba(255,255,255,0.13)',
@@ -323,7 +323,7 @@ function ClusterDetailModal({
             className="overflow-hidden rounded-xl border border-white/[0.09]"
             style={{
               background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)',
-              boxShadow: 'rgba(0,0,0,0.50) 0px 8px 24px, rgba(255,255,255,0.07) 0px 1px 0px inset',
+              boxShadow: 'rgba(0,0,0,0.50) 0px 8px 24px, var(--color-bg-glass-strong) 0px 1px 0px inset',
             }}
           >
             <div className="grid grid-cols-4 divide-x divide-white/[0.06]">

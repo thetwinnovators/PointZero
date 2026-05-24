@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ImportCourseModal — file picker that validates and imports a Flow Academy
  * .json package into the local store.
  *
@@ -30,8 +30,8 @@ const PANEL = {
   width: '100%', maxWidth: 460,
   borderRadius: 20,
   background: 'linear-gradient(160deg, rgba(15,17,28,0.97) 0%, rgba(8,10,18,0.98) 100%)',
-  border: '1px solid rgba(255,255,255,0.10)',
-  boxShadow: '0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.04) inset',
+  border: '1px solid var(--color-border-subtle)',
+  boxShadow: '0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px var(--color-bg-glass) inset',
   overflow: 'hidden',
 }
 
@@ -89,7 +89,7 @@ function DropZone({ onFile, dragging, onDragOver, onDragLeave, onDrop }) {
       <FileJson2
         size={32}
         className="transition-colors"
-        style={{ color: dragging ? '#2dd4bf' : 'rgba(255,255,255,0.2)' }}
+        style={{ color: dragging ? 'var(--color-success)' : 'rgba(255,255,255,0.2)' }}
       />
       <div className="text-center">
         <p className="text-sm font-medium text-white/60">Drop your .json file here</p>

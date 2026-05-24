@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Code2, Loader2, Sparkles, CheckCircle2, ArrowRight, Trash2 } from 'lucide-react'
 import { LANGUAGES, CONCEPTS_BY_LANGUAGE, GOALS } from '../constants.js'
 
@@ -40,7 +40,7 @@ function LessonCard({ progress, onResume, onDelete }) {
         background:  confirming
           ? 'linear-gradient(160deg, rgba(30,10,10,0.85) 0%, rgba(18,6,6,0.92) 100%)'
           : 'linear-gradient(160deg, rgba(15,17,28,0.75) 0%, rgba(8,10,18,0.85) 100%)',
-        borderColor: confirming ? 'rgba(239,68,68,0.35)' : done ? 'rgba(52,211,153,0.25)' : 'rgba(255,255,255,0.08)',
+        borderColor: confirming ? 'rgba(239,68,68,0.35)' : done ? 'rgba(52,211,153,0.25)' : 'var(--color-border-subtle)',
         boxShadow:   done && !confirming ? '0 0 0 1px rgba(52,211,153,0.1) inset' : 'none',
       }}
       onClick={() => !confirming && onResume(progress.language, progress.concept)}
@@ -140,7 +140,7 @@ function LessonCard({ progress, onResume, onDelete }) {
                 style={{
                   width:      d.passed ? 8 : 6,
                   height:     d.passed ? 8 : 6,
-                  background: d.passed ? '#2dd4bf' : 'rgba(255,255,255,0.08)',
+                  background: d.passed ? 'var(--color-success)' : 'var(--color-border-subtle)',
                 }}
               />
             ))}
@@ -255,7 +255,7 @@ export default function CodeAcademyHome({ onStart, onDelete, isLoading, error, p
                       className="px-4 py-2 rounded-xl text-sm font-semibold border transition-all"
                       style={{
                         borderColor: selectedLanguage === lang.id ? lang.color : 'rgba(255,255,255,0.12)',
-                        background:  selectedLanguage === lang.id ? `${lang.color}22` : 'rgba(255,255,255,0.04)',
+                        background:  selectedLanguage === lang.id ? `${lang.color}22` : 'var(--color-bg-glass)',
                         color:       selectedLanguage === lang.id ? lang.color : 'rgba(255,255,255,0.65)',
                       }}
                     >
@@ -310,7 +310,7 @@ export default function CodeAcademyHome({ onStart, onDelete, isLoading, error, p
                         style={{
                           borderColor: selectedConcept === concept ? 'rgba(129,140,248,0.6)'  : 'rgba(129,140,248,0.2)',
                           background:  selectedConcept === concept ? 'rgba(99,102,241,0.20)' : 'rgba(99,102,241,0.07)',
-                          color:       selectedConcept === concept ? '#a5b4fc'               : 'rgba(199,210,254,0.75)',
+                          color:       selectedConcept === concept ? 'var(--color-info)'               : 'rgba(199,210,254,0.75)',
                         }}
                       >
                         {concept}

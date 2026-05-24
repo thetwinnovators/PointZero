@@ -1,4 +1,4 @@
-// src/components/flowtask/TaskToday.jsx
+﻿// src/components/flowtask/TaskToday.jsx
 import { useEffect, useState, useCallback } from 'react'
 import { Sun, Zap, Play, Edit2, RotateCcw, CalendarDays, ChevronRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -72,14 +72,14 @@ function NextUpCard({ task, onRunNow, onEdit, onSelect }) {
           <button
             onClick={(e) => { e.stopPropagation(); onRunNow(task.id) }}
             className="flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors"
-            style={{ background: 'rgba(45,212,191,0.12)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.22)' }}
+            style={{ background: 'rgba(45,212,191,0.12)', color: 'var(--color-success)', border: '1px solid rgba(45,212,191,0.22)' }}
           >
             <Play size={10} />Run now
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); onEdit(task) }}
             className="flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
-            style={{ color: 'rgba(255,255,255,0.4)', border: '1px solid rgba(255,255,255,0.08)' }}
+            style={{ color: 'rgba(255,255,255,0.4)', border: '1px solid var(--color-border-subtle)' }}
           >
             <Edit2 size={10} />Edit
           </button>
@@ -108,7 +108,7 @@ function TodayTaskRow({ task, onRunNow, onSelect }) {
       <button
         onClick={(e) => { e.stopPropagation(); onRunNow(task.id) }}
         className="p-1.5 rounded hover:bg-white/[0.08] transition-colors opacity-0 group-hover:opacity-100 flex-shrink-0"
-        style={{ color: '#2dd4bf' }}
+        style={{ color: 'var(--color-success)' }}
         title="Run now"
       >
         <Play size={11} />
@@ -139,7 +139,7 @@ function DoneRow({ task, onRetry, onSelect }) {
         <button
           onClick={(e) => { e.stopPropagation(); onRetry(task.id) }}
           className="p-1.5 rounded hover:bg-white/[0.08] opacity-0 group-hover:opacity-100 flex-shrink-0"
-          style={{ color: '#fbbf24' }}
+          style={{ color: 'var(--color-warning)' }}
           title="Retry"
         >
           <RotateCcw size={11} />
@@ -259,7 +259,7 @@ export default function TaskToday({ onRunNow, onEdit, onSelect, onRefresh }) {
       {/* NEXT UP */}
       {nextUp && (
         <>
-          <SectionHeader icon={Play} title="Next Up" iconColor="#2dd4bf" />
+          <SectionHeader icon={Play} title="Next Up" iconColor="var(--color-success)" />
           <NextUpCard task={nextUp} onRunNow={onRunNow} onEdit={onEdit} onSelect={onSelect} />
         </>
       )}
@@ -268,7 +268,7 @@ export default function TaskToday({ onRunNow, onEdit, onSelect, onRefresh }) {
       {laterToday.length > 0 && (
         <>
           <SectionHeader icon={CalendarDays} title="Later Today" count={laterToday.length} />
-          <div className="border-b" style={{ borderColor: 'rgba(255,255,255,0.04)' }}>
+          <div className="border-b" style={{ borderColor: 'var(--color-bg-glass)' }}>
             {laterToday.map(t => (
               <div key={t.id} className="group">
                 <TodayTaskRow task={t} onRunNow={onRunNow} onSelect={onSelect} />
@@ -281,8 +281,8 @@ export default function TaskToday({ onRunNow, onEdit, onSelect, onRefresh }) {
       {/* DONE TODAY */}
       {completedToday.length > 0 && (
         <>
-          <SectionHeader icon={STATUS_META.completed.Icon} title={`Done Today (${completedToday.length})`} iconColor="#2dd4bf" />
-          <div className="border-b" style={{ borderColor: 'rgba(255,255,255,0.04)' }}>
+          <SectionHeader icon={STATUS_META.completed.Icon} title={`Done Today (${completedToday.length})`} iconColor="var(--color-success)" />
+          <div className="border-b" style={{ borderColor: 'var(--color-bg-glass)' }}>
             {completedToday.map(t => (
               <DoneRow key={t.id} task={t} onSelect={onSelect} />
             ))}
@@ -293,8 +293,8 @@ export default function TaskToday({ onRunNow, onEdit, onSelect, onRefresh }) {
       {/* FAILED TODAY */}
       {failedToday.length > 0 && (
         <>
-          <SectionHeader icon={STATUS_META.failed.Icon} title={`Failed Today (${failedToday.length})`} iconColor="#f87171" />
-          <div className="border-b" style={{ borderColor: 'rgba(255,255,255,0.04)' }}>
+          <SectionHeader icon={STATUS_META.failed.Icon} title={`Failed Today (${failedToday.length})`} iconColor="var(--color-danger)" />
+          <div className="border-b" style={{ borderColor: 'var(--color-bg-glass)' }}>
             {failedToday.map(t => (
               <DoneRow key={t.id} task={t} onRetry={onRunNow} onSelect={onSelect} />
             ))}
@@ -306,7 +306,7 @@ export default function TaskToday({ onRunNow, onEdit, onSelect, onRefresh }) {
       {upcoming.length > 0 && (
         <>
           <SectionHeader icon={CalendarDays} title="Upcoming" count={`next ${upcoming.length}`} />
-          <div className="border-b" style={{ borderColor: 'rgba(255,255,255,0.04)' }}>
+          <div className="border-b" style={{ borderColor: 'var(--color-bg-glass)' }}>
             {upcoming.map(t => (
               <UpcomingRow key={t.id} task={t} onSelect={onSelect} />
             ))}

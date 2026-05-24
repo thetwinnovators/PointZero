@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, PanelRight, Minimize2, Zap, Hash, AudioLines } from 'lucide-react'
 import { renderInlineText } from '../chat/ChatMessage.jsx'
 import { setChatPanelState } from '../../lib/chatPanelState.js'
@@ -669,7 +669,7 @@ export default function QuickChatLauncher() {
           style={{
             background:
               'linear-gradient(135deg, rgba(20,184,166,0.22) 0%, rgba(99,102,241,0.22) 50%, rgba(217,70,239,0.22) 100%),' +
-              'rgba(255,255,255,0.07)',
+              'var(--color-bg-glass-strong)',
             backdropFilter: 'blur(28px) saturate(200%)',
             WebkitBackdropFilter: 'blur(28px) saturate(200%)',
             border: '1px solid rgba(255,255,255,0.22)',
@@ -788,7 +788,7 @@ export default function QuickChatLauncher() {
                   background: 'linear-gradient(160deg, rgba(15,17,30,0.98) 0%, rgba(8,10,20,0.99) 100%)',
                   backdropFilter: 'blur(40px) saturate(180%)',
                   WebkitBackdropFilter: 'blur(40px) saturate(180%)',
-                  boxShadow: '0 16px 48px rgba(0,0,0,0.60), inset 0 1px 0 rgba(255,255,255,0.06)',
+                  boxShadow: '0 16px 48px rgba(0,0,0,0.60), inset 0 1px 0 var(--color-bg-glass-strong)',
                 }}
               >
                 <p className="px-3 pt-2.5 pb-1 text-[10px] font-semibold tracking-widest text-white/25 uppercase">Voice Modes</p>
@@ -1094,7 +1094,7 @@ export default function QuickChatLauncher() {
                     background: 'linear-gradient(160deg, rgba(15,17,28,0.97) 0%, rgba(8,10,18,0.99) 100%)',
                     backdropFilter: 'blur(40px) saturate(180%)',
                     WebkitBackdropFilter: 'blur(40px) saturate(180%)',
-                    boxShadow: '0 12px 32px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)',
+                    boxShadow: '0 12px 32px rgba(0,0,0,0.55), inset 0 1px 0 var(--color-bg-glass-strong)',
                   }}
                 >
                   {availableModels.map((m) => (

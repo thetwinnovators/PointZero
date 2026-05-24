@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
+﻿import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
 import FlowGlobe from '../flow-globe/FlowGlobe.jsx'
 import { GlobeOverlay } from '../flow-globe/GlobeOverlay.jsx'
 import { useGlobeState } from '../flow-globe/useGlobeState.js'
@@ -345,7 +345,7 @@ export default function GlobeView() {
           background: 'rgba(3,8,20,0.48)',
           backdropFilter: 'blur(24px)',
           WebkitBackdropFilter: 'blur(24px)',
-          borderLeft: '1px solid rgba(255,255,255,0.08)',
+          borderLeft: '1px solid var(--color-border-subtle)',
           zIndex: 10,
         }}
       >
@@ -400,7 +400,7 @@ export default function GlobeView() {
               {/* Name / coordinates + external link header */}
               <div
                 className="flex-shrink-0 flex items-center gap-2 px-3 py-2 border-b"
-                style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+                style={{ borderColor: 'var(--color-bg-glass-strong)' }}
               >
                 <Map size={10} className="text-teal-400/60 flex-shrink-0" />
                 <span className="flex-1 text-[11px] text-white/55 truncate font-mono">

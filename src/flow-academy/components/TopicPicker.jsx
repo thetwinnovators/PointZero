@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+﻿import { useState, useEffect, useRef } from 'react'
 import { Sparkles, Loader2, PenLine, BookMarked, HelpCircle, ArrowRight, Download } from 'lucide-react'
 import { useStore } from '../../store/useStore.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
@@ -365,17 +365,17 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
                 onClick={onImportClick}
                 className="flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all"
                 style={{
-                  background: 'rgba(255,255,255,0.06)',
+                  background: 'var(--color-bg-glass-strong)',
                   border: '1px solid rgba(255,255,255,0.11)',
                   color: 'rgba(255,255,255,0.55)',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.10)'
+                  e.currentTarget.style.background = 'var(--color-border-subtle)'
                   e.currentTarget.style.borderColor = 'rgba(255,255,255,0.20)'
                   e.currentTarget.style.color = 'rgba(255,255,255,0.80)'
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.06)'
+                  e.currentTarget.style.background = 'var(--color-bg-glass-strong)'
                   e.currentTarget.style.borderColor = 'rgba(255,255,255,0.11)'
                   e.currentTarget.style.color = 'rgba(255,255,255,0.55)'
                 }}

@@ -1,4 +1,4 @@
-// src/notifications/NotificationTray.jsx
+﻿// src/notifications/NotificationTray.jsx
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -13,33 +13,33 @@ const SEV = {
     Icon: Info,
     iconBg:     'linear-gradient(135deg,rgba(99,102,241,0.2),rgba(168,85,247,0.12))',
     iconBorder: 'rgba(99,102,241,0.25)',
-    iconColor:  '#a5b4fc',
+    iconColor:  'var(--color-info)',
     labelColor: 'rgba(167,139,250,0.7)',
-    tagBg:      'rgba(99,102,241,0.18)', tagColor: '#a5b4fc', tagBorder: 'rgba(99,102,241,0.25)',
+    tagBg:      'rgba(99,102,241,0.18)', tagColor: 'var(--color-info)', tagBorder: 'rgba(99,102,241,0.25)',
   },
   success: {
     Icon: CheckCircle,
     iconBg:     'linear-gradient(135deg,rgba(13,148,136,0.18),rgba(6,182,212,0.1))',
     iconBorder: 'rgba(45,212,191,0.18)',
-    iconColor:  '#2dd4bf',
+    iconColor:  'var(--color-success)',
     labelColor: 'rgba(45,212,191,0.7)',
-    tagBg:      'rgba(13,148,136,0.18)', tagColor: '#2dd4bf', tagBorder: 'rgba(45,212,191,0.2)',
+    tagBg:      'rgba(13,148,136,0.18)', tagColor: 'var(--color-success)', tagBorder: 'rgba(45,212,191,0.2)',
   },
   warning: {
     Icon: AlertTriangle,
     iconBg:     'linear-gradient(135deg,rgba(245,158,11,0.2),rgba(251,191,36,0.1))',
     iconBorder: 'rgba(245,158,11,0.25)',
-    iconColor:  '#fbbf24',
+    iconColor:  'var(--color-warning)',
     labelColor: 'rgba(251,191,36,0.75)',
-    tagBg:      'rgba(245,158,11,0.18)', tagColor: '#fbbf24', tagBorder: 'rgba(245,158,11,0.25)',
+    tagBg:      'rgba(245,158,11,0.18)', tagColor: 'var(--color-warning)', tagBorder: 'rgba(245,158,11,0.25)',
   },
   critical: {
     Icon: AlertCircle,
     iconBg:     'linear-gradient(135deg,rgba(239,68,68,0.2),rgba(220,38,38,0.1))',
     iconBorder: 'rgba(239,68,68,0.25)',
-    iconColor:  '#f87171',
+    iconColor:  'var(--color-danger)',
     labelColor: 'rgba(248,113,113,0.8)',
-    tagBg:      'rgba(239,68,68,0.18)', tagColor: '#f87171', tagBorder: 'rgba(239,68,68,0.25)',
+    tagBg:      'rgba(239,68,68,0.18)', tagColor: 'var(--color-danger)', tagBorder: 'rgba(239,68,68,0.25)',
   },
 }
 
@@ -190,7 +190,7 @@ function ApprovalAlertRow({ alert, onDelete }) {
       {alert.readAt == null && (
         <span style={{
           position: 'absolute', left: 5, top: 18,
-          width: 5, height: 5, borderRadius: '50%', background: '#fbbf24',
+          width: 5, height: 5, borderRadius: '50%', background: 'var(--color-warning)',
         }} />
       )}
 
@@ -200,7 +200,7 @@ function ApprovalAlertRow({ alert, onDelete }) {
           className="flex-shrink-0 flex items-center justify-center rounded-[9px]"
           style={{ width: 28, height: 28, background: 'linear-gradient(135deg,rgba(245,158,11,0.2),rgba(251,191,36,0.1))', border: '1px solid rgba(245,158,11,0.25)' }}
         >
-          <AlertTriangle size={13} style={{ color: '#fbbf24' }} />
+          <AlertTriangle size={13} style={{ color: 'var(--color-warning)' }} />
         </span>
         <div className="flex-1 min-w-0">
           <div className="text-[10px] font-semibold uppercase tracking-wide mb-0.5" style={{ color: 'rgba(251,191,36,0.75)' }}>
@@ -238,7 +238,7 @@ function ApprovalAlertRow({ alert, onDelete }) {
             <button
               onClick={() => handleDecision(false)}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
-              style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.10)', color: 'rgba(255,255,255,0.60)' }}
+              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.60)' }}
             >
               <X size={11} /> Deny
             </button>
@@ -315,8 +315,8 @@ function BriefRow({ brief, onClick }) {
           {isUnread && (
             <span className="text-[10px] font-semibold px-[7px] py-0.5 rounded-[5px]"
               style={isNews
-                ? { background: 'rgba(99,102,241,0.18)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.25)' }
-                : { background: 'rgba(13,148,136,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.2)' }}>
+                ? { background: 'rgba(99,102,241,0.18)', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.25)' }
+                : { background: 'rgba(13,148,136,0.18)', color: 'var(--color-success)', border: '1px solid rgba(45,212,191,0.2)' }}>
               {isNews ? 'Daily' : `+${brief.newItemCount ?? 0} new`}
             </span>
           )}
@@ -373,13 +373,13 @@ export default function NotificationTray({
       ...posStyle,
       width: 360,
       background: '#0b0e1a',
-      border: '1px solid rgba(255,255,255,0.10)',
+      border: '1px solid var(--color-border-subtle)',
       borderRadius: 14,
       boxShadow: '0 24px 60px rgba(0,0,0,0.7)',
       overflow: 'hidden',
     }}>
       {/* Header */}
-      <div className="flex items-center gap-1 px-4 py-3 border-b" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+      <div className="flex items-center gap-1 px-4 py-3 border-b" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
         {/* Tabs */}
         <div className="flex items-center gap-1 flex-1">
           {[
@@ -391,7 +391,7 @@ export default function NotificationTray({
               onClick={() => setTab(id)}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-semibold transition-colors"
               style={tab === id
-                ? { background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.9)' }
+                ? { background: 'var(--color-border-subtle)', color: 'rgba(255,255,255,0.9)' }
                 : { color: 'rgba(255,255,255,0.35)' }}
             >
               {label}
@@ -494,7 +494,7 @@ export default function NotificationTray({
       <button
         onClick={() => { tab === 'alerts' ? (navigate('/alerts'), onClose()) : onViewAllBriefs?.() }}
         className="w-full px-4 py-2.5 text-center border-t transition-colors hover:bg-white/[0.03]"
-        style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+        style={{ borderColor: 'var(--color-bg-glass-strong)' }}
       >
         <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
           {tab === 'alerts' ? 'View all alerts →' : 'View all briefs →'}

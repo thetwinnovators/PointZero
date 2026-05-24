@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+﻿import { useEffect, useState, useMemo } from 'react'
 import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react'
 import { PYTHON_CURRICULUM } from '../curriculum/python'
 import { useStore } from '../../store/useStore'
@@ -54,7 +54,7 @@ export default function SubLessonView({ groupId, subLessonId, progress, onBack, 
     <div className="flex flex-col" style={{ minHeight: '100%' }}>
       <div
         className="flex items-center gap-3 px-6 py-3 border-b text-sm flex-shrink-0"
-        style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+        style={{ borderColor: 'var(--color-bg-glass-strong)' }}
       >
         <button
           onClick={onBack}
@@ -70,7 +70,7 @@ export default function SubLessonView({ groupId, subLessonId, progress, onBack, 
           Skip →
         </button>
         {nextSubLesson && (
-          <button onClick={onNext} className="text-xs font-medium" style={{ color: '#2dd4bf' }}>
+          <button onClick={onNext} className="text-xs font-medium" style={{ color: 'var(--color-success)' }}>
             Next →
           </button>
         )}
@@ -98,7 +98,7 @@ export default function SubLessonView({ groupId, subLessonId, progress, onBack, 
             style={{
               background: '#0d0f18',
               border: '1px solid rgba(45,212,191,0.2)',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.04)',
+              boxShadow: '0 8px 32px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.18), inset 0 1px 0 var(--color-bg-glass)',
             }}
           >
             {/* Window chrome */}
@@ -125,7 +125,7 @@ export default function SubLessonView({ groupId, subLessonId, progress, onBack, 
                   className="flex items-center gap-2 px-4 py-2 border-t"
                   style={{ background: '#0a0c15', borderColor: 'rgba(45,212,191,0.1)' }}
                 >
-                  <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#2dd4bf', opacity: 0.7, flexShrink: 0, display: 'inline-block' }} />
+                  <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--color-success)', opacity: 0.7, flexShrink: 0, display: 'inline-block' }} />
                   <span
                     className="text-[10px] font-semibold uppercase tracking-widest"
                     style={{ color: 'rgba(45,212,191,0.45)', letterSpacing: '0.12em' }}
@@ -161,7 +161,7 @@ export default function SubLessonView({ groupId, subLessonId, progress, onBack, 
 
         <div
           className="lg:w-[45%] flex-shrink-0 overflow-y-auto border-t lg:border-t-0 lg:border-l p-6"
-          style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+          style={{ borderColor: 'var(--color-bg-glass-strong)' }}
         >
           <ChallengePanel
             challenge={subLesson.challenge}

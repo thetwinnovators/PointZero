@@ -1,4 +1,4 @@
-// src/components/chat/ConversationalModeButton.jsx
+﻿// src/components/chat/ConversationalModeButton.jsx
 // Toggle button for real-time conversational voice mode.
 // Shows a pulsing animated ring while listening, thinking, or speaking.
 
@@ -69,7 +69,7 @@ export default function ConversationalModeButton({
           className="absolute bottom-full right-0 mb-2 max-w-[220px] px-2.5 py-1.5 rounded-lg text-[11px] leading-snug whitespace-pre-wrap pointer-events-none z-50"
           style={{
             background: 'rgba(15,18,32,0.96)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            border: '1px solid var(--color-border-subtle)',
             color: 'rgba(255,255,255,0.7)',
             boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
           }}

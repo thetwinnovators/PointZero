@@ -1,17 +1,17 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
 const LIQUID_GLASS = {
-  background: 'linear-gradient(160deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 50%, rgba(255,255,255,0.06) 100%)',
+  background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, rgba(255,255,255,0.03) 50%, var(--color-bg-glass-strong) 100%)',
   backdropFilter: 'blur(40px) saturate(180%)',
   WebkitBackdropFilter: 'blur(40px) saturate(180%)',
-  border: '1px solid rgba(255,255,255,0.10)',
+  border: '1px solid var(--color-border-subtle)',
   boxShadow:
     '0 30px 80px rgba(0,0,0,0.65),' +
     '0 8px 24px rgba(0,0,0,0.35),' +
     'inset 0 1px 0 rgba(255,255,255,0.12),' +
-    'inset 0 -1px 0 rgba(255,255,255,0.04)',
+    'inset 0 -1px 0 var(--color-bg-glass)',
 }
 
 function IntensityBadge({ score }) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+﻿import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore, allBriefsSorted, unreadBriefCount } from '../../store/useStore.js'
 
@@ -104,8 +104,8 @@ function BriefItem({ brief, onClick }) {
               className="text-[10px] font-semibold px-[7px] py-0.5 rounded-[5px]"
               style={
                 isNews
-                  ? { background: 'rgba(99,102,241,0.18)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.25)' }
-                  : { background: 'rgba(13,148,136,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.2)' }
+                  ? { background: 'rgba(99,102,241,0.18)', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.25)' }
+                  : { background: 'rgba(13,148,136,0.18)', color: 'var(--color-success)', border: '1px solid rgba(45,212,191,0.2)' }
               }
             >
               {isNews ? 'Daily' : `+${brief.newItemCount} new`}
@@ -163,7 +163,7 @@ export default function BriefsDropdown({ anchorRect, onClose, onOpenBrief, onVie
         zIndex: 200,
         width: 340,
         background: '#0b0e1a',
-        border: '1px solid rgba(255,255,255,0.10)',
+        border: '1px solid var(--color-border-subtle)',
         borderRadius: 14,
         boxShadow: '0 24px 60px rgba(0,0,0,0.7)',
         overflow: 'hidden',
@@ -172,7 +172,7 @@ export default function BriefsDropdown({ anchorRect, onClose, onOpenBrief, onVie
       {/* Header */}
       <div
         className="flex items-center justify-between px-4 py-3 border-b"
-        style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+        style={{ borderColor: 'var(--color-bg-glass-strong)' }}
       >
         <span className="text-[13px] font-bold" style={{ color: 'rgba(255,255,255,0.85)' }}>
           Flow AI Briefs
@@ -211,7 +211,7 @@ export default function BriefsDropdown({ anchorRect, onClose, onOpenBrief, onVie
       <button
         onClick={() => { onClose(); onViewAll?.() }}
         className="w-full px-4 py-2.5 text-center border-t transition-colors hover:bg-white/[0.03]"
-        style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+        style={{ borderColor: 'var(--color-bg-glass-strong)' }}
       >
         <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
           View all briefs →

@@ -1,4 +1,4 @@
-import { Search, Settings, BookOpen, FileText, Wrench, User, Lightbulb, Clock, Globe, ChevronDown, Check, Pencil } from 'lucide-react'
+﻿import { Search, Settings, BookOpen, FileText, Wrench, User, Lightbulb, Clock, Globe, ChevronDown, Check, Pencil } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -323,8 +323,8 @@ export default function TopBar() {
                 background: 'rgba(11,13,24,0.97)',
                 backdropFilter: 'blur(40px) saturate(180%)',
                 WebkitBackdropFilter: 'blur(40px) saturate(180%)',
-                boxShadow: '0 8px 32px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                boxShadow: '0 8px 32px rgba(0,0,0,0.55), inset 0 1px 0 var(--color-border-subtle)',
+                border: '1px solid var(--color-border-subtle)',
               }}
             >
               {SEARCH_MODES.map((mode) => (
@@ -363,7 +363,7 @@ export default function TopBar() {
                 background: 'rgba(11, 13, 24, 0.95)',
                 backdropFilter: 'blur(40px) saturate(180%)',
                 WebkitBackdropFilter: 'blur(40px) saturate(180%)',
-                boxShadow: '0 16px 48px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08)',
+                boxShadow: '0 16px 48px rgba(0,0,0,0.55), inset 0 1px 0 var(--color-border-subtle)',
               }}
             >
               {suggestions.length > 0 ? (

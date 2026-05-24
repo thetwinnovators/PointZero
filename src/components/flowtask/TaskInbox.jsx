@@ -1,4 +1,4 @@
-// src/components/flowtask/TaskInbox.jsx
+﻿// src/components/flowtask/TaskInbox.jsx
 import { memo } from 'react'
 import { Play, ListFilter, Pause, ChevronRight, Timer } from 'lucide-react'
 import VirtualList from '../ui/VirtualList.jsx'
@@ -50,13 +50,13 @@ const TaskRow = memo(function TaskRow({ task, selected, onSelect, onRunNow, onTo
           <span className="text-[13px] font-medium text-white/90 truncate">{task.title}</span>
           {!task.enabled && (
             <span className="text-[10px] px-1.5 py-0.5 rounded font-medium"
-              style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.3)' }}>
+              style={{ background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.3)' }}>
               Disabled
             </span>
           )}
           {task.requiresApproval && (
             <span className="text-[10px] px-1.5 py-0.5 rounded font-medium"
-              style={{ background: 'rgba(245,158,11,0.15)', color: '#fbbf24' }}>
+              style={{ background: 'rgba(245,158,11,0.15)', color: 'var(--color-warning)' }}>
               Approval
             </span>
           )}
@@ -84,7 +84,7 @@ const TaskRow = memo(function TaskRow({ task, selected, onSelect, onRunNow, onTo
         <button
           onClick={(e) => { e.stopPropagation(); onRunNow() }}
           className="p-1.5 rounded-md hover:bg-white/[0.08] transition-colors"
-          style={{ color: '#2dd4bf' }}
+          style={{ color: 'var(--color-success)' }}
           title="Run now"
         >
           <Play size={12} />
@@ -126,7 +126,7 @@ export default function TaskInbox({ tasks, loading, tab, onTabChange, selectedId
     <div className="flex flex-col flex-1 min-h-0">
       {/* Status tabs */}
       <div className="flex gap-0.5 px-4 border-b overflow-x-auto flex-shrink-0"
-        style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
         {TABS.map(({ id, label }) => (
           <button
             key={id}

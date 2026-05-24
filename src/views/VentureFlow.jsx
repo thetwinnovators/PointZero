@@ -1,4 +1,4 @@
-// src/views/VentureFlow.jsx
+﻿// src/views/VentureFlow.jsx
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2, PenLine, LayoutGrid, Search, Sparkles, FileText } from 'lucide-react'
@@ -11,10 +11,10 @@ import HowItWorks from '../components/ui/HowItWorks.jsx'
 // ── helpers ────────────────────────────────────────────────────────────────────
 
 function scoreColor(n) {
-  if (n >= 75) return '#2dd4bf'
+  if (n >= 75) return 'var(--color-success)'
   if (n >= 60) return '#a78bfa'
-  if (n >= 45) return '#fbbf24'
-  return '#f87171'
+  if (n >= 45) return 'var(--color-warning)'
+  return 'var(--color-danger)'
 }
 
 const WEDGE_LABELS = {
@@ -47,9 +47,9 @@ function timeAgo(iso) {
 
 const STATUS_BADGE = {
   draft:    { label: 'Draft',    bg: 'rgba(148,163,184,0.12)', color: '#94a3b8', border: 'rgba(148,163,184,0.2)'  },
-  running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: '#a5b4fc', border: 'rgba(99,102,241,0.25)' },
-  complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: '#2dd4bf', border: 'rgba(45,212,191,0.2)'  },
-  failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: '#f87171', border: 'rgba(239,68,68,0.2)'   },
+  running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: 'var(--color-info)', border: 'rgba(99,102,241,0.25)' },
+  complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: 'var(--color-success)', border: 'rgba(45,212,191,0.2)'  },
+  failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: 'var(--color-danger)', border: 'rgba(239,68,68,0.2)'   },
 }
 
 const TABS = [
@@ -73,8 +73,8 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
   return (
     <div
       onClick={() => onOpen(item)}
-      className="glass-panel p-5 flex flex-col gap-3 cursor-pointer transition-shadow hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)] group"
-      style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}
+      className="glass-panel p-5 flex flex-col gap-3 cursor-pointer transition-shadow hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),inset_0_1px_0_var(--color-bg-glass-strong)] group"
+      style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="font-semibold text-[14px] text-white/90 leading-snug flex-1 min-w-0 truncate">
@@ -96,7 +96,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
       <div className="flex items-center gap-2 flex-wrap">
         {item.wedge && (
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded"
-            style={{ background: 'rgba(99,102,241,0.1)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.2)' }}>
+            style={{ background: 'rgba(99,102,241,0.1)', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.2)' }}>
             {wedgeLabel(item.wedge)}
           </span>
         )}
@@ -125,7 +125,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
             style={{
               background: 'rgba(99,102,241,0.12)',
               border: '1px solid rgba(99,102,241,0.25)',
-              color: '#a5b4fc',
+              color: 'var(--color-info)',
             }}
           >
             Retry
@@ -145,7 +145,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
             <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1.5">
               Idea Score
             </div>
-            <div className="h-[3px] rounded-full" style={{ background: 'rgba(255,255,255,0.07)' }}>
+            <div className="h-[3px] rounded-full" style={{ background: 'var(--color-bg-glass-strong)' }}>
               <div className="h-[3px] rounded-full"
                 style={{ width: `${item.ideaScore}%`, background: scoreColor(item.ideaScore), opacity: 0.75 }} />
             </div>
@@ -310,7 +310,7 @@ export default function VentureFlow() {
 
       {/* Tab bar */}
       <div className="flex items-center gap-0.5 rounded-lg p-0.5 mb-6 w-fit"
-        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+        style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}>
         {TABS.map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -324,7 +324,7 @@ export default function VentureFlow() {
             {id === 'ideas' && items.length > 0 && (
               <span className="ml-0.5 text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
                 style={{
-                  background: tab === 'ideas' ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.06)',
+                  background: tab === 'ideas' ? 'rgba(255,255,255,0.1)' : 'var(--color-bg-glass-strong)',
                   color: 'rgba(255,255,255,0.4)',
                 }}>
                 {items.length}
@@ -355,7 +355,7 @@ export default function VentureFlow() {
         <form
           onSubmit={handleRun}
           className="glass-panel p-5 space-y-4"
-          style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}
+          style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}
         >
           <h2 className="text-[14px] font-semibold text-white/80">Enter your problem statement</h2>
 
@@ -401,7 +401,7 @@ export default function VentureFlow() {
               style={{
                 background: 'rgba(13,148,136,0.18)',
                 border:     '1px solid rgba(45,212,191,0.3)',
-                color:      '#2dd4bf',
+                color:      'var(--color-success)',
               }}
             >
               {running

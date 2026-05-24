@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { createChart, CandlestickSeries, LineStyle } from 'lightweight-charts'
 import { AlertTriangle, ExternalLink } from 'lucide-react'
 import { flowTradeApi } from './api.js'
@@ -8,7 +8,7 @@ function ChartLoading() {
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3"
       style={{ background: '#0c0e14' }}>
       <div className="relative w-24 h-px overflow-hidden rounded-full"
-        style={{ background: 'rgba(255,255,255,0.06)' }}>
+        style={{ background: 'var(--color-bg-glass-strong)' }}>
         <div
           className="absolute inset-y-0 w-12 rounded-full"
           style={{
@@ -110,9 +110,9 @@ export function StockChart({ symbol, entryLow, entryHigh, stop, target, height =
         // ── Candlestick series ─────────────────────────────────────────────
         const series = chart.addSeries(CandlestickSeries, {
           upColor:         '#34d399',
-          downColor:       '#f87171',
+          downColor:       'var(--color-danger)',
           borderUpColor:   '#34d399',
-          borderDownColor: '#f87171',
+          borderDownColor: 'var(--color-danger)',
           wickUpColor:     '#6ee7b7',
           wickDownColor:   '#fca5a5',
         })
@@ -131,7 +131,7 @@ export function StockChart({ symbol, entryLow, entryHigh, stop, target, height =
         if (entryHigh != null)
           series.createPriceLine({ price: entryHigh, color: 'rgba(255,255,255,0.20)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: '' })
         if (stop      != null)
-          series.createPriceLine({ price: stop,      color: '#f87171',               lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true,  title: 'stop' })
+          series.createPriceLine({ price: stop,      color: 'var(--color-danger)',               lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true,  title: 'stop' })
         if (target    != null)
           series.createPriceLine({ price: target,    color: '#34d399',               lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true,  title: 'tgt' })
 

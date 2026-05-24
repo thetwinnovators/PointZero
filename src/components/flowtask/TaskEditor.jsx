@@ -1,4 +1,4 @@
-// src/components/flowtask/TaskEditor.jsx
+﻿// src/components/flowtask/TaskEditor.jsx
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Plus, Trash2, ChevronDown, Check } from 'lucide-react'
@@ -115,7 +115,7 @@ function ToolPlanPicker({ value, onChange }) {
               style={{
                 background: 'rgba(99,102,241,0.15)',
                 border:     '1px solid rgba(99,102,241,0.3)',
-                color:      '#a5b4fc',
+                color:      'var(--color-info)',
               }}
             >
               {meta?.displayName ?? name}
@@ -161,7 +161,7 @@ function ToolPlanPicker({ value, onChange }) {
           className="absolute left-0 right-0 z-[10001] bottom-full mb-1 rounded-xl overflow-hidden"
           style={{
             background:  '#0e1224',
-            border:      '1px solid rgba(255,255,255,0.10)',
+            border:      '1px solid var(--color-border-subtle)',
             boxShadow:   '0 12px 32px rgba(0,0,0,0.6)',
             maxHeight:   220,
             overflowY:   'auto',
@@ -173,7 +173,7 @@ function ToolPlanPicker({ value, onChange }) {
               type="button"
               onClick={addCustom}
               className="w-full text-left flex items-center gap-2 px-3 py-2 text-[12px] hover:bg-white/[0.04] transition-colors border-b"
-              style={{ borderColor: 'rgba(255,255,255,0.06)', color: '#a5b4fc' }}
+              style={{ borderColor: 'var(--color-bg-glass-strong)', color: 'var(--color-info)' }}
             >
               <Plus size={11} />
               Add "{query.trim()}" as custom tool
@@ -200,7 +200,7 @@ function ToolPlanPicker({ value, onChange }) {
                     type="button"
                     onClick={() => toggle(t.toolName)}
                     className="w-full text-left flex items-center gap-2.5 px-3 py-2 text-[12px] transition-colors hover:bg-white/[0.04]"
-                    style={{ color: selected ? '#a5b4fc' : 'rgba(255,255,255,0.65)' }}
+                    style={{ color: selected ? 'var(--color-info)' : 'rgba(255,255,255,0.65)' }}
                   >
                     <span
                       className="flex-shrink-0 w-4 h-4 rounded flex items-center justify-center"
@@ -209,7 +209,7 @@ function ToolPlanPicker({ value, onChange }) {
                         border:     selected ? '1px solid rgba(99,102,241,0.5)' : '1px solid rgba(255,255,255,0.12)',
                       }}
                     >
-                      {selected && <Check size={9} style={{ color: '#a5b4fc' }} />}
+                      {selected && <Check size={9} style={{ color: 'var(--color-info)' }} />}
                     </span>
                     <span className="flex-1 truncate">{t.displayName}</span>
                     <span className="text-[10px] font-mono" style={{ color: 'rgba(255,255,255,0.2)' }}>
@@ -332,13 +332,13 @@ export default function TaskEditor({ task, defaults, onSave, onClose }) {
         style={{
           maxHeight: 'min(92vh, 820px)',
           background: '#0b0e1a',
-          border: '1px solid rgba(255,255,255,0.10)',
+          border: '1px solid var(--color-border-subtle)',
           boxShadow: '0 24px 60px rgba(0,0,0,0.7)',
         }}
       >
         {/* Header */}
         <div className="flex items-center px-5 py-4 border-b flex-shrink-0"
-          style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+          style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
           <h2 className="text-[14px] font-semibold flex-1">{task ? 'Edit Task' : 'New Task'}</h2>
           <button onClick={onClose} className="p-1.5 rounded-md hover:bg-white/[0.06]"
             style={{ color: 'rgba(255,255,255,0.4)' }}>
@@ -394,7 +394,7 @@ export default function TaskEditor({ task, defaults, onSave, onClose }) {
                 {CRON_PRESETS.map(({ label, value }) => (
                   <button key={value} type="button" onClick={() => set('cronExpr', value)}
                     className="text-[10px] px-2 py-1 rounded transition-colors text-white/40 hover:text-white/70"
-                    style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}>
                     {label}
                   </button>
                 ))}
@@ -482,7 +482,7 @@ export default function TaskEditor({ task, defaults, onSave, onClose }) {
 
         {/* Footer */}
         <div className="flex justify-end gap-2 px-5 py-4 border-t flex-shrink-0"
-          style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+          style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
           <button type="button" onClick={onClose}
             className="px-4 py-1.5 rounded-lg text-[13px] text-white/45 hover:text-white/70 transition-colors">
             Cancel
@@ -494,7 +494,7 @@ export default function TaskEditor({ task, defaults, onSave, onClose }) {
             style={{
               background: 'rgba(13,148,136,0.15)',
               border: '1px solid rgba(45,212,191,0.25)',
-              color: '#2dd4bf',
+              color: 'var(--color-success)',
             }}
           >
             {saving ? 'Saving…' : task ? 'Save Changes' : 'Create Task'}

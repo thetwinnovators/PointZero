@@ -1,4 +1,4 @@
-// src/components/flowtask/TaskDetail.jsx
+﻿// src/components/flowtask/TaskDetail.jsx
 import { useEffect, useRef, useState } from 'react'
 import { X, Play, Edit2, Loader2, CheckCircle2, XCircle, Clock, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import * as api from '../../flowtask/flowtaskApi.js'
@@ -6,8 +6,8 @@ import { STATUS_META } from './statusMeta.js'
 import { showToast } from '../../notifications/toastStore.js'
 
 const CHECKLIST_META = {
-  completed: { Icon: CheckCircle2, color: '#2dd4bf' },
-  failed:    { Icon: XCircle,      color: '#f87171' },
+  completed: { Icon: CheckCircle2, color: 'var(--color-success)' },
+  failed:    { Icon: XCircle,      color: 'var(--color-danger)' },
   active:    { Icon: Loader2,      color: '#6366f1' },
   pending:   { Icon: Clock,        color: '#475569' },
   skipped:   { Icon: XCircle,      color: '#475569' },
@@ -95,7 +95,7 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
   if (!task) {
     return (
       <div className="w-[360px] flex-shrink-0 border-l flex items-center justify-center"
-        style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
         <Loader2 size={20} className="animate-spin text-white/20" />
       </div>
     )
@@ -103,11 +103,11 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
 
   return (
     <div className="w-[360px] flex-shrink-0 border-l flex flex-col overflow-hidden"
-      style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+      style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
 
       {/* Header */}
       <div className="flex items-start gap-2 px-4 py-3 border-b flex-shrink-0"
-        style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
         <div className="flex-1 min-w-0">
           <div className="text-[15px] font-semibold text-white/90 leading-snug line-clamp-2">{task.title}</div>
           {task.description && (
@@ -116,7 +116,7 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
         </div>
         <div className="flex items-center gap-1 flex-shrink-0 mt-0.5">
           <button onClick={onRunNow} className="p-1.5 rounded-md hover:bg-white/[0.06]"
-            style={{ color: '#2dd4bf' }} title="Run now"><Play size={13} /></button>
+            style={{ color: 'var(--color-success)' }} title="Run now"><Play size={13} /></button>
           <button onClick={() => onEdit(task)} className="p-1.5 rounded-md hover:bg-white/[0.06]"
             style={{ color: 'rgba(255,255,255,0.35)' }} title="Edit"><Edit2 size={13} /></button>
           <button onClick={onClose} className="p-1.5 rounded-md hover:bg-white/[0.06]"
@@ -195,7 +195,7 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
                     <button
                       onClick={(e) => { e.stopPropagation(); handleRetry(run.id) }}
                       className="p-1 rounded hover:bg-white/[0.08]"
-                      style={{ color: '#fbbf24' }}
+                      style={{ color: 'var(--color-warning)' }}
                       title="Retry"
                     >
                       <RotateCcw size={10} />
@@ -237,7 +237,7 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
             <div className="px-4 space-y-2">
               {runDetail.events.map((ev) => (
                 <div key={ev.id} className="flex gap-3">
-                  <div className="w-1 flex-shrink-0 rounded-full mt-1" style={{ background: 'rgba(255,255,255,0.08)', minHeight: 32 }} />
+                  <div className="w-1 flex-shrink-0 rounded-full mt-1" style={{ background: 'var(--color-border-subtle)', minHeight: 32 }} />
                   <div>
                     <div className="text-[12px] text-white/55 leading-snug">{ev.message}</div>
                     <div className="text-[11px] text-white/20 mt-0.5">{fmt(ev.createdAt)}</div>

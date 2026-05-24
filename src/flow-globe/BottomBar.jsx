@@ -1,4 +1,4 @@
-/**
+﻿/**
  * BottomBar — fixed status strip pinned to the bottom of the screen.
  *
  * Left:   Your current location · weather icon + temp + condition · wind · humidity
@@ -49,7 +49,7 @@ const Sep = () => (
       display: 'inline-block',
       width: 1,
       height: 14,
-      background: 'rgba(255,255,255,0.10)',
+      background: 'var(--color-border-subtle)',
       margin: '0 10px',
       flexShrink: 0,
       alignSelf: 'center',
@@ -111,7 +111,7 @@ export default function BottomBar({ selectedLoc = null, selectedWeather = null }
         background: 'rgba(2,5,14,0.90)',
         backdropFilter: 'blur(22px)',
         WebkitBackdropFilter: 'blur(22px)',
-        borderTop: '1px solid rgba(255,255,255,0.07)',
+        borderTop: '1px solid var(--color-bg-glass-strong)',
         fontSize: 11,
         color: 'rgba(255,255,255,0.40)',
         letterSpacing: '0.015em',

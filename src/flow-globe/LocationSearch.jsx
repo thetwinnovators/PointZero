@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { MapPin, Search, Loader2, AlertCircle, Navigation } from 'lucide-react'
 
 // ── Nominatim (OpenStreetMap) geocoding — no API key, CORS-safe ───────────────
@@ -75,10 +75,10 @@ export default function LocationSearch({ addPins, flyTo, onResult }) {
       <div
         className="m-3 rounded-2xl flex-shrink-0"
         style={{
-          background: 'rgba(255,255,255,0.04)',
+          background: 'var(--color-bg-glass)',
           backdropFilter: 'blur(12px)',
           WebkitBackdropFilter: 'blur(12px)',
-          border: '1px solid rgba(255,255,255,0.07)',
+          border: '1px solid var(--color-bg-glass-strong)',
         }}
       >
         <form onSubmit={handleSearch} className="flex gap-1.5 p-3">

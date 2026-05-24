@@ -1,4 +1,4 @@
-/**
+﻿/**
  * MCPUseCasesPage — Flow AI use cases reference page. v2
  *
  * Shows what Flow AI can do right now (no integration, Telegram, Daemon, Docker),
@@ -542,7 +542,7 @@ function UseCaseRow({ use, prompts, approval }: { use: string; prompts: string[]
             <div
               key={i}
               className="group/prompt flex items-start gap-2 rounded-lg px-3 py-2.5"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-bg-glass-strong)' }}
             >
               <Sparkles size={10} className="mt-[3px] flex-shrink-0 text-indigo-400/30 group-hover/prompt:text-indigo-400/60 transition-colors" />
               <p className="flex-1 min-w-0 text-[12px] leading-relaxed italic" style={{ color: 'rgba(255,255,255,0.55)' }}>
@@ -553,14 +553,14 @@ function UseCaseRow({ use, prompts, approval }: { use: string; prompts: string[]
                   onClick={(e) => handleCopy(e, p, i)}
                   title="Copy prompt"
                   className="flex items-center justify-center w-6 h-6 rounded-md transition-colors"
-                  style={{ color: copiedIdx === i ? '#86efac' : 'rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.06)' }}
+                  style={{ color: copiedIdx === i ? '#86efac' : 'rgba(255,255,255,0.35)', background: 'var(--color-bg-glass-strong)' }}
                 >
                   {copiedIdx === i ? <Check size={10} /> : <Copy size={10} />}
                 </button>
                 <button
                   onClick={(e) => handleTry(e, p)}
                   className="flex items-center gap-1 text-[11px] font-medium px-2 py-1 rounded-md transition-colors"
-                  style={{ color: '#a5b4fc', background: 'rgba(165,180,252,0.08)' }}
+                  style={{ color: 'var(--color-info)', background: 'rgba(165,180,252,0.08)' }}
                 >
                   Try →
                 </button>

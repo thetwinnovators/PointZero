@@ -1,4 +1,4 @@
-import { createPortal } from 'react-dom'
+﻿import { createPortal } from 'react-dom'
 
 export default function PlaceholderModal({ language, onClose, onContinueWithPython }) {
   if (!language) return null
@@ -30,7 +30,7 @@ export default function PlaceholderModal({ language, onClose, onContinueWithPyth
           <button
             onClick={onClose}
             className="w-full py-2.5 rounded-xl text-sm font-medium"
-            style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.6)' }}
+            style={{ background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.6)' }}
           >
             Back
           </button>

@@ -1,4 +1,4 @@
-// src/components/opportunity/ScoringStrip.jsx
+﻿// src/components/opportunity/ScoringStrip.jsx
 
 function truncate(str, maxLen) {
   if (!str) return ''
@@ -14,7 +14,7 @@ function MiniScoreRow({ label, value, color }) {
         </span>
         <span style={{ fontSize: 10, fontWeight: 700, color }}>{value}</span>
       </div>
-      <div style={{ height: 3, borderRadius: 2, background: 'rgba(255,255,255,0.07)' }}>
+      <div style={{ height: 3, borderRadius: 2, background: 'var(--color-bg-glass-strong)' }}>
         <div style={{ width: `${value}%`, height: '100%', borderRadius: 2, background: color, transition: 'width 0.4s ease' }} />
       </div>
     </div>
@@ -37,7 +37,7 @@ export default function ScoringStrip({ clusters = [] }) {
         padding: '12px 16px',
         borderRadius: 10,
         background: 'rgba(255,255,255,0.03)',
-        border: '1px solid rgba(255,255,255,0.07)',
+        border: '1px solid var(--color-bg-glass-strong)',
         color: 'rgba(255,255,255,0.30)',
         fontSize: 13,
         textAlign: 'center',
@@ -68,8 +68,8 @@ export default function ScoringStrip({ clusters = [] }) {
             style={{
               flexShrink: 0,
               width: 180,
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--color-bg-glass)',
+              border: '1px solid var(--color-border-subtle)',
               borderRadius: 10,
               padding: '12px 14px',
             }}

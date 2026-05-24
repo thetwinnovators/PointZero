@@ -1,4 +1,4 @@
-import { X, MapPin, Navigation, ExternalLink, Clock, Ruler, Loader2, BookOpen } from 'lucide-react'
+﻿import { X, MapPin, Navigation, ExternalLink, Clock, Ruler, Loader2, BookOpen } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 
 // ── Local time from longitude (approximate) ───────────────────────────────────
@@ -114,7 +114,7 @@ export function GlobeOverlay({ overlay, onDismiss }) {
         background: 'rgba(4,10,22,0.82)',
         backdropFilter: 'blur(18px)',
         WebkitBackdropFilter: 'blur(18px)',
-        border: '1px solid rgba(255,255,255,0.07)',
+        border: '1px solid var(--color-bg-glass-strong)',
         borderRadius: '10px',
         boxShadow: '0 8px 32px rgba(0,0,0,0.55)',
       }}
@@ -123,7 +123,7 @@ export function GlobeOverlay({ overlay, onDismiss }) {
       {/* ── Header bar ──────────────────────────────────────────────────────── */}
       <div
         className="flex items-center gap-2 px-3 py-2 border-b"
-        style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+        style={{ borderColor: 'var(--color-bg-glass-strong)' }}
       >
         {overlay.type === 'location'
           ? <MapPin size={11} className="flex-shrink-0 text-teal-400/80" />
@@ -197,7 +197,7 @@ export function GlobeOverlay({ overlay, onDismiss }) {
             {facts && !loading && (
               <div
                 className="rounded-lg px-3 py-2.5 space-y-2 mt-0.5"
-                style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.05)' }}
+                style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(255,255,255,0.05)' }}
               >
                 <FactRow icon="👥" label="Population" value={facts.pop} />
                 <FactRow icon="🏛️" label="Capital"    value={facts.capital} />

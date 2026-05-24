@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume, Volume2, VolumeX, Settings2, Radio, RotateCcw } from 'lucide-react'
 import { generateImage, generateVideo, getJobStatus, getProviderStatus } from '../lib/mediaGeneration.js'
@@ -223,11 +223,11 @@ function GenerationCard({ message }) {
         style={{
           width: 260,
           background: 'rgba(255,255,255,0.03)',
-          borderColor: done ? 'rgba(139,92,246,0.25)' : error ? 'rgba(239,68,68,0.25)' : 'rgba(255,255,255,0.08)',
+          borderColor: done ? 'rgba(139,92,246,0.25)' : error ? 'rgba(239,68,68,0.25)' : 'var(--color-border-subtle)',
         }}
       >
         {/* Status header */}
-        <div className="flex items-center gap-2 px-3 py-2 border-b" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        <div className="flex items-center gap-2 px-3 py-2 border-b" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
           {isImg ? <Image size={13} className="text-violet-400/70" /> : <Video size={13} className="text-violet-400/70" />}
           <span className="text-[12px] text-white/60 font-medium flex-1">
             {done ? (isImg ? 'Image generated' : 'Video generated')
@@ -258,7 +258,7 @@ function GenerationCard({ message }) {
 
         {/* Open button */}
         {done && message.generationJobId && (
-          <div className="px-3 py-2 border-t" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+          <div className="px-3 py-2 border-t" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
             <button
               onClick={openPanel}
               className="text-[11px] text-violet-400/80 hover:text-violet-300 transition-colors"
@@ -597,7 +597,7 @@ function ModelPicker({ value, options, disabled, onChange }) {
             background: 'linear-gradient(160deg, rgba(15,17,28,0.96) 0%, rgba(8,10,18,0.98) 100%)',
             backdropFilter: 'blur(40px) saturate(180%)',
             WebkitBackdropFilter: 'blur(40px) saturate(180%)',
-            boxShadow: '0 12px 32px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)',
+            boxShadow: '0 12px 32px rgba(0,0,0,0.55), inset 0 1px 0 var(--color-bg-glass-strong)',
           }}
         >
           {options.map((m) => {

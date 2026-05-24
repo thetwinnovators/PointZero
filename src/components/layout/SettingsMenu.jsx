@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { Download, Upload, Database, Globe, Sparkles, Check, AlertCircle, Sun, Moon, RefreshCw, Volume2, Plug } from 'lucide-react'
@@ -22,7 +22,7 @@ const LIQUID_GLASS = {
   boxShadow:
     '0 24px 48px rgba(0,0,0,0.55),' +
     '0 8px 16px rgba(0,0,0,0.40),' +
-    'inset 0 1px 0 rgba(255,255,255,0.10)',
+    'inset 0 1px 0 var(--color-border-subtle)',
 }
 
 export default function SettingsMenu({ anchorRef, open, onClose }) {
@@ -281,7 +281,7 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
               onClick={onStartOllama}
               disabled={ollamaStarting}
               className="text-[11px] font-medium px-2 py-1 rounded-md transition-colors disabled:opacity-50"
-              style={{ color: '#fbbf24', background: 'rgba(251,191,36,0.12)' }}
+              style={{ color: 'var(--color-warning)', background: 'rgba(251,191,36,0.12)' }}
             >
               {ollamaStarting ? 'Starting…' : 'Start'}
             </button>
@@ -289,7 +289,7 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
               onClick={onEnableAutoRestart}
               disabled={ollamaAutoRestartDone}
               className="text-[11px] font-medium px-2 py-1 rounded-md transition-colors disabled:opacity-50"
-              style={{ color: 'rgba(255,255,255,0.45)', background: 'rgba(255,255,255,0.06)' }}
+              style={{ color: 'rgba(255,255,255,0.45)', background: 'var(--color-bg-glass-strong)' }}
               title="Run 'docker update --restart=always ollama' so the container starts automatically with Docker"
             >
               {ollamaAutoRestartDone ? '✓ Auto-restart set' : 'Always run'}

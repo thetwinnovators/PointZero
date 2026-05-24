@@ -40,6 +40,22 @@
   --color-info:    #a5b4fc;
   --color-accent:  #d946ef;
 
+  /* Semantic state token families */
+  --color-success-bg:     rgba(45, 212, 191, 0.12);
+  --color-success-border: rgba(45, 212, 191, 0.25);
+  --color-warning-bg:     rgba(251, 191, 36, 0.12);
+  --color-warning-border: rgba(251, 191, 36, 0.25);
+  --color-danger-bg:      rgba(248, 113, 113, 0.12);
+  --color-danger-border:  rgba(248, 113, 113, 0.25);
+  --color-info-bg:        rgba(165, 180, 252, 0.12);
+  --color-info-border:    rgba(165, 180, 252, 0.25);
+
+  /* Brand accent family (teal) */
+  --color-accent-soft:    #2dd4bf;
+  --color-accent-bg:      rgba(20, 184, 166, 0.15);
+  --color-accent-border:  rgba(45, 212, 191, 0.30);
+  --color-accent-text:    #99f6e4;
+
   /* Font family */
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-chat: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;

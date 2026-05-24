@@ -1,4 +1,4 @@
-// src/components/create/FlowCreatePanel.jsx
+﻿// src/components/create/FlowCreatePanel.jsx
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -39,7 +39,7 @@ function Shimmer({ className = '' }) {
   return (
     <div
       className={`rounded-xl animate-pulse ${className}`}
-      style={{ background: 'linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.07) 50%, rgba(255,255,255,0.04) 75%)', backgroundSize: '200% 100%' }}
+      style={{ background: 'linear-gradient(90deg, var(--color-bg-glass) 25%, var(--color-bg-glass-strong) 50%, var(--color-bg-glass) 75%)', backgroundSize: '200% 100%' }}
     />
   )
 }
@@ -212,7 +212,7 @@ function ImageTab({ focusJobId, focusNonce }) {
         rows={3}
         className="w-full resize-none rounded-xl px-3 py-2.5 text-[12px] text-white/80 placeholder:text-white/20 outline-none transition-colors"
         style={{
-          background: 'rgba(255,255,255,0.04)',
+          background: 'var(--color-bg-glass)',
           border: '1px solid rgba(255,255,255,0.09)',
         }}
         onFocus={e => { e.target.style.borderColor = 'rgba(139,92,246,0.4)' }}
@@ -467,7 +467,7 @@ function VideoTab({ focusJobId, focusNonce }) {
       </p>
 
       {/* Mode toggle */}
-      <div className="flex gap-1.5 p-1 rounded-xl" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      <div className="flex gap-1.5 p-1 rounded-xl" style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}>
         <button
           onClick={() => setVideoMode('i2v')}
           className={`flex-1 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
@@ -531,7 +531,7 @@ function VideoTab({ focusJobId, focusNonce }) {
         placeholder={videoMode === 'i2v' ? 'Motion prompt — e.g. "camera slowly zooms in"' : 'Describe the clip…'}
         rows={2}
         className="w-full resize-none rounded-xl px-3 py-2.5 text-[12px] text-white/80 placeholder:text-white/20 outline-none transition-colors"
-        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)' }}
+        style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(255,255,255,0.09)' }}
         onFocus={e => { e.target.style.borderColor = 'rgba(245,158,11,0.35)' }}
         onBlur={e => { e.target.style.borderColor = 'rgba(255,255,255,0.09)' }}
       />
@@ -717,9 +717,9 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
         background: 'linear-gradient(160deg, rgba(12,14,26,0.98) 0%, rgba(6,8,16,0.99) 100%)',
         backdropFilter: 'blur(40px) saturate(160%)',
         WebkitBackdropFilter: 'blur(40px) saturate(160%)',
-        border: '1px solid rgba(255,255,255,0.10)',
+        border: '1px solid var(--color-border-subtle)',
         borderRadius: 16,
-        boxShadow: '0 8px 40px rgba(0,0,0,0.60), 0 0 0 1px rgba(255,255,255,0.04)',
+        boxShadow: '0 8px 40px rgba(0,0,0,0.60), 0 0 0 1px var(--color-bg-glass)',
         opacity: open ? 1 : 0,
         transform: open ? 'scale(1)' : 'scale(0.95)',
         pointerEvents: open ? 'auto' : 'none',

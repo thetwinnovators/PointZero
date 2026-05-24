@@ -1,4 +1,4 @@
-// src/views/FlowCreate.jsx
+﻿// src/views/FlowCreate.jsx
 // Cinematic Sora-style full-screen creator — vertical stack, no sidebar.
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
@@ -148,7 +148,7 @@ function HistoryStrip({ jobs, activeJobId, onSelect, onDelete, type }) {
             onClick={() => onSelect(job)}
             className="w-full h-full rounded-xl overflow-hidden transition-all hover:scale-105 hover:opacity-90"
             style={{
-              outline: job.id === activeJobId ? '2px solid rgba(139,92,246,0.75)' : '1px solid rgba(255,255,255,0.06)',
+              outline: job.id === activeJobId ? '2px solid rgba(139,92,246,0.75)' : '1px solid var(--color-bg-glass-strong)',
               outlineOffset: 2,
             }}
             title={job.prompt}
@@ -156,7 +156,7 @@ function HistoryStrip({ jobs, activeJobId, onSelect, onDelete, type }) {
             {job.thumbnailUrl ? (
               <img src={job.thumbnailUrl} alt="" className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.04)' }}>
+              <div className="w-full h-full flex items-center justify-center" style={{ background: 'var(--color-bg-glass)' }}>
                 {type === 'video'
                   ? <Video size={16} className="text-white/20" />
                   : <Image size={16} className="text-white/20" />}
@@ -202,8 +202,8 @@ function PillGroup({ label, options, value, onChange, accent = 'violet' }) {
     border: `1px solid ${accent === 'amber' ? 'rgba(245,158,11,0.40)' : 'rgba(139,92,246,0.45)'}`,
     color: accent === 'amber' ? 'rgba(253,230,138,0.95)' : 'rgba(196,181,253,0.95)',
   } : {
-    background: 'rgba(255,255,255,0.07)',
-    border: '1px solid rgba(255,255,255,0.10)',
+    background: 'var(--color-bg-glass-strong)',
+    border: '1px solid var(--color-border-subtle)',
     color: 'rgba(255,255,255,0.40)',
   }
 
@@ -245,8 +245,8 @@ function ModelPill({ models, value, onChange, accent = 'violet' }) {
         onClick={() => setOpen(v => !v)}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium transition-all"
         style={{
-          background: 'rgba(255,255,255,0.07)',
-          border: '1px solid rgba(255,255,255,0.10)',
+          background: 'var(--color-bg-glass-strong)',
+          border: '1px solid var(--color-border-subtle)',
           color: 'rgba(255,255,255,0.55)',
         }}
       >
@@ -260,7 +260,7 @@ function ModelPill({ models, value, onChange, accent = 'violet' }) {
       {open && (
         <div
           className="absolute bottom-full mb-2 left-0 rounded-xl py-1 z-50 min-w-[160px]"
-          style={{ background: '#141520', border: '1px solid rgba(255,255,255,0.10)', boxShadow: '0 8px 32px rgba(0,0,0,0.6)' }}
+          style={{ background: '#141520', border: '1px solid var(--color-border-subtle)', boxShadow: '0 8px 32px rgba(0,0,0,0.6)' }}
         >
           {models.map(m => (
             <button
@@ -287,7 +287,7 @@ function NoKeyPrompt({ provider }) {
     <div className="flex flex-col items-center justify-center flex-1 gap-5 text-center">
       <div
         className="w-16 h-16 rounded-2xl flex items-center justify-center"
-        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-bg-glass-strong)' }}
       >
         <Settings2 size={28} className="text-white/15" />
       </div>
@@ -453,7 +453,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
           className="w-full h-full rounded-[24px] flex items-center justify-center overflow-hidden relative"
           style={{
             background: 'rgba(255,255,255,0.02)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            border: '1px solid var(--color-bg-glass-strong)',
           }}
         >
           {isActive && <Shimmer />}
@@ -517,14 +517,14 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
                 <button
                   onClick={() => { if (job.prompt) { setPrompt(job.prompt) } setJob(null) }}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
+                  style={{ background: 'var(--color-bg-glass-strong)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
                 >
                   Edit prompt
                 </button>
                 <button
                   onClick={() => setJob(null)}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
-                  style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.4)' }}
+                  style={{ background: 'transparent', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.4)' }}
                 >
                   Dismiss
                 </button>
@@ -554,7 +554,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
           className="rounded-2xl px-4 pt-3 pb-3 transition-all"
           style={{
             background: 'rgba(255,255,255,0.035)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            border: '1px solid var(--color-border-subtle)',
           }}
         >
           {/* Textarea */}
@@ -588,7 +588,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
             />
 
             {/* Divider */}
-            <div className="w-px h-4 mx-1 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
+            <div className="w-px h-4 mx-1 flex-shrink-0" style={{ background: 'var(--color-border-subtle)' }} />
 
             {/* Model pill */}
             <ModelPill models={imageModels} value={model} onChange={setModel} accent="violet" />
@@ -827,7 +827,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
           className="w-full h-full rounded-[24px] flex items-center justify-center overflow-hidden relative"
           style={{
             background: 'rgba(255,255,255,0.02)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            border: '1px solid var(--color-bg-glass-strong)',
           }}
         >
           {isActive && (
@@ -907,14 +907,14 @@ function VideoPanel({ provider = 'higgsfield' }) {
                 <button
                   onClick={() => { if (job.prompt) { setPrompt(job.prompt) } setJob(null) }}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
+                  style={{ background: 'var(--color-bg-glass-strong)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
                 >
                   Edit prompt
                 </button>
                 <button
                   onClick={() => setJob(null)}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
-                  style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.4)' }}
+                  style={{ background: 'transparent', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.4)' }}
                 >
                   Dismiss
                 </button>
@@ -955,7 +955,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
           className="rounded-2xl px-4 pt-3 pb-3 transition-all"
           style={{
             background: 'rgba(255,255,255,0.035)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            border: '1px solid var(--color-border-subtle)',
           }}
         >
           {/* I2V source image strip (when mode = i2v) */}
@@ -963,7 +963,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
             <div className="mb-3">
               {sourceImage ? (
                 <div className="flex items-center gap-3">
-                  <img src={sourceImage.dataUrl} alt="" className="w-10 h-10 object-cover rounded-lg flex-shrink-0" style={{ border: '1px solid rgba(255,255,255,0.10)' }} />
+                  <img src={sourceImage.dataUrl} alt="" className="w-10 h-10 object-cover rounded-lg flex-shrink-0" style={{ border: '1px solid var(--color-border-subtle)' }} />
                   <span className="text-[12px] text-white/40 truncate flex-1">{sourceImage.name}</span>
                   <button
                     onClick={() => setSourceImage(null)}
@@ -980,7 +980,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
                   onDrop={handleImageDrop}
                   onClick={() => dropRef.current?.querySelector('input')?.click()}
                   className="flex items-center gap-3 py-2.5 px-3 rounded-xl cursor-pointer transition-colors hover:border-violet-500/30"
-                  style={{ background: 'rgba(255,255,255,0.02)', border: '1.5px dashed rgba(255,255,255,0.08)' }}
+                  style={{ background: 'rgba(255,255,255,0.02)', border: '1.5px dashed var(--color-border-subtle)' }}
                 >
                   <input type="file" accept="image/*" className="hidden" onChange={handleImageDrop} />
                   <Image size={16} className="text-white/20 flex-shrink-0" />
@@ -1014,8 +1014,8 @@ function VideoPanel({ provider = 'higgsfield' }) {
                   border: '1px solid rgba(245,158,11,0.40)',
                   color: 'rgba(253,230,138,0.95)',
                 } : {
-                  background: 'rgba(255,255,255,0.07)',
-                  border: '1px solid rgba(255,255,255,0.10)',
+                  background: 'var(--color-bg-glass-strong)',
+                  border: '1px solid var(--color-border-subtle)',
                   color: 'rgba(255,255,255,0.40)',
                 }}
               >
@@ -1030,8 +1030,8 @@ function VideoPanel({ provider = 'higgsfield' }) {
                     border: '1px solid rgba(239,68,68,0.35)',
                     color: 'rgba(252,165,165,0.95)',
                   } : {
-                    background: 'rgba(255,255,255,0.07)',
-                    border: '1px solid rgba(255,255,255,0.10)',
+                    background: 'var(--color-bg-glass-strong)',
+                    border: '1px solid var(--color-border-subtle)',
                     color: 'rgba(255,255,255,0.40)',
                   }}
                 >
@@ -1042,7 +1042,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
             </div>
 
             {/* Divider */}
-            <div className="w-px h-4 mx-1 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
+            <div className="w-px h-4 mx-1 flex-shrink-0" style={{ background: 'var(--color-border-subtle)' }} />
 
             {/* Model pill */}
             <ModelPill
@@ -1136,7 +1136,7 @@ export default function FlowCreate() {
           {/* Provider toggle */}
           <div
             className="flex items-center gap-0.5 p-0.5 rounded-full ml-1"
-            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
+            style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}
           >
             {[
               { id: 'higgsfield', label: 'Higgsfield' },
@@ -1163,7 +1163,7 @@ export default function FlowCreate() {
         {/* Tab switcher */}
         <div
           className="flex items-center gap-1 p-1 rounded-full"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
+          style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}
         >
           {[
             { id: 'image', label: 'Image', Icon: Image },
