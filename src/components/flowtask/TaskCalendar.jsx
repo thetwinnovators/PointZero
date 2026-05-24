@@ -6,6 +6,18 @@ import * as api from '../../flowtask/flowtaskApi.js'
 import { getWorkflowCalendarEvents } from '../../views/workflows/workflowCalendarUtils.js'
 import { STATUS_META } from './statusMeta.js'
 
+// Worst-first status priority for the heatmap border
+const STATUS_PRIORITY = ['failed', 'awaiting_approval', 'cancelled', 'running', 'queued', 'completed', 'scheduled', 'draft']
+
+function worstStatusColor(tasks) {
+  for (const s of STATUS_PRIORITY) {
+    if (tasks.some(t => (t.latestRun?.status ?? 'scheduled') === s)) {
+      return STATUS_META[s]?.color ?? '#94a3b8'
+    }
+  }
+  return null
+}
+
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
@@ -134,6 +146,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
   const [anchor, setAnchor]   = useState(() => startOfMonth(new Date()))
   const [tasks,  setTasks]    = useState([])
   const [loading, setLoading] = useState(false)
+  const [dense, setDense] = useState(false)
 
   const loadTasks = useCallback(async () => {
     setLoading(true)
@@ -233,6 +246,22 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
             </button>
           ))}
         </div>
+
+        {/* Density toggle — month view only */}
+        {calView === 'month' && (
+          <button
+            onClick={() => setDense(d => !d)}
+            className="px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
+            style={{
+              color: dense ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.38)',
+              border: `1px solid ${dense ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.07)'}`,
+              background: dense ? 'rgba(255,255,255,0.06)' : 'transparent',
+            }}
+            title={dense ? 'Switch to normal density' : 'Switch to compact (fewer chips per day)'}
+          >
+            Compact
+          </button>
+        )}
       </div>
 
       {/* ── Month view ── */}
@@ -260,8 +289,10 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                 const inMonth    = day.getMonth() === currentMonth
                 const isPast     = day < todayMidnight
                 const dayTasks   = byDay[ds] ?? []
-                const overflow   = dayTasks.length > 3
-                const visible    = dayTasks.slice(0, 3)
+                const maxChips   = dense ? 2 : 3
+                const overflow   = dayTasks.length > maxChips
+                const visible    = dayTasks.slice(0, maxChips)
+                const statusColor = dayTasks.length > 0 ? worstStatusColor(dayTasks) : null
                 const canAdd     = !isPast && onDayClick
                 const isLastCol  = (idx + 1) % 7 === 0
                 const isLastRow  = idx >= 35
@@ -274,10 +305,15 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                     style={{
                       background:   isToday
                         ? 'rgba(13,148,136,0.13)'
-                        : inMonth ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)',
+                        : isPast && inMonth ? 'rgba(255,255,255,0.015)'
+                        : inMonth ? 'rgba(255,255,255,0.03)'
+                        : 'rgba(0,0,0,0.12)',
                       borderRight:  isLastCol ? 'none' : '1px solid rgba(255,255,255,0.08)',
                       borderBottom: isLastRow ? 'none' : '1px solid rgba(255,255,255,0.08)',
-                      borderTop:    isToday   ? '2px solid rgba(45,212,191,0.55)' : undefined,
+                      borderTop:    isToday
+                        ? '2px solid var(--color-success, rgba(45,212,191,0.55))'
+                        : statusColor ? `2px solid ${statusColor}60`
+                        : undefined,
                     }}
                     onMouseEnter={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'rgba(13,148,136,0.18)' : 'rgba(255,255,255,0.055)' } : undefined}
                     onMouseLeave={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'rgba(13,148,136,0.13)' : inMonth ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)' } : undefined}
@@ -309,7 +345,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                     ))}
                     {overflow && (
                       <div className="text-[9px] text-white/25 px-1 mt-0.5">
-                        +{dayTasks.length - 3} more
+                        +{dayTasks.length - maxChips} more
                       </div>
                     )}
                   </div>
