@@ -22,7 +22,7 @@ export function ApprovalDialogProvider({ children }) {
       severity:  'warning',
       title:     `Approval required: ${req.toolName}`,
       body:      (req.inputSummary ?? 'Click to review in the notifications tray.').slice(0, 200),
-      meta:      { approvalId, ...req, expiresAt },
+      metadata:  { approvalId, ...req, expiresAt },
     }).catch(() => { /* daemon offline — modal still works */ })
 
     return new Promise((resolve) => {
@@ -39,7 +39,7 @@ export function ApprovalDialogProvider({ children }) {
           eventType: ok ? 'approval_approved' : 'approval_denied',
           severity:  ok ? 'success' : 'info',
           title:     `${ok ? 'Approved' : 'Denied'}: ${req.toolName}`,
-          meta:      { approvalId, decision: ok ? 'approved' : 'denied' },
+          metadata:  { approvalId, decision: ok ? 'approved' : 'denied' },
         }).catch(() => {})
         resolve(ok)
       }
@@ -55,7 +55,7 @@ export function ApprovalDialogProvider({ children }) {
           severity:  'info',
           title:     `Approval expired: ${req.toolName}`,
           body:      'The 5-minute window passed without a decision. The action was denied.',
-          meta:      { approvalId, decision: 'expired' },
+          metadata:  { approvalId, decision: 'expired' },
         }).catch(() => {})
         resolve(false)
       }, 5 * 60_000)
