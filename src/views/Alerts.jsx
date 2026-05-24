@@ -106,7 +106,20 @@ function AlertsTab() {
       </div>
 
       {loading && <p className="text-xs text-white/30 py-8 text-center">Loading…</p>}
-      {!loading && filtered.length === 0 && (
+      {!loading && alerts.length === 0 && (
+        <div className="py-16 flex flex-col items-center gap-3 text-center">
+          <Bell size={28} className="text-white/15"/>
+          <div className="text-body">No alerts yet</div>
+          <div className="text-caption max-w-sm">
+            FlowAgent surfaces workflow runs, risk events, and digests here.
+            Want them delivered when the app is closed?
+          </div>
+          <Link to="/alerts?tab=channels" className="btn-secondary mt-2">
+            Set up Telegram or email →
+          </Link>
+        </div>
+      )}
+      {!loading && alerts.length > 0 && filtered.length === 0 && (
         <p className="text-xs text-white/30 py-8 text-center">No alerts match your filters.</p>
       )}
       <div className="space-y-1">

@@ -9,6 +9,7 @@ import {
   SPEED_PRESETS,
   setVoiceId,
   setVoiceSpeed,
+  setSttMode,
 } from '../../lib/voice/voiceConfig.js'
 import { ELEVEN_CONFIG } from '../../lib/voice/elevenLabsConfig.js'
 import { isWebSpeechSupported } from '../../lib/voice/webSpeechPlayer.js'
@@ -91,6 +92,7 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
   const panelRef = useRef(null)
   const [selectedVoiceId, setSelectedVoiceId] = useState(VOICE_CONFIG.voiceId)
   const [selectedSpeed,   setSelectedSpeed]   = useState(VOICE_CONFIG.speed ?? 1.0)
+  const [sttMode,         setSttModeState]    = useState(VOICE_CONFIG.sttMode ?? 'interactive')
 
   // Close on outside click
   useEffect(() => {
@@ -117,6 +119,12 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
   function pickSpeed(value) {
     setSelectedSpeed(value)
     setVoiceSpeed(value)
+  }
+
+  function toggleSttMode() {
+    const next = sttMode === 'accurate' ? 'interactive' : 'accurate'
+    setSttModeState(next)
+    setSttMode(next)
   }
 
   return (
@@ -212,6 +220,34 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
         </div>
       </div>
 
+      {/* Transcription quality */}
+      <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="px-3.5 pt-2.5 pb-1 flex items-center justify-between">
+          <span
+            className="text-[11px] font-semibold uppercase tracking-wider"
+            style={{ color: 'rgba(255,255,255,0.35)' }}
+          >
+            Transcription
+          </span>
+          <button
+            onClick={toggleSttMode}
+            className="text-[10px] font-medium px-2 py-0.5 rounded-full transition-colors"
+            style={{
+              background: sttMode === 'accurate' ? 'rgba(139,92,246,0.12)' : 'rgba(20,184,166,0.10)',
+              border: sttMode === 'accurate' ? '1px solid rgba(139,92,246,0.30)' : '1px solid rgba(20,184,166,0.25)',
+              color: sttMode === 'accurate' ? 'rgba(196,181,253,0.85)' : 'rgba(94,234,212,0.85)',
+            }}
+          >
+            {sttMode === 'accurate' ? 'Accurate' : 'Fast'}
+          </button>
+        </div>
+        <p className="px-3.5 pb-3 text-[11px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.28)' }}>
+          {sttMode === 'accurate'
+            ? 'Accurate — better quality, slight extra delay (base.en Whisper)'
+            : 'Fast — lower latency, slightly lower accuracy on accents and technical terms (tiny.en Whisper)'}
+        </p>
+      </div>
+
       {/* Wake Word */}
       <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
         <div
@@ -234,11 +270,26 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
             {isWakeWordSupported() ? 'Enabled' : 'Desktop only'}
           </span>
         </div>
-        <p className="px-3.5 pb-3 text-[11px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.28)' }}>
-          {isWakeWordSupported()
-            ? 'Say "FlowAgent" to open the panel and start recording.'
-            : 'Wake word requires the FlowAgent desktop app. Use the mic button or keyboard shortcut in browser.'}
-        </p>
+        {isWakeWordSupported() ? (
+          <p className="px-3.5 pb-3 text-[11px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.28)' }}>
+            Say "FlowAgent" to open the panel and start recording.
+          </p>
+        ) : (
+          <div className="px-3.5 pb-3">
+            <p className="text-[11px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.28)' }}>
+              Wake word requires the FlowAgent desktop app. Use the mic button or keyboard shortcut in browser.
+            </p>
+            <a
+              href="https://flowagent.app/download"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] underline mt-1 inline-block"
+              style={{ color: 'rgba(94,234,212,0.75)' }}
+            >
+              Download the desktop app →
+            </a>
+          </div>
+        )}
       </div>
     </div>
   )
