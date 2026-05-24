@@ -102,4 +102,34 @@ export const schemas: Record<string, ZodSchema> = {
     code: NonEmptyString,
     timeoutMs: z.number().int().positive().max(60_000).optional(),
   }).strict(),
+
+  'http.get': z.object({
+    url: z.string().url(),
+    headers: z.record(z.string()).optional(),
+    credentialName: z.string().optional(),
+    timeoutMs: z.number().int().positive().max(120_000).optional(),
+  }).strict(),
+
+  'http.post': z.object({
+    url: z.string().url(),
+    headers: z.record(z.string()).optional(),
+    body: z.unknown().optional(),
+    credentialName: z.string().optional(),
+    timeoutMs: z.number().int().positive().max(120_000).optional(),
+  }).strict(),
+
+  'http.put': z.object({
+    url: z.string().url(),
+    headers: z.record(z.string()).optional(),
+    body: z.unknown().optional(),
+    credentialName: z.string().optional(),
+    timeoutMs: z.number().int().positive().max(120_000).optional(),
+  }).strict(),
+
+  'http.delete': z.object({
+    url: z.string().url(),
+    headers: z.record(z.string()).optional(),
+    credentialName: z.string().optional(),
+    timeoutMs: z.number().int().positive().max(120_000).optional(),
+  }).strict(),
 }
