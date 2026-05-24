@@ -10,6 +10,7 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { useNotifications } from '../notifications/useNotifications.js'
 import { resolveAlertDestination } from '../notifications/resolveAlertDestination.js'
 import * as api from '../notifications/notificationsApi.js'
+import { showToast } from '../notifications/toastStore.js'
 import { useStore, allBriefsSorted, unreadBriefCount } from '../store/useStore.js'
 import BriefModal from '../components/briefs/BriefModal.jsx'
 
@@ -402,7 +403,7 @@ function ChannelsTab() {
       })
       const { channels: fresh } = await api.getChannels()
       setChannels(fresh)
-    } catch (err) { alert('Save failed: ' + err.message) }
+    } catch (err) { showToast({ severity: 'error', title: 'Save failed', body: err.message }) }
     finally { setSaving((s) => ({ ...s, email: false })) }
   }
 
@@ -607,7 +608,7 @@ function QuietHoursTab() {
       })
       setSaved(true)
       setTimeout(() => setSaved(false), 2500)
-    } catch (err) { alert('Save failed: ' + err.message) }
+    } catch (err) { showToast({ severity: 'error', title: 'Save failed', body: err.message }) }
     finally { setSaving(false) }
   }
 

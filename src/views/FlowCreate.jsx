@@ -1,6 +1,6 @@
 // src/views/FlowCreate.jsx
 // Cinematic Sora-style full-screen creator — vertical stack, no sidebar.
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Image, Video, Download, RotateCcw, AlertCircle, Wand2, Settings2, X, ChevronDown } from 'lucide-react'
 import { generateImage, generateVideo, getJobStatus, cancelJob, deleteJob, loadJobs, getProviderStatus } from '../lib/mediaGeneration.js'
@@ -605,6 +605,14 @@ function VideoPanel({ provider = 'higgsfield' }) {
   const dropRef = useRef(null)
   const textareaRef = useRef(null)
 
+  const generateGate = useMemo(() => {
+    if (videoMode === 'i2v' && !sourceImage)
+      return { ok: false, reason: 'Drop a source image to start image-to-video.' }
+    if (videoMode === 'ttv' && !prompt.trim())
+      return { ok: false, reason: 'Enter a prompt to generate a video.' }
+    return { ok: true, reason: null }
+  }, [videoMode, sourceImage, prompt])
+
   // Reset to i2v if provider switches away from one that supports T2V
   useEffect(() => { if (!supportsT2V) setVideoMode('i2v') }, [supportsT2V])
 
@@ -628,7 +636,9 @@ function VideoPanel({ provider = 'higgsfield' }) {
       setActiveJobId(found.id)
       setJob({ ...found, thumbnailUrl: getCachedThumb(found.id) })
       if (found.prompt) setPrompt(found.prompt)
-      if (found.status === 'queued' || found.status === 'generating') setStartedAt(found.createdAt ?? null)
+      if (found.status === 'queued' || found.status === 'generating') {
+        setStartedAt(found.createdAt ? Date.parse(found.createdAt) : Date.now())
+      }
     }).catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -695,15 +705,14 @@ function VideoPanel({ provider = 'higgsfield' }) {
   }
 
   async function handleGenerate() {
+    if (!generateGate.ok) return
     const trimmed = prompt.trim()
     const mode    = videoMode === 'i2v' ? 'image-to-video' : 'text-to-video'
     const model   = videoMode === 'i2v' ? i2vModel : t2vModel
-    if (videoMode === 'i2v' && !sourceImage) return
-    if (!trimmed && videoMode === 'ttv') return
     setStartedAt(Date.now())
     try {
       const newJob = await generateVideo({
-        prompt: trimmed || '.',
+        prompt: trimmed,
         sourceImageUrl: sourceImage?.dataUrl ?? null,
         model,
         mode,
@@ -712,7 +721,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
       setActiveJobId(newJob.id)
       setJob(newJob)
     } catch (err) {
-      setJob({ status: 'error', error: err.message ?? 'Could not start generation.' })
+      setJob({ status: 'error', error: err.message ?? 'Could not start generation.', prompt: trimmed })
     }
   }
 
@@ -810,9 +819,33 @@ function VideoPanel({ provider = 'higgsfield' }) {
           )}
 
           {job?.status === 'error' && (
-            <div className="flex flex-col items-center gap-4 p-8 text-center">
-              <AlertCircle size={28} className="text-rose-400/60" />
-              <p className="text-[13px] text-rose-300/70 leading-relaxed max-w-sm">{job.error}</p>
+            <div className="flex flex-col items-center gap-3 p-8 max-w-sm text-center">
+              <AlertCircle size={28} className="text-rose-400/70" />
+              <div className="text-[14px] font-medium text-rose-200/85">Generation failed</div>
+              <div className="text-[12px] text-white/50">{job.error}</div>
+              <div className="flex gap-2 mt-2 flex-wrap justify-center">
+                <button
+                  onClick={handleGenerate}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
+                >
+                  Try again
+                </button>
+                <button
+                  onClick={() => { if (job.prompt) setPrompt(job.prompt); setJob(null) }}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
+                >
+                  Edit prompt
+                </button>
+                <button
+                  onClick={() => setJob(null)}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
+                  style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.4)' }}
+                >
+                  Dismiss
+                </button>
+              </div>
             </div>
           )}
 
@@ -951,19 +984,25 @@ function VideoPanel({ provider = 'higgsfield' }) {
 
             {/* Generate button */}
             {!isActive ? (
-              <button
-                onClick={handleGenerate}
-                disabled={videoMode === 'i2v' ? !sourceImage : !prompt.trim()}
-                className="flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold transition-all disabled:opacity-35 flex-shrink-0"
-                style={{
-                  background: 'linear-gradient(135deg, #d97706, #dc2626)',
-                  color: 'white',
-                  boxShadow: '0 0 20px rgba(217,119,6,0.35)',
-                }}
-              >
-                <Video size={14} />
-                Generate
-              </button>
+              <>
+                <button
+                  onClick={handleGenerate}
+                  disabled={isActive || !generateGate.ok}
+                  title={!generateGate.ok ? generateGate.reason : 'Generate'}
+                  className="flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold transition-all disabled:opacity-35 flex-shrink-0"
+                  style={{
+                    background: 'linear-gradient(135deg, #d97706, #dc2626)',
+                    color: 'white',
+                    boxShadow: '0 0 20px rgba(217,119,6,0.35)',
+                  }}
+                >
+                  <Video size={14} />
+                  Generate
+                </button>
+                {!generateGate.ok && (
+                  <p className="text-[11px] text-amber-300/70 mt-1.5 text-center">{generateGate.reason}</p>
+                )}
+              </>
             ) : (
               <button
                 onClick={() => {
