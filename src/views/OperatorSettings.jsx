@@ -1,10 +1,11 @@
 import { Settings as SettingsIcon } from 'lucide-react'
 import WorkspaceRootsPanel from '../components/operator/WorkspaceRootsPanel.jsx'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
+import PageShell from '../components/layout/PageShell.jsx'
 
 export default function OperatorSettings() {
   return (
-    <div className="p-6 max-w-3xl">
+    <PageShell maxWidth="narrow">
       <div className="flex items-center gap-3 mb-1">
         <SettingsIcon size={18} className="text-[color:var(--color-text-tertiary)]" />
         <h1 className="text-xl font-semibold tracking-tight">Operator Settings</h1>
@@ -17,6 +18,6 @@ export default function OperatorSettings() {
       <div className="flex flex-col gap-4">
         <WorkspaceRootsPanel />
       </div>
-    </div>
+    </PageShell>
   )
 }
