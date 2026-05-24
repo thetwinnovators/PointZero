@@ -181,7 +181,7 @@ function PlaceInput({ value, onChange, onSelect, placeholder }) {
             backdropFilter: 'blur(20px)',
             WebkitBackdropFilter: 'blur(20px)',
             border: '1px solid var(--color-border-subtle)',
-            borderRadius: 10,
+            borderRadius: 'var(--radius-lg)',
             overflow: 'hidden',
             boxShadow: '0 16px 48px rgba(0,0,0,0.75), 0 0 0 1px rgba(14,210,238,0.04)',
           }}

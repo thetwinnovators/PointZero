@@ -105,7 +105,7 @@ function ErrorBadge({ count, errors = [] }) {
           zIndex: 9999, width: 258,
           background: 'rgba(11,12,22,0.97)',
           border: '1px solid rgba(239,68,68,0.22)',
-          borderRadius: 10, padding: '10px 12px',
+          borderRadius: 'var(--radius-lg)', padding: '10px 12px',
           boxShadow: '0 10px 40px rgba(0,0,0,0.65)',
           pointerEvents: 'none', backdropFilter: 'blur(14px)',
         }}>
@@ -293,7 +293,7 @@ function PageNode({ page, errors, selectedId, onSelect, depth = 0 }) {
             width:          234,
             background:     'rgba(11,12,22,0.97)',
             border:         '1px solid rgba(255,255,255,0.12)',
-            borderRadius:   10,
+            borderRadius:   'var(--radius-lg)',
             padding:        '10px 12px',
             boxShadow:      '0 10px 40px rgba(0,0,0,0.65)',
             pointerEvents:  'none',
@@ -516,7 +516,7 @@ function ModalNode({ modal }) {
           zIndex: 9999, width: 234,
           background: 'rgba(11,12,22,0.97)',
           border: '1px solid rgba(192,132,252,0.2)',
-          borderRadius: 10, padding: '10px 12px',
+          borderRadius: 'var(--radius-lg)', padding: '10px 12px',
           boxShadow: '0 10px 40px rgba(0,0,0,0.65)',
           pointerEvents: 'none', backdropFilter: 'blur(14px)',
         }}>
@@ -1154,7 +1154,7 @@ function DataFlowDiagram({ errors = [] }) {
       <div
         style={{
           overflowX: 'auto',
-          borderRadius: 12,
+          borderRadius: 'var(--radius-lg)',
           background: 'rgba(0,0,0,0.18)',
           border: '1px solid var(--color-bg-glass-strong)',
         }}

@@ -35,7 +35,7 @@ export default function ScoringStrip({ clusters = [] }) {
     return (
       <div style={{
         padding: '12px 16px',
-        borderRadius: 10,
+        borderRadius: 'var(--radius-lg)',
         background: 'rgba(255,255,255,0.03)',
         border: '1px solid var(--color-bg-glass-strong)',
         color: 'rgba(255,255,255,0.30)',
@@ -70,7 +70,7 @@ export default function ScoringStrip({ clusters = [] }) {
               width: 180,
               background: 'var(--color-bg-glass)',
               border: '1px solid var(--color-border-subtle)',
-              borderRadius: 10,
+              borderRadius: 'var(--radius-lg)',
               padding: '12px 14px',
             }}
           >

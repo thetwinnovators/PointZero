@@ -294,7 +294,7 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
           {/* Next steps — paper card */}
           <div
             style={{
-              borderRadius: 14,
+              borderRadius: 'var(--radius-xl)',
               background: '#ffffff',
               border: '1px solid rgba(0,0,0,0.08)',
               boxShadow: '0 2px 12px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9)',

@@ -718,7 +718,7 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
         backdropFilter: 'blur(40px) saturate(160%)',
         WebkitBackdropFilter: 'blur(40px) saturate(160%)',
         border: '1px solid var(--color-border-subtle)',
-        borderRadius: 16,
+        borderRadius: 'var(--radius-xl)',
         boxShadow: '0 8px 40px rgba(0,0,0,0.60), 0 0 0 1px var(--color-bg-glass)',
         opacity: open ? 1 : 0,
         transform: open ? 'scale(1)' : 'scale(0.95)',

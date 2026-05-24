@@ -771,7 +771,7 @@ export default function FlowGlobe({
         background: 'rgba(0,0,0,0.52)',
         backdropFilter: 'blur(10px)',
         border: '1px solid rgba(255,255,255,0.09)',
-        borderRadius: 8, padding: 3,
+        borderRadius: 'var(--radius-md)', padding: 3,
         pointerEvents: 'auto',
       }}>
         {[
@@ -783,7 +783,7 @@ export default function FlowGlobe({
             onClick={() => setGlobeView(id)}
             style={{
               padding: '4px 11px',
-              borderRadius: 5,
+              borderRadius: 'var(--radius-sm)',
               border: 'none',
               cursor: 'pointer',
               fontSize: 11,
@@ -808,7 +808,7 @@ export default function FlowGlobe({
         background: 'rgba(0,0,0,0.50)',
         backdropFilter: 'blur(10px)',
         border: '1px solid var(--color-border-subtle)',
-        borderRadius: 8, padding: '5px 10px',
+        borderRadius: 'var(--radius-md)', padding: '5px 10px',
         pointerEvents: 'none',
       }}>
         <span style={{ fontSize: 15, lineHeight: 1 }}>{moonPhase.emoji}</span>

@@ -50,7 +50,7 @@ function ArticleThumbnail({ url }) {
   const domain = url ? (() => { try { return new URL(url).hostname } catch { return null } })() : null
 
   const base = {
-    width: 72, height: 50, borderRadius: 8, flexShrink: 0,
+    width: 72, height: 50, borderRadius: 'var(--radius-md)', flexShrink: 0,
     overflow: 'hidden', background: '#f1f5f9',
     border: '1px solid #e2e8f0',
   }
@@ -309,7 +309,7 @@ export default function BriefModal({ brief, onClose, onRefresh, refreshing }) {
           zIndex: 301, width: '100%', maxWidth: 640, maxHeight: '90vh',
           background: '#f4f6f9',
           border: '1px solid #d8dde6',
-          borderRadius: 20,
+          borderRadius: 'var(--radius-xl)',
           boxShadow: '0 24px 60px rgba(15,23,42,0.18), 0 4px 16px rgba(15,23,42,0.08)',
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
         }}

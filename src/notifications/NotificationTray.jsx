@@ -374,7 +374,7 @@ export default function NotificationTray({
       width: 360,
       background: '#0b0e1a',
       border: '1px solid var(--color-border-subtle)',
-      borderRadius: 14,
+      borderRadius: 'var(--radius-xl)',
       boxShadow: '0 24px 60px rgba(0,0,0,0.7)',
       overflow: 'hidden',
     }}>

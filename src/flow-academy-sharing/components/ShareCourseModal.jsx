@@ -28,7 +28,7 @@ const OVERLAY = {
 
 const PANEL = {
   width: '100%', maxWidth: 500,
-  borderRadius: 20,
+  borderRadius: 'var(--radius-xl)',
   background: 'linear-gradient(160deg, rgba(15,17,28,0.97) 0%, rgba(8,10,18,0.98) 100%)',
   border: '1px solid var(--color-border-subtle)',
   boxShadow: '0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px var(--color-bg-glass) inset',

@@ -76,7 +76,7 @@ export default function CategoryChartsPanel({ onChartsUpdated }) {
 
   const pillStyle = (active) => ({
     padding: '4px 12px',
-    borderRadius: 20,
+    borderRadius: 'var(--radius-xl)',
     fontSize: 12,
     fontWeight: 500,
     cursor: 'pointer',
@@ -89,7 +89,7 @@ export default function CategoryChartsPanel({ onChartsUpdated }) {
 
   const toggleStyle = (active) => ({
     padding: '3px 10px',
-    borderRadius: 6,
+    borderRadius: 'var(--radius-sm)',
     fontSize: 11,
     fontWeight: 600,
     cursor: 'pointer',
@@ -105,7 +105,7 @@ export default function CategoryChartsPanel({ onChartsUpdated }) {
       {/* Chart type toggle */}
       <div style={{
         display: 'inline-flex', alignItems: 'center', gap: 2,
-        background: 'rgba(255,255,255,0.05)', borderRadius: 8,
+        background: 'rgba(255,255,255,0.05)', borderRadius: 'var(--radius-md)',
         padding: 3, alignSelf: 'flex-start',
       }}>
         <button style={toggleStyle(chartType === 'top_free')}     onClick={() => setChartType('top_free')}>Top Free</button>
@@ -152,7 +152,7 @@ export default function CategoryChartsPanel({ onChartsUpdated }) {
       {/* App list */}
       {activeChart ? (
         <div style={{
-          borderRadius: 10,
+          borderRadius: 'var(--radius-lg)',
           border: '1px solid var(--color-bg-glass-strong)',
           overflow: 'hidden',
           maxHeight: 420,
@@ -185,7 +185,7 @@ export default function CategoryChartsPanel({ onChartsUpdated }) {
         </div>
       ) : (
         <div style={{
-          borderRadius: 10, border: '1px solid var(--color-bg-glass-strong)',
+          borderRadius: 'var(--radius-lg)', border: '1px solid var(--color-bg-glass-strong)',
           padding: '32px 16px', textAlign: 'center',
           color: 'rgba(255,255,255,0.25)', fontSize: 13,
         }}>

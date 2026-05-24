@@ -40,7 +40,7 @@ function AppForm({ initial = EMPTY_FORM, onSave, onCancel }) {
 
   return (
     <div style={{
-      borderRadius: 10, background: 'rgba(255,255,255,0.05)',
+      borderRadius: 'var(--radius-lg)', background: 'rgba(255,255,255,0.05)',
       border: '1px solid rgba(255,255,255,0.12)', padding: '14px 14px 12px',
       marginBottom: 12,
     }}>
@@ -156,7 +156,7 @@ export default function WinningAppsPanel({ onWinningAppsUpdated }) {
           onClick={() => { setShowForm(true); setEditingId(null) }}
           style={{
             display: 'flex', alignItems: 'center', gap: 5,
-            padding: '6px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+            padding: '6px 12px', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 600, cursor: 'pointer',
             background: 'rgba(13,148,136,0.12)', border: '1px solid rgba(13,148,136,0.25)', color: '#5eead4',
             marginBottom: 12,
           }}
@@ -189,7 +189,7 @@ export default function WinningAppsPanel({ onWinningAppsUpdated }) {
               <div
                 key={app.id}
                 style={{
-                  borderRadius: 10, padding: '10px 12px',
+                  borderRadius: 'var(--radius-lg)', padding: '10px 12px',
                   background: 'var(--color-bg-glass)',
                   border: '1px solid var(--color-border-subtle)',
                 }}

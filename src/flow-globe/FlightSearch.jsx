@@ -473,7 +473,7 @@ function WatchCard({ watch: w, checking, onRemove, onLogPrice, onEdit }) {
                 {/* Toggle pill */}
                 <div
                   style={{
-                    flexShrink: 0, width: 28, height: 16, borderRadius: 8, position: 'relative',
+                    flexShrink: 0, width: 28, height: 16, borderRadius: 'var(--radius-md)', position: 'relative',
                     background: w.tgRemind ? 'rgba(13,148,136,0.80)' : 'rgba(255,255,255,0.13)',
                     transition: 'background 0.18s',
                   }}
