@@ -193,7 +193,7 @@ export default function VentureFlowDetail() {
       plainText:         item.markdownOutput,
       sourceType:        'venture-flow',
       normalizedMarkdown: item.markdownOutput,
-      processingStatus:  'done',
+      processingStatus:  'processed',
       processingVersion: PROCESSING_VERSION,
     })
     setSaved(true)
