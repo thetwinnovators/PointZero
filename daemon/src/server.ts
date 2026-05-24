@@ -20,6 +20,10 @@ import { TaskScheduler } from './flowtask/taskScheduler.js'
 import { registerFlowTaskRoutes } from './flowtask/routes.js'
 import { MediaService } from './media/mediaService.js'
 import { registerMediaRoutes } from './media/routes.js'
+import { WorkflowService } from './workflows/workflowService.js'
+import { WorkflowScheduler } from './workflows/workflowScheduler.js'
+import { registerWorkflowRoutes } from './workflows/routes.js'
+import { SYSTEM_WORKFLOWS } from './workflows/systemWorkflows.js'
 
 export interface ServerOptions {
   token: string
@@ -119,6 +123,17 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const flowTaskScheduler = new TaskScheduler(flowTaskSvc, notifSvc)
   flowTaskScheduler.start()
   registerFlowTaskRoutes(app, flowTaskSvc, requireAuth)
+
+  // ── Workflows ─────────────────────────────────────────────────────────────
+  const workflowSvc = new WorkflowService(opts.dbPath)
+  // Seed before starting scheduler so first tick sees correct nextRunAt values
+  for (const wf of SYSTEM_WORKFLOWS) {
+    try { workflowSvc.upsertSystemWorkflow(wf) }
+    catch (err: any) { console.warn(`Failed to seed workflow ${wf.id}:`, err?.message ?? err) }
+  }
+  const workflowScheduler = new WorkflowScheduler(workflowSvc, notifSvc)
+  workflowScheduler.start()
+  registerWorkflowRoutes(app, workflowSvc, requireAuth)
 
   // ── Media gateway ──────────────────────────────────────────────────────────
   const mediaSvc = new MediaService(opts.dbPath)
@@ -439,6 +454,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   app.addHook('onClose', async () => {
     flowTaskScheduler.stop()
     flowTaskSvc.close()
+    workflowScheduler.stop()
+    workflowSvc.close()
+    notifSvc.close()
     mediaSvc.shutdown()
     await registry.shutdown()
     await mcpManager.shutdown()

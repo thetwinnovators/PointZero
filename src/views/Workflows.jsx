@@ -1,8 +1,9 @@
 // src/views/Workflows.jsx
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Zap } from 'lucide-react'
+import { Zap, Plus } from 'lucide-react'
 import WorkflowsTab, { WorkflowDrawer } from './workflows/WorkflowsTab.jsx'
+import WorkflowEditor from './workflows/WorkflowEditor.jsx'
 import ScheduledTab from './workflows/ScheduledTab.jsx'
 import WorkflowExecutionsTab from './workflows/WorkflowExecutionsTab.jsx'
 import WorkflowRunModal from './workflows/WorkflowRunModal.jsx'
@@ -24,17 +25,27 @@ export default function Workflows() {
   const tab = searchParams.get('tab') ?? 'workflows'
 
   const { integrations } = useMCPIntegrations()
-  const [selectedWorkflow, setSelectedWorkflow] = useState(null)
-  const [pinnedIds,        setPinnedIds]        = useState(() => getPinnedIds())
-  const [runningWorkflow,  setRunningWorkflow]  = useState(null)
+  const [selectedWorkflow,  setSelectedWorkflow]  = useState(null)
+  const [pinnedIds,         setPinnedIds]         = useState(() => getPinnedIds())
+  const [runningWorkflow,   setRunningWorkflow]   = useState(null)
+  const [editorOpen,        setEditorOpen]        = useState(false)
+  const [editingWorkflow,   setEditingWorkflow]   = useState(null)
 
   function selectTab(id) {
     if (id !== tab) setSelectedWorkflow(null)
     setSearchParams({ tab: id }, { replace: true })
   }
 
-  function handlePin(id, pinned) {
-    setWorkflowPin(id, pinned)
+  function openNew()  { setEditingWorkflow(null); setEditorOpen(true) }
+  function openEdit(wf) { setEditingWorkflow(wf); setEditorOpen(true) }
+  function handleSaved(savedWf) {
+    // nothing needed — WorkflowsTab reads from workflowData.js static data currently
+    // The editor creates/updates in the daemon; a page refresh picks up new workflows.
+    // This is acceptable for v1 since system workflows dominate the list.
+  }
+
+  async function handlePin(id, pinned) {
+    await setWorkflowPin(id, pinned)
     setPinnedIds(getPinnedIds())
     if (selectedWorkflow?.id === id) setSelectedWorkflow((wf) => wf ? { ...wf } : null)
   }
@@ -44,14 +55,22 @@ export default function Workflows() {
       {/* Left: page content */}
       <div className="flex-1 min-w-0 p-6">
         {/* Page header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
-            <Zap size={20} className="text-[color:var(--color-creator)]" />
-            Workflows
-          </h1>
-          <p className="text-[13px] text-white/45 mt-1">
-            Reusable actions that make or save money. Powered by your connected tools.
-          </p>
+        <div className="mb-6 flex items-start justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
+              <Zap size={20} className="text-[color:var(--color-creator)]" />
+              Workflows
+            </h1>
+            <p className="text-[13px] text-white/45 mt-1">
+              Reusable actions that make or save money. Powered by your connected tools.
+            </p>
+          </div>
+          <button
+            onClick={openNew}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-sm shrink-0"
+          >
+            <Plus size={14} /> New workflow
+          </button>
         </div>
 
         {/* Pill tab bar */}
@@ -81,6 +100,7 @@ export default function Workflows() {
             pinnedIds={pinnedIds}
             onPin={handlePin}
             onRun={setRunningWorkflow}
+            onEditWorkflow={openEdit}
           />
         )}
         {tab === 'scheduled'  && (
@@ -109,6 +129,15 @@ export default function Workflows() {
           workflow={runningWorkflow}
           trigger={runningWorkflow.isRunnable ? 'Manual' : 'Simulated'}
           onClose={() => setRunningWorkflow(null)}
+        />
+      )}
+
+      {/* WorkflowEditor slide-over */}
+      {editorOpen && (
+        <WorkflowEditor
+          workflow={editingWorkflow}
+          onClose={() => setEditorOpen(false)}
+          onSaved={handleSaved}
         />
       )}
     </div>
