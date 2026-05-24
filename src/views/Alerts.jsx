@@ -12,6 +12,7 @@ import * as api from '../notifications/notificationsApi.js'
 import { showToast } from '../notifications/toastStore.js'
 import { useStore, allBriefsSorted, unreadBriefCount } from '../store/useStore.js'
 import BriefModal from '../components/briefs/BriefModal.jsx'
+import PageHeader from '../components/ui/PageHeader.jsx'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const CONTENT_TABS = ['alerts', 'briefs', 'delivery-log']
@@ -859,11 +860,7 @@ export default function Alerts({ defaultTab = null }) {
 
   return (
     <div className="p-6 max-w-3xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <Bell size={18} className="text-teal-400" aria-hidden="true" />
-        <h1 className="text-lg font-semibold">Alerts &amp; Messaging</h1>
-      </div>
+      <PageHeader icon={Bell} title="Alerts & Messaging" />
 
       {/* Unified tab bar — content tabs | setup tabs */}
       <div className="flex items-end mb-6 border-b border-white/[0.06]">

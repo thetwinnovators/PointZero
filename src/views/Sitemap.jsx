@@ -21,6 +21,7 @@ import {
   getErrors, clearErrors, dismissError, onErrorsChange, offErrorsChange, getFixGuidance,
 } from '../diagnostics/errorStore.js'
 import { ErrorFixPanel } from './sitemap/ErrorFixPanel.jsx'
+import PageHeader from '../components/ui/PageHeader.jsx'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -1425,37 +1426,33 @@ export default function Sitemap() {
       `}</style>
 
       {/* Page header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <Map size={18} className="text-indigo-400/70" />
-            <h1 className="text-xl font-semibold tracking-tight">Sitemap</h1>
-          </div>
-          <p className="text-[12px] text-white/35 mt-1 leading-relaxed">
-            Real-time app structure map and runtime error log.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {errorCount > 0 && (
+      <PageHeader
+        icon={Map}
+        title="Sitemap"
+        subtitle="Real-time app structure map and runtime error log."
+        actions={
+          <div className="flex items-center gap-2">
+            {errorCount > 0 && (
+              <button
+                onClick={handleClearErrors}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium text-white/40 hover:text-white/60 transition-colors"
+                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }}
+              >
+                <Trash2 size={11} />
+                Clear errors
+              </button>
+            )}
             <button
-              onClick={handleClearErrors}
+              onClick={() => setErrors(getErrors())}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium text-white/40 hover:text-white/60 transition-colors"
               style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }}
             >
-              <Trash2 size={11} />
-              Clear errors
+              <RefreshCw size={11} />
+              Refresh
             </button>
-          )}
-          <button
-            onClick={() => setErrors(getErrors())}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium text-white/40 hover:text-white/60 transition-colors"
-            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }}
-          >
-            <RefreshCw size={11} />
-            Refresh
-          </button>
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       {/* Stats bar */}
       <div className="flex flex-wrap gap-2">

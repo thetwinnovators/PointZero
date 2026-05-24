@@ -1,6 +1,7 @@
 ﻿import { useState, useRef, useEffect } from 'react'
 import { Terminal, Play, Loader } from 'lucide-react'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
+import PageHeader from '../components/ui/PageHeader.jsx'
 import { localMCPStorage } from '../mcp/storage/localMCPStorage.js'
 import { getProvider } from '../mcp/services/mcpToolRegistry.js'
 
@@ -123,10 +124,10 @@ export default function TerminalControlView() {
 
   return (
     <div className="p-6 max-w-3xl flex flex-col gap-4">
-      <div className="flex items-center gap-3 mb-1">
-        <Terminal size={18} className="text-emerald-300" />
-        <h1 className="text-xl font-semibold tracking-tight">Terminal Control</h1>
-      </div>
+      <PageHeader
+        icon={Terminal}
+        title="Terminal Control"
+      />
       <DaemonStatusPill feature="Operator" />
       <p className="text-[13px] text-white/45">
         Run allowlisted commands via the operator daemon. Output is captured to the panel below — commands run in the daemon workspace.
