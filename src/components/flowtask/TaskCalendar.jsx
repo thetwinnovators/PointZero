@@ -19,7 +19,10 @@ function worstStatusColor(tasks) {
   return null
 }
 
-const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+// Locale-aware day labels: Sunday = 0, Saturday = 6
+const DAY_LABELS = Array.from({ length: 7 }, (_, i) =>
+  new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(2023, 0, i + 1))
+)
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 function startOfWeek(date) {

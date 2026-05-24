@@ -703,7 +703,7 @@ export default function Documents() {
                       {activeFolderId ? (
                         <button
                           onClick={() => updateDocument(d.id, { folderId: null })}
-                          className="text-gray-500 hover:text-gray-700 px-2 py-1 rounded hover:bg-gray-200"
+                          className="text-white/40 hover:text-white/70 px-2 py-1 rounded hover:bg-white/[0.07] transition-colors"
                           title="Remove from folder"
                         >
                           Eject
@@ -711,7 +711,7 @@ export default function Documents() {
                       ) : null}
                       <button
                         onClick={() => askRemove(d)}
-                        className="text-rose-600 hover:text-rose-700 px-2 py-1 rounded hover:bg-rose-50"
+                        className="text-rose-400/70 hover:text-rose-300 px-2 py-1 rounded hover:bg-rose-400/10 transition-colors"
                       >
                         Delete
                       </button>
