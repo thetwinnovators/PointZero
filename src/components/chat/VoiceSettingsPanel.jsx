@@ -2,7 +2,7 @@
 // Floating panel for voice preferences — voice selection and playback speed.
 // Rendered by Composer; positioned above the voice-settings trigger button.
 import { useEffect, useRef, useState } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Loader2, Play } from 'lucide-react'
 import {
   VOICE_CONFIG,
   VOICE_PRESETS,
@@ -13,6 +13,79 @@ import {
 import { ELEVEN_CONFIG } from '../../lib/voice/elevenLabsConfig.js'
 import { isWebSpeechSupported } from '../../lib/voice/webSpeechPlayer.js'
 import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
+import { playTtsForReply } from '../../lib/voice/player.js'
+
+function VoiceRow({ preset, active, onPick, disabled }) {
+  const [previewing, setPreviewing] = useState(false)
+  const abortRef = useRef(null)
+
+  async function handlePreview(e) {
+    e.stopPropagation()
+    // Abort any in-flight preview
+    abortRef.current?.abort()
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
+    setPreviewing(true)
+    try {
+      // Pass voiceId directly — never mutate VOICE_CONFIG so the user's
+      // permanent selection is not overwritten by the preview
+      await playTtsForReply("Hi, I'm your FlowAgent assistant.", {
+        signal: ctrl.signal,
+        voiceId: preset.id,
+      })
+    } catch {
+      // aborted or failed — silent
+    } finally {
+      if (!ctrl.signal.aborted) setPreviewing(false)
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-3 px-3.5 py-2 transition-colors hover:bg-white/[0.04]">
+      {/* Select area — clicking here picks the voice */}
+      <button
+        onClick={onPick}
+        className="flex items-center gap-3 flex-1 text-left min-w-0"
+        disabled={disabled}
+      >
+        {/* Active indicator */}
+        <span
+          className="flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center"
+          style={{
+            background: active ? 'rgba(20,184,166,0.2)' : 'transparent',
+            border: active ? '1px solid rgba(20,184,166,0.6)' : '1px solid rgba(255,255,255,0.12)',
+          }}
+        >
+          {active && <Check size={9} style={{ color: '#2dd4bf' }} />}
+        </span>
+        <div className="min-w-0">
+          <div
+            className="text-[13px] font-medium"
+            style={{ color: active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.6)' }}
+          >
+            {preset.label}
+          </div>
+          <div className="text-[10px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
+            {preset.desc}
+          </div>
+        </div>
+      </button>
+      {/* Preview button — only shown when ElevenLabs key is present */}
+      {!disabled && (
+        <button
+          onClick={handlePreview}
+          aria-label={`Preview ${preset.label} voice`}
+          className="flex-shrink-0 p-1.5 rounded-md transition-colors hover:bg-white/[0.08]"
+          style={{ color: previewing ? 'rgba(20,184,166,0.85)' : 'rgba(255,255,255,0.30)' }}
+        >
+          {previewing
+            ? <Loader2 size={12} className="animate-spin" />
+            : <Play size={12} />}
+        </button>
+      )}
+    </div>
+  )
+}
 
 export default function VoiceSettingsPanel({ anchorRef, onClose }) {
   const panelRef = useRef(null)
@@ -93,39 +166,16 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
       </div>
 
       {/* Voice list */}
-      <div className={`py-1 ${!ELEVEN_CONFIG.key ? 'opacity-40 pointer-events-none select-none' : ''}`}>
-        {VOICE_PRESETS.map((preset) => {
-          const active = selectedVoiceId === preset.id
-          return (
-            <button
-              key={preset.id}
-              onClick={() => pickVoice(preset.id)}
-              className="w-full flex items-center gap-3 px-3.5 py-2 text-left transition-colors hover:bg-white/[0.04]"
-            >
-              {/* Active indicator */}
-              <span
-                className="flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center"
-                style={{
-                  background: active ? 'rgba(20,184,166,0.2)' : 'transparent',
-                  border: active ? '1px solid rgba(20,184,166,0.6)' : '1px solid rgba(255,255,255,0.12)',
-                }}
-              >
-                {active && <Check size={9} style={{ color: '#2dd4bf' }} />}
-              </span>
-              <div className="min-w-0">
-                <div
-                  className="text-[13px] font-medium"
-                  style={{ color: active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.6)' }}
-                >
-                  {preset.label}
-                </div>
-                <div className="text-[10px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
-                  {preset.desc}
-                </div>
-              </div>
-            </button>
-          )
-        })}
+      <div className="py-1">
+        {VOICE_PRESETS.map((preset) => (
+          <VoiceRow
+            key={preset.id}
+            preset={preset}
+            active={selectedVoiceId === preset.id}
+            onPick={() => pickVoice(preset.id)}
+            disabled={!ELEVEN_CONFIG.key}
+          />
+        ))}
       </div>
       {!ELEVEN_CONFIG.key && (
         <p className="px-3.5 pb-2 text-[10px]" style={{ color: 'rgba(255,255,255,0.22)' }}>
