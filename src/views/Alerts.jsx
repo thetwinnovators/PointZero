@@ -1,7 +1,7 @@
 // src/views/Alerts.jsx
 import { useEffect, useRef, useState } from 'react'
 import {
-  Bell, CheckCheck, Wifi, WifiOff, TestTube2,
+  Bell, CheckCheck, Check, Wifi, WifiOff, TestTube2,
   Info, CheckCircle, AlertTriangle, AlertCircle, Trash2,
   Settings, Newspaper, BookOpen, SlidersHorizontal, Moon,
   ChevronDown, ChevronRight,
@@ -356,6 +356,7 @@ function ChannelsTab() {
   const [emPass, setEmPass] = useState('')
   const [emFrom, setEmFrom] = useState('')
   const [emTo,   setEmTo  ] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
 
   useEffect(() => {
     api.getChannels().then(async ({ channels: chs }) => {
@@ -385,14 +386,39 @@ function ChannelsTab() {
     }).catch(() => {})
   }, [])
 
+  function validateEmail() {
+    const errors = {}
+    if (!emHost.trim()) errors.emHost = 'SMTP host required'
+    if (!emPort || isNaN(Number(emPort))) errors.emPort = 'Port must be a number'
+    if (!emUser.trim()) errors.emUser = 'Username required'
+    if (!emPass) errors.emPass = 'Password required'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emFrom)) errors.emFrom = 'Invalid from address'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emTo)) errors.emTo = 'Invalid to address'
+    return errors
+  }
+
   async function handleTest(type) {
     setTesting((t) => ({ ...t, [type]: true }))
-    const res = await api.testChannel(type)
-    setTestResult((r) => ({ ...r, [type]: res }))
-    setTesting((t) => ({ ...t, [type]: false }))
+    try {
+      const res = await api.testChannel(type)
+      setTestResult((r) => ({
+        ...r,
+        [type]: { success: res.ok, detail: res.error ?? null, at: Date.now() },
+      }))
+    } catch (err) {
+      setTestResult((r) => ({
+        ...r,
+        [type]: { success: false, detail: err.message ?? null, at: Date.now() },
+      }))
+    } finally {
+      setTesting((t) => ({ ...t, [type]: false }))
+    }
   }
 
   async function saveEmail() {
+    const errors = validateEmail()
+    if (Object.keys(errors).length) { setFieldErrors(errors); return }
+    setFieldErrors({})
     setSaving((s) => ({ ...s, email: true }))
     try {
       await api.updateChannel('email', {
@@ -441,20 +467,56 @@ function ChannelsTab() {
           {ch.channelType === 'email' && (
             <div className="space-y-2 mb-3">
               <div className="grid grid-cols-2 gap-2">
-                <input value={emHost} onChange={(e) => setEmHost(e.target.value)} placeholder="SMTP host (smtp.gmail.com)" className={inputCls} />
-                <input value={emPort} onChange={(e) => setEmPort(e.target.value)} placeholder="Port (587)" className={inputCls} type="number" />
+                <div>
+                  <input value={emHost} onChange={(e) => { setEmHost(e.target.value); setFieldErrors((fe) => ({ ...fe, emHost: undefined })) }} placeholder="SMTP host (smtp.gmail.com)" className={inputCls} />
+                  {fieldErrors.emHost && <p className="text-[11px] text-red-400 mt-0.5 pl-1">{fieldErrors.emHost}</p>}
+                </div>
+                <div>
+                  <input value={emPort} onChange={(e) => { setEmPort(e.target.value); setFieldErrors((fe) => ({ ...fe, emPort: undefined })) }} placeholder="Port (587)" className={inputCls} type="number" />
+                  {fieldErrors.emPort && <p className="text-[11px] text-red-400 mt-0.5 pl-1">{fieldErrors.emPort}</p>}
+                </div>
               </div>
-              <input value={emUser} onChange={(e) => setEmUser(e.target.value)} placeholder="SMTP username (optional)" className={inputCls} />
-              <input value={emPass} onChange={(e) => setEmPass(e.target.value)} placeholder="SMTP password (optional)" type="password" className={inputCls} />
-              <input value={emFrom} onChange={(e) => setEmFrom(e.target.value)} placeholder="From address (alerts@example.com)" className={inputCls} />
-              <input value={emTo}   onChange={(e) => setEmTo(e.target.value)}   placeholder="To address (me@example.com)"    className={inputCls} />
+              <div>
+                <input value={emUser} onChange={(e) => { setEmUser(e.target.value); setFieldErrors((fe) => ({ ...fe, emUser: undefined })) }} placeholder="SMTP username" className={inputCls} />
+                {fieldErrors.emUser && <p className="text-[11px] text-red-400 mt-0.5 pl-1">{fieldErrors.emUser}</p>}
+              </div>
+              <div>
+                <input value={emPass} onChange={(e) => { setEmPass(e.target.value); setFieldErrors((fe) => ({ ...fe, emPass: undefined })) }} placeholder="SMTP password" type="password" className={inputCls} />
+                {fieldErrors.emPass && <p className="text-[11px] text-red-400 mt-0.5 pl-1">{fieldErrors.emPass}</p>}
+              </div>
+              <div>
+                <input value={emFrom} onChange={(e) => { setEmFrom(e.target.value); setFieldErrors((fe) => ({ ...fe, emFrom: undefined })) }} placeholder="From address (alerts@example.com)" className={inputCls} />
+                {fieldErrors.emFrom && <p className="text-[11px] text-red-400 mt-0.5 pl-1">{fieldErrors.emFrom}</p>}
+              </div>
+              <div>
+                <input value={emTo}   onChange={(e) => { setEmTo(e.target.value);   setFieldErrors((fe) => ({ ...fe, emTo: undefined })) }} placeholder="To address (me@example.com)" className={inputCls} />
+                {fieldErrors.emTo && <p className="text-[11px] text-red-400 mt-0.5 pl-1">{fieldErrors.emTo}</p>}
+              </div>
               <button
                 onClick={saveEmail}
-                disabled={!emHost || !emFrom || !emTo || saving.email}
+                disabled={saving.email}
                 className="btn btn-primary text-xs px-4 py-1.5 disabled:opacity-40"
               >
                 {saving.email ? 'Saving…' : 'Save Email'}
               </button>
+              {testResult[ch.channelType] && (
+                <div className={`mt-3 p-3 rounded-lg border ${
+                  testResult[ch.channelType].success
+                    ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
+                    : 'border-rose-400/30 bg-rose-500/10 text-rose-200'
+                }`}>
+                  <div className="text-body-strong flex items-center gap-2">
+                    {testResult[ch.channelType].success ? <Check size={14}/> : <AlertCircle size={14}/>}
+                    {testResult[ch.channelType].success ? 'Test succeeded' : 'Test failed'}
+                  </div>
+                  {testResult[ch.channelType].detail && (
+                    <div className="text-caption mt-1 font-mono">{testResult[ch.channelType].detail}</div>
+                  )}
+                  <div className="text-caption mt-1 text-white/40">
+                    Tested {timeAgo(testResult[ch.channelType].at)}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -467,9 +529,9 @@ function ChannelsTab() {
               <TestTube2 size={12} />
               {testing[ch.channelType] ? 'Sending…' : 'Send test'}
             </button>
-            {testResult[ch.channelType] && (
-              <span className={`text-xs ${testResult[ch.channelType].ok ? 'text-green-400' : 'text-red-400'}`}>
-                {testResult[ch.channelType].ok ? '✓ Sent' : `✗ ${testResult[ch.channelType].error}`}
+            {ch.channelType !== 'email' && testResult[ch.channelType] && (
+              <span className={`text-xs ${testResult[ch.channelType].success ? 'text-green-400' : 'text-red-400'}`}>
+                {testResult[ch.channelType].success ? '✓ Sent' : `✗ ${testResult[ch.channelType].detail ?? 'error'}`}
               </span>
             )}
             {ch.lastTestAt && !testResult[ch.channelType] && (
