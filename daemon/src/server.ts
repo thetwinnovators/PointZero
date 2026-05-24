@@ -126,14 +126,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   // ── Workflows ─────────────────────────────────────────────────────────────
   const workflowSvc = new WorkflowService(opts.dbPath)
-  const workflowScheduler = new WorkflowScheduler(workflowSvc, notifSvc)
-  workflowScheduler.start()
-  registerWorkflowRoutes(app, workflowSvc, requireAuth)
-  // Seed system workflows on every boot (upsertSystemWorkflow is idempotent)
+  // Seed before starting scheduler so first tick sees correct nextRunAt values
   for (const wf of SYSTEM_WORKFLOWS) {
     try { workflowSvc.upsertSystemWorkflow(wf) }
     catch (err: any) { console.warn(`Failed to seed workflow ${wf.id}:`, err?.message ?? err) }
   }
+  const workflowScheduler = new WorkflowScheduler(workflowSvc, notifSvc)
+  workflowScheduler.start()
+  registerWorkflowRoutes(app, workflowSvc, requireAuth)
 
   // ── Media gateway ──────────────────────────────────────────────────────────
   const mediaSvc = new MediaService(opts.dbPath)
@@ -456,6 +456,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     flowTaskSvc.close()
     workflowScheduler.stop()
     workflowSvc.close()
+    notifSvc.close()
     mediaSvc.shutdown()
     await registry.shutdown()
     await mcpManager.shutdown()
