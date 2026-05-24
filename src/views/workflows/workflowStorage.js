@@ -1,57 +1,67 @@
 // src/views/workflows/workflowStorage.js
-// localStorage CRUD for per-workflow user overrides (currently: isPinned).
+// Workflow user preferences (pins, schedule state).
+// Primary store: daemon via workflowApi.js.
+// Fallback: localStorage — used when daemon is offline.
+
+import * as api from './workflowApi.js'
 
 const STORAGE_KEY = 'flowagent.workflows.overrides'
+const SCHEDULE_KEY = 'flowagent.workflows.schedule'
 
-export function getWorkflowOverrides() {
+// ── localStorage helpers (offline fallback) ──────────────────────────────────
+
+function getOverrides() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') } catch { return {} }
+}
+function saveOverrides(o) { localStorage.setItem(STORAGE_KEY, JSON.stringify(o)) }
+function getStoredScheduleIds() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
-  } catch {
-    return {}
-  }
+    const s = JSON.parse(localStorage.getItem(SCHEDULE_KEY) ?? 'null')
+    return Array.isArray(s) ? s : null
+  } catch { return null }
 }
 
-export function setWorkflowPin(id, isPinned) {
-  const overrides = getWorkflowOverrides()
+// ── Pin ───────────────────────────────────────────────────────────────────────
+
+export async function setWorkflowPin(id, isPinned) {
+  // Optimistic localStorage update (works offline)
+  const overrides = getOverrides()
   if (isPinned) {
     overrides[id] = { ...overrides[id], isPinned: true }
   } else {
-    const { isPinned: _removed, ...rest } = overrides[id] ?? {}
-    if (Object.keys(rest).length > 0) {
-      overrides[id] = rest
-    } else {
-      delete overrides[id]
-    }
+    const { isPinned: _r, ...rest } = overrides[id] ?? {}
+    if (Object.keys(rest).length > 0) overrides[id] = rest
+    else delete overrides[id]
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides))
+  saveOverrides(overrides)
+  // Best-effort daemon sync
+  try { await api.updateWorkflow(id, { isPinned }) } catch {}
 }
 
 export function getPinnedIds() {
-  const overrides = getWorkflowOverrides()
+  const overrides = getOverrides()
   return Object.entries(overrides)
     .filter(([, v]) => v.isPinned === true)
     .map(([id]) => id)
 }
 
-// ── Schedule enabled state ─────────────────────────────────────────────────────
+// ── Schedule toggle ───────────────────────────────────────────────────────────
 
-const SCHEDULE_KEY = 'flowagent.workflows.schedule'
-
-/** Returns saved enabled IDs, or `defaults` if nothing stored yet. */
 export function getEnabledScheduleIds(defaults) {
-  try {
-    const stored = JSON.parse(localStorage.getItem(SCHEDULE_KEY) ?? 'null')
-    if (Array.isArray(stored)) return stored
-  } catch {}
-  return defaults
+  const stored = getStoredScheduleIds()
+  return stored ?? defaults
 }
 
-/** Toggles a single ID in the list, persists, and returns the new array. */
-export function toggleScheduleEnabled(id, currentIds) {
+export async function toggleScheduleEnabled(id, currentIds) {
   const enabled = !currentIds.includes(id)
   const next = enabled
     ? [...new Set([...currentIds, id])]
     : currentIds.filter((x) => x !== id)
   localStorage.setItem(SCHEDULE_KEY, JSON.stringify(next))
+  // Daemon sync — daemon recalculates nextRunAt based on workflow's cronExpr
+  try { await api.updateWorkflow(id, { enabled }) } catch {}
   return next
 }
+
+// Kept for backwards compatibility (sync callers may read overrides)
+export function getWorkflowOverrides() { return getOverrides() }
