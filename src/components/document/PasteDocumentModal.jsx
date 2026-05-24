@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { X, FileText, Plus, Check, Upload } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
 import { useStore } from '../../store/useStore.js'
+import { showToast } from '../../notifications/toastStore.js'
 
 const LIQUID_GLASS = {
   background: 'linear-gradient(160deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.04) 50%, rgba(255,255,255,0.07) 100%)',
@@ -70,7 +71,7 @@ export default function PasteDocumentModal({ open, onClose, defaultTopicId, auto
     // need binary parsing which lands later (likely Tauri-side).
     const okExt = /\.(txt|md|markdown)$/i.test(file.name)
     if (!okExt) {
-      alert('Only .txt and .md files are supported in this phase.')
+      showToast({ severity: 'warning', title: 'Unsupported file type', body: 'Only .txt and .md files are supported in this phase.' })
       e.target.value = ''
       return
     }
@@ -84,7 +85,7 @@ export default function PasteDocumentModal({ open, onClose, defaultTopicId, auto
         setTitle(file.name.replace(/\.[^.]+$/, '').slice(0, 80))
       }
     } catch {
-      alert('Failed to read the file.')
+      showToast({ severity: 'error', title: 'File read failed', body: 'Could not read the selected file.' })
     } finally {
       e.target.value = ''
     }
