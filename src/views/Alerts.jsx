@@ -667,10 +667,13 @@ function QuietHoursTab() {
   const [policy, setPolicy] = useState(null)
   const [saving, setSaving] = useState(false)
   const [saved,  setSaved]  = useState(false)
+  const savedTimerRef = useRef(null)
 
   useEffect(() => {
     api.getPreferences().then(({ policy: p }) => setPolicy(p)).catch(() => {})
   }, [])
+
+  useEffect(() => () => clearTimeout(savedTimerRef.current), [])
 
   async function handleSave() {
     if (!policy) return
@@ -683,7 +686,8 @@ function QuietHoursTab() {
         allowCriticalDuringQuietHours: policy.allowCriticalDuringQuietHours,
       })
       setSaved(true)
-      setTimeout(() => setSaved(false), 2500)
+      clearTimeout(savedTimerRef.current)
+      savedTimerRef.current = setTimeout(() => setSaved(false), 2500)
     } catch (err) { showToast({ severity: 'error', title: 'Save failed', body: err.message }) }
     finally { setSaving(false) }
   }
