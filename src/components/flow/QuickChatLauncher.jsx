@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, PanelRight, Minimize2, Zap, Hash, Volume2, VolumeX, Radio } from 'lucide-react'
 import { renderInlineText } from '../chat/ChatMessage.jsx'
 import { setChatPanelState } from '../../lib/chatPanelState.js'
@@ -13,7 +13,7 @@ import { VOICE_CONFIG, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled } from '../../lib/voice/wakeWordConfig.js'
 import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../../lib/voice/player.js'
-import { startRecording, transcribeBlob } from '../../lib/voice/stt.js'
+import { useMicTranscription } from '../../lib/voice/useMicTranscription.js'
 import { getActiveMCPTools, buildToolSystemBlock, processToolCalls } from '../../lib/chat/mcpTools.js'
 import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../../lib/chat/daemonTools.js'
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
@@ -34,9 +34,6 @@ export default function QuickChatLauncher() {
   const [messages, setMessages] = useState([])
   const [streaming, setStreaming] = useState('')
   const [busy, setBusy] = useState(false)
-  const [listening, setListening] = useState(false)
-  const [transcribing, setTranscribing] = useState(false)
-  const [micError, setMicError] = useState(null)
   // Conversation mode = mic stays open, every utterance auto-sends on the
   // user pausing, and the mic auto-pauses while the AI is speaking. Toggled
   // on by clicking the launcher pill (instead of just opening the chat).
@@ -44,6 +41,7 @@ export default function QuickChatLauncher() {
   const [voicePlaying, setVoicePlaying] = useState(false)
   const [voiceOn, setVoiceOn] = useState(VOICE_CONFIG.enabled)
   const [wakeWordOn, setWakeWordOn] = useState(WAKE_WORD_CONFIG.enabled)
+  const [minimized, setMinimized] = useState(false)
   const [panelMode, setPanelMode] = useState('floating') // 'floating' | 'side'
   const [sideWidth, setSideWidth] = useState(480)
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
@@ -65,10 +63,6 @@ export default function QuickChatLauncher() {
   const inputRef = useRef(null)
   const scrollRef = useRef(null)
   const atBottomRef = useRef(true) // true while the scroll container is near the bottom
-  const recorderRef = useRef(null)            // MediaRecorder controller from stt.js
-  const transcribingRef = useRef(false)
-  const micBaseTextRef = useRef('')           // draft contents when mic was activated
-  const autoSendAfterTranscribeRef = useRef(false) // set by Enter-while-listening for hands-free send
   const conversationModeRef = useRef(false)   // mirror for use inside SR callbacks
   const pendingSendRef = useRef('')           // utterance to flush on `onend`
   const pendingMicRef = useRef(false)         // set when Ctrl+T opens the panel from closed state
@@ -76,13 +70,6 @@ export default function QuickChatLauncher() {
   const openedByWakeWordRef = useRef(false)   // true when panel opened via wake word trigger
   conversationModeRef.current = conversationMode
   openRef.current = open
-
-  // STT support check — we use MediaRecorder + a local Whisper container
-  // (whisper-asr-webservice on :9000, proxied via /api/stt). The only thing
-  // that needs to exist client-side is MediaRecorder + getUserMedia.
-  const speechSupported = typeof window !== 'undefined'
-    && typeof window.MediaRecorder !== 'undefined'
-    && !!navigator?.mediaDevices?.getUserMedia
 
   const {
     documents, documentContents,
@@ -156,6 +143,32 @@ export default function QuickChatLauncher() {
     setModelPickerOpen(false)
   }
 
+  // ── useMicTranscription hook ──────────────────────────────────────────────
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const getDraft = useCallback(() => draftRef.current, [])
+
+  const {
+    listening,
+    transcribing,
+    error: micError,
+    supported: speechSupported,
+    toggleMic,
+    startMic,
+    stopMic,
+    cancelMic,
+    rebase: rebaseMic,
+  } = useMicTranscription({ getDraft, setDraft })
+
+  // Pending auto-send: set when Enter is pressed while recording; fires once
+  // Whisper finishes (transcribing + listening both become false).
+  const pendingAutoSendRef = useRef(false)
+  useEffect(() => {
+    if (!pendingAutoSendRef.current || transcribing || listening) return
+    pendingAutoSendRef.current = false
+    sendRef.current?.()
+  }, [transcribing, listening])
+
   // Global keyboard shortcuts:
   //   Ctrl+T  → if closed: open panel + start mic immediately
   //             if open: toggle mic (start/stop)
@@ -210,7 +223,7 @@ export default function QuickChatLauncher() {
     const before = draft.slice(0, cursor)
     const after  = draft.slice(cursor)
     setDraft(before.replace(/#\w*$/, '') + after)
-    micBaseTextRef.current = before.replace(/#\w*$/, '') + after
+    rebaseMic(before.replace(/#\w*$/, '') + after)
     setPinnedTools((prev) => prev.find((t) => t.id === tool.id) ? prev : [...prev, tool])
     setPickerOpen(false)
     setToolQuery('')
@@ -250,7 +263,6 @@ export default function QuickChatLauncher() {
     setDraft('')
     setPinnedTools([])
     setPickerOpen(false)
-    micBaseTextRef.current = ''
     atBottomRef.current = true // always follow new messages the user sends
     setBusy(true)
     setStreaming('')
@@ -436,8 +448,8 @@ export default function QuickChatLauncher() {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       if (listening) {
-        // Hands-free: set flag so stopMic() auto-sends once Whisper finishes.
-        autoSendAfterTranscribeRef.current = true
+        // Hands-free: set flag so the pendingAutoSend effect fires once Whisper finishes.
+        pendingAutoSendRef.current = true
         stopMic()
       } else if (!transcribing) {
         send()
@@ -445,87 +457,12 @@ export default function QuickChatLauncher() {
     }
   }
 
-  // ─── Speech-to-text (mic dictation) ────────────────────────────────────
-  // Records mic audio with MediaRecorder, then ships the blob to the local
-  // Whisper container via /api/stt for transcription. Replaces the browser's
-  // Google-dependent SpeechRecognition. UX: click mic to start, click again
-  // to stop — the transcript appears once Whisper finishes (typically <1s on
-  // GPU). The textarea content is preserved; the transcript is appended.
-  async function startMic() {
-    if (!speechSupported || listening || transcribingRef.current) return
-    setMicError(null)
-    micBaseTextRef.current = draft
-    try {
-      const ctl = await startRecording()
-      recorderRef.current = ctl
-      setListening(true)
-    } catch (err) {
-      // getUserMedia rejection — usually permission denied or no device.
-      const msg = /denied|not allowed/i.test(String(err?.message))
-        ? 'Mic permission denied — allow it in the browser.'
-        : (err?.message || 'mic init failed')
-      setMicError(msg)
-    }
-  }
-
-  async function stopMic() {
-    const ctl = recorderRef.current
-    if (!ctl) { setListening(false); return }
-    recorderRef.current = null
-    setListening(false)
-    transcribingRef.current = true
-    setTranscribing(true)
-    setMicError(null)
-    try {
-      const blob = await ctl.stop()
-      const text = await transcribeBlob(blob)
-      if (text) {
-        const base = micBaseTextRef.current
-        const sep = base && !/\s$/.test(base) ? ' ' : ''
-        const next = base + sep + text
-        setDraft(next)
-        micBaseTextRef.current = next
-        // Hands-free: if Enter triggered the stop, send immediately after transcription.
-        if (autoSendAfterTranscribeRef.current) {
-          autoSendAfterTranscribeRef.current = false
-          send(next)
-        }
-      } else {
-        autoSendAfterTranscribeRef.current = false
-      }
-    } catch (err) {
-      autoSendAfterTranscribeRef.current = false
-      const msg = err?.status === 502 || err?.status === 503
-        ? 'Whisper container unreachable. Is the docker service running on :9000?'
-        : `Transcription failed: ${err?.message || err}`
-      setMicError(msg)
-    } finally {
-      transcribingRef.current = false
-      setTranscribing(false)
-    }
-  }
-
-  function cancelMic() {
-    const ctl = recorderRef.current
-    if (ctl) {
-      try { ctl.cancel() } catch {}
-      recorderRef.current = null
-    }
-    setListening(false)
-  }
-
-  function toggleMic() {
-    if (listening) stopMic()
-    else startMic()
-  }
-
-  // Make sure the mic is released when the panel closes / unmounts.
-  useEffect(() => () => cancelMic(), [])
-  useEffect(() => { if (!open && listening) cancelMic() }, [open, listening])
+  // Make sure the mic is released when the panel closes.
+  useEffect(() => { if (!open && listening) cancelMic() }, [open, listening, cancelMic])
 
   function reset() {
     if (busy) abortRef.current?.abort()
-    stopMic()
+    cancelMic()
     stopVoice()
     setMessages([])
     setStreaming('')
@@ -533,8 +470,19 @@ export default function QuickChatLauncher() {
     setBusy(false)
   }
 
+  function minimize() {
+    if (listening) cancelMic()
+    setMinimized(true)
+  }
+
+  function restore() {
+    setMinimized(false)
+    setTimeout(() => inputRef.current?.focus(), 50)
+  }
+
   function close() {
     reset()
+    setMinimized(false)
     setOpen(false)
   }
 
@@ -748,7 +696,7 @@ export default function QuickChatLauncher() {
       )}
     <div
       id="quick-chat-panel"
-      className={`flex flex-col${isSide ? '' : ' w-[min(420px,calc(100vw-2rem))] rounded-2xl'}`}
+      className={`flex flex-col${isSide ? '' : ' w-[min(420px,calc(100vw-2rem))]'} ${minimized ? 'rounded-2xl' : isSide ? '' : 'rounded-2xl'}`}
       style={isSide
         ? {
             width: sideWidth,
@@ -761,7 +709,7 @@ export default function QuickChatLauncher() {
             boxShadow: '-8px 0 32px rgba(0,0,0,0.45)',
           }
         : {
-            maxHeight: 'min(60vh, 600px)',
+            maxHeight: minimized ? 'none' : 'min(60vh, 600px)',
             background:
               'linear-gradient(160deg, rgba(20,184,166,0.10) 0%, rgba(99,102,241,0.07) 50%, rgba(217,70,239,0.10) 100%),' +
               'rgba(8,10,22,0.78)',
@@ -776,11 +724,15 @@ export default function QuickChatLauncher() {
       }
     >
       <header
-        className="flex items-center gap-2 px-4 py-3 border-b border-white/[0.08] flex-shrink-0"
+        className={`flex items-center gap-2 px-4 py-3 flex-shrink-0 ${minimized ? 'cursor-pointer' : 'border-b border-white/[0.08]'}`}
         style={{ background: 'rgba(255,255,255,0.03)' }}
+        onClick={minimized ? restore : undefined}
       >
         <Sparkles size={14} className="text-[color:var(--color-creator)]" />
         <span className="text-sm font-medium text-white">Ask Flow.AI</span>
+        {minimized && messages.length > 0 && (
+          <span className="text-[11px] text-white/30 ml-1">· {messages.length} message{messages.length !== 1 ? 's' : ''}</span>
+        )}
         <span className="ml-auto inline-flex items-center gap-1">
           {messages.length > 0 ? (
             <button
@@ -799,17 +751,28 @@ export default function QuickChatLauncher() {
           >
             {isSide ? <Minimize2 size={14} /> : <PanelRight size={14} />}
           </button>
+          {!isSide && (
+            <button
+              onClick={(e) => { e.stopPropagation(); minimized ? restore() : minimize() }}
+              className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/[0.08]"
+              aria-label={minimized ? 'Restore' : 'Minimize'}
+              title={minimized ? 'Restore' : 'Minimize'}
+            >
+              {minimized ? <ChevronDown size={14} style={{ transform: 'rotate(180deg)' }} /> : <ChevronDown size={14} />}
+            </button>
+          )}
           <button
             onClick={close}
             className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/[0.08]"
             aria-label="Close"
+            title="Close and clear thread"
           >
             <X size={14} />
           </button>
         </span>
       </header>
 
-      <div
+      {!minimized && <div
         ref={scrollRef}
         className="flex-1 overflow-auto px-4 py-3 space-y-3 min-h-[80px]"
         onScroll={onScrollMessages}
@@ -829,10 +792,10 @@ export default function QuickChatLauncher() {
             <Loader2 size={11} className="animate-spin" /> thinking…
           </div>
         ) : null}
-      </div>
+      </div>}
 
       {/* ── Apply to concept banner ───────────────────────────────────── */}
-      {conceptTarget && !busy && messages.some((m) => m.role === 'assistant') && (
+      {!minimized && conceptTarget && !busy && messages.some((m) => m.role === 'assistant') && (
         <div className="px-3 pb-1 flex-shrink-0">
           <div
             className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg"
@@ -872,7 +835,7 @@ export default function QuickChatLauncher() {
         </div>
       )}
 
-      <footer className="px-3 py-3 border-t border-white/[0.06] flex flex-col gap-1.5 flex-shrink-0">
+      {!minimized && <footer className="px-3 py-3 border-t border-white/[0.06] flex flex-col gap-1.5 flex-shrink-0">
         {micError ? (
           <p className="text-[11px] text-amber-300/80 px-1">{micError}</p>
         ) : null}
@@ -945,7 +908,7 @@ export default function QuickChatLauncher() {
             onChange={(e) => {
               const val = e.target.value
               setDraft(val)
-              micBaseTextRef.current = val
+              rebaseMic(val)
               const cursor = e.target.selectionStart ?? val.length
               const before = val.slice(0, cursor)
               const match  = before.match(/#(\w*)$/)
@@ -1123,7 +1086,7 @@ export default function QuickChatLauncher() {
           </div>
         </div>
         </div>{/* /relative input wrapper */}
-      </footer>
+      </footer>}
     </div>
     </div>
   )

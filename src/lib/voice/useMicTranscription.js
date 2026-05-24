@@ -86,7 +86,8 @@ export function useMicTranscription({ getDraft, setDraft }) {
 
     // ── Step 1: show Web Speech preview immediately ──────────────────────────
     const preview = previewTextRef.current.trim()
-    if (preview) {
+    // Discard the Web Speech hallucination "you" — Whisper will produce the real result.
+    if (preview && preview.toLowerCase() !== 'you') {
       const base = baseTextRef.current
       const sep  = base && !/\s$/.test(base) ? ' ' : ''
       setDraft(base + sep + preview)
@@ -98,14 +99,34 @@ export function useMicTranscription({ getDraft, setDraft }) {
     setError(null)
     try {
       const blob = await ctl.stop()
+
+      // Debug: log so we can see what was captured in the browser console.
+      console.log('[stt] blob size:', blob.size, 'bytes · type:', blob.type)
+
+      // A very small blob almost certainly means the recording was stopped
+      // too quickly — there's no real audio to transcribe.
+      if (blob.size < 800) {
+        setError('Recording too short — hold the mic button while speaking.')
+        return
+      }
+
       mark('stt.request_start')
       const text = await transcribeBlob(blob, { mode: VOICE_CONFIG.sttMode ?? 'interactive' })
       measure('stt.duration', 'stt.request_start')
-      if (text) {
+
+      // Debug: log what Whisper returned.
+      console.log('[stt] whisper result:', JSON.stringify(text))
+
+      // Discard Whisper hallucination "you" — common on silent / very short clips.
+      // Keep whatever Web Speech preview was already shown (Step 1) or the baseline.
+      if (text && text.toLowerCase() !== 'you') {
         const base = baseTextRef.current
         const sep  = base && !/\s$/.test(base) ? ' ' : ''
         setDraft(base + sep + text)
         baseTextRef.current = base + sep + text
+      } else if (!preview || preview.toLowerCase() === 'you') {
+        // Both Web Speech and Whisper returned nothing useful — tell the user.
+        setError('Nothing captured — is your mic picking up audio?')
       }
     } catch (err) {
       // Whisper failed — reset draft back to the pre-recording baseline so a
