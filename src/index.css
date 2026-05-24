@@ -67,6 +67,12 @@
   --radius-md: 8px;   /* buttons, inputs, small cards */
   --radius-lg: 10px;  /* medium cards, dropdowns, tabs */
   --radius-xl: 14px;  /* modals, large panels */
+
+  /* FlowTask calendar tokens */
+  --color-flowtask-today-bg:       rgba(13, 148, 136, 0.13);
+  --color-flowtask-today-bg-hover: rgba(13, 148, 136, 0.18);
+  --color-flowtask-today-accent:   rgba(45, 212, 191, 0.55);
+  --color-flowtask-weekend-bg:     rgba(255, 255, 255, 0.012);
 }
 
 @layer base {

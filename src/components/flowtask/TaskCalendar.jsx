@@ -293,6 +293,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                 const visible    = dayTasks.slice(0, maxChips)
                 const statusColor = dayTasks.length > 0 ? worstStatusColor(dayTasks) : null
                 const canAdd     = !isPast && onDayClick
+                const isWeekend  = day.getDay() === 0 || day.getDay() === 6
                 const isLastCol  = (idx + 1) % 7 === 0
                 const isLastRow  = idx >= 35
 
@@ -303,19 +304,17 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                     className={`group min-h-[90px] p-1.5 relative transition-colors ${canAdd ? 'cursor-pointer' : ''}`}
                     style={{
                       background:   isToday
-                        ? 'rgba(13,148,136,0.13)'
+                        ? 'var(--color-flowtask-today-bg)'
+                        : isWeekend && inMonth ? 'var(--color-flowtask-weekend-bg)'
                         : isPast && inMonth ? 'rgba(255,255,255,0.015)'
                         : inMonth ? 'rgba(255,255,255,0.03)'
                         : 'rgba(0,0,0,0.12)',
                       borderRight:  isLastCol ? 'none' : '1px solid var(--color-border-subtle)',
                       borderBottom: isLastRow ? 'none' : '1px solid var(--color-border-subtle)',
-                      borderTop:    isToday
-                        ? '2px solid var(--color-success, rgba(45,212,191,0.55))'
-                        : statusColor ? `2px solid ${statusColor}60`
-                        : undefined,
+                      borderTop:    statusColor && !isToday ? `2px solid ${statusColor}60` : undefined,
                     }}
-                    onMouseEnter={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'rgba(13,148,136,0.18)' : 'rgba(255,255,255,0.055)' } : undefined}
-                    onMouseLeave={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'rgba(13,148,136,0.13)' : inMonth ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)' } : undefined}
+                    onMouseEnter={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'var(--color-flowtask-today-bg-hover)' : 'rgba(255,255,255,0.055)' } : undefined}
+                    onMouseLeave={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'var(--color-flowtask-today-bg)' : inMonth ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)' } : undefined}
                   >
                     {/* Date number */}
                     <div className="flex items-center justify-between mb-1">
