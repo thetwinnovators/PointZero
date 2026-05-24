@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
-import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume2, VolumeX, Settings2, Radio, RotateCcw } from 'lucide-react'
+import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume, Volume2, VolumeX, Settings2, Radio, RotateCcw } from 'lucide-react'
 import { generateImage, generateVideo, getJobStatus, getProviderStatus } from '../lib/mediaGeneration.js'
 import { useMicTranscription } from '../lib/voice/useMicTranscription.js'
 import { useStore } from '../store/useStore.js'
@@ -293,7 +293,9 @@ function MuteToggle({ msgId }) {
           : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60'
       }`}
     >
-      {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+      {/* Volume (cone only, no waves) when muted — visually distinct from the
+          StopTtsButton's VolumeX (speaker+X) and MuteToggle's Volume2 (waves). */}
+      {muted ? <Volume size={13} /> : <Volume2 size={13} />}
     </button>
   )
 }
