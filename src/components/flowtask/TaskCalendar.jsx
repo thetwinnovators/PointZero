@@ -1,6 +1,7 @@
 ﻿// src/components/flowtask/TaskCalendar.jsx
 import { useEffect, useState, useCallback } from 'react'
 import { ChevronLeft, ChevronRight, Calendar, Plus, Zap } from 'lucide-react'
+import PillTabs from '../ui/PillTabs.jsx'
 import { useNavigate } from 'react-router-dom'
 import * as api from '../../flowtask/flowtaskApi.js'
 import { getWorkflowCalendarEvents } from '../../views/workflows/workflowCalendarUtils.js'
@@ -235,17 +236,15 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
         <span className="flex-1 text-[14px] font-semibold text-white/65 pl-1">{headerLabel}</span>
 
         {/* View switcher */}
-        <div className="flex items-center gap-0.5 rounded-lg p-0.5"
-          style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}>
-          {['month', 'week', 'agenda'].map((v) => (
-            <button key={v} onClick={() => switchView(v)}
-              className={`px-3 py-1 rounded-md text-[12px] font-medium capitalize transition-colors ${
-                calView === v ? 'bg-white/[0.08] text-white' : 'text-white/40 hover:text-white/70'
-              }`}>
-              {v}
-            </button>
-          ))}
-        </div>
+        <PillTabs
+          tabs={[
+            { id: 'month',  label: 'Month'  },
+            { id: 'week',   label: 'Week'   },
+            { id: 'agenda', label: 'Agenda' },
+          ]}
+          value={calView}
+          onChange={switchView}
+        />
 
         {/* Density toggle — month view only */}
         {calView === 'month' && (

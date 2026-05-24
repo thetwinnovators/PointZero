@@ -7,6 +7,7 @@ import { showToast } from '../notifications/toastStore.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
+import PillTabs from '../components/ui/PillTabs.jsx'
 
 // ── helpers ────────────────────────────────────────────────────────────────────
 
@@ -309,30 +310,12 @@ export default function VentureFlow() {
       </div>
 
       {/* Tab bar */}
-      <div className="flex items-center gap-0.5 rounded-lg p-0.5 mb-6 w-fit"
-        style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}>
-        {TABS.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            onClick={() => setTab(id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors ${
-              tab === id ? 'bg-white/[0.08] text-white' : 'text-white/40 hover:text-white/70'
-            }`}
-          >
-            <Icon size={13} />
-            {label}
-            {id === 'ideas' && items.length > 0 && (
-              <span className="ml-0.5 text-[10px] px-1.5 py-0.5 rounded-full font-semibold"
-                style={{
-                  background: tab === 'ideas' ? 'rgba(255,255,255,0.1)' : 'var(--color-bg-glass-strong)',
-                  color: 'rgba(255,255,255,0.4)',
-                }}>
-                {items.length}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      {(() => {
+        const tabsWithBadge = TABS.map((t) =>
+          t.id === 'ideas' && items.length > 0 ? { ...t, badge: items.length } : t
+        )
+        return <PillTabs tabs={tabsWithBadge} value={tab} onChange={setTab} className="mb-6 w-fit" />
+      })()}
 
       {/* ── Submit a Problem tab ── */}
       {tab === 'submit' && (
