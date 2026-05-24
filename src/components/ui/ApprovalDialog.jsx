@@ -1,6 +1,9 @@
+// src/components/ui/ApprovalDialog.jsx
 import { createContext, useContext, useState, useCallback, useEffect } from 'react'
 import { AlertTriangle, Check, X } from 'lucide-react'
 import { setApprovalHandler } from '../../mcp/services/approvalBridge.js'
+import { emit } from '../../notifications/notificationsApi.js'
+import { pendingApprovalsStore } from '../../notifications/pendingApprovalsStore.js'
 
 const ApprovalContext = createContext({ requestApproval: async () => false })
 
@@ -10,16 +13,58 @@ export function ApprovalDialogProvider({ children }) {
   const [pending, setPending] = useState(null)
 
   const requestApproval = useCallback((req) => {
+    const approvalId = `apr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+    const expiresAt  = Date.now() + 5 * 60_000
+
+    // Emit a persistent alert — survives navigation and page refresh in the bell
+    emit({
+      eventType: 'approval_required',
+      severity:  'warning',
+      title:     `Approval required: ${req.toolName}`,
+      body:      (req.inputSummary ?? 'Click to review in the notifications tray.').slice(0, 200),
+      meta:      { approvalId, ...req, expiresAt },
+    }).catch(() => { /* daemon offline — modal still works */ })
+
     return new Promise((resolve) => {
-      setPending({
-        ...req,
-        resolve: (ok) => { setPending(null); resolve(ok) },
-      })
+      // Stored in module-level Map so NotificationTray can find it after navigation
+      const entry = { req, expiresAt, resolve: null, timerId: null }
+
+      const resolveApproval = (ok) => {
+        const stored = pendingApprovalsStore.get(approvalId)
+        if (stored?.timerId) clearTimeout(stored.timerId)
+        pendingApprovalsStore.delete(approvalId)
+        setPending(null)
+        // Emit a follow-up status alert for audit trail
+        emit({
+          eventType: ok ? 'approval_approved' : 'approval_denied',
+          severity:  ok ? 'success' : 'info',
+          title:     `${ok ? 'Approved' : 'Denied'}: ${req.toolName}`,
+          meta:      { approvalId, decision: ok ? 'approved' : 'denied' },
+        }).catch(() => {})
+        resolve(ok)
+      }
+
+      entry.resolve = resolveApproval
+      // Auto-deny after 5 minutes so the tool call doesn't hang forever
+      entry.timerId = setTimeout(() => {
+        if (!pendingApprovalsStore.has(approvalId)) return
+        pendingApprovalsStore.delete(approvalId)
+        setPending((p) => (p?.approvalId === approvalId ? null : p))
+        emit({
+          eventType: 'approval_expired',
+          severity:  'info',
+          title:     `Approval expired: ${req.toolName}`,
+          body:      'The 5-minute window passed without a decision. The action was denied.',
+          meta:      { approvalId, decision: 'expired' },
+        }).catch(() => {})
+        resolve(false)
+      }, 5 * 60_000)
+
+      pendingApprovalsStore.set(approvalId, entry)
+      setPending({ approvalId, ...req, resolve: resolveApproval })
     })
   }, [])
 
-  // Register this provider's requestApproval with the singleton so non-React
-  // callers (mcpExecutionService) can prompt the user without a hook.
   useEffect(() => {
     setApprovalHandler(requestApproval)
     return () => setApprovalHandler(null)
@@ -29,9 +74,8 @@ export function ApprovalDialogProvider({ children }) {
     <ApprovalContext.Provider value={{ requestApproval }}>
       {children}
       {pending && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm"
-        >{/* Backdrop click intentionally does nothing — use Deny or Approve buttons */}
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          {/* Backdrop click intentionally does nothing — use Deny or Approve buttons */}
           <div className="w-full max-w-md mx-4 rounded-2xl border border-white/10 bg-[color:var(--color-bg-panel,#0d0e12)] p-6 shadow-2xl">
             <div className="flex items-center gap-3 mb-4">
               <div className="p-2 rounded-lg bg-amber-500/15 border border-amber-500/25">
