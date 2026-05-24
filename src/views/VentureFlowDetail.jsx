@@ -160,12 +160,13 @@ export default function VentureFlowDetail() {
 
   function cancelEditProblem() {
     setEditingProblem(false)
+    setEditedProblem('')
   }
 
   // andRerun = true: persist edited text then immediately re-run the analysis.
   async function saveProblem(andRerun = false) {
     const trimmed = editedProblem.trim()
-    if (!trimmed) return
+    if (!trimmed || !item) return
     const updated = { ...item, problemStatement: trimmed }
     saveItem(updated)
     setItem(updated)
@@ -297,6 +298,7 @@ export default function VentureFlowDetail() {
           {!editingProblem && !running && (
             <button
               onClick={startEditProblem}
+              aria-label="Edit problem statement"
               className="p-1 rounded hover:bg-white/[0.06] transition-colors"
               style={{ color: 'rgba(255,255,255,0.25)' }}
               title="Edit problem statement"
@@ -310,7 +312,7 @@ export default function VentureFlowDetail() {
             <textarea
               value={editedProblem}
               onChange={(e) => setEditedProblem(e.target.value)}
-              className="w-full text-[13px] text-white/80 leading-relaxed bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 resize-y outline-none focus:border-white/20 mb-3"
+              className="w-full text-[13px] text-white/80 leading-relaxed bg-white/[0.03] border border-white/[0.08] rounded-lg px-3 py-2 resize-y outline-none focus:border-white/20 focus:ring-1 focus:ring-white/20 mb-3"
               rows={5}
               autoFocus
             />
