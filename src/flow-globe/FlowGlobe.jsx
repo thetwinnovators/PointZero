@@ -787,7 +787,6 @@ export default function FlowGlobe({
               border: 'none',
               cursor: 'pointer',
               fontSize: 11,
-              fontFamily: 'system-ui, sans-serif',
               fontWeight: 500,
               letterSpacing: '0.05em',
               transition: 'all 0.15s ease',
@@ -814,7 +813,7 @@ export default function FlowGlobe({
         <span style={{ fontSize: 15, lineHeight: 1 }}>{moonPhase.emoji}</span>
         <span style={{
           fontSize: 11, color: 'rgba(255,255,255,0.60)',
-          fontFamily: 'system-ui, sans-serif', letterSpacing: '0.04em',
+          letterSpacing: '0.04em',
           whiteSpace: 'nowrap',
         }}>
           {moonPhase.name}
@@ -852,7 +851,6 @@ export default function FlowGlobe({
             <span style={{
               fontSize:    d.isCapital ? 12 : d.isCity ? 10 : 11,
               fontWeight:  d.isCapital ? 600 : 400,
-              fontFamily:  'system-ui, sans-serif',
               color:       'rgba(255,255,255,0.95)',
               letterSpacing: '0.04em',
               whiteSpace:  'nowrap',
@@ -884,7 +882,6 @@ export default function FlowGlobe({
             <span style={{
               fontSize:     11,
               fontWeight:   600,
-              fontFamily:   'system-ui, sans-serif',
               color:        'rgba(255,232,100,0.92)',
               letterSpacing: '0.05em',
               whiteSpace:   'nowrap',
@@ -909,7 +906,6 @@ export default function FlowGlobe({
             <span style={{
               fontSize:     11,
               fontWeight:   500,
-              fontFamily:   'system-ui, sans-serif',
               color:        'rgba(184,201,217,0.85)',
               letterSpacing: '0.05em',
               whiteSpace:   'nowrap',
