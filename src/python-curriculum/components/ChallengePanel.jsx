@@ -79,8 +79,8 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
           onChange={(e) => { setCode(e.target.value); setResult(null) }}
           spellCheck={false}
           rows={6}
-          className="w-full rounded-xl p-3 text-[13px] resize-y outline-none"
-          style={{ fontFamily: 'monospace', background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.09)', color: '#a5d6ff' }}
+          className="w-full rounded-xl p-3 text-[13px] resize-y outline-none font-mono"
+          style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.09)', color: '#a5d6ff' }}
         />
       )}
 
@@ -132,8 +132,8 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
               <>
                 <span style={{ color: '#fca5a5' }}>Python error:</span>
                 <pre
-                  className="text-[11px] mt-1 whitespace-pre-wrap break-words"
-                  style={{ color: '#f87171', fontFamily: 'monospace', opacity: 0.85 }}
+                  className="text-[11px] mt-1 whitespace-pre-wrap break-words font-mono"
+                  style={{ color: '#f87171', opacity: 0.85 }}
                 >
                   {result.error}
                 </pre>
@@ -192,7 +192,7 @@ export default function ChallengePanel({ challenge, onPracticed, onComplete, onS
       {showSolution && (
         <div className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
           <p className="text-[11px] font-semibold uppercase tracking-wide mb-2" style={{ color: 'rgba(255,255,255,0.3)' }}>Solution</p>
-          <pre className="text-[13px] whitespace-pre-wrap" style={{ color: '#a5d6ff', fontFamily: 'monospace' }}>
+          <pre className="text-[13px] whitespace-pre-wrap font-mono" style={{ color: '#a5d6ff' }}>
             {challenge.solution}
           </pre>
         </div>

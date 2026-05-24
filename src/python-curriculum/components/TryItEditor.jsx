@@ -84,11 +84,10 @@ export default function TryItEditor({ starterCode, mocks }) {
         spellCheck={false}
         rows={Math.min(lineCount + 1, 20)}
         placeholder="# Write Python here…"
-        className="w-full resize-none outline-none p-4 text-[13px] leading-relaxed block"
+        className="w-full resize-none outline-none p-4 text-[13px] leading-relaxed block font-mono"
         style={{
           background: '#0d0f18',
           color: '#abb2bf',
-          fontFamily: 'monospace',
           border: 'none',
         }}
       />
@@ -136,11 +135,10 @@ export default function TryItEditor({ starterCode, mocks }) {
             </span>
           </div>
           <pre
-            className="px-4 py-3 text-[13px]"
+            className="px-4 py-3 text-[13px] font-mono"
             style={{
               background: '#080a12',
               color: isError ? '#f87171' : '#34d399',
-              fontFamily: 'monospace',
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
             }}

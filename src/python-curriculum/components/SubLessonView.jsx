@@ -134,8 +134,8 @@ export default function SubLessonView({ groupId, subLessonId, progress, onBack, 
                   </span>
                 </div>
                 <pre
-                  className="px-4 py-3 text-[13px]"
-                  style={{ background: '#080a12', color: '#34d399', fontFamily: 'monospace' }}
+                  className="px-4 py-3 text-[13px] font-mono"
+                  style={{ background: '#080a12', color: '#34d399' }}
                 >
                   {subLesson.example.output}
                 </pre>
