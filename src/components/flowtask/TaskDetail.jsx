@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X, Play, Edit2, Loader2, CheckCircle2, XCircle, Clock, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import * as api from '../../flowtask/flowtaskApi.js'
 import { STATUS_META } from './statusMeta.js'
+import { showToast } from '../../notifications/toastStore.js'
 
 const CHECKLIST_META = {
   completed: { Icon: CheckCircle2, color: '#2dd4bf' },
@@ -88,7 +89,7 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
       setRuns(r)
       if (r.length > 0) { setSelectedRunId(r[0].id); selectRun(r[0].id) }
       onRefresh?.()
-    } catch (err) { alert(`Retry failed: ${err.message}`) }
+    } catch (err) { showToast({ severity: 'error', title: 'Retry failed', body: err?.message ?? 'Could not reach daemon' }) }
   }
 
   if (!task) {
