@@ -407,11 +407,12 @@ export default function Documents() {
 
       {bulkStatus ? (
         <div
-          className={`mb-4 px-3 py-2 rounded-lg border text-[12px] ${
+          className="mb-4 px-3 py-2 rounded-lg border text-[12px]"
+          style={
             bulkStatus.skipped === 0
-              ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-200/90'
-              : 'border-amber-500/30 bg-amber-500/5 text-amber-200/90'
-          }`}
+              ? { borderColor: 'var(--color-success-border)', background: 'var(--color-success-bg)', color: 'var(--color-success)' }
+              : { borderColor: 'var(--color-warning-border)', background: 'var(--color-warning-bg)', color: 'var(--color-warning)' }
+          }
         >
           Uploaded {bulkStatus.ok} document{bulkStatus.ok === 1 ? '' : 's'}
           {bulkStatus.skipped > 0 ? `, skipped ${bulkStatus.skipped}` : ''}.
