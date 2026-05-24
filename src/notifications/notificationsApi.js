@@ -16,14 +16,24 @@ async function call(path, opts = {}) {
   const url = query
     ? `${BASE}${path}?${new URLSearchParams(Object.fromEntries(Object.entries(query).filter(([, v]) => v != null))).toString()}`
     : `${BASE}${path}`
-  const token = await getToken()
-  const headers = { ...(body ? { 'content-type': 'application/json' } : {}) }
-  if (token) headers['authorization'] = `Bearer ${token}`
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  })
+  const rawBody = body ? JSON.stringify(body) : undefined
+  const contentHeader = body ? { 'content-type': 'application/json' } : {}
+
+  async function attempt() {
+    const token = await getToken()
+    const headers = { ...contentHeader }
+    if (token) headers['authorization'] = `Bearer ${token}`
+    return fetch(url, { method, headers, body: rawBody })
+  }
+
+  let res = await attempt()
+
+  // Daemon restarted and issued a new token — clear cache and retry once.
+  if (res.status === 401) {
+    _tokenCache = null
+    res = await attempt()
+  }
+
   if (!res.ok) throw new Error(`notifications ${path}: HTTP ${res.status}`)
   // 204 No Content or empty body — return empty object instead of throwing a JSON parse error
   const ct = res.headers.get('content-type') ?? ''

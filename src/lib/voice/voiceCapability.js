@@ -39,13 +39,10 @@ export function getVoiceCapability() {
     return VOICE_CAPS.WAKE_WORD_SUPPORTED
   }
 
-  // Browser with Web Speech API — wake word via SpeechRecognition
-  // Accepted limitations: not a dedicated engine, may restart after Chrome
-  // auto-stops on silence, shares mic permission with Whisper dictation.
-  // Functional enough for personal single-user use without a desktop shell.
-  if (window.SpeechRecognition || window.webkitSpeechRecognition) {
-    return VOICE_CAPS.WAKE_WORD_SUPPORTED
-  }
+  // Browser with Web Speech API — push-to-talk / hotkey transcription works,
+  // but wake-word is NOT supported: Web Speech is one-shot, not always-listening.
+  // Wake-word requires the desktop shell (Electron preload sets __FA_SHELL__).
+  // Do NOT promote this to WAKE_WORD_SUPPORTED; the UI would lie to the user.
 
   // Plain browser with no speech API at all — push-to-talk only
   return VOICE_CAPS.PUSH_TO_TALK_ONLY

@@ -32,14 +32,14 @@ function initials(name) {
 }
 
 function UserBlock() {
-  const [name,    setName]    = useState(() => localStorage.getItem('fm_user_name') ?? 'JenoU')
-  const [role,    setRole]    = useState(() => localStorage.getItem('fm_user_role') ?? 'researcher')
+  const [name,    setName]    = useState(() => localStorage.getItem('fm_user_name') ?? '')
+  const [role,    setRole]    = useState(() => localStorage.getItem('fm_user_role') ?? '')
   const [editing, setEditing] = useState(false)
   const nameRef = useRef(null)
 
   function save() {
-    const n = name.trim() || 'JenoU'
-    const r = role.trim() || 'researcher'
+    const n = name.trim() || 'You'
+    const r = role.trim() || ''
     setName(n); setRole(r)
     localStorage.setItem('fm_user_name', n)
     localStorage.setItem('fm_user_role', r)

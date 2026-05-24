@@ -343,7 +343,17 @@ export default function QuickChatLauncher() {
         assistantText += chunk
         setStreaming(assistantText)
       }
-    } catch { /* logged inside streamChat */ }
+    } catch (streamErr) {
+      // Surface the failure as an assistant error bubble so the user knows
+      // something went wrong and isn't left staring at a frozen spinner.
+      if (!ctrl.signal.aborted) {
+        const hint = /network|failed to fetch|errno/i.test(String(streamErr))
+          ? "Couldn't reach the model — is Ollama running? Check Settings → Models."
+          : `Generation failed: ${streamErr?.message ?? streamErr}`
+        assistantText = `⚠️ ${hint}`
+        setStreaming(assistantText)
+      }
+    }
 
     // ── Tool call execution round ──────────────────────────────────────────
     // If the model emitted any <tool_call> blocks, run them and do one
@@ -819,7 +829,10 @@ export default function QuickChatLauncher() {
                     <p className="text-[12px] font-medium text-white/90 leading-tight">Mic transcription</p>
                     <p className="text-[10px] text-white/35 mt-0.5">Click mic button to dictate</p>
                   </div>
-                  <span className="flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Active</span>
+                  {speechSupported
+                    ? <span className="flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Active</span>
+                    : <span className="flex-shrink-0 text-[11px] text-white/20 bg-white/[0.04] px-2 py-0.5 rounded-full">Unavailable</span>
+                  }
                 </div>
 
                 <div className="mx-3 h-px bg-white/[0.05]" />
@@ -833,7 +846,10 @@ export default function QuickChatLauncher() {
                       {' '}start · stop
                     </p>
                   </div>
-                  <span className="flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Active</span>
+                  {speechSupported
+                    ? <span className="flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Active</span>
+                    : <span className="flex-shrink-0 text-[11px] text-white/20 bg-white/[0.04] px-2 py-0.5 rounded-full">Unavailable</span>
+                  }
                 </div>
 
                 <div className="mx-3 h-px bg-white/[0.05]" />

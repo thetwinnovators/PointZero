@@ -44,7 +44,15 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
       if (prevUnreadRef.current !== null && count > prevUnreadRef.current) {
         const newCount = count - prevUnreadRef.current
         const page = await api.listAlerts({ limit: Math.min(newCount, 5), unreadOnly: true })
-        page.alerts.forEach((a) => showToast({ severity: a.severity, title: a.title, body: a.body ?? undefined }))
+        page.alerts.forEach((a) => {
+          // Strip generic daemon prefixes ("Task completed: X" → "X") so toasts
+          // match the cleaner title already shown in the notification tray.
+          const stripped = !a.entityTitle && a.title
+            ? a.title.replace(/^(?:Task (?:completed|failed|started)|Workflow (?:completed|failed)|Approval needed):\s*/i, '').trim()
+            : null
+          const title = a.entityTitle ?? (stripped && stripped !== a.title ? stripped : a.title)
+          showToast({ severity: a.severity, title, body: a.body ?? undefined })
+        })
       }
       prevUnreadRef.current = count
       setUnreadCount(count)
