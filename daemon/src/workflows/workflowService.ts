@@ -84,6 +84,7 @@ export class WorkflowService {
   constructor(dbPath: string) {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
+    this.db.pragma('foreign_keys = ON')
     initWorkflowDb(this.db)
   }
 
@@ -225,6 +226,7 @@ export class WorkflowService {
   // ── Runs ──────────────────────────────────────────────────────────────────
 
   createRun(workflowId: string, triggerType: WorkflowRun['triggerType'] = 'manual'): WorkflowRun {
+    if (!this.getWorkflow(workflowId)) throw new Error(`Workflow ${workflowId} not found`)
     const now = Date.now()
     const id = genId('wfrun')
     this.db.prepare(`
@@ -256,6 +258,8 @@ export class WorkflowService {
     if ('durationMs' in patch) { sets.push('duration_ms = ?'); vals.push(patch.durationMs) }
     if ('resultSummary' in patch) { sets.push('result_summary = ?'); vals.push(patch.resultSummary) }
     if ('errorMessage' in patch) { sets.push('error_message = ?'); vals.push(patch.errorMessage) }
+    // After building sets and vals but before running the UPDATE:
+    if (sets.length === 1) return this.getRun(id) // only updated_at — skip the write
     this.db.prepare(`UPDATE workflow_runs SET ${sets.join(', ')} WHERE id = ?`).run(...vals, id)
 
     // Mirror outcome onto the workflow row so the list view shows last status

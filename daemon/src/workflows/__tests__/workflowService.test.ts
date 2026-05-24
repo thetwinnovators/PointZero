@@ -86,3 +86,73 @@ describe('WorkflowService CRUD', () => {
     expect(fetched?.name).toBe('User-Renamed')
   })
 })
+
+describe('WorkflowService run tracking', () => {
+  let svc: WorkflowService
+
+  beforeEach(() => { svc = new WorkflowService(':memory:') })
+  afterEach(() => { svc.close() })
+
+  it('creates, reads, and updates a run', () => {
+    const wf = svc.createWorkflow({ name: 'WF', createdBy: 'user' })
+    const run = svc.createRun(wf.id, 'manual')
+    expect(run.id).toMatch(/^wfrun_/)
+    expect(run.status).toBe('pending')
+    expect(run.workflowId).toBe(wf.id)
+
+    const updated = svc.updateRun(run.id, {
+      status: 'success',
+      completedAt: Date.now(),
+      durationMs: 1500,
+      resultSummary: 'Done',
+    })
+    expect(updated?.status).toBe('success')
+    expect(updated?.durationMs).toBe(1500)
+  })
+
+  it('mirrors last_outcome to parent workflow on success', () => {
+    const wf = svc.createWorkflow({ name: 'WF', createdBy: 'user' })
+    const run = svc.createRun(wf.id, 'manual')
+    svc.updateRun(run.id, { status: 'success', completedAt: Date.now() })
+    const refreshed = svc.getWorkflow(wf.id)
+    expect(refreshed?.lastOutcome).toBe('success')
+    expect(refreshed?.lastRunAt).toBeGreaterThan(0)
+  })
+
+  it('createRun throws for unknown workflow', () => {
+    expect(() => svc.createRun('wf_unknown', 'manual')).toThrow('not found')
+  })
+})
+
+describe('WorkflowService getDueWorkflows', () => {
+  let svc: WorkflowService
+
+  beforeEach(() => { svc = new WorkflowService(':memory:') })
+  afterEach(() => { svc.close() })
+
+  it('returns nothing when no workflows are due', () => {
+    expect(svc.getDueWorkflows()).toEqual([])
+  })
+
+  it('returns only enabled workflows with next_run_at in the past', () => {
+    // Create one workflow with next_run_at in the past (due)
+    const wf = svc.createWorkflow({ name: 'WF', createdBy: 'user' })
+    // Manually set next_run_at to 1 ms ago (simulating a past cron fire)
+    ;(svc as any).db.prepare(
+      `UPDATE workflows SET next_run_at = ? WHERE id = ?`
+    ).run(Date.now() - 1, wf.id)
+
+    const due = svc.getDueWorkflows()
+    expect(due.length).toBe(1)
+    expect(due[0].id).toBe(wf.id)
+  })
+
+  it('does not return disabled workflows', () => {
+    const wf = svc.createWorkflow({ name: 'WF', createdBy: 'user' })
+    ;(svc as any).db.prepare(
+      `UPDATE workflows SET enabled = 0, next_run_at = ? WHERE id = ?`
+    ).run(Date.now() - 1, wf.id)
+
+    expect(svc.getDueWorkflows()).toEqual([])
+  })
+})
