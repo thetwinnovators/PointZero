@@ -4,6 +4,7 @@ import { createShellAdapter } from '../adapters/shellAdapter.js'
 import { createBrowserAdapter, BrowserAdapter } from '../adapters/browserAdapter.js'
 import { createGitAdapter } from '../adapters/gitAdapter.js'
 import { createNodeSandboxAdapter } from '../adapters/nodeSandboxAdapter.js'
+import { createHttpAdapter } from '../adapters/httpAdapter.js'
 import { ServerManager } from '../mcp/serverManager.js'
 import type { ToolDefinition, ToolHandler, ToolHandlerContext, RiskLevel, CapabilityGroup } from '../types.js'
 
@@ -30,6 +31,10 @@ const TOOL_META: Record<string, { displayName: string; description: string; risk
   'git.add':     { displayName: 'Git add',     description: 'Stage files for commit',            risk: 'write', group: 'git' },
   'git.commit':  { displayName: 'Git commit',  description: 'Commit staged changes',             risk: 'write', group: 'git' },
   'code.run_js': { displayName: 'Run Node.js', description: 'Execute JavaScript in a Node.js sandbox', risk: 'publish', group: 'code' },
+  'http.get':    { displayName: 'HTTP GET',    description: 'Make an authenticated HTTP GET request. Params: url, headers?, credentialName?, timeoutMs?',   risk: 'read',  group: 'http' as CapabilityGroup },
+  'http.post':   { displayName: 'HTTP POST',   description: 'Make an authenticated HTTP POST request. Params: url, headers?, body?, credentialName?, timeoutMs?', risk: 'write', group: 'http' as CapabilityGroup },
+  'http.put':    { displayName: 'HTTP PUT',    description: 'Make an authenticated HTTP PUT request. Params: url, headers?, body?, credentialName?, timeoutMs?',  risk: 'write', group: 'http' as CapabilityGroup },
+  'http.delete': { displayName: 'HTTP DELETE', description: 'Make an authenticated HTTP DELETE request. Params: url, headers?, credentialName?, timeoutMs?',     risk: 'write', group: 'http' as CapabilityGroup },
 }
 
 export interface RegistryOptions {
@@ -51,6 +56,7 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
   const browser: BrowserAdapter = createBrowserAdapter()
   const gitAdapt = createGitAdapter({ getAllowedRoots: opts.getAllowedRoots })
   const nodeSandbox = createNodeSandboxAdapter()
+  const http = createHttpAdapter()
 
   const handlers: Record<string, ToolHandler> = {
     'file.read':           async (p) => file.read(p as any),
@@ -75,6 +81,10 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
     'git.add':     async (p) => gitAdapt.add(p as any),
     'git.commit':  async (p) => gitAdapt.commit(p as any),
     'code.run_js': async (p) => nodeSandbox.runJs(p as any),
+    'http.get':    async (p) => http.get(p as any),
+    'http.post':   async (p) => http.post(p as any),
+    'http.put':    async (p) => http.put(p as any),
+    'http.delete': async (p) => http.delete(p as any),
   }
 
   return {
