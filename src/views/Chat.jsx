@@ -10,7 +10,7 @@ import { streamChat, probeOllama } from '../lib/llm/ollama.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent, retrieveWithPipeline } from '../lib/chat/retrieve.js'
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
-import { VOICE_CONFIG, setVoiceEnabled, setVoiceSpeed } from '../lib/voice/voiceConfig.js'
+import { VOICE_CONFIG, setVoiceEnabled, setVoiceSpeed, SPEED_PRESETS } from '../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled } from '../lib/voice/wakeWordConfig.js'
 import { isWakeWordSupported } from '../lib/voice/voiceCapability.js'
 import VoiceSettingsPanel from '../components/chat/VoiceSettingsPanel.jsx'
@@ -277,6 +277,10 @@ function GenerationCard({ message }) {
 // without having to scroll back to the Composer.
 // Note: speed changes take effect on the NEXT message — ElevenLabs audio is
 // pre-encoded so mid-stream rate cannot be changed.
+// Step values derived from the canonical SPEED_PRESETS in voiceConfig.js so the
+// pill automatically tracks any future preset additions.
+const PILL_SPEED_STEPS = SPEED_PRESETS.map((p) => p.value)
+
 function NowSpeakingPill() {
   const [playing, setPlaying]  = useState(false)
   const [speed,   setSpeedUI]  = useState(() => VOICE_CONFIG.speed)
@@ -285,11 +289,13 @@ function NowSpeakingPill() {
 
   if (!playing) return null
 
-  const STEPS = [0.75, 1.0, 1.25]
   function stepSpeed(dir) {
-    const idx  = STEPS.indexOf(speed)
-    const next = STEPS[Math.max(0, Math.min(STEPS.length - 1, idx + dir))]
-    if (next === speed) return
+    // Read from VOICE_CONFIG (always fresh) to avoid stale-closure bugs on
+    // rapid clicks. Mirror into React state only for the display.
+    const current = VOICE_CONFIG.speed
+    const idx  = PILL_SPEED_STEPS.indexOf(current)
+    const next = PILL_SPEED_STEPS[Math.max(0, Math.min(PILL_SPEED_STEPS.length - 1, idx + dir))]
+    if (next === current) return
     setSpeedUI(next)
     setVoiceSpeed(next)
   }
@@ -311,17 +317,18 @@ function NowSpeakingPill() {
       <div className="flex items-center gap-0.5 ml-0.5" role="group" aria-label="Playback speed">
         <button
           onClick={() => stepSpeed(-1)}
-          disabled={speed <= STEPS[0]}
+          disabled={speed <= PILL_SPEED_STEPS[0]}
           className="w-5 h-5 rounded flex items-center justify-center text-[11px] text-white/45 hover:text-white/80 hover:bg-white/[0.08] transition-colors disabled:opacity-25"
           title="Slower"
           aria-label="Decrease playback speed"
         >−</button>
-        <span className="text-[11px] tabular-nums text-white/50 min-w-[30px] text-center">
+        {/* aria-live so screen readers announce the new speed after each click */}
+        <span aria-live="polite" className="text-[11px] tabular-nums text-white/50 min-w-[30px] text-center">
           {speed === 1 ? '1×' : `${speed}×`}
         </span>
         <button
           onClick={() => stepSpeed(+1)}
-          disabled={speed >= STEPS[STEPS.length - 1]}
+          disabled={speed >= PILL_SPEED_STEPS[PILL_SPEED_STEPS.length - 1]}
           className="w-5 h-5 rounded flex items-center justify-center text-[11px] text-white/45 hover:text-white/80 hover:bg-white/[0.08] transition-colors disabled:opacity-25"
           title="Faster"
           aria-label="Increase playback speed"
