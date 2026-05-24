@@ -476,6 +476,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
               <p className="text-[13px] text-white/30">Image expired after reload</p>
               <button
                 onClick={handleGenerate}
+                disabled={busy}
                 className="px-5 py-2.5 rounded-xl text-[12px] text-violet-300/80 transition-colors"
                 style={{ background: 'rgba(139,92,246,0.10)', border: '1px solid rgba(139,92,246,0.25)' }}
               >
@@ -492,6 +493,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
               <div className="flex gap-2 mt-2 flex-wrap justify-center">
                 <button
                   onClick={handleGenerate}
+                  disabled={busy}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
                   style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
                 >
