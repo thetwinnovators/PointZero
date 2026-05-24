@@ -8,6 +8,7 @@ import TaskCalendar from '../components/flowtask/TaskCalendar.jsx'
 import TaskEditor from '../components/flowtask/TaskEditor.jsx'
 import * as api from '../flowtask/flowtaskApi.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
+import { showToast } from '../notifications/toastStore.js'
 
 const VIEWS = [
   { id: 'inbox',    label: 'Inbox',    Icon: ListTodo     },
@@ -65,7 +66,7 @@ export default function FlowTask() {
       await api.runNow(taskId)
       await refresh()
     } catch (err) {
-      alert(`Failed to run: ${err.message}`)
+      showToast({ severity: 'error', title: 'Run failed', body: err.message })
     }
   }
 
@@ -74,7 +75,9 @@ export default function FlowTask() {
       if (task.enabled) await api.disableTask(task.id)
       else await api.enableTask(task.id)
       await refresh()
-    } catch { /* silent */ }
+    } catch (err) {
+      showToast({ severity: 'error', title: 'Toggle failed', body: err?.message ?? 'Could not reach daemon' })
+    }
   }
 
   async function handleSave(data) {
@@ -86,7 +89,7 @@ export default function FlowTask() {
       setEditingTask(null)
       setEditorDefaults(null)
     } catch (err) {
-      alert(`Failed to save: ${err.message}`)
+      showToast({ severity: 'error', title: 'Save failed', body: err.message })
     }
   }
 

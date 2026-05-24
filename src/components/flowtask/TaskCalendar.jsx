@@ -4,13 +4,9 @@ import { ChevronLeft, ChevronRight, Calendar, Plus, Zap } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import * as api from '../../flowtask/flowtaskApi.js'
 import { getWorkflowCalendarEvents } from '../../views/workflows/workflowCalendarUtils.js'
+import { STATUS_META } from './statusMeta.js'
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
-const STATUS_COLOR = {
-  completed: '#2dd4bf', running: '#6366f1', failed: '#f87171',
-  queued: '#fbbf24', scheduled: '#94a3b8', awaiting_approval: '#fbbf24',
-}
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 function startOfWeek(date) {
@@ -58,7 +54,7 @@ function groupByDay(tasks) {
 
 // ── Chips ─────────────────────────────────────────────────────────────────────
 function TaskChip({ task, onTaskClick }) {
-  const color = STATUS_COLOR[task.latestRun?.status ?? 'scheduled'] ?? '#94a3b8'
+  const color = STATUS_META[task.latestRun?.status ?? 'scheduled']?.color ?? '#94a3b8'
   return (
     <button
       onClick={() => onTaskClick?.(task)}
@@ -398,7 +394,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                   {dayTasks.map((task) => {
                     if (task.isWorkflow) return <WorkflowAgendaCard key={task.id} task={task} />
                     const status = task.latestRun?.status ?? 'scheduled'
-                    const color  = STATUS_COLOR[status] ?? '#94a3b8'
+                    const color  = STATUS_META[status]?.color ?? '#94a3b8'
                     return (
                       <button
                         key={task.id}

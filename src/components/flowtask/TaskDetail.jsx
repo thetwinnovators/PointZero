@@ -2,12 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, Play, Edit2, Loader2, CheckCircle2, XCircle, Clock, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react'
 import * as api from '../../flowtask/flowtaskApi.js'
-
-const STATUS_COLOR = {
-  completed: '#2dd4bf', running: '#6366f1', failed: '#f87171',
-  queued: '#fbbf24', scheduled: '#94a3b8', cancelled: '#64748b',
-  awaiting_approval: '#fbbf24',
-}
+import { STATUS_META } from './statusMeta.js'
 
 const CHECKLIST_META = {
   completed: { Icon: CheckCircle2, color: '#2dd4bf' },
@@ -50,6 +45,13 @@ function Section({ title, defaultOpen = true, children }) {
 export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefresh }) {
   const mountedRef = useRef(true)
   useEffect(() => { return () => { mountedRef.current = false } }, [])
+
+  // Close on Escape
+  useEffect(() => {
+    function onKeyDown(e) { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
 
   const [task, setTask] = useState(null)
   const [runs, setRuns] = useState([])
@@ -171,7 +173,7 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
               <div className="text-[12px] text-white/25 text-center py-3">No runs yet</div>
             )}
             {runs.map((run) => {
-              const c = STATUS_COLOR[run.status] ?? '#94a3b8'
+              const c = STATUS_META[run.status]?.color ?? '#94a3b8'
               return (
                 <button
                   key={run.id}
