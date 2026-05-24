@@ -67,14 +67,6 @@ function extractIdeaScore(markdown) {
   return null
 }
 
-const PROGRESS_STEPS = [
-  'Understanding the problem…',
-  'Researching market opportunity…',
-  'Analysing competitive landscape…',
-  'Shaping product concept…',
-  'Writing venture analysis…',
-]
-
 /**
  * Run a Venture Flow analysis for `item`.
  *
@@ -96,18 +88,15 @@ export async function runVentureFlow(item, onProgress, signal) {
     { role: 'user',   content: userMessage  },
   ]
 
-  // Advance the progress label every ~8 s so the UI feels alive
-  let stepIdx = 1   // 0 already emitted directly below
-  const stepInterval = setInterval(() => {
-    if (stepIdx < PROGRESS_STEPS.length) {
-      onProgress?.(PROGRESS_STEPS[stepIdx++])
-    }
-  }, 8_000)
-
   let markdown = ''
+  // Real progress: detect section headings (## N. Title) as they stream.
+  // We keep a rolling tail buffer so headings split across chunk boundaries
+  // are still detected without re-scanning the full accumulated markdown.
+  let lastSectionSeen = 0
+  let tailBuf = ''
 
   try {
-    onProgress?.(PROGRESS_STEPS[0])
+    onProgress?.('Starting analysis…')
     await saveItem({
       ...item,
       status:    'running',
@@ -117,6 +106,16 @@ export async function runVentureFlow(item, onProgress, signal) {
 
     for await (const chunk of streamChat(messages, { signal, temperature: 0.4 })) {
       markdown += chunk
+      // Keep last 200 chars to catch headings that span chunk boundaries.
+      tailBuf = (tailBuf + chunk).slice(-200)
+      const m = tailBuf.match(/##\s+(\d+)\.\s+(.+?)(?:\n|$)/)
+      if (m) {
+        const sectionNum = parseInt(m[1], 10)
+        if (!isNaN(sectionNum) && sectionNum > lastSectionSeen) {
+          lastSectionSeen = sectionNum
+          onProgress?.(`Section ${sectionNum}: ${m[2].trim()}…`)
+        }
+      }
     }
 
     // Check abort before the empty-output guard — streamChat silently returns
@@ -167,7 +166,5 @@ export async function runVentureFlow(item, onProgress, signal) {
       runLogs:   [msg],
     })
     throw err
-  } finally {
-    clearInterval(stepInterval)
   }
 }
