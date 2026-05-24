@@ -232,7 +232,7 @@ export default function SystemPanel() {
       <div>
         <div className="flex items-center gap-3 flex-wrap">
           <Server size={18} className="text-violet-400/70" />
-          <h1 className="text-xl font-semibold tracking-tight">System</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">System</h1>
           <StatusPill state={state} />
         </div>
         <p className="text-[12px] text-white/35 mt-1.5 leading-relaxed">
