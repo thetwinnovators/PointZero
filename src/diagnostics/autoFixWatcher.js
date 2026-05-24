@@ -1,5 +1,5 @@
 // src/diagnostics/autoFixWatcher.js
-import { onErrorsChange, getFixGuidance, markRejected } from './errorStore.js'
+import { onErrorsChange, getFixGuidance } from './errorStore.js'
 import { triageError } from './errorFixer.js'
 
 let lastSeenId = null
