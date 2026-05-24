@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
-import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume2, VolumeX, Settings2, Radio } from 'lucide-react'
+import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume2, VolumeX, Settings2, Radio, RotateCcw } from 'lucide-react'
 import { generateImage, generateVideo, getJobStatus, getProviderStatus } from '../lib/mediaGeneration.js'
 import { useMicTranscription } from '../lib/voice/useMicTranscription.js'
 import { useStore } from '../store/useStore.js'
@@ -14,7 +14,7 @@ import { VOICE_CONFIG, setVoiceEnabled } from '../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled } from '../lib/voice/wakeWordConfig.js'
 import { isWakeWordSupported } from '../lib/voice/voiceCapability.js'
 import VoiceSettingsPanel from '../components/chat/VoiceSettingsPanel.jsx'
-import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../lib/voice/player.js'
+import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio, replayLast, subscribeReplayAvailable } from '../lib/voice/player.js'
 import ConversationalModeButton from '../components/chat/ConversationalModeButton.jsx'
 import { useConversationalVoice, CONV_STATE } from '../hooks/useConversationalVoice.js'
 import { generateFollowUps } from '../flow-ai/services/followUpService.js'
@@ -518,7 +518,7 @@ function ModelPicker({ value, options, disabled, onChange }) {
 }
 
 function Composer({
-  onSend, onStop, disabled, busy, voicePlaying,
+  onSend, onStop, disabled, busy, voicePlaying, replayAvailable,
   // conversational voice
   convActive, convState, convInterim, onConvToggle,
 }) {
@@ -757,6 +757,18 @@ function Composer({
                   <Settings2 size={11} />
                 </button>
               </div>
+              {/* Replay last TTS — visible when at least one spoken response is buffered */}
+              {replayAvailable && !voicePlaying && (
+                <button
+                  onClick={replayLast}
+                  disabled={busy}
+                  className="h-10 w-10 flex items-center justify-center rounded-lg transition-colors text-white/40 hover:text-teal-300 hover:bg-teal-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
+                  title="Replay last response"
+                  aria-label="Replay last voice response"
+                >
+                  <RotateCcw size={14} />
+                </button>
+              )}
               {/* Wake word toggle */}
               {isWakeWordSupported() ? (
                 <button
@@ -925,6 +937,8 @@ export default function Chat() {
   // button and Esc hotkey when there's no active stream but voice is alive.
   const [voicePlaying, setVoicePlaying] = useState(false)
   useEffect(() => subscribeVoicePlaying(setVoicePlaying), [])
+  const [replayAvailable, setReplayAvailable] = useState(false)
+  useEffect(() => subscribeReplayAvailable(setReplayAvailable), [])
   const [suggestions, setSuggestions] = useState(null)
   // Ref so the action handler can read the latest assistant text without stale closure
   const latestAssistantRef = useRef('')
@@ -1718,6 +1732,7 @@ export default function Chat() {
                   disabled={ollamaOff}
                   busy={busy}
                   voicePlaying={voicePlaying}
+                  replayAvailable={replayAvailable}
                   convActive={convActive}
                   convState={convState}
                   convInterim={convInterim}
@@ -1838,6 +1853,7 @@ export default function Chat() {
                 disabled={ollamaOff}
                 busy={busy}
                 voicePlaying={voicePlaying}
+                replayAvailable={replayAvailable}
                 convActive={convActive}
                 convState={convState}
                 convInterim={convInterim}
