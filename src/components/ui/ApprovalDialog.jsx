@@ -4,6 +4,7 @@ import { AlertTriangle, Check, X } from 'lucide-react'
 import { setApprovalHandler } from '../../mcp/services/approvalBridge.js'
 import { emit } from '../../notifications/notificationsApi.js'
 import { pendingApprovalsStore } from '../../notifications/pendingApprovalsStore.js'
+import { DiffView } from '../../views/sitemap/DiffView.jsx'
 
 const ApprovalContext = createContext({ requestApproval: async () => false })
 
@@ -92,12 +93,18 @@ export function ApprovalDialogProvider({ children }) {
             <div className="rounded-lg border border-white/8 bg-white/3 p-3 mb-5">
               <div className="text-[11px] uppercase tracking-widest text-white/35 mb-1">Tool</div>
               <div className="text-[13px] font-mono text-white/85 mb-3">{pending.toolName}</div>
-              {pending.inputSummary && (
+              {pending.diffView ? (
+                <DiffView
+                  original={pending.diffView.original}
+                  replacement={pending.diffView.replacement}
+                  filePath={pending.diffView.filePath}
+                />
+              ) : pending.inputSummary ? (
                 <>
                   <div className="text-[11px] uppercase tracking-widest text-white/35 mb-1">Input</div>
                   <div className="text-[12px] font-mono text-white/70 whitespace-pre-wrap break-all max-h-40 overflow-auto">{pending.inputSummary}</div>
                 </>
-              )}
+              ) : null}
             </div>
             <div className="flex gap-2 justify-end">
               <button
