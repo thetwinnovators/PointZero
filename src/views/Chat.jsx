@@ -10,7 +10,7 @@ import { streamChat, probeOllama } from '../lib/llm/ollama.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent, retrieveWithPipeline } from '../lib/chat/retrieve.js'
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
-import { VOICE_CONFIG, setVoiceEnabled } from '../lib/voice/voiceConfig.js'
+import { VOICE_CONFIG, setVoiceEnabled, setVoiceSpeed, SPEED_PRESETS } from '../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled } from '../lib/voice/wakeWordConfig.js'
 import { isWakeWordSupported } from '../lib/voice/voiceCapability.js'
 import VoiceSettingsPanel from '../components/chat/VoiceSettingsPanel.jsx'
@@ -268,6 +268,82 @@ function GenerationCard({ message }) {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+// Floating pill that appears in the bottom-right corner while the assistant is
+// speaking via TTS. Lets the user stop playback or nudge the playback speed
+// without having to scroll back to the Composer.
+// Note: speed changes take effect on the NEXT message — ElevenLabs audio is
+// pre-encoded so mid-stream rate cannot be changed.
+// Step values derived from the canonical SPEED_PRESETS in voiceConfig.js so the
+// pill automatically tracks any future preset additions.
+const PILL_SPEED_STEPS = SPEED_PRESETS.map((p) => p.value)
+
+function NowSpeakingPill() {
+  const [playing, setPlaying]  = useState(false)
+  const [speed,   setSpeedUI]  = useState(() => VOICE_CONFIG.speed)
+
+  useEffect(() => subscribeVoicePlaying(setPlaying), [])
+
+  if (!playing) return null
+
+  function stepSpeed(dir) {
+    // Read from VOICE_CONFIG (always fresh) to avoid stale-closure bugs on
+    // rapid clicks. Mirror into React state only for the display.
+    const current = VOICE_CONFIG.speed
+    const idx  = PILL_SPEED_STEPS.indexOf(current)
+    const next = PILL_SPEED_STEPS[Math.max(0, Math.min(PILL_SPEED_STEPS.length - 1, idx + dir))]
+    if (next === current) return
+    setSpeedUI(next)
+    setVoiceSpeed(next)
+  }
+
+  return (
+    <div
+      className="fixed bottom-28 right-4 z-50 flex items-center gap-2.5 px-3 py-2 rounded-full select-none"
+      style={{
+        background:      'rgba(8,10,18,0.88)',
+        border:          '1px solid rgba(45,212,191,0.25)',
+        backdropFilter:  'blur(16px)',
+        boxShadow:       '0 4px 24px rgba(0,0,0,0.5)',
+      }}
+    >
+      <Volume2 size={13} className="text-teal-400 flex-shrink-0 animate-pulse" aria-hidden="true" />
+      <span className="text-[12px] text-white/75 font-medium whitespace-nowrap">Speaking…</span>
+
+      {/* Speed step control */}
+      <div className="flex items-center gap-0.5 ml-0.5" role="group" aria-label="Playback speed">
+        <button
+          onClick={() => stepSpeed(-1)}
+          disabled={speed <= PILL_SPEED_STEPS[0]}
+          className="w-5 h-5 rounded flex items-center justify-center text-[11px] text-white/45 hover:text-white/80 hover:bg-white/[0.08] transition-colors disabled:opacity-25"
+          title="Slower"
+          aria-label="Decrease playback speed"
+        >−</button>
+        {/* aria-live so screen readers announce the new speed after each click */}
+        <span aria-live="polite" className="text-[11px] tabular-nums text-white/50 min-w-[30px] text-center">
+          {speed === 1 ? '1×' : `${speed}×`}
+        </span>
+        <button
+          onClick={() => stepSpeed(+1)}
+          disabled={speed >= PILL_SPEED_STEPS[PILL_SPEED_STEPS.length - 1]}
+          className="w-5 h-5 rounded flex items-center justify-center text-[11px] text-white/45 hover:text-white/80 hover:bg-white/[0.08] transition-colors disabled:opacity-25"
+          title="Faster"
+          aria-label="Increase playback speed"
+        >+</button>
+      </div>
+
+      {/* Stop button */}
+      <button
+        onClick={stopVoice}
+        className="ml-0.5 w-5 h-5 rounded flex items-center justify-center text-white/40 hover:text-white/85 hover:bg-white/[0.08] transition-colors"
+        title="Stop speaking"
+        aria-label="Stop speaking"
+      >
+        <X size={11} />
+      </button>
     </div>
   )
 }
@@ -1891,6 +1967,8 @@ export default function Chat() {
             </div>
           </>
         )}
+        {/* Floating "Now speaking" pill — only visible while TTS is active */}
+        <NowSpeakingPill />
       </main>
     </div>
   )
