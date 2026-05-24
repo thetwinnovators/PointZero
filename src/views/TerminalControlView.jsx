@@ -164,7 +164,7 @@ export default function TerminalControlView() {
         </div>
 
         {/* Persistent allowlist footer — always visible so users know what's safe to run */}
-        <div className="px-3 py-1.5 border-t border-white/[0.05] bg-black/20 text-[11px] font-mono text-white/22 select-none">
+        <div className="px-3 py-1.5 border-t border-white/[0.05] bg-black/20 text-[11px] font-mono text-white/40 select-none">
           Allowlist: python · python3 · node · npm · git · curl
         </div>
       </div>
