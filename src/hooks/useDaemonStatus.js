@@ -9,11 +9,11 @@ const POLL_NORMAL_MS = 5_000
 const POLL_FAST_MS   = 1_000
 
 export function useDaemonStatus() {
-  const [state,     setState    ] = useState('offline')
+  const [state,     setState    ] = useState('unknown')
   const [health,    setHealth   ] = useState(null)
   const [lastError, setLastError] = useState(null)
 
-  const stateRef  = useRef('offline')
+  const stateRef  = useRef('unknown')
   const timerRef  = useRef(null)
   const aliveRef  = useRef(true)
 

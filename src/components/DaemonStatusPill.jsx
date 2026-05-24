@@ -10,6 +10,9 @@ export default function DaemonStatusPill({ feature = 'this feature' }) {
   const { state } = useDaemonStatusContext()
   const isOnline = state === 'online' || state === 'paused' || state === 'degraded'
 
+  // Don't flash "offline" before the first poll resolves
+  if (state === 'unknown') return null
+
   if (isOnline) {
     return (
       <div className="inline-flex items-center gap-2 text-[11px] text-emerald-400/70 mb-4">
