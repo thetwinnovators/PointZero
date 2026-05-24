@@ -314,7 +314,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                       borderTop:    statusColor && !isToday ? `2px solid ${statusColor}60` : undefined,
                     }}
                     onMouseEnter={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'var(--color-flowtask-today-bg-hover)' : 'rgba(255,255,255,0.055)' } : undefined}
-                    onMouseLeave={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'var(--color-flowtask-today-bg)' : inMonth ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)' } : undefined}
+                    onMouseLeave={canAdd ? (e) => { e.currentTarget.style.background = isToday ? 'var(--color-flowtask-today-bg)' : isWeekend && inMonth ? 'var(--color-flowtask-weekend-bg)' : inMonth ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)' } : undefined}
                   >
                     {/* Date number */}
                     <div className="flex items-center justify-between mb-1">
