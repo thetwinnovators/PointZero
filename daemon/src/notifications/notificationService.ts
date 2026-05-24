@@ -364,6 +364,42 @@ export class NotificationService {
     return { ok: false, error: `unknown channel type: ${type}` }
   }
 
+  /**
+   * Test a channel using caller-supplied config WITHOUT reading or writing the DB.
+   * Used by the "Verify & Save" flow so credentials can be validated before persisting.
+   */
+  async testChannelEphemeral(type: string, config: any): Promise<TestResult> {
+    if (type === 'email') {
+      const cfg: EmailChannelConfig = {
+        smtpHost:    config.smtpHost   ?? '',
+        smtpPort:    Number(config.smtpPort) || 587,
+        smtpUser:    config.smtpUser   ?? '',
+        smtpPass:    config.smtpPass   ?? '',
+        fromAddress: config.fromAddress ?? '',
+        toAddress:   config.toAddress  ?? '',
+      }
+      try {
+        const msgId = await this.sendEmailMessage(cfg, 'FlowAgent test notification', '✅ Alerts & Messaging email delivery is connected.')
+        return { ok: true, providerMessageId: msgId }
+      } catch (err: any) {
+        return { ok: false, error: err?.message ?? 'unknown error' }
+      }
+    }
+
+    if (type === 'telegram') {
+      const { token, chatId } = config as { token: string; chatId: string }
+      if (!token || !chatId) return { ok: false, error: 'token and chatId required' }
+      try {
+        const msgId = await sendTelegramMessage(token, chatId, '✅ <b>FlowAgent test notification</b>\n\nAlerts & Messaging is connected.')
+        return { ok: true, providerMessageId: msgId }
+      } catch (err: any) {
+        return { ok: false, error: err?.message ?? 'unknown error' }
+      }
+    }
+
+    return { ok: false, error: `unsupported channel type for ephemeral test: ${type}` }
+  }
+
   // ── Alerts ───────────────────────────────────────────────────────────────────
 
   listAlerts(opts: AlertQuery = {}): AlertPage {

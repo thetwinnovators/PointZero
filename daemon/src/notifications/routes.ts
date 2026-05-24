@@ -133,6 +133,15 @@ export function registerNotificationRoutes(
     return svc.testChannel((req.params as any).type)
   })
 
+  app.post('/notifications/channels/:type/test-ephemeral', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { type } = req.params as any
+    if (!req.body || typeof req.body !== 'object') {
+      return reply.code(400).send({ error: 'request body must be a config object' })
+    }
+    return svc.testChannelEphemeral(type, req.body as any)
+  })
+
   // ── Delivery log ─────────────────────────────────────────────────────────────
   app.get('/notifications/deliveries', async (req, reply) => {
     if (!requireAuth(req, reply)) return

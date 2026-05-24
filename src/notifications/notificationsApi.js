@@ -60,9 +60,10 @@ export const upsertEventPreference = (pref) =>
   call(`/preferences/events/${pref.eventType}`, { method: 'PUT', body: pref })
 
 // Channels
-export const getChannels    = ()           => call('/channels')
-export const updateChannel  = (type, patch) => call(`/channels/${type}`, { method: 'PUT', body: patch })
-export const testChannel    = (type)       => call(`/channels/${type}/test`, { method: 'POST' })
+export const getChannels           = ()              => call('/channels')
+export const updateChannel         = (type, patch)   => call(`/channels/${type}`, { method: 'PUT', body: patch })
+export const testChannel           = (type)          => call(`/channels/${type}/test`, { method: 'POST' })
+export const testChannelEphemeral  = (type, config)  => call(`/channels/${type}/test-ephemeral`, { method: 'POST', body: config })
 
 // Delivery log
 export const listDeliveries = (q = {}) => call('/deliveries', { query: q })

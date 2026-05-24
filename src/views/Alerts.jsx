@@ -369,6 +369,8 @@ function ChannelsTab() {
   const [emFrom, setEmFrom] = useState('')
   const [emTo,   setEmTo  ] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
+  const [verifyingEmail, setVerifyingEmail] = useState(false)
+  const verifyingRef = useRef(false)   // synchronous guard against rapid double-click
 
   useEffect(() => {
     api.getChannels().then(async ({ channels: chs }) => {
@@ -402,8 +404,9 @@ function ChannelsTab() {
     const errors = {}
     if (!emHost.trim()) errors.emHost = 'SMTP host required'
     if (!emPort || isNaN(Number(emPort))) errors.emPort = 'Port must be a number'
-    if (!emUser.trim()) errors.emUser = 'Username required'
-    if (!emPass) errors.emPass = 'Password required'
+    // smtpUser is optional — daemon supports anonymous SMTP (no auth).
+    // Only require a password when a username is provided.
+    if (emUser.trim() && !emPass) errors.emPass = 'Password required when username is set'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emFrom)) errors.emFrom = 'Invalid from address'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emTo)) errors.emTo = 'Invalid to address'
     return errors
@@ -445,6 +448,44 @@ function ChannelsTab() {
       setChannels(fresh)
     } catch (err) { showToast({ severity: 'error', title: 'Save failed', body: err.message }) }
     finally { setSaving((s) => ({ ...s, email: false })) }
+  }
+
+  async function verifyAndSave() {
+    if (verifyingRef.current) return          // guard against rapid double-click
+    verifyingRef.current = true
+    const errors = validateEmail()
+    if (Object.keys(errors).length) { setFieldErrors(errors); verifyingRef.current = false; return }
+    setFieldErrors({})
+    const emailConfig = {
+      smtpHost: emHost.trim(), smtpPort: Number(emPort) || 587,
+      smtpUser: emUser.trim(), smtpPass: emPass.trim(),
+      fromAddress: emFrom.trim(), toAddress: emTo.trim(),
+    }
+    setVerifyingEmail(true)
+    try {
+      const res = await api.testChannelEphemeral('email', emailConfig)
+      if (!res.ok) {
+        showToast({ severity: 'error', title: 'Verify failed', body: res.error ?? 'SMTP test failed — check your settings' })
+        return
+      }
+      // Test passed — now persist
+      setSaving((s) => ({ ...s, email: true }))
+      try {
+        await api.updateChannel('email', { enabled: true, config: emailConfig })
+        const { channels: fresh } = await api.getChannels()
+        setChannels(fresh)
+        showToast({ severity: 'success', title: 'Email channel verified & saved', body: null })
+      } catch (saveErr) {
+        showToast({ severity: 'error', title: 'Save failed', body: saveErr?.message })
+      } finally {
+        setSaving((s) => ({ ...s, email: false }))
+      }
+    } catch (err) {
+      showToast({ severity: 'error', title: 'Verify & Save failed', body: err?.message })
+    } finally {
+      setVerifyingEmail(false)
+      verifyingRef.current = false
+    }
   }
 
   const inputCls = 'w-full text-xs bg-white/[0.04] border border-white/10 rounded px-3 py-2 text-white/80 placeholder:text-white/30 outline-none focus:border-white/20'
@@ -504,13 +545,22 @@ function ChannelsTab() {
                 <input value={emTo}   onChange={(e) => { setEmTo(e.target.value);   setFieldErrors((fe) => ({ ...fe, emTo: undefined })) }} placeholder="To address (me@example.com)" className={inputCls} />
                 {fieldErrors.emTo && <p className="text-[11px] text-red-400 mt-0.5 pl-1">{fieldErrors.emTo}</p>}
               </div>
-              <button
-                onClick={saveEmail}
-                disabled={saving.email}
-                className="btn btn-primary text-xs px-4 py-1.5 disabled:opacity-40"
-              >
-                {saving.email ? 'Saving…' : 'Save Email'}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={saveEmail}
+                  disabled={saving.email || verifyingEmail}
+                  className="btn btn-primary text-xs px-4 py-1.5 disabled:opacity-40"
+                >
+                  {saving.email ? 'Saving…' : 'Save Email'}
+                </button>
+                <button
+                  onClick={verifyAndSave}
+                  disabled={saving.email || verifyingEmail}
+                  className="btn btn-secondary text-xs px-4 py-1.5 disabled:opacity-40"
+                >
+                  {verifyingEmail ? 'Verifying…' : 'Verify & Save'}
+                </button>
+              </div>
               {testResult[ch.channelType] && (
                 <div className={`mt-3 p-3 rounded-lg border ${
                   testResult[ch.channelType].success
