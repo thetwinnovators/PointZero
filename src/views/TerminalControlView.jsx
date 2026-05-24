@@ -4,6 +4,9 @@ import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import { localMCPStorage } from '../mcp/storage/localMCPStorage.js'
 import { getProvider } from '../mcp/services/mcpToolRegistry.js'
 
+const CMD_HISTORY_KEY = 'fm_terminal_cmd_history'
+const MAX_CMD_HISTORY = 100
+
 function HistoryLine({ entry }) {
   if (entry.type === 'input') {
     return <div className="font-mono text-[12px] text-white/85">{entry.text}</div>
@@ -22,6 +25,14 @@ export default function TerminalControlView() {
   const [history, setHistory] = useState([])
   const [running, setRunning] = useState(false)
   const bottomRef = useRef(null)
+  const [cmdHistory,    setCmdHistory   ] = useState(() => {
+    try {
+      const raw = localStorage.getItem(CMD_HISTORY_KEY)
+      return raw ? JSON.parse(raw) : []
+    } catch { return [] }
+  })
+  const [cmdHistoryIdx, setCmdHistoryIdx] = useState(-1)
+  const cmdBufferRef = useRef(null)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -30,6 +41,12 @@ export default function TerminalControlView() {
   async function handleRun() {
     if (!command.trim() || running) return
     const cmd = command.trim()
+    // Persist command to history
+    const newHist = [cmd, ...cmdHistory].slice(0, MAX_CMD_HISTORY)
+    setCmdHistory(newHist)
+    setCmdHistoryIdx(-1)
+    cmdBufferRef.current = null
+    try { localStorage.setItem(CMD_HISTORY_KEY, JSON.stringify(newHist)) } catch {}
     setCommand('')
     setRunning(true)
     setHistory((h) => [...h, { type: 'input', text: `$ ${cmd}` }])
@@ -82,6 +99,28 @@ export default function TerminalControlView() {
     }
   }
 
+  function handleKeyDown(e) {
+    if (e.key === 'Enter') { handleRun(); return }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (cmdHistoryIdx === -1) cmdBufferRef.current = command
+      const newIdx = Math.min(cmdHistoryIdx + 1, cmdHistory.length - 1)
+      if (newIdx >= 0) { setCmdHistoryIdx(newIdx); setCommand(cmdHistory[newIdx]) }
+      return
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (cmdHistoryIdx <= 0) {
+        setCmdHistoryIdx(-1)
+        setCommand(cmdBufferRef.current ?? '')
+      } else {
+        const newIdx = cmdHistoryIdx - 1
+        setCmdHistoryIdx(newIdx)
+        setCommand(cmdHistory[newIdx])
+      }
+    }
+  }
+
   return (
     <div className="p-6 max-w-3xl flex flex-col gap-4">
       <div className="flex items-center gap-3 mb-1">
@@ -109,7 +148,7 @@ export default function TerminalControlView() {
           <input
             value={command}
             onChange={(e) => setCommand(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleRun()}
+            onKeyDown={handleKeyDown}
             placeholder="git status, node --version, npm list…"
             className="flex-1 bg-transparent outline-none text-[13px] font-mono text-white/85 placeholder:text-white/25"
             autoFocus
