@@ -14,6 +14,7 @@ function MiniScoreRow({ label, value, color }) {
         </span>
         <span style={{ fontSize: 10, fontWeight: 700, color }}>{value}</span>
       </div>
+      {/* intentional: 2px sub-token on 3px progress bar */}
       <div style={{ height: 3, borderRadius: 2, background: 'var(--color-bg-glass-strong)' }}>
         <div style={{ width: `${value}%`, height: '100%', borderRadius: 2, background: color, transition: 'width 0.4s ease' }} />
       </div>
@@ -100,7 +101,7 @@ export default function ScoringStrip({ clusters = [] }) {
                 color: tier.color,
                 background: `${tier.color}18`,
                 border: `1px solid ${tier.color}30`,
-                borderRadius: 4,
+                borderRadius: 4, /* intentional: tighter than --radius-sm for compact badge */
                 padding: '2px 5px',
               }}>
                 {tier.label}
