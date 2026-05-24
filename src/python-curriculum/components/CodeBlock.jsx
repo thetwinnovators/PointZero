@@ -15,10 +15,9 @@ export default function CodeBlock({ code, light }) {
     <Highlight theme={theme} code={String(code || '').trimEnd()} language="python">
       {({ tokens, getLineProps, getTokenProps }) => (
         <pre
-          className="p-4 text-[13px] leading-relaxed overflow-x-auto m-0"
+          className="p-4 text-[13px] leading-relaxed overflow-x-auto m-0 font-mono"
           style={{
             background: light ? 'rgba(0,0,0,0.04)' : '#0d0f18',
-            fontFamily: 'monospace',
           }}
         >
           {tokens.map((line, i) => (

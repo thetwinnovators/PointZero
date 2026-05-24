@@ -65,7 +65,7 @@ function ScoreRing({ score }) {
       />
       {/* number */}
       <text x="36" y="41" textAnchor="middle" fill={col}
-        fontSize="17" fontWeight="700" fontFamily="system-ui, sans-serif">
+        fontSize="17" fontWeight="700" fontFamily="var(--font-sans)">
         {score}
       </text>
     </svg>

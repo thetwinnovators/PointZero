@@ -303,7 +303,7 @@ function PageNode({ page, errors, selectedId, onSelect, depth = 0 }) {
           <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.85)', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {page.label}
           </div>
-          <div style={{ fontSize: 9.5, fontFamily: 'monospace', color: 'rgba(255,255,255,0.28)', marginBottom: 8 }}>
+          <div className="font-mono" style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.28)', marginBottom: 8 }}>
             {page.path}
           </div>
           {page.description && (
@@ -528,7 +528,7 @@ function ModalNode({ modal }) {
               {modal.description}
             </div>
           )}
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)', fontFamily: 'monospace' }}>
+          <div className="font-mono" style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)' }}>
             {modal.sourceFile}
           </div>
           <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.18)', marginTop: 6 }}>
@@ -1203,7 +1203,7 @@ function DataFlowDiagram({ errors = [] }) {
                         textAnchor="middle"
                         fill={meta.color} fillOpacity={0.9}
                         fontSize={9} fontWeight="500"
-                        fontFamily="system-ui, -apple-system, sans-serif"
+                        fontFamily="var(--font-sans)"
                       >
                         {lbl}
                       </text>
@@ -1245,7 +1245,7 @@ function DataFlowDiagram({ errors = [] }) {
                   fill="rgba(255,255,255,0.7)"
                   fillOpacity={dimmed ? 0.15 : (hasConn ? 1 : 0.35)}
                   fontSize={9}
-                  fontFamily="system-ui, -apple-system, sans-serif"
+                  fontFamily="var(--font-sans)"
                   style={{ transition: 'fill-opacity 0.12s' }}
                 >
                   {page.label.length > 19 ? page.label.slice(0, 18) + '…' : page.label}
@@ -1308,7 +1308,7 @@ function DataFlowDiagram({ errors = [] }) {
                   fill="#c084fc"
                   fillOpacity={dimmed ? 0.12 : 0.5}
                   fontSize={9}
-                  fontFamily="system-ui, -apple-system, sans-serif"
+                  fontFamily="var(--font-sans)"
                   style={{ transition: 'fill-opacity 0.12s' }}
                 >
                   {modal.label.length > 19 ? modal.label.slice(0, 18) + '…' : modal.label}
@@ -1345,7 +1345,7 @@ function DataFlowDiagram({ errors = [] }) {
                   fill={sys.color}
                   fillOpacity={dimmed ? 0.15 : 0.85}
                   fontSize={9.5}
-                  fontFamily="system-ui, -apple-system, sans-serif"
+                  fontFamily="var(--font-sans)"
                   style={{ transition: 'fill-opacity 0.12s' }}
                 >
                   {sys.label}

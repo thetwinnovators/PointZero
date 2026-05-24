@@ -65,7 +65,7 @@ function AppForm({ initial = EMPTY_FORM, onSave, onCancel }) {
       <div style={{ marginBottom: 10 }}>
         <label style={labelStyle}>Notes (complaints, strengths, context)</label>
         <textarea
-          style={{ ...inputStyle, minHeight: 64, resize: 'vertical', fontFamily: 'inherit' }}
+          style={{ ...inputStyle, minHeight: 64, resize: 'vertical' }}
           placeholder="What do users complain about? What does it do well?"
           value={form.notes}
           onChange={set('notes')}

@@ -30,7 +30,7 @@ export default function WorkedExampleCard({ example }) {
             style={{
               background:  '#1a1d2e',
               color:       '#abb2bf',
-              fontFamily:  '"Fira Code", Consolas, monospace',
+              fontFamily:  'var(--font-mono)',
               fontSize:    '13px',
               lineHeight:  '1.7',
               padding:     '18px 22px',
@@ -79,7 +79,7 @@ export default function WorkedExampleCard({ example }) {
           </span>
           <code
             style={{
-              fontFamily: '"Fira Code", Consolas, monospace',
+              fontFamily: 'var(--font-mono)',
               fontSize:   '12px',
               color:      '#5eead4',
             }}

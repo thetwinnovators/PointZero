@@ -165,7 +165,7 @@ export default function SummaryCard({ topic, items, onGenerate }) {
             >
               {cached.overview}
               {isStale ? (
-                <span className="block mt-1.5 text-[10px] text-amber-300/80 inline-flex items-center gap-1" style={{ fontFamily: 'inherit' }}>
+                <span className="block mt-1.5 text-[10px] text-amber-300/80 inline-flex items-center gap-1">
                   <AlertCircle size={10} /> Out of date — regenerate to refresh
                 </span>
               ) : null}
