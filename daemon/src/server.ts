@@ -24,6 +24,8 @@ import { WorkflowService } from './workflows/workflowService.js'
 import { WorkflowScheduler } from './workflows/workflowScheduler.js'
 import { registerWorkflowRoutes } from './workflows/routes.js'
 import { SYSTEM_WORKFLOWS } from './workflows/systemWorkflows.js'
+import { VentureFlowService } from './venture-flow/ventureFlowService.js'
+import { registerVentureFlowRoutes } from './venture-flow/routes.js'
 
 export interface ServerOptions {
   token: string
@@ -138,6 +140,10 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // ── Media gateway ──────────────────────────────────────────────────────────
   const mediaSvc = new MediaService(opts.dbPath)
   registerMediaRoutes(app, mediaSvc, requireAuth)
+
+  // ── Venture Flow ──────────────────────────────────────────────────────────
+  const ventureFlowSvc = new VentureFlowService(opts.dbPath)
+  registerVentureFlowRoutes(app, ventureFlowSvc, requireAuth)
 
   app.get('/health', async () => ({ ok: true, version: '0.0.1' }))
 
@@ -458,6 +464,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     workflowSvc.close()
     notifSvc.close()
     mediaSvc.shutdown()
+    ventureFlowSvc.close()
     await registry.shutdown()
     await mcpManager.shutdown()
   })
