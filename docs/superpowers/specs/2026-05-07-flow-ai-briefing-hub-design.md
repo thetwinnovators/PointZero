@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Briefing Hub adds a persistent **Briefs** button to the FlowMap header. Clicking it opens a dropdown listing unread and recent briefs. Clicking any brief opens a full modal report. Two brief types exist: **Topic Briefs** (synthesised from items the user has saved to a topic) and the **AI News Digest** (a built-in daily feed from fixed AI news sources). Briefs are generated automatically when trigger conditions are met, without any user-initiated action.
+The Briefing Hub adds a persistent **Briefs** button to the FlowAgent header. Clicking it opens a dropdown listing unread and recent briefs. Clicking any brief opens a full modal report. Two brief types exist: **Topic Briefs** (synthesised from items the user has saved to a topic) and the **AI News Digest** (a built-in daily feed from fixed AI news sources). Briefs are generated automatically when trigger conditions are met, without any user-initiated action.
 
 This is Phase 1 of the Flow AI assistance roadmap — the synthesis layer. It does not include cross-source compare, proactive resurface, or full agent execution.
 
@@ -12,7 +12,7 @@ This is Phase 1 of the Flow AI assistance roadmap — the synthesis layer. It do
 
 ### Topic Brief
 
-Generated for any topic the user has configured in FlowMap when **3 or more new items** have been saved to that topic since the last brief was generated.
+Generated for any topic the user has configured in FlowAgent when **3 or more new items** have been saved to that topic since the last brief was generated.
 
 Sections:
 
@@ -26,7 +26,7 @@ Sections:
 
 ### AI News Digest
 
-A built-in, daily brief with no user configuration required. FlowMap silently watches a fixed set of AI news sources and generates one digest per day when new content is available.
+A built-in, daily brief with no user configuration required. FlowAgent silently watches a fixed set of AI news sources and generates one digest per day when new content is available.
 
 Built-in sources (read-only, not user-configurable in Phase 1):
 
@@ -67,7 +67,7 @@ BriefSection {
 }
 ```
 
-Briefs are stored in the same persistence layer as other FlowMap data. In Phase 1 (localStorage-first), briefs live under `flowmap:briefs` as a JSON array. When SQL persistence lands they move to a `briefs` table with a `brief_sections` child table.
+Briefs are stored in the same persistence layer as other FlowAgent data. In Phase 1 (localStorage-first), briefs live under `flowagent:briefs` as a JSON array. When SQL persistence lands they move to a `briefs` table with a `brief_sections` child table.
 
 ---
 
@@ -96,7 +96,7 @@ Briefs are stored in the same persistence layer as other FlowMap data. In Phase 
 The **Briefs** button lives in the app header alongside the search and settings icons.
 
 ```
-[ ⬡ FlowMap ]                    [ 🔍 ] [ ⚙️ ] [ 📡 Briefs ³ ]
+[ ⬡ FlowAgent ]                    [ 🔍 ] [ ⚙️ ] [ 📡 Briefs ³ ]
 ```
 
 - Teal background tint (`rgba(13,148,136,0.15)`) + teal border distinguishes it from icon-only buttons.
@@ -166,7 +166,7 @@ AI News Digest actions:
 - 📋 Create watch rule for a story *(secondary)*
 - 🎓 Turn into learning path *(secondary)*
 
-In Phase 1, all action buttons are wired to the existing FlowMap action system where handlers already exist (save to topic, create watch rule). "Generate opportunity brief" and "Turn into learning path" show a "coming soon" toast in Phase 1.
+In Phase 1, all action buttons are wired to the existing FlowAgent action system where handlers already exist (save to topic, create watch rule). "Generate opportunity brief" and "Turn into learning path" show a "coming soon" toast in Phase 1.
 
 ---
 
@@ -239,4 +239,4 @@ newsDigestService              // daily fetch, dedup, LLM call
 - The unread badge count accurately reflects unseen briefs.
 - Every brief section renders correctly in the modal.
 - At least Save to Topic and Create watch rule work from the action rail.
-- The header button, dropdown, and modal all render correctly in FlowMap's dark theme.
+- The header button, dropdown, and modal all render correctly in FlowAgent's dark theme.

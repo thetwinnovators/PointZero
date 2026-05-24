@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace raw-text AI message rendering in FlowMap's chat with proper markdown output — structured headings, lists, bold/italic, and code blocks with Copy + Preview toolbar buttons.
+**Goal:** Replace raw-text AI message rendering in FlowAgent's chat with proper markdown output — structured headings, lists, bold/italic, and code blocks with Copy + Preview toolbar buttons.
 
 **Architecture:** A new `ChatMessage.jsx` component handles all markdown-to-JSX conversion for assistant messages. It contains a pure `parseBlocks()` function (block-level parser), a `renderInlineText()` function (inline formatting + link detection), and a `CodeBlock` sub-component with copy/preview actions. `Chat.jsx` imports `ChatMessage` and swaps it in for assistant messages only; user messages keep the existing `renderContent()` path.
 
@@ -209,7 +209,7 @@ export function parseBlocks(content) {
 
 // ─── Inline renderer ─────────────────────────────────────────────────────────
 
-// Matches (in order): markdown link, bare external URL, bare internal FlowMap
+// Matches (in order): markdown link, bare external URL, bare internal FlowAgent
 // path, inline code, bold (**), italic (* or _).
 const INLINE_RE = /\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>"')\]]+)|(\/(?:topics|documents|discover|memory|chat|education|search)(?:\/[A-Za-z0-9_-]+)?|\/topic\/[A-Za-z0-9_-]+)|`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_/g
 
@@ -251,7 +251,7 @@ function renderInlineText(text) {
         </a>
       )
     } else if (m[4] != null) {
-      // Bare internal FlowMap path
+      // Bare internal FlowAgent path
       parts.push(
         <Link key={key++} to={m[4]} onClick={(e) => e.stopPropagation()}
           className="underline text-[color:var(--color-article)]/80 hover:text-[color:var(--color-article)] transition-colors break-all">

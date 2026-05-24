@@ -81,7 +81,7 @@ function corpusFor(items) {
 }
 
 const PERSONALITY =
-  `You are FlowMap AI, a warm, sharp, slightly witty in-product assistant. ` +
+  `You are FlowAgent AI, a warm, sharp, slightly witty in-product assistant. ` +
   `Speak like a smart teammate, not a corporate report writer. No emoji unless the user already used them.`
 
 function overviewSystem(topicName) {

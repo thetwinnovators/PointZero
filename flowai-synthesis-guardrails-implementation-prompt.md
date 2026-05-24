@@ -1,6 +1,6 @@
 # Claude Code Prompt — Add Persistent Flow.AI Synthesis Guardrails to Venture Scope
 
-You are updating FlowMap's Venture Scope and Flow.AI system.
+You are updating FlowAgent's Venture Scope and Flow.AI system.
 
 Your job is to implement **persistent synthesis guardrails in code** so Flow.AI follows them every time automatically, not just in one-off prompts.
 

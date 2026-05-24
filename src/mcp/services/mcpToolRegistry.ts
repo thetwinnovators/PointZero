@@ -7,7 +7,7 @@ import { googleDriveProvider } from '../providers/googleDriveProvider.js'
 import { gmailProvider } from '../providers/gmailProvider.js'
 import { googleCalendarProvider } from '../providers/googleCalendarProvider.js'
 import { figmaProvider } from '../providers/figmaProvider.js'
-import { flowmapProvider } from '../providers/flowmapProvider.js'
+import { flowagentProvider } from '../providers/flowagentProvider.js'
 import { dockerMCPProvider } from '../providers/dockerMCPProvider.js'
 import { localProvider } from '../providers/localProvider.js'
 
@@ -21,7 +21,7 @@ const PROVIDERS: Partial<Record<IntegrationType, MCPIntegrationProvider>> = {
   gmail: gmailProvider,
   'google-calendar': googleCalendarProvider,
   figma: figmaProvider,
-  flowmap: flowmapProvider,
+  flowagent: flowagentProvider,
   local: localProvider,
   'docker-mcp': dockerMCPProvider,
 }

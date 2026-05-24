@@ -2,7 +2,7 @@
 // from the Connections page without needing .env.local or a server restart.
 // API docs: https://developers.buffer.com/guides/getting-started.html
 
-const KEY_STORAGE = 'flowmap.buffer.key'
+const KEY_STORAGE = 'flowagent.buffer.key'
 
 function readKey() {
   try {

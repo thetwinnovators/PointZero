@@ -9,12 +9,12 @@ import L from 'leaflet'
 
 // CartoDB Voyager — full-colour light map, free, no API key required.
 // Voyager has vivid blue water, green parks, and a clean modern road palette —
-// the closest free tile style to FlowMap's teal/navy aesthetic.
+// the closest free tile style to FlowAgent's teal/navy aesthetic.
 const TILE_URL  = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
 const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
 
 // CSS filter applied to the map container to shift the palette toward
-// FlowMap's signature cyan-teal tone without sacrificing readability.
+// FlowAgent's signature cyan-teal tone without sacrificing readability.
 // hue-rotate(8deg) nudges blues/greens toward teal;
 // saturate(1.18)   makes water + greenery pop slightly more.
 const MAP_FILTER = 'hue-rotate(8deg) saturate(1.18)'

@@ -10,7 +10,7 @@ async function geocode(place) {
     `https://nominatim.openstreetmap.org/search` +
     `?q=${encodeURIComponent(place)}&format=json&limit=1`
   const r = await fetch(url, {
-    headers: { 'Accept-Language': 'en', 'User-Agent': 'FlowMap/1.0' },
+    headers: { 'Accept-Language': 'en', 'User-Agent': 'FlowAgent/1.0' },
   })
   if (!r.ok) throw new Error(`Geocoding failed (HTTP ${r.status})`)
   const d = await r.json()
@@ -25,7 +25,7 @@ async function route(startLng, startLat, endLng, endLat, mode) {
   const url =
     `https://router.project-osrm.org/route/v1/${profile}` +
     `/${startLng},${startLat};${endLng},${endLat}?overview=false`
-  const r = await fetch(url, { headers: { 'User-Agent': 'FlowMap/1.0' } })
+  const r = await fetch(url, { headers: { 'User-Agent': 'FlowAgent/1.0' } })
   if (!r.ok) throw new Error(`Routing failed (HTTP ${r.status})`)
   const d = await r.json()
   if (d.code !== 'Ok' || !d.routes?.length) throw new Error('No route found between those locations.')
@@ -53,7 +53,7 @@ async function fetchSuggestions(q) {
       `https://nominatim.openstreetmap.org/search` +
       `?q=${encodeURIComponent(q)}&format=json&limit=5&addressdetails=1`
     const r = await fetch(url, {
-      headers: { 'Accept-Language': 'en', 'User-Agent': 'FlowMap/1.0' },
+      headers: { 'Accept-Language': 'en', 'User-Agent': 'FlowAgent/1.0' },
     })
     return r.ok ? r.json() : []
   } catch { return [] }

@@ -9,7 +9,7 @@ import { chatJson } from '../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../lib/llm/ollamaConfig.js'
 
 // ── Project root ──────────────────────────────────────────────────────────────
-// Resolves the absolute path to the FlowMap source root so Desktop Commander
+// Resolves the absolute path to the FlowAgent source root so Desktop Commander
 // can read and edit files. Resolution order:
 //   1. VITE_PROJECT_ROOT build-time env var  (set in .env.local)
 //   2. localStorage 'fm_project_root'        (set in Settings)
@@ -174,11 +174,38 @@ export function getFixLog() {
 }
 
 // ── Desktop Commander tool lookup ─────────────────────────────────────────────
-// Matches direct DC integrations and Docker-MCP-routed DC.
-// Docker MCP tool IDs have the form docker_mcp::<serverId>::<toolName>; the
-// server ID for Desktop Commander contains "desktop" (e.g. "desktop-commander").
+// Fingerprints DC by the unique 'give_feedback_to_desktop_commander' tool —
+// present in every DC installation regardless of how it's connected (local
+// daemon, Docker MCP, or direct MCP server). Once the integration ID is known
+// all other DC tools (read_file, edit_block, …) are looked up from the same
+// integration. Falls back to a broader ID-pattern match so pre-fingerprint
+// storage still works.
 function findDesktopCommanderTool(toolName) {
-  return localMCPStorage.listTools().find(t => {
+  const all = localMCPStorage.listTools()
+
+  // Primary: fingerprint via unique DC tool
+  const dcIntegIds = new Set(
+    all
+      .filter(t => t.toolName === 'give_feedback_to_desktop_commander')
+      .map(t => t.integrationId)
+  )
+  if (dcIntegIds.size > 0) {
+    const hit = all.find(t => t.toolName === toolName && dcIntegIds.has(t.integrationId))
+    if (hit) return hit
+  }
+
+  // Secondary fingerprint: any integration that has BOTH read_file AND edit_block
+  // is almost certainly Desktop Commander regardless of its ID/source.
+  const hasReadFile = new Set(all.filter(t => t.toolName === 'read_file').map(t => t.integrationId))
+  const hasEditBlock = new Set(all.filter(t => t.toolName === 'edit_block').map(t => t.integrationId))
+  const dcPairIds = [...hasReadFile].filter(id => hasEditBlock.has(id))
+  if (dcPairIds.length > 0) {
+    const hit = all.find(t => t.toolName === toolName && dcPairIds.includes(t.integrationId))
+    if (hit) return hit
+  }
+
+  // Last resort: legacy integration-ID patterns
+  return all.find(t => {
     if (t.toolName !== toolName) return false
     if (t.integrationId === 'desktop_commander' || t.integrationId.toLowerCase().includes('desktop')) return true
     if (t.toolSource === 'docker_mcp') {
@@ -212,6 +239,69 @@ export async function pickBetterOllamaModel() {
   return null
 }
 
+// ── Direct daemon file-read ───────────────────────────────────────────────────
+// Fallback for when localMCPStorage doesn't have DC tools cached (e.g. after
+// the quota-eviction migration clears the catalog). File reads don't need the
+// approval gate, so we call the daemon REST API directly — same path that
+// dockerMCPProvider.executeTool uses internally.
+// Returns file content string | null.
+async function _directDcRead(absolutePath) {
+  try {
+    const infoR = await fetch('/api/daemon/info')
+    if (!infoR.ok) return null
+    const { token } = await infoR.json()
+    const auth = `Bearer ${token}`
+    const jsonHdr = { Authorization: auth, 'Content-Type': 'application/json' }
+
+    const serversR = await fetch('/api/daemon-proxy/docker-mcp/servers', { headers: jsonHdr })
+    if (!serversR.ok) return null
+    const { servers = [] } = await serversR.json()
+    const dcServer = servers.find(s =>
+      s.status === 'connected' && s.tools?.some(t => t.name === 'read_file')
+    )
+    if (!dcServer) return null
+
+    const toolId  = `docker_mcp::${dcServer.config.id}::read_file`
+    const submitR = await fetch('/api/daemon-proxy/jobs', {
+      method: 'POST',
+      headers: jsonHdr,
+      body: JSON.stringify({ toolId, params: { path: absolutePath } }),
+    })
+    if (!submitR.ok) return null
+    const { jobId } = await submitR.json()
+
+    // Stream SSE until the job terminates (mirrors awaitJobCompletion in dockerMCPProvider.ts)
+    const sseR = await fetch(`/api/daemon-proxy/jobs/${jobId}`, {
+      headers: { Authorization: auth, Accept: 'text/event-stream' },
+    })
+    if (!sseR.ok || !sseR.body) return null
+    const reader = sseR.body.getReader()
+    const dec    = new TextDecoder()
+    let buf = ''
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buf += dec.decode(value, { stream: true })
+      const lines = buf.split('\n')
+      buf = lines.pop() ?? ''
+      for (const line of lines) {
+        const m = line.match(/^data: (.*)$/)
+        if (!m) continue
+        const evt = JSON.parse(m[1])
+        if (evt.type === 'done') {
+          const out = evt.result
+          return typeof out === 'string' ? out :
+                 typeof out?.content === 'string' ? out.content : null
+        }
+        if (evt.type === 'failed' || evt.type === 'cancelled') return null
+      }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 // ── Code fix pipeline ─────────────────────────────────────────────────────────
 // Runs only when triageError returns { kind: 'code' }.
 // Returns a CodeFixResult or null on any failure.
@@ -229,15 +319,24 @@ export async function runCodeFix(err) {
     const absolutePath = `${projectRoot}/${filePath}`
 
     // Stage 1 — read file via Desktop Commander
+    // Primary path: tool-registry lookup (works when localMCPStorage has DC tools).
+    // Fallback path: direct daemon REST API — used when the quota-eviction migration
+    // cleared the tool catalog or when tools haven't been synced yet this session.
     const readTool = findDesktopCommanderTool('read_file')
-    if (!readTool) return null
+    let fileContent = null
 
-    const readResult = await runTool({ toolId: readTool.id, input: { path: absolutePath }, sourceSurface: 'other' })
-    if (!readResult.success) return null
-
-    const fileContent =
-      typeof readResult.output === 'string' ? readResult.output :
-      typeof readResult.output?.content === 'string' ? readResult.output.content : null
+    if (readTool) {
+      const readResult = await runTool({ toolId: readTool.id, input: { path: absolutePath }, sourceSurface: 'other' })
+      if (readResult.success) {
+        fileContent =
+          typeof readResult.output === 'string' ? readResult.output :
+          typeof readResult.output?.content === 'string' ? readResult.output.content : null
+      }
+    }
+    if (!fileContent) {
+      // Tool registry miss or execution failed — bypass the registry entirely.
+      fileContent = await _directDcRead(absolutePath)
+    }
     if (!fileContent) return null
 
     // Stage 2 — optionally read imported files for cross-module errors
@@ -247,15 +346,17 @@ export async function runCodeFix(err) {
       const importMatches = [...fileContent.matchAll(/^import\s+.*?from\s+['"](\.\/[^'"]+)['"]/gm)]
       const localImports  = importMatches.map(m => m[1]).filter(Boolean).slice(0, 3)
       for (const imp of localImports) {
-        const dir          = absolutePath.replace(/\/[^/]+$/, '')
-        const candidate    = imp.replace(/^\.\//, '')
-        const resolved     = `${dir}/${candidate}`
-        const withExt      = resolved.match(/\.[jt]sx?$/) ? resolved : `${resolved}.js`
-        const extra = await runTool({ toolId: readTool.id, input: { path: withExt }, sourceSurface: 'other' })
-        if (extra.success) {
-          const content = typeof extra.output === 'string' ? extra.output : extra.output?.content
-          if (content) extraContext += `\n\n// Imported file: ${imp}\n${String(content).slice(0, 3000)}`
+        const dir       = absolutePath.replace(/\/[^/]+$/, '')
+        const candidate = imp.replace(/^\.\//, '')
+        const resolved  = `${dir}/${candidate}`
+        const withExt   = resolved.match(/\.[jt]sx?$/) ? resolved : `${resolved}.js`
+        let extraContent = null
+        if (readTool) {
+          const extra = await runTool({ toolId: readTool.id, input: { path: withExt }, sourceSurface: 'other' })
+          if (extra.success) extraContent = typeof extra.output === 'string' ? extra.output : extra.output?.content
         }
+        if (!extraContent) extraContent = await _directDcRead(withExt)
+        if (extraContent) extraContext += `\n\n// Imported file: ${imp}\n${String(extraContent).slice(0, 3000)}`
       }
     }
 

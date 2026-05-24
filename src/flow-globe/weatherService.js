@@ -78,7 +78,7 @@ export async function reverseGeocode(lat, lng) {
     `https://nominatim.openstreetmap.org/reverse` +
     `?lat=${lat}&lon=${lng}&format=json`
   const r = await fetch(url, {
-    headers: { 'Accept-Language': 'en', 'User-Agent': 'FlowMap/1.0' },
+    headers: { 'Accept-Language': 'en', 'User-Agent': 'FlowAgent/1.0' },
   })
   if (!r.ok) throw new Error(`Reverse-geocode HTTP ${r.status}`)
   const d = await r.json()

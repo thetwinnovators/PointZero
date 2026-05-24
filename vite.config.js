@@ -1,12 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import flowmapSync from './vite-plugin-flowmap-sync.js'
+import flowagentSync from './vite-plugin-flowagent-sync.js'
 import elevenlabs from './vite-plugin-elevenlabs.js'
 import daemonInfo from './vite-plugin-daemon-info.js'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), flowmapSync(), elevenlabs(), daemonInfo()],
+  plugins: [react(), tailwindcss(), flowagentSync(), elevenlabs(), daemonInfo()],
   server: {
     port: process.env.PORT ? Number(process.env.PORT) : 5173,
     strictPort: true,

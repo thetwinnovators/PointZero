@@ -1,4 +1,4 @@
-# FlowMap v1 — Plan 4: Education + Polish Implementation Plan
+# FlowAgent v1 — Plan 4: Education + Polish Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** Same as Plans 1–3.
 
-**Spec reference:** [docs/superpowers/specs/2026-04-26-flowmap-v1-design.md](../specs/2026-04-26-flowmap-v1-design.md) §7.5, §10 (Phase 7).
+**Spec reference:** [docs/superpowers/specs/2026-04-26-flowagent-v1-design.md](../specs/2026-04-26-flowagent-v1-design.md) §7.5, §10 (Phase 7).
 **Plan dependencies:** Plans 1, 2, and 3 must be complete.
 
 **Plan covers:** Phase 6 (Education) + Phase 7 (Polish).
@@ -907,7 +907,7 @@ Check each box:
 - [ ] Every video plays in-app via YouTube embed.
 - [ ] Every article opens reader drawer with summary + key points + external link.
 - [ ] Saves, follows, dismisses persist across reloads.
-- [ ] Flow Map page renders the 3D graph; drag, rotate, pan, zoom, hover tooltip, click-select work.
+- [ ] Flow Agent page renders the 3D graph; drag, rotate, pan, zoom, hover tooltip, click-select work.
 - [ ] Clicking a video node opens the player; article node → reader; topic node → /topic/:slug.
 - [ ] No console errors on any route.
 - [ ] Tested at 1280×800 minimum; responsive down to 1024px.
@@ -918,20 +918,20 @@ Check each box:
 - [ ] **Step 6: Final commit**
 
 ```bash
-git commit --allow-empty -m "chore: complete Plan 4 — Education + polish (FlowMap v1 done)"
+git commit --allow-empty -m "chore: complete Plan 4 — Education + polish (FlowAgent v1 done)"
 ```
 
 ---
 
-# Done — FlowMap v1 complete
+# Done — FlowAgent v1 complete
 
 After all four plans:
 
 - 6-section app, fully navigable, dark glassmorphic visual system end-to-end.
 - Curated seed library of 24 real content items + 3 topics + 4 creators + 4 tools + 6 education concept cards.
 - Local-first persistence — saves, follows, dismisses, views, searches, custom Memory entries — all in localStorage.
-- Behavioral signal capture from day one. The Flow Map's pattern engine consumes them to surface co-occurrence and topic affinity.
-- Cinematic 3D Flow Map page with custom canvas renderer, glass sidebar, KPI strip, sources/signals cards, Interest Memory panel.
+- Behavioral signal capture from day one. The Flow Agent's pattern engine consumes them to surface co-occurrence and topic affinity.
+- Cinematic 3D Flow Agent page with custom canvas renderer, glass sidebar, KPI strip, sources/signals cards, Interest Memory panel.
 - Cross-linked Topic ↔ Education ↔ Content surfaces.
 - Global cmd+K / `/` search palette + dedicated `/search?q=…` results page.
 - 404, empty states, j/k feed navigation, keyboard polish.

@@ -1,9 +1,9 @@
-// Tiny theme manager. Persists to localStorage as 'flowmap.theme'. Apply by
+// Tiny theme manager. Persists to localStorage as 'flowagent.theme'. Apply by
 // setting `data-theme="light"|"dark"` on <html>. The pre-paint snippet in
 // index.html reads the saved value before React mounts so users don't see a
 // flash of the wrong theme on load.
 
-const STORAGE_KEY = 'flowmap.theme'
+const STORAGE_KEY = 'flowagent.theme'
 const VALID = new Set(['light', 'dark'])
 
 export function getTheme() {

@@ -1,12 +1,12 @@
-# FlowMap Operator Phase 1 — Tool Registry & Action Runner
+# FlowAgent Operator Phase 1 — Tool Registry & Action Runner
 
 **Status:** Approved
 **Date:** 2026-05-12
-**Phase of:** [Operator Architecture](../../../memory/flowmap_operator_architecture.md)
+**Phase of:** [Operator Architecture](../../../memory/flowagent_operator_architecture.md)
 
 ## Goal
 
-Give FlowMap the ability to execute local actions — shell scripts, file operations, and browser automation — through a structured tool catalog with permission gates, persistent execution logs, and a clean boundary between the browser frontend (control plane) and a local Node.js daemon (action plane).
+Give FlowAgent the ability to execute local actions — shell scripts, file operations, and browser automation — through a structured tool catalog with permission gates, persistent execution logs, and a clean boundary between the browser frontend (control plane) and a local Node.js daemon (action plane).
 
 ## Non-goals
 
@@ -21,7 +21,7 @@ Two-process model:
 
 ```
 ┌─────────────────────────────┐         ┌──────────────────────────────────┐
-│  FlowMap frontend (browser) │  HTTP   │  flowmap-operator daemon (Node)  │
+│  FlowAgent frontend (browser) │  HTTP   │  flowagent-operator daemon (Node)  │
 │  ─────────────────────────  │ ──────► │  ──────────────────────────────  │
 │  Chat / Agent loop          │         │  REST API  (POST /jobs)          │
 │  MCP tool registry          │  SSE    │  SSE stream (GET /jobs/:id)      │
@@ -35,17 +35,17 @@ Two-process model:
 ### Process boundary
 
 - **Frontend** stays in the browser. Adds one new MCP provider (`localProvider`) and a Settings panel to start/stop and monitor the daemon.
-- **Daemon** is a new Node.js process at `daemon/`, launched via `npm run daemon`. Binds to `127.0.0.1` only — never `0.0.0.0`. Listens on a random high port published to the frontend via `~/.flowmap/daemon.json`.
+- **Daemon** is a new Node.js process at `daemon/`, launched via `npm run daemon`. Binds to `127.0.0.1` only — never `0.0.0.0`. Listens on a random high port published to the frontend via `~/.flowagent/daemon.json`.
 
 ### Auth
 
-Bearer token generated on first daemon start, stored in `<home>/.flowmap/daemon.json`. File permissioned to current user only:
+Bearer token generated on first daemon start, stored in `<home>/.flowagent/daemon.json`. File permissioned to current user only:
 - POSIX: `chmod 600`
 - Windows: ACL stripped to current user via `icacls` on first write
 
 Frontend reads the same file on load and sends `Authorization: Bearer <token>` on every request. Prevents other apps on the same machine from controlling the daemon.
 
-`<home>` resolves via `os.homedir()` — `~/.flowmap/` on POSIX, `%USERPROFILE%\.flowmap\` on Windows. All paths in this spec use POSIX notation; daemon code uses `path.join` for portability.
+`<home>` resolves via `os.homedir()` — `~/.flowagent/` on POSIX, `%USERPROFILE%\.flowagent\` on Windows. All paths in this spec use POSIX notation; daemon code uses `path.join` for portability.
 
 ### Communication
 
@@ -75,7 +75,7 @@ daemon/
 ├── src/
 │   ├── server.ts             ← HTTP + SSE routing
 │   ├── auth.ts               ← token generation + validation
-│   ├── config.ts             ← reads/writes ~/.flowmap/daemon.json
+│   ├── config.ts             ← reads/writes ~/.flowagent/daemon.json
 │   ├── queue/
 │   │   ├── jobQueue.ts       ← in-memory FIFO, concurrency cap
 │   │   └── jobStore.ts       ← SQLite persistence
@@ -112,14 +112,14 @@ daemon/
 ### On-disk layout
 
 ```
-~/.flowmap/
+~/.flowagent/
 ├── daemon.json              ← {port, token} - chmod 600
 ├── jobs.db                  ← SQLite database
 ├── workspace/               ← default sandboxed working dir
 └── allowlist.json           ← user-editable: paths + commands
 ```
 
-Daemon refuses to touch anything outside `~/.flowmap/workspace/` plus any extra paths the user explicitly adds to `allowlist.json`.
+Daemon refuses to touch anything outside `~/.flowagent/workspace/` plus any extra paths the user explicitly adds to `allowlist.json`.
 
 ### Tech choices
 
@@ -132,7 +132,7 @@ Daemon refuses to touch anything outside `~/.flowmap/workspace/` plus any extra 
 
 ## Tool primitive catalog
 
-Risk levels map to existing FlowMap MCP risk model:
+Risk levels map to existing FlowAgent MCP risk model:
 - **read** — observation only → auto-run
 - **write** — modifies local state → approval required by default
 - **publish** — destructive or irreversible → strict approval + audit log
@@ -175,7 +175,7 @@ All paths resolved through `sandbox/pathPolicy.ts` — absolute, symlinks resolv
 | `browser.close` | read | `{sessionId}` | `{closed: true}` |
 
 - One persistent Playwright instance; each `browser.open` returns a `sessionId` mapped to a `BrowserContext`. Sessions expire after 30 min idle.
-- Screenshots written to `~/.flowmap/workspace/screenshots/{jobId}.png`.
+- Screenshots written to `~/.flowagent/workspace/screenshots/{jobId}.png`.
 - `browser.evaluate` runs inside Playwright's page context — real browser sandbox, no daemon-side filesystem or process access.
 
 **Total: 15 primitives.** Schemas defined in `tools/schemas.ts` using Zod, validated at the HTTP boundary before the job enters the queue.
@@ -183,7 +183,7 @@ All paths resolved through `sandbox/pathPolicy.ts` — absolute, symlinks resolv
 ## Frontend integration
 
 ```
-Existing FlowMap MCP                       Phase 1 changes
+Existing FlowAgent MCP                       Phase 1 changes
 ─────────────────────────                   ───────────────────────────────
 src/mcp/types.ts                            IntegrationType += 'local'
 src/mcp/providers/                          + localProvider.ts (HTTP wrapper)
@@ -224,7 +224,7 @@ When a `write` or `publish` tool is invoked, the existing `agentLoopService` app
 1. Resolve symlinks via `fs.realpath`
 2. Normalize — no `..` traversal possible after resolution
 3. Assert resolved path starts with one of the allowed roots from `allowlist.json`
-4. Hardcoded denylist that overrides allowlist: `/etc`, `/sys`, `/proc`, `~/.ssh`, `~/.aws`, `~/.flowmap/daemon.json`
+4. Hardcoded denylist that overrides allowlist: `/etc`, `/sys`, `/proc`, `~/.ssh`, `~/.aws`, `~/.flowagent/daemon.json`
 
 ### Command policy (`sandbox/commandPolicy.ts`)
 

@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add a structured, non-linear Python learning track to FlowMap's existing Code Academy. The new **Learn** mode hosts a curated Python curriculum with a lesson map, split-screen sub-lessons, and static challenge validation. The existing Ollama-powered **Generate** mode stays untouched and is reframed as a sibling mode for on-demand AI lessons.
+Add a structured, non-linear Python learning track to FlowAgent's existing Code Academy. The new **Learn** mode hosts a curated Python curriculum with a lesson map, split-screen sub-lessons, and static challenge validation. The existing Ollama-powered **Generate** mode stays untouched and is reframed as a sibling mode for on-demand AI lessons.
 
 ## Context
 

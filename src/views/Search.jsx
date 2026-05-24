@@ -279,7 +279,7 @@ export default function Search() {
     if (it.sourceType) acc[it.sourceType] = (acc[it.sourceType] || 0) + 1
     return acc
   }, { all: 0, article: 0, video: 0, news: 0, reference: 0, community: 0, pdf: 0, documents: 0 })
-  // Documents only surface in FlowMap mode — not in web search
+  // Documents only surface in FlowAgent mode — not in web search
   if (!isWebMode) {
     tabCounts.documents = docHits.length
     tabCounts.all += docHits.length

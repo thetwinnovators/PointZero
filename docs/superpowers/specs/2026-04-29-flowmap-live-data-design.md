@@ -1,13 +1,13 @@
-# FlowMap Live Data Design
+# FlowAgent Live Data Design
 
 **Date:** 2026-04-29
-**Scope:** Flow Map page — wire graph and all info panels to current user data instead of static seed-only data.
+**Scope:** Flow Agent page — wire graph and all info panels to current user data instead of static seed-only data.
 
 ---
 
 ## Problem
 
-The Flow Map page is the relational context view for the user's personal knowledge graph. Currently:
+The Flow Agent page is the relational context view for the user's personal knowledge graph. Currently:
 
 - The 3D network graph is built exclusively from static seed JSON. User-added topics, documents, manual URLs, and memory entries never appear as nodes.
 - Three info panels contain hardcoded or placeholder values: ConnectedSources (three fixed entries), DerivedSignals ("Recently reinforced" is a literal string `"computing"`), and PipelineStrip (discover count masked with `|| 1`).
@@ -25,13 +25,13 @@ Every panel and the graph itself should reflect the user's actual current state 
 
 ```
 useSeed()   ─┐
-              ├─► buildGraph(seed, userState) ─► useGraph() ─► FlowMap / FlowGraph / GlassSidebar
+              ├─► buildGraph(seed, userState) ─► useGraph() ─► FlowAgent / FlowGraph / GlassSidebar
 useStore()  ─┘
 ```
 
 `useGraph.js` subscribes to both `useSeed()` and `useStore()`. It passes the relevant slice of store state into `buildGraph`. The graph rebuilds reactively whenever that slice changes — same pattern the KPI row already uses.
 
-`FlowMap.jsx` already holds `useStore()` for the KPI row. Panel fixes (ConnectedSources, DerivedSignals) receive computed props from FlowMap — no new store subscriptions in leaf components.
+`FlowAgent.jsx` already holds `useStore()` for the KPI row. Panel fixes (ConnectedSources, DerivedSignals) receive computed props from FlowAgent — no new store subscriptions in leaf components.
 
 ---
 
@@ -78,13 +78,13 @@ Applied in-place on the merged edge list before returning from `buildGraph`.
 
 ### ConnectedSources
 
-Keep three source entries. Derive their `status` and `count` from real data passed as props from FlowMap:
+Keep three source entries. Derive their `status` and `count` from real data passed as props from FlowAgent:
 
 - **YouTube:** `status: 'connected'` if `videoCount > 0`. Sub-label shows total video count.
 - **RSS:** `status: 'connected'` if `Object.keys(documents).length > 0` (any user-pasted documents exist). Otherwise `'planned'`.
 - **HN:** `status: 'connected'` if any manualContent item URL contains `news.ycombinator.com`. Otherwise `'planned'`.
 
-FlowMap computes these values from store + seed data and passes them to `<ConnectedSources />`.
+FlowAgent computes these values from store + seed data and passes them to `<ConnectedSources />`.
 
 ### DerivedSignals
 
@@ -97,13 +97,13 @@ Fix the hardcoded "Recently reinforced" row:
 
 `DerivedSignals` receives `saves` and `views` as additional props alongside `patterns`.
 
-### PipelineStrip (in FlowMap.jsx)
+### PipelineStrip (in FlowAgent.jsx)
 
 Two count fixes:
 1. Remove `|| 1` from the `discover` count — was masking zero followed topics.
 2. `retain` count = `savedCount + Object.keys(memoryEntries).length` (currently only `savedCount`).
 
-### Header chip (in FlowMap.jsx)
+### Header chip (in FlowAgent.jsx)
 
 - If user has any `userTopics`, `documents`, or `manualContent` → label: `"Live · personal"`
 - Otherwise → keep `"Live · seed"`
@@ -119,7 +119,7 @@ Two count fixes:
 | `src/store/useGraph.js` | Pull from `useStore()` and pass to `buildGraph` |
 | `src/components/flow/ConnectedSources.jsx` | Accept props; derive status from data |
 | `src/components/flow/DerivedSignals.jsx` | Accept `saves`+`views`; compute recently-reinforced |
-| `src/views/FlowMap.jsx` | Fix pipeline counts; update header chip; pass new props |
+| `src/views/FlowAgent.jsx` | Fix pipeline counts; update header chip; pass new props |
 
 ---
 

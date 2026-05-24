@@ -6,9 +6,9 @@ const BASE = '/api/daemon-proxy/media'
 
 async function _getHeaders() {
   const r = await fetch('/api/daemon/info')
-  if (!r.ok) throw { code: 'daemon_offline', message: 'Start the FlowMap daemon to generate media.' }
+  if (!r.ok) throw { code: 'daemon_offline', message: 'Start the FlowAgent daemon to generate media.' }
   const info = await r.json()
-  if (!info?.token) throw { code: 'daemon_offline', message: 'Start the FlowMap daemon to generate media.' }
+  if (!info?.token) throw { code: 'daemon_offline', message: 'Start the FlowAgent daemon to generate media.' }
   return { 'Authorization': `Bearer ${info.token}`, 'Content-Type': 'application/json' }
 }
 

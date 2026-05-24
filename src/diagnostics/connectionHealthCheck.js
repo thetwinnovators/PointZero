@@ -25,7 +25,7 @@ function checkMcpIntegrations() {
       const configKeys = Object.keys(config)
       // Only flag if the integration has declared credential fields but ALL are empty.
       // An empty config object means the integration intentionally needs no credentials
-      // (e.g. local services like FlowMap daemon, Docker MCP, Local Operator).
+      // (e.g. local services like FlowAgent daemon, Docker MCP, Local Operator).
       if (configKeys.length === 0) return
       const hasValue = configKeys.some(k => config[k] && String(config[k]).trim() !== '')
       if (!hasValue) {

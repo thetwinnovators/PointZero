@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make Venture Scope end-to-end inspectable — every evidence snippet navigates back to its FlowMap source record, every dimension score exposes the signals and entities that drove it, and the entity graph underlying each concept is visible as a collapsible panel.
+**Goal:** Make Venture Scope end-to-end inspectable — every evidence snippet navigates back to its FlowAgent source record, every dimension score exposes the signals and entities that drove it, and the entity graph underlying each concept is visible as a collapsible panel.
 
 **Architecture:** Three independent layers added in sequence. Phase 1 (source linkage) is a pure utility + component update with no type changes. Phase 2 (score drivers) requires a new type, a scoring function extension, and a cluster schema addition. Phase 3 (OpportunityFrame panel) is entirely additive UI — no backend changes.
 
@@ -49,7 +49,7 @@ The gap is that evidence entries are **opaque** (shown as text chips with no nav
 ## Phase 1 — Source-linkage layer
 
 ### Goal
-Every row in `EvidenceTraceSection` (BriefTab) and every signal row in `EvidenceTab` becomes clickable and navigates back to the originating FlowMap record.
+Every row in `EvidenceTraceSection` (BriefTab) and every signal row in `EvidenceTab` becomes clickable and navigates back to the originating FlowAgent record.
 
 ---
 

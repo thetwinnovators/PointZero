@@ -1,7 +1,7 @@
 // src/views/workflows/workflowStorage.js
 // localStorage CRUD for per-workflow user overrides (currently: isPinned).
 
-const STORAGE_KEY = 'flowmap.workflows.overrides'
+const STORAGE_KEY = 'flowagent.workflows.overrides'
 
 export function getWorkflowOverrides() {
   try {
@@ -35,7 +35,7 @@ export function getPinnedIds() {
 
 // ── Schedule enabled state ─────────────────────────────────────────────────────
 
-const SCHEDULE_KEY = 'flowmap.workflows.schedule'
+const SCHEDULE_KEY = 'flowagent.workflows.schedule'
 
 /** Returns saved enabled IDs, or `defaults` if nothing stored yet. */
 export function getEnabledScheduleIds(defaults) {

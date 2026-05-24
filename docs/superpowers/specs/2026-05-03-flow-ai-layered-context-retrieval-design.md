@@ -105,7 +105,7 @@ function backfillIdentityPins(entries) {
 | Personality + links | Yes | ~200 tokens (static, unchanged) |
 | Identity memory | Yes | Max 8 entries, 100 chars each, ~100 tokens |
 | Task state | When confident | 1 line, max 80 chars, ~20 tokens |
-| FlowMap app knowledge | Yes | ~150 tokens (static, unchanged) |
+| FlowAgent app knowledge | Yes | ~150 tokens (static, unchanged) |
 | Actions block | Task turns only | ~150 tokens (static, unchanged) |
 | Document index | Non-casual, max 5 | ~80 tokens |
 | Signal instructions | Signal turns only | ~100 tokens (static, unchanged) |
@@ -220,12 +220,12 @@ export function buildSystemMessage(
     PERSONALITY +
     identityBlock +
     taskStateBlock +
-    `You are running INSIDE the user's FlowMap app. ` +
+    `You are running INSIDE the user's FlowAgent app. ` +
     `Treat IDENTITY entries as authoritative facts about the user. ` +
-    `On every task/retrieval turn, FlowMap searches saved content and includes ` +
+    `On every task/retrieval turn, FlowAgent searches saved content and includes ` +
     `matching passages under RETRIEVED KNOWLEDGE — your source of truth for content questions.\n\n` +
-    FLOWMAP_APP_KNOWLEDGE +
-    (intent === 'task_request' ? FLOWMAP_ACTIONS_BLOCK : '')
+    FLOWAGENT_APP_KNOWLEDGE +
+    (intent === 'task_request' ? FLOWAGENT_ACTIONS_BLOCK : '')
 
   const signalInstruction = isSignalAnalysisQuery(userQuery) ? SIGNAL_SYNTHESIS_INSTRUCTIONS : ''
 

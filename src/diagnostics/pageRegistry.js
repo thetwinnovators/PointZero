@@ -35,7 +35,7 @@ export const PAGE_REGISTRY = [
     isInNav:      true,
     parentId:     null,
     navPath:      ['/'],
-    sourceFile:   'src/views/FlowMap.jsx',
+    sourceFile:   'src/views/FlowAgent.jsx',
     description:  '3D knowledge graph. The app landing page.',
   },
   {
@@ -47,7 +47,7 @@ export const PAGE_REGISTRY = [
     isInNav:      false,
     parentId:     'flow-map',
     navPath:      null,
-    sourceFile:   'src/views/FlowMap.jsx',
+    sourceFile:   'src/views/FlowAgent.jsx',
     description:  'Redirect alias for /. Points to Flow Graph.',
   },
   {

@@ -1,14 +1,14 @@
-# FlowMap Standalone Product Specification
+# FlowAgent Standalone Product Specification
 
 ## Overview
 
-FlowMap should be repositioned from an internal Flowerk intelligence console into a standalone topic discovery, research, and learning product focused on AI, technology, automation, Claude, Codex, vibecoding, and adjacent emerging concepts.[cite:40][cite:38][cite:4][cite:5] The current Flow Map design already provides a strong foundation for this shift because it includes a pipeline strip, a graph-based exploration surface, a glass sidebar, KPI cards, and a seed memory panel that can evolve into a persistent topic knowledge base.[cite:57]
+FlowAgent should be repositioned from an internal Flowerk intelligence console into a standalone topic discovery, research, and learning product focused on AI, technology, automation, Claude, Codex, vibecoding, and adjacent emerging concepts.[cite:40][cite:38][cite:4][cite:5] The current Flow Agent design already provides a strong foundation for this shift because it includes a pipeline strip, a graph-based exploration surface, a glass sidebar, KPI cards, and a seed memory panel that can evolve into a persistent topic knowledge base.[cite:57]
 
 The product’s core job is to continuously find relevant videos, articles, and public social posts, organize them into structured topic pages, reveal relationships across concepts and tools, and help the member build practical skills through an education layer.[cite:57][cite:40] The system should remain rule-based wherever possible, while using AI selectively for parsing, classification, intent understanding, summarization, and related-topic inference when deterministic logic becomes brittle.[cite:40]
 
 ## Product vision
 
-FlowMap is a topic intelligence workspace that maps the AI and technology landscape around the member’s interests, continuously finds new learning material, and turns scattered media into a structured knowledge system.[cite:40] Instead of behaving like a generic scraper, it should behave like a research assistant with memory, graph navigation, explainable discovery logic, and an education engine tailored to the member’s goals.[cite:38][cite:40]
+FlowAgent is a topic intelligence workspace that maps the AI and technology landscape around the member’s interests, continuously finds new learning material, and turns scattered media into a structured knowledge system.[cite:40] Instead of behaving like a generic scraper, it should behave like a research assistant with memory, graph navigation, explainable discovery logic, and an education engine tailored to the member’s goals.[cite:38][cite:40]
 
 ### Product promise
 
@@ -19,7 +19,7 @@ FlowMap is a topic intelligence workspace that maps the AI and technology landsc
 
 ## Why this product should exist
 
-The value is not raw scraping. The value is structured discovery, persistent topic memory, cross-media organization, and skill acceleration for fast-moving subjects like AI tooling, agent frameworks, Claude workflows, Codex usage, automation patterns, and vibecoding techniques.[cite:38][cite:40] The existing Flow Map UI already tells a story of inputs, memory, signals, and outcomes, and that same design language can be reinterpreted as a map of how topics, content, tools, creators, and trends connect in the outside world.[cite:57]
+The value is not raw scraping. The value is structured discovery, persistent topic memory, cross-media organization, and skill acceleration for fast-moving subjects like AI tooling, agent frameworks, Claude workflows, Codex usage, automation patterns, and vibecoding techniques.[cite:38][cite:40] The existing Flow Agent UI already tells a story of inputs, memory, signals, and outcomes, and that same design language can be reinterpreted as a map of how topics, content, tools, creators, and trends connect in the outside world.[cite:57]
 
 This makes the product more durable than a simple feed reader because it combines research, organization, memory, and learning into one system.[cite:40] It also fits the user’s broader product direction toward explainable, permission-aware, pattern-recognizing systems rather than black-box recommendation engines.[cite:4][cite:5][cite:40]
 
@@ -37,7 +37,7 @@ The primary member should be able to:
 
 ### 1. Topic discovery
 
-FlowMap should continuously search approved sources for content related to tracked topics and user-entered searches.[cite:40] The system should support both one-off research and persistent topic monitoring.[cite:40]
+FlowAgent should continuously search approved sources for content related to tracked topics and user-entered searches.[cite:40] The system should support both one-off research and persistent topic monitoring.[cite:40]
 
 ### 2. Knowledge organization
 
@@ -45,11 +45,11 @@ Every discovered item should be normalized into a structured system of categorie
 
 ### 3. Visual mapping
 
-The graph is not decoration. It is the explanation surface that shows how topics, creators, tools, companies, and content relate, much like the current Flow Map uses shared selection state and node relationships to explain internal intelligence behavior.[cite:57]
+The graph is not decoration. It is the explanation surface that shows how topics, creators, tools, companies, and content relate, much like the current Flow Agent uses shared selection state and node relationships to explain internal intelligence behavior.[cite:57]
 
 ### 4. Persistent memory
 
-FlowMap should learn what the member cares about, which sources they trust, which content types they save most often, and which adjacent topics repeatedly attract their attention.[cite:38][cite:40] This memory should stay reviewable, permission-aware, and explainable.[cite:40]
+FlowAgent should learn what the member cares about, which sources they trust, which content types they save most often, and which adjacent topics repeatedly attract their attention.[cite:38][cite:40] This memory should stay reviewable, permission-aware, and explainable.[cite:40]
 
 ### 5. Education and skill growth
 
@@ -69,11 +69,11 @@ A technical or semi-technical builder who wants to stay current on AI tools, eme
 
 ## Product positioning
 
-FlowMap should be positioned as a **research map for emerging technology knowledge**, not as a general social media dashboard and not as a back-office analytics panel.[cite:57][cite:40] The graph-centered design gives it a distinctive identity, but the daily utility comes from search, topic pages, content organization, and education.[cite:57][cite:40]
+FlowAgent should be positioned as a **research map for emerging technology knowledge**, not as a general social media dashboard and not as a back-office analytics panel.[cite:57][cite:40] The graph-centered design gives it a distinctive identity, but the daily utility comes from search, topic pages, content organization, and education.[cite:57][cite:40]
 
 A concise positioning statement is:
 
-> FlowMap helps members discover, map, organize, and learn from the fast-moving world of AI, automation, and technical tools through a graph-powered research workspace.[cite:40]
+> FlowAgent helps members discover, map, organize, and learn from the fast-moving world of AI, automation, and technical tools through a graph-powered research workspace.[cite:40]
 
 ## Information architecture
 
@@ -84,7 +84,7 @@ The standalone product should include six core sections.
 | Home / Search | Start searches, manage tracked topics, review signals | Entry point for discovery.[cite:40] |
 | Topic Pages | Structured pages for each topic, concept, or tool | Core content destination.[cite:40] |
 | Discover Feed | Freshly found videos, articles, and social posts | Time-based intake layer.[cite:40] |
-| Flow Map | Interactive graph of topics, creators, tools, companies, and content | Explainability and exploration surface.[cite:57][cite:40] |
+| Flow Agent | Interactive graph of topics, creators, tools, companies, and content | Explainability and exploration surface.[cite:57][cite:40] |
 | Education | Concept cards, learning paths, applied explainers, and examples | Skill-building layer.[cite:38] |
 | Memory | Saved interests, learned patterns, source preferences, and suggestion controls | Persistent user intelligence layer.[cite:38][cite:40] |
 
@@ -92,7 +92,7 @@ The standalone product should include six core sections.
 
 ### 1. Start a topic
 
-The member enters a topic such as “Claude agents,” “Codex workflows,” “browser automation,” or “vibecoding,” selects source preferences, and optionally enables ongoing monitoring.[cite:38][cite:40] FlowMap creates a topic page, seeds the graph, and schedules source discovery jobs.[cite:40]
+The member enters a topic such as “Claude agents,” “Codex workflows,” “browser automation,” or “vibecoding,” selects source preferences, and optionally enables ongoing monitoring.[cite:38][cite:40] FlowAgent creates a topic page, seeds the graph, and schedules source discovery jobs.[cite:40]
 
 ### 2. Discover and normalize
 
@@ -100,7 +100,7 @@ The system fetches candidate content from configured sources, extracts metadata,
 
 ### 3. Explore and save
 
-The member browses the Discover feed, drills into a Topic page, or opens the Flow Map to understand connected entities and trends.[cite:57][cite:40] Saved items contribute to Memory and influence future topic suggestions and source prioritization.[cite:38][cite:40]
+The member browses the Discover feed, drills into a Topic page, or opens the Flow Agent to understand connected entities and trends.[cite:57][cite:40] Saved items contribute to Memory and influence future topic suggestions and source prioritization.[cite:38][cite:40]
 
 ### 4. Learn and apply
 
@@ -110,7 +110,7 @@ The Education section transforms repeated concepts and emerging patterns into ex
 
 ## Home / Search
 
-The Home view should combine a search-first interface with a compact strategic overview of tracked topics, fresh discoveries, and learning opportunities.[cite:40] Unlike the current internal Flow Map page, which starts with operational intelligence, the standalone app should start with user intent: “What do you want to explore or keep up with?”[cite:57]
+The Home view should combine a search-first interface with a compact strategic overview of tracked topics, fresh discoveries, and learning opportunities.[cite:40] Unlike the current internal Flow Agent page, which starts with operational intelligence, the standalone app should start with user intent: “What do you want to explore or keep up with?”[cite:57]
 
 Suggested components:
 
@@ -150,7 +150,7 @@ The feed should support content cards with:
 - Relevance reason.
 - Save / tag / dismiss actions.[cite:40]
 
-## Flow Map graph
+## Flow Agent graph
 
 The graph remains a signature surface, but the underlying nodes should be redefined from Flowerk’s operational node taxonomy into a research-oriented taxonomy.[cite:57] The current design pattern of searchable sidebar, selection-based detail view, and cross-surface deep-linking should be preserved because it already supports explainable exploration well.[cite:57]
 
@@ -222,7 +222,7 @@ The Memory section should evolve from the current “Seed Memory” concept into
 - Patterns generate suggestions.
 - Approved suggestions become active memory.[cite:40]
 
-This mirrors the trusted-memory architecture already being considered for Flowerk and gives FlowMap a durable, explainable personalization layer rather than a black-box recommendation system.[cite:40]
+This mirrors the trusted-memory architecture already being considered for Flowerk and gives FlowAgent a durable, explainable personalization layer rather than a black-box recommendation system.[cite:40]
 
 ## Rules engine
 
@@ -270,7 +270,7 @@ This split preserves explainability and keeps the product aligned with a trust-l
 
 ## Source ingestion strategy
 
-FlowMap should support multiple source classes while keeping each source connector independent and governable.[cite:40]
+FlowAgent should support multiple source classes while keeping each source connector independent and governable.[cite:40]
 
 ### Source classes
 
@@ -315,7 +315,7 @@ The system should store normalized content objects rather than source-specific r
 
 The graph should be a rich navigation and explanation layer, but not the only source of truth.[cite:57][cite:40] Canonical data should live in normalized content, topic, and memory tables, while graph nodes and edges are generated or refreshed as a read model.[cite:57][cite:40]
 
-This is consistent with the current Flow Map design, where the UI is powerful but the graph is not yet durably stored and is largely derived from operational data structures.[cite:57] For the standalone product, the same lesson applies: content and memory come first, graph projection second.[cite:57][cite:40]
+This is consistent with the current Flow Agent design, where the UI is powerful but the graph is not yet durably stored and is largely derived from operational data structures.[cite:57] For the standalone product, the same lesson applies: content and memory come first, graph projection second.[cite:57][cite:40]
 
 ## Design direction
 
@@ -332,7 +332,7 @@ The design should preserve the attached concept’s dark, technical, high-trust 
 
 ### UI translation of current concept
 
-| Current Flow Map element | Standalone FlowMap equivalent |
+| Current Flow Agent element | Standalone FlowAgent equivalent |
 |---|---|
 | Agent Intelligence Pipeline | Discovery / Parsing / Classification / Retention pipeline |
 | Business entities, inputs, integrations, AI, rules | Topics, content, creators, tools, tags, memory, signals |
@@ -395,6 +395,6 @@ After v1, the product can expand into:
 
 ## Implementation recommendation
 
-The best implementation strategy is to treat FlowMap as a standalone research product with four coordinated engines: ingestion, normalization, graph projection, and member memory.[cite:40] Rules should govern crawl scope, taxonomy, and personalization defaults, while AI should be used selectively for reasoning-heavy parsing, classification, summarization, and concept generation.[cite:40]
+The best implementation strategy is to treat FlowAgent as a standalone research product with four coordinated engines: ingestion, normalization, graph projection, and member memory.[cite:40] Rules should govern crawl scope, taxonomy, and personalization defaults, while AI should be used selectively for reasoning-heavy parsing, classification, summarization, and concept generation.[cite:40]
 
 This approach preserves the attached design concept’s strongest qualities, aligns with the broader trusted-memory direction already being explored, and creates a differentiated product that is more useful than a simple scraper or link collector.[cite:57][cite:40][cite:38]

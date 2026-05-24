@@ -127,7 +127,7 @@ export function getFixGuidance(err) {
 
   if (msg.includes('failed to fetch') || msg.includes('network error') || msg.includes('networkerror'))
     return { category: 'Network', severity: 'high',
-      suggestion: 'A fetch request failed. Check that the target server (Ollama, FlowMap daemon, or external API) is running and reachable. Look at the stack for which service was called.' }
+      suggestion: 'A fetch request failed. Check that the target server (Ollama, FlowAgent daemon, or external API) is running and reachable. Look at the stack for which service was called.' }
 
   if (msg.includes('chunkloaderror') || msg.includes('loading chunk') || msg.includes('loading css chunk'))
     return { category: 'Lazy load', severity: 'medium',

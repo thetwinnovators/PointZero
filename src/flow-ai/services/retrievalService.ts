@@ -2,9 +2,9 @@
  * Retrieval service — main orchestration for the Flow AI pipeline.
  *
  * Architecture:
- *   Input (query + FlowMap data)
+ *   Input (query + FlowAgent data)
  *     → analyseQuery         — classify intent, choose priority types
- *     → buildCandidates      — turn FlowMap content into SearchCandidates
+ *     → buildCandidates      — turn FlowAgent content into SearchCandidates
  *     → scoreKeywords        — BM25-inspired keyword scoring
  *     → embedAndScoreSemantic — Ollama embedding + cosine similarity (optional)
  *     → reciprocalRankFusion — merge keyword + semantic rankings
@@ -33,7 +33,7 @@ import { analyseQuery, type QueryAnalysis }        from './queryAnalysisService.
 export interface RetrievalInput {
   query:            string
 
-  // FlowMap store slices
+  // FlowAgent store slices
   documents:        Record<string, any>  // useStore.documents
   documentContents: Record<string, any>  // useStore.documentContents
   memoryEntries:    Record<string, any>  // useStore.memoryEntries
@@ -72,7 +72,7 @@ export async function retrieve(
     return { results: [], analysis, usedEmbeddings: false }
   }
 
-  // 1. Build candidate pool from all FlowMap sources
+  // 1. Build candidate pool from all FlowAgent sources
   const candidates = buildCandidates(input)
 
   if (candidates.length === 0) {

@@ -499,11 +499,11 @@ export default function LessonView({ course, lesson, onTakeQuiz }) {
         )}
       </div>
 
-      {/* Related from your FlowMap — only shown when there are strong matches */}
+      {/* Related from your FlowAgent — only shown when there are strong matches */}
       {relatedItems.length > 0 && (
         <div className="mb-8">
           <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">
-            Related from your FlowMap
+            Related from your FlowAgent
           </h3>
           <div className="space-y-2">
             {relatedItems.map((item) => (

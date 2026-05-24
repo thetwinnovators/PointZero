@@ -249,7 +249,7 @@ git commit -m "feat(mcp): permission gate uses riskLevel when set; publish level
 **Files:**
 - Modify: `src/mcp/providers/telegramMCPProvider.ts`
 
-Telegram send actions are publish-level: they send messages outside FlowMap to a live chat. This task adds `riskLevel: 'publish'` to all three Telegram tools. The matching `permissionMode` is updated to `'approval_required'` for consistency (legacy callers that check `permissionMode` directly will now agree with the risk gate).
+Telegram send actions are publish-level: they send messages outside FlowAgent to a live chat. This task adds `riskLevel: 'publish'` to all three Telegram tools. The matching `permissionMode` is updated to `'approval_required'` for consistency (legacy callers that check `permissionMode` directly will now agree with the risk gate).
 
 - [ ] **Step 1: Update `TELEGRAM_TOOLS` in `telegramMCPProvider.ts`**
 

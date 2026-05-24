@@ -4,7 +4,7 @@
 
 Desktop Commander should be integrated into FlowAgent as a local execution adapter that powers approved terminal, file, script, and desktop-adjacent workflows.[cite:499][cite:501] It should not be exposed as unrestricted shell access. Instead, it should operate through the existing FlowAgent direction of tool registry, approval policies, daemon-mediated execution, and workflow logging.[cite:338][cite:389]
 
-This integration fits the broader goal of turning FlowMap / FlowAgent into a personal operator system that can do real work on the computer while staying inspectable and safe.[cite:312][cite:129]
+This integration fits the broader goal of turning FlowAgent / FlowAgent into a personal operator system that can do real work on the computer while staying inspectable and safe.[cite:312][cite:129]
 
 ## Role in the system
 
@@ -61,7 +61,7 @@ Desktop Commander should be added to the FlowAgent tool registry as a first-clas
 
 ## Execution architecture
 
-Desktop Commander actions should flow through the standalone local daemon rather than the browser directly.[cite:131] This preserves the right execution boundary for local operations and fits the broader architecture already recommended for FlowMap.
+Desktop Commander actions should flow through the standalone local daemon rather than the browser directly.[cite:131] This preserves the right execution boundary for local operations and fits the broader architecture already recommended for FlowAgent.
 
 ### Flow
 

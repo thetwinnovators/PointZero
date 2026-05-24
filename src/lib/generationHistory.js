@@ -1,5 +1,5 @@
 // src/lib/generationHistory.js
-const STORAGE_KEY = 'flowmap.generation.jobs'
+const STORAGE_KEY = 'flowagent.generation.jobs'
 const MAX_JOBS = 50
 
 export function createJob(partial = {}) {

@@ -2,7 +2,7 @@ import type { MCPIntegrationProvider } from './types.js'
 import type { MCPToolDefinition, ToolPermissionMode } from '../types.js'
 
 // Reads daemon connection info (port + bearer token) via the Vite dev middleware
-// that exposes ~/.flowmap/daemon.json to the browser.
+// that exposes ~/.flowagent/daemon.json to the browser.
 async function daemonInfo(): Promise<{ port: number; token: string } | null> {
   try {
     const r = await fetch('/api/daemon/info')
@@ -31,6 +31,15 @@ function riskToPermission(risk?: string): ToolPermissionMode {
   if (risk === 'read') return 'auto'
   if (risk === 'publish') return 'restricted'
   return 'approval_required'
+}
+
+// Infer risk level from the tool name so read-only tools (read_file,
+// get_file_info, list_directory, …) don't trigger the approval dialog.
+// Tools whose names start with a read-only verb are safe; everything else
+// (write_file, edit_block, start_process, …) stays 'write'.
+const READ_PREFIXES = ['read_', 'get_', 'list_', 'search_'] as const
+function inferRiskLevel(toolName: string): 'read' | 'write' {
+  return READ_PREFIXES.some(p => toolName.startsWith(p)) ? 'read' : 'write'
 }
 
 // Subscribe to the daemon's SSE stream until the job terminates.
@@ -80,14 +89,15 @@ export const dockerMCPProvider: MCPIntegrationProvider = {
     for (const server of body.servers) {
       if (server.status !== 'connected') continue
       for (const t of server.tools) {
+        const risk = inferRiskLevel(t.name)
         tools.push({
           id: `docker_mcp::${server.config.id}::${t.name}`,
           integrationId: integration.id,
           toolName: t.name,
           displayName: `${t.name} (${server.config.name})`,
           description: t.description,
-          riskLevel: 'write',
-          permissionMode: riskToPermission('write'),
+          riskLevel: risk,
+          permissionMode: riskToPermission(risk),
           inputSchema: t.inputSchema,
           tags: ['docker-mcp', server.config.id],
           capabilityGroup: 'docker_mcp',
@@ -121,7 +131,7 @@ export const dockerMCPProvider: MCPIntegrationProvider = {
       // "Failed to fetch" means the daemon port is unreachable — give an
       // actionable message instead of a raw network error string.
       const msg = raw === 'Failed to fetch'
-        ? 'The FlowMap daemon is not reachable. Make sure Docker Desktop is running and the FlowMap app/daemon process is active, then try again.'
+        ? 'The FlowAgent daemon is not reachable. Make sure Docker Desktop is running and the FlowAgent app/daemon process is active, then try again.'
         : raw
       return { success: false, error: msg }
     }
@@ -134,7 +144,7 @@ export const dockerMCPProvider: MCPIntegrationProvider = {
       const body = await r.json() as { servers: Array<{ status: string }> }
       const connected = body.servers.filter((s) => s.status === 'connected').length
       if (connected === 0) {
-        return { success: false, error: 'No Docker MCP servers connected. Add servers to ~/.flowmap/docker-mcp-servers.json' }
+        return { success: false, error: 'No Docker MCP servers connected. Add servers to ~/.flowagent/docker-mcp-servers.json' }
       }
       return { success: true }
     } catch (err: any) {

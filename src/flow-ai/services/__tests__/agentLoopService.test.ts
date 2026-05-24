@@ -10,8 +10,8 @@ vi.mock('../../../mcp/storage/localMCPStorage.js', () => ({
   localMCPStorage: {
     listTools: vi.fn(() => [
       {
-        id: 'flowmap_get_topics',
-        integrationId: 'integ_flowmap',
+        id: 'flowagent_get_topics',
+        integrationId: 'integ_flowagent',
         toolName: 'get_topics',
         displayName: 'Get Followed Topics',
         description: 'List all topics.',
@@ -29,7 +29,7 @@ vi.mock('../../../mcp/storage/localMCPStorage.js', () => ({
       },
     ]),
     listIntegrations: vi.fn(() => [
-      { id: 'integ_flowmap', type: 'flowmap', name: 'FlowMap', status: 'connected', updatedAt: '' },
+      { id: 'integ_flowagent', type: 'flowagent', name: 'FlowAgent', status: 'connected', updatedAt: '' },
       { id: 'integ_telegram', type: 'telegram', name: 'Telegram', status: 'connected', updatedAt: '' },
     ]),
   },
@@ -96,7 +96,7 @@ describe('runAgentLoop — read tool path', () => {
       .mockResolvedValueOnce({
         thought: 'I will list topics.',
         action: 'tool',
-        toolId: 'flowmap_get_topics',
+        toolId: 'flowagent_get_topics',
         toolInput: { limit: 5 },
       })
       .mockResolvedValueOnce({
@@ -128,7 +128,7 @@ describe('runAgentLoop — read tool path', () => {
       .mockResolvedValueOnce({
         thought: 'Listing.',
         action: 'tool',
-        toolId: 'flowmap_get_topics',
+        toolId: 'flowagent_get_topics',
         toolInput: {},
       })
       .mockResolvedValueOnce({ thought: 'Done.', action: 'answer', answer: 'Topics: AI.' })
@@ -223,7 +223,7 @@ describe('runAgentLoop — error handling', () => {
       .mockResolvedValueOnce({
         thought: 'Will use topics tool.',
         action: 'tool',
-        toolId: 'flowmap_get_topics',
+        toolId: 'flowagent_get_topics',
         toolInput: {},
       })
       .mockResolvedValueOnce({ thought: 'Got it.', action: 'answer', answer: 'Done.' })
@@ -251,7 +251,7 @@ describe('runAgentLoop — error handling', () => {
     mockChatJson.mockResolvedValue({
       thought: 'Using the tool.',
       action: 'tool',
-      toolId: 'flowmap_get_topics',
+      toolId: 'flowagent_get_topics',
       toolInput: {},
     })
     mockRunTool.mockResolvedValue({ success: true, executionId: 'e1', output: [] })

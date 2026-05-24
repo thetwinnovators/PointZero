@@ -56,7 +56,7 @@ export const telegramMCPProvider: MCPIntegrationProvider = {
     const text =
       typeof input['text'] === 'string'
         ? input['text']
-        : `[FlowMap] Tool: ${tool.displayName}`
+        : `[FlowAgent] Tool: ${tool.displayName}`
     const result = await realTelegramProvider.sendMessage({ token, chatId, text })
     return { success: result.success, output: result, error: result.error }
   },

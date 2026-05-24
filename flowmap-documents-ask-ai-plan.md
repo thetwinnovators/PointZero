@@ -1,11 +1,11 @@
-# FlowMap "Documents" and "Ask FlowMap AI" Implementation Plan
+# FlowAgent "Documents" and "Ask FlowAgent AI" Implementation Plan
 
 ## 1. High-level goals
 
-- Turn FlowMap from "search + save" into a **personal research brain** that can ingest long-form material and answer questions over that material.
+- Turn FlowAgent from "search + save" into a **personal research brain** that can ingest long-form material and answer questions over that material.
 - Introduce two new first-class areas in the app:
   - **Documents** – where you upload, paste, and manage long-form content (docs, chat dumps, long notes) and attach it to topics.
-  - **Ask FlowMap AI** – a Claude-style chat UI that answers questions using FlowMap's memory (Documents + saved items + topics), with conversations saved and organized.
+  - **Ask FlowAgent AI** – a Claude-style chat UI that answers questions using FlowAgent's memory (Documents + saved items + topics), with conversations saved and organized.
 - Keep everything local / free: no new paid APIs; reuse existing LLM and search infrastructure where possible.
 
 ---
@@ -17,14 +17,14 @@
 Replace existing nav entries:
 
 - **Discover** → **Documents**
-- **Education** → **Ask FlowMap AI**
+- **Education** → **Ask FlowAgent AI**
 
 Resulting primary nav (example):
 
 - `Search` – multi-source web search (HN, Reddit, YouTube, web, etc.)
-- `Topics` (or `Flow Map`) – graph of topics and saved items
+- `Topics` (or `Flow Agent`) – graph of topics and saved items
 - `Documents` – document & note library
-- `Ask FlowMap AI` – chat over FlowMap's memory
+- `Ask FlowAgent AI` – chat over FlowAgent's memory
 
 ### 2.2 Routing
 
@@ -43,11 +43,11 @@ Ensure deep links to specific documents and conversations are supported.
 
 ### 3.1 Core entities
 
-Extend FlowMap's existing models with:
+Extend FlowAgent's existing models with:
 
 #### Document
 
-Represents any long-form content you want FlowMap to remember.
+Represents any long-form content you want FlowAgent to remember.
 
 ```ts
 type DocumentId = string
@@ -218,7 +218,7 @@ Text extraction implementation will depend on your runtime (browser-only vs. Tau
 Entry points:
 
 - "New from text" button in `/documents`.
-- Shortcut inside Ask FlowMap AI: "Save this conversation as document" (future).
+- Shortcut inside Ask FlowAgent AI: "Save this conversation as document" (future).
 
 Flow:
 
@@ -234,7 +234,7 @@ Documents should be searchable from:
 
 - `Documents` page (title, tags, summary, content snippets).
 - global search (if you have one).
-- Ask FlowMap AI retrieval (see section 5).
+- Ask FlowAgent AI retrieval (see section 5).
 
 Implementation options:
 
@@ -248,7 +248,7 @@ For now, a pragmatic approach is to:
 
 ---
 
-## 5. Ask FlowMap AI section
+## 5. Ask FlowAgent AI section
 
 ### 5.1 IA and layout (`/chat`)
 
@@ -281,7 +281,7 @@ Conversation object is persisted as described in section 3.1.
 
 ### 5.3 Retrieval and answering pipeline
 
-Goal: answer using FlowMap's memory first (Documents + saved items + topics), with optional web fallback.
+Goal: answer using FlowAgent's memory first (Documents + saved items + topics), with optional web fallback.
 
 #### 5.3.1 Input
 
@@ -302,7 +302,7 @@ Build a pool of candidate contexts by:
    - Optionally factor in conversation topics.
 
 2. **Saved items (cards)**
-   - Existing FlowMap search index (query over titles/descriptions).
+   - Existing FlowAgent search index (query over titles/descriptions).
    - Limit to items that belong to topics in scope.
 
 3. **Prior conversation messages**
@@ -322,7 +322,7 @@ From the ranked candidates:
 
 Construct a prompt for the LLM along the lines of:
 
-> You are FlowMap, answering based only on the user's own documents and saved items. Use the provided context excerpts and clearly cite which document or item each part of your answer came from.
+> You are FlowAgent, answering based only on the user's own documents and saved items. Use the provided context excerpts and clearly cite which document or item each part of your answer came from.
 
 Include:
 
@@ -344,7 +344,7 @@ Include:
 
 ### 5.4 Scope and controls
 
-In the Ask FlowMap AI UI, add scope controls such as:
+In the Ask FlowAgent AI UI, add scope controls such as:
 
 - **Scope selector** (per conversation):
   - All memory (default)
@@ -352,7 +352,7 @@ In the Ask FlowMap AI UI, add scope controls such as:
   - Specific tags
 
 - **Web fallback toggle** (future):
-  - Off by default to keep answers grounded in FlowMap.
+  - Off by default to keep answers grounded in FlowAgent.
   - When enabled, allow the backend to augment context with current web search results (using your existing search stack) when memory is insufficient.
 
 ### 5.5 Sidebar and conversation management
@@ -377,7 +377,7 @@ In the Ask FlowMap AI UI, add scope controls such as:
 
 ## 6. Cross-cutting: Topics integration
 
-Topics should be the common language across Search, Documents, and Ask FlowMap AI.
+Topics should be the common language across Search, Documents, and Ask FlowAgent AI.
 
 ### 6.1 Topic view updates
 
@@ -393,7 +393,7 @@ Each entry should be clickable to open the document/conversation.
 Implement simple auto-tagging heuristics:
 
 - When a document is created from a Topic context (e.g., "Add document" button on Topic page), auto-attach that topic.
-- When Ask FlowMap AI cites documents/items under specific topics, add those topics to the conversation.
+- When Ask FlowAgent AI cites documents/items under specific topics, add those topics to the conversation.
 
 ---
 
@@ -425,7 +425,7 @@ Break the work into pragmatic phases.
   - store `summary` and `excerpt`.
 - Show summaries on Documents list and detail pages.
 
-### Phase 3 – Ask FlowMap AI basic chat
+### Phase 3 – Ask FlowAgent AI basic chat
 
 - Add Conversation and ChatMessage models.
 - Build `/chat` UI with:
@@ -451,7 +451,7 @@ Break the work into pragmatic phases.
 
 - Implement pin/archive/rename for conversations.
 - Update Topic pages to show related Documents and Conversations.
-- Add scope controls to Ask FlowMap AI (topic filters, etc.).
+- Add scope controls to Ask FlowAgent AI (topic filters, etc.).
 
 ---
 
@@ -461,17 +461,17 @@ To keep scope controlled, explicitly out of v1:
 
 - Realtime collaborative editing of documents.
 - Complex vector/RAG infrastructure beyond simple retrieval + LLM.
-- Public user accounts or sharing; FlowMap remains personal.
+- Public user accounts or sharing; FlowAgent remains personal.
 - Heavy PDF/Docx parsing for all edge cases.
 
 ---
 
 ## 9. Success criteria
 
-FlowMap's new value should be clear if:
+FlowAgent's new value should be clear if:
 
 - You can quickly **dump documents and chat logs** into Documents and see concise summaries.
-- In Ask FlowMap AI, you can ask questions like "Remind me how I wanted to design trust-persisted memory" and get answers clearly grounded in your own docs and saved items.
+- In Ask FlowAgent AI, you can ask questions like "Remind me how I wanted to design trust-persisted memory" and get answers clearly grounded in your own docs and saved items.
 - Topic pages feel like hubs that tie together:
   - saved web items,
   - your own documents,

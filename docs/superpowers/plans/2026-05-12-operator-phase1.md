@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a standalone Node.js daemon that gives FlowMap local-execution capabilities (file ops, shell, browser automation) via a structured tool catalog, with the frontend connecting to it through a new MCP provider.
+**Goal:** Build a standalone Node.js daemon that gives FlowAgent local-execution capabilities (file ops, shell, browser automation) via a structured tool catalog, with the frontend connecting to it through a new MCP provider.
 
 **Architecture:** Two-process model. Daemon at `daemon/` (TypeScript, Fastify, Playwright, SQLite). Frontend gets one new MCP provider (`localProvider`) and a Settings panel. Communication = REST + Server-Sent Events on `127.0.0.1` with bearer-token auth. 15 tool primitives across 3 adapters (file, shell, browser).
 
@@ -38,7 +38,7 @@
 
 ```json
 {
-  "name": "flowmap-operator-daemon",
+  "name": "flowagent-operator-daemon",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -166,7 +166,7 @@ git commit -m "feat(daemon): initial project skeleton with Fastify health endpoi
 
 ---
 
-### Task 2: Config module (~/.flowmap/daemon.json)
+### Task 2: Config module (~/.flowagent/daemon.json)
 
 **Files:**
 - Create: `daemon/src/config.ts`
@@ -181,7 +181,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { tmpdir } from 'node:os'
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { loadOrCreateConfig, FlowMapConfig } from '../src/config.js'
+import { loadOrCreateConfig, FlowAgentConfig } from '../src/config.js'
 
 describe('config', () => {
   let dir: string
@@ -223,12 +223,12 @@ import { execFileSync } from 'node:child_process'
 import { homedir, platform } from 'node:os'
 import { join } from 'node:path'
 
-export interface FlowMapConfig {
+export interface FlowAgentConfig {
   port: number
   token: string
 }
 
-const DEFAULT_DIR = join(homedir(), '.flowmap')
+const DEFAULT_DIR = join(homedir(), '.flowagent')
 
 function lockdown(path: string): void {
   if (platform() === 'win32') {
@@ -243,13 +243,13 @@ function lockdown(path: string): void {
   }
 }
 
-export function loadOrCreateConfig(dir: string = DEFAULT_DIR): FlowMapConfig {
+export function loadOrCreateConfig(dir: string = DEFAULT_DIR): FlowAgentConfig {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   const file = join(dir, 'daemon.json')
   if (existsSync(file)) {
-    return JSON.parse(readFileSync(file, 'utf8')) as FlowMapConfig
+    return JSON.parse(readFileSync(file, 'utf8')) as FlowAgentConfig
   }
-  const cfg: FlowMapConfig = {
+  const cfg: FlowAgentConfig = {
     port: 0, // OS-assigned at bind time, persisted later via saveActualPort
     token: randomBytes(32).toString('hex'),
   }
@@ -260,7 +260,7 @@ export function loadOrCreateConfig(dir: string = DEFAULT_DIR): FlowMapConfig {
 
 export function saveActualPort(dir: string, port: number): void {
   const file = join(dir, 'daemon.json')
-  const cfg = JSON.parse(readFileSync(file, 'utf8')) as FlowMapConfig
+  const cfg = JSON.parse(readFileSync(file, 'utf8')) as FlowAgentConfig
   cfg.port = port
   writeFileSync(file, JSON.stringify(cfg, null, 2), 'utf8')
   lockdown(file)
@@ -551,7 +551,7 @@ export interface PathCheckResult {
 const DENY_SEGMENTS = [
   /[\\/]\.ssh([\\/]|$)/i,
   /[\\/]\.aws([\\/]|$)/i,
-  /[\\/]\.flowmap[\\/]daemon\.json$/i,
+  /[\\/]\.flowagent[\\/]daemon\.json$/i,
   /^\/etc([\\/]|$)/i,
   /^\/sys([\\/]|$)/i,
   /^\/proc([\\/]|$)/i,
@@ -2281,7 +2281,7 @@ export async function startServer(): Promise<void> {
   const address = await app.listen({ port: cfg.port || 0, host: '127.0.0.1' })
   const port = (app.server.address() as any).port
   saveActualPort(CONFIG_DIR, port)
-  console.log(`flowmap-operator daemon listening on ${address}`)
+  console.log(`flowagent-operator daemon listening on ${address}`)
 }
 
 const isMain = import.meta.url === `file://${process.argv[1]}` || import.meta.url.endsWith(process.argv[1])
@@ -2462,7 +2462,7 @@ export type IntegrationType =
   | 'google_drive'
   | 'google_docs'
   | 'figma'
-  | 'flowmap'
+  | 'flowagent'
   | 'local'
 ```
 
@@ -2589,7 +2589,7 @@ git commit -m "feat(frontend): add 'local' integration type and localProvider ov
 **Files:**
 - Modify: `vite.config.js` (or `vite.config.ts`/`vite.config.mjs`)
 
-The browser can't read `~/.flowmap/daemon.json` directly. A Vite middleware reads it and exposes it at `/api/daemon/info`.
+The browser can't read `~/.flowagent/daemon.json` directly. A Vite middleware reads it and exposes it at `/api/daemon/info`.
 
 - [ ] **Step 1: Locate vite.config**
 
@@ -2605,11 +2605,11 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 
 const daemonInfoPlugin = () => ({
-  name: 'flowmap-daemon-info',
+  name: 'flowagent-daemon-info',
   configureServer(server) {
     server.middlewares.use('/api/daemon/info', (_req, res) => {
       try {
-        const file = join(homedir(), '.flowmap', 'daemon.json')
+        const file = join(homedir(), '.flowagent', 'daemon.json')
         if (!existsSync(file)) {
           res.statusCode = 404
           res.end(JSON.stringify({ error: 'daemon not started' }))
@@ -2736,7 +2736,7 @@ Render `<LocalOperatorPanel />` adjacent to the existing Ollama controls.
 
 - [ ] **Step 4: Smoke test in browser**
 
-With both `npm run dev` and `npm run daemon` running: open the gear menu in FlowMap. Expected: "Local Operator — Connected on port XXXXX". Stop the daemon, click Refresh. Expected: "Daemon not running" message with start command.
+With both `npm run dev` and `npm run daemon` running: open the gear menu in FlowAgent. Expected: "Local Operator — Connected on port XXXXX". Stop the daemon, click Refresh. Expected: "Daemon not running" message with start command.
 
 - [ ] **Step 5: Commit**
 
@@ -2874,7 +2874,7 @@ git commit -m "test(daemon): end-to-end HTTP+SSE round-trip for file and shell t
 
 - [ ] `cd daemon && npm test` — all suites pass
 - [ ] `npm run daemon` starts daemon, logs `listening on http://127.0.0.1:PORT`
-- [ ] `~/.flowmap/daemon.json` exists with `{port, token}` and is owner-readable only
+- [ ] `~/.flowagent/daemon.json` exists with `{port, token}` and is owner-readable only
 - [ ] `npm run dev` + open browser → Settings panel shows "Connected on port XXXXX"
 - [ ] `curl http://127.0.0.1:PORT/health` returns `{"ok":true,...}`
 - [ ] `curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:PORT/tools` returns 15 tools

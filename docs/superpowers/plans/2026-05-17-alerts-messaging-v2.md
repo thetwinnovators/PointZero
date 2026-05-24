@@ -718,7 +718,7 @@ async testChannel(type: string): Promise<TestResult> {
     }
     const { token, chatId } = JSON.parse(row.config_json) as TelegramChannelConfig
     try {
-      const msgId = await sendTelegramMessage(token, chatId, '✅ <b>FlowMap test notification</b>\n\nAlerts & Messaging is connected.')
+      const msgId = await sendTelegramMessage(token, chatId, '✅ <b>FlowAgent test notification</b>\n\nAlerts & Messaging is connected.')
       const done = Date.now()
       this.db.prepare(
         `UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_telegram'`
@@ -744,7 +744,7 @@ async testChannel(type: string): Promise<TestResult> {
     }
     const cfg = JSON.parse(row.config_json) as EmailChannelConfig
     try {
-      const msgId = await this.sendEmailMessage(cfg, 'FlowMap test notification', '✅ Alerts & Messaging email delivery is connected.')
+      const msgId = await this.sendEmailMessage(cfg, 'FlowAgent test notification', '✅ Alerts & Messaging email delivery is connected.')
       const done = Date.now()
       this.db.prepare(
         `UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_email'`
@@ -796,7 +796,7 @@ if (emailEnabled) {
 
     const cfg = JSON.parse(emailRow.config_json) as EmailChannelConfig
     const emoji = SEVERITY_EMOJI[payload.severity] ?? 'ℹ️'
-    const subject = `${emoji} FlowMap: ${payload.title}`
+    const subject = `${emoji} FlowAgent: ${payload.title}`
     const body = [
       payload.title,
       payload.body ?? '',

@@ -30,7 +30,7 @@
 
 - [ ] **Step 1: Install the packages**
 
-Run from `C:\Users\JenoU\Desktop\FlowMap`:
+Run from `C:\Users\JenoU\Desktop\FlowAgent`:
 
 ```bash
 npm install react-globe.gl three
@@ -268,7 +268,7 @@ function parseGlobeBlocks(text) {
   return { pins, arcs, cleaned }
 }
 
-const SYSTEM = `You are Globe.AI, controlling an interactive 3D globe inside FlowMap.
+const SYSTEM = `You are Globe.AI, controlling an interactive 3D globe inside FlowAgent.
 
 When the user asks about places, routes, or anything geographic:
 1. Call the appropriate Google Maps MCP tool to get location data.

@@ -20,6 +20,7 @@ import {
   CONV_STATE,
 } from '../lib/voice/conversationalVoice.js'
 import { VOICE_CONFIG, setConversationalMode } from '../lib/voice/voiceConfig.js'
+import { unlockAudio } from '../lib/voice/player.js'
 
 export { CONV_STATE }
 
@@ -45,6 +46,10 @@ export function useConversationalVoice(handleSendRef, onInterrupt) {
       setIsActive(false)
       setConversationalMode(false)
     } else {
+      // Unlock the Web Audio context NOW — we're inside a user-gesture frame
+      // (button click). TTS will be played later from a setTimeout (silence
+      // timer), which is not a gesture, so this is the only safe unlock point.
+      unlockAudio()
       const onSend = async (text, opts = {}) => {
         // opts = { onToken, onStreamEnd } injected by orchestrator
         await handleSendRef.current?.(text, [], opts)

@@ -102,8 +102,8 @@ export default function BackupPanel() {
           }`}>{syncLabel}</span>
         </div>
         <p className="text-sm text-[color:var(--color-text-secondary)] leading-relaxed">
-          While the Vite dev server is running, FlowMap continuously syncs to{' '}
-          <code className="text-[11px] font-mono text-white/60 bg-white/5 px-1 py-0.5 rounded">~/.flowmap/state.json</code>.
+          While the Vite dev server is running, FlowAgent continuously syncs to{' '}
+          <code className="text-[11px] font-mono text-white/60 bg-white/5 px-1 py-0.5 rounded">~/.flowagent/state.json</code>.
           If your browser session shows missing data, click <strong>Restore from disk</strong> to re-pull that file immediately.
         </p>
         <div className="mt-4">
@@ -130,7 +130,7 @@ export default function BackupPanel() {
           <h2 className="text-base font-semibold">Local data</h2>
         </div>
         <p className="text-sm text-[color:var(--color-text-secondary)] leading-relaxed">
-          FlowMap currently stores everything in your browser's localStorage. Until the SQLite layer ships, exports are your manual backup
+          FlowAgent currently stores everything in your browser's localStorage. Until the SQLite layer ships, exports are your manual backup
           and disaster-recovery path. Cache and search results are excluded — they rebuild themselves.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">

@@ -2,7 +2,7 @@
 //   structure  → the organising layer (what is tracked)
 //   entity     → real-world actors that produce or are associated with content
 //   content    → consumed artefacts that flow into the graph
-//   intelligence → derived knowledge that FlowMap generates over time
+//   intelligence → derived knowledge that FlowAgent generates over time
 export const NODE_TYPES = [
   { id: 'topic',         label: 'Topic',        color: '#d946ef', tier: 'structure'     },
   { id: 'concept',       label: 'Concept',      color: '#94a3b8', tier: 'structure'     },
@@ -23,7 +23,7 @@ export const TIERS = [
   { id: 'structure',    label: 'Structure',    description: 'What is tracked'          },
   { id: 'entity',       label: 'Entities',     description: 'Who produces content'     },
   { id: 'content',      label: 'Content',      description: 'What flows into the graph' },
-  { id: 'intelligence', label: 'Intelligence', description: 'What FlowMap derives'     },
+  { id: 'intelligence', label: 'Intelligence', description: 'What FlowAgent derives'     },
 ]
 
 const BY_ID = Object.fromEntries(NODE_TYPES.map((t) => [t.id, t]))

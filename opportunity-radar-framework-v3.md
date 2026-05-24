@@ -2,15 +2,15 @@
 
 ## Purpose
 
-This framework redefines Opportunity Radar as an internal opportunity intelligence system built on top of FlowMap’s own research corpus rather than relying primarily on external web signal scraping.[cite:55][cite:60]
+This framework redefines Opportunity Radar as an internal opportunity intelligence system built on top of FlowAgent’s own research corpus rather than relying primarily on external web signal scraping.[cite:55][cite:60]
 
-The core idea is that FlowMap already contains a growing body of user-curated knowledge through **My Topics** and **My Documents**. That content should serve as the primary source for signal extraction, structured knowledge creation, and opportunity synthesis.[cite:55]
+The core idea is that FlowAgent already contains a growing body of user-curated knowledge through **My Topics** and **My Documents**. That content should serve as the primary source for signal extraction, structured knowledge creation, and opportunity synthesis.[cite:55]
 
 ## Core Product Thesis
 
-FlowMap’s **My Topics** and **My Documents** are the primary source of market and opportunity signals. From topic summaries, videos, articles, PDFs, posts, saved items, and other research content inside FlowMap, Opportunity Radar and FLOW.AI should extract structured entities, themes, evidence, and relationships across people, businesses, industries, workflows, use cases, challenges, workarounds, and emerging technologies.[cite:60][cite:68]
+FlowAgent’s **My Topics** and **My Documents** are the primary source of market and opportunity signals. From topic summaries, videos, articles, PDFs, posts, saved items, and other research content inside FlowAgent, Opportunity Radar and FLOW.AI should extract structured entities, themes, evidence, and relationships across people, businesses, industries, workflows, use cases, challenges, workarounds, and emerging technologies.[cite:60][cite:68]
 
-Those extracted data points should be organized into the Flow Maps knowledge base as a durable, connected knowledge graph. FLOW.AI should then reason over that graph to identify promising opportunities for new products and generate detailed, evidence-backed opportunity briefs.[cite:60][cite:68]
+Those extracted data points should be organized into the Flow Agents knowledge base as a durable, connected knowledge graph. FLOW.AI should then reason over that graph to identify promising opportunities for new products and generate detailed, evidence-backed opportunity briefs.[cite:60][cite:68]
 
 ## Revised Product Model
 
@@ -21,10 +21,10 @@ The product should be understood as a five-layer system:
 | Source Layer | My Topics and My Documents provide the research corpus | Topic and document content |
 | Content Layer | Summaries, videos, articles, PDFs, posts, saved items, metadata, and notes | Parsed source artifacts |
 | Extraction Layer | Identify entities, themes, attributes, evidence spans, and relationships | Structured records |
-| Flow Maps Knowledge Base | Save extracted records into a connected knowledge graph | Durable opportunity graph |
+| Flow Agents Knowledge Base | Save extracted records into a connected knowledge graph | Durable opportunity graph |
 | FLOW.AI Synthesis | Analyze graph patterns and generate product opportunities | Opportunity briefs |
 
-This model is stronger than a pure external-signal scanner because the intelligence is grounded in content the user has deliberately gathered, refined, and organized inside FlowMap.[cite:60]
+This model is stronger than a pure external-signal scanner because the intelligence is grounded in content the user has deliberately gathered, refined, and organized inside FlowAgent.[cite:60]
 
 ## Primary Data Sources
 
@@ -119,7 +119,7 @@ Instead of extracting only pain points, it should identify and classify a wide s
 
 ## Relationship Model
 
-The Flow Maps knowledge graph should preserve relationships between extracted entities so the system can reason across context rather than storing disconnected labels.[cite:60][cite:62]
+The Flow Agents knowledge graph should preserve relationships between extracted entities so the system can reason across context rather than storing disconnected labels.[cite:60][cite:62]
 
 Recommended relationship types include:
 
@@ -141,11 +141,11 @@ Recommended relationship types include:
 
 ## Knowledge Retention and Persistence Principle
 
-FlowMap must treat extracted knowledge as durable user-owned intelligence.
+FlowAgent must treat extracted knowledge as durable user-owned intelligence.
 
 ### Core Rule
 
-All structured data extracted by Opportunity Radar and FLOW.AI from My Topics and My Documents must be automatically saved into the Flow Maps knowledge graph and retained as part of the user’s long-term knowledge base. Extracted nodes, relationships, classifications, summaries, evidence links, opportunity signals, and revisions must never be automatically removed or permanently deleted by the system.[cite:97][cite:101]
+All structured data extracted by Opportunity Radar and FLOW.AI from My Topics and My Documents must be automatically saved into the Flow Agents knowledge graph and retained as part of the user’s long-term knowledge base. Extracted nodes, relationships, classifications, summaries, evidence links, opportunity signals, and revisions must never be automatically removed or permanently deleted by the system.[cite:97][cite:101]
 
 Knowledge may only be permanently deleted when the user explicitly chooses to remove it or remove the originating content with confirmed deletion behavior.[cite:98][cite:102][cite:109]
 
@@ -173,7 +173,7 @@ To support durability without clutter, each saved knowledge object should suppor
 
 The system should never auto-delete extracted knowledge due to rescanning, summarization updates, classifier changes, or low confidence. Low-confidence knowledge can be flagged, hidden, or deprioritized, but not removed without user direction.[cite:98][cite:102]
 
-If a user deletes a source item, FlowMap should present clear deletion options such as:
+If a user deletes a source item, FlowAgent should present clear deletion options such as:
 
 - Remove source only
 - Remove source and archive derived knowledge
@@ -181,7 +181,7 @@ If a user deletes a source item, FlowMap should present clear deletion options s
 
 This preserves trust and ensures the graph acts as a real long-term intelligence asset rather than a temporary cache.[cite:97][cite:101]
 
-## Flow Maps Knowledge Base Design
+## Flow Agents Knowledge Base Design
 
 The knowledge base should function as a living opportunity graph that accumulates and compounds value over time.
 
@@ -367,7 +367,7 @@ The **Evidence Trace** should show exactly which topics, documents, summaries, o
 
 The revised system should follow these core principles:
 
-- **Internal corpus first**: FlowMap’s own topics and documents are the main source of truth.
+- **Internal corpus first**: FlowAgent’s own topics and documents are the main source of truth.
 - **Extract broadly**: classify more than pain points.
 - **Preserve everything**: extracted knowledge compounds and must not disappear automatically.[cite:97][cite:101]
 - **Map before ideate**: structure opportunity space before generating solutions.[cite:55][cite:56]
@@ -390,4 +390,4 @@ A practical execution sequence for this new direction:
 
 ## Final Positioning Statement
 
-> FlowMap turns user-curated research from My Topics and My Documents into a durable knowledge graph of problems, workflows, technologies, and market patterns. Opportunity Radar and FLOW.AI extract, preserve, and connect those signals over time, then generate evidence-backed product opportunities with ranked scoring, ROI visuals, detailed briefs, risks, and implementation guidance.
+> FlowAgent turns user-curated research from My Topics and My Documents into a durable knowledge graph of problems, workflows, technologies, and market patterns. Opportunity Radar and FLOW.AI extract, preserve, and connect those signals over time, then generate evidence-backed product opportunities with ranked scoring, ROI visuals, detailed briefs, risks, and implementation guidance.

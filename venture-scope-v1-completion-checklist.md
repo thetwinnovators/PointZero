@@ -6,13 +6,13 @@ This document defines the practical completion criteria for **Venture Scope v1**
 
 Venture Scope should be considered complete for v1 when its ingestion, clustering, scoring, inspectability, and concept-generation layers work together as one coherent venture intelligence workflow rather than as a renamed Opportunity Radar flow.[cite:72]
 
-The goal is not to finish every future enhancement. The goal is to reach a stable, credible, inspectable first version that produces grounded venture briefs from real FlowMap corpus data.[cite:72]
+The goal is not to finish every future enhancement. The goal is to reach a stable, credible, inspectable first version that produces grounded venture briefs from real FlowAgent corpus data.[cite:72]
 
 ## v1 definition
 
 Venture Scope v1 is complete when it can:
 
-- ingest internal FlowMap knowledge sources,
+- ingest internal FlowAgent knowledge sources,
 - extract structured venture entities and relationships,
 - cluster and score opportunity spaces,
 - expose evidence and graph context clearly,
@@ -22,7 +22,7 @@ Venture Scope v1 is complete when it can:
 
 ### Required
 
-- Corpus-first ingestion is active for core FlowMap sources such as saves, documents, manual content, topic summaries, and briefs.[cite:72]
+- Corpus-first ingestion is active for core FlowAgent sources such as saves, documents, manual content, topic summaries, and briefs.[cite:72]
 - Extraction is corpus-aware and does not rely on simplistic social pain-language heuristics for internal knowledge sources.[cite:72]
 - The extraction layer identifies useful venture entities including personas, workflows, workarounds, technologies, bottlenecks, buyer roles, existing solutions, industries, platform shifts, and emerging technologies.[cite:72]
 - Entity relationships are built into a graph structure that can be reused by downstream ranking and synthesis.[cite:72]
@@ -51,7 +51,7 @@ Venture Scope v1 is complete when it can:
 
 ### Required
 
-- Evidence trace exists for generated concepts and can point back to original FlowMap records where resolution is possible.[file:210]
+- Evidence trace exists for generated concepts and can point back to original FlowAgent records where resolution is possible.[file:210]
 - Dimension score drivers are visible in the Scores tab and reflect the same logic used by the scorer.[file:210]
 - OpportunityFrame graph context is visible in the Brief tab and is built from the same frame-generation logic used during synthesis.[file:210]
 - Sparse graph states degrade cleanly using limited-context messaging rather than misleading weak relationship tables.[file:210]
@@ -144,7 +144,7 @@ The exact schema can vary slightly, but the product should present a stable vent
 
 Venture Scope v1 should pass this practical test:
 
-1. Run a scan on real FlowMap corpus content.
+1. Run a scan on real FlowAgent corpus content.
 2. Review the resulting clusters.
 3. Confirm the top clusters resemble real opportunity spaces.
 4. Open the Scores tab and confirm the dimension drivers are understandable and plausible.
@@ -174,10 +174,10 @@ These are useful but should not block v1 completion:
 - persisted OpportunityFrame snapshots across scan history,[file:210]
 - graph compounding across scans beyond current rebuild logic,[file:210]
 - multi-brief comparison workflows,
-- external enrichment beyond the FlowMap corpus.[cite:72]
+- external enrichment beyond the FlowAgent corpus.[cite:72]
 
 These belong in v1.1 or later, not in the v1 completion gate.
 
 ## Final completion rule
 
-If Venture Scope can reliably produce a traceable, explainable, graph-backed venture brief from internal FlowMap knowledge without feeling like old Opportunity Radar, it is done for v1.[cite:72][cite:78]
+If Venture Scope can reliably produce a traceable, explainable, graph-backed venture brief from internal FlowAgent knowledge without feeling like old Opportunity Radar, it is done for v1.[cite:72][cite:78]

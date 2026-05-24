@@ -1,10 +1,10 @@
-# FlowMap Signals Page Spec
+# FlowAgent Signals Page Spec
 
-Create a new top-level **Signals** page in FlowMap focused on automated content signal mining and trend tracking. This page should use **YouTube Data API** as the primary structured source and **Google Alerts** as a lightweight monitoring source for web/news signals.
+Create a new top-level **Signals** page in FlowAgent focused on automated content signal mining and trend tracking. This page should use **YouTube Data API** as the primary structured source and **Google Alerts** as a lightweight monitoring source for web/news signals.
 
 ## Goal
 
-Build a Signals experience that helps detect rising patterns, recurring hooks, repeated phrases, topic shifts, and notable changes over time. Signals should be anchored to FlowMap topics, then enriched by FlowMap memory and saved knowledge.
+Build a Signals experience that helps detect rising patterns, recurring hooks, repeated phrases, topic shifts, and notable changes over time. Signals should be anchored to FlowAgent topics, then enriched by FlowAgent memory and saved knowledge.
 
 ## Product framing
 
@@ -53,10 +53,10 @@ Use it for:
 Implementation approach:
 - create a Google Alerts management section in the UI
 - allow users to store the alert query they are tracking
-- allow manual ingestion or semi-structured ingestion of alerts into FlowMap
+- allow manual ingestion or semi-structured ingestion of alerts into FlowAgent
 - represent Google Alerts as a source type in the Signals model
 
-For v1, it is acceptable for Google Alerts to be a user-assisted source setup with FlowMap-side organization and interpretation.
+For v1, it is acceptable for Google Alerts to be a user-assisted source setup with FlowAgent-side organization and interpretation.
 
 ## Navigation
 
@@ -128,7 +128,7 @@ Manual refresh should:
 ### 1. Header
 Include:
 - page title: `Signals`
-- short subtitle explaining that FlowMap tracks emerging patterns across watched sources
+- short subtitle explaining that FlowAgent tracks emerging patterns across watched sources
 - primary CTA: `Add source`
 - secondary CTA: `Create alert`
 - manual CTA: `Run scan now`
@@ -200,7 +200,7 @@ Opening a signal should show:
 - evidence from YouTube titles/descriptions/comments or alert items
 - associated primary topic
 - related topics
-- related FlowMap memory items
+- related FlowAgent memory items
 - save / action options
 
 ## Information architecture
@@ -216,7 +216,7 @@ Suggested tabs inside Signals:
 
 ## Topic model
 
-Signals should be primarily based on FlowMap topics, not raw memory.
+Signals should be primarily based on FlowAgent topics, not raw memory.
 
 Use this model:
 - Topics define what to watch
@@ -235,7 +235,7 @@ Each topic can include:
 
 Topic tagging should be automated based on signal content.
 
-FlowMap should analyze:
+FlowAgent should analyze:
 - signal title
 - summary
 - source text
@@ -437,8 +437,8 @@ Responsibilities:
 - convert alert items into signal candidates
 
 Suggested approach for v1:
-- user enters alert query metadata into FlowMap
-- FlowMap stores the query and lets the user paste/import alert items
+- user enters alert query metadata into FlowAgent
+- FlowAgent stores the query and lets the user paste/import alert items
 - parsed alert items are normalized and scored like any other signal source
 
 Suggested functions:
@@ -495,7 +495,7 @@ Use local storage for v1, but isolate storage so a backend can replace it later.
 
 ## UX details
 
-The UI should fit FlowMap’s dark glassmorphic style.
+The UI should fit FlowAgent’s dark glassmorphic style.
 
 Important UX expectations:
 - premium, not generic dashboard-like
@@ -522,7 +522,7 @@ Show:
 ### No signals yet
 Show:
 - title: `No signals detected yet`
-- body: explain that FlowMap needs time or source data to identify patterns
+- body: explain that FlowAgent needs time or source data to identify patterns
 - CTA: `Run scan`
 
 ## Suggested scans
@@ -545,7 +545,7 @@ It should be used to:
 
 ## Engineering approach
 
-Use the current FlowMap codebase style:
+Use the current FlowAgent codebase style:
 - existing app files can remain JavaScript / JSX
 - new Signals services can be TypeScript where useful
 - use thin boundaries so JSX pages can call typed services cleanly

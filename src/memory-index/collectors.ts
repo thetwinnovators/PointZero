@@ -18,7 +18,7 @@ function readLS<T>(key: string, fallback: T): T {
 }
 
 function readMainStore(): Record<string, unknown> {
-  return readLS<Record<string, unknown>>('flowmap.v1', {})
+  return readLS<Record<string, unknown>>('flowagent.v1', {})
 }
 
 function isoNow(): string {
@@ -35,11 +35,11 @@ function truncate(s: string | undefined, max = 80): string {
 export function collectProject(): MemoryNode[] {
   return [
     {
-      id:       'project:flowmap',
+      id:       'project:flowagent',
       type:     'project',
-      label:    'FlowMap — topic intelligence platform',
+      label:    'FlowAgent — topic intelligence platform',
       summary:  'Local-first React/Vite research tool. Single-user. Stores all data in ' +
-                'localStorage (flowmap.v1 envelope) plus optional ~/.flowmap/state.json sync. ' +
+                'localStorage (flowagent.v1 envelope) plus optional ~/.flowagent/state.json sync. ' +
                 'Ollama integration for LLM summaries and RAG chat. Opportunity Radar for pain-signal discovery.',
       tags:     ['react', 'vite', 'typescript', 'tailwindcss', 'ollama', 'local-first'],
       createdAt: isoNow(),
@@ -49,9 +49,9 @@ export function collectProject(): MemoryNode[] {
         type:       'module',
         framework:  'React 19 + Vite 8',
         llm:        'Ollama (local)',
-        sync:       '~/.flowmap/state.json via Vite dev-server plugin',
-        embeddings: 'IndexedDB:flowmap-embeddings',
-        storageModel: 'localStorage envelope (flowmap.v1) + domain namespaces (fm_radar_*, fm_signals_*, fm_mcp_*)',
+        sync:       '~/.flowagent/state.json via Vite dev-server plugin',
+        embeddings: 'IndexedDB:flowagent-embeddings',
+        storageModel: 'localStorage envelope (flowagent.v1) + domain namespaces (fm_radar_*, fm_signals_*, fm_mcp_*)',
       },
     },
   ]
@@ -62,18 +62,18 @@ export function collectProject(): MemoryNode[] {
 export function collectPreferences(): MemoryNode[] {
   const nodes: MemoryNode[] = []
 
-  const theme       = localStorage.getItem('flowmap.theme') ?? 'dark'
-  const ollamaOn    = localStorage.getItem('flowmap.ollama.enabled')
-  const ollamaModel = localStorage.getItem('flowmap.ollama.model') ?? 'phi4-mini'
-  const voiceOn     = localStorage.getItem('flowmap.voice.enabled')
-  const voiceId     = localStorage.getItem('flowmap.voice.voiceId')
-  const searxngOn   = localStorage.getItem('flowmap.searxng.enabled')
+  const theme       = localStorage.getItem('flowagent.theme') ?? 'dark'
+  const ollamaOn    = localStorage.getItem('flowagent.ollama.enabled')
+  const ollamaModel = localStorage.getItem('flowagent.ollama.model') ?? 'phi4-mini'
+  const voiceOn     = localStorage.getItem('flowagent.voice.enabled')
+  const voiceId     = localStorage.getItem('flowagent.voice.voiceId')
+  const searxngOn   = localStorage.getItem('flowagent.searxng.enabled')
 
   nodes.push({
     id:      'pref:theme',
     type:    'preference',
     label:   `UI theme: ${theme}`,
-    source:  'flowmap.theme',
+    source:  'flowagent.theme',
     metadata: { theme },
   })
 
@@ -81,7 +81,7 @@ export function collectPreferences(): MemoryNode[] {
     id:      'pref:ollama',
     type:    'preference',
     label:   `Ollama: ${ollamaOn === 'false' ? 'disabled' : 'enabled'} — model: ${ollamaModel}`,
-    source:  'flowmap.ollama.*',
+    source:  'flowagent.ollama.*',
     metadata: {
       enabled: ollamaOn !== 'false',
       model:   ollamaModel,
@@ -94,11 +94,11 @@ export function collectPreferences(): MemoryNode[] {
       id:     'pref:voice',
       type:   'preference',
       label:  `Voice: ${voiceOn === 'true' ? 'enabled' : 'disabled'}${voiceId ? ` — ${voiceId}` : ''}`,
-      source: 'flowmap.voice.*',
+      source: 'flowagent.voice.*',
       metadata: {
         enabled: voiceOn === 'true',
         voiceId: voiceId ?? null,
-        modelId: localStorage.getItem('flowmap.voice.modelId') ?? null,
+        modelId: localStorage.getItem('flowagent.voice.modelId') ?? null,
       },
     })
   }
@@ -108,20 +108,20 @@ export function collectPreferences(): MemoryNode[] {
       id:     'pref:searxng',
       type:   'preference',
       label:  `SearXNG: ${searxngOn === 'false' ? 'disabled' : 'enabled'}`,
-      source: 'flowmap.searxng.enabled',
+      source: 'flowagent.searxng.enabled',
       metadata: { enabled: searxngOn !== 'false' },
     })
   }
 
-  const topicsView  = localStorage.getItem('flowmap.topics.viewMode')
-  const topicView   = localStorage.getItem('flowmap.topic.viewMode')
-  const signalsView = localStorage.getItem('flowmap.signals.viewMode')
+  const topicsView  = localStorage.getItem('flowagent.topics.viewMode')
+  const topicView   = localStorage.getItem('flowagent.topic.viewMode')
+  const signalsView = localStorage.getItem('flowagent.signals.viewMode')
   if (topicsView || topicView || signalsView) {
     nodes.push({
       id:     'pref:viewModes',
       type:   'preference',
       label:  `View modes — topics:${topicsView ?? 'grid'} topic:${topicView ?? 'grid'} signals:${signalsView ?? 'grid'}`,
-      source: 'flowmap.*.viewMode',
+      source: 'flowagent.*.viewMode',
       metadata: { topicsView, topicView, signalsView },
     })
   }
@@ -144,7 +144,7 @@ export function collectConversations(): MemoryNode[] {
     summary:   c.title as string | undefined,
     createdAt: c.createdAt as string | undefined,
     updatedAt: c.updatedAt as string | undefined,
-    source:    'flowmap.v1/conversations',
+    source:    'flowagent.v1/conversations',
     metadata:  {
       messageCount: (msgs?.[c.id as string] ?? []).length,
       pinned:       Boolean(c.pinned),
@@ -168,7 +168,7 @@ export function collectDecisions(): MemoryNode[] {
       summary:   e.content as string | undefined,
       tags:      [e.category as string].filter(Boolean),
       createdAt: e.addedAt as string | undefined,
-      source:    'flowmap.v1/memoryEntries',
+      source:    'flowagent.v1/memoryEntries',
       metadata:  {
         category:        e.category,
         status:          e.status ?? 'active',
@@ -197,7 +197,7 @@ export function collectSourceItems(): MemoryNode[] {
         tags:      (d.tags as string[] | undefined) ?? [],
         createdAt: d.createdAt as string | undefined,
         updatedAt: d.updatedAt as string | undefined,
-        source:    'flowmap.v1/documents',
+        source:    'flowagent.v1/documents',
         metadata:  {
           wordCount:  d.wordCount,
           sourceType: d.sourceType,
@@ -220,7 +220,7 @@ export function collectSourceItems(): MemoryNode[] {
         label:     truncate((it.title as string) || (it.url as string) || it.id as string),
         summary:   (it.summary as string | undefined) || (it.excerpt as string | undefined),
         createdAt: (entry.addedAt as string | undefined) || (it.publishedAt as string | undefined),
-        source:    'flowmap.v1/manualContent',
+        source:    'flowagent.v1/manualContent',
         metadata:  {
           url:   it.url,
           type:  it.type,
@@ -242,7 +242,7 @@ export function collectSourceItems(): MemoryNode[] {
         type:      'source_item',
         label:     truncate((it.title as string) || (it.url as string) || sid),
         createdAt: entry.savedAt as string | undefined,
-        source:    'flowmap.v1/saves',
+        source:    'flowagent.v1/saves',
         metadata:  {
           url:       it.url,
           type:      it.type,
@@ -279,7 +279,7 @@ export function collectWorkflows(): MemoryNode[] {
   }
 
   // Agent task plans
-  const taskPlans = readLS<Record<string, unknown>>('flowmap.mcp.taskPlans', {})
+  const taskPlans = readLS<Record<string, unknown>>('flowagent.mcp.taskPlans', {})
   for (const plan of Object.values(taskPlans)) {
     const p = plan as Record<string, unknown>
     nodes.push({
@@ -290,7 +290,7 @@ export function collectWorkflows(): MemoryNode[] {
       tags:      ['task-plan', p.status as string].filter(Boolean),
       createdAt: p.createdAt as string | undefined,
       updatedAt: p.updatedAt as string | undefined,
-      source:    'flowmap.mcp.taskPlans',
+      source:    'flowagent.mcp.taskPlans',
       metadata:  {
         status:    p.status,
         stepCount: Array.isArray(p.steps) ? p.steps.length : undefined,

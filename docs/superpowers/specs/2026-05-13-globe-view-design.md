@@ -7,7 +7,7 @@
 
 ## Goal
 
-Add a `/globe` route to FlowMap — a full-screen interactive 3D globe with a wireframe-over-texture aesthetic, powered by `react-globe.gl`, where both the user and Flow AI can interact with it via Google Maps MCP tools.
+Add a `/globe` route to FlowAgent — a full-screen interactive 3D globe with a wireframe-over-texture aesthetic, powered by `react-globe.gl`, where both the user and Flow AI can interact with it via Google Maps MCP tools.
 
 ## Architecture
 
@@ -46,7 +46,7 @@ src/
 - `globeImageUrl` → NASA Natural Earth II texture (public domain, no API key)
 - `showGraticules={true}` → lat/lng grid lines in dim teal — the wireframe overlay
 - `showAtmosphere={true}` → soft outer glow ring
-- Background colour: `#05070f` (FlowMap deep canvas)
+- Background colour: `#05070f` (FlowAgent deep canvas)
 - Auto-rotation: `0.3°/sec`, pauses when a `focusPoint` is set, resumes after 10s idle
 
 **Data layers (all prop-driven from `useGlobeState`):**
@@ -76,7 +76,7 @@ Called whenever `useGlobeState.viewpoint` changes (AI sets it after geocoding a 
 ### System prompt
 
 ```
-You control an interactive 3D globe inside FlowMap. When the user asks about
+You control an interactive 3D globe inside FlowAgent. When the user asks about
 places, companies, routes, or anything geographic, call the appropriate
 Google Maps MCP tool. After getting results, emit a <globe-pins> or
 <globe-arcs> block so the globe updates automatically. Keep replies to 2–3

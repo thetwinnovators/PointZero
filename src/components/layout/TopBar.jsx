@@ -21,7 +21,7 @@ const TYPE_META = {
 }
 
 const SEARCH_MODES = [
-  { id: 'flowmap', label: 'FlowMap', Icon: Search,  accent: 'var(--color-topic)' },
+  { id: 'flowagent', label: 'FlowAgent', Icon: Search,  accent: 'var(--color-topic)' },
   { id: 'web',     label: 'Web',     Icon: Globe,   accent: 'var(--color-article)' },
 ]
 
@@ -128,7 +128,7 @@ export default function TopBar() {
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(-1)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [searchMode, setSearchMode] = useState('flowmap') // 'flowmap' | 'web'
+  const [searchMode, setSearchMode] = useState('flowagent') // 'flowagent' | 'web'
   const [modeOpen, setModeOpen] = useState(false)
   const [modeRect, setModeRect] = useState(null)
   const settingsBtnRef = useRef(null)

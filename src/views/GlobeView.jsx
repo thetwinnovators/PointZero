@@ -52,7 +52,7 @@ export default function GlobeView() {
 
   // ── Panel width — persisted so the user's resize survives navigation ─────────
   const [panelWidth, setPanelWidth] = useState(() => {
-    const saved = parseInt(localStorage.getItem('flowmap_panel_width') ?? '', 10)
+    const saved = parseInt(localStorage.getItem('flowagent_panel_width') ?? '', 10)
     return isNaN(saved) ? 320 : Math.max(240, Math.min(700, saved))
   })
 
@@ -127,7 +127,7 @@ export default function GlobeView() {
         // Panel is anchored to the right — dragging LEFT widens it (dx < 0 → width grows)
         const next = Math.max(240, Math.min(700, r.ow - dx))
         setPanelWidth(next)
-        localStorage.setItem('flowmap_panel_width', String(next))
+        localStorage.setItem('flowagent_panel_width', String(next))
       }
     }
     const onUp = () => {

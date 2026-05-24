@@ -13,7 +13,7 @@ export default function daemonInfo() {
   const launcher = new LauncherService()
 
   return {
-    name: 'flowmap-daemon-info',
+    name: 'flowagent-daemon-info',
     configureServer(server) {
       launcher.start()
       launcher.killOnExit()
@@ -30,7 +30,7 @@ export default function daemonInfo() {
         const launcherKnowsUp = liveStates.includes(launcher.state)
 
         try {
-          const file = join(homedir(), '.flowmap', 'daemon.json')
+          const file = join(homedir(), '.flowagent', 'daemon.json')
           if (!existsSync(file)) {
             res.statusCode = 404
             res.setHeader('content-type', 'application/json')
@@ -68,10 +68,10 @@ export default function daemonInfo() {
         }
       })
 
-      // ── /api/connections — durable API-key store in ~/.flowmap/connections.json
+      // ── /api/connections — durable API-key store in ~/.flowagent/connections.json
       // All non-secret-level keys (Higgsfield, ElevenLabs, Fal, VirusTotal,
       // YouTube) are persisted here so they survive browser localStorage clears.
-      const CONNECTIONS_FILE = join(homedir(), '.flowmap', 'connections.json')
+      const CONNECTIONS_FILE = join(homedir(), '.flowagent', 'connections.json')
 
       function readConnections() {
         try {
@@ -103,7 +103,7 @@ export default function daemonInfo() {
               }
               if (!Object.keys(creds).length) delete current[provider]
             }
-            mkdirSync(join(homedir(), '.flowmap'), { recursive: true })
+            mkdirSync(join(homedir(), '.flowagent'), { recursive: true })
             writeFileSync(CONNECTIONS_FILE, JSON.stringify(current, null, 2), 'utf-8')
             json(res, { saved: true })
           } catch (err) {
@@ -122,7 +122,7 @@ export default function daemonInfo() {
           try {
             const { key, secret } = JSON.parse(body)
             if (!key?.trim() || !secret?.trim()) { json(res, { error: 'key and secret required' }, 400); return }
-            const dir  = join(homedir(), '.flowmap')
+            const dir  = join(homedir(), '.flowagent')
             const file = join(dir, 'alpaca-paper.json')
             mkdirSync(dir, { recursive: true })
             writeFileSync(file, JSON.stringify({ key: key.trim(), secret: secret.trim() }, null, 2), 'utf-8')
@@ -169,7 +169,7 @@ export default function daemonInfo() {
 
       // ── /api/daemon-proxy — transparent HTTP proxy to daemon ──────────────
       server.middlewares.use('/api/daemon-proxy', (req, res) => {
-        const file = join(homedir(), '.flowmap', 'daemon.json')
+        const file = join(homedir(), '.flowagent', 'daemon.json')
         let cfg
         try {
           if (!existsSync(file)) throw new Error('not found')

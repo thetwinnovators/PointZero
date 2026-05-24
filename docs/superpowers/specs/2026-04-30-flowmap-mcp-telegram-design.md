@@ -1,4 +1,4 @@
-# FlowMap MCP + Telegram Integration — Design Spec
+# FlowAgent MCP + Telegram Integration — Design Spec
 
 **Date:** 2026-04-30  
 **Status:** Approved  
@@ -8,10 +8,10 @@
 
 ## 1. Goals
 
-Transform FlowMap from a research workspace into an execution workspace that can connect to external tools through MCP-compatible integrations. v1 ships the platform foundation and Telegram as the first real integration.
+Transform FlowAgent from a research workspace into an execution workspace that can connect to external tools through MCP-compatible integrations. v1 ships the platform foundation and Telegram as the first real integration.
 
 **v1 success criteria:**
-- User can connect a Telegram bot (real token + chat ID) and send messages from FlowMap
+- User can connect a Telegram bot (real token + chat ID) and send messages from FlowAgent
 - User can browse available integrations and their tools
 - All tool executions are logged with status, inputs, and outputs
 - Mock providers demonstrate Google Workspace, Figma, and Canva without real API keys
@@ -29,7 +29,7 @@ Transform FlowMap from a research workspace into an execution workspace that can
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│  FlowMap UI (JS/JSX — untouched)                    │
+│  FlowAgent UI (JS/JSX — untouched)                    │
 │                                                     │
 │  src/mcp/api.js  ←── thin JS boundary               │
 └────────────────────────┬────────────────────────────┘
@@ -258,13 +258,13 @@ All pages live under `/connections`. Added to React Router alongside existing ro
 | `/connections/telegram` | `TelegramCommandCenterPage` | Bot config, test send, mock inbound messages |
 
 ### Navigation within Connections
-`MCPIntegrationsPage` renders a sub-nav row: **Integrations · Tools · Log · Telegram** — consistent with FlowMap's existing section tabs pattern.
+`MCPIntegrationsPage` renders a sub-nav row: **Integrations · Tools · Log · Telegram** — consistent with FlowAgent's existing section tabs pattern.
 
 ---
 
 ## 10. UI Design Rules
 
-- All pages use FlowMap's existing `glass-panel`, `glass-scroll`, `btn`, `chip` CSS utilities
+- All pages use FlowAgent's existing `glass-panel`, `glass-scroll`, `btn`, `chip` CSS utilities
 - No new design tokens introduced
 - User-facing language: **Connections**, **Tools**, **Actions**, **Approvals** — not "MCP" on everyday surfaces
 - "MCP" appears only in settings/detail/admin contexts

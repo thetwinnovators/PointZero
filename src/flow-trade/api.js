@@ -1,4 +1,4 @@
-// Reads port + token from ~/.flowmap/daemon.json via the Vite proxy at
+// Reads port + token from ~/.flowagent/daemon.json via the Vite proxy at
 // /api/daemon/info — the same pattern used by daemonApi.ts. The result is
 // cached for 30 s so we don't hit the file on every single API call.
 let _infoCache = null

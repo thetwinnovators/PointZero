@@ -1,12 +1,12 @@
-# FlowMap Search Quality Improvements
+# FlowAgent Search Quality Improvements
 
-FlowMap already has a working multi-source search system. The next step is not rebuilding search from scratch. The next step is improving search quality so results feel more relevant, cleaner, fresher when needed, and more useful for topic-driven discovery.
+FlowAgent already has a working multi-source search system. The next step is not rebuilding search from scratch. The next step is improving search quality so results feel more relevant, cleaner, fresher when needed, and more useful for topic-driven discovery.
 
-This document defines how to improve FlowMap's existing search system while keeping the current free-only, personal-app architecture intact.
+This document defines how to improve FlowAgent's existing search system while keeping the current free-only, personal-app architecture intact.
 
 ## Goal
 
-Improve the quality of FlowMap search results without introducing paid providers or a major backend dependency.
+Improve the quality of FlowAgent search results without introducing paid providers or a major backend dependency.
 
 The outcome should be:
 - better first-page relevance,
@@ -17,7 +17,7 @@ The outcome should be:
 
 ## Current State
 
-FlowMap already has:
+FlowAgent already has:
 - multi-source search,
 - adapters for several content sources,
 - a shared aggregator,
@@ -45,14 +45,14 @@ The improved search system should follow these principles:
    Results should come from multiple domains and source types, but relevance should still dominate.
 
 5. Topic-aware retrieval.
-   FlowMap is not general search. Results should feel aware of the current topic, context, and knowledge graph.
+   FlowAgent is not general search. Results should feel aware of the current topic, context, and knowledge graph.
 
 6. Free-only and lightweight.
    Improvements should fit the current frontend-first personal-app architecture.
 
-## What Better Search Should Mean in FlowMap
+## What Better Search Should Mean in FlowAgent
 
-A better FlowMap search should do the following:
+A better FlowAgent search should do the following:
 - show the most useful results first,
 - reduce duplicates and near-duplicates,
 - understand when the user likely wants a tutorial, explainer, news item, tool, person, or reference,
@@ -64,7 +64,7 @@ A better FlowMap search should do the following:
 
 ### 1. Query Understanding
 
-Before blending source results, FlowMap should classify the query into one or more search intents.
+Before blending source results, FlowAgent should classify the query into one or more search intents.
 
 Suggested intent types:
 - explainer,
@@ -93,7 +93,7 @@ This query intent should affect:
 
 ### 2. Selective Query Expansion
 
-FlowMap already uses query expansion, but expansion should become more deliberate.
+FlowAgent already uses query expansion, but expansion should become more deliberate.
 
 Expansion should be selective, not broad by default.
 
@@ -253,7 +253,7 @@ Goal:
 
 ### 9. Topic-Aware Ranking
 
-Because FlowMap is topic-driven, results should be influenced by the active topic when available.
+Because FlowAgent is topic-driven, results should be influenced by the active topic when available.
 
 Topic-aware ranking inputs could include:
 - topic title,
@@ -268,7 +268,7 @@ Examples:
 - If a topic is a glossary or concept map, boost reference and explainer sources.
 - If a topic is focused on current developments, boost freshness.
 
-This is one of the biggest differentiators FlowMap can have, even as a personal app.
+This is one of the biggest differentiators FlowAgent can have, even as a personal app.
 
 ### 10. Better Result Presentation
 
@@ -321,7 +321,7 @@ Tasks:
 - let saved graph context bias future searches.
 
 Outcome:
-FlowMap search becomes context-sensitive instead of generic.
+FlowAgent search becomes context-sensitive instead of generic.
 
 ### Phase 4: UI Explanation Layer
 
@@ -444,7 +444,7 @@ The search improvement effort is successful if:
 
 ## Final Recommendation
 
-FlowMap does not need a new search system right now. It needs a smarter ranking and retrieval layer on top of the search foundation it already has.
+FlowAgent does not need a new search system right now. It needs a smarter ranking and retrieval layer on top of the search foundation it already has.
 
 The strongest next move is to improve:
 - query understanding,

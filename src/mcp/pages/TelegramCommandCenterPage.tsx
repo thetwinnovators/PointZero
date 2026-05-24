@@ -37,7 +37,7 @@ export default function TelegramCommandCenterPage() {
           Connections
         </h1>
         <p className="text-[13px] text-white/45 mt-1">
-          Connect tools and services to FlowMap. Run actions from chat, research canvases, and Telegram.
+          Connect tools and services to FlowAgent. Run actions from chat, research canvases, and Telegram.
         </p>
       </div>
 
@@ -46,7 +46,7 @@ export default function TelegramCommandCenterPage() {
       <div className="max-w-2xl">
         <h2 className="text-base font-semibold text-white mb-1">Telegram Command Center</h2>
         <p className="text-[13px] text-white/45 mb-6">
-          Send commands to FlowMap AI from Telegram. Your bot listens for messages and replies automatically.
+          Send commands to FlowAgent AI from Telegram. Your bot listens for messages and replies automatically.
         </p>
 
         {/* Status card */}

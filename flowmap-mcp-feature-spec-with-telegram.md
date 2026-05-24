@@ -1,16 +1,16 @@
-# FlowMap MCP Feature Spec with Telegram
+# FlowAgent MCP Feature Spec with Telegram
 
-Use this prompt in Claude Code to implement a complete MCP feature for FlowMap, including Telegram support and a scalable tool-connector architecture.
+Use this prompt in Claude Code to implement a complete MCP feature for FlowAgent, including Telegram support and a scalable tool-connector architecture.
 
 MCP is increasingly used as a standardized way for AI agents to connect to external tools, data sources, and interactive app surfaces, reducing one-off integration work and enabling richer multi-step workflows.[cite:581][cite:633][cite:639] Telegram MCP servers already expose common bot capabilities like messaging, media sending, and chat operations through MCP-compatible tool interfaces.[cite:628][cite:631][cite:634] Google Workspace and Figma are also increasingly relevant MCP surfaces for productivity and design workflows.[cite:580][cite:637]
 
 ## Claude Code prompt
 
 ```text
-You are helping me extend FlowMap with a full MCP (Model Context Protocol) feature set.
+You are helping me extend FlowAgent with a full MCP (Model Context Protocol) feature set.
 
 Goal:
-Transform FlowMap from a research/chat workspace into an execution workspace that can connect to external tools through MCP, run actions safely, and expose a unified user experience for tool-connected workflows.
+Transform FlowAgent from a research/chat workspace into an execution workspace that can connect to external tools through MCP, run actions safely, and expose a unified user experience for tool-connected workflows.
 
 This feature must include Telegram support as a first-class integration.
 
@@ -19,28 +19,28 @@ Important constraints:
 - Use React + TypeScript + Tailwind for the frontend.
 - Use a clean backend/service architecture with provider abstractions.
 - Use local mock implementations where needed, but design the architecture so real MCP servers and real auth can be plugged in later.
-- Assume user authentication already exists elsewhere in FlowMap.
+- Assume user authentication already exists elsewhere in FlowAgent.
 - The output should be production-minded, modular, and extensible.
 
 ## Product vision
 
-FlowMap should become:
+FlowAgent should become:
 - a place to think, research, and organize
 - a place to trigger actions across connected apps
 - a place to run AI-assisted workflows through MCP-connected tools
 - a place where Telegram can act as both a communication tool and a remote command surface
 
 The user should be able to:
-- connect tools/services to FlowMap through MCP-capable integrations
+- connect tools/services to FlowAgent through MCP-capable integrations
 - browse available tools/capabilities
 - authorize access to selected tools
 - run tool-powered workflows from chat, research canvases, and future automation surfaces
 - review action results, logs, and failures
-- use Telegram to send commands into FlowMap and receive outputs back
+- use Telegram to send commands into FlowAgent and receive outputs back
 
 ## Scope
 
-Design and implement version 1 of a FlowMap MCP platform layer with:
+Design and implement version 1 of a FlowAgent MCP platform layer with:
 - MCP integration management UI
 - tool registry and capability discovery
 - action execution service
@@ -55,7 +55,7 @@ Instead, create the architecture, interfaces, mock providers, and a realistic pr
 ## Core product capabilities
 
 ### 1. MCP Integration Hub
-Create a FlowMap settings/product area where users can:
+Create a FlowAgent settings/product area where users can:
 - view available integrations
 - connect/disconnect integrations
 - see integration status
@@ -71,7 +71,7 @@ Suggested initial integrations:
 - Generic MCP Server
 
 ### 2. Tool discovery and registry
-FlowMap needs an internal registry of tool definitions discovered from integrations.
+FlowAgent needs an internal registry of tool definitions discovered from integrations.
 Each integration can expose one or more tools/capabilities.
 Examples:
 - Telegram: send message, send photo, send document, get chat info
@@ -81,7 +81,7 @@ Examples:
 
 ### 3. Action execution layer
 Build a unified action executor that:
-- accepts a tool request from FlowMap UI/chat/workflows
+- accepts a tool request from FlowAgent UI/chat/workflows
 - checks permissions
 - routes the request to the right integration/provider
 - executes the tool call
@@ -92,13 +92,13 @@ Build a unified action executor that:
 Telegram must support two modes:
 
 A. Telegram as an outbound tool
-- FlowMap can send messages, files, summaries, reminders, or task outputs to Telegram.
+- FlowAgent can send messages, files, summaries, reminders, or task outputs to Telegram.
 
 B. Telegram as an inbound command surface
 - A user can message a Telegram bot with commands or requests.
-- FlowMap receives the incoming Telegram message.
-- FlowMap interprets the request and triggers the corresponding workflow.
-- FlowMap can reply back into Telegram with the result, status, or approval request.
+- FlowAgent receives the incoming Telegram message.
+- FlowAgent interprets the request and triggers the corresponding workflow.
+- FlowAgent can reply back into Telegram with the result, status, or approval request.
 
 Examples:
 - "Summarize this link"
@@ -122,7 +122,7 @@ Examples:
 - deleting data should always require approval
 
 ### 6. Execution history and observability
-Create a FlowMap activity/log view for MCP executions:
+Create a FlowAgent activity/log view for MCP executions:
 - what tool ran
 - from which surface (chat, research canvas, telegram, automation)
 - when it ran
@@ -244,7 +244,7 @@ Requirements:
 
 ## Frontend requirements
 
-Build a FlowMap-native frontend with these views/components.
+Build a FlowAgent-native frontend with these views/components.
 
 ### 1. MCP Integrations Page
 A page where users can:
@@ -296,11 +296,11 @@ Implement Telegram as both inbound and outbound.
 
 ### Inbound command flow
 - Telegram message arrives through webhook or mocked input
-- FlowMap stores the message
-- FlowMap classifies the command/request
-- FlowMap optionally creates an execution record
-- FlowMap runs a tool or queues an approval-required action
-- FlowMap sends a response back to Telegram
+- FlowAgent stores the message
+- FlowAgent classifies the command/request
+- FlowAgent optionally creates an execution record
+- FlowAgent runs a tool or queues an approval-required action
+- FlowAgent sends a response back to Telegram
 
 ### Outbound use cases
 - send summaries to Telegram
@@ -316,7 +316,7 @@ Implement Telegram as both inbound and outbound.
 - "Send me 3 caption ideas for this topic"
 - "Create a Google Doc from this note"
 
-## FlowMap surfaces that should use MCP
+## FlowAgent surfaces that should use MCP
 
 Design the architecture so MCP actions can be triggered from:
 - AI chat
@@ -380,7 +380,7 @@ src/mcp/
 - Use “MCP” more in settings/admin/integration detail views than in everyday task surfaces.
 - Make approval-gated actions obvious and safe.
 - Keep logs readable for non-technical users.
-- Fit the UI into FlowMap’s dark, modern product aesthetic.
+- Fit the UI into FlowAgent’s dark, modern product aesthetic.
 
 ## Nice-to-have features (design for later, do not fully build unless easy)
 

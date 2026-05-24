@@ -563,7 +563,7 @@ export class NotificationService {
     }
     const { token, chatId } = JSON.parse(row.config_json) as TelegramChannelConfig
     try {
-      const msgId = await sendTelegramMessage(token, chatId, '✅ <b>FlowMap test notification</b>\n\nAlerts & Messaging is connected.')
+      const msgId = await sendTelegramMessage(token, chatId, '✅ <b>FlowAgent test notification</b>\n\nAlerts & Messaging is connected.')
       this.db.prepare(`UPDATE notification_channels SET last_test_at = ?, last_test_status = 'ok', last_test_error = NULL, updated_at = ? WHERE id = 'chan_telegram'`)
         .run(now, now)
       return { ok: true, providerMessageId: msgId }
@@ -1100,7 +1100,7 @@ describe('notificationsApi', () => {
 - [ ] **Step 3: Run tests**
 
 ```bash
-cd "C:\Users\JenoU\Desktop\FlowMap" && npx vitest run src/notifications/__tests__/notificationsApi.test.js
+cd "C:\Users\JenoU\Desktop\FlowAgent" && npx vitest run src/notifications/__tests__/notificationsApi.test.js
 ```
 
 Expected: 4 tests pass.
@@ -2164,7 +2164,7 @@ Inside the component, after reading `daemonState`, add:
 - [ ] **Step 6: Verify app builds without errors**
 
 ```bash
-cd "C:\Users\JenoU\Desktop\FlowMap" && npx vite build --mode development 2>&1 | tail -10
+cd "C:\Users\JenoU\Desktop\FlowAgent" && npx vite build --mode development 2>&1 | tail -10
 # Expected: build completes, no TypeScript/import errors shown
 ```
 
@@ -2201,8 +2201,8 @@ Expected: No import errors. `[vite] connected.` message shown. No red error line
 
 ```bash
 # Requires daemon running. If daemon is up:
-curl -s -H "Authorization: Bearer $(cat ~/.flowmap/daemon.json | python -c 'import sys,json;print(json.load(sys.stdin)[\"token\"])')" \
-  http://localhost:$(cat ~/.flowmap/daemon.json | python -c 'import sys,json;print(json.load(sys.stdin)[\"port\"])')/notifications/alerts/unread-count
+curl -s -H "Authorization: Bearer $(cat ~/.flowagent/daemon.json | python -c 'import sys,json;print(json.load(sys.stdin)[\"token\"])')" \
+  http://localhost:$(cat ~/.flowagent/daemon.json | python -c 'import sys,json;print(json.load(sys.stdin)[\"port\"])')/notifications/alerts/unread-count
 ```
 
 Expected: `{"count":0}` (or a number if alerts have been emitted).
@@ -2210,8 +2210,8 @@ Expected: `{"count":0}` (or a number if alerts have been emitted).
 - [ ] **Step 4: Emit a test alert and verify it appears**
 
 ```bash
-TOKEN=$(cat ~/.flowmap/daemon.json | python -c 'import sys,json;print(json.load(sys.stdin)["token"])')
-PORT=$(cat ~/.flowmap/daemon.json | python -c 'import sys,json;print(json.load(sys.stdin)["port"])')
+TOKEN=$(cat ~/.flowagent/daemon.json | python -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+PORT=$(cat ~/.flowagent/daemon.json | python -c 'import sys,json;print(json.load(sys.stdin)["port"])')
 
 curl -s -X POST \
   -H "Authorization: Bearer $TOKEN" \

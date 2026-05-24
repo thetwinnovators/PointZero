@@ -19,7 +19,7 @@ export interface MediaCredentials {
 
 export function readMediaCredentials(homeDir?: string): MediaCredentials {
   const basePath = homeDir ?? getHomedir()
-  const credPath = join(basePath, '.flowmap', 'connections.json')
+  const credPath = join(basePath, '.flowagent', 'connections.json')
   if (!existsSync(credPath)) return {}
   try {
     const raw = JSON.parse(readFileSync(credPath, 'utf8'))

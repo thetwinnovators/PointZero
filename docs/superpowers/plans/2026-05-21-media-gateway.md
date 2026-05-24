@@ -4,7 +4,7 @@
 
 **Goal:** Move all media generation (image + video via Higgsfield and Fal.ai) out of the browser into the local Fastify daemon, replacing direct provider calls and localStorage job state with daemon routes and SQLite persistence.
 
-**Architecture:** The daemon gains a `media/` module with a credentials reader (reads `~/.flowmap/connections.json`), a SQLite store for `media_jobs`, server-side provider adapters, an orchestration service that owns polling loops, and six Fastify routes. The browser `mediaGeneration.js` becomes a thin HTTP client with identical exported function signatures so `FlowCreate.jsx` needs only minor async-awareness fixes.
+**Architecture:** The daemon gains a `media/` module with a credentials reader (reads `~/.flowagent/connections.json`), a SQLite store for `media_jobs`, server-side provider adapters, an orchestration service that owns polling loops, and six Fastify routes. The browser `mediaGeneration.js` becomes a thin HTTP client with identical exported function signatures so `FlowCreate.jsx` needs only minor async-awareness fixes.
 
 **Tech Stack:** TypeScript, Fastify 5, better-sqlite3, Node 18 native fetch, Vitest (daemon); vanilla ES modules, browser fetch (browser client)
 
@@ -71,7 +71,7 @@ describe('readMediaCredentials', () => {
 
   beforeEach(() => {
     tmpDir = join(tmpdir(), `creds-test-${Date.now()}`)
-    mkdirSync(join(tmpDir, '.flowmap'), { recursive: true })
+    mkdirSync(join(tmpDir, '.flowagent'), { recursive: true })
     origHomedir = os.homedir
     ;(os as any).homedir = () => tmpDir
   })
@@ -87,13 +87,13 @@ describe('readMediaCredentials', () => {
   })
 
   it('returns empty object when connections.json is invalid JSON', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), 'not-json')
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), 'not-json')
     const { readMediaCredentials } = await import('../credentialsReader.js')
     expect(readMediaCredentials()).toEqual({})
   })
 
   it('returns higgsfield creds when both keyId and keySecret present', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), JSON.stringify({
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), JSON.stringify({
       higgsfield: { keyId: 'kid', keySecret: 'ksec' }
     }))
     const { readMediaCredentials } = await import('../credentialsReader.js')
@@ -101,7 +101,7 @@ describe('readMediaCredentials', () => {
   })
 
   it('returns undefined higgsfield when keySecret missing', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), JSON.stringify({
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), JSON.stringify({
       higgsfield: { keyId: 'kid' }
     }))
     const { readMediaCredentials } = await import('../credentialsReader.js')
@@ -109,7 +109,7 @@ describe('readMediaCredentials', () => {
   })
 
   it('returns undefined higgsfield when keyId missing', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), JSON.stringify({
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), JSON.stringify({
       higgsfield: { keySecret: 'ksec' }
     }))
     const { readMediaCredentials } = await import('../credentialsReader.js')
@@ -117,7 +117,7 @@ describe('readMediaCredentials', () => {
   })
 
   it('returns falai creds when key present', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), JSON.stringify({
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), JSON.stringify({
       falai: { key: 'fal-key-123' }
     }))
     const { readMediaCredentials } = await import('../credentialsReader.js')
@@ -125,7 +125,7 @@ describe('readMediaCredentials', () => {
   })
 
   it('returns undefined falai when key missing', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), JSON.stringify({ falai: {} }))
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), JSON.stringify({ falai: {} }))
     const { readMediaCredentials } = await import('../credentialsReader.js')
     expect(readMediaCredentials().falai).toBeUndefined()
   })
@@ -162,7 +162,7 @@ export interface MediaCredentials {
 }
 
 export function readMediaCredentials(): MediaCredentials {
-  const path = join(homedir(), '.flowmap', 'connections.json')
+  const path = join(homedir(), '.flowagent', 'connections.json')
   if (!existsSync(path)) return {}
   try {
     const raw = JSON.parse(readFileSync(path, 'utf8'))
@@ -1410,9 +1410,9 @@ const BASE = '/api/daemon-proxy/media'
 
 async function _getHeaders() {
   const r = await fetch('/api/daemon/info')
-  if (!r.ok) throw { code: 'daemon_offline', message: 'Start the FlowMap daemon to generate media.' }
+  if (!r.ok) throw { code: 'daemon_offline', message: 'Start the FlowAgent daemon to generate media.' }
   const info = await r.json()
-  if (!info?.token) throw { code: 'daemon_offline', message: 'Start the FlowMap daemon to generate media.' }
+  if (!info?.token) throw { code: 'daemon_offline', message: 'Start the FlowAgent daemon to generate media.' }
   return { 'Authorization': `Bearer ${info.token}`, 'Content-Type': 'application/json' }
 }
 
@@ -1603,7 +1603,7 @@ function makeThumbnailFromVideo(videoUrl) {
 
 // ── Thumbnail localStorage cache (client-side only, not stored in daemon) ─────
 
-const THUMB_CACHE_KEY = 'flowmap.media.thumbnails'
+const THUMB_CACHE_KEY = 'flowagent.media.thumbnails'
 function _thumbCache() { try { return JSON.parse(localStorage.getItem(THUMB_CACHE_KEY) || '{}') } catch { return {} } }
 function saveThumb(id, dataUrl) { const c = _thumbCache(); c[id] = dataUrl; localStorage.setItem(THUMB_CACHE_KEY, JSON.stringify(c)) }
 function getCachedThumb(id) { return _thumbCache()[id] ?? null }
@@ -1894,7 +1894,7 @@ git commit -m "feat(browser): migrate FlowCreate to daemon media gateway, remove
 ## Self-Review Checklist
 
 **Spec coverage:**
-- ✅ credentialsReader reads `~/.flowmap/connections.json` → Task 1
+- ✅ credentialsReader reads `~/.flowagent/connections.json` → Task 1
 - ✅ media_jobs SQLite table → Tasks 2 + 3
 - ✅ Higgsfield server-side adapter → Task 4
 - ✅ Fal.ai server-side adapter → Task 5

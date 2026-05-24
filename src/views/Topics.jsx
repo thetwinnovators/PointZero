@@ -105,7 +105,7 @@ export default function Topics() {
   const [showNew, setShowNew] = useState(false)
   const [sortBy, setSortBy] = useState('newest')
   const [viewMode, setViewMode] = useState(
-    () => localStorage.getItem('flowmap.topics.viewMode') ?? 'grid',
+    () => localStorage.getItem('flowagent.topics.viewMode') ?? 'grid',
   )
   const [showRecommendModal, setShowRecommendModal] = useState(false)
   const [recommendPrefill, setRecommendPrefill] = useState(null)
@@ -117,7 +117,7 @@ export default function Topics() {
 
   function handleViewMode(mode) {
     setViewMode(mode)
-    localStorage.setItem('flowmap.topics.viewMode', mode)
+    localStorage.setItem('flowagent.topics.viewMode', mode)
   }
 
   const handleRecommendTopic = useCallback(async () => {

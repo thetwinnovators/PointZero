@@ -1,8 +1,8 @@
-# Opportunity Radar — Automated App Concept Generation from Web Pain Patterns
+﻿# Opportunity Radar — Automated App Concept Generation from Web Pain Patterns
 
 ## Overview
 
-Build a FlowMap feature that automatically detects emerging app opportunities by searching the web for recurring pain patterns, then generates structured app concept packages with Claude Code build prompts.
+Build a FlowAgent feature that automatically detects emerging app opportunities by searching the web for recurring pain patterns, then generates structured app concept packages with Claude Code build prompts.
 
 **Key principle**: Every opportunity must be **realistically buildable as a single-page web app or small tool using Claude Code** — no vague enterprise platforms, no hardware-dependent ideas, no multi-year projects.
 
@@ -10,7 +10,7 @@ Build a FlowMap feature that automatically detects emerging app opportunities by
 
 ## Goal
 
-Use FlowMap's existing multi-source web search to continuously scan Reddit, Hacker News, YouTube, Twitter/X, Product Hunt, and other sources for user pain points, complaints, unmet needs, and workaround behavior. Cluster related pain signals into validated opportunity patterns, rank them by weighted frequency, and surface the **top 3** as featured opportunities ready for concept generation.
+Use FlowAgent's existing multi-source web search to continuously scan Reddit, Hacker News, YouTube, Twitter/X, Product Hunt, and other sources for user pain points, complaints, unmet needs, and workaround behavior. Cluster related pain signals into validated opportunity patterns, rank them by weighted frequency, and surface the **top 3** as featured opportunities ready for concept generation.
 
 ---
 
@@ -18,7 +18,7 @@ Use FlowMap's existing multi-source web search to continuously scan Reddit, Hack
 
 ### 1. Automated Pain Signal Collection
 
-FlowMap runs **scheduled search queries** across its supported sources targeting pain-pattern keywords:
+FlowAgent runs **scheduled search queries** across its supported sources targeting pain-pattern keywords:
 
 **Pain detection queries:**
 - "I hate how..."
@@ -398,7 +398,7 @@ concept_evidence (
 
 ## Search Automation
 
-Implement a **scheduled search worker** using FlowMap's existing background job system.
+Implement a **scheduled search worker** using FlowAgent's existing background job system.
 
 ### Worker Behavior
 
@@ -423,7 +423,7 @@ Implement a **scheduled search worker** using FlowMap's existing background job 
 
 ## Supported Sources
 
-### Phase 1 (Already Available in FlowMap)
+### Phase 1 (Already Available in FlowAgent)
 - **Reddit** — existing integration
 - **Hacker News** — existing integration
 - **YouTube** — comments via Piped integration
@@ -525,10 +525,10 @@ Every opportunity must pass the **Claude-Code-buildability test**:
 
 ## Technical Requirements
 
-- Reuse FlowMap's existing search infrastructure
+- Reuse FlowAgent's existing search infrastructure
 - Reuse Ollama embeddings for semantic clustering
 - Use background workers for scheduled search
-- Persist all data in FlowMap's database
+- Persist all data in FlowAgent's database
 - Surface concepts in UI with proper filtering and search
 - Generate Claude Code prompts dynamically
 - Provide export options (markdown, JSON, clipboard)

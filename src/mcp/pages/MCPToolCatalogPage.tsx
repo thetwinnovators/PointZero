@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Search, Wrench } from 'lucide-react'
+import { Search, Wrench, Plug } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useMCPTools } from '../hooks/useMCPTools.js'
 import { useApiKeyTools, API_KEY_INTEGRATION_NAMES } from '../hooks/useApiKeyTools.js'
@@ -69,11 +69,11 @@ export default function MCPToolCatalogPage({ embedded = false }: Props) {
           <>
             <div className="mb-6">
               <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
-                <Wrench size={20} className="text-[color:var(--color-creator)]" />
-                Tools
+                <Plug size={20} className="text-[color:var(--color-creator)]" />
+                Connections
               </h1>
               <p className="text-[13px] text-white/45 mt-1">
-                All callable tools across your connected integrations.
+                Connect tools and services to FlowAgent. Run actions from chat, research canvases, and Telegram.
               </p>
             </div>
             <ConnectionsSubNav />

@@ -2,12 +2,12 @@
 
 ## Objective
 
-Build a sharing system for **Flow Academy** that works even though FlowMap is local and not online. The system should let a user share a course with a friend by exporting either:
+Build a sharing system for **Flow Academy** that works even though FlowAgent is local and not online. The system should let a user share a course with a friend by exporting either:
 
 - a **branded Flow Academy HTML file** that preserves the same Flow Academy UI and course experience
-- an **importable course package** that another FlowMap user can load into their own local app
+- an **importable course package** that another FlowAgent user can load into their own local app
 
-This feature must respect FlowMap’s local-first architecture and visual identity. Because FlowMap is a personal local app with a dark glassmorphic interface, the exported course should not look like a plain document. It should feel like a portable Flow Academy experience.[cite:642][cite:1573][web:1582][web:1588]
+This feature must respect FlowAgent’s local-first architecture and visual identity. Because FlowAgent is a personal local app with a dark glassmorphic interface, the exported course should not look like a plain document. It should feel like a portable Flow Academy experience.[cite:642][cite:1573][web:1582][web:1588]
 
 ## Core product principle
 
@@ -28,7 +28,7 @@ Flow Academy should support three export modes.
 | Export mode | Purpose | Best for |
 |---|---|---|
 | Flow Academy Page (`.html`) | Branded self-contained course viewer with interactivity | Sharing with friends for viewing and quiz-taking |
-| Flow Academy Package (`.json`) | Importable structured course data | Sharing between FlowMap users |
+| Flow Academy Package (`.json`) | Importable structured course data | Sharing between FlowAgent users |
 | Both | Viewer + import package together | Power users and full-fidelity sharing |
 
 This gives users a beautiful share format and a durable data-transfer format at the same time.[web:1562][web:1582]
@@ -59,7 +59,7 @@ This keeps the feature understandable for normal users while still supporting ro
    - Share as Flow Academy package
    - Share both
 4. User chooses whether to include progress.
-5. FlowMap generates the selected export locally.
+5. FlowAgent generates the selected export locally.
 6. User saves or sends the file to a friend via email, AirDrop, LocalSend, USB, or another file-sharing method.[web:1567][web:1564]
 
 ### Import flow
@@ -67,13 +67,13 @@ This keeps the feature understandable for normal users while still supporting ro
 1. User opens Flow Academy.
 2. User clicks **Import Shared Course**.
 3. User selects a `.json` package file.
-4. FlowMap validates the schema and shows a preview.
+4. FlowAgent validates the schema and shows a preview.
 5. User chooses whether to import with sender progress or start fresh.
 6. Course appears under imported or in-progress courses.
 
 ## HTML export goals
 
-The HTML export must preserve the **Flow Academy UX format**, not just the lesson text. That means the exported file should look and behave like a branded course view from inside FlowMap.[cite:642]
+The HTML export must preserve the **Flow Academy UX format**, not just the lesson text. That means the exported file should look and behave like a branded course view from inside FlowAgent.[cite:642]
 
 ### Preserve these UI layers
 
@@ -91,12 +91,12 @@ The HTML export must preserve the **Flow Academy UX format**, not just the lesso
 ### Do not try to preserve these app-only layers
 
 - live Flow AI generation
-- global FlowMap navigation shell
+- global FlowAgent navigation shell
 - user memory retrieval
 - backend-dependent services
 - cloud sync or live collaboration
 
-The exported page should feel like a **course snapshot with interactivity**, not the full FlowMap application.[cite:642][cite:855]
+The exported page should feel like a **course snapshot with interactivity**, not the full FlowAgent application.[cite:642][cite:855]
 
 ## Architectural recommendation
 
@@ -246,7 +246,7 @@ This gives the sender a choice between “share to read” and “share to exper
 
 ## JSON package role
 
-The JSON package should remain the real interchange format for FlowMap-to-FlowMap sharing.[web:1562]
+The JSON package should remain the real interchange format for FlowAgent-to-FlowAgent sharing.[web:1562]
 
 The JSON should contain:
 
@@ -278,7 +278,7 @@ The HTML export may embed this same data internally, but JSON should still exist
 
 Use this hierarchy:
 
-1. course data model inside FlowMap
+1. course data model inside FlowAgent
 2. JSON package export as canonical portable format
 3. HTML export rendered from the same structured data
 
@@ -391,7 +391,7 @@ Later versions can add:
 - sender info card
 - custom cover art for shared courses
 - printable certificate export
-- “Open in FlowMap” deep-link helper
+- “Open in FlowAgent” deep-link helper
 - local QR handoff to nearby device
 - share analytics inside the sender’s local app
 
@@ -402,7 +402,7 @@ This feature is successful when:
 - the exported HTML looks and feels like Flow Academy, not a plain web page
 - a friend can open the file locally and understand the course immediately
 - quizzes still work inside the HTML export
-- another FlowMap user can import the package cleanly
+- another FlowAgent user can import the package cleanly
 - export/import remains local-first and backend-free
 - the product identity survives outside the app shell [cite:642][cite:1573][web:1582]
 

@@ -1,9 +1,9 @@
-# FlowMap Research Multi-Canvas Feature Prompt
+# FlowAgent Research Multi-Canvas Feature Prompt
 
-Use the prompt below in Claude Code to build a multi-project Research workspace for FlowMap.
+Use the prompt below in Claude Code to build a multi-project Research workspace for FlowAgent.
 
 ```text
-You are helping me extend FlowMap with a new Research feature.
+You are helping me extend FlowAgent with a new Research feature.
 
 Goal:
 Implement a multi-project Research workspace system, where users can create multiple research canvases/projects and each canvas is saved separately.
@@ -84,7 +84,7 @@ interface ResearchStorage {
 
 Requirements:
 - Provide a localStorage-backed implementation for now.
-- Keep the storage code isolated so it can later be replaced by FlowMap’s own backend.
+- Keep the storage code isolated so it can later be replaced by FlowAgent’s own backend.
 - Deleting a canvas must also delete all cards for that canvas.
 
 4) User Flows
@@ -161,7 +161,7 @@ src/research/
     ids.ts
 
 7) Routing / Navigation
-Assume FlowMap has app routing.
+Assume FlowAgent has app routing.
 Use a route shape like:
 - /research
 - /research/:canvasId
@@ -173,7 +173,7 @@ The implementation should:
 If you don’t know my exact router, keep the code router-agnostic but show clear examples for navigation callbacks.
 
 8) UX details
-- Use a polished dark UI that fits FlowMap.
+- Use a polished dark UI that fits FlowAgent.
 - Empty state should feel intentional and premium, not generic.
 - Canvas cards on the Research home page should have good hover states and a clear primary action.
 - Include a “New Research Canvas” button on the Research page once canvases already exist.

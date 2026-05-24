@@ -10,7 +10,7 @@ export type IntegrationType =
   | 'instagram'
   | 'facebook'
   | 'figma'
-  | 'flowmap'
+  | 'flowagent'
   | 'local'
   | 'docker-mcp'
 

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Say "FlowAgent" anywhere in FlowMap → Ask Flow.AI panel opens and Whisper mic starts immediately, hands-free.
+**Goal:** Say "FlowAgent" anywhere in FlowAgent → Ask Flow.AI panel opens and Whisper mic starts immediately, hands-free.
 
 **Architecture:** A `useWakeWord` hook runs Web Speech API in continuous background mode (mounted at app root so it's always alive). On detecting "FlowAgent" it fires a `fm-wake-word` DOM event. `QuickChatLauncher` catches that event and sets `pendingMicRef.current = true` before calling `setOpen(true)` — the exact same path `Ctrl+T` already uses, so Whisper recording starts automatically with zero new recording logic.
 
@@ -49,7 +49,7 @@ describe('WAKE_WORD_CONFIG', () => {
   })
 
   it('reads a persisted true from localStorage', async () => {
-    localStorage.setItem('flowmap.voice.wakeWord', 'true')
+    localStorage.setItem('flowagent.voice.wakeWord', 'true')
     const { WAKE_WORD_CONFIG } = await import('./wakeWordConfig.js')
     expect(WAKE_WORD_CONFIG.enabled).toBe(true)
   })
@@ -65,13 +65,13 @@ describe('setWakeWordEnabled', () => {
   it('writes "true" to localStorage', async () => {
     const { setWakeWordEnabled } = await import('./wakeWordConfig.js')
     setWakeWordEnabled(true)
-    expect(localStorage.getItem('flowmap.voice.wakeWord')).toBe('true')
+    expect(localStorage.getItem('flowagent.voice.wakeWord')).toBe('true')
   })
 
   it('writes "false" to localStorage', async () => {
     const { setWakeWordEnabled } = await import('./wakeWordConfig.js')
     setWakeWordEnabled(false)
-    expect(localStorage.getItem('flowmap.voice.wakeWord')).toBe('false')
+    expect(localStorage.getItem('flowagent.voice.wakeWord')).toBe('false')
   })
 })
 ```
@@ -94,7 +94,7 @@ Create `src/lib/voice/wakeWordConfig.js`:
 // Same shape and persistence pattern as voiceConfig.js — a module-level
 // singleton updated by setter functions, with localStorage-backed overrides.
 
-const WAKE_WORD_KEY = 'flowmap.voice.wakeWord'
+const WAKE_WORD_KEY = 'flowagent.voice.wakeWord'
 
 function readBoolOverride(key) {
   try {
@@ -645,7 +645,7 @@ Expected: Build completes without errors.
 
 - [ ] **Step 7: Manual smoke test in Chrome**
 
-Start the dev server (`npm run dev`), open FlowMap in Chrome, then:
+Start the dev server (`npm run dev`), open FlowAgent in Chrome, then:
 
 1. Open QuickChatLauncher (click the pill or press `Ctrl+T`). Close it.
 2. Find the `Radio` icon button in the toolbar. Click it — it should turn violet with a dot.
@@ -666,7 +666,7 @@ git commit -m "feat: wire fm-wake-word event + toggle button in QuickChatLaunche
 ## Self-Review
 
 **Spec coverage:**
-- ✅ `wakeWordConfig.js` — `WAKE_WORD_CONFIG` + `setWakeWordEnabled` + localStorage (`flowmap.voice.wakeWord`)
+- ✅ `wakeWordConfig.js` — `WAKE_WORD_CONFIG` + `setWakeWordEnabled` + localStorage (`flowagent.voice.wakeWord`)
 - ✅ `useWakeWord.js` — continuous SpeechRecognition, "flowagent" detection, `fm-wake-word` event
 - ✅ App.jsx `WakeWordListener` — mounted at root, always alive, listens for `fm-wake-word-toggle`
 - ✅ `QuickChatLauncher` — `fm-wake-word` listener → `pendingMicRef + setOpen(true)` (Alexa path)

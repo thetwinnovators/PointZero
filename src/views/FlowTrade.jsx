@@ -260,7 +260,7 @@ export default function FlowTrade() {
               >1</span>
               <div className="flex-1">
                 <div className="text-[12px] font-medium text-white/60 mb-0.5">Navigate to the daemon folder</div>
-                <CopyableCommand cmd="cd C:\Users\JenoU\Desktop\FlowMap\daemon" />
+                <CopyableCommand cmd="cd C:\Users\JenoU\Desktop\FlowAgent\daemon" />
               </div>
             </div>
             {/* Connector line */}
@@ -294,7 +294,7 @@ export default function FlowTrade() {
       ) : status.setupRequired ? (
         <OfflineShell message="Alpaca credentials not configured" icon={AlertTriangle}>
           <div className="text-[12px] text-white/30 mt-2 max-w-[360px] leading-relaxed">
-            Create <code className="font-mono text-white/50">~/.flowmap/alpaca-paper.json</code> with your Alpaca paper trading API key and secret, then click <strong className="text-white/45">Retry connection</strong>.
+            Create <code className="font-mono text-white/50">~/.flowagent/alpaca-paper.json</code> with your Alpaca paper trading API key and secret, then click <strong className="text-white/45">Retry connection</strong>.
           </div>
           <pre className="mt-3 text-left text-[11px] bg-white/[0.04] border border-white/[0.08] rounded-lg px-4 py-3 font-mono text-white/40 leading-relaxed">
 {`{

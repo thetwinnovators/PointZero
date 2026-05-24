@@ -1,6 +1,6 @@
 // src/lib/higgsfieldConfig.js
 // Minimal in-memory credential stub.
-// Credentials are now stored in ~/.flowmap/connections.json (read by daemon).
+// Credentials are now stored in ~/.flowagent/connections.json (read by daemon).
 // This module holds a local copy hydrated by connectionsSync at startup so that
 // UI components can read/subscribe without calling the daemon on every render.
 

@@ -8,10 +8,10 @@ import type { ContextFileReference } from '../types.js'
 export const OFFLOAD_THRESHOLD_CHARS = 2000
 
 // localStorage prefix for all stored context file bodies
-const CTX_FILE_KEY_PREFIX = 'flowmap.mcp.ctxfile.'
+const CTX_FILE_KEY_PREFIX = 'flowagent.mcp.ctxfile.'
 
 // Index of all stored file references
-const CTX_FILE_INDEX_KEY = 'flowmap.mcp.ctxfiles'
+const CTX_FILE_INDEX_KEY = 'flowagent.mcp.ctxfiles'
 
 // ---------------------------------------------------------------------------
 // Internal helpers

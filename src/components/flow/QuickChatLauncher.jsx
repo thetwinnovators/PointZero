@@ -19,8 +19,8 @@ import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../.
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
 
-// "Talk to FlowMap" launcher — a fixed pill at the bottom-center of the
-// FlowMap page that expands into an inline chat panel. Ephemeral by design
+// "Talk to FlowAgent" launcher — a fixed pill at the bottom-center of the
+// FlowAgent page that expands into an inline chat panel. Ephemeral by design
 // (no sidebar conversation entry) so quick "what is this node?" / "tell me
 // about my Claude topic" probes don't clutter the persistent chat list.
 //
@@ -58,7 +58,7 @@ export default function QuickChatLauncher() {
   const abortRef = useRef(null)
   const daemonToolMapRef = useRef(new Map())
   const pendingInjectRef = useRef(null)   // message injected from another page (VS "Enhance with Flow.AI")
-  const systemOverrideRef = useRef(null) // VS system prompt — replaces FlowMap retrieval pipeline when set
+  const systemOverrideRef = useRef(null) // VS system prompt — replaces FlowAgent retrieval pipeline when set
   const sendRef = useRef(null)            // mirror of send() so effects can call it without stale closure
   const inputRef = useRef(null)
   const scrollRef = useRef(null)
@@ -309,8 +309,8 @@ export default function QuickChatLauncher() {
       ...daemonMCPTools.map(daemonToolToMCPShape),
     ]
     const toolBlock = buildToolSystemBlock(mcpTools)
-    // VS Flow.AI override: skip the FlowMap retrieval system prompt entirely so
-    // the model doesn't receive two competing instruction sets (FlowMap context
+    // VS Flow.AI override: skip the FlowAgent retrieval system prompt entirely so
+    // the model doesn't receive two competing instruction sets (FlowAgent context
     // vs FLOW.AI synthesis contract). Consume the override — it's single-use.
     const vsSystemOverride = systemOverrideRef.current
     if (vsSystemOverride) systemOverrideRef.current = null
@@ -594,7 +594,7 @@ export default function QuickChatLauncher() {
   sendRef.current = send
 
   // Rendered inline as an absolute child — the host (network section in
-  // FlowMap.jsx) provides `position: relative`. The wrapper covers the canvas
+  // FlowAgent.jsx) provides `position: relative`. The wrapper covers the canvas
   // area but uses `pointer-events-none` so graph drag/click still passes
   // through; the button itself opts back in.
   if (!open) {
@@ -658,8 +658,8 @@ export default function QuickChatLauncher() {
               '0 1px 0 rgba(255,255,255,0.18) inset,' +
               '0 -8px 16px rgba(20,184,166,0.12) inset',
           }}
-          title="Talk to FlowMap (Esc to close)"
-          aria-label="Talk to FlowMap"
+          title="Talk to FlowAgent (Esc to close)"
+          aria-label="Talk to FlowAgent"
         >
           <span
             aria-hidden
@@ -928,7 +928,7 @@ export default function QuickChatLauncher() {
               : transcribing ? 'Transcribing with Whisper…'
               : pinnedTools.length
                 ? `Message with ${pinnedTools.map((t) => '#' + t.toolName).join(', ')} pinned…`
-                : 'Ask FlowMap… type # to pin a tool · Ctrl+T to dictate'
+                : 'Ask FlowAgent… type # to pin a tool · Ctrl+T to dictate'
             }
             className="w-full text-[13px] leading-relaxed text-white/90 bg-transparent px-3 pt-3 pb-1 outline-none placeholder:text-white/25 resize-none"
           />
@@ -1092,11 +1092,11 @@ export default function QuickChatLauncher() {
   )
 }
 
-// Strip any fake absolute FlowMap URLs the model generates despite instructions.
-// e.g. https://flowmap.com/discover → /discover
-// FlowMap is a local app with no hosted domain — all internal links are relative paths.
-function normalizeFlowMapUrls(text) {
-  return text.replace(/https?:\/\/flowmap\.[a-z]+(\.[a-z]+)?(\/[^)\s"']*)?/gi, (_, _tld, path) => path || '/')
+// Strip any fake absolute FlowAgent URLs the model generates despite instructions.
+// e.g. https://flowagent.com/discover → /discover
+// FlowAgent is a local app with no hosted domain — all internal links are relative paths.
+function normalizeFlowAgentUrls(text) {
+  return text.replace(/https?:\/\/flowagent\.[a-z]+(\.[a-z]+)?(\/[^)\s"']*)?/gi, (_, _tld, path) => path || '/')
 }
 
 function Bubble({ role, text, streaming }) {
@@ -1124,7 +1124,7 @@ function Bubble({ role, text, streaming }) {
 
   // Assistant messages: normalize fake URLs, then render inline markdown
   // (bold, italic, code, links) preserving line breaks.
-  const normalized = normalizeFlowMapUrls(text)
+  const normalized = normalizeFlowAgentUrls(text)
   const lines = normalized.split('\n')
   return (
     <div className="flex justify-start">

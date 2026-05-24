@@ -1016,7 +1016,7 @@ git commit -m "feat(venture-flow): add routes /venture-flow and /venture-flow/:i
 - [ ] **Step 1: Sync all new and modified files to the Vite worktree**
 
 ```powershell
-$base = "C:\Users\JenoU\Desktop\FlowMap"
+$base = "C:\Users\JenoU\Desktop\FlowAgent"
 $wt   = "$base\.claude\worktrees\hopeful-bell-91a5f9"
 
 # Create new directories in worktree

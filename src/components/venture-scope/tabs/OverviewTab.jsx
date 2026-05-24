@@ -65,7 +65,7 @@ function deriveOpportunityTitle(cluster, concept) {
 // ── Persistent synthesis contract — read by FLOW.AI before every enhancement ──
 // This contract enforces modality-first classification, evidence grounding,
 // score protection, and anti-generic-AI bias across all chat interactions.
-const FLOW_AI_SYSTEM = `You are FLOW.AI, an opportunity synthesis engine built into FlowMap.
+const FLOW_AI_SYSTEM = `You are FLOW.AI, an opportunity synthesis engine built into FlowAgent.
 
 GUARDRAILS — apply before generating anything:
 
@@ -137,7 +137,7 @@ function buildEnhancePrompt(cluster, concept, signals) {
   const dim = cluster.dimensionScores
   // FLOW_AI_SYSTEM is passed separately via openChatWithMessage systemOverride —
   // NOT embedded here. Embedding it causes QuickChatLauncher to build a competing
-  // FlowMap system prompt, giving the model two conflicting instruction sets.
+  // FlowAgent system prompt, giving the model two conflicting instruction sets.
   const lines = [
     `OPPORTUNITY: ${deriveOpportunityTitle(cluster, concept)}`,
     `Score: ${cluster.opportunityScore ?? '—'}/100  ·  ${cluster.signalCount ?? 0} signals  ·  ${cluster.sourceDiversity ?? 0} source types`,

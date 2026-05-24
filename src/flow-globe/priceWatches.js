@@ -3,7 +3,7 @@
 //              targetPrice, currentPrice|null, lowestSeen|null,
 //              lastChecked|null, triggered }
 
-const KEY = 'flowmap_price_watches'
+const KEY = 'flowagent_price_watches'
 
 export function getWatches() {
   try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') }

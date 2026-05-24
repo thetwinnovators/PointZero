@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a FlowMap feature that scans Reddit/HN/YouTube for recurring pain patterns, clusters them, scores by opportunity, surfaces top 3, and generates structured app concept packages with Claude Code build prompts.
+**Goal:** Build a FlowAgent feature that scans Reddit/HN/YouTube for recurring pain patterns, clusters them, scores by opportunity, surfaces top 3, and generates structured app concept packages with Claude Code build prompts.
 
 **Architecture:** Standalone `src/opportunity-radar/` module with a 5-stage pipeline (search → extract → normalize → cluster → score) plus concept generation. Keyword clustering MVP behind a clean `IClusterer` interface. Hybrid concept generation: deterministic template fields always present, Ollama narrative when available.
 

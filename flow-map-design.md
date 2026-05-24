@@ -1,6 +1,6 @@
-# Flow Map — Design Description
+# Flow Agent — Design Description
 
-The Flow Map lives at [`/intelligence`](../src/app/(app)/intelligence/page.tsx) (sidebar label "Flow Map", admin-only — staff are redirected back to the dashboard). It is Flowerk's intelligence console: a single page that visualizes how raw inputs, integrations, AI, rules, memory, and outputs connect, plus the seed-memory store that primes the knowledge graph.
+The Flow Agent lives at [`/intelligence`](../src/app/(app)/intelligence/page.tsx) (sidebar label "Flow Agent", admin-only — staff are redirected back to the dashboard). It is Flowerk's intelligence console: a single page that visualizes how raw inputs, integrations, AI, rules, memory, and outputs connect, plus the seed-memory store that primes the knowledge graph.
 
 ---
 
@@ -8,7 +8,7 @@ The Flow Map lives at [`/intelligence`](../src/app/(app)/intelligence/page.tsx) 
 
 Source: [src/app/(app)/intelligence/page.tsx](../src/app/(app)/intelligence/page.tsx)
 
-1. **Header** — `Flow Map` title + sub-copy, with a right-aligned `Live · N active` pill (emerald, pulsing) when real Supabase data is flowing, else a neutral `Demo data` badge. Live state is driven by [useIntelligenceData](../src/lib/intelligence/useIntelligenceData.ts).
+1. **Header** — `Flow Agent` title + sub-copy, with a right-aligned `Live · N active` pill (emerald, pulsing) when real Supabase data is flowing, else a neutral `Demo data` badge. Live state is driven by [useIntelligenceData](../src/lib/intelligence/useIntelligenceData.ts).
 2. **Agent Intelligence Pipeline strip** — four equal columns describing the loop *Understand Intent → Coordinate Action → Retain Context → Reliable Outcomes*. Each card pulls live counts from `metrics` and `activeNodeIds`.
 3. **Network console** — a dark `#05070f` panel, `height: 640`, that hosts:
    - **Glass sidebar** (250 px) absolutely positioned over the canvas top-left, with backdrop-blur + saturate, custom dark-mode token overrides.
@@ -150,7 +150,7 @@ Each entry maps to the pattern lifecycle defined in `CLAUDE.md` ("Observed → I
 - Inline add form (`showAddForm`) takes a free-text fact + category dropdown; Save creates a new entry at the top of the list with `confidence: 1.0`, `status: 'active'`, and the current ISO date.
 - Each entry card shows category badge, status pill, content, a confidence bar (`width: confidence × 100%`), and a "Added on" timestamp. Hover reveals a delete button.
 
-**Persistence note:** the current implementation holds entries in `useState` seeded from `DEMO_SEED_ENTRIES`; per [`flowerk-trusted-memory-spec.md`](../flowerk-trusted-memory-spec.md), the production path is to back this with the FlowMap knowledge-graph tables (with tenant isolation, RLS, and the pattern lifecycle described in `CLAUDE.md` lines 704-1152). The visual UX is already production-shaped — the swap is from in-memory state to Supabase writes.
+**Persistence note:** the current implementation holds entries in `useState` seeded from `DEMO_SEED_ENTRIES`; per [`flowerk-trusted-memory-spec.md`](../flowerk-trusted-memory-spec.md), the production path is to back this with the FlowAgent knowledge-graph tables (with tenant isolation, RLS, and the pattern lifecycle described in `CLAUDE.md` lines 704-1152). The visual UX is already production-shaped — the swap is from in-memory state to Supabase writes.
 
 ---
 

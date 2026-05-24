@@ -1,7 +1,7 @@
 // src/views/workflows/executionStorage.js
 // localStorage store for workflow execution history.
 
-const EXEC_KEY = 'flowmap.workflow.executions'
+const EXEC_KEY = 'flowagent.workflow.executions'
 const MAX_STORED = 50
 
 export function getExecutions() {

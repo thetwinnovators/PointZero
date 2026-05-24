@@ -75,8 +75,8 @@ describe('getProjectRoot', () => {
   })
 
   it('returns value from localStorage fm_project_root', () => {
-    localStorage.setItem('fm_project_root', 'C:/Users/Test/FlowMap')
-    expect(getProjectRoot()).toBe('C:/Users/Test/FlowMap')
+    localStorage.setItem('fm_project_root', 'C:/Users/Test/FlowAgent')
+    expect(getProjectRoot()).toBe('C:/Users/Test/FlowAgent')
   })
 })
 
@@ -86,7 +86,7 @@ describe('triageError', () => {
   beforeEach(() => {
     localStorage.clear()
     // Set project root so code-class errors can return kind:'code'
-    localStorage.setItem('fm_project_root', 'C:/FlowMap')
+    localStorage.setItem('fm_project_root', 'C:/FlowAgent')
   })
 
   it('returns service/repair switch-model for Flow.AI empty response', () => {
@@ -220,7 +220,7 @@ Expected: all tests fail with `Cannot find module '../errorFixer.js'`
 import { getFixGuidance } from './errorStore.js'
 
 // ── Project root ──────────────────────────────────────────────────────────────
-// Resolves the absolute path to the FlowMap source root so Desktop Commander
+// Resolves the absolute path to the FlowAgent source root so Desktop Commander
 // can read and edit files. Resolution order:
 //   1. VITE_PROJECT_ROOT build-time env var  (set in .env.local)
 //   2. localStorage 'fm_project_root'        (set in Settings)
@@ -605,7 +605,7 @@ vi.mock('../../mcp/storage/localMCPStorage.js', () => ({
 describe('runCodeFix', () => {
   beforeEach(() => {
     localStorage.clear()
-    localStorage.setItem('fm_project_root', 'C:/FlowMap')
+    localStorage.setItem('fm_project_root', 'C:/FlowAgent')
     vi.clearAllMocks()
   })
 
@@ -670,16 +670,16 @@ describe('applyFix', () => {
 
   it('calls edit_block with correct params', async () => {
     runTool.mockResolvedValue({ success: true, executionId: 'x' })
-    await applyFix('C:/FlowMap/src/Foo.jsx', 'nme', 'name')
+    await applyFix('C:/FlowAgent/src/Foo.jsx', 'nme', 'name')
     expect(runTool).toHaveBeenCalledWith(expect.objectContaining({
       toolId: 'dc_edit_block',
-      input: { path: 'C:/FlowMap/src/Foo.jsx', old_string: 'nme', new_string: 'name' },
+      input: { path: 'C:/FlowAgent/src/Foo.jsx', old_string: 'nme', new_string: 'name' },
     }))
   })
 
   it('throws when edit_block returns failure', async () => {
     runTool.mockResolvedValue({ success: false, executionId: 'x', error: 'file changed' })
-    await expect(applyFix('C:/FlowMap/src/Foo.jsx', 'nme', 'name')).rejects.toThrow('file changed')
+    await expect(applyFix('C:/FlowAgent/src/Foo.jsx', 'nme', 'name')).rejects.toThrow('file changed')
   })
 })
 ```
@@ -1514,18 +1514,18 @@ git commit -m "feat(error-repair): wire Wrench button + ErrorFixPanel into Sitem
 Open `.env.local` and add at the end:
 
 ```
-# FlowAgent error repair — absolute path to the FlowMap project root.
+# FlowAgent error repair — absolute path to the FlowAgent project root.
 # Required for "Fix with AI" to read and patch source files via Desktop Commander.
 # Use forward slashes even on Windows.
-# VITE_PROJECT_ROOT=C:/Users/YourName/Desktop/FlowMap
+# VITE_PROJECT_ROOT=C:/Users/YourName/Desktop/FlowAgent
 ```
 
 - [ ] **Step 2: Uncomment and set the value**
 
-Replace `# VITE_PROJECT_ROOT=C:/Users/YourName/Desktop/FlowMap` with your actual path:
+Replace `# VITE_PROJECT_ROOT=C:/Users/YourName/Desktop/FlowAgent` with your actual path:
 
 ```
-VITE_PROJECT_ROOT=C:/Users/JenoU/Desktop/FlowMap
+VITE_PROJECT_ROOT=C:/Users/JenoU/Desktop/FlowAgent
 ```
 
 - [ ] **Step 3: Restart the dev server for the env var to take effect**
@@ -1540,7 +1540,7 @@ In browser DevTools console:
 ```js
 import('/src/diagnostics/errorFixer.js').then(m => console.log(m.getProjectRoot()))
 ```
-Expected: `C:/Users/JenoU/Desktop/FlowMap`
+Expected: `C:/Users/JenoU/Desktop/FlowAgent`
 
 - [ ] **Step 5: Run the full test suite one final time**
 

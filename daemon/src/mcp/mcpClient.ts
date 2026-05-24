@@ -52,7 +52,7 @@ export async function connectMCPServer(
   })
 
   const client = new Client(
-    { name: 'flowmap-operator', version: '1.0.0' },
+    { name: 'flowagent-operator', version: '1.0.0' },
     { capabilities: {} },
   )
 
@@ -95,7 +95,7 @@ export async function connectMCPServerHTTP(
       : new StreamableHTTPClientTransport(endpoint, { fetch: tlsRelaxedFetch })
 
   const client = new Client(
-    { name: 'flowmap-operator', version: '1.0.0' },
+    { name: 'flowagent-operator', version: '1.0.0' },
     { capabilities: {} },
   )
 

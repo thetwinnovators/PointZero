@@ -191,7 +191,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   app.post('/docker-mcp/import-from-desktop', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const body = req.body as any
-    const profileId = body?.profileId ?? 'flowmap'
+    const profileId = body?.profileId ?? 'flowagent'
     try {
       const { added, updated } = await mcpManager.importFromDockerDesktop(profileId)
       return { servers: mcpManager.listServers(), added, updated }
@@ -467,7 +467,7 @@ export async function startServer(): Promise<void> {
   const address = await app.listen({ port: cfg.port || 0, host: '127.0.0.1' })
   const port = (app.server.address() as any).port
   saveActualPort(CONFIG_DIR, port)
-  console.log(`flowmap-operator daemon listening on ${address}`)
+  console.log(`flowagent-operator daemon listening on ${address}`)
 }
 
 // Normalize both sides to absolute OS-native paths. The previous string-equality

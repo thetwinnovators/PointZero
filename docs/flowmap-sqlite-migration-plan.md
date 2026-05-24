@@ -1,6 +1,6 @@
-# FlowMap SQLite Migration Plan
+# FlowAgent SQLite Migration Plan
 
-> Companion to `flowmap-persistence-strategy.md`. This document plans the move from
+> Companion to `flowagent-persistence-strategy.md`. This document plans the move from
 > the current localStorage-only state to a SQLite canonical store, and how to keep
 > the schema portable for an eventual Postgres migration.
 
@@ -19,7 +19,7 @@ over content bodies, embeddings, AI ranking. Those land later.
 
 ## Packaging decision: Tauri vs Electron vs sql.js
 
-FlowMap today is a frontend-only Vite + React app. SQLite needs a host process or
+FlowAgent today is a frontend-only Vite + React app. SQLite needs a host process or
 embedded compile target. Three viable options:
 
 | Option | Pros | Cons | Verdict |
@@ -27,7 +27,7 @@ embedded compile target. Three viable options:
 | **Tauri 2** | Rust backend, ~5-10 MB binary, modern, `tauri-plugin-sql` ships SQLite, Vite-native frontend keeps current code | Requires Rust toolchain to develop and build; Windows code-signing is per-platform | **Recommended** |
 | **Electron** | Mature, huge ecosystem, easy npm-only dev, `better-sqlite3` is excellent | ~150 MB binary, heavy memory, slower cold start, security model more permissive | Acceptable fallback |
 | **sql.js (WASM)** | Stays browser-only, no packaging change | "SQLite" in localStorage / OPFS isn't a real durability win — same blast radius as today, awkward backup story, no point relative to current state | Reject |
-| Hosted Postgres | Skips Phase 1 entirely | Adds an always-on backend for a single-user tool; over-built per `flowmap_personal_tool.md` | Reject (premature) |
+| Hosted Postgres | Skips Phase 1 entirely | Adds an always-on backend for a single-user tool; over-built per `flowagent_personal_tool.md` | Reject (premature) |
 
 **Pick Tauri 2.** It matches the personal-tool brief (small download, fast launch),
 the Vite + React frontend ports across unchanged, and `tauri-plugin-sql` exposes
@@ -43,8 +43,8 @@ backup option if Rust setup becomes a blocker.
 
 ## Schema
 
-Canonical tables map to entities listed in `flowmap-persistence-strategy.md` §"What
-must be stored in SQL". v1 covers what currently lives in `flowmap.v1`
+Canonical tables map to entities listed in `flowagent-persistence-strategy.md` §"What
+must be stored in SQL". v1 covers what currently lives in `flowagent.v1`
 localStorage plus enough to support search/feedback signals. Type names use
 SQLite syntax with Postgres-portable choices (TEXT, INTEGER, REAL, no
 SQLite-only hacks).
@@ -172,7 +172,7 @@ On first launch with the SQLite layer present, run a one-shot migration:
 1. Detect: SQLite store has `schema_meta.schema_version = '1'` AND no rows in
    `topics`, `saves`, `manual_ingest`, `memory_entries`. If state already exists,
    skip.
-2. Read the latest snapshot — preferentially the live `flowmap.v1` localStorage
+2. Read the latest snapshot — preferentially the live `flowagent.v1` localStorage
    payload from the bundled webview's localStorage. If unavailable, prompt for a
    JSON snapshot file (the format from `src/lib/snapshot.js`).
 3. In a single transaction:
@@ -201,7 +201,7 @@ instead of localStorage and produces the same envelope shape (just bumped
 once we're on Tauri:
 
 - **Rolling local backup**: every N hours, copy the SQLite file to
-  `<appdata>/FlowMap/backups/flowmap-YYYYMMDD-HHMM.db`. Keep last 24 + last 30
+  `<appdata>/FlowAgent/backups/flowagent-YYYYMMDD-HHMM.db`. Keep last 24 + last 30
   daily. Prune on schedule.
 - **Off-device export**: optional setting to write a snapshot JSON to a
   user-chosen folder (Dropbox / iCloud / OneDrive sync target). Off by default.

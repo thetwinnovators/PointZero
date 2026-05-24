@@ -34,7 +34,7 @@ async function getDaemonInfo() {
   } catch { return null }
 }
 
-// ── Price fetching — Google Flights MCP via FlowMap daemon ────────────────────
+// ── Price fetching — Google Flights MCP via FlowAgent daemon ────────────────────
 // Submits a daemon job for:
 //   docker_mcp::google-flights::get_round_trip_flights  (roundtrip)
 //   docker_mcp::google-flights::get_flights_on_date     (one-way)

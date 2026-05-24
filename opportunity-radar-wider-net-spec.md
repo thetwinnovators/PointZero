@@ -4,7 +4,7 @@
 
 Upgrade Opportunity Radar from a narrow pain-point detector into a broader opportunity discovery engine that finds more **buildable ideas**. The new system should detect not only complaints, but also validated demand, successful products, repeated feature gaps, switching behavior, workarounds, and pattern-transfer opportunities across niches.[cite:1209][cite:642][cite:1502][cite:1507][cite:1510]
 
-The goal is to help FlowMap surface ideas that are not just painful, but promising. Some strong opportunities begin as explicit complaints, but many begin as users loving a category while still wanting better features, cheaper alternatives, narrower focus, easier workflows, or more niche-specific versions.[cite:1503][cite:1508][cite:1509]
+The goal is to help FlowAgent surface ideas that are not just painful, but promising. Some strong opportunities begin as explicit complaints, but many begin as users loving a category while still wanting better features, cheaper alternatives, narrower focus, easier workflows, or more niche-specific versions.[cite:1503][cite:1508][cite:1509]
 
 ## Product shift
 
@@ -425,7 +425,7 @@ The final system should no longer output only “top pain points.” It should o
 - Best pattern-transfer ideas
 - Emerging pull signals to watch
 
-This output structure will produce more balanced idea generation and reduce the chance that FlowMap only recommends reactive complaint-driven apps.[cite:1209][cite:1503][cite:1508]
+This output structure will produce more balanced idea generation and reduce the chance that FlowAgent only recommends reactive complaint-driven apps.[cite:1209][cite:1503][cite:1508]
 
 ## Example output format
 
@@ -451,9 +451,9 @@ Example concept:
 - **Current workaround:** native platform comments + manual drafting in notes/docs
 - **MVP:** ingest comments, draft reply options, approval queue, send after review
 
-## Integration with existing FlowMap features
+## Integration with existing FlowAgent features
 
-This wider-net system should plug into FlowMap’s current app-concept generation behavior rather than replace it.[cite:1209] It should feed better upstream evidence into downstream flows such as:
+This wider-net system should plug into FlowAgent’s current app-concept generation behavior rather than replace it.[cite:1209] It should feed better upstream evidence into downstream flows such as:
 
 - Generate app ideas
 - Generate content ideas
@@ -471,7 +471,7 @@ The upgrade is successful when Opportunity Radar can:
 - produce idea cards that identify a specific buildable wedge
 - show the difference between validated demand and unmet need
 - surface more niche-specific, realistic MVP concepts
-- help FlowMap generate higher-quality app ideas from broader market evidence
+- help FlowAgent generate higher-quality app ideas from broader market evidence
 
 ## Build recommendation
 

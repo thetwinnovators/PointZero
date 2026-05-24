@@ -1,4 +1,4 @@
-export const CACHE_PREFIX = 'flowmap.search.cache.'
+export const CACHE_PREFIX = 'flowagent.search.cache.'
 
 export function getCached(key, ttlMs) {
   try {

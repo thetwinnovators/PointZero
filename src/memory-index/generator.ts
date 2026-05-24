@@ -9,7 +9,7 @@ import { collectAll } from './collectors.js'
 import type { MemoryIndex, MemoryNodeType } from './types.js'
 import { ALL_STORAGE_KEYS, GENERATOR_VERSION, MEMORY_NODE_TYPES, SCHEMA_VERSION } from './types.js'
 
-const APP_NAME    = 'FlowMap'
+const APP_NAME    = 'FlowAgent'
 const APP_VERSION = '0.0.0'
 
 // ─── Build ────────────────────────────────────────────────────────────────────

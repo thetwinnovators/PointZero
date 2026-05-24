@@ -1,7 +1,7 @@
 // ── Saved-route persistence ────────────────────────────────────────────────────
 // Each route: { id, origin, dest, tripType }
 
-const KEY = 'flowmap_saved_routes'
+const KEY = 'flowagent_saved_routes'
 
 export function getSavedRoutes() {
   try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') }

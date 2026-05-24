@@ -10,7 +10,7 @@ export interface PathCheckResult {
 const DENY_SEGMENTS = [
   /[\\/]\.ssh([\\/]|$)/i,
   /[\\/]\.aws([\\/]|$)/i,
-  /[\\/]\.flowmap[\\/]daemon\.json$/i,
+  /[\\/]\.flowagent[\\/]daemon\.json$/i,
   /^\/etc([\\/]|$)/i,
   /^\/sys([\\/]|$)/i,
   /^\/proc([\\/]|$)/i,

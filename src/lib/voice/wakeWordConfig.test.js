@@ -13,7 +13,7 @@ describe('WAKE_WORD_CONFIG', () => {
   })
 
   it('reads a persisted true from localStorage', async () => {
-    localStorage.setItem('flowmap.voice.wakeWord', 'true')
+    localStorage.setItem('flowagent.voice.wakeWord', 'true')
     const { WAKE_WORD_CONFIG } = await import('./wakeWordConfig.js')
     expect(WAKE_WORD_CONFIG.enabled).toBe(true)
   })
@@ -29,12 +29,12 @@ describe('setWakeWordEnabled', () => {
   it('writes "true" to localStorage', async () => {
     const { setWakeWordEnabled } = await import('./wakeWordConfig.js')
     setWakeWordEnabled(true)
-    expect(localStorage.getItem('flowmap.voice.wakeWord')).toBe('true')
+    expect(localStorage.getItem('flowagent.voice.wakeWord')).toBe('true')
   })
 
   it('writes "false" to localStorage', async () => {
     const { setWakeWordEnabled } = await import('./wakeWordConfig.js')
     setWakeWordEnabled(false)
-    expect(localStorage.getItem('flowmap.voice.wakeWord')).toBe('false')
+    expect(localStorage.getItem('flowagent.voice.wakeWord')).toBe('false')
   })
 })

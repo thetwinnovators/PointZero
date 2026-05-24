@@ -9,7 +9,7 @@
  *   --- horizontal rules
  *   **bold**, *italic*, `inline code`, [text](url)  (inline)
  *
- * Styled to feel native inside FlowMap's light document panel.
+ * Styled to feel native inside FlowAgent's light document panel.
  */
 
 // ── Inline formatter ──────────────────────────────────────────────────────────

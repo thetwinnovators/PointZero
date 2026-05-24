@@ -1,10 +1,10 @@
-# FlowMap MCP Agent Tools Spec
+# FlowAgent MCP Agent Tools Spec
 
-This document defines how FlowMap should wire external connections into an MCP-style agent layer so Flow AI can execute tasks safely, consistently, and audibly across connected tools.
+This document defines how FlowAgent should wire external connections into an MCP-style agent layer so Flow AI can execute tasks safely, consistently, and audibly across connected tools.
 
 ## Purpose
 
-FlowMap already has the right conceptual layers for agentic behavior:
+FlowAgent already has the right conceptual layers for agentic behavior:
 - inputs
 - integrations
 - AI
@@ -29,7 +29,7 @@ To also being able to:
 - create documents
 - schedule tasks
 - trigger workflows
-- report outcomes back into FlowMap
+- report outcomes back into FlowAgent
 
 ## Core principle
 
@@ -44,9 +44,9 @@ Use this model:
 - **Agent runtime** = selection, permissioning, execution, and result handling
 - **Execution log** = full audit trail
 
-## Why this fits FlowMap
+## Why this fits FlowAgent
 
-FlowMap’s existing architecture already separates integrations, AI, rules, memory, and outputs. That makes it a strong fit for a permission-aware agent layer where:
+FlowAgent’s existing architecture already separates integrations, AI, rules, memory, and outputs. That makes it a strong fit for a permission-aware agent layer where:
 - AI proposes the action
 - rules gate the action
 - tools execute the action
@@ -58,7 +58,7 @@ This keeps behavior explainable instead of opaque.
 
 ## Target integrations
 
-Based on the current FlowMap connection model, the initial integrations include:
+Based on the current FlowAgent connection model, the initial integrations include:
 - Telegram
 - Figma
 - Google Drive
@@ -448,7 +448,7 @@ Suggested memory fields:
 
 ## Rule engine integration
 
-Tool execution should always pass through FlowMap’s deterministic rule layer.
+Tool execution should always pass through FlowAgent’s deterministic rule layer.
 
 Rules should decide:
 - whether execution is allowed
@@ -456,7 +456,7 @@ Rules should decide:
 - whether fallback behavior is needed
 - whether a task should be routed to a workflow instead of a direct tool call
 
-This is important because FlowMap should not become a black-box agent. It should remain auditable and predictable.
+This is important because FlowAgent should not become a black-box agent. It should remain auditable and predictable.
 
 ## Prompt and response contract
 
@@ -549,12 +549,12 @@ The MCP tool layer is working when:
 - publish actions require proper confirmation
 - every tool execution is logged
 - useful outputs are written back into memory
-- the user can run real tasks from chat and other FlowMap surfaces
+- the user can run real tasks from chat and other FlowAgent surfaces
 - the system remains explainable and deterministic at the rule layer
 
 ## Final implementation direction
 
-Build FlowMap’s agent layer as a standardized tool runtime, not as scattered integration-specific logic.
+Build FlowAgent’s agent layer as a standardized tool runtime, not as scattered integration-specific logic.
 
 That means:
 - one registry model
@@ -564,4 +564,4 @@ That means:
 - one writeback strategy into memory and outputs
 
 This will let Flow AI grow from a chat layer into a reliable execution layer across research, content, communication, and workflow tasks.
-EOF && ls -l /home/user/output/flowmap-mcp-agent-tools-spec.md
+EOF && ls -l /home/user/output/flowagent-mcp-agent-tools-spec.md

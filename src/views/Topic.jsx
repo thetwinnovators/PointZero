@@ -188,11 +188,11 @@ export default function Topic() {
 
   const [tab, setTab] = useState('all')
   const [viewMode, setViewMode] = useState(
-    () => localStorage.getItem('flowmap.topic.viewMode') ?? 'grid',
+    () => localStorage.getItem('flowagent.topic.viewMode') ?? 'grid',
   )
   function handleViewMode(mode) {
     setViewMode(mode)
-    localStorage.setItem('flowmap.topic.viewMode', mode)
+    localStorage.setItem('flowagent.topic.viewMode', mode)
   }
   const [openVideo, setOpenVideo] = useState(null)
   const [openArticle, setOpenArticle] = useState(null)

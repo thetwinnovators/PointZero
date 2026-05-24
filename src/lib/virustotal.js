@@ -1,4 +1,4 @@
-const KEY_STORAGE = 'flowmap.vt.apikey'
+const KEY_STORAGE = 'flowagent.vt.apikey'
 
 function readKey() {
   try { return localStorage.getItem(KEY_STORAGE) || '' } catch { return '' }

@@ -4,12 +4,12 @@ import { execFileSync } from 'node:child_process'
 import { homedir, platform } from 'node:os'
 import { join } from 'node:path'
 
-export interface FlowMapConfig {
+export interface FlowAgentConfig {
   port: number
   token: string
 }
 
-const DEFAULT_DIR = join(homedir(), '.flowmap')
+const DEFAULT_DIR = join(homedir(), '.flowagent')
 
 function lockdown(path: string): void {
   if (platform() === 'win32') {
@@ -24,13 +24,13 @@ function lockdown(path: string): void {
   }
 }
 
-export function loadOrCreateConfig(dir: string = DEFAULT_DIR): FlowMapConfig {
+export function loadOrCreateConfig(dir: string = DEFAULT_DIR): FlowAgentConfig {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   const file = join(dir, 'daemon.json')
   if (existsSync(file)) {
-    return JSON.parse(readFileSync(file, 'utf8')) as FlowMapConfig
+    return JSON.parse(readFileSync(file, 'utf8')) as FlowAgentConfig
   }
-  const cfg: FlowMapConfig = {
+  const cfg: FlowAgentConfig = {
     port: 0,
     token: randomBytes(32).toString('hex'),
   }
@@ -41,7 +41,7 @@ export function loadOrCreateConfig(dir: string = DEFAULT_DIR): FlowMapConfig {
 
 export function saveActualPort(dir: string, port: number): void {
   const file = join(dir, 'daemon.json')
-  const cfg = JSON.parse(readFileSync(file, 'utf8')) as FlowMapConfig
+  const cfg = JSON.parse(readFileSync(file, 'utf8')) as FlowAgentConfig
   cfg.port = port
   writeFileSync(file, JSON.stringify(cfg, null, 2), 'utf8')
   lockdown(file)

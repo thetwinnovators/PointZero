@@ -212,4 +212,4 @@ Text prompt only, 3–5 seconds. Labelled **Experimental** inline. Models: `Wan-
 
 - `mediaGeneration.js` interface is stable. Adding a second provider (Replicate, Fal.ai, local Ollama) = add a file in `src/lib/providers/` and update the config resolver.
 - Job schema maps directly to a `generation_jobs` SQLite table. Migration = read all localStorage records → insert rows.
-- "Save to FlowMap" (persist result as a document/asset) reserved for a later phase.
+- "Save to FlowAgent" (persist result as a document/asset) reserved for a later phase.

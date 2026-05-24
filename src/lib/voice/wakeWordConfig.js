@@ -3,7 +3,7 @@
 // Same shape and persistence pattern as voiceConfig.js — a module-level
 // singleton updated by setter functions, with localStorage-backed overrides.
 
-const WAKE_WORD_KEY = 'flowmap.voice.wakeWord'
+const WAKE_WORD_KEY = 'flowagent.voice.wakeWord'
 
 function readBoolOverride(key) {
   try {

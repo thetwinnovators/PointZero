@@ -2,13 +2,13 @@
 
 ## Objective
 
-Build a new FlowMap section called **Flow Academy** where Flow AI can generate step-by-step learning modules on any topic the user wants to learn. The goal is not to create shallow crash courses, but beginner-friendly learning paths that build real understanding through scaffolded lessons, simple explanations, mastery quizzes, and progress tracking.[cite:642][cite:855][cite:1093][cite:1530][cite:1536]
+Build a new FlowAgent section called **Flow Academy** where Flow AI can generate step-by-step learning modules on any topic the user wants to learn. The goal is not to create shallow crash courses, but beginner-friendly learning paths that build real understanding through scaffolded lessons, simple explanations, mastery quizzes, and progress tracking.[cite:642][cite:855][cite:1093][cite:1530][cite:1536]
 
 The feature should teach as if the learner is in middle school and is encountering the subject for the first time. Lessons should use plain language, define unfamiliar terms, introduce ideas in small chunks, and include examples that make abstract ideas easier to understand.[cite:1530][cite:1533][cite:1536]
 
 ## Product concept
 
-Flow Academy should feel like a patient AI teacher inside FlowMap rather than a one-off content generator. The system should turn a topic into a structured learning journey with a syllabus, lessons, quizzes, retry support, and completed-course tracking.[cite:642][cite:1534][cite:1537]
+Flow Academy should feel like a patient AI teacher inside FlowAgent rather than a one-off content generator. The system should turn a topic into a structured learning journey with a syllabus, lessons, quizzes, retry support, and completed-course tracking.[cite:642][cite:1534][cite:1537]
 
 The feature should support:
 
@@ -334,11 +334,11 @@ Flow Academy should support both manual entry and suggested learning topics.
 Suggested topics can be sourced from:
 
 - popular beginner subjects
-- saved interests inside FlowMap
+- saved interests inside FlowAgent
 - recent user searches
 - project-related knowledge gaps
 
-Because FlowMap already stores memory and user/workspace behavior patterns, suggested learning topics can eventually become personalized to what the user explores most often.[cite:855][cite:642]
+Because FlowAgent already stores memory and user/workspace behavior patterns, suggested learning topics can eventually become personalized to what the user explores most often.[cite:855][cite:642]
 
 ## Example lesson output rules
 
@@ -442,4 +442,4 @@ Flow Academy is successful when:
 
 Build this feature as a structured learning product, not a chat feature with education styling. The syllabus, lesson progression, quiz logic, and progress tracking should each have their own state model and UI surfaces.[cite:642][cite:1534][cite:1537]
 
-The strongest version of Flow Academy is a patient, mastery-based AI teacher inside FlowMap that helps the user actually understand a topic over time rather than consume one long generated explanation.[cite:1530][cite:1536][cite:1537]
+The strongest version of Flow Academy is a patient, mastery-based AI teacher inside FlowAgent that helps the user actually understand a topic over time rather than consume one long generated explanation.[cite:1530][cite:1536][cite:1537]

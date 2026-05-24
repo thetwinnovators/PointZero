@@ -1,6 +1,6 @@
 import type { MCPExecutionRecord, MCPToolDefinition, MCPIntegration } from '../types.js'
 
-const STORE_KEY = 'flowmap.v1'
+const STORE_KEY = 'flowagent.v1'
 
 interface MemoryEntry {
   id: string
@@ -11,28 +11,28 @@ interface MemoryEntry {
   source: string
 }
 
-interface FlowMapStore {
+interface FlowAgentStore {
   memoryEntries?: Record<string, MemoryEntry>
   [key: string]: unknown
 }
 
-function readStore(): FlowMapStore {
+function readStore(): FlowAgentStore {
   try {
     const raw = localStorage.getItem(STORE_KEY)
-    return raw ? (JSON.parse(raw) as FlowMapStore) : {}
+    return raw ? (JSON.parse(raw) as FlowAgentStore) : {}
   } catch {
     return {}
   }
 }
 
-function writeStore(data: FlowMapStore): void {
+function writeStore(data: FlowAgentStore): void {
   localStorage.setItem(STORE_KEY, JSON.stringify(data))
 }
 
 /**
- * Writes a memory entry to flowmap.v1 after a meaningful tool execution.
+ * Writes a memory entry to flowagent.v1 after a meaningful tool execution.
  * Call this after write or publish tools complete successfully.
- * The entry appears in the FlowMap Memory view alongside manually added entries.
+ * The entry appears in the FlowAgent Memory view alongside manually added entries.
  */
 export function writeExecutionMemory(
   record: MCPExecutionRecord,

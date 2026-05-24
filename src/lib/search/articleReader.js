@@ -18,7 +18,7 @@ const READER_TTL = Number.MAX_SAFE_INTEGER
 const READER_BASE = 'https://r.jina.ai'
 
 function cacheKey(url) {
-  return `flowmap.reader.v1:${url}`
+  return `flowagent.reader.v1:${url}`
 }
 
 // Synchronous cache lookup — used by ArticleReader to pre-populate the
@@ -34,7 +34,7 @@ export function getCachedArticle(url) {
 export function clearCachedArticle(url) {
   if (!url) return
   try {
-    localStorage.removeItem(`flowmap.search.cache.${cacheKey(url)}`)
+    localStorage.removeItem(`flowagent.search.cache.${cacheKey(url)}`)
   } catch {}
 }
 

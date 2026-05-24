@@ -109,7 +109,7 @@ export class ServerManager {
   }
 
   /** Import servers from Docker Desktop MCP Toolkit, merging into existing registry. */
-  async importFromDockerDesktop(profileId = 'flowmap'): Promise<{ added: number; updated: number }> {
+  async importFromDockerDesktop(profileId = 'flowagent'): Promise<{ added: number; updated: number }> {
     const { syncFromDockerDesktop } = await import('./dockerDesktopSync.js')
     const incoming = syncFromDockerDesktop(profileId)
     const existing = await loadServerRegistry(this.registryPath)

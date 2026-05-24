@@ -156,7 +156,7 @@ const WORKING_SECTIONS = [
     bg: 'bg-emerald-500/5',
     border: 'border-emerald-500/20',
     label: 'Local Daemon',
-    sublabel: 'Live trading data from your FlowMap daemon',
+    sublabel: 'Live trading data from your FlowAgent daemon',
     badge: 'Connected',
     items: [
       {
@@ -645,7 +645,7 @@ export default function MCPUseCasesPage() {
           Connections
         </h1>
         <p className="text-[13px] text-white/45 mt-1">
-          Connect tools and services to FlowMap. Run actions from chat, research canvases, and Telegram.
+          Connect tools and services to FlowAgent. Run actions from chat, research canvases, and Telegram.
         </p>
       </div>
 

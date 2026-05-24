@@ -20,11 +20,11 @@ export type MemoryNodeType = (typeof MEMORY_NODE_TYPES)[number]
 
 export const NODE_TYPE_META: Record<MemoryNodeType, { icon: string; label: string; storageKeys: string[] }> = {
   project:      { icon: '📦', label: 'Project',       storageKeys: ['package.json (static)'] },
-  conversation: { icon: '💬', label: 'Conversations', storageKeys: ['flowmap.v1/conversations', 'flowmap.v1/chatMessages'] },
-  decision:     { icon: '🔑', label: 'Decisions',     storageKeys: ['flowmap.v1/memoryEntries'] },
-  workflow:     { icon: '⚙️', label: 'Workflows',     storageKeys: ['fm_mcp_integrations', 'fm_mcp_executions', 'flowmap.mcp.taskPlans'] },
-  source_item:  { icon: '📄', label: 'Source Items',  storageKeys: ['flowmap.v1/documents', 'flowmap.v1/manualContent', 'flowmap.v1/saves'] },
-  preference:   { icon: '🎛️', label: 'Preferences',  storageKeys: ['flowmap.v1', 'flowmap.ollama.*', 'flowmap.voice.*', 'flowmap.theme'] },
+  conversation: { icon: '💬', label: 'Conversations', storageKeys: ['flowagent.v1/conversations', 'flowagent.v1/chatMessages'] },
+  decision:     { icon: '🔑', label: 'Decisions',     storageKeys: ['flowagent.v1/memoryEntries'] },
+  workflow:     { icon: '⚙️', label: 'Workflows',     storageKeys: ['fm_mcp_integrations', 'fm_mcp_executions', 'flowagent.mcp.taskPlans'] },
+  source_item:  { icon: '📄', label: 'Source Items',  storageKeys: ['flowagent.v1/documents', 'flowagent.v1/manualContent', 'flowagent.v1/saves'] },
+  preference:   { icon: '🎛️', label: 'Preferences',  storageKeys: ['flowagent.v1', 'flowagent.ollama.*', 'flowagent.voice.*', 'flowagent.theme'] },
   insight:      { icon: '💡', label: 'Insights',      storageKeys: ['fm_radar_clusters', 'fm_radar_concepts', 'fm_signals_items'] },
 }
 
@@ -38,7 +38,7 @@ export interface MemoryNode {
   tags?:       string[]
   createdAt?:  string           // ISO-8601
   updatedAt?:  string           // ISO-8601
-  source:      string           // storage key path, e.g. "flowmap.v1/memoryEntries"
+  source:      string           // storage key path, e.g. "flowagent.v1/memoryEntries"
   metadata?:   Record<string, unknown>
 }
 
@@ -65,23 +65,23 @@ export interface MemoryIndex {
 
 export const ALL_STORAGE_KEYS: string[] = [
   // Main store
-  'flowmap.v1',
+  'flowagent.v1',
   // Config overrides
-  'flowmap.theme',
-  'flowmap.ollama.enabled',
-  'flowmap.ollama.model',
-  'flowmap.voice.enabled',
-  'flowmap.voice.voiceId',
-  'flowmap.voice.modelId',
-  'flowmap.searxng.enabled',
+  'flowagent.theme',
+  'flowagent.ollama.enabled',
+  'flowagent.ollama.model',
+  'flowagent.voice.enabled',
+  'flowagent.voice.voiceId',
+  'flowagent.voice.modelId',
+  'flowagent.searxng.enabled',
   // View mode persistence
-  'flowmap.topics.viewMode',
-  'flowmap.topic.viewMode',
-  'flowmap.signals.viewMode',
+  'flowagent.topics.viewMode',
+  'flowagent.topic.viewMode',
+  'flowagent.signals.viewMode',
   // Search cache (prefix)
-  'flowmap.search.cache.*',
+  'flowagent.search.cache.*',
   // VirusTotal
-  'flowmap_vt_key',
+  'flowagent_vt_key',
   // Opportunity Radar
   'fm_radar_signals',
   'fm_radar_clusters',
@@ -98,11 +98,11 @@ export const ALL_STORAGE_KEYS: string[] = [
   'fm_mcp_executions',
   'fm_mcp_telegram_messages',
   'fm_telegram_poll_offset',
-  'flowmap.mcp.taskPlans',
-  'flowmap.mcp.ctxfiles',
-  'flowmap.mcp.ctxfile.*',
+  'flowagent.mcp.taskPlans',
+  'flowagent.mcp.ctxfiles',
+  'flowagent.mcp.ctxfile.*',
   // Embeddings (IndexedDB, not localStorage)
-  'IDB:flowmap-embeddings/embeddings',
+  'IDB:flowagent-embeddings/embeddings',
 ]
 
 export const SCHEMA_VERSION = '1.0.0'

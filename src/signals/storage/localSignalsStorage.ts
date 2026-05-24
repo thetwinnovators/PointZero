@@ -29,8 +29,8 @@ const DEFAULT_CONFIG: ScanConfig = {
 }
 
 // ── Cross-browser disk sync ───────────────────────────────────────────────────
-// Signals are merged into the same ~/.flowmap/state.json that the main store
-// uses (see vite-plugin-flowmap-sync.js). All browsers on the same machine
+// Signals are merged into the same ~/.flowagent/state.json that the main store
+// uses (see vite-plugin-flowagent-sync.js). All browsers on the same machine
 // hit the Vite dev server and converge on a single file.
 
 let _syncTimer: ReturnType<typeof setTimeout> | null = null

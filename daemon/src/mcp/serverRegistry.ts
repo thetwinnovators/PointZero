@@ -17,7 +17,7 @@ export interface DockerMCPServerConfig {
   env?: Record<string, string>
 }
 
-const DEFAULT_PATH = join(homedir(), '.flowmap', 'docker-mcp-servers.json')
+const DEFAULT_PATH = join(homedir(), '.flowagent', 'docker-mcp-servers.json')
 
 export async function loadServerRegistry(
   filePath: string = DEFAULT_PATH

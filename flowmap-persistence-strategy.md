@@ -1,20 +1,20 @@
-# FlowMap Persistence Strategy
+# FlowAgent Persistence Strategy
 
 ## Overview
 
-FlowMap should treat SQL as the canonical source of truth for all durable knowledge objects, but it should not rely on a single local database file as the only protection against data loss.[cite:75][web:119][web:131] A local SQL database can be an excellent primary store for a knowledge-heavy product, especially in a local-first or single-user phase, but long-term reliability depends on backup, recovery, and export strategy as much as on the database engine itself.[web:120][web:119][web:127]
+FlowAgent should treat SQL as the canonical source of truth for all durable knowledge objects, but it should not rely on a single local database file as the only protection against data loss.[cite:75][web:119][web:131] A local SQL database can be an excellent primary store for a knowledge-heavy product, especially in a local-first or single-user phase, but long-term reliability depends on backup, recovery, and export strategy as much as on the database engine itself.[web:120][web:119][web:127]
 
 The recommended architecture is a layered persistence model: SQL for primary storage, scheduled backups to a separate location, export snapshots for portability and disaster recovery, and a future migration path to PostgreSQL when collaboration, server workers, or operational criticality increase.[web:119][web:125][web:127]
 
 ## Core recommendation
 
-The strongest default for FlowMap is:
+The strongest default for FlowAgent is:
 
 - Use SQL as the canonical database for all core product data.[cite:75]
 - Start with SQLite if the product is local-first or single-user.[web:120][web:121]
 - Add automated off-device backups immediately.[web:119][web:125]
 - Add versioned exports in JSON or SQL dump format.[web:125][web:131]
-- Move to PostgreSQL when FlowMap becomes multi-user, server-hosted, or operationally critical.[web:127]
+- Move to PostgreSQL when FlowAgent becomes multi-user, server-hosted, or operationally critical.[web:127]
 
 This approach protects durability without forcing unnecessary infrastructure too early.[web:120][web:127]
 
@@ -26,7 +26,7 @@ SQLite in particular can be reliable, but its safety depends on correct durabili
 
 ## Storage principles
 
-FlowMap should follow five storage principles.
+FlowAgent should follow five storage principles.
 
 ### 1. SQL is the source of truth
 
@@ -46,7 +46,7 @@ A backup strategy is incomplete until restore has been tested. Database backup g
 
 ### 5. Export portability is required
 
-The user’s knowledge base should be portable. FlowMap should support exportable snapshots so that data can be moved, audited, archived, or restored outside the live product stack.[web:125][cite:75]
+The user’s knowledge base should be portable. FlowAgent should support exportable snapshots so that data can be moved, audited, archived, or restored outside the live product stack.[web:125][cite:75]
 
 ## Recommended architecture by phase
 
@@ -67,11 +67,11 @@ For a local-first build or early single-user product, SQLite is an acceptable pr
 
 ### Phase 2: Hosted single-tenant or early team usage
 
-Once FlowMap runs on a server with background jobs, ingestion workers, and multi-session access, PostgreSQL becomes a stronger fit because it offers more robust concurrency, server-native tooling, and better operational scaling characteristics.[web:127] At this phase, SQLite may still work in some deployments, but the operational complexity starts to favor a server database.[web:127]
+Once FlowAgent runs on a server with background jobs, ingestion workers, and multi-session access, PostgreSQL becomes a stronger fit because it offers more robust concurrency, server-native tooling, and better operational scaling characteristics.[web:127] At this phase, SQLite may still work in some deployments, but the operational complexity starts to favor a server database.[web:127]
 
 ### Phase 3: Multi-user product or mission-critical knowledge base
 
-At the point where FlowMap becomes shared, collaborative, or business-critical, PostgreSQL should become the primary database, with managed backups, point-in-time recovery where possible, and stricter operational controls.[web:127][web:125] This phase should also include stronger observability, migration discipline, and recovery testing.[web:125]
+At the point where FlowAgent becomes shared, collaborative, or business-critical, PostgreSQL should become the primary database, with managed backups, point-in-time recovery where possible, and stricter operational controls.[web:127][web:125] This phase should also include stronger observability, migration discipline, and recovery testing.[web:125]
 
 ## What must be stored in SQL
 
@@ -135,7 +135,7 @@ Some data stores can exist in the system, but they should not be the only durabl
 
 These layers are useful, but they should be rebuildable or disposable.[cite:75]
 
-## SQLite guidance for FlowMap
+## SQLite guidance for FlowAgent
 
 SQLite is a reasonable starting point, but it needs guardrails.[web:120][web:119][web:126]
 
@@ -154,7 +154,7 @@ WAL mode changes how backups must be handled because the live state may span the
 
 ## Backup strategy
 
-FlowMap should implement layered backups from the start.[web:119][web:125][web:131]
+FlowAgent should implement layered backups from the start.[web:119][web:125][web:131]
 
 ### Minimum viable backup plan
 
@@ -182,7 +182,7 @@ FlowMap should implement layered backups from the start.[web:119][web:125][web:1
 
 ## Export strategy
 
-Backups are for disaster recovery, but exports are for portability and auditability.[web:125] FlowMap should support both machine-oriented and human-usable exports.
+Backups are for disaster recovery, but exports are for portability and auditability.[web:125] FlowAgent should support both machine-oriented and human-usable exports.
 
 ### Recommended export formats
 
@@ -206,7 +206,7 @@ Exports should be able to include:
 
 ## Recovery strategy
 
-The real test of persistence is not whether data is written, but whether it can be restored predictably after failure.[web:125][web:131] FlowMap should define recovery paths for the most common failure modes.
+The real test of persistence is not whether data is written, but whether it can be restored predictably after failure.[web:125][web:131] FlowAgent should define recovery paths for the most common failure modes.
 
 ### Recovery scenarios
 
@@ -225,7 +225,7 @@ The real test of persistence is not whether data is written, but whether it can 
 
 ## Graph and search storage model
 
-FlowMap should not treat the graph or search index as the only home of knowledge.[cite:75] The safer model is:
+FlowAgent should not treat the graph or search index as the only home of knowledge.[cite:75] The safer model is:
 
 - SQL stores canonical facts.
 - Graph nodes and edges are stored as durable read models, or regenerated from facts if needed.[cite:75]
@@ -271,7 +271,7 @@ This rule is especially important for:
 
 ## Migration path recommendation
 
-FlowMap should be designed so that SQLite and PostgreSQL share the same logical schema as much as possible.[web:127] If the schema, migrations, and data-access layer stay portable, it becomes easier to start with SQLite and later promote to PostgreSQL without rewriting the entire storage model.[web:127]
+FlowAgent should be designed so that SQLite and PostgreSQL share the same logical schema as much as possible.[web:127] If the schema, migrations, and data-access layer stay portable, it becomes easier to start with SQLite and later promote to PostgreSQL without rewriting the entire storage model.[web:127]
 
 ### Practical migration plan
 
@@ -282,6 +282,6 @@ FlowMap should be designed so that SQLite and PostgreSQL share the same logical 
 
 ## Final recommendation
 
-FlowMap should store all important knowledge base data in SQL, but it should not rely on local SQL alone as the full durability strategy.[web:119][web:131] The strongest near-term setup is SQLite as the canonical local-first database plus scheduled off-device backups, versioned exports, and rebuildable derived layers.[web:120][web:119][web:125]
+FlowAgent should store all important knowledge base data in SQL, but it should not rely on local SQL alone as the full durability strategy.[web:119][web:131] The strongest near-term setup is SQLite as the canonical local-first database plus scheduled off-device backups, versioned exports, and rebuildable derived layers.[web:120][web:119][web:125]
 
-As the product becomes multi-user, server-based, or operationally critical, PostgreSQL should become the primary database while preserving the same canonical data model and recovery principles.[web:127] This gives FlowMap a durable memory system without sacrificing a practical v1 architecture.[cite:75]
+As the product becomes multi-user, server-based, or operationally critical, PostgreSQL should become the primary database while preserving the same canonical data model and recovery principles.[web:127] This gives FlowAgent a durable memory system without sacrificing a practical v1 architecture.[cite:75]

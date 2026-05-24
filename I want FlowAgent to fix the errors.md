@@ -407,8 +407,8 @@ Rules:
 - if you cannot produce a targeted fix, return { "confidence": "low", "original": "", "replacement": "", "explanation": "..." }
 
 Project root resolution — this is the one hard dependency. Three options in order of preference:
-import.meta.env.VITE_PROJECT_ROOT — a .env var the user sets once (VITE_PROJECT_ROOT=C:/Users/JenoU/Desktop/FlowMap)
-The FlowMap daemon (already running locally) exposes GET /daemon/project-root — zero config for users who have the daemon running
+import.meta.env.VITE_PROJECT_ROOT — a .env var the user sets once (VITE_PROJECT_ROOT=C:/Users/JenoU/Desktop/FlowAgent)
+The FlowAgent daemon (already running locally) exposes GET /daemon/project-root — zero config for users who have the daemon running
 User sets it once in Settings → a stored value in localStorage
 The spec will require option 1 as the default, option 3 as fallback — no daemon dependency for this feature.
 Validation before offering approval:

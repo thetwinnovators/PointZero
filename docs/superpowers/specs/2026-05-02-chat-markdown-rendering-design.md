@@ -1,7 +1,7 @@
 # Chat Markdown Rendering Design
 
 **Date:** 2026-05-02
-**Feature:** Proper markdown rendering in FlowMap AI chat messages, with code block copy + browser preview actions.
+**Feature:** Proper markdown rendering in FlowAgent AI chat messages, with code block copy + browser preview actions.
 
 ---
 
@@ -13,7 +13,7 @@ Replace the raw-text display of AI chat messages with structured markdown render
 
 ## Background
 
-`Chat.jsx` renders AI messages via a `MessageBubble` component that calls a `renderContent()` helper. That helper only detects URLs and FlowMap internal links — it does no markdown parsing. As a result, `**bold**` appears with visible asterisks and ` ```code``` ` fences appear as plain text.
+`Chat.jsx` renders AI messages via a `MessageBubble` component that calls a `renderContent()` helper. That helper only detects URLs and FlowAgent internal links — it does no markdown parsing. As a result, `**bold**` appears with visible asterisks and ` ```code``` ` fences appear as plain text.
 
 A `renderMarkdownLite()` function already exists in `src/lib/search/articleReader.js`. It parses headings, bold/italic, lists, and code fences. The design adapts that logic — it is not copied verbatim, but used as a structural reference — and styles it for the chat context.
 
@@ -60,7 +60,7 @@ The component splits `content` on double newlines into blocks, then classifies e
 | `**text**` | `<strong>text</strong>` |
 | `*text*` | `<em>text</em>` |
 | `` `text` `` | `<code className="bg-white/10 px-1 rounded font-mono text-sm">text</code>` |
-| `[label](url)` | `<a>` or `<Link>` (FlowMap internal path detection retained from current `renderContent()`) |
+| `[label](url)` | `<a>` or `<Link>` (FlowAgent internal path detection retained from current `renderContent()`) |
 | Bare `https://` URL | `<a target="_blank">` |
 
 ### Element styles
@@ -127,7 +127,7 @@ Rendered for every ` ``` ` fence. Defined inside `ChatMessage.jsx` (not a separa
 3. Create a `Blob` with type `text/html`, generate a `URL.createObjectURL(blob)`, open with `window.open(url, '_blank')`.
 4. No cleanup needed — the tab controls its own lifecycle.
 
-The preview opens in the browser's normal tab sandbox. It has no access to FlowMap's localStorage, React state, or DOM.
+The preview opens in the browser's normal tab sandbox. It has no access to FlowAgent's localStorage, React state, or DOM.
 
 ---
 

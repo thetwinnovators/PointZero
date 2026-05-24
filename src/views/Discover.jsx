@@ -261,7 +261,7 @@ export default function Discover() {
             <span className="font-semibold text-amber-300">Live feed unavailable</span> — all search sources returned errors.
             This usually means SearXNG isn't running locally, Piped/YouTube proxy instances are down, or Jina is rate-limiting your IP.
             <span className="block mt-1 text-amber-200/50">
-              Try: run <code className="font-mono text-amber-300/70">docker run -d --name searxng -p 8888:8080 searxng/searxng</code> and restart FlowMap.
+              Try: run <code className="font-mono text-amber-300/70">docker run -d --name searxng -p 8888:8080 searxng/searxng</code> and restart FlowAgent.
             </span>
             {liveErrors.slice(0, 3).map((e, i) => (
               <span key={i} className="block mt-0.5 font-mono text-[11px] text-amber-200/40">{e.source}: {e.error}</span>

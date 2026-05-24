@@ -36,8 +36,8 @@ APPLICATION SECTIONS (pages the user navigates and you can reference):
 - System (/system): daemon status and local operator configuration
 
 KEY DATA AVAILABLE TO YOU:
-- Research topics and their signals (via flowmap tools)
-- Saved articles and knowledge base content (via flowmap tools)
+- Research topics and their signals (via flowagent tools)
+- Saved articles and knowledge base content (via flowagent tools)
 - Memory and user preferences (injected as MEMORY CONTEXT below)
 - Connected tool capabilities (listed under TOOLS AVAILABLE)
 
@@ -139,7 +139,7 @@ export function buildAgentSystemPrompt(
     '- "send a message/alert", "notify me on Telegram" → look for a Telegram messaging tool.',
     '- "run code", "execute this", "run a script" → look for an exec or code tool.',
     '- "generate an image" → look for an image generation tool (Higgsfield, Fal.ai).',
-    '- "search my topics", "find in knowledge base", "what signals" → look for flowmap search tools.',
+    '- "search my topics", "find in knowledge base", "what signals" → look for flowagent search tools.',
     'If a tool in TOOLS AVAILABLE matches the user intent, ALWAYS prefer invoking it over answering with text alone.',
   ].join('\n')
 }

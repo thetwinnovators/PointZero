@@ -1,6 +1,6 @@
 /**
  * Processes inbound Telegram commands and returns reply text (HTML-safe).
- * Reads from the local FlowMap store + signal storage; falls back to Ollama.
+ * Reads from the local FlowAgent store + signal storage; falls back to Ollama.
  */
 
 import { generateResponse } from '../../lib/llm/ollama.js'
@@ -42,7 +42,7 @@ export async function processTelegramCommand(
   // ── /help ───────────────────────────────────────────────────────────────
   if (cmd === '/help') {
     return [
-      '<b>FlowMap AI — Commands</b>',
+      '<b>FlowAgent AI — Commands</b>',
       '',
       '/summary — top signals briefing',
       '/topics — list your tracked topics',
@@ -78,7 +78,7 @@ export async function processTelegramCommand(
   // ── /scan ────────────────────────────────────────────────────────────────
   if (cmd === '/scan') {
     return (
-      '⚡ Signal scans run in the FlowMap app.\n' +
+      '⚡ Signal scans run in the FlowAgent app.\n' +
       'Open the <b>Signals</b> page and tap <b>Run scan now</b>.'
     )
   }
@@ -87,7 +87,7 @@ export async function processTelegramCommand(
   if (!OLLAMA_CONFIG.enabled) {
     return (
       '⚙️ AI responses are turned off.\n' +
-      'Open FlowMap, click the ⚙ gear icon (top-right), and enable Ollama — ' +
+      'Open FlowAgent, click the ⚙ gear icon (top-right), and enable Ollama — ' +
       'then send your message again.'
     )
   }
@@ -102,7 +102,7 @@ export async function processTelegramCommand(
     .join(' ')
 
   const prompt =
-    `You are FlowMap AI, a concise personal research assistant for a solo creator. ` +
+    `You are FlowAgent AI, a concise personal research assistant for a solo creator. ` +
     (ctx ? `Context — ${ctx} ` : '') +
     `${fromName} asks: "${text}"\n\n` +
     `Reply in 1–3 sentences. Plain text only, no markdown.`

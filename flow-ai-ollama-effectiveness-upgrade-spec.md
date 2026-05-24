@@ -1,22 +1,22 @@
 # Flow AI (Ollama) Effectiveness Upgrade Spec
 
-Create a structured upgrade plan for **Flow AI** so it becomes more effective inside FlowMap. The goal is not just to improve chat quality, but to improve retrieval relevance, memory usage, structured reasoning, and action-taking across the app.
+Create a structured upgrade plan for **Flow AI** so it becomes more effective inside FlowAgent. The goal is not just to improve chat quality, but to improve retrieval relevance, memory usage, structured reasoning, and action-taking across the app.
 
 ## Goal
 
 Improve Flow AI so it can:
-- retrieve the most relevant context from FlowMap
+- retrieve the most relevant context from FlowAgent
 - use memory more intelligently
 - classify and summarize consistently
-- take useful actions inside FlowMap
+- take useful actions inside FlowAgent
 - become a reliable local-first AI layer powered by Ollama
 
 ## Product framing
 
-Flow AI should not behave like a generic chatbot with a giant prompt. It should behave like a **context-aware local intelligence layer** for FlowMap.
+Flow AI should not behave like a generic chatbot with a giant prompt. It should behave like a **context-aware local intelligence layer** for FlowAgent.
 
 Use this model:
-- **FlowMap content** = source knowledge
+- **FlowAgent content** = source knowledge
 - **Memory retrieval** = deciding what matters now
 - **Flow AI** = reasoning over the best context
 - **Actions/tools** = doing something useful with the result
@@ -39,7 +39,7 @@ Do not treat model swapping as the main solution.
 Build a stronger retrieval system for Flow AI.
 
 ### Requirements
-- use embeddings for FlowMap content
+- use embeddings for FlowAgent content
 - support hybrid retrieval (semantic + keyword)
 - retrieve candidates by relevance
 - rerank candidates before prompt assembly
@@ -180,7 +180,7 @@ Summary: Rising signal detected from YouTube titles and saved notes.
 
 ## 6. Tool and action routing
 
-Flow AI should be able to do useful things inside FlowMap.
+Flow AI should be able to do useful things inside FlowAgent.
 
 ### Initial action/tool targets
 - Save to Topic
@@ -222,7 +222,7 @@ Add controls so Flow AI can stay relevant.
 - max context item count
 - max context token budget
 - fallback behavior when no strong context exists
-- option to answer from general knowledge vs FlowMap-only context
+- option to answer from general knowledge vs FlowAgent-only context
 
 ## 9. Query analysis
 
@@ -282,7 +282,7 @@ src/flow-ai/
 ## Suggested implementation phases
 
 ### Phase 1 — Retrieval foundation
-- index FlowMap content
+- index FlowAgent content
 - add embeddings
 - add keyword search
 - merge results
@@ -314,14 +314,14 @@ Flow AI should feel:
 - fast
 - relevant
 - less repetitive
-- more grounded in the user’s actual FlowMap data
+- more grounded in the user’s actual FlowAgent data
 - more capable of doing useful tasks, not just answering
 
 ## Success criteria
 
 Flow AI is improved when:
 - retrieved context is noticeably more relevant
-- answers reference the correct FlowMap memory more often
+- answers reference the correct FlowAgent memory more often
 - fewer irrelevant memories appear in responses
 - topic tagging becomes more accurate
 - summaries and notes are more consistent

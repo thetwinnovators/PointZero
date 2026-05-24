@@ -1,7 +1,7 @@
-// Versioned JSON snapshot layer for FlowMap's localStorage state. This is the
-// Phase 1 protection per flowmap-persistence-strategy.md — exports cover
+// Versioned JSON snapshot layer for FlowAgent's localStorage state. This is the
+// Phase 1 protection per flowagent-persistence-strategy.md — exports cover
 // portability + manual disaster recovery while we still rely on localStorage
-// as the canonical store. The cache (flowmap.search.cache.v2.*) is treated as
+// as the canonical store. The cache (flowagent.search.cache.v2.*) is treated as
 // rebuildable and intentionally excluded.
 import { STORAGE_KEY } from '../store/useStore.js'
 
@@ -12,7 +12,7 @@ export function buildSnapshot() {
   let data = {}
   try { data = raw ? JSON.parse(raw) : {} } catch { data = {} }
   return {
-    app: 'flowmap',
+    app: 'flowagent',
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     data,
@@ -21,7 +21,7 @@ export function buildSnapshot() {
 
 export function snapshotFilename(date = new Date()) {
   const ts = date.toISOString().replace(/[:.]/g, '-').slice(0, 16)
-  return `flowmap-backup-${ts}.json`
+  return `flowagent-backup-${ts}.json`
 }
 
 export function downloadSnapshot() {
@@ -41,10 +41,10 @@ export function downloadSnapshot() {
 
 export function validateSnapshot(parsed) {
   if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'File is not a JSON object.' }
-  if (parsed.app !== 'flowmap') return { ok: false, error: 'Not a FlowMap export (missing app marker).' }
+  if (parsed.app !== 'flowagent') return { ok: false, error: 'Not a FlowAgent export (missing app marker).' }
   if (typeof parsed.schemaVersion !== 'number') return { ok: false, error: 'Missing schemaVersion.' }
   if (parsed.schemaVersion > SNAPSHOT_SCHEMA_VERSION) {
-    return { ok: false, error: `Export is from a newer FlowMap (schema v${parsed.schemaVersion}). Update the app first.` }
+    return { ok: false, error: `Export is from a newer FlowAgent (schema v${parsed.schemaVersion}). Update the app first.` }
   }
   if (!parsed.data || typeof parsed.data !== 'object') return { ok: false, error: 'Missing data payload.' }
   return { ok: true }

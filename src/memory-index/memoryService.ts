@@ -1,6 +1,6 @@
 // ─── Memory Service ───────────────────────────────────────────────────────────
 //
-// The single write API for all FlowMap memory domains. Storage modules use
+// The single write API for all FlowAgent memory domains. Storage modules use
 // writeMemory() / removeMemory() instead of calling localStorage directly.
 // This gives the memory index a reliable trigger point and makes future
 // backend migrations (IndexedDB, SQLite, filesystem) a one-file change.
@@ -17,15 +17,15 @@ import { enqueue } from './syncQueue.js'
 
 // Keys (or prefixes) whose writes should trigger an index rebuild.
 const WATCHED_PREFIXES: readonly string[] = [
-  'flowmap.v1',
-  'flowmap.ollama',
-  'flowmap.voice',
-  'flowmap.theme',
-  'flowmap.searxng',
-  'flowmap.topics',
-  'flowmap.topic.',
-  'flowmap.signals',
-  'flowmap.mcp',
+  'flowagent.v1',
+  'flowagent.ollama',
+  'flowagent.voice',
+  'flowagent.theme',
+  'flowagent.searxng',
+  'flowagent.topics',
+  'flowagent.topic.',
+  'flowagent.signals',
+  'flowagent.mcp',
   'fm_radar_',
   'fm_signals_',
   'fm_mcp_',

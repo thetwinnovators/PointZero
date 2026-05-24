@@ -2,29 +2,29 @@
 
 ## Overview
 
-Venture Scope is a new product concept inside FlowMap that replaces the old Opportunity Radar framing with a more intentional, structured, and intelligence-first experience.[cite:153][cite:155]
+Venture Scope is a new product concept inside FlowAgent that replaces the old Opportunity Radar framing with a more intentional, structured, and intelligence-first experience.[cite:153][cite:155]
 
-It should not look, behave, or be positioned like the previous Opportunity Radar. Opportunity Radar implied a generic signal feed or pain-point scanner. Venture Scope should instead function as a venture intelligence workspace that transforms FlowMap’s internal research corpus into a durable knowledge graph, then uses Flow.AI to identify, score, compare, and explain promising product opportunities.[cite:153][cite:160][cite:164]
+It should not look, behave, or be positioned like the previous Opportunity Radar. Opportunity Radar implied a generic signal feed or pain-point scanner. Venture Scope should instead function as a venture intelligence workspace that transforms FlowAgent’s internal research corpus into a durable knowledge graph, then uses Flow.AI to identify, score, compare, and explain promising product opportunities.[cite:153][cite:160][cite:164]
 
 The product should feel like a high-clarity strategy environment for opportunity discovery, not a noisy feed of loosely ranked signals. Its core value is not “finding random opportunities” but converting curated research into structured venture intelligence with evidence, scoring, ROI framing, and implementation-ready concept briefs.[cite:158][cite:160]
 
 ## Product Vision
 
-Venture Scope should help a founder, builder, strategist, or operator turn collected research into actionable venture opportunities by extracting structured signals from FlowMap’s own knowledge corpus and organizing them into a reasoning-ready intelligence layer.[cite:156][cite:158]
+Venture Scope should help a founder, builder, strategist, or operator turn collected research into actionable venture opportunities by extracting structured signals from FlowAgent’s own knowledge corpus and organizing them into a reasoning-ready intelligence layer.[cite:156][cite:158]
 
 The product vision is:
 
-> Venture Scope transforms the research stored in FlowMap’s My Topics and My Documents into a durable venture knowledge graph of problems, workflows, personas, technologies, use cases, and market patterns. Flow.AI then analyzes this graph to surface, rank, and explain high-potential product opportunities with detailed briefs, ROI rationale, and execution guidance.
+> Venture Scope transforms the research stored in FlowAgent’s My Topics and My Documents into a durable venture knowledge graph of problems, workflows, personas, technologies, use cases, and market patterns. Flow.AI then analyzes this graph to surface, rank, and explain high-potential product opportunities with detailed briefs, ROI rationale, and execution guidance.
 
 ## Core Product Thesis
 
-FlowMap’s **My Topics** and **My Documents** are the primary source of venture signals. Venture Scope should extract structured entities, patterns, evidence, and relationships from topic summaries, videos, articles, PDFs, posts, briefs, saved items, notes, and other internal content rather than relying primarily on external web scraping.[cite:158][cite:160]
+FlowAgent’s **My Topics** and **My Documents** are the primary source of venture signals. Venture Scope should extract structured entities, patterns, evidence, and relationships from topic summaries, videos, articles, PDFs, posts, briefs, saved items, notes, and other internal content rather than relying primarily on external web scraping.[cite:158][cite:160]
 
-These extracted signals should be stored in a durable Flow Maps knowledge graph that compounds over time. Flow.AI should reason across the graph to identify underserved workflows, repeated pain, changing technology conditions, weak incumbent solutions, and promising white-space opportunities.[cite:89][cite:164]
+These extracted signals should be stored in a durable Flow Agents knowledge graph that compounds over time. Flow.AI should reason across the graph to identify underserved workflows, repeated pain, changing technology conditions, weak incumbent solutions, and promising white-space opportunities.[cite:89][cite:164]
 
 ## Problem Statement
 
-The current Opportunity Radar concept is too narrow and too generic for the product direction FlowMap is moving toward. It emphasizes vague signal discovery and pain-point mining rather than durable knowledge creation, traceable reasoning, and strategic opportunity evaluation.[cite:153][cite:159]
+The current Opportunity Radar concept is too narrow and too generic for the product direction FlowAgent is moving toward. It emphasizes vague signal discovery and pain-point mining rather than durable knowledge creation, traceable reasoning, and strategic opportunity evaluation.[cite:153][cite:159]
 
 This creates several problems:
 
@@ -39,7 +39,7 @@ Venture Scope is meant to solve those issues by replacing the old mental model c
 
 ### Primary Goals
 
-- Build a venture intelligence layer on top of FlowMap’s internal corpus.[cite:158][cite:160]
+- Build a venture intelligence layer on top of FlowAgent’s internal corpus.[cite:158][cite:160]
 - Convert unstructured research into structured entities, relationships, and opportunity signals.[cite:89][cite:164]
 - Generate evidence-backed venture concepts instead of one-off idea suggestions.[cite:153]
 - Present opportunities in a calm, structured, decision-ready interface with ranked scoring and clear rationale.[cite:160]
@@ -73,7 +73,7 @@ Venture Scope is meant to solve those issues by replacing the old mental model c
 | Dimension | Old Opportunity Radar | Venture Scope |
 |---|---|---|
 | Core metaphor | Signal feed / pain-point scanner | Venture intelligence workspace |
-| Primary source | External signals and loose discovery | Internal FlowMap corpus first |
+| Primary source | External signals and loose discovery | Internal FlowAgent corpus first |
 | Main unit of value | Signals | Structured venture opportunities |
 | Knowledge model | Temporary or shallow extraction | Durable knowledge graph |
 | Concept output | Single loosely framed ideas | Ranked, explainable, evidence-backed concepts |
@@ -107,7 +107,7 @@ Venture Scope should treat these as first-class source inputs:
 - Manual content
 - Notes and metadata attached to source items
 
-External research can later enrich the system, but it should remain secondary to the internal FlowMap corpus.
+External research can later enrich the system, but it should remain secondary to the internal FlowAgent corpus.
 
 ## Extraction Schema
 
@@ -204,7 +204,7 @@ Recommended relationship types:
 
 ## Source Lineage Requirements
 
-Every extracted entity, relationship, score input, and generated opportunity must carry source lineage back to the FlowMap record that produced it. Anonymous graph data should not exist in Venture Scope because trust depends on traceability.[cite:153][cite:160]
+Every extracted entity, relationship, score input, and generated opportunity must carry source lineage back to the FlowAgent record that produced it. Anonymous graph data should not exist in Venture Scope because trust depends on traceability.[cite:153][cite:160]
 
 Each extracted object should include:
 
@@ -542,7 +542,7 @@ To avoid the old busy and confusing feel, Venture Scope should follow these info
 ### Phase 2: Internal Corpus Adapter
 
 - Build the internal corpus scan adapter as the new primary signal source.
-- Read from existing FlowMap stores and normalize records into a shared raw input shape.
+- Read from existing FlowAgent stores and normalize records into a shared raw input shape.
 - Replace the old external-first source assumption.
 - Preserve source metadata and identifiers.
 
@@ -587,7 +587,7 @@ To avoid the old busy and confusing feel, Venture Scope should follow these info
 
 ### Phase 9: Validation and Refinement
 
-- Test extraction quality on real FlowMap topics and documents.
+- Test extraction quality on real FlowAgent topics and documents.
 - Review lineage coverage and graph persistence behavior.
 - Validate score usefulness and explanation clarity.
 - Refine UI based on perceived clarity and trust.
@@ -618,4 +618,4 @@ To avoid the old busy and confusing feel, Venture Scope should follow these info
 
 ## Final Product Positioning
 
-Venture Scope is not a trend scanner, a pain-point feed, or an idea generator. It is a venture intelligence environment inside FlowMap that turns accumulated research into structured strategic insight, then helps Flow.AI produce ranked, explainable, and execution-ready product opportunities.[cite:153][cite:160]
+Venture Scope is not a trend scanner, a pain-point feed, or an idea generator. It is a venture intelligence environment inside FlowAgent that turns accumulated research into structured strategic insight, then helps Flow.AI produce ranked, explainable, and execution-ready product opportunities.[cite:153][cite:160]

@@ -126,7 +126,7 @@ export async function runAgentLoop(
       ? localMCPStorage.listTools().filter((t) => t.integrationId === dockerInteg.id).length
       : 0
     if (dockerToolCount === 0) {
-      finalAnswer = 'I need Docker MCP connected to do that — InVideo lives inside it.\n\n**To connect:**\n1. Open **Docker Desktop** and make sure it\'s running.\n2. In FlowMap go to **Connections → Docker MCP** and click **Connect**.\n3. Come back here and send the same message — I\'ll discover InVideo automatically.'
+      finalAnswer = 'I need Docker MCP connected to do that — InVideo lives inside it.\n\n**To connect:**\n1. Open **Docker Desktop** and make sure it\'s running.\n2. In FlowAgent go to **Connections → Docker MCP** and click **Connect**.\n3. Come back here and send the same message — I\'ll discover InVideo automatically.'
       emit({ type: 'done', answer: finalAnswer })
       return { steps, finalAnswer }
     }
@@ -180,7 +180,7 @@ export async function runAgentLoop(
       if (!runResult.success) {
         const rawErr = runResult.error ?? 'Unknown error'
         finalAnswer = (rawErr === 'Failed to fetch' || rawErr.toLowerCase().includes('failed to fetch'))
-          ? 'The FlowMap daemon is not reachable. Make sure **Docker Desktop** is running and the FlowMap daemon process is active, then try again.'
+          ? 'The FlowAgent daemon is not reachable. Make sure **Docker Desktop** is running and the FlowAgent daemon process is active, then try again.'
           : `The tool returned an error: ${rawErr}`
       } else {
         finalAnswer = summary

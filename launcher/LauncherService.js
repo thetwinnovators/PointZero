@@ -1,5 +1,5 @@
 // launcher/LauncherService.js
-// Lifecycle manager for the FlowMap daemon process. No HTTP knowledge.
+// Lifecycle manager for the FlowAgent daemon process. No HTTP knowledge.
 import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { spawn } from 'node:child_process'
@@ -83,7 +83,7 @@ export class LauncherService {
 
   #readDaemonCfg() {
     try {
-      const file = join(homedir(), '.flowmap', 'daemon.json')
+      const file = join(homedir(), '.flowagent', 'daemon.json')
       if (!existsSync(file)) return null
       return JSON.parse(readFileSync(file, 'utf8'))
     } catch { return null }

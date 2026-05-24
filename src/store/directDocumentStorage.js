@@ -1,11 +1,11 @@
 // src/store/directDocumentStorage.js
-// Write a document directly to the flowmap.v1 localStorage store without
+// Write a document directly to the flowagent.v1 localStorage store without
 // going through the React hook. Used by the workflow executor (which runs
 // outside of React) so generated documents appear in My Documents.
 //
 // Mirrors the same shape that addDocument() in useStore.js produces.
 
-const STORAGE_KEY = 'flowmap.v1'
+const STORAGE_KEY = 'flowagent.v1'
 
 export function addDocumentDirect(data) {
   let state = {}

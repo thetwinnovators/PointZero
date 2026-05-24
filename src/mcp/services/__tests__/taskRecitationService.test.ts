@@ -11,7 +11,7 @@ import {
 } from '../taskRecitationService.js'
 import type { AgentTaskPlan } from '../../types.js'
 
-const PLANS_KEY = 'flowmap.mcp.taskPlans'
+const PLANS_KEY = 'flowagent.mcp.taskPlans'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -426,7 +426,7 @@ describe('savePlan / loadPlan / listPlans', () => {
     expect(loaded.status).toBe('running')
   })
 
-  it('localStorage key is flowmap.mcp.taskPlans', () => {
+  it('localStorage key is flowagent.mcp.taskPlans', () => {
     const plan = makePlan()
     savePlan(plan)
     const raw = localStorage.getItem(PLANS_KEY)

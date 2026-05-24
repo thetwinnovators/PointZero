@@ -1,8 +1,8 @@
-# FlowMap MCP + Telegram Integration — Implementation Plan
+# FlowAgent MCP + Telegram Integration — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add a full MCP platform layer to FlowMap — Integration Hub, Tool Registry, Execution Log, and Telegram (real outbound, mocked inbound) — without touching existing JS/JSX files except `src/App.jsx` for routing.
+**Goal:** Add a full MCP platform layer to FlowAgent — Integration Hub, Tool Registry, Execution Log, and Telegram (real outbound, mocked inbound) — without touching existing JS/JSX files except `src/App.jsx` for routing.
 
 **Architecture:** TypeScript-only `src/mcp/` directory, service-first (business logic in services, thin React hooks on top, plain `src/mcp/api.js` boundary for existing JS views). Storage is an isolated localStorage implementation behind an interface so a real backend can swap in later.
 
@@ -316,7 +316,7 @@ const SEED_INTEGRATIONS: MCPIntegration[] = [
     id: 'integ_generic_mcp',
     type: 'generic-mcp',
     name: 'Generic MCP Server',
-    description: 'Connect any MCP-compatible server to FlowMap.',
+    description: 'Connect any MCP-compatible server to FlowAgent.',
     status: 'disconnected',
     updatedAt: new Date().toISOString(),
   },
@@ -683,7 +683,7 @@ export const telegramMCPProvider: MCPIntegrationProvider = {
     const provider = token ? realTelegramProvider : mockTelegramProvider
     const text = typeof input['text'] === 'string'
       ? input['text']
-      : `[FlowMap] Tool: ${tool.displayName}`
+      : `[FlowAgent] Tool: ${tool.displayName}`
     const result = await provider.sendMessage({ token, chatId, text })
     return { success: result.success, output: result, error: result.error }
   },
@@ -914,7 +914,7 @@ export const realTelegramProvider: TelegramProvider = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           chat_id: chatId,
-          text: '✅ FlowMap connected successfully.',
+          text: '✅ FlowAgent connected successfully.',
         }),
       })
       const data = (await res.json()) as { ok: boolean; description?: string }
@@ -1931,7 +1931,7 @@ export default function MCPIntegrationsPage() {
           Connections
         </h1>
         <p className="text-[13px] text-white/45 mt-1">
-          Connect tools and services to FlowMap. Run actions from chat, research canvases, and Telegram.
+          Connect tools and services to FlowAgent. Run actions from chat, research canvases, and Telegram.
         </p>
       </div>
 
@@ -2187,7 +2187,7 @@ export default function TelegramCommandCenterPage() {
     <div className="p-6 max-w-2xl">
       <h1 className="text-xl font-semibold text-white mb-1">Telegram</h1>
       <p className="text-[13px] text-white/45 mb-6">
-        Send messages from FlowMap to Telegram. Inbound commands arrive here when connected.
+        Send messages from FlowAgent to Telegram. Inbound commands arrive here when connected.
       </p>
 
       {/* Status card */}
@@ -2503,7 +2503,7 @@ git commit -m "feat(mcp): wire /connections routes into App.jsx"
 - [x] **Telegram service + command router stub:** Task 6 — `routeIncomingCommand` returns null in v1, stable signature for v2
 - [x] **4 React hooks:** Task 7 — thin wrappers, each calls services directly
 - [x] **JS boundary:** Task 8 — dynamic imports keep types out of boundary, any `.js` file can import
-- [x] **5 UI components:** Task 9 — matches FlowMap glass aesthetic
+- [x] **5 UI components:** Task 9 — matches FlowAgent glass aesthetic
 - [x] **5 pages:** Tasks 10–13 — all pages covered
 - [x] **Routes before `:id` param:** Task 14 — explicit ordering documented
 - [x] **Type names consistent across tasks:** `MCPIntegration`, `MCPToolDefinition`, `MCPExecutionRecord`, `TelegramCommandMessage` used uniformly

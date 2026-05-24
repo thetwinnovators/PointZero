@@ -1,4 +1,4 @@
-# FlowMap v1 — Plan 2: Search & Memory Implementation Plan
+# FlowAgent v1 — Plan 2: Search & Memory Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,8 +8,8 @@
 
 **Tech Stack:** Same as Plan 1 — Vite + React 19 + Tailwind v4 + react-router-dom v7 + lucide-react + vitest + RTL.
 
-**Spec reference:** [docs/superpowers/specs/2026-04-26-flowmap-v1-design.md](../specs/2026-04-26-flowmap-v1-design.md) §7.3, §7.6.
-**Plan 1 reference:** [docs/superpowers/plans/2026-04-26-flowmap-v1-foundation.md](2026-04-26-flowmap-v1-foundation.md). This plan assumes Plan 1 is complete (25 commits, 30 tests).
+**Spec reference:** [docs/superpowers/specs/2026-04-26-flowagent-v1-design.md](../specs/2026-04-26-flowagent-v1-design.md) §7.3, §7.6.
+**Plan 1 reference:** [docs/superpowers/plans/2026-04-26-flowagent-v1-foundation.md](2026-04-26-flowagent-v1-foundation.md). This plan assumes Plan 1 is complete (25 commits, 30 tests).
 
 **Plan covers:** Phase 3 (Home/Search) + Phase 4 (Memory).
 
@@ -565,7 +565,7 @@ import Home from './views/Home.jsx'
 import Discover from './views/Discover.jsx'
 import Topics from './views/Topics.jsx'
 import Topic from './views/Topic.jsx'
-import FlowMap from './views/FlowMap.jsx'
+import FlowAgent from './views/FlowAgent.jsx'
 import Education from './views/Education.jsx'
 import Memory from './views/Memory.jsx'
 import Search from './views/Search.jsx'
@@ -585,7 +585,7 @@ function Shell() {
                 <Route path="/discover" element={<Discover />} />
                 <Route path="/topics" element={<Topics />} />
                 <Route path="/topic/:slug" element={<Topic />} />
-                <Route path="/flow" element={<FlowMap />} />
+                <Route path="/flow" element={<FlowAgent />} />
                 <Route path="/education" element={<Education />} />
                 <Route path="/memory" element={<Memory />} />
                 <Route path="/search" element={<Search />} />
@@ -1338,4 +1338,4 @@ After this plan:
 - 8 pre-populated Interest Memory seed entries plus user-added ones.
 - Recent search history surfaced in the Home hero.
 
-**Next plan:** Plan 3 — Flow Map cinematic centerpiece (3D canvas + glass sidebar + KPI strip + pattern engine).
+**Next plan:** Plan 3 — Flow Agent cinematic centerpiece (3D canvas + glass sidebar + KPI strip + pattern engine).

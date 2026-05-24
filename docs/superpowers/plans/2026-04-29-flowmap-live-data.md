@@ -1,10 +1,10 @@
-# FlowMap Live Data Implementation Plan
+# FlowAgent Live Data Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Wire the Flow Map page graph and all info panels to the user's current data — user-added topics, documents, manual content, memory entries, and interaction signals — instead of static seed-only JSON.
+**Goal:** Wire the Flow Agent page graph and all info panels to the user's current data — user-added topics, documents, manual content, memory entries, and interaction signals — instead of static seed-only JSON.
 
-**Architecture:** `buildGraph(seed, userState)` now accepts user state from the store and injects user entities as graph nodes, generates their edges, then applies signal-based weight boosts (follows/saves/views) to existing edges. `useGraph` subscribes to both `useSeed` and `useStore` and passes the relevant slice into `buildGraph`. Panel fixes (ConnectedSources, DerivedSignals, PipelineStrip, header chip) are driven by computed values passed as props from `FlowMap.jsx`, which already holds the store.
+**Architecture:** `buildGraph(seed, userState)` now accepts user state from the store and injects user entities as graph nodes, generates their edges, then applies signal-based weight boosts (follows/saves/views) to existing edges. `useGraph` subscribes to both `useSeed` and `useStore` and passes the relevant slice into `buildGraph`. Panel fixes (ConnectedSources, DerivedSignals, PipelineStrip, header chip) are driven by computed values passed as props from `FlowAgent.jsx`, which already holds the store.
 
 **Tech Stack:** React 18, Vitest, `useSyncExternalStore`
 
@@ -22,7 +22,7 @@
 | `src/store/useGraph.test.js` | Update description; confirm basic contract still holds |
 | `src/components/flow/ConnectedSources.jsx` | Accept `videoCount`, `documentCount`, `hnContentCount` props |
 | `src/components/flow/DerivedSignals.jsx` | Accept `recentlyReinforced` string prop |
-| `src/views/FlowMap.jsx` | Destructure `manualContent`, `memoryEntries` from store; compute all derived values; pass new props; fix `|| 1` bug; update header chip |
+| `src/views/FlowAgent.jsx` | Destructure `manualContent`, `memoryEntries` from store; compute all derived values; pass new props; fix `|| 1` bug; update header chip |
 
 ---
 
@@ -545,7 +545,7 @@ git commit -m "feat(graph): wire useGraph to useStore so user data appears in th
 
 **Files:**
 - Modify: `src/components/flow/ConnectedSources.jsx`
-- Modify: `src/views/FlowMap.jsx`
+- Modify: `src/views/FlowAgent.jsx`
 
 - [ ] **Step 1: Rewrite ConnectedSources to accept computed props**
 
@@ -597,9 +597,9 @@ export default function ConnectedSources({ videoCount = 0, documentCount = 0, hn
 }
 ```
 
-- [ ] **Step 2: Add store destructuring and source computations in FlowMap.jsx**
+- [ ] **Step 2: Add store destructuring and source computations in FlowAgent.jsx**
 
-In `src/views/FlowMap.jsx`, update the `useStore()` destructure line (currently `const { saves, follows, documents, userTopics } = useStore()`) to:
+In `src/views/FlowAgent.jsx`, update the `useStore()` destructure line (currently `const { saves, follows, documents, userTopics } = useStore()`) to:
 
 ```js
 const { saves, follows, documents, userTopics, manualContent, memoryEntries } = useStore()
@@ -616,7 +616,7 @@ const documentCount = Object.keys(documents || {}).length
 const totalVideoCount = videos + manualVideos
 ```
 
-- [ ] **Step 3: Pass props to ConnectedSources in FlowMap.jsx**
+- [ ] **Step 3: Pass props to ConnectedSources in FlowAgent.jsx**
 
 Find the `<ConnectedSources />` line and replace it with:
 
@@ -639,8 +639,8 @@ Expected: PASS — no regressions.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/components/flow/ConnectedSources.jsx src/views/FlowMap.jsx
-git commit -m "feat(flowmap): ConnectedSources derives status from real content counts"
+git add src/components/flow/ConnectedSources.jsx src/views/FlowAgent.jsx
+git commit -m "feat(flowagent): ConnectedSources derives status from real content counts"
 ```
 
 ---
@@ -648,12 +648,12 @@ git commit -m "feat(flowmap): ConnectedSources derives status from real content 
 ## Task 5: Fix DerivedSignals "Recently reinforced" row
 
 **Files:**
-- Modify: `src/views/FlowMap.jsx`
+- Modify: `src/views/FlowAgent.jsx`
 - Modify: `src/components/flow/DerivedSignals.jsx`
 
-- [ ] **Step 1: Add `recentlyReinforced` computation helper in FlowMap.jsx**
+- [ ] **Step 1: Add `recentlyReinforced` computation helper in FlowAgent.jsx**
 
-Add this function at the module level (above the `FlowMap` component) in `src/views/FlowMap.jsx`:
+Add this function at the module level (above the `FlowAgent` component) in `src/views/FlowAgent.jsx`:
 
 ```js
 function computeRecentlyReinforced(seedContent, seedTopics, manualContent, views, saves) {
@@ -682,9 +682,9 @@ function computeRecentlyReinforced(seedContent, seedTopics, manualContent, views
 }
 ```
 
-- [ ] **Step 2: Call the helper and pass result to DerivedSignals in FlowMap.jsx**
+- [ ] **Step 2: Call the helper and pass result to DerivedSignals in FlowAgent.jsx**
 
-Inside the `FlowMap` component body, add after the existing computed values:
+Inside the `FlowAgent` component body, add after the existing computed values:
 
 ```js
 const recentlyReinforced = computeRecentlyReinforced(content, topics, manualContent, views, saves)
@@ -758,8 +758,8 @@ Expected: PASS — all tests green.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/views/FlowMap.jsx src/components/flow/DerivedSignals.jsx
-git commit -m "feat(flowmap): DerivedSignals recently-reinforced computed from real view/save activity"
+git add src/views/FlowAgent.jsx src/components/flow/DerivedSignals.jsx
+git commit -m "feat(flowagent): DerivedSignals recently-reinforced computed from real view/save activity"
 ```
 
 ---
@@ -767,11 +767,11 @@ git commit -m "feat(flowmap): DerivedSignals recently-reinforced computed from r
 ## Task 6: Fix PipelineStrip counts and header chip
 
 **Files:**
-- Modify: `src/views/FlowMap.jsx`
+- Modify: `src/views/FlowAgent.jsx`
 
-- [ ] **Step 1: Fix the retain count and add hasUserData flag in FlowMap.jsx**
+- [ ] **Step 1: Fix the retain count and add hasUserData flag in FlowAgent.jsx**
 
-Inside the `FlowMap` component, add after the other computed values:
+Inside the `FlowAgent` component, add after the other computed values:
 
 ```js
 const retainCount = savedCount + Object.keys(memoryEntries || {}).length
@@ -822,8 +822,8 @@ Expected: PASS — all tests green.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/views/FlowMap.jsx
-git commit -m "feat(flowmap): fix pipeline retain count, remove discover || 1 mask, header chip reflects user data"
+git add src/views/FlowAgent.jsx
+git commit -m "feat(flowagent): fix pipeline retain count, remove discover || 1 mask, header chip reflects user data"
 ```
 
 ---
@@ -832,8 +832,8 @@ git commit -m "feat(flowmap): fix pipeline retain count, remove discover || 1 ma
 
 After all tasks complete, manually verify in the browser (`npm run dev`):
 
-- [ ] Open Flow Map page with a fresh user (no data) — graph shows seed nodes, header says "Live · seed", all three source rows show "planned"
-- [ ] Add a user topic (via the Topics page) — it appears as a purple topic node in the 3D graph on next visit to Flow Map
+- [ ] Open Flow Agent page with a fresh user (no data) — graph shows seed nodes, header says "Live · seed", all three source rows show "planned"
+- [ ] Add a user topic (via the Topics page) — it appears as a purple topic node in the 3D graph on next visit to Flow Agent
 - [ ] Follow a topic — its edges appear thicker than unrelated nodes
 - [ ] Save a content item — edges from that content node are boosted
 - [ ] Add a document (via Documents/ingest) — it appears as an amber node in the graph

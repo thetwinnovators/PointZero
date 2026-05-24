@@ -1,17 +1,17 @@
-# FlowMap v1 — Plan 3: Flow Map Cinematic Centerpiece Implementation Plan
+# FlowAgent v1 — Plan 3: Flow Agent Cinematic Centerpiece Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the Flow Map page — interactive 3D canvas graph, glass sidebar, KPI strip, sources/signals cards, full Interest Memory panel — and the pattern engine that turns user behavior + curated relations into typed, weighted, evolving graph context.
+**Goal:** Build the Flow Agent page — interactive 3D canvas graph, glass sidebar, KPI strip, sources/signals cards, full Interest Memory panel — and the pattern engine that turns user behavior + curated relations into typed, weighted, evolving graph context.
 
 **Architecture:** A single canvas-rendered `FlowGraph` component drives the 3D visualization. Nodes are derived from the seed (topics, tools, creators, etc. + content items). Edges come from two sources: (a) explicit `relations.json` and (b) implicit edges derived from content's `topicIds`, `creatorId`, `toolIds`, `conceptIds`. A `useLearning` hook computes pattern signals from `useStore` behavioral data: edge weight boosts, node affinity, suggested entities. The graph reads typed/weighted edges from a unified `useGraph` hook. Click handlers dispatch to existing surfaces — video → modal, article → reader, topic → `/topic/:slug`.
 
 **Tech Stack:** Same as Plans 1–2 + plain HTML5 canvas API (no library).
 
-**Spec reference:** [docs/superpowers/specs/2026-04-26-flowmap-v1-design.md](../specs/2026-04-26-flowmap-v1-design.md) §7.4, §8.
+**Spec reference:** [docs/superpowers/specs/2026-04-26-flowagent-v1-design.md](../specs/2026-04-26-flowagent-v1-design.md) §7.4, §8.
 **Plan dependencies:** Plans 1 and 2 must be complete.
 
-**Plan covers:** Phase 5 (Flow Map page) from spec.
+**Plan covers:** Phase 5 (Flow Agent page) from spec.
 
 ---
 
@@ -45,18 +45,18 @@ src/
 │       ├── KpiRow.jsx
 │       ├── ConnectedSources.jsx
 │       ├── DerivedSignals.jsx
-│       └── InterestMemoryPanel.jsx            (Flow Map page version, reuses Memory components)
+│       └── InterestMemoryPanel.jsx            (Flow Agent page version, reuses Memory components)
 └── views/
-    └── (rewrite) FlowMap.jsx
+    └── (rewrite) FlowAgent.jsx
 ```
 
 ### Files modified
 
-- `src/views/FlowMap.jsx` — full rewrite (was a stub).
+- `src/views/FlowAgent.jsx` — full rewrite (was a stub).
 
 ---
 
-# Phase 5 — Flow Map page
+# Phase 5 — Flow Agent page
 
 ## Task 1: Build `nodeTaxonomy.js` (12 types + colors, TDD)
 
@@ -1411,7 +1411,7 @@ git commit -m "feat(flow): add KpiRow, ConnectedSources, DerivedSignals"
 
 ---
 
-## Task 10: Build `InterestMemoryPanel.jsx` (Flow Map version of memory grid)
+## Task 10: Build `InterestMemoryPanel.jsx` (Flow Agent version of memory grid)
 
 **Files:**
 - Create: `src/components/flow/InterestMemoryPanel.jsx`
@@ -1499,15 +1499,15 @@ export default function InterestMemoryPanel() {
 
 ```bash
 git add src/components/flow/InterestMemoryPanel.jsx
-git commit -m "feat(flow): add InterestMemoryPanel for Flow Map page"
+git commit -m "feat(flow): add InterestMemoryPanel for Flow Agent page"
 ```
 
 ---
 
-## Task 11: Build `FlowMap.jsx` view (the integrator)
+## Task 11: Build `FlowAgent.jsx` view (the integrator)
 
 **Files:**
-- Modify: `src/views/FlowMap.jsx`
+- Modify: `src/views/FlowAgent.jsx`
 
 - [ ] **Step 1: Implement**
 
@@ -1528,7 +1528,7 @@ import { useLearning } from '../store/useLearning.js'
 import { useSeed } from '../store/useSeed.js'
 import { useStore } from '../store/useStore.js'
 
-export default function FlowMap() {
+export default function FlowAgent() {
   const navigate = useNavigate()
   const { nodes, edges } = useGraph()
   const patterns = useLearning()
@@ -1580,7 +1580,7 @@ export default function FlowMap() {
       {/* Header */}
       <header className="flex items-end justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Flow Map</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Flow Agent</h1>
           <p className="text-sm text-[color:var(--color-text-secondary)] mt-1 max-w-2xl">
             The relational context network for your topic intelligence — typed, weighted, and learning from what you save and view.
           </p>
@@ -1658,8 +1658,8 @@ Expected: build succeeds.
 - [ ] **Step 3: Commit**
 
 ```bash
-git add src/views/FlowMap.jsx
-git commit -m "feat(view): build Flow Map page integrator"
+git add src/views/FlowAgent.jsx
+git commit -m "feat(view): build Flow Agent page integrator"
 ```
 
 ---
@@ -1699,7 +1699,7 @@ npm run build
 - [ ] **Step 4: Final commit**
 
 ```bash
-git commit --allow-empty -m "chore: complete Plan 3 — Flow Map cinematic centerpiece"
+git commit --allow-empty -m "chore: complete Plan 3 — Flow Agent cinematic centerpiece"
 ```
 
 ---
@@ -1707,7 +1707,7 @@ git commit --allow-empty -m "chore: complete Plan 3 — Flow Map cinematic cente
 # Done
 
 After this plan:
-- Cinematic Flow Map page with full visual fidelity to the Flowerk reference (adapted to dark glassmorphic chrome).
+- Cinematic Flow Agent page with full visual fidelity to the Flowerk reference (adapted to dark glassmorphic chrome).
 - Interactive 3D canvas graph: drag/rotate, signals, bounce, DOF, hover, click, selection dimming.
 - Pattern engine: co-occurrence, topic affinity, derived signals, all driven by the user's behavioral signals.
 - Glass sidebar with directory/search/detail modes.

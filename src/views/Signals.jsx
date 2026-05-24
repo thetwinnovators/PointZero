@@ -726,7 +726,7 @@ export default function Signals() {
   const [categoryFilter, setCategoryFilter] = useState('')
   const [page, setPage] = useState(1)
   const [viewMode, setViewMode] = useState(
-    () => localStorage.getItem('flowmap.signals.viewMode') ?? 'grid'
+    () => localStorage.getItem('flowagent.signals.viewMode') ?? 'grid'
   )
   const [scanning, setScanning] = useState(false)
   const [scanMsg, setScanMsg] = useState('')
@@ -756,7 +756,7 @@ export default function Signals() {
   useEffect(() => { setPage(1) }, [timeFilter, categoryFilter])
 
   // Persist view mode preference
-  useEffect(() => { localStorage.setItem('flowmap.signals.viewMode', viewMode) }, [viewMode])
+  useEffect(() => { localStorage.setItem('flowagent.signals.viewMode', viewMode) }, [viewMode])
 
   // ── derived ───────────────────────────────────────────────────────────────
 
@@ -890,7 +890,7 @@ export default function Signals() {
             <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5 mb-1">
               <Activity size={20} className="text-[color:var(--color-topic)]" /> Latest Signals
             </h1>
-            <p className="text-sm text-white/45">FlowMap monitors emerging patterns across your watched sources</p>
+            <p className="text-sm text-white/45">FlowAgent monitors emerging patterns across your watched sources</p>
           </div>
 
           {/* CTA buttons */}

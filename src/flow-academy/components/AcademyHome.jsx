@@ -28,7 +28,7 @@ const FALLBACK_TOPICS = [
   'The basics of machine learning',
 ]
 
-// Build a personalised suggestion list from the user's FlowMap interests.
+// Build a personalised suggestion list from the user's FlowAgent interests.
 // Priority: followed topics → recent searches → seed topics → static fallback.
 function usePersonalisedTopics() {
   const { userTopics, recentSearches } = useStore()

@@ -109,7 +109,7 @@ Examples:
 - Which approach is better?
 
 ### Act
-Used when the result can become something useful in FlowMap.
+Used when the result can become something useful in FlowAgent.
 
 Examples:
 - Save this as a note
@@ -141,7 +141,7 @@ Suggestions should be generated from:
 - the user’s latest message
 - the AI’s latest response
 - the current content type, such as topic, signal, note, memory, or chat
-- available FlowMap actions
+- available FlowAgent actions
 - confidence in the AI’s interpretation
 
 Suggestions should not be generated from a static hardcoded list alone.
@@ -318,7 +318,7 @@ Responsibilities:
 
 ### suggestedActionService
 Responsibilities:
-- map answer context to valid FlowMap actions
+- map answer context to valid FlowAgent actions
 - filter unavailable actions
 - order actions by usefulness
 

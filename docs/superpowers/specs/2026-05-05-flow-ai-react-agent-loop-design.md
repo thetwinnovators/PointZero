@@ -9,10 +9,10 @@ Wire a ReAct (Reason + Act) agent loop into the existing Flow AI chat so it can 
 The normal chat path (`handleSend` → `classifyIntent` → retrieval → `streamChat`) is unchanged. When `classifyIntent` returns `'tool_use'`, `handleSend` branches into `runAgentLoop` instead. All agent-specific logic lives in new files under `src/flow-ai/services/` and a new UI component; nothing in the existing retrieval pipeline is modified.
 
 The MCP layer (`src/mcp/`) already provides:
-- `mcpToolRegistry` — 7 registered providers (Telegram, Google Docs, Drive, Gmail, Calendar, Figma, FlowMap)
+- `mcpToolRegistry` — 7 registered providers (Telegram, Google Docs, Drive, Gmail, Calendar, Figma, FlowAgent)
 - `mcpExecutionService.runTool()` — safe execution wrapper with audit logging
 - `mcpPermissionService` — risk-level checking
-- `mcpMemoryService` — write-back to FlowMap memory
+- `mcpMemoryService` — write-back to FlowAgent memory
 - `MCPToolDefinition.riskLevel` — `'read' | 'write' | 'publish'`
 
 The only modification to `src/mcp/` is adding `writeAgentResult()` to `mcpMemoryService.ts` — all other MCP files are unchanged.

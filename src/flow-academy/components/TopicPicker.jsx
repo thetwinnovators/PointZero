@@ -290,7 +290,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
         <div className="flex-1 h-px bg-white/[0.06]" />
       </div>
 
-      {/* ── Section 2: Topics from your FlowMap ─────────────────────── */}
+      {/* ── Section 2: Topics from your FlowAgent ─────────────────────── */}
       <div
         className="rounded-2xl border border-indigo-500/20 overflow-hidden"
         style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.10) 0%, rgba(168,85,247,0.07) 100%)' }}
@@ -306,7 +306,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
             </div>
             <div>
               <h2 className="text-sm font-semibold text-white">
-                {isPersonalised ? 'From your FlowMap interests' : 'Suggested topics'}
+                {isPersonalised ? 'From your FlowAgent interests' : 'Suggested topics'}
               </h2>
               <p className="text-xs text-indigo-300/70 mt-0.5">
                 {isPersonalised ? 'Based on topics you follow & search' : 'Popular beginner topics'}

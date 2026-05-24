@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build an interactive coding tutor section in FlowMap (`/code-academy`) that teaches HTML, CSS, and Python through AI-generated lessons, worked examples, a live code editor, immediate LLM feedback, hover vocabulary definitions, and per-lesson progress tracking.
+**Goal:** Build an interactive coding tutor section in FlowAgent (`/code-academy`) that teaches HTML, CSS, and Python through AI-generated lessons, worked examples, a live code editor, immediate LLM feedback, hover vocabulary definitions, and per-lesson progress tracking.
 
 **Architecture:** New `src/code-academy/` module with Ollama `chatJson` for lesson generation and Python validation, DOMParser for HTML/CSS structural validation with iframe visual preview, and a `useCodeAcademy` hook as the central state machine. Lesson content and user progress persist in `useStore`. The UI is a 3-panel layout: left lesson nav, center lesson+editor, right AI feedback+hints.
 

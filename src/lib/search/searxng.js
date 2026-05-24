@@ -92,7 +92,7 @@ export async function searchSearxng(query, limit = 15, signal, opts = {}) {
 }
 
 // Convenience wrapper for the `videos` lane — drops non-YouTube hits since
-// FlowMap's VideoCard + VideoPlayerModal embed flow requires a youtubeId.
+// FlowAgent's VideoCard + VideoPlayerModal embed flow requires a youtubeId.
 export async function searchSearxngVideos(query, limit = 8, signal) {
   return searchSearxng(query, limit, signal, { category: 'videos' })
 }

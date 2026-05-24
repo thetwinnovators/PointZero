@@ -1,7 +1,7 @@
 /**
  * connectionsSync.js
  *
- * Durable API-key persistence: read from / write to ~/.flowmap/connections.json
+ * Durable API-key persistence: read from / write to ~/.flowagent/connections.json
  * via the Vite dev-server endpoint. This means API keys survive browser
  * localStorage clears, profile switches, and Vite restarts.
  *

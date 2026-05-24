@@ -7,7 +7,7 @@
 
 ## Goal
 
-Build a paper day-trading workspace inside FlowMap that uses deterministic rules to detect intraday setups (Momentum Breakout, VWAP Reclaim, Opening Range Breakout), enforces hard daily risk limits, and produces structured template-based rationale cards — with all live state owned by the daemon and the frontend acting as a pure display layer.
+Build a paper day-trading workspace inside FlowAgent that uses deterministic rules to detect intraday setups (Momentum Breakout, VWAP Reclaim, Opening Range Breakout), enforces hard daily risk limits, and produces structured template-based rationale cards — with all live state owned by the daemon and the frontend acting as a pure display layer.
 
 ## Architecture
 
@@ -20,7 +20,7 @@ Flow Trade is a daemon-first module. The daemon owns the Alpaca WebSocket connec
 - **Persistence:** SQLite via `better-sqlite3` (existing daemon dependency)
 - **Frontend transport:** SSE (`/flow-trade/events`) + REST endpoints on the existing Fastify daemon
 - **Rationale cards:** Structured template strings built from rule output — no AI model dependency in v1
-- **Framework:** React/JSX, Tailwind CSS (existing FlowMap patterns)
+- **Framework:** React/JSX, Tailwind CSS (existing FlowAgent patterns)
 
 ---
 
@@ -28,7 +28,7 @@ Flow Trade is a daemon-first module. The daemon owns the Alpaca WebSocket connec
 
 | # | Decision |
 |---|----------|
-| 1 | **Alpaca paper API** — market data + fills; daemon hosts the client; API key + secret stored in `~/.flowmap/alpaca-paper.json` |
+| 1 | **Alpaca paper API** — market data + fills; daemon hosts the client; API key + secret stored in `~/.flowagent/alpaca-paper.json` |
 | 2 | **Day trading only** — all positions close by market end; no overnight holds |
 | 3 | **Deterministic rules detect + structured template explains** — no AI model in v1; rationale built from exact trigger values |
 | 4 | **Hybrid watchlist** — curated 10-symbol default (SPY, QQQ, AAPL, NVDA, TSLA, MSFT, AMD, AMZN, META, GOOGL) + manual add/pin/unpin |
@@ -49,7 +49,7 @@ All new code lives under `daemon/src/flow-trade/`.
 - Emits normalized tick events internally: `{ symbol, price, volume, timestamp, vwap }`
 - Reconnects with exponential backoff: 1s → 2s → 4s → max 30s
 - Stale feed detection: if no quote update received for 15 seconds, emits `feed_stale` event internally (and via SSE to frontend)
-- Credentials loaded from `~/.flowmap/alpaca-paper.json` (`{ key: string, secret: string }`)
+- Credentials loaded from `~/.flowagent/alpaca-paper.json` (`{ key: string, secret: string }`)
 - If credentials file missing or invalid, AlpacaBridge does not start; daemon surfaces `setup_required` state
 
 ### Scanner
@@ -240,7 +240,7 @@ Route added to the existing React app alongside `/operator`.
 
 | State | Display |
 |-------|---------|
-| Daemon not running | "Start the FlowMap daemon to use Flow Trade" (same pattern as Operator) |
+| Daemon not running | "Start the FlowAgent daemon to use Flow Trade" (same pattern as Operator) |
 | Setup required (no credentials) | One-time configuration prompt for Alpaca paper API key + secret |
 | Market closed | "Market closed" state with next open time; watchlist still shown |
 | Feed stale | Yellow "Feed stale" badge in header; signal cards frozen |
@@ -257,7 +257,7 @@ Route added to the existing React app alongside `/operator`.
 2. Each tick → Scanner evaluates all three rule types per symbol
 3. Signal fires → RiskEngine checks daily limits → approved signal written to SQLite `signals` table
 4. SSE `signal` event pushed to all connected frontends
-5. User or FlowMap places a paper trade in Alpaca → fill event returned via WebSocket → position written to `positions` table → SSE `position_opened` pushed
+5. User or FlowAgent places a paper trade in Alpaca → fill event returned via WebSocket → position written to `positions` table → SSE `position_opened` pushed
 6. Position closes (manual, target, stop, or sweep) → `positions` updated → SSE `position_closed` pushed
 
 ### Daily reset (9:30 AM EST)
@@ -284,7 +284,7 @@ Route added to the existing React app alongside `/operator`.
 
 - Auto-execution of trades (v1 is paper + manual action only)
 - AI-generated natural language rationale (structured templates only)
-- FlowMap topic → watchlist auto-population (Phase 2)
+- FlowAgent topic → watchlist auto-population (Phase 2)
 - Docker MCP gateway profile support (separate Operator addition)
 - Multiple paper accounts
 - Backtesting

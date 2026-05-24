@@ -54,7 +54,7 @@ function write<T>(key: string, value: T): void {
       if (candidate === key) continue            // don't clear what we're writing
       if (localStorage.getItem(candidate) === null) continue  // nothing to free
       localStorage.removeItem(candidate)
-      console.info(`[FlowMap] localStorage quota: evicted "${candidate}" to free space for "${key}".`)
+      console.info(`[FlowAgent] localStorage quota: evicted "${candidate}" to free space for "${key}".`)
       try {
         localStorage.setItem(key, JSON.stringify(value))
         enqueue()
@@ -64,7 +64,7 @@ function write<T>(key: string, value: T): void {
 
     // All eviction candidates exhausted. The quota is filled by non-MCP data
     // (research topics, saves, etc.). Data lives in memory only this session.
-    console.warn(`[FlowMap] localStorage quota exceeded for key "${key}". Data is in-memory only for this session.`)
+    console.warn(`[FlowAgent] localStorage quota exceeded for key "${key}". Data is in-memory only for this session.`)
     return
   }
   enqueue()
@@ -81,9 +81,9 @@ const SEED_INTEGRATIONS: MCPIntegration[] = [
     scopes: ['send_message', 'send_document'],
   },
   {
-    id: 'integ_flowmap',
-    type: 'flowmap',
-    name: 'FlowMap',
+    id: 'integ_flowagent',
+    type: 'flowagent',
+    name: 'FlowAgent',
     description: 'Automate your research graph — save articles, manage memory, search knowledge, and trigger topic sweeps.',
     status: 'connected',
     connectedAt: new Date().toISOString(),
@@ -94,7 +94,7 @@ const SEED_INTEGRATIONS: MCPIntegration[] = [
     id: 'integ_local',
     type: 'local',
     name: 'Local Operator',
-    description: 'FlowMap operator daemon — file access, shell, browser automation, git, and code sandbox.',
+    description: 'FlowAgent operator daemon — file access, shell, browser automation, git, and code sandbox.',
     status: 'connected',
     updatedAt: new Date().toISOString(),
     scopes: ['file', 'system', 'browser', 'git', 'code'],
@@ -172,7 +172,7 @@ function migrateToolStorage(): void {
     if (!raw) return
     if (raw.length > 500_000) { // > 500 KB almost certainly contains full schemas
       localStorage.removeItem(KEYS.tools)
-      console.info('[FlowMap] Cleared oversized tool catalog from localStorage (schemas are now in-memory only).')
+      console.info('[FlowAgent] Cleared oversized tool catalog from localStorage (schemas are now in-memory only).')
     }
   } catch { /* silently ignore */ }
 }

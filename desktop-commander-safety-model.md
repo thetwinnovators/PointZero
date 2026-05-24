@@ -82,7 +82,7 @@ Desktop Commander should only be able to act inside approved root paths.[cite:38
 ### Example approved roots
 
 - project workspaces
-- FlowMap export folders
+- FlowAgent export folders
 - notes / docs folders
 - report output folders
 - temp working folders

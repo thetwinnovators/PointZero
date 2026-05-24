@@ -425,7 +425,7 @@ export default function FlowGlobe({
          #endif`,
       )
     }
-    mat.customProgramCacheKey = () => 'flowmap-globe-ocean-alpha-v2'
+    mat.customProgramCacheKey = () => 'flowagent-globe-ocean-alpha-v2'
 
     // Blue marble loaded only to drive the water mask; colour stays navy
     new THREE.TextureLoader().load(EARTH_DAY, (tex) => {
@@ -547,13 +547,13 @@ export default function FlowGlobe({
         sizeAttenuation: true,
       })
       const stars = new THREE.Points(starGeom, starMat)
-      stars.name = 'flowmap-stars'
+      stars.name = 'flowagent-stars'
       scene.add(stars)
       starsMeshRef.current = stars
 
       // ── Directional sun light ──
       const sun = new THREE.DirectionalLight(0xfff8f0, 4.0)
-      sun.name = 'flowmap-sun'
+      sun.name = 'flowagent-sun'
       scene.add(sun)
       sunLightRef.current = sun
 
@@ -564,7 +564,7 @@ export default function FlowGlobe({
         new THREE.SphereGeometry(11, 24, 24),
         new THREE.MeshBasicMaterial({ color: 0xfff9e0 }),
       )
-      sunSphere.name = 'flowmap-sun-sphere'
+      sunSphere.name = 'flowagent-sun-sphere'
       scene.add(sunSphere)
       sunSphereRef.current = sunSphere
 
@@ -573,7 +573,7 @@ export default function FlowGlobe({
         new THREE.SphereGeometry(22, 24, 24),
         new THREE.MeshBasicMaterial({ color: 0xffe880, transparent: true, opacity: 0.16 }),
       )
-      corona.name = 'flowmap-sun-corona'
+      corona.name = 'flowagent-sun-corona'
       scene.add(corona)
       sunCoronaRef.current = corona
 
@@ -588,7 +588,7 @@ export default function FlowGlobe({
         new THREE.SphereGeometry(4.5, 32, 32),
         moonMat,
       )
-      moonSphere.name = 'flowmap-moon-sphere'
+      moonSphere.name = 'flowagent-moon-sphere'
       scene.add(moonSphere)
       moonSphereRef.current = moonSphere
 
@@ -597,7 +597,7 @@ export default function FlowGlobe({
         new THREE.SphereGeometry(8, 16, 16),
         new THREE.MeshBasicMaterial({ color: 0xe0eaf2, transparent: true, opacity: 0.06 }),
       )
-      moonGlow.name = 'flowmap-moon-glow'
+      moonGlow.name = 'flowagent-moon-glow'
       scene.add(moonGlow)
       moonCoronaRef.current = moonGlow
 

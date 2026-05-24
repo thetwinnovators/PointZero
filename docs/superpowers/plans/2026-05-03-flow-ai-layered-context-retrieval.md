@@ -587,7 +587,7 @@ Expected: FAIL — `buildIdentityBlock is not a function` / `buildTaskState is n
 
 - [ ] **Step 3: Implement `buildIdentityBlock` and `buildTaskState` in retrieve.js**
 
-Add the following block in `src/lib/chat/retrieve.js`, immediately before the `// ─── FlowMap app knowledge ─` section (before the `FLOWMAP_APP_KNOWLEDGE` const):
+Add the following block in `src/lib/chat/retrieve.js`, immediately before the `// ─── FlowAgent app knowledge ─` section (before the `FLOWAGENT_APP_KNOWLEDGE` const):
 
 ```js
 // ─── Layered context helpers ──────────────────────────────────────────────────

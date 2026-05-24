@@ -150,7 +150,7 @@ function MessageContextPanel({ context }) {
 // Parse [label](url), bare https:// URLs, and bare internal paths into
 // React elements. The bare-path branch is defense-in-depth: small models
 // often skip the markdown wrapper and just emit "/documents/doc_xyz" inline,
-// and we still want those to navigate. Whitelisted to known FlowMap routes
+// and we still want those to navigate. Whitelisted to known FlowAgent routes
 // so we don't false-match arbitrary slashes.
 function renderContent(text) {
   if (!text) return null
@@ -1047,7 +1047,7 @@ export default function Chat() {
     }
   }
 
-  // ── FlowMap action parser ─────────────────────────────────────────────────
+  // ── FlowAgent action parser ─────────────────────────────────────────────────
   // Parses <fm-action> blocks from the AI reply WITHOUT executing them.
   // Returns { displayText, actions } — callers route actions through the
   // permission gate before committing them to the store.
@@ -1061,7 +1061,7 @@ export default function Chat() {
       try { action = JSON.parse(m[1].trim()) } catch { continue }
       if (action.type === 'add_topic' && action.name) {
         foundAddTopic = true
-        actions.push({ type: 'add_topic', name: String(action.name).trim(), summary: action.summary ? String(action.summary).trim() : 'Added via FlowMap AI.' })
+        actions.push({ type: 'add_topic', name: String(action.name).trim(), summary: action.summary ? String(action.summary).trim() : 'Added via FlowAgent AI.' })
       } else if (action.type === 'save_memory' && action.content) {
         actions.push({ type: 'save_memory', content: String(action.content).trim(), category: action.category || 'research_note' })
       } else if (action.type === 'navigate' && action.path) {
@@ -1073,7 +1073,7 @@ export default function Chat() {
       const m1 = rawText.match(/[Ii]['']ve (?:created|added) (?:a new topic[:\s]+)["""'']([^"""'']+)["""'']/i)
       const m2 = rawText.match(/[Ii]['']ve (?:created|added) (?:the )["""'']([^"""'']+)["""''] topic/i)
       const topicName = (m1?.[1] || m2?.[1] || '').trim()
-      if (topicName) actions.push({ type: 'add_topic', name: topicName, summary: 'Added via FlowMap AI.' })
+      if (topicName) actions.push({ type: 'add_topic', name: topicName, summary: 'Added via FlowAgent AI.' })
     }
     // Strip fm-action blocks AND false "Done — I've added/saved..." confirmation
     // claims from the display. The small model hallucinates these confirmations

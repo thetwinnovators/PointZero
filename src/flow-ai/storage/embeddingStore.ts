@@ -9,7 +9,7 @@
  * quota exceeded, etc.) all reads return null and writes are no-ops.
  */
 
-const DB_NAME    = 'flowmap-embeddings'
+const DB_NAME    = 'flowagent-embeddings'
 const STORE_NAME = 'embeddings'
 const DB_VERSION = 1
 

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a mastery-based AI learning system inside FlowMap where Ollama generates structured beginner-friendly courses on any topic, with lesson-by-lesson progression, 6–8 question quizzes, a 70 % pass threshold, retry flows, and full local-first persistence.
+**Goal:** Build a mastery-based AI learning system inside FlowAgent where Ollama generates structured beginner-friendly courses on any topic, with lesson-by-lesson progression, 6–8 question quizzes, a 70 % pass threshold, retry flows, and full local-first persistence.
 
 **Architecture:** All course data lives in a new `courses` key in the existing `useStore.js` localStorage store — same persist/snapshot pattern used by conversations and documents. Ollama generates content in two phases via `chatJson()`: first a full syllabus with lesson stubs (fast), then each lesson's body + quiz on demand when the user opens that lesson. The Education view (already routed at `/education`) is replaced with a three-tab layout: Discover (topic picker + generator), In Progress (active courses), Completed (finished courses). Navigation between syllabus/lesson/quiz views is local React state — no URL changes needed for MVP.
 

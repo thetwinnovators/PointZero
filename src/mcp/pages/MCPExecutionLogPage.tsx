@@ -1,3 +1,4 @@
+import { Plug } from 'lucide-react'
 import { useMCPExecutions } from '../hooks/useMCPExecutions.js'
 import { useMCPTools } from '../hooks/useMCPTools.js'
 import { ExecutionRecordList } from '../components/ExecutionRecordList.js'
@@ -15,11 +16,11 @@ export default function MCPExecutionLogPage() {
     <div className="p-6">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
-          <span className="text-[color:var(--color-creator)]">⚡</span>
+          <Plug size={20} className="text-[color:var(--color-creator)]" />
           Connections
         </h1>
         <p className="text-[13px] text-white/45 mt-1">
-          Connect tools and services to FlowMap. Run actions from chat, research canvases, and Telegram.
+          Connect tools and services to FlowAgent. Run actions from chat, research canvases, and Telegram.
         </p>
       </div>
 

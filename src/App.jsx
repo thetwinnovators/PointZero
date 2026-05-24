@@ -30,7 +30,7 @@ const Discover               = lazy(() => import('./views/Discover.jsx'))
 const Search                 = lazy(() => import('./views/Search.jsx'))
 const Topics                 = lazy(() => import('./views/Topics.jsx'))
 const Topic                  = lazy(() => import('./views/Topic.jsx'))
-const FlowMap                = lazy(() => import('./views/FlowMap.jsx'))
+const FlowAgent                = lazy(() => import('./views/FlowAgent.jsx'))
 const Education              = lazy(() => import('./views/Education.jsx'))
 const Memory                 = lazy(() => import('./views/Memory.jsx'))
 const Documents              = lazy(() => import('./views/Documents.jsx'))
@@ -86,8 +86,8 @@ function AnimatedRoutes({ isWorkspace }) {
       <ScrollToTop />
       <div key={location.pathname} className={isWorkspace ? 'fm-page-enter h-full' : 'fm-page-enter'}>
         <Routes>
-          <Route path="/"                              element={<FlowMap />} />
-          <Route path="/flow"                          element={<FlowMap />} />
+          <Route path="/"                              element={<FlowAgent />} />
+          <Route path="/flow"                          element={<FlowAgent />} />
           <Route path="/discover"                      element={<Discover />} />
           <Route path="/signals"                       element={<Signals />} />
           <Route path="/workflows"                     element={<Workflows />} />
@@ -158,7 +158,7 @@ function TelegramPollingWorker() {
         localMCPStorage.saveTelegramMessage({
           id: `tcm_out_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           chatId,
-          messageText: `FlowMap AI: ${reply.replace(/<[^>]+>/g, '')}`,
+          messageText: `FlowAgent AI: ${reply.replace(/<[^>]+>/g, '')}`,
           receivedAt: new Date().toISOString(),
           status: 'processed',
         })
@@ -249,7 +249,7 @@ function AppShell() {
   const [createTab,  setCreateTab ] = useState('image')
   const [focusJob,   setFocusJob  ] = useState(null)
 
-  // Load API keys from ~/.flowmap/connections.json on startup so they survive
+  // Load API keys from ~/.flowagent/connections.json on startup so they survive
   // browser localStorage clears. Runs once; populates all config singletons.
   useEffect(() => { loadConnectionsFromServer() }, [])
 

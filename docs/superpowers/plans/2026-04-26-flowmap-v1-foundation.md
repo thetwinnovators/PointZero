@@ -1,4 +1,4 @@
-# FlowMap v1 — Plan 1: Foundation + Consume Loop Implementation Plan
+# FlowAgent v1 — Plan 1: Foundation + Consume Loop Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,10 +8,10 @@
 
 **Tech Stack:** Vite v8, React 19, react-router-dom v7, Tailwind v4, lucide-react, vitest + @testing-library/react + jsdom.
 
-**Spec reference:** [docs/superpowers/specs/2026-04-26-flowmap-v1-design.md](../specs/2026-04-26-flowmap-v1-design.md)
+**Spec reference:** [docs/superpowers/specs/2026-04-26-flowagent-v1-design.md](../specs/2026-04-26-flowagent-v1-design.md)
 
 **Plan covers:** Phase 0 (Foundation), Phase 1 (Topic Page), Phase 2 (Discover).
-**Plans 2–4 (deferred):** Search/Memory, Flow Map 3D canvas, Education+Polish.
+**Plans 2–4 (deferred):** Search/Memory, Flow Agent 3D canvas, Education+Polish.
 
 ---
 
@@ -66,7 +66,7 @@ src/
     ├── Discover.jsx                              (rewrite — fully built in this plan)
     ├── Topics.jsx                                (NEW — index page at /topics)
     ├── Topic.jsx                                 (rewrite — detail at /topic/:slug)
-    ├── FlowMap.jsx                               (rename + rewrite — placeholder for Plan 3)
+    ├── FlowAgent.jsx                               (rename + rewrite — placeholder for Plan 3)
     ├── Education.jsx                             (rewrite — placeholder for Plan 4)
     └── Memory.jsx                                (rewrite — placeholder for Plan 2)
 ```
@@ -81,7 +81,7 @@ src/
 
 - `src/App.css` (legacy Vite template CSS — replaced by Tailwind).
 - `src/store/mockData.js` (replaced by `src/data/*.json`).
-- `src/views/GraphMap.jsx` (renamed to `FlowMap.jsx`).
+- `src/views/GraphMap.jsx` (renamed to `FlowAgent.jsx`).
 
 ---
 
@@ -591,7 +591,7 @@ Expected: FAIL — Cannot find module './useStore.js'.
 ```js
 import { useCallback, useSyncExternalStore } from 'react'
 
-export const STORAGE_KEY = 'flowmap.v1'
+export const STORAGE_KEY = 'flowagent.v1'
 
 const EMPTY = {
   saves: {},
@@ -1340,7 +1340,7 @@ git commit -m "data: seed 24 content items (8 videos, 12 articles, 4 posts)"
 **Files:**
 - Create: `src/data/relations.json`
 
-> **Schema rationale:** The Flow Map graph is a relational context network — edges are first-class with typed semantic, weight, evidence (which content supports the connection), and recency. Plan 3's pattern engine consumes this structure plus implicit edges derived from content. Schema is forward-compatible from day 1.
+> **Schema rationale:** The Flow Agent graph is a relational context network — edges are first-class with typed semantic, weight, evidence (which content supports the connection), and recency. Plan 3's pattern engine consumes this structure plus implicit edges derived from content. Schema is forward-compatible from day 1.
 
 - [ ] **Step 1: Write `relations.json`**
 
@@ -1619,7 +1619,7 @@ const NAV = [
   { to: '/',          label: 'Home',       icon: Home          },
   { to: '/discover',  label: 'Discover',   icon: Compass       },
   { to: '/topics',    label: 'Topics',     icon: BookOpen      },
-  { to: '/flow',      label: 'Flow Map',   icon: Network       },
+  { to: '/flow',      label: 'Flow Agent',   icon: Network       },
   { to: '/education', label: 'Education',  icon: GraduationCap },
   { to: '/memory',    label: 'Memory',     icon: Brain         },
 ]
@@ -1629,7 +1629,7 @@ export default function LeftRail() {
     <aside className="glass-panel m-3 mr-0 w-[240px] flex-shrink-0 flex flex-col p-4 gap-1">
       <div className="px-2 pt-1 pb-4">
         <div className="text-[15px] font-semibold tracking-tight text-[color:var(--color-text-primary)]">
-          FlowMap
+          FlowAgent
         </div>
         <div className="text-[11px] text-[color:var(--color-text-tertiary)] mt-0.5">
           topic intelligence
@@ -1751,7 +1751,7 @@ git commit -m "feat(layout): add TopBar with search"
 **Files:**
 - Modify: `src/App.jsx`
 - Rewrite: `src/views/Home.jsx`, `src/views/Discover.jsx`, `src/views/Topic.jsx`, `src/views/Education.jsx`, `src/views/Memory.jsx`
-- Create: `src/views/Topics.jsx`, `src/views/FlowMap.jsx`
+- Create: `src/views/Topics.jsx`, `src/views/FlowAgent.jsx`
 - Delete: `src/views/GraphMap.jsx`, `src/store/mockData.js`
 
 - [ ] **Step 1: Stub each view (placeholder pages)**
@@ -1811,13 +1811,13 @@ export default function Topic() {
 }
 ```
 
-`src/views/FlowMap.jsx`:
+`src/views/FlowAgent.jsx`:
 
 ```jsx
-export default function FlowMap() {
+export default function FlowAgent() {
   return (
     <div className="p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Flow Map</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Flow Agent</h1>
       <p className="text-sm text-[color:var(--color-text-secondary)] mt-2">Built in Plan 3.</p>
     </div>
   )
@@ -1866,7 +1866,7 @@ import Home from './views/Home.jsx'
 import Discover from './views/Discover.jsx'
 import Topics from './views/Topics.jsx'
 import Topic from './views/Topic.jsx'
-import FlowMap from './views/FlowMap.jsx'
+import FlowAgent from './views/FlowAgent.jsx'
 import Education from './views/Education.jsx'
 import Memory from './views/Memory.jsx'
 
@@ -1884,7 +1884,7 @@ export default function App() {
                 <Route path="/discover" element={<Discover />} />
                 <Route path="/topics" element={<Topics />} />
                 <Route path="/topic/:slug" element={<Topic />} />
-                <Route path="/flow" element={<FlowMap />} />
+                <Route path="/flow" element={<FlowAgent />} />
                 <Route path="/education" element={<Education />} />
                 <Route path="/memory" element={<Memory />} />
               </Routes>

@@ -1,4 +1,4 @@
-const KEY_STORAGE = 'flowmap.hf.token'
+const KEY_STORAGE = 'flowagent.hf.token'
 
 function readToken() {
   try { return localStorage.getItem(KEY_STORAGE) || '' } catch { return '' }

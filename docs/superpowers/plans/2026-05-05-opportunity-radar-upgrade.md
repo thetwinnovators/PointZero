@@ -176,7 +176,7 @@ export interface RadarScanMeta {
 - [ ] **Step 2: Verify no TypeScript errors on types file alone**
 
 ```bash
-cd C:\Users\JenoU\Desktop\FlowMap
+cd C:\Users\JenoU\Desktop\FlowAgent
 npx tsc --noEmit --strict src/opportunity-radar/types.ts 2>&1 | head -20
 ```
 

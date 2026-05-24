@@ -10,7 +10,7 @@ async function nominatimSearch(query) {
   const r = await fetch(url, {
     headers: {
       'Accept-Language': 'en',
-      'User-Agent': 'FlowMap/1.0 (personal research tool)',
+      'User-Agent': 'FlowAgent/1.0 (personal research tool)',
     },
   })
   if (!r.ok) throw new Error(`Geocoding failed (HTTP ${r.status})`)

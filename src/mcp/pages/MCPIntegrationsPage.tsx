@@ -25,7 +25,7 @@ export default function MCPIntegrationsPage() {
           Connections
         </h1>
         <p className="text-[13px] text-white/45 mt-1">
-          Connect tools and services to Flow AI. Run actions from chat, research canvases, and Telegram.
+          Connect tools and services to FlowAgent. Run actions from chat, research canvases, and Telegram.
         </p>
       </div>
 

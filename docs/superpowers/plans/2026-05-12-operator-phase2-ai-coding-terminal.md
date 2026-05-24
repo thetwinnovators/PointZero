@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Extend the FlowMap Operator with two capability modules — AI Coding (git adapter + Node sandbox + Docker MCP context servers) and Terminal Control (Docker MCP shell/filesystem servers) — and add dedicated views for both.
+**Goal:** Extend the FlowAgent Operator with two capability modules — AI Coding (git adapter + Node sandbox + Docker MCP context servers) and Terminal Control (Docker MCP shell/filesystem servers) — and add dedicated views for both.
 
 **Architecture:** The daemon gains a git adapter, a Node.js sandbox adapter, and a Docker MCP bridge that can spawn/connect MCP servers as Docker containers via stdio. The frontend gets a new `'docker-mcp'` integration type, a matching provider, two new views (`/operator/coding` and `/operator/terminal`), and LeftRail navigation links.
 
@@ -16,7 +16,7 @@
 - `daemon/src/adapters/gitAdapter.ts` — git.* tool implementations via simple-git
 - `daemon/src/adapters/nodeSandboxAdapter.ts` — code.run_js via child_process
 - `daemon/src/mcp/mcpClient.ts` — thin wrapper around @modelcontextprotocol/sdk Client
-- `daemon/src/mcp/serverRegistry.ts` — loads ~/.flowmap/docker-mcp-servers.json
+- `daemon/src/mcp/serverRegistry.ts` — loads ~/.flowagent/docker-mcp-servers.json
 - `daemon/src/mcp/serverManager.ts` — manages live MCP connections, tool dispatch
 - `src/mcp/providers/dockerMCPProvider.ts` — frontend provider for 'docker-mcp' integration
 - `src/views/OperatorWorkspace.jsx` — hub page at /operator
@@ -675,7 +675,7 @@ export interface DockerMCPServerConfig {
   env?: Record<string, string>
 }
 
-const DEFAULT_PATH = join(homedir(), '.flowmap', 'docker-mcp-servers.json')
+const DEFAULT_PATH = join(homedir(), '.flowagent', 'docker-mcp-servers.json')
 
 export async function loadServerRegistry(
   filePath: string = DEFAULT_PATH
@@ -736,7 +736,7 @@ export async function connectMCPServer(
     env: env ? { ...process.env, ...env } as NodeJS.ProcessEnv : undefined,
   })
 
-  const client = new Client({ name: 'flowmap-operator', version: '1.0.0' }, {
+  const client = new Client({ name: 'flowagent-operator', version: '1.0.0' }, {
     capabilities: { tools: {} },
   })
 
@@ -991,7 +991,7 @@ export type IntegrationType =
   | 'instagram'
   | 'facebook'
   | 'figma'
-  | 'flowmap'
+  | 'flowagent'
   | 'local'
   | 'docker-mcp'
 ```
@@ -1223,7 +1223,7 @@ export const dockerMCPProvider: MCPIntegrationProvider = {
       const body = await r.json() as { servers: Array<{ status: string }> }
       const connected = body.servers.filter((s) => s.status === 'connected').length
       if (connected === 0) {
-        return { success: false, error: 'No Docker MCP servers connected. Add servers to ~/.flowmap/docker-mcp-servers.json' }
+        return { success: false, error: 'No Docker MCP servers connected. Add servers to ~/.flowagent/docker-mcp-servers.json' }
       }
       return { success: true }
     } catch (err: any) {
@@ -1405,7 +1405,7 @@ export default function OperatorWorkspace() {
         <h1 className="text-2xl font-semibold tracking-tight">Operator</h1>
       </div>
       <p className="text-[13px] text-white/45 mb-8">
-        Local AI-powered tools. Requires the FlowMap daemon running (<code className="font-mono text-white/60">npm run daemon</code>).
+        Local AI-powered tools. Requires the FlowAgent daemon running (<code className="font-mono text-white/60">npm run daemon</code>).
       </p>
 
       <div className="flex flex-col gap-4">
@@ -1501,7 +1501,7 @@ export default function AICodingView() {
           value={task}
           onChange={(e) => setTask(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleRun()}
-          placeholder="Repo path, e.g. C:\Users\JenoU\Desktop\FlowMap"
+          placeholder="Repo path, e.g. C:\Users\JenoU\Desktop\FlowAgent"
           className="glass-input flex-1 text-[13px]"
         />
         <button

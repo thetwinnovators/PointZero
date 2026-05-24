@@ -97,7 +97,7 @@ export function parseBlocks(content) {
 
 // ─── Inline renderer ─────────────────────────────────────────────────────────
 
-// Matches (in order): markdown link, bare external URL, bare internal FlowMap
+// Matches (in order): markdown link, bare external URL, bare internal FlowAgent
 // path, inline code, bold (**), italic (* or _).
 const INLINE_RE = /\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>"')\]]+)|(\/(?:topics|documents|discover|memory|chat|education|search)(?:\/[A-Za-z0-9_-]+)?|\/topic\/[A-Za-z0-9_-]+)|`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_/g
 
@@ -139,7 +139,7 @@ export function renderInlineText(text) {
         </a>
       )
     } else if (m[4] != null) {
-      // Bare internal FlowMap path
+      // Bare internal FlowAgent path
       parts.push(
         <Link key={key++} to={m[4]} onClick={(e) => e.stopPropagation()}
           className="underline text-teal-600/80 hover:text-teal-600 transition-colors break-all">

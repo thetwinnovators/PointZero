@@ -5,7 +5,7 @@
 
 ## Goal
 
-Say "FlowAgent" anywhere in FlowMap → the Ask Flow.AI panel opens and Whisper immediately starts recording, hands-free — exactly like Alexa.
+Say "FlowAgent" anywhere in FlowAgent → the Ask Flow.AI panel opens and Whisper immediately starts recording, hands-free — exactly like Alexa.
 
 ## User Experience
 
@@ -101,7 +101,7 @@ export default function useWakeWord({ enabled }) {
 Mirrors `voiceConfig.js` exactly:
 
 ```js
-const WAKE_WORD_KEY = 'flowmap.voice.wakeWord'
+const WAKE_WORD_KEY = 'flowagent.voice.wakeWord'
 
 export const WAKE_WORD_CONFIG = {
   enabled: readBoolOverride(WAKE_WORD_KEY) ?? false,  // opt-in default

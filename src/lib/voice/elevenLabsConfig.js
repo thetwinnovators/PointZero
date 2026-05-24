@@ -6,7 +6,7 @@
 // Security note: this is a local dev tool.  The key travels only between the
 // browser and localhost; it is never exposed to any external party.
 
-const KEY_STORAGE = 'flowmap.elevenlabs.key'
+const KEY_STORAGE = 'flowagent.elevenlabs.key'
 
 function readKey() {
   try { return localStorage.getItem(KEY_STORAGE) || '' } catch { return '' }

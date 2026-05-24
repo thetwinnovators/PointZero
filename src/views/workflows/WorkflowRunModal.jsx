@@ -1,6 +1,6 @@
 // src/views/workflows/WorkflowRunModal.jsx
 // Executes a workflow step-by-step.
-// isRunnable workflows → real MCP tool calls (Ollama + Telegram + FlowMap store).
+// isRunnable workflows → real MCP tool calls (Ollama + Telegram + FlowAgent store).
 // Non-runnable workflows → simulation with realistic timing.
 
 import { useState, useEffect, useRef, useCallback } from 'react'

@@ -112,7 +112,7 @@ export function formatStockReport({ account, positions = [], risk }) {
   })
 
   const lines = [
-    `📊 <b>FlowMap Daily Trade Report</b>`,
+    `📊 <b>FlowAgent Daily Trade Report</b>`,
     `<i>${dateStr}</i>`,
     '',
   ]

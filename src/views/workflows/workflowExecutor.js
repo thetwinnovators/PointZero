@@ -12,7 +12,7 @@ import { createExecution, finaliseExecution, addExecution } from './executionSto
 
 function readAppState() {
   try {
-    const raw = localStorage.getItem('flowmap.v1')
+    const raw = localStorage.getItem('flowagent.v1')
     return raw ? JSON.parse(raw) : {}
   } catch {
     return {}
@@ -32,8 +32,8 @@ function getTelegramSendTool() {
   )
 }
 
-function getFlowMapTool(toolName) {
-  return findTool((t) => t.toolName === toolName && (t.tags ?? []).includes('flowmap'))
+function getFlowAgentTool(toolName) {
+  return findTool((t) => t.toolName === toolName && (t.tags ?? []).includes('flowagent'))
 }
 
 // ── Step context (output chaining) ────────────────────────────────────────────
@@ -91,7 +91,7 @@ async function executeReadStep(step, workflow) {
 
   // Route by detail keywords
   if (detail.includes('signal') || detail.includes('article') || detail.includes('note')) {
-    const tool = getFlowMapTool('search_content')
+    const tool = getFlowAgentTool('search_content')
     if (tool) {
       const result = await runTool({
         toolId: tool.id,
@@ -105,7 +105,7 @@ async function executeReadStep(step, workflow) {
   }
 
   if (detail.includes('topic')) {
-    const tool = getFlowMapTool('get_topics')
+    const tool = getFlowAgentTool('get_topics')
     if (tool) {
       const result = await runTool({
         toolId: tool.id,
@@ -119,7 +119,7 @@ async function executeReadStep(step, workflow) {
   }
 
   if (detail.includes('memor')) {
-    const tool = getFlowMapTool('get_memory')
+    const tool = getFlowAgentTool('get_memory')
     if (tool) {
       const result = await runTool({ toolId: tool.id, input: {}, sourceSurface: 'workflow' })
       if (result.success) return { success: true, output: formatOutput(result.output) }
@@ -167,8 +167,8 @@ async function executeSendStep(step, workflow, ctx) {
 
   if (telegramTool) {
     const text = lastAI
-      ? `[FlowMap · ${workflow.name}]\n\n${lastAI}`
-      : `[FlowMap · ${workflow.name}]\n\n${step.label}`
+      ? `[FlowAgent · ${workflow.name}]\n\n${lastAI}`
+      : `[FlowAgent · ${workflow.name}]\n\n${step.label}`
 
     const result = await runTool({
       toolId: telegramTool.id,

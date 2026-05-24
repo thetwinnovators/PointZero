@@ -44,7 +44,7 @@ function makeThumbnailFromVideo(videoUrl) {
 
 // ── Thumbnail localStorage cache (client-side only, not stored in daemon) ─────
 
-const THUMB_CACHE_KEY = 'flowmap.media.thumbnails'
+const THUMB_CACHE_KEY = 'flowagent.media.thumbnails'
 const THUMB_CACHE_MAX = 200
 function _thumbCache() { try { return JSON.parse(localStorage.getItem(THUMB_CACHE_KEY) || '{}') } catch { return {} } }
 function saveThumb(id, dataUrl) {

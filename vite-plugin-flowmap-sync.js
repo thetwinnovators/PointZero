@@ -1,6 +1,6 @@
-// Vite middleware that backs FlowMap's cross-browser sync. Exposes
+// Vite middleware that backs FlowAgent's cross-browser sync. Exposes
 // `/api/state` (GET + PUT) reading/writing a single JSON file at
-// `~/.flowmap/state.json`. Same-machine browsers all hit `http://localhost`
+// `~/.flowagent/state.json`. Same-machine browsers all hit `http://localhost`
 // and converge on the file. Sync only runs while `vite dev` is up; that's
 // the documented tradeoff.
 //
@@ -11,11 +11,11 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-const FILE_DIR = join(homedir(), '.flowmap')
+const FILE_DIR = join(homedir(), '.flowagent')
 const FILE_PATH = join(FILE_DIR, 'state.json')
 const MAX_BODY_BYTES = 10 * 1024 * 1024 // 10 MB cap — way above any realistic personal-tool snapshot
 
-// Memory-index output paths (project root, not ~/.flowmap)
+// Memory-index output paths (project root, not ~/.flowagent)
 const MEM_JSON_PATH = join(process.cwd(), 'memory-index.json')
 const MEM_MD_PATH   = join(process.cwd(), 'memory-index.md')
 
@@ -37,9 +37,9 @@ function readBody(req) {
   })
 }
 
-export default function flowmapSyncPlugin() {
+export default function flowagentSyncPlugin() {
   return {
-    name: 'flowmap-state-sync',
+    name: 'flowagent-state-sync',
     configureServer(server) {
       // ── /api/memory-index  (POST only) ─────────────────────────────────────────
       // Receives { index: MemoryIndex, markdown: string } from the browser,

@@ -261,7 +261,7 @@ describe('TaskService', () => {
       const origPrepare = svc['db'].prepare.bind(svc['db'])
       svc['db'].prepare = (...args: any[]) => {
         prepCount++
-        return origPrepare(...args)
+        return (origPrepare as (...a: any[]) => any)(...args)
       }
       svc.listTasks({ limit: 10 })
       // The important assertion: it must NOT scale with task count.

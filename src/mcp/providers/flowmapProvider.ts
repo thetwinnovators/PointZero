@@ -4,7 +4,7 @@ import type { MCPToolDefinition } from '../types.js'
 const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
   // ── Topics ─────────────────────────────────────────────────────────────
   {
-    id: 'flowmap_get_topics',
+    id: 'flowagent_get_topics',
     toolName: 'get_topics',
     displayName: 'Get Followed Topics',
     description: 'List all topics you follow with their summaries and signal counts.',
@@ -13,10 +13,10 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
     inputSchema: {
       limit: { type: 'number', description: 'Max topics to return (default 20)' },
     },
-    tags: ['flowmap', 'topics', 'read'],
+    tags: ['flowagent', 'topics', 'read'],
   },
   {
-    id: 'flowmap_create_topic',
+    id: 'flowagent_create_topic',
     toolName: 'create_topic',
     displayName: 'Create Topic',
     description: 'Create a new custom topic and optionally follow it immediately.',
@@ -27,10 +27,10 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
       summary:     { type: 'string', description: 'Short description of what this topic covers (optional)' },
       followAfter: { type: 'boolean', description: 'Automatically follow the topic after creation (default true)' },
     },
-    tags: ['flowmap', 'topics', 'write'],
+    tags: ['flowagent', 'topics', 'write'],
   },
   {
-    id: 'flowmap_follow_topic',
+    id: 'flowagent_follow_topic',
     toolName: 'follow_topic',
     displayName: 'Follow Topic',
     description: 'Follow a topic by name so it appears in your research graph.',
@@ -39,10 +39,10 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
     inputSchema: {
       name: { type: 'string', description: 'Topic name to follow' },
     },
-    tags: ['flowmap', 'topics', 'write'],
+    tags: ['flowagent', 'topics', 'write'],
   },
   {
-    id: 'flowmap_trigger_research',
+    id: 'flowagent_trigger_research',
     toolName: 'trigger_research',
     displayName: 'Trigger Topic Research',
     description: 'Queue a fresh research sweep for a topic to pull in new signals.',
@@ -52,11 +52,11 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
       topicId:  { type: 'string', description: 'Topic ID to research' },
       topicName: { type: 'string', description: 'Topic name (used if topicId is omitted)' },
     },
-    tags: ['flowmap', 'topics', 'research', 'write'],
+    tags: ['flowagent', 'topics', 'research', 'write'],
   },
   // ── Knowledge search ───────────────────────────────────────────────────
   {
-    id: 'flowmap_search_content',
+    id: 'flowagent_search_content',
     toolName: 'search_content',
     displayName: 'Search Knowledge Base',
     description: 'Full-text search across saved articles, documents, and notes.',
@@ -67,26 +67,26 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
       limit:  { type: 'number', description: 'Max results (default 10)' },
       filter: { type: 'string', description: 'Optional filter: "articles" | "documents" | "notes"' },
     },
-    tags: ['flowmap', 'search', 'read'],
+    tags: ['flowagent', 'search', 'read'],
   },
   {
-    id: 'flowmap_get_saved_items',
+    id: 'flowagent_get_saved_items',
     toolName: 'get_saved_items',
     displayName: 'Get Saved Items',
-    description: 'Retrieve articles and resources saved to your FlowMap library.',
+    description: 'Retrieve articles and resources saved to your FlowAgent library.',
     riskLevel: 'read',
     permissionMode: 'read_only',
     inputSchema: {
       topicId: { type: 'string', description: 'Filter by topic ID (optional)' },
       limit:   { type: 'number', description: 'Max items to return (default 20)' },
     },
-    tags: ['flowmap', 'saves', 'read'],
+    tags: ['flowagent', 'saves', 'read'],
   },
   {
-    id: 'flowmap_save_article',
+    id: 'flowagent_save_article',
     toolName: 'save_article',
     displayName: 'Save Article',
-    description: 'Save a URL to your FlowMap library and optionally attach it to a topic.',
+    description: 'Save a URL to your FlowAgent library and optionally attach it to a topic.',
     riskLevel: 'write',
     permissionMode: 'auto',
     inputSchema: {
@@ -94,11 +94,11 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
       title:   { type: 'string', description: 'Title override (optional — inferred from URL if omitted)' },
       topicId: { type: 'string', description: 'Topic ID to attach the article to (optional)' },
     },
-    tags: ['flowmap', 'saves', 'write'],
+    tags: ['flowagent', 'saves', 'write'],
   },
   // ── Memory ─────────────────────────────────────────────────────────────
   {
-    id: 'flowmap_get_memory',
+    id: 'flowagent_get_memory',
     toolName: 'get_memory',
     displayName: 'Get Memory Entries',
     description: 'Read memory entries from your knowledge base, optionally filtered by category.',
@@ -111,10 +111,10 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
       },
       limit: { type: 'number', description: 'Max entries to return (default 20)' },
     },
-    tags: ['flowmap', 'memory', 'read'],
+    tags: ['flowagent', 'memory', 'read'],
   },
   {
-    id: 'flowmap_add_memory',
+    id: 'flowagent_add_memory',
     toolName: 'add_memory',
     displayName: 'Add Memory Entry',
     description: 'Create a new memory entry to shape future AI context and research behaviour.',
@@ -127,14 +127,14 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
         description: 'Category: "topic_rule" | "source_pref" | "research_focus" | "personal_stack" | "personal_rule" | "preference" | "behavior" | "personal_fact"',
       },
     },
-    tags: ['flowmap', 'memory', 'write'],
+    tags: ['flowagent', 'memory', 'write'],
   },
   // ── Documents ──────────────────────────────────────────────────────────
   {
-    id: 'flowmap_add_document',
+    id: 'flowagent_add_document',
     toolName: 'add_document',
     displayName: 'Add to My Documents',
-    description: 'Save content as a Markdown (.md) document to your FlowMap document library.',
+    description: 'Save content as a Markdown (.md) document to your FlowAgent document library.',
     riskLevel: 'write',
     permissionMode: 'auto',
     inputSchema: {
@@ -143,11 +143,11 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
       folderId: { type: 'string', description: 'Target folder ID in the document library (optional)' },
       topicId:  { type: 'string', description: 'Associate the document with a topic (optional)' },
     },
-    tags: ['flowmap', 'documents', 'write'],
+    tags: ['flowagent', 'documents', 'write'],
   },
   // ── Export ─────────────────────────────────────────────────────────────
   {
-    id: 'flowmap_export_summary',
+    id: 'flowagent_export_summary',
     toolName: 'export_summary',
     displayName: 'Export Topic Summary',
     description: 'Generate a markdown summary for a topic including top signals and saved articles.',
@@ -157,29 +157,29 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
       topicId:  { type: 'string', description: 'Topic ID to summarise' },
       maxItems: { type: 'number', description: 'Max signals/articles to include (default 10)' },
     },
-    tags: ['flowmap', 'topics', 'export', 'read'],
+    tags: ['flowagent', 'topics', 'export', 'read'],
   },
 ]
 
-export const flowmapProvider: MCPIntegrationProvider = {
+export const flowagentProvider: MCPIntegrationProvider = {
   async listTools(integration) {
     return TOOLS.map((t) => ({ ...t, integrationId: integration.id }))
   },
 
   async executeTool({ tool, input }) {
-    // Read operations are wired directly to the FlowMap localStorage store.
+    // Read operations are wired directly to the FlowAgent localStorage store.
     // Write operations still require a Phase 3 store mutation bridge.
     try {
-      const raw = localStorage.getItem('flowmap.v1')
+      const raw = localStorage.getItem('flowagent.v1')
       const state = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
 
       switch (tool.id) {
-        case 'flowmap_get_topics': {
+        case 'flowagent_get_topics': {
           const topics = Object.values((state.userTopics as Record<string, unknown>) ?? {})
           const limit = ((input.limit as number) ?? 20)
           return { success: true, output: topics.slice(0, limit) }
         }
-        case 'flowmap_search_content': {
+        case 'flowagent_search_content': {
           const query = String((input.query as string) ?? '').toLowerCase()
           const limit = ((input.limit as number) ?? 10)
           const saves  = Object.values((state.saves  as Record<string, unknown>) ?? {})
@@ -190,7 +190,7 @@ export const flowmapProvider: MCPIntegrationProvider = {
             : all
           return { success: true, output: filtered.slice(0, limit) }
         }
-        case 'flowmap_get_saved_items': {
+        case 'flowagent_get_saved_items': {
           const items   = Object.values((state.saves as Record<string, unknown>) ?? {})
           const limit   = ((input.limit as number) ?? 20)
           const topicId = (input.topicId as string | undefined)
@@ -202,7 +202,7 @@ export const flowmapProvider: MCPIntegrationProvider = {
             : items
           return { success: true, output: filtered.slice(0, limit) }
         }
-        case 'flowmap_get_memory': {
+        case 'flowagent_get_memory': {
           const entries  = Object.values((state.memoryEntries as Record<string, unknown>) ?? {})
           const limit    = ((input.limit as number) ?? 20)
           const category = (input.category as string | undefined)
@@ -211,7 +211,7 @@ export const flowmapProvider: MCPIntegrationProvider = {
             : entries
           return { success: true, output: filtered.slice(0, limit) }
         }
-        case 'flowmap_export_summary': {
+        case 'flowagent_export_summary': {
           const topicId  = (input.topicId as string | undefined)
           const limit    = ((input.maxItems as number) ?? 10)
           const topics   = Object.values((state.userTopics as Record<string, unknown>) ?? {})
@@ -228,16 +228,16 @@ export const flowmapProvider: MCPIntegrationProvider = {
         default:
           return {
             success: false,
-            error: `FlowMap write tool "${tool.displayName}" requires Phase 3 store-mutation bridge.`,
+            error: `FlowAgent write tool "${tool.displayName}" requires Phase 3 store-mutation bridge.`,
           }
       }
     } catch (e) {
-      return { success: false, error: `FlowMap provider error: ${e instanceof Error ? e.message : String(e)}` }
+      return { success: false, error: `FlowAgent provider error: ${e instanceof Error ? e.message : String(e)}` }
     }
   },
 
   async testConnection() {
-    // The FlowMap integration is always available — it's the app itself.
+    // The FlowAgent integration is always available — it's the app itself.
     return { success: true }
   },
 }

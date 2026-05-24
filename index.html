@@ -13,7 +13,7 @@
       // a flash of the wrong theme. Mirrors src/lib/theme.js's storage key.
       (function () {
         try {
-          var saved = localStorage.getItem('flowmap.theme')
+          var saved = localStorage.getItem('flowagent.theme')
           if (saved !== 'light' && saved !== 'dark') saved = 'dark'
           document.documentElement.setAttribute('data-theme', saved)
         } catch (_) {

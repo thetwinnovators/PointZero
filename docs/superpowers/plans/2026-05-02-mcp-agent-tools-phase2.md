@@ -4,7 +4,7 @@
 
 **Goal:** Add Gmail, Google Calendar, and upgraded Figma provider scaffolds; wire memory writeback into the execution service; and build a tool detail page so each tool has its own inspectable screen.
 
-**Architecture:** All providers follow the same Phase 1 scaffold contract — tools are properly typed with `riskLevel` and `inputSchema`, `executeTool` returns a descriptive "not connected / OAuth coming Phase 3" error. Memory writeback is a pure service (`mcpMemoryService.ts`) that reads/writes `flowmap.v1` localStorage directly, decoupled from React hooks so it can be called from `mcpExecutionService.ts`. The tool detail page is a new route `/connections/tools/:toolId` built with existing hooks (`useMCPTools`, `useMCPExecutions`). `ToolCatalogList` becomes a list of `<Link>` elements pointing to each tool's detail page.
+**Architecture:** All providers follow the same Phase 1 scaffold contract — tools are properly typed with `riskLevel` and `inputSchema`, `executeTool` returns a descriptive "not connected / OAuth coming Phase 3" error. Memory writeback is a pure service (`mcpMemoryService.ts`) that reads/writes `flowagent.v1` localStorage directly, decoupled from React hooks so it can be called from `mcpExecutionService.ts`. The tool detail page is a new route `/connections/tools/:toolId` built with existing hooks (`useMCPTools`, `useMCPExecutions`). `ToolCatalogList` becomes a list of `<Link>` elements pointing to each tool's detail page.
 
 **Tech Stack:** TypeScript, Vitest, React, React Router v6 (no new dependencies)
 
@@ -769,7 +769,7 @@ git commit -m "feat(mcp): register gmail and google-calendar providers; update r
 - Create: `src/mcp/services/__tests__/mcpMemoryService.test.ts`
 - Modify: `src/mcp/services/mcpExecutionService.ts` (call writeExecutionMemory after write/publish success)
 
-When a `write` or `publish` tool succeeds, write a memory entry to `flowmap.v1` in localStorage. This uses the same storage key and entry shape as `useStore.js`, so memory entries appear in the FlowMap Memory view. The service is a pure module (no React hooks) so it can be called from the execution service.
+When a `write` or `publish` tool succeeds, write a memory entry to `flowagent.v1` in localStorage. This uses the same storage key and entry shape as `useStore.js`, so memory entries appear in the FlowAgent Memory view. The service is a pure module (no React hooks) so it can be called from the execution service.
 
 - [ ] **Step 1: Write failing tests**
 
@@ -780,7 +780,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { writeExecutionMemory } from '../mcpMemoryService.js'
 import type { MCPExecutionRecord, MCPToolDefinition, MCPIntegration } from '../../types.js'
 
-const STORE_KEY = 'flowmap.v1'
+const STORE_KEY = 'flowagent.v1'
 
 function readMemoryEntries(): Record<string, unknown> {
   const raw = localStorage.getItem(STORE_KEY)
@@ -834,7 +834,7 @@ beforeEach(() => {
 })
 
 describe('writeExecutionMemory', () => {
-  it('writes a memory entry to flowmap.v1', () => {
+  it('writes a memory entry to flowagent.v1', () => {
     writeExecutionMemory(makeRecord(), makeTool(), makeIntegration())
     const entries = readMemoryEntries()
     expect(Object.keys(entries)).toHaveLength(1)
@@ -879,7 +879,7 @@ describe('writeExecutionMemory', () => {
     expect(Object.keys(entries)).toHaveLength(2)
   })
 
-  it('preserves existing flowmap.v1 saves and other data', () => {
+  it('preserves existing flowagent.v1 saves and other data', () => {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       saves: { item_1: { id: 'item_1' } },
       memoryEntries: {},
@@ -891,7 +891,7 @@ describe('writeExecutionMemory', () => {
     expect(Object.keys(store.memoryEntries)).toHaveLength(1)
   })
 
-  it('does not crash when flowmap.v1 is empty', () => {
+  it('does not crash when flowagent.v1 is empty', () => {
     expect(() => writeExecutionMemory(makeRecord(), makeTool(), makeIntegration())).not.toThrow()
   })
 })
@@ -910,7 +910,7 @@ Expected: FAIL — module `mcpMemoryService.js` does not exist
 ```typescript
 import type { MCPExecutionRecord, MCPToolDefinition, MCPIntegration } from '../types.js'
 
-const STORE_KEY = 'flowmap.v1'
+const STORE_KEY = 'flowagent.v1'
 
 interface MemoryEntry {
   id: string
@@ -921,28 +921,28 @@ interface MemoryEntry {
   source: string
 }
 
-interface FlowMapStore {
+interface FlowAgentStore {
   memoryEntries?: Record<string, MemoryEntry>
   [key: string]: unknown
 }
 
-function readStore(): FlowMapStore {
+function readStore(): FlowAgentStore {
   try {
     const raw = localStorage.getItem(STORE_KEY)
-    return raw ? (JSON.parse(raw) as FlowMapStore) : {}
+    return raw ? (JSON.parse(raw) as FlowAgentStore) : {}
   } catch {
     return {}
   }
 }
 
-function writeStore(data: FlowMapStore): void {
+function writeStore(data: FlowAgentStore): void {
   localStorage.setItem(STORE_KEY, JSON.stringify(data))
 }
 
 /**
- * Writes a memory entry to flowmap.v1 after a meaningful tool execution.
+ * Writes a memory entry to flowagent.v1 after a meaningful tool execution.
  * Call this after write or publish tools complete successfully.
- * The entry appears in the FlowMap Memory view alongside manually added entries.
+ * The entry appears in the FlowAgent Memory view alongside manually added entries.
  */
 export function writeExecutionMemory(
   record: MCPExecutionRecord,
@@ -1047,7 +1047,7 @@ git add \
   src/mcp/services/mcpMemoryService.ts \
   src/mcp/services/__tests__/mcpMemoryService.test.ts \
   src/mcp/services/mcpExecutionService.ts
-git commit -m "feat(mcp): memory writeback service; write flowmap.v1 memory entry after write/publish tool success"
+git commit -m "feat(mcp): memory writeback service; write flowagent.v1 memory entry after write/publish tool success"
 ```
 
 ---

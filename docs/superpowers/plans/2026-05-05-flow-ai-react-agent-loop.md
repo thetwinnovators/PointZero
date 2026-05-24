@@ -54,12 +54,12 @@ function mockFetch(responseBody, ok = true) {
 
 beforeEach(() => {
   vi.unstubAllGlobals()
-  localStorage.setItem('flowmap.ollama.enabled', 'true')
+  localStorage.setItem('flowagent.ollama.enabled', 'true')
 })
 
 describe('chatJson', () => {
   it('returns null when OLLAMA_CONFIG.enabled is false', async () => {
-    localStorage.setItem('flowmap.ollama.enabled', 'false')
+    localStorage.setItem('flowagent.ollama.enabled', 'false')
     const result = await chatJson([{ role: 'user', content: 'hi' }])
     expect(result).toBeNull()
   })
@@ -253,9 +253,9 @@ Add the three new constants directly after the `TASK_KEYWORDS` constant (around 
 // false positives (e.g. "what is telegram?" has no verb → not tool_use).
 const TOOL_USE_VERBS = /\b(send|post|draft|create|make|schedule|fetch|read|list|open|update|search|get|add|delete|remove)\b/i
 
-const INTEGRATION_NAMES = /\b(telegram|google\s*docs|google\s*drive|drive|gmail|google\s*calendar|calendar|figma|flowmap)\b/i
+const INTEGRATION_NAMES = /\b(telegram|google\s*docs|google\s*drive|drive|gmail|google\s*calendar|calendar|figma|flowagent)\b/i
 
-const TOOL_USE_PHRASES = /\b(use|via|with|through|on|using)\s+(telegram|google\s*docs|google\s*drive|drive|gmail|google\s*calendar|calendar|figma|flowmap)\b/i
+const TOOL_USE_PHRASES = /\b(use|via|with|through|on|using)\s+(telegram|google\s*docs|google\s*drive|drive|gmail|google\s*calendar|calendar|figma|flowagent)\b/i
 ```
 
 Then change `classifyIntent` — insert ONE line before the `CASUAL_PATTERNS` check:
@@ -310,7 +310,7 @@ git commit -m "feat: add tool_use intent to classifyIntent for MCP agent routing
 - Modify: `src/mcp/services/mcpMemoryService.ts`
 - Modify: `src/mcp/services/__tests__/mcpMemoryService.test.ts`
 
-After a `runAgentLoop` run (success, denial, or max-steps), the result is written to FlowMap memory so the user can see what the agent did. The entry uses `content` (matching `useStore.addMemory`) and `category: 'research_focus'`.
+After a `runAgentLoop` run (success, denial, or max-steps), the result is written to FlowAgent memory so the user can see what the agent did. The entry uses `content` (matching `useStore.addMemory`) and `category: 'research_focus'`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -320,7 +320,7 @@ Append to `src/mcp/services/__tests__/mcpMemoryService.test.ts` after the existi
 import { writeAgentResult } from '../mcpMemoryService.js'
 
 describe('writeAgentResult', () => {
-  it('writes a memory entry to flowmap.v1.memoryEntries', () => {
+  it('writes a memory entry to flowagent.v1.memoryEntries', () => {
     writeAgentResult({
       userMessage: 'send a message to @dev on telegram',
       toolsUsed: ['Send Telegram Message'],
@@ -390,13 +390,13 @@ describe('writeAgentResult', () => {
     expect(entry.addedAt).toMatch(/^\d{4}-\d{2}-\d{2}/)
   })
 
-  it('preserves existing flowmap.v1 data', () => {
-    localStorage.setItem('flowmap.v1', JSON.stringify({
+  it('preserves existing flowagent.v1 data', () => {
+    localStorage.setItem('flowagent.v1', JSON.stringify({
       saves: { s1: { id: 's1' } },
       memoryEntries: {},
     }))
     writeAgentResult({ userMessage: 'x', toolsUsed: [], outcome: 'ok', source: 'agent_run' })
-    const raw = localStorage.getItem('flowmap.v1')!
+    const raw = localStorage.getItem('flowagent.v1')!
     const store = JSON.parse(raw) as { saves: Record<string, unknown> }
     expect(store.saves['s1']).toBeDefined()
   })
@@ -684,8 +684,8 @@ vi.mock('../../../mcp/storage/localMCPStorage.js', () => ({
   localMCPStorage: {
     listTools: vi.fn(() => [
       {
-        id: 'flowmap_get_topics',
-        integrationId: 'integ_flowmap',
+        id: 'flowagent_get_topics',
+        integrationId: 'integ_flowagent',
         toolName: 'get_topics',
         displayName: 'Get Followed Topics',
         description: 'List all topics.',
@@ -703,7 +703,7 @@ vi.mock('../../../mcp/storage/localMCPStorage.js', () => ({
       },
     ]),
     listIntegrations: vi.fn(() => [
-      { id: 'integ_flowmap', type: 'flowmap', name: 'FlowMap', status: 'connected', updatedAt: '' },
+      { id: 'integ_flowagent', type: 'flowagent', name: 'FlowAgent', status: 'connected', updatedAt: '' },
       { id: 'integ_telegram', type: 'telegram', name: 'Telegram', status: 'connected', updatedAt: '' },
     ]),
   },
@@ -770,7 +770,7 @@ describe('runAgentLoop — read tool path', () => {
       .mockResolvedValueOnce({
         thought: 'I will list topics.',
         action: 'tool',
-        toolId: 'flowmap_get_topics',
+        toolId: 'flowagent_get_topics',
         toolInput: { limit: 5 },
       })
       .mockResolvedValueOnce({
@@ -802,7 +802,7 @@ describe('runAgentLoop — read tool path', () => {
       .mockResolvedValueOnce({
         thought: 'Listing.',
         action: 'tool',
-        toolId: 'flowmap_get_topics',
+        toolId: 'flowagent_get_topics',
         toolInput: {},
       })
       .mockResolvedValueOnce({ thought: 'Done.', action: 'answer', answer: 'Topics: AI.' })
@@ -884,7 +884,7 @@ describe('runAgentLoop — error handling', () => {
       .mockResolvedValueOnce({
         thought: 'Will use topics tool.',
         action: 'tool',
-        toolId: 'flowmap_get_topics',
+        toolId: 'flowagent_get_topics',
         toolInput: {},
       })
       .mockResolvedValueOnce({ thought: 'Got it.', action: 'answer', answer: 'Done.' })
@@ -1493,7 +1493,7 @@ Expected: all existing tests pass. No regressions.
 Start the dev server (`npm run dev`). Open `/chat` and verify:
 
 1. Type `"what is n8n?"` → routes to normal retrieval path (no agent steps appear)
-2. Type `"list my flowmap topics"` → routes to agent loop; step trail appears below the user message; "Get Followed Topics" shows in the pill after the run
+2. Type `"list my flowagent topics"` → routes to agent loop; step trail appears below the user message; "Get Followed Topics" shows in the pill after the run
 3. If Telegram is connected: type `"send a message to @channel saying hello"` → step trail appears, then the approval card appears. Clicking **Deny** shows the polite explanation message. Clicking **Allow** runs the tool.
 4. After a run, reload the page → the assistant message with persisted `agentSteps` still shows the collapsed pill with the tool names.
 5. Open Memory → Memory entries → confirm a `research_focus` entry from `agent_run` source appears.

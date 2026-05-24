@@ -45,8 +45,8 @@ describe('getProjectRoot', () => {
 
   it('returns value from localStorage fm_project_root', () => {
     vi.stubEnv('VITE_PROJECT_ROOT', '')
-    localStorage.setItem('fm_project_root', 'C:/Users/Test/FlowMap')
-    expect(getProjectRoot()).toBe('C:/Users/Test/FlowMap')
+    localStorage.setItem('fm_project_root', 'C:/Users/Test/FlowAgent')
+    expect(getProjectRoot()).toBe('C:/Users/Test/FlowAgent')
   })
 })
 
@@ -57,7 +57,7 @@ describe('triageError', () => {
     localStorage.clear()
     vi.unstubAllEnvs()
     // Set project root so code-class errors can return kind:'code'
-    localStorage.setItem('fm_project_root', 'C:/FlowMap')
+    localStorage.setItem('fm_project_root', 'C:/FlowAgent')
   })
 
   it('returns service/repair switch-model for Flow.AI empty response', () => {
@@ -234,7 +234,7 @@ const DEFAULT_DC_TOOLS = [
 describe('runCodeFix', () => {
   beforeEach(async () => {
     localStorage.clear()
-    localStorage.setItem('fm_project_root', 'C:/FlowMap')
+    localStorage.setItem('fm_project_root', 'C:/FlowAgent')
     vi.clearAllMocks()
     const { localMCPStorage } = await import('../../mcp/storage/localMCPStorage.js')
     localMCPStorage.listTools.mockReturnValue(DEFAULT_DC_TOOLS)
@@ -307,7 +307,7 @@ describe('runCodeFix', () => {
     expect(result.confidence).toBe('high')
     expect(result.filePath).toBe('src/Foo.jsx')
     expect(result.fileContent).toBe('const x = nme;')
-    expect(result.absolutePath).toBe('C:/FlowMap/src/Foo.jsx')
+    expect(result.absolutePath).toBe('C:/FlowAgent/src/Foo.jsx')
     expect(result.line).toBe(1)
     expect(result.model).toBeDefined()
   })
@@ -322,10 +322,10 @@ describe('applyFix', () => {
 
   it('calls edit_block with correct params', async () => {
     runTool.mockResolvedValue({ success: true, executionId: 'x' })
-    await applyFix('C:/FlowMap/src/Foo.jsx', 'nme', 'name')
+    await applyFix('C:/FlowAgent/src/Foo.jsx', 'nme', 'name')
     expect(runTool).toHaveBeenCalledWith(expect.objectContaining({
       toolId: 'dc_edit_block',
-      input: { path: 'C:/FlowMap/src/Foo.jsx', old_string: 'nme', new_string: 'name' },
+      input: { path: 'C:/FlowAgent/src/Foo.jsx', old_string: 'nme', new_string: 'name' },
     }))
   })
 
@@ -336,7 +336,7 @@ describe('applyFix', () => {
       { id: 'docker_mcp::desktop_commander::edit_block', integrationId: 'integ_docker_mcp', toolName: 'edit_block', toolSource: 'docker_mcp', riskLevel: 'write', permissionMode: 'auto' },
     ])
     runTool.mockResolvedValue({ success: true, executionId: 'x' })
-    await applyFix('C:/FlowMap/src/Foo.jsx', 'nme', 'name')
+    await applyFix('C:/FlowAgent/src/Foo.jsx', 'nme', 'name')
     expect(runTool).toHaveBeenCalledWith(expect.objectContaining({
       toolId: 'docker_mcp::desktop_commander::edit_block',
     }))
@@ -344,7 +344,7 @@ describe('applyFix', () => {
 
   it('throws when edit_block returns failure', async () => {
     runTool.mockResolvedValue({ success: false, executionId: 'x', error: 'file changed' })
-    await expect(applyFix('C:/FlowMap/src/Foo.jsx', 'nme', 'name')).rejects.toThrow('file changed')
+    await expect(applyFix('C:/FlowAgent/src/Foo.jsx', 'nme', 'name')).rejects.toThrow('file changed')
   })
 })
 

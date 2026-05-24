@@ -246,9 +246,9 @@ function getExamplePrompts(tool: MCPToolDefinition): string[] {
 
   if (combined.includes('github'))
     return [
-      "List open issues in my FlowMap repo",
+      "List open issues in my FlowAgent repo",
       "Show me recent commits on the main branch",
-      "Search for FlowMap issues related to performance",
+      "Search for FlowAgent issues related to performance",
     ]
 
   if (combined.includes('postgres') || combined.includes('sqlite') || combined.includes('mysql'))

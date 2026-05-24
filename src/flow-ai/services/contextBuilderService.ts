@@ -105,7 +105,7 @@ function toBlocks(results: RankedResult[], _analysis: QueryAnalysis): ContextBlo
 // ─── dev visibility ──────────────────────────────────────────────────────────
 
 const _devEnabled = (): boolean =>
-  typeof window !== 'undefined' && (window as any).__FLOWMAP_DEBUG === true
+  typeof window !== 'undefined' && (window as any).__FLOWAGENT_DEBUG === true
 
 function devLog(allBlocks: ContextBlock[], kept: ContextBlock[]): void {
   if (!_devEnabled()) return
@@ -248,7 +248,7 @@ export function formatForPrompt(blocks: ContextBlock[]): string {
     // the model can use whichever makes more sense (cite source OR navigate in app).
     const lines: string[] = [header, meta.join(' | ')]
     if (b.url && b.memoryType === 'document-memory') {
-      lines.push(`FlowMap link: /documents/${b.docId}`)
+      lines.push(`FlowAgent link: /documents/${b.docId}`)
     }
     lines.push(b.summary)
 

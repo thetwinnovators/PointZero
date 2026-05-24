@@ -270,7 +270,7 @@ export default function Documents() {
             <FileText size={20} className="text-[color:var(--color-topic)]" /> My Documents
           </h1>
           <p className="text-sm text-[color:var(--color-text-secondary)] mt-1">
-            Long-form notes, chat dumps, and articles you want FlowMap to remember.
+            Long-form notes, chat dumps, and articles you want FlowAgent to remember.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">

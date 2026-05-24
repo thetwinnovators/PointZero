@@ -15,7 +15,7 @@ import { useStore } from '../store/useStore.js'
 import { subscribeVoicePlaying } from '../lib/voice/player.js'
 
 
-export default function FlowMap() {
+export default function FlowAgent() {
   const navigate = useNavigate()
   const { nodes, edges } = useGraph()
   const { topics, content, contentById } = useSeed()

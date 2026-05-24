@@ -8,7 +8,7 @@ describe('readMediaCredentials', () => {
 
   beforeEach(() => {
     tmpDir = join(tmpdir(), `creds-test-${Date.now()}`)
-    mkdirSync(join(tmpDir, '.flowmap'), { recursive: true })
+    mkdirSync(join(tmpDir, '.flowagent'), { recursive: true })
   })
 
   afterEach(() => {
@@ -21,13 +21,13 @@ describe('readMediaCredentials', () => {
   })
 
   it('returns empty object when connections.json is invalid JSON', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), 'not-json')
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), 'not-json')
     const { readMediaCredentials } = await import('../credentialsReader.js')
     expect(readMediaCredentials(tmpDir)).toEqual({})
   })
 
   it('returns higgsfield creds when both keyId and keySecret present', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), JSON.stringify({
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), JSON.stringify({
       higgsfield: { keyId: 'kid', keySecret: 'ksec' }
     }))
     const { readMediaCredentials } = await import('../credentialsReader.js')
@@ -35,7 +35,7 @@ describe('readMediaCredentials', () => {
   })
 
   it('returns undefined higgsfield when keySecret missing', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), JSON.stringify({
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), JSON.stringify({
       higgsfield: { keyId: 'kid' }
     }))
     const { readMediaCredentials } = await import('../credentialsReader.js')
@@ -43,7 +43,7 @@ describe('readMediaCredentials', () => {
   })
 
   it('returns undefined higgsfield when keyId missing', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), JSON.stringify({
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), JSON.stringify({
       higgsfield: { keySecret: 'ksec' }
     }))
     const { readMediaCredentials } = await import('../credentialsReader.js')
@@ -51,7 +51,7 @@ describe('readMediaCredentials', () => {
   })
 
   it('returns falai creds when key present', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), JSON.stringify({
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), JSON.stringify({
       falai: { key: 'fal-key-123' }
     }))
     const { readMediaCredentials } = await import('../credentialsReader.js')
@@ -59,7 +59,7 @@ describe('readMediaCredentials', () => {
   })
 
   it('returns undefined falai when key missing', async () => {
-    writeFileSync(join(tmpDir, '.flowmap', 'connections.json'), JSON.stringify({ falai: {} }))
+    writeFileSync(join(tmpDir, '.flowagent', 'connections.json'), JSON.stringify({ falai: {} }))
     const { readMediaCredentials } = await import('../credentialsReader.js')
     expect(readMediaCredentials(tmpDir).falai).toBeUndefined()
   })

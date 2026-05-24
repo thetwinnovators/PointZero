@@ -1,6 +1,6 @@
 // Phase 2 search quality: heuristic, keyword-based query classification.
 // No model required — just transparent rules. Returns one or more labels
-// from the taxonomy in flowmap-search-quality-improvements.md:
+// from the taxonomy in flowagent-search-quality-improvements.md:
 //   explainer, tutorial, tool, news, trend, person, company, concept,
 //   comparison, reference.
 //

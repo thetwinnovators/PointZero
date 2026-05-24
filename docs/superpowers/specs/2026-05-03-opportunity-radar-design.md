@@ -3,7 +3,7 @@ _2026-05-03_
 
 ## Goal
 
-Build a FlowMap feature that automatically detects emerging app opportunities by searching the web for recurring pain patterns, then generates structured app concept packages — including a ready-to-paste Claude Code build prompt.
+Build a FlowAgent feature that automatically detects emerging app opportunities by searching the web for recurring pain patterns, then generates structured app concept packages — including a ready-to-paste Claude Code build prompt.
 
 **Key principle:** Every opportunity must be realistically buildable as a single-page web app by a solo developer in one Claude Code session. No enterprise platforms, no hardware-dependent ideas, no multi-year projects.
 

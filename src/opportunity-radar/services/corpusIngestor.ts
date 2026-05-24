@@ -1,5 +1,5 @@
 /**
- * corpusIngestor — reads FlowMap's own research corpus and produces
+ * corpusIngestor — reads FlowAgent's own research corpus and produces
  * RawSearchResult records for the existing extraction pipeline.
  *
  * Five source adapters, each with its own text-extraction strategy:
@@ -88,7 +88,7 @@ export interface CorpusStoreSlice {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const FLOWMAP_STORE_KEY = 'flowmap.v1'
+const FLOWAGENT_STORE_KEY = 'flowagent.v1'
 const MIN_BODY_CHARS    = 30
 
 /** Stable hash → same sourceType + sourceId always yields the same signal ID. */
@@ -301,7 +301,7 @@ export function adaptSeedCorpus(): RawSearchResult[] {
  * Read all five internal corpus sources and return RawSearchResult records
  * ready for the existing extraction pipeline.
  *
- * When `storeSlice` is omitted the function reads from `localStorage['flowmap.v1']`.
+ * When `storeSlice` is omitted the function reads from `localStorage['flowagent.v1']`.
  * Pass a slice in tests to keep them pure and fast.
  *
  * Signal IDs are deterministic: re-ingesting the same item always yields the
@@ -313,7 +313,7 @@ export function ingestCorpus(storeSlice?: CorpusStoreSlice): RawSearchResult[] {
   if (!storeSlice) {
     try {
       const raw = typeof localStorage !== 'undefined'
-        ? localStorage.getItem(FLOWMAP_STORE_KEY)
+        ? localStorage.getItem(FLOWAGENT_STORE_KEY)
         : null
       if (raw) slice = JSON.parse(raw) as CorpusStoreSlice
     } catch {

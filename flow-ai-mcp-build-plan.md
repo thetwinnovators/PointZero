@@ -2,7 +2,7 @@
 
 ## Overview
 
-Flow AI already has important foundations in place: a local Ollama-based setup, a persistent memory retriever direction, a knowledge-graph memory direction, and a roadmap that explicitly reserves Phase 4 for retrieval-aware tool routing and agent workflows.[cite:855][cite:1093] FlowMap also already has a chat-like Ask Me Anything experience, saved conversations, and broader plans to integrate external tools and MCP-connected actions for research, content creation, and execution.[cite:642][cite:1482][cite:1483][cite:1484]
+Flow AI already has important foundations in place: a local Ollama-based setup, a persistent memory retriever direction, a knowledge-graph memory direction, and a roadmap that explicitly reserves Phase 4 for retrieval-aware tool routing and agent workflows.[cite:855][cite:1093] FlowAgent also already has a chat-like Ask Me Anything experience, saved conversations, and broader plans to integrate external tools and MCP-connected actions for research, content creation, and execution.[cite:642][cite:1482][cite:1483][cite:1484]
 
 The gap is that Flow AI is not yet a full MCP agent. A full MCP agent needs an MCP client layer that can discover and invoke tools, resources, and prompts exposed by MCP servers, along with orchestration, approval controls, state management, and evaluation loops.[cite:1485][cite:1494][cite:1496] This plan defines a practical path from the current Flow AI state to a strong single-agent MCP assistant first, followed by a more robust agent platform.
 
@@ -14,9 +14,9 @@ For Flow AI to function as a real MCP agent, it needs to do more than answer wit
 
 ## Current state
 
-Flow AI is already moving in the right direction because its roadmap includes ingestion, chunking, embeddings, vector retrieval, metadata filtering, reranking, typed memory, better context building, and eventually retrieval-aware tool routing with agent workflows.[cite:1093] Flow AI also has ongoing work around excessive context retrieval and a persistent memory retriever stored in the FlowMap knowledge graph, which is directly relevant to agent routing and context control.[cite:855][cite:1389]
+Flow AI is already moving in the right direction because its roadmap includes ingestion, chunking, embeddings, vector retrieval, metadata filtering, reranking, typed memory, better context building, and eventually retrieval-aware tool routing with agent workflows.[cite:1093] Flow AI also has ongoing work around excessive context retrieval and a persistent memory retriever stored in the FlowAgent knowledge graph, which is directly relevant to agent routing and context control.[cite:855][cite:1389]
 
-FlowMap itself already behaves like a strong context workspace rather than a blank assistant shell. It can search multiple sources, organize saved items into a knowledge base by topics and tags, and provide a chat interface over stored memory, which gives the future agent meaningful internal context to work with.[cite:642] Planned integrations with social platforms, design tools, and workspace tools also make MCP a natural fit rather than an add-on.[cite:1482][cite:1483][cite:1484]
+FlowAgent itself already behaves like a strong context workspace rather than a blank assistant shell. It can search multiple sources, organize saved items into a knowledge base by topics and tags, and provide a chat interface over stored memory, which gives the future agent meaningful internal context to work with.[cite:642] Planned integrations with social platforms, design tools, and workspace tools also make MCP a natural fit rather than an add-on.[cite:1482][cite:1483][cite:1484]
 
 ## Gap analysis
 
@@ -24,7 +24,7 @@ The following table shows the main difference between the current Flow AI state 
 
 | Layer | Current position | What still needs to be built |
 |---|---|---|
-| Chat interface | Present in FlowMap.[cite:642] | Add agent run states, tool-call status, approvals, retries, and execution history.[cite:1491] |
+| Chat interface | Present in FlowAgent.[cite:642] | Add agent run states, tool-call status, approvals, retries, and execution history.[cite:1491] |
 | Retrieval and memory | In progress through phased RAG and persistent retriever work.[cite:1093][cite:855] | Tighten typed memory, context budgeting, metadata extraction, and retrieval routing.[cite:1389][cite:1427] |
 | MCP client | Not fully implemented based on current roadmap and memory context.[cite:1093][cite:1482] | Connect to MCP servers, discover tools/resources/prompts, handle invocation and errors.[cite:1485][cite:1492] |
 | Tool orchestration | Planned later as Phase 4 agent workflows.[cite:1093] | Implement planner-router loop, step execution, result inspection, and handoff rules.[cite:1491][cite:1493][cite:1495] |
@@ -33,7 +33,7 @@ The following table shows the main difference between the current Flow AI state 
 
 ## Recommended target
 
-The best next target is not a broad multi-agent platform. The best target is a **single-agent MCP assistant** that can reliably use a limited set of MCP-connected tools with approval, memory-aware routing, and a visible execution trail.[cite:1491][cite:1493][cite:1495] That is much more achievable in the near term and fits FlowMap’s current maturity better than jumping straight to fully autonomous orchestration.[cite:1093][cite:642]
+The best next target is not a broad multi-agent platform. The best target is a **single-agent MCP assistant** that can reliably use a limited set of MCP-connected tools with approval, memory-aware routing, and a visible execution trail.[cite:1491][cite:1493][cite:1495] That is much more achievable in the near term and fits FlowAgent’s current maturity better than jumping straight to fully autonomous orchestration.[cite:1093][cite:642]
 
 This target should allow Flow AI to do tasks such as:
 
@@ -41,7 +41,7 @@ This target should allow Flow AI to do tasks such as:
 - choose from a small set of approved MCP tools
 - propose or execute a multi-step plan for a user request
 - ask for approval before side effects
-- write the outcome back into FlowMap memory
+- write the outcome back into FlowAgent memory
 - show the user what tools were used and what happened at each step
 
 That would already make Flow AI meaningfully agentic without requiring the full complexity of a generalized autonomous system.[cite:1482][cite:1483][cite:1484][cite:1491]
@@ -50,7 +50,7 @@ That would already make Flow AI meaningfully agentic without requiring the full 
 
 ## Phase 1: MCP foundation
 
-The first phase is to add an MCP client layer inside FlowMap. This layer should connect to configured MCP servers, discover their tools, resources, and prompts, normalize those capabilities into a common internal shape, and expose them to the Flow AI orchestration layer.[cite:1485][cite:1492][cite:1494]
+The first phase is to add an MCP client layer inside FlowAgent. This layer should connect to configured MCP servers, discover their tools, resources, and prompts, normalize those capabilities into a common internal shape, and expose them to the Flow AI orchestration layer.[cite:1485][cite:1492][cite:1494]
 
 Recommended modules:
 
@@ -61,7 +61,7 @@ Recommended modules:
 
 Phase 1 completion criteria:
 
-- FlowMap can connect to at least one MCP server.
+- FlowAgent can connect to at least one MCP server.
 - Flow AI can list tools, resources, and prompts from that server.
 - A developer can manually call one tool and inspect the result in the UI.[cite:1485][cite:1492]
 
@@ -102,7 +102,7 @@ Phase 3 completion criteria:
 
 ## Phase 4: Memory-aware routing
 
-This phase ties the agent to FlowMap’s strongest differentiator: memory and structured context. Flow AI should use typed memory, metadata filters, and the knowledge-graph direction to decide which parts of memory matter for a task before selecting tools.[cite:855][cite:1093][cite:1389]
+This phase ties the agent to FlowAgent’s strongest differentiator: memory and structured context. Flow AI should use typed memory, metadata filters, and the knowledge-graph direction to decide which parts of memory matter for a task before selecting tools.[cite:855][cite:1093][cite:1389]
 
 Recommended modules:
 
@@ -135,7 +135,7 @@ Example early workflows:
 - gather notes from saved items and create a project brief
 - turn a discovered app idea into a build prompt and execution checklist
 
-These workflows align with FlowMap’s broader product direction around research, idea generation, social response drafting, and project execution.[cite:1209][cite:1484][cite:1483]
+These workflows align with FlowAgent’s broader product direction around research, idea generation, social response drafting, and project execution.[cite:1209][cite:1484][cite:1483]
 
 ## Phase 6: Evaluation and observability
 
@@ -160,7 +160,7 @@ Core metrics:
 
 ## UI states needed
 
-FlowMap’s current chat-style interface is a good base, but a true agent experience needs richer visible state so the user can trust what is happening.[cite:642] The interface should support:
+FlowAgent’s current chat-style interface is a good base, but a true agent experience needs richer visible state so the user can trust what is happening.[cite:642] The interface should support:
 
 - thinking or planning state
 - selected memory/context preview
@@ -177,15 +177,15 @@ A simple run timeline panel would go a long way. It should show the selected too
 
 The first version should stay narrow. A small number of high-value MCP connections will produce more value than a broad unstable surface area.[cite:1492][cite:1495]
 
-Suggested early categories based on FlowMap’s direction:
+Suggested early categories based on FlowAgent’s direction:
 
-| Category | Why it matters for FlowMap | Example usage |
+| Category | Why it matters for FlowAgent | Example usage |
 |---|---|---|
 | File or workspace access | Supports local project context and document workflows. | Read or summarize local project files. |
 | Browser or web research | Strengthens pain-point research and evidence gathering. | Visit a page, extract content, summarize it. |
 | Google Docs/Sheets/Slides | Matches planned execution workflows.[cite:1483] | Turn notes into briefs, sheets, or slides. |
 | Social media workflow tools | Matches planned drafting and approval flows.[cite:1484] | Draft comment replies for review. |
-| Design or creative tools | Matches FlowMap’s project and design execution direction.[cite:1483] | Create or update working assets. |
+| Design or creative tools | Matches FlowAgent’s project and design execution direction.[cite:1483] | Create or update working assets. |
 
 ## Estimated effort
 
@@ -210,7 +210,7 @@ The best next move is to build a strong **single-agent MCP Flow AI** first, not 
 5. ship two or three high-value workflows
 6. add traces and evaluation after the loop is stable
 
-That path fits FlowMap’s current maturity and your roadmap very closely.[cite:1093][cite:855][cite:1482] It also avoids premature complexity while still giving Flow AI real agent behavior rather than just a smarter chat shell.[cite:642][cite:1491]
+That path fits FlowAgent’s current maturity and your roadmap very closely.[cite:1093][cite:855][cite:1482] It also avoids premature complexity while still giving Flow AI real agent behavior rather than just a smarter chat shell.[cite:642][cite:1491]
 
 ## Suggested milestone order
 

@@ -2,7 +2,7 @@
 // from the Connections page without needing .env.local or a server restart.
 // Falls back to VITE_YOUTUBE_API_KEY if set in the environment.
 
-const KEY_STORAGE = 'flowmap.youtube.key'
+const KEY_STORAGE = 'flowagent.youtube.key'
 
 function readKey() {
   try {

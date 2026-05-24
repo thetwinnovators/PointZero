@@ -2,7 +2,7 @@ import type { MCPIntegrationProvider } from './types.js'
 import type { MCPToolDefinition, MCPToolRiskLevel, ToolPermissionMode } from '../types.js'
 
 // Reads daemon connection info (port + bearer token) via a Vite dev middleware
-// that exposes ~/.flowmap/daemon.json to the browser.
+// that exposes ~/.flowagent/daemon.json to the browser.
 async function daemonInfo(): Promise<{ port: number; token: string } | null> {
   try {
     const r = await fetch('/api/daemon/info')

@@ -7,7 +7,7 @@ import { notifyWrite } from '../memory-index/memoryService.js'
 import { shouldGenerateTopicBrief } from '../lib/briefs/briefTrigger.js'
 import { generateTopicBrief } from '../lib/briefs/generateTopicBrief.js'
 
-export const STORAGE_KEY = 'flowmap.v1'
+export const STORAGE_KEY = 'flowagent.v1'
 
 const EMPTY = {
   saves: {},
@@ -128,12 +128,12 @@ function persist(next) {
   schedulePush()
 }
 
-// Validate that a pulled payload looks like a real FlowMap state envelope —
+// Validate that a pulled payload looks like a real FlowAgent state envelope —
 // must be an object containing at least one of the canonical top-level keys.
 // Defends against junk on disk (manual edits, test payloads) overwriting good
 // local state. If the payload doesn't pass, we treat the file as empty.
 const CANONICAL_KEYS = ['documents', 'documentContents', 'conversations', 'chatMessages', 'userTopics', 'manualContent', 'saves', 'follows', 'memoryEntries', 'userNotes']
-function looksLikeFlowMapState(obj) {
+function looksLikeFlowAgentState(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false
   return CANONICAL_KEYS.some((k) => k in obj)
 }
@@ -151,11 +151,11 @@ export async function pullSyncedState(force = false) {
   setSyncStatus({ status: 'pulling', error: null })
   pullInFlight = (async () => {
     const res = await pullFromDisk()
-    if (res?.exists && looksLikeFlowMapState(res.data)) {
+    if (res?.exists && looksLikeFlowAgentState(res.data)) {
       // Force-pull when: (a) caller explicitly requests it, (b) local state
       // looks empty while disk clearly has content, or (c) file is newer.
       // Case (b) catches the most common data-loss symptom: localStorage was
-      // cleared/expired while ~/.flowmap/state.json still holds the full state.
+      // cleared/expired while ~/.flowagent/state.json still holds the full state.
       const localIsEmpty =
         Object.keys(memoryState.saves       || {}).length === 0 &&
         Object.keys(memoryState.userTopics  || {}).length === 0 &&
@@ -173,7 +173,7 @@ export async function pullSyncedState(force = false) {
       }
       setSyncStatus({ status: 'synced', lastModified: res.lastModified, error: null })
     } else if (res?.exists) {
-      // File is there but doesn't look like FlowMap data — don't trust it.
+      // File is there but doesn't look like FlowAgent data — don't trust it.
       // Re-seed with our current state so the disk and memory align.
       setSyncStatus({ status: 'pushing', error: 'disk had unrecognized payload — re-seeding from local state' })
       const w = await pushToDisk(memoryState)
@@ -262,7 +262,7 @@ function initSync() {
     if (e.key !== STORAGE_KEY || e.newValue === null) return
     try {
       const parsed = JSON.parse(e.newValue)
-      if (!looksLikeFlowMapState(parsed)) return
+      if (!looksLikeFlowAgentState(parsed)) return
       memoryState = { ...EMPTY, ...parsed }
       notifyWrite(STORAGE_KEY)
       listeners.forEach((fn) => fn())

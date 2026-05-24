@@ -4,7 +4,7 @@
 
 **Goal:** Turn `/operator/coding` from a single-tool git-status demo into a real coding workspace — a live-editable workspace allowlist, a chat-style agent that can pick tools across the full operator surface, a read-only code viewer for files the agent reads, and a per-call approval modal for any tool with write or publish risk.
 
-**Architecture:** The daemon's `allowedRoots` graduates from a hardcoded startup option to a live-mutable list backed by `~/.flowmap/workspace-roots.json` and exposed via REST. The frontend gets a Workspace Settings UI, a global approval modal provider, an agent-loop-powered coding view, and an inline file viewer.
+**Architecture:** The daemon's `allowedRoots` graduates from a hardcoded startup option to a live-mutable list backed by `~/.flowagent/workspace-roots.json` and exposed via REST. The frontend gets a Workspace Settings UI, a global approval modal provider, an agent-loop-powered coding view, and an inline file viewer.
 
 **User decisions (locked):** 1=B (Settings UI with live REST), 2=A (chat agent in /operator/coding), 3=A (read-only viewer), 4=A (per-call modal approval).
 
@@ -249,7 +249,7 @@ Extend `ServerOptions`:
 ```typescript
 export interface ServerOptions {
   token: string
-  workspaceRootsPath?: string  // ~/.flowmap/workspace-roots.json
+  workspaceRootsPath?: string  // ~/.flowagent/workspace-roots.json
   defaultRoots: string[]       // initial fallback when file missing
   commandAllowlist: string[]
   screenshotsDir: string
@@ -1150,7 +1150,7 @@ git commit -m "feat(frontend): add FileViewerPanel with Prism, wire file.read in
 
 - [ ] **Step 1: Restart dev server** (Vite + auto-spawned daemon) — `npm run dev`.
 
-- [ ] **Step 2: Open `/operator/settings`** — add `C:\Users\JenoU\Desktop\Clari` (or any actual project path) as a workspace root. Verify it persists to `~/.flowmap/workspace-roots.json`.
+- [ ] **Step 2: Open `/operator/settings`** — add `C:\Users\JenoU\Desktop\Clari` (or any actual project path) as a workspace root. Verify it persists to `~/.flowagent/workspace-roots.json`.
 
 - [ ] **Step 3: Open `/operator/coding`** — ask: `"Show me the git status of C:\Users\JenoU\Desktop\Clari"`. Agent should pick `git.status`, run it (read-only — no approval), display the JSON result.
 
@@ -1188,6 +1188,6 @@ None — every code step has full content.
 
 - `system.exec` and `system.exec_inline` cwd defaults to daemon workspace, not the user's added roots. After Phase 3, the agent may say "run npm install" but the command runs in the wrong dir. Phase 4 should allow `cwd` to be any of the workspace roots.
 - `code.run_js` sandbox is still timer-only (no `--experimental-permission` or env restriction) — flagged by Phase 2 reviewer. Address in Phase 4.
-- Docker MCP server config (`~/.flowmap/docker-mcp-servers.json`) is still text-edit only — add a Settings UI alongside Workspace Roots in Phase 4.
+- Docker MCP server config (`~/.flowagent/docker-mcp-servers.json`) is still text-edit only — add a Settings UI alongside Workspace Roots in Phase 4.
 - Context7 needs HTTP-MCP transport, not stdio — Phase 4.
 - ServerManager concurrency race + Docker arg denylist — Phase 4 hardening.

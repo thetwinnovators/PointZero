@@ -11,7 +11,7 @@ async function getDaemonInfo() {
 
 async function daemonFetch(method, path, body) {
   const info = await getDaemonInfo()
-  if (!info) throw new Error('Daemon offline — start FlowMap dev server')
+  if (!info) throw new Error('Daemon offline — start FlowAgent dev server')
   // Route through Vite proxy — same-origin, no CORS needed
   const headers = { Authorization: `Bearer ${info.token}` }
   if (body != null) headers['Content-Type'] = 'application/json'
@@ -235,7 +235,7 @@ export default function DockerMCPPanel() {
     setImportResult(null)
     setError(null)
     try {
-      const data = await daemonFetch('POST', '/docker-mcp/import-from-desktop', { profileId: 'flowmap' })
+      const data = await daemonFetch('POST', '/docker-mcp/import-from-desktop', { profileId: 'flowagent' })
       setServers(data.servers ?? [])
       setImportResult({ added: data.added ?? 0, updated: data.updated ?? 0 })
     } catch (err) {
@@ -290,7 +290,7 @@ export default function DockerMCPPanel() {
           <button
             onClick={handleImportFromDesktop}
             disabled={importing || syncing}
-            title="Import all servers from your Docker Desktop MCP Toolkit 'flowmap' profile"
+            title="Import all servers from your Docker Desktop MCP Toolkit 'flowagent' profile"
             className="flex items-center gap-1.5 text-[11px] text-teal-400/70 hover:text-teal-300 transition-colors disabled:opacity-40"
           >
             <Download size={11} className={importing ? 'animate-bounce' : ''} />
@@ -339,7 +339,7 @@ export default function DockerMCPPanel() {
       ) : sorted.length === 0 ? (
         <div className="text-[12px] text-white/25 py-4">
           No servers configured. Add one above or edit{' '}
-          <code className="font-mono text-[11px] text-white/35">~/.flowmap/docker-mcp-servers.json</code>.
+          <code className="font-mono text-[11px] text-white/35">~/.flowagent/docker-mcp-servers.json</code>.
         </div>
       ) : (
         <div className="flex flex-col gap-2">

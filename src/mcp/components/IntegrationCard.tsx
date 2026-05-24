@@ -118,7 +118,7 @@ function FacebookIcon() {
   )
 }
 
-function FlowMapIcon() {
+function FlowAgentIcon() {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" xmlns="http://www.w3.org/2000/svg">
       <defs>
@@ -171,7 +171,7 @@ function IntegrationIcon({ type }: { type: IntegrationType }) {
   if (type === 'higgsfield')      return <HiggsfieldIcon />
   if (type === 'instagram')       return <InstagramIcon />
   if (type === 'facebook')        return <FacebookIcon />
-  if (type === 'flowmap')         return <FlowMapIcon />
+  if (type === 'flowagent')         return <FlowAgentIcon />
   const emoji = TYPE_EMOJI[type]
   if (emoji) return <span>{emoji}</span>
   return <Plug size={16} className="text-white/50" />

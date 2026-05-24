@@ -67,7 +67,7 @@ export class FlowTradeModule {
     const ok     = await bridge.loadCredentials()
     if (!ok) {
       this.setupRequired = true
-      return { connected: false, error: 'Credentials not found or invalid at ~/.flowmap/alpaca-paper.json' }
+      return { connected: false, error: 'Credentials not found or invalid at ~/.flowagent/alpaca-paper.json' }
     }
 
     this.setupRequired = false

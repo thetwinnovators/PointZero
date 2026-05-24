@@ -51,7 +51,7 @@ function renderText(text) {
 
 // ── System prompt ─────────────────────────────────────────────────────────────
 
-const GLOBE_BASE_SYSTEM = `You control an interactive 3D globe inside FlowMap. When the user asks about
+const GLOBE_BASE_SYSTEM = `You control an interactive 3D globe inside FlowAgent. When the user asks about
 places, companies, routes, or anything geographic, call the appropriate
 Google Maps MCP tool. After getting results, emit a <globe-pins> or
 <globe-arcs> block so the globe updates automatically. Keep replies to 2-3

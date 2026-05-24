@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add a structured Python learning track (Learn mode) to FlowMap's Code Academy alongside the existing Ollama-powered Generate mode.
+**Goal:** Add a structured Python learning track (Learn mode) to FlowAgent's Code Academy alongside the existing Ollama-powered Generate mode.
 
 **Architecture:** New `src/python-curriculum/` module with static curriculum data, localStorage progress storage, and static challenge validation. `src/views/CodeAcademy.jsx` gains a Learn/Generate tab switcher; the existing `src/code-academy/` module is untouched.
 
-**Tech Stack:** React (JSX), TypeScript (curriculum + storage), Vitest (tests), Tailwind CSS + FlowMap design tokens, localStorage
+**Tech Stack:** React (JSX), TypeScript (curriculum + storage), Vitest (tests), Tailwind CSS + FlowAgent design tokens, localStorage
 
 ---
 

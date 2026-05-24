@@ -1,5 +1,5 @@
 // Ollama local LLM configuration. Drives Phase 2 document summaries and
-// (eventually) Phase 3 Ask FlowMap AI chat. Same shape and pattern as
+// (eventually) Phase 3 Ask FlowAgent AI chat. Same shape and pattern as
 // searchConfig.js — runtime toggle persisted in localStorage so the gear-icon
 // menu choice survives reloads.
 //
@@ -18,8 +18,8 @@
 // To disable entirely (e.g. before you've spun up Docker):
 //   toggle it off in the gear-icon menu, or change `enabled` default below.
 
-const ENABLED_OVERRIDE_KEY = 'flowmap.ollama.enabled'
-const MODEL_OVERRIDE_KEY = 'flowmap.ollama.model'
+const ENABLED_OVERRIDE_KEY = 'flowagent.ollama.enabled'
+const MODEL_OVERRIDE_KEY = 'flowagent.ollama.model'
 
 function readBoolOverride(key) {
   try {
@@ -42,7 +42,7 @@ const _modelOverride = readStringOverride(MODEL_OVERRIDE_KEY)
 
 export const OLLAMA_CONFIG = {
   // Default ON — Ollama container is running locally on port 11434.
-  // Toggle off via the gear menu or set flowmap.ollama.enabled=false in localStorage.
+  // Toggle off via the gear menu or set flowagent.ollama.enabled=false in localStorage.
   enabled: _enabledOverride !== null ? _enabledOverride : true,
 
   // Vite proxy path; not the actual Ollama URL. See vite.config.js for that.
@@ -79,8 +79,8 @@ export function setOllamaModel(model) {
 // ── Token usage tracking ─────────────────────────────────────────────────────
 // Cumulative totals + per-day history (last 30 days) per model.
 
-const TOKEN_USAGE_KEY   = 'flowmap.ollama.tokenUsage'
-const TOKEN_HISTORY_KEY = 'flowmap.ollama.tokenHistory'
+const TOKEN_USAGE_KEY   = 'flowagent.ollama.tokenUsage'
+const TOKEN_HISTORY_KEY = 'flowagent.ollama.tokenHistory'
 
 function todayKey() {
   // YYYY-MM-DD in local time

@@ -1,6 +1,6 @@
 /**
  * Reads the Docker Desktop MCP Toolkit SQLite database and converts a named
- * profile into FlowMap DockerMCPServerConfig objects.
+ * profile into FlowAgent DockerMCPServerConfig objects.
  *
  * Both server types are handled:
  *   image  — run via `docker run --rm -i <image>` (stdio transport)
@@ -34,10 +34,10 @@ interface RawServer {
 
 /**
  * Read the given Docker Desktop MCP profile and return server configs ready to
- * merge into the FlowMap server registry.  Skips servers with no image and no
+ * merge into the FlowAgent server registry.  Skips servers with no image and no
  * remote URL so the caller never receives invalid entries.
  */
-export function syncFromDockerDesktop(profileId = 'flowmap'): DockerMCPServerConfig[] {
+export function syncFromDockerDesktop(profileId = 'flowagent'): DockerMCPServerConfig[] {
   if (!existsSync(DOCKER_MCP_DB)) {
     throw new Error(
       `Docker Desktop MCP Toolkit database not found at ${DOCKER_MCP_DB}. ` +

@@ -1,4 +1,4 @@
-# FlowMap v1 — Design Spec
+# FlowAgent v1 — Design Spec
 
 **Date:** 2026-04-26
 **Status:** Proposed
@@ -9,11 +9,11 @@
 
 ## 1. Overview
 
-FlowMap is a personal research workspace for AI/tech topic intelligence. It helps the operator quickly find, read, watch, and organize content about Claude, MCP, Codex, agents, vibecoding, RAG, and adjacent emerging concepts.
+FlowAgent is a personal research workspace for AI/tech topic intelligence. It helps the operator quickly find, read, watch, and organize content about Claude, MCP, Codex, agents, vibecoding, RAG, and adjacent emerging concepts.
 
-The signature surface is a **3D node graph** ("Flow Map") that renders topics, tools, concepts, creators, and content as connected nodes. Other surfaces (Home, Discover, Topic, Education, Memory) deliver the daily-use content-consumption loop: search → discover → read/watch → save.
+The signature surface is a **3D node graph** ("Flow Agent") that renders topics, tools, concepts, creators, and content as connected nodes. Other surfaces (Home, Discover, Topic, Education, Memory) deliver the daily-use content-consumption loop: search → discover → read/watch → save.
 
-The entire app uses a **dark mode + glassmorphic** visual system. The Flowerk intelligence page (see `intelligence-network-spec.md`) is the layout reference for the Flow Map page; the rest of the app inherits the same dark/glass language.
+The entire app uses a **dark mode + glassmorphic** visual system. The Flowerk intelligence page (see `intelligence-network-spec.md`) is the layout reference for the Flow Agent page; the rest of the app inherits the same dark/glass language.
 
 ---
 
@@ -23,7 +23,7 @@ The entire app uses a **dark mode + glassmorphic** visual system. The Flowerk in
 
 - Operator can search, browse, read, and watch curated AI/tech content **inside the app**.
 - 6 navigable sections, all visually polished.
-- Cinematic Flow Map page with an interactive 3D canvas graph.
+- Cinematic Flow Agent page with an interactive 3D canvas graph.
 - Save / follow / dismiss state persists across sessions (localStorage).
 - All content is real (real YouTube IDs, real article URLs, real summaries) — not Lorem ipsum.
 
@@ -51,7 +51,7 @@ The entire app uses a **dark mode + glassmorphic** visual system. The Flowerk in
 | Persistence | **localStorage** wrapped in a small `useStore` hook | Personal tool; no backend |
 | Content | **JSON seed files** in `src/data/` | Curated, version-controlled, swappable for live APIs later |
 
-**Removed:** `reactflow` (unused after this design — Flow Map is canvas-based).
+**Removed:** `reactflow` (unused after this design — Flow Agent is canvas-based).
 
 ---
 
@@ -135,7 +135,7 @@ Width 240px, glass panel, full height, 6 nav items + user pill at bottom.
 | 1 | Home | `/` | `Home` |
 | 2 | Discover | `/discover` | `Compass` |
 | 3 | Topics | `/topics` (grid index) / `/topic/:slug` (detail) | `BookOpen` |
-| 4 | Flow Map | `/flow` | `Network` |
+| 4 | Flow Agent | `/flow` | `Network` |
 | 5 | Education | `/education` | `GraduationCap` |
 | 6 | Memory | `/memory` | `Brain` |
 
@@ -251,7 +251,7 @@ src/data/
 
 ### 6.3 Persistence
 
-A single `useStore` hook wraps localStorage with key `flowmap.v1`. Reads on mount, writes on every mutation. JSON-serializable. Never blocks render.
+A single `useStore` hook wraps localStorage with key `flowagent.v1`. Reads on mount, writes on every mutation. JSON-serializable. Never blocks render.
 
 ---
 
@@ -269,7 +269,7 @@ A single `useStore` hook wraps localStorage with key `flowmap.v1`. Reads on moun
    - Topic name (28pt) + slug + colored type-dot.
    - Summary paragraph (max 3 sentences).
    - "Why it matters" (italic, secondary text).
-   - Right side: Follow button (toggles bookmark filled/outline), saved count chip, "Open in Flow Map" link.
+   - Right side: Follow button (toggles bookmark filled/outline), saved count chip, "Open in Flow Agent" link.
 2. **Tab strip** (sticky): All / Videos / Articles / Posts / Tools / Concepts.
 3. **Content grid**:
    - Default 3 columns, responsive.
@@ -280,13 +280,13 @@ A single `useStore` hook wraps localStorage with key `flowmap.v1`. Reads on moun
    - Related topics (chips).
    - Connected tools (rows with logo + name).
    - Top creators for this topic.
-   - Mini graph snippet — small canvas showing this topic's neighborhood (uses the same renderer as the Flow Map, sized 320×240).
+   - Mini graph snippet — small canvas showing this topic's neighborhood (uses the same renderer as the Flow Agent, sized 320×240).
 
 **Interactions**
 - Save: clicking the bookmark icon on any card toggles saved state (localStorage).
 - Follow: hero button toggles `follows[topicId]`.
 - Tab switching: filters the grid by content type without route change.
-- "Open in Flow Map": navigates to `/flow?node=topic_<slug>` and selects the node.
+- "Open in Flow Agent": navigates to `/flow?node=topic_<slug>` and selects the node.
 
 ### 7.2 Discover Feed (`/discover`)
 
@@ -317,13 +317,13 @@ A single `useStore` hook wraps localStorage with key `flowmap.v1`. Reads on moun
 **Search behavior**
 - Substring match across topic names, content titles, summaries, tags, creators, tools.
 - Results page (`/search?q=...`): grouped by entity type (Topics first, then Tools, Creators, Content).
-- Each result navigates to the appropriate destination (Topic Page, Flow Map node, Content modal/reader).
+- Each result navigates to the appropriate destination (Topic Page, Flow Agent node, Content modal/reader).
 
-### 7.4 Flow Map (`/flow`) — the cinematic centerpiece
+### 7.4 Flow Agent (`/flow`) — the cinematic centerpiece
 
 **Layout (top to bottom)** — matches Flowerk reference, but on dark page bg.
 
-1. **Page header** — "Flow Map" + descriptive subtitle ("Topic intelligence map for the AI/tech landscape you follow.") + "Live · seed" pill.
+1. **Page header** — "Flow Agent" + descriptive subtitle ("Topic intelligence map for the AI/tech landscape you follow.") + "Live · seed" pill.
 2. **4-stage pipeline strip** — glass card, 4 columns:
    | # | Icon | Color | Title | Subtext |
    |---|---|---|---|---|
@@ -370,11 +370,11 @@ A single `useStore` hook wraps localStorage with key `flowmap.v1`. Reads on moun
 2. **Saved items**: same card grid as Discover, filtered to `saves` map.
 3. **Followed topics**: row list with topic name + last-update + Unfollow.
 4. **Source preferences**: per-source toggles (Always show / Sometimes / Never).
-5. **Memory entries**: same grid as Flow Map's Interest Memory panel, full screen.
+5. **Memory entries**: same grid as Flow Agent's Interest Memory panel, full screen.
 
 ---
 
-## 8. Flow Map graph (3D canvas spec)
+## 8. Flow Agent graph (3D canvas spec)
 
 Re-implements `intelligence-network-spec.md` §8 with topic-intelligence node taxonomy. **No changes to the rendering math.**
 
@@ -445,7 +445,7 @@ Read from `relations.json` (declared explicitly in seed). Plus implicit edges: e
 - Tooltip on hover: dark `rgba(6,8,18,0.90)`, type-coloured border, label + summary, word-wrapped.
 - Fullscreen 4-phase animation: idle → expanding → full → shrinking, 420ms.
 
-### 8.6 Click behaviors (FlowMap-specific)
+### 8.6 Click behaviors (FlowAgent-specific)
 
 When `onNodeClick(id)` fires:
 
@@ -495,7 +495,7 @@ src/
 │   ├── Home.jsx                    ← rewritten
 │   ├── Discover.jsx                ← rewritten
 │   ├── Topic.jsx                   ← rewritten
-│   ├── FlowMap.jsx                 ← was GraphMap.jsx, rewritten
+│   ├── FlowAgent.jsx                 ← was GraphMap.jsx, rewritten
 │   ├── Education.jsx               ← rewritten
 │   ├── Memory.jsx                  ← rewritten
 │   └── Search.jsx                  ← NEW (results page)
@@ -554,7 +554,7 @@ src/
 **Phase 4 — Memory**
 - Build `Memory.jsx` (tabs: Saved / Followed / Sources / Memory entries).
 
-**Phase 5 — Flow Map page** *(the cinematic centerpiece)*
+**Phase 5 — Flow Agent page** *(the cinematic centerpiece)*
 - Build `FlowGraph.jsx` (canvas renderer — biggest single component).
 - Build `PipelineStrip`, `GlassSidebar`, `KpiRow`, `ConnectedSources`, `DerivedSignals`, `InterestMemory`.
 - Wire fullscreen animation.
@@ -602,7 +602,7 @@ v1 is "done" when:
 - [ ] Every video plays in-app via YouTube embed.
 - [ ] Every article opens a reader drawer with summary + key points + external link.
 - [ ] Saves, follows, and dismisses persist across page reloads.
-- [ ] Flow Map page renders the 3D graph with all interactions from §8.5 working: drag, rotate, pan, zoom, hover tooltip, click-select, fullscreen.
+- [ ] Flow Agent page renders the 3D graph with all interactions from §8.5 working: drag, rotate, pan, zoom, hover tooltip, click-select, fullscreen.
 - [ ] Clicking a `video` node opens the player; clicking an `article` node opens the reader; clicking a `topic` node navigates to its page.
 - [ ] No console errors on any route.
 - [ ] Tested at 1280×800 minimum; responsive down to 1024px width.

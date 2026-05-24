@@ -335,7 +335,7 @@ These are important but should not be bundled into the immediate next step:
 - historical comparison of multiple generated brief revisions,
 - persistent storage of OpportunityFrame snapshots across scans,
 - multi-brief A/B generation for the same packet,
-- external enrichment from outside the FlowMap corpus,
+- external enrichment from outside the FlowAgent corpus,
 - new clustering or scoring model redesign.
 
 ## Recommended instruction to Claude Code

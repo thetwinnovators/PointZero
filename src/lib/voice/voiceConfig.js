@@ -14,11 +14,11 @@
 // Voice IDs are public ElevenLabs identifiers. The default below is "Rachel"
 // (one of ElevenLabs' built-in legacy voices) — pick whatever fits your tone.
 
-const ENABLED_KEY       = 'flowmap.voice.enabled'
-const VOICE_ID_KEY      = 'flowmap.voice.voiceId'
-const MODEL_ID_KEY      = 'flowmap.voice.modelId'
-const SPEED_KEY         = 'flowmap.voice.speed'
-const CONV_MODE_KEY     = 'flowmap.voice.conversationalMode'
+const ENABLED_KEY       = 'flowagent.voice.enabled'
+const VOICE_ID_KEY      = 'flowagent.voice.voiceId'
+const MODEL_ID_KEY      = 'flowagent.voice.modelId'
+const SPEED_KEY         = 'flowagent.voice.speed'
+const CONV_MODE_KEY     = 'flowagent.voice.conversationalMode'
 
 // Curated ElevenLabs premade voices — label → voiceId.
 // These are ElevenLabs legacy/built-in voices available on any account.

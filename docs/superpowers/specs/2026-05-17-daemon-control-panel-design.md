@@ -7,7 +7,7 @@
 
 ## Goal
 
-Let the user start, stop, restart, monitor, and safely interact with the standalone FlowMap daemon from the UI — without ever needing a terminal command — while keeping the daemon as an independent runtime the browser app never touches directly.
+Let the user start, stop, restart, monitor, and safely interact with the standalone FlowAgent daemon from the UI — without ever needing a terminal command — while keeping the daemon as an independent runtime the browser app never touches directly.
 
 ---
 
@@ -252,7 +252,7 @@ Does not kill the daemon. Stops new job intake and flow-trade scheduling while a
 ## Guardrails
 
 - Browser never executes shell commands — all lifecycle actions go through `/api/launcher/*`
-- Launcher manages only the FlowMap daemon process
+- Launcher manages only the FlowAgent daemon process
 - Stop/Restart require confirmation if `activeRuns > 0`
 - Auth token protects all `/system/*` endpoints
 - Health degrades gracefully if one subsystem fails (status `degraded`, not `offline`)

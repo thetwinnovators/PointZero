@@ -27,7 +27,7 @@ function suggestTitle(text) {
     first = lines[1] || first
   }
   // Strip leading markdown heading markers and surrounding markdown wrappers
-  // so titles look clean (e.g. "# Flow Map" → "Flow Map").
+  // so titles look clean (e.g. "# Flow Agent" → "Flow Agent").
   first = first.replace(/^#{1,6}\s+/, '').replace(/^[*_]+|[*_]+$/g, '').trim()
   return first.slice(0, 80)
 }
@@ -192,7 +192,7 @@ export default function PasteDocumentModal({ open, onClose, defaultTopicId, auto
               id="paste-doc-text"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Paste a chat transcript, a long note, an article, anything you want FlowMap to remember…"
+              placeholder="Paste a chat transcript, a long note, an article, anything you want FlowAgent to remember…"
               rows={14}
               className="glass-input w-full text-sm resize-none font-mono"
               autoFocus

@@ -162,7 +162,7 @@ Order of preference:
 2. User-configured value in Settings (`localStorage` key `fm_project_root`)
 3. `GET /daemon/project-root` — daemon endpoint (used only if options 1 and 2 are absent)
 
-`.env.example` documents: `VITE_PROJECT_ROOT=C:/Users/YourName/Desktop/FlowMap`
+`.env.example` documents: `VITE_PROJECT_ROOT=C:/Users/YourName/Desktop/FlowAgent`
 
 ---
 

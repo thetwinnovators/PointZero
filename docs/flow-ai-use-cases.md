@@ -38,7 +38,7 @@ Flow AI can send messages and reports directly to your Telegram.
 
 ### 🖥️ Local Daemon Tools (Dynamic — discovers at runtime)
 
-Flow AI connects to your running FlowMap daemon and can use any tool it exposes.
+Flow AI connects to your running FlowAgent daemon and can use any tool it exposes.
 
 | Use Case | Example Prompt | Approval Required |
 |---|---|---|

@@ -236,7 +236,7 @@ export default function SystemPanel() {
           <StatusPill state={state} />
         </div>
         <p className="text-[12px] text-white/35 mt-1.5 leading-relaxed">
-          FlowMap daemon — manages scheduled tasks, operator tools, and background processing.
+          FlowAgent daemon — manages scheduled tasks, operator tools, and background processing.
         </p>
       </div>
 

@@ -1,8 +1,8 @@
-# FlowMap Search Relevance Fixes
+# FlowAgent Search Relevance Fixes
 
 ## Problem statement
 
-FlowMap is returning nearly the same results no matter what the user searches for. This usually means the retrieval pipeline is collapsing distinct queries into the same normalized form, over-expanding weak queries into the same broad topic cluster, reusing one generic fallback retrieval path, or ranking mostly by source popularity rather than actual query-specific context.[web:91][web:95][web:96]
+FlowAgent is returning nearly the same results no matter what the user searches for. This usually means the retrieval pipeline is collapsing distinct queries into the same normalized form, over-expanding weak queries into the same broad topic cluster, reusing one generic fallback retrieval path, or ranking mostly by source popularity rather than actual query-specific context.[web:91][web:95][web:96]
 
 In search systems, query expansion can improve retrieval, but over-expansion and topic drift can reduce precision and make different searches converge toward the same result set.[web:95][web:96][web:102] Relevance feedback and query reformulation work best when expansions are tightly controlled and grounded in the actual query intent rather than broad semantic similarity alone.[web:80][web:92][web:97]
 
@@ -117,7 +117,7 @@ Even when many relevant results exist, the top results should not all come from 
 
 ### 7. Learn from saves and dismissals
 
-Relevance feedback is one of the most practical ways to improve future search quality because it uses actual user judgments to refine later retrieval.[web:80][web:97][web:103] FlowMap should treat saves, opens, dismissals, and repeat visits as structured signals.
+Relevance feedback is one of the most practical ways to improve future search quality because it uses actual user judgments to refine later retrieval.[web:80][web:97][web:103] FlowAgent should treat saves, opens, dismissals, and repeat visits as structured signals.
 
 #### Feedback signals
 
@@ -232,7 +232,7 @@ If save and dismiss behavior is not changing later ranking, the search system is
 
 ## Better Claude Code implementation description
 
-FlowMap search is returning similar results for very different queries because the pipeline is likely over-normalizing queries, over-expanding them into the same broad topic neighborhood, using the same generic source mix, and ranking too heavily on popularity instead of exact query-specific context.[web:91][web:95][web:96][web:83]
+FlowAgent search is returning similar results for very different queries because the pipeline is likely over-normalizing queries, over-expanding them into the same broad topic neighborhood, using the same generic source mix, and ranking too heavily on popularity instead of exact query-specific context.[web:91][web:95][web:96][web:83]
 
 Refactor the search engine into a multi-lane retrieval system. Preserve an exact-match lane for the raw query and direct aliases, then add a controlled synonym lane, an intent-conditioned lane, and only lastly a broader semantic expansion lane if the earlier lanes return weak results.[web:95][web:96] Add query-intent classification before retrieval so searches like tutorials, news, comparisons, and technical concepts use different source mixes and ranking weights.[web:92]
 

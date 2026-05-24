@@ -5,7 +5,7 @@ import { appendTranscriptEntry } from './kvCacheContextService.js'
 // Storage
 // ---------------------------------------------------------------------------
 
-const PLANS_KEY = 'flowmap.mcp.taskPlans'
+const PLANS_KEY = 'flowagent.mcp.taskPlans'
 
 interface PlansStore {
   [planId: string]: AgentTaskPlan

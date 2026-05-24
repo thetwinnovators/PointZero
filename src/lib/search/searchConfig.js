@@ -1,6 +1,6 @@
 // SearXNG broad-web adapter configuration.
 //
-// FlowMap proxies SearXNG calls through Vite (`/api/searxng` block in
+// FlowAgent proxies SearXNG calls through Vite (`/api/searxng` block in
 // vite.config.js) to bypass browser CORS. The default points at a locally
 // self-hosted SearXNG instance — public instances rate-limit programmatic
 // clients aggressively in 2026 and aren't reliable for personal-tool use.
@@ -20,7 +20,7 @@
 //   to `false`. The runtime override in localStorage takes precedence over
 //   this default — so the gear-menu choice persists across reloads.
 
-const ENABLED_OVERRIDE_KEY = 'flowmap.searxng.enabled'
+const ENABLED_OVERRIDE_KEY = 'flowagent.searxng.enabled'
 
 function readEnabledOverride() {
   try {

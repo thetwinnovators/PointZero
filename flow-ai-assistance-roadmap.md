@@ -1,8 +1,8 @@
-# Flow AI Assistance Roadmap for FlowMap
+# Flow AI Assistance Roadmap for FlowAgent
 
 ## Objective
 
-Expand Flow AI from a search-and-chat helper into a broader assistant that helps with research, learning, idea generation, decisions, and approved actions inside FlowMap. FlowMap already has multi-source search, saved knowledge, signal actions, app-concept automation, opportunity radar, persistent memory work, and a phased path toward retrieval-aware tooling and MCP-style agent workflows, so the next step is to unify those pieces into a more capable assistance system.[cite:642][cite:1209][cite:1482][cite:1501][cite:1518][cite:1093]
+Expand Flow AI from a search-and-chat helper into a broader assistant that helps with research, learning, idea generation, decisions, and approved actions inside FlowAgent. FlowAgent already has multi-source search, saved knowledge, signal actions, app-concept automation, opportunity radar, persistent memory work, and a phased path toward retrieval-aware tooling and MCP-style agent workflows, so the next step is to unify those pieces into a more capable assistance system.[cite:642][cite:1209][cite:1482][cite:1501][cite:1518][cite:1093]
 
 The goal is to make Flow AI useful across the full workflow:
 
@@ -16,7 +16,7 @@ This aligns with knowledge-management guidance that emphasizes retrieval, synthe
 
 ## Product vision
 
-Flow AI should become a **personal research, learning, decision, and execution assistant** inside FlowMap. It should not behave like a generic chatbot. It should behave like a context-aware system that understands the user’s saved knowledge, current interests, signals, and ongoing projects, then helps move work forward with appropriate human approval.[cite:642][cite:855][cite:1592][web:1599][web:1608]
+Flow AI should become a **personal research, learning, decision, and execution assistant** inside FlowAgent. It should not behave like a generic chatbot. It should behave like a context-aware system that understands the user’s saved knowledge, current interests, signals, and ongoing projects, then helps move work forward with appropriate human approval.[cite:642][cite:855][cite:1592][web:1599][web:1608]
 
 ## Core assistance model
 
@@ -46,7 +46,7 @@ Example uses:
 - “Summarize what I learned about RAG latency optimization.”
 - “What did I previously say about building Opportunity Radar?”
 
-This builds on FlowMap’s current saved-memory and ask-anything behavior.[cite:642][cite:855][cite:1390]
+This builds on FlowAgent’s current saved-memory and ask-anything behavior.[cite:642][cite:855][cite:1390]
 
 ### 2. Discover
 
@@ -111,7 +111,7 @@ Flow AI should generate a daily or weekly digest of:
 - relevant saved items resurfaced from memory
 - recommended follow-up actions
 
-This would turn FlowMap into an active intelligence workspace instead of a passive archive.[cite:1501][web:1597][web:1603]
+This would turn FlowAgent into an active intelligence workspace instead of a passive archive.[cite:1501][web:1597][web:1603]
 
 ### Topic briefs
 
@@ -138,7 +138,7 @@ Examples:
 - Hacker News vs Product Hunt on a trend
 - user praise vs user complaints in the same category
 
-This uses FlowMap’s multi-source research strengths more effectively than isolated search cards.[cite:642][web:1603]
+This uses FlowAgent’s multi-source research strengths more effectively than isolated search cards.[cite:642][web:1603]
 
 ### Contrarian or gap analysis
 
@@ -173,7 +173,7 @@ Flow AI should flag when:
 - a summary is too shallow
 - there are no saved examples or no supporting proof
 
-That makes FlowMap more useful as a thinking system, not just a collecting system.[web:1594][web:1598]
+That makes FlowAgent more useful as a thinking system, not just a collecting system.[web:1594][web:1598]
 
 ### Personal learning coach
 
@@ -185,7 +185,7 @@ Flow AI should recommend what to learn next based on:
 - unresolved concepts
 - recently asked questions
 
-Because FlowMap already stores memory and context, it can become a personalized learning assistant rather than a generic topic generator.[cite:855][web:1595]
+Because FlowAgent already stores memory and context, it can become a personalized learning assistant rather than a generic topic generator.[cite:855][web:1595]
 
 ### Suggested actions layer
 
@@ -217,7 +217,7 @@ Build:
 - better retrieval-aware summaries
 - “what matters / what changed / what to do next” output format
 
-Why first: synthesis creates immediate value and depends mostly on capabilities FlowMap already has or is already building.[cite:642][cite:1093][web:1594][web:1603]
+Why first: synthesis creates immediate value and depends mostly on capabilities FlowAgent already has or is already building.[cite:642][cite:1093][web:1594][web:1603]
 
 ### Phase 2: Proactive intelligence
 
@@ -367,4 +367,4 @@ The roadmap is successful when Flow AI:
 
 ## Product statement
 
-Flow AI should turn FlowMap into a personal workspace for finding signals, making sense of them, learning what matters, deciding what to do next, and taking approved action through workflows and MCP-connected tools.[cite:642][cite:1093][cite:1482][cite:1592]
+Flow AI should turn FlowAgent into a personal workspace for finding signals, making sense of them, learning what matters, deciding what to do next, and taking approved action through workflows and MCP-connected tools.[cite:642][cite:1093][cite:1482][cite:1592]

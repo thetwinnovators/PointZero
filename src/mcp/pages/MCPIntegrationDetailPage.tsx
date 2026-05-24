@@ -63,7 +63,7 @@ function TelegramCommandCenter() {
 
       {/* Command reference */}
       <h2 className="text-[11px] uppercase tracking-wide text-white/40 mb-1">Commands your bot understands</h2>
-      <p className="text-[11px] text-white/30 mb-3">Send these from Telegram and FlowMap AI will reply automatically.</p>
+      <p className="text-[11px] text-white/30 mb-3">Send these from Telegram and FlowAgent AI will reply automatically.</p>
       <div className="grid grid-cols-2 gap-1.5">
         {COMMAND_EXAMPLES.map((cmd) => (
           <div
@@ -237,7 +237,7 @@ export default function MCPIntegrationDetailPage() {
                   <>
                     Open Telegram, find your bot, and send it any message (e.g.{' '}
                     <code className="bg-white/8 px-1 py-0.5 rounded text-[11px]">/start</code>). Then paste your
-                    bot token below and click <strong className="text-white/70">Detect Chat ID</strong> — FlowMap
+                    bot token below and click <strong className="text-white/70">Detect Chat ID</strong> — FlowAgent
                     will fetch it automatically.
                   </>
                 ),
@@ -245,7 +245,7 @@ export default function MCPIntegrationDetailPage() {
               {
                 n: 3,
                 title: 'Paste both values below and click Connect',
-                body: 'FlowMap stores these locally. Your bot token never leaves your device.',
+                body: 'FlowAgent stores these locally. Your bot token never leaves your device.',
               },
             ].map(({ n, title, body }) => (
               <div key={n} className="flex gap-3">
@@ -354,7 +354,7 @@ export default function MCPIntegrationDetailPage() {
           What Flow AI can do
         </h2>
         <p className="text-[11px] text-white/30 mb-3">
-          These are the actions available to AI agents connected to your FlowMap.
+          These are the actions available to AI agents connected to your FlowAgent.
         </p>
         <ToolCatalogList tools={tools} integrationName={() => integration.name} />
       </section>

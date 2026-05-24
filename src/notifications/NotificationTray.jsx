@@ -57,8 +57,14 @@ function AlertRow({ alert, onClick, onDelete }) {
   const label = alert.sourceLabel ?? alert.category ?? alert.sourceType ?? alert.severity?.toUpperCase()
   const { Icon } = s
 
-  const displayTitle   = alert.entityTitle ?? alert.title
-  const showEventLabel = alert.entityTitle && alert.entityTitle !== alert.title
+  // entityTitle = task/workflow name resolved by the daemon (new alerts).
+  // Fallback: strip the event-type prefix from alert.title for old alerts that
+  // were created before the daemon stored entity_title (e.g. "Task completed: My Task" → "My Task").
+  const _stripped = !alert.entityTitle && alert.title
+    ? alert.title.replace(/^(?:Task (?:completed|failed|started)|Workflow (?:completed|failed)|Approval needed):\s*/i, '').trim()
+    : null
+  const displayTitle   = alert.entityTitle ?? (_stripped && _stripped !== alert.title ? _stripped : alert.title)
+  const showEventLabel = displayTitle !== alert.title
 
   const bodyText = alert.resultSummary ?? alert.body
   const durationLabel = alert.durationMs != null
@@ -94,9 +100,9 @@ function AlertRow({ alert, onClick, onDelete }) {
               {label}
             </div>
           )}
-          {showEventLabel && (
+          {showEventLabel && alert.eventType && (
             <div className="text-[10px] font-medium mb-0.5" style={{ color: 'rgba(255,255,255,0.4)' }}>
-              {alert.title}
+              {alert.eventType.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
             </div>
           )}
           <div className="text-[13px] font-semibold truncate" style={{ color: 'rgba(255,255,255,0.85)' }}>

@@ -1,10 +1,10 @@
-# FlowMap SearXNG Web Search Adapter Spec
+# FlowAgent SearXNG Web Search Adapter Spec
 
 ## Purpose
 
-FlowMap already has multi-source search, but the current results are dominated by source-specific adapters such as Reddit, Hacker News, and Wikipedia. That makes the experience feel like a source aggregator rather than broad web search.
+FlowAgent already has multi-source search, but the current results are dominated by source-specific adapters such as Reddit, Hacker News, and Wikipedia. That makes the experience feel like a source aggregator rather than broad web search.
 
-This spec defines how to add SearXNG as the main generic web search adapter so FlowMap can pull results from a much broader slice of the web while keeping the current free-only, personal-app architecture.
+This spec defines how to add SearXNG as the main generic web search adapter so FlowAgent can pull results from a much broader slice of the web while keeping the current free-only, personal-app architecture.
 
 ## Why SearXNG
 
@@ -15,7 +15,7 @@ SearXNG is the best fit for the current constraints because:
 - public instances exist for testing,
 - and it fits a personal app better than paid search APIs.
 
-The goal is not to replace all existing adapters. The goal is to give FlowMap a true broad-web backbone and let source-specific adapters become supporting signals.
+The goal is not to replace all existing adapters. The goal is to give FlowAgent a true broad-web backbone and let source-specific adapters become supporting signals.
 
 ## Current Problem
 
@@ -28,7 +28,7 @@ As a result, searches look like a mix of Reddit, Hacker News, and Wikipedia inst
 
 ## Target Outcome
 
-After this change, FlowMap should:
+After this change, FlowAgent should:
 - use SearXNG as the default broad web source,
 - return more general web pages from many domains,
 - still blend in specialty sources like Reddit, Hacker News, Wikipedia, YouTube, and RSS,
@@ -36,7 +36,7 @@ After this change, FlowMap should:
 
 ## Search Model After This Change
 
-FlowMap search should become a two-layer system:
+FlowAgent search should become a two-layer system:
 
 ### 1. Broad Web Backbone
 
@@ -83,7 +83,7 @@ src/lib/search/adapters/searxng.js
 Responsibility:
 - send a query to a SearXNG instance,
 - parse the response,
-- normalize results into the shared FlowMap result shape,
+- normalize results into the shared FlowAgent result shape,
 - return a clean list to the aggregator.
 
 ### Optional Config Module
@@ -168,7 +168,7 @@ Suggested shape:
 
 ## Normalization Rules
 
-Map SearXNG fields into FlowMap fields.
+Map SearXNG fields into FlowAgent fields.
 
 Suggested mapping:
 - `title` -> `title`
@@ -251,7 +251,7 @@ Important caveats:
 - performance may fluctuate,
 - some instances may block heavy or repeated usage.
 
-Because FlowMap is a personal app, this is acceptable for experimentation.
+Because FlowAgent is a personal app, this is acceptable for experimentation.
 
 ## Long-Term Hosting Path
 
@@ -320,7 +320,7 @@ function normalizeSearxngResult(raw) {
 ## Success Criteria
 
 This integration is successful if:
-- FlowMap results visibly expand beyond Reddit, Hacker News, and Wikipedia,
+- FlowAgent results visibly expand beyond Reddit, Hacker News, and Wikipedia,
 - generic queries surface more actual web pages,
 - page one feels broader and more useful,
 - the search still works without paid services,
@@ -338,6 +338,6 @@ Avoid these in the first pass:
 
 ## Final Recommendation
 
-The strongest free path to broader search in FlowMap is to add SearXNG as the main web adapter and let existing adapters become supporting sources.
+The strongest free path to broader search in FlowAgent is to add SearXNG as the main web adapter and let existing adapters become supporting sources.
 
-This change should make FlowMap feel much closer to a real web search experience while preserving the current free-only personal-app setup.
+This change should make FlowAgent feel much closer to a real web search experience while preserving the current free-only personal-app setup.

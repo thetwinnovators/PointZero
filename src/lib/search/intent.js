@@ -1,4 +1,4 @@
-// Stage 1 + 2 of the FlowMap search algorithm: deterministic query interpretation
+// Stage 1 + 2 of the FlowAgent search algorithm: deterministic query interpretation
 // and search plan generation. Pure rules, no AI. Hand-curated alias groups expand
 // well-known terms; topic-aware expansion uses the seed's relatedTopicIds + toolIds.
 // Phase 2 added queryIntents + freshSensitive, both heuristic.

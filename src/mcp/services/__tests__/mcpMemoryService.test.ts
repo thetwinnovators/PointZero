@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { writeExecutionMemory, writeAgentResult } from '../mcpMemoryService.js'
 import type { MCPExecutionRecord, MCPToolDefinition, MCPIntegration } from '../../types.js'
 
-const STORE_KEY = 'flowmap.v1'
+const STORE_KEY = 'flowagent.v1'
 
 function readMemoryEntries(): Record<string, unknown> {
   const raw = localStorage.getItem(STORE_KEY)
@@ -56,7 +56,7 @@ beforeEach(() => {
 })
 
 describe('writeExecutionMemory', () => {
-  it('writes a memory entry to flowmap.v1', () => {
+  it('writes a memory entry to flowagent.v1', () => {
     writeExecutionMemory(makeRecord(), makeTool(), makeIntegration())
     const entries = readMemoryEntries()
     expect(Object.keys(entries)).toHaveLength(1)
@@ -101,7 +101,7 @@ describe('writeExecutionMemory', () => {
     expect(Object.keys(entries)).toHaveLength(2)
   })
 
-  it('preserves existing flowmap.v1 saves and other data', () => {
+  it('preserves existing flowagent.v1 saves and other data', () => {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       saves: { item_1: { id: 'item_1' } },
       memoryEntries: {},
@@ -113,13 +113,13 @@ describe('writeExecutionMemory', () => {
     expect(Object.keys(store.memoryEntries)).toHaveLength(1)
   })
 
-  it('does not crash when flowmap.v1 is empty', () => {
+  it('does not crash when flowagent.v1 is empty', () => {
     expect(() => writeExecutionMemory(makeRecord(), makeTool(), makeIntegration())).not.toThrow()
   })
 })
 
 describe('writeAgentResult', () => {
-  it('writes a memory entry to flowmap.v1.memoryEntries', () => {
+  it('writes a memory entry to flowagent.v1.memoryEntries', () => {
     writeAgentResult({
       userMessage: 'send a message to @dev on telegram',
       toolsUsed: ['Send Telegram Message'],
@@ -189,13 +189,13 @@ describe('writeAgentResult', () => {
     expect(entry.addedAt).toMatch(/^\d{4}-\d{2}-\d{2}/)
   })
 
-  it('preserves existing flowmap.v1 data', () => {
-    localStorage.setItem('flowmap.v1', JSON.stringify({
+  it('preserves existing flowagent.v1 data', () => {
+    localStorage.setItem('flowagent.v1', JSON.stringify({
       saves: { s1: { id: 's1' } },
       memoryEntries: {},
     }))
     writeAgentResult({ userMessage: 'x', toolsUsed: [], outcome: 'ok', source: 'agent_run' })
-    const raw = localStorage.getItem('flowmap.v1')!
+    const raw = localStorage.getItem('flowagent.v1')!
     const store = JSON.parse(raw) as { saves: Record<string, unknown> }
     expect(store.saves['s1']).toBeDefined()
   })

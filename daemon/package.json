@@ -1,5 +1,5 @@
 {
-  "name": "flowmap-operator-daemon",
+  "name": "flowagent-operator-daemon",
   "version": "0.0.1",
   "private": true,
   "type": "module",

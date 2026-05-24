@@ -8,7 +8,7 @@ const SOURCE_CONFIG = {
 }
 
 // Per-extension display rules. Labels are intentionally short (≤3 chars) so
-// they fit inside the 24px chip square. Colors reuse FlowMap's existing node
+// they fit inside the 24px chip square. Colors reuse FlowAgent's existing node
 // type palette tokens so the chips share the rest of the UI's hue family.
 const EXT_CONFIG = {
   pdf:      { label: 'PDF', cssVar: '--color-signal' },        // rose

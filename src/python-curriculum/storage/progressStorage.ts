@@ -55,7 +55,7 @@ export function exportProgress(): void {
   const url  = URL.createObjectURL(blob)
   const a    = document.createElement('a')
   a.href     = url
-  a.download = 'flowmap-python-progress.json'
+  a.download = 'flowagent-python-progress.json'
   a.click()
   URL.revokeObjectURL(url)
 }

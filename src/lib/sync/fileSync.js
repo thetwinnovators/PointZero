@@ -1,6 +1,6 @@
 // Cross-browser sync for the same-machine case. All browsers point at the
-// Vite dev server, which exposes `/api/state` (see vite-plugin-flowmap-sync.js).
-// The endpoint reads/writes a single JSON file at `~/.flowmap/state.json`,
+// Vite dev server, which exposes `/api/state` (see vite-plugin-flowagent-sync.js).
+// The endpoint reads/writes a single JSON file at `~/.flowagent/state.json`,
 // so multiple browsers converge on one source of truth — no auth, no cloud.
 //
 // Tradeoff: only works while `vite dev` is running. When it's down, each

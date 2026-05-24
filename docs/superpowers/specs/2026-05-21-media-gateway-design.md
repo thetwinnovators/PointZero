@@ -6,7 +6,7 @@ Move all media generation (image + video) out of the React/Vite browser layer an
 
 ## Context
 
-FlowMap has a fully-implemented local Fastify daemon (`daemon/src/server.ts`) with SQLite, bearer-token auth, job queue, and SSE streaming. Provider credentials (Higgsfield, Fal.ai) are currently stored in `~/.flowmap/connections.json` by the Vite middleware, but the daemon does not yet read them. All media generation currently runs in the browser via `mediaGeneration.js` → `providers/higgsfield.js` / `providers/falai.js`, with job state in `localStorage`. This design replaces that entirely.
+FlowAgent has a fully-implemented local Fastify daemon (`daemon/src/server.ts`) with SQLite, bearer-token auth, job queue, and SSE streaming. Provider credentials (Higgsfield, Fal.ai) are currently stored in `~/.flowagent/connections.json` by the Vite middleware, but the daemon does not yet read them. All media generation currently runs in the browser via `mediaGeneration.js` → `providers/higgsfield.js` / `providers/falai.js`, with job state in `localStorage`. This design replaces that entirely.
 
 ---
 
@@ -17,7 +17,7 @@ Browser (FlowCreate.jsx)
   └─ mediaGeneration.js  [thin HTTP client]
        └─ /api/daemon-proxy/media/*  [Vite transparent proxy]
             └─ Fastify daemon  /media/*
-                 ├─ credentialsReader.ts  ← ~/.flowmap/connections.json
+                 ├─ credentialsReader.ts  ← ~/.flowagent/connections.json
                  ├─ mediaService.ts       ← provider orchestration + poll loops
                  ├─ mediaStore.ts         ← SQLite media_jobs table
                  └─ providers/
@@ -30,7 +30,7 @@ Browser (FlowCreate.jsx)
 ## New Files
 
 ### `daemon/src/media/credentialsReader.ts`
-Reads `~/.flowmap/connections.json` synchronously on every call (cheap, ~1 KB, no caching needed). Returns typed, validated structs. Missing or empty keys return `undefined` for that provider.
+Reads `~/.flowagent/connections.json` synchronously on every call (cheap, ~1 KB, no caching needed). Returns typed, validated structs. Missing or empty keys return `undefined` for that provider.
 
 ```ts
 interface HiggsfieldCreds { keyId: string; keySecret: string }
@@ -158,7 +158,7 @@ resumeInterruptedJobs() // no-op stub (daemon handles this on restart)
 
 Internal: calls `getDaemonClient()` (same pattern as `systemApi.js`) to get `{ baseUrl, token }` from `/api/daemon/info`. All calls go to `/api/daemon-proxy/media/*`.
 
-**Daemon offline:** throws `{ code: 'daemon_offline', message: 'Start the FlowMap daemon to generate media.' }` — same error shape as existing provider errors, handled by existing FlowCreate error display without changes.
+**Daemon offline:** throws `{ code: 'daemon_offline', message: 'Start the FlowAgent daemon to generate media.' }` — same error shape as existing provider errors, handled by existing FlowCreate error display without changes.
 
 ---
 
@@ -212,7 +212,7 @@ FlowCreate → generateVideo() → POST /media/generate-video
 
 | Scenario | Code | Message |
 |---|---|---|
-| Daemon not running | `daemon_offline` | Start the FlowMap daemon to generate media. |
+| Daemon not running | `daemon_offline` | Start the FlowAgent daemon to generate media. |
 | No credentials configured | `no_credentials` | Add your [Provider] credentials in Connections. |
 | Invalid credentials | `auth` | Invalid [Provider] credentials — check Connections. |
 | Rate limit | `rate_limit` | [Provider] rate limit hit — try again in a moment. |

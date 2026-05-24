@@ -16,7 +16,7 @@
 //      Or set it inline: `ELEVENLABS_API_KEY=sk_xxx npm run dev`
 //   2. Wire this plugin into vite.config.js:
 //        import elevenlabs from './vite-plugin-elevenlabs.js'
-//        plugins: [react(), tailwindcss(), flowmapSync(), elevenlabs()],
+//        plugins: [react(), tailwindcss(), flowagentSync(), elevenlabs()],
 //   3. Toggle "Voice responses" on in the gear menu.
 //
 // Request shape (from src/lib/voice/player.js):
@@ -43,7 +43,7 @@ const DEFAULT_MODEL = 'eleven_flash_v2_5'
 //
 // When `withTimestamps` is true, hits ElevenLabs' /with-timestamps endpoint
 // which returns JSON containing both the audio (base64) and a character-level
-// alignment array. Used by the FlowMap node-voice panel to render closed
+// alignment array. Used by the FlowAgent node-voice panel to render closed
 // captions that highlight along with the audio. Returns either:
 //   { audio: ArrayBuffer }                                  // when false
 //   { audio: ArrayBuffer, alignment: {...}, raw: {...} }    // when true
@@ -119,7 +119,7 @@ export default function elevenlabsPlugin() {
   let apiKey = ''
 
   return {
-    name: 'flowmap-elevenlabs',
+    name: 'flowagent-elevenlabs',
     config(_userConfig, { mode }) {
       const env = loadEnv(mode, process.cwd(), '')
       apiKey = env.ELEVENLABS_API_KEY || process.env.ELEVENLABS_API_KEY || ''
