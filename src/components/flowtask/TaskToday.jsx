@@ -1,5 +1,5 @@
 // src/components/flowtask/TaskToday.jsx
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { Sun, Zap, Play, Edit2, RotateCcw, CalendarDays, ChevronRight } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import * as api from '../../flowtask/flowtaskApi.js'
@@ -182,7 +182,7 @@ export default function TaskToday({ onRunNow, onEdit, onSelect, onRefresh }) {
 
       const [daemonResult, wfEvents] = await Promise.all([
         api.getCalendar({ from, to }).catch(() => ({ tasks: [] })),
-        Promise.resolve(getWorkflowCalendarEvents(from, to)),
+        Promise.resolve().then(() => getWorkflowCalendarEvents(from, to)).catch(() => []),
       ])
 
       const daemonTasks = (daemonResult.tasks ?? [])
@@ -196,7 +196,7 @@ export default function TaskToday({ onRunNow, onEdit, onSelect, onRefresh }) {
 
   // Derive buckets
   const now = Date.now()
-  const todayEnd  = startOfDay(now).setHours(23, 59, 59, 999)
+  const todayEnd  = new Date(startOfDay(now)).setHours(23, 59, 59, 999)
 
   const nextUp   = allItems
     .filter(t => t.nextRunAt && t.nextRunAt > now && t.nextRunAt <= todayEnd)
