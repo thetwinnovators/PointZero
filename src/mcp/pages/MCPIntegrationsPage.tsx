@@ -4,6 +4,7 @@ import { useMCPTools } from '../hooks/useMCPTools.js'
 import { IntegrationCard } from '../components/IntegrationCard.js'
 import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
 import { HiggsFieldCard, FalAiCard, VirusTotalCard, ElevenLabsCard, BufferCard, AlpacaCard } from '../../components/settings/ApiKeyCards.jsx'
+import PageShell from '../../components/layout/PageShell.jsx'
 
 
 export default function MCPIntegrationsPage() {
@@ -18,7 +19,7 @@ export default function MCPIntegrationsPage() {
   }
 
   return (
-    <div className="p-6">
+    <PageShell>
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
           <Plug size={20} className="text-[color:var(--color-creator)]" />
@@ -71,6 +72,6 @@ export default function MCPIntegrationsPage() {
           ))}
         </div>
       </section>
-    </div>
+    </PageShell>
   )
 }
