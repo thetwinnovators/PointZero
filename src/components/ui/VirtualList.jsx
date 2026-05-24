@@ -30,6 +30,7 @@ export default function VirtualList({
     getScrollElement: () => parentRef.current,
     estimateSize: estimateRowHeight ?? (() => rowHeight ?? 52),
     overscan,
+    getItemKey: (index) => items[index]?.id ?? index,
   })
 
   const totalSize = virtualizer.getTotalSize()

@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Bell, X, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2, ChevronRight } from 'lucide-react'
+import { Bell, X, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2, ChevronRight, Check } from 'lucide-react'
 import { resolveAlertDestination } from './resolveAlertDestination.js'
 import VirtualList from '../components/ui/VirtualList.jsx'
+import { pendingApprovalsStore } from './pendingApprovalsStore.js'
 
 // ── Severity tokens ───────────────────────────────────────────────────────────
 const SEV = {
@@ -144,6 +145,102 @@ function AlertRow({ alert, onClick, onDelete }) {
       >
         <Trash2 size={12} />
       </button>
+    </div>
+  )
+}
+
+// ── Approval alert row ────────────────────────────────────────────────────────
+// Renders inline Approve/Deny buttons when the pending approval is still live in
+// the module-level store. Shows "no longer pending" if the store entry is gone.
+function ApprovalAlertRow({ alert, onDelete }) {
+  const approvalId = alert.meta?.approvalId
+  const [decided, setDecided] = useState(false)
+
+  const isPending = !decided && approvalId ? pendingApprovalsStore.has(approvalId) : false
+
+  function handleDecision(ok) {
+    const entry = pendingApprovalsStore.get(approvalId)
+    if (!entry) return
+    setDecided(true)
+    entry.resolve(ok)
+  }
+
+  return (
+    <div
+      className="group relative flex flex-col border-b pl-5 pr-2 py-3.5 transition-colors"
+      style={{ borderColor: 'rgba(255,255,255,0.05)' }}
+    >
+      {/* Unread dot */}
+      {alert.readAt == null && (
+        <span style={{
+          position: 'absolute', left: 5, top: 18,
+          width: 5, height: 5, borderRadius: '50%', background: '#fbbf24',
+        }} />
+      )}
+
+      {/* Header row */}
+      <div className="flex items-center gap-2 mb-1">
+        <span
+          className="flex-shrink-0 flex items-center justify-center rounded-[9px]"
+          style={{ width: 28, height: 28, background: 'linear-gradient(135deg,rgba(245,158,11,0.2),rgba(251,191,36,0.1))', border: '1px solid rgba(245,158,11,0.25)' }}
+        >
+          <AlertTriangle size={13} style={{ color: '#fbbf24' }} />
+        </span>
+        <div className="flex-1 min-w-0">
+          <div className="text-[10px] font-semibold uppercase tracking-wide mb-0.5" style={{ color: 'rgba(251,191,36,0.75)' }}>
+            Approval Required
+          </div>
+          <div className="text-[13px] font-semibold truncate" style={{ color: 'rgba(255,255,255,0.85)' }}>
+            {alert.meta?.toolName ?? alert.title}
+          </div>
+        </div>
+        {/* Dismiss */}
+        <button
+          onClick={(e) => { e.stopPropagation(); onDelete(alert.id) }}
+          className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-md hover:bg-white/[0.07]"
+          title="Dismiss"
+          style={{ color: 'rgba(255,255,255,0.3)' }}
+        >
+          <Trash2 size={12} />
+        </button>
+      </div>
+
+      {/* Body */}
+      {alert.body && (
+        <div className="text-[11px] mb-2 leading-snug pl-9"
+          style={{ color: 'rgba(255,255,255,0.40)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          {alert.body}
+        </div>
+      )}
+
+      {/* Action buttons */}
+      <div className="flex items-center gap-2 pl-9">
+        {decided ? (
+          <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>Decision recorded</span>
+        ) : isPending ? (
+          <>
+            <button
+              onClick={() => handleDecision(false)}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
+              style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.10)', color: 'rgba(255,255,255,0.60)' }}
+            >
+              <X size={11} /> Deny
+            </button>
+            <button
+              onClick={() => handleDecision(true)}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors"
+              style={{ background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.3)', color: 'rgba(110,231,183,0.9)' }}
+            >
+              <Check size={11} /> Approve
+            </button>
+          </>
+        ) : (
+          <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.25)' }}>No longer pending — action already resolved</span>
+        )}
+        <span className="text-[10px] ml-auto" style={{ color: 'rgba(255,255,255,0.2)' }}>
+          {alert.occurredAt ? timeAgo(alert.occurredAt) : ''}
+        </span>
+      </div>
     </div>
   )
 }
@@ -340,15 +437,21 @@ export default function NotificationTray({
             {alerts.length > 0 && (
               <VirtualList
                 items={alerts}
-                rowHeight={72}
+                estimateRowHeight={(index) => alerts[index]?.eventType === 'approval_required' ? 110 : 72}
                 style={{ height: '100%', minHeight: 0 }}
                 renderRow={(alert) => (
-                  <AlertRow
-                    key={alert.id}
-                    alert={alert}
-                    onClick={() => handleAlertClick(alert)}
-                    onDelete={onDeleteAlert}
-                  />
+                  alert.eventType === 'approval_required'
+                    ? <ApprovalAlertRow
+                        key={alert.id}
+                        alert={alert}
+                        onDelete={onDeleteAlert}
+                      />
+                    : <AlertRow
+                        key={alert.id}
+                        alert={alert}
+                        onClick={() => handleAlertClick(alert)}
+                        onDelete={onDeleteAlert}
+                      />
                 )}
               />
             )}
