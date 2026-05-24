@@ -18,8 +18,9 @@ export default function ScheduledTab({ onWorkflowSelect }) {
   )
   const [page, setPage] = useState(1)
 
-  function toggleSchedule(id) {
-    setEnabledIds((prev) => toggleScheduleEnabled(id, prev))
+  async function toggleSchedule(id) {
+    const next = await toggleScheduleEnabled(id, enabledIds)
+    setEnabledIds(next)
   }
 
   const enabledCount = enabledIds.length

@@ -33,8 +33,8 @@ export default function Workflows() {
     setSearchParams({ tab: id }, { replace: true })
   }
 
-  function handlePin(id, pinned) {
-    setWorkflowPin(id, pinned)
+  async function handlePin(id, pinned) {
+    await setWorkflowPin(id, pinned)
     setPinnedIds(getPinnedIds())
     if (selectedWorkflow?.id === id) setSelectedWorkflow((wf) => wf ? { ...wf } : null)
   }
