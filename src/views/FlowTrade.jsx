@@ -7,7 +7,6 @@ import { FlowTradeChat } from '../flow-trade/FlowTradeChat.jsx'
 import { flowTradeApi } from '../flow-trade/api.js'
 import { useFlowTradeSSE } from '../flow-trade/useFlowTradeSSE.js'
 import { useDailyStockReport } from '../flow-trade/useDailyStockReport.js'
-import PageShell from '../components/layout/PageShell.jsx'
 
 function useStatus() {
   const [status, setStatus] = useState(null)
@@ -193,7 +192,7 @@ export default function FlowTrade() {
   useFlowTradeSSE(handleSSE)
 
   return (
-    <PageShell className="h-full">
+    <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-3 px-5 py-4 border-b border-white/[0.06]">
         <div>
@@ -352,6 +351,6 @@ export default function FlowTrade() {
           </div>
         </div>
       )}
-    </PageShell>
+    </div>
   )
 }
