@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, PanelRight, Minimize2, Zap, Hash, Volume2, VolumeX, Radio } from 'lucide-react'
+import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, PanelRight, Minimize2, Zap, Hash, AudioLines } from 'lucide-react'
 import { renderInlineText } from '../chat/ChatMessage.jsx'
 import { setChatPanelState } from '../../lib/chatPanelState.js'
 import { loadVsConcepts, saveVsConcept } from '../../venture-scope/storage/ventureScopeStorage.js'
@@ -9,7 +9,7 @@ import { useSeed } from '../../store/useSeed.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
-import { VOICE_CONFIG, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
+import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled } from '../../lib/voice/wakeWordConfig.js'
 import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../../lib/voice/player.js'
@@ -42,12 +42,14 @@ export default function QuickChatLauncher() {
   const [voiceOn, setVoiceOn] = useState(VOICE_CONFIG.enabled)
   const [wakeWordOn, setWakeWordOn] = useState(WAKE_WORD_CONFIG.enabled)
   const [minimized, setMinimized] = useState(false)
+  const [voiceMenuOpen, setVoiceMenuOpen] = useState(false)
   const [panelMode, setPanelMode] = useState('floating') // 'floating' | 'side'
   const [sideWidth, setSideWidth] = useState(480)
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
   const [availableModels, setAvailableModels] = useState([])
   const [modelPickerOpen, setModelPickerOpen] = useState(false)
   const modelPickerRef = useRef(null)
+  const voiceMenuRef = useRef(null)
   const [conceptTarget, setConceptTarget] = useState(null)  // { conceptId, clusterId, displayName }
   const [applyStatus, setApplyStatus] = useState(null)      // null | 'success' | 'error'
   const [allTools,    setAllTools]    = useState([])
@@ -136,6 +138,14 @@ export default function QuickChatLauncher() {
     document.addEventListener('mousedown', onDoc)
     return () => document.removeEventListener('mousedown', onDoc)
   }, [modelPickerOpen])
+
+  // Close voice menu on outside click.
+  useEffect(() => {
+    if (!voiceMenuOpen) return
+    function onDoc(e) { if (!voiceMenuRef.current?.contains(e.target)) setVoiceMenuOpen(false) }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [voiceMenuOpen])
 
   function onChangeModel(name) {
     setOllamaModel(name)
@@ -743,6 +753,122 @@ export default function QuickChatLauncher() {
               Clear
             </button>
           ) : null}
+
+          {/* ── Voice options menu ──────────────────────────────────── */}
+          <div ref={voiceMenuRef} className="relative">
+            <button
+              onClick={(e) => { e.stopPropagation(); setVoiceMenuOpen((v) => !v) }}
+              className={`relative p-1.5 rounded-lg transition-colors hover:bg-white/[0.08] ${
+                voiceMenuOpen ? 'text-white bg-white/[0.06]' : 'text-white/60 hover:text-white'
+              }`}
+              aria-label="Voice options"
+              title="Voice options"
+            >
+              <AudioLines size={14} />
+              {/* Dot indicator — glows when any voice mode is active */}
+              {(voiceOn || wakeWordOn) && (
+                <span className={`absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full ${wakeWordOn ? 'bg-violet-400' : 'bg-emerald-400'}`} />
+              )}
+            </button>
+
+            {voiceMenuOpen && (
+              <div
+                className="absolute right-0 top-full mt-1.5 z-[10000] w-[264px] rounded-xl border border-white/[0.10] overflow-hidden"
+                style={{
+                  background: 'linear-gradient(160deg, rgba(15,17,30,0.98) 0%, rgba(8,10,20,0.99) 100%)',
+                  backdropFilter: 'blur(40px) saturate(180%)',
+                  WebkitBackdropFilter: 'blur(40px) saturate(180%)',
+                  boxShadow: '0 16px 48px rgba(0,0,0,0.60), inset 0 1px 0 rgba(255,255,255,0.06)',
+                }}
+              >
+                <p className="px-3 pt-2.5 pb-1 text-[10px] font-semibold tracking-widest text-white/25 uppercase">Voice Modes</p>
+
+                {/* Row 1: Voice-activated conversational flow */}
+                <div className="flex items-center gap-3 px-3 py-2.5">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[12px] font-medium text-white/90 leading-tight">Voice-activated flow</p>
+                    <p className="text-[10px] text-white/35 mt-0.5">Hands-free conversation mode</p>
+                  </div>
+                  {isWakeWordSupported() ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !wakeWordOn
+                        setWakeWordEnabled(next)
+                        setWakeWordOn(next)
+                        window.dispatchEvent(new CustomEvent('fm-wake-word-toggle', { detail: next }))
+                      }}
+                      className={`flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
+                        wakeWordOn
+                          ? 'bg-violet-500/20 text-violet-300 hover:bg-violet-500/30'
+                          : 'bg-white/[0.06] text-white/40 hover:bg-white/[0.10] hover:text-white/70'
+                      }`}
+                    >
+                      {wakeWordOn ? 'On' : 'Off'}
+                    </button>
+                  ) : (
+                    <span className="flex-shrink-0 text-[11px] text-white/20 bg-white/[0.04] px-2 py-0.5 rounded-full">Unavailable</span>
+                  )}
+                </div>
+
+                <div className="mx-3 h-px bg-white/[0.05]" />
+
+                {/* Row 2: Mic button transcription */}
+                <div className="flex items-center gap-3 px-3 py-2.5">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[12px] font-medium text-white/90 leading-tight">Mic transcription</p>
+                    <p className="text-[10px] text-white/35 mt-0.5">Click mic button to dictate</p>
+                  </div>
+                  <span className="flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Active</span>
+                </div>
+
+                <div className="mx-3 h-px bg-white/[0.05]" />
+
+                {/* Row 3: Keyboard hotkey transcription */}
+                <div className="flex items-center gap-3 px-3 py-2.5">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[12px] font-medium text-white/90 leading-tight">Hotkey transcription</p>
+                    <p className="text-[10px] text-white/35 mt-0.5">
+                      <kbd className="px-1 py-0.5 rounded bg-white/[0.07] text-white/50 font-mono text-[9px]">Ctrl+T</kbd>
+                      {' '}start · stop
+                    </p>
+                  </div>
+                  <span className="flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Active</span>
+                </div>
+
+                <div className="mx-3 h-px bg-white/[0.05]" />
+
+                {/* Row 4: Voice response (TTS playback) */}
+                <div className="flex items-center gap-3 px-3 py-2.5 pb-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[12px] font-medium text-white/90 leading-tight">Voice response</p>
+                    <p className="text-[10px] text-white/35 mt-0.5 truncate">
+                      {voiceOn
+                        ? (VOICE_PRESETS.find((v) => v.id === VOICE_CONFIG.voiceId) ?? { label: 'Custom' }).label
+                        : 'Speak AI replies aloud'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !voiceOn
+                      setVoiceEnabled(next)
+                      setVoiceOn(next)
+                      if (!next) stopVoice()
+                    }}
+                    className={`flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
+                      voiceOn
+                        ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                        : 'bg-white/[0.06] text-white/40 hover:bg-white/[0.10] hover:text-white/70'
+                    }`}
+                  >
+                    {voiceOn ? 'On' : 'Off'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             onClick={() => setPanelMode(isSide ? 'floating' : 'side')}
             className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/[0.08]"
@@ -973,62 +1099,6 @@ export default function QuickChatLauncher() {
             </div>
             {/* Right-side buttons */}
             <div className="flex items-center gap-1">
-            {/* Voice on/off indicator — click to toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                const next = !voiceOn
-                setVoiceEnabled(next)
-                setVoiceOn(next)
-                if (!next) stopVoice()
-              }}
-              className={`relative p-1.5 rounded-md transition-colors ${
-                voiceOn
-                  ? 'text-emerald-400 hover:bg-emerald-500/15'
-                  : 'text-white/25 hover:text-white/50 hover:bg-white/[0.06]'
-              }`}
-              title={voiceOn ? 'Voice responses ON — click to turn off' : 'Voice responses OFF — click to turn on'}
-              aria-label="Toggle voice responses"
-            >
-              {voiceOn ? <Volume2 size={13} /> : <VolumeX size={13} />}
-              {voiceOn && (
-                <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              )}
-            </button>
-            {/* Wake word toggle — desktop only; shows capability status in browser */}
-            {isWakeWordSupported() ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !wakeWordOn
-                  setWakeWordEnabled(next)
-                  setWakeWordOn(next)
-                  window.dispatchEvent(new CustomEvent('fm-wake-word-toggle', { detail: next }))
-                }}
-                className={`relative p-1.5 rounded-md transition-colors ${
-                  wakeWordOn
-                    ? 'text-violet-400 hover:bg-violet-500/15'
-                    : 'text-white/25 hover:text-white/50 hover:bg-white/[0.06]'
-                }`}
-                title={wakeWordOn ? 'Wake word ON — say "FlowAgent" to activate' : 'Wake word OFF — click to enable'}
-                aria-label="Toggle wake word"
-              >
-                <Radio size={13} />
-                {wakeWordOn && (
-                  <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-violet-400" />
-                )}
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled
-                className="relative p-1.5 rounded-md text-white/15 cursor-not-allowed"
-                title="Wake word: Desktop app only — use push-to-talk in browser"
-                aria-label="Wake word (desktop only)"
-              >
-                <Radio size={13} />
-              </button>
-            )}
             {speechSupported ? (
               <button
                 onClick={toggleMic}
