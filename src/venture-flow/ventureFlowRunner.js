@@ -62,6 +62,8 @@ function extractIdeaScore(markdown) {
   m = markdown.match(/\|\s*\*{0,2}Total\*{0,2}\s*\|[\s\S]*?\|\s*\**(\d+\.?\d*)\s*\/\s*10\**\s*\|/i)
   if (m) { const n = Math.round(parseFloat(m[1]) * 10); if (!isNaN(n) && n >= 0 && n <= 100) return n }
 
+  // None of the known formats matched — log the tail so the dev can add a new pattern.
+  console.debug('[VentureFlow] extractIdeaScore: no format matched. Last 500 chars of markdown:', markdown.slice(-500))
   return null
 }
 

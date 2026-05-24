@@ -135,7 +135,7 @@ export default function TerminalControlView() {
       <div className="rounded-xl border border-white/8 overflow-hidden flex flex-col min-h-[320px] max-h-[540px]">
         <div className="flex-1 overflow-auto p-4 flex flex-col gap-1 bg-black/30">
           {history.length === 0 && (
-            <div className="text-[12px] text-white/25 font-mono">Ready. Allowlist: python, python3, node, npm, git, curl.</div>
+            <div className="text-[12px] text-white/25 font-mono">Ready. Type a command below and press Run.</div>
           )}
           {history.map((entry, i) => (
             <HistoryLine key={i} entry={entry} />
@@ -161,6 +161,11 @@ export default function TerminalControlView() {
             {running ? <Loader size={12} className="animate-spin" /> : <Play size={12} />}
             <span>Run</span>
           </button>
+        </div>
+
+        {/* Persistent allowlist footer — always visible so users know what's safe to run */}
+        <div className="px-3 py-1.5 border-t border-white/[0.05] bg-black/20 text-[11px] font-mono text-white/40 select-none">
+          Allowlist: python · python3 · node · npm · git · curl
         </div>
       </div>
     </div>
