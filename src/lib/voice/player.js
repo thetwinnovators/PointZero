@@ -175,7 +175,9 @@ export async function playTtsForReply(text, opts = {}) {
   const blob = await res.blob()
   if (ctrl.signal.aborted) return null
 
-  pushReplay(blob)
+  // Only push full AI responses — not voice previews (noReplay:true) or individual
+  // conversational-mode sentence fragments (caller passes noReplay:true via playTtsAndWait).
+  if (!opts.noReplay) pushReplay(blob)
 
   const url = URL.createObjectURL(blob)
   const audio = new Audio(url)
@@ -291,7 +293,7 @@ export async function playTtsWithCaptions(text, opts = {}) {
 
   const audioBytes = base64ToBytes(payload.audio_base64 || '')
   const blob = new Blob([audioBytes], { type: 'audio/mpeg' })
-  pushReplay(blob)
+  if (!opts.noReplay) pushReplay(blob)
 
   const url = URL.createObjectURL(blob)
   const audio = new Audio(url)
@@ -336,7 +338,10 @@ export async function playTtsWithCaptions(text, opts = {}) {
 // Play `text` via TTS and resolve only after the audio finishes (or is stopped).
 // Used by ConversationalVoice to serialise sentence-by-sentence playback.
 export async function playTtsAndWait(text, opts = {}) {
-  const audio = await playTtsForReply(text, opts)
+  // Sentence-by-sentence playback — suppress replay-buffer push so the buffer
+  // holds whole AI responses (pushed by the direct playTtsForReply callers in
+  // Chat.jsx and QuickChatLauncher), not sentence fragments.
+  const audio = await playTtsForReply(text, { ...opts, noReplay: true })
   if (!audio) return
   await new Promise((resolve) => {
     const cleanup = () => {

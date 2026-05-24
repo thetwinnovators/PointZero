@@ -33,6 +33,7 @@ function VoiceRow({ preset, active, onPick, disabled }) {
       await playTtsForReply("Hi, I'm your FlowAgent assistant.", {
         signal: ctrl.signal,
         voiceId: preset.id,
+        noReplay: true,   // previews must not pollute the "Replay last response" buffer
       })
     } catch {
       // aborted or failed — silent
