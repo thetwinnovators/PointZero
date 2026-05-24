@@ -219,7 +219,7 @@ function GenerationCard({ message }) {
   return (
     <div className="flex flex-col mb-4 items-start">
       <div
-        className="rounded-2xl border overflow-hidden"
+        className="rounded-xl border overflow-hidden"
         style={{
           width: 260,
           background: 'rgba(255,255,255,0.03)',
@@ -455,7 +455,7 @@ function MessageBubble({ message }) {
       <div className={`group flex items-end gap-1 ${isUser ? 'justify-end' : 'justify-start'}`}>
         {isUser ? CopyButton : null}
         <div
-          className={`max-w-[75%] rounded-2xl px-4 py-2.5 leading-relaxed ${
+          className={`max-w-[75%] rounded-xl px-4 py-2.5 leading-relaxed ${
             isUser
               ? 'text-[14px] whitespace-pre-wrap bg-slate-200 text-slate-800'
               : ''
@@ -738,7 +738,7 @@ function Composer({
         )}
         {/* Gradient glow behind the input */}
         <div
-          className="absolute -inset-2 rounded-2xl blur-2xl pointer-events-none"
+          className="absolute -inset-2 rounded-xl blur-2xl pointer-events-none"
           style={{
             background: 'radial-gradient(ellipse 80% 60% at 50% 80%, rgba(99,102,241,0.28) 0%, rgba(217,70,239,0.18) 45%, transparent 75%)',
             opacity: 0.85,
@@ -1908,7 +1908,7 @@ export default function Chat() {
               {streamingText ? <MessageBubble message={{ role: 'assistant', content: streamingText }} /> : null}
               {busy && !streamingText && agentSteps.length === 0 ? (
                 <div className="flex justify-start mb-4">
-                  <div className="rounded-2xl px-4 py-3 bg-slate-200/70">
+                  <div className="rounded-xl px-4 py-3 bg-slate-200/70">
                     <div className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-slate-400 typing-dot" style={{ animationDelay: '0ms' }} />
                       <span className="w-2 h-2 rounded-full bg-slate-400 typing-dot" style={{ animationDelay: '180ms' }} />
@@ -1925,7 +1925,7 @@ export default function Chat() {
                   : `Save to memory: "${action.content.slice(0, 80)}${action.content.length > 80 ? '…' : ''}"`
                 return (
                   <div className="flex justify-start mb-4">
-                    <div className="max-w-[75%] rounded-xl border border-indigo-400/20 bg-indigo-500/[0.06] px-4 py-3">
+                    <div className="max-w-[75%] rounded-lg border border-indigo-400/20 bg-indigo-500/[0.06] px-4 py-3">
                       <p className="text-[11px] text-indigo-300/70 mb-1.5 flex items-center gap-1.5">
                         <Sparkles size={10} /> Flow AI wants to perform an action
                       </p>

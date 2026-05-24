@@ -383,7 +383,7 @@ function SignalDetailDrawer({ signal, topics, sources, onClose, onPin, onMute })
       aria-modal="true"
     >
       <div
-        className="relative w-full max-w-[560px] max-h-[88vh] flex flex-col rounded-2xl overflow-hidden"
+        className="relative w-full max-w-[560px] max-h-[88vh] flex flex-col rounded-xl overflow-hidden"
         style={LIQUID_GLASS}
         onClick={(e) => e.stopPropagation()}
       >
@@ -701,7 +701,7 @@ function ModalOverlay({ onClose, children }) {
       aria-modal="true"
     >
       <div
-        className="relative w-full max-w-md rounded-2xl overflow-hidden p-6"
+        className="relative w-full max-w-md rounded-xl overflow-hidden p-6"
         style={LIQUID_GLASS}
         onClick={(e) => e.stopPropagation()}
       >
@@ -1252,7 +1252,7 @@ function SignalAnalysisDrawer({ signals, loading, analysisText, onClose, onRefre
               <Sparkles size={11} className="text-purple-400" />
               <span className="text-[10px] uppercase tracking-widest font-bold text-white/35">AI Interpretation</span>
             </div>
-            <div className="rounded-xl bg-purple-500/[0.07] border border-purple-500/20 px-4 py-3.5 text-[12.5px] leading-relaxed text-white/70 min-h-[64px] flex items-start">
+            <div className="rounded-lg bg-purple-500/[0.07] border border-purple-500/20 px-4 py-3.5 text-[12.5px] leading-relaxed text-white/70 min-h-[64px] flex items-start">
               {loading ? (
                 <span className="flex items-center gap-2 text-white/35">
                   <Loader2 size={12} className="animate-spin" /> Generating analysis…

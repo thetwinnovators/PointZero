@@ -1,4 +1,4 @@
-// src/components/settings/ApiKeyCards.jsx
+﻿// src/components/settings/ApiKeyCards.jsx
 // Individual cards for API key / credential connections shown on /connections.
 import { useEffect, useState } from 'react'
 import { Check, AlertCircle, ShieldCheck, TrendingUp, Video, AudioWaveform, Share2 } from 'lucide-react'
@@ -16,7 +16,7 @@ const ALPACA_LS_KEY = 'fm_alpaca_paper_creds'
 
 function Card({ icon, name, description, connected, children }) {
   return (
-    <div className="glass-panel p-4 rounded-xl flex flex-col gap-3">
+    <div className="glass-panel p-4 rounded-lg flex flex-col gap-3">
       {/* Header row */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">

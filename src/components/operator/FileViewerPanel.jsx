@@ -1,4 +1,4 @@
-import { Highlight, themes } from 'prism-react-renderer'
+﻿import { Highlight, themes } from 'prism-react-renderer'
 import { FileCode, X } from 'lucide-react'
 
 function detectLanguage(path) {
@@ -19,7 +19,7 @@ function detectLanguage(path) {
 export default function FileViewerPanel({ path, content, onClose }) {
   if (!path || content === undefined || content === null) return null
   return (
-    <div className="rounded-xl border border-white/8 overflow-hidden">
+    <div className="rounded-lg border border-white/8 overflow-hidden">
       <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/8 bg-white/3">
         <FileCode size={13} className="text-white/55" />
         <span className="flex-1 text-[12px] text-white/70 font-mono truncate" title={path}>{path}</span>

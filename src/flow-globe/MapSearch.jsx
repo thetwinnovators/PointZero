@@ -287,7 +287,7 @@ export default function MapSearch({ addPins, addArcs, flyTo, onResult }) {
 
       {/* Glass form card */}
       <div
-        className="m-3 rounded-2xl flex-shrink-0"
+        className="m-3 rounded-xl flex-shrink-0"
         style={{
           background: 'var(--color-bg-glass)',
           backdropFilter: 'blur(12px)',
@@ -361,7 +361,7 @@ export default function MapSearch({ addPins, addArcs, flyTo, onResult }) {
           <div className="space-y-2">
             {/* Stats strip */}
             <div
-              className="rounded-xl border border-white/[0.07] px-3 py-2.5 flex items-center justify-between"
+              className="rounded-lg border border-white/[0.07] px-3 py-2.5 flex items-center justify-between"
               style={{ background: 'rgba(255,255,255,0.03)' }}
             >
               <div className="flex gap-5">
@@ -391,7 +391,7 @@ export default function MapSearch({ addPins, addArcs, flyTo, onResult }) {
 
             {/* Google Maps embed */}
             <div
-              className="rounded-xl overflow-hidden border border-white/[0.07]"
+              className="rounded-lg overflow-hidden border border-white/[0.07]"
               style={{ height: 320 }}
             >
               <iframe

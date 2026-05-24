@@ -1,4 +1,4 @@
-import { Plug } from 'lucide-react'
+﻿import { Plug } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { MCPIntegration, IntegrationType } from '../types.js'
 import { IntegrationStatusBadge } from './IntegrationStatusBadge.js'
@@ -219,7 +219,7 @@ export function IntegrationCard({ integration, toolCount, comingSoon }: Props) {
   if (comingSoon) {
     return (
       <div
-        className="block glass-panel p-4 rounded-xl opacity-50 cursor-default select-none"
+        className="block glass-panel p-4 rounded-lg opacity-50 cursor-default select-none"
         style={{ boxShadow: 'none' }}
       >
         {inner}
@@ -230,7 +230,7 @@ export function IntegrationCard({ integration, toolCount, comingSoon }: Props) {
   return (
     <Link
       to={`/connections/${integration.id}`}
-      className="block glass-panel p-4 rounded-xl hover:brightness-110 transition-all"
+      className="block glass-panel p-4 rounded-lg hover:brightness-110 transition-all"
     >
       {inner}
     </Link>

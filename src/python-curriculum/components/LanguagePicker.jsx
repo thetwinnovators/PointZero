@@ -21,7 +21,7 @@ function LanguageCard({ lang, active, onClick }) {
   return (
     <button
       onClick={onClick}
-      className="relative flex flex-col gap-2 p-5 rounded-2xl text-left transition-all hover:brightness-105"
+      className="relative flex flex-col gap-2 p-5 rounded-xl text-left transition-all hover:brightness-105"
       style={{
         background: active ? 'rgba(53,114,165,0.15)'         : 'rgba(255,255,255,0.02)',
         border:     active ? '1px solid rgba(53,114,165,0.5)' : '1px solid var(--color-bg-glass-strong)',

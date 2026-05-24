@@ -115,7 +115,7 @@ export function GlobeOverlay({ overlay, onDismiss }) {
         backdropFilter: 'blur(18px)',
         WebkitBackdropFilter: 'blur(18px)',
         border: '1px solid var(--color-bg-glass-strong)',
-        borderRadius: '10px',
+        borderRadius: 'var(--radius-lg)',
         boxShadow: '0 8px 32px rgba(0,0,0,0.55)',
       }}
     >

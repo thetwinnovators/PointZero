@@ -1,4 +1,4 @@
-import { Loader2, Zap } from 'lucide-react'
+﻿import { Loader2, Zap } from 'lucide-react'
 
 function intensityLabel(avg) {
   if (avg >= 7) return { label: 'HIGH',   cls: 'bg-red-400/10 text-red-400' }
@@ -75,7 +75,7 @@ export default function RadarTopCard({
   const isWhyNow = (dim?.whyNow ?? 0) >= 60
 
   return (
-    <div className="rounded-xl border border-white/8 bg-white/[0.03] p-4 flex flex-col gap-3 h-full">
+    <div className="rounded-lg border border-white/8 bg-white/[0.03] p-4 flex flex-col gap-3 h-full">
 
       {/* ── Rank + badges ─────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between flex-wrap gap-1.5">

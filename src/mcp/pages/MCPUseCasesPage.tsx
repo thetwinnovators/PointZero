@@ -577,7 +577,7 @@ function SectionCard({
   icon: Icon, color, bg, border, label, sublabel, badge, items, note,
 }: typeof WORKING_SECTIONS[0]) {
   return (
-    <div className={`rounded-xl ${bg} overflow-hidden`}>
+    <div className={`rounded-lg ${bg} overflow-hidden`}>
       {/* header */}
       <div className="flex items-center gap-3 px-5 py-4 border-b border-white/[0.06]">
         <div className={`p-2 rounded-lg ${bg}`}>
@@ -684,7 +684,7 @@ export default function MCPUseCasesPage() {
           <h2 className="text-[13px] font-semibold text-white uppercase tracking-wider">Memory</h2>
           <span className="text-[11px] text-white/35">— persists across every conversation</span>
         </div>
-        <div className="rounded-xl bg-violet-500/5 overflow-hidden">
+        <div className="rounded-lg bg-violet-500/5 overflow-hidden">
           <div className="flex items-center gap-3 px-5 py-4 border-b border-white/[0.06]">
             <div className="p-2 rounded-lg bg-violet-500/5">
               <Brain size={18} className="text-violet-400" />
@@ -718,7 +718,7 @@ export default function MCPUseCasesPage() {
           {COMING_SOON.map((cs) => (
             <div
               key={cs.label}
-              className="rounded-xl bg-white/[0.02] p-4"
+              className="rounded-lg bg-white/[0.02] p-4"
             >
               <div className="flex items-center gap-2 mb-3">
                 <span className="text-[18px]">{cs.icon}</span>
@@ -751,7 +751,7 @@ export default function MCPUseCasesPage() {
         </div>
         <div className="grid grid-cols-3 gap-3">
           {APPROVAL_TIERS.map(({ Icon, color, bg, border, level, examples, behaviour }) => (
-            <div key={level} className={`rounded-xl ${bg} p-4`}>
+            <div key={level} className={`rounded-lg ${bg} p-4`}>
               <div className="flex items-center gap-2 mb-2">
                 <Icon size={14} className={color} />
                 <span className={`text-[13px] font-semibold ${color}`}>{level}</span>

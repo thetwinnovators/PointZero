@@ -56,7 +56,7 @@ export default function GlassSidebar({
     const outgoing = edges.filter((e) => e.from === selectedNode.id)
     return (
       <aside
-        className="w-[250px] flex flex-col rounded-2xl overflow-hidden absolute top-[48px] left-3 z-20 max-h-[544px]"
+        className="w-[250px] flex flex-col rounded-xl overflow-hidden absolute top-[48px] left-3 z-20 max-h-[544px]"
         style={{
           background: 'rgba(6,10,22,0.68)',
           backdropFilter: 'blur(8px) saturate(1.3)',
@@ -137,7 +137,7 @@ export default function GlassSidebar({
 
   return (
     <aside
-      className="w-[250px] flex flex-col rounded-2xl overflow-hidden absolute top-[48px] left-3 z-20 max-h-[544px]"
+      className="w-[250px] flex flex-col rounded-xl overflow-hidden absolute top-[48px] left-3 z-20 max-h-[544px]"
       style={{
         background: 'rgba(6,10,22,0.68)',
         backdropFilter: 'blur(8px) saturate(1.3)',

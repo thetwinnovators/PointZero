@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft, RefreshCw, Unplug, Plug, ExternalLink, Crosshair,
@@ -36,7 +36,7 @@ function TelegramCommandCenter() {
   return (
     <div className="mb-8">
       {/* Polling indicator + test connection */}
-      <div className="p-4 rounded-xl mb-4 flex items-center justify-between gap-4 bg-teal-500/15 border border-teal-500/25">
+      <div className="p-4 rounded-lg mb-4 flex items-center justify-between gap-4 bg-teal-500/15 border border-teal-500/25">
         <div className={`flex items-center gap-2 text-[12px] ${polling ? 'text-emerald-400' : 'text-white/35'}`}>
           <Radio size={13} className={polling ? 'animate-pulse' : ''} />
           {polling
@@ -260,7 +260,7 @@ export default function MCPIntegrationDetailPage() {
             ))}
           </div>
 
-          <div className="glass-panel p-4 rounded-xl mb-6 space-y-3">
+          <div className="glass-panel p-4 rounded-lg mb-6 space-y-3">
             <p className="text-[12px] text-white/50 font-medium">Your credentials</p>
             <div className="space-y-2">
               <div>
@@ -332,7 +332,7 @@ export default function MCPIntegrationDetailPage() {
           )}
         </div>
       ) : (
-        <div className="mb-8 px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.07] text-[12px] text-white/40 flex items-center gap-2">
+        <div className="mb-8 px-4 py-3 rounded-lg bg-white/[0.04] border border-white/[0.07] text-[12px] text-white/40 flex items-center gap-2">
           <Plug size={13} className="shrink-0 opacity-50" />
           OAuth connection coming in a future update. Tool definitions are ready.
         </div>

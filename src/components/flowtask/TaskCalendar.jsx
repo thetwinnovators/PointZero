@@ -109,7 +109,7 @@ function WorkflowAgendaCard({ task }) {
   return (
     <button
       onClick={() => navigate('/workflows?tab=scheduled')}
-      className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-white/[0.04]"
+      className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors hover:bg-white/[0.04]"
       style={{ border: '1px solid var(--color-bg-glass-strong)', borderLeft: '3px solid rgb(99,102,241)' }}
     >
       <div className="flex-1 min-w-0">
@@ -117,7 +117,7 @@ function WorkflowAgendaCard({ task }) {
           <Zap size={11} className="text-indigo-400 flex-shrink-0" />
           <span className="text-[13px] font-medium text-white/80 truncate">{task.title}</span>
           <span
-            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[4px] flex-shrink-0"
+            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-sm flex-shrink-0"
             style={{ background: 'rgba(99,102,241,0.15)', color: 'rgb(129,140,248)', border: '1px solid rgba(99,102,241,0.3)' }}
           >
             Workflow
@@ -435,13 +435,13 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                       <button
                         key={task.id}
                         onClick={() => onTaskClick?.(task)}
-                        className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-white/[0.04]"
+                        className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors hover:bg-white/[0.04]"
                         style={{ border: '1px solid var(--color-bg-glass-strong)', borderLeft: `3px solid ${color}` }}
                       >
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-[13px] font-medium text-white/80 truncate">{task.title}</span>
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[4px] flex-shrink-0 capitalize"
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-sm flex-shrink-0 capitalize"
                               style={{ background: `${color}1a`, color, border: `1px solid ${color}33` }}>
                               {status}
                             </span>

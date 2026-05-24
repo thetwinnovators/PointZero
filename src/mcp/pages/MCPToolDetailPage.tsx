@@ -376,7 +376,7 @@ function ExamplePrompts({ tool }: { tool: MCPToolDefinition }) {
   return (
     <div className="mb-6">
       <p className="text-[10px] uppercase tracking-wide text-white/30 mb-2">Example Prompts</p>
-      <div className="rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--color-bg-glass-strong)' }}>
+      <div className="rounded-lg overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--color-bg-glass-strong)' }}>
         {prompts.map((prompt, i) => (
           <div
             key={i}

@@ -195,7 +195,7 @@ export default function Discover() {
 
       {/* Filter bar — opaque-ish frosted glass that fully overlays scrolling content */}
       <div
-        className="p-3 mb-6 flex items-center gap-3 flex-wrap sticky top-3 z-20 rounded-2xl border border-white/10"
+        className="p-3 mb-6 flex items-center gap-3 flex-wrap sticky top-3 z-20 rounded-xl border border-white/10"
         style={{
           background: 'linear-gradient(160deg, rgba(11,13,24,0.88) 0%, rgba(5,7,15,0.92) 100%)',
           backdropFilter: 'blur(40px) saturate(180%)',
@@ -255,7 +255,7 @@ export default function Discover() {
 
       {/* Live-fetch error banner — shown when all search sources failed */}
       {liveStatus === 'done' && liveErrors.length > 0 && liveItems.length === 0 && (
-        <div className="mb-5 flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-500/8 border border-amber-500/20 text-amber-200/80">
+        <div className="mb-5 flex items-start gap-3 px-4 py-3 rounded-lg bg-amber-500/8 border border-amber-500/20 text-amber-200/80">
           <AlertTriangle size={14} className="mt-0.5 flex-shrink-0 text-amber-400" />
           <div className="text-[12px] leading-relaxed">
             <span className="font-semibold text-amber-300">Live feed unavailable</span> — all search sources returned errors.

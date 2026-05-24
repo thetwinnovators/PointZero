@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Context-aware starter prompts shown on the Chat empty state.
  *
  * Derives up to 6 personalised prompts from the user's actual data:
@@ -155,7 +155,7 @@ export default function StarterPromptGrid({ docs, userTopics, searches, signals,
             <button
               key={i}
               onClick={() => onSend(p.prompt)}
-              className="flex flex-col gap-1.5 px-3.5 py-3 rounded-xl border text-left
+              className="flex flex-col gap-1.5 px-3.5 py-3 rounded-lg border text-left
                 transition-colors cursor-pointer
                 border-white/[0.07] bg-[#0d0f1c] hover:bg-[#111326] hover:border-white/[0.14]"
             >

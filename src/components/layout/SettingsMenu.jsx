@@ -200,7 +200,7 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
       ref={menuRef}
       role="menu"
       aria-label="Settings"
-      className="fixed z-[90] w-[280px] rounded-2xl overflow-hidden"
+      className="fixed z-[90] w-[280px] rounded-xl overflow-hidden"
       style={{ top, right, ...LIQUID_GLASS }}
     >
       <div className="absolute top-0 left-[20%] right-[20%] h-px bg-gradient-to-r from-transparent via-white/30 to-transparent pointer-events-none" />

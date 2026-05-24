@@ -20,7 +20,7 @@ export default function WorkedExampleCard({ example }) {
   const lang = getPrismLang(example.language)
 
   return (
-    <div className="rounded-xl overflow-hidden border border-slate-200">
+    <div className="rounded-lg overflow-hidden border border-slate-200">
 
       {/* Syntax-highlighted code */}
       <Highlight theme={THEME} code={String(example.code || '').trimEnd()} language={lang}>

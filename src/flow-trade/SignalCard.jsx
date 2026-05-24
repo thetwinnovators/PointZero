@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { TrendingUp, TrendingDown, Clock } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
 import { SignalDetailModal } from './SignalDetailModal.jsx'
@@ -57,7 +57,7 @@ export function SignalCard({ signal, inPosition = false, hasPendingOrder = false
     )}
     <article
       onClick={isActive ? () => setModalOpen(true) : undefined}
-      className={`rounded-xl border p-4 transition-all duration-150 ${
+      className={`rounded-lg border p-4 transition-all duration-150 ${
         isActive
           ? 'bg-white/[0.02] hover:bg-white/[0.04] border-white/[0.08] hover:border-white/[0.15] hover:shadow-[0_4px_24px_rgba(0,0,0,0.45)] cursor-pointer'
           : 'border-white/[0.04] opacity-50'

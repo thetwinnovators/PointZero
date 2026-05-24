@@ -47,7 +47,7 @@ export default function ScheduledTab({ onWorkflowSelect }) {
 
       {/* Table */}
       <div
-        className="rounded-xl overflow-hidden"
+        className="rounded-lg overflow-hidden"
         style={{ border: '1px solid var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.015)' }}
       >
           {/* Column headers */}

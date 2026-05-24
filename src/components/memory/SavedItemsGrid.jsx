@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Bookmark, BookmarkCheck, EyeOff, FileText, LayoutGrid, List, MessageCircle, Play } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
 import { useStore } from '../../store/useStore.js'
@@ -33,7 +33,7 @@ function SavedItemRow({ item, onOpen }) {
   return (
     <article
       onClick={() => onOpen?.(item)}
-      className="group cursor-pointer flex items-center gap-3 px-3 py-2.5 rounded-xl border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors"
+      className="group cursor-pointer flex items-center gap-3 px-3 py-2.5 rounded-lg border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors"
     >
       {/* Thumbnail (video/article) or fallback type icon */}
       {thumb ? (

@@ -1,4 +1,4 @@
-import { CheckCircle2, ArrowRight } from 'lucide-react'
+﻿import { CheckCircle2, ArrowRight } from 'lucide-react'
 
 /**
  * Shows the current exercise prompt, success indicator, and Next button.
@@ -10,7 +10,7 @@ export default function ExerciseCard({ exercise, exerciseIndex, totalExercises, 
 
   return (
     <div
-      className={`rounded-xl border overflow-hidden transition-colors ${
+      className={`rounded-lg border overflow-hidden transition-colors ${
         passed ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'
       }`}
     >
@@ -36,7 +36,7 @@ export default function ExerciseCard({ exercise, exerciseIndex, totalExercises, 
         <div className="px-4 pb-4">
           <button
             onClick={onNext}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-opacity hover:opacity-90"
             style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
           >
             {exerciseIndex + 1 < totalExercises ? 'Next exercise' : 'Finish lesson'}

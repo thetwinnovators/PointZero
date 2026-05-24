@@ -142,7 +142,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
           maxHeight: '85vh',
           background: 'rgb(13,13,21)',
           border: '1px solid rgba(255,255,255,0.1)',
-          borderRadius: '16px',
+          borderRadius: 'var(--radius-xl)',
           boxShadow: '0 24px 80px rgba(0,0,0,0.7)',
         }}
       >

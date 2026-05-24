@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Loader2, AlertCircle, ExternalLink, Globe, FileText, MessageCircle, Plus, Check, Bookmark, BookmarkCheck, Play, FileDown } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
@@ -65,7 +65,7 @@ function ResultCard({ item, onOpen }) {
   return (
     <article
       onClick={() => onOpen?.(item)}
-      className="block rounded-2xl overflow-hidden border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors group flex flex-col cursor-pointer"
+      className="block rounded-xl overflow-hidden border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors group flex flex-col cursor-pointer"
     >
       {showImage ? (
         <div className="aspect-[1.91/1] bg-black/40 overflow-hidden">
@@ -392,7 +392,7 @@ export default function Search() {
             ) : state.status === 'loading' && state.items.length === 0 ? (
               <div className="grid grid-cols-[repeat(auto-fill,300px)] gap-3">
                 {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="rounded-2xl border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] p-4 h-32 animate-pulse" />
+                  <div key={i} className="rounded-xl border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] p-4 h-32 animate-pulse" />
                 ))}
               </div>
             ) : filteredItems.length === 0 ? (

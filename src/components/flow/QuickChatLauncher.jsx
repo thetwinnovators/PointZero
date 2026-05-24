@@ -630,7 +630,7 @@ export default function QuickChatLauncher() {
           {/* Speech bubble — positioned above the launcher button */}
           <div className="qcl-in absolute right-0" style={{ bottom: 'calc(100% + 14px)' }}>
             <div
-              className="qcl-float relative rounded-2xl rounded-br-sm px-4 py-3 w-[280px]"
+              className="qcl-float relative rounded-xl rounded-br-sm px-4 py-3 w-[280px]"
               style={{
                 background:
                   'linear-gradient(160deg, rgba(20,184,166,0.14) 0%, rgba(99,102,241,0.10) 50%, rgba(217,70,239,0.14) 100%),' +
@@ -716,7 +716,7 @@ export default function QuickChatLauncher() {
       )}
     <div
       id="quick-chat-panel"
-      className={`flex flex-col${isSide ? '' : ' w-[min(420px,calc(100vw-2rem))]'} ${minimized ? 'rounded-2xl' : isSide ? '' : 'rounded-2xl'}`}
+      className={`flex flex-col${isSide ? '' : ' w-[min(420px,calc(100vw-2rem))]'} ${minimized ? 'rounded-xl' : isSide ? '' : 'rounded-xl'}`}
       style={isSide
         ? {
             width: sideWidth,
@@ -783,7 +783,7 @@ export default function QuickChatLauncher() {
 
             {voiceMenuOpen && (
               <div
-                className="absolute right-0 top-full mt-1.5 z-[10000] w-[264px] rounded-xl border border-white/[0.10] overflow-hidden"
+                className="absolute right-0 top-full mt-1.5 z-[10000] w-[264px] rounded-lg border border-white/[0.10] overflow-hidden"
                 style={{
                   background: 'linear-gradient(160deg, rgba(15,17,30,0.98) 0%, rgba(8,10,20,0.99) 100%)',
                   backdropFilter: 'blur(40px) saturate(180%)',
@@ -1190,7 +1190,7 @@ function Bubble({ role, text, streaming }) {
   if (!text) {
     return (
       <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-        <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-[13px] leading-relaxed ${isUser ? 'bg-[rgba(94,234,212,0.18)] text-white' : 'bg-white/[0.05] text-white/90'}`}>
+        <div className={`max-w-[85%] rounded-xl px-3.5 py-2 text-[13px] leading-relaxed ${isUser ? 'bg-[rgba(94,234,212,0.18)] text-white' : 'bg-white/[0.05] text-white/90'}`}>
           {streaming ? <span className="text-white/40 italic">…</span> : null}
         </div>
       </div>
@@ -1201,7 +1201,7 @@ function Bubble({ role, text, streaming }) {
   if (isUser) {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl px-3.5 py-2 text-[13px] leading-relaxed whitespace-pre-wrap bg-[rgba(94,234,212,0.18)] text-white">
+        <div className="max-w-[85%] rounded-xl px-3.5 py-2 text-[13px] leading-relaxed whitespace-pre-wrap bg-[rgba(94,234,212,0.18)] text-white">
           {text}
         </div>
       </div>
@@ -1214,7 +1214,7 @@ function Bubble({ role, text, streaming }) {
   const lines = normalized.split('\n')
   return (
     <div className="flex justify-start">
-      <div className="max-w-[85%] rounded-2xl px-3.5 py-2 text-[13px] leading-relaxed bg-white/[0.05] text-white/90">
+      <div className="max-w-[85%] rounded-xl px-3.5 py-2 text-[13px] leading-relaxed bg-white/[0.05] text-white/90">
         {lines.map((line, i) => (
           <span key={i}>
             {renderInlineText(line)}

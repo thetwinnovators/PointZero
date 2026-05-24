@@ -71,7 +71,7 @@ export default function LessonMap({ progress, onSelectLesson, onBack, initialScr
           placeholder="Search lessons…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm outline-none"
+          className="w-full pl-9 pr-4 py-2.5 rounded-lg text-sm outline-none"
           style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.8)' }}
         />
       </div>
@@ -107,7 +107,7 @@ export default function LessonMap({ progress, onSelectLesson, onBack, initialScr
                     key={sl.id}
                     onClick={() => onSelectLesson(group.id, sl.id)}
                     title={tip ?? undefined}
-                    className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition-all hover:brightness-110"
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all hover:brightness-110"
                     style={cardStyle(status)}
                   >
                     {status === 'completed' && <CheckCircle2 size={13} style={{ color: 'var(--color-success)', flexShrink: 0 }} />}

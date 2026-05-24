@@ -1,4 +1,4 @@
-import type { TelegramCommandMessage } from '../types.js'
+﻿import type { TelegramCommandMessage } from '../types.js'
 
 const STATUS_CONFIG: Record<TelegramCommandMessage['status'], { label: string; color: string }> = {
   received: { label: 'Received', color: 'text-amber-300' },
@@ -30,7 +30,7 @@ export function TelegramMessageList({ messages }: { messages: TelegramCommandMes
         return (
           <div
             key={msg.id}
-            className="px-4 py-3 rounded-xl bg-white/[0.03] border border-white/[0.06]"
+            className="px-4 py-3 rounded-lg bg-white/[0.03] border border-white/[0.06]"
           >
             <div className="flex items-start justify-between gap-3">
               <p className="text-[13px] text-white/85 leading-snug flex-1">

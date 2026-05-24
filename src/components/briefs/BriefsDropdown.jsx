@@ -60,7 +60,7 @@ function BriefItem({ brief, onClick }) {
 
       {/* Icon */}
       <span
-        className="flex-shrink-0 flex items-center justify-center text-base rounded-[10px]"
+        className="flex-shrink-0 flex items-center justify-center text-base rounded-lg"
         style={{
           width: 36,
           height: 36,
@@ -101,7 +101,7 @@ function BriefItem({ brief, onClick }) {
         <div className="flex items-center gap-2 mt-1.5">
           {isUnread && (
             <span
-              className="text-[10px] font-semibold px-[7px] py-0.5 rounded-[5px]"
+              className="text-[10px] font-semibold px-[7px] py-0.5 rounded-sm"
               style={
                 isNews
                   ? { background: 'rgba(99,102,241,0.18)', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.25)' }

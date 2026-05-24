@@ -1,4 +1,4 @@
-import { Bookmark, BookmarkCheck, EyeOff, MessageCircle } from 'lucide-react'
+﻿import { Bookmark, BookmarkCheck, EyeOff, MessageCircle } from 'lucide-react'
 import { useStore } from '../../store/useStore.js'
 import ReasonBadges from '../ui/ReasonBadges.jsx'
 
@@ -9,7 +9,7 @@ export default function SocialPostCard({ item, onOpen }) {
   return (
     <article
       onClick={() => onOpen?.(item)}
-      className="group cursor-pointer rounded-2xl overflow-hidden border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors p-4"
+      className="group cursor-pointer rounded-xl overflow-hidden border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors p-4"
     >
       <div className="flex items-center gap-2 mb-2">
         <span className="w-6 h-6 rounded-md bg-[color:var(--color-social-post)]/15 flex items-center justify-center text-[color:var(--color-social-post)]">

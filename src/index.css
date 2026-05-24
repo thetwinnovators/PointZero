@@ -61,6 +61,12 @@
   --font-chat: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
   --font-lesson: "Roboto Serif", Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", Menlo, monospace;
+
+  /* Radius scale */
+  --radius-sm: 6px;   /* small chips, pills, tags */
+  --radius-md: 8px;   /* buttons, inputs, small cards */
+  --radius-lg: 10px;  /* medium cards, dropdowns, tabs */
+  --radius-xl: 14px;  /* modals, large panels */
 }
 
 @layer base {
@@ -122,14 +128,14 @@
     border: 1px solid var(--color-border-default);
     box-shadow: 0 8px 40px rgba(0, 0, 0, 0.45),
       inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    border-radius: 14px;
+    border-radius: var(--radius-xl);
   }
 
   .glass-input {
     background: var(--color-bg-input);
     border: 1px solid var(--color-border-subtle);
     color: var(--color-text-primary);
-    border-radius: 0.75rem;
+    border-radius: var(--radius-md);
     padding: 0.625rem 0.875rem;
     outline: none;
     transition: border-color 120ms ease-out, background 120ms ease-out;
@@ -177,7 +183,7 @@
     justify-content: center;
     gap: 0.5rem;
     padding: 0.5rem 0.875rem;
-    border-radius: 0.5rem; /* 8px — keep button shape consistent across the app */
+    border-radius: var(--radius-md); /* 8px — keep button shape consistent across the app */
     font-size: 0.875rem;
     font-weight: 500;
     background: var(--color-bg-glass);

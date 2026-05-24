@@ -1,4 +1,4 @@
-// Procedural cover for topic cards. Deterministic by slug — each topic gets a
+﻿// Procedural cover for topic cards. Deterministic by slug — each topic gets a
 // stable, distinct gradient + initials so cards are easy to scan visually.
 // Magenta / blue / teal palette only (matches the no-orange UI rule).
 const PALETTE = [
@@ -25,7 +25,7 @@ export default function TopicCover({ slug = '', name = '', image = null, classNa
   const angle = 110 + (hashStr(seed + ':a') % 100)  // 110°–210°
 
   return (
-    <div className={`relative overflow-hidden rounded-xl aspect-[16/7] ${className}`}>
+    <div className={`relative overflow-hidden rounded-lg aspect-[16/7] ${className}`}>
       {image ? (
         <img src={image} alt="" className="w-full h-full object-cover" loading="lazy" />
       ) : (

@@ -530,7 +530,7 @@ function ConceptModal({ concept, clusterName, storeSlice, onClose, onRegenerate,
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[720px] rounded-2xl overflow-hidden flex flex-col"
+        className="relative w-full max-w-[720px] rounded-xl overflow-hidden flex flex-col"
         style={{ ...LIQUID_GLASS, height: '85vh' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -604,7 +604,7 @@ function ConceptModal({ concept, clusterName, storeSlice, onClose, onRegenerate,
 
           {/* ── Dark data strip (mirrors Flow Trade price-level strip) ── */}
           <div
-            className="overflow-hidden rounded-xl border border-white/[0.09]"
+            className="overflow-hidden rounded-lg border border-white/[0.09]"
             style={DATA_STRIP}
           >
             <div className="grid grid-cols-4 divide-x divide-white/[0.06]">

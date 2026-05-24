@@ -38,7 +38,7 @@ function fmtElapsed(s) {
 function Shimmer({ className = '' }) {
   return (
     <div
-      className={`rounded-xl animate-pulse ${className}`}
+      className={`rounded-lg animate-pulse ${className}`}
       style={{ background: 'linear-gradient(90deg, var(--color-bg-glass) 25%, var(--color-bg-glass-strong) 50%, var(--color-bg-glass) 75%)', backgroundSize: '200% 100%' }}
     />
   )
@@ -210,7 +210,7 @@ function ImageTab({ focusJobId, focusNonce }) {
         onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleGenerate() }}
         placeholder="Describe the image… (Ctrl+Enter to generate)"
         rows={3}
-        className="w-full resize-none rounded-xl px-3 py-2.5 text-[12px] text-white/80 placeholder:text-white/20 outline-none transition-colors"
+        className="w-full resize-none rounded-lg px-3 py-2.5 text-[12px] text-white/80 placeholder:text-white/20 outline-none transition-colors"
         style={{
           background: 'var(--color-bg-glass)',
           border: '1px solid rgba(255,255,255,0.09)',
@@ -252,7 +252,7 @@ function ImageTab({ focusJobId, focusNonce }) {
       <button
         onClick={handleGenerate}
         disabled={busy || !prompt.trim()}
-        className="w-full py-2 rounded-xl text-[12px] font-semibold transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+        className="w-full py-2 rounded-lg text-[12px] font-semibold transition-all disabled:opacity-40 flex items-center justify-center gap-2"
         style={{
           background: busy ? 'rgba(139,92,246,0.1)' : 'linear-gradient(135deg, rgba(139,92,246,0.28), rgba(99,102,241,0.22))',
           border: '1px solid rgba(139,92,246,0.35)',
@@ -281,7 +281,7 @@ function ImageTab({ focusJobId, focusNonce }) {
 
         {job?.status === 'done' && job.resultUrl && !isActive && (
           <>
-            <div className="rounded-xl overflow-hidden border border-white/[0.07]" style={{ background: 'rgba(255,255,255,0.02)' }}>
+            <div className="rounded-lg overflow-hidden border border-white/[0.07]" style={{ background: 'rgba(255,255,255,0.02)' }}>
               <img
                 src={job.resultUrl}
                 alt={job.prompt}
@@ -309,7 +309,7 @@ function ImageTab({ focusJobId, focusNonce }) {
 
         {/* Expired — resultUrl is null after reload */}
         {job?.status === 'done' && !job.resultUrl && !isActive && (
-          <div className="rounded-xl border border-white/[0.07] p-4 flex flex-col items-center gap-3 text-center" style={{ background: 'rgba(255,255,255,0.02)' }}>
+          <div className="rounded-lg border border-white/[0.07] p-4 flex flex-col items-center gap-3 text-center" style={{ background: 'rgba(255,255,255,0.02)' }}>
             <Clock size={20} className="text-white/15" />
             <div>
               <p className="text-[11px] text-white/40">Image expired after reload</p>
@@ -325,7 +325,7 @@ function ImageTab({ focusJobId, focusNonce }) {
         )}
 
         {job?.status === 'error' && (
-          <div className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-[11px] text-rose-300/80 border border-rose-500/20 bg-rose-500/[0.07]">
+          <div className="flex items-start gap-2 rounded-lg px-3 py-2.5 text-[11px] text-rose-300/80 border border-rose-500/20 bg-rose-500/[0.07]">
             <AlertCircle size={12} className="flex-shrink-0 mt-0.5" />
             <span className="leading-relaxed">{job.error}</span>
           </div>
@@ -467,7 +467,7 @@ function VideoTab({ focusJobId, focusNonce }) {
       </p>
 
       {/* Mode toggle */}
-      <div className="flex gap-1.5 p-1 rounded-xl" style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}>
+      <div className="flex gap-1.5 p-1 rounded-lg" style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}>
         <button
           onClick={() => setVideoMode('i2v')}
           className={`flex-1 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
@@ -500,7 +500,7 @@ function VideoTab({ focusJobId, focusNonce }) {
           onDragOver={e => e.preventDefault()}
           onDrop={handleImageDrop}
           onClick={() => dropRef.current?.querySelector('input')?.click()}
-          className="rounded-xl border-2 border-dashed border-white/[0.10] hover:border-violet-500/35 transition-colors cursor-pointer flex flex-col items-center justify-center gap-2 py-4"
+          className="rounded-lg border-2 border-dashed border-white/[0.10] hover:border-violet-500/35 transition-colors cursor-pointer flex flex-col items-center justify-center gap-2 py-4"
           style={{ background: 'rgba(255,255,255,0.02)' }}
         >
           <input type="file" accept="image/*" className="hidden" onChange={handleImageDrop} />
@@ -530,7 +530,7 @@ function VideoTab({ focusJobId, focusNonce }) {
         onChange={e => setPrompt(e.target.value)}
         placeholder={videoMode === 'i2v' ? 'Motion prompt — e.g. "camera slowly zooms in"' : 'Describe the clip…'}
         rows={2}
-        className="w-full resize-none rounded-xl px-3 py-2.5 text-[12px] text-white/80 placeholder:text-white/20 outline-none transition-colors"
+        className="w-full resize-none rounded-lg px-3 py-2.5 text-[12px] text-white/80 placeholder:text-white/20 outline-none transition-colors"
         style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(255,255,255,0.09)' }}
         onFocus={e => { e.target.style.borderColor = 'rgba(245,158,11,0.35)' }}
         onBlur={e => { e.target.style.borderColor = 'rgba(255,255,255,0.09)' }}
@@ -550,7 +550,7 @@ function VideoTab({ focusJobId, focusNonce }) {
 
       {/* Active status bar */}
       {isActive && (
-        <div className="rounded-xl px-3 py-2.5 flex items-center gap-2" style={{ background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.18)' }}>
+        <div className="rounded-lg px-3 py-2.5 flex items-center gap-2" style={{ background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.18)' }}>
           <div className="w-3 h-3 rounded-full border-2 border-amber-400/40 border-t-amber-400/90 animate-spin flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-[11px] text-amber-300/80">Generating video… {fmtElapsed(elapsed)}</p>
@@ -565,7 +565,7 @@ function VideoTab({ focusJobId, focusNonce }) {
         <button
           onClick={handleGenerate}
           disabled={videoMode === 'i2v' ? !sourceImage : !prompt.trim()}
-          className="w-full py-2 rounded-xl text-[12px] font-semibold transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+          className="w-full py-2 rounded-lg text-[12px] font-semibold transition-all disabled:opacity-40 flex items-center justify-center gap-2"
           style={{
             background: 'linear-gradient(135deg, rgba(245,158,11,0.22), rgba(239,68,68,0.16))',
             border: '1px solid rgba(245,158,11,0.35)',
@@ -587,7 +587,7 @@ function VideoTab({ focusJobId, focusNonce }) {
               controls
               loop
               muted
-              className="w-full rounded-xl border border-white/[0.07]"
+              className="w-full rounded-lg border border-white/[0.07]"
               style={{ maxHeight: 220 }}
             />
             <div className="flex gap-2">
@@ -602,7 +602,7 @@ function VideoTab({ focusJobId, focusNonce }) {
         )}
 
         {job?.status === 'done' && !job.resultUrl && (
-          <div className="rounded-xl border border-white/[0.07] p-4 flex flex-col items-center gap-2 text-center" style={{ background: 'rgba(255,255,255,0.02)' }}>
+          <div className="rounded-lg border border-white/[0.07] p-4 flex flex-col items-center gap-2 text-center" style={{ background: 'rgba(255,255,255,0.02)' }}>
             <Clock size={18} className="text-white/15" />
             <p className="text-[11px] text-white/35">Clip expired after reload</p>
             {job.mode === 'image-to-video' && !sourceImage ? (
@@ -618,7 +618,7 @@ function VideoTab({ focusJobId, focusNonce }) {
         )}
 
         {job?.status === 'error' && (
-          <div className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-[11px] text-rose-300/80 border border-rose-500/20 bg-rose-500/[0.07]">
+          <div className="flex items-start gap-2 rounded-lg px-3 py-2.5 text-[11px] text-rose-300/80 border border-rose-500/20 bg-rose-500/[0.07]">
             <AlertCircle size={12} className="flex-shrink-0 mt-0.5" />
             <span className="leading-relaxed">{job.error}</span>
           </div>

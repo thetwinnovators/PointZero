@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Play, Bookmark, BookmarkCheck, EyeOff } from 'lucide-react'
 import { useStore } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
@@ -40,7 +40,7 @@ export default function VideoCard({ item, onOpen }) {
   return (
     <article
       onClick={() => onOpen?.(item)}
-      className="group cursor-pointer rounded-2xl overflow-hidden border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors"
+      className="group cursor-pointer rounded-xl overflow-hidden border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors"
     >
       <div className="relative aspect-video bg-black/40 overflow-hidden">
         {item.thumbnail ? (

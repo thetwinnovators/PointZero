@@ -1,4 +1,4 @@
-import { Target, AlertTriangle, Loader2, Bot } from 'lucide-react'
+﻿import { Target, AlertTriangle, Loader2, Bot } from 'lucide-react'
 
 /**
  * Right-side panel showing:
@@ -12,7 +12,7 @@ export default function ProgressSidebar({ lesson, exerciseIndex, exercisesTotal,
     <div className="flex flex-col gap-4">
       {/* Lesson objectives */}
       {lesson && lesson.objectives.length > 0 && (
-        <div className="rounded-xl border border-teal-200 bg-teal-50 p-4">
+        <div className="rounded-lg border border-teal-200 bg-teal-50 p-4">
           <h3 className="flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 uppercase tracking-wider mb-3">
             <Target size={12} /> Lesson goals
           </h3>
@@ -29,7 +29,7 @@ export default function ProgressSidebar({ lesson, exerciseIndex, exercisesTotal,
 
       {/* Exercise progress dots */}
       {exercisesTotal > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-lg border border-slate-200 bg-white p-4">
           <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-3">
             Progress
           </h3>
@@ -57,7 +57,7 @@ export default function ProgressSidebar({ lesson, exerciseIndex, exercisesTotal,
 
       {/* AI feedback */}
       {(isFetchingFeedback || aiFeedback) && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+        <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4">
           <h3 className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700 uppercase tracking-wider mb-3">
             <Bot size={12} /> Flow AI says
           </h3>
@@ -74,7 +74,7 @@ export default function ProgressSidebar({ lesson, exerciseIndex, exercisesTotal,
 
       {/* Common mistakes */}
       {lesson && lesson.commonMistakes.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
           <h3 className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 uppercase tracking-wider mb-3">
             <AlertTriangle size={12} /> Common mistakes
           </h3>

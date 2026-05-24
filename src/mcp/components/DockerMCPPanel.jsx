@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+﻿import { useState, useEffect, useCallback } from 'react'
 import { RefreshCw, Plus, Trash2, Circle, ChevronDown, ChevronRight, X, Download } from 'lucide-react'
 
 async function getDaemonInfo() {
@@ -53,7 +53,7 @@ function ServerRow({ server, onToggle, onRemove }) {
 
   return (
     <div
-      className="rounded-xl border border-white/[0.07] overflow-hidden"
+      className="rounded-lg border border-white/[0.07] overflow-hidden"
       style={{ background: 'rgba(255,255,255,0.025)' }}
     >
       <div className="flex items-center gap-3 px-4 py-3">
@@ -139,7 +139,7 @@ function AddServerForm({ onAdd, onCancel }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="mb-4 p-4 rounded-xl border border-white/[0.07] space-y-3"
+      className="mb-4 p-4 rounded-lg border border-white/[0.07] space-y-3"
       style={{ background: 'rgba(255,255,255,0.03)' }}
     >
       <div className="flex items-center justify-between">
