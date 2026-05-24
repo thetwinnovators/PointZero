@@ -424,7 +424,7 @@ export default function Documents() {
       ) : null}
 
       {/* Filter bar */}
-      <div className="glass-panel p-3 mb-6 flex items-center gap-3 flex-wrap">
+      <div className="p-3 mb-6 flex items-center gap-3 flex-wrap">
         <input
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
