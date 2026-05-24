@@ -9,6 +9,7 @@ import WorkflowExecutionsTab from './workflows/WorkflowExecutionsTab.jsx'
 import WorkflowRunModal from './workflows/WorkflowRunModal.jsx'
 import { useMCPIntegrations } from '../mcp/hooks/useMCPIntegrations.js'
 import { setWorkflowPin, getPinnedIds } from './workflows/workflowStorage.js'
+import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 
 // ── tab config ─────────────────────────────────────────────────────────────────
 
@@ -64,6 +65,7 @@ export default function Workflows() {
             <p className="text-[13px] text-white/45 mt-1">
               Reusable actions that make or save money. Powered by your connected tools.
             </p>
+            <DaemonStatusPill feature="scheduling & workflow runs" />
           </div>
           <button
             onClick={openNew}

@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2, PenLine, LayoutGrid } from 'lucide-react'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
+import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 
 // ── helpers ────────────────────────────────────────────────────────────────────
 
@@ -226,6 +227,7 @@ export default function VentureFlow() {
         <p className="text-[13px] text-white/30 leading-relaxed">
           Describe a problem or opportunity. Flow AI returns a full venture analysis, product concept, and idea score.
         </p>
+        <DaemonStatusPill feature="Venture Flow" />
       </div>
 
       {/* Tab bar */}

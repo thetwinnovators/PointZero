@@ -1,11 +1,11 @@
 import { useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Play, Loader2 } from 'lucide-react'
-import { useDaemonStatus } from '../../hooks/useDaemonStatus.js'
+import { useDaemonStatusContext } from '../../context/DaemonStatusContext.jsx'
 import { emit } from '../../notifications/notificationsApi.js'
 
 export default function DaemonOfflineBanner() {
-  const { state, start } = useDaemonStatus()
+  const { state, start } = useDaemonStatusContext()
 
   const prevStateRef = useRef(state)
   useEffect(() => {
@@ -13,7 +13,7 @@ export default function DaemonOfflineBanner() {
     prevStateRef.current = state
     if (prev === state) return  // no transition
 
-    if (state === 'offline' && prev !== 'offline') {
+    if (state === 'offline' && prev !== 'offline' && prev !== 'unknown') {
       emit({
         eventType: 'daemon_offline',
         severity: 'warning',
@@ -30,7 +30,8 @@ export default function DaemonOfflineBanner() {
     }
   }, [state])
 
-  if (state === 'online' || state === 'paused' || state === 'degraded') return null
+  // Suppress banner until first poll resolves — avoids false offline flash on mount
+  if (state === 'unknown' || state === 'online' || state === 'paused' || state === 'degraded') return null
 
   const isStarting = state === 'starting' || state === 'stopping'
 

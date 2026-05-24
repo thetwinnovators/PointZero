@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { Image, Video, Download, RotateCcw, AlertCircle, Wand2, Settings2, X, ChevronDown } from 'lucide-react'
 import { generateImage, generateVideo, getJobStatus, cancelJob, deleteJob, loadJobs, getProviderStatus } from '../lib/mediaGeneration.js'
+import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 
 // ── Thumbnail helpers (browser canvas utilities, not storage concerns) ─────────
 
@@ -1081,6 +1082,11 @@ export default function FlowCreate() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* ── Daemon status ── */}
+      <div className="px-6 flex-shrink-0">
+        <DaemonStatusPill feature="media generation" />
       </div>
 
       {/* ── Content area ── */}
