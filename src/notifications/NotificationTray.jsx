@@ -437,7 +437,7 @@ export default function NotificationTray({
             {alerts.length > 0 && (
               <VirtualList
                 items={alerts}
-                rowHeight={72}
+                estimateRowHeight={(index) => alerts[index]?.eventType === 'approval_required' ? 110 : 72}
                 style={{ height: '100%', minHeight: 0 }}
                 renderRow={(alert) => (
                   alert.eventType === 'approval_required'
