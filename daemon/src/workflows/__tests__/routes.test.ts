@@ -143,6 +143,11 @@ describe('GET /workflows/:id/runs', () => {
     expect(res.statusCode).toBe(200)
     expect(JSON.parse(res.body)).toMatchObject({ runs: [] })
   })
+
+  it('returns 404 for unknown workflow', async () => {
+    const res = await app.inject({ method: 'GET', url: '/workflows/wf_nope/runs' })
+    expect(res.statusCode).toBe(404)
+  })
 })
 
 describe('POST /workflows/:id/runs', () => {
@@ -185,5 +190,15 @@ describe('PATCH /workflows/:id/runs/:runId', () => {
     expect(JSON.parse(res.body).status).toBe('success')
     // Verify workflow lastOutcome mirrored
     expect(svc.getWorkflow(wf.id)?.lastOutcome).toBe('success')
+  })
+
+  it('returns 404 for unknown runId', async () => {
+    const wf = svc.createWorkflow({ name: 'WF', createdBy: 'user' })
+    const res = await app.inject({
+      method: 'PATCH', url: `/workflows/${wf.id}/runs/wfrun_nope`,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'success' }),
+    })
+    expect(res.statusCode).toBe(404)
   })
 })

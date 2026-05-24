@@ -60,7 +60,9 @@ export function registerWorkflowRoutes(
   app.get('/workflows/:id/runs', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const q = req.query as any
-    const runs = svc.listRuns((req.params as any).id, {
+    const wf = svc.getWorkflow((req.params as any).id)
+    if (!wf) return reply.code(404).send({ error: 'not found' })
+    const runs = svc.listRuns(wf.id, {
       limit:  q.limit  ? Number(q.limit)  : 20,
       offset: q.offset ? Number(q.offset) : 0,
     })
@@ -72,8 +74,11 @@ export function registerWorkflowRoutes(
     const wf = svc.getWorkflow((req.params as any).id)
     if (!wf) return reply.code(404).send({ error: 'not found' })
     const body = req.body as any
+    const rawTrigger = body?.triggerType
+    const VALID_TRIGGER_TYPES = ['manual', 'retry'] as const
+    const triggerType = VALID_TRIGGER_TYPES.includes(rawTrigger) ? rawTrigger : 'manual'
     try {
-      const run = svc.createRun(wf.id, body?.triggerType ?? 'manual')
+      const run = svc.createRun(wf.id, triggerType)
       return reply.code(201).send(run)
     } catch (err: any) {
       return reply.code(400).send({ error: err.message })
@@ -82,7 +87,13 @@ export function registerWorkflowRoutes(
 
   app.patch('/workflows/:id/runs/:runId', async (req, reply) => {
     if (!requireAuth(req, reply)) return
-    const run = svc.updateRun((req.params as any).runId, req.body as any)
+    const { id: workflowId, runId } = req.params as any
+    // Verify the run exists and belongs to this workflow
+    const existing = svc.getRun(runId)
+    if (!existing || existing.workflowId !== workflowId) {
+      return reply.code(404).send({ error: 'not found' })
+    }
+    const run = svc.updateRun(runId, req.body as any)
     if (!run) return reply.code(404).send({ error: 'not found' })
     return run
   })
