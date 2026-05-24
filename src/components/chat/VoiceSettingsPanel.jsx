@@ -26,15 +26,16 @@ function VoiceRow({ preset, active, onPick, disabled }) {
     const ctrl = new AbortController()
     abortRef.current = ctrl
     setPreviewing(true)
-    // Temporarily switch to this voice for the preview
-    const prevId = VOICE_CONFIG.voiceId
-    setVoiceId(preset.id)
     try {
-      await playTtsForReply("Hi, I'm your FlowAgent assistant.", { signal: ctrl.signal })
+      // Pass voiceId directly — never mutate VOICE_CONFIG so the user's
+      // permanent selection is not overwritten by the preview
+      await playTtsForReply("Hi, I'm your FlowAgent assistant.", {
+        signal: ctrl.signal,
+        voiceId: preset.id,
+      })
     } catch {
       // aborted or failed — silent
     } finally {
-      setVoiceId(prevId)
       if (!ctrl.signal.aborted) setPreviewing(false)
     }
   }

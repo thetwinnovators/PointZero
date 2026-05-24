@@ -832,7 +832,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
                   Try again
                 </button>
                 <button
-                  onClick={() => { if (job.prompt) setPrompt(job.prompt); setJob(null) }}
+                  onClick={() => { if (job.prompt) { setPrompt(job.prompt) } setJob(null) }}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12px] font-medium transition-colors"
                   style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
                 >
