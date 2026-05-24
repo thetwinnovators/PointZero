@@ -66,6 +66,22 @@ export function subscribeReplayAvailable(fn) {
   return () => replayListeners.delete(fn)
 }
 
+// ---------------------------------------------------------------------------
+// Per-message mute — messages opted out of TTS by the user.
+// Lives only in memory; mutes reset on page reload (intentional — voice is
+// a session-level preference, not a permanent property of a message).
+// ---------------------------------------------------------------------------
+const _mutedMessages = new Set()
+
+/** Mute a specific message by ID. Future playTtsForReply calls for this ID will be no-ops. */
+export function muteMessage(id) { if (id) _mutedMessages.add(id) }
+
+/** Unmute a previously muted message. */
+export function unmuteMessage(id) { if (id) _mutedMessages.delete(id) }
+
+/** Returns true if the message with this ID has been muted by the user. */
+export function isMessageMuted(id) { return Boolean(id && _mutedMessages.has(id)) }
+
 /** Replay the most recently spoken response. No-op if buffer is empty. */
 export async function replayLast() {
   const blob = _replayBuffer[_replayBuffer.length - 1]
@@ -127,6 +143,8 @@ function cancelCurrent() {
 export async function playTtsForReply(text, opts = {}) {
   const trimmed = String(text || '').trim()
   if (!trimmed) return null
+  // Skip TTS if the user has explicitly muted this specific message.
+  if (opts.messageId && _mutedMessages.has(opts.messageId)) return null
 
   cancelCurrent()
   const ctrl = new AbortController()

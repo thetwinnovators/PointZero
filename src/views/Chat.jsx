@@ -14,7 +14,7 @@ import { VOICE_CONFIG, setVoiceEnabled } from '../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled } from '../lib/voice/wakeWordConfig.js'
 import { isWakeWordSupported } from '../lib/voice/voiceCapability.js'
 import VoiceSettingsPanel from '../components/chat/VoiceSettingsPanel.jsx'
-import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio, replayLast, subscribeReplayAvailable } from '../lib/voice/player.js'
+import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio, replayLast, subscribeReplayAvailable, muteMessage, unmuteMessage, isMessageMuted } from '../lib/voice/player.js'
 import ConversationalModeButton from '../components/chat/ConversationalModeButton.jsx'
 import { useConversationalVoice, CONV_STATE } from '../hooks/useConversationalVoice.js'
 import { generateFollowUps } from '../flow-ai/services/followUpService.js'
@@ -272,6 +272,32 @@ function GenerationCard({ message }) {
   )
 }
 
+// Hover button that lets the user mute/unmute TTS for a specific completed
+// assistant message. State is module-level (player.js _mutedMessages Set) so
+// a mute survives re-renders; local React state mirrors it for reactivity.
+function MuteToggle({ msgId }) {
+  const [muted, setMuted] = useState(() => isMessageMuted(msgId))
+  function toggle(e) {
+    e.stopPropagation()
+    if (muted) { unmuteMessage(msgId); setMuted(false) }
+    else        { muteMessage(msgId);  setMuted(true)  }
+  }
+  return (
+    <button
+      onClick={toggle}
+      title={muted ? 'Unmute this message' : 'Mute this message'}
+      aria-label={muted ? 'Unmute this message' : 'Mute this message'}
+      className={`self-end mb-1 rounded-lg p-1.5 transition-all flex-shrink-0 ${
+        muted
+          ? 'opacity-100 text-amber-500 hover:text-amber-600 hover:bg-slate-200/60'
+          : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60'
+      }`}
+    >
+      {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+    </button>
+  )
+}
+
 function MessageBubble({ message }) {
   // Generation cards bypass normal bubble rendering
   if (message.generationType) {
@@ -362,7 +388,7 @@ function MessageBubble({ message }) {
             : (message.content ? <ChatMessage content={message.content} /> : <span className="text-white/40 italic">empty</span>)
           }
         </div>
-        {!isUser ? <>{CopyButton}{StopTtsButton}</> : null}
+        {!isUser ? <>{CopyButton}{StopTtsButton}{message.id ? <MuteToggle msgId={message.id} /> : null}</> : null}
       </div>
       {!isUser && message.context ? <MessageContextPanel context={message.context} /> : null}
     </div>
@@ -1529,7 +1555,7 @@ export default function Chat() {
           ? parsedActions
           : parsedActions.filter((a) => a.type === 'navigate')
         if (actions.length > 0) setActionQueue(actions)
-        addChatMessage(convId, {
+        const addedMsg = addChatMessage(convId, {
           role: 'assistant',
           content: displayText,
           citedDocumentIds: retrieved.map((r) => r.meta.id),
@@ -1545,8 +1571,9 @@ export default function Chat() {
         // In conversational voice mode the orchestrator plays TTS sentence-by-sentence
         // via _drainTts → playTtsAndWait. Firing playTtsForReply here would call
         // cancelCurrent() and abort the in-progress sentence fetch. Skip it.
+        // Pass messageId so playTtsForReply respects per-message mutes.
         if (VOICE_CONFIG.enabled && !convActive) {
-          playTtsForReply(displayText).catch(() => { /* logged inside */ })
+          playTtsForReply(displayText, { messageId: addedMsg?.id }).catch(() => { /* logged inside */ })
         }
       } else {
         addChatMessage(convId, {
