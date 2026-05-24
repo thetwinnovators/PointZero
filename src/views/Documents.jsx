@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, Loader2 } from 'lucide-react'
+import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, Loader2, ChevronDown, MoreHorizontal } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStore } from '../store/useStore.js'
 import PasteDocumentModal from '../components/document/PasteDocumentModal.jsx'
@@ -49,6 +49,8 @@ export default function Documents() {
   const moveMenuRef = useRef(null)
   const moveBtnRef = useRef(null)
   const [renamingFolderId, setRenamingFolderId] = useState(null)
+  const [addMenuOpen,      setAddMenuOpen     ] = useState(false)
+  const [overflowMenuOpen, setOverflowMenuOpen] = useState(false)
   const draggedDocId = useRef(null)
 
   function toggleSelect(id) {
@@ -87,6 +89,19 @@ export default function Documents() {
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [showMoveMenu])
+
+  // Close add/overflow menus on outside click
+  useEffect(() => {
+    if (!addMenuOpen && !overflowMenuOpen) return
+    function handler(e) {
+      if (!e.target.closest('[data-menu-container]')) {
+        setAddMenuOpen(false)
+        setOverflowMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [addMenuOpen, overflowMenuOpen])
 
   async function askBulkDelete() {
     const ids = [...selectedIds]
@@ -347,20 +362,17 @@ export default function Documents() {
             </>
           ) : (
             <>
-              <button
-                onClick={formatAllDocuments}
-                disabled={!!formatAllProgress && !formatAllProgress.done}
-                className="btn text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Convert all unformatted documents to readable Markdown"
-              >
-                {formatAllProgress && !formatAllProgress.done ? (
-                  <><Loader2 size={13} className="animate-spin" /> {formatAllProgress.current}/{formatAllProgress.total}</>
-                ) : formatAllProgress?.done ? (
-                  <><Wand2 size={13} /> Done</>
-                ) : (
-                  <><Wand2 size={13} /> Format All</>
-                )}
-              </button>
+              {/* Hidden file input — still needed */}
+              <input
+                ref={bulkInputRef}
+                type="file"
+                accept={ACCEPT_ATTR}
+                multiple
+                className="hidden"
+                onChange={onBulkPicked}
+              />
+
+              {/* New Folder button */}
               <button
                 onClick={() => {
                   const f = addFolder('New Folder')
@@ -371,35 +383,72 @@ export default function Documents() {
               >
                 <FolderPlus size={13} /> New Folder
               </button>
-              <button
-                onClick={() => setSelectMode(true)}
-                className="btn text-sm"
-                disabled={allDocs.length === 0}
-                title="Bulk-select documents to delete"
-              >
-                <CheckSquare size={13} /> Select
-              </button>
-              <button
-                onClick={() => bulkInputRef.current?.click()}
-                className="btn btn-primary text-sm"
-                title="Upload .txt, .md, .pdf, .docx, .xlsx, .pptx, or .eml"
-              >
-                <Upload size={13} /> Upload file(s)
-              </button>
-              <input
-                ref={bulkInputRef}
-                type="file"
-                accept={ACCEPT_ATTR}
-                multiple
-                className="hidden"
-                onChange={onBulkPicked}
-              />
-              <button
-                onClick={() => setShowPaste(true)}
-                className="btn btn-primary text-sm"
-              >
-                <Plus size={13} /> New from text
-              </button>
+
+              {/* Add documents dropdown */}
+              <div className="relative" data-menu-container>
+                <button
+                  onClick={() => { setAddMenuOpen(o => !o); setOverflowMenuOpen(false) }}
+                  className="btn btn-primary text-sm flex items-center gap-1"
+                  title="Upload or paste a document"
+                >
+                  <Plus size={13} /> Add documents <ChevronDown size={11} className="opacity-60 ml-0.5" />
+                </button>
+                {addMenuOpen && (
+                  <div
+                    className="glass-panel-strong absolute right-0 top-full mt-1 z-50 w-48 overflow-hidden py-1"
+                    onClick={() => setAddMenuOpen(false)}
+                  >
+                    <button
+                      onClick={() => bulkInputRef.current?.click()}
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] text-white/80 hover:bg-white/[0.06] transition-colors"
+                    >
+                      <Upload size={13} className="text-white/50 flex-shrink-0" /> Upload file(s)
+                    </button>
+                    <button
+                      onClick={() => setShowPaste(true)}
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] text-white/80 hover:bg-white/[0.06] transition-colors"
+                    >
+                      <FileText size={13} className="text-white/50 flex-shrink-0" /> New from text
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Overflow menu — Format All + Select */}
+              <div className="relative" data-menu-container>
+                <button
+                  onClick={() => { setOverflowMenuOpen(o => !o); setAddMenuOpen(false) }}
+                  className="btn text-sm p-2"
+                  title="More actions"
+                >
+                  <MoreHorizontal size={14} />
+                </button>
+                {overflowMenuOpen && (
+                  <div
+                    className="glass-panel-strong absolute right-0 top-full mt-1 z-50 w-48 overflow-hidden py-1"
+                    onClick={() => setOverflowMenuOpen(false)}
+                  >
+                    <button
+                      onClick={formatAllDocuments}
+                      disabled={!!formatAllProgress && !formatAllProgress.done}
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] text-white/80 hover:bg-white/[0.06] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {formatAllProgress && !formatAllProgress.done ? (
+                        <><Loader2 size={13} className="animate-spin flex-shrink-0" /> {formatAllProgress.current}/{formatAllProgress.total}</>
+                      ) : (
+                        <><Wand2 size={13} className="text-white/50 flex-shrink-0" /> Format All</>
+                      )}
+                    </button>
+                    <button
+                      onClick={() => setSelectMode(true)}
+                      disabled={allDocs.length === 0}
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] text-white/80 hover:bg-white/[0.06] transition-colors disabled:opacity-50"
+                    >
+                      <CheckSquare size={13} className="text-white/50 flex-shrink-0" /> Select
+                    </button>
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>
