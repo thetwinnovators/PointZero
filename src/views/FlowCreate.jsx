@@ -334,9 +334,13 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
       setModel(m)
       setActiveJobId(found.id)
       setJob({ ...found, thumbnailUrl: getCachedThumb(found.id) })
-      // Show a cue when the job finished while the page was closed
+      // Show a cue only when the job finished while the page was closed (not if seen live)
       if (!active && last) {
-        showToast({ severity: 'success', title: 'Image ready', body: 'Your last generation finished — scroll down to see it.' })
+        const lastSeen = localStorage.getItem('fm_fc_last_seen_image_job')
+        if (lastSeen !== last.id) {
+          showToast({ severity: 'success', title: 'Image ready', body: 'Your last generation finished — scroll down to see it.' })
+        }
+        localStorage.setItem('fm_fc_last_seen_image_job', last.id)
       }
     }).catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -381,7 +385,13 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
     const id = setInterval(async () => {
       try {
         const updated = await getJobStatus(activeJobId)
-        if (updated) setJob(updated)
+        if (updated) {
+          setJob(updated)
+          // Mark as seen-live so the mount effect doesn't re-toast on next visit
+          if (updated.status === 'done') {
+            localStorage.setItem('fm_fc_last_seen_image_job', activeJobId)
+          }
+        }
       } catch {}
     }, 2000)
     return () => clearInterval(id)
@@ -684,9 +694,13 @@ function VideoPanel({ provider = 'higgsfield' }) {
       if (found.status === 'queued' || found.status === 'generating') {
         setStartedAt(found.createdAt ? Date.parse(found.createdAt) : Date.now())
       }
-      // Show a cue when the job finished while the page was closed
+      // Show a cue only when the job finished while the page was closed (not if seen live)
       if (!active && last) {
-        showToast({ severity: 'success', title: 'Video ready', body: 'Your last generation finished — scroll down to see it.' })
+        const lastSeen = localStorage.getItem('fm_fc_last_seen_video_job')
+        if (lastSeen !== last.id) {
+          showToast({ severity: 'success', title: 'Video ready', body: 'Your last generation finished — scroll down to see it.' })
+        }
+        localStorage.setItem('fm_fc_last_seen_video_job', last.id)
       }
     }).catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -697,7 +711,13 @@ function VideoPanel({ provider = 'higgsfield' }) {
     const id = setInterval(async () => {
       try {
         const updated = await getJobStatus(activeJobId)
-        if (updated) setJob(updated)
+        if (updated) {
+          setJob(updated)
+          // Mark as seen-live so the mount effect doesn't re-toast on next visit
+          if (updated.status === 'done') {
+            localStorage.setItem('fm_fc_last_seen_video_job', activeJobId)
+          }
+        }
       } catch {}
     }, 2000)
     return () => clearInterval(id)

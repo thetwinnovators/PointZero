@@ -169,10 +169,18 @@ export class MediaService {
           if (!this._closed) this.store.update(jobId, { status: 'done', resultUrl: result.resultUrl ?? null })
           clearInterval(timer); this.polls.delete(jobId)
         } else if (result.status === 'error') {
+          const current = this.store.get(jobId)
+          if (!current || current.status === 'cancelled') {
+            clearInterval(timer); this.polls.delete(jobId); return
+          }
           if (!this._closed) this.store.update(jobId, { status: 'error', error: result.error ?? 'Unknown error' })
           clearInterval(timer); this.polls.delete(jobId)
         }
       } catch (err: any) {
+        const current = this.store.get(jobId)
+        if (!current || current.status === 'cancelled') {
+          clearInterval(timer); this.polls.delete(jobId); return
+        }
         if (!this._closed) this.store.update(jobId, { status: 'error', error: err?.message ?? err?.error ?? String(err) })
         clearInterval(timer); this.polls.delete(jobId)
       }
