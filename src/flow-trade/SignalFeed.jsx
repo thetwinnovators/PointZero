@@ -226,12 +226,9 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
 
             {/* Next open countdown clock */}
             {!isOpen && nextLabel && (
-              <div className="flex flex-col items-center gap-0.5 mt-0.5">
-                <span className="text-[9px] uppercase tracking-widest text-white/30 font-medium">Opens in</span>
-                <span className="font-mono text-[18px] font-semibold text-white/65 tabular-nums tracking-tight leading-none">
-                  {nextLabel}
-                </span>
-              </div>
+              <span className="font-mono text-[18px] font-semibold text-white/65 tabular-nums tracking-tight leading-none mt-0.5">
+                {nextLabel}
+              </span>
             )}
           </div>
 
