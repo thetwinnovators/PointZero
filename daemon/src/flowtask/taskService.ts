@@ -123,20 +123,39 @@ export class TaskService {
   }
 
   getTask(id: string): FlowTask | null {
-    const row = this.db.prepare(`SELECT * FROM flow_tasks WHERE id = ?`).get(id)
+    const row = this.db.prepare(`
+      SELECT ft.id, ft.title, ft.description, ft.goal, ft.schedule_type, ft.cron_expr,
+             ft.scheduled_at, ft.timezone, ft.enabled, ft.requires_approval,
+             ft.expected_duration_sec, ft.tool_plan_json, ft.next_run_at,
+             ft.created_at, ft.updated_at
+      FROM flow_tasks ft
+      WHERE ft.id = ?
+    `).get(id)
     return row ? rowToTask(row) : null
   }
 
   getTaskWithLatestRun(id: string): TaskWithLatestRun | null {
-    const task = this.getTask(id)
-    if (!task) return null
+    // Single query: read all task columns + denormalized run_count to avoid
+    // a separate COUNT(*) query. Latest-run details still need a second fetch,
+    // but we avoid the previously redundant COUNT subquery entirely.
+    const taskRow = this.db.prepare(`
+      SELECT ft.id, ft.title, ft.description, ft.goal, ft.schedule_type, ft.cron_expr,
+             ft.scheduled_at, ft.timezone, ft.enabled, ft.requires_approval,
+             ft.expected_duration_sec, ft.tool_plan_json, ft.next_run_at,
+             ft.created_at, ft.updated_at,
+             COALESCE(ft.run_count, 0) AS run_count
+      FROM flow_tasks ft
+      WHERE ft.id = ?
+    `).get(id) as any | undefined
+    if (!taskRow) return null
     const latestRunRow = this.db.prepare(
       `SELECT * FROM flow_task_runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1`
     ).get(id) as any | undefined
-    const runCount = (this.db.prepare(
-      `SELECT COUNT(*) as c FROM flow_task_runs WHERE task_id = ?`
-    ).get(id) as any).c
-    return { ...task, latestRun: latestRunRow ? rowToRun(latestRunRow) : null, runCount }
+    return {
+      ...rowToTask(taskRow),
+      latestRun: latestRunRow ? rowToRun(latestRunRow) : null,
+      runCount: taskRow.run_count ?? 0,
+    }
   }
 
   listTasks(opts: { limit?: number; offset?: number; enabled?: boolean } = {}): TaskWithLatestRun[] {
@@ -149,29 +168,12 @@ export class TaskService {
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
 
     const rows = this.db.prepare(`
-      SELECT ft.*,
-             lrs.id            AS lr_id,
-             lrs.status        AS lr_status,
-             lrs.started_at    AS lr_started_at,
-             lrs.completed_at  AS lr_completed_at,
-             lrs.duration_ms   AS lr_duration_ms,
-             lrs.result_summary AS lr_result_summary,
-             lrs.error_message AS lr_error_message,
-             lrs.trigger_type  AS lr_trigger_type,
-             lrs.created_at    AS lr_created_at,
-             lrs.updated_at    AS lr_updated_at,
-             COALESCE(rc.run_count, 0) AS run_count
+      SELECT ft.id, ft.title, ft.enabled, ft.requires_approval,
+             ft.schedule_type, ft.cron_expr, ft.scheduled_at, ft.timezone,
+             ft.expected_duration_sec, ft.next_run_at, ft.created_at, ft.updated_at,
+             ft.last_run_status, ft.last_run_started_at, ft.last_run_duration_ms,
+             COALESCE(ft.run_count, 0) AS run_count
       FROM flow_tasks ft
-      LEFT JOIN (
-        SELECT task_id, MAX(created_at) AS max_ca
-        FROM flow_task_runs GROUP BY task_id
-      ) lrm ON ft.id = lrm.task_id
-      LEFT JOIN flow_task_runs lrs
-        ON ft.id = lrs.task_id AND lrs.created_at = lrm.max_ca
-      LEFT JOIN (
-        SELECT task_id, COUNT(*) AS run_count
-        FROM flow_task_runs GROUP BY task_id
-      ) rc ON ft.id = rc.task_id
       ${where}
       ORDER BY ft.created_at DESC
       LIMIT ? OFFSET ?
@@ -179,18 +181,18 @@ export class TaskService {
 
     return rows.map((row) => ({
       ...rowToTask(row),
-      latestRun: row.lr_id ? {
-        id:            row.lr_id,
+      latestRun: row.last_run_status ? {
+        id:            null,
         taskId:        row.id,
-        status:        row.lr_status,
-        startedAt:     row.lr_started_at   ?? null,
-        completedAt:   row.lr_completed_at ?? null,
-        durationMs:    row.lr_duration_ms  ?? null,
-        resultSummary: row.lr_result_summary ?? null,
-        errorMessage:  row.lr_error_message  ?? null,
-        triggerType:   row.lr_trigger_type   ?? 'scheduler',
-        createdAt:     row.lr_created_at,
-        updatedAt:     row.lr_updated_at,
+        status:        row.last_run_status,
+        startedAt:     row.last_run_started_at ?? null,
+        completedAt:   null,
+        durationMs:    row.last_run_duration_ms ?? null,
+        resultSummary: null,
+        errorMessage:  null,
+        triggerType:   'scheduler' as const,
+        createdAt:     0,
+        updatedAt:     0,
       } : null,
       runCount: row.run_count ?? 0,
     }))
@@ -218,29 +220,12 @@ export class TaskService {
 
     // Fetch limit + 1 to detect hasMore without a separate COUNT query
     const rows = this.db.prepare(`
-      SELECT ft.*,
-             lrs.id            AS lr_id,
-             lrs.status        AS lr_status,
-             lrs.started_at    AS lr_started_at,
-             lrs.completed_at  AS lr_completed_at,
-             lrs.duration_ms   AS lr_duration_ms,
-             lrs.result_summary AS lr_result_summary,
-             lrs.error_message AS lr_error_message,
-             lrs.trigger_type  AS lr_trigger_type,
-             lrs.created_at    AS lr_created_at,
-             lrs.updated_at    AS lr_updated_at,
-             COALESCE(rc.run_count, 0) AS run_count
+      SELECT ft.id, ft.title, ft.enabled, ft.requires_approval,
+             ft.schedule_type, ft.cron_expr, ft.scheduled_at, ft.timezone,
+             ft.expected_duration_sec, ft.next_run_at, ft.created_at, ft.updated_at,
+             ft.last_run_status, ft.last_run_started_at, ft.last_run_duration_ms,
+             COALESCE(ft.run_count, 0) AS run_count
       FROM flow_tasks ft
-      LEFT JOIN (
-        SELECT task_id, MAX(created_at) AS max_ca
-        FROM flow_task_runs GROUP BY task_id
-      ) lrm ON ft.id = lrm.task_id
-      LEFT JOIN flow_task_runs lrs
-        ON ft.id = lrs.task_id AND lrs.created_at = lrm.max_ca
-      LEFT JOIN (
-        SELECT task_id, COUNT(*) AS run_count
-        FROM flow_task_runs GROUP BY task_id
-      ) rc ON ft.id = rc.task_id
       ${where}
       ORDER BY ft.created_at DESC
       LIMIT ?
@@ -250,18 +235,18 @@ export class TaskService {
     const pageRows = hasMore ? rows.slice(0, limit) : rows
     const tasks = pageRows.map((row) => ({
       ...rowToTask(row),
-      latestRun: row.lr_id ? {
-        id:            row.lr_id,
+      latestRun: row.last_run_status ? {
+        id:            null,
         taskId:        row.id,
-        status:        row.lr_status,
-        startedAt:     row.lr_started_at   ?? null,
-        completedAt:   row.lr_completed_at ?? null,
-        durationMs:    row.lr_duration_ms  ?? null,
-        resultSummary: row.lr_result_summary ?? null,
-        errorMessage:  row.lr_error_message  ?? null,
-        triggerType:   row.lr_trigger_type   ?? 'scheduler',
-        createdAt:     row.lr_created_at,
-        updatedAt:     row.lr_updated_at,
+        status:        row.last_run_status,
+        startedAt:     row.last_run_started_at ?? null,
+        completedAt:   null,
+        durationMs:    row.last_run_duration_ms ?? null,
+        resultSummary: null,
+        errorMessage:  null,
+        triggerType:   'scheduler' as const,
+        createdAt:     0,
+        updatedAt:     0,
       } : null,
       runCount: row.run_count ?? 0,
     }))
@@ -359,6 +344,13 @@ export class TaskService {
         (id, task_id, status, started_at, trigger_type, created_at, updated_at)
       VALUES (?, ?, 'running', ?, ?, ?, ?)
     `).run(runId, taskId, now, triggerType, now, now)
+    // Denormalize: mark task as running + increment run count in the same write
+    this.db.prepare(`
+      UPDATE flow_tasks
+      SET last_run_status = 'running', last_run_started_at = ?,
+          run_count = run_count + 1, updated_at = ?
+      WHERE id = ?
+    `).run(now, now, taskId)
     this._logEvent(runId, 'started', `Task "${task.title}" started (${triggerType})`)
 
     // Snapshot template checklist into this run
@@ -384,14 +376,27 @@ export class TaskService {
     `).run(completedAt, durationMs, 'Completed successfully', completedAt, runId)
     this._logEvent(runId, 'completed', `Task "${task.title}" completed in ${durationMs}ms`)
 
-    // Update next_run_at
+    // Update next_run_at + denormalized last-run cache
     if (task.scheduleType === 'cron') {
       const nextRunAt = computeNextRunAt(task)
-      this.db.prepare(`UPDATE flow_tasks SET next_run_at = ?, updated_at = ? WHERE id = ?`)
-        .run(nextRunAt, completedAt, taskId)
+      this.db.prepare(`
+        UPDATE flow_tasks
+        SET next_run_at = ?, last_run_status = 'completed', last_run_duration_ms = ?, updated_at = ?
+        WHERE id = ?
+      `).run(nextRunAt, durationMs, completedAt, taskId)
     } else if (task.scheduleType === 'once') {
-      this.db.prepare(`UPDATE flow_tasks SET next_run_at = NULL, enabled = 0, updated_at = ? WHERE id = ?`)
-        .run(completedAt, taskId)
+      this.db.prepare(`
+        UPDATE flow_tasks
+        SET next_run_at = NULL, enabled = 0,
+            last_run_status = 'completed', last_run_duration_ms = ?, updated_at = ?
+        WHERE id = ?
+      `).run(durationMs, completedAt, taskId)
+    } else {
+      this.db.prepare(`
+        UPDATE flow_tasks
+        SET last_run_status = 'completed', last_run_duration_ms = ?, updated_at = ?
+        WHERE id = ?
+      `).run(durationMs, completedAt, taskId)
     }
 
     return rowToRun(this.db.prepare(`SELECT * FROM flow_task_runs WHERE id = ?`).get(runId))
@@ -435,37 +440,31 @@ export class TaskService {
         params.push(now)
         break
       case 'running':
-        where = `WHERE lrs.status = 'running'`
+        where = `WHERE ft.last_run_status = 'running'`
         break
       case 'awaiting':
-        where = `WHERE ft.requires_approval = 1 AND (lrs.status IS NULL OR lrs.status IN ('scheduled','queued','awaiting_approval'))`
+        where = `WHERE ft.requires_approval = 1 AND (ft.last_run_status IS NULL OR ft.last_run_status IN ('scheduled','queued','awaiting_approval'))`
         break
       case 'completed':
-        where = `WHERE lrs.status = 'completed'`
+        where = `WHERE ft.last_run_status = 'completed'`
         break
       case 'failed':
-        where = `WHERE lrs.status = 'failed'`
+        where = `WHERE ft.last_run_status = 'failed'`
         break
       default:
         where = ''
     }
 
+    // Denormalized query — no correlated subqueries; last_run_status/run_count
+    // are maintained on the task row by executeRun. Omits heavy fields
+    // (tool_plan_json, description, goal) not needed for the inbox list view.
     const rows = this.db.prepare(`
-      SELECT ft.*,
-             lrs.id as lr_id, lrs.status as lr_status,
-             lrs.started_at as lr_started_at, lrs.completed_at as lr_completed_at,
-             lrs.duration_ms as lr_duration_ms, lrs.result_summary as lr_result_summary,
-             lrs.error_message as lr_error_message, lrs.trigger_type as lr_trigger_type,
-             lrs.created_at as lr_created_at, lrs.updated_at as lr_updated_at,
-             COALESCE(rc.run_count, 0) as run_count
+      SELECT ft.id, ft.title, ft.enabled, ft.requires_approval,
+             ft.schedule_type, ft.cron_expr, ft.scheduled_at, ft.timezone,
+             ft.expected_duration_sec, ft.next_run_at, ft.created_at, ft.updated_at,
+             ft.last_run_status, ft.last_run_started_at, ft.last_run_duration_ms,
+             COALESCE(ft.run_count, 0) AS run_count
       FROM flow_tasks ft
-      LEFT JOIN (
-        SELECT task_id, MAX(created_at) as max_ca FROM flow_task_runs GROUP BY task_id
-      ) lrm ON ft.id = lrm.task_id
-      LEFT JOIN flow_task_runs lrs ON ft.id = lrs.task_id AND lrs.created_at = lrm.max_ca
-      LEFT JOIN (
-        SELECT task_id, COUNT(*) as run_count FROM flow_task_runs GROUP BY task_id
-      ) rc ON ft.id = rc.task_id
       ${where}
       ORDER BY ft.next_run_at ASC NULLS LAST, ft.created_at DESC
       LIMIT ? OFFSET ?
@@ -473,27 +472,46 @@ export class TaskService {
 
     return rows.map((row) => ({
       ...rowToTask(row),
-      latestRun: row.lr_id ? {
-        id: row.lr_id, taskId: row.id, status: row.lr_status,
-        startedAt: row.lr_started_at ?? null, completedAt: row.lr_completed_at ?? null,
-        durationMs: row.lr_duration_ms ?? null, resultSummary: row.lr_result_summary ?? null,
-        errorMessage: row.lr_error_message ?? null, triggerType: row.lr_trigger_type ?? 'scheduler',
-        createdAt: row.lr_created_at, updatedAt: row.lr_updated_at,
+      latestRun: row.last_run_status ? {
+        id:            null,   // use getRunDetail for full run info
+        taskId:        row.id,
+        status:        row.last_run_status,
+        startedAt:     row.last_run_started_at ?? null,
+        completedAt:   null,
+        durationMs:    row.last_run_duration_ms ?? null,
+        resultSummary: null,
+        errorMessage:  null,
+        triggerType:   'scheduler' as const,
+        createdAt:     0,
+        updatedAt:     0,
       } : null,
       runCount: row.run_count ?? 0,
     }))
   }
 
   getCalendarTasks(from: number, to: number): Array<FlowTask & { nextRunAt: number }> {
-    return (this.db.prepare(
-      `SELECT * FROM flow_tasks WHERE next_run_at >= ? AND next_run_at <= ? ORDER BY next_run_at ASC`
-    ).all(from, to) as any[]).map((row) => ({ ...rowToTask(row), nextRunAt: row.next_run_at as number }))
+    return (this.db.prepare(`
+      SELECT ft.id, ft.title, ft.description, ft.goal, ft.schedule_type, ft.cron_expr,
+             ft.scheduled_at, ft.timezone, ft.enabled, ft.requires_approval,
+             ft.expected_duration_sec, ft.tool_plan_json, ft.next_run_at,
+             ft.created_at, ft.updated_at
+      FROM flow_tasks ft
+      WHERE ft.next_run_at >= ? AND ft.next_run_at <= ?
+      ORDER BY ft.next_run_at ASC
+    `).all(from, to) as any[]).map((row) => ({ ...rowToTask(row), nextRunAt: row.next_run_at as number }))
   }
 
   getDueTasks(): FlowTask[] {
-    return (this.db.prepare(
-      `SELECT * FROM flow_tasks WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ?`
-    ).all(Date.now()) as any[]).map(rowToTask)
+    // Project only the columns rowToTask needs; omit denormalized cache columns
+    // and tool_plan_json — executeRun() re-reads the task anyway before running.
+    return (this.db.prepare(`
+      SELECT ft.id, ft.title, ft.description, ft.goal, ft.schedule_type, ft.cron_expr,
+             ft.scheduled_at, ft.timezone, ft.enabled, ft.requires_approval,
+             ft.expected_duration_sec, ft.tool_plan_json, ft.next_run_at,
+             ft.created_at, ft.updated_at
+      FROM flow_tasks ft
+      WHERE ft.enabled = 1 AND ft.next_run_at IS NOT NULL AND ft.next_run_at <= ?
+    `).all(Date.now()) as any[]).map(rowToTask)
   }
 
   private _logEvent(runId: string, eventType: string, message: string, metadata?: object): void {

@@ -11,7 +11,7 @@ import ArticleReader from '../components/content/ArticleReader.jsx'
 import NodeVoicePanel from '../components/flow/NodeVoicePanel.jsx'
 import { useGraph } from '../store/useGraph.js'
 import { useSeed } from '../store/useSeed.js'
-import { useStore } from '../store/useStore.js'
+import { useStoreSelector } from '../store/useStore.js'
 import { subscribeVoicePlaying } from '../lib/voice/player.js'
 
 
@@ -19,7 +19,12 @@ export default function FlowAgent() {
   const navigate = useNavigate()
   const { nodes, edges } = useGraph()
   const { topics, content, contentById } = useSeed()
-  const { saves, follows, documents, userTopics, manualContent, memoryEntries } = useStore()
+  const saves         = useStoreSelector(s => s.saves)
+  const follows       = useStoreSelector(s => s.follows)
+  const documents     = useStoreSelector(s => s.documents)
+  const userTopics    = useStoreSelector(s => s.userTopics)
+  const manualContent = useStoreSelector(s => s.manualContent)
+  const memoryEntries = useStoreSelector(s => s.memoryEntries)
 
   const [selectedNodeId, setSelectedNodeId] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')

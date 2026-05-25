@@ -7,7 +7,7 @@ import { showToast } from '../notifications/toastStore.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
-import PillTabs from '../components/ui/PillTabs.jsx'
+import TabBar from '../components/ui/TabBar.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 
 // ── helpers ────────────────────────────────────────────────────────────────────
@@ -299,39 +299,45 @@ export default function VentureFlow() {
     <div className="px-6 py-6 max-w-3xl mx-auto">
 
       {/* Page header */}
-      <PageHeader
-        icon={Telescope}
-        title="Venture Flow"
-        subtitle="Describe a problem or opportunity. Flow AI returns a full venture analysis, product concept, and idea score."
-      />
+      <div className="flex items-center gap-3 flex-wrap">
+        <PageHeader
+          icon={Telescope}
+          title="Venture Flow"
+          subtitle="Describe a problem or opportunity. Flow AI returns a full venture analysis, product concept, and idea score."
+        />
+        <div className="ml-auto">
+          <HowItWorks
+            pageKey="venture-flow"
+            title="How Venture Flow works"
+            oneLiner="Submit a market problem — Flow AI returns a 7-section venture analysis with a 0-100 Idea Score."
+            steps={[
+              { icon: PenLine,  title: 'You submit',      body: 'A problem title and 1–2 paragraphs of context.' },
+              { icon: Search,   title: 'AI classifies',   body: 'FlowAgent maps the problem to a wedge category and researches existing solutions.' },
+              { icon: Sparkles, title: 'AI synthesizes',  body: 'Drafts a product concept, GTM plan, and scores the idea 0–100.' },
+              { icon: FileText, title: 'You review',      body: 'Open the card to read the full 7-section report and export to Markdown.' },
+            ]}
+            caveats={[
+              'Output is directional, not investment-grade. Validate with real customer interviews before building.',
+              'Idea Score is a heuristic — use it to rank and compare ideas, not as a final decision.',
+            ]}
+          />
+        </div>
+      </div>
       <DaemonStatusPill feature="Venture Flow" />
 
       {/* Tab bar */}
-      {(() => {
-        const tabsWithBadge = TABS.map((t) =>
+      <TabBar
+        tabs={TABS.map((t) =>
           t.id === 'ideas' && items.length > 0 ? { ...t, badge: items.length } : t
-        )
-        return <PillTabs tabs={tabsWithBadge} value={tab} onChange={setTab} className="mb-6 w-fit" />
-      })()}
+        )}
+        value={tab}
+        onChange={setTab}
+        className="mb-6"
+      />
 
       {/* ── Submit a Problem tab ── */}
       {tab === 'submit' && (
         <>
-        <HowItWorks
-          pageKey="venture-flow"
-          title="How Venture Flow works"
-          oneLiner="Submit a market problem — Flow AI returns a 7-section venture analysis with a 0-100 Idea Score."
-          steps={[
-            { icon: PenLine,  title: 'You submit',      body: 'A problem title and 1–2 paragraphs of context.' },
-            { icon: Search,   title: 'AI classifies',   body: 'FlowAgent maps the problem to a wedge category and researches existing solutions.' },
-            { icon: Sparkles, title: 'AI synthesizes',  body: 'Drafts a product concept, GTM plan, and scores the idea 0–100.' },
-            { icon: FileText, title: 'You review',      body: 'Open the card to read the full 7-section report and export to Markdown.' },
-          ]}
-          caveats={[
-            'Output is directional, not investment-grade. Validate with real customer interviews before building.',
-            'Idea Score is a heuristic — use it to rank and compare ideas, not as a final decision.',
-          ]}
-        />
         <form
           onSubmit={handleRun}
           className="glass-panel p-5 space-y-4"

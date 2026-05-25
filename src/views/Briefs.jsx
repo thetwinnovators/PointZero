@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react'
-import { useStore, allBriefsSorted } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions, allBriefsSorted } from '../store/useStore.js'
 import BriefModal from '../components/briefs/BriefModal.jsx'
 import { BookOpen, Newspaper, Trash2 } from 'lucide-react'
 
@@ -86,7 +86,8 @@ function BriefRow({ brief, onClick, onDelete }) {
 // ── main view ─────────────────────────────────────────────────────────────────
 
 export default function Briefs() {
-  const { briefs, deleteBrief, markBriefRead } = useStore()
+  const briefs = useStoreSelector(s => s.briefs)
+  const { deleteBrief, markBriefRead } = useStoreActions()
   const [activeBrief, setActiveBrief] = useState(null)
 
   const sorted = allBriefsSorted(briefs)

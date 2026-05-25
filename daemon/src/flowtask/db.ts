@@ -68,7 +68,21 @@ const INDEXES = [
   `CREATE INDEX IF NOT EXISTS idx_ftr_status_created_at   ON flow_task_runs(status, created_at DESC)`,
 ]
 
+// Denormalized cache columns on flow_tasks — avoids correlated subqueries on
+// every list call. Updated atomically inside executeRun so the data is always
+// consistent with the run table. ALTER TABLE ADD COLUMN is idempotent via the
+// try/catch: SQLite raises "duplicate column name" if the column already exists.
+const MIGRATIONS = [
+  `ALTER TABLE flow_tasks ADD COLUMN last_run_status TEXT`,
+  `ALTER TABLE flow_tasks ADD COLUMN last_run_started_at INTEGER`,
+  `ALTER TABLE flow_tasks ADD COLUMN last_run_duration_ms INTEGER`,
+  `ALTER TABLE flow_tasks ADD COLUMN run_count INTEGER NOT NULL DEFAULT 0`,
+]
+
 export function initFlowTaskDb(db: Database.Database): void {
   for (const sql of TABLES)  db.prepare(sql).run()
   for (const sql of INDEXES) db.prepare(sql).run()
+  for (const sql of MIGRATIONS) {
+    try { db.prepare(sql).run() } catch { /* column already exists — safe to ignore */ }
+  }
 }

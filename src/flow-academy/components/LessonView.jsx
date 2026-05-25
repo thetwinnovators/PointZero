@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from 'react'
 import { Highlight, themes } from 'prism-react-renderer'
 import { Loader2, BookOpen, Target, Lightbulb, RotateCcw, Play, FileText } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { generateLessonContent } from '../courseGenerator.js'
 import VideoPlayerModal from '../../components/content/VideoPlayerModal.jsx'
@@ -210,7 +210,7 @@ function parseExampleText(raw) {
 const STOP_WORDS = new Set(['the', 'and', 'for', 'that', 'this', 'with', 'from', 'are', 'was', 'have', 'will', 'your', 'how', 'what', 'into', 'they', 'not', 'its', 'been'])
 
 function useRelatedItems(course, lesson) {
-  const { saves } = useStore()
+  const saves = useStoreSelector(s => s.saves)
   return useMemo(() => {
     const allSaves = Object.values(saves || {})
     if (!allSaves.length) return []
@@ -267,7 +267,7 @@ function useRelatedItems(course, lesson) {
 }
 
 export default function LessonView({ course, lesson, onTakeQuiz }) {
-  const { updateLesson, updateCourse } = useStore()
+  const { updateLesson, updateCourse } = useStoreActions()
   const [generating, setGenerating] = useState(false)
   const [genError, setGenError] = useState(null)
   const relatedItems = useRelatedItems(course, lesson)

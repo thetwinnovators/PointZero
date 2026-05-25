@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { useStore, allBriefsSorted, unreadBriefCount } from '../../store/useStore.js'
+import { useStoreActions, useStoreSelector, allBriefsSorted, unreadBriefCount } from '../../store/useStore.js'
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -130,7 +130,8 @@ function BriefItem({ brief, onClick }) {
  * @param {function} props.onViewAll   — navigate to /briefs full page
  */
 export default function BriefsDropdown({ anchorRect, onClose, onOpenBrief, onViewAll }) {
-  const { briefs, markBriefRead, markAllBriefsRead } = useStore()
+  const briefs = useStoreSelector(s => s.briefs)
+  const { markBriefRead, markAllBriefsRead } = useStoreActions()
   const sorted = allBriefsSorted(briefs)
   const dropdownRef = useRef(null)
 

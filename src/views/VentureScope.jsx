@@ -1,6 +1,6 @@
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import { RefreshCw, Telescope, Trash2 } from 'lucide-react'
-import { useStore } from '../store/useStore.js'
+import { useStoreSelector } from '../store/useStore.js'
 import { ingestCorpus } from '../opportunity-radar/services/corpusIngestor.js'
 import { extractSignals } from '../opportunity-radar/services/signalExtractor.js'
 import { KeywordClusterer } from '../opportunity-radar/services/clusterService.js'
@@ -28,16 +28,23 @@ import CompareTab  from '../components/venture-scope/tabs/CompareTab.jsx'
 const TABS = ['Overview', 'Signals', 'Evidence', 'Brief', 'Compare']
 
 export default function VentureScope() {
-  const store = useStore()
+  const saves            = useStoreSelector(s => s.saves)
+  const documents        = useStoreSelector(s => s.documents)
+  const documentContents = useStoreSelector(s => s.documentContents)
+  const manualContent    = useStoreSelector(s => s.manualContent)
+  const topicSummaries   = useStoreSelector(s => s.topicSummaries)
+  const userTopics       = useStoreSelector(s => s.userTopics)
+  const briefs           = useStoreSelector(s => s.briefs)
 
-  const storeSlice = {
-    saves:          store.saves          ?? {},
-    documents:      store.documents      ?? {},
-    manualContent:  store.manualContent  ?? {},
-    topicSummaries: store.topicSummaries ?? {},
-    userTopics:     store.userTopics     ?? {},
-    briefs:         store.briefs         ?? {},
-  }
+  const storeSlice = useMemo(() => ({
+    saves:            saves            ?? {},
+    documents:        documents        ?? {},
+    documentContents: documentContents ?? {},
+    manualContent:    manualContent    ?? {},
+    topicSummaries:   topicSummaries   ?? {},
+    userTopics:       userTopics       ?? {},
+    briefs:           briefs           ?? {},
+  }), [saves, documents, documentContents, manualContent, topicSummaries, userTopics, briefs])
 
   const [signals,     setSignals]     = useState([])
   const [clusters,    setClusters]    = useState(() => loadVsClusters())
@@ -108,12 +115,12 @@ export default function VentureScope() {
 
       // Step 1: Ingest corpus — pass the store slice so it reads live state
       const ingestSlice = {
-        saves:            store.saves,
-        documents:        store.documents,
-        documentContents: store.documentContents,
-        manualContent:    store.manualContent,
-        topicSummaries:   store.topicSummaries,
-        briefs:           store.briefs,
+        saves:            storeSlice.saves,
+        documents:        storeSlice.documents,
+        documentContents: storeSlice.documentContents,
+        manualContent:    storeSlice.manualContent,
+        topicSummaries:   storeSlice.topicSummaries,
+        briefs:           storeSlice.briefs,
       }
       const rawItems = ingestCorpus(ingestSlice)
 
@@ -198,7 +205,7 @@ export default function VentureScope() {
       setScanning(false)
       scanRef.current = false
     }
-  }, [store])
+  }, [storeSlice])
 
   const lastScanLabel = meta?.lastScanAt
     ? new Date(meta.lastScanAt).toLocaleString()
@@ -250,21 +257,19 @@ export default function VentureScope() {
       )}
 
       {/* Tab bar */}
-      <div className="flex items-center gap-1 px-6 border-b border-white/8">
+      <div className="flex items-center gap-0 px-6 border-b border-[color:var(--color-border-subtle)]">
         {TABS.map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={[
-              'px-3 py-2.5 text-xs font-medium transition-colors relative',
-              activeTab === tab
-                ? 'text-white'
-                : 'text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]',
-            ].join(' ')}
+            className={`relative px-3 py-2 text-sm font-medium transition-colors ${
+              activeTab === tab ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
+            }`}
           >
             {tab}
             {activeTab === tab && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t" style={{ backgroundColor: 'var(--color-topic)' }} />
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
             )}
           </button>
         ))}

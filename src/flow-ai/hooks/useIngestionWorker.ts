@@ -65,13 +65,37 @@ export function useIngestionWorker(
   // itemId → hash of last-dispatched manual content text
   const manualHashRef = useRef<Map<string, string>>(new Map())
 
-  const abortRef = useRef<AbortController | null>(null)
+  const abortRef       = useRef<AbortController | null>(null)
+  // Debounce timers — hold off embedding for 5 s after the last change so
+  // we don't fire Ollama on every keystroke while the user is editing.
+  const docDebounceRef    = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const manualDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Streaming gate — set true while Chat.jsx has an active LLM stream so we
+  // don't contend the single Ollama request queue with embedding jobs.
+  const streamingRef = useRef(false)
 
   useEffect(() => {
     abortRef.current = new AbortController()
+
+    function onStreamStart() {
+      streamingRef.current = true
+      // Cancel any pending debounce timers so they don't fire mid-stream.
+      if (docDebounceRef.current)    { clearTimeout(docDebounceRef.current);    docDebounceRef.current = null }
+      if (manualDebounceRef.current) { clearTimeout(manualDebounceRef.current); manualDebounceRef.current = null }
+    }
+    function onStreamEnd() {
+      streamingRef.current = false
+    }
+    window.addEventListener('fm-chat-stream-start', onStreamStart)
+    window.addEventListener('fm-chat-stream-end',   onStreamEnd)
+
     return () => {
+      if (docDebounceRef.current)    clearTimeout(docDebounceRef.current)
+      if (manualDebounceRef.current) clearTimeout(manualDebounceRef.current)
       abortRef.current?.abort()
       abortRef.current = null
+      window.removeEventListener('fm-chat-stream-start', onStreamStart)
+      window.removeEventListener('fm-chat-stream-end',   onStreamEnd)
     }
   }, [])
 
@@ -83,7 +107,7 @@ export function useIngestionWorker(
 
     const currentDocIds = new Set(Object.keys(documentContents))
 
-    // Detect deleted documents and evict their vectors
+    // Handle deletions immediately — eviction doesn't need to be debounced
     for (const oldId of prevDocIdsRef.current) {
       if (!currentDocIds.has(oldId)) {
         docHashRef.current.delete(oldId)
@@ -92,71 +116,91 @@ export function useIngestionWorker(
     }
     prevDocIdsRef.current = currentDocIds
 
-    // Embed new / changed documents
-    for (const [docId, content] of Object.entries(documentContents)) {
-      const plainText = content?.plainText?.trim()
-      if (!plainText) continue
+    // Debounce embedding by 5 s — if the user is actively editing a document
+    // we don't want to flood the Ollama queue on every keystroke debounce.
+    if (docDebounceRef.current) clearTimeout(docDebounceRef.current)
+    docDebounceRef.current = setTimeout(() => {
+      docDebounceRef.current = null
+      // Re-checked after the 5s window — if a stream started during that time,
+      // skip this cycle. The next documentContents change will re-trigger.
+      if (streamingRef.current) return
+      const embedCtrl = abortRef.current
+      if (!embedCtrl || embedCtrl.signal.aborted) return
 
-      const meta = documents[docId]
-      if (!meta) continue
+      for (const [docId, content] of Object.entries(documentContents)) {
+        const plainText = content?.plainText?.trim()
+        if (!plainText) continue
 
-      const contentHash = hashText(plainText)
-      if (docHashRef.current.get(docId) === contentHash) continue
+        const meta = documents[docId]
+        if (!meta) continue
 
-      docHashRef.current.set(docId, contentHash)
+        const contentHash = hashText(plainText)
+        if (docHashRef.current.get(docId) === contentHash) continue
 
-      ingestDocument(
-        { id: docId, title: meta.title || '', plainText },
-        ctrl.signal,
-      ).catch(() => {
-        docHashRef.current.delete(docId)
-      })
-    }
+        docHashRef.current.set(docId, contentHash)
+
+        ingestDocument(
+          { id: docId, title: meta.title || '', plainText },
+          embedCtrl.signal,
+        ).catch(() => {
+          docHashRef.current.delete(docId)
+        })
+      }
+    }, 5_000)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentContents])
 
   // ── 2. Manual content embedding ──────────────────────────────────────────
   useEffect(() => {
     if (!manualContent) return
-    const ctrl = abortRef.current
-    if (!ctrl || ctrl.signal.aborted) return
 
-    for (const [entryId, entry] of Object.entries(manualContent)) {
-      const item = entry?.item
-      if (!item) continue
+    // Debounce by 5 s — saves aren't frequent but we still don't want to
+    // queue an embed for every keystroke if the user is editing a URL entry.
+    if (manualDebounceRef.current) clearTimeout(manualDebounceRef.current)
+    manualDebounceRef.current = setTimeout(() => {
+      manualDebounceRef.current = null
+      // Same streaming gate as doc embeddings — yield Ollama to chat.
+      if (streamingRef.current) return
+      const ctrl = abortRef.current
+      if (!ctrl || ctrl.signal.aborted) return
 
-      // Build the embeddable text from available fields
-      const title = item.title?.trim() ?? ''
-      const body  = (item.description ?? item.excerpt ?? item.body ?? '').trim()
-      const text  = [title, body].filter(Boolean).join('\n')
-      if (!text) continue
+      for (const [entryId, entry] of Object.entries(manualContent)) {
+        const item = entry?.item
+        if (!item) continue
 
-      const contentHash = hashText(text)
-      const storeId     = `manual_${entryId}`
+        // Build the embeddable text from available fields
+        const title = item.title?.trim() ?? ''
+        const body  = (item.description ?? item.excerpt ?? item.body ?? '').trim()
+        const text  = [title, body].filter(Boolean).join('\n')
+        if (!text) continue
 
-      if (manualHashRef.current.get(storeId) === contentHash) continue
-      manualHashRef.current.set(storeId, contentHash)
+        const contentHash = hashText(text)
+        const storeId     = `manual_${entryId}`
 
-      if (!OLLAMA_CONFIG.enabled) continue
+        if (manualHashRef.current.get(storeId) === contentHash) continue
+        manualHashRef.current.set(storeId, contentHash)
 
-      // Single-record embed — no chunking needed for short snippets
-      ;(async () => {
-        try {
-          if (ctrl.signal.aborted) return
-          const vector = await getEmbedding(text, ctrl.signal)
-          if (vector) {
-            await embeddingStore.set({
-              id:        storeId,
-              vector,
-              textHash:  contentHash,
-              indexedAt: new Date().toISOString(),
-            })
+        if (!OLLAMA_CONFIG.enabled) continue
+
+        // Single-record embed — no chunking needed for short snippets
+        ;(async () => {
+          try {
+            if (ctrl.signal.aborted) return
+            const vector = await getEmbedding(text, ctrl.signal)
+            if (vector) {
+              await embeddingStore.set({
+                id:        storeId,
+                vector,
+                textHash:  contentHash,
+                indexedAt: new Date().toISOString(),
+              })
+            }
+          } catch {
+            manualHashRef.current.delete(storeId)
           }
-        } catch {
-          manualHashRef.current.delete(storeId)
-        }
-      })()
-    }
+        })()
+      }
+    }, 5_000)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manualContent])
 }

@@ -2,7 +2,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions, useStoreSelector } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
 import SettingsMenu from './SettingsMenu.jsx'
 import NotificationBell from '../../notifications/NotificationBell.jsx'
@@ -100,7 +100,11 @@ function UserBlock() {
 
 export default function TopBar() {
   const navigate = useNavigate()
-  const { recordSearch, recentSearches, userTopics, documents, briefs, addBrief, deleteBrief } = useStore()
+  const userTopics = useStoreSelector(s => s.userTopics)
+  const documents  = useStoreSelector(s => s.documents)
+  const briefs     = useStoreSelector(s => s.briefs)
+  const searches   = useStoreSelector(s => s.searches)
+  const { recordSearch, addBrief, deleteBrief } = useStoreActions()
   const [activeBrief, setActiveBrief] = useState(null)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -157,7 +161,15 @@ export default function TopBar() {
     const term = q.trim().toLowerCase()
     const out = []
 
-    const recents = recentSearches(5)
+    const recents = Object.entries(searches || {})
+      .map(([query, info]) => ({ query, ...info }))
+      .sort((a, b) => {
+        const aTime = new Date(a.lastAt || '').getTime()
+        const bTime = new Date(b.lastAt || '').getTime()
+        if (aTime !== bTime) return bTime - aTime
+        return (b.order ?? 0) - (a.order ?? 0)
+      })
+      .slice(0, 5)
     for (const r of recents) {
       if (!term || r.query.toLowerCase().includes(term)) {
         out.push({ type: 'recent', label: r.query, action: 'search' })
@@ -207,7 +219,7 @@ export default function TopBar() {
       if (deduped.length >= MAX_SUGGESTIONS) break
     }
     return deduped
-  }, [q, recentSearches, seedTopics, userTopics, documents, tools, creators, concepts])
+  }, [q, searches, seedTopics, userTopics, documents, tools, creators, concepts])
 
   useEffect(() => { setHighlight(-1) }, [q])
 

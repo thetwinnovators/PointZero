@@ -9,6 +9,7 @@ import {
   daemonDeleteJob,
   daemonListJobs,
   daemonGetProviders,
+  daemonSubscribeJobEvents,
 } from './mediaApi.js'
 
 export async function generateImage({ prompt, model, width, height, provider = 'higgsfield' }) {
@@ -42,3 +43,16 @@ export async function getProviderStatus() {
 
 // No-op — daemon handles interrupted video jobs on startup automatically
 export function resumeInterruptedJobs() {}
+
+/**
+ * Subscribe to live job status updates via SSE instead of polling.
+ * Replaces the 2-second setInterval polling pattern in FlowCreatePanel.
+ *
+ * @param {string}   jobId    ID of the media job to watch
+ * @param {(job: object) => void} onUpdate  Callback for each status update
+ * @param {AbortSignal} [signal]  Optional abort signal
+ * @returns {Promise<() => void>}  Cleanup function that closes the SSE connection
+ */
+export async function subscribeJobEvents(jobId, onUpdate, signal) {
+  return daemonSubscribeJobEvents(jobId, onUpdate, signal)
+}

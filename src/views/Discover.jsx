@@ -2,7 +2,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { Filter, X, Loader2, Compass, RefreshCw, AlertTriangle } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
-import { useStore } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import { filterContent } from '../lib/filter.js'
 import { fetchAll, isRecent } from '../lib/search/aggregate.js'
 import { clearCache } from '../lib/search/cache.js'
@@ -30,7 +30,11 @@ export default function Discover() {
   // dismisses/views read directly from state so the inbox useMemo recomputes
   // when they mutate. The isDismissed/viewCount selectors are stable (empty
   // useCallback deps), so React would otherwise skip recomputation after dismiss.
-  const { isDismissed, dismiss, viewCount, userTopics, recentSearches, dismisses, views } = useStore()
+  const userTopics = useStoreSelector(s => s.userTopics)
+  const dismisses  = useStoreSelector(s => s.dismisses)
+  const views      = useStoreSelector(s => s.views)
+  const searches   = useStoreSelector(s => s.searches)
+  const { isDismissed, dismiss, viewCount } = useStoreActions()
 
   const focusNode = relatedToNodeId
     ? (topicById(relatedToNodeId) || toolById(relatedToNodeId) || creatorById(relatedToNodeId) ||
@@ -57,9 +61,18 @@ export default function Discover() {
   const queriesKey = useMemo(() => {
     const set = new Set()
     Object.values(userTopics).forEach((t) => { if (t.query) set.add(t.query) })
-    recentSearches(5).forEach((r) => { if (r.query) set.add(r.query) })
+    Object.entries(searches || {})
+      .map(([query, info]) => ({ query, ...info }))
+      .sort((a, b) => {
+        const aTime = new Date(a.lastAt || '').getTime()
+        const bTime = new Date(b.lastAt || '').getTime()
+        if (aTime !== bTime) return bTime - aTime
+        return (b.order ?? 0) - (a.order ?? 0)
+      })
+      .slice(0, 5)
+      .forEach((r) => { if (r.query) set.add(r.query) })
     return [...set].sort().join('|')
-  }, [userTopics, recentSearches])
+  }, [userTopics, searches])
 
   useEffect(() => {
     if (!queriesKey) {

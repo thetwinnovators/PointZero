@@ -2,7 +2,7 @@
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Loader2, AlertCircle, ExternalLink, Globe, FileText, MessageCircle, Plus, Check, Bookmark, BookmarkCheck, Play, FileDown } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
-import { useStore } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import { fetchAll, groupByCategory, sortCategoryGroups } from '../lib/search/aggregate.js'
 import { CATEGORY_LABELS } from '../lib/search/classify.js'
 import { searchEntities } from '../lib/searchEntities.js'
@@ -34,7 +34,7 @@ function iconAndAccentFor(item) {
 
 function ResultCard({ item, onOpen }) {
   const { Icon, accent } = iconAndAccentFor(item)
-  const { isSaved, toggleSave } = useStore()
+  const { isSaved, toggleSave } = useStoreActions()
   const saved = isSaved(item.id)
   const [imageUrl, setImageUrl] = useState(item.thumbnail || null)
   const [imageFailed, setImageFailed] = useState(false)
@@ -200,7 +200,12 @@ export default function Search() {
   const isWebMode = params.get('mode') === 'web'
   const navigate = useNavigate()
   const seed = useSeed()
-  const { addUserTopic, userTopics, saves, views, dismisses, documents } = useStore()
+  const userTopics = useStoreSelector(s => s.userTopics)
+  const saves      = useStoreSelector(s => s.saves)
+  const views      = useStoreSelector(s => s.views)
+  const dismisses  = useStoreSelector(s => s.dismisses)
+  const documents  = useStoreSelector(s => s.documents)
+  const { addUserTopic } = useStoreActions()
   const userTopicSlugs = new Set(Object.values(userTopics).map((t) => t.slug))
   const slugForName = (s) => String(s || '').toLowerCase().trim().replace(/[^a-z0-9\s-]/g, '').replace(/[\s-]+/g, '-').replace(/^-+|-+$/g, '')
 

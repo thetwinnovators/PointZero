@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState } from 'react'
 import { Play, Bookmark, BookmarkCheck, EyeOff } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
 import { cachedYouTubeAvailability, isYouTubeAvailable, AVAIL_UNKNOWN, AVAIL_NO } from '../../lib/youtubeAvailability.js'
 import ReasonBadges from '../ui/ReasonBadges.jsx'
@@ -13,7 +13,7 @@ function formatDuration(sec) {
 }
 
 export default function VideoCard({ item, onOpen }) {
-  const { isSaved, toggleSave, dismiss } = useStore()
+  const { isSaved, toggleSave, dismiss } = useStoreActions()
   const { creatorById } = useSeed()
   const creator = creatorById?.(item.creatorId)
   const saved = isSaved(item.id)

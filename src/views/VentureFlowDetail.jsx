@@ -5,7 +5,7 @@ import { ArrowLeft, Download, RefreshCw, Clock, Telescope, Clipboard, Check, Spa
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import ChatMessage from '../components/chat/ChatMessage.jsx'
-import { useStore } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import { PROCESSING_VERSION } from '../lib/document/normalizeMarkdown.js'
 
 // ── Score helpers ──────────────────────────────────────────────────────────────
@@ -91,8 +91,7 @@ const STATUS_BADGE = {
 export default function VentureFlowDetail() {
   const { id }       = useParams()
   const navigate     = useNavigate()
-  const { createConversation } = useStore()
-  const addDocument  = useStore((s) => s.addDocument)
+  const { createConversation, addDocument } = useStoreActions()
   const [item, setItem]             = useState(null)
   const [running, setRunning]       = useState(false)
   const [progressMsg, setProgressMsg] = useState('')

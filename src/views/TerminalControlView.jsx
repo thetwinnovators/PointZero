@@ -125,29 +125,32 @@ export default function TerminalControlView() {
 
   return (
     <div className="p-6 max-w-3xl flex flex-col gap-4">
-      <PageHeader
-        icon={Terminal}
-        title="Terminal Control"
-      />
+      <div className="flex items-center gap-3 flex-wrap">
+        <PageHeader
+          icon={Terminal}
+          title="Terminal Control"
+        />
+        <div className="ml-auto">
+          <HowItWorks
+            pageKey="operator"
+            title="How Operator Terminal works"
+            oneLiner="Run allowlisted shell commands on your local machine — safe, logged, and reversible."
+            steps={[
+              { icon: Terminal, title: 'Type command',  body: 'Enter a command from the allowlist: python, node, npm, git, or curl.' },
+              { icon: Play,     title: 'Run it',        body: 'The daemon executes the command in your workspace root and captures all output.' },
+              { icon: Eye,      title: 'Review output', body: 'stdout and stderr are shown inline. Errors are highlighted in red.' },
+            ]}
+            caveats={[
+              'Only allowlisted commands run — use Workspace Roots in Settings to configure the working directory.',
+              'Commands run as the daemon user — check file permissions if edits fail.',
+            ]}
+          />
+        </div>
+      </div>
       <DaemonStatusPill feature="Operator" />
       <p className="text-[13px] text-white/45">
         Run allowlisted commands via the operator daemon. Output is captured to the panel below — commands run in the daemon workspace.
       </p>
-
-      <HowItWorks
-        pageKey="operator"
-        title="How Operator Terminal works"
-        oneLiner="Run allowlisted shell commands on your local machine — safe, logged, and reversible."
-        steps={[
-          { icon: Terminal, title: 'Type command',  body: 'Enter a command from the allowlist: python, node, npm, git, or curl.' },
-          { icon: Play,     title: 'Run it',        body: 'The daemon executes the command in your workspace root and captures all output.' },
-          { icon: Eye,      title: 'Review output', body: 'stdout and stderr are shown inline. Errors are highlighted in red.' },
-        ]}
-        caveats={[
-          'Only allowlisted commands run — use Workspace Roots in Settings to configure the working directory.',
-          'Commands run as the daemon user — check file permissions if edits fail.',
-        ]}
-      />
 
       <div className="rounded-lg border border-white/8 overflow-hidden flex flex-col min-h-[320px] max-h-[540px]">
         <div className="flex-1 overflow-auto p-4 flex flex-col gap-1 bg-black/30">

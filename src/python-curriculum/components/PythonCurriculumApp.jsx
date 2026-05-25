@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStore } from '../../store/useStore'
+import { useStoreSelector } from '../../store/useStore'
 import LanguagePicker from './LanguagePicker'
 import LessonMap from './LessonMap'
 import SubLessonView from './SubLessonView'
@@ -9,7 +9,7 @@ export default function PythonCurriculumApp() {
   const [selectedLesson, setSelectedLesson] = useState(null) // { groupId, subLessonId }
   const [mapScrollTop, setMapScrollTop]     = useState(0)
 
-  const { pythonProgress } = useStore()
+  const pythonProgress = useStoreSelector(s => s.pythonProgress)
   const progress = pythonProgress ?? {}
 
   function refreshProgress() {} // store updates trigger re-render automatically

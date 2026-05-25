@@ -201,22 +201,26 @@ export default function CodeAcademyHome({ onStart, onDelete, isLoading, error, p
     <div className="flex flex-col min-h-full">
 
       {/* ── Tabs ── */}
-      <div className="flex gap-1 px-6 pt-4 border-b border-white/[0.08] flex-shrink-0">
+      <div className="flex gap-0 px-6 pt-4 border-b border-[color:var(--color-border-subtle)] flex-shrink-0">
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`px-4 py-2 text-sm font-medium transition-colors relative -mb-px ${
-              tab === t.id
-                ? 'text-white border-b-2 border-teal-400'
-                : 'text-[color:var(--color-text-secondary)] hover:text-white'
+            className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
+              tab === t.id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
             }`}
           >
             {t.label}
             {t.count > 0 && (
-              <span className="ml-1.5 text-[10px] px-1 py-0.5 rounded bg-white/[0.08] text-[color:var(--color-text-tertiary)]">
+              <span className="ml-0.5 text-[11px] text-[color:var(--color-text-tertiary)]">
                 {t.count}
               </span>
+            )}
+            {tab === t.id && (
+              <span
+                className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }}
+              />
             )}
           </button>
         ))}

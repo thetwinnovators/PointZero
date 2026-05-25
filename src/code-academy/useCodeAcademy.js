@@ -15,7 +15,7 @@
  */
 
 import { useCallback, useReducer, useRef, useEffect } from 'react'
-import { useStore } from '../store/useStore.js'
+import { useStoreActions } from '../store/useStore.js'
 import { generateCodeLesson } from './lessonGenerator.js'
 import { validateCode } from './validatorEngine.js'
 import { explainError } from './feedbackEngine.js'
@@ -101,7 +101,7 @@ export function useCodeAcademy() {
   const [state, dispatch] = useReducer(reducer, INITIAL)
   const stateRef = useRef(state)
   useEffect(() => { stateRef.current = state })
-  const { addCodeLesson, getCodeLesson, saveCodeProgress } = useStore()
+  const { addCodeLesson, getCodeLesson, saveCodeProgress } = useStoreActions()
 
   const startLesson = useCallback(async (language, concept) => {
     if (!language || !concept) return

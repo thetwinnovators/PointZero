@@ -43,6 +43,49 @@ export function registerMediaRoutes(
     return job
   })
 
+  // SSE stream — browser opens this instead of polling /media/job/:id every 2 s.
+  // Follows the same pattern as the agent-job SSE endpoint at /jobs/:id.
+  // Note: reply.raw.writeHead() bypasses Fastify's reply pipeline so CORS headers
+  // must be set manually here; safe because the daemon binds to 127.0.0.1.
+  app.get('/media/job/:id/events', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id
+    const job = svc.getJob(id)
+    if (!job) return reply.code(404).send({ error: 'not found' })
+
+    const origin = (req.headers.origin as string | undefined) ?? '*'
+    reply.raw.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'X-Accel-Buffering': 'no',
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Credentials': 'true',
+    })
+
+    // Send current state immediately so the browser doesn't have to wait for
+    // the next provider poll to know what it's looking at.
+    reply.raw.write(`data: ${JSON.stringify(job)}\n\n`)
+
+    // If already in a terminal state, close right away — no point keeping open.
+    if (['done', 'error', 'cancelled'].includes(job.status)) {
+      reply.raw.end()
+      return
+    }
+
+    const unsub = svc.subscribeJob(id, (updated) => {
+      reply.raw.write(`data: ${JSON.stringify(updated)}\n\n`)
+      // Close the stream once the job reaches a terminal state.
+      if (['done', 'error', 'cancelled'].includes(updated.status)) {
+        reply.raw.end()
+      }
+    })
+
+    req.raw.on('close', unsub)
+    // Keep the promise pending so Fastify doesn't close the response.
+    await new Promise<void>(() => {})
+  })
+
   app.get('/media/jobs', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const q = req.query as any

@@ -1451,24 +1451,22 @@ export default function Sitemap() {
               <RefreshCw size={11} />
               Refresh
             </button>
+            <HowItWorks
+              pageKey="sitemap"
+              title="How Sitemap works"
+              oneLiner="A live map of every route, data path, and recent error in FlowAgent — with one-click AI-assisted repair."
+              steps={[
+                { icon: Map,          title: 'Browse routes',  body: 'The left tree lists every page in FlowAgent with its status and direct link.' },
+                { icon: AlertTriangle, title: 'Inspect errors', body: 'Errors captured since last reload appear in the right panel with stack traces and context.' },
+                { icon: Wrench,       title: 'Fix with AI',    body: 'Click "Fix with AI" on any error. Flow AI reads the source file, proposes a diff, and waits for your approval before writing.' },
+              ]}
+              caveats={[
+                'Auto-fix proposals are AI-generated — always review the diff before approving.',
+                'Error counts reset on page reload; check the daemon logs for persistent errors.',
+              ]}
+            />
           </div>
         }
-      />
-
-      {/* How it works */}
-      <HowItWorks
-        pageKey="sitemap"
-        title="How Sitemap works"
-        oneLiner="A live map of every route, data path, and recent error in FlowAgent — with one-click AI-assisted repair."
-        steps={[
-          { icon: Map,          title: 'Browse routes',  body: 'The left tree lists every page in FlowAgent with its status and direct link.' },
-          { icon: AlertTriangle, title: 'Inspect errors', body: 'Errors captured since last reload appear in the right panel with stack traces and context.' },
-          { icon: Wrench,       title: 'Fix with AI',    body: 'Click "Fix with AI" on any error. Flow AI reads the source file, proposes a diff, and waits for your approval before writing.' },
-        ]}
-        caveats={[
-          'Auto-fix proposals are AI-generated — always review the diff before approving.',
-          'Error counts reset on page reload; check the daemon logs for persistent errors.',
-        ]}
       />
 
       {/* Stats bar */}
@@ -1491,22 +1489,23 @@ export default function Sitemap() {
       </div>
 
       {/* Tab bar */}
-      <div
-        className="flex items-center gap-1 p-1 rounded-lg w-fit"
-        style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}
-      >
+      <div className="flex border-b border-[color:var(--color-border-subtle)]">
         {TABS.map(t => (
           <button
             key={t.id}
             onClick={() => setActiveTab(t.id)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
-              activeTab === t.id ? 'bg-white/10 text-white/80' : 'text-white/30 hover:text-white/50'
+            className={`relative inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
+              activeTab === t.id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
             }`}
           >
             {t.id === 'errors' && errorCount > 0 && (
               <AlertTriangle size={11} className={activeTab === t.id ? 'text-red-400' : 'text-red-500/60'} />
             )}
             {t.label}
+            {activeTab === t.id && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
+            )}
           </button>
         ))}
       </div>

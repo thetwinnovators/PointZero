@@ -1,37 +1,18 @@
 // src/components/ui/HowItWorks.jsx
-// Renders a fixed ? button in the top-right of the content area.
-// Clicking opens a modal overlay with the how-it-works content.
+// Inline "How it works" button that opens a modal overlay with usage guidance.
 import { useState } from 'react'
 import { HelpCircle, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 
 export default function HowItWorks({ pageKey, title, oneLiner, steps = [], caveats = [] }) {
   const [open, setOpen] = useState(false)
-  void pageKey // no longer needed for dismissal — button is always visible
-
-  const button = (
-    <button
-      onClick={() => setOpen(true)}
-      title="How it works"
-      aria-label="How it works"
-      className="fixed right-5 top-[72px] z-30 flex items-center justify-center w-7 h-7 rounded-full transition-colors"
-      style={{
-        background: 'rgba(255,255,255,0.06)',
-        border: '1px solid var(--color-border-subtle)',
-        color: 'rgba(255,255,255,0.35)',
-      }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.10)'; e.currentTarget.style.color = 'rgba(255,255,255,0.65)' }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.06)'; e.currentTarget.style.color = 'rgba(255,255,255,0.35)' }}
-    >
-      <HelpCircle size={13} />
-    </button>
-  )
+  void pageKey
 
   const modal = open ? (
     <div
       className="fixed inset-0 z-50 flex items-start justify-end p-4 pt-[72px] pr-16"
       onClick={(e) => { if (e.target === e.currentTarget) setOpen(false) }}
-      style={{ background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(2px)' }}
+      style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(14px)' }}
     >
       <div
         className="glass-panel p-5 w-full max-w-md max-h-[80vh] overflow-y-auto"
@@ -86,7 +67,27 @@ export default function HowItWorks({ pageKey, title, oneLiner, steps = [], cavea
 
   return (
     <>
-      {createPortal(button, document.body)}
+      <button
+        onClick={() => setOpen(true)}
+        aria-label="How it works"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-medium transition-all"
+        style={{
+          background: 'rgba(255,255,255,0.05)',
+          border: '1px solid var(--color-border-subtle)',
+          color: 'rgba(255,255,255,0.38)',
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.background = 'rgba(255,255,255,0.09)'
+          e.currentTarget.style.color = 'rgba(255,255,255,0.70)'
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.background = 'rgba(255,255,255,0.05)'
+          e.currentTarget.style.color = 'rgba(255,255,255,0.38)'
+        }}
+      >
+        <HelpCircle size={13} aria-hidden="true" />
+        How it works
+      </button>
       {modal && createPortal(modal, document.body)}
     </>
   )

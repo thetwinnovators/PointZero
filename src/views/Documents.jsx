@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom'
 import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, Loader2, ChevronDown, MoreHorizontal } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
-import { useStore } from '../store/useStore.js'
+import { useStore, useStoreSelector } from '../store/useStore.js'
 import PasteDocumentModal from '../components/document/PasteDocumentModal.jsx'
 import FolderCard from '../components/document/FolderCard.jsx'
 import FileTypeChip from '../components/document/FileTypeChip.jsx'
@@ -27,11 +27,15 @@ function relativeDate(iso) {
 export default function Documents() {
   const { topics: seedTopics, topicById } = useSeed()
   const {
-    documents, folders,
-    userTopics, removeDocument, addDocument,
+    removeDocument, addDocument,
     addFolder, renameFolder, removeFolder, updateDocument,
     reprocessDocument, requestSummary,
   } = useStore()
+  // Selector subscriptions — only re-render when these specific slices change,
+  // so useMemo([documents]) / useMemo([folders]) stay stable across unrelated writes.
+  const documents  = useStoreSelector(s => s.documents)
+  const folders    = useStoreSelector(s => s.folders)
+  const userTopics = useStoreSelector(s => s.userTopics)
   const confirm = useConfirm()
 
   const [showPaste, setShowPaste] = useState(false)

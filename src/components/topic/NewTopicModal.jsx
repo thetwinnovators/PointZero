@@ -2,7 +2,7 @@
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { X, BookOpen, Plus, Check, Sparkles } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 
 const LIQUID_GLASS = {
   background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, var(--color-bg-glass) 50%, var(--color-bg-glass-strong) 100%)',
@@ -18,7 +18,7 @@ const LIQUID_GLASS = {
 
 export default function NewTopicModal({ open, onClose, prefill = null }) {
   const navigate = useNavigate()
-  const { addUserTopic } = useStore()
+  const { addUserTopic } = useStoreActions()
 
   const [name, setName] = useState('')
   const [summary, setSummary] = useState('')

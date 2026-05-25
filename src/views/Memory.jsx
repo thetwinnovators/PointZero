@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom'
 import { Plus, Bookmark, BookmarkX, Database, Sparkles, Link as LinkIcon, Brain, Pin } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
-import { useStore } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import MemoryEntryCard from '../components/memory/MemoryEntryCard.jsx'
 import MemoryAddForm from '../components/memory/MemoryAddForm.jsx'
 import SavedItemsGrid from '../components/memory/SavedItemsGrid.jsx'
@@ -11,6 +11,7 @@ import BackupPanel from '../components/memory/BackupPanel.jsx'
 import KnowledgeOverview from '../components/memory/KnowledgeOverview.jsx'
 import UrlIngestModal from '../components/ingest/UrlIngestModal.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
+import TabBar from '../components/ui/TabBar.jsx'
 
 const TABS = [
   { id: 'overview', label: 'Overview'          },
@@ -31,10 +32,12 @@ const CATEGORY_FILTERS = [
 
 export default function Memory() {
   const { topics, seedMemory } = useSeed()
-  const {
-    saves, follows, toggleFollow, memoryEntries, addMemory, deleteMemory, isMemoryDismissed,
-    userTopics, removeUserTopic, manualContent, pinMemoryAsIdentity,
-  } = useStore()
+  const saves         = useStoreSelector(s => s.saves)
+  const follows       = useStoreSelector(s => s.follows)
+  const memoryEntries = useStoreSelector(s => s.memoryEntries)
+  const userTopics    = useStoreSelector(s => s.userTopics)
+  const manualContent = useStoreSelector(s => s.manualContent)
+  const { toggleFollow, addMemory, deleteMemory, isMemoryDismissed, removeUserTopic, pinMemoryAsIdentity } = useStoreActions()
 
   const [tab, setTab] = useState('overview')
   const [showAdd, setShowAdd] = useState(false)
@@ -115,30 +118,20 @@ export default function Memory() {
         </button>
       </header>
 
-      <div className="flex gap-1 mb-6 border-b border-[color:var(--color-border-subtle)] flex-wrap fm-fade-up" style={{ '--fm-delay': '50ms' }}>
-        {TABS.map((t) => {
-          const count =
+      <TabBar
+        tabs={TABS.map(t => ({
+          ...t,
+          count:
             t.id === 'saved'    ? savedCount :
             t.id === 'added'    ? addedCount :
             t.id === 'followed' ? followedTotal :
             t.id === 'memory'   ? allMemory.length :
-            null
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
-                tab === t.id
-                  ? 'border-[color:var(--color-topic)] text-white'
-                  : 'border-transparent text-[color:var(--color-text-tertiary)] hover:text-white'
-              }`}
-            >
-              {t.label}
-              {count !== null ? <span className="ml-1.5 text-[11px] text-[color:var(--color-text-tertiary)]">{count}</span> : null}
-            </button>
-          )
-        })}
-      </div>
+            undefined,
+        }))}
+        value={tab}
+        onChange={setTab}
+        className="mb-6 flex-wrap -mx-6 px-6 flex-shrink-0"
+      />
 
       {tab === 'overview' && <KnowledgeOverview />}
 

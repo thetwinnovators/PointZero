@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Upload, FileJson2, AlertCircle, CheckCircle2, RotateCcw, GraduationCap } from 'lucide-react'
 import { parseImportedPackage } from '../importSharedCourse.js'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 
 // ── Style constants ────────────────────────────────────────────────────────────
 
@@ -120,7 +120,7 @@ const IMPORTING = 'importing'
 const SUCCESS   = 'success'
 
 export default function ImportCourseModal({ open, onClose, onImport }) {
-  const { addCourse } = useStore()
+  const { addCourse } = useStoreActions()
 
   const [phase, setPhase]             = useState(IDLE)
   const [dragging, setDragging]       = useState(false)

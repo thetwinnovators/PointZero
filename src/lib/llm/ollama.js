@@ -74,7 +74,7 @@ export async function generateSummary(text, opts = {}) {
     model: OLLAMA_CONFIG.model,
     prompt,
     stream: false,
-    keep_alive: '15m',
+    keep_alive: '-1',   // keep model resident — eviction adds ~10s cold-start per call
     options: { temperature: 0.2 },
   }, opts.signal)
 
@@ -145,7 +145,7 @@ export async function* streamChat(messages, opts = {}) {
         model: OLLAMA_CONFIG.model,
         messages,
         stream: true,
-        keep_alive: '15m',  // keep model in RAM between messages — first call eats ~10s load, follow-ups are fast
+        keep_alive: '-1',   // keep model resident indefinitely — eviction would add ~10s cold-start per reply
         options: {
           temperature: opts.temperature ?? 0.3,
           // Expand the context window beyond Ollama's conservative 4096 default.
@@ -204,6 +204,19 @@ export async function* streamChat(messages, opts = {}) {
   }
 }
 
+// Fire-and-forget model warmup. Call on app boot so the first chat reply isn't
+// delayed by the ~10 s cold-start from model eviction. Errors are silently swallowed.
+export function warmupOllama() {
+  if (!OLLAMA_CONFIG.enabled) return
+  postJson('/api/generate', {
+    model: OLLAMA_CONFIG.model,
+    prompt: ' ',
+    stream: false,
+    keep_alive: '-1',
+    options: { num_predict: 1 },
+  }).catch?.(() => {})
+}
+
 // Non-streaming JSON-mode chat call for the agent loop.
 // Uses /api/chat with format:'json' so the model is forced to return valid JSON.
 // Returns the parsed JSON object, or null on any failure (Ollama off, network
@@ -217,7 +230,7 @@ export async function chatJson(messages, opts = {}) {
     messages,
     stream: false,
     format: 'json',
-    keep_alive: '15m',
+    keep_alive: '-1',
     options: { temperature: opts.temperature ?? 0.1, ...(opts.num_ctx ? { num_ctx: opts.num_ctx } : {}) },
   }, opts.signal)
 

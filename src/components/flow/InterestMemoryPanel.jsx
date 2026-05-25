@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Database, Plus } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
-import { useStore } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import MemoryEntryCard from '../memory/MemoryEntryCard.jsx'
 import MemoryAddForm from '../memory/MemoryAddForm.jsx'
 
@@ -15,11 +15,13 @@ const FILTERS = [
 
 export default function InterestMemoryPanel() {
   const { seedMemory } = useSeed()
-  const { memoryEntries, addMemory, deleteMemory, isMemoryDismissed } = useStore()
+  const memoryEntries   = useStoreSelector(s => s.memoryEntries)
+  const memoryDismisses = useStoreSelector(s => s.memoryDismisses)
+  const { addMemory, deleteMemory } = useStoreActions()
   const [filter, setFilter] = useState('all')
   const [showAdd, setShowAdd] = useState(false)
 
-  const visibleSeed = (seedMemory || []).filter((m) => !isMemoryDismissed(m.id))
+  const visibleSeed = (seedMemory || []).filter((m) => !memoryDismisses?.[m.id])
   const all = [...visibleSeed, ...Object.values(memoryEntries)]
   const filtered = filter === 'all' ? all : all.filter((m) => m.category === filter)
 

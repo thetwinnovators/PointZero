@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { X, FileText, Plus, Check, Upload } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
-import { useStore } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { showToast } from '../../notifications/toastStore.js'
 
 const LIQUID_GLASS = {
@@ -36,7 +36,8 @@ function suggestTitle(text) {
 export default function PasteDocumentModal({ open, onClose, defaultTopicId, autoOpenFilePicker = false }) {
   const navigate = useNavigate()
   const { topics: seedTopics } = useSeed()
-  const { userTopics, addDocument, requestSummary } = useStore()
+  const userTopics = useStoreSelector(s => s.userTopics)
+  const { addDocument, requestSummary } = useStoreActions()
 
   const allTopics = useMemo(() => [
     ...seedTopics.map((t) => ({ id: t.id, name: t.name, isUser: false })),

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Sparkles, RefreshCw, FileText, AlertCircle, Copy, Check } from 'lucide-react'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { topicStats, itemSignature, generateTopicOverview } from '../../lib/chat/summarize.js'
-import { useStore } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 
 function relativeDate(iso) {
   if (!iso) return ''
@@ -37,7 +37,8 @@ function formatCounts(counts) {
 // in the store and auto-generated on first visit when Ollama is on; the
 // "Generate full summary" button hands off to the parent via onGenerate.
 export default function SummaryCard({ topic, items, onGenerate }) {
-  const { topicSummaries, setTopicSummary } = useStore()
+  const topicSummaries = useStoreSelector(s => s.topicSummaries)
+  const { setTopicSummary } = useStoreActions()
   const cached = topicSummaries?.[topic?.id] || null
 
   const stats = useMemo(() => topicStats(items), [items])

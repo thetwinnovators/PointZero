@@ -9,7 +9,7 @@ import {
   Play, Plus, RefreshCw, Search, Sparkles, TrendingUp, Zap, Cpu,
 } from 'lucide-react'
 import Pill from '../ui/Pill.jsx'
-import { useStore, pullSyncedState, subscribeSyncStatus, syncState } from '../../store/useStore.js'
+import { useStoreSelector, pullSyncedState, subscribeSyncStatus, syncState } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
 import { Link } from 'react-router-dom'
 import { loadSignals, loadClusters } from '../../opportunity-radar/storage/radarStorage.js'
@@ -1303,6 +1303,7 @@ function OllamaModels() {
         </span>
       </div>
 
+      <div className="overflow-x-auto">
       {/* Column headers */}
       <div className="flex items-center gap-3 px-3 my-2 py-1.5 rounded-md bg-black/20 text-[9px] text-[color:var(--color-text-tertiary)] uppercase tracking-wide">
         <span className="w-1.5 flex-shrink-0" />
@@ -1407,6 +1408,7 @@ function OllamaModels() {
           {fmtTokens(totalTokens)}
         </span>
         {enabled && <span className="w-[40px] flex-shrink-0" />}
+      </div>
       </div>
     </div>
   )
@@ -1613,10 +1615,13 @@ function StorageDonut() {
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
 export default function KnowledgeOverview() {
-  const {
-    saves, follows, userTopics, searches,
-    memoryEntries, manualContent, isMemoryDismissed,
-  } = useStore()
+  const saves         = useStoreSelector(s => s.saves)
+  const follows       = useStoreSelector(s => s.follows)
+  const userTopics    = useStoreSelector(s => s.userTopics)
+  const searches      = useStoreSelector(s => s.searches)
+  const memoryEntries   = useStoreSelector(s => s.memoryEntries)
+  const manualContent   = useStoreSelector(s => s.manualContent)
+  const memoryDismisses = useStoreSelector(s => s.memoryDismisses)
   const { contentById, seedMemory } = useSeed()
   const [signals, setSignals] = useState([])
   const [clusters, setClusters] = useState([])
@@ -1632,9 +1637,9 @@ export default function KnowledgeOverview() {
   }, [])
 
   const allMemory = useMemo(() => {
-    const visible = (seedMemory || []).filter((m) => !isMemoryDismissed(m.id))
+    const visible = (seedMemory || []).filter((m) => !memoryDismisses?.[m.id])
     return [...visible, ...Object.values(memoryEntries || {})]
-  }, [seedMemory, memoryEntries, isMemoryDismissed])
+  }, [seedMemory, memoryEntries, memoryDismisses])
 
   const resolvedItems = useMemo(() =>
     Object.entries(saves).map(([id, s]) => s?.item || contentById(id)).filter(Boolean),

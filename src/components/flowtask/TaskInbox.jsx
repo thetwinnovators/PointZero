@@ -125,19 +125,20 @@ export default function TaskInbox({ tasks, loading, tab, onTabChange, selectedId
   return (
     <div className="flex flex-col flex-1 min-h-0">
       {/* Status tabs */}
-      <div className="flex gap-0.5 px-4 border-b overflow-x-auto flex-shrink-0"
-        style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+      <div className="flex gap-0 px-4 border-b border-[color:var(--color-border-subtle)] overflow-x-auto flex-shrink-0">
         {TABS.map(({ id, label }) => (
           <button
             key={id}
             onClick={() => onTabChange(id)}
-            className={`px-3 py-2 text-[12px] font-medium whitespace-nowrap transition-colors border-b-2 -mb-px ${
-              tab === id
-                ? 'text-white border-teal-400'
-                : 'text-white/40 border-transparent hover:text-white/70'
+            className={`relative px-3 py-2 text-[12px] font-medium whitespace-nowrap transition-colors ${
+              tab === id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
             }`}
           >
             {label}
+            {tab === id && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
+            )}
           </button>
         ))}
       </div>

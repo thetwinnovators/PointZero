@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bookmark, BookmarkCheck, ChevronLeft, Loader2, AlertCircle, Sparkles, Trash2, LinkIcon, Pencil, Save, X, FilePlus, LayoutGrid, List, Play, FileText, EyeOff, MessageSquare } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
-import { useStore } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import VideoCard from '../components/content/VideoCard.jsx'
 import ArticleCard from '../components/content/ArticleCard.jsx'
 import SocialPostCard from '../components/content/SocialPostCard.jsx'
@@ -21,7 +21,7 @@ import { getOgImage } from '../lib/search/ogImage.js'
 // ─── content list card (list-view row) ───────────────────────────────────────
 
 function ContentListCard({ item, onOpen, isFirst, isLast }) {
-  const { isSaved, toggleSave, dismiss } = useStore()
+  const { isSaved, toggleSave, dismiss } = useStoreActions()
   const { creatorById } = useSeed()
   const saved = isSaved(item.id)
 
@@ -130,8 +130,10 @@ export default function Topic() {
   const { slug } = useParams()
   const seed = useSeed()
   const { topicBySlug, contentByTopic, toolById, conceptById, topicById } = seed
-  const store = useStore()
-  const { isFollowing, toggleFollow, userTopicBySlug, removeUserTopic, updateUserTopic, isSaved, manualContentForTopic, searches, manualContent, isDismissed, dismisses } = store
+  const searches      = useStoreSelector(s => s.searches)
+  const manualContent = useStoreSelector(s => s.manualContent)
+  const dismisses     = useStoreSelector(s => s.dismisses)
+  const { isFollowing, toggleFollow, userTopicBySlug, removeUserTopic, updateUserTopic, isSaved, manualContentForTopic, isDismissed } = useStoreActions()
   const navigate = useNavigate()
 
   const confirm = useConfirm()
@@ -416,7 +418,7 @@ export default function Topic() {
         {/* Main content */}
         <section>
           {/* Tabs + view toggle */}
-          <div className="flex gap-1 mb-4 border-b border-[color:var(--color-border-subtle)] flex-wrap">
+          <div className="flex gap-0 mb-4 border-b border-[color:var(--color-border-subtle)] flex-wrap">
             {TABS.map((t) => {
               const count =
                 t.id === 'all'   ? sourceItems.length
@@ -426,13 +428,17 @@ export default function Topic() {
                 <button
                   key={t.id}
                   onClick={() => setTab(t.id)}
-                  className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
-                    tab === t.id
-                      ? 'border-[color:var(--color-topic)] text-white'
-                      : 'border-transparent text-[color:var(--color-text-tertiary)] hover:text-white'
+                  className={`relative px-3 py-2 text-sm font-medium transition-colors ${
+                    tab === t.id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
                   }`}
                 >
                   {t.label} <span className="text-[11px] text-[color:var(--color-text-tertiary)]">{count}</span>
+                  {tab === t.id && (
+                    <span
+                      className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                      style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }}
+                    />
+                  )}
                 </button>
               )
             })}

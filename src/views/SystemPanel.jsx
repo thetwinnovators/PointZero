@@ -11,14 +11,6 @@ import HowItWorks from '../components/ui/HowItWorks.jsx'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-function fmtUptime(sec) {
-  if (!sec) return '—'
-  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60
-  if (h > 0) return `${h}h ${m}m`
-  if (m > 0) return `${m}m ${s}s`
-  return `${s}s`
-}
-
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
 function StatusPill({ state }) {
@@ -40,24 +32,108 @@ function StatusPill({ state }) {
   )
 }
 
-function SubsystemCard({ Icon, label, status, detail }) {
-  const dotColor =
-    status === 'online' || status === 'running' ? 'bg-emerald-400' :
-    status === 'paused'   ? 'bg-sky-400'    :
-    status === 'degraded' ? 'bg-amber-400'  :
-    status             ? 'bg-white/25'   : 'bg-white/10'
+// ── Uptime live clock ─────────────────────────────────────────────────────────
+
+function UptimeClock({ uptimeSec }) {
+  const [offset, setOffset] = useState(0)
+  const mountedAt = useRef(Date.now())
+
+  useEffect(() => {
+    if (uptimeSec == null) return
+    mountedAt.current = Date.now()
+    setOffset(0)
+    const id = setInterval(
+      () => setOffset(Math.floor((Date.now() - mountedAt.current) / 1000)),
+      1000,
+    )
+    return () => clearInterval(id)
+  }, [uptimeSec])
+
+  if (uptimeSec == null) {
+    return <span className="text-[22px] font-semibold text-white/20 tabular-nums leading-none">—</span>
+  }
+
+  const total = uptimeSec + offset
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
 
   return (
-    <div className="rounded-lg p-4 flex flex-col gap-2 border border-white/[0.08]" style={{ background: 'rgba(255,255,255,0.03)' }}>
+    <div className="flex items-baseline gap-[2px] tabular-nums leading-none">
+      {h > 0 && (
+        <>
+          <span className="text-[22px] font-semibold text-emerald-300/90">{h}</span>
+          <span className="text-[11px] font-normal text-white/30 mr-0.5">h</span>
+        </>
+      )}
+      {(h > 0 || m > 0) && (
+        <>
+          <span className="text-[22px] font-semibold text-emerald-300/90">
+            {h > 0 ? String(m).padStart(2, '0') : m}
+          </span>
+          <span className="text-[11px] font-normal text-white/30 mr-0.5">m</span>
+        </>
+      )}
+      <span className={`text-[22px] font-semibold ${
+        h > 0 ? 'text-emerald-300/38' : m > 0 ? 'text-emerald-300/62' : 'text-emerald-300/90'
+      }`}>
+        {String(s).padStart(2, '0')}
+      </span>
+      <span className="text-[11px] font-normal text-white/30">s</span>
+    </div>
+  )
+}
+
+// ── Mini fill bar ─────────────────────────────────────────────────────────────
+
+function MiniBar({ value, max = 10, activeColor = 'bg-teal-400/60' }) {
+  const pct = value > 0 ? Math.max(Math.min((value / max) * 100, 100), 10) : 0
+  return (
+    <div className="h-[3px] rounded-full bg-white/[0.06] overflow-hidden">
+      <div
+        className={`h-full rounded-full transition-all duration-700 ${value > 0 ? activeColor : ''}`}
+        style={{ width: `${pct}%` }}
+      />
+    </div>
+  )
+}
+
+// ── Subsystem card ────────────────────────────────────────────────────────────
+
+function SubsystemCard({ Icon, label, status, detail }) {
+  const isOk      = status === 'online'   || status === 'running'
+  const isPaused  = status === 'paused'
+  const isWarn    = status === 'degraded'
+  const isErr     = status === 'error'
+
+  const leftBorder =
+    isOk     ? 'border-l-emerald-500/55' :
+    isPaused ? 'border-l-sky-500/55'     :
+    isWarn   ? 'border-l-amber-500/55'   :
+    isErr    ? 'border-l-rose-500/55'    :
+    'border-l-white/[0.10]'
+
+  const dotColor =
+    isOk     ? 'bg-emerald-400'               :
+    isPaused ? 'bg-sky-400'                   :
+    isWarn   ? 'bg-amber-400 animate-pulse'   :
+    isErr    ? 'bg-rose-400 animate-pulse'    :
+    status   ? 'bg-white/25'                  : 'bg-white/10'
+
+  return (
+    <div
+      className={`rounded-lg pl-3 pr-4 py-4 flex flex-col gap-2 border border-white/[0.07] border-l-2 ${leftBorder}`}
+      style={{ background: 'rgba(255,255,255,0.025)' }}
+    >
       <div className="flex items-center gap-2">
-        <Icon size={14} className="text-white/35 flex-shrink-0" />
+        <Icon size={13} className="text-white/30 flex-shrink-0" />
         <span className="text-[12px] text-white/55 font-medium">{label}</span>
         <div className="ml-auto flex items-center gap-1.5">
           {status && <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />}
-          <span className="text-[11px] text-white/40 capitalize">{status ?? '—'}</span>
+          <span className="text-[11px] text-white/35 capitalize">{status ?? '—'}</span>
         </div>
       </div>
-      {detail && <p className="text-[11px] text-white/25 leading-relaxed">{detail}</p>}
+      {detail && <p className="text-[11px] text-white/25 leading-relaxed pl-[19px]">{detail}</p>}
     </div>
   )
 }
@@ -235,41 +311,102 @@ export default function SystemPanel() {
           <Server size={18} className="text-violet-400/70" />
           <h1 className="text-2xl font-semibold tracking-tight">System</h1>
           <StatusPill state={state} />
+          <div className="ml-auto">
+            <HowItWorks
+              pageKey="system"
+              title="How System Panel works"
+              oneLiner="Real-time health of every FlowAgent subsystem — daemon, providers, models, and storage."
+              steps={[
+                { icon: Activity, title: 'Check status',  body: "Each card shows a subsystem's current state: Online, Degraded, or Offline." },
+                { icon: Play,     title: 'Start daemon',  body: 'If the daemon is offline, click Start to launch it. The daemon powers Operator, file ops, and scheduled runs.' },
+                { icon: Server,   title: 'Drill down',    body: 'Click any subsystem card to see latency history, error counts, and recent log lines.' },
+              ]}
+              caveats={[
+                'Latency spikes can be transient — wait for the 5-second graph to settle before alarming.',
+                'Restarting the daemon clears its in-memory state but not SQLite-backed data.',
+              ]}
+            />
+          </div>
         </div>
         <p className="text-[12px] text-white/35 mt-1.5 leading-relaxed">
           FlowAgent daemon — manages scheduled tasks, operator tools, and background processing.
         </p>
       </div>
 
-      {/* How it works */}
-      <HowItWorks
-        pageKey="system"
-        title="How System Panel works"
-        oneLiner="Real-time health of every FlowAgent subsystem — daemon, providers, models, and storage."
-        steps={[
-          { icon: Activity, title: 'Check status',  body: "Each card shows a subsystem's current state: Online, Degraded, or Offline." },
-          { icon: Play,     title: 'Start daemon',  body: 'If the daemon is offline, click Start to launch it. The daemon powers Operator, file ops, and scheduled runs.' },
-          { icon: Server,   title: 'Drill down',    body: 'Click any subsystem card to see latency history, error counts, and recent log lines.' },
-        ]}
-        caveats={[
-          'Latency spikes can be transient — wait for the 5-second graph to settle before alarming.',
-          'Restarting the daemon clears its in-memory state but not SQLite-backed data.',
-        ]}
-      />
-
       {/* Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {[
-          { label: 'Uptime',      value: health ? fmtUptime(health.uptimeSec) : '—'              },
-          { label: 'Version',     value: health?.version ?? '—'                                   },
-          { label: 'Active jobs', value: String(health?.execution?.activeRuns ?? 0)               },
-          { label: 'Queue depth', value: String(health?.scheduler?.queueDepth ?? 0)               },
-        ].map(({ label, value }) => (
-          <div key={label} className="rounded-lg p-3 border border-white/[0.07]" style={{ background: 'rgba(255,255,255,0.025)' }}>
-            <p className="text-[10px] text-white/30 uppercase tracking-wide">{label}</p>
-            <p className="text-[18px] font-semibold text-white/80 mt-0.5 tabular-nums">{value}</p>
+
+        {/* Uptime — live ticking clock */}
+        <div
+          className="rounded-xl p-4 flex flex-col gap-3 border border-emerald-500/[0.14]"
+          style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.07) 0%, rgba(255,255,255,0.018) 100%)' }}
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Uptime</p>
+            {health && (
+              <span className="flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-[9px] text-emerald-400/55 uppercase tracking-wider">live</span>
+              </span>
+            )}
           </div>
-        ))}
+          <UptimeClock uptimeSec={health?.uptimeSec} />
+        </div>
+
+        {/* Version */}
+        <div
+          className="rounded-xl p-4 flex flex-col gap-3 border border-violet-500/[0.13]"
+          style={{ background: 'linear-gradient(135deg, rgba(139,92,246,0.07) 0%, rgba(255,255,255,0.018) 100%)' }}
+        >
+          <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Version</p>
+          <div className="flex items-baseline gap-0.5 leading-none">
+            <span className="text-[13px] font-normal text-violet-300/45">v</span>
+            <span className="text-[22px] font-semibold text-violet-300/80 tabular-nums">
+              {health?.version ?? '—'}
+            </span>
+          </div>
+        </div>
+
+        {/* Active Jobs — amber when busy */}
+        {(() => {
+          const n = health?.execution?.activeRuns ?? 0
+          const active = n > 0
+          return (
+            <div
+              className={`rounded-xl p-4 flex flex-col gap-3 border ${active ? 'border-amber-500/[0.18]' : 'border-white/[0.07]'}`}
+              style={{ background: active
+                ? 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(255,255,255,0.018) 100%)'
+                : 'rgba(255,255,255,0.018)' }}
+            >
+              <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Active jobs</p>
+              <div className="flex items-baseline leading-none">
+                <span className={`text-[22px] font-semibold tabular-nums ${active ? 'text-amber-300/85' : 'text-white/30'}`}>{n}</span>
+              </div>
+              <MiniBar value={n} max={8} activeColor="bg-amber-400/65" />
+            </div>
+          )
+        })()}
+
+        {/* Queue Depth — sky when non-zero */}
+        {(() => {
+          const d = health?.scheduler?.queueDepth ?? 0
+          const busy = d > 0
+          return (
+            <div
+              className={`rounded-xl p-4 flex flex-col gap-3 border ${busy ? 'border-sky-500/[0.16]' : 'border-white/[0.07]'}`}
+              style={{ background: busy
+                ? 'linear-gradient(135deg, rgba(56,189,248,0.07) 0%, rgba(255,255,255,0.018) 100%)'
+                : 'rgba(255,255,255,0.018)' }}
+            >
+              <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Queue depth</p>
+              <div className="flex items-baseline leading-none">
+                <span className={`text-[22px] font-semibold tabular-nums ${busy ? 'text-sky-300/85' : 'text-white/30'}`}>{d}</span>
+              </div>
+              <MiniBar value={d} max={20} activeColor="bg-sky-400/60" />
+            </div>
+          )
+        })()}
+
       </div>
 
       {/* Subsystem cards */}

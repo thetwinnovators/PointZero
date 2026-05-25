@@ -11,21 +11,27 @@ export default function OperatorShell() {
   return (
     <div className="flex flex-col">
       {/* Sub-nav tab bar */}
-      <div className="flex items-end px-6 pt-4 border-b border-white/[0.06] gap-0">
+      <div className="flex items-end px-6 pt-4 border-b border-[color:var(--color-border-subtle)] gap-0">
         {TABS.map(({ to, label, Icon }) => (
           <NavLink
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex items-center gap-1.5 px-4 py-2 text-[13px] font-medium transition-colors -mb-px border-b-2 ${
-                isActive
-                  ? 'text-white border-emerald-400'
-                  : 'text-white/40 border-transparent hover:text-white/65'
+              `relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
+                isActive ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
               }`
             }
           >
-            <Icon size={13} />
-            {label}
+            {({ isActive }) => (
+              <>
+                <Icon size={13} />
+                {label}
+                {isActive && (
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                    style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
+                )}
+              </>
+            )}
           </NavLink>
         ))}
       </div>

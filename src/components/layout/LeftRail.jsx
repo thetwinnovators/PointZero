@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
+import { useMCPIntegrations } from '../../mcp/hooks/useMCPIntegrations.js'
 import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
@@ -122,20 +123,9 @@ export default function LeftRail() {
     return () => { alive = false; clearInterval(id) }
   }, [])
 
-  // Connection count — fetch once on mount
-  const [connCount, setConnCount] = useState(0)
-  useEffect(() => {
-    fetch('/api/connections')
-      .then((r) => r.ok ? r.json() : {})
-      .then((data) => {
-        // Count providers that have at least one non-empty value
-        const n = Object.values(data).filter(
-          (creds) => creds && typeof creds === 'object' && Object.values(creds).some(Boolean)
-        ).length
-        setConnCount(n)
-      })
-      .catch(() => {})
-  }, [])
+  // Connection count — same source as the Connections page (MCP integrations)
+  const { integrations } = useMCPIntegrations()
+  const connCount = integrations.filter((i) => i.status === 'connected').length
 
   useEffect(() => {
     try { localStorage.setItem('fm_nav_collapsed', collapsed ? '1' : '0') } catch {}

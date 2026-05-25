@@ -195,7 +195,7 @@ export default function FlowTrade() {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center gap-3 px-5 py-4 border-b border-white/[0.06]">
+      <div className="flex items-center gap-3 flex-wrap px-5 py-4 border-b border-white/[0.06]">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
             <TrendingUp size={20} className="text-[color:var(--color-topic)]" /> Flow Trade
@@ -239,25 +239,23 @@ export default function FlowTrade() {
           >
             <RefreshCw size={13} />
           </button>
+          <HowItWorks
+            pageKey="flow-trade"
+            title="How Flow Trade works"
+            oneLiner="Stock signals, watchlists, and a daily risk report — built for learning, not for execution."
+            steps={[
+              { icon: List,          title: 'Add to watchlist', body: 'Search for tickers and save them to your watchlist for tracking.' },
+              { icon: TrendingUp,    title: 'Read signals',     body: 'Flow AI surfaces buy/sell signals and momentum scores from market data.' },
+              { icon: AlertTriangle, title: 'Review risk',      body: 'The risk dashboard flags overweight positions and unusual volatility.' },
+              { icon: Check,         title: 'Decide',           body: 'Research decisions with AI help — FlowAgent never executes trades.' },
+            ]}
+            caveats={[
+              'Not financial advice. FlowAgent does not execute trades. Always validate with your broker and a licensed advisor before risking capital.',
+              'Signal quality depends on data freshness — check the last-updated timestamp.',
+            ]}
+          />
         </div>
       </div>
-
-      {/* How it works */}
-      <HowItWorks
-        pageKey="flow-trade"
-        title="How Flow Trade works"
-        oneLiner="Stock signals, watchlists, and a daily risk report — built for learning, not for execution."
-        steps={[
-          { icon: List,          title: 'Add to watchlist', body: 'Search for tickers and save them to your watchlist for tracking.' },
-          { icon: TrendingUp,    title: 'Read signals',     body: 'Flow AI surfaces buy/sell signals and momentum scores from market data.' },
-          { icon: AlertTriangle, title: 'Review risk',      body: 'The risk dashboard flags overweight positions and unusual volatility.' },
-          { icon: Check,         title: 'Decide',           body: 'Research decisions with AI help — FlowAgent never executes trades.' },
-        ]}
-        caveats={[
-          'Not financial advice. FlowAgent does not execute trades. Always validate with your broker and a licensed advisor before risking capital.',
-          'Signal quality depends on data freshness — check the last-updated timestamp.',
-        ]}
-      />
 
       {/* Body */}
       {status === null ? (
@@ -338,7 +336,7 @@ export default function FlowTrade() {
 
           {/* Right panel — tabbed Risk / AI Chat */}
           <div className="w-[260px] flex-shrink-0 border-l border-white/[0.05] flex flex-col" style={{ background: 'rgba(0,0,0,0.28)' }}>
-            <div className="flex border-b border-white/[0.05]">
+            <div className="flex border-b border-[color:var(--color-border-subtle)]">
               {[
                 { id: 'risk', label: 'Risk', icon: BarChart2 },
                 { id: 'chat', label: 'Flow.AI Chat', icon: Bot },
@@ -346,14 +344,16 @@ export default function FlowTrade() {
                 <button
                   key={id}
                   onClick={() => setRightTab(id)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors border-b-2 ${
-                    rightTab === id
-                      ? 'border-violet-500 text-white/80'
-                      : 'border-transparent text-white/30 hover:text-white/55'
+                  className={`relative flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors ${
+                    rightTab === id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
                   }`}
                 >
                   <Icon size={12} />
                   {label}
+                  {rightTab === id && (
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                      style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
+                  )}
                 </button>
               ))}
             </div>

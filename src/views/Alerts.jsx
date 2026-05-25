@@ -10,7 +10,7 @@ import { useNotifications } from '../notifications/useNotifications.js'
 import { resolveAlertDestination } from '../notifications/resolveAlertDestination.js'
 import * as api from '../notifications/notificationsApi.js'
 import { showToast } from '../notifications/toastStore.js'
-import { useStore, allBriefsSorted, unreadBriefCount } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions, allBriefsSorted, unreadBriefCount } from '../store/useStore.js'
 import BriefModal from '../components/briefs/BriefModal.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 
@@ -246,7 +246,8 @@ function BriefRow({ brief, onOpen, onDelete }) {
 }
 
 function BriefsTab() {
-  const { briefs, deleteBrief, markBriefRead } = useStore()
+  const briefs = useStoreSelector(s => s.briefs)
+  const { deleteBrief, markBriefRead } = useStoreActions()
   const [activeBrief, setActiveBrief]         = useState(null)
 
   const sorted      = allBriefsSorted(briefs)
@@ -847,7 +848,7 @@ export default function Alerts({ defaultTab = null }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') ?? defaultTab ?? 'alerts'
 
-  const { briefs } = useStore()
+  const briefs = useStoreSelector(s => s.briefs)
   const unreadBriefs = unreadBriefCount(briefs)
 
   function selectTab(t) {
@@ -863,7 +864,7 @@ export default function Alerts({ defaultTab = null }) {
       <PageHeader icon={Bell} title="Alerts & Messaging" />
 
       {/* Unified tab bar — content tabs | setup tabs */}
-      <div className="flex items-end mb-6 border-b border-white/[0.06]">
+      <div className="flex items-end mb-6 border-b border-[color:var(--color-border-subtle)] -mx-6 px-6">
         {CONTENT_TABS.map((t) => {
           const badge = t === 'briefs' ? unreadBriefs : 0
           const Icon  = TAB_ICONS[t]
@@ -871,26 +872,23 @@ export default function Alerts({ defaultTab = null }) {
             <button
               key={t}
               onClick={() => selectTab(t)}
-              className={`flex items-center gap-1.5 px-4 py-2 text-sm transition-colors rounded-t-lg -mb-px border-b-2 ${
-                tab === t
-                  ? 'text-white border-teal-400'
-                  : 'text-white/40 border-transparent hover:text-white/70'
+              className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
+                tab === t ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
               }`}
             >
-              {Icon && <Icon size={12} />}
+              {Icon && <Icon size={13} />}
               {TAB_LABELS[t]}
               {badge > 0 && (
                 <span
-                  className="text-[9px] font-bold px-1.5 py-0.5 rounded-full leading-none"
-                  style={{
-                    background: 'linear-gradient(135deg,#0d9488,#6366f1)',
-                    color: '#fff',
-                    minWidth: 16,
-                    textAlign: 'center',
-                  }}
+                  className="ml-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full leading-none"
+                  style={{ background: 'linear-gradient(135deg,#8b5cf6,#6366f1)', color: '#fff', minWidth: 16, textAlign: 'center' }}
                 >
                   {badge > 99 ? '99+' : badge}
                 </span>
+              )}
+              {tab === t && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                  style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
               )}
             </button>
           )
@@ -903,14 +901,16 @@ export default function Alerts({ defaultTab = null }) {
             <button
               key={t}
               onClick={() => selectTab(t)}
-              className={`flex items-center gap-1.5 px-3 py-2 text-xs transition-colors rounded-t-lg -mb-px border-b-2 ${
-                tab === t
-                  ? 'text-white border-teal-400'
-                  : 'text-white/40 border-transparent hover:text-white/70'
+              className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
+                tab === t ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
               }`}
             >
-              {Icon && <Icon size={12} />}
+              {Icon && <Icon size={13} />}
               {TAB_LABELS[t]}
+              {tab === t && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                  style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
+              )}
             </button>
           )
         })}

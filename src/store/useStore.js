@@ -44,9 +44,15 @@ const EMPTY = {
 }
 
 let memoryState = EMPTY
-let initialized = false
 let searchCounter = 0
 const listeners = new Set()
+
+// _workerStarted: prevents double-hydration on re-import (e.g. Vite HMR).
+// _stateHasBeenWritten: set true the first time persist() / pullSyncedState()
+// / the storage-event handler actually writes to memoryState so the worker
+// callback knows not to overwrite a state that arrived via another path.
+let _workerStarted = false
+let _stateHasBeenWritten = false
 
 export const IDENTITY_DEFAULT_CATEGORIES = new Set([
   'personal_rule', 'preference', 'behavior', 'personal_fact',
@@ -71,6 +77,46 @@ function loadState() {
   } catch {
     return EMPTY
   }
+}
+
+// Reads the raw localStorage string on the main thread (fast — just a string
+// copy), hands it to a Worker for the expensive JSON.parse, then hydrates
+// memoryState and notifies listeners. React renders the EMPTY shell
+// immediately; components re-render once the worker posts back.
+function startWorkerHydration() {
+  if (_workerStarted) return
+  _workerStarted = true
+
+  if (typeof localStorage === 'undefined') return
+
+  if (typeof Worker === 'undefined') {
+    memoryState = loadState()
+    return
+  }
+
+  const raw = localStorage.getItem(STORAGE_KEY)
+  if (!raw) return  // nothing stored — EMPTY is already correct
+
+  const worker = new Worker(new URL('./workers/storeWorker.js', import.meta.url), { type: 'module' })
+
+  worker.onmessage = ({ data: msg }) => {
+    worker.terminate()
+    if (_stateHasBeenWritten) return  // persist()/pull/storage-event already won
+    if (msg.ok) {
+      const base = { ...EMPTY, ...msg.data }
+      memoryState = { ...base, memoryEntries: backfillIdentityPins(base.memoryEntries) }
+    }
+    listeners.forEach((fn) => fn())
+  }
+
+  worker.onerror = () => {
+    worker.terminate()
+    if (_stateHasBeenWritten) return
+    memoryState = loadState()
+    listeners.forEach((fn) => fn())
+  }
+
+  worker.postMessage(raw)
 }
 
 // Sync state — exposed so the gear menu can show a status pip.
@@ -111,20 +157,34 @@ function schedulePush(debounce = 800) {
   }, debounce)
 }
 
-function persist(next) {
-  memoryState = next
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-  } catch {
-    // QuotaExceededError — retry without document content bodies so folders,
-    // memory entries, and all metadata still survive a full localStorage.
+// Debounce localStorage writes — listeners still fire synchronously so React
+// re-renders aren't delayed, but the expensive JSON.stringify + setItem is
+// batched. 300 ms is imperceptible to the user and saves multiple round-trips
+// for rapid mutations (e.g. typing a note, streaming chat saves).
+let _lsPendingWrite = null
+function scheduleLsPersist() {
+  if (_lsPendingWrite) return
+  _lsPendingWrite = setTimeout(() => {
+    _lsPendingWrite = null
     try {
-      const slim = { ...next, documentContents: {} }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(slim))
-    } catch { /* truly full — disk sync via schedulePush is the safety net */ }
-  }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryState))
+    } catch {
+      // QuotaExceededError — retry without document content bodies so folders,
+      // memory entries, and all metadata still survive a full localStorage.
+      try {
+        const slim = { ...memoryState, documentContents: {} }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(slim))
+      } catch { /* truly full — disk sync via schedulePush is the safety net */ }
+    }
+  }, 300)
+}
+
+function persist(next) {
+  _stateHasBeenWritten = true
+  memoryState = next
   notifyWrite(STORAGE_KEY)
-  listeners.forEach((fn) => fn())
+  listeners.forEach((fn) => fn())   // synchronous — triggers React re-renders
+  scheduleLsPersist()               // debounced — batches the expensive I/O
   schedulePush()
 }
 
@@ -166,6 +226,7 @@ export async function pullSyncedState(force = false) {
         Object.keys((res.data).documents   || {}).length > 0
       if (force || (localIsEmpty && diskHasContent) || res.lastModified > lastPulledModified) {
         lastPulledModified = res.lastModified
+        _stateHasBeenWritten = true
         memoryState = { ...EMPTY, ...res.data }
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryState)) } catch {}
         notifyWrite(STORAGE_KEY)
@@ -204,12 +265,13 @@ function subscribe(fn) {
 }
 
 function getSnapshot() {
-  if (!initialized) {
-    initialized = true
-    memoryState = loadState()
-  }
   return memoryState
 }
+
+// Kick off the worker as soon as this module is imported — well before React
+// renders anything. Components see EMPTY on the first render and re-render
+// automatically once the worker posts back the parsed state.
+if (typeof window !== 'undefined') startWorkerHydration()
 
 function normalizeQuery(q) {
   return String(q || '').trim().toLowerCase().replace(/\s+/g, ' ')
@@ -263,6 +325,7 @@ function initSync() {
     try {
       const parsed = JSON.parse(e.newValue)
       if (!looksLikeFlowAgentState(parsed)) return
+      _stateHasBeenWritten = true
       memoryState = { ...EMPTY, ...parsed }
       notifyWrite(STORAGE_KEY)
       listeners.forEach((fn) => fn())
@@ -314,13 +377,21 @@ export function allBriefsSorted(briefs = {}) {
   return [...unread, ...read]
 }
 
-export function useStore() {
-  // Bootstrap the sync singleton on first component mount. Subsequent calls
-  // from other components are no-ops (syncInitialized guard above).
-  useEffect(() => { initSync() }, [])
+// Per-item notes helper — defined at module scope so useActions() can reference
+// it without capturing a closure per render.
+function normalizeNotes(raw, itemId) {
+  if (!raw) return []
+  if (Array.isArray(raw)) return raw
+  if (typeof raw === 'object' && raw.content) {
+    return [{ id: `legacy_${itemId}`, content: raw.content, addedAt: raw.updatedAt || new Date().toISOString() }]
+  }
+  return []
+}
 
-  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-
+// All action callbacks live here. This hook does NOT call useSyncExternalStore,
+// so it carries zero subscription cost. It reads module-level memoryState at
+// call-time — always current regardless of render cycle.
+function useActions() {
   // Actions are stable (empty deps) — they read the latest module-scope state at call time.
   // This is critical: if these depended on `state`, every state update would create new
   // function identities, and any consumer that includes them in a useEffect dep array
@@ -440,14 +511,6 @@ export function useStore() {
   // removable. Stored as `userNotes[itemId] = [{ id, content, addedAt }]`. The
   // selector also accepts the legacy single-note shape ({content, updatedAt})
   // and surfaces it as a one-element array so older entries don't disappear.
-  function normalizeNotes(raw, itemId) {
-    if (!raw) return []
-    if (Array.isArray(raw)) return raw
-    if (typeof raw === 'object' && raw.content) {
-      return [{ id: `legacy_${itemId}`, content: raw.content, addedAt: raw.updatedAt || new Date().toISOString() }]
-    }
-    return []
-  }
   const notesFor = useCallback(
     (itemId) => normalizeNotes(memoryState.userNotes?.[itemId], itemId),
     []
@@ -1081,7 +1144,6 @@ export function useStore() {
   }, [])
 
   return {
-    ...state,
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
     addMemory, updateMemory, deleteMemory, isMemoryDismissed, pinMemoryAsIdentity,
@@ -1106,4 +1168,45 @@ export function useStore() {
     // Python Curriculum
     updatePythonProgress,
   }
+}
+
+export function useStore() {
+  // Bootstrap the sync singleton on first component mount. Subsequent calls
+  // from other components are no-ops (syncInitialized guard above).
+  useEffect(() => { initSync() }, [])
+
+  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  const actions = useActions()
+
+  return { ...state, ...actions }
+}
+
+// Actions-only hook — zero state subscription cost. Use this in components
+// that need to call store actions but don't need to read any store state
+// (they get their data via useStoreSelector instead). The initSync() call
+// here ensures the sync singleton boots even if this is the first hook to
+// mount (e.g. a topbar-only component that mounts before any useStore consumer).
+//
+// NOTE: Do not place read-selectors (functions that return derived data) here.
+// Their return values are frozen to the snapshot at the consumer's last render.
+// Use useStoreSelector for any derived reads that must stay fresh.
+export function useStoreActions() {
+  useEffect(() => { initSync() }, [])
+  return useActions()
+}
+
+// Selector-based subscription — only re-renders when the selected slice changes.
+// useSyncExternalStore uses Object.is for snapshot equality, so a selector that
+// returns the same object reference (e.g. `s => s.documents`) won't cause a
+// re-render unless that exact slice was replaced by a persist() call.
+//
+// Usage:
+//   const documents = useStoreSelector(s => s.documents)
+//   const msgs = useStoreSelector(s => s.chatMessages[convId])
+export function useStoreSelector(selector) {
+  return useSyncExternalStore(
+    subscribe,
+    () => selector(getSnapshot()),
+    () => selector(getSnapshot()),
+  )
 }

@@ -48,6 +48,15 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
     return unsub
   }, [])
 
+  // Stay in sync with QuickChatLauncher (and any other component) that calls
+  // setVoiceEnabled() — the setter fires fm-voice-enabled-change so both controls
+  // always agree without needing a shared context or store.
+  useEffect(() => {
+    function onVoiceChange(e) { setVoiceEnabledState(Boolean(e.detail)) }
+    window.addEventListener('fm-voice-enabled-change', onVoiceChange)
+    return () => window.removeEventListener('fm-voice-enabled-change', onVoiceChange)
+  }, [])
+
   // Reset transient status when reopening
   useEffect(() => {
     if (!open) return

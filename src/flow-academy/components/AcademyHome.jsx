@@ -1,6 +1,6 @@
 ﻿import { useMemo, useState } from 'react'
 import { Clock, GraduationCap, Trash2, Share2 } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
 import TopicPicker from './TopicPicker.jsx'
 import SyllabusView from './SyllabusView.jsx'
@@ -31,7 +31,8 @@ const FALLBACK_TOPICS = [
 // Build a personalised suggestion list from the user's FlowAgent interests.
 // Priority: followed topics → recent searches → seed topics → static fallback.
 function usePersonalisedTopics() {
-  const { userTopics, recentSearches } = useStore()
+  const userTopics = useStoreSelector(s => s.userTopics)
+  const searches   = useStoreSelector(s => s.searches)
   const { topics: seedTopics } = useSeed()
 
   return useMemo(() => {
@@ -46,14 +47,15 @@ function usePersonalisedTopics() {
     }
 
     // 1. User's followed topics (highest relevance)
-    Object.values(userTopics).forEach((t) => {
+    Object.values(userTopics || {}).forEach((t) => {
       if (t.name) add(t.name)
     })
 
-    // 2. Recent search queries (user expressed direct intent)
-    recentSearches(8).forEach((r) => {
-      if (r.query) add(r.query)
-    })
+    // 2. Recent search queries — derive inline from searches slice
+    Object.values(searches || {})
+      .sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0))
+      .slice(0, 8)
+      .forEach((r) => { if (r.query) add(r.query) })
 
     // 3. Seed topics — pad if the user has few interests yet
     if (result.length < 6) {
@@ -66,13 +68,13 @@ function usePersonalisedTopics() {
     if (result.length === 0) return FALLBACK_TOPICS
 
     return result.slice(0, 16)
-  }, [userTopics, recentSearches, seedTopics])
+  }, [userTopics, searches, seedTopics])
 }
 
 // ── Course card (In Progress / Completed tabs) ────────────────────────────────
 
 function CourseCard({ course, onOpen }) {
-  const { deleteCourse } = useStore()
+  const { deleteCourse } = useStoreActions()
   const pct = computePercentComplete(course)
   const passedLessons = course.lessons.filter((l) => l.status === 'passed')
   const passedCount = passedLessons.length
@@ -280,9 +282,12 @@ function BackButton({ onBack, label }) {
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function AcademyHome() {
-  const { courseById, allCoursesSorted, userTopics, recentSearches } = useStore()
+  const userTopics = useStoreSelector(s => s.userTopics)
+  const searches   = useStoreSelector(s => s.searches)
+  const _courses   = useStoreSelector(s => s.courses)   // subscription-only: allCoursesSorted() reads memoryState directly
+  const { courseById, allCoursesSorted } = useStoreActions()
   const suggestedTopics = usePersonalisedTopics()
-  const hasPersonalData = Object.keys(userTopics || {}).length > 0 || recentSearches(1).length > 0
+  const hasPersonalData = Object.keys(userTopics || {}).length > 0 || Object.keys(searches || {}).length > 0
 
   // Tab state: 'discover' | 'in_progress' | 'completed'
   const [tab, setTab] = useState('discover')
@@ -434,23 +439,27 @@ export default function AcademyHome() {
         </h1>
       </div>
 
-      {/* Tabs bar — always visible at top */}
-      <div className="flex gap-1 px-6 pt-4 border-b border-white/[0.08] flex-shrink-0">
+      {/* Tabs bar — full-bleed, always visible at top */}
+      <div className="flex gap-0 px-6 pt-4 border-b border-[color:var(--color-border-subtle)] flex-shrink-0">
         {TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => { document.querySelector('main')?.scrollTo({ top: 0, behavior: 'instant' }); setTab(t.id) }}
-            className={`px-4 py-2 text-sm font-medium transition-colors relative -mb-px ${
-              tab === t.id
-                ? 'text-white border-b-2 border-teal-400'
-                : 'text-[color:var(--color-text-secondary)] hover:text-white'
+            className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
+              tab === t.id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
             }`}
           >
             {t.label}
             {t.count > 0 && (
-              <span className="ml-1.5 text-[10px] px-1 py-0.5 rounded bg-white/[0.08] text-[color:var(--color-text-tertiary)]">
+              <span className="ml-0.5 text-[11px] text-[color:var(--color-text-tertiary)]">
                 {t.count}
               </span>
+            )}
+            {tab === t.id && (
+              <span
+                className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }}
+              />
             )}
           </button>
         ))}

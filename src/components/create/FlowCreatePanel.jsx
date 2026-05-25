@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { X, Image, Video, Download, RotateCcw, AlertCircle, Settings2, Clock } from 'lucide-react'
-import { generateImage as svcGenerateImage, generateVideo as svcGenerateVideo, getJobStatus, cancelJob, loadJobs, getProviderStatus } from '../../lib/mediaGeneration.js'
+import { generateImage as svcGenerateImage, generateVideo as svcGenerateVideo, getJobStatus, cancelJob, loadJobs, getProviderStatus, subscribeJobEvents } from '../../lib/mediaGeneration.js'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -138,15 +138,17 @@ function ImageTab({ focusJobId, focusNonce }) {
     })
   }, [job?.status])
 
-  // Poll while active
+  // Subscribe to live SSE updates while the job is active — replaces 2s polling.
+  // Falls back gracefully: the SSE endpoint sends the current state immediately,
+  // so even on reconnect we never show stale data.
   useEffect(() => {
     if (!isActive || !activeJobId) return
-    const id = setInterval(() => {
-      getJobStatus(activeJobId).then((updated) => {
-        if (updated) setJob(updated)
-      })
-    }, 2000)
-    return () => clearInterval(id)
+    const ctrl = new AbortController()
+    let cleanup = () => {}
+    subscribeJobEvents(activeJobId, (updated) => {
+      if (updated) setJob(updated)
+    }, ctrl.signal).then((c) => { cleanup = c })
+    return () => { ctrl.abort(); cleanup() }
   }, [isActive, activeJobId])
 
   // Focus an externally-specified job (from chat command or GenerationCard)
@@ -375,15 +377,15 @@ function VideoTab({ focusJobId, focusNonce }) {
     })
   }, [job?.status])
 
-  // Poll while active
+  // Subscribe to live SSE updates while the job is active — replaces 2s polling.
   useEffect(() => {
     if (!isActive || !activeJobId) return
-    const id = setInterval(() => {
-      getJobStatus(activeJobId).then((updated) => {
-        if (updated) setJob(updated)
-      })
-    }, 2000)
-    return () => clearInterval(id)
+    const ctrl = new AbortController()
+    let cleanup = () => {}
+    subscribeJobEvents(activeJobId, (updated) => {
+      if (updated) setJob(updated)
+    }, ctrl.signal).then((c) => { cleanup = c })
+    return () => { ctrl.abort(); cleanup() }
   }, [isActive, activeJobId])
 
   // Elapsed timer
@@ -749,7 +751,7 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-white/[0.07] flex-shrink-0">
+      <div className="flex border-b border-[color:var(--color-border-subtle)] flex-shrink-0">
         {[
           { id: 'image', label: 'Image', Icon: Image, beta: false },
           { id: 'video', label: 'Video', Icon: Video, beta: true  },
@@ -757,10 +759,8 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
           <button
             key={id}
             onClick={() => onTabChange(id)}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors border-b-2 ${
-              tab === id
-                ? 'border-violet-500 text-white/80'
-                : 'border-transparent text-white/30 hover:text-white/55'
+            className={`relative flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors ${
+              tab === id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
             }`}
           >
             <Icon size={12} />
@@ -769,6 +769,10 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
               <span className="text-[9px] font-bold px-1 py-px rounded bg-amber-500/20 border border-amber-400/30 text-amber-300/80 uppercase tracking-wide">
                 Beta
               </span>
+            )}
+            {tab === id && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
             )}
           </button>
         ))}

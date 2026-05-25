@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { fetchAiNews } from '../../lib/briefs/fetchAiNews.js'
 import { generateNewsDigest } from '../../lib/briefs/generateNewsDigest.js'
 import { shouldGenerateTopicBrief } from '../../lib/briefs/briefTrigger.js'
@@ -27,7 +27,10 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000
  *    that already had enough items before the briefs feature was deployed.
  */
 export function useDailyDigestCheck() {
-  const { briefs, addBrief, manualContent, userTopics } = useStore()
+  const briefs        = useStoreSelector(s => s.briefs)
+  const manualContent = useStoreSelector(s => s.manualContent)
+  const userTopics    = useStoreSelector(s => s.userTopics)
+  const { addBrief }  = useStoreActions()
 
   useEffect(() => {
     // ── 1. Daily news digest ──────────────────────────────────────────────

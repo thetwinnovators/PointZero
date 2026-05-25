@@ -1,7 +1,7 @@
 ﻿import { useState } from 'react'
 import { Bookmark, BookmarkCheck, EyeOff, FileText, LayoutGrid, List, MessageCircle, Play } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
-import { useStore } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import VideoCard from '../content/VideoCard.jsx'
 import ArticleCard from '../content/ArticleCard.jsx'
 import SocialPostCard from '../content/SocialPostCard.jsx'
@@ -21,7 +21,7 @@ const TYPE_META = {
 // ─── List-view row ────────────────────────────────────────────────────────────
 
 function SavedItemRow({ item, onOpen }) {
-  const { isSaved, toggleSave, dismiss } = useStore()
+  const { isSaved, toggleSave, dismiss } = useStoreActions()
   const { creatorById } = useSeed()
   const saved = isSaved(item.id)
 
@@ -91,7 +91,7 @@ function SavedItemRow({ item, onOpen }) {
 
 export default function SavedItemsGrid() {
   const { contentById } = useSeed()
-  const { saves } = useStore()
+  const saves = useStoreSelector(s => s.saves)
   const [openVideo,   setOpenVideo]   = useState(null)
   const [openArticle, setOpenArticle] = useState(null)
   const [sortBy,  setSortBy]  = useState('recent') // 'recent' | 'type'

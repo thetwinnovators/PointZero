@@ -2,7 +2,7 @@
 import { createPortal } from 'react-dom'
 import { X, AlertCircle, Plus, Check, Image as ImageIcon } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
-import { useStore } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 
 const MAX_BANNER_BYTES = 2 * 1024 * 1024  // 2MB — keeps localStorage from blowing up
 
@@ -62,7 +62,8 @@ const LIQUID_GLASS = {
 // preview step — the user types whatever they want.
 export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultTopicSlug }) {
   const { topics: seedTopics } = useSeed()
-  const { userTopics, addManualContent } = useStore()
+  const userTopics = useStoreSelector(s => s.userTopics)
+  const { addManualContent } = useStoreActions()
 
   const allTopics = [
     ...seedTopics.map((t) => ({ id: t.id, slug: t.slug, name: t.name, isUser: false })),

@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react'
 import { Bell } from 'lucide-react'
 import { useNotifications } from './useNotifications.js'
-import { useStore, allBriefsSorted, unreadBriefCount } from '../store/useStore.js'
+import { useStoreActions, useStoreSelector, allBriefsSorted, unreadBriefCount } from '../store/useStore.js'
 import NotificationTray from './NotificationTray.jsx'
 
 export default function NotificationBell({ onOpenBrief, onViewAllBriefs }) {
@@ -12,7 +12,8 @@ export default function NotificationBell({ onOpenBrief, onViewAllBriefs }) {
   const { unreadCount, alerts, loading, markRead, markAllRead, deleteAlert, clearAllAlerts } =
     useNotifications({ trayOpen })
 
-  const { briefs, markBriefRead, markAllBriefsRead } = useStore()
+  const briefs = useStoreSelector(s => s.briefs)
+  const { markBriefRead, markAllBriefsRead } = useStoreActions()
   const sortedBriefs = allBriefsSorted(briefs)
   const unreadBriefs = unreadBriefCount(briefs)
   const totalUnread  = unreadCount + unreadBriefs

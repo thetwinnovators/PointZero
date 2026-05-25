@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { ChevronLeft, Sparkles, Trash2, Save, Pencil, Plus, RefreshCw, Loader2, Copy, Check, Download, Wand2, FileCode2, AlertCircle } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
-import { useStore } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import { OLLAMA_CONFIG } from '../lib/llm/ollamaConfig.js'
 import { generateResponse } from '../lib/llm/ollama.js'
@@ -19,7 +19,13 @@ export default function Document() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { topics: seedTopics, topicById } = useSeed()
-  const { documentById, documentContentById, updateDocument, removeDocument, reprocessDocument, userTopics, requestSummary } = useStore()
+  const userTopics         = useStoreSelector(s => s.userTopics)
+  // Subscription-only selectors: not used by name, but keep this component
+  // subscribed so documentById/documentContentById (which read memoryState
+  // directly) return fresh data whenever documents or their contents change.
+  const _documents         = useStoreSelector(s => s.documents)
+  const _documentContents  = useStoreSelector(s => s.documentContents)
+  const { documentById, documentContentById, updateDocument, removeDocument, reprocessDocument, requestSummary } = useStoreActions()
   const confirm = useConfirm()
 
   const meta = documentById(id)

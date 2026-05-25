@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NotebookPen, Plus, X } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 
 function relTime(iso) {
   if (!iso) return ''
@@ -18,7 +18,7 @@ function relTime(iso) {
 // with its own delete button. Add via the textarea + button at the bottom
 // (Enter submits, Shift+Enter inserts a newline).
 export default function NotesEditor({ itemId }) {
-  const { notesFor, addNote, removeNote } = useStore()
+  const { notesFor, addNote, removeNote } = useStoreActions()
   const notes = notesFor(itemId)
   const [draft, setDraft] = useState('')
 

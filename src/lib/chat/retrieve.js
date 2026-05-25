@@ -6,10 +6,114 @@ import { retrieve as _pipelineRetrieve } from '../../flow-ai/services/retrievalS
 import { buildContext as _buildContext }  from '../../flow-ai/services/contextBuilderService.js'
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 
+// Module-level cache — avoids re-tokenizing the same title/summary/content on
+// every query. Bounded to 500 entries so it can't grow without limit over a
+// long session (at ~100 bytes per entry that's ~50 KB worst case).
+const _tokenizeCache = new Map()
+const _TOKENIZE_CACHE_MAX = 500
+
 function tokenize(s) {
-  return String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2)
+  const key = String(s || '')
+  if (_tokenizeCache.has(key)) return _tokenizeCache.get(key)
+  const tokens = key.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2)
+  if (_tokenizeCache.size >= _TOKENIZE_CACHE_MAX) {
+    // Evict oldest entry (Map preserves insertion order)
+    _tokenizeCache.delete(_tokenizeCache.keys().next().value)
+  }
+  _tokenizeCache.set(key, tokens)
+  return tokens
 }
 
+// ─── Inverted index ───────────────────────────────────────────────────────────
+//
+// Reduces retrieveDocuments from O(n × m) to O(query_tokens + |candidates|).
+// Built lazily on the first retrieveDocuments call and maintained incrementally
+// thereafter — only docs whose references changed get re-indexed.
+//
+// Structure: three maps (one per field weight tier), each of shape:
+//   term (string) → Set<docId>
+//
+// We use object-reference equality to detect changes.  useStoreSelector returns
+// stable references when the underlying slice hasn't changed, so checking
+// allContents === _prevAllContents is O(1) and will be true on the vast
+// majority of retrieveDocuments calls (between doc edits).
+//
+const _titleIdx   = new Map()   // term → Set<docId>  (×3 weight)
+const _summaryIdx = new Map()   // term → Set<docId>  (×1.5 weight)
+const _contentIdx = new Map()   // term → Set<docId>  (×1 capped at 3)
+
+// Per-doc reference snapshot — lets us skip re-indexing unchanged docs
+const _indexedDocRefs = new Map() // docId → { docRef, contentRef }
+
+// Last-seen collection references for change detection
+let _prevAllDocs      = null
+let _prevAllContents  = null
+let _docMap           = new Map()   // docId → doc — rebuilt when allDocs changes
+
+function _addTerms(idx, docId, tokens) {
+  for (const t of tokens) {
+    if (!idx.has(t)) idx.set(t, new Set())
+    idx.get(t).add(docId)
+  }
+}
+
+function _removeTerms(idx, docId, tokens) {
+  for (const t of tokens) {
+    idx.get(t)?.delete(docId)
+  }
+}
+
+function _indexDoc(docId, doc, content) {
+  const titleTokens   = tokenize(doc.title)
+  const summaryTokens = tokenize(doc.summary || doc.excerpt || '')
+  const contentTokens = tokenize(content?.plainText || '')
+  _addTerms(_titleIdx,   docId, titleTokens)
+  _addTerms(_summaryIdx, docId, summaryTokens)
+  _addTerms(_contentIdx, docId, contentTokens)
+  _indexedDocRefs.set(docId, { docRef: doc, contentRef: content })
+}
+
+function _evictDoc(docId) {
+  const snap = _indexedDocRefs.get(docId)
+  if (!snap) return
+  _removeTerms(_titleIdx,   docId, tokenize(snap.docRef?.title || ''))
+  _removeTerms(_summaryIdx, docId, tokenize(snap.docRef?.summary || snap.docRef?.excerpt || ''))
+  _removeTerms(_contentIdx, docId, tokenize(snap.contentRef?.plainText || ''))
+  _indexedDocRefs.delete(docId)
+}
+
+// Called at the start of every retrieveDocuments call (O(1) fast path when
+// nothing has changed).
+function _maybeRebuildIndex(allDocs, allContents) {
+  const docsChanged     = allDocs     !== _prevAllDocs
+  const contentsChanged = allContents !== _prevAllContents
+  if (!docsChanged && !contentsChanged) return  // Nothing to do
+
+  if (docsChanged) {
+    // Rebuild the docId → doc lookup map
+    _docMap = new Map(allDocs.map((d) => [d.id, d]))
+    _prevAllDocs = allDocs
+
+    // Evict docs that were deleted
+    for (const id of _indexedDocRefs.keys()) {
+      if (!_docMap.has(id)) _evictDoc(id)
+    }
+  }
+
+  if (contentsChanged) _prevAllContents = allContents
+
+  // Index / re-index any new or changed docs
+  for (const doc of allDocs) {
+    const snap    = _indexedDocRefs.get(doc.id)
+    const content = allContents[doc.id] ?? null
+    // Object-reference check — same ref means content hasn't changed
+    if (snap && snap.docRef === doc && snap.contentRef === content) continue
+    _evictDoc(doc.id)   // remove stale entries first
+    _indexDoc(doc.id, doc, content)
+  }
+}
+
+// ─── Per-document scoring (unchanged) ────────────────────────────────────────
 // Hits-and-score record so the threshold check below has access to BOTH
 // the weighted score and the raw distinct-token-hit counts.
 function score(query, doc, content) {
@@ -110,14 +214,34 @@ function isChitChat(q) {
 // Returns up to K documents ranked by score, plus a snippet from each. Each
 // entry: { meta, content, snippet, score }. Filters out weak matches and
 // chit-chat to avoid contaminating the prompt with unrelated content.
+//
+// Complexity: O(1) index maintenance on most calls + O(q + |candidates|) scoring,
+// where q = query token count and |candidates| << n (total docs).
+// Before the index fix this was O(n × m) — n docs × m tokens per doc — per send.
 export function retrieveDocuments(query, allDocs, allContents, k = 5) {
   const q = String(query || '').trim()
   if (!q) return []
   if (isChitChat(q)) return []
 
+  // Lazily maintain the inverted index (O(1) fast path when nothing changed)
+  _maybeRebuildIndex(allDocs, allContents)
+
+  // Candidate selection via inverted index: only score docs that share at least
+  // one query token with any field.  Reduces the scoring loop from O(n) to
+  // O(|candidates|) which is typically a small fraction of n.
+  const qTokens = new Set(tokenize(q))
+  const candidateIds = new Set()
+  for (const t of qTokens) {
+    _titleIdx.get(t)?.forEach((id) => candidateIds.add(id))
+    _summaryIdx.get(t)?.forEach((id) => candidateIds.add(id))
+    _contentIdx.get(t)?.forEach((id) => candidateIds.add(id))
+  }
+
   const ranked = []
-  for (const doc of allDocs) {
-    const content = allContents[doc.id] || null
+  for (const docId of candidateIds) {
+    const doc = _docMap.get(docId)
+    if (!doc) continue
+    const content = allContents[docId] || null
     const { score: s, hits } = score(q, doc, content)
     // Strong-title-match shortcut: score >= 6 = the title contains 2+ query
     // tokens, which is a very confident match even if other fields don't hit.

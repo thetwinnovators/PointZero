@@ -1,9 +1,9 @@
 ﻿import { Bookmark, BookmarkCheck, EyeOff, MessageCircle } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 import ReasonBadges from '../ui/ReasonBadges.jsx'
 
 export default function SocialPostCard({ item, onOpen }) {
-  const { isSaved, toggleSave, dismiss } = useStore()
+  const { isSaved, toggleSave, dismiss } = useStoreActions()
   const saved = isSaved(item.id)
 
   return (

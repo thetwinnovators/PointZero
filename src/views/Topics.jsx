@@ -1,7 +1,7 @@
 ﻿import { useState, useCallback, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
-import { useStore } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown, LayoutGrid, List, Lightbulb, Loader2 } from 'lucide-react'
 import TopicCover from '../components/topic/TopicCover.jsx'
 import NewTopicModal from '../components/topic/NewTopicModal.jsx'
@@ -99,7 +99,8 @@ function buildTopicCovers(topicsInOrder, contentByTopic) {
 
 export default function Topics() {
   const { topics, contentByTopic } = useSeed()
-  const { isFollowing, toggleFollow, userTopics, removeUserTopic } = useStore()
+  const userTopics = useStoreSelector(s => s.userTopics)
+  const { isFollowing, toggleFollow, removeUserTopic } = useStoreActions()
   const confirm = useConfirm()
   const navigate = useNavigate()
   const [showNew, setShowNew] = useState(false)

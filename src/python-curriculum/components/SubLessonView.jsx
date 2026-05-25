@@ -1,13 +1,13 @@
 ﻿import { useEffect, useState, useMemo } from 'react'
 import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react'
 import { PYTHON_CURRICULUM } from '../curriculum/python'
-import { useStore } from '../../store/useStore'
+import { useStoreActions } from '../../store/useStore'
 import ChallengePanel from './ChallengePanel'
 import CodeBlock from './CodeBlock'
 import TryItEditor from './TryItEditor'
 
 export default function SubLessonView({ groupId, subLessonId, progress, onBack, onProgressChange, onNext }) {
-  const { updatePythonProgress } = useStore()
+  const { updatePythonProgress } = useStoreActions()
   const [tldrOpen, setTldrOpen] = useState(false)
 
   const group = useMemo(

@@ -1,11 +1,11 @@
 ﻿import { useEffect, useState } from 'react'
 import { Bookmark, BookmarkCheck, EyeOff, FileText } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 import { getOgImage } from '../../lib/search/ogImage.js'
 import ReasonBadges from '../ui/ReasonBadges.jsx'
 
 export default function ArticleCard({ item, onOpen }) {
-  const { isSaved, toggleSave, dismiss } = useStore()
+  const { isSaved, toggleSave, dismiss } = useStoreActions()
   const saved = isSaved(item.id)
   const [imageUrl, setImageUrl] = useState(item.thumbnail || null)
   const [imageFailed, setImageFailed] = useState(false)

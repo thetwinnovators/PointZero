@@ -6,7 +6,7 @@ import MarkdownView from '../content/MarkdownView.jsx'
 import NotesEditor from '../content/NotesEditor.jsx'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { streamTopicReport, itemSignature } from '../../lib/chat/summarize.js'
-import { useStore } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 
 const LIQUID_GLASS = {
   background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, var(--color-bg-glass) 50%, var(--color-bg-glass-strong) 100%)',
@@ -29,7 +29,8 @@ const AI_MEMORY_FOLDER = 'AI Memory'
 // unnecessarily (a small "Regenerate" link kicks off a fresh run).
 export default function SummaryModal({ open, topic, items, onClose }) {
   const navigate = useNavigate()
-  const { topicSummaries, setTopicSummary, ensureFolderByName, addDocument } = useStore()
+  const topicSummaries = useStoreSelector(s => s.topicSummaries)
+  const { setTopicSummary, ensureFolderByName, addDocument } = useStoreActions()
   const cached = topic?.id ? topicSummaries?.[topic.id] : null
 
   const [text, setText] = useState('')

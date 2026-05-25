@@ -49,9 +49,22 @@ export function useDaemonStatus() {
   useEffect(() => {
     aliveRef.current = true
     poll().then(schedule)
+
+    // Pause polling while the tab is hidden; resume immediately on focus-back.
+    // Prevents wasted network calls when the user is on a different tab.
+    function onVisibilityChange() {
+      if (document.hidden) {
+        clearTimeout(timerRef.current)
+      } else {
+        poll().then(schedule)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
     return () => {
       aliveRef.current = false
       clearTimeout(timerRef.current)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [poll, schedule])
 

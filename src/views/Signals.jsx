@@ -10,7 +10,7 @@ import {
 import Pagination from '../components/ui/Pagination.jsx'
 import { localSignalsStorage, hydrateSignalsFromDisk } from '../signals/storage/localSignalsStorage.js'
 import { runYoutubeScan, runYoutubeScanFromUserTopics } from '../signals/services/signalDetectionService.js'
-import { useStore } from '../store/useStore.js'
+import { useStoreSelector } from '../store/useStore.js'
 import { hasApiKey } from '../signals/services/youtubeSignalsService.js'
 import { createAlertSource } from '../signals/services/googleAlertsService.js'
 import { generateSummary } from '../lib/llm/ollama.js'
@@ -715,7 +715,7 @@ function ModalOverlay({ onClose, children }) {
 // ─── main page ────────────────────────────────────────────────────────────────
 
 export default function Signals() {
-  const { userTopics } = useStore()
+  const userTopics = useStoreSelector(s => s.userTopics)
 
   const [topics, setTopics] = useState([])
   const [sources, setSources] = useState([])

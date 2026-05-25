@@ -1,9 +1,9 @@
 ﻿import { useRef } from 'react'
 import { CheckCircle, XCircle, RotateCcw, ArrowRight } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 
 export default function QuizResults({ course, lesson, result, onRetry, onContinue, onBackToSyllabus }) {
-  const { updateLesson, updateCourse } = useStore()
+  const { updateLesson, updateCourse } = useStoreActions()
   const { score, passed, correct, total, missedIndexes } = result
 
   // Persist exactly once — ref prevents double-write in React strict mode.

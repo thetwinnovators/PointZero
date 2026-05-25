@@ -4,7 +4,7 @@ import { renderInlineText } from '../chat/ChatMessage.jsx'
 import { setChatPanelState } from '../../lib/chatPanelState.js'
 import { loadVsConcepts, saveVsConcept } from '../../venture-scope/storage/ventureScopeStorage.js'
 import { parseConceptUpdate } from '../../venture-scope/utils/parseConceptUpdate.js'
-import { useStore } from '../../store/useStore.js'
+import { useStore, useStoreSelector } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
@@ -74,15 +74,33 @@ export default function QuickChatLauncher() {
   openRef.current = open
 
   const {
-    documents, documentContents,
-    memoryEntries, isMemoryDismissed,
-    userTopics, isFollowing,
-    userNotes,
+    isMemoryDismissed, isFollowing,
     addUserTopic, addMemory,
   } = useStore()
+  const documents        = useStoreSelector(s => s.documents)
+  const documentContents = useStoreSelector(s => s.documentContents)
+  const memoryEntries    = useStoreSelector(s => s.memoryEntries)
+  const userTopics       = useStoreSelector(s => s.userTopics)
+  const userNotes        = useStoreSelector(s => s.userNotes)
   const { seedMemory, topics: seedTopics, contentById } = useSeed()
 
   const allDocs = useMemo(() => Object.values(documents || {}), [documents])
+
+  // Pre-built context arrays for prompt assembly — memoized at component level
+  // so handleSend re-uses the cached value between sends.
+  const allMemory = useMemo(() => [
+    ...(seedMemory || []).filter((m) => !isMemoryDismissed(m.id)),
+    ...Object.values(memoryEntries || {}),
+  ], [seedMemory, memoryEntries, isMemoryDismissed])
+
+  const allTopics = useMemo(() => [
+    ...(seedTopics || []).map((t) => ({
+      id: t.id, name: t.name, summary: t.summary || t.description, isUser: false, followed: isFollowing(t.id),
+    })),
+    ...Object.values(userTopics || {}).map((t) => ({
+      id: t.id, name: t.name, summary: t.summary, isUser: true, followed: !!t.followed,
+    })),
+  ], [seedTopics, userTopics, isFollowing])
 
   // Auto-focus the input when the panel opens; auto-scroll to bottom on
   // each new chunk during streaming — but only when the user hasn't scrolled up.
@@ -102,6 +120,15 @@ export default function QuickChatLauncher() {
   // Subscribe to TTS playing state so the Stop button can react to voice-only
   // activity (e.g. a finished stream that's still being read aloud).
   useEffect(() => subscribeVoicePlaying(setVoicePlaying), [])
+
+  // Stay in sync with SettingsMenu (and any other component) that calls
+  // setVoiceEnabled() — the setter fires fm-voice-enabled-change so both
+  // controls always agree without needing a shared context or store.
+  useEffect(() => {
+    function onVoiceChange(e) { setVoiceOn(Boolean(e.detail)) }
+    window.addEventListener('fm-voice-enabled-change', onVoiceChange)
+    return () => window.removeEventListener('fm-voice-enabled-change', onVoiceChange)
+  }, [])
 
   // Load tool catalog for # picker once on mount.
   useEffect(() => { setAllTools(localMCPStorage.listTools()) }, [])
@@ -280,18 +307,7 @@ export default function QuickChatLauncher() {
     // Same retrieval inputs as Chat.jsx — keeps prompt shape identical so the
     // model behaves the same here as in the persistent chat.
     const retrieved = retrieveDocuments(text, allDocs, documentContents, 5)
-    const allMemory = [
-      ...(seedMemory || []).filter((m) => !isMemoryDismissed(m.id)),
-      ...Object.values(memoryEntries || {}),
-    ]
-    const allTopics = [
-      ...(seedTopics || []).map((t) => ({
-        id: t.id, name: t.name, summary: t.summary || t.description, isUser: false, followed: isFollowing(t.id),
-      })),
-      ...Object.values(userTopics || {}).map((t) => ({
-        id: t.id, name: t.name, summary: t.summary, isUser: true, followed: !!t.followed,
-      })),
-    ]
+    // allMemory and allTopics are memoized at component level — reuse the cached values.
     const allNotes = []
     for (const [itemId, raw] of Object.entries(userNotes || {})) {
       const entries = Array.isArray(raw) ? raw : (raw?.content ? [raw] : [])
@@ -783,7 +799,7 @@ export default function QuickChatLauncher() {
 
             {voiceMenuOpen && (
               <div
-                className="absolute right-0 top-full mt-1.5 z-[10000] w-[264px] rounded-lg border border-white/[0.10] overflow-hidden"
+                className="absolute right-0 bottom-full mb-1.5 z-[10000] w-[264px] rounded-lg border border-white/[0.10] overflow-hidden"
                 style={{
                   background: 'linear-gradient(160deg, rgba(15,17,30,0.98) 0%, rgba(8,10,20,0.99) 100%)',
                   backdropFilter: 'blur(40px) saturate(180%)',

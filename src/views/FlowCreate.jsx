@@ -1128,7 +1128,7 @@ export default function FlowCreate() {
       }}
     >
       {/* ── Thin header bar ── */}
-      <div className="flex items-center justify-between px-6 flex-shrink-0">
+      <div className="flex items-center flex-wrap gap-3 px-6 flex-shrink-0">
         {/* Logo + provider switcher */}
         <div className="flex items-center gap-2.5">
           <Wand2 size={18} className="text-violet-400/80" />
@@ -1194,6 +1194,24 @@ export default function FlowCreate() {
             </button>
           ))}
         </div>
+
+        <div className="ml-auto">
+          <HowItWorks
+            pageKey="flow-create"
+            title="How Flow Create works"
+            oneLiner="Generate images and video clips from a prompt — routed to Higgsfield or Fal.ai based on your provider selection."
+            steps={[
+              { icon: Settings2, title: 'Pick provider', body: 'Select Higgsfield (image-to-video) or Fal.ai (text-to-video or image generation) in the panel.' },
+              { icon: Wand2,     title: 'Write prompt',  body: 'Describe what you want. For image-to-video, drop a source image first.' },
+              { icon: Loader,    title: 'Render',        body: "Renders take 30s–5min. The result rehydrates if you reload the page — it won't be lost." },
+              { icon: Download,  title: 'Save',          body: 'Download the clip or push it to My Documents for long-term storage.' },
+            ]}
+            caveats={[
+              'Renders cost provider credits — check your API key balance before a long session.',
+              'Output quality varies by prompt specificity and provider model version.',
+            ]}
+          />
+        </div>
       </div>
 
       {/* ── Daemon status ── */}
@@ -1201,26 +1219,8 @@ export default function FlowCreate() {
         <DaemonStatusPill feature="media generation" />
       </div>
 
-      {/* ── How it works ── */}
-      <div className="px-6 flex-shrink-0">
-        <HowItWorks
-          pageKey="flow-create"
-          title="How Flow Create works"
-          oneLiner="Generate images and video clips from a prompt — routed to Higgsfield or Fal.ai based on your provider selection."
-          steps={[
-            { icon: Settings2, title: 'Pick provider', body: 'Select Higgsfield (image-to-video) or Fal.ai (text-to-video or image generation) in the panel.' },
-            { icon: Wand2,     title: 'Write prompt',  body: 'Describe what you want. For image-to-video, drop a source image first.' },
-            { icon: Loader,    title: 'Render',        body: "Renders take 30s–5min. The result rehydrates if you reload the page — it won't be lost." },
-            { icon: Download,  title: 'Save',          body: 'Download the clip or push it to My Documents for long-term storage.' },
-          ]}
-          caveats={[
-            'Renders cost provider credits — check your API key balance before a long session.',
-            'Output quality varies by prompt specificity and provider model version.',
-          ]}
-        />
-      </div>
 
-      {/* ── Content area ── */}
+{/* ── Content area ── */}
       {!hasKey ? (
         <div className="flex flex-col flex-1 min-h-0 px-6">
           <NoKeyPrompt provider={provider} />

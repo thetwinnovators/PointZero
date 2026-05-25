@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link as LinkIcon, Trash2 } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
-import { useStore } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import VideoCard from '../content/VideoCard.jsx'
 import ArticleCard from '../content/ArticleCard.jsx'
 import SocialPostCard from '../content/SocialPostCard.jsx'
@@ -23,7 +23,9 @@ function relativeDate(iso) {
 
 export default function AddedUrlsGrid() {
   const { topicById } = useSeed()
-  const { manualContent, removeManualContent, userTopics } = useStore()
+  const manualContent = useStoreSelector(s => s.manualContent)
+  const userTopics    = useStoreSelector(s => s.userTopics)
+  const { removeManualContent } = useStoreActions()
   const confirm = useConfirm()
   const [openVideo, setOpenVideo] = useState(null)
   const [openArticle, setOpenArticle] = useState(null)

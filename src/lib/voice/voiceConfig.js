@@ -96,6 +96,11 @@ export function setVoiceEnabled(enabled) {
       localStorage.setItem(ENABLED_KEY, String(!!enabled))
     }
   } catch { /* runtime override still applies for this session */ }
+  // Broadcast so all mounted voice controls (SettingsMenu, QuickChatLauncher)
+  // stay in sync without needing a shared context or store.
+  try {
+    window.dispatchEvent(new CustomEvent('fm-voice-enabled-change', { detail: !!enabled }))
+  } catch {}
 }
 
 export function setVoiceId(voiceId) {

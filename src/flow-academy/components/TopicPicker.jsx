@@ -1,13 +1,13 @@
 ﻿import { useState, useEffect, useRef } from 'react'
 import { Sparkles, Loader2, PenLine, BookMarked, HelpCircle, ArrowRight, Download } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { generateCourseSyllabus, getClarificationQuestion } from '../courseGenerator.js'
 
 // stage: 'input' | 'clarifying' | 'picking' | 'generating'
 
 export default function TopicPicker({ suggestedTopics, onCourseCreated, isPersonalised = true, onImportClick }) {
-  const { addCourse, updateCourse } = useStore()
+  const { addCourse, updateCourse } = useStoreActions()
   const [input, setInput] = useState('')
   const [goal, setGoal]   = useState('')
   const [stage, setStage] = useState('input')

@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, ExternalLink, Play, AlertCircle } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 import { cachedYouTubeAvailability, isYouTubeAvailable, AVAIL_UNKNOWN, AVAIL_NO } from '../../lib/youtubeAvailability.js'
 import NotesEditor from './NotesEditor.jsx'
 
@@ -30,7 +30,7 @@ function sourceLabel(item) {
 }
 
 export default function VideoPlayerModal({ item, onClose }) {
-  const { recordView } = useStore()
+  const { recordView } = useStoreActions()
   const [available, setAvailable] = useState(AVAIL_UNKNOWN)
 
   useEffect(() => {

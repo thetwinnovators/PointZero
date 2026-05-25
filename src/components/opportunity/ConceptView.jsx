@@ -2,7 +2,7 @@
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { X, Copy, Check, Sparkles, Zap, MessageSquarePlus, Download } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 
 const LIQUID_GLASS = {
   background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, rgba(255,255,255,0.03) 50%, var(--color-bg-glass-strong) 100%)',
@@ -77,7 +77,7 @@ function Section({ title, content, copyable = false }) {
 
 export default function ConceptView({ concept, onClose }) {
   const navigate = useNavigate()
-  const { createConversation } = useStore()
+  const { createConversation } = useStoreActions()
 
   useEffect(() => {
     if (!concept) return

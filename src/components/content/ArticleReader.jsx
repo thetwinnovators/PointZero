@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, ExternalLink, Bookmark, BookmarkCheck, FileText, Loader2, BookOpen, FilePlus, Check } from 'lucide-react'
-import { useStore } from '../../store/useStore.js'
+import { useStoreActions } from '../../store/useStore.js'
 import { getMeta } from '../../lib/search/ogImage.js'
 import { fetchCleanArticle, clearCachedArticle, getCachedArticle } from '../../lib/search/articleReader.js'
 import NotesEditor from './NotesEditor.jsx'
@@ -20,7 +20,7 @@ const LIQUID_GLASS = {
 }
 
 export default function ArticleReader({ item, onClose }) {
-  const { isSaved, toggleSave, recordView, addDocument } = useStore()
+  const { isSaved, toggleSave, recordView, addDocument } = useStoreActions()
   const [meta, setMeta] = useState(null)
   const [metaStatus, setMetaStatus] = useState('idle')
   const [imageFailed, setImageFailed] = useState(false)

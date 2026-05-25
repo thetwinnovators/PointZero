@@ -361,19 +361,21 @@ export default function GlobeView() {
           </div>
         )}
         {/* Tab switcher */}
-        <div className="flex border-b border-white/[0.07] flex-shrink-0">
+        <div className="flex border-b border-[color:var(--color-border-subtle)] flex-shrink-0">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setActiveTab(id)}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors border-b-2 ${
-                activeTab === id
-                  ? 'text-teal-400 border-teal-500/60'
-                  : 'text-white/30 hover:text-white/60 border-transparent'
+              className={`relative flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors ${
+                activeTab === id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
               }`}
             >
               <Icon size={11} />
               {label}
+              {activeTab === id && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                  style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
+              )}
             </button>
           ))}
         </div>

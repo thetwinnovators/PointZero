@@ -6,15 +6,17 @@ import TopBar from './components/layout/TopBar.jsx'
 import ConfirmProvider from './components/ui/ConfirmProvider.jsx'
 import { ApprovalDialogProvider } from './components/ui/ApprovalDialog.jsx'
 import BackToTop from './components/ui/BackToTop.jsx'
-import QuickChatLauncher from './components/flow/QuickChatLauncher.jsx'
-import FlowCreatePanel from './components/create/FlowCreatePanel.jsx'
+// Heavy components — lazy-loaded so they don't add to the main bundle parse cost.
+// QuickChatLauncher pulls in voice/TTS/MCP code; FlowCreatePanel pulls in media libs.
+const QuickChatLauncher = lazy(() => import('./components/flow/QuickChatLauncher.jsx'))
+const FlowCreatePanel   = lazy(() => import('./components/create/FlowCreatePanel.jsx'))
 import { resumeInterruptedJobs } from './lib/mediaGeneration.js'
 import { loadConnectionsFromServer } from './lib/connectionsSync.js'
 import { seedSystemWorkflowsToDaemon } from './views/workflows/workflowSeed.js'
 import RouteLoadingBar from './components/ui/RouteLoadingBar.jsx'
 import DaemonOfflineBanner from './components/layout/DaemonOfflineBanner.jsx'
 import { DaemonStatusProvider } from './context/DaemonStatusContext.jsx'
-import { useStore } from './store/useStore.js'
+import { useStore, useStoreSelector } from './store/useStore.js'
 import { useIngestionWorker } from './flow-ai/hooks/useIngestionWorker.js'
 import { useMemoryIndex } from './memory-index/useMemoryIndex.js'
 import { localMCPStorage } from './mcp/storage/localMCPStorage.js'
@@ -25,6 +27,7 @@ import AutoFixToast from './components/diagnostics/AutoFixToast.jsx'
 import { initAutoFixWatcher } from './diagnostics/autoFixWatcher.js'
 import useWakeWord from './lib/voice/useWakeWord.js'
 import { WAKE_WORD_CONFIG } from './lib/voice/wakeWordConfig.js'
+import { warmupOllama } from './lib/llm/ollama.js'
 
 // ─── Lazy route chunks ────────────────────────────────────────────────────────
 // Each view is fetched on first visit and cached for the session. This splits
@@ -189,7 +192,9 @@ function TelegramPollingWorker() {
 }
 
 function IngestionWorker() {
-  const { documents, documentContents, manualContent } = useStore()
+  const documents       = useStoreSelector(s => s.documents)
+  const documentContents = useStoreSelector(s => s.documentContents)
+  const manualContent   = useStoreSelector(s => s.manualContent)
   useIngestionWorker(documents, documentContents, manualContent)
   return null
 }
@@ -258,6 +263,7 @@ function AppShell() {
   useEffect(() => {
     loadConnectionsFromServer()
     seedSystemWorkflowsToDaemon().catch(() => {})
+    warmupOllama()  // fire-and-forget: loads model into RAM before first chat
   }, [])
 
   // Resume any interrupted video polling jobs from a previous session
@@ -301,14 +307,20 @@ function AppShell() {
         </div>
       </div>
       <BackToTop scrollRef={mainRef} />
-      {!isWorkspace && !location.pathname.startsWith('/chat') && <QuickChatLauncher />}
-      <FlowCreatePanel
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        tab={createTab}
-        onTabChange={setCreateTab}
-        focusJob={focusJob}
-      />
+      {!isWorkspace && !location.pathname.startsWith('/chat') && (
+        <Suspense fallback={null}><QuickChatLauncher /></Suspense>
+      )}
+      {createOpen && (
+        <Suspense fallback={null}>
+          <FlowCreatePanel
+            open={createOpen}
+            onClose={() => setCreateOpen(false)}
+            tab={createTab}
+            onTabChange={setCreateTab}
+            focusJob={focusJob}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

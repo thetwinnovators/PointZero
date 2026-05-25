@@ -23,6 +23,9 @@ export interface GenerateVideoParams {
 export class MediaService {
   private store: MediaStore
   private polls = new Map<string, ReturnType<typeof setInterval>>()
+  // SSE subscribers: jobId → Set of callbacks. Each callback is called whenever
+  // the job's status changes so the browser can receive push updates instead of polling.
+  private sseClients = new Map<string, Set<(job: MediaJob) => void>>()
   private _closed = false
 
   constructor(dbPath: string) {
@@ -96,6 +99,25 @@ export class MediaService {
     }
   }
 
+  /**
+   * Subscribe to live status changes for a job.
+   * Returns an unsubscribe function; call it when the SSE connection closes.
+   */
+  subscribeJob(id: string, onUpdate: (job: MediaJob) => void): () => void {
+    if (!this.sseClients.has(id)) this.sseClients.set(id, new Set())
+    const set = this.sseClients.get(id)!
+    set.add(onUpdate)
+    return () => {
+      set.delete(onUpdate)
+      if (set.size === 0) this.sseClients.delete(id)
+    }
+  }
+
+  private _notifySubscribers(id: string, job: MediaJob | null): void {
+    if (!job) return
+    this.sseClients.get(id)?.forEach((fn) => fn(job))
+  }
+
   getJob(id: string): MediaJob | null {
     return this.store.get(id)
   }
@@ -115,7 +137,9 @@ export class MediaService {
       const creds = readMediaCredentials()
       if (creds.higgsfield) higgsfield.cancelJob(creds.higgsfield, job.providerJobId).catch(() => {})
     }
-    return this.store.update(id, { status: 'cancelled' })
+    const cancelled = this.store.update(id, { status: 'cancelled' })
+    this._notifySubscribers(id, cancelled)
+    return cancelled
   }
 
   deleteJob(id: string): void {
@@ -133,6 +157,7 @@ export class MediaService {
     this._closed = true
     for (const t of this.polls.values()) clearInterval(t)
     this.polls.clear()
+    this.sseClients.clear()
     this.store.close()
   }
 
@@ -166,14 +191,20 @@ export class MediaService {
           if (current?.status === 'cancelled') {
             clearInterval(timer); this.polls.delete(jobId); return
           }
-          if (!this._closed) this.store.update(jobId, { status: 'done', resultUrl: result.resultUrl ?? null })
+          if (!this._closed) {
+            const updated = this.store.update(jobId, { status: 'done', resultUrl: result.resultUrl ?? null })
+            this._notifySubscribers(jobId, updated)
+          }
           clearInterval(timer); this.polls.delete(jobId)
         } else if (result.status === 'error') {
           const current = this.store.get(jobId)
           if (!current || current.status === 'cancelled') {
             clearInterval(timer); this.polls.delete(jobId); return
           }
-          if (!this._closed) this.store.update(jobId, { status: 'error', error: result.error ?? 'Unknown error' })
+          if (!this._closed) {
+            const updated = this.store.update(jobId, { status: 'error', error: result.error ?? 'Unknown error' })
+            this._notifySubscribers(jobId, updated)
+          }
           clearInterval(timer); this.polls.delete(jobId)
         }
       } catch (err: any) {
@@ -181,7 +212,10 @@ export class MediaService {
         if (!current || current.status === 'cancelled') {
           clearInterval(timer); this.polls.delete(jobId); return
         }
-        if (!this._closed) this.store.update(jobId, { status: 'error', error: err?.message ?? err?.error ?? String(err) })
+        if (!this._closed) {
+          const updated = this.store.update(jobId, { status: 'error', error: err?.message ?? err?.error ?? String(err) })
+          this._notifySubscribers(jobId, updated)
+        }
         clearInterval(timer); this.polls.delete(jobId)
       }
     }, 15_000)
