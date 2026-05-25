@@ -95,10 +95,11 @@ function extractFlightOptions(result, tripType) {
 }
 
 export async function fetchCheapestPrice({ origin, dest, departDate, returnDate, tripType }) {
-  const EMPTY = { price: null, options: [] }
+  const empty = (reason) => ({ price: null, options: [], reason })
+
   try {
     const info = await getDaemonInfo()
-    if (!info) return EMPTY
+    if (!info) return empty('daemon_offline')
 
     const toolId = tripType === 'roundtrip'
       ? 'docker_mcp::google-flights::get_round_trip_flights'
@@ -114,16 +115,16 @@ export async function fetchCheapestPrice({ origin, dest, departDate, returnDate,
       headers: { Authorization: `Bearer ${info.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ toolId, params }),
     })
-    if (!jobRes.ok) return EMPTY
+    if (!jobRes.ok) return empty('daemon_error')
     const { jobId } = await jobRes.json()
-    if (!jobId) return EMPTY
+    if (!jobId) return empty('daemon_error')
 
-    // 2. Stream SSE until done/failed (45 s timeout — Google Flights can be slow)
+    // 2. Stream SSE until done/failed (20 s timeout)
     const sseRes = await fetch(`/api/daemon-proxy/jobs/${jobId}`, {
       headers: { Authorization: `Bearer ${info.token}`, Accept: 'text/event-stream' },
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(20_000),
     })
-    if (!sseRes.ok || !sseRes.body) return EMPTY
+    if (!sseRes.ok || !sseRes.body) return empty('daemon_error')
 
     const reader  = sseRes.body.getReader()
     const decoder = new TextDecoder()
@@ -144,20 +145,22 @@ export async function fetchCheapestPrice({ origin, dest, departDate, returnDate,
             return {
               price:   extractFlightPrice(evt.result, tripType),
               options: extractFlightOptions(evt.result, tripType),
+              reason:  null,
             }
           }
           if (evt.type === 'failed' || evt.type === 'cancelled') {
             reader.cancel().catch(() => {})
-            return EMPTY
+            const reason = evt.error?.code === 'adapter_failure' ? 'mcp_unavailable' : 'mcp_failed'
+            return empty(reason)
           }
         } catch { /* ignore malformed SSE frame */ }
       }
     }
-  } catch {
-    // timeout, network error, or daemon offline — degrade gracefully
-    return EMPTY
+  } catch (e) {
+    if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return empty('timeout')
+    return empty('network_error')
   }
-  return EMPTY
+  return empty('mcp_failed')
 }
 
 // ── Link builders ──────────────────────────────────────────────────────────────
@@ -168,22 +171,24 @@ function buildLinks({ origin, dest, departDate, returnDate, tripType }) {
   const rt  = tripType === 'roundtrip'
   return [
     {
-      name:   'Google Flights',
-      hint:   'google.com/travel/flights',
-      accent: 'rgba(14,210,238,0.70)',
-      bg:     'rgba(14,210,238,0.07)',
-      border: 'rgba(14,210,238,0.18)',
-      url:    `https://www.google.com/travel/flights?q=Flights+from+${org}+to+${dst}`,
+      name:         'Google Flights',
+      hint:         'google.com/travel/flights',
+      accent:       'rgba(14,210,238,0.70)',
+      bg:           'rgba(14,210,238,0.07)',
+      border:       'rgba(14,210,238,0.18)',
+      url:          `https://www.google.com/travel/flights?q=Flights+from+${org}+to+${dst}`,
+      hasLivePrice: true,
     },
     {
-      name:   'Kayak',
-      hint:   'kayak.com',
-      accent: 'rgba(255,106,0,0.85)',
-      bg:     'rgba(255,106,0,0.06)',
-      border: 'rgba(255,106,0,0.18)',
+      name:         'Kayak',
+      hint:         'kayak.com',
+      accent:       'rgba(255,106,0,0.85)',
+      bg:           'rgba(255,106,0,0.06)',
+      border:       'rgba(255,106,0,0.18)',
       url: rt
         ? `https://www.kayak.com/flights/${org}-${dst}/${departDate}/${returnDate}`
         : `https://www.kayak.com/flights/${org}-${dst}/${departDate}`,
+      hasLivePrice: false,
     },
   ]
 }
@@ -674,6 +679,23 @@ function WatchCard({ watch: w, checking, onRemove, onLogPrice, onEdit }) {
 
 // ── FlightOptionRow ───────────────────────────────────────────────────────────
 
+function PriceError({ reason }) {
+  const msg = {
+    daemon_offline:  'FlowAgent daemon is not running. Start it from System → Start daemon.',
+    daemon_error:    'FlowAgent daemon error — check Settings → MCP.',
+    mcp_unavailable: "Google Flights MCP server isn't connected. Open Settings → MCP and connect google-flights.",
+    mcp_failed:      'Google Flights returned no data for this route / date.',
+    timeout:         'Live pricing timed out. Try again or open the booking sites directly.',
+    network_error:   "Couldn't reach the daemon. Check your network.",
+  }[reason] ?? 'Live pricing unavailable.'
+  return (
+    <div className="rounded-lg px-3.5 py-2.5"
+         style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
+      <p className="text-[11px] text-white/40 leading-relaxed">{msg}</p>
+    </div>
+  )
+}
+
 function FlightOptionRow({ option: f }) {
   const stopsLabel = f.stops === 0 ? 'Nonstop'
     : f.stops === 1 ? '1 stop'
@@ -733,6 +755,7 @@ export default function FlightSearch() {
   const [price,         setPrice        ] = useState(null)
   const [flightOptions, setFlightOptions] = useState([])
   const [priceLoading,  setPriceLoading ] = useState(false)
+  const [priceError,    setPriceError   ] = useState(null)
 
   // ── Saved routes ───────────────────────────────────────────────────────────
   const [savedRoutes, setSavedRoutes] = useState(() => getSavedRoutes())
@@ -869,11 +892,13 @@ export default function FlightSearch() {
     setLinks(buildLinks(params))
     setPrice(null)
     setFlightOptions([])
+    setPriceError(null)
     setPriceLoading(true)
     setAddingAlert(false)
-    fetchCheapestPrice(params).then(({ price: p, options }) => {
+    fetchCheapestPrice(params).then(({ price: p, options, reason }) => {
       setPrice(p)
       setFlightOptions(options ?? [])
+      setPriceError(reason ?? null)
       setPriceLoading(false)
     })
   }
@@ -1035,11 +1060,11 @@ export default function FlightSearch() {
             </div>
 
             {/* ── Cheapest flights ──────────────────────────────────────── */}
-            {(priceLoading || flightOptions.length > 0 || price != null) && (
+            {(priceLoading || flightOptions.length > 0 || price != null || priceError) && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between px-0.5">
                   <p className="text-[9px] text-white/25 uppercase tracking-wide font-medium">
-                    Cheapest Available
+                    Google Flights — estimated lowest fare
                   </p>
                   {priceLoading && <Loader2 size={10} className="animate-spin text-white/30" />}
                 </div>
@@ -1055,12 +1080,14 @@ export default function FlightSearch() {
                         <span className="text-[11px] text-white/35">estimated lowest fare</span>
                       </div>
                     )
-                    : (
-                      <div className="rounded-lg px-3.5 py-2.5"
-                        style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                        <p className="text-[11px] text-white/25">Fetching prices…</p>
-                      </div>
-                    )}
+                    : priceError
+                      ? <PriceError reason={priceError} />
+                      : (
+                        <div className="rounded-lg px-3.5 py-2.5"
+                          style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <p className="text-[11px] text-white/25">Fetching prices…</p>
+                        </div>
+                      )}
               </div>
             )}
 
@@ -1085,7 +1112,7 @@ export default function FlightSearch() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
-                    {!priceLoading && price != null && (
+                    {!priceLoading && price != null && link.hasLivePrice && (
                       <span className="text-[15px] font-mono font-bold tabular-nums text-white/80">
                         ${price}
                       </span>

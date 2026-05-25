@@ -211,6 +211,7 @@ export default function daemonInfo() {
         })
 
         proxyReq.on('error', (err) => {
+          console.error('[daemon-proxy] proxy→daemon error:', err.message)
           if (!res.headersSent) {
             res.statusCode = 502
             res.setHeader('content-type', 'application/json')
@@ -222,8 +223,11 @@ export default function daemonInfo() {
 
         if (req.method !== 'GET' && req.method !== 'HEAD') {
           // Guard against EPIPE / ECONNRESET if the daemon closes mid-stream
-          // (e.g. body-size rejection). Without this Node throws an uncaught error.
-          req.on('error', () => {})
+          // (e.g. body-size rejection from oversized uploads). Surface anything else.
+          req.on('error', (err) => {
+            if (err.code === 'EPIPE' || err.code === 'ECONNRESET') return
+            console.error('[daemon-proxy] client→daemon stream error:', err)
+          })
           req.pipe(proxyReq)
         } else {
           proxyReq.end()
