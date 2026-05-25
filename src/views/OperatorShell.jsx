@@ -1,6 +1,7 @@
 // src/views/OperatorShell.jsx
 import { Outlet, NavLink } from 'react-router-dom'
 import { Terminal, Settings } from 'lucide-react'
+import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 
 const TABS = [
   { to: '/operator/terminal', label: 'Terminal', Icon: Terminal },
@@ -11,7 +12,8 @@ export default function OperatorShell() {
   return (
     <div className="flex flex-col">
       {/* Sub-nav tab bar */}
-      <div className="flex items-end px-6 pt-4 border-b border-[color:var(--color-border-subtle)] gap-0">
+      <div className="flex items-end justify-between px-6 pt-4 border-b border-[color:var(--color-border-subtle)]">
+        <div className="flex gap-0">
         {TABS.map(({ to, label, Icon }) => (
           <NavLink
             key={to}
@@ -34,6 +36,10 @@ export default function OperatorShell() {
             )}
           </NavLink>
         ))}
+        </div>
+        <div className="pb-2">
+          <DaemonStatusPill feature="Operator" />
+        </div>
       </div>
       {/* Child view */}
       <Outlet />

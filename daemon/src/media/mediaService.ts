@@ -3,6 +3,7 @@ import { readMediaCredentials } from './credentialsReader.js'
 import { MediaStore, MediaJob, MediaProvider } from './mediaStore.js'
 import * as higgsfield from './providers/higgsfield.js'
 import * as falai from './providers/falai.js'
+import type { NotificationService } from '../notifications/notificationService.js'
 
 export interface GenerateImageParams {
   provider: MediaProvider
@@ -27,9 +28,36 @@ export class MediaService {
   // the job's status changes so the browser can receive push updates instead of polling.
   private sseClients = new Map<string, Set<(job: MediaJob) => void>>()
   private _closed = false
+  private notifSvc?: NotificationService
 
-  constructor(dbPath: string) {
+  constructor(dbPath: string, notifSvc?: NotificationService) {
     this.store = new MediaStore(dbPath)
+    this.notifSvc = notifSvc
+  }
+
+  /** Fire a notification for terminal job states (done / error). */
+  private _emitJobNotification(job: MediaJob): void {
+    if (!this.notifSvc) return
+    const kindLabel = job.type === 'video' ? 'Video' : 'Image'
+    const promptSlug = job.prompt?.slice(0, 60) ?? 'Untitled'
+    if (job.status === 'done') {
+      this.notifSvc.emit({
+        eventType: 'media_completed',
+        severity:  'success',
+        taskTitle: `${kindLabel}: ${promptSlug}`,
+        title:     `${kindLabel} ready`,
+        deepLink:  `/flow-create?job=${job.id}`,
+      }).catch(() => {})
+    } else if (job.status === 'error') {
+      this.notifSvc.emit({
+        eventType: 'media_failed',
+        severity:  'warning',
+        taskTitle: `${kindLabel}: ${promptSlug}`,
+        title:     `${kindLabel} generation failed`,
+        body:      job.error ?? undefined,
+        deepLink:  `/flow-create?job=${job.id}`,
+      }).catch(() => {})
+    }
   }
 
   async generateImage(params: GenerateImageParams): Promise<MediaJob> {
@@ -57,9 +85,13 @@ export class MediaService {
         const imageSize = w === h ? 'square_hd' : w > h ? 'landscape_16_9' : 'portrait_16_9'
         result = await falai.generateImage(creds.falai!, { prompt: params.prompt, model: params.model, imageSize })
       }
-      return this.store.update(job.id, { status: 'done', resultUrl: result.resultUrl })!
+      const done = this.store.update(job.id, { status: 'done', resultUrl: result.resultUrl })!
+      this._emitJobNotification(done)
+      return done
     } catch (err: any) {
-      return this.store.update(job.id, { status: 'error', error: err?.message ?? err?.error ?? String(err) })!
+      const failed = this.store.update(job.id, { status: 'error', error: err?.message ?? err?.error ?? String(err) })!
+      this._emitJobNotification(failed)
+      return failed
     }
   }
 
@@ -194,6 +226,7 @@ export class MediaService {
           if (!this._closed) {
             const updated = this.store.update(jobId, { status: 'done', resultUrl: result.resultUrl ?? null })
             this._notifySubscribers(jobId, updated)
+            if (updated) this._emitJobNotification(updated)
           }
           clearInterval(timer); this.polls.delete(jobId)
         } else if (result.status === 'error') {
@@ -204,6 +237,7 @@ export class MediaService {
           if (!this._closed) {
             const updated = this.store.update(jobId, { status: 'error', error: result.error ?? 'Unknown error' })
             this._notifySubscribers(jobId, updated)
+            if (updated) this._emitJobNotification(updated)
           }
           clearInterval(timer); this.polls.delete(jobId)
         }
@@ -215,6 +249,7 @@ export class MediaService {
         if (!this._closed) {
           const updated = this.store.update(jobId, { status: 'error', error: err?.message ?? err?.error ?? String(err) })
           this._notifySubscribers(jobId, updated)
+          if (updated) this._emitJobNotification(updated)
         }
         clearInterval(timer); this.polls.delete(jobId)
       }

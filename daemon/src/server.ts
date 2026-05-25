@@ -69,8 +69,11 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     console.warn('docker-mcp initial sync failed:', err?.message ?? err)
   })
 
+  // ── Notifications (created first so it can be passed to other services) ───
+  const notifSvc = new NotificationService(opts.dbPath)
+
   // ── Media gateway ──────────────────────────────────────────────────────────
-  const mediaSvc = new MediaService(opts.dbPath)
+  const mediaSvc = new MediaService(opts.dbPath, notifSvc)
   const gdriveAdapt = createGoogleDriveAdapter(opts.configDir)
 
   const registry: ToolRegistry = buildRegistry({
@@ -87,9 +90,6 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const store = new JobStore(opts.dbPath)
   const eventLog = new EventLog()
   const cancellers = new Map<string, AbortController>()
-
-  // ── Notifications ─────────────────────────────────────────────────────────
-  const notifSvc = new NotificationService(opts.dbPath)
 
   // Hook into EventLog to emit notifications on job completion/failure.
   // EventLog.emit is the single outbound path for all job state changes.
@@ -151,7 +151,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   }
   const workflowScheduler = new WorkflowScheduler(workflowSvc, notifSvc)
   workflowScheduler.start()
-  registerWorkflowRoutes(app, workflowSvc, requireAuth)
+  registerWorkflowRoutes(app, workflowSvc, requireAuth, notifSvc)
 
   registerMediaRoutes(app, mediaSvc, requireAuth)
   registerGoogleOAuthRoutes(app, gdriveAdapt, () => (app.server.address() as any)?.port ?? 0, requireAuth)

@@ -11,7 +11,7 @@ import {
   setVoiceSpeed,
   setSttMode,
 } from '../../lib/voice/voiceConfig.js'
-import { ELEVEN_CONFIG } from '../../lib/voice/elevenLabsConfig.js'
+import { ELEVEN_CONFIG, onElevenKeyChange } from '../../lib/voice/elevenLabsConfig.js'
 import { isWebSpeechSupported } from '../../lib/voice/webSpeechPlayer.js'
 import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
 import { playTtsForReply } from '../../lib/voice/player.js'
@@ -94,6 +94,10 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
   const [selectedVoiceId, setSelectedVoiceId] = useState(VOICE_CONFIG.voiceId)
   const [selectedSpeed,   setSelectedSpeed]   = useState(VOICE_CONFIG.speed ?? 1.0)
   const [sttMode,         setSttModeState]    = useState(VOICE_CONFIG.sttMode ?? 'interactive')
+  // Reactive ElevenLabs key state — re-reads whenever the user saves a key in
+  // Connections so the voice-row disabled gate flips without a page reload.
+  const [hasKey, setHasKey] = useState(!!ELEVEN_CONFIG.key)
+  useEffect(() => onElevenKeyChange((k) => setHasKey(!!k)), [])
 
   // Close on outside click
   useEffect(() => {
@@ -182,13 +186,13 @@ export default function VoiceSettingsPanel({ anchorRef, onClose }) {
             preset={preset}
             active={selectedVoiceId === preset.id}
             onPick={() => pickVoice(preset.id)}
-            disabled={!ELEVEN_CONFIG.key}
+            disabled={!hasKey}
           />
         ))}
       </div>
-      {!ELEVEN_CONFIG.key && (
+      {!hasKey && (
         <p className="px-3.5 pb-2 text-[10px]" style={{ color: 'rgba(255,255,255,0.22)' }}>
-          Voice selection requires an ElevenLabs key — using your system voice.
+          Voice selection requires an ElevenLabs key — add one in Connections.
         </p>
       )}
 

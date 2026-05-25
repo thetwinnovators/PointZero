@@ -1,11 +1,13 @@
 // daemon/src/workflows/routes.ts
 import type { FastifyInstance } from 'fastify'
 import type { WorkflowService } from './workflowService.js'
+import type { NotificationService } from '../notifications/notificationService.js'
 
 export function registerWorkflowRoutes(
   app: FastifyInstance,
   svc: WorkflowService,
   requireAuth: (req: any, reply: any) => boolean,
+  notifSvc?: NotificationService,
 ): void {
 
   // ── Workflow CRUD ──────────────────────────────────────────────────────────
@@ -102,6 +104,25 @@ export function registerWorkflowRoutes(
     }
     const run = svc.updateRun(runId, patch)
     if (!run) return reply.code(404).send({ error: 'not found' })
+
+    // Emit a notification when a run reaches a terminal state so the user
+    // gets a toast / tray entry regardless of which tab they're on.
+    if (notifSvc && (patch.status === 'success' || patch.status === 'failure')) {
+      const wf = svc.getWorkflow(workflowId)
+      notifSvc.emit({
+        eventType: patch.status === 'success' ? 'workflow_completed' : 'workflow_failed',
+        severity:  patch.status === 'success' ? 'success' : 'warning',
+        workflowName: wf?.name ?? 'Workflow',
+        title: wf?.name ?? 'Workflow',
+        body:  patch.status === 'failure'
+          ? (patch as any).errorMessage ?? 'The workflow run ended with an error.'
+          : (patch as any).resultSummary ?? null,
+        sourceType: 'scheduler',
+        sourceId:   workflowId,
+        deepLink:   `/workflows?run=${runId}`,
+      }).catch(() => {})
+    }
+
     return run
   })
 }

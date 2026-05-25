@@ -129,9 +129,13 @@ export function useMicTranscription({ getDraft, setDraft }) {
         setError('Nothing captured — is your mic picking up audio?')
       }
     } catch (err) {
-      // Whisper failed — reset draft back to the pre-recording baseline so a
-      // bad Web Speech preview (e.g. repeated "you") doesn't stay in the input.
-      setDraft(baseTextRef.current)
+      // Whisper failed.
+      // If Web Speech gave a good preview (non-empty, non-hallucination) keep
+      // it — don't nuke the user's draft just because the Whisper container is
+      // unreachable.  Only fall back to the pre-recording baseline when the
+      // Web Speech preview was also empty or a known hallucination ("you").
+      const hasGoodPreview = preview && preview.toLowerCase() !== 'you'
+      if (!hasGoodPreview) setDraft(baseTextRef.current)
       const msg = err?.status === 502 || err?.status === 503
         ? 'Whisper container unreachable. Is it running on :9000?'
         : `Transcription failed: ${err?.message || err}`
