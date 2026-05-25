@@ -4,6 +4,8 @@ import { createShellAdapter } from '../adapters/shellAdapter.js'
 import { createBrowserAdapter, BrowserAdapter } from '../adapters/browserAdapter.js'
 import { createGitAdapter } from '../adapters/gitAdapter.js'
 import { createNodeSandboxAdapter } from '../adapters/nodeSandboxAdapter.js'
+import { createMediaAdapter } from '../adapters/mediaAdapter.js'
+import type { MediaService } from '../media/mediaService.js'
 import { ServerManager } from '../mcp/serverManager.js'
 import type { ToolDefinition, ToolHandler, ToolHandlerContext, RiskLevel, CapabilityGroup } from '../types.js'
 
@@ -30,6 +32,8 @@ const TOOL_META: Record<string, { displayName: string; description: string; risk
   'git.add':     { displayName: 'Git add',     description: 'Stage files for commit',            risk: 'write', group: 'git' },
   'git.commit':  { displayName: 'Git commit',  description: 'Commit staged changes',             risk: 'write', group: 'git' },
   'code.run_js': { displayName: 'Run Node.js', description: 'Execute JavaScript in a Node.js sandbox', risk: 'publish', group: 'code' },
+  'media.generate_image': { displayName: 'Generate image', description: 'Generate an image from a text prompt using Higgsfield or Fal.ai. Returns a jobId — check status with http.get on the media jobs API.', risk: 'write', group: 'media' as CapabilityGroup },
+  'media.generate_video': { displayName: 'Generate video', description: 'Generate a video clip from a text prompt or source image. Returns a jobId. provider defaults to higgsfield.', risk: 'write', group: 'media' as CapabilityGroup },
 }
 
 export interface RegistryOptions {
@@ -37,6 +41,7 @@ export interface RegistryOptions {
   commandAllowlist: string[]
   screenshotsDir: string
   mcpManager?: ServerManager
+  mediaService?: MediaService
 }
 
 export interface ToolRegistry {
@@ -51,6 +56,7 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
   const browser: BrowserAdapter = createBrowserAdapter()
   const gitAdapt = createGitAdapter({ getAllowedRoots: opts.getAllowedRoots })
   const nodeSandbox = createNodeSandboxAdapter()
+  const media = opts.mediaService ? createMediaAdapter(opts.mediaService) : null
 
   const handlers: Record<string, ToolHandler> = {
     'file.read':           async (p) => file.read(p as any),
@@ -75,6 +81,14 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
     'git.add':     async (p) => gitAdapt.add(p as any),
     'git.commit':  async (p) => gitAdapt.commit(p as any),
     'code.run_js': async (p) => nodeSandbox.runJs(p as any),
+    'media.generate_image': async (p) => {
+      if (!media) throw new Error('adapter_failure: media service not configured')
+      return media.generateImage(p as any)
+    },
+    'media.generate_video': async (p) => {
+      if (!media) throw new Error('adapter_failure: media service not configured')
+      return media.generateVideo(p as any)
+    },
   }
 
   return {

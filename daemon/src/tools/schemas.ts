@@ -102,4 +102,20 @@ export const schemas: Record<string, ZodSchema> = {
     code: NonEmptyString,
     timeoutMs: z.number().int().positive().max(60_000).optional(),
   }).strict(),
+
+  'media.generate_image': z.object({
+    prompt: z.string().min(1),
+    provider: z.enum(['higgsfield', 'falai']).optional(),
+    model: z.string().optional(),
+    width: z.number().int().positive().max(2048).optional(),
+    height: z.number().int().positive().max(2048).optional(),
+  }).strict(),
+
+  'media.generate_video': z.object({
+    prompt: z.string().min(1),
+    provider: z.enum(['higgsfield', 'falai']).optional(),
+    model: z.string().optional(),
+    mode: z.enum(['text-to-video', 'image-to-video']).optional(),
+    sourceImageUrl: z.string().url().optional(),
+  }).strict(),
 }
