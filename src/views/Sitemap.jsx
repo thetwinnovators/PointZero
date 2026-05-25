@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import {
-  Map, AlertTriangle, CheckCircle2, XCircle, Circle,
+  Map as MapIcon, AlertTriangle, CheckCircle2, XCircle, Circle,
   ChevronRight, ExternalLink, Trash2, RefreshCw, X,
   Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Wrench,
 } from 'lucide-react'
@@ -1441,7 +1441,7 @@ export default function Sitemap() {
     <div className="p-6 flex flex-col gap-6 min-h-full">
       {/* Page header */}
       <PageHeader
-        icon={Map}
+        icon={MapIcon}
         title="Sitemap"
         subtitle="Real-time app structure map and runtime error log."
         actions={
@@ -1469,7 +1469,7 @@ export default function Sitemap() {
               title="How Sitemap works"
               oneLiner="A live map of every route, data path, and recent error in FlowAgent — with one-click AI-assisted repair."
               steps={[
-                { icon: Map,          title: 'Browse routes',  body: 'The left tree lists every page in FlowAgent with its status and direct link.' },
+                { icon: MapIcon,       title: 'Browse routes',  body: 'The left tree lists every page in FlowAgent with its status and direct link.' },
                 { icon: AlertTriangle, title: 'Inspect errors', body: 'Errors captured since last reload appear in the right panel with stack traces and context.' },
                 { icon: Wrench,       title: 'Fix with AI',    body: 'Click "Fix with AI" on any error. Flow AI reads the source file, proposes a diff, and waits for your approval before writing.' },
               ]}
