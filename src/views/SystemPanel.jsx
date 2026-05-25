@@ -2,7 +2,7 @@
 import {
   Server, Activity, Database, Play, Square, RotateCcw,
   PauseCircle, PlayCircle, Terminal, AlertCircle, Loader2, Bell,
-  FolderOpen, Plus, X, ShieldCheck,
+  FolderOpen, Plus, X, ShieldCheck, ChevronRight,
 } from 'lucide-react'
 import { useDaemonStatus } from '../hooks/useDaemonStatus.js'
 import { daemonApi } from '../mcp/services/daemonApi.js'
@@ -546,10 +546,11 @@ export default function SystemPanel() {
           >
             <Terminal size={11} className="text-white/25" />
             <span className="text-[10px] text-white/25 uppercase tracking-wide">Launcher logs</span>
-            <span
+            <ChevronRight
+              size={12}
               className="ml-auto text-white/20 transition-transform duration-150"
-              style={{ display: 'inline-block', transform: logsExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}
-            >▶</span>
+              style={{ transform: logsExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}
+            />
           </button>
           {logsExpanded && (
             <div className="p-3 max-h-72 overflow-y-auto font-mono text-[10px] text-green-400/60 leading-5 space-y-px">
