@@ -33,6 +33,7 @@ export interface ServerOptions {
   defaultRoots: string[]
   commandAllowlist: string[]
   screenshotsDir: string
+  documentsDir: string
   dbPath: string
   mcpRegistryPath?: string
 }
@@ -68,6 +69,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     getAllowedRoots: () => workspaceRoots.list(),
     commandAllowlist: opts.commandAllowlist,
     screenshotsDir: opts.screenshotsDir,
+    documentsDir: opts.documentsDir,
     mcpManager,
     mediaService: mediaSvc,
   })
@@ -477,9 +479,11 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 export async function startServer(): Promise<void> {
   const cfg = loadOrCreateConfig()
   const screenshotsDir = join(CONFIG_DIR, 'workspace', 'screenshots')
+  const documentsDir = join(CONFIG_DIR, 'workspace', 'documents')
   const workspace = join(CONFIG_DIR, 'workspace')
   await mkdir(workspace, { recursive: true })
   await mkdir(screenshotsDir, { recursive: true })
+  await mkdir(documentsDir, { recursive: true })
 
   const app = await buildServer({
     token: cfg.token,
@@ -487,6 +491,7 @@ export async function startServer(): Promise<void> {
     defaultRoots: [workspace],
     commandAllowlist: ['python', 'python3', 'node', 'npm', 'git', 'curl'],
     screenshotsDir,
+    documentsDir,
     dbPath: join(CONFIG_DIR, 'jobs.db'),
     mcpRegistryPath: join(CONFIG_DIR, 'docker-mcp-servers.json'),
   })

@@ -6,6 +6,7 @@ import { createGitAdapter } from '../adapters/gitAdapter.js'
 import { createNodeSandboxAdapter } from '../adapters/nodeSandboxAdapter.js'
 import { createHttpAdapter } from '../adapters/httpAdapter.js'
 import { createMediaAdapter } from '../adapters/mediaAdapter.js'
+import { createDocumentAdapter } from '../adapters/documentAdapter.js'
 import type { MediaService } from '../media/mediaService.js'
 import { ServerManager } from '../mcp/serverManager.js'
 import type { ToolDefinition, ToolHandler, ToolHandlerContext, RiskLevel, CapabilityGroup } from '../types.js'
@@ -39,12 +40,17 @@ const TOOL_META: Record<string, { displayName: string; description: string; risk
   'http.delete': { displayName: 'HTTP DELETE', description: 'Make an authenticated HTTP DELETE request. Params: url, headers?, credentialName?, timeoutMs?',     risk: 'write', group: 'http' },
   'media.generate_image': { displayName: 'Generate image', description: 'Generate an image from a text prompt using Higgsfield or Fal.ai. Returns a jobId — check status with http.get on the media jobs API.', risk: 'write', group: 'media' },
   'media.generate_video': { displayName: 'Generate video', description: 'Generate a video clip from a text prompt or source image. Returns a jobId. provider defaults to higgsfield.', risk: 'write', group: 'media' },
+  'document.create_pdf':  { displayName: 'Create PDF',       description: 'Generate a PDF document from title + sections. Params: title, sections[]{heading?,body}, coverImageUrl?', risk: 'write', group: 'document' },
+  'document.create_pptx': { displayName: 'Create PPTX',      description: 'Generate a PowerPoint presentation from slides. Params: slides[]{title,body?,imageUrl?}', risk: 'write', group: 'document' },
+  'document.create_docx': { displayName: 'Create DOCX',      description: 'Generate a Word document from title + sections. Params: title, sections[]{heading?,body}', risk: 'write', group: 'document' },
+  'document.html_to_pdf': { displayName: 'HTML to PDF',      description: 'Render HTML+CSS to a PDF via headless Chromium. Params: html, css?', risk: 'write', group: 'document' },
 }
 
 export interface RegistryOptions {
   getAllowedRoots: () => string[]
   commandAllowlist: string[]
   screenshotsDir: string
+  documentsDir: string
   mcpManager?: ServerManager
   mediaService?: MediaService
 }
@@ -63,6 +69,7 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
   const nodeSandbox = createNodeSandboxAdapter()
   const http = createHttpAdapter()
   const media = opts.mediaService ? createMediaAdapter(opts.mediaService) : null
+  const docAdapt = createDocumentAdapter(opts.documentsDir)
 
   const handlers: Record<string, ToolHandler> = {
     'file.read':           async (p) => file.read(p as any),
@@ -99,6 +106,10 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
       if (!media) throw new Error('adapter_failure: media service not configured')
       return media.generateVideo(p as any)
     },
+    'document.create_pdf':  async (p) => docAdapt.createPdf(p as any),
+    'document.create_pptx': async (p) => docAdapt.createPptx(p as any),
+    'document.create_docx': async (p) => docAdapt.createDocx(p as any),
+    'document.html_to_pdf': async (p) => docAdapt.htmlToPdf(p as any),
   }
 
   return {

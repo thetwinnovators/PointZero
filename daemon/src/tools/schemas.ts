@@ -148,4 +148,34 @@ export const schemas: Record<string, ZodSchema> = {
     mode: z.enum(['text-to-video', 'image-to-video']).optional(),
     sourceImageUrl: z.string().url().optional(),
   }).strict(),
+
+  'document.create_pdf': z.object({
+    title: z.string().min(1),
+    sections: z.array(z.object({
+      heading: z.string().optional(),
+      body: z.string(),
+    })).min(1),
+    coverImageUrl: z.string().url().optional(),
+  }).strict(),
+
+  'document.create_pptx': z.object({
+    slides: z.array(z.object({
+      title: z.string().min(1),
+      body: z.string().optional(),
+      imageUrl: z.string().url().optional(),
+    })).min(1),
+  }).strict(),
+
+  'document.create_docx': z.object({
+    title: z.string().min(1),
+    sections: z.array(z.object({
+      heading: z.string().optional(),
+      body: z.string(),
+    })).min(1),
+  }).strict(),
+
+  'document.html_to_pdf': z.object({
+    html: z.string().min(1),
+    css: z.string().optional(),
+  }).strict(),
 }
