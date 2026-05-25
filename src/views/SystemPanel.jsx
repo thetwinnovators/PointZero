@@ -290,7 +290,6 @@ function VoiceUsageCard() {
 export default function SystemPanel() {
   const { state, health, lastError, start, stop, restart, pause, resume, getLogs } = useDaemonStatus()
 
-  const [logsOpen,        setLogsOpen       ] = useState(false)
   const [logLines,        setLogLines       ] = useState([])
   const [confirmStop,     setConfirmStop    ] = useState(false)
   const [confirmRestart,  setConfirmRestart ] = useState(false)
@@ -308,11 +307,10 @@ export default function SystemPanel() {
   const isPaused  = state === 'paused' || health?.execution?.paused === true
   const activeRuns = health?.execution?.activeRuns ?? 0
 
-  // Load logs when drawer opens
+  // Load logs on mount
   useEffect(() => {
-    if (!logsOpen) return
     getLogs().then((r) => setLogLines(Array.isArray(r?.logs) ? r.logs : r ?? [])).catch(() => {})
-  }, [logsOpen, getLogs])
+  }, [getLogs])
 
   // Load workspace roots when daemon is up
   useEffect(() => {
@@ -537,6 +535,21 @@ export default function SystemPanel() {
               : undefined}
           />
         </div>
+
+        {/* Launcher logs — always visible inside the health panel */}
+        <div className="mt-4 rounded-lg border border-white/[0.08] overflow-hidden" style={{ background: 'rgba(0,0,0,0.45)' }}>
+          <div className="px-3 py-2 border-b border-white/[0.07] flex items-center gap-2">
+            <Terminal size={11} className="text-white/25" />
+            <span className="text-[10px] text-white/25 uppercase tracking-wide">Launcher logs</span>
+          </div>
+          <div className="p-3 max-h-72 overflow-y-auto font-mono text-[10px] text-green-400/60 leading-5 space-y-px">
+            {logLines.length === 0 ? (
+              <p className="text-white/20 italic">No logs yet.</p>
+            ) : (
+              logLines.map((line, i) => <div key={i}>{line}</div>)
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Error banner */}
@@ -624,14 +637,6 @@ export default function SystemPanel() {
           </button>
         )}
 
-        {/* View logs */}
-        <button
-          onClick={() => setLogsOpen((v) => !v)}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all border border-white/[0.08] text-white/35 hover:text-white/60 hover:bg-white/[0.05]"
-        >
-          <Terminal size={13} />
-          {logsOpen ? 'Hide logs' : 'View logs'}
-        </button>
       </div>
 
       {/* Allowed Directories (workspace roots) */}
@@ -710,23 +715,6 @@ export default function SystemPanel() {
                   <X size={12} />
                 </button>
               </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Logs drawer */}
-      {logsOpen && (
-        <div className="rounded-lg border border-white/[0.08] overflow-hidden" style={{ background: 'rgba(0,0,0,0.45)' }}>
-          <div className="px-3 py-2 border-b border-white/[0.07] flex items-center gap-2">
-            <Terminal size={11} className="text-white/25" />
-            <span className="text-[10px] text-white/25 uppercase tracking-wide">Launcher logs</span>
-          </div>
-          <div className="p-3 max-h-72 overflow-y-auto font-mono text-[10px] text-green-400/60 leading-5 space-y-px">
-            {logLines.length === 0 ? (
-              <p className="text-white/20 italic">No logs yet.</p>
-            ) : (
-              logLines.map((line, i) => <div key={i}>{line}</div>)
             )}
           </div>
         </div>
