@@ -21,6 +21,7 @@
 import { playTtsAndWait, stopVoice } from './player.js'
 import { createSentenceSplitter } from './sentenceSplitter.js'
 import { mark } from '../perf.js'
+import { acquireMic, releaseMic } from './micArbiter.js'
 
 export const CONV_STATE = {
   IDLE:      'idle',
@@ -67,6 +68,10 @@ export class ConversationalVoice {
   // Start conversational mode. Returns false if SpeechRecognition unavailable.
   start({ onSend }) {
     if (!isSpeechSupported()) return false
+    if (!acquireMic('conversation')) {
+      console.warn('[conv-voice] mic already in use by wake-word — stop wake-word before starting conversational mode')
+      return false
+    }
     if (this._state !== CONV_STATE.IDLE) return true // already running
     this._onSend = onSend
     this._startRecognition()
@@ -129,6 +134,10 @@ export class ConversationalVoice {
       if (interim) {
         this._interimTranscript = interim
         this._emit()
+        // Interrupt early on substantial interim speech — don't wait for isFinal.
+        if (interim.length > 5 && (this._state === CONV_STATE.SPEAKING || this._state === CONV_STATE.THINKING)) {
+          this._interrupt()
+        }
       }
       if (finals) {
         this._finalTranscript += finals
@@ -167,6 +176,7 @@ export class ConversationalVoice {
 
 
   _teardown() {
+    releaseMic('conversation')           // release before any async teardown steps
     this._clearSilenceTimer()
     if (this._recognition) {
       try { this._recognition.abort() } catch {}

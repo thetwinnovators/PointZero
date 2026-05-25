@@ -5,6 +5,7 @@
 
 import { VOICE_CONFIG } from './voiceConfig.js'
 import { ELEVEN_CONFIG } from './elevenLabsConfig.js'
+import { playTtsViaWebSpeech, isWebSpeechSupported } from './webSpeechPlayer.js'
 
 // unlockAudio — called on every send gesture so browsers that require a user
 // activation before audio can play have a chance to unblock. No-op if audio
@@ -174,12 +175,16 @@ export async function playTtsForReply(text, opts = {}) {
       res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text: trimmed.slice(0, 4500), voiceId, modelId }),
+        body: JSON.stringify({ text: trimmed.slice(0, 4500), voiceId, modelId, ...(ELEVEN_CONFIG.key ? { apiKey: ELEVEN_CONFIG.key } : {}) }),
         signal: ctrl.signal,
       })
     }
   } catch (err) {
     if (err?.name !== 'AbortError') devWarn('tts fetch failed:', err?.message || err)
+    // Final fallback: browser SpeechSynthesis — works offline, no key needed
+    if (isWebSpeechSupported()) {
+      await playTtsViaWebSpeech(trimmed, { rate: VOICE_CONFIG.speed, onPlayingChange: setPlaying })
+    }
     return null
   }
 
@@ -187,6 +192,10 @@ export async function playTtsForReply(text, opts = {}) {
     let detail = ''
     try { detail = (await res.json())?.error || '' } catch { /* ignore */ }
     devWarn(`tts ${res.status}: ${detail || res.statusText}`)
+    // Final fallback: browser SpeechSynthesis — works offline, no key needed
+    if (isWebSpeechSupported()) {
+      await playTtsViaWebSpeech(trimmed, { rate: VOICE_CONFIG.speed, onPlayingChange: setPlaying })
+    }
     return null
   }
 

@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { startRecording, transcribeBlob } from './stt.js'
+import { startRecording, transcribeBlob, MAX_RECORD_MS } from './stt.js'
 import { VOICE_CONFIG } from './voiceConfig.js'
 import { mark, measure } from '../perf.js'
+
+// Known Whisper hallucinations on near-silent or very short recordings.
+// These should be discarded rather than inserted into the draft.
+const WHISPER_HALLUCINATIONS = new Set([
+  'you', 'thanks for watching!', 'thank you for watching.',
+  'thank you for watching', 'thanks for watching', '.', 'bye.', 'bye',
+])
+
+function isHallucination(text) {
+  return WHISPER_HALLUCINATIONS.has(String(text || '').toLowerCase().trim())
+}
 
 // React hook wrapping local-Whisper STT with Web Speech API preview.
 //
@@ -15,12 +26,15 @@ export function useMicTranscription({ getDraft, setDraft }) {
   const [transcribing, setTranscribing] = useState(false)
   const [error,        setError]        = useState(null)
   const [audioLevel,   setAudioLevel]   = useState(0)   // 0–1 RMS mic level while recording
+  const [secondsLeft, setSecondsLeft] = useState(null)   // null = not near limit; 1–15 = countdown
 
   const recorderRef     = useRef(null)
   const recognitionRef  = useRef(null)
   const baseTextRef     = useRef('')         // draft at recording-start
   const previewTextRef  = useRef('')         // last Web Speech final result
   const transcribingRef = useRef(false)
+  const transcribeAbortRef = useRef(null)
+  const countdownRef = useRef(null)
 
   const supported = typeof window !== 'undefined'
     && typeof window.MediaRecorder !== 'undefined'
@@ -66,10 +80,18 @@ export function useMicTranscription({ getDraft, setDraft }) {
     setError(null)
     baseTextRef.current = String(getDraft() || '')
     try {
+      transcribeAbortRef.current = new AbortController()
       const ctl = await startRecording({ onLevel: (l) => setAudioLevel(l) })
       recorderRef.current = ctl
       _startPreviewRecognizer()
       setListening(true)
+      // Start a countdown timer — show a warning in the last 15 seconds before auto-stop.
+      const recStart = Date.now()
+      countdownRef.current = setInterval(() => {
+        const remaining = Math.ceil((MAX_RECORD_MS - (Date.now() - recStart)) / 1000)
+        if (remaining <= 15) setSecondsLeft(remaining)
+        if (remaining <= 0) { clearInterval(countdownRef.current); countdownRef.current = null }
+      }, 500)
     } catch (err) {
       const msg = /denied|not allowed/i.test(String(err?.message))
         ? 'Mic permission denied — allow it in the browser.'
@@ -78,17 +100,23 @@ export function useMicTranscription({ getDraft, setDraft }) {
     }
   }, [supported, listening, getDraft])
 
+  function _clearCountdown() {
+    if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null }
+    setSecondsLeft(null)
+  }
+
   const stopMic = useCallback(async () => {
     const ctl = recorderRef.current
     if (!ctl) { setListening(false); return }
     recorderRef.current = null
     setListening(false)
+    _clearCountdown()   // ← add this
     _stopPreviewRecognizer()
 
     // ── Step 1: show Web Speech preview immediately ──────────────────────────
     const preview = previewTextRef.current.trim()
-    // Discard the Web Speech hallucination "you" — Whisper will produce the real result.
-    if (preview && preview.toLowerCase() !== 'you') {
+    // Discard known Web Speech / Whisper hallucinations on near-silent clips.
+    if (preview && !isHallucination(preview)) {
       const base = baseTextRef.current
       const sep  = base && !/\s$/.test(base) ? ' ' : ''
       setDraft(base + sep + preview)
@@ -112,7 +140,7 @@ export function useMicTranscription({ getDraft, setDraft }) {
       }
 
       mark('stt.request_start')
-      const text = await transcribeBlob(blob, { mode: VOICE_CONFIG.sttMode ?? 'interactive' })
+      const text = await transcribeBlob(blob, { mode: VOICE_CONFIG.sttMode ?? 'interactive', signal: transcribeAbortRef.current?.signal })
       measure('stt.duration', 'stt.request_start')
 
       // Debug: log what Whisper returned.
@@ -120,25 +148,21 @@ export function useMicTranscription({ getDraft, setDraft }) {
 
       // Discard Whisper hallucination "you" — common on silent / very short clips.
       // Keep whatever Web Speech preview was already shown (Step 1) or the baseline.
-      if (text && text.toLowerCase() !== 'you') {
+      if (text && !isHallucination(text)) {
         const base = baseTextRef.current
         const sep  = base && !/\s$/.test(base) ? ' ' : ''
         setDraft(base + sep + text)
         baseTextRef.current = base + sep + text
-      } else if (!preview || preview.toLowerCase() === 'you') {
-        // Both Web Speech and Whisper returned nothing useful.
-        // Watch the level bars while recording — if they stay flat, the mic
-        // isn't capturing audio (check OS input device or mic permissions).
-        setError('Nothing transcribed — watch the level bars while speaking. If they stay flat, check your mic in System Settings.')
+      } else if (!preview || isHallucination(preview)) {
+        // Whisper responded but returned empty or a known hallucination.
+        // Most common cause: opus codec mismatch or near-silent recording.
+        setError(
+          text
+            ? 'Whisper returned a hallucination — try speaking louder or closer to the mic.'
+            : 'Whisper transcribed empty audio — try speaking louder, or check the Docker container logs on :9000 for codec errors.'
+        )
       }
     } catch (err) {
-      // Whisper failed.
-      // If Web Speech gave a good preview (non-empty, non-hallucination) keep
-      // it — don't nuke the user's draft just because the Whisper container is
-      // unreachable.  Only fall back to the pre-recording baseline when the
-      // Web Speech preview was also empty or a known hallucination ("you").
-      const hasGoodPreview = preview && preview.toLowerCase() !== 'you'
-      if (!hasGoodPreview) setDraft(baseTextRef.current)
       const msg = err?.status === 502 || err?.status === 503
         ? 'Whisper container unreachable. Is it running on :9000?'
         : `Transcription failed: ${err?.message || err}`
@@ -150,6 +174,8 @@ export function useMicTranscription({ getDraft, setDraft }) {
   }, [setDraft])
 
   const cancelMic = useCallback(() => {
+    transcribeAbortRef.current?.abort()
+    _clearCountdown()   // ← add this
     const ctl = recorderRef.current
     if (ctl) { try { ctl.cancel() } catch {} ; recorderRef.current = null }
     _stopPreviewRecognizer()
@@ -165,5 +191,5 @@ export function useMicTranscription({ getDraft, setDraft }) {
 
   const rebase = useCallback((next) => { baseTextRef.current = String(next || '') }, [])
 
-  return { listening, transcribing, error, audioLevel, supported, toggleMic, startMic, stopMic, cancelMic, rebase }
+  return { listening, transcribing, error, audioLevel, supported, toggleMic, startMic, stopMic, cancelMic, rebase, secondsLeft }
 }

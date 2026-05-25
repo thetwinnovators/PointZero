@@ -12,10 +12,11 @@
 //   - Silently no-ops when SpeechRecognition is unavailable (Firefox, old browsers).
 //   - Permanently stops restart loop on 'not-allowed' mic permission error.
 //
-// Wake phrase: configurable (default "FlowAgent"). Whitespace is collapsed so
-// "Flow Agent" also matches "flowagent" after normalisation.
+// Wake phrase: configurable (default "FlowAgent"). Non-word characters (spaces,
+// punctuation) are stripped so "Hey, Jarvis" and "hey jarvis" both match "HeyJarvis" after normalisation.
 
 import { useEffect, useRef } from 'react'
+import { acquireMic, releaseMic } from './micArbiter.js'
 
 export default function useWakeWord({ enabled, word = 'FlowAgent' }) {
   const errorRef    = useRef(false)  // true after 'not-allowed' — stops restarts
@@ -31,6 +32,10 @@ export default function useWakeWord({ enabled, word = 'FlowAgent' }) {
     errorRef.current  = false   // reset on re-enable
     activeRef.current = true
 
+    // Only one SpeechRecognition can run per page (Chrome limitation).
+    // If conversation mode already owns the mic, skip wake-word recognition.
+    if (!acquireMic('wake-word')) return
+
     const recognition = new SpeechAPI()
     recognition.continuous     = true
     recognition.interimResults = true   // process partial results for faster detection
@@ -40,11 +45,14 @@ export default function useWakeWord({ enabled, word = 'FlowAgent' }) {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const transcript = event.results[i][0].transcript
           .toLowerCase()
-          .replace(/\s+/g, '')  // collapse spaces so "Flow Agent" matches "flowagent"
-        const needle = word.toLowerCase().replace(/\s+/g, '')
+          .replace(/[^\w]/g, '')  // strip spaces AND punctuation ("hey, jarvis" → "heyjarvis")
+        const needle = word.toLowerCase().replace(/[^\w]/g, '')
         if (transcript.includes(needle) && !cooldownRef.current) {
           cooldownRef.current = true
           setTimeout(() => { cooldownRef.current = false }, 3000)
+          // Hand the mic slot to conversational mode before firing the event
+          // so it can acquire immediately without being blocked by us.
+          releaseMic('wake-word')
           window.dispatchEvent(new CustomEvent('fm-wake-word'))
           break
         }
@@ -58,12 +66,14 @@ export default function useWakeWord({ enabled, word = 'FlowAgent' }) {
       // Other errors (network, aborted) are handled by onend restarting naturally
     }
 
+    let restartTimer = null
     recognition.onend = () => {
       // Chrome stops recognition after long silence even with continuous=true.
       // Restart after a short delay so a rapid sequence of auto-stops doesn't
       // create a tight loop that pegs the CPU.
       if (!activeRef.current || errorRef.current) return
-      setTimeout(() => {
+      restartTimer = setTimeout(() => {
+        restartTimer = null
         if (!activeRef.current || errorRef.current) return
         try { recognition.start() } catch { /* race: already started */ }
       }, 500)
@@ -72,7 +82,9 @@ export default function useWakeWord({ enabled, word = 'FlowAgent' }) {
     try { recognition.start() } catch { /* may fail if mic already in use on load */ }
 
     return () => {
+      clearTimeout(restartTimer)         // cancel any pending restart before it fires
       activeRef.current = false
+      releaseMic('wake-word')
       recognition.onend = null   // prevent the restart timer from firing after cleanup
       try { recognition.stop() } catch {}
     }

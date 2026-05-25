@@ -60,13 +60,22 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/ollama/, ''),
       },
-      // Whisper speech-to-text — local container, replaces the browser's
-      // Google-dependent Web Speech API. To run locally:
-      //   docker run -d --name whisper --gpus all -p 9000:9000 \
+      // Whisper speech-to-text — two separate containers so Fast vs Accurate
+      // actually uses different models at runtime (V2-VT1).
+      //
+      // Fast  (tiny.en, lowest latency) — port 9001:
+      //   docker run -d --name whisper-fast -p 9001:9000 \
+      //     -e ASR_MODEL=tiny.en -e ASR_ENGINE=faster_whisper \
+      //     onerahmet/openai-whisper-asr-webservice:latest-gpu
+      //
+      // Accurate (base.en, better quality) — port 9000:
+      //   docker run -d --name whisper-accurate -p 9000:9000 \
       //     -e ASR_MODEL=base.en -e ASR_ENGINE=faster_whisper \
       //     onerahmet/openai-whisper-asr-webservice:latest-gpu
+      //
+      // If you only run one container, point both proxies at the same port.
       '/api/stt-fast': {
-        target: 'http://127.0.0.1:9000',
+        target: 'http://127.0.0.1:9001',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/stt-fast/, ''),
       },

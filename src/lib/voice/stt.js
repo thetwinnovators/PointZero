@@ -26,7 +26,7 @@ function getEndpoint(mode) {
 }
 // Cap recording length so a forgotten "stop" doesn't ship a giant blob to
 // the Whisper container. 60s is plenty for a chat utterance.
-const MAX_RECORD_MS = 60_000
+export const MAX_RECORD_MS = 60_000
 
 function devWarn(...args) {
   if (typeof console !== 'undefined') console.warn('[stt]', ...args)
