@@ -1506,17 +1506,17 @@ export default function Sitemap() {
       {/* Stats bar */}
       <div className="flex flex-wrap gap-2">
         {[
-          { label: 'Total pages',      value: totalPages,    color: 'rgba(255,255,255,0.5)'  },
-          { label: 'Sidebar nav',      value: navPages,      color: '#34d399'                },
-          { label: 'Child / tab',      value: childPages,    color: '#38bdf8'                },
-          { label: 'Unlinked',         value: orphanPages,   color: 'var(--color-warning)'                },
-          { label: 'Redirects',        value: redirectPages, color: '#94a3b8'                },
-          { label: 'Widget links',     value: widgetEdges,   color: 'var(--color-info)'                },
-          { label: 'Overlays',         value: modalCount,    color: '#c084fc'                },
-          { label: 'Errors (session)', value: errorCount,    color: errorCount > 0 ? 'var(--color-danger)' : '#34d399' },
-        ].map(({ label, value, color }) => (
+          { label: 'Total pages',      value: totalPages    },
+          { label: 'Sidebar nav',      value: navPages      },
+          { label: 'Child / tab',      value: childPages    },
+          { label: 'Unlinked',         value: orphanPages   },
+          { label: 'Redirects',        value: redirectPages },
+          { label: 'Widget links',     value: widgetEdges   },
+          { label: 'Overlays',         value: modalCount    },
+          { label: 'Errors (session)', value: errorCount    },
+        ].map(({ label, value }) => (
           <div key={label} className="rounded-lg px-3 py-2 border border-white/[0.07] flex items-center gap-2.5" style={{ background: 'rgba(255,255,255,0.025)' }}>
-            <p className="text-[16px] font-semibold tabular-nums leading-none" style={{ color }}>{value}</p>
+            <p className="text-[16px] font-semibold tabular-nums leading-none text-white/70">{value}</p>
             <p className="text-[9px] text-white/25 uppercase tracking-wide leading-tight">{label}</p>
           </div>
         ))}

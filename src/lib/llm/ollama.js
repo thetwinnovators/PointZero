@@ -148,11 +148,11 @@ export async function* streamChat(messages, opts = {}) {
         keep_alive: -1,   // keep model resident indefinitely — eviction would add ~10s cold-start per reply
         options: {
           temperature: opts.temperature ?? 0.3,
-          // Expand the context window beyond Ollama's conservative 4096 default.
-          // phi4-mini supports up to 128K; 32K is a practical sweet spot that keeps
-          // VRAM usage reasonable while giving long code blocks plenty of room.
-          // Callers can override via opts.num_ctx.
-          num_ctx: opts.num_ctx ?? 32768,
+          // Context window. 8192 covers the FlowAgent system prompt + a full
+          // conversation without triggering a costly KV-cache reload on small
+          // models (llama3.2:3b default is 4096; 8192 fits in VRAM without drama).
+          // Large-context callers (code gen) can pass opts.num_ctx explicitly.
+          num_ctx: opts.num_ctx ?? 8192,
           // -1 = no hard output cap; model runs to natural completion (or num_ctx).
           num_predict: opts.num_predict ?? -1,
         },
