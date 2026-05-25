@@ -4,9 +4,8 @@ import { flowTradeApi } from './api.js'
 import { useFlowTradeSSE } from './useFlowTradeSSE.js'
 import { SignalCard } from './SignalCard.jsx'
 
-// ── Market clock (all times in America/New_York) ──────────────────────────────
+// ── Market clock with NYSE holiday support ────────────────────────────────────
 const NY = 'America/New_York'
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 function nyParts(d = new Date()) {
   return new Intl.DateTimeFormat('en-US', {
@@ -15,53 +14,111 @@ function nyParts(d = new Date()) {
   }).formatToParts(d)
 }
 
-function getField(parts, type) {
-  return parts.find((p) => p.type === type)?.value ?? ''
+function getField(parts, type) { return parts.find((p) => p.type === type)?.value ?? '' }
+
+function getNYDate(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: NY }).format(d)  // "YYYY-MM-DD"
 }
 
+// ── NYSE holiday computation (no hardcoded lists) ─────────────────────────────
+function easterUTC(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100
+  const d = Math.floor(b / 4), e = b % 4
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3)
+  const h = (19 * a + b - d - g + 15) % 30
+  const i = Math.floor(c / 4), k = c % 4
+  const l = (32 + 2 * e + 2 * i - h - k) % 7
+  const mo = Math.floor((a + 11 * h + 22 * l) / 451)
+  const month = Math.floor((h + l - 7 * mo + 114) / 31) - 1
+  const day   = ((h + l - 7 * mo + 114) % 31) + 1
+  return new Date(Date.UTC(year, month, day))
+}
+
+function nthWeekday(year, month, dow, n) {
+  if (n > 0) {
+    const first = new Date(Date.UTC(year, month, 1))
+    const diff  = (dow - first.getUTCDay() + 7) % 7
+    return new Date(Date.UTC(year, month, 1 + diff + (n - 1) * 7))
+  }
+  const last = new Date(Date.UTC(year, month + 1, 0))
+  const diff  = (last.getUTCDay() - dow + 7) % 7
+  return new Date(Date.UTC(year, month, last.getUTCDate() - diff))
+}
+
+function observedUTC(d) {
+  const dow = d.getUTCDay(), [y, mo, day] = [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()]
+  if (dow === 6) return new Date(Date.UTC(y, mo, day - 1))
+  if (dow === 0) return new Date(Date.UTC(y, mo, day + 1))
+  return d
+}
+
+function toYMD(d) {
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+}
+
+function holidaySet(year) {
+  const easter  = easterUTC(year)
+  const goodFri = new Date(Date.UTC(year, easter.getUTCMonth(), easter.getUTCDate() - 2))
+  return new Set([
+    toYMD(observedUTC(new Date(Date.UTC(year,  0,  1)))),    // New Year's Day
+    toYMD(nthWeekday(year, 0, 1, 3)),                         // MLK Day      (3rd Mon Jan)
+    toYMD(nthWeekday(year, 1, 1, 3)),                         // Presidents'  (3rd Mon Feb)
+    toYMD(goodFri),                                             // Good Friday
+    toYMD(nthWeekday(year, 4, 1, -1)),                        // Memorial Day (last Mon May)
+    toYMD(observedUTC(new Date(Date.UTC(year,  5, 19)))),     // Juneteenth   Jun 19
+    toYMD(observedUTC(new Date(Date.UTC(year,  6,  4)))),     // Independence Day Jul 4
+    toYMD(nthWeekday(year, 8, 1, 1)),                         // Labor Day    (1st Mon Sep)
+    toYMD(nthWeekday(year, 10, 4, 4)),                        // Thanksgiving (4th Thu Nov)
+    toYMD(observedUTC(new Date(Date.UTC(year, 11, 25)))),     // Christmas    Dec 25
+  ])
+}
+
+// Union current + next year catches Dec 31 observed New Year's edge case
+function getHolidays(year) { return new Set([...holidaySet(year), ...holidaySet(year + 1)]) }
+
+// ── marketStatus ──────────────────────────────────────────────────────────────
 function marketStatus(now = new Date()) {
-  const parts   = nyParts(now)
-  const day     = getField(parts, 'weekday')   // 'Mon' … 'Sun'
-  const h       = parseInt(getField(parts, 'hour'),   10)
-  const m       = parseInt(getField(parts, 'minute'), 10)
-  const totalMin = h * 60 + m
+  const nyDate    = getNYDate(now)
+  const [nyYear, nyMonth, nyDay] = nyDate.split('-').map(Number)
+  const parts     = nyParts(now)
+  const day       = getField(parts, 'weekday')
+  const h         = parseInt(getField(parts, 'hour'),   10)
+  const m         = parseInt(getField(parts, 'minute'), 10)
+  const totalMin  = h * 60 + m
   const isWeekday = day !== 'Sat' && day !== 'Sun'
-  const isOpen  = isWeekday && totalMin >= 9 * 60 + 30 && totalMin < 16 * 60
+  const holidays  = getHolidays(nyYear)
+  const isHoliday = holidays.has(nyDate)
+  const isOpen    = isWeekday && !isHoliday && totalMin >= 9 * 60 + 30 && totalMin < 16 * 60
 
   let nextLabel = ''
   if (!isOpen) {
-    // figure out when the next 9:30 AM ET open is
-    const todayIdx = DAYS.indexOf(day)  // 0 = Sun
-    if (isWeekday && totalMin < 9 * 60 + 30) {
-      // before open today
-      const minsLeft = (9 * 60 + 30) - totalMin
-      const hLeft = Math.floor(minsLeft / 60)
-      const mLeft = minsLeft % 60
-      nextLabel = hLeft > 0
-        ? `Opens in ${hLeft}h ${mLeft}m`
-        : `Opens in ${mLeft}m`
+    // Before open on a regular trading day → show countdown
+    if (isWeekday && !isHoliday && totalMin < 9 * 60 + 30) {
+      const left = (9 * 60 + 30) - totalMin
+      const hh = Math.floor(left / 60), mm = left % 60
+      nextLabel = hh > 0 ? `Opens in ${hh}h ${mm}m` : `Opens in ${mm}m`
     } else {
-      // after close or weekend — find next weekday
-      let daysAhead = 1
-      while (true) {
-        const nextDay = DAYS[(todayIdx + daysAhead) % 7]
-        if (nextDay !== 'Sat' && nextDay !== 'Sun') break
-        daysAhead++
+      // After close, weekend, or holiday → find next trading day
+      for (let ahead = 1; ahead <= 14; ahead++) {
+        const cand     = new Date(Date.UTC(nyYear, nyMonth - 1, nyDay + ahead, 12))
+        const candStr  = getNYDate(cand)
+        const candParts = nyParts(cand)
+        const candDay  = getField(candParts, 'weekday')
+        const candYear = parseInt(candStr.slice(0, 4), 10)
+        if (candDay !== 'Sat' && candDay !== 'Sun' && !getHolidays(candYear).has(candStr)) {
+          nextLabel = ahead === 1 ? 'Opens tomorrow · 9:30 AM ET' : `Opens ${candDay} · 9:30 AM ET`
+          break
+        }
       }
-      const nextDayName = DAYS[(todayIdx + daysAhead) % 7]
-      nextLabel = daysAhead === 1
-        ? `Opens tomorrow · 9:30 AM ET`
-        : `Opens ${nextDayName} · 9:30 AM ET`
     }
   }
 
-  return { isOpen, day, nextLabel }
+  return { isOpen, isHoliday, nextLabel }
 }
 
 function useMarketClock() {
   const [clock, setClock] = useState(() => marketStatus())
   useEffect(() => {
-    // refresh every 30 s — precise enough for a status label
     const id = setInterval(() => setClock(marketStatus()), 30_000)
     return () => clearInterval(id)
   }, [])
@@ -69,7 +126,7 @@ function useMarketClock() {
 }
 
 export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null }) {
-  const { isOpen, nextLabel } = useMarketClock()
+  const { isOpen, isHoliday, nextLabel } = useMarketClock()
   const [signals,         setSignals]         = useState([])
   const [positionSymbols, setPositionSymbols] = useState(new Set())
   const [pendingSymbols,  setPendingSymbols]  = useState(new Set())
@@ -131,13 +188,25 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
             <div
               className="flex items-center gap-2 px-3 py-1.5 rounded-full"
               style={{
-                background: isOpen ? 'rgba(16,185,129,0.10)' : 'rgba(255,255,255,0.04)',
-                border: isOpen ? '1px solid rgba(16,185,129,0.22)' : '1px solid rgba(255,255,255,0.08)',
+                background: isOpen
+                  ? 'rgba(16,185,129,0.10)'
+                  : isHoliday
+                  ? 'rgba(245,158,11,0.10)'
+                  : 'rgba(255,255,255,0.04)',
+                border: isOpen
+                  ? '1px solid rgba(16,185,129,0.22)'
+                  : isHoliday
+                  ? '1px solid rgba(245,158,11,0.22)'
+                  : '1px solid rgba(255,255,255,0.08)',
               }}
             >
-              <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-white/20'}`} />
-              <span className={`text-[11px] font-medium ${isOpen ? 'text-emerald-400/85' : 'text-white/35'}`}>
-                {isOpen ? 'Market open' : 'Market closed'}
+              <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                isOpen ? 'bg-emerald-400 animate-pulse' : isHoliday ? 'bg-amber-400' : 'bg-white/20'
+              }`} />
+              <span className={`text-[11px] font-medium ${
+                isOpen ? 'text-emerald-400/85' : isHoliday ? 'text-amber-400/85' : 'text-white/35'
+              }`}>
+                {isOpen ? 'Market open' : isHoliday ? 'Market holiday' : 'Market closed'}
               </span>
             </div>
 
