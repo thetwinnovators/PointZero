@@ -293,6 +293,11 @@ function AppShell() {
               <AnimatedRoutes isWorkspace={isWorkspace} />
             </div>
           </main>
+          <footer className="flex-shrink-0 flex items-center gap-3 px-5 py-1.5 text-[10px] text-white/18 select-none" style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
+            <span className="font-medium text-white/25">FlowAgent</span>
+            <span>Local-first · All data stays on your device</span>
+            <span className="ml-auto">v1</span>
+          </footer>
         </div>
       </div>
       <BackToTop scrollRef={mainRef} />

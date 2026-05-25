@@ -49,7 +49,7 @@ function NavItem({ to, label, icon: Icon, collapsed, badge, statusDot }) {
       title={collapsed ? label : undefined}
       className={({ isActive }) =>
         [
-          'flex items-center rounded-lg text-sm transition-colors',
+          'flex items-center rounded-lg text-[12px] transition-colors',
           collapsed ? 'justify-center p-2' : 'gap-3 px-3 py-2',
           isActive
             ? 'text-[color:var(--color-text-primary)]'
@@ -63,7 +63,7 @@ function NavItem({ to, label, icon: Icon, collapsed, badge, statusDot }) {
     >
       {/* Icon — with overlay badges in collapsed mode */}
       <span className="relative flex-shrink-0">
-        <Icon size={17} />
+        <Icon size={15} />
         {collapsed && statusDot && (
           <span
             className={`absolute -top-[3px] -right-[3px] w-[7px] h-[7px] rounded-full border border-[#0d1020] ${statusDot.pulse ? 'animate-pulse' : ''}`}

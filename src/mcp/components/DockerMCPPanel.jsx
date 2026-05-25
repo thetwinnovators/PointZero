@@ -194,7 +194,7 @@ function AddServerForm({ onAdd, onCancel }) {
   )
 }
 
-export default function DockerMCPPanel() {
+export default function DockerMCPPanel({ onServersChange = () => {} }) {
   const [servers, setServers] = useState([])
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
@@ -223,6 +223,7 @@ export default function DockerMCPPanel() {
       const data = await daemonFetch('POST', '/docker-mcp/sync')
       setServers(data.servers ?? [])
       setError(null)
+      onServersChange()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -238,6 +239,7 @@ export default function DockerMCPPanel() {
       const data = await daemonFetch('POST', '/docker-mcp/import-from-desktop', { profileId: 'flowagent' })
       setServers(data.servers ?? [])
       setImportResult({ added: data.added ?? 0, updated: data.updated ?? 0 })
+      onServersChange()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -249,6 +251,7 @@ export default function DockerMCPPanel() {
     try {
       const data = await daemonFetch('PATCH', `/docker-mcp/servers/${id}`, { enabled })
       setServers(data.servers ?? [])
+      onServersChange()
     } catch (err) {
       setError(err.message)
     }
@@ -258,6 +261,7 @@ export default function DockerMCPPanel() {
     try {
       const data = await daemonFetch('DELETE', `/docker-mcp/servers/${id}`)
       setServers(data.servers ?? [])
+      onServersChange()
     } catch (err) {
       setError(err.message)
     }
@@ -267,6 +271,7 @@ export default function DockerMCPPanel() {
     const data = await daemonFetch('POST', '/docker-mcp/servers', cfg)
     setServers(data.servers ?? [])
     setShowAdd(false)
+    onServersChange()
   }
 
   const connected = servers.filter((s) => s.status === 'connected').length

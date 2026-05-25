@@ -109,6 +109,10 @@ export default function MCPIntegrationDetailPage() {
   const isGmail       = integration?.type === 'gmail'
   const isConnected   = integration?.status === 'connected'
 
+  // Incremented by DockerMCPPanel after each sync/import so discoverTools re-runs
+  // even though integration.status doesn't change between Docker MCP server updates.
+  const [dockerToolsKey, setDockerToolsKey] = useState(0)
+
   useEffect(() => {
     setToken(integration?.config?.['token'] ?? '')
     setChatId(integration?.config?.['chatId'] ?? '')
@@ -128,13 +132,15 @@ export default function MCPIntegrationDetailPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isTelegram, isConnected])
 
-  // Auto-discover tools whenever this integration is connected
+  // Auto-discover tools whenever this integration is connected, or when Docker MCP
+  // servers change (dockerToolsKey increments after each sync/import).
   useEffect(() => {
     if (!integration || integration.status !== 'connected') return
     discoverTools(integration).then((discovered) => {
       if (discovered.length > 0) setTools(discovered)
     }).catch(() => {/* provider not ready — cached tools stay */})
-  }, [integration?.id, integration?.status])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [integration?.id, integration?.status, dockerToolsKey])
 
   if (!integration) {
     return (
@@ -466,7 +472,7 @@ export default function MCPIntegrationDetailPage() {
       {/* Docker MCP server management */}
       {isDockerMCP ? (
         <div className="mb-8">
-          <DockerMCPPanel />
+          <DockerMCPPanel onServersChange={() => setDockerToolsKey((k) => k + 1)} />
         </div>
       ) : null}
 
