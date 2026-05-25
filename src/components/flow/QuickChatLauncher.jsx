@@ -9,7 +9,7 @@ import { useSeed } from '../../store/useSeed.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
-import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
+import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled, setWakeWord } from '../../lib/voice/wakeWordConfig.js'
 import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../../lib/voice/player.js'
@@ -42,6 +42,8 @@ export default function QuickChatLauncher() {
   const [voiceOn, setVoiceOn] = useState(VOICE_CONFIG.enabled)
   const [wakeWordOn,     setWakeWordOn]     = useState(WAKE_WORD_CONFIG.enabled)
   const [wakeWordPhrase, setWakeWordPhrase] = useState(WAKE_WORD_CONFIG.word)
+  const [voicePresetId,  setVoicePresetId]  = useState(VOICE_CONFIG.voiceId)
+  const [silenceMs,      setSilenceMsState] = useState(VOICE_CONFIG.silenceMs)
   const [minimized, setMinimized] = useState(false)
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false)
   const [panelMode, setPanelMode] = useState('floating') // 'floating' | 'side'
@@ -895,12 +897,12 @@ export default function QuickChatLauncher() {
                 <div className="mx-3 h-px bg-white/[0.05]" />
 
                 {/* Row 4: Voice response (TTS playback) */}
-                <div className="flex items-center gap-3 px-3 py-2.5 pb-3">
+                <div className="flex items-center gap-3 px-3 py-2.5">
                   <div className="flex-1 min-w-0">
                     <p className="text-[12px] font-medium text-white/90 leading-tight">Voice response</p>
                     <p className="text-[10px] text-white/35 mt-0.5 truncate">
                       {voiceOn
-                        ? (VOICE_PRESETS.find((v) => v.id === VOICE_CONFIG.voiceId) ?? { label: 'Custom' }).label
+                        ? (VOICE_PRESETS.find((v) => v.id === voicePresetId) ?? { label: 'Custom' }).label
                         : 'Speak AI replies aloud'}
                     </p>
                   </div>
@@ -920,6 +922,60 @@ export default function QuickChatLauncher() {
                   >
                     {voiceOn ? 'On' : 'Off'}
                   </button>
+                </div>
+
+                {/* Voice preset picker — shown only when voice is on */}
+                {voiceOn && (
+                  <div className="px-3 pb-2 pt-0.5">
+                    <label className="block text-[10px] text-white/30 mb-1">Voice preset</label>
+                    <div className="flex flex-wrap gap-1">
+                      {VOICE_PRESETS.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setVoiceId(p.id)
+                            setVoicePresetId(p.id)
+                          }}
+                          title={p.desc}
+                          className={`text-[10px] px-2 py-0.5 rounded-full transition-colors ${
+                            voicePresetId === p.id
+                              ? 'bg-emerald-500/25 text-emerald-300 font-semibold'
+                              : 'bg-white/[0.06] text-white/45 hover:bg-white/[0.12] hover:text-white/70'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="mx-3 h-px bg-white/[0.05]" />
+
+                {/* Silence timeout slider (conversational mode) */}
+                <div className="px-3 py-2.5 pb-3">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[10px] text-white/30">Auto-send pause</label>
+                    <span className="text-[10px] text-white/40 tabular-nums">{silenceMs} ms</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={300}
+                    max={2000}
+                    step={100}
+                    value={silenceMs}
+                    onChange={(e) => {
+                      const v = Number(e.target.value)
+                      setSilenceMsState(v)
+                      setSilenceMs(v)
+                    }}
+                    className="w-full h-1 accent-emerald-400 cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[9px] text-white/20 mt-0.5">
+                    <span>Fast (300ms)</span>
+                    <span>Slow (2s)</span>
+                  </div>
                 </div>
               </div>
             )}

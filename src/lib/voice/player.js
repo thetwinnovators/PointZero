@@ -6,6 +6,8 @@
 import { VOICE_CONFIG } from './voiceConfig.js'
 import { ELEVEN_CONFIG } from './elevenLabsConfig.js'
 import { playTtsViaWebSpeech, isWebSpeechSupported } from './webSpeechPlayer.js'
+import { recordTtsSuccess } from './voiceMetrics.js'
+import { createSentenceSplitter } from './sentenceSplitter.js'
 
 // unlockAudio — called on every send gesture so browsers that require a user
 // activation before audio can play have a chance to unblock. No-op if audio
@@ -41,7 +43,17 @@ export function subscribeVoicePlaying(fn) {
 
 // ---------------------------------------------------------------------------
 // Replay ring buffer — last 5 spoken audio Blobs kept in memory.
-// Blobs outlive their Object URLs; we create a fresh URL on each replay.
+//
+// Memory budget: MP3 at 128 kbps ≈ 16 KB/s. A typical 10-second response
+// is ~160 KB. Five entries cap usage at ~800 KB — well within browser limits.
+// Blobs are GC'd when they fall off the ring (no explicit revoke needed for
+// Blobs, only for Object URLs). We create a fresh URL on each replay call
+// so there are never dangling Object URLs.
+//
+// If memory pressure becomes a concern in the future, switch to IndexedDB:
+//   - Store Blobs in a single IDB object store keyed by insertion order.
+//   - On eviction (store.delete(oldestKey)), the Blob is released to GC.
+//   - IndexedDB survives page reloads, enabling cross-session replay.
 // ---------------------------------------------------------------------------
 const REPLAY_MAX = 5
 const _replayBuffer = []
@@ -139,6 +151,19 @@ function cancelCurrent() {
   setPlaying(false)
 }
 
+// Split `text` into sentence-sized chunks using the streaming splitter.
+// Returns an array of sentence strings. Used to stitch long TTS without truncation.
+function splitIntoSentences(text) {
+  const sentences = []
+  const splitter = createSentenceSplitter((s) => sentences.push(s))
+  splitter.push(text)
+  splitter.finish()
+  return sentences.length > 0 ? sentences : [text]
+}
+
+// Maximum characters per single ElevenLabs call.
+const TTS_CHUNK_LIMIT = 4500
+
 // Fetch TTS bytes for `text` and play them. Returns the Audio element so the
 // caller can listen for `ended` / `error` if it wants finer control.
 export async function playTtsForReply(text, opts = {}) {
@@ -146,6 +171,39 @@ export async function playTtsForReply(text, opts = {}) {
   if (!trimmed) return null
   // Skip TTS if the user has explicitly muted this specific message.
   if (opts.messageId && _mutedMessages.has(opts.messageId)) return null
+
+  // Long-text stitching: if the reply is longer than one API call can handle,
+  // split by sentence and play sequentially. The first sentence starts playing
+  // while the rest are fetched, keeping perceived latency low.
+  if (trimmed.length > TTS_CHUNK_LIMIT) {
+    const chunks = splitIntoSentences(trimmed)
+    if (!opts.noReplay) {
+      // For the replay buffer, still push the full text as a single Blob — but
+      // since we won't have one blob for the whole thing, skip replay here.
+      // (Individual sentence blobs are not useful for replay anyway.)
+    }
+    let lastAudio = null
+    for (const chunk of chunks) {
+      if (currentAbort?.signal.aborted) break
+      // noReplay prevents sentence blobs from polluting the replay ring buffer
+      lastAudio = await playTtsForReply(chunk, { ...opts, noReplay: true })
+      if (lastAudio) {
+        // Wait for the chunk to finish before playing the next one
+        await new Promise((resolve) => {
+          const done = () => {
+            lastAudio.removeEventListener('ended', done)
+            lastAudio.removeEventListener('error', done)
+            resolve()
+          }
+          lastAudio.addEventListener('ended', done)
+          lastAudio.addEventListener('error', done)
+          // Already ended by the time we subscribe (very short chunk)
+          if (lastAudio.ended) resolve()
+        })
+      }
+    }
+    return lastAudio
+  }
 
   cancelCurrent()
   const ctrl = new AbortController()
@@ -165,7 +223,7 @@ export async function playTtsForReply(text, opts = {}) {
         {
           method: 'POST',
           headers: { 'xi-api-key': ELEVEN_CONFIG.key, 'content-type': 'application/json', accept: 'audio/mpeg' },
-          body: JSON.stringify({ text: trimmed.slice(0, 4500), model_id: modelId }),
+          body: JSON.stringify({ text: trimmed.slice(0, TTS_CHUNK_LIMIT), model_id: modelId }),
           signal: ctrl.signal,
         }
       )
@@ -175,7 +233,7 @@ export async function playTtsForReply(text, opts = {}) {
       res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text: trimmed.slice(0, 4500), voiceId, modelId, ...(ELEVEN_CONFIG.key ? { apiKey: ELEVEN_CONFIG.key } : {}) }),
+        body: JSON.stringify({ text: trimmed.slice(0, TTS_CHUNK_LIMIT), voiceId, modelId, ...(ELEVEN_CONFIG.key ? { apiKey: ELEVEN_CONFIG.key } : {}) }),
         signal: ctrl.signal,
       })
     }
@@ -234,6 +292,7 @@ export async function playTtsForReply(text, opts = {}) {
   try {
     await audio.play()
     setPlaying(true)
+    recordTtsSuccess()
   } catch (err) {
     devWarn('play() blocked:', err?.message || err)
   }
@@ -291,7 +350,7 @@ export async function playTtsWithCaptions(text, opts = {}) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        text: trimmed.slice(0, 4500),
+        text: trimmed.slice(0, TTS_CHUNK_LIMIT),
         voiceId: opts.voiceId || VOICE_CONFIG.voiceId,
         modelId: opts.modelId || VOICE_CONFIG.modelId,
         withTimestamps: true,

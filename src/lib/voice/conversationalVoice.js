@@ -22,6 +22,7 @@ import { playTtsAndWait, stopVoice } from './player.js'
 import { createSentenceSplitter } from './sentenceSplitter.js'
 import { mark } from '../perf.js'
 import { acquireMic, releaseMic } from './micArbiter.js'
+import { VOICE_CONFIG } from './voiceConfig.js'
 
 export const CONV_STATE = {
   IDLE:      'idle',
@@ -31,7 +32,8 @@ export const CONV_STATE = {
 }
 
 // How long to wait after the last isFinal result before sending the message.
-const SILENCE_MS = 900
+// Falls back to 900 ms; overridden at runtime via VOICE_CONFIG.silenceMs.
+function getSilenceMs() { return VOICE_CONFIG.silenceMs ?? 900 }
 
 function isSpeechSupported() {
   return (
@@ -210,7 +212,7 @@ export class ConversationalVoice {
       this._interimTranscript = ''
       if (!text || this._state === CONV_STATE.IDLE) return
       this._sendMessage(text)
-    }, SILENCE_MS)
+    }, getSilenceMs())
   }
 
   _clearSilenceTimer() {

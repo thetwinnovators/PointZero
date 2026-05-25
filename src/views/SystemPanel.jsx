@@ -8,6 +8,7 @@ import { useDaemonStatus } from '../hooks/useDaemonStatus.js'
 import { daemonApi } from '../mcp/services/daemonApi.js'
 import { getMeasures, getAvg, getAllMetricNames } from '../lib/perf.js'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
+import { getVoiceMetrics, resetVoiceMetrics } from '../lib/voice/voiceMetrics.js'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -215,6 +216,71 @@ function LatencyCard() {
           )
         })}
       </div>
+    </div>
+  )
+}
+
+// ── Voice usage counters ───────────────────────────────────────────────────────
+
+function fmtDate(iso) {
+  if (!iso) return '—'
+  try {
+    return new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+  } catch { return iso }
+}
+
+function VoiceUsageCard() {
+  const [metrics, setMetrics] = useState(() => getVoiceMetrics())
+  // Refresh on focus (metrics update in other tabs/windows; also refreshes after
+  // a transcription or TTS play while the panel is open).
+  useEffect(() => {
+    function refresh() { setMetrics(getVoiceMetrics()) }
+    window.addEventListener('focus', refresh)
+    const id = setInterval(refresh, 5000)
+    return () => { window.removeEventListener('focus', refresh); clearInterval(id) }
+  }, [])
+
+  function handleReset() {
+    resetVoiceMetrics()
+    setMetrics(getVoiceMetrics())
+  }
+
+  const hasAny = metrics.sttSuccess > 0 || metrics.ttsSuccess > 0
+
+  return (
+    <div className="rounded-lg border border-white/10 p-4 bg-white/[0.02]">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-xs font-semibold text-white/50 uppercase tracking-wider">Voice usage</h3>
+        {hasAny && (
+          <button
+            onClick={handleReset}
+            className="text-[10px] text-white/25 hover:text-white/60 transition-colors px-1.5 py-0.5 rounded hover:bg-white/[0.06]"
+            title="Reset counters"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      {!hasAny ? (
+        <p className="text-xs text-white/30">No voice activity yet — use mic transcription or voice replies to populate.</p>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-white/60 font-mono">stt.success</span>
+            <div className="flex items-center gap-3">
+              <span className="text-white/30 text-[10px]">last: {fmtDate(metrics.sttLastDate)}</span>
+              <span className="font-mono font-medium text-teal-400">{metrics.sttSuccess}</span>
+            </div>
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-white/60 font-mono">tts.success</span>
+            <div className="flex items-center gap-3">
+              <span className="text-white/30 text-[10px]">last: {fmtDate(metrics.ttsLastDate)}</span>
+              <span className="font-mono font-medium text-teal-400">{metrics.ttsSuccess}</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -665,6 +731,9 @@ export default function SystemPanel() {
           </div>
         </div>
       )}
+
+      {/* Voice usage counters */}
+      <VoiceUsageCard />
 
       {/* Latency */}
       <LatencyCard />

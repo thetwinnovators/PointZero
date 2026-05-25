@@ -18,6 +18,8 @@
 //   ?task=transcribe&output=json&language=en
 //   -> { text: '…', segments: [...], language: 'en' }
 
+import { recordSttSuccess } from './voiceMetrics.js'
+
 const ENDPOINT_ACCURATE    = '/api/stt/asr?task=transcribe&output=json&language=en'
 const ENDPOINT_INTERACTIVE = '/api/stt-fast/asr?task=transcribe&output=json&language=en'
 
@@ -144,7 +146,9 @@ export async function transcribeBlob(blob, opts = {}) {
     throw err
   }
   const data = await res.json()
-  return String(data.text || '').trim()
+  const text = String(data.text || '').trim()
+  if (text) recordSttSuccess()
+  return text
 }
 
 // One-shot helper: record until the caller resolves the returned `done()`

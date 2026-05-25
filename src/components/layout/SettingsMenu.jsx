@@ -5,7 +5,7 @@ import { Download, Upload, Database, Globe, Sparkles, Check, AlertCircle, Sun, M
 import { downloadSnapshot, readSnapshotFile, validateSnapshot, summarizeSnapshot, importSnapshotReplace } from '../../lib/snapshot.js'
 import { SEARCH_CONFIG, setSearxngEnabled } from '../../lib/search/searchConfig.js'
 import { OLLAMA_CONFIG, setOllamaEnabled, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
-import { VOICE_CONFIG, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
+import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSttMode, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { stopVoice } from '../../lib/voice/player.js'
 import { ELEVEN_CONFIG } from '../../lib/voice/elevenLabsConfig.js'
 import { getTheme, setTheme } from '../../lib/theme.js'
@@ -32,7 +32,10 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
   const [status, setStatus] = useState(null) // { kind: 'ok' | 'error', message: string }
   const [searxngEnabled, setSearxngEnabledState] = useState(SEARCH_CONFIG.searxngEnabled)
   const [ollamaEnabled, setOllamaEnabledState] = useState(OLLAMA_CONFIG.enabled)
-  const [voiceEnabled, setVoiceEnabledState] = useState(VOICE_CONFIG.enabled)
+  const [voiceEnabled,   setVoiceEnabledState]  = useState(VOICE_CONFIG.enabled)
+  const [voicePresetId,  setVoicePresetIdState] = useState(VOICE_CONFIG.voiceId)
+  const [sttMode,        setSttModeState]        = useState(VOICE_CONFIG.sttMode)
+  const [silenceMs,      setSilenceMsState]      = useState(VOICE_CONFIG.silenceMs)
   const [theme, setThemeState] = useState(getTheme())
   const [sync, setSync] = useState({ ...syncState })
   const [model, setModelState] = useState(OLLAMA_CONFIG.model)
@@ -64,6 +67,9 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
     setSearxngEnabledState(SEARCH_CONFIG.searxngEnabled)
     setOllamaEnabledState(OLLAMA_CONFIG.enabled)
     setVoiceEnabledState(VOICE_CONFIG.enabled)
+    setVoicePresetIdState(VOICE_CONFIG.voiceId)
+    setSttModeState(VOICE_CONFIG.sttMode)
+    setSilenceMsState(VOICE_CONFIG.silenceMs)
     setThemeState(getTheme())
     setOllamaStarting(false)
     setOllamaAutoRestartDone(false)
@@ -308,6 +314,7 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
 
         <LocalOperatorPanel />
 
+        {/* ── Voice section ─────────────────────────────────────── */}
         <button
           onClick={onToggleVoice}
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-white/90 hover:bg-white/[0.06] transition-colors"
@@ -334,6 +341,68 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
             <AlertCircle size={10} />
             No ElevenLabs key — add one in Connections
           </Link>
+        )}
+        {/* Voice preset picker */}
+        {voiceEnabled && (
+          <div className="mx-3 mb-1 space-y-2.5">
+            <div>
+              <p className="text-[10px] text-white/30 mb-1 pl-0.5">Voice preset</p>
+              <div className="flex flex-wrap gap-1">
+                {VOICE_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => { setVoiceId(p.id); setVoicePresetIdState(p.id) }}
+                    title={p.desc}
+                    className={`text-[10px] px-2 py-0.5 rounded-full transition-colors ${
+                      voicePresetId === p.id
+                        ? 'bg-emerald-500/25 text-emerald-300 font-semibold'
+                        : 'bg-white/[0.06] text-white/45 hover:bg-white/[0.12] hover:text-white/70'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-[10px] text-white/30 mb-1 pl-0.5">STT quality</p>
+              <div className="flex gap-1">
+                {[{ id: 'interactive', label: 'Fast' }, { id: 'accurate', label: 'Accurate' }].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => { setSttMode(m.id); setSttModeState(m.id) }}
+                    className={`flex-1 text-[10px] py-1 rounded-md transition-colors ${
+                      sttMode === m.id
+                        ? 'bg-indigo-500/25 text-indigo-300 font-semibold'
+                        : 'bg-white/[0.06] text-white/40 hover:bg-white/[0.10] hover:text-white/65'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center justify-between pl-0.5 mb-1">
+                <p className="text-[10px] text-white/30">Auto-send pause</p>
+                <span className="text-[10px] text-white/40 tabular-nums">{silenceMs} ms</span>
+              </div>
+              <input
+                type="range"
+                min={300}
+                max={2000}
+                step={100}
+                value={silenceMs}
+                onChange={(e) => { const v = Number(e.target.value); setSilenceMsState(v); setSilenceMs(v) }}
+                className="w-full h-1 accent-emerald-400 cursor-pointer"
+              />
+              <div className="flex justify-between text-[9px] text-white/20 mt-0.5">
+                <span>300 ms</span><span>2 s</span>
+              </div>
+            </div>
+          </div>
         )}
 
         <div className="my-1.5 border-t border-white/[0.08]" />

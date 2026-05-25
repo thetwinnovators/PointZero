@@ -29,8 +29,9 @@ export default function useWakeWord({ enabled, word = 'FlowAgent' }) {
 
     if (!SpeechAPI || !enabled) return
 
-    errorRef.current  = false   // reset on re-enable
-    activeRef.current = true
+    errorRef.current   = false  // reset on re-enable
+    cooldownRef.current = false  // clear any lingering cooldown on re-run (e.g. word changed mid-cooldown)
+    activeRef.current  = true
 
     // Only one SpeechRecognition can run per page (Chrome limitation).
     // If conversation mode already owns the mic, skip wake-word recognition.

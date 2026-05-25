@@ -20,6 +20,7 @@ const MODEL_ID_KEY      = 'flowagent.voice.modelId'
 const SPEED_KEY         = 'flowagent.voice.speed'
 const CONV_MODE_KEY     = 'flowagent.voice.conversationalMode'
 const STT_MODE_KEY      = 'flowagent.voice.sttMode'
+const SILENCE_MS_KEY    = 'flowagent.voice.silenceMs'
 
 // Curated ElevenLabs premade voices — label → voiceId.
 // These are ElevenLabs legacy/built-in voices available on any account.
@@ -53,12 +54,13 @@ function readStringOverride(key) {
   } catch { return null }
 }
 
-const _enabledOverride   = readBoolOverride(ENABLED_KEY)
-const _voiceIdOverride   = readStringOverride(VOICE_ID_KEY)
-const _modelIdOverride   = readStringOverride(MODEL_ID_KEY)
-const _speedOverride     = readStringOverride(SPEED_KEY)
-const _convModeOverride  = readBoolOverride(CONV_MODE_KEY)
-const _sttModeOverride   = readStringOverride(STT_MODE_KEY)
+const _enabledOverride    = readBoolOverride(ENABLED_KEY)
+const _voiceIdOverride    = readStringOverride(VOICE_ID_KEY)
+const _modelIdOverride    = readStringOverride(MODEL_ID_KEY)
+const _speedOverride      = readStringOverride(SPEED_KEY)
+const _convModeOverride   = readBoolOverride(CONV_MODE_KEY)
+const _sttModeOverride    = readStringOverride(STT_MODE_KEY)
+const _silenceMsOverride  = readStringOverride(SILENCE_MS_KEY)
 
 export const VOICE_CONFIG = {
   // Default OFF — speaking aloud is opt-in. User flips on in the gear menu
@@ -87,6 +89,11 @@ export const VOICE_CONFIG = {
   sttMode: (_sttModeOverride === 'accurate' || _sttModeOverride === 'interactive')
     ? _sttModeOverride
     : 'interactive',
+
+  // Silence duration (ms) after the last isFinal speech result before the
+  // conversational-voice mode auto-sends the accumulated transcript.
+  // Range 300–2000 ms; default 900 ms.
+  silenceMs: _silenceMsOverride ? Math.max(300, Math.min(2000, parseInt(_silenceMsOverride, 10))) : 900,
 }
 
 export function setVoiceEnabled(enabled) {
@@ -145,6 +152,16 @@ export function setSttMode(mode) {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STT_MODE_KEY, VOICE_CONFIG.sttMode)
+    }
+  } catch {}
+}
+
+export function setSilenceMs(ms) {
+  const clamped = Math.max(300, Math.min(2000, Math.round(Number(ms) || 900)))
+  VOICE_CONFIG.silenceMs = clamped
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(SILENCE_MS_KEY, String(clamped))
     }
   } catch {}
 }
