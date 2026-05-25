@@ -291,6 +291,7 @@ export default function SystemPanel() {
   const { state, health, lastError, start, stop, restart, pause, resume, getLogs } = useDaemonStatus()
 
   const [logLines,        setLogLines       ] = useState([])
+  const [logsExpanded,    setLogsExpanded   ] = useState(true)
   const [confirmStop,     setConfirmStop    ] = useState(false)
   const [confirmRestart,  setConfirmRestart ] = useState(false)
   const [busy,            setBusy           ] = useState(null)
@@ -536,19 +537,29 @@ export default function SystemPanel() {
           />
         </div>
 
-        {/* Launcher logs — always visible inside the health panel */}
+        {/* Launcher logs */}
         <div className="mt-4 rounded-lg border border-white/[0.08] overflow-hidden" style={{ background: 'rgba(0,0,0,0.45)' }}>
-          <div className="px-3 py-2 border-b border-white/[0.07] flex items-center gap-2">
+          <button
+            onClick={() => setLogsExpanded((v) => !v)}
+            className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/[0.03] transition-colors"
+            style={{ borderBottom: logsExpanded ? '1px solid rgba(255,255,255,0.07)' : 'none' }}
+          >
             <Terminal size={11} className="text-white/25" />
             <span className="text-[10px] text-white/25 uppercase tracking-wide">Launcher logs</span>
-          </div>
-          <div className="p-3 max-h-72 overflow-y-auto font-mono text-[10px] text-green-400/60 leading-5 space-y-px">
-            {logLines.length === 0 ? (
-              <p className="text-white/20 italic">No logs yet.</p>
-            ) : (
-              logLines.map((line, i) => <div key={i}>{line}</div>)
-            )}
-          </div>
+            <span
+              className="ml-auto text-white/20 transition-transform duration-150"
+              style={{ display: 'inline-block', transform: logsExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}
+            >▶</span>
+          </button>
+          {logsExpanded && (
+            <div className="p-3 max-h-72 overflow-y-auto font-mono text-[10px] text-green-400/60 leading-5 space-y-px">
+              {logLines.length === 0 ? (
+                <p className="text-white/20 italic">No logs yet.</p>
+              ) : (
+                logLines.map((line, i) => <div key={i}>{line}</div>)
+              )}
+            </div>
+          )}
         </div>
       </div>
 
