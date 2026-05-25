@@ -3,7 +3,7 @@
 // Tree is derived from PAGE_REGISTRY (wired to the actual router).
 // Errors are captured live via errorStore (console.error, window.onerror, etc.)
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -44,6 +44,23 @@ const STATUS_META = {
 }
 
 const SEVERITY_COLOR = { critical: '#ef4444', high: 'var(--color-danger)', medium: 'var(--color-warning)', low: '#38bdf8' }
+
+// Injected once at module load — keeps it out of every render cycle
+const ERROR_PULSE_STYLE = `
+  @keyframes fm-error-pulse {
+    0%, 100% { border-color: rgba(239, 68, 68, 0.55); }
+    50%       { border-color: rgba(239, 68, 68, 0.1);  }
+  }
+  .fm-error-outline {
+    animation: fm-error-pulse 2.6s ease-in-out infinite;
+  }
+`
+if (typeof document !== 'undefined' && !document.getElementById('fm-error-pulse-style')) {
+  const el = document.createElement('style')
+  el.id = 'fm-error-pulse-style'
+  el.textContent = ERROR_PULSE_STYLE
+  document.head.appendChild(el)
+}
 const ERROR_TYPE_LABEL = {
   'console.error':      'console.error',
   'uncaught':           'Uncaught',
@@ -150,7 +167,7 @@ function ErrorBadge({ count, errors = [] }) {
 }
 
 // ── Page node chip ─────────────────────────────────────────────────────────────
-function PageNode({ page, errors, selectedId, onSelect, depth = 0 }) {
+const PageNode = memo(function PageNode({ page, errors, selectedId, onSelect, depth = 0 }) {
   const [tipPos, setTipPos]  = useState(null)
   const nodeRef              = useRef(null)
   const pageErrors    = errorsForPage(errors, page)
@@ -379,7 +396,7 @@ function PageNode({ page, errors, selectedId, onSelect, depth = 0 }) {
       })()}
     </div>
   )
-}
+})
 
 // ── Section column ─────────────────────────────────────────────────────────────
 function SectionColumn({ section, errors, selectedId, onSelect }) {
@@ -1030,51 +1047,41 @@ function DataFlowDiagram({ errors = [] }) {
   const [hoveredType, setHoveredType] = useState(null)
   const [hoveredNode, setHoveredNode] = useState(null) // page id, modal id, or sys id
 
-  // Build a set of page ids that have errors for quick lookup
-  const errorPageIds = new Set(errors.map(e => e.pageId).filter(Boolean))
-  errors.forEach(e => {
-    if (!e.pageId && e.routePath) {
-      const match = PAGE_REGISTRY.find(p => p.path === e.routePath)
-      if (match) errorPageIds.add(match.id)
-    }
-  })
-  const errorCount = errors.length
+  // ── Static layout — only recomputes when errors array changes, NOT on hover ──
+  const {
+    errorPageIds, errorCount,
+    allPages, allModals,
+    pageCY, modalCY, sysCY, svgH,
+  } = useMemo(() => {
+    const epIds = new Set(errors.map(e => e.pageId).filter(Boolean))
+    errors.forEach(e => {
+      if (!e.pageId && e.routePath) {
+        const match = PAGE_REGISTRY.find(p => p.path === e.routePath)
+        if (match) epIds.add(match.id)
+      }
+    })
 
-  // All pages sorted nav-first, then all modals appended
-  const ORDER = { landing: 0, nav: 1, child: 2, tab: 3, orphaned: 4, redirect: 5 }
-  const connectedPageIds = new Set(DATA_CONNECTIONS.map(c => c.from))
-  const allPages = [...PAGE_REGISTRY].sort((a, b) => (ORDER[a.navStatus] ?? 9) - (ORDER[b.navStatus] ?? 9))
-  // Modals as virtual nodes (no DATA_CONNECTIONS yet, shown as unconnected)
-  const allModals = MODAL_REGISTRY
+    const ORDER = { landing: 0, nav: 1, child: 2, tab: 3, orphaned: 4, redirect: 5 }
+    const pages  = [...PAGE_REGISTRY].sort((a, b) => (ORDER[a.navStatus] ?? 9) - (ORDER[b.navStatus] ?? 9))
+    const modals = MODAL_REGISTRY
 
-  const PAGE_X   = 12
-  const PAGE_W   = 158
-  const SYS_X    = 700
-  const SYS_W    = 148
-  const NODE_H   = 22
-  const PAGE_GAP = 28
-  const SYS_GAP  = 48
-  const PAD_TOP  = 16
-  const SVG_W    = 880
+    const PAGE_GAP = 28, SYS_GAP = 48, PAD_TOP = 16, NODE_H = 22
+    const pCY = {}
+    pages.forEach((p, i) => { pCY[p.id] = PAD_TOP + i * PAGE_GAP + NODE_H / 2 })
+    const modalOffset = PAD_TOP + pages.length * PAGE_GAP + 12
+    const mCY = {}
+    modals.forEach((m, i) => { mCY[m.id] = modalOffset + i * PAGE_GAP + NODE_H / 2 })
+    const sCY = {}
+    DATA_SYSTEM_NODES.forEach((s, i) => { sCY[s.id] = PAD_TOP + i * SYS_GAP + NODE_H / 2 })
+    const h = Math.max(
+      modalOffset + modals.length * PAGE_GAP + NODE_H,
+      DATA_SYSTEM_NODES.length * SYS_GAP + PAD_TOP + NODE_H,
+    ) + 24
 
-  // Centre-y for each page node (pages first, then a divider, then modals)
-  const pageCY = {}
-  allPages.forEach((p, i) => { pageCY[p.id] = PAD_TOP + i * PAGE_GAP + NODE_H / 2 })
+    return { errorPageIds: epIds, errorCount: errors.length, allPages: pages, allModals: modals, pageCY: pCY, modalCY: mCY, sysCY: sCY, svgH: h }
+  }, [errors])
 
-  // Modals start after pages with a small extra gap
-  const modalOffset = PAD_TOP + allPages.length * PAGE_GAP + 12
-  const modalCY = {}
-  allModals.forEach((m, i) => { modalCY[m.id] = modalOffset + i * PAGE_GAP + NODE_H / 2 })
-
-  const leftTotal = allPages.length + allModals.length
-  const svgH = Math.max(
-    modalOffset + allModals.length * PAGE_GAP + NODE_H,
-    DATA_SYSTEM_NODES.length * SYS_GAP + PAD_TOP + NODE_H,
-  ) + 24
-
-  // Centre-y for each system node
-  const sysCY = {}
-  DATA_SYSTEM_NODES.forEach((s, i) => { sysCY[s.id] = PAD_TOP + i * SYS_GAP + NODE_H / 2 })
+  const PAGE_X = 12, PAGE_W = 158, SYS_X = 700, SVG_W = 880
 
   const anyHover = hoveredType !== null || hoveredNode !== null
 
@@ -1374,7 +1381,6 @@ export default function Sitemap() {
   const [errors,      setErrors     ] = useState(() => getErrors())
   const [selectedPage, setSelectedPage] = useState(null)
   const [activeTab,   setActiveTab  ] = useState('sitemap') // 'sitemap' | 'dataflow' | 'errors'
-  const [tick,        setTick       ] = useState(0) // force re-render for time labels
 
   // Subscribe to live error updates
   useEffect(() => {
@@ -1383,29 +1389,26 @@ export default function Sitemap() {
     return () => offErrorsChange(cb)
   }, [])
 
-  // Refresh time-ago labels every 30s
-  useEffect(() => {
-    const id = setInterval(() => setTick(t => t + 1), 30_000)
-    return () => clearInterval(id)
-  }, [])
-
   const [fixingError, setFixingError] = useState(null)
 
   const handleClearErrors = useCallback(() => {
     clearErrors()
   }, [])
 
-  // ── Stats ──────────────────────────────────────────────────────────────────
-  const totalPages    = PAGE_REGISTRY.length
-  const navPages      = PAGE_REGISTRY.filter(p => p.navStatus === 'nav' || p.navStatus === 'landing').length
-  const childPages    = PAGE_REGISTRY.filter(p => p.navStatus === 'child' || p.navStatus === 'tab').length
-  const orphanPages   = PAGE_REGISTRY.filter(p => p.navStatus === 'orphaned').length
-  const redirectPages = PAGE_REGISTRY.filter(p => p.navStatus === 'redirect').length
-  const errorCount    = errors.length
-  const pagesWithErr  = new Set(errors.map(e => e.pageId).filter(Boolean)).size
-  // Count total widget link edges across all pages
-  const widgetEdges   = PAGE_REGISTRY.reduce((acc, p) => acc + getOutgoingWidgets(p.id).length, 0)
-  const modalCount    = MODAL_REGISTRY.length
+  // ── Stats — memoized so they don't recompute on every render ─────────────────
+  const {
+    totalPages, navPages, childPages, orphanPages, redirectPages, widgetEdges, modalCount,
+  } = useMemo(() => ({
+    totalPages:    PAGE_REGISTRY.length,
+    navPages:      PAGE_REGISTRY.filter(p => p.navStatus === 'nav' || p.navStatus === 'landing').length,
+    childPages:    PAGE_REGISTRY.filter(p => p.navStatus === 'child' || p.navStatus === 'tab').length,
+    orphanPages:   PAGE_REGISTRY.filter(p => p.navStatus === 'orphaned').length,
+    redirectPages: PAGE_REGISTRY.filter(p => p.navStatus === 'redirect').length,
+    widgetEdges:   PAGE_REGISTRY.reduce((acc, p) => acc + getOutgoingWidgets(p.id).length, 0),
+    modalCount:    MODAL_REGISTRY.length,
+  }), []) // PAGE_REGISTRY is module-level static — never changes
+  const errorCount   = errors.length
+  const pagesWithErr = useMemo(() => new Set(errors.map(e => e.pageId).filter(Boolean)).size, [errors])
 
   const TABS = [
     { id: 'sitemap',  label: 'Sitemap'  },
@@ -1415,17 +1418,6 @@ export default function Sitemap() {
 
   return (
     <div className="p-6 flex flex-col gap-6 min-h-full">
-      {/* Error-outline pulse animation — injected once, scoped to this page */}
-      <style>{`
-        @keyframes fm-error-pulse {
-          0%, 100% { border-color: rgba(239, 68, 68, 0.55); }
-          50%       { border-color: rgba(239, 68, 68, 0.1);  }
-        }
-        .fm-error-outline {
-          animation: fm-error-pulse 2.6s ease-in-out infinite;
-        }
-      `}</style>
-
       {/* Page header */}
       <PageHeader
         icon={Map}
