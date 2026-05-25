@@ -61,11 +61,15 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     console.warn('docker-mcp initial sync failed:', err?.message ?? err)
   })
 
+  // ── Media gateway ──────────────────────────────────────────────────────────
+  const mediaSvc = new MediaService(opts.dbPath)
+
   const registry: ToolRegistry = buildRegistry({
     getAllowedRoots: () => workspaceRoots.list(),
     commandAllowlist: opts.commandAllowlist,
     screenshotsDir: opts.screenshotsDir,
     mcpManager,
+    mediaService: mediaSvc,
   })
   const queue = new JobQueue({ concurrency: 4 })
   const store = new JobStore(opts.dbPath)
@@ -137,8 +141,6 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   workflowScheduler.start()
   registerWorkflowRoutes(app, workflowSvc, requireAuth)
 
-  // ── Media gateway ──────────────────────────────────────────────────────────
-  const mediaSvc = new MediaService(opts.dbPath)
   registerMediaRoutes(app, mediaSvc, requireAuth)
 
   // ── Venture Flow ──────────────────────────────────────────────────────────
