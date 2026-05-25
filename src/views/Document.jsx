@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft, Sparkles, Trash2, Save, Pencil, Plus, RefreshCw, Loader2, Copy, Check, Download, Wand2, FileCode2, AlertCircle } from 'lucide-react'
+import { ChevronLeft, ChevronDown, Sparkles, Trash2, Save, Pencil, Plus, RefreshCw, Loader2, Copy, Check, Download, Wand2, FileCode2, AlertCircle } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
@@ -38,6 +38,7 @@ export default function Document() {
   const [tagsTouched, setTagsTouched] = useState(false)
   const [autoSelecting, setAutoSelecting] = useState(false)
   const [autoSelectResult, setAutoSelectResult] = useState(null) // null | number
+  const [topicsExpanded, setTopicsExpanded] = useState(true)
 
   // Sync drafts when the underlying doc changes
   useEffect(() => {
@@ -232,9 +233,17 @@ export default function Document() {
 
         <div className="mt-4">
           <div className="flex items-center justify-between mb-2">
-            <div className="text-[11px] uppercase tracking-wide text-[color:var(--color-text-tertiary)] font-medium">
+            <button
+              onClick={() => setTopicsExpanded((v) => !v)}
+              className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-[color:var(--color-text-tertiary)] font-medium hover:text-white/70 transition-colors"
+            >
+              <ChevronDown
+                size={12}
+                className="transition-transform duration-200"
+                style={{ transform: topicsExpanded ? 'rotate(0deg)' : 'rotate(-90deg)' }}
+              />
               Topics
-            </div>
+            </button>
             {allTopics.length > 0 ? (
               <button
                 onClick={autoSelectTopics}
@@ -266,30 +275,32 @@ export default function Document() {
               </button>
             ) : null}
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {allTopics.map((t) => {
-              const on = linkedTopicIds.has(t.id)
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => toggleTopic(t.id)}
-                  className={`text-[11px] uppercase tracking-wide font-medium px-2 py-0.5 rounded border transition-colors ${
-                    on
-                      ? 'text-[color:var(--color-topic)] border-[color:var(--color-topic)]/40 bg-[color:var(--color-topic)]/10'
-                      : 'text-[color:var(--color-text-secondary)] border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)]'
-                  }`}
-                >
-                  {on ? null : <Plus size={10} className="inline mr-0.5" />}
-                  {t.name}{t.isUser ? ' · saved' : ''}
-                </button>
-              )
-            })}
-            {allTopics.length === 0 ? (
-              <span className="text-[11px] text-[color:var(--color-text-tertiary)]">
-                No topics yet. Save a search or follow a seed topic.
-              </span>
-            ) : null}
-          </div>
+          {topicsExpanded && (
+            <div className="flex flex-wrap gap-1.5">
+              {allTopics.map((t) => {
+                const on = linkedTopicIds.has(t.id)
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => toggleTopic(t.id)}
+                    className={`text-[11px] uppercase tracking-wide font-medium px-2 py-0.5 rounded border transition-colors ${
+                      on
+                        ? 'text-[color:var(--color-topic)] border-[color:var(--color-topic)]/40 bg-[color:var(--color-topic)]/10'
+                        : 'text-[color:var(--color-text-secondary)] border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)]'
+                    }`}
+                  >
+                    {on ? null : <Plus size={10} className="inline mr-0.5" />}
+                    {t.name}{t.isUser ? ' · saved' : ''}
+                  </button>
+                )
+              })}
+              {allTopics.length === 0 ? (
+                <span className="text-[11px] text-[color:var(--color-text-tertiary)]">
+                  No topics yet. Save a search or follow a seed topic.
+                </span>
+              ) : null}
+            </div>
+          )}
         </div>
 
         <div className="mt-4">
