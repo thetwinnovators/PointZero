@@ -10,7 +10,7 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
 import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled } from '../../lib/voice/voiceConfig.js'
-import { WAKE_WORD_CONFIG, setWakeWordEnabled } from '../../lib/voice/wakeWordConfig.js'
+import { WAKE_WORD_CONFIG, setWakeWordEnabled, setWakeWord } from '../../lib/voice/wakeWordConfig.js'
 import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../../lib/voice/player.js'
 import { useMicTranscription } from '../../lib/voice/useMicTranscription.js'
@@ -40,7 +40,8 @@ export default function QuickChatLauncher() {
   const [conversationMode, setConversationMode] = useState(false)
   const [voicePlaying, setVoicePlaying] = useState(false)
   const [voiceOn, setVoiceOn] = useState(VOICE_CONFIG.enabled)
-  const [wakeWordOn, setWakeWordOn] = useState(WAKE_WORD_CONFIG.enabled)
+  const [wakeWordOn,     setWakeWordOn]     = useState(WAKE_WORD_CONFIG.enabled)
+  const [wakeWordPhrase, setWakeWordPhrase] = useState(WAKE_WORD_CONFIG.word)
   const [minimized, setMinimized] = useState(false)
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false)
   const [panelMode, setPanelMode] = useState('floating') // 'floating' | 'side'
@@ -837,6 +838,28 @@ export default function QuickChatLauncher() {
                     <span className="flex-shrink-0 text-[11px] text-white/20 bg-white/[0.04] px-2 py-0.5 rounded-full">Unavailable</span>
                   )}
                 </div>
+
+                {/* Wake word phrase editor — only shown when wake word is supported */}
+                {isWakeWordSupported() && (
+                  <div className="px-3 pb-2.5 pt-0.5">
+                    <label className="block text-[10px] text-white/30 mb-1">Wake phrase</label>
+                    <input
+                      type="text"
+                      value={wakeWordPhrase}
+                      onChange={(e) => setWakeWordPhrase(e.target.value)}
+                      onBlur={(e) => {
+                        const val = e.target.value.trim() || 'FlowAgent'
+                        setWakeWordPhrase(val)
+                        setWakeWord(val)
+                        window.dispatchEvent(new CustomEvent('fm-wake-word-phrase', { detail: val }))
+                      }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur() }}
+                      spellCheck={false}
+                      className="w-full rounded-md px-2 py-1 text-[12px] text-white/80 bg-white/[0.06] border border-white/[0.10] focus:outline-none focus:border-violet-500/50 focus:bg-white/[0.09] transition-colors"
+                      placeholder="FlowAgent"
+                    />
+                  </div>
+                )}
 
                 <div className="mx-3 h-px bg-white/[0.05]" />
 

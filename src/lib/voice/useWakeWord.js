@@ -12,11 +12,12 @@
 //   - Silently no-ops when SpeechRecognition is unavailable (Firefox, old browsers).
 //   - Permanently stops restart loop on 'not-allowed' mic permission error.
 //
-// Wake phrase: "FlowAgent" (whitespace is collapsed so "Flow Agent" also works).
+// Wake phrase: configurable (default "FlowAgent"). Whitespace is collapsed so
+// "Flow Agent" also matches "flowagent" after normalisation.
 
 import { useEffect, useRef } from 'react'
 
-export default function useWakeWord({ enabled }) {
+export default function useWakeWord({ enabled, word = 'FlowAgent' }) {
   const errorRef    = useRef(false)  // true after 'not-allowed' — stops restarts
   const cooldownRef = useRef(false)  // true for 3 s after a wake-word fires
   const activeRef   = useRef(false)  // flipped false on cleanup to guard the restart timer
@@ -40,7 +41,8 @@ export default function useWakeWord({ enabled }) {
         const transcript = event.results[i][0].transcript
           .toLowerCase()
           .replace(/\s+/g, '')  // collapse spaces so "Flow Agent" matches "flowagent"
-        if (transcript.includes('flowagent') && !cooldownRef.current) {
+        const needle = word.toLowerCase().replace(/\s+/g, '')
+        if (transcript.includes(needle) && !cooldownRef.current) {
           cooldownRef.current = true
           setTimeout(() => { cooldownRef.current = false }, 3000)
           window.dispatchEvent(new CustomEvent('fm-wake-word'))
@@ -74,5 +76,5 @@ export default function useWakeWord({ enabled }) {
       recognition.onend = null   // prevent the restart timer from firing after cleanup
       try { recognition.stop() } catch {}
     }
-  }, [enabled])
+  }, [enabled, word])
 }

@@ -210,12 +210,18 @@ function MemoryIndexUpdater() {
 // new enabled value.
 function WakeWordListener() {
   const [enabled, setEnabled] = useState(WAKE_WORD_CONFIG.enabled)
+  const [word,    setWord]    = useState(WAKE_WORD_CONFIG.word)
   useEffect(() => {
-    const handler = (e) => setEnabled(Boolean(e.detail))
-    window.addEventListener('fm-wake-word-toggle', handler)
-    return () => window.removeEventListener('fm-wake-word-toggle', handler)
+    const onToggle = (e) => setEnabled(Boolean(e.detail))
+    const onPhrase = (e) => setWord(String(e.detail || 'FlowAgent'))
+    window.addEventListener('fm-wake-word-toggle', onToggle)
+    window.addEventListener('fm-wake-word-phrase', onPhrase)
+    return () => {
+      window.removeEventListener('fm-wake-word-toggle', onToggle)
+      window.removeEventListener('fm-wake-word-phrase', onPhrase)
+    }
   }, [])
-  useWakeWord({ enabled })
+  useWakeWord({ enabled, word })
   return null
 }
 
