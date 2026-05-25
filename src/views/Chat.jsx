@@ -983,6 +983,17 @@ function CitedDocsHint({ retrieved }) {
   )
 }
 
+// ── Navigate-action guard constants — exported for unit tests ─────────────────
+// Navigate only fires when the user's message contains an explicit nav verb.
+// Expanded to include "open up", "head to", "bring up", "pull up" vs the
+// earlier in-component version.
+export const NAV_VERB_RE = /\b(take me to|go to|open(?: up)?|show me|navigate to|jump to|switch to|let'?s go to|head to|bring up|pull up)\b/i
+
+// A question starter (with optional leading discourse marker) marks the turn
+// as informational — block navigate even if the model fires one. Supports
+// "so is today X?", "well, when is X?" etc. via the optional filler prefix.
+export const FACTUAL_LOOKUP_RE = /^(?:(?:so|but|and|well|then|okay|ok|actually|right|now|hey|also|hmm|hm|yeah)\s+)?(when|what|who|where|how|why|which|is|are|was|were|does|do|did|will|can|could|should|would)\b/i
+
 export default function Chat() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -1202,16 +1213,11 @@ export default function Chat() {
 
   // ── FlowAgent action parser ─────────────────────────────────────────────────
   // Parses <fm-action> blocks from the AI reply WITHOUT executing them.
-  // Explicit navigation-intent verbs. The model must NOT navigate unless the
-  // user's message contains one of these phrases — small Ollama models are
-  // over-eager with navigate actions on factual questions like "when is X?".
-  const NAV_VERB_RE = /\b(take me to|go to|open|show me|navigate to|jump to|switch to|let'?s go to)\b/i
-
   // Returns { displayText, actions } — callers route actions through the
   // permission gate before committing them to the store.
-  // lastUserText is the user's raw message; it is checked against NAV_VERB_RE
-  // to suppress hallucinated navigate actions on factual/conversational queries.
-  function parseAssistantActions(rawText, lastUserText = '') {
+  // navigate is NO LONGER executed here — it is queued so the outer keyword
+  // gate can apply NAV_VERB_RE and FACTUAL_LOOKUP_RE before honoring it.
+  function parseAssistantActions(rawText) {
     const re = /[<\[(]\s*fm-action\s*[>\])]([\s\S]*?)[<\[(]\s*\/\s*fm-action\s*[>\])]/gi
     const actions = []
     let foundAddTopic = false
@@ -1225,13 +1231,9 @@ export default function Chat() {
       } else if (action.type === 'save_memory' && action.content) {
         actions.push({ type: 'save_memory', content: String(action.content).trim(), category: action.category || 'research_note' })
       } else if (action.type === 'navigate' && action.path) {
-        // Suppress hallucinated navigate actions when the user never asked to
-        // navigate. Small models (phi4-mini, qwen2.5) fire this on almost any
-        // question that mentions a topic the route map covers. The verb check
-        // is the cheapest reliable gate.
-        if (NAV_VERB_RE.test(lastUserText)) {
-          setTimeout(() => navigate(String(action.path)), 800)
-        }
+        // Queue the navigate — the outer gate (NAV_VERB_RE + FACTUAL_LOOKUP_RE)
+        // decides whether to honor it based on the user's actual message.
+        actions.push({ type: 'navigate', path: String(action.path) })
       }
     }
     // Fallback: model verbally confirmed a topic without emitting the fm-action block
@@ -1658,17 +1660,38 @@ export default function Chat() {
       }
 
       if (assistantText.trim()) {
-        const { displayText, actions: parsedActions } = parseAssistantActions(assistantText, text)
-        // Keyword gate: only surface add_topic / save_memory actions when the
-        // user's message explicitly requested them. The small model fires these
-        // for almost every message, so we enforce the gate in code rather than
-        // relying on prompt instructions alone.
+        const { displayText, actions: parsedActions } = parseAssistantActions(assistantText)
+        // Keyword gate — applies to every action type.
+        // The small model fires actions on almost any message; enforce intent
+        // checks in code rather than relying on prompt instructions alone.
         const ACTION_REQUESTED = /\b(create|add|track|follow)\b.{0,30}\btopic\b|\b(save|remember|note|keep)\b.{0,40}\b(that|this|fact|memory)\b/i
-        const userAskedForAction = ACTION_REQUESTED.test(text)
-        const actions = userAskedForAction
-          ? parsedActions
-          : parsedActions.filter((a) => a.type === 'navigate')
-        if (actions.length > 0) setActionQueue(actions)
+        const userAskedForAction   = ACTION_REQUESTED.test(text)
+        const userAskedToNavigate  = NAV_VERB_RE.test(text) && !FACTUAL_LOOKUP_RE.test(text)
+
+        // Log blocked navigates in dev so we can audit model hallucination rate.
+        if (import.meta.env.DEV) {
+          for (const a of parsedActions) {
+            if (a.type === 'navigate' && !userAskedToNavigate) {
+              console.warn('[chat] blocked hallucinated navigate', { path: a.path, userText: text })
+            }
+          }
+        }
+
+        const actions = parsedActions.filter((a) => {
+          if (a.type === 'add_topic' || a.type === 'save_memory') return userAskedForAction
+          if (a.type === 'navigate') return userAskedToNavigate
+          return false
+        })
+
+        // Execute approved navigate actions (800 ms delay so user can read the
+        // "Done — taking you to X" confirmation line before the route changes).
+        for (const a of actions) {
+          if (a.type === 'navigate') setTimeout(() => navigate(a.path), 800)
+        }
+
+        // add_topic / save_memory still go through the permission queue.
+        const queueable = actions.filter((a) => a.type !== 'navigate')
+        if (queueable.length > 0) setActionQueue(queueable)
         const addedMsg = addChatMessage(convId, {
           role: 'assistant',
           content: displayText,

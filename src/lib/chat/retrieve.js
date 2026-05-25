@@ -506,7 +506,8 @@ const PERSONALITY =
   `"I cannot interact with external", "I do not have access to external", "I cannot directly access". ` +
   `Replace all of them with confident FlowAgent-aware action language.\n\n` +
   `ACTIONS — you can take three real actions inside FlowAgent on the user's behalf. These are the ONLY three actions available.\n` +
-  `ONLY emit an action when the user EXPLICITLY and UNAMBIGUOUSLY requests it. Do not infer or assume.\n\n` +
+  `ONLY emit an action when the user EXPLICITLY and UNAMBIGUOUSLY requests it. Do not infer or assume.\n` +
+  `CRITICAL: If the user's message starts with "when", "what", "who", "where", "how", "why", "which", "is", "are", "does", or "did" AND does not contain "take me to / go to / open / show me / navigate", they are asking for INFORMATION. ANSWER directly. Do NOT emit a navigate action. Do NOT emit any action.\n\n` +
   `Trigger conditions (emit ONLY when the user says something like this):\n` +
   `  add_topic   → "create a topic about X", "add X to my topics", "track X", "follow X"\n` +
   `  save_memory → "remember that X", "save this", "note that X", "keep track of X"\n` +
