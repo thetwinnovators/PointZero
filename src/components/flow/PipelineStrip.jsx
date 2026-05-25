@@ -132,7 +132,7 @@ export default function PipelineStrip({ counts = {} }) {
       className="glass-panel overflow-hidden border-white/[0.09]"
       style={{
         background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)',
-        boxShadow: 'rgba(0,0,0,0.65) 0px 18px 48px, rgba(0,0,0,0.45) 0px 6px 16px, var(--color-border-subtle) 0px 1px 0px inset',
+        boxShadow: '0 10px 28px rgba(0,0,0,0.38), 0 3px 8px rgba(0,0,0,0.22), inset 0 1px 0 var(--color-border-subtle)',
       }}
     >
       <div className="px-5 py-2.5 border-b border-[color:var(--color-border-subtle)] flex items-center justify-between">

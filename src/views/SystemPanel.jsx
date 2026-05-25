@@ -333,114 +333,144 @@ export default function SystemPanel() {
         </p>
       </div>
 
-      {/* Metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-
-        {/* Uptime — live ticking clock */}
-        <div
-          className="rounded-xl p-4 flex flex-col gap-3 border border-emerald-500/[0.14]"
-          style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.07) 0%, rgba(255,255,255,0.018) 100%)' }}
-        >
-          <div className="flex items-center justify-between">
-            <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Uptime</p>
-            {health && (
-              <span className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-[9px] text-emerald-400/55 uppercase tracking-wider">live</span>
-              </span>
-            )}
-          </div>
-          <UptimeClock uptimeSec={health?.uptimeSec} />
-        </div>
-
-        {/* Version */}
-        <div
-          className="rounded-xl p-4 flex flex-col gap-3 border border-violet-500/[0.13]"
-          style={{ background: 'linear-gradient(135deg, rgba(139,92,246,0.07) 0%, rgba(255,255,255,0.018) 100%)' }}
-        >
-          <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Version</p>
-          <div className="flex items-baseline gap-0.5 leading-none">
-            <span className="text-[13px] font-normal text-violet-300/45">v</span>
-            <span className="text-[22px] font-semibold text-violet-300/80 tabular-nums">
-              {health?.version ?? '—'}
+      {/* Metrics + Subsystem — glass panel matching PipelineStrip */}
+      <div
+        className="glass-panel overflow-hidden border-white/[0.09]"
+        style={{
+          background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)',
+          boxShadow: '0 10px 28px rgba(0,0,0,0.38), 0 3px 8px rgba(0,0,0,0.22), inset 0 1px 0 var(--color-border-subtle)',
+        }}
+      >
+        {/* Panel header */}
+        <div className="px-5 py-2.5 border-b border-[color:var(--color-border-subtle)] flex items-center justify-between">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[color:var(--color-text-tertiary)]">System Health</p>
+          <div className="flex items-center gap-1.5">
+            <span className={`w-1.5 h-1.5 rounded-full ${
+              state === 'online'   ? 'bg-emerald-500 animate-pulse' :
+              state === 'starting' ? 'bg-amber-400 animate-pulse'   :
+              state === 'paused'   ? 'bg-sky-400'                   :
+              state === 'degraded' ? 'bg-amber-400'                 :
+              state === 'error'    ? 'bg-rose-400 animate-pulse'    :
+              'bg-white/20'
+            }`} />
+            <span className="text-[10px] text-[color:var(--color-text-tertiary)] capitalize">
+              {state === 'online' ? 'daemon running' : state}
             </span>
           </div>
         </div>
 
-        {/* Active Jobs — amber when busy */}
-        {(() => {
-          const n = health?.execution?.activeRuns ?? 0
-          const active = n > 0
-          return (
-            <div
-              className={`rounded-xl p-4 flex flex-col gap-3 border ${active ? 'border-amber-500/[0.18]' : 'border-white/[0.07]'}`}
-              style={{ background: active
-                ? 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(255,255,255,0.018) 100%)'
-                : 'rgba(255,255,255,0.018)' }}
-            >
-              <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Active jobs</p>
-              <div className="flex items-baseline leading-none">
-                <span className={`text-[22px] font-semibold tabular-nums ${active ? 'text-amber-300/85' : 'text-white/30'}`}>{n}</span>
-              </div>
-              <MiniBar value={n} max={8} activeColor="bg-amber-400/65" />
+        {/* Metrics grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4">
+
+          {/* Uptime — live ticking clock */}
+          <div
+            className="rounded-xl p-4 flex flex-col gap-3 border border-emerald-500/[0.14]"
+            style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.07) 0%, rgba(255,255,255,0.02) 100%)' }}
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Uptime</p>
+              {health && (
+                <span className="flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="text-[9px] text-emerald-400/55 uppercase tracking-wider">live</span>
+                </span>
+              )}
             </div>
-          )
-        })()}
+            <UptimeClock uptimeSec={health?.uptimeSec} />
+          </div>
 
-        {/* Queue Depth — sky when non-zero */}
-        {(() => {
-          const d = health?.scheduler?.queueDepth ?? 0
-          const busy = d > 0
-          return (
-            <div
-              className={`rounded-xl p-4 flex flex-col gap-3 border ${busy ? 'border-sky-500/[0.16]' : 'border-white/[0.07]'}`}
-              style={{ background: busy
-                ? 'linear-gradient(135deg, rgba(56,189,248,0.07) 0%, rgba(255,255,255,0.018) 100%)'
-                : 'rgba(255,255,255,0.018)' }}
-            >
-              <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Queue depth</p>
-              <div className="flex items-baseline leading-none">
-                <span className={`text-[22px] font-semibold tabular-nums ${busy ? 'text-sky-300/85' : 'text-white/30'}`}>{d}</span>
-              </div>
-              <MiniBar value={d} max={20} activeColor="bg-sky-400/60" />
+          {/* Version */}
+          <div
+            className="rounded-xl p-4 flex flex-col gap-3 border border-violet-500/[0.13]"
+            style={{ background: 'linear-gradient(135deg, rgba(139,92,246,0.07) 0%, rgba(255,255,255,0.02) 100%)' }}
+          >
+            <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Version</p>
+            <div className="flex items-baseline gap-0.5 leading-none">
+              <span className="text-[13px] font-normal text-violet-300/45">v</span>
+              <span className="text-[22px] font-semibold text-violet-300/80 tabular-nums">
+                {health?.version ?? '—'}
+              </span>
             </div>
-          )
-        })()}
+          </div>
 
-      </div>
+          {/* Active Jobs — amber when busy */}
+          {(() => {
+            const n = health?.execution?.activeRuns ?? 0
+            const active = n > 0
+            return (
+              <div
+                className={`rounded-xl p-4 flex flex-col gap-3 border ${active ? 'border-amber-500/[0.18]' : 'border-white/[0.07]'}`}
+                style={{ background: active
+                  ? 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(255,255,255,0.02) 100%)'
+                  : 'rgba(255,255,255,0.02)' }}
+              >
+                <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Active jobs</p>
+                <div className="flex items-baseline leading-none">
+                  <span className={`text-[22px] font-semibold tabular-nums ${active ? 'text-amber-300/85' : 'text-white/30'}`}>{n}</span>
+                </div>
+                <MiniBar value={n} max={8} activeColor="bg-amber-400/65" />
+              </div>
+            )
+          })()}
 
-      {/* Subsystem cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <SubsystemCard
-          Icon={Activity}
-          label="Scheduler"
-          status={health?.scheduler?.status ?? (isUp ? 'unknown' : null)}
-          detail={health ? `${health.scheduler?.queueDepth ?? 0} jobs queued` : undefined}
-        />
-        <SubsystemCard
-          Icon={PlayCircle}
-          label="Execution"
-          status={health?.execution?.paused ? 'paused' : (health?.execution?.status ?? (isUp ? 'unknown' : null))}
-          detail={health ? `${health.execution?.activeRuns ?? 0} active runs` : undefined}
-        />
-        <SubsystemCard
-          Icon={Database}
-          label="Database"
-          status={health?.database?.status ?? (isUp ? 'unknown' : null)}
-          detail={health?.database?.engine ?? undefined}
-        />
-        <SubsystemCard
-          Icon={Bell}
-          label="Notifications"
-          status={health?.notifications?.status ?? (isUp ? 'unknown' : null)}
-          detail={health?.notifications
-            ? [
-                health.notifications.telegram && 'Telegram',
-                health.notifications.email    && 'Email',
-                health.notifications.inApp    && 'In-app',
-              ].filter(Boolean).join(' · ') || 'No channels active'
-            : undefined}
-        />
+          {/* Queue Depth — sky when non-zero */}
+          {(() => {
+            const d = health?.scheduler?.queueDepth ?? 0
+            const busy = d > 0
+            return (
+              <div
+                className={`rounded-xl p-4 flex flex-col gap-3 border ${busy ? 'border-sky-500/[0.16]' : 'border-white/[0.07]'}`}
+                style={{ background: busy
+                  ? 'linear-gradient(135deg, rgba(56,189,248,0.07) 0%, rgba(255,255,255,0.02) 100%)'
+                  : 'rgba(255,255,255,0.02)' }}
+              >
+                <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Queue depth</p>
+                <div className="flex items-baseline leading-none">
+                  <span className={`text-[22px] font-semibold tabular-nums ${busy ? 'text-sky-300/85' : 'text-white/30'}`}>{d}</span>
+                </div>
+                <MiniBar value={d} max={20} activeColor="bg-sky-400/60" />
+              </div>
+            )
+          })()}
+
+        </div>
+
+        {/* Divider */}
+        <div className="mx-4 h-px bg-white/[0.05]" />
+
+        {/* Subsystem cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4">
+          <SubsystemCard
+            Icon={Activity}
+            label="Scheduler"
+            status={health?.scheduler?.status ?? (isUp ? 'unknown' : null)}
+            detail={health ? `${health.scheduler?.queueDepth ?? 0} jobs queued` : undefined}
+          />
+          <SubsystemCard
+            Icon={PlayCircle}
+            label="Execution"
+            status={health?.execution?.paused ? 'paused' : (health?.execution?.status ?? (isUp ? 'unknown' : null))}
+            detail={health ? `${health.execution?.activeRuns ?? 0} active runs` : undefined}
+          />
+          <SubsystemCard
+            Icon={Database}
+            label="Database"
+            status={health?.database?.status ?? (isUp ? 'unknown' : null)}
+            detail={health?.database?.engine ?? undefined}
+          />
+          <SubsystemCard
+            Icon={Bell}
+            label="Notifications"
+            status={health?.notifications?.status ?? (isUp ? 'unknown' : null)}
+            detail={health?.notifications
+              ? [
+                  health.notifications.telegram && 'Telegram',
+                  health.notifications.email    && 'Email',
+                  health.notifications.inApp    && 'In-app',
+                ].filter(Boolean).join(' · ') || 'No channels active'
+              : undefined}
+          />
+        </div>
       </div>
 
       {/* Error banner */}
