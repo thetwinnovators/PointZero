@@ -538,7 +538,7 @@ export default function SystemPanel() {
         </div>
 
         {/* Launcher logs */}
-        <div className="mt-4 rounded-lg border border-white/[0.08] overflow-hidden" style={{ background: 'rgba(0,0,0,0.45)' }}>
+        <div className="mt-4 rounded-b-lg border border-white/[0.08] overflow-hidden" style={{ background: 'rgba(0,0,0,0.45)' }}>
           <button
             onClick={() => setLogsExpanded((v) => !v)}
             className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/[0.03] transition-colors"
