@@ -14,7 +14,6 @@ const NAV_GROUPS = [
   ],
   [
     { to: '/signals',      label: 'Latest Signals', icon: Activity  },
-    { to: '/alerts',       label: 'Alerts',         icon: Bell      },
     { to: '/flowtask',     label: 'FlowTask',       icon: ListTodo  },
     { to: '/workflows',    label: 'Workflows',      icon: Zap       },
     { to: '/venture-flow', label: 'Venture Flow',   icon: Telescope },
@@ -212,6 +211,12 @@ export default function LeftRail() {
           icon={Plug}
           collapsed={collapsed}
           badge={connCount}
+        />
+        <NavItem
+          to="/alerts"
+          label="Notifications"
+          icon={Bell}
+          collapsed={collapsed}
         />
         <NavItem
           to="/sitemap"
