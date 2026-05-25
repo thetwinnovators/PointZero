@@ -14,6 +14,7 @@ export function useMicTranscription({ getDraft, setDraft }) {
   const [listening,    setListening]    = useState(false)
   const [transcribing, setTranscribing] = useState(false)
   const [error,        setError]        = useState(null)
+  const [audioLevel,   setAudioLevel]   = useState(0)   // 0–1 RMS mic level while recording
 
   const recorderRef     = useRef(null)
   const recognitionRef  = useRef(null)
@@ -65,7 +66,7 @@ export function useMicTranscription({ getDraft, setDraft }) {
     setError(null)
     baseTextRef.current = String(getDraft() || '')
     try {
-      const ctl = await startRecording()
+      const ctl = await startRecording({ onLevel: (l) => setAudioLevel(l) })
       recorderRef.current = ctl
       _startPreviewRecognizer()
       setListening(true)
@@ -125,8 +126,10 @@ export function useMicTranscription({ getDraft, setDraft }) {
         setDraft(base + sep + text)
         baseTextRef.current = base + sep + text
       } else if (!preview || preview.toLowerCase() === 'you') {
-        // Both Web Speech and Whisper returned nothing useful — tell the user.
-        setError('Nothing captured — is your mic picking up audio?')
+        // Both Web Speech and Whisper returned nothing useful.
+        // Watch the level bars while recording — if they stay flat, the mic
+        // isn't capturing audio (check OS input device or mic permissions).
+        setError('Nothing transcribed — watch the level bars while speaking. If they stay flat, check your mic in System Settings.')
       }
     } catch (err) {
       // Whisper failed.
@@ -162,5 +165,5 @@ export function useMicTranscription({ getDraft, setDraft }) {
 
   const rebase = useCallback((next) => { baseTextRef.current = String(next || '') }, [])
 
-  return { listening, transcribing, error, supported, toggleMic, startMic, stopMic, cancelMic, rebase }
+  return { listening, transcribing, error, audioLevel, supported, toggleMic, startMic, stopMic, cancelMic, rebase }
 }

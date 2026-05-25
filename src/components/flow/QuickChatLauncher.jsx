@@ -189,6 +189,7 @@ export default function QuickChatLauncher() {
     listening,
     transcribing,
     error: micError,
+    audioLevel,
     supported: speechSupported,
     toggleMic,
     startMic,
@@ -1144,9 +1145,17 @@ export default function QuickChatLauncher() {
                 title={listening ? 'Stop recording — Ctrl+T (review) · Enter (send)' : 'Dictate (Ctrl+T)'}
               >
                 {listening ? (
-                  <span className="relative inline-flex">
-                    <Mic size={13} />
-                    <span className="absolute -inset-1 rounded-full bg-rose-400/40 animate-ping" />
+                  <span className="relative inline-flex items-center gap-[2px]" style={{ width: 28, height: 16 }}>
+                    {[0.55, 0.85, 1, 0.85, 0.55].map((scale, i) => {
+                      const h = Math.max(3, Math.round(audioLevel * 14 * scale + (audioLevel < 0.02 ? 3 : 0)))
+                      return (
+                        <span
+                          key={i}
+                          className="inline-block rounded-full bg-rose-400"
+                          style={{ width: 3, height: h, transition: 'height 60ms ease-out', flexShrink: 0 }}
+                        />
+                      )
+                    })}
                   </span>
                 ) : transcribing ? (
                   <Loader2 size={13} className="animate-spin" />

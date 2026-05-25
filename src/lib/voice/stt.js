@@ -45,7 +45,11 @@ function pickMimeType() {
 // Capture mic audio. Returns a controller you can `.stop()` to get back the
 // recorded Blob, or `.cancel()` to discard. The mic stream is closed in
 // both cases so the OS-level "in use" indicator goes away.
-export async function startRecording() {
+//
+// opts.onLevel(0–1) — optional callback fired every ~50 ms with the current
+// RMS audio level. Use it to animate a mic-level indicator so the user can
+// confirm their microphone is actually picking up sound.
+export async function startRecording(opts = {}) {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
     throw new Error('mediaDevices.getUserMedia not available')
   }
@@ -56,6 +60,34 @@ export async function startRecording() {
       autoGainControl: true,
     },
   })
+
+  // ── Live audio-level monitoring ──────────────────────────────────────────
+  let _levelTimer = null
+  let _audioCtx = null
+  if (typeof opts.onLevel === 'function') {
+    try {
+      _audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+      const source = _audioCtx.createMediaStreamSource(stream)
+      const analyser = _audioCtx.createAnalyser()
+      analyser.fftSize = 256
+      source.connect(analyser)
+      const buf = new Uint8Array(analyser.frequencyBinCount)
+      _levelTimer = setInterval(() => {
+        analyser.getByteFrequencyData(buf)
+        let sum = 0
+        for (let i = 0; i < buf.length; i++) sum += buf[i]
+        opts.onLevel(sum / buf.length / 255)
+      }, 50)
+    } catch { /* AudioContext unavailable — skip level monitoring */ }
+  }
+
+  const _cleanupLevel = () => {
+    if (_levelTimer) { clearInterval(_levelTimer); _levelTimer = null }
+    if (_audioCtx)   { try { _audioCtx.close() } catch {}; _audioCtx = null }
+    opts.onLevel?.(0)
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
   const mimeType = pickMimeType()
   const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
   const chunks = []
@@ -72,6 +104,7 @@ export async function startRecording() {
   const stopped = new Promise((resolve) => { onStopResolve = resolve })
   rec.onstop = () => {
     clearTimeout(timeout)
+    _cleanupLevel()
     for (const t of stream.getTracks()) t.stop()
     onStopResolve(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }))
   }
@@ -81,12 +114,13 @@ export async function startRecording() {
   return {
     state: () => rec.state,
     stop: async () => {
-      if (rec.state === 'inactive') return new Blob(chunks, { type: rec.mimeType || 'audio/webm' })
+      if (rec.state === 'inactive') { _cleanupLevel(); return new Blob(chunks, { type: rec.mimeType || 'audio/webm' }) }
       rec.stop()
       return await stopped
     },
     cancel: () => {
       clearTimeout(timeout)
+      _cleanupLevel()
       try { rec.stop() } catch {}
       for (const t of stream.getTracks()) t.stop()
     },
