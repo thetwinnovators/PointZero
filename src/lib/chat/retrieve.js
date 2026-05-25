@@ -167,6 +167,19 @@ const CASUAL_PATTERNS = [
 
 const RETRIEVAL_KEYWORDS = /\b(find|search|look up|look for|what (is|are|does|did|says|was)|who (is|was|are)|where (is|are|was)|when (did|was|is|are)|how (does|do|did|to|much|many)|summari[sz]e|summary|recap|explain|tell me about|what do you know about|according to|in the doc|in my (docs|documents|notes|memory)|show me|list all|can you (find|search|look))\b/i
 
+// Factual / date / lookup questions that have zero navigation intent.
+// When this matches AND the user's message contains no explicit nav verb, we
+// suppress the ACTIONS + route-map block from the system prompt so the model
+// physically cannot emit a navigate action — not just "told not to" in the rules.
+const FACTUAL_LOOKUP_RE = /^(what\s+(is|are|was|were|does|do|did)\b|when\s+(is|are|was|were|did|does|do)\b|who\s+(is|was|are|were)\b|where\s+(is|are|was|were)\b|how\s+(many|much|old|far|long|often|tall|big|small)\b)/i
+const NAV_VERB_RE_PROMPT = /\b(take me to|go to|open|show me|navigate to|jump to|switch to|let'?s go to)\b/i
+
+// Returns true when the query is a factual lookup with no explicit nav verb —
+// the model should answer from knowledge, not route anywhere.
+function looksLikeFactualLookup(q) {
+  return FACTUAL_LOOKUP_RE.test(q.trim()) && !NAV_VERB_RE_PROMPT.test(q)
+}
+
 const TASK_KEYWORDS = /\b(write|draft|create|make|build|design|plan|outline|structure|rewrite|edit|revise|improve|compare|analy[sz]e|brainstorm|suggest|recommend|help me|what should|how should|can you help|could you)\b/i
 
 // ─── Tool-use intent detection ────────────────────────────────────────────────
@@ -680,9 +693,20 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
       `NEVER say you cannot use these — they are connected and actionable.\n\n`
     : ''
 
+  // For factual / date / lookup questions with no explicit navigation verb,
+  // append a hard override that prevents the model from emitting a navigate
+  // action. The client-side NAV_VERB_RE in Chat.jsx is the execution gate;
+  // this clause eliminates the token waste of the model even trying.
+  const factualOverride = looksLikeFactualLookup(userQuery)
+    ? `\nCRITICAL OVERRIDE FOR THIS TURN: The user is asking a factual question. ` +
+      `Do NOT emit any <fm-action> blocks — especially navigate. ` +
+      `Answer the question directly in plain text.\n`
+    : ''
+
   const preamble =
     PERSONALITY +
     integrationsBlock +
+    factualOverride +
     `PRIORITY ORDER FOR ANSWERING (top wins):\n` +
     `1. Questions about the user (name, identity, preferences, "what do you know about me") → use the [IDENTITY] block ONLY. Never add unrelated content.\n` +
     `2. Questions that match a saved document → use EXCERPTS as the source of truth.\n` +

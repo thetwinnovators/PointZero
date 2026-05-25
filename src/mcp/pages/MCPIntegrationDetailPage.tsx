@@ -9,7 +9,7 @@ import { getProvider, discoverTools } from '../services/mcpToolRegistry.js'
 import { detectTelegramChatId } from '../services/telegramService.js'
 import { useMCPTools } from '../hooks/useMCPTools.js'
 import { useMCPExecutions } from '../hooks/useMCPExecutions.js'
-import type { MCPToolDefinition } from '../types.js'
+import type { MCPIntegration, MCPToolDefinition } from '../types.js'
 import { useTelegramCommands } from '../hooks/useTelegramCommands.js'
 import { IntegrationStatusBadge } from '../components/IntegrationStatusBadge.js'
 import * as notificationsApi from '../../notifications/notificationsApi.js'
@@ -78,11 +78,41 @@ function TelegramCommandCenter() {
   )
 }
 
+// Thin guard — resolves the integration from the URL param and renders
+// "not found" before any other hooks run. This prevents the hook-order error
+// that occurs when useMCPTools / useMCPExecutions / useState calls below are
+// counted on one render but skipped on another due to an async load delay.
 export default function MCPIntegrationDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
   const { integrations, connect, disconnect } = useMCPIntegrations()
   const integration = integrations.find((i) => i.id === id)
+
+  if (!integration) {
+    return <div className="p-6 text-white/40 text-sm">Integration not found.</div>
+  }
+
+  return (
+    <IntegrationDetailInner
+      integration={integration}
+      connect={connect}
+      disconnect={disconnect}
+    />
+  )
+}
+
+// All hooks live here — integration is guaranteed non-null so the hook count
+// is always the same across every render of this component.
+function IntegrationDetailInner({
+  integration,
+  connect,
+  disconnect,
+}: {
+  integration: MCPIntegration
+  connect: ReturnType<typeof useMCPIntegrations>['connect']
+  disconnect: ReturnType<typeof useMCPIntegrations>['disconnect']
+}) {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const { tools: cachedTools } = useMCPTools(id)
   const [tools, setTools] = useState<MCPToolDefinition[]>(cachedTools)
   const { records } = useMCPExecutions(id)
@@ -101,22 +131,20 @@ export default function MCPIntegrationDetailPage() {
   const [gdError, setGdError] = useState<string | null>(null)
   const [gdPolling, setGdPolling] = useState(false)
 
-  // Derived flags — declared here (before the useEffects that depend on them)
-  // to avoid the temporal dead zone. Optional chaining is safe because integration
-  // may be undefined on first render; the effects guard against that explicitly.
-  const isTelegram    = integration?.type === 'telegram'
-  const isGoogleDrive = integration?.type === 'google-drive'
-  const isGmail       = integration?.type === 'gmail'
-  const isConnected   = integration?.status === 'connected'
+  // Derived flags — integration is guaranteed non-null here.
+  const isTelegram    = integration.type === 'telegram'
+  const isGoogleDrive = integration.type === 'google-drive'
+  const isGmail       = integration.type === 'gmail'
+  const isConnected   = integration.status === 'connected'
 
   // Incremented by DockerMCPPanel after each sync/import so discoverTools re-runs
   // even though integration.status doesn't change between Docker MCP server updates.
   const [dockerToolsKey, setDockerToolsKey] = useState(0)
 
   useEffect(() => {
-    setToken(integration?.config?.['token'] ?? '')
-    setChatId(integration?.config?.['chatId'] ?? '')
-  }, [integration?.config?.['token'], integration?.config?.['chatId']])
+    setToken(integration.config?.['token'] ?? '')
+    setChatId(integration.config?.['chatId'] ?? '')
+  }, [integration.config?.['token'], integration.config?.['chatId']])
 
   // Backfill: push already-stored Telegram credentials to the notifications daemon
   // on mount so Alerts → Channels reflects connected state without re-connecting.
@@ -135,18 +163,12 @@ export default function MCPIntegrationDetailPage() {
   // Auto-discover tools whenever this integration is connected, or when Docker MCP
   // servers change (dockerToolsKey increments after each sync/import).
   useEffect(() => {
-    if (!integration || integration.status !== 'connected') return
+    if (integration.status !== 'connected') return
     discoverTools(integration).then((discovered) => {
       if (discovered.length > 0) setTools(discovered)
     }).catch(() => {/* provider not ready — cached tools stay */})
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [integration?.id, integration?.status, dockerToolsKey])
-
-  if (!integration) {
-    return (
-      <div className="p-6 text-white/40 text-sm">Integration not found.</div>
-    )
-  }
+  }, [integration.id, integration.status, dockerToolsKey])
 
   const integrationId = integration.id
   const isDockerMCP   = integration.type === 'docker-mcp'

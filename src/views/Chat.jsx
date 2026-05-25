@@ -1202,9 +1202,16 @@ export default function Chat() {
 
   // ── FlowAgent action parser ─────────────────────────────────────────────────
   // Parses <fm-action> blocks from the AI reply WITHOUT executing them.
+  // Explicit navigation-intent verbs. The model must NOT navigate unless the
+  // user's message contains one of these phrases — small Ollama models are
+  // over-eager with navigate actions on factual questions like "when is X?".
+  const NAV_VERB_RE = /\b(take me to|go to|open|show me|navigate to|jump to|switch to|let'?s go to)\b/i
+
   // Returns { displayText, actions } — callers route actions through the
   // permission gate before committing them to the store.
-  function parseAssistantActions(rawText) {
+  // lastUserText is the user's raw message; it is checked against NAV_VERB_RE
+  // to suppress hallucinated navigate actions on factual/conversational queries.
+  function parseAssistantActions(rawText, lastUserText = '') {
     const re = /[<\[(]\s*fm-action\s*[>\])]([\s\S]*?)[<\[(]\s*\/\s*fm-action\s*[>\])]/gi
     const actions = []
     let foundAddTopic = false
@@ -1218,7 +1225,13 @@ export default function Chat() {
       } else if (action.type === 'save_memory' && action.content) {
         actions.push({ type: 'save_memory', content: String(action.content).trim(), category: action.category || 'research_note' })
       } else if (action.type === 'navigate' && action.path) {
-        setTimeout(() => navigate(String(action.path)), 800)
+        // Suppress hallucinated navigate actions when the user never asked to
+        // navigate. Small models (phi4-mini, qwen2.5) fire this on almost any
+        // question that mentions a topic the route map covers. The verb check
+        // is the cheapest reliable gate.
+        if (NAV_VERB_RE.test(lastUserText)) {
+          setTimeout(() => navigate(String(action.path)), 800)
+        }
       }
     }
     // Fallback: model verbally confirmed a topic without emitting the fm-action block
@@ -1645,7 +1658,7 @@ export default function Chat() {
       }
 
       if (assistantText.trim()) {
-        const { displayText, actions: parsedActions } = parseAssistantActions(assistantText)
+        const { displayText, actions: parsedActions } = parseAssistantActions(assistantText, text)
         // Keyword gate: only surface add_topic / save_memory actions when the
         // user's message explicitly requested them. The small model fires these
         // for almost every message, so we enforce the gate in code rather than

@@ -76,7 +76,7 @@ function ErrorContext({ err, plan, guidance }) {
           <span className="text-[10px] text-white/20 uppercase tracking-wider">Stack</span>
           <pre
             className="text-[9px] text-white/25 overflow-x-auto leading-4 whitespace-pre-wrap break-all rounded p-2"
-            style={{ background: 'rgba(0,0,0,0.3)', maxHeight: '90%' }}
+            style={{ background: 'rgba(0,0,0,0.3)', maxHeight: '100%' }}
           >
             {err.stack.slice(0, 800)}
           </pre>

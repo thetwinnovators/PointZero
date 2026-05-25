@@ -459,7 +459,11 @@ export default function Document() {
           content.normalizedMarkdown ? (
             // Markdown view — structured, readable
             <div className="max-h-[72vh] overflow-auto pr-1">
-              <MarkdownViewer markdown={content.normalizedMarkdown} />
+              <MarkdownViewer
+              markdown={content.normalizedMarkdown}
+              originalUrl={content.originalUrl}
+              kind={content.kind}
+            />
             </div>
           ) : (
             // Plain text fallback

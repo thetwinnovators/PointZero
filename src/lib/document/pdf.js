@@ -73,5 +73,13 @@ export async function extractPdf(file) {
     if (paras.length) pages.push(paras.join('\n\n'))
   }
 
-  return pages.filter(Boolean).join('\n\n')
+  // Return structured output so the viewer can mount the original PDF alongside
+  // the extracted text. originalUrl is a blob: URL valid for this session only;
+  // the viewer revokes it on unmount. After a page reload the URL is stale, so
+  // the viewer falls back to the markdown text automatically.
+  return {
+    text:        pages.filter(Boolean).join('\n\n'),
+    originalUrl: URL.createObjectURL(file),
+    kind:        'pdf',
+  }
 }

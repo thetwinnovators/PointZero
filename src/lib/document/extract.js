@@ -1,9 +1,15 @@
-// Dispatcher for file → plain-text extraction. Each format lives in its own
-// module and is loaded lazily so the main bundle isn't bloated by parsers
-// the user might never trigger.
+// Dispatcher for file → text extraction. Each format lives in its own module
+// and is loaded lazily so the main bundle isn't bloated by parsers the user
+// might never trigger.
 //
-// Returns { text } on success, { error } on failure. Callers (Documents
-// bulk uploader, paste modal) decide how to surface failures.
+// Returns { text, originalUrl?, kind? } on success, { error } on failure.
+// `originalUrl` — a blob: URL pointing at the original file (valid for this
+//   browser session only; created by the extractor when the format supports
+//   native in-browser rendering, e.g. PDF). Revoked automatically by the
+//   viewer on unmount.
+// `kind` — extractor hint for the viewer ('pdf' | undefined).
+// Callers (Documents bulk uploader, paste modal) decide how to surface
+// failures.
 
 const HANDLERS = {
   pdf:      () => import('./pdf.js').then((m) => m.extractPdf),
@@ -57,9 +63,19 @@ export async function extractDocument(file) {
 
   try {
     const handler = await loader()
-    const text = await handler(file)
+    const out = await handler(file)
+    // Handlers may return a plain string (legacy) or a structured object
+    // { text, originalUrl?, kind? } for formats that support native rendering.
+    const text = typeof out === 'string' ? out : out?.text
     if (!text || !String(text).trim()) {
       return { error: 'No text extracted (file may be empty, scanned, or image-only).' }
+    }
+    if (typeof out === 'object' && out !== null) {
+      return {
+        text:        String(text).trim(),
+        originalUrl: out.originalUrl ?? null,
+        kind:        out.kind ?? null,
+      }
     }
     return { text: String(text).trim() }
   } catch (err) {

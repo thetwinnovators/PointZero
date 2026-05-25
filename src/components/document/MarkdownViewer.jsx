@@ -10,7 +10,14 @@
  *   **bold**, *italic*, `inline code`, [text](url)  (inline)
  *
  * Styled to feel native inside FlowAgent's light document panel.
+ *
+ * When `kind === 'pdf'` and `originalUrl` is provided, renders the original
+ * PDF via a native <iframe> (preserves all layout/formatting) and shows the
+ * extracted markdown in a collapsible "Extracted text" section below it.
+ * Falls back to markdown-only if the blob URL has expired (after a reload).
  */
+
+import { useState, useEffect } from 'react'
 
 // ── Inline formatter ──────────────────────────────────────────────────────────
 
@@ -238,7 +245,67 @@ function RenderBlock({ block, idx }) {
 
 // ── Public component ──────────────────────────────────────────────────────────
 
-export default function MarkdownViewer({ markdown }) {
+// Native PDF renderer — shows the original file in an <iframe> when a session
+// blob URL is available. Revokes the URL on unmount to free memory. If the URL
+// has expired (page was reloaded), iframeOk turns false and we fall back to the
+// markdown text automatically.
+function PdfViewer({ originalUrl, markdown }) {
+  const [iframeOk, setIframeOk] = useState(true)
+  const [textOpen, setTextOpen] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      // Revoke the blob URL when the viewer unmounts so the browser releases
+      // the in-memory copy of the file.
+      if (originalUrl) URL.revokeObjectURL(originalUrl)
+    }
+  }, [originalUrl])
+
+  if (!iframeOk) {
+    // Blob URL expired (page reloaded) — fall back to extracted text
+    return markdown ? (
+      <div className="prose-doc max-w-none">
+        {parseBlocks(markdown).map((block, i) => <RenderBlock key={i} block={block} idx={i} />)}
+      </div>
+    ) : null
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <iframe
+        src={originalUrl}
+        title="PDF document"
+        onError={() => setIframeOk(false)}
+        className="w-full rounded border border-gray-200"
+        style={{ height: '70vh', minHeight: 400 }}
+      />
+      {markdown && (
+        <div>
+          <button
+            onClick={() => setTextOpen((v) => !v)}
+            className="text-[11px] text-gray-400 hover:text-gray-600 flex items-center gap-1 mb-1"
+          >
+            <span style={{ display: 'inline-block', transform: textOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}>▶</span>
+            {textOpen ? 'Hide extracted text' : 'Show extracted text'}
+          </button>
+          {textOpen && (
+            <div className="prose-doc max-w-none border-t border-gray-100 pt-3">
+              {parseBlocks(markdown).map((block, i) => <RenderBlock key={i} block={block} idx={i} />)}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function MarkdownViewer({ markdown, originalUrl, kind }) {
+  // If the extractor provided a native-render URL, use it instead of parsing
+  // the flat markdown — preserves the document's original layout exactly.
+  if (kind === 'pdf' && originalUrl) {
+    return <PdfViewer originalUrl={originalUrl} markdown={markdown} />
+  }
+
   if (!markdown) return null
 
   const blocks = parseBlocks(markdown)

@@ -91,6 +91,23 @@ export default defineConfig({
       // The current Tequila API requires a paid key. FlightSearch degrades to links-only.
     },
   },
+  // Pre-bundle all deps that are imported by lazy-loaded routes so Vite's
+  // optimizer writes a stable hash for them up front. Without this, editing
+  // files while these chunks are stale causes hash mismatches → dynamic imports
+  // fail (Failed to fetch) or load partially-evaluated modules (ReferenceError).
+  // prism-react-renderer is the main offender — used in 7 components across
+  // multiple lazy routes and always the root of the dep-cache corruption errors.
+  optimizeDeps: {
+    include: [
+      'prism-react-renderer',
+      'react',
+      'react-dom',
+      'react-dom/client',
+      'react-router-dom',
+      'mammoth/mammoth.browser',
+      'pdfjs-dist',
+    ],
+  },
   build: {
     rollupOptions: {
       output: {
@@ -112,6 +129,11 @@ export default defineConfig({
           // Lucide icon set is large (~200 KB raw) — isolate for long-term caching
           if (id.includes('/node_modules/lucide-react')) {
             return 'lucide'
+          }
+          // prism-react-renderer is imported by 7 components across lazy routes;
+          // isolating it prevents hash collisions that cause dep-cache corruption.
+          if (id.includes('/node_modules/prism-react-renderer')) {
+            return 'prism'
           }
         },
       },

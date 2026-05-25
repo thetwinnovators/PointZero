@@ -161,6 +161,10 @@ export default function Documents() {
         processingStatus,
         processingError,
         processingVersion: PROCESSING_VERSION,
+        // originalUrl is a session-scoped blob URL (valid until page reload).
+        // kind identifies the format so the viewer can choose native rendering.
+        originalUrl: result.originalUrl ?? null,
+        kind:        result.kind ?? null,
       })
       if (meta?.id) {
         ok += 1
