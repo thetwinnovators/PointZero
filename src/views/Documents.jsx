@@ -588,8 +588,8 @@ export default function Documents() {
         ) : null}
 
         <div
-          className="grid gap-4"
-          style={{ gridTemplateColumns: 'repeat(auto-fill, 300px)' }}
+          className="grid gap-3"
+          style={{ gridTemplateColumns: 'repeat(auto-fill, 220px)' }}
         >
           {/* Regular folder cards — only shown in root view */}
           {!activeFolderId ? regularFolders.map((folder, i) => (
@@ -618,44 +618,48 @@ export default function Documents() {
 
             const body = (
               <>
-                <div className="flex items-center gap-2 mb-4">
-                  <FileTypeChip sourceType={d.sourceType} fileName={d.fileName} />
-                  {d.fileName ? (
-                    <span className="text-[11px] text-gray-500 font-mono truncate min-w-0" title={d.fileName}>
-                      {d.fileName}
+                {/* ── Thumbnail preview — edge-to-edge (negative margins cancel the p-5 wrapper) ── */}
+                <div
+                  className="-mx-5 -mt-5 relative overflow-hidden"
+                  style={{ height: 160, background: '#fff', borderBottom: '1px solid #e2e8f0' }}
+                >
+                  {/* File type chip + date */}
+                  <div className="relative z-10 flex items-center justify-between px-3 pt-3">
+                    <FileTypeChip sourceType={d.sourceType} fileName={d.fileName} />
+                    <span className="text-[10px] text-gray-400 flex-shrink-0 tabular-nums">
+                      {relativeDate(d.updatedAt || d.createdAt)}
                     </span>
-                  ) : null}
-                  <span className="text-[11px] text-gray-500 ml-auto flex-shrink-0">
-                    {relativeDate(d.updatedAt || d.createdAt)}
-                  </span>
-                </div>
-                <h3 className="text-[15px] font-semibold leading-snug line-clamp-2 text-gray-900">{d.title}</h3>
-                {d.summary ? (
-                  <p className="mt-3 text-xs text-gray-600 line-clamp-3 leading-relaxed">{d.summary}</p>
-                ) : d.excerpt ? (
-                  <p className="mt-3 text-xs text-gray-600 line-clamp-3 leading-relaxed">"{d.excerpt}"</p>
-                ) : null}
-                {topicNames.length || d.tags?.length ? (
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    {topicNames.map((name, i) => (
-                      <span
-                        key={`t-${i}`}
-                        className="text-[10px] uppercase tracking-wide font-medium text-[color:var(--color-topic)] px-1.5 py-0.5 rounded border border-[color:var(--color-topic)]/30 bg-[color:var(--color-topic)]/10"
-                      >
-                        {name}
-                      </span>
-                    ))}
-                    {(d.tags || []).map((tag, i) => (
-                      <span
-                        key={`tag-${i}`}
-                        className="text-[10px] text-white/70 px-1.5 py-0.5 rounded"
-                        style={{ border: '1px solid rgba(255,255,255,0.2)', background: 'var(--color-bg-glass)' }}
-                      >
-                        #{tag}
-                      </span>
+                  </div>
+
+                  {/* Simulated page lines — represent document body text */}
+                  <div className="px-3 mt-3.5 flex flex-col gap-[5px]">
+                    {[1, 0.87, 1, 0.73, 0.94, 0.61, 1, 0.79].map((w, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-full bg-gray-200"
+                        style={{ height: 5, width: `${w * 100}%` }}
+                      />
                     ))}
                   </div>
-                ) : null}
+
+                  {/* Title with white gradient fade from bottom */}
+                  <div
+                    className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-10"
+                    style={{ background: 'linear-gradient(to top, #fff 55%, transparent)' }}
+                  >
+                    <h3 className="text-[13px] font-semibold leading-snug line-clamp-2 text-gray-900">
+                      {d.title}
+                    </h3>
+                  </div>
+                </div>
+
+                {/* File name caption below the preview */}
+                <p
+                  className="mt-3 text-[10px] font-mono text-gray-400 truncate"
+                  title={d.fileName || d.title}
+                >
+                  {d.fileName || d.title}
+                </p>
               </>
             )
 
@@ -700,14 +704,14 @@ export default function Documents() {
                     {body}
                   </Link>
                 )}
-                <div className="px-4 pb-3 flex items-center justify-between text-[11px] text-gray-500">
-                  <span>{d.wordCount || 0} words</span>
+                <div className="px-3 pb-2.5 flex items-center justify-between text-[10px] text-gray-400">
+                  <span>{(d.wordCount || 0).toLocaleString()} words</span>
                   {selectMode ? null : (
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                       {activeFolderId ? (
                         <button
                           onClick={() => updateDocument(d.id, { folderId: null })}
-                          className="text-white/40 hover:text-white/70 px-2 py-1 rounded hover:bg-white/[0.07] transition-colors"
+                          className="text-gray-400 hover:text-gray-600 px-1.5 py-1 rounded hover:bg-gray-200 transition-colors text-[10px]"
                           title="Remove from folder"
                         >
                           Eject
@@ -715,7 +719,7 @@ export default function Documents() {
                       ) : null}
                       <button
                         onClick={() => askRemove(d)}
-                        className="text-rose-400/70 hover:text-rose-300 px-2 py-1 rounded hover:bg-rose-400/10 transition-colors"
+                        className="text-rose-400/70 hover:text-rose-500 px-1.5 py-1 rounded hover:bg-rose-100 transition-colors text-[10px]"
                       >
                         Delete
                       </button>
