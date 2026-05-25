@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { classifyQueryIntent, isFreshnessSensitiveQuery } from '../lib/search/queryIntent.js'
 import { generateSummary } from '../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../lib/llm/ollamaConfig.js'
@@ -1203,10 +1203,29 @@ export function useStoreActions() {
 // Usage:
 //   const documents = useStoreSelector(s => s.documents)
 //   const msgs = useStoreSelector(s => s.chatMessages[convId])
-export function useStoreSelector(selector) {
-  return useSyncExternalStore(
-    subscribe,
-    () => selector(getSnapshot()),
-    () => selector(getSnapshot()),
-  )
+//   const ids = useStoreSelector(s => Object.keys(s.userTopics), shallowEqual)
+
+// F4-X4: shallow-equality helper for callers whose selectors return new-reference
+// computed values (arrays, mapped objects). Object.is is fine for direct slice
+// references but not for `s => Object.values(s.foo).map(x => x.id)`.
+export function shallowEqual(a, b) {
+  if (Object.is(a, b)) return true
+  if (typeof a !== 'object' || !a || typeof b !== 'object' || !b) return false
+  const keysA = Object.keys(a)
+  if (keysA.length !== Object.keys(b).length) return false
+  return keysA.every((k) => Object.is(a[k], b[k]))
+}
+
+// F4-X4: optional equalFn prevents re-renders when a computed selector returns
+// a new reference with the same content. The ref memoizes the previous value so
+// useSyncExternalStore sees the same object reference and bails out of the render.
+export function useStoreSelector(selector, equalFn = Object.is) {
+  const ref = useRef()
+  const getVal = () => {
+    const next = selector(getSnapshot())
+    if (ref.current !== undefined && equalFn(ref.current, next)) return ref.current
+    ref.current = next
+    return next
+  }
+  return useSyncExternalStore(subscribe, getVal, getVal)
 }

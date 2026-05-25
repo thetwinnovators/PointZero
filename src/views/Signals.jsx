@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react'
+﻿import { useState, useReducer, useEffect, useCallback, useMemo, useRef, memo } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Activity, Plus, Play, Pin, VolumeX, ChevronDown, ChevronUp,
@@ -713,36 +713,90 @@ function ModalOverlay({ onClose, children }) {
   )
 }
 
+// ─── reducer ──────────────────────────────────────────────────────────────────
+
+const SIGNALS_INIT = {
+  topics:            [],
+  sources:           [],
+  signals:           [],
+  config:            { youtubeFrequency: 'manual', alertsFrequency: 'manual' },
+  timeFilter:        '7d',
+  categoryFilter:    '',
+  page:              1,
+  viewMode:          'grid',
+  topicFilter:       null,
+  topicDropdownOpen: false,
+  scanning:          false,
+  scanMsg:           '',
+  sourcesOpen:       true,
+  detailSignal:      null,
+  showCreateTopic:   false,
+  showAddSource:     false,
+  showAnalysis:      false,
+  analysisText:      '',
+  analysisLoading:   false,
+}
+
+function initSignalsState() {
+  return { ...SIGNALS_INIT, viewMode: localStorage.getItem('flowagent.signals.viewMode') ?? 'grid' }
+}
+
+function signalsReducer(state, action) {
+  switch (action.type) {
+    case 'HYDRATE':
+      return { ...state, topics: action.topics, sources: action.sources, signals: action.signals, config: action.config }
+    case 'SET_TOPICS':            return { ...state, topics: action.topics }
+    case 'SET_SOURCES':           return { ...state, sources: action.sources }
+    case 'SET_SIGNALS':           return { ...state, signals: action.signals }
+    case 'SET_CONFIG':            return { ...state, config: action.config }
+    case 'SET_TIME_FILTER':       return { ...state, timeFilter: action.id, page: 1 }
+    case 'SET_CATEGORY_FILTER':   return { ...state, categoryFilter: action.id, page: 1 }
+    case 'SET_PAGE':              return { ...state, page: action.page }
+    case 'SET_VIEW_MODE':         return { ...state, viewMode: action.mode }
+    case 'SET_TOPIC_FILTER':      return { ...state, topicFilter: action.filter, page: 1 }
+    case 'SET_TOPIC_DROPDOWN_OPEN': return { ...state, topicDropdownOpen: action.open }
+    case 'SCAN_START':            return { ...state, scanning: true, scanMsg: '' }
+    case 'SCAN_DONE':
+      return { ...state, scanning: false, scanMsg: action.msg,
+        signals: action.signals ?? state.signals, config: action.config ?? state.config }
+    case 'SCAN_ERROR':            return { ...state, scanning: false, scanMsg: action.msg }
+    case 'CLEAR_SCAN_MSG':        return { ...state, scanMsg: '' }
+    case 'SET_SOURCES_OPEN':      return { ...state, sourcesOpen: action.open }
+    case 'SIGNAL_UPDATED':
+      return { ...state, signals: action.signals,
+        detailSignal: state.detailSignal?.id === action.updated?.id ? action.updated : state.detailSignal }
+    case 'SIGNAL_MUTED':
+      return { ...state, signals: action.signals,
+        detailSignal: state.detailSignal?.id === action.id ? null : state.detailSignal }
+    case 'OPEN_CREATE_TOPIC':     return { ...state, showCreateTopic: true }
+    case 'CLOSE_CREATE_TOPIC':    return { ...state, showCreateTopic: false }
+    case 'OPEN_ADD_SOURCE':       return { ...state, showAddSource: true }
+    case 'CLOSE_ADD_SOURCE':      return { ...state, showAddSource: false }
+    case 'OPEN_ANALYSIS':         return { ...state, showAnalysis: true }
+    case 'CLOSE_ANALYSIS':        return { ...state, showAnalysis: false }
+    case 'SET_ANALYSIS_TEXT':     return { ...state, analysisText: action.text }
+    case 'SET_ANALYSIS_LOADING':  return { ...state, analysisLoading: action.loading }
+    case 'OPEN_DETAIL':           return { ...state, detailSignal: action.signal }
+    case 'CLOSE_DETAIL':          return { ...state, detailSignal: null }
+    case 'UPDATE_DETAIL':         return { ...state, signals: action.signals, detailSignal: action.signal }
+    default:                      return state
+  }
+}
+
 // ─── main page ────────────────────────────────────────────────────────────────
 
 export default function Signals() {
   const userTopics = useStoreSelector(s => s.userTopics)
 
-  const [topics, setTopics] = useState([])
-  const [sources, setSources] = useState([])
-  const [signals, setSignals] = useState([])
-  const [config, setConfig] = useState({ youtubeFrequency: 'manual', alertsFrequency: 'manual' })
-
-  const [timeFilter, setTimeFilter] = useState('7d')
-  const [categoryFilter, setCategoryFilter] = useState('')
-  const [page, setPage] = useState(1)
-  const [viewMode, setViewMode] = useState(
-    () => localStorage.getItem('flowagent.signals.viewMode') ?? 'grid'
-  )
-  const [scanning, setScanning] = useState(false)
-  const [scanMsg, setScanMsg] = useState('')
-  const [sourcesOpen, setSourcesOpen] = useState(true)
-
-  const [detailSignal, setDetailSignal] = useState(null)
-  const [showCreateTopic, setShowCreateTopic] = useState(false)
-  const [showAddSource, setShowAddSource] = useState(false)
-  const [showAnalysis, setShowAnalysis] = useState(false)
-  const [analysisText, setAnalysisText] = useState('')
-  const [analysisLoading, setAnalysisLoading] = useState(false)
-
-  // Topic filter — null = all topics; Set<id> = only those topics
-  const [topicFilter, setTopicFilter] = useState(null)
-  const [topicDropdownOpen, setTopicDropdownOpen] = useState(false)
+  const [state, dispatch] = useReducer(signalsReducer, undefined, initSignalsState)
+  const {
+    topics, sources, signals, config,
+    timeFilter, categoryFilter, page, viewMode,
+    topicFilter, topicDropdownOpen,
+    scanning, scanMsg, sourcesOpen,
+    detailSignal, showCreateTopic, showAddSource,
+    showAnalysis, analysisText, analysisLoading,
+  } = state
   const topicDropdownRef = useRef(null)
 
 
@@ -751,22 +805,22 @@ export default function Signals() {
     // Hydrate from disk first so cross-browser changes are picked up on every
     // page visit, then load into local state.
     hydrateSignalsFromDisk().then(() => {
-      setTopics(localSignalsStorage.listTopics())
-      setSources(localSignalsStorage.listSources())
-      setSignals(localSignalsStorage.listSignals())
-      setConfig(localSignalsStorage.getConfig())
+      dispatch({
+        type: 'HYDRATE',
+        topics:  localSignalsStorage.listTopics(),
+        sources: localSignalsStorage.listSources(),
+        signals: localSignalsStorage.listSignals(),
+        config:  localSignalsStorage.getConfig(),
+      })
     })
   }, [])
-
-  // Reset to page 1 whenever filters change
-  useEffect(() => { setPage(1) }, [timeFilter, categoryFilter, topicFilter])
 
   // Close topic dropdown on outside click
   useEffect(() => {
     if (!topicDropdownOpen) return
     function onDown(e) {
       if (topicDropdownRef.current && !topicDropdownRef.current.contains(e.target))
-        setTopicDropdownOpen(false)
+        dispatch({ type: 'SET_TOPIC_DROPDOWN_OPEN', open: false })
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
@@ -794,15 +848,15 @@ export default function Signals() {
       // Currently all — uncheck just this one
       const next = new Set(allTopicIds)
       next.delete(id)
-      setTopicFilter(next.size === 0 ? null : next)
+      dispatch({ type: 'SET_TOPIC_FILTER', filter: next.size === 0 ? null : next })
     } else {
       const next = new Set(topicFilter)
       if (next.has(id)) {
         next.delete(id)
-        setTopicFilter(next.size === 0 ? null : next)
+        dispatch({ type: 'SET_TOPIC_FILTER', filter: next.size === 0 ? null : next })
       } else {
         next.add(id)
-        setTopicFilter(next.size >= allTopicIds.length ? null : next)
+        dispatch({ type: 'SET_TOPIC_FILTER', filter: next.size >= allTopicIds.length ? null : next })
       }
     }
   }
@@ -842,43 +896,40 @@ export default function Signals() {
 
   // ── actions ───────────────────────────────────────────────────────────────
 
-  function handleSaveTopic(topic) {
+  const handleSaveTopic = useCallback((topic) => {
     localSignalsStorage.saveTopic(topic)
-    setTopics(localSignalsStorage.listTopics())
-  }
+    dispatch({ type: 'SET_TOPICS', topics: localSignalsStorage.listTopics() })
+  }, [])
 
-  function handleDeleteTopic(id) {
+  const handleDeleteTopic = useCallback((id) => {
     localSignalsStorage.deleteTopic(id)
-    setTopics(localSignalsStorage.listTopics())
-  }
+    dispatch({ type: 'SET_TOPICS', topics: localSignalsStorage.listTopics() })
+  }, [])
 
-  function handleSaveSource(source) {
+  const handleSaveSource = useCallback((source) => {
     localSignalsStorage.saveSource(source)
-    setSources(localSignalsStorage.listSources())
-  }
+    dispatch({ type: 'SET_SOURCES', sources: localSignalsStorage.listSources() })
+  }, [])
 
-  function handleDeleteSource(id) {
+  const handleDeleteSource = useCallback((id) => {
     localSignalsStorage.deleteSource(id)
-    setSources(localSignalsStorage.listSources())
-  }
+    dispatch({ type: 'SET_SOURCES', sources: localSignalsStorage.listSources() })
+  }, [])
 
   // F1-S2: useCallback so SignalCard memo comparisons see stable function references
   const handlePin = useCallback((signal) => {
     const updated = localSignalsStorage.updateSignal(signal.id, { pinned: !signal.pinned })
-    setSignals(localSignalsStorage.listSignals())
-    setDetailSignal((prev) => prev?.id === signal.id ? updated : prev)
+    dispatch({ type: 'SIGNAL_UPDATED', signals: localSignalsStorage.listSignals(), updated })
   }, [])
 
   const handleMute = useCallback((signal) => {
     localSignalsStorage.updateSignal(signal.id, { muted: true })
-    setSignals(localSignalsStorage.listSignals())
-    setDetailSignal((prev) => prev?.id === signal.id ? null : prev)
+    dispatch({ type: 'SIGNAL_MUTED', signals: localSignalsStorage.listSignals(), id: signal.id })
   }, [])
 
   const handleRunScan = useCallback(async () => {
     if (scanning) return
-    setScanning(true)
-    setScanMsg('')
+    dispatch({ type: 'SCAN_START' })
     try {
       const storeTopicList = Object.values(userTopics)
       const result = storeTopicList.length > 0
@@ -886,29 +937,24 @@ export default function Signals() {
         : await runYoutubeScan(sources, topics)
       if (result.newSignals.length > 0) {
         localSignalsStorage.saveSignals(result.newSignals)
-        setSignals(localSignalsStorage.listSignals())
-        setScanMsg(`Found ${result.newSignals.length} new signal${result.newSignals.length > 1 ? 's' : ''}`)
-      } else {
-        setScanMsg('No new signals found')
       }
-      const newConfig = {
-        ...config,
-        lastYoutubeScan: new Date().toISOString(),
-      }
+      const newConfig = { ...config, lastYoutubeScan: new Date().toISOString() }
       localSignalsStorage.saveConfig(newConfig)
-      setConfig(newConfig)
+      const msg = result.newSignals.length > 0
+        ? `Found ${result.newSignals.length} new signal${result.newSignals.length > 1 ? 's' : ''}`
+        : 'No new signals found'
+      dispatch({ type: 'SCAN_DONE', signals: localSignalsStorage.listSignals(), config: newConfig, msg })
     } catch (err) {
-      setScanMsg(`Scan error: ${err.message}`)
+      dispatch({ type: 'SCAN_ERROR', msg: `Scan error: ${err.message}` })
     }
-    setScanning(false)
-    setTimeout(() => setScanMsg(''), 5000)
+    setTimeout(() => dispatch({ type: 'CLEAR_SCAN_MSG' }), 5000)
   }, [scanning, sources, topics, config, userTopics])
 
   const handleAnalyze = useCallback(async () => {
-    setShowAnalysis(true)
+    dispatch({ type: 'OPEN_ANALYSIS' })
     if (analysisText) return  // already generated — show cached result
     if (signals.length === 0) return
-    setAnalysisLoading(true)
+    dispatch({ type: 'SET_ANALYSIS_LOADING', loading: true })
     try {
       const top = [...signals]
         .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
@@ -923,9 +969,9 @@ export default function Signals() {
         `what opportunities they reveal, and one actionable recommendation. ` +
         `Be concise, direct, and specific to the data.\n\nSIGNALS:\n${lines}\n\nANALYSIS:`
       const result = await generateSummary(prompt, {})
-      setAnalysisText(result ?? '')
+      dispatch({ type: 'SET_ANALYSIS_TEXT', text: result ?? '' })
     } finally {
-      setAnalysisLoading(false)
+      dispatch({ type: 'SET_ANALYSIS_LOADING', loading: false })
     }
   }, [signals, analysisText])
 
@@ -980,7 +1026,7 @@ export default function Signals() {
             {TIME_FILTERS.map((f) => (
               <button
                 key={f.id}
-                onClick={() => setTimeFilter(f.id)}
+                onClick={() => dispatch({ type: 'SET_TIME_FILTER', id: f.id })}
                 className={`text-xs px-3 py-1.5 transition-colors ${timeFilter === f.id ? 'bg-white/15 text-white/90' : 'text-white/40 hover:text-white/70 hover:bg-white/5'}`}
               >
                 {f.label}
@@ -1052,7 +1098,7 @@ export default function Signals() {
                     {hasTopics && (
                       <div className="relative" ref={topicDropdownRef}>
                         <button
-                          onClick={() => setTopicDropdownOpen((v) => !v)}
+                          onClick={() => dispatch({ type: 'SET_TOPIC_DROPDOWN_OPEN', open: !topicDropdownOpen })}
                           className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1.5 rounded-lg border transition-colors ${
                             topicFilter !== null
                               ? 'border-teal-500/40 bg-teal-500/10 text-teal-400/80'
@@ -1082,7 +1128,7 @@ export default function Signals() {
                           >
                             {/* All Topics */}
                             <button
-                              onClick={() => { setTopicFilter(null); setTopicDropdownOpen(false) }}
+                              onClick={() => { dispatch({ type: 'SET_TOPIC_FILTER', filter: null }); dispatch({ type: 'SET_TOPIC_DROPDOWN_OPEN', open: false }) }}
                               className="w-full flex items-center gap-2.5 px-3 py-2 text-[11px] text-left transition-colors hover:bg-white/[0.05]"
                               style={{ color: topicFilter === null ? 'rgba(14,210,238,0.85)' : 'rgba(255,255,255,0.55)' }}
                             >
@@ -1129,7 +1175,7 @@ export default function Signals() {
                         <button
                           key={mode}
                           title={title}
-                          onClick={() => setViewMode(mode)}
+                          onClick={() => dispatch({ type: 'SET_VIEW_MODE', mode })}
                           className={`flex items-center justify-center w-6 h-6 rounded transition-colors ${
                             viewMode === mode
                               ? 'bg-white/[0.10] text-white/90'
@@ -1145,7 +1191,7 @@ export default function Signals() {
                 </div>
                 <div className="flex gap-0 border-b border-[color:var(--color-border-subtle)] flex-wrap">
                   <button
-                    onClick={() => setCategoryFilter('')}
+                    onClick={() => dispatch({ type: 'SET_CATEGORY_FILTER', id: '' })}
                     className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors ${!categoryFilter ? 'border-[color:var(--color-topic)] text-white' : 'border-transparent text-[color:var(--color-text-tertiary)] hover:text-white'}`}
                   >
                     All
@@ -1153,7 +1199,7 @@ export default function Signals() {
                   {Object.entries(CATEGORY_META).map(([id, meta]) => (
                     <button
                       key={id}
-                      onClick={() => setCategoryFilter(id === categoryFilter ? '' : id)}
+                      onClick={() => dispatch({ type: 'SET_CATEGORY_FILTER', id: id === categoryFilter ? '' : id })}
                       className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors ${categoryFilter === id ? 'border-[color:var(--color-topic)] text-white' : 'border-transparent text-[color:var(--color-text-tertiary)] hover:text-white'}`}
                     >
                       {meta.label}
@@ -1168,7 +1214,7 @@ export default function Signals() {
                   <SectionHeader title="Pinned" count={pinnedSignals.length} icon={Pin} />
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
                     {pinnedSignals.map((s) => (
-                      <SignalCard key={s.id} signal={s} topics={topics} onPin={handlePin} onMute={handleMute} onDetail={setDetailSignal} />
+                      <SignalCard key={s.id} signal={s} topics={topics} onPin={handlePin} onMute={handleMute} onDetail={(sig) => dispatch({ type: 'OPEN_DETAIL', signal: sig })} />
                     ))}
                   </div>
                 </div>
@@ -1182,7 +1228,7 @@ export default function Signals() {
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                       {pagedSignals.map((s, i) => (
                         <div key={s.id} className="fm-fade-up" style={{ '--fm-delay': `${i * 35}ms` }}>
-                          <SignalCard signal={s} topics={topics} onPin={handlePin} onMute={handleMute} onDetail={setDetailSignal} />
+                          <SignalCard signal={s} topics={topics} onPin={handlePin} onMute={handleMute} onDetail={(sig) => dispatch({ type: 'OPEN_DETAIL', signal: sig })} />
                         </div>
                       ))}
                     </div>
@@ -1195,7 +1241,7 @@ export default function Signals() {
                             topics={topics}
                             onPin={handlePin}
                             onMute={handleMute}
-                            onDetail={setDetailSignal}
+                            onDetail={(sig) => dispatch({ type: 'OPEN_DETAIL', signal: sig })}
                           />
                         </div>
                       ))}
@@ -1207,7 +1253,7 @@ export default function Signals() {
                       pageCount={pageCount}
                       total={latestSignals.length}
                       pageSize={PAGE_SIZE}
-                      onChange={setPage}
+                      onChange={(p) => dispatch({ type: 'SET_PAGE', page: p })}
                     />
                   )}
                 </>
@@ -1219,12 +1265,12 @@ export default function Signals() {
 
       {/* ── modals ── */}
       {showCreateTopic && (
-        <CreateTopicModal onClose={() => setShowCreateTopic(false)} onSave={handleSaveTopic} />
+        <CreateTopicModal onClose={() => dispatch({ type: 'CLOSE_CREATE_TOPIC' })} onSave={handleSaveTopic} />
       )}
       {showAddSource && (
         <AddSourceModal
           topics={topics}
-          onClose={() => setShowAddSource(false)}
+          onClose={() => dispatch({ type: 'CLOSE_ADD_SOURCE' })}
           onSave={handleSaveSource}
         />
       )}
@@ -1235,8 +1281,8 @@ export default function Signals() {
           signals={signals}
           loading={analysisLoading}
           analysisText={analysisText}
-          onClose={() => setShowAnalysis(false)}
-          onRefresh={() => { setAnalysisText(''); handleAnalyze() }}
+          onClose={() => dispatch({ type: 'CLOSE_ANALYSIS' })}
+          onRefresh={() => { dispatch({ type: 'SET_ANALYSIS_TEXT', text: '' }); handleAnalyze() }}
         />
       )}
 
@@ -1246,12 +1292,11 @@ export default function Signals() {
           signal={detailSignal}
           topics={topics}
           sources={sources}
-          onClose={() => setDetailSignal(null)}
+          onClose={() => dispatch({ type: 'CLOSE_DETAIL' })}
           onPin={handlePin}
           onMute={handleMute}
           onUpdate={(updated) => {
-            setSignals(localSignalsStorage.listSignals())
-            setDetailSignal(updated)
+            dispatch({ type: 'UPDATE_DETAIL', signals: localSignalsStorage.listSignals(), signal: updated })
           }}
         />
       )}
