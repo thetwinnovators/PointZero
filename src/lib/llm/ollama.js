@@ -74,7 +74,7 @@ export async function generateSummary(text, opts = {}) {
     model: OLLAMA_CONFIG.model,
     prompt,
     stream: false,
-    keep_alive: '-1',   // keep model resident — eviction adds ~10s cold-start per call
+    keep_alive: -1,   // keep model resident — eviction adds ~10s cold-start per call
     options: { temperature: 0.2 },
   }, opts.signal)
 
@@ -95,7 +95,7 @@ export async function generateResponse(prompt, opts = {}) {
     model: OLLAMA_CONFIG.model,
     prompt: trimmed,
     stream: false,
-    keep_alive: '-1',  // keep model loaded indefinitely — used by Telegram bot, cold-start adds ~15s delay
+    keep_alive: -1,  // keep model loaded indefinitely — used by Telegram bot, cold-start adds ~15s delay
     options: { temperature: opts.temperature ?? 0.7 },
   }, opts.signal)
 
@@ -145,7 +145,7 @@ export async function* streamChat(messages, opts = {}) {
         model: OLLAMA_CONFIG.model,
         messages,
         stream: true,
-        keep_alive: '-1',   // keep model resident indefinitely — eviction would add ~10s cold-start per reply
+        keep_alive: -1,   // keep model resident indefinitely — eviction would add ~10s cold-start per reply
         options: {
           temperature: opts.temperature ?? 0.3,
           // Expand the context window beyond Ollama's conservative 4096 default.
@@ -212,7 +212,7 @@ export function warmupOllama() {
     model: OLLAMA_CONFIG.model,
     prompt: ' ',
     stream: false,
-    keep_alive: '-1',
+    keep_alive: -1,
     options: { num_predict: 1 },
   }).catch?.(() => {})
 }
@@ -230,7 +230,7 @@ export async function chatJson(messages, opts = {}) {
     messages,
     stream: false,
     format: 'json',
-    keep_alive: '-1',
+    keep_alive: -1,
     options: { temperature: opts.temperature ?? 0.1, ...(opts.num_ctx ? { num_ctx: opts.num_ctx } : {}) },
   }, opts.signal)
 
