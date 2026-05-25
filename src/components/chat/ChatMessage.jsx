@@ -1,7 +1,9 @@
-﻿import { useState, useRef, useEffect } from 'react'
+﻿import { useState, useRef, useEffect, memo, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Copy, Check, ExternalLink } from 'lucide-react'
 import { Highlight, themes } from 'prism-react-renderer'
+
+const oneDark = themes.oneDark
 
 // ─── Block parser ────────────────────────────────────────────────────────────
 
@@ -241,7 +243,7 @@ function CodeBlock({ lang, code }) {
       </div>
       {/* Code body — syntax highlighted */}
       <Highlight
-        theme={themes.oneDark}
+        theme={oneDark}
         code={code}
         language={lang || 'text'}
       >
@@ -266,8 +268,8 @@ function CodeBlock({ lang, code }) {
 
 // ─── ChatMessage (default export) ────────────────────────────────────────────
 
-export default function ChatMessage({ content }) {
-  const blocks = parseBlocks(content)
+const ChatMessage = memo(function ChatMessage({ content }) {
+  const blocks = useMemo(() => parseBlocks(content), [content])
 
   return (
     <div className="lesson-prose">
@@ -300,4 +302,6 @@ export default function ChatMessage({ content }) {
       })}
     </div>
   )
-}
+}, (prev, next) => prev.content === next.content)
+
+export default ChatMessage
