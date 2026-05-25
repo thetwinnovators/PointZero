@@ -109,6 +109,15 @@ const SEED_INTEGRATIONS: MCPIntegration[] = [
     scopes: ['drive.file'],
   },
   {
+    id: 'integ_gmail',
+    type: 'gmail',
+    name: 'Gmail',
+    description: 'Send emails, create drafts, and search your Gmail inbox.',
+    status: 'disconnected',
+    updatedAt: new Date().toISOString(),
+    scopes: ['gmail.send', 'gmail.compose', 'gmail.readonly'],
+  },
+  {
     id: 'integ_docker_mcp',
     type: 'docker-mcp',
     name: 'Docker MCP Servers',
@@ -163,7 +172,7 @@ function makeSeedTelegramMessages(): TelegramCommandMessage[] {
 // IDs that have been retired and should be removed from existing storage.
 const REMOVED_IDS = new Set([
   'integ_google_workspace', 'integ_canva', 'integ_generic_mcp',
-  'integ_figma', 'integ_gmail',
+  'integ_figma',
   'integ_google_calendar', 'integ_google_slides', 'integ_youtube',
   'integ_google_docs', 'integ_instagram', 'integ_facebook',
   'integ_buffer', 'integ_desktop_commander',

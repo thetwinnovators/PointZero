@@ -106,6 +106,7 @@ export default function MCPIntegrationDetailPage() {
   // may be undefined on first render; the effects guard against that explicitly.
   const isTelegram    = integration?.type === 'telegram'
   const isGoogleDrive = integration?.type === 'google-drive'
+  const isGmail       = integration?.type === 'gmail'
   const isConnected   = integration?.status === 'connected'
 
   useEffect(() => {
@@ -199,6 +200,7 @@ export default function MCPIntegrationDetailPage() {
           clearInterval(poll)
           setGdPolling(false)
           connect(integrationId)
+          connect('integ_gmail').catch(() => {})
         } else if (attempts > 60) {
           clearInterval(poll)
           setGdPolling(false)
@@ -410,6 +412,22 @@ export default function MCPIntegrationDetailPage() {
         </div>
       ) : null}
 
+      {/* Gmail OAuth info panel (disconnected only) */}
+      {isGmail && !isConnected ? (
+        <div className="mb-6 p-4 rounded-lg bg-white/[0.04] border border-white/[0.08]">
+          <h2 className="text-[12px] font-medium text-white/70 mb-3">
+            Gmail — Google OAuth
+          </h2>
+          <p className="text-[11px] text-white/40 mb-4">
+            Gmail uses the same Google OAuth credentials as Google Drive.
+            Connect Google Drive first — Gmail will activate automatically with the same grant.
+          </p>
+          <p className="text-[11px] text-white/50">
+            Once connected, the agent can send emails, create drafts, and search your inbox.
+          </p>
+        </div>
+      ) : null}
+
       {/* Connect / Disconnect */}
       {hasProvider ? (
         <div className="flex items-center gap-2 mb-8">
@@ -419,7 +437,7 @@ export default function MCPIntegrationDetailPage() {
             </button>
           ) : (
             <>
-              {!isGoogleDrive ? (
+              {!isGoogleDrive && !isGmail ? (
                 <button
                   onClick={handleConnect}
                   disabled={connecting || (isTelegram && (!token || !chatId))}

@@ -14,7 +14,7 @@ import { localProvider } from '../providers/localProvider.js'
 // Google providers are stub-only until OAuth ships.
 // Filtered from getTools() unless VITE_GOOGLE_OAUTH_READY=true.
 const GOOGLE_STUB_TYPES = new Set([
-  'gmail', 'google-docs', 'google-calendar',
+  'google-docs', 'google-calendar',
 ])
 
 // Only integrations with a real or mock provider are registered here.

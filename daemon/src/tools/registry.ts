@@ -8,6 +8,7 @@ import { createHttpAdapter } from '../adapters/httpAdapter.js'
 import { createMediaAdapter } from '../adapters/mediaAdapter.js'
 import { createDocumentAdapter } from '../adapters/documentAdapter.js'
 import { createGoogleDriveAdapter } from '../adapters/googleDriveOAuthAdapter.js'
+import { createGmailAdapter } from '../adapters/gmailAdapter.js'
 import type { MediaService } from '../media/mediaService.js'
 import { ServerManager } from '../mcp/serverManager.js'
 import type { ToolDefinition, ToolHandler, ToolHandlerContext, RiskLevel, CapabilityGroup } from '../types.js'
@@ -50,6 +51,9 @@ const TOOL_META: Record<string, { displayName: string; description: string; risk
   'gdrive.create_folder': { displayName: 'Drive Create Folder', description: 'Create a folder in Google Drive. Params: name, parentId?', risk: 'write',   group: 'gdrive' },
   'gdrive.download':      { displayName: 'Drive Download',      description: 'Download a file from Google Drive. Params: fileId', risk: 'read',    group: 'gdrive' },
   'gdrive.share':         { displayName: 'Drive Share',         description: 'Share a Drive file with a user. Params: fileId, email, role (reader|commenter|writer)', risk: 'publish', group: 'gdrive' },
+  'gmail.send':   { displayName: 'Gmail Send',   description: 'Send an email via Gmail. Params: to, subject, body, cc?, bcc?', risk: 'publish', group: 'gmail' },
+  'gmail.draft':  { displayName: 'Gmail Draft',  description: 'Create a Gmail draft. Params: to, subject, body, cc?, bcc?',   risk: 'write',   group: 'gmail' },
+  'gmail.search': { displayName: 'Gmail Search', description: 'Search Gmail threads. Params: query, maxResults?',              risk: 'read',    group: 'gmail' },
 }
 
 export interface RegistryOptions {
@@ -78,6 +82,7 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
   const media = opts.mediaService ? createMediaAdapter(opts.mediaService) : null
   const docAdapt = createDocumentAdapter(opts.documentsDir)
   const gdriveAdapt = createGoogleDriveAdapter(opts.configDir)
+  const gmailAdapt = createGmailAdapter(opts.configDir)
 
   const handlers: Record<string, ToolHandler> = {
     'file.read':           async (p) => file.read(p as any),
@@ -123,6 +128,9 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
     'gdrive.create_folder': async (p) => gdriveAdapt.createFolder(p as any),
     'gdrive.download':      async (p) => gdriveAdapt.download(p as any),
     'gdrive.share':         async (p) => gdriveAdapt.share(p as any),
+    'gmail.send':   async (p) => gmailAdapt.sendEmail(p as any),
+    'gmail.draft':  async (p) => gmailAdapt.draftEmail(p as any),
+    'gmail.search': async (p) => gmailAdapt.searchThreads(p as any),
   }
 
   return {

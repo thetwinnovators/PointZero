@@ -1,6 +1,6 @@
 export type RiskLevel = 'read' | 'write' | 'publish'
 
-export type CapabilityGroup = 'file' | 'system' | 'browser' | 'git' | 'code' | 'docker_mcp' | 'http' | 'media' | 'document' | 'gdrive'
+export type CapabilityGroup = 'file' | 'system' | 'browser' | 'git' | 'code' | 'docker_mcp' | 'http' | 'media' | 'document' | 'gdrive' | 'gmail'
 
 export type JobStatus =
   | 'queued'

@@ -206,4 +206,25 @@ export const schemas: Record<string, ZodSchema> = {
     email: z.string().email(),
     role: z.enum(['reader', 'commenter', 'writer']),
   }).strict(),
+
+  'gmail.send': z.object({
+    to: z.string().email(),
+    subject: z.string().min(1),
+    body: z.string().min(1),
+    cc: z.string().optional(),
+    bcc: z.string().optional(),
+  }).strict(),
+
+  'gmail.draft': z.object({
+    to: z.string().email(),
+    subject: z.string().min(1),
+    body: z.string().min(1),
+    cc: z.string().optional(),
+    bcc: z.string().optional(),
+  }).strict(),
+
+  'gmail.search': z.object({
+    query: z.string().min(1),
+    maxResults: z.number().int().positive().max(50).optional(),
+  }).strict(),
 }
