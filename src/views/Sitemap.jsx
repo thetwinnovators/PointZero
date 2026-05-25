@@ -884,34 +884,14 @@ function DetailPanel({ page, errors, onClose }) {
 }
 
 // ── Error log table ───────────────────────────────────────────────────────────
-function ErrorLogTable({ errors, onSelectPage, onFixError }) {
-  const [expanded, setExpanded] = useState(null)
-
-  // F3-S3: memoize sort so it doesn't clone+sort the array on every parent re-render
-  const sorted = useMemo(
-    () => [...errors].sort((a, b) => b.lastOccurredAt - a.lastOccurredAt),
-    [errors],
-  )
-
-  if (errors.length === 0) {
-    return (
-      <div className="flex items-center gap-2 text-[12px] text-white/25 py-4">
-        <CheckCircle2 size={13} className="text-emerald-400/50" />
-        No errors captured this session.
-      </div>
-    )
-  }
-
+// ── Single error row — memoized so getFixGuidance only re-runs when err changes ─
+const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onSelectPage, onFixError }) {
+  const guidance   = useMemo(() => getFixGuidance(err), [err])
+  const isExpanded = expandedId === err.id
   return (
-    <div className="flex flex-col gap-0 rounded-lg overflow-hidden" style={{ border: '1px solid var(--color-bg-glass-strong)' }}>
-      {sorted.map((err, i) => {
-        const guidance   = getFixGuidance(err)
-        const isExpanded = expanded === err.id
-        return (
-          <div
-            key={err.id}
-            style={{ borderTop: i === 0 ? 'none' : '1px solid rgba(255,255,255,0.05)' }}
-          >
+    <div
+      style={{ borderTop: idx === 0 ? 'none' : '1px solid rgba(255,255,255,0.05)' }}
+    >
             <div className="flex items-stretch">
               {/* Expand / collapse trigger — takes up the whole row */}
               <button
@@ -1013,11 +993,42 @@ function ErrorLogTable({ errors, onSelectPage, onFixError }) {
               </div>
             )}
           </div>
-        )
-      })}
+  )
+})
+
+const ErrorLogTable = memo(function ErrorLogTable({ errors, onSelectPage, onFixError }) {
+  const [expanded, setExpanded] = useState(null)
+
+  const sorted = useMemo(
+    () => [...errors].sort((a, b) => b.lastOccurredAt - a.lastOccurredAt),
+    [errors],
+  )
+
+  if (errors.length === 0) {
+    return (
+      <div className="flex items-center gap-2 text-[12px] text-white/25 py-4">
+        <CheckCircle2 size={13} className="text-emerald-400/50" />
+        No errors captured this session.
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-0 rounded-lg overflow-hidden" style={{ border: '1px solid var(--color-bg-glass-strong)' }}>
+      {sorted.map((err, i) => (
+        <ErrorRow
+          key={err.id}
+          err={err}
+          idx={i}
+          expandedId={expanded}
+          setExpanded={setExpanded}
+          onSelectPage={onSelectPage}
+          onFixError={onFixError}
+        />
+      ))}
     </div>
   )
-}
+})
 
 // ── Legend ────────────────────────────────────────────────────────────────────
 function Legend() {
@@ -1431,6 +1442,16 @@ export default function Sitemap() {
   const errorCount   = errors.length
   const pagesWithErr = useMemo(() => new Set(errors.map(e => e.pageId).filter(Boolean)).size, [errors])
 
+  // Stable references so ErrorLogTable (memo'd) can bail out on unrelated re-renders
+  const handleSelectPageForErrors = useCallback(
+    (p) => { setSelectedPage(p); setActiveTab('sitemap') },
+    [], // setSelectedPage + setActiveTab are stable setter refs
+  )
+  const handleFixError = useCallback(
+    (err) => { setSelectedPage(null); setFixingError(err) },
+    [],
+  )
+
   const TABS = [
     { id: 'sitemap',  label: 'Sitemap'  },
     { id: 'dataflow', label: `Data Flow` },
@@ -1624,8 +1645,8 @@ export default function Sitemap() {
           </div>
           <ErrorLogTable
             errors={errors}
-            onSelectPage={(p) => { setSelectedPage(p); setActiveTab('sitemap') }}
-            onFixError={(err) => { setSelectedPage(null); setFixingError(err) }}
+            onSelectPage={handleSelectPageForErrors}
+            onFixError={handleFixError}
           />
         </div>
       )}
