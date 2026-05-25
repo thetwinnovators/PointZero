@@ -43,7 +43,10 @@ export interface ServerOptions {
 }
 
 export async function buildServer(opts: ServerOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false })
+  // bodyLimit raised to 50 MB so that base64-encoded source images (sent as
+  // DataURLs in the generate-video payload) don't hit Fastify's 1 MB default
+  // and cause an ECONNRESET that manifests as "Failed to fetch" in the browser.
+  const app = Fastify({ logger: false, bodyLimit: 50 * 1024 * 1024 })
 
   // Allow cross-origin from the dev server (Vite, port varies) and any other
   // local origin. The daemon is bound to 127.0.0.1 and gates everything except

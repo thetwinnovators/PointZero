@@ -12,7 +12,6 @@ function dateOffset(days) {
   return d.toISOString().slice(0, 10)
 }
 
-function ssDate(iso)    { return iso.replace(/-/g, '').slice(2) }
 function shortDate(iso) {
   return new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
@@ -60,10 +59,46 @@ function extractFlightPrice(result, tripType) {
   return isNaN(n) ? null : n
 }
 
+// Parses the MCP response into an array of flight option objects with as many
+// fields as the API provides (price, airline, duration, stops, times).
+function extractFlightOptions(result, tripType) {
+  let data = result
+  if (Array.isArray(result)) {
+    for (const item of result) {
+      if (item?.type === 'text' && item?.text) {
+        try { data = JSON.parse(item.text); break } catch { /* skip */ }
+      }
+    }
+  }
+  const arr = tripType === 'roundtrip'
+    ? (data?.cheapest_round_trip_option ?? data?.best_flights ?? [])
+    : (data?.cheapest_flight ?? data?.best_flights ?? [])
+  if (!Array.isArray(arr) || arr.length === 0) return []
+
+  return arr.slice(0, 3).map((f) => {
+    const priceStr = String(f?.price ?? '')
+    const price    = parseInt(priceStr.replace(/[^0-9]/g, ''), 10)
+    const airline  = Array.isArray(f?.airlines) ? f.airlines.join(', ')
+      : (f?.airline ?? f?.operated_by ?? f?.carrier ?? null)
+    const stops    = f?.stops != null ? Number(f.stops)
+      : Array.isArray(f?.layovers) ? f.layovers.length
+      : null
+    return {
+      price:       isNaN(price) ? null : price,
+      airline,
+      duration:    f?.duration ?? f?.total_duration ?? f?.flight_duration ?? null,
+      stops,
+      departTime:  f?.departure_time ?? f?.depart_time ?? null,
+      arrivalTime: f?.arrival_time   ?? f?.arrive_time  ?? null,
+    }
+  }).filter((f) => f.price != null)
+}
+
 export async function fetchCheapestPrice({ origin, dest, departDate, returnDate, tripType }) {
+  const EMPTY = { price: null, options: [] }
   try {
     const info = await getDaemonInfo()
-    if (!info) return null
+    if (!info) return EMPTY
 
     const toolId = tripType === 'roundtrip'
       ? 'docker_mcp::google-flights::get_round_trip_flights'
@@ -79,16 +114,16 @@ export async function fetchCheapestPrice({ origin, dest, departDate, returnDate,
       headers: { Authorization: `Bearer ${info.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ toolId, params }),
     })
-    if (!jobRes.ok) return null
+    if (!jobRes.ok) return EMPTY
     const { jobId } = await jobRes.json()
-    if (!jobId) return null
+    if (!jobId) return EMPTY
 
     // 2. Stream SSE until done/failed (45 s timeout — Google Flights can be slow)
     const sseRes = await fetch(`/api/daemon-proxy/jobs/${jobId}`, {
       headers: { Authorization: `Bearer ${info.token}`, Accept: 'text/event-stream' },
       signal: AbortSignal.timeout(45_000),
     })
-    if (!sseRes.ok || !sseRes.body) return null
+    if (!sseRes.ok || !sseRes.body) return EMPTY
 
     const reader  = sseRes.body.getReader()
     const decoder = new TextDecoder()
@@ -106,30 +141,31 @@ export async function fetchCheapestPrice({ origin, dest, departDate, returnDate,
           const evt = JSON.parse(chunk.slice(6))
           if (evt.type === 'done') {
             reader.cancel().catch(() => {})
-            return extractFlightPrice(evt.result, tripType)
+            return {
+              price:   extractFlightPrice(evt.result, tripType),
+              options: extractFlightOptions(evt.result, tripType),
+            }
           }
           if (evt.type === 'failed' || evt.type === 'cancelled') {
             reader.cancel().catch(() => {})
-            return null
+            return EMPTY
           }
         } catch { /* ignore malformed SSE frame */ }
       }
     }
   } catch {
     // timeout, network error, or daemon offline — degrade gracefully
-    return null
+    return EMPTY
   }
-  return null
+  return EMPTY
 }
 
 // ── Link builders ──────────────────────────────────────────────────────────────
 
 function buildLinks({ origin, dest, departDate, returnDate, tripType }) {
-  const org  = origin.toUpperCase()
-  const dst  = dest.toUpperCase()
-  const orgL = origin.toLowerCase()
-  const dstL = dest.toLowerCase()
-  const rt   = tripType === 'roundtrip'
+  const org = origin.toUpperCase()
+  const dst = dest.toUpperCase()
+  const rt  = tripType === 'roundtrip'
   return [
     {
       name:   'Google Flights',
@@ -148,16 +184,6 @@ function buildLinks({ origin, dest, departDate, returnDate, tripType }) {
       url: rt
         ? `https://www.kayak.com/flights/${org}-${dst}/${departDate}/${returnDate}`
         : `https://www.kayak.com/flights/${org}-${dst}/${departDate}`,
-    },
-    {
-      name:   'Skyscanner',
-      hint:   'skyscanner.com',
-      accent: 'rgba(0,134,255,0.85)',
-      bg:     'rgba(0,134,255,0.06)',
-      border: 'rgba(0,134,255,0.18)',
-      url: rt
-        ? `https://www.skyscanner.com/transport/flights/${orgL}/${dstL}/${ssDate(departDate)}/${ssDate(returnDate)}/`
-        : `https://www.skyscanner.com/transport/flights/${orgL}/${dstL}/${ssDate(departDate)}/`,
     },
   ]
 }
@@ -646,6 +672,55 @@ function WatchCard({ watch: w, checking, onRemove, onLogPrice, onEdit }) {
   )
 }
 
+// ── FlightOptionRow ───────────────────────────────────────────────────────────
+
+function FlightOptionRow({ option: f }) {
+  const stopsLabel = f.stops === 0 ? 'Nonstop'
+    : f.stops === 1 ? '1 stop'
+    : f.stops != null ? `${f.stops} stops`
+    : null
+
+  return (
+    <div
+      className="rounded-lg px-3.5 py-2.5 flex items-center gap-3"
+      style={{ background: 'rgba(14,210,238,0.05)', border: '1px solid rgba(14,210,238,0.12)' }}
+    >
+      <span
+        className="text-[22px] font-mono font-bold leading-none flex-shrink-0 tabular-nums text-white/90"
+      >
+        ${f.price}
+      </span>
+      <div className="flex-1 min-w-0">
+        {f.airline && (
+          <p className="text-[12px] font-medium text-white/70 leading-snug truncate">{f.airline}</p>
+        )}
+        <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+          {f.duration && (
+            <span className="text-[10px] text-white/35">{f.duration}</span>
+          )}
+          {f.duration && stopsLabel && (
+            <span className="text-[10px] text-white/20">·</span>
+          )}
+          {stopsLabel && (
+            <span
+              className="text-[10px]"
+              style={{ color: f.stops === 0 ? 'rgba(52,211,153,0.70)' : 'rgba(255,255,255,0.35)' }}
+            >
+              {stopsLabel}
+            </span>
+          )}
+        </div>
+      </div>
+      {(f.departTime || f.arrivalTime) && (
+        <div className="text-right flex-shrink-0">
+          {f.departTime  && <p className="text-[10px] font-mono text-white/40 leading-snug">{f.departTime}</p>}
+          {f.arrivalTime && <p className="text-[10px] font-mono text-white/25 leading-snug">{f.arrivalTime}</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── FlightSearch ───────────────────────────────────────────────────────────────
 
 export default function FlightSearch() {
@@ -655,8 +730,9 @@ export default function FlightSearch() {
   const [departDate,   setDepartDate  ] = useState(dateOffset(7))
   const [returnDate,   setReturnDate  ] = useState(dateOffset(14))
   const [links,        setLinks       ] = useState(null)
-  const [price,        setPrice       ] = useState(null)
-  const [priceLoading, setPriceLoading] = useState(false)
+  const [price,         setPrice        ] = useState(null)
+  const [flightOptions, setFlightOptions] = useState([])
+  const [priceLoading,  setPriceLoading ] = useState(false)
 
   // ── Saved routes ───────────────────────────────────────────────────────────
   const [savedRoutes, setSavedRoutes] = useState(() => getSavedRoutes())
@@ -710,7 +786,7 @@ export default function FlightSearch() {
     setCheckingIds(new Set(current.map((w) => w.id)))
 
     for (const w of current) {
-      const newPrice = await fetchCheapestPrice({
+      const { price: newPrice } = await fetchCheapestPrice({
         origin:     w.origin,
         dest:       w.dest,
         departDate: w.departDate,
@@ -792,9 +868,14 @@ export default function FlightSearch() {
     const params = { origin: origin.trim(), dest: dest.trim(), departDate, returnDate, tripType }
     setLinks(buildLinks(params))
     setPrice(null)
+    setFlightOptions([])
     setPriceLoading(true)
     setAddingAlert(false)
-    fetchCheapestPrice(params).then((p) => { setPrice(p); setPriceLoading(false) })
+    fetchCheapestPrice(params).then(({ price: p, options }) => {
+      setPrice(p)
+      setFlightOptions(options ?? [])
+      setPriceLoading(false)
+    })
   }
 
   // ── Add alert ──────────────────────────────────────────────────────────────
@@ -953,34 +1034,67 @@ export default function FlightSearch() {
               </button>
             </div>
 
-            {links.map((link) => (
-              <a
-                key={link.name}
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 rounded-lg px-3.5 py-3 transition-all group"
-                style={{ background: link.bg, border: `1px solid ${link.border}` }}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Plane size={13} className="flex-shrink-0 transition-transform group-hover:translate-x-0.5"
-                    style={{ color: link.accent }} />
-                  <div>
-                    <p className="text-[13px] font-semibold text-white/80 leading-snug">{link.name}</p>
-                    <p className="text-[9px] font-mono" style={{ color: link.accent, opacity: 0.7 }}>{link.hint}</p>
+            {/* ── Cheapest flights ──────────────────────────────────────── */}
+            {(priceLoading || flightOptions.length > 0 || price != null) && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between px-0.5">
+                  <p className="text-[9px] text-white/25 uppercase tracking-wide font-medium">
+                    Cheapest Available
+                  </p>
+                  {priceLoading && <Loader2 size={10} className="animate-spin text-white/30" />}
+                </div>
+                {flightOptions.length > 0
+                  ? flightOptions.map((f, i) => <FlightOptionRow key={i} option={f} />)
+                  : price != null
+                    ? (
+                      <div
+                        className="rounded-lg px-3.5 py-2.5 flex items-center gap-3"
+                        style={{ background: 'rgba(14,210,238,0.05)', border: '1px solid rgba(14,210,238,0.12)' }}
+                      >
+                        <span className="text-[22px] font-mono font-bold leading-none tabular-nums text-white/90">${price}</span>
+                        <span className="text-[11px] text-white/35">estimated lowest fare</span>
+                      </div>
+                    )
+                    : (
+                      <div className="rounded-lg px-3.5 py-2.5"
+                        style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                        <p className="text-[11px] text-white/25">Fetching prices…</p>
+                      </div>
+                    )}
+              </div>
+            )}
+
+            {/* ── Book on ────────────────────────────────────────────────── */}
+            <div className="space-y-1.5">
+              <p className="text-[9px] text-white/25 uppercase tracking-wide font-medium px-0.5">Book on</p>
+              {links.map((link) => (
+                <a
+                  key={link.name}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-3 rounded-lg px-3.5 py-3 transition-all group"
+                  style={{ background: link.bg, border: `1px solid ${link.border}` }}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Plane size={13} className="flex-shrink-0 transition-transform group-hover:translate-x-0.5"
+                      style={{ color: link.accent }} />
+                    <div>
+                      <p className="text-[13px] font-semibold text-white/80 leading-snug">{link.name}</p>
+                      <p className="text-[9px] font-mono" style={{ color: link.accent, opacity: 0.7 }}>{link.hint}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  {priceLoading
-                    ? <Loader2 size={10} className="animate-spin text-white/20" />
-                    : price != null
-                      ? <span className="text-[12px] font-mono font-semibold tabular-nums"
-                          style={{ color: link.accent }}>from ${price}</span>
-                      : null}
-                  <ExternalLink size={11} className="text-white/20 group-hover:text-white/50 transition-colors" />
-                </div>
-              </a>
-            ))}
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    {!priceLoading && price != null && (
+                      <span className="text-[15px] font-mono font-bold tabular-nums text-white/80">
+                        ${price}
+                      </span>
+                    )}
+                    <ExternalLink size={11} className="text-white/20 group-hover:text-white/50 transition-colors" />
+                  </div>
+                </a>
+              ))}
+            </div>
 
             {/* ── Price alerts ──────────────────────────────────────────── */}
             <div className="pt-1 space-y-1.5">
@@ -1035,9 +1149,14 @@ export default function FlightSearch() {
                     setAddingAlert(true)
                     setAlertTarget(price ? String(Math.max(1, price - 15)) : '')
                   }}
-                  className="flex items-center gap-1.5 text-[10px] text-white/35 hover:text-teal-400/70 transition-colors px-0.5"
+                  className="flex items-center gap-2 text-[12px] font-medium w-full px-3.5 py-2.5 rounded-lg transition-all"
+                  style={{
+                    background: 'rgba(14,210,238,0.06)',
+                    border: '1px solid rgba(14,210,238,0.20)',
+                    color: 'rgba(14,210,238,0.80)',
+                  }}
                 >
-                  <Bell size={10} />
+                  <Bell size={12} />
                   {currentWatches.length > 0 ? 'Add another alert' : 'Alert me if price drops'}
                 </button>
               )}

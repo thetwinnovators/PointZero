@@ -323,26 +323,23 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
   const [histVer,     setHistVer    ] = useState(0)
   const textareaRef = useRef(null)
 
-  // Restore last job (active or done) on mount
+  // Restore state on mount
   useEffect(() => {
     loadJobs(50).then(jobs => {
       const active = jobs.find(j => j.type === 'image' && (j.status === 'queued' || j.status === 'generating'))
       const last   = jobs.find(j => j.type === 'image' && j.status === 'done')
-      const found  = active ?? last
-      if (!found) return
-      setPrompt(found.prompt ?? '')
-      const m = imageModels.find(m => m.id === found.model) ? found.model : imageModels[0].id
-      setModel(m)
-      setActiveJobId(found.id)
-      setJob({ ...found, thumbnailUrl: getCachedThumb(found.id) })
-      // Show a cue only when the job finished while the page was closed (not if seen live)
-      if (!active && last) {
-        const lastSeen = localStorage.getItem('fm_fc_last_seen_image_job')
-        if (lastSeen !== last.id) {
-          showToast({ severity: 'success', title: 'Image ready', body: 'Your last generation finished — scroll down to see it.' })
-        }
-        localStorage.setItem('fm_fc_last_seen_image_job', last.id)
+      // Pre-fill prompt from the most recent job so the field isn't blank
+      const promptSource = active ?? last
+      if (promptSource) {
+        setPrompt(promptSource.prompt ?? '')
+        const m = imageModels.find(m => m.id === promptSource.model) ? promptSource.model : imageModels[0].id
+        setModel(m)
       }
+      // Only restore canvas for an active job — done jobs must be chosen from
+      // the history grid (click-to-load).
+      if (!active) return
+      setActiveJobId(active.id)
+      setJob({ ...active, thumbnailUrl: getCachedThumb(active.id) })
     }).catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -411,7 +408,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
     const el = textareaRef.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 140)}px`
+    el.style.height = `${el.scrollHeight}px`
   }, [prompt])
 
   async function handleGenerate() {
@@ -424,7 +421,11 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
       setActiveJobId(newJob.id)
       setJob(newJob)
     } catch (err) {
-      setJob({ status: 'error', error: err.message ?? 'Could not start generation.' })
+      const raw = err?.message ?? ''
+      const friendly = raw === 'Failed to fetch'
+        ? 'Could not reach the FlowAgent daemon. Try restarting it from the Settings panel.'
+        : (raw || 'Could not start generation.')
+      setJob({ status: 'error', error: friendly })
     } finally {
       setGenerating(false)
     }
@@ -446,26 +447,117 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
   }
 
   return (
-    <>
-      {/* Output canvas — takes remaining vertical space */}
-      <div className="flex-1 min-h-0 mx-6 relative">
+    <div className="flex flex-1 min-h-0 gap-4 mx-6 mb-2 overflow-hidden">
+
+      {/* ── Left column: prompt + history ─────────────────────────────────── */}
+      <div className="w-[300px] flex-shrink-0 flex flex-col gap-3 min-h-0">
+
+        {/* Prompt + controls card */}
+        <div
+          className="flex-shrink-0 rounded-xl px-4 pt-3 pb-3"
+          style={{ background: 'rgba(255,255,255,0.035)', border: '1px solid var(--color-border-subtle)' }}
+        >
+          <textarea
+            ref={textareaRef}
+            value={prompt}
+            onChange={e => setPrompt(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleGenerate() }}
+            placeholder="Describe the image you want to create…"
+            rows={3}
+            className="w-full resize-y bg-transparent text-[14px] text-white/80 placeholder:text-white/20 outline-none leading-relaxed"
+            style={{ minHeight: 72 }}
+          />
+
+          {/* Ratio + model row */}
+          <div className="flex items-center gap-2 mt-2.5 flex-wrap">
+            <PillGroup label="Ratio" options={ASPECT_RATIOS} value={ratio} onChange={setRatio} accent="violet" />
+            <div className="w-px h-4 mx-0.5 flex-shrink-0" style={{ background: 'var(--color-border-subtle)' }} />
+            <ModelPill models={imageModels} value={model} onChange={setModel} accent="violet" />
+          </div>
+
+          {/* Generate button — full width */}
+          <button
+            onClick={handleGenerate}
+            disabled={busy || !generateGate.ok}
+            title={!generateGate.ok ? generateGate.reason : 'Generate'}
+            className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 rounded-full text-[13px] font-semibold transition-all cursor-pointer hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{
+              background: busy ? 'rgba(139,92,246,0.15)' : 'linear-gradient(135deg, #7c3aed, #4f46e5)',
+              color: 'white',
+              boxShadow: busy ? 'none' : '0 0 20px rgba(124,58,237,0.35)',
+            }}
+          >
+            {busy ? (
+              <><div className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white/90 animate-spin" />Generating…</>
+            ) : (
+              <><Image size={14} />Generate</>
+            )}
+          </button>
+          {!busy && !generateGate.ok && (
+            <p className="text-[11px] text-white/35 mt-1.5 text-center">{generateGate.reason}</p>
+          )}
+        </div>
+
+        {/* History grid */}
+        {historyJobs.length > 0 && (
+          <div className="flex flex-col gap-2 flex-1 min-h-0">
+            <span className="text-[10px] text-white/20 uppercase tracking-widest flex-shrink-0">History</span>
+            <div
+              className="flex-1 min-h-0 overflow-y-auto"
+              style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.08) transparent' }}
+            >
+              <div className="grid grid-cols-3 gap-2 pb-2">
+                {historyJobs.map(job => (
+                  <div key={job.id} className="relative group aspect-square">
+                    <button
+                      onClick={() => handleSelectHistory(job)}
+                      className="w-full h-full rounded-lg overflow-hidden transition-all hover:scale-[1.04]"
+                      style={{
+                        outline: job.id === activeJobId ? '2px solid rgba(139,92,246,0.75)' : '1px solid var(--color-bg-glass-strong)',
+                        outlineOffset: job.id === activeJobId ? 2 : 0,
+                      }}
+                      title={job.prompt}
+                    >
+                      {job.thumbnailUrl ? (
+                        <img src={job.thumbnailUrl} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center" style={{ background: 'var(--color-bg-glass)' }}>
+                          <Image size={14} className="text-white/20" />
+                        </div>
+                      )}
+                      {job.status === 'error' && (
+                        <div className="absolute inset-0 bg-red-900/50 flex items-center justify-center rounded-lg">
+                          <AlertCircle size={12} className="text-red-400" />
+                        </div>
+                      )}
+                    </button>
+                    <button
+                      onClick={e => { e.stopPropagation(); handleDeleteHistory(job.id) }}
+                      className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                      style={{ background: 'rgba(30,20,50,0.95)', border: '1px solid rgba(255,255,255,0.18)' }}
+                      title="Remove from history"
+                    >
+                      <X size={8} className="text-white/70" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ── Right column: image canvas ─────────────────────────────────────── */}
+      <div className="flex-1 min-h-0">
         <div
           className="w-full h-full rounded-xl flex items-center justify-center overflow-hidden relative"
-          style={{
-            background: 'rgba(255,255,255,0.02)',
-            border: '1px solid var(--color-bg-glass-strong)',
-          }}
+          style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--color-bg-glass-strong)' }}
         >
           {isActive && <Shimmer />}
 
           {job?.status === 'done' && job.resultUrl && !isActive && (
             <>
-              <img
-                src={job.resultUrl}
-                alt={job.prompt}
-                className="w-full h-full object-contain rounded-xl"
-              />
-              {/* Floating action buttons */}
+              <img src={job.resultUrl} alt={job.prompt} className="w-full h-full object-contain rounded-xl" />
               <div className="absolute bottom-4 right-4 flex gap-2">
                 <button
                   onClick={handleDownload}
@@ -511,23 +603,17 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
                   disabled={busy}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
                   style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
-                >
-                  Try again
-                </button>
+                >Try again</button>
                 <button
-                  onClick={() => { if (job.prompt) { setPrompt(job.prompt) } setJob(null) }}
+                  onClick={() => { if (job.prompt) setPrompt(job.prompt); setJob(null) }}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
                   style={{ background: 'var(--color-bg-glass-strong)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
-                >
-                  Edit prompt
-                </button>
+                >Edit prompt</button>
                 <button
                   onClick={() => setJob(null)}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
                   style={{ background: 'transparent', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.4)' }}
-                >
-                  Dismiss
-                </button>
+                >Dismiss</button>
               </div>
             </div>
           )}
@@ -541,99 +627,13 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
                 <Image size={32} className="text-white/10" />
               </div>
               <p className="text-[13px] text-white/15 leading-relaxed max-w-[200px]">
-                Describe what to create and hit Generate
+                Select an image from history or generate a new one
               </p>
             </div>
           )}
         </div>
       </div>
-
-      {/* Prompt zone */}
-      <div className="flex-shrink-0 mx-6">
-        <div
-          className="rounded-xl px-4 pt-3 pb-3 transition-all"
-          style={{
-            background: 'rgba(255,255,255,0.035)',
-            border: '1px solid var(--color-border-subtle)',
-          }}
-        >
-          {/* Textarea */}
-          <textarea
-            ref={textareaRef}
-            value={prompt}
-            onChange={e => setPrompt(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleGenerate() }}
-            placeholder="Describe the image you want to create…"
-            rows={2}
-            className="w-full resize-none bg-transparent text-[14px] text-white/80 placeholder:text-white/20 outline-none leading-relaxed"
-            style={{ minHeight: 48, maxHeight: 140 }}
-            onFocus={e => {
-              e.target.closest('[data-prompt-box]')?.setAttribute('data-focused', 'true')
-            }}
-            onBlur={e => {
-              e.target.closest('[data-prompt-box]')?.removeAttribute('data-focused')
-            }}
-            data-prompt-box
-          />
-
-          {/* Controls row */}
-          <div className="flex items-center gap-2 mt-2.5 flex-wrap">
-            {/* Aspect ratio pills */}
-            <PillGroup
-              label="Ratio"
-              options={ASPECT_RATIOS}
-              value={ratio}
-              onChange={setRatio}
-              accent="violet"
-            />
-
-            {/* Divider */}
-            <div className="w-px h-4 mx-1 flex-shrink-0" style={{ background: 'var(--color-border-subtle)' }} />
-
-            {/* Model pill */}
-            <ModelPill models={imageModels} value={model} onChange={setModel} accent="violet" />
-
-            {/* Spacer */}
-            <div className="flex-1" />
-
-            {/* Generate button */}
-            <>
-              <button
-                onClick={handleGenerate}
-                disabled={busy || !generateGate.ok}
-                title={!generateGate.ok ? generateGate.reason : 'Generate'}
-                className="flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold transition-all disabled:opacity-35 flex-shrink-0"
-                style={{
-                  background: busy
-                    ? 'rgba(139,92,246,0.15)'
-                    : 'linear-gradient(135deg, #7c3aed, #4f46e5)',
-                  color: 'white',
-                  boxShadow: busy ? 'none' : '0 0 22px rgba(124,58,237,0.38)',
-                }}
-              >
-                {busy ? (
-                  <>
-                    <div className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white/90 animate-spin" />
-                    Generating…
-                  </>
-                ) : (
-                  <>
-                    <Image size={14} />
-                    Generate
-                  </>
-                )}
-              </button>
-              {!busy && !generateGate.ok && (
-                <p className="text-[11px] text-white/40 mt-1.5 text-center w-full">{generateGate.reason}</p>
-              )}
-            </>
-          </div>
-        </div>
-      </div>
-
-      {/* History strip */}
-      <HistoryStrip jobs={historyJobs} type="image" activeJobId={activeJobId} onSelect={handleSelectHistory} onDelete={handleDeleteHistory} />
-    </>
+    </div>
   )
 }
 
@@ -743,7 +743,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
     const el = textareaRef.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 140)}px`
+    el.style.height = `${el.scrollHeight}px`
   }, [prompt])
 
   useEffect(() => {
@@ -791,7 +791,13 @@ function VideoPanel({ provider = 'higgsfield' }) {
       setActiveJobId(newJob.id)
       setJob(newJob)
     } catch (err) {
-      setJob({ status: 'error', error: err.message ?? 'Could not start generation.', prompt: trimmed })
+      // "Failed to fetch" = transport-level failure (daemon proxy error or body too large).
+      // Translate to a friendlier message so the user knows what to do.
+      const raw = err?.message ?? ''
+      const friendly = raw === 'Failed to fetch'
+        ? 'Could not reach the FlowAgent daemon. Try restarting it from the Settings panel.'
+        : (raw || 'Could not start generation.')
+      setJob({ status: 'error', error: friendly, prompt: trimmed })
     } finally {
       setGenerating(false)
     }
@@ -820,145 +826,17 @@ function VideoPanel({ provider = 'higgsfield' }) {
   const currentModels = videoMode === 'i2v' ? i2vModels : t2vModels
 
   return (
-    <>
-      {/* Output canvas */}
-      <div className="flex-1 min-h-0 mx-6 relative">
+    <div className="flex flex-1 min-h-0 gap-4 mx-6 mb-2 overflow-hidden">
+
+      {/* ── Left column: controls + history ───────────────────────────────── */}
+      <div className="w-[300px] flex-shrink-0 flex flex-col gap-3 min-h-0">
+
+        {/* Prompt + controls card */}
         <div
-          className="w-full h-full rounded-xl flex items-center justify-center overflow-hidden relative"
-          style={{
-            background: 'rgba(255,255,255,0.02)',
-            border: '1px solid var(--color-bg-glass-strong)',
-          }}
+          className="flex-shrink-0 rounded-xl px-4 pt-3 pb-3 transition-all"
+          style={{ background: 'rgba(255,255,255,0.035)', border: '1px solid var(--color-border-subtle)' }}
         >
-          {isActive && (
-            <>
-              <Shimmer />
-              {/* Elapsed overlay */}
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 backdrop-blur-sm px-5 py-2.5 rounded-full"
-                style={{ background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(245,158,11,0.20)' }}>
-                <div className="w-3 h-3 rounded-full border-2 border-amber-400/40 border-t-amber-400/90 animate-spin flex-shrink-0" />
-                <span className="text-[12px] text-amber-300/80">Generating… {fmtElapsed(elapsed)}</span>
-                <span className="text-[10px] text-amber-300/35">· 2–10 min</span>
-                <button
-                  onClick={() => {
-                    if (!activeJobId) return
-                    cancelJob(activeJobId)
-                    setJob(j => j ? { ...j, status: 'cancelled' } : j)
-                  }}
-                  className="text-[11px] text-white/30 hover:text-white/70 transition-colors ml-1"
-                >
-                  Cancel
-                </button>
-              </div>
-            </>
-          )}
-
-          {job?.status === 'done' && job.resultUrl && (
-            <>
-              <video
-                src={job.resultUrl}
-                controls
-                loop
-                muted
-                className="w-full h-full rounded-xl"
-                style={{ objectFit: 'contain' }}
-              />
-              <div className="absolute bottom-4 right-4 flex gap-2">
-                <button
-                  onClick={handleDownload}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-[12px] text-white/70 hover:text-white transition-colors backdrop-blur-sm"
-                  style={{ background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.12)' }}
-                >
-                  <Download size={13} /> Download
-                </button>
-              </div>
-            </>
-          )}
-
-          {job?.status === 'done' && !job.resultUrl && (
-            <div className="flex flex-col items-center gap-4 text-center p-8">
-              <p className="text-[13px] text-white/30">Clip expired after reload</p>
-              {videoMode === 'i2v' && !sourceImage ? (
-                <p className="text-[12px] text-white/20">Re-add a source image to re-run.</p>
-              ) : (
-                <button onClick={handleGenerate} className="text-[12px] text-amber-300/70 hover:text-amber-300 transition-colors">Re-run</button>
-              )}
-            </div>
-          )}
-
-          {job?.status === 'cancelled' && (
-            <p className="text-[13px] text-white/25">Generation cancelled.</p>
-          )}
-
-          {job?.status === 'error' && (
-            <div className="flex flex-col items-center gap-3 p-8 max-w-sm text-center">
-              <AlertCircle size={28} className="text-rose-400/70" />
-              <div className="text-[14px] font-medium text-rose-200/85">Generation failed</div>
-              <div className="text-[12px] text-white/50">{job.error}</div>
-              <div className="flex gap-2 mt-2 flex-wrap justify-center">
-                <button
-                  onClick={handleGenerate}
-                  disabled={isActive || generating}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors disabled:opacity-40"
-                  style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
-                >
-                  Try again
-                </button>
-                <button
-                  onClick={() => { if (job.prompt) { setPrompt(job.prompt) } setJob(null) }}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
-                  style={{ background: 'var(--color-bg-glass-strong)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
-                >
-                  Edit prompt
-                </button>
-                <button
-                  onClick={() => setJob(null)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
-                  style={{ background: 'transparent', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.4)' }}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          )}
-
-          {!job && !isActive && (
-            <div className="flex flex-col items-center gap-4 text-center p-8 select-none">
-              {sourceImage ? (
-                <div className="relative">
-                  <img src={sourceImage.dataUrl} alt="" className="w-32 h-32 object-cover rounded-xl opacity-40" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <Video size={28} className="text-amber-300/50" />
-                  </div>
-                </div>
-              ) : (
-                <div
-                  className="w-20 h-20 rounded-xl flex items-center justify-center"
-                  style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.05)' }}
-                >
-                  <Video size={32} className="text-white/10" />
-                </div>
-              )}
-              <p className="text-[13px] text-white/15 leading-relaxed max-w-[220px]">
-                {videoMode === 'i2v'
-                  ? 'Drop a source image below to animate it'
-                  : 'Describe a video clip to generate'}
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Prompt zone */}
-      <div className="flex-shrink-0 mx-6">
-        <div
-          className="rounded-xl px-4 pt-3 pb-3 transition-all"
-          style={{
-            background: 'rgba(255,255,255,0.035)',
-            border: '1px solid var(--color-border-subtle)',
-          }}
-        >
-          {/* I2V source image strip (when mode = i2v) */}
+          {/* I2V source image */}
           {videoMode === 'i2v' && (
             <div className="mb-3">
               {sourceImage ? (
@@ -969,9 +847,7 @@ function VideoPanel({ provider = 'higgsfield' }) {
                     onClick={() => setSourceImage(null)}
                     className="p-1 rounded-lg text-white/25 hover:text-white/60 transition-colors flex-shrink-0"
                     style={{ background: 'rgba(255,255,255,0.05)' }}
-                  >
-                    <X size={12} />
-                  </button>
+                  ><X size={12} /></button>
                 </div>
               ) : (
                 <div
@@ -997,42 +873,31 @@ function VideoPanel({ provider = 'higgsfield' }) {
             onChange={e => setPrompt(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleGenerate() }}
             placeholder={videoMode === 'i2v' ? 'Camera slowly zooms in, bokeh background…' : 'Describe the video clip…'}
-            rows={2}
-            className="w-full resize-none bg-transparent text-[14px] text-white/80 placeholder:text-white/20 outline-none leading-relaxed"
-            style={{ minHeight: 48, maxHeight: 140 }}
+            rows={3}
+            className="w-full resize-y bg-transparent text-[14px] text-white/80 placeholder:text-white/20 outline-none leading-relaxed"
+            style={{ minHeight: 72 }}
           />
 
-          {/* Controls row */}
+          {/* Mode + model row */}
           <div className="flex items-center gap-2 mt-2.5 flex-wrap">
-            {/* Mode toggle pills */}
             <div className="flex items-center gap-1 flex-shrink-0">
               <button
                 onClick={() => setVideoMode('i2v')}
                 className="px-3 py-1.5 rounded-full text-[11px] font-medium transition-all"
                 style={videoMode === 'i2v' ? {
-                  background: 'rgba(245,158,11,0.18)',
-                  border: '1px solid rgba(245,158,11,0.40)',
-                  color: 'rgba(253,230,138,0.95)',
+                  background: 'rgba(245,158,11,0.18)', border: '1px solid rgba(245,158,11,0.40)', color: 'rgba(253,230,138,0.95)',
                 } : {
-                  background: 'var(--color-bg-glass-strong)',
-                  border: '1px solid var(--color-border-subtle)',
-                  color: 'rgba(255,255,255,0.40)',
+                  background: 'var(--color-bg-glass-strong)', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.40)',
                 }}
-              >
-                Img → Video
-              </button>
+              >Img → Video</button>
               {supportsT2V && (
                 <button
                   onClick={() => setVideoMode('ttv')}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium transition-all"
                   style={videoMode === 'ttv' ? {
-                    background: 'rgba(239,68,68,0.14)',
-                    border: '1px solid rgba(239,68,68,0.35)',
-                    color: 'rgba(252,165,165,0.95)',
+                    background: 'rgba(239,68,68,0.14)', border: '1px solid rgba(239,68,68,0.35)', color: 'rgba(252,165,165,0.95)',
                   } : {
-                    background: 'var(--color-bg-glass-strong)',
-                    border: '1px solid var(--color-border-subtle)',
-                    color: 'rgba(255,255,255,0.40)',
+                    background: 'var(--color-bg-glass-strong)', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.40)',
                   }}
                 >
                   Text → Clip
@@ -1040,37 +905,22 @@ function VideoPanel({ provider = 'higgsfield' }) {
                 </button>
               )}
             </div>
+            <div className="w-px h-4 mx-0.5 flex-shrink-0" style={{ background: 'var(--color-border-subtle)' }} />
+            <ModelPill models={currentModels} value={currentModel} onChange={videoMode === 'i2v' ? setI2vModel : setT2vModel} accent="amber" />
+          </div>
 
-            {/* Divider */}
-            <div className="w-px h-4 mx-1 flex-shrink-0" style={{ background: 'var(--color-border-subtle)' }} />
-
-            {/* Model pill */}
-            <ModelPill
-              models={currentModels}
-              value={currentModel}
-              onChange={videoMode === 'i2v' ? setI2vModel : setT2vModel}
-              accent="amber"
-            />
-
-            {/* Spacer */}
-            <div className="flex-1" />
-
-            {/* Generate button */}
+          {/* Generate / Cancel — full width */}
+          <div className="mt-3">
             {!isActive ? (
               <>
                 <button
                   onClick={handleGenerate}
                   disabled={isActive || !generateGate.ok}
                   title={!generateGate.ok ? generateGate.reason : 'Generate'}
-                  className="flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold transition-all disabled:opacity-35 flex-shrink-0"
-                  style={{
-                    background: 'linear-gradient(135deg, #d97706, #dc2626)',
-                    color: 'white',
-                    boxShadow: '0 0 20px rgba(217,119,6,0.35)',
-                  }}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-full text-[13px] font-semibold transition-all cursor-pointer hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{ background: 'linear-gradient(135deg, #d97706, #dc2626)', color: 'white', boxShadow: '0 0 20px rgba(217,119,6,0.35)' }}
                 >
-                  <Video size={14} />
-                  Generate
+                  <Video size={14} />Generate
                 </button>
                 {!generateGate.ok && (
                   <p className="text-[11px] text-amber-300/70 mt-1.5 text-center">{generateGate.reason}</p>
@@ -1078,17 +928,9 @@ function VideoPanel({ provider = 'higgsfield' }) {
               </>
             ) : (
               <button
-                onClick={() => {
-                  if (!activeJobId) return
-                  cancelJob(activeJobId)
-                  setJob(j => j ? { ...j, status: 'cancelled' } : j)
-                }}
-                className="flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold transition-all flex-shrink-0"
-                style={{
-                  background: 'rgba(239,68,68,0.12)',
-                  border: '1px solid rgba(239,68,68,0.25)',
-                  color: 'rgba(252,165,165,0.85)',
-                }}
+                onClick={() => { if (!activeJobId) return; cancelJob(activeJobId); setJob(j => j ? { ...j, status: 'cancelled' } : j) }}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-full text-[13px] font-semibold transition-all"
+                style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
               >
                 <div className="w-3.5 h-3.5 rounded-full border-2 border-amber-400/30 border-t-amber-400/90 animate-spin" />
                 Cancel
@@ -1096,11 +938,156 @@ function VideoPanel({ provider = 'higgsfield' }) {
             )}
           </div>
         </div>
+
+        {/* History grid */}
+        {historyJobs.length > 0 && (
+          <div className="flex flex-col gap-2 flex-1 min-h-0">
+            <span className="text-[10px] text-white/20 uppercase tracking-widest flex-shrink-0">History</span>
+            <div
+              className="flex-1 min-h-0 overflow-y-auto"
+              style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.08) transparent' }}
+            >
+              <div className="grid grid-cols-3 gap-2 pb-2">
+                {historyJobs.map(job => (
+                  <div key={job.id} className="relative group aspect-square">
+                    <button
+                      onClick={() => handleSelectHistory(job)}
+                      className="w-full h-full rounded-lg overflow-hidden transition-all hover:scale-[1.04]"
+                      style={{
+                        outline: job.id === activeJobId ? '2px solid rgba(245,158,11,0.75)' : '1px solid var(--color-bg-glass-strong)',
+                        outlineOffset: job.id === activeJobId ? 2 : 0,
+                      }}
+                      title={job.prompt}
+                    >
+                      {job.thumbnailUrl ? (
+                        <>
+                          <img src={job.thumbnailUrl} alt="" className="w-full h-full object-cover" />
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                            <div className="w-4 h-4 rounded-full bg-white/40 flex items-center justify-center">
+                              <div style={{ width: 0, height: 0, borderStyle: 'solid', borderWidth: '4px 0 4px 7px', borderColor: 'transparent transparent transparent white', marginLeft: 1 }} />
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center" style={{ background: 'var(--color-bg-glass)' }}>
+                          <Video size={14} className="text-white/20" />
+                        </div>
+                      )}
+                      {job.status === 'error' && (
+                        <div className="absolute inset-0 bg-red-900/50 flex items-center justify-center rounded-lg">
+                          <AlertCircle size={12} className="text-red-400" />
+                        </div>
+                      )}
+                    </button>
+                    <button
+                      onClick={e => { e.stopPropagation(); handleDeleteHistory(job.id) }}
+                      className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                      style={{ background: 'rgba(30,20,50,0.95)', border: '1px solid rgba(255,255,255,0.18)' }}
+                      title="Remove from history"
+                    ><X size={8} className="text-white/70" /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* History strip */}
-      <HistoryStrip jobs={historyJobs} type="video" activeJobId={activeJobId} onSelect={handleSelectHistory} onDelete={handleDeleteHistory} />
-    </>
+      {/* ── Right column: video canvas ─────────────────────────────────────── */}
+      <div className="flex-1 min-h-0">
+        <div
+          className="w-full h-full rounded-xl flex items-center justify-center overflow-hidden relative"
+          style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--color-bg-glass-strong)' }}
+        >
+          {isActive && (
+            <>
+              <Shimmer />
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 backdrop-blur-sm px-5 py-2.5 rounded-full"
+                style={{ background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(245,158,11,0.20)' }}>
+                <div className="w-3 h-3 rounded-full border-2 border-amber-400/40 border-t-amber-400/90 animate-spin flex-shrink-0" />
+                <span className="text-[12px] text-amber-300/80">Generating… {fmtElapsed(elapsed)}</span>
+                <span className="text-[10px] text-amber-300/35">· 2–10 min</span>
+                <button
+                  onClick={() => { if (!activeJobId) return; cancelJob(activeJobId); setJob(j => j ? { ...j, status: 'cancelled' } : j) }}
+                  className="text-[11px] text-white/30 hover:text-white/70 transition-colors ml-1"
+                >Cancel</button>
+              </div>
+            </>
+          )}
+
+          {job?.status === 'done' && job.resultUrl && (
+            <>
+              <video src={job.resultUrl} controls loop muted className="w-full h-full rounded-xl" style={{ objectFit: 'contain' }} />
+              <div className="absolute bottom-4 right-4 flex gap-2">
+                <button
+                  onClick={handleDownload}
+                  className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-[12px] text-white/70 hover:text-white transition-colors backdrop-blur-sm"
+                  style={{ background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.12)' }}
+                ><Download size={13} /> Download</button>
+              </div>
+            </>
+          )}
+
+          {job?.status === 'done' && !job.resultUrl && (
+            <div className="flex flex-col items-center gap-4 text-center p-8">
+              <p className="text-[13px] text-white/30">Clip expired after reload</p>
+              {videoMode === 'i2v' && !sourceImage
+                ? <p className="text-[12px] text-white/20">Re-add a source image to re-run.</p>
+                : <button onClick={handleGenerate} className="text-[12px] text-amber-300/70 hover:text-amber-300 transition-colors">Re-run</button>
+              }
+            </div>
+          )}
+
+          {job?.status === 'cancelled' && (
+            <p className="text-[13px] text-white/25">Generation cancelled.</p>
+          )}
+
+          {job?.status === 'error' && (
+            <div className="flex flex-col items-center gap-3 p-8 max-w-sm text-center">
+              <AlertCircle size={28} className="text-rose-400/70" />
+              <div className="text-[14px] font-medium text-rose-200/85">Generation failed</div>
+              <div className="text-[12px] text-white/50">{job.error}</div>
+              <div className="flex gap-2 mt-2 flex-wrap justify-center">
+                <button onClick={handleGenerate} disabled={isActive || generating}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors disabled:opacity-40"
+                  style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
+                >Try again</button>
+                <button onClick={() => { if (job.prompt) setPrompt(job.prompt); setJob(null) }}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
+                  style={{ background: 'var(--color-bg-glass-strong)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.7)' }}
+                >Edit prompt</button>
+                <button onClick={() => setJob(null)}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
+                  style={{ background: 'transparent', border: '1px solid var(--color-border-subtle)', color: 'rgba(255,255,255,0.4)' }}
+                >Dismiss</button>
+              </div>
+            </div>
+          )}
+
+          {!job && !isActive && (
+            <div className="flex flex-col items-center gap-4 text-center p-8 select-none">
+              {sourceImage ? (
+                <div className="relative">
+                  <img src={sourceImage.dataUrl} alt="" className="w-32 h-32 object-cover rounded-xl opacity-40" />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <Video size={28} className="text-amber-300/50" />
+                  </div>
+                </div>
+              ) : (
+                <div className="w-20 h-20 rounded-xl flex items-center justify-center"
+                  style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.05)' }}
+                >
+                  <Video size={32} className="text-white/10" />
+                </div>
+              )}
+              <p className="text-[13px] text-white/15 leading-relaxed max-w-[220px]">
+                {videoMode === 'i2v' ? 'Drop a source image to animate it' : 'Describe a video clip to generate'}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }
 

@@ -221,6 +221,9 @@ export default function daemonInfo() {
         })
 
         if (req.method !== 'GET' && req.method !== 'HEAD') {
+          // Guard against EPIPE / ECONNRESET if the daemon closes mid-stream
+          // (e.g. body-size rejection). Without this Node throws an uncaught error.
+          req.on('error', () => {})
           req.pipe(proxyReq)
         } else {
           proxyReq.end()

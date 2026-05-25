@@ -299,13 +299,11 @@ export default function VentureFlow() {
     <div className="px-6 py-6 max-w-3xl mx-auto">
 
       {/* Page header */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <PageHeader
-          icon={Telescope}
-          title="Venture Flow"
-          subtitle="Describe a problem or opportunity. Flow AI returns a full venture analysis, product concept, and idea score."
-        />
-        <div className="ml-auto">
+      <PageHeader
+        icon={Telescope}
+        title="Venture Flow"
+        subtitle="Describe a problem or opportunity. Flow AI returns a full venture analysis, product concept, and idea score."
+        actions={
           <HowItWorks
             pageKey="venture-flow"
             title="How Venture Flow works"
@@ -321,8 +319,8 @@ export default function VentureFlow() {
               'Idea Score is a heuristic — use it to rank and compare ideas, not as a final decision.',
             ]}
           />
-        </div>
-      </div>
+        }
+      />
       <DaemonStatusPill feature="Venture Flow" />
 
       {/* Tab bar */}

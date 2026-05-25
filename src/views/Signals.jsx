@@ -1,11 +1,11 @@
-﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Activity, Plus, Play, Pin, VolumeX, ChevronDown, ChevronUp,
   X, ExternalLink, AlertTriangle, Video, Bell, Clock, TrendingUp,
   TrendingDown, Minus, Loader2, CheckCircle, BookOpen, RefreshCw,
   Zap, BarChart2, Sparkles,
-  LayoutGrid, List,
+  LayoutGrid, List, Filter, Check,
 } from 'lucide-react'
 import Pagination from '../components/ui/Pagination.jsx'
 import { localSignalsStorage, hydrateSignalsFromDisk } from '../signals/storage/localSignalsStorage.js'
@@ -739,6 +739,11 @@ export default function Signals() {
   const [analysisText, setAnalysisText] = useState('')
   const [analysisLoading, setAnalysisLoading] = useState(false)
 
+  // Topic filter — null = all topics; Set<id> = only those topics
+  const [topicFilter, setTopicFilter] = useState(null)
+  const [topicDropdownOpen, setTopicDropdownOpen] = useState(false)
+  const topicDropdownRef = useRef(null)
+
 
   // load from storage on mount
   useEffect(() => {
@@ -753,7 +758,18 @@ export default function Signals() {
   }, [])
 
   // Reset to page 1 whenever filters change
-  useEffect(() => { setPage(1) }, [timeFilter, categoryFilter])
+  useEffect(() => { setPage(1) }, [timeFilter, categoryFilter, topicFilter])
+
+  // Close topic dropdown on outside click
+  useEffect(() => {
+    if (!topicDropdownOpen) return
+    function onDown(e) {
+      if (topicDropdownRef.current && !topicDropdownRef.current.contains(e.target))
+        setTopicDropdownOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [topicDropdownOpen])
 
   // Persist view mode preference
   useEffect(() => { localStorage.setItem('flowagent.signals.viewMode', viewMode) }, [viewMode])
@@ -763,13 +779,39 @@ export default function Signals() {
   const timeMs = TIME_FILTERS.find((f) => f.id === timeFilter)?.ms ?? Infinity
   const cutoff = new Date(Date.now() - timeMs)
 
+  // ── topic filter helpers ──────────────────────────────────────────────────
+  const allTopicIds = useMemo(() => Object.values(userTopics).map((t) => t.id), [userTopics])
+
+  function isTopicEnabled(id) {
+    return topicFilter === null || topicFilter.has(id)
+  }
+
+  function toggleTopic(id) {
+    if (topicFilter === null) {
+      // Currently all — uncheck just this one
+      const next = new Set(allTopicIds)
+      next.delete(id)
+      setTopicFilter(next.size === 0 ? null : next)
+    } else {
+      const next = new Set(topicFilter)
+      if (next.has(id)) {
+        next.delete(id)
+        setTopicFilter(next.size === 0 ? null : next)
+      } else {
+        next.add(id)
+        setTopicFilter(next.size >= allTopicIds.length ? null : next)
+      }
+    }
+  }
+
   const filteredSignals = useMemo(() => {
     return signals
       .filter((s) => !s.muted)
       .filter((s) => new Date(s.lastDetectedAt) >= cutoff)
       .filter((s) => !categoryFilter || s.category === categoryFilter)
+      .filter((s) => topicFilter === null || topicFilter.has(s.primaryTopicId))
       .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-  }, [signals, cutoff, categoryFilter])
+  }, [signals, cutoff, categoryFilter, topicFilter])
 
   const pinnedSignals = filteredSignals.filter((s) => s.pinned)
   const latestSignals = filteredSignals.filter((s) => !s.pinned)
@@ -965,36 +1007,8 @@ export default function Signals() {
         />
       )}
 
-      {/* ── two-column body ── */}
-      <div className="flex gap-6 items-start min-w-0">
-
-        {/* left: topics sidebar */}
-        {hasTopics && (
-          <aside className="w-[240px] shrink-0 flex flex-col gap-4">
-
-            <div>
-              <div className="mb-2">
-                <span className="text-[9px] uppercase tracking-widest font-bold text-white/30">Scanning topics</span>
-              </div>
-              <div className="flex flex-col gap-1">
-                {Object.values(userTopics).map((t) => (
-                  <label key={t.id} className="flex items-center gap-2 text-[11px] text-white/55 hover:text-white/80 transition-colors cursor-pointer py-0.5 group">
-                    <input
-                      type="checkbox"
-                      defaultChecked
-                      className="shrink-0 w-3 h-3 rounded-sm accent-teal-400 cursor-pointer"
-                    />
-                    <span className="flex-1 truncate">{t.name}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-          </aside>
-        )}
-
-        {/* right: signals feed */}
-        <div className="flex-1 min-w-0 flex flex-col gap-5">
+      {/* ── signals feed ── */}
+      <div className="flex flex-col gap-5">
 
           {/* empty states */}
           {!hasTopics && (
@@ -1015,25 +1029,102 @@ export default function Signals() {
                   <Activity size={13} className="text-white/30" aria-hidden="true" />
                   <span className="text-sm font-semibold text-white/80">Latest signals</span>
                   <span className="text-[10px] text-white/30 bg-white/5 px-1.5 py-0.5 rounded">{latestSignals.length} results</span>
-                  {/* view mode toggle */}
-                  <div className="ml-auto flex items-center gap-px bg-white/[0.04] rounded-lg p-0.5 border border-white/[0.06]">
-                    {[
-                      { mode: 'grid', Icon: LayoutGrid, title: 'Card view' },
-                      { mode: 'list', Icon: List,       title: 'List view' },
-                    ].map(({ mode, Icon, title }) => (
-                      <button
-                        key={mode}
-                        title={title}
-                        onClick={() => setViewMode(mode)}
-                        className={`flex items-center justify-center w-6 h-6 rounded transition-colors ${
-                          viewMode === mode
-                            ? 'bg-white/[0.10] text-white/90'
-                            : 'text-white/35 hover:text-white/65'
-                        }`}
-                      >
-                        <Icon size={13} />
-                      </button>
-                    ))}
+                  {/* topic filter + view mode toggle */}
+                  <div className="ml-auto flex items-center gap-2">
+
+                    {/* ── topic filter dropdown ── */}
+                    {hasTopics && (
+                      <div className="relative" ref={topicDropdownRef}>
+                        <button
+                          onClick={() => setTopicDropdownOpen((v) => !v)}
+                          className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1.5 rounded-lg border transition-colors ${
+                            topicFilter !== null
+                              ? 'border-teal-500/40 bg-teal-500/10 text-teal-400/80'
+                              : 'border-white/[0.08] bg-white/[0.03] text-white/45 hover:text-white/70'
+                          }`}
+                        >
+                          <Filter size={11} />
+                          {topicFilter === null
+                            ? 'All topics'
+                            : `${topicFilter.size} topic${topicFilter.size !== 1 ? 's' : ''}`}
+                          <ChevronDown size={10} className={`transition-transform ${topicDropdownOpen ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        {topicDropdownOpen && (
+                          <div
+                            className="absolute right-0 top-full mt-1.5 z-50 rounded-lg overflow-hidden py-1"
+                            style={{
+                              minWidth: 200,
+                              maxHeight: 320,
+                              overflowY: 'auto',
+                              background: 'rgba(4,12,26,0.97)',
+                              border: '1px solid rgba(255,255,255,0.09)',
+                              boxShadow: '0 16px 48px rgba(0,0,0,0.75)',
+                              backdropFilter: 'blur(20px)',
+                              WebkitBackdropFilter: 'blur(20px)',
+                            }}
+                          >
+                            {/* All Topics */}
+                            <button
+                              onClick={() => { setTopicFilter(null); setTopicDropdownOpen(false) }}
+                              className="w-full flex items-center gap-2.5 px-3 py-2 text-[11px] text-left transition-colors hover:bg-white/[0.05]"
+                              style={{ color: topicFilter === null ? 'rgba(14,210,238,0.85)' : 'rgba(255,255,255,0.55)' }}
+                            >
+                              <span className="w-3 h-3 flex items-center justify-center flex-shrink-0">
+                                {topicFilter === null && <Check size={10} style={{ color: 'rgba(14,210,238,0.85)' }} />}
+                              </span>
+                              All topics
+                            </button>
+                            <div style={{ height: 1, background: 'rgba(255,255,255,0.07)', margin: '2px 0' }} />
+                            {/* Per-topic checkboxes */}
+                            {Object.values(userTopics).map((t) => {
+                              const enabled = isTopicEnabled(t.id)
+                              return (
+                                <button
+                                  key={t.id}
+                                  onClick={() => toggleTopic(t.id)}
+                                  className="w-full flex items-center gap-2.5 px-3 py-2 text-[11px] text-left transition-colors hover:bg-white/[0.05]"
+                                  style={{ color: enabled ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.30)' }}
+                                >
+                                  <span
+                                    className="w-3 h-3 flex items-center justify-center flex-shrink-0 rounded-sm"
+                                    style={{
+                                      background: enabled ? 'rgba(14,210,238,0.18)' : 'rgba(255,255,255,0.05)',
+                                      border: `1px solid ${enabled ? 'rgba(14,210,238,0.40)' : 'rgba(255,255,255,0.12)'}`,
+                                    }}
+                                  >
+                                    {enabled && <Check size={8} style={{ color: 'rgba(14,210,238,0.90)' }} />}
+                                  </span>
+                                  <span className="truncate flex-1">{t.name}</span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* ── card / list toggle ── */}
+                    <div className="flex items-center gap-px bg-white/[0.04] rounded-lg p-0.5 border border-white/[0.06]">
+                      {[
+                        { mode: 'grid', Icon: LayoutGrid, title: 'Card view' },
+                        { mode: 'list', Icon: List,       title: 'List view' },
+                      ].map(({ mode, Icon, title }) => (
+                        <button
+                          key={mode}
+                          title={title}
+                          onClick={() => setViewMode(mode)}
+                          className={`flex items-center justify-center w-6 h-6 rounded transition-colors ${
+                            viewMode === mode
+                              ? 'bg-white/[0.10] text-white/90'
+                              : 'text-white/35 hover:text-white/65'
+                          }`}
+                        >
+                          <Icon size={13} />
+                        </button>
+                      ))}
+                    </div>
+
                   </div>
                 </div>
                 <div className="flex gap-0 border-b border-[color:var(--color-border-subtle)] flex-wrap">
@@ -1107,8 +1198,6 @@ export default function Signals() {
               )}
             </section>
           )}
-
-        </div>
 
       </div>
 
