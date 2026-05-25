@@ -94,11 +94,19 @@ export default function MCPIntegrationDetailPage() {
   const [detecting, setDetecting] = useState(false)
   const [detectMsg, setDetectMsg] = useState<string | null>(null)
 
+  // Google Drive OAuth state
+  const [gdClientId, setGdClientId] = useState('')
+  const [gdClientSecret, setGdClientSecret] = useState('')
+  const [gdSaving, setGdSaving] = useState(false)
+  const [gdError, setGdError] = useState<string | null>(null)
+  const [gdPolling, setGdPolling] = useState(false)
+
   // Derived flags — declared here (before the useEffects that depend on them)
   // to avoid the temporal dead zone. Optional chaining is safe because integration
   // may be undefined on first render; the effects guard against that explicitly.
-  const isTelegram  = integration?.type === 'telegram'
-  const isConnected = integration?.status === 'connected'
+  const isTelegram    = integration?.type === 'telegram'
+  const isGoogleDrive = integration?.type === 'google-drive'
+  const isConnected   = integration?.status === 'connected'
 
   useEffect(() => {
     setToken(integration?.config?.['token'] ?? '')
@@ -162,6 +170,46 @@ export default function MCPIntegrationDetailPage() {
     disconnect(integrationId)
     setToken('')
     setChatId('')
+    if (isGoogleDrive) {
+      import('../services/daemonApi.js').then(({ daemonApi }) => {
+        ;(daemonApi as any).googleOAuth_disconnect().catch(() => {})
+      })
+    }
+  }
+
+  async function handleGoogleDriveConnect() {
+    if (!gdClientId.trim() || !gdClientSecret.trim()) {
+      setGdError('Client ID and Client Secret are both required.')
+      return
+    }
+    setGdSaving(true)
+    setGdError(null)
+    try {
+      const { daemonApi } = await import('../services/daemonApi.js')
+      await (daemonApi as any).googleOAuth_setCredentials(gdClientId, gdClientSecret)
+      const url = await (daemonApi as any).googleOAuth_getStartUrl()
+      window.open(url, '_blank', 'noopener')
+      // Poll for connected status
+      setGdPolling(true)
+      let attempts = 0
+      const poll = setInterval(async () => {
+        attempts++
+        const status = await (daemonApi as any).googleOAuth_getStatus()
+        if (status.status === 'connected') {
+          clearInterval(poll)
+          setGdPolling(false)
+          connect(integrationId)
+        } else if (attempts > 60) {
+          clearInterval(poll)
+          setGdPolling(false)
+          setGdError('Timed out waiting for authorization. Try again.')
+        }
+      }, 2000)
+    } catch (err: any) {
+      setGdError(err.message)
+    } finally {
+      setGdSaving(false)
+    }
   }
 
   async function handleDetectChatId() {
@@ -308,6 +356,60 @@ export default function MCPIntegrationDetailPage() {
         </>
       ) : null}
 
+      {/* Google Drive OAuth credentials form (disconnected only) */}
+      {isGoogleDrive && !isConnected ? (
+        <div className="mb-6 p-4 rounded-lg bg-white/[0.04] border border-white/[0.08]">
+          <h2 className="text-[12px] font-medium text-white/70 mb-3">
+            Google OAuth Credentials
+          </h2>
+          <p className="text-[11px] text-white/40 mb-4">
+            Create a Google Cloud project, enable the Drive API, and create OAuth 2.0 credentials
+            with redirect URI{' '}
+            <code className="text-white/60 bg-white/[0.06] px-1 rounded">
+              http://127.0.0.1:&lt;daemon-port&gt;/oauth/google/callback
+            </code>
+            .
+          </p>
+          <div className="space-y-3 mb-4">
+            <div>
+              <label className="block text-[11px] text-white/40 mb-1">Client ID</label>
+              <input
+                type="text"
+                value={gdClientId}
+                onChange={(e) => setGdClientId(e.target.value)}
+                placeholder="123456789-abc.apps.googleusercontent.com"
+                className="w-full bg-white/[0.05] border border-white/[0.1] rounded px-3 py-2 text-[12px] text-white placeholder-white/20 focus:outline-none focus:border-white/30"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-white/40 mb-1">Client Secret</label>
+              <input
+                type="password"
+                value={gdClientSecret}
+                onChange={(e) => setGdClientSecret(e.target.value)}
+                placeholder="GOCSPX-..."
+                className="w-full bg-white/[0.05] border border-white/[0.1] rounded px-3 py-2 text-[12px] text-white placeholder-white/20 focus:outline-none focus:border-white/30"
+              />
+            </div>
+          </div>
+          {gdError ? (
+            <p className="text-rose-400 text-[11px] mb-3">{gdError}</p>
+          ) : null}
+          {gdPolling ? (
+            <p className="text-teal-400 text-[11px] mb-3">
+              Waiting for Google authorization… (keep this tab open)
+            </p>
+          ) : null}
+          <button
+            onClick={handleGoogleDriveConnect}
+            disabled={gdSaving || gdPolling}
+            className="btn text-[12px] disabled:opacity-40"
+          >
+            {gdPolling ? 'Waiting…' : gdSaving ? 'Saving…' : 'Save & Connect with Google'}
+          </button>
+        </div>
+      ) : null}
+
       {/* Connect / Disconnect */}
       {hasProvider ? (
         <div className="flex items-center gap-2 mb-8">
@@ -317,14 +419,16 @@ export default function MCPIntegrationDetailPage() {
             </button>
           ) : (
             <>
-              <button
-                onClick={handleConnect}
-                disabled={connecting || (isTelegram && (!token || !chatId))}
-                className="btn btn-primary flex items-center gap-2 disabled:opacity-40"
-              >
-                {connecting ? <RefreshCw size={14} className="animate-spin" /> : <Plug size={14} />}
-                Connect
-              </button>
+              {!isGoogleDrive ? (
+                <button
+                  onClick={handleConnect}
+                  disabled={connecting || (isTelegram && (!token || !chatId))}
+                  className="btn btn-primary flex items-center gap-2 disabled:opacity-40"
+                >
+                  {connecting ? <RefreshCw size={14} className="animate-spin" /> : <Plug size={14} />}
+                  Connect
+                </button>
+              ) : null}
               {connectError ? (
                 <p className="text-[11px] text-rose-300">{connectError}</p>
               ) : null}

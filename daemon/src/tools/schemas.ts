@@ -178,4 +178,32 @@ export const schemas: Record<string, ZodSchema> = {
     html: z.string().min(1),
     css: z.string().optional(),
   }).strict(),
+
+  'gdrive.upload': z.object({
+    name: z.string().min(1),
+    mimeType: z.string().min(1),
+    content: z.string(),
+    folderId: z.string().optional(),
+  }).strict(),
+
+  'gdrive.list': z.object({
+    folderId: z.string().optional(),
+    query: z.string().optional(),
+    limit: z.number().int().positive().max(100).optional(),
+  }).strict(),
+
+  'gdrive.create_folder': z.object({
+    name: z.string().min(1),
+    parentId: z.string().optional(),
+  }).strict(),
+
+  'gdrive.download': z.object({
+    fileId: z.string().min(1),
+  }).strict(),
+
+  'gdrive.share': z.object({
+    fileId: z.string().min(1),
+    email: z.string().email(),
+    role: z.enum(['reader', 'commenter', 'writer']),
+  }).strict(),
 }

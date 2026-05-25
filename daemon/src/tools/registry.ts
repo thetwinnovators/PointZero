@@ -7,6 +7,7 @@ import { createNodeSandboxAdapter } from '../adapters/nodeSandboxAdapter.js'
 import { createHttpAdapter } from '../adapters/httpAdapter.js'
 import { createMediaAdapter } from '../adapters/mediaAdapter.js'
 import { createDocumentAdapter } from '../adapters/documentAdapter.js'
+import { createGoogleDriveAdapter } from '../adapters/googleDriveOAuthAdapter.js'
 import type { MediaService } from '../media/mediaService.js'
 import { ServerManager } from '../mcp/serverManager.js'
 import type { ToolDefinition, ToolHandler, ToolHandlerContext, RiskLevel, CapabilityGroup } from '../types.js'
@@ -44,6 +45,11 @@ const TOOL_META: Record<string, { displayName: string; description: string; risk
   'document.create_pptx': { displayName: 'Create PPTX',      description: 'Generate a PowerPoint presentation from slides. Params: slides[]{title,body?,imageUrl?}', risk: 'write', group: 'document' },
   'document.create_docx': { displayName: 'Create DOCX',      description: 'Generate a Word document from title + sections. Params: title, sections[]{heading?,body}', risk: 'write', group: 'document' },
   'document.html_to_pdf': { displayName: 'HTML to PDF',      description: 'Render HTML+CSS to a PDF via headless Chromium. Params: html, css?', risk: 'write', group: 'document' },
+  'gdrive.upload':        { displayName: 'Drive Upload',        description: 'Upload a file to Google Drive. Params: name, mimeType, content (utf8 or base64), folderId?', risk: 'write',   group: 'gdrive' },
+  'gdrive.list':          { displayName: 'Drive List',          description: 'List files in Google Drive. Params: folderId?, query?, limit?', risk: 'read',    group: 'gdrive' },
+  'gdrive.create_folder': { displayName: 'Drive Create Folder', description: 'Create a folder in Google Drive. Params: name, parentId?', risk: 'write',   group: 'gdrive' },
+  'gdrive.download':      { displayName: 'Drive Download',      description: 'Download a file from Google Drive. Params: fileId', risk: 'read',    group: 'gdrive' },
+  'gdrive.share':         { displayName: 'Drive Share',         description: 'Share a Drive file with a user. Params: fileId, email, role (reader|commenter|writer)', risk: 'publish', group: 'gdrive' },
 }
 
 export interface RegistryOptions {
@@ -51,6 +57,7 @@ export interface RegistryOptions {
   commandAllowlist: string[]
   screenshotsDir: string
   documentsDir: string
+  configDir: string
   mcpManager?: ServerManager
   mediaService?: MediaService
 }
@@ -70,6 +77,7 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
   const http = createHttpAdapter()
   const media = opts.mediaService ? createMediaAdapter(opts.mediaService) : null
   const docAdapt = createDocumentAdapter(opts.documentsDir)
+  const gdriveAdapt = createGoogleDriveAdapter(opts.configDir)
 
   const handlers: Record<string, ToolHandler> = {
     'file.read':           async (p) => file.read(p as any),
@@ -110,6 +118,11 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
     'document.create_pptx': async (p) => docAdapt.createPptx(p as any),
     'document.create_docx': async (p) => docAdapt.createDocx(p as any),
     'document.html_to_pdf': async (p) => docAdapt.htmlToPdf(p as any),
+    'gdrive.upload':        async (p) => gdriveAdapt.upload(p as any),
+    'gdrive.list':          async (p) => gdriveAdapt.list(p as any),
+    'gdrive.create_folder': async (p) => gdriveAdapt.createFolder(p as any),
+    'gdrive.download':      async (p) => gdriveAdapt.download(p as any),
+    'gdrive.share':         async (p) => gdriveAdapt.share(p as any),
   }
 
   return {

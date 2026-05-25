@@ -26,6 +26,8 @@ import { registerWorkflowRoutes } from './workflows/routes.js'
 import { SYSTEM_WORKFLOWS } from './workflows/systemWorkflows.js'
 import { VentureFlowService } from './venture-flow/ventureFlowService.js'
 import { registerVentureFlowRoutes } from './venture-flow/routes.js'
+import { createGoogleDriveAdapter } from './adapters/googleDriveOAuthAdapter.js'
+import { registerGoogleOAuthRoutes } from './adapters/googleOAuthRoutes.js'
 
 export interface ServerOptions {
   token: string
@@ -34,6 +36,7 @@ export interface ServerOptions {
   commandAllowlist: string[]
   screenshotsDir: string
   documentsDir: string
+  configDir: string
   dbPath: string
   mcpRegistryPath?: string
 }
@@ -64,12 +67,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   // ── Media gateway ──────────────────────────────────────────────────────────
   const mediaSvc = new MediaService(opts.dbPath)
+  const gdriveAdapt = createGoogleDriveAdapter(opts.configDir)
 
   const registry: ToolRegistry = buildRegistry({
     getAllowedRoots: () => workspaceRoots.list(),
     commandAllowlist: opts.commandAllowlist,
     screenshotsDir: opts.screenshotsDir,
     documentsDir: opts.documentsDir,
+    configDir: opts.configDir,
     mcpManager,
     mediaService: mediaSvc,
   })
@@ -144,6 +149,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   registerWorkflowRoutes(app, workflowSvc, requireAuth)
 
   registerMediaRoutes(app, mediaSvc, requireAuth)
+  registerGoogleOAuthRoutes(app, gdriveAdapt, () => (app.server.address() as any)?.port ?? 0, requireAuth)
 
   // ── Venture Flow ──────────────────────────────────────────────────────────
   const ventureFlowSvc = new VentureFlowService(opts.dbPath)
@@ -492,6 +498,7 @@ export async function startServer(): Promise<void> {
     commandAllowlist: ['python', 'python3', 'node', 'npm', 'git', 'curl'],
     screenshotsDir,
     documentsDir,
+    configDir: CONFIG_DIR,
     dbPath: join(CONFIG_DIR, 'jobs.db'),
     mcpRegistryPath: join(CONFIG_DIR, 'docker-mcp-servers.json'),
   })
