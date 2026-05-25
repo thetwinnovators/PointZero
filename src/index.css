@@ -63,10 +63,10 @@
   --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", Menlo, monospace;
 
   /* Radius scale */
-  --radius-sm: 6px;   /* small chips, pills, tags */
-  --radius-md: 8px;   /* buttons, inputs, small cards */
-  --radius-lg: 10px;  /* medium cards, dropdowns, tabs */
-  --radius-xl: 14px;  /* modals, large panels */
+  --radius-sm: 4px;   /* small chips, pills, tags */
+  --radius-md: 6px;   /* buttons, inputs, small cards */
+  --radius-lg: 7px;   /* medium cards, dropdowns, tabs */
+  --radius-xl: 9px;   /* modals, large panels */
 
   /* FlowTask calendar tokens */
   --color-flowtask-today-bg:       rgba(13, 148, 136, 0.13);
