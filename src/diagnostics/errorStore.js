@@ -27,6 +27,9 @@ const MAX_ERRORS  = 300
 let _errors    = []
 let _listeners = new Set()
 let _installed = false
+let _notifyScheduled  = false  // F3-S1: coalesce rapid notifies into one microtask
+let _persistScheduled = false  // F4-X3: coalesce rapid saves into one microtask
+let _captureDepth     = 0      // F3-S1.C: re-entry guard (captureError must not recurse)
 
 // ── Persistence ───────────────────────────────────────────────────────────────
 function load() {
@@ -37,16 +40,29 @@ function load() {
 }
 
 function save() {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(_errors.slice(-MAX_ERRORS)))
-  } catch { /* quota exceeded — silently skip */ }
+  // F4-X3: coalesce rapid sessionStorage writes — one write per microtask batch
+  if (_persistScheduled) return
+  _persistScheduled = true
+  queueMicrotask(() => {
+    _persistScheduled = false
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(_errors.slice(-MAX_ERRORS)))
+    } catch { /* quota exceeded — silently skip */ }
+  })
 }
 
 // ── Pub/sub ───────────────────────────────────────────────────────────────────
+// F3-S1: coalesce — if notify() is called 20× before the JS stack yields,
+// listeners only fire once with the final snapshot, not 20 times.
 function notify() {
-  const snapshot = [..._errors]
-  _listeners.forEach(cb => {
-    try { cb(snapshot) } catch { /* listener must not throw */ }
+  if (_notifyScheduled) return
+  _notifyScheduled = true
+  queueMicrotask(() => {
+    _notifyScheduled = false
+    const snapshot = [..._errors]
+    _listeners.forEach(cb => {
+      try { cb(snapshot) } catch { /* listener must not throw */ }
+    })
   })
 }
 
@@ -73,7 +89,9 @@ function shouldIgnore(message) {
 // routePath / pageId overrides allow proactive (non-intercepted) errors —
 // e.g. connection health checks — to be attributed to the correct page.
 export function captureError({ type, message, stack, source, lineno, colno, routePath: routePathOverride, pageId: pageIdOverride }) {
+  if (_captureDepth > 0) return   // F3-S1.C: prevent re-entry (e.g. error during notify)
   if (shouldIgnore(message)) return
+  _captureDepth++
 
   const routePath = routePathOverride ?? (typeof window !== 'undefined' ? window.location.pathname : '/')
   const page      = pageIdOverride ? null : matchPageForPath(routePath)
@@ -84,35 +102,39 @@ export function captureError({ type, message, stack, source, lineno, colno, rout
   const dedupKey = `${(message ?? '').slice(0, 120)}||${routePath}`
   const existing = _errors.find(e => e.dedupKey === dedupKey)
 
-  if (existing) {
-    existing.count++
-    existing.lastOccurredAt = Date.now()
+  try {
+    if (existing) {
+      existing.count++
+      existing.lastOccurredAt = Date.now()
+      save()
+      notify()
+      return
+    }
+
+    const err = {
+      id:            `err_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type,
+      message:       message ?? '(no message)',
+      stack:         stack  ?? null,
+      source:        source ?? null,
+      lineno:        lineno ?? null,
+      colno:         colno  ?? null,
+      routePath,
+      pageId,
+      pageLabel,
+      timestamp:     Date.now(),
+      count:         1,
+      lastOccurredAt: Date.now(),
+      dedupKey,
+      fixStatus:     'none',
+    }
+
+    _errors = [..._errors.slice(-(MAX_ERRORS - 1)), err]
     save()
     notify()
-    return
+  } finally {
+    _captureDepth--
   }
-
-  const err = {
-    id:            `err_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    type,
-    message:       message ?? '(no message)',
-    stack:         stack  ?? null,
-    source:        source ?? null,
-    lineno:        lineno ?? null,
-    colno:         colno  ?? null,
-    routePath,
-    pageId,
-    pageLabel,
-    timestamp:     Date.now(),
-    count:         1,
-    lastOccurredAt: Date.now(),
-    dedupKey,
-    fixStatus:     'none',
-  }
-
-  _errors = [..._errors.slice(-(MAX_ERRORS - 1)), err]
-  save()
-  notify()
 }
 
 // ── Fix guidance ─────────────────────────────────────────────────────────────
@@ -201,6 +223,9 @@ export function getFixGuidance(err) {
 
 /** Get a snapshot of all captured errors (newest last). */
 export function getErrors() { return [..._errors] }
+
+/** Stable reference to the internal array — used by useSyncExternalStore subscribers. */
+export function getErrorsSnapshot() { return _errors }
 
 /** Remove all stored errors. */
 export function clearErrors() {

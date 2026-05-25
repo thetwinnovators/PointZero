@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+﻿import { useEffect, useState, memo } from 'react'
 import { TrendingUp, TrendingDown, Clock } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
 import { SignalDetailModal } from './SignalDetailModal.jsx'
@@ -39,7 +39,8 @@ function useRecommendation(signal) {
   return rec
 }
 
-export function SignalCard({ signal, inPosition = false, hasPendingOrder = false }) {
+// F2-F2: memo prevents re-render on every SignalFeed clock tick
+export const SignalCard = memo(function SignalCard({ signal, inPosition = false, hasPendingOrder = false }) {
   const meta     = SETUP_META[signal.setup_type] ?? SETUP_META.momentum_breakout
   const isActive = signal.status === 'active'
   const isLong   = signal.direction === 'long'
@@ -142,4 +143,4 @@ export function SignalCard({ signal, inPosition = false, hasPendingOrder = false
     </article>
     </>
   )
-}
+})

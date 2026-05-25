@@ -26,6 +26,10 @@ import HowItWorks from '../components/ui/HowItWorks.jsx'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+// Stable empty array / map — used as defaults so memo comparisons never see new refs
+const EMPTY     = Object.freeze([])
+const EMPTY_MAP = new Map()
+
 function timeAgo(ts) {
   const secs = Math.floor((Date.now() - ts) / 1000)
   if (secs < 60)  return `${secs}s ago`
@@ -167,10 +171,9 @@ function ErrorBadge({ count, errors = [] }) {
 }
 
 // ── Page node chip ─────────────────────────────────────────────────────────────
-const PageNode = memo(function PageNode({ page, errors, selectedId, onSelect, depth = 0 }) {
+const PageNode = memo(function PageNode({ page, pageErrors = EMPTY, errorsByPage = EMPTY_MAP, selectedId, onSelect, depth = 0 }) {
   const [tipPos, setTipPos]  = useState(null)
   const nodeRef              = useRef(null)
-  const pageErrors    = errorsForPage(errors, page)
   const children      = getChildPages(page.id).filter(c => c.id !== page.id)
   const isSelected    = selectedId === page.id
   const statusColor   = STATUS_META[page.navStatus]?.color ?? '#94a3b8'
@@ -372,7 +375,8 @@ const PageNode = memo(function PageNode({ page, errors, selectedId, onSelect, de
             <PageNode
               key={child.id}
               page={child}
-              errors={errors}
+              pageErrors={errorsByPage.get(child.id) ?? EMPTY}
+              errorsByPage={errorsByPage}
               selectedId={selectedId}
               onSelect={onSelect}
               depth={depth + 1}
@@ -399,10 +403,10 @@ const PageNode = memo(function PageNode({ page, errors, selectedId, onSelect, de
 })
 
 // ── Section column ─────────────────────────────────────────────────────────────
-function SectionColumn({ section, errors, selectedId, onSelect }) {
+function SectionColumn({ section, errorsByPage, selectedId, onSelect }) {
   const topPages  = getSectionTopPages(section.id)
   const allInSection = PAGE_REGISTRY.filter(p => p.section === section.id)
-  const totalErrors  = allInSection.reduce((acc, p) => acc + errorsForPage(errors, p).length, 0)
+  const totalErrors  = allInSection.reduce((acc, p) => acc + (errorsByPage.get(p.id)?.length ?? 0), 0)
 
   return (
     <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -451,7 +455,8 @@ function SectionColumn({ section, errors, selectedId, onSelect }) {
           <PageNode
             key={page.id}
             page={page}
-            errors={errors}
+            pageErrors={errorsByPage.get(page.id) ?? EMPTY}
+            errorsByPage={errorsByPage}
             selectedId={selectedId}
             onSelect={onSelect}
           />
@@ -882,6 +887,12 @@ function DetailPanel({ page, errors, onClose }) {
 function ErrorLogTable({ errors, onSelectPage, onFixError }) {
   const [expanded, setExpanded] = useState(null)
 
+  // F3-S3: memoize sort so it doesn't clone+sort the array on every parent re-render
+  const sorted = useMemo(
+    () => [...errors].sort((a, b) => b.lastOccurredAt - a.lastOccurredAt),
+    [errors],
+  )
+
   if (errors.length === 0) {
     return (
       <div className="flex items-center gap-2 text-[12px] text-white/25 py-4">
@@ -890,8 +901,6 @@ function ErrorLogTable({ errors, onSelectPage, onFixError }) {
       </div>
     )
   }
-
-  const sorted = [...errors].sort((a, b) => b.lastOccurredAt - a.lastOccurredAt)
 
   return (
     <div className="flex flex-col gap-0 rounded-lg overflow-hidden" style={{ border: '1px solid var(--color-bg-glass-strong)' }}>
@@ -1047,20 +1056,8 @@ function DataFlowDiagram({ errors = [] }) {
   const [hoveredType, setHoveredType] = useState(null)
   const [hoveredNode, setHoveredNode] = useState(null) // page id, modal id, or sys id
 
-  // ── Static layout — only recomputes when errors array changes, NOT on hover ──
-  const {
-    errorPageIds, errorCount,
-    allPages, allModals,
-    pageCY, modalCY, sysCY, svgH,
-  } = useMemo(() => {
-    const epIds = new Set(errors.map(e => e.pageId).filter(Boolean))
-    errors.forEach(e => {
-      if (!e.pageId && e.routePath) {
-        const match = PAGE_REGISTRY.find(p => p.path === e.routePath)
-        if (match) epIds.add(match.id)
-      }
-    })
-
+  // F3-S4: static layout — computed once, never re-runs (PAGE/MODAL_REGISTRY are module-level constants)
+  const { allPages, allModals, pageCY, modalCY, sysCY, svgH } = useMemo(() => {
     const ORDER = { landing: 0, nav: 1, child: 2, tab: 3, orphaned: 4, redirect: 5 }
     const pages  = [...PAGE_REGISTRY].sort((a, b) => (ORDER[a.navStatus] ?? 9) - (ORDER[b.navStatus] ?? 9))
     const modals = MODAL_REGISTRY
@@ -1078,7 +1075,19 @@ function DataFlowDiagram({ errors = [] }) {
       DATA_SYSTEM_NODES.length * SYS_GAP + PAD_TOP + NODE_H,
     ) + 24
 
-    return { errorPageIds: epIds, errorCount: errors.length, allPages: pages, allModals: modals, pageCY: pCY, modalCY: mCY, sysCY: sCY, svgH: h }
+    return { allPages: pages, allModals: modals, pageCY: pCY, modalCY: mCY, sysCY: sCY, svgH: h }
+  }, [])
+
+  // F3-S4: error-reactive — only recomputes when the errors array changes
+  const { errorPageIds, errorCount } = useMemo(() => {
+    const epIds = new Set(errors.map(e => e.pageId).filter(Boolean))
+    errors.forEach(e => {
+      if (!e.pageId && e.routePath) {
+        const match = PAGE_REGISTRY.find(p => p.path === e.routePath)
+        if (match) epIds.add(match.id)
+      }
+    })
+    return { errorPageIds: epIds, errorCount: errors.length }
   }, [errors])
 
   const PAGE_X = 12, PAGE_W = 158, SYS_X = 700, SVG_W = 880
@@ -1407,6 +1416,18 @@ export default function Sitemap() {
     widgetEdges:   PAGE_REGISTRY.reduce((acc, p) => acc + getOutgoingWidgets(p.id).length, 0),
     modalCount:    MODAL_REGISTRY.length,
   }), []) // PAGE_REGISTRY is module-level static — never changes
+  // F3-S2: index errors by pageId once so PageNode memo comparisons are stable
+  const errorsByPage = useMemo(() => {
+    const map = new Map()
+    for (const e of errors) {
+      if (e.pageId) {
+        if (!map.has(e.pageId)) map.set(e.pageId, [])
+        map.get(e.pageId).push(e)
+      }
+    }
+    return map
+  }, [errors])
+
   const errorCount   = errors.length
   const pagesWithErr = useMemo(() => new Set(errors.map(e => e.pageId).filter(Boolean)).size, [errors])
 
@@ -1572,7 +1593,7 @@ export default function Sitemap() {
                 <SectionColumn
                   key={section.id}
                   section={section}
-                  errors={errors}
+                  errorsByPage={errorsByPage}
                   selectedId={selectedPage?.id}
                   onSelect={setSelectedPage}
                 />

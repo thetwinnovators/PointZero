@@ -21,13 +21,16 @@ function useStatus() {
     }
   }, [])
 
-  useEffect(() => {
-    check()
-    const id = setInterval(check, 10_000)
-    return () => clearInterval(id)
-  }, [check])
+  // F2-F4: removed 10 s polling — SSE status_change already notifies on every state
+  // transition. Keep initial fetch so status is populated before first SSE event.
+  useEffect(() => { check() }, [check])
 
   const handleSSE = useCallback((event) => {
+    // Handle both single events and batched payloads (F2-F3 coalescing)
+    if (event.type === 'batch') {
+      if (event.events.some((e) => e.type === 'status_change')) check()
+      return
+    }
     if (event.type === 'status_change') check()
   }, [check])
 

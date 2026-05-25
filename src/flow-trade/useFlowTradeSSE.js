@@ -41,10 +41,19 @@ export function useFlowTradeSSE(onEvent) {
           buf += decoder.decode(value, { stream: true })
           const chunks = buf.split('\n\n')
           buf = chunks.pop() ?? ''
+          // F2-F3: coalesce all events from one read() call into a batch before
+          // firing the consumer. Avoids multiple sequential setState calls when
+          // the daemon flushes a backlog after reconnect.
+          const pending = []
           for (const chunk of chunks) {
             if (chunk.startsWith('data: ')) {
-              try { onEventRef.current(JSON.parse(chunk.slice(6))) } catch { /* ignore */ }
+              try { pending.push(JSON.parse(chunk.slice(6))) } catch { /* ignore malformed */ }
             }
+          }
+          if (pending.length === 1) {
+            onEventRef.current(pending[0])
+          } else if (pending.length > 1) {
+            onEventRef.current({ type: 'batch', events: pending })
           }
         }
         if (!ctrl.signal.aborted) setTimeout(connect, 2_000)

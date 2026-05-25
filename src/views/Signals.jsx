@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+﻿import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Activity, Plus, Play, Pin, VolumeX, ChevronDown, ChevronUp,
@@ -100,7 +100,8 @@ function SourceChip({ type }) {
 
 // ─── signal card ─────────────────────────────────────────────────────────────
 
-function SignalCard({ signal, topics, onPin, onMute, onDetail }) {
+// F1-S2: memo prevents 24-card re-render on every parent state change
+const SignalCard = memo(function SignalCard({ signal, topics, onPin, onMute, onDetail }) {
   const primaryTopic = topics.find((t) => t.id === signal.primaryTopicId)
   if (signal.muted) return null
   return (
@@ -162,7 +163,7 @@ function SignalCard({ signal, topics, onPin, onMute, onDetail }) {
       </div>
     </div>
   )
-}
+})
 
 // ─── signal list card ─────────────────────────────────────────────────────────
 
@@ -777,7 +778,9 @@ export default function Signals() {
   // ── derived ───────────────────────────────────────────────────────────────
 
   const timeMs = TIME_FILTERS.find((f) => f.id === timeFilter)?.ms ?? Infinity
-  const cutoff = new Date(Date.now() - timeMs)
+  // F1-S1: stable numeric cutoff — only changes when the user picks a different time filter,
+  // not on every render. Prevents filteredSignals memo from invalidating itself each tick.
+  const cutoff = useMemo(() => Date.now() - timeMs, [timeMs])
 
   // ── topic filter helpers ──────────────────────────────────────────────────
   const allTopicIds = useMemo(() => Object.values(userTopics).map((t) => t.id), [userTopics])
@@ -807,23 +810,35 @@ export default function Signals() {
   const filteredSignals = useMemo(() => {
     return signals
       .filter((s) => !s.muted)
-      .filter((s) => new Date(s.lastDetectedAt) >= cutoff)
+      .filter((s) => new Date(s.lastDetectedAt).getTime() >= cutoff)
       .filter((s) => !categoryFilter || s.category === categoryFilter)
       .filter((s) => topicFilter === null || topicFilter.has(s.primaryTopicId))
       .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
   }, [signals, cutoff, categoryFilter, topicFilter])
 
-  const pinnedSignals = filteredSignals.filter((s) => s.pinned)
-  const latestSignals = filteredSignals.filter((s) => !s.pinned)
+  // F1-S1: single-pass over signals for all four stat counters + pinned/latest split.
+  // Was 6 separate .filter() passes (3,000 iterations per render with 500 signals).
+  const { pinnedSignals, latestSignals, newThisWeek, repeatingHooks, pinned, risingCount } = useMemo(() => {
+    const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+    const now = Date.now()
+    let nw = 0, rh = 0, pin = 0, rise = 0
+    for (const s of signals) {
+      if (now - new Date(s.lastDetectedAt).getTime() < WEEK_MS) nw++
+      if (s.category === 'repeating-hook') rh++
+      if (s.pinned) pin++
+      if (s.direction === 'up') rise++
+    }
+    return {
+      pinnedSignals: filteredSignals.filter((s) => s.pinned),
+      latestSignals: filteredSignals.filter((s) => !s.pinned),
+      newThisWeek: nw, repeatingHooks: rh, pinned: pin, risingCount: rise,
+    }
+  }, [signals, filteredSignals])
 
-  const pageCount   = Math.ceil(latestSignals.length / PAGE_SIZE)
-  const pagedSignals = latestSignals.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-
-  const thisWeekMs = 7 * 24 * 60 * 60 * 1000
-  const newThisWeek = signals.filter((s) => Date.now() - new Date(s.lastDetectedAt).getTime() < thisWeekMs).length
-  const repeatingHooks = signals.filter((s) => s.category === 'repeating-hook').length
-  const pinned = signals.filter((s) => s.pinned).length
-  const risingCount = signals.filter((s) => s.direction === 'up').length
+  const { pageCount, pagedSignals } = useMemo(() => ({
+    pageCount:   Math.ceil(latestSignals.length / PAGE_SIZE),
+    pagedSignals: latestSignals.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+  }), [latestSignals, page])
 
   // ── actions ───────────────────────────────────────────────────────────────
 
@@ -847,17 +862,18 @@ export default function Signals() {
     setSources(localSignalsStorage.listSources())
   }
 
-  function handlePin(signal) {
+  // F1-S2: useCallback so SignalCard memo comparisons see stable function references
+  const handlePin = useCallback((signal) => {
     const updated = localSignalsStorage.updateSignal(signal.id, { pinned: !signal.pinned })
     setSignals(localSignalsStorage.listSignals())
-    if (detailSignal?.id === signal.id) setDetailSignal(updated)
-  }
+    setDetailSignal((prev) => prev?.id === signal.id ? updated : prev)
+  }, [])
 
-  function handleMute(signal) {
+  const handleMute = useCallback((signal) => {
     localSignalsStorage.updateSignal(signal.id, { muted: true })
     setSignals(localSignalsStorage.listSignals())
-    if (detailSignal?.id === signal.id) setDetailSignal(null)
-  }
+    setDetailSignal((prev) => prev?.id === signal.id ? null : prev)
+  }, [])
 
   const handleRunScan = useCallback(async () => {
     if (scanning) return
@@ -1286,20 +1302,22 @@ function SectionHeader({ title, count, icon: Icon }) {
 function SignalAnalysisDrawer({ signals, loading, analysisText, onClose, onRefresh }) {
   const total = signals.length
 
-  // Category breakdown
-  const byCat = {}
-  for (const s of signals) {
-    byCat[s.category] = (byCat[s.category] ?? 0) + 1
-  }
-  const catEntries = Object.entries(byCat).sort((a, b) => b[1] - a[1])
-
-  // Direction breakdown
-  const up   = signals.filter((s) => s.direction === 'up').length
-  const down = signals.filter((s) => s.direction === 'down').length
-  const flat = signals.filter((s) => !s.direction || s.direction === 'flat').length
-
-  // Top 5 by score
-  const top5 = [...signals].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 5)
+  // F1-S3: memoize all stats so portal re-renders from parent don't re-walk the array
+  const { catEntries, up, down, flat, top5 } = useMemo(() => {
+    const byCat = {}
+    let up = 0, down = 0, flat = 0
+    for (const s of signals) {
+      byCat[s.category] = (byCat[s.category] ?? 0) + 1
+      if (s.direction === 'up') up++
+      else if (s.direction === 'down') down++
+      else flat++
+    }
+    return {
+      catEntries: Object.entries(byCat).sort((a, b) => b[1] - a[1]),
+      up, down, flat,
+      top5: [...signals].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 5),
+    }
+  }, [signals])
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex">

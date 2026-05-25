@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo, memo } from 'react'
 import { Clock } from 'lucide-react'
 import { flowTradeApi } from './api.js'
 import { useFlowTradeSSE } from './useFlowTradeSSE.js'
@@ -133,8 +133,54 @@ function useMarketClock() {
   return clock
 }
 
-export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null }) {
+// ── F2-F1: isolated clock component — only this subtree re-renders every second ──
+// SignalFeed itself is no longer re-rendered by the 1s tick.
+const MarketStatusDisplay = memo(function MarketStatusDisplay() {
   const { isOpen, isHoliday, nextLabel } = useMarketClock()
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div
+        className="flex items-center gap-2 px-3 py-1.5 rounded-full"
+        style={{
+          background: isOpen
+            ? 'rgba(16,185,129,0.10)'
+            : isHoliday
+            ? 'rgba(245,158,11,0.10)'
+            : 'rgba(255,255,255,0.04)',
+          border: isOpen
+            ? '1px solid rgba(16,185,129,0.22)'
+            : isHoliday
+            ? '1px solid rgba(245,158,11,0.22)'
+            : '1px solid rgba(255,255,255,0.08)',
+        }}
+      >
+        <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+          isOpen ? 'bg-emerald-400 animate-pulse' : isHoliday ? 'bg-amber-400' : 'bg-white/20'
+        }`} />
+        <span className={`text-[11px] font-medium ${
+          isOpen ? 'text-emerald-400/85' : isHoliday ? 'text-amber-400/85' : 'text-white/35'
+        }`}>
+          {isOpen ? 'Market open' : isHoliday ? 'Market holiday' : 'Market closed'}
+        </span>
+      </div>
+
+      {/* Hours row */}
+      <div className="flex items-center gap-1.5 text-[10px] text-white/45">
+        <Clock size={9} className="flex-shrink-0" />
+        <span>9:30 AM – 4:00 PM ET · Mon–Fri</span>
+      </div>
+
+      {/* Next open countdown clock */}
+      {!isOpen && nextLabel && (
+        <span className="font-mono text-[18px] font-semibold text-white/65 tabular-nums tracking-tight leading-none mt-0.5">
+          {nextLabel}
+        </span>
+      )}
+    </div>
+  )
+})
+
+export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null }) {
   const [signals,         setSignals]         = useState([])
   const [positionSymbols, setPositionSymbols] = useState(new Set())
   const [pendingSymbols,  setPendingSymbols]  = useState(new Set())
@@ -158,6 +204,21 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
   }, [refreshPositions, refreshTick])
 
   const handleSSE = useCallback((event) => {
+    // F2-F3: handle batched events from the coalesced SSE reader
+    if (event.type === 'batch') {
+      setSignals((prev) => {
+        let next = prev
+        for (const e of event.events) {
+          if (e.type === 'signal' || e.type === 'signal_blocked') {
+            next = [e.data, ...next]
+          } else if (e.type === 'signal_expired') {
+            next = next.map((s) => s.id === e.data?.id ? { ...s, status: 'expired' } : s)
+          }
+        }
+        return next.slice(0, 50)
+      })
+      return
+    }
     if (event.type === 'signal' || event.type === 'signal_blocked') {
       setSignals((prev) => [event.data, ...prev].slice(0, 50))
     } else if (event.type === 'signal_expired') {
@@ -167,18 +228,22 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
 
   useFlowTradeSSE(handleSSE)
 
-  // Keep only the most recent signal per symbol+setup — daemon restarts clear
-  // in-memory cooldowns so the same setup can fire again before expiry, producing
-  // near-identical cards. Latest always wins; older ones are still stored in the DB.
-  const deduped = signals.reduce((acc, s) => {
-    const key = `${s.symbol}::${s.setup_type}`
-    const existing = acc.get(key)
-    if (!existing || s.fired_at > existing.fired_at) acc.set(key, s)
-    return acc
-  }, new Map())
-  const visibleSignals = Array.from(deduped.values())
-    .filter((s) => !watchlistSymbols || watchlistSymbols.has(s.symbol))
-    .sort((a, b) => b.fired_at.localeCompare(a.fired_at))
+  // F2-F1: dedup + sort are now only recomputed when signals/watchlist change,
+  // NOT every second (useMarketClock was removed from SignalFeed).
+  const visibleSignals = useMemo(() => {
+    // Keep only the most recent signal per symbol+setup — daemon restarts clear
+    // in-memory cooldowns so the same setup can fire again before expiry, producing
+    // near-identical cards. Latest always wins; older ones are still stored in the DB.
+    const deduped = signals.reduce((acc, s) => {
+      const key = `${s.symbol}::${s.setup_type}`
+      const existing = acc.get(key)
+      if (!existing || s.fired_at > existing.fired_at) acc.set(key, s)
+      return acc
+    }, new Map())
+    return Array.from(deduped.values())
+      .filter((s) => !watchlistSymbols || watchlistSymbols.has(s.symbol))
+      .sort((a, b) => b.fired_at.localeCompare(a.fired_at))
+  }, [signals, watchlistSymbols])
 
   return (
     <div className="flex flex-col gap-3 h-full overflow-y-auto">
@@ -191,46 +256,8 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
       {signals.length === 0 ? (
         <div className="flex flex-col items-center justify-center flex-1 py-16 text-center gap-4">
 
-          {/* Market status */}
-          <div className="flex flex-col items-center gap-2">
-            <div
-              className="flex items-center gap-2 px-3 py-1.5 rounded-full"
-              style={{
-                background: isOpen
-                  ? 'rgba(16,185,129,0.10)'
-                  : isHoliday
-                  ? 'rgba(245,158,11,0.10)'
-                  : 'rgba(255,255,255,0.04)',
-                border: isOpen
-                  ? '1px solid rgba(16,185,129,0.22)'
-                  : isHoliday
-                  ? '1px solid rgba(245,158,11,0.22)'
-                  : '1px solid rgba(255,255,255,0.08)',
-              }}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                isOpen ? 'bg-emerald-400 animate-pulse' : isHoliday ? 'bg-amber-400' : 'bg-white/20'
-              }`} />
-              <span className={`text-[11px] font-medium ${
-                isOpen ? 'text-emerald-400/85' : isHoliday ? 'text-amber-400/85' : 'text-white/35'
-              }`}>
-                {isOpen ? 'Market open' : isHoliday ? 'Market holiday' : 'Market closed'}
-              </span>
-            </div>
-
-            {/* Hours row */}
-            <div className="flex items-center gap-1.5 text-[10px] text-white/45">
-              <Clock size={9} className="flex-shrink-0" />
-              <span>9:30 AM – 4:00 PM ET · Mon–Fri</span>
-            </div>
-
-            {/* Next open countdown clock */}
-            {!isOpen && nextLabel && (
-              <span className="font-mono text-[18px] font-semibold text-white/65 tabular-nums tracking-tight leading-none mt-0.5">
-                {nextLabel}
-              </span>
-            )}
-          </div>
+          {/* F2-F1: market clock is now isolated — only MarketStatusDisplay re-renders each second */}
+          <MarketStatusDisplay />
 
           {/* Divider */}
           <div className="w-16 h-px bg-white/[0.10]" />
