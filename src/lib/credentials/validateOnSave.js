@@ -6,16 +6,25 @@
 async function validateElevenKey(creds) {
   const key = creds.key?.trim()
   if (!key) return { valid: false, reason: 'API key is required' }
+  // Validate via the Vite dev-server proxy endpoint (/api/validate-elevenlabs)
+  // instead of calling ElevenLabs directly from the browser. Direct browser
+  // requests to api.elevenlabs.io/v1/user return 401 regardless of key validity
+  // because ElevenLabs blocks browser-origin (non-server) requests to that
+  // endpoint. The proxy makes the call server-side where there is no Origin header.
   try {
-    const r = await fetch('https://api.elevenlabs.io/v1/user', {
-      headers: { 'xi-api-key': key },
+    const r = await fetch('/api/validate-elevenlabs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key }),
     })
-    if (r.status === 401) return { valid: false, reason: 'Invalid API key — check it on elevenlabs.io' }
-    if (!r.ok) return { valid: false, reason: `Validation failed (HTTP ${r.status})` }
-    const data = await r.json()
-    return { valid: true, detail: `${data.subscription?.tier ?? 'free'} plan` }
+    if (!r.ok) {
+      // Proxy itself failed (e.g. dev server not running) — fall back to optimistic save
+      return { valid: true, detail: 'Saved (could not reach validation server)' }
+    }
+    return await r.json()
   } catch {
-    return { valid: false, reason: 'Could not reach ElevenLabs — check your network connection' }
+    // Network error reaching the proxy — accept the key so the user isn't blocked
+    return { valid: true, detail: 'Saved (offline — key will be tested on first use)' }
   }
 }
 

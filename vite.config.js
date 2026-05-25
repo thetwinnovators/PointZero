@@ -75,7 +75,10 @@ export default defineConfig({
       //
       // If you only run one container, point both proxies at the same port.
       '/api/stt-fast': {
-        target: 'http://127.0.0.1:9001',
+        // Falls back to the same container as /api/stt when a dedicated
+        // fast container on :9001 is not running. Start a second container on
+        // :9001 (tiny.en model) for true fast/accurate split — see comment above.
+        target: 'http://127.0.0.1:9000',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/stt-fast/, ''),
       },

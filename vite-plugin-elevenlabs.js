@@ -125,6 +125,52 @@ export default function elevenlabsPlugin() {
       apiKey = env.ELEVENLABS_API_KEY || process.env.ELEVENLABS_API_KEY || ''
     },
     configureServer(server) {
+      // Key-validation endpoint — called by the Connections page instead of
+      // hitting ElevenLabs directly from the browser (which returns 401 due to
+      // ElevenLabs blocking browser-origin requests to /v1/user).
+      server.middlewares.use('/api/validate-elevenlabs', async (req, res) => {
+        if (req.method !== 'POST') {
+          res.statusCode = 405; res.end('Method Not Allowed'); return
+        }
+        const chunks = []
+        for await (const chunk of req) chunks.push(chunk)
+        let body = {}
+        try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') } catch {}
+        const key = (typeof body.key === 'string' ? body.key : apiKey).trim()
+        if (!key) {
+          res.statusCode = 400
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify({ valid: false, reason: 'API key is required' }))
+          return
+        }
+        try {
+          const r = await fetch('https://api.elevenlabs.io/v1/user', {
+            headers: { 'xi-api-key': key },
+          })
+          if (r.status === 401) {
+            res.statusCode = 200
+            res.setHeader('content-type', 'application/json')
+            res.end(JSON.stringify({ valid: false, reason: 'Invalid API key — check it on elevenlabs.io' }))
+            return
+          }
+          if (!r.ok) {
+            res.statusCode = 200
+            res.setHeader('content-type', 'application/json')
+            res.end(JSON.stringify({ valid: false, reason: `Validation failed (HTTP ${r.status})` }))
+            return
+          }
+          let detail = ''
+          try { const d = await r.json(); detail = d?.subscription?.tier ?? '' } catch {}
+          res.statusCode = 200
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify({ valid: true, detail: detail ? `${detail} plan` : undefined }))
+        } catch (err) {
+          res.statusCode = 200
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify({ valid: false, reason: `Could not reach ElevenLabs: ${err?.message || err}` }))
+        }
+      })
+
       server.middlewares.use('/api/tts', async (req, res) => {
         if (req.method !== 'POST') {
           res.statusCode = 405
