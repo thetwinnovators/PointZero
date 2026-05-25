@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Image, Video, Download, RotateCcw, AlertCircle, Wand2, Settings2, X, ChevronDown, Loader } from 'lucide-react'
-import { generateImage, generateVideo, getJobStatus, cancelJob, deleteJob, loadJobs, getProviderStatus } from '../lib/mediaGeneration.js'
+import { generateImage, generateVideo, subscribeJobEvents, cancelJob, deleteJob, loadJobs, getProviderStatus } from '../lib/mediaGeneration.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
 import { showToast } from '../notifications/toastStore.js'
@@ -380,22 +380,21 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
     return { ok: true, reason: null }
   }, [prompt])
 
-  // Poll while active
+  // Subscribe to live SSE updates while the job is active — replaces 2s polling.
   useEffect(() => {
     if (!isActive || !activeJobId) return
-    const id = setInterval(async () => {
-      try {
-        const updated = await getJobStatus(activeJobId)
-        if (updated) {
-          setJob(updated)
-          // Mark as seen-live so the mount effect doesn't re-toast on next visit
-          if (updated.status === 'done') {
-            localStorage.setItem('fm_fc_last_seen_image_job', activeJobId)
-          }
+    const ctrl = new AbortController()
+    let cleanup = () => {}
+    subscribeJobEvents(activeJobId, (updated) => {
+      if (updated) {
+        setJob(updated)
+        // Mark as seen-live so the mount effect doesn't re-toast on next visit
+        if (updated.status === 'done') {
+          localStorage.setItem('fm_fc_last_seen_image_job', activeJobId)
         }
-      } catch {}
-    }, 2000)
-    return () => clearInterval(id)
+      }
+    }, ctrl.signal).then((c) => { cleanup = c })
+    return () => { ctrl.abort(); cleanup() }
   }, [isActive, activeJobId])
 
   // Generate and cache thumbnail locally when image completes
@@ -707,21 +706,21 @@ function VideoPanel({ provider = 'higgsfield' }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Subscribe to live SSE updates while the job is active — replaces 2s polling.
   useEffect(() => {
     if (!isActive || !activeJobId) return
-    const id = setInterval(async () => {
-      try {
-        const updated = await getJobStatus(activeJobId)
-        if (updated) {
-          setJob(updated)
-          // Mark as seen-live so the mount effect doesn't re-toast on next visit
-          if (updated.status === 'done') {
-            localStorage.setItem('fm_fc_last_seen_video_job', activeJobId)
-          }
+    const ctrl = new AbortController()
+    let cleanup = () => {}
+    subscribeJobEvents(activeJobId, (updated) => {
+      if (updated) {
+        setJob(updated)
+        // Mark as seen-live so the mount effect doesn't re-toast on next visit
+        if (updated.status === 'done') {
+          localStorage.setItem('fm_fc_last_seen_video_job', activeJobId)
         }
-      } catch {}
-    }, 2000)
-    return () => clearInterval(id)
+      }
+    }, ctrl.signal).then((c) => { cleanup = c })
+    return () => { ctrl.abort(); cleanup() }
   }, [isActive, activeJobId])
 
   useEffect(() => {

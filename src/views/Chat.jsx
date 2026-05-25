@@ -1,9 +1,9 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume, Volume2, VolumeX, Settings2, Radio, RotateCcw } from 'lucide-react'
-import { generateImage, generateVideo, getJobStatus, getProviderStatus } from '../lib/mediaGeneration.js'
+import { generateImage, generateVideo, subscribeJobEvents, getProviderStatus } from '../lib/mediaGeneration.js'
 import { useMicTranscription } from '../lib/voice/useMicTranscription.js'
-import { useStore } from '../store/useStore.js'
+import { useStore, useStoreSelector } from '../store/useStore.js'
 import { useSeed } from '../store/useSeed.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../lib/llm/ollamaConfig.js'
 import { streamChat, probeOllama } from '../lib/llm/ollama.js'
@@ -989,16 +989,22 @@ export default function Chat() {
   const location = useLocation()
   const confirm = useConfirm()
   const {
-    documents, documentContents, folders,
-    manualContent, saves,
-    memoryEntries, isMemoryDismissed,
-    userTopics, isFollowing,
-    userNotes,
+    isMemoryDismissed, isFollowing,
     createConversation, updateConversation, deleteConversation, addChatMessage, patchChatMessage,
     conversationById, chatMessagesFor,
     addMemory, addUserTopic,
     recentSearches,
   } = useStore()
+  // Selector subscriptions — stable references so useMemo deps don't invalidate
+  // on unrelated store writes (e.g. a new save doesn't invalidate [documents]).
+  const documents        = useStoreSelector(s => s.documents)
+  const documentContents = useStoreSelector(s => s.documentContents)
+  const folders          = useStoreSelector(s => s.folders)
+  const manualContent    = useStoreSelector(s => s.manualContent)
+  const saves            = useStoreSelector(s => s.saves)
+  const memoryEntries    = useStoreSelector(s => s.memoryEntries)
+  const userTopics       = useStoreSelector(s => s.userTopics)
+  const userNotes        = useStoreSelector(s => s.userNotes)
   const { seedMemory, topics: seedTopics, contentById } = useSeed()
 
   const conversation = id ? conversationById(id) : null
@@ -1006,6 +1012,24 @@ export default function Chat() {
   const allDocs = useMemo(() => Object.values(documents || {}), [documents])
   const allUserTopics = useMemo(() => Object.values(userTopics || {}), [userTopics])
   const starterSearches = useMemo(() => recentSearches(6), [recentSearches])
+
+  // Pre-built context arrays — memoized so handleSend re-uses the cached value
+  // instead of rebuilding on every chat submission. Only recomputes when the
+  // underlying slice actually changes (thanks to selector-stable references).
+  const allMemory = useMemo(() => [
+    ...(seedMemory || []).filter((m) => !isMemoryDismissed(m.id)),
+    ...Object.values(memoryEntries || {}),
+  ], [seedMemory, memoryEntries, isMemoryDismissed])
+
+  const allTopics = useMemo(() => [
+    ...(seedTopics || []).map((t) => ({
+      id: t.id, name: t.name, slug: t.slug,
+      summary: t.summary || t.description, isUser: false, followed: isFollowing(t.id),
+    })),
+    ...Object.values(userTopics || {}).map((t) => ({
+      id: t.id, name: t.name, slug: t.slug, summary: t.summary, isUser: true, followed: !!t.followed,
+    })),
+  ], [seedTopics, userTopics, isFollowing])
   const starterSignals = useMemo(() => localSignalsStorage.listSignals(), [])
 
   // Normalized pool of non-document saved content for retrieval scoring.
@@ -1299,17 +1323,17 @@ export default function Chat() {
             model: 'fal-ai/wan/v2.1/1.3b/text-to-video',
             mode: 'text-to-video',
           })
-          // Poll until terminal state
+          // Wait for terminal state via SSE push updates instead of polling.
           if (job.status === 'generating' || job.status === 'queued') {
+            const ctrl = new AbortController()
             await new Promise((resolve) => {
-              const interval = setInterval(() => {
-                const current = getJobStatus(job.id)
-                if (!current || current.status === 'done' || current.status === 'error' || current.status === 'cancelled') {
-                  clearInterval(interval)
-                  job = current ?? job
+              subscribeJobEvents(job.id, (updated) => {
+                if (updated && (updated.status === 'done' || updated.status === 'error' || updated.status === 'cancelled')) {
+                  job = updated
+                  ctrl.abort()
                   resolve()
                 }
-              }, 3000)
+              }, ctrl.signal)
             })
           }
         }
@@ -1455,18 +1479,7 @@ export default function Chat() {
     }
 
     setRetrievedHint(retrieved)
-    const allMemory = [
-      ...(seedMemory || []).filter((m) => !isMemoryDismissed(m.id)),
-      ...Object.values(memoryEntries || {}),
-    ]
-    const allTopics = [
-      ...(seedTopics || []).map((t) => ({
-        id: t.id, name: t.name, slug: t.slug, summary: t.summary || t.description, isUser: false, followed: isFollowing(t.id),
-      })),
-      ...Object.values(userTopics || {}).map((t) => ({
-        id: t.id, name: t.name, slug: t.slug, summary: t.summary, isUser: true, followed: !!t.followed,
-      })),
-    ]
+    // allMemory and allTopics are memoized at the component level — reuse the cached values.
     // Per-item notes — flatten the userNotes map and resolve each itemId
     // back to a display title so the model knows what the note is about.
     // Falls back to the raw id when no item is found (deleted seeds, etc).
@@ -1575,10 +1588,17 @@ export default function Chat() {
     ]
 
     setBusy(true)
+    // Signal the embedding worker to pause while the LLM stream is in flight
+    // so Ollama's single-request queue isn't contended by embedding jobs.
+    window.dispatchEvent(new CustomEvent('fm-chat-stream-start'))
     setStreamingText('')
     let assistantText = ''
     mark('llm.request_start')
     let firstToken = true
+    // Coalesce streaming re-renders to ~60 fps so the main thread isn't flooded
+    // by a setStreamingText call per token (~20–80 tokens/s from Ollama).
+    let _rafId = null
+    const _flushStream = () => { _rafId = null; setStreamingText(assistantText) }
     try {
       try {
         for await (const chunk of streamChat(llmMessages, { signal: ctrl.signal })) {
@@ -1587,10 +1607,13 @@ export default function Chat() {
             firstToken = false
           }
           assistantText += chunk
-          setStreamingText(assistantText)
+          if (_rafId === null) _rafId = requestAnimationFrame(_flushStream)
           onToken?.(chunk)   // feed conversational voice sentence splitter
         }
       } catch { /* devWarn already fired in adapter */ }
+      // Guarantee the final chunk is painted even if rAF hasn't fired yet
+      if (_rafId !== null) { cancelAnimationFrame(_rafId); _rafId = null }
+      setStreamingText(assistantText)
       onStreamEnd?.()        // flush sentence splitter remainder
 
       // ── MCP tool-call round ────────────────────────────────────────────────
@@ -1665,6 +1688,8 @@ export default function Chat() {
       setStreamingText('')
       setBusy(false)
       abortRef.current = null
+      // Lift the embedding gate — any deferred ingest work can now proceed.
+      window.dispatchEvent(new CustomEvent('fm-chat-stream-end'))
     }
 
     // Generate follow-up suggestions and persist them on the assistant message
