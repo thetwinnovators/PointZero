@@ -218,24 +218,24 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
             </div>
 
             {/* Hours row */}
-            <div className="flex items-center gap-1.5 text-[10px] text-white/20">
+            <div className="flex items-center gap-1.5 text-[10px] text-white/45">
               <Clock size={9} className="flex-shrink-0" />
               <span>9:30 AM – 4:00 PM ET · Mon–Fri</span>
             </div>
 
             {/* Next open countdown */}
             {!isOpen && nextLabel && (
-              <div className="text-[10px] text-white/18">{nextLabel}</div>
+              <div className="text-[11px] font-medium text-white/40">{nextLabel}</div>
             )}
           </div>
 
           {/* Divider */}
-          <div className="w-16 h-px bg-white/[0.06]" />
+          <div className="w-16 h-px bg-white/[0.10]" />
 
           {/* No signals copy */}
           <div className="flex flex-col items-center gap-1.5">
-            <div className="text-white/25 text-[13px]">No signals yet today</div>
-            <div className="text-white/15 text-[11px]">Detecting: Momentum Breakout · VWAP Reclaim · ORB</div>
+            <div className="text-white/55 text-[13px] font-medium">No signals yet today</div>
+            <div className="text-white/35 text-[11px]">Detecting: Momentum Breakout · VWAP Reclaim · ORB</div>
           </div>
 
         </div>
