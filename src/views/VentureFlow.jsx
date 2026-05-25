@@ -8,6 +8,7 @@ import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
 import PillTabs from '../components/ui/PillTabs.jsx'
+import PageHeader from '../components/ui/PageHeader.jsx'
 
 // ── helpers ────────────────────────────────────────────────────────────────────
 
@@ -298,16 +299,12 @@ export default function VentureFlow() {
     <div className="px-6 py-6 max-w-3xl mx-auto">
 
       {/* Page header */}
-      <div className="mb-6">
-        <div className="flex items-center gap-2 mb-1">
-          <Telescope size={18} className="text-white/35" />
-          <h1 className="text-xl font-semibold">Venture Flow</h1>
-        </div>
-        <p className="text-[13px] text-white/30 leading-relaxed">
-          Describe a problem or opportunity. Flow AI returns a full venture analysis, product concept, and idea score.
-        </p>
-        <DaemonStatusPill feature="Venture Flow" />
-      </div>
+      <PageHeader
+        icon={Telescope}
+        title="Venture Flow"
+        subtitle="Describe a problem or opportunity. Flow AI returns a full venture analysis, product concept, and idea score."
+      />
+      <DaemonStatusPill feature="Venture Flow" />
 
       {/* Tab bar */}
       {(() => {
