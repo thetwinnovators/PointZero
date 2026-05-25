@@ -10,7 +10,7 @@ const NY = 'America/New_York'
 function nyParts(d = new Date()) {
   return new Intl.DateTimeFormat('en-US', {
     timeZone: NY, weekday: 'short',
-    hour: 'numeric', minute: '2-digit', hour12: false,
+    hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: false,
   }).formatToParts(d)
 }
 
@@ -84,29 +84,36 @@ function marketStatus(now = new Date()) {
   const day       = getField(parts, 'weekday')
   const h         = parseInt(getField(parts, 'hour'),   10)
   const m         = parseInt(getField(parts, 'minute'), 10)
-  const totalMin  = h * 60 + m
+  const s         = parseInt(getField(parts, 'second'), 10)
+  const totalSec  = h * 3600 + m * 60 + s
+  const openSec   = (9 * 60 + 30) * 60   // 9:30 AM in seconds from midnight ET
   const isWeekday = day !== 'Sat' && day !== 'Sun'
   const holidays  = getHolidays(nyYear)
   const isHoliday = holidays.has(nyDate)
-  const isOpen    = isWeekday && !isHoliday && totalMin >= 9 * 60 + 30 && totalMin < 16 * 60
+  const isOpen    = isWeekday && !isHoliday && totalSec >= openSec && totalSec < 16 * 3600
+
+  function fmtCountdown(sec) {
+    const hh = Math.floor(sec / 3600)
+    const mm = Math.floor((sec % 3600) / 60)
+    return hh > 0
+      ? (mm > 0 ? `Opens in ${hh}h ${mm}m` : `Opens in ${hh}h`)
+      : `Opens in ${mm}m`
+  }
 
   let nextLabel = ''
   if (!isOpen) {
-    // Before open on a regular trading day → show countdown
-    if (isWeekday && !isHoliday && totalMin < 9 * 60 + 30) {
-      const left = (9 * 60 + 30) - totalMin
-      const hh = Math.floor(left / 60), mm = left % 60
-      nextLabel = hh > 0 ? `Opens in ${hh}h ${mm}m` : `Opens in ${mm}m`
+    if (isWeekday && !isHoliday && totalSec < openSec) {
+      // Before open today
+      nextLabel = fmtCountdown(openSec - totalSec)
     } else {
-      // After close, weekend, or holiday → find next trading day
+      // After close, weekend, or holiday → find next trading day and count down
       for (let ahead = 1; ahead <= 14; ahead++) {
-        const cand     = new Date(Date.UTC(nyYear, nyMonth - 1, nyDay + ahead, 12))
-        const candStr  = getNYDate(cand)
-        const candParts = nyParts(cand)
-        const candDay  = getField(candParts, 'weekday')
-        const candYear = parseInt(candStr.slice(0, 4), 10)
-        if (candDay !== 'Sat' && candDay !== 'Sun' && !getHolidays(candYear).has(candStr)) {
-          nextLabel = ahead === 1 ? 'Opens tomorrow · 9:30 AM ET' : `Opens ${candDay} · 9:30 AM ET`
+        const cand    = new Date(Date.UTC(nyYear, nyMonth - 1, nyDay + ahead, 12))
+        const candStr = getNYDate(cand)
+        const candDay = getField(nyParts(cand), 'weekday')
+        const candYr  = parseInt(candStr.slice(0, 4), 10)
+        if (candDay !== 'Sat' && candDay !== 'Sun' && !getHolidays(candYr).has(candStr)) {
+          nextLabel = fmtCountdown(ahead * 86400 - totalSec + openSec)
           break
         }
       }
@@ -119,7 +126,7 @@ function marketStatus(now = new Date()) {
 function useMarketClock() {
   const [clock, setClock] = useState(() => marketStatus())
   useEffect(() => {
-    const id = setInterval(() => setClock(marketStatus()), 30_000)
+    const id = setInterval(() => setClock(marketStatus()), 60_000)
     return () => clearInterval(id)
   }, [])
   return clock
