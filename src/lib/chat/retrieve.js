@@ -175,19 +175,7 @@ const RETRIEVAL_KEYWORDS = /\b(find|search|look up|look for|what (is|are|does|di
 // Strip these before pattern-matching so "so is today X?" → "is today X?" → matches.
 const FILLER_PREFIX_RE = /^(so|but|and|well|then|okay|ok|actually|right|now|hey|also|oh|wait|hmm|hm|yeah|yes|nope|exactly|sure|maybe|i mean|i guess),?\s+/i
 
-const FACTUAL_LOOKUP_RE = /^(
-  what\s+(is|are|was|were|does|do|did)\b|
-  when\s+(is|are|was|were|did|does|do)\b|
-  who\s+(is|was|are|were)\b|
-  where\s+(is|are|was|were)\b|
-  how\s+(many|much|old|far|long|often|tall|big|small)\b|
-  is\s+(today|it|that|this|there|he|she|they|we|the|a|an)\b|
-  are\s+(you|we|they|there|these|those|the|today|it)\b|
-  was\s+(that|it|this|today|he|she|they)\b|
-  were\s+(you|we|they|there)\b|
-  does\s+(that|it|this|he|she)\b|
-  did\s+(you|it|that|this|he|she|they)\b
-)/xi
+const FACTUAL_LOOKUP_RE = /^(?:what\s+(?:is|are|was|were|does|do|did)\b|when\s+(?:is|are|was|were|did|does|do)\b|who\s+(?:is|was|are|were)\b|where\s+(?:is|are|was|were)\b|how\s+(?:many|much|old|far|long|often|tall|big|small)\b|is\s+(?:today|it|that|this|there|he|she|they|we|the|a|an)\b|are\s+(?:you|we|they|there|these|those|the|today|it)\b|was\s+(?:that|it|this|today|he|she|they)\b|were\s+(?:you|we|they|there)\b|does\s+(?:that|it|this|he|she)\b|did\s+(?:you|it|that|this|he|she|they)\b)/i
 const NAV_VERB_RE_PROMPT = /\b(take me to|go to|open|show me|navigate to|jump to|switch to|let'?s go to)\b/i
 
 // Returns true when the query is a factual lookup with no explicit nav verb —
