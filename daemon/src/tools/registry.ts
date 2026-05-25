@@ -9,6 +9,7 @@ import { createMediaAdapter } from '../adapters/mediaAdapter.js'
 import { createDocumentAdapter } from '../adapters/documentAdapter.js'
 import { createGoogleDriveAdapter } from '../adapters/googleDriveOAuthAdapter.js'
 import { createGmailAdapter } from '../adapters/gmailAdapter.js'
+import { createAgentMemoryAdapter } from '../adapters/agentMemoryAdapter.js'
 import type { MediaService } from '../media/mediaService.js'
 import { ServerManager } from '../mcp/serverManager.js'
 import type { ToolDefinition, ToolHandler, ToolHandlerContext, RiskLevel, CapabilityGroup } from '../types.js'
@@ -54,6 +55,10 @@ const TOOL_META: Record<string, { displayName: string; description: string; risk
   'gmail.send':   { displayName: 'Gmail Send',   description: 'Send an email via Gmail. Params: to, subject, body, cc?, bcc?', risk: 'publish', group: 'gmail' },
   'gmail.draft':  { displayName: 'Gmail Draft',  description: 'Create a Gmail draft. Params: to, subject, body, cc?, bcc?',   risk: 'write',   group: 'gmail' },
   'gmail.search': { displayName: 'Gmail Search', description: 'Search Gmail threads. Params: query, maxResults?',              risk: 'read',    group: 'gmail' },
+  'memory.set':    { displayName: 'Memory Set',    description: 'Store a value in agent memory. Params: key, value, namespace?, tags?[]',    risk: 'write', group: 'memory' },
+  'memory.get':    { displayName: 'Memory Get',    description: 'Retrieve a value from agent memory. Params: key',                           risk: 'read',  group: 'memory' },
+  'memory.delete': { displayName: 'Memory Delete', description: 'Delete a key from agent memory. Params: key',                               risk: 'write', group: 'memory' },
+  'memory.list':   { displayName: 'Memory List',   description: 'List agent memory entries. Params: namespace?, tag?, limit?, offset?',       risk: 'read',  group: 'memory' },
 }
 
 export interface RegistryOptions {
@@ -62,6 +67,7 @@ export interface RegistryOptions {
   screenshotsDir: string
   documentsDir: string
   configDir: string
+  memoryDbPath: string
   mcpManager?: ServerManager
   mediaService?: MediaService
 }
@@ -83,6 +89,7 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
   const docAdapt = createDocumentAdapter(opts.documentsDir)
   const gdriveAdapt = createGoogleDriveAdapter(opts.configDir)
   const gmailAdapt = createGmailAdapter(opts.configDir)
+  const memAdapt = createAgentMemoryAdapter(opts.memoryDbPath)
 
   const handlers: Record<string, ToolHandler> = {
     'file.read':           async (p) => file.read(p as any),
@@ -128,9 +135,13 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
     'gdrive.create_folder': async (p) => gdriveAdapt.createFolder(p as any),
     'gdrive.download':      async (p) => gdriveAdapt.download(p as any),
     'gdrive.share':         async (p) => gdriveAdapt.share(p as any),
-    'gmail.send':   async (p) => gmailAdapt.sendEmail(p as any),
-    'gmail.draft':  async (p) => gmailAdapt.draftEmail(p as any),
-    'gmail.search': async (p) => gmailAdapt.searchThreads(p as any),
+    'gmail.send':    async (p) => gmailAdapt.sendEmail(p as any),
+    'gmail.draft':   async (p) => gmailAdapt.draftEmail(p as any),
+    'gmail.search':  async (p) => gmailAdapt.searchThreads(p as any),
+    'memory.set':    async (p) => memAdapt.set(p as any),
+    'memory.get':    async (p) => memAdapt.get(p as any),
+    'memory.delete': async (p) => memAdapt.delete(p as any),
+    'memory.list':   async (p) => memAdapt.list(p as any),
   }
 
   return {
@@ -167,6 +178,7 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
 
     async shutdown(): Promise<void> {
       await browser.shutdown()
+      memAdapt.close()
     },
   }
 }

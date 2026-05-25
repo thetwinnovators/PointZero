@@ -38,6 +38,7 @@ export interface ServerOptions {
   documentsDir: string
   configDir: string
   dbPath: string
+  memoryDbPath: string
   mcpRegistryPath?: string
 }
 
@@ -75,6 +76,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     screenshotsDir: opts.screenshotsDir,
     documentsDir: opts.documentsDir,
     configDir: opts.configDir,
+    memoryDbPath: opts.memoryDbPath,
     mcpManager,
     mediaService: mediaSvc,
   })
@@ -500,6 +502,7 @@ export async function startServer(): Promise<void> {
     documentsDir,
     configDir: CONFIG_DIR,
     dbPath: join(CONFIG_DIR, 'jobs.db'),
+    memoryDbPath: join(CONFIG_DIR, 'agent-memory.db'),
     mcpRegistryPath: join(CONFIG_DIR, 'docker-mcp-servers.json'),
   })
 

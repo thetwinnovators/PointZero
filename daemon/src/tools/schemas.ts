@@ -227,4 +227,26 @@ export const schemas: Record<string, ZodSchema> = {
     query: z.string().min(1),
     maxResults: z.number().int().positive().max(50).optional(),
   }).strict(),
+
+  'memory.set': z.object({
+    key: NonEmptyString,
+    value: z.unknown(),
+    namespace: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+  }).strict(),
+
+  'memory.get': z.object({
+    key: NonEmptyString,
+  }).strict(),
+
+  'memory.delete': z.object({
+    key: NonEmptyString,
+  }).strict(),
+
+  'memory.list': z.object({
+    namespace: z.string().optional(),
+    tag: z.string().optional(),
+    limit: z.number().int().positive().max(200).optional(),
+    offset: z.number().int().min(0).optional(),
+  }).strict(),
 }
