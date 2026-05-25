@@ -95,9 +95,10 @@ function marketStatus(now = new Date()) {
   function fmtCountdown(sec) {
     const hh = Math.floor(sec / 3600)
     const mm = Math.floor((sec % 3600) / 60)
-    return hh > 0
-      ? (mm > 0 ? `Opens in ${hh}h ${mm}m` : `Opens in ${hh}h`)
-      : `Opens in ${mm}m`
+    const ss = sec % 60
+    if (hh > 0) return `${hh}h ${String(mm).padStart(2, '0')}m ${String(ss).padStart(2, '0')}s`
+    if (mm > 0) return `${mm}m ${String(ss).padStart(2, '0')}s`
+    return `${ss}s`
   }
 
   let nextLabel = ''
@@ -126,7 +127,7 @@ function marketStatus(now = new Date()) {
 function useMarketClock() {
   const [clock, setClock] = useState(() => marketStatus())
   useEffect(() => {
-    const id = setInterval(() => setClock(marketStatus()), 60_000)
+    const id = setInterval(() => setClock(marketStatus()), 1_000)
     return () => clearInterval(id)
   }, [])
   return clock
@@ -223,9 +224,14 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
               <span>9:30 AM – 4:00 PM ET · Mon–Fri</span>
             </div>
 
-            {/* Next open countdown */}
+            {/* Next open countdown clock */}
             {!isOpen && nextLabel && (
-              <div className="text-[11px] font-medium text-white/40">{nextLabel}</div>
+              <div className="flex flex-col items-center gap-0.5 mt-0.5">
+                <span className="text-[9px] uppercase tracking-widest text-white/30 font-medium">Opens in</span>
+                <span className="font-mono text-[18px] font-semibold text-white/65 tabular-nums tracking-tight leading-none">
+                  {nextLabel}
+                </span>
+              </div>
             )}
           </div>
 
