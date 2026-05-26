@@ -811,101 +811,8 @@ function Composer({
               onChange={onChangeModel}
             />
             <div className="flex items-center gap-2 flex-shrink-0">
-              {/* Conversational voice mode toggle */}
-              <ConversationalModeButton
-                isActive={convActive}
-                convState={convState}
-                interimTranscript={convInterim}
-                onClick={onConvToggle}
-                disabled={disabled}
-              />
-              {/* Voice toggle + settings */}
-              <div className="relative flex items-center">
-                {voiceSettingsOpen && (
-                  <VoiceSettingsPanel
-                    anchorRef={voiceSettingsBtnRef}
-                    onClose={() => setVoiceSettingsOpen(false)}
-                  />
-                )}
-                <button
-                  onClick={() => {
-                    const next = !voiceOn
-                    setVoiceEnabled(next)
-                    setVoiceOn(next)
-                    if (!next) stopVoice()
-                  }}
-                  className={`relative h-10 w-10 flex items-center justify-center rounded-lg transition-colors ${
-                    voiceOn
-                      ? 'text-emerald-400 hover:bg-emerald-500/15'
-                      : 'text-white/30 hover:text-white/60 hover:bg-white/[0.08]'
-                  }`}
-                  title={voiceOn ? 'Voice responses ON — click to turn off' : 'Voice responses OFF — click to turn on'}
-                  aria-label="Toggle voice responses"
-                >
-                  {voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
-                  {voiceOn && (
-                    <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  )}
-                </button>
-                <button
-                  ref={voiceSettingsBtnRef}
-                  onClick={() => setVoiceSettingsOpen((v) => !v)}
-                  className={`h-6 w-5 flex items-center justify-center rounded transition-colors -ml-1 ${
-                    voiceSettingsOpen
-                      ? 'text-white/70 bg-white/[0.08]'
-                      : 'text-white/20 hover:text-white/50 hover:bg-white/[0.06]'
-                  }`}
-                  title="Voice settings"
-                  aria-label="Voice settings"
-                >
-                  <Settings2 size={11} />
-                </button>
-              </div>
-              {/* Replay last TTS — visible when at least one spoken response is buffered */}
-              {replayAvailable && !voicePlaying && (
-                <button
-                  onClick={replayLast}
-                  disabled={busy}
-                  className="h-10 w-10 flex items-center justify-center rounded-lg transition-colors text-white/40 hover:text-teal-300 hover:bg-teal-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
-                  title="Replay last response"
-                  aria-label="Replay last voice response"
-                >
-                  <RotateCcw size={14} />
-                </button>
-              )}
-              {/* Wake word toggle */}
-              {isWakeWordSupported() ? (
-                <button
-                  onClick={() => {
-                    const next = !wakeWordOn
-                    setWakeWordEnabled(next)
-                    setWakeWordOn(next)
-                    window.dispatchEvent(new CustomEvent('fm-wake-word-toggle', { detail: next }))
-                  }}
-                  className={`relative h-10 w-10 flex items-center justify-center rounded-lg transition-colors ${
-                    wakeWordOn
-                      ? 'text-violet-400 hover:bg-violet-500/15'
-                      : 'text-white/30 hover:text-white/60 hover:bg-white/[0.08]'
-                  }`}
-                  title={wakeWordOn ? 'Wake word ON — say "FlowAgent" to activate' : 'Wake word OFF — click to enable'}
-                  aria-label="Toggle wake word"
-                >
-                  <Radio size={14} />
-                  {wakeWordOn && (
-                    <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-violet-400" />
-                  )}
-                </button>
-              ) : (
-                <button
-                  disabled
-                  className="relative h-10 w-10 flex items-center justify-center rounded-lg text-white/15 cursor-not-allowed"
-                  title="Wake word: needs browser SpeechRecognition API"
-                  aria-label="Wake word (unavailable)"
-                >
-                  <Radio size={14} />
-                </button>
-              )}
-              {!convActive && (mic.supported ? (
+              {/* Mic transcription button only */}
+              {mic.supported ? (
                 <button
                   onClick={mic.toggleMic}
                   disabled={disabled || busy || mic.transcribing}
@@ -937,7 +844,7 @@ function Composer({
                 >
                   <MicOff size={14} />
                 </button>
-              ))}
+              )}
               {busy || voicePlaying ? (
                 <button
                   onClick={onStop}
@@ -1884,7 +1791,7 @@ export default function Chat() {
             <div className="w-full max-w-[780px] flex flex-col items-center gap-5 pb-10">
               {/* Branding */}
               <div className="flex flex-col items-center gap-2 mb-2">
-                <h1 className="text-4xl font-light tracking-tight">What would you like to learn?</h1>
+                <h1 className="text-4xl font-light tracking-tight">What would you like to research?</h1>
                 <p className="text-sm text-[color:var(--color-text-tertiary)] text-center max-w-lg">
                   Ask anything across your documents, topics, signals, and saved content.
                 </p>
