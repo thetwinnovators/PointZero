@@ -15,7 +15,7 @@
 
 import { generateResponse } from '../../lib/llm/ollama.js'
 import { fetchCheapestPrice, buildLinks } from '../../flow-globe/FlightSearch.jsx'
-import { generateImage, subscribeJobEvents } from '../../lib/mediaGeneration.js'
+import { generateImage, subscribeJobEvents, getProviderStatus } from '../../lib/mediaGeneration.js'
 import { sendTelegramText, sendTelegramPhoto, sendTelegramDocument } from './telegramSender.js'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -272,33 +272,71 @@ async function doGenerateImage(
 ): Promise<null> {
   void sendTelegramText(chatId, '🎨 Generating your image — this usually takes 10–30 seconds…')
 
-  const job = await generateImage({
-    prompt: slots.image_prompt,
-    model: 'black-forest-labs/FLUX.1-schnell',
-    width: 1024,
-    height: 1024,
-  }).catch(() => null)
+  // 1. Auto-select provider based on which credentials are connected.
+  //    Prefer Higgsfield (matches the web UI default), fall back to Fal.ai
+  //    so a Fal-only setup still works from Telegram.
+  const providers = await getProviderStatus().catch(() => ({ higgsfield: false, falai: false }))
+  const provider: 'higgsfield' | 'falai' | null =
+    providers.higgsfield ? 'higgsfield' :
+    providers.falai ? 'falai' :
+    null
 
-  if (!job?.id) {
-    await sendTelegramText(chatId, '⚠️ Image generation failed to start. Check that the daemon and Fal/Higgsfield are connected.')
+  if (!provider) {
+    await sendTelegramText(
+      chatId,
+      '⚠️ No image provider is connected.\n' +
+      'Open FlowAgent → Connections and add a Higgsfield or Fal.ai API key, then try again.',
+    )
     return null
   }
 
-  // SSE subscription — deliver photo when daemon signals done.
-  // Pattern guards against two races:
-  //   (a) done event fires before `unsubscribe` is assigned → `done` flag prevents
-  //       double-delivery; the post-await check calls the real cleanup.
-  //   (b) done event arrives without a URL (provider weirdness) → third branch
-  //       closes the subscription and notifies the user instead of leaking.
+  // 2. Pick a model that matches the provider — mirrors the FlowCreate UI choices.
+  const model = provider === 'higgsfield'
+    ? 'higgsfield/image-v1'
+    : 'fal-ai/flux/schnell'
+
+  // 3. Submit the job, surfacing the real error reason if it fails.
+  let job: any
+  try {
+    job = await generateImage({
+      prompt: slots.image_prompt,
+      model,
+      width: 1024,
+      height: 1024,
+      provider,
+    })
+  } catch (err: any) {
+    const code = err?.code ?? 'error'
+    const msg  = err?.message ?? 'unknown error'
+    const help =
+      code === 'no_credentials'  ? '\nAdd your API key in Connections, then try again.' :
+      code === 'busy'            ? '\nWait for the current image to finish, then try again.' :
+      code === 'daemon_offline'  ? '\nMake sure the FlowAgent daemon is running.' :
+      ''
+    await sendTelegramText(chatId, `⚠️ Image generation failed: ${msg}${help}`)
+    return null
+  }
+
+  if (!job?.id) {
+    await sendTelegramText(chatId, '⚠️ Daemon accepted the request but returned no job ID.')
+    return null
+  }
+
+  // 4. SSE subscription — deliver photo when daemon signals done.
+  //    done + unsubscribe pattern guards two races:
+  //      (a) event fires before `unsubscribe` is assigned — post-await check cleans up
+  //      (b) done event with no URL — closes subscription rather than leaking
+  //    resultUrl is the field name the daemon stores (mediaService.ts:88); also
+  //    check outputUrl/thumbnailUrl in case different provider SSE shapes.
   let unsubscribe: (() => void) | null = null
   let done = false
 
   const handler = async (update: any) => {
     if (done) return
-    if (update.status === 'done' && (update.outputUrl || update.thumbnailUrl)) {
+    if (update.status === 'done' && (update.resultUrl || update.outputUrl || update.thumbnailUrl)) {
       done = true
       unsubscribe?.()
-      const url: string = update.outputUrl ?? update.thumbnailUrl
+      const url: string = update.resultUrl ?? update.outputUrl ?? update.thumbnailUrl
       if (output === 'telegram_photo') {
         await sendTelegramPhoto(chatId, url, slots.image_prompt)
       } else if (output === 'link') {
@@ -311,7 +349,7 @@ async function doGenerateImage(
       done = true
       unsubscribe?.()
       await sendTelegramText(chatId, '🎨 Image finished but no URL was returned. Check the FlowCreate page in the app.')
-    } else if (update.status === 'failed' || update.status === 'cancelled') {
+    } else if (update.status === 'failed' || update.status === 'error' || update.status === 'cancelled') {
       done = true
       unsubscribe?.()
       await sendTelegramText(chatId, `⚠️ Image generation failed: ${update.error ?? 'unknown error'}`)
@@ -325,7 +363,6 @@ async function doGenerateImage(
   // Race guard: if the done event fired before the await resolved, clean up now
   if (done) unsubscribe?.()
 
-  // Return null — the SSE callback above delivers the final message.
   return null
 }
 
