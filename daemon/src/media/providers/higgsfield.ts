@@ -30,6 +30,7 @@ function throwNormalised(status: number, body: unknown): never {
 async function submitJob(c: HiggsfieldCreds, modelId: string, payload: unknown): Promise<string> {
   let res: Response
   try {
+    console.log('[higgsfield] POST', `${BASE}/${modelId}`)
     res = await fetch(`${BASE}/${modelId}`, { method: 'POST', headers: authHeaders(c), body: JSON.stringify(payload) })
   } catch {
     throw { code: 'network', message: 'Could not reach Higgsfield — check your internet connection.' }

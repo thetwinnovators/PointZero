@@ -269,7 +269,7 @@ async function doFlightSearch(
 // Policy: Higgsfield "Soul" only. Default 1:1. User can override to 16:9 / 9:16.
 // No other models or providers — Telegram is intentionally locked.
 
-const SOUL_MODEL_ID = 'higgsfield-ai/soul/standard'  // matches FlowCreate IMAGE_MODELS[0]
+const SOUL_MODEL_ID = 'soul/standard'  // path after https://platform.higgsfield.ai/
 
 type AspectRatio = '1:1' | '16:9' | '9:16'
 
@@ -315,6 +315,7 @@ async function doGenerateImage(
   } catch (err: any) {
     const code = err?.code ?? 'error'
     const msg  = err?.message ?? err?.error ?? 'unknown error'
+    console.error('[telegramAgent] generateImage failed', { code, msg, err })
     const help =
       code === 'no_credentials'  ? '\nAdd your Higgsfield API key in Connections, then try again.' :
       code === 'busy'            ? '\nWait for the current image to finish, then try again.' :
