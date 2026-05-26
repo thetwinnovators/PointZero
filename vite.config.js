@@ -1,12 +1,31 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import flowagentSync from './vite-plugin-flowagent-sync.js'
 import elevenlabs from './vite-plugin-elevenlabs.js'
 import daemonInfo from './vite-plugin-daemon-info.js'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), flowagentSync(), elevenlabs(), daemonInfo()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    flowagentSync(),
+    elevenlabs(),
+    daemonInfo(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      // manifest is in public/manifest.webmanifest — don't generate a second one
+      manifest: false,
+      workbox: {
+        // Cache all build outputs so the installed app works without the dev server
+        globPatterns: ['**/*.{js,css,html,svg,woff2,png,ico,webmanifest}'],
+        // Runtime cache for Vite proxy routes (Ollama, SearXNG, etc.) is
+        // intentionally omitted — those are localhost services, not CDN assets.
+        navigateFallback: 'index.html',
+      },
+    }),
+  ],
   server: {
     port: process.env.PORT ? Number(process.env.PORT) : 5173,
     strictPort: true,
