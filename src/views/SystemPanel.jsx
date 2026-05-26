@@ -123,18 +123,18 @@ function SubsystemCard({ Icon, label, status, detail }) {
 
   return (
     <div
-      className={`rounded-lg pl-3 pr-4 py-4 flex flex-col gap-2 border border-white/[0.07] border-l-2 ${leftBorder}`}
+      className={`rounded-lg pl-3 pr-3 py-3 flex flex-col gap-1.5 border border-white/[0.07] border-l-2 ${leftBorder}`}
       style={{ background: 'rgba(255,255,255,0.025)' }}
     >
-      <div className="flex items-center gap-2">
-        <Icon size={13} className="text-white/30 flex-shrink-0" />
-        <span className="text-[12px] text-white/55 font-medium">{label}</span>
-        <div className="ml-auto flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 min-w-0">
+        <Icon size={12} className="text-white/30 flex-shrink-0" />
+        <span className="text-[11px] text-white/55 font-medium truncate flex-1 min-w-0">{label}</span>
+        <div className="flex-shrink-0 flex items-center gap-1">
           {status && <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />}
-          <span className="text-[11px] text-white/35 capitalize">{status ?? '—'}</span>
+          <span className="text-[10px] text-white/35 capitalize whitespace-nowrap">{status ?? '—'}</span>
         </div>
       </div>
-      {detail && <p className="text-[11px] text-white/25 leading-relaxed pl-[19px]">{detail}</p>}
+      {detail && <p className="text-[10px] text-white/25 leading-relaxed pl-[17px] truncate">{detail}</p>}
     </div>
   )
 }
@@ -369,7 +369,7 @@ export default function SystemPanel() {
   }
 
   return (
-    <div className="p-6 flex flex-col gap-6 max-w-3xl">
+    <div className="p-4 sm:p-6 flex flex-col gap-5 max-w-3xl">
       {/* Header */}
       <div>
         <div className="flex items-center gap-3 flex-wrap">
@@ -425,11 +425,11 @@ export default function SystemPanel() {
         </div>
 
         {/* Metrics grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3">
 
           {/* Uptime — live ticking clock */}
           <div
-            className="rounded-xl p-4 flex flex-col gap-3 border border-emerald-500/[0.14]"
+            className="rounded-xl p-3 flex flex-col gap-2 border border-emerald-500/[0.14]"
             style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.07) 0%, rgba(255,255,255,0.02) 100%)' }}
           >
             <div className="flex items-center justify-between">
@@ -446,7 +446,7 @@ export default function SystemPanel() {
 
           {/* Version */}
           <div
-            className="rounded-xl p-4 flex flex-col gap-3 border border-violet-500/[0.13]"
+            className="rounded-xl p-3 flex flex-col gap-2 border border-violet-500/[0.13]"
             style={{ background: 'linear-gradient(135deg, rgba(139,92,246,0.07) 0%, rgba(255,255,255,0.02) 100%)' }}
           >
             <p className="text-[10px] text-white/30 uppercase tracking-wide font-medium">Version</p>
@@ -464,7 +464,7 @@ export default function SystemPanel() {
             const active = n > 0
             return (
               <div
-                className={`rounded-xl p-4 flex flex-col gap-3 border ${active ? 'border-amber-500/[0.18]' : 'border-white/[0.07]'}`}
+                className={`rounded-xl p-3 flex flex-col gap-2 border ${active ? 'border-amber-500/[0.18]' : 'border-white/[0.07]'}`}
                 style={{ background: active
                   ? 'linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(255,255,255,0.02) 100%)'
                   : 'rgba(255,255,255,0.02)' }}
@@ -484,7 +484,7 @@ export default function SystemPanel() {
             const busy = d > 0
             return (
               <div
-                className={`rounded-xl p-4 flex flex-col gap-3 border ${busy ? 'border-sky-500/[0.16]' : 'border-white/[0.07]'}`}
+                className={`rounded-xl p-3 flex flex-col gap-2 border ${busy ? 'border-sky-500/[0.16]' : 'border-white/[0.07]'}`}
                 style={{ background: busy
                   ? 'linear-gradient(135deg, rgba(56,189,248,0.07) 0%, rgba(255,255,255,0.02) 100%)'
                   : 'rgba(255,255,255,0.02)' }}
@@ -504,7 +504,7 @@ export default function SystemPanel() {
         <div className="mx-4 h-px bg-white/[0.05]" />
 
         {/* Subsystem cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3">
           <SubsystemCard
             Icon={Activity}
             label="Scheduler"
