@@ -34,8 +34,12 @@ function throwNormalised(status: number, body: unknown): never {
     }
     throw { code: 'auth', message: 'Invalid Higgsfield credentials — check Connections.' }
   }
-  const msg = b?.['message'] ?? b?.['error'] ?? b?.['detail'] ?? `Request failed (HTTP ${status})`
-  throw { code: 'provider_error', message: typeof msg === 'string' ? msg : JSON.stringify(msg) }
+  const rawMsg = b?.['message'] ?? b?.['error'] ?? b?.['detail']
+  const msg = rawMsg != null
+    ? `${typeof rawMsg === 'string' ? rawMsg : JSON.stringify(rawMsg)} (HTTP ${status})`
+    : `Request failed (HTTP ${status})`
+  console.error('[higgsfield] throwNormalised', status, JSON.stringify(b).slice(0, 200))
+  throw { code: 'provider_error', message: msg }
 }
 
 async function submitJob(c: HiggsfieldCreds, modelId: string, payload: unknown): Promise<string> {
