@@ -3,6 +3,17 @@ import type { HiggsfieldCreds } from '../credentialsReader.js'
 
 const BASE = 'https://platform.higgsfield.ai'
 
+// Higgsfield Soul image generation is synchronous — POST → get image back directly.
+// Endpoint is fixed; the model tier only affects which resolution literal we send.
+const IMAGE_ENDPOINT = '/v1/text2image/soul'
+
+// Specific resolution strings Higgsfield requires for each aspect ratio + tier.
+const IMAGE_RES: Record<string, { standard: string; hd: string }> = {
+  '1:1':  { standard: '1536x1536', hd: '2048x2048' },
+  '16:9': { standard: '1696x960',  hd: '2048x1152' },
+  '9:16': { standard: '960x1696',  hd: '1152x2048' },
+}
+
 export interface ImageResult    { resultUrl: string }
 export interface VideoJobResult { providerJobId: string }
 export interface PollResult     { status: 'generating' | 'done' | 'error'; resultUrl?: string; error?: string }
@@ -69,11 +80,42 @@ async function pollUntilDone(c: HiggsfieldCreds, requestId: string, timeoutMs = 
 }
 
 export async function generateImage(c: HiggsfieldCreds, p: { prompt: string; model: string; aspectRatio: string }): Promise<ImageResult> {
-  const requestId = await submitJob(c, p.model, { prompt: p.prompt, aspect_ratio: p.aspectRatio, resolution: '720p' })
-  const completed = await pollUntilDone(c, requestId)
-  const images = completed?.['images'] as Array<{ url?: string }> | undefined
-  const url = images?.[0]?.url ?? null
-  if (!url) throw { code: 'provider_error', message: 'Higgsfield completed but returned no image URL.' }
+  // Soul image generation is synchronous — one POST returns the image directly (no polling).
+  const tier = p.model.includes('hd') ? 'hd' : 'standard'
+  const width_and_height = IMAGE_RES[p.aspectRatio]?.[tier] ?? '1536x1536'
+
+  let res: Response
+  try {
+    console.log('[higgsfield] POST', `${BASE}${IMAGE_ENDPOINT}`, { aspect_ratio: p.aspectRatio, width_and_height })
+    res = await fetch(`${BASE}${IMAGE_ENDPOINT}`, {
+      method: 'POST',
+      headers: authHeaders(c),
+      body: JSON.stringify({ params: { prompt: p.prompt, aspect_ratio: p.aspectRatio, width_and_height } }),
+    })
+  } catch (netErr: any) {
+    console.error('[higgsfield] fetch failed', netErr?.cause ?? netErr?.code ?? netErr?.message ?? netErr)
+    throw { code: 'network', message: `Could not reach Higgsfield: ${netErr?.cause?.code ?? netErr?.code ?? netErr?.message ?? 'unknown'}` }
+  }
+
+  if (!res.ok) throwNormalised(res.status, await res.json().catch(() => ({})))
+
+  // Response may be raw image bytes (content-type: image/*) or JSON with a CDN URL.
+  const contentType = res.headers.get('content-type') ?? ''
+  if (contentType.startsWith('image/')) {
+    const buf = Buffer.from(await res.arrayBuffer())
+    const mime = contentType.split(';')[0].trim()
+    return { resultUrl: `data:${mime};base64,${buf.toString('base64')}` }
+  }
+
+  const data = await res.json().catch(() => ({})) as Record<string, unknown>
+  const url = (
+    data?.['url'] ??
+    data?.['image_url'] ??
+    (data?.['output'] as any)?.['url'] ??
+    (data?.['data'] as any)?.[0]?.['url'] ??
+    (data?.['images'] as any)?.[0]?.['url']
+  ) as string | null
+  if (!url) throw { code: 'provider_error', message: `Higgsfield returned no image URL. Body: ${JSON.stringify(data).slice(0, 200)}` }
   return { resultUrl: url }
 }
 
