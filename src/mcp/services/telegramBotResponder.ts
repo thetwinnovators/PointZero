@@ -7,7 +7,6 @@ import { generateResponse } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { localSignalsStorage } from '../../signals/storage/localSignalsStorage.js'
 import { STORAGE_KEY } from '../../store/useStore.js'
-import { localMCPStorage } from '../storage/localMCPStorage.js'
 import { handleTelegramMessage } from './telegramAgent.js'
 
 interface StoredTopic {
@@ -108,39 +107,67 @@ export async function processTelegramCommand(
     )
   }
 
-  const topics = getStoredTopics()
-  const signals = getTopSignals(5)
-  // Cap to 5 topics — unlimited topics balloon the prompt and bias the model
-  // toward whichever topic name matches the user's question (source of
-  // hallucinated tool names like "Claude Design").
-  const topicSlice = topics.slice(0, 5).map((t) => t.name)
-  const ctx = [
-    topicSlice.length ? `Tracked topics: ${topicSlice.join(', ')}.` : '',
-    signals.length ? `Top signals: ${signals.map((s) => s.title).join(', ')}.` : '',
+  // ── Pre-check: catch task requests before Ollama can hallucinate ─────────
+  // Layer 2 (see FlowAgent-Telegram-Task-Execution-Spec.md) will replace these
+  // with real dispatch. Until then we return honest "not wired up" messages so
+  // the bot stops claiming it's doing work it can't do.
+  const TASK_PATTERNS: Array<{ re: RegExp; reply: string }> = [
+    {
+      re: /\b(generate|create|make|draw|render)\s+(an?\s+)?(image|picture|photo|pic|illustration|render)\b/i,
+      reply:
+        "Image generation from Telegram isn't wired up yet. " +
+        'Open FlowAgent in the browser and use the image tool there — ' +
+        "I'll add Telegram dispatch in the next build.",
+    },
+    {
+      re: /\b(find|search|look\s*up|book)\s+(a\s+)?(flight|flights|fare|fares)\b/i,
+      reply:
+        "Flight search from Telegram isn't wired up yet. " +
+        'Use the Flight Search page in FlowAgent for now.',
+    },
+    {
+      re: /\b(generate|create|make|build)\s+(a\s+)?(deck|slides|presentation|pptx|powerpoint)\b/i,
+      reply:
+        "Slide generation from Telegram isn't wired up yet. " +
+        'Use the deck tool in the FlowAgent web app.',
+    },
+    {
+      re: /\b(send|deliver|forward)\s+(it|the\s+\w+|that)\s+(back\s+)?(to\s+me\s+)?(via|on|through|in)\s+telegram\b/i,
+      reply:
+        "I can't send files or media back through Telegram yet — that needs " +
+        'the dispatcher in Layer 2. For now any output stays in the web app.',
+    },
   ]
-    .filter(Boolean)
-    .join(' ')
 
+  for (const { re, reply } of TASK_PATTERNS) {
+    if (re.test(text)) return reply
+  }
+
+  // ── Free-text → Ollama with hardened identity prompt ─────────────────────
   const prompt = [
-    `You are FlowAgent AI replying over Telegram.`,
-    ``,
-    `IDENTITY — read this first:`,
-    `- You are the Telegram interface of FlowAgent. A separate web app exists with more capabilities; this Telegram surface is text-only.`,
-    `- You are NOT a general-purpose assistant. You are NOT roleplaying.`,
-    ``,
-    `CAPABILITY LIMITS over Telegram (READ CAREFULLY — do not deviate):`,
-    `- You CAN: answer questions, summarize the user's saved topics, list signals (when asked).`,
-    `- You CANNOT: generate images, generate videos, create presentations, search flights, book anything, access the web in real time, run code, call external tools, or "use Claude Design" / "use Claude Code" / "use any tool."`,
-    `- If asked to do anything you cannot do, say SO directly. Do NOT claim you'll use a tool. Do NOT roleplay. Do NOT ask clarifying questions for a task you cannot perform.`,
-    `- Example: "Generate an image of X" → reply exactly: "I can't generate images over Telegram yet — that's coming. For now you'd need to use FlowCreate in the app."`,
-    `- Never name third-party tools (Claude Design, Midjourney, DALL-E, etc.) as something you'll use. You do not call any of those.`,
-    ``,
-    ctx ? `User's tracked topics (FYI context, do NOT mention unless asked): ${ctx}` : '',
-    ``,
-    `${fromName} asks: "${text}"`,
-    ``,
-    `Reply in 1–3 sentences. Plain text only, no markdown.`,
-  ].filter(Boolean).join('\n')
+    'IDENTITY:',
+    'You are the FlowAgent Telegram bridge — a small relay that lets the user',
+    'chat with their research notes from their phone. You are NOT a general',
+    'assistant and you do NOT have tools wired into Telegram yet.',
+    '',
+    'CAPABILITY LIMITS — you CANNOT do any of these from Telegram:',
+    '- generate, create, draw, or render images',
+    '- search, book, or look up flights',
+    '- generate slides, decks, PDFs, or any files',
+    '- run code, browse the web, or call external APIs',
+    '- send photos, files, or media back through Telegram',
+    'If asked to do any of the above, say "That is not wired up in Telegram yet"',
+    'and suggest using the FlowAgent web app. Do NOT invent tool names',
+    '(no "Claude Design", no "Claude Code", no "image generation tool").',
+    'Do NOT say "Requesting…", "Checking…", "I\'ll create…" or anything that',
+    'implies you are doing work — you are not.',
+    '',
+    'WHAT YOU CAN DO:',
+    'Answer short factual questions and chat naturally about the user\'s',
+    'research topics. Keep replies to 1–3 sentences, plain text, no markdown.',
+    '',
+    `${fromName} says: "${text}"`,
+  ].join('\n')
 
   let reply: string | null | undefined
   try {
