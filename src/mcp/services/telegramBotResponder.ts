@@ -110,18 +110,37 @@ export async function processTelegramCommand(
 
   const topics = getStoredTopics()
   const signals = getTopSignals(5)
+  // Cap to 5 topics — unlimited topics balloon the prompt and bias the model
+  // toward whichever topic name matches the user's question (source of
+  // hallucinated tool names like "Claude Design").
+  const topicSlice = topics.slice(0, 5).map((t) => t.name)
   const ctx = [
-    topics.length ? `Tracked topics: ${topics.map((t) => t.name).join(', ')}.` : '',
+    topicSlice.length ? `Tracked topics: ${topicSlice.join(', ')}.` : '',
     signals.length ? `Top signals: ${signals.map((s) => s.title).join(', ')}.` : '',
   ]
     .filter(Boolean)
     .join(' ')
 
-  const prompt =
-    `You are FlowAgent AI, a concise personal research assistant for a solo creator. ` +
-    (ctx ? `Context — ${ctx} ` : '') +
-    `${fromName} asks: "${text}"\n\n` +
-    `Reply in 1–3 sentences. Plain text only, no markdown.`
+  const prompt = [
+    `You are FlowAgent AI replying over Telegram.`,
+    ``,
+    `IDENTITY — read this first:`,
+    `- You are the Telegram interface of FlowAgent. A separate web app exists with more capabilities; this Telegram surface is text-only.`,
+    `- You are NOT a general-purpose assistant. You are NOT roleplaying.`,
+    ``,
+    `CAPABILITY LIMITS over Telegram (READ CAREFULLY — do not deviate):`,
+    `- You CAN: answer questions, summarize the user's saved topics, list signals (when asked).`,
+    `- You CANNOT: generate images, generate videos, create presentations, search flights, book anything, access the web in real time, run code, call external tools, or "use Claude Design" / "use Claude Code" / "use any tool."`,
+    `- If asked to do anything you cannot do, say SO directly. Do NOT claim you'll use a tool. Do NOT roleplay. Do NOT ask clarifying questions for a task you cannot perform.`,
+    `- Example: "Generate an image of X" → reply exactly: "I can't generate images over Telegram yet — that's coming. For now you'd need to use FlowCreate in the app."`,
+    `- Never name third-party tools (Claude Design, Midjourney, DALL-E, etc.) as something you'll use. You do not call any of those.`,
+    ``,
+    ctx ? `User's tracked topics (FYI context, do NOT mention unless asked): ${ctx}` : '',
+    ``,
+    `${fromName} asks: "${text}"`,
+    ``,
+    `Reply in 1–3 sentences. Plain text only, no markdown.`,
+  ].filter(Boolean).join('\n')
 
   let reply: string | null | undefined
   try {
