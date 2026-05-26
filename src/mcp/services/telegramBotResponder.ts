@@ -122,14 +122,5 @@ export async function processTelegramCommand(
     )
   }
 
-  // Save to local message log so the UI picks it up
-  localMCPStorage.saveTelegramMessage({
-    id: `tcm_in_${Date.now()}`,
-    chatId: 'inbound',
-    messageText: `${fromName}: ${text}`,
-    receivedAt: new Date().toISOString(),
-    status: 'processed',
-  })
-
   return reply.trim()
 }

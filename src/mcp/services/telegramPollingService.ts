@@ -6,9 +6,12 @@
 
 const BASE = 'https://api.telegram.org'
 const OFFSET_KEY = 'fm_telegram_poll_offset'
+const LOCK_NAME = 'fm-telegram-poller'
 
 let looping = false
 let abortController: AbortController | null = null
+let leadershipReleased: (() => void) | null = null
+let isLeader = false
 
 export type InboundHandler = (
   text: string,
@@ -51,7 +54,37 @@ export async function startPolling(
   onMessage: InboundHandler,
 ): Promise<void> {
   if (looping) return
-  looping = true
+
+  // Cross-tab leader election: only one tab in this origin polls at a time.
+  // navigator.locks.request blocks until the lock is acquired, so a follower
+  // tab's startPolling call will hang here silently until it becomes leader.
+  if (!('locks' in navigator)) {
+    // Degraded: no cross-tab coordination — single-tab assumption only.
+    console.warn('[telegram] navigator.locks not supported — falling back to single-tab assumption')
+    looping = true
+  } else {
+    looping = true  // set before await so concurrent tryStart calls are blocked
+    await new Promise<void>((resolveAcquired) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ;(navigator as any).locks.request(LOCK_NAME, { mode: 'exclusive' }, () => {
+        isLeader = true
+        resolveAcquired()
+        // Keep the lock held until stopPolling releases it.
+        return new Promise<void>((resolveHeld) => {
+          leadershipReleased = resolveHeld
+        })
+      }).catch((err: unknown) => {
+        console.error('[telegram] lock acquisition failed:', err)
+        resolveAcquired()  // proceed without leadership (degraded)
+      })
+    })
+    if (!isLeader) {
+      // Lock callback never fired (rare). Don't start the loop.
+      looping = false
+      return
+    }
+  }
+
   abortController = new AbortController()
   const { signal } = abortController
 
@@ -98,7 +131,9 @@ export async function startPolling(
         // Process and reply — isolated try/catch so one bad message never
         // kills the polling loop or swallows subsequent messages.
         try {
+          if (signal.aborted) break    // short-circuit if stopped before Ollama call
           const reply = await onMessage(text, fromName, incomingChatId)
+          if (signal.aborted) break    // Ollama doesn't respect signal; re-check after
           await fetch(`${BASE}/bot${token}/sendMessage`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -131,8 +166,11 @@ export async function startPolling(
 
 export function stopPolling(): void {
   looping = false
+  isLeader = false
   abortController?.abort()
   abortController = null
+  leadershipReleased?.()
+  leadershipReleased = null
 }
 
 export function isPolling(): boolean {
