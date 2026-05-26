@@ -32,8 +32,9 @@ async function submitJob(c: HiggsfieldCreds, modelId: string, payload: unknown):
   try {
     console.log('[higgsfield] POST', `${BASE}/${modelId}`)
     res = await fetch(`${BASE}/${modelId}`, { method: 'POST', headers: authHeaders(c), body: JSON.stringify(payload) })
-  } catch {
-    throw { code: 'network', message: 'Could not reach Higgsfield — check your internet connection.' }
+  } catch (netErr: any) {
+    console.error('[higgsfield] fetch failed', netErr?.cause ?? netErr?.code ?? netErr?.message ?? netErr)
+    throw { code: 'network', message: `Could not reach Higgsfield: ${netErr?.cause?.code ?? netErr?.code ?? netErr?.message ?? 'unknown network error'}` }
   }
   if (!res.ok) throwNormalised(res.status, await res.json().catch(() => ({})))
   const data = await res.json().catch(() => ({})) as Record<string, unknown>
@@ -46,8 +47,9 @@ async function pollOnce(c: HiggsfieldCreds, requestId: string): Promise<Record<s
   let res: Response
   try {
     res = await fetch(`${BASE}/requests/${requestId}/status`, { headers: { 'Authorization': `Key ${c.keyId}:${c.keySecret}` } })
-  } catch {
-    throw { code: 'network', message: 'Could not reach Higgsfield — check your internet connection.' }
+  } catch (netErr: any) {
+    console.error('[higgsfield] poll fetch failed', netErr?.cause ?? netErr?.code ?? netErr?.message ?? netErr)
+    throw { code: 'network', message: `Could not reach Higgsfield: ${netErr?.cause?.code ?? netErr?.code ?? netErr?.message ?? 'unknown network error'}` }
   }
   if (!res.ok) throwNormalised(res.status, await res.json().catch(() => ({})))
   return res.json() as Promise<Record<string, unknown>>
