@@ -464,8 +464,14 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
             onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleGenerate() }}
             placeholder="Describe the image you want to create…"
             rows={3}
-            className="w-full resize-y bg-transparent text-[14px] text-white/80 placeholder:text-white/20 outline-none leading-relaxed"
-            style={{ minHeight: 72 }}
+            className="w-full resize-y text-[14px] text-white/85 placeholder:text-white/35 outline-none leading-relaxed rounded-lg px-3 py-2.5 transition-colors"
+            style={{
+              minHeight: 80,
+              background: 'rgba(255,255,255,0.06)',
+              border: '1px solid rgba(255,255,255,0.10)',
+            }}
+            onFocus={e => { e.target.style.border = '1px solid rgba(139,92,246,0.45)'; e.target.style.background = 'rgba(255,255,255,0.08)' }}
+            onBlur={e => { e.target.style.border = '1px solid rgba(255,255,255,0.10)'; e.target.style.background = 'rgba(255,255,255,0.06)' }}
           />
 
           {/* Ratio + model row */}
@@ -874,8 +880,14 @@ function VideoPanel({ provider = 'higgsfield' }) {
             onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleGenerate() }}
             placeholder={videoMode === 'i2v' ? 'Camera slowly zooms in, bokeh background…' : 'Describe the video clip…'}
             rows={3}
-            className="w-full resize-y bg-transparent text-[14px] text-white/80 placeholder:text-white/20 outline-none leading-relaxed"
-            style={{ minHeight: 72 }}
+            className="w-full resize-y text-[14px] text-white/85 placeholder:text-white/35 outline-none leading-relaxed rounded-lg px-3 py-2.5 transition-colors"
+            style={{
+              minHeight: 80,
+              background: 'rgba(255,255,255,0.06)',
+              border: '1px solid rgba(255,255,255,0.10)',
+            }}
+            onFocus={e => { e.target.style.border = '1px solid rgba(245,158,11,0.45)'; e.target.style.background = 'rgba(255,255,255,0.08)' }}
+            onBlur={e => { e.target.style.border = '1px solid rgba(255,255,255,0.10)'; e.target.style.background = 'rgba(255,255,255,0.06)' }}
           />
 
           {/* Mode + model row */}
