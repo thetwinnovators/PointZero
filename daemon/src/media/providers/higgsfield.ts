@@ -80,7 +80,8 @@ async function pollUntilDone(c: HiggsfieldCreds, requestId: string, timeoutMs = 
 }
 
 export async function generateImage(c: HiggsfieldCreds, p: { prompt: string; model: string; aspectRatio: string }): Promise<ImageResult> {
-  // Soul image generation is synchronous — one POST returns the image directly (no polling).
+  // Soul image generation is async: POST queues a job, poll requests/{id}/status until done.
+  // Response shape: { id, type, created_at, jobs: [{ id, job_set_type, ... }] }
   const tier = p.model.includes('hd') ? 'hd' : 'standard'
   const width_and_height = IMAGE_RES[p.aspectRatio]?.[tier] ?? '1536x1536'
 
@@ -99,23 +100,28 @@ export async function generateImage(c: HiggsfieldCreds, p: { prompt: string; mod
 
   if (!res.ok) throwNormalised(res.status, await res.json().catch(() => ({})))
 
-  // Response may be raw image bytes (content-type: image/*) or JSON with a CDN URL.
-  const contentType = res.headers.get('content-type') ?? ''
-  if (contentType.startsWith('image/')) {
-    const buf = Buffer.from(await res.arrayBuffer())
-    const mime = contentType.split(';')[0].trim()
-    return { resultUrl: `data:${mime};base64,${buf.toString('base64')}` }
-  }
-
   const data = await res.json().catch(() => ({})) as Record<string, unknown>
+
+  // Prefer the individual job ID from jobs[0].id; fall back to the top-level job-set id.
+  const jobs = data?.['jobs'] as Array<Record<string, unknown>> | undefined
+  const jobId = (jobs?.[0]?.['id'] ?? data?.['id']) as string | null
+  if (!jobId) throw { code: 'provider_error', message: `Higgsfield returned no job ID. Body: ${JSON.stringify(data).slice(0, 200)}` }
+
+  console.log('[higgsfield] queued job', jobId, '— polling for result…')
+
+  // Poll until completed. pollUntilDone uses ${BASE}/requests/${jobId}/status.
+  const completed = await pollUntilDone(c, jobId)
+
+  // Extract image URL from the completed status response.
+  const images = completed?.['images'] as Array<{ url?: string }> | undefined
   const url = (
-    data?.['url'] ??
-    data?.['image_url'] ??
-    (data?.['output'] as any)?.['url'] ??
-    (data?.['data'] as any)?.[0]?.['url'] ??
-    (data?.['images'] as any)?.[0]?.['url']
-  ) as string | null
-  if (!url) throw { code: 'provider_error', message: `Higgsfield returned no image URL. Body: ${JSON.stringify(data).slice(0, 200)}` }
+    images?.[0]?.url ??
+    (completed?.['output'] as any)?.['url'] ??
+    completed?.['url'] as string | undefined ??
+    (completed?.['outputs'] as any)?.[0]?.['url']
+  ) ?? null
+
+  if (!url) throw { code: 'provider_error', message: `Higgsfield completed but returned no image URL. Body: ${JSON.stringify(completed).slice(0, 200)}` }
   return { resultUrl: url }
 }
 
