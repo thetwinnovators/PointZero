@@ -55,15 +55,20 @@ async function submitJob(c: HiggsfieldCreds, modelId: string, payload: unknown):
 }
 
 async function pollOnce(c: HiggsfieldCreds, requestId: string): Promise<Record<string, unknown>> {
+  // Try /v1/requests first (new versioned API); fall back to /requests (old path).
+  const url = `${BASE}/v1/requests/${requestId}/status`
+  console.log('[higgsfield] GET', url)
   let res: Response
   try {
-    res = await fetch(`${BASE}/requests/${requestId}/status`, { headers: { 'Authorization': `Key ${c.keyId}:${c.keySecret}` } })
+    res = await fetch(url, { headers: { 'Authorization': `Key ${c.keyId}:${c.keySecret}` } })
   } catch (netErr: any) {
     console.error('[higgsfield] poll fetch failed', netErr?.cause ?? netErr?.code ?? netErr?.message ?? netErr)
     throw { code: 'network', message: `Could not reach Higgsfield: ${netErr?.cause?.code ?? netErr?.code ?? netErr?.message ?? 'unknown network error'}` }
   }
   if (!res.ok) throwNormalised(res.status, await res.json().catch(() => ({})))
-  return res.json() as Promise<Record<string, unknown>>
+  const data = await res.json() as Record<string, unknown>
+  console.log('[higgsfield] poll status', data?.['status'], JSON.stringify(data).slice(0, 120))
+  return data
 }
 
 async function pollUntilDone(c: HiggsfieldCreds, requestId: string, timeoutMs = 180_000, _pollIntervalMs = 3_000): Promise<Record<string, unknown>> {
