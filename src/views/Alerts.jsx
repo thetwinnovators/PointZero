@@ -4,6 +4,7 @@ import {
   Bell, CheckCheck, Check, Wifi, WifiOff, TestTube2,
   Info, CheckCircle, AlertTriangle, AlertCircle, Trash2,
   Newspaper, BookOpen, SlidersHorizontal, Moon,
+  X, ExternalLink, Clock, Tag, MessageSquare, Zap,
 } from 'lucide-react'
 import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { useNotifications } from '../notifications/useNotifications.js'
@@ -52,16 +53,170 @@ function timeAgo(ms) {
   return `${Math.floor(diff / 86_400_000)}d ago`
 }
 
+// ── Alert detail modal ────────────────────────────────────────────────────────
+function AlertDetailModal({ alert, onClose, onNavigate }) {
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!alert) return
+    function onKey(e) { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [alert, onClose])
+
+  if (!alert) return null
+
+  const sev     = SEVERITY_ICON[alert.severity] ?? SEVERITY_ICON.info
+  const SevIcon = sev.Icon
+
+  const _stripped = !alert.entityTitle && alert.title
+    ? alert.title.replace(/^(?:Task (?:completed|failed|started)|Workflow (?:completed|failed)|Approval needed):\s*/i, '').trim()
+    : null
+  const displayTitle   = alert.entityTitle ?? (_stripped && _stripped !== alert.title ? _stripped : alert.title)
+  const eventLabel     = displayTitle !== alert.title ? alert.title : null
+  const bodyText       = alert.resultSummary ?? alert.body
+  const sourceLabel    = alert.sourceLabel ?? alert.sourceType
+  const durationLabel  = alert.durationMs != null
+    ? `${(alert.durationMs / 1000).toFixed(1).replace(/\.0$/, '')}s`
+    : null
+  const dest = resolveAlertDestination(alert)
+  const canNavigate = dest && dest !== window.location.pathname
+
+  // Source icon heuristic
+  const srcIcon = sourceLabel?.toLowerCase().includes('telegram') ? MessageSquare
+    : sourceLabel?.toLowerCase().includes('workflow')             ? Zap
+    : Tag
+
+  const SrcIcon = srcIcon
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <div
+        className="relative w-full max-w-lg rounded-2xl border border-white/[0.08] flex flex-col overflow-hidden"
+        style={{ background: 'rgba(18,18,28,0.97)', boxShadow: '0 24px 80px rgba(0,0,0,0.7)' }}
+      >
+        {/* Header */}
+        <div className="flex items-start gap-3 px-5 pt-5 pb-4 border-b border-white/[0.06]">
+          <div
+            className="flex-shrink-0 flex items-center justify-center w-9 h-9 rounded-xl"
+            style={{ background: `${sev.color}18`, border: `1px solid ${sev.color}30` }}
+          >
+            <SevIcon size={16} style={{ color: sev.color }} />
+          </div>
+          <div className="flex-1 min-w-0">
+            {eventLabel && (
+              <p className="text-[11px] text-white/40 leading-tight mb-0.5">{eventLabel}</p>
+            )}
+            <h2 className="text-[15px] font-semibold text-white/90 leading-snug">{displayTitle}</h2>
+            <div className="flex items-center gap-2 mt-1">
+              <span
+                className="text-[10px] font-medium px-2 py-0.5 rounded-full capitalize"
+                style={{
+                  background: `${sev.color}18`,
+                  color: sev.color,
+                  border: `1px solid ${sev.color}30`,
+                }}
+              >
+                {alert.severity}
+              </span>
+              <span className="text-[11px] text-white/30 flex items-center gap-1">
+                <Clock size={10} /> {timeAgo(alert.occurredAt)}
+              </span>
+              {durationLabel && (
+                <span className="text-[11px] text-white/25">· {durationLabel}</span>
+              )}
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="flex-shrink-0 p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors"
+            style={{ color: 'rgba(255,255,255,0.35)' }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+
+          {/* Output / error */}
+          {bodyText && (
+            <section>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-white/30 mb-1.5">Output</p>
+              <div
+                className="rounded-lg px-3 py-2.5 text-sm text-white/80 font-mono leading-relaxed whitespace-pre-wrap break-words"
+                style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
+              >
+                {bodyText}
+              </div>
+            </section>
+          )}
+
+          {/* Source */}
+          {(sourceLabel || alert.sourceId || alert.sourceType) && (
+            <section>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-white/30 mb-1.5">Source</p>
+              <div
+                className="flex items-center gap-2.5 rounded-lg px-3 py-2.5"
+                style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}
+              >
+                <SrcIcon size={13} style={{ color: 'rgba(255,255,255,0.35)', flexShrink: 0 }} />
+                <div className="text-xs text-white/60">
+                  {sourceLabel && <span className="capitalize">{sourceLabel}</span>}
+                  {alert.sourceType && alert.sourceType !== sourceLabel && (
+                    <span className="text-white/30 ml-1">({alert.sourceType})</span>
+                  )}
+                  {alert.sourceId && (
+                    <span className="text-white/30 ml-1">/ {alert.sourceId}</span>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Timestamp */}
+          <section>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/30 mb-1.5">Time</p>
+            <p className="text-xs text-white/50 font-mono">
+              {new Date(alert.occurredAt).toLocaleString()}
+            </p>
+          </section>
+        </div>
+
+        {/* Footer */}
+        {canNavigate && (
+          <div className="px-5 py-3 border-t border-white/[0.06] flex justify-end">
+            <button
+              onClick={() => { onClose(); navigate(dest) }}
+              className="flex items-center gap-1.5 text-xs font-medium px-3.5 py-2 rounded-lg transition-colors"
+              style={{
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                color: 'rgba(255,255,255,0.7)',
+              }}
+            >
+              <ExternalLink size={11} /> Go to {dest}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ── Alerts tab ───────────────────────────────────────────────────────────────
 function AlertsTab() {
-  const navigate = useNavigate()
   const { alerts, loading, daemonOnline, markRead, markAllRead, deleteAlert, refresh } =
     useNotifications({ pageVisible: true })
-  const [filter, setFilter] = useState({ unreadOnly: false, severity: '' })
+  const [filter, setFilter]       = useState({ unreadOnly: false, severity: '' })
+  const [activeAlert, setActiveAlert] = useState(null)
 
   function handleClick(alert) {
     markRead(alert.id)
-    navigate(resolveAlertDestination(alert))
+    setActiveAlert(alert)
   }
 
   const filtered = alerts.filter((a) => {
@@ -171,7 +326,7 @@ function AlertsTab() {
                 )}
               </button>
               <button
-                onClick={() => deleteAlert(alert.id)}
+                onClick={(e) => { e.stopPropagation(); deleteAlert(alert.id) }}
                 className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-white/[0.06] mt-0.5 flex-shrink-0"
                 title="Delete"
                 style={{ color: 'rgba(255,255,255,0.3)' }}
@@ -182,6 +337,11 @@ function AlertsTab() {
           )
         })}
       </div>
+
+      <AlertDetailModal
+        alert={activeAlert}
+        onClose={() => setActiveAlert(null)}
+      />
     </div>
   )
 }
