@@ -8,6 +8,7 @@ import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { localSignalsStorage } from '../../signals/storage/localSignalsStorage.js'
 import { STORAGE_KEY } from '../../store/useStore.js'
 import { localMCPStorage } from '../storage/localMCPStorage.js'
+import { handleTelegramMessage } from './telegramAgent.js'
 
 interface StoredTopic {
   id: string
@@ -36,6 +37,7 @@ function getTopSignals(n: number) {
 export async function processTelegramCommand(
   text: string,
   fromName: string,
+  chatId = '',
 ): Promise<string> {
   const cmd = text.trim().toLowerCase()
 
@@ -81,6 +83,20 @@ export async function processTelegramCommand(
       '⚡ Signal scans run in the FlowAgent app.\n' +
       'Open the <b>Signals</b> page and tap <b>Run scan now</b>.'
     )
+  }
+
+  // ── Agent loop — parse intent and execute task ───────────────────────────
+  // Skip for slash commands (handled above). Returns null to fall through to
+  // Ollama for pure chat; returns '' for async tasks that will self-deliver.
+  if (!cmd.startsWith('/')) {
+    try {
+      const agentReply = await handleTelegramMessage(text, chatId, fromName)
+      if (agentReply !== null) return agentReply
+      // null → agent couldn't classify a task, fall through to Ollama
+    } catch (e) {
+      console.error('[telegram-agent] failed:', e)
+      // Fall through to Ollama for graceful degradation
+    }
   }
 
   // ── free-text → Ollama ───────────────────────────────────────────────────

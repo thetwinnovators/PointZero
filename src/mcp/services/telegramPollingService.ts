@@ -134,16 +134,21 @@ export async function startPolling(
           if (signal.aborted) break    // short-circuit if stopped before Ollama call
           const reply = await onMessage(text, fromName, incomingChatId)
           if (signal.aborted) break    // Ollama doesn't respect signal; re-check after
-          await fetch(`${BASE}/bot${token}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: reply,
-              parse_mode: 'HTML',
-            }),
-            signal,
-          })
+          // Async tasks (image gen, PPTX) return null or '' and deliver their
+          // own message via sendTelegramPhoto / sendTelegramDocument.
+          // Only call sendMessage when there's actual reply text.
+          if (reply && reply.length > 0) {
+            await fetch(`${BASE}/bot${token}/sendMessage`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                chat_id: chatId,
+                text: reply,
+                parse_mode: 'HTML',
+              }),
+              signal,
+            })
+          }
         } catch (msgErr: unknown) {
           // Re-throw abort so the outer loop can exit cleanly
           if ((msgErr as Error)?.name === 'AbortError') throw msgErr

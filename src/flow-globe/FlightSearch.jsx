@@ -165,7 +165,7 @@ export async function fetchCheapestPrice({ origin, dest, departDate, returnDate,
 
 // ── Link builders ──────────────────────────────────────────────────────────────
 
-function buildLinks({ origin, dest, departDate, returnDate, tripType }) {
+export function buildLinks({ origin, dest, departDate, returnDate, tripType }) {
   const org = origin.toUpperCase()
   const dst = dest.toUpperCase()
   const rt  = tripType === 'roundtrip'

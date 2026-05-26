@@ -150,28 +150,31 @@ function TelegramPollingWorker() {
       const chatId = integration?.config?.['chatId'] ?? ''
       if (!token || !chatId || integration?.status !== 'connected') return
 
-      startPolling(token, chatId, async (text, fromName) => {
+      startPolling(token, chatId, async (text, fromName, incomingChatId) => {
         localMCPStorage.saveTelegramMessage({
           id: `tcm_in_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          chatId,
+          chatId: incomingChatId,
           messageText: `${fromName}: ${text}`,
           receivedAt: new Date().toISOString(),
           status: 'received',
         })
         window.dispatchEvent(new CustomEvent('fm-telegram-inbound'))
 
-        const reply = await processTelegramCommand(text, fromName)
+        const reply = await processTelegramCommand(text, fromName, incomingChatId)
 
-        localMCPStorage.saveTelegramMessage({
-          id: `tcm_out_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          chatId,
-          messageText: `FlowAgent AI: ${reply.replace(/<[^>]+>/g, '')}`,
-          receivedAt: new Date().toISOString(),
-          status: 'processed',
-        })
-        window.dispatchEvent(new CustomEvent('fm-telegram-inbound'))
+        // Only log outbound when there's actual text (async tasks return '' or null)
+        if (reply) {
+          localMCPStorage.saveTelegramMessage({
+            id: `tcm_out_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            chatId: incomingChatId,
+            messageText: `FlowAgent AI: ${reply.replace(/<[^>]+>/g, '')}`,
+            receivedAt: new Date().toISOString(),
+            status: 'processed',
+          })
+          window.dispatchEvent(new CustomEvent('fm-telegram-inbound'))
+        }
 
-        return reply
+        return reply ?? ''
       })
     }
 
