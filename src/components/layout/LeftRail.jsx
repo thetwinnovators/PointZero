@@ -1,6 +1,8 @@
 ﻿import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useMCPIntegrations } from '../../mcp/hooks/useMCPIntegrations.js'
+import { getUnreadCount } from '../../notifications/notificationsApi.js'
+import { getErrors, onErrorsChange, offErrorsChange } from '../../diagnostics/errorStore.js'
 import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
@@ -38,10 +40,31 @@ const DAEMON_DOT = {
   error:    { color: 'var(--color-danger)', pulse: false },
 }
 
+// ── Badge variant colours ─────────────────────────────────────────────────────
+// 'default' – grey pill (connections count)
+// 'accent'  – teal pill (unread notifications)
+// 'danger'  – amber pill (error count)
+const BADGE_STYLES = {
+  default: {
+    pill:    { background: 'var(--color-border-subtle)', color: 'rgba(255,255,255,0.45)' },
+    overlay: 'rgba(99,102,241,0.9)',
+  },
+  accent: {
+    pill:    { background: 'rgba(20,184,166,0.18)', color: '#2dd4bf' },
+    overlay: 'rgba(20,184,166,0.9)',
+  },
+  danger: {
+    pill:    { background: 'rgba(245,158,11,0.18)', color: '#fbbf24' },
+    overlay: 'rgba(245,158,11,0.9)',
+  },
+}
+
 // ── NavItem ───────────────────────────────────────────────────────────────────
-// badge:     a count number shown to the right (or as icon overlay when collapsed)
-// statusDot: { color, pulse } shown as a small circle indicator
-function NavItem({ to, label, icon: Icon, collapsed, badge, statusDot }) {
+// badge:        a count number shown to the right (or as icon overlay when collapsed)
+// badgeVariant: 'default' | 'accent' | 'danger'  (controls pill colour)
+// statusDot:    { color, pulse } shown as a small circle indicator
+function NavItem({ to, label, icon: Icon, collapsed, badge, badgeVariant = 'default', statusDot }) {
+  const bs = BADGE_STYLES[badgeVariant] ?? BADGE_STYLES.default
   return (
     <NavLink
       to={to}
@@ -72,7 +95,7 @@ function NavItem({ to, label, icon: Icon, collapsed, badge, statusDot }) {
         )}
         {collapsed && !statusDot && badge > 0 && (
           <span className="absolute -top-[4px] -right-[4px] min-w-[13px] h-[13px] flex items-center justify-center rounded-full text-[8px] font-bold text-white leading-none"
-            style={{ background: 'rgba(99,102,241,0.9)', padding: '0 2px' }}>
+            style={{ background: bs.overlay, padding: '0 2px' }}>
             {badge}
           </span>
         )}
@@ -89,7 +112,7 @@ function NavItem({ to, label, icon: Icon, collapsed, badge, statusDot }) {
       {!collapsed && !statusDot && badge > 0 && (
         <span
           className="text-[10px] font-semibold px-[6px] py-[2px] rounded-full flex-shrink-0 leading-none"
-          style={{ background: 'var(--color-border-subtle)', color: 'rgba(255,255,255,0.45)' }}
+          style={bs.pill}
         >
           {badge}
         </span>
@@ -122,9 +145,47 @@ export default function LeftRail() {
     return () => { alive = false; clearInterval(id) }
   }, [])
 
+  // Unread notifications — poll daemon every 30 s + react to Telegram inbound events
+  const [unreadAlerts, setUnreadAlerts] = useState(0)
+  useEffect(() => {
+    let alive = true
+    async function fetchUnread() {
+      try {
+        const data = await getUnreadCount()
+        if (alive) setUnreadAlerts(data?.count ?? 0)
+      } catch { /* daemon may be offline */ }
+    }
+    fetchUnread()
+    const id = setInterval(fetchUnread, 30_000)
+    window.addEventListener('fm-telegram-inbound', fetchUnread)
+    return () => { alive = false; clearInterval(id); window.removeEventListener('fm-telegram-inbound', fetchUnread) }
+  }, [])
+
+  // Error count — subscribe to errorStore (active errors only, not fixed/rejected)
+  const [errorCount, setErrorCount] = useState(() =>
+    getErrors().filter(e => e.fixStatus !== 'fixed' && e.fixStatus !== 'rejected').length
+  )
+  useEffect(() => {
+    function onErrors(errors) {
+      setErrorCount(errors.filter(e => e.fixStatus !== 'fixed' && e.fixStatus !== 'rejected').length)
+    }
+    onErrorsChange(onErrors)
+    return () => offErrorsChange(onErrors)
+  }, [])
+
   // Connection count — same source as the Connections page (MCP integrations)
-  const { integrations } = useMCPIntegrations()
+  // Also reload on storage changes + after a short delay (covers same-tab writes)
+  const { integrations, reload: reloadIntegrations } = useMCPIntegrations()
   const connCount = integrations.filter((i) => i.status === 'connected').length
+  useEffect(() => {
+    const t1 = setTimeout(reloadIntegrations, 2_000)
+    const t2 = setTimeout(reloadIntegrations, 5_000)
+    function onStorage(e) {
+      if (!e.key || e.key === 'fm_mcp_integrations') reloadIntegrations()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => { clearTimeout(t1); clearTimeout(t2); window.removeEventListener('storage', onStorage) }
+  }, [reloadIntegrations])
 
   useEffect(() => {
     try { localStorage.setItem('fm_nav_collapsed', collapsed ? '1' : '0') } catch {}
@@ -217,12 +278,16 @@ export default function LeftRail() {
           label="Notifications"
           icon={Bell}
           collapsed={collapsed}
+          badge={unreadAlerts}
+          badgeVariant="accent"
         />
         <NavItem
           to="/sitemap"
           label="Sitemap"
           icon={Map}
           collapsed={collapsed}
+          badge={errorCount}
+          badgeVariant="danger"
         />
         <NavItem
           to="/system"
