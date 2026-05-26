@@ -269,7 +269,7 @@ async function doFlightSearch(
 // Policy: Higgsfield "Soul" only. Default 1:1. User can override to 16:9 / 9:16.
 // No other models or providers — Telegram is intentionally locked.
 
-const SOUL_MODEL_ID = 'soul/standard'  // path after https://platform.higgsfield.ai/
+const SOUL_MODEL_ID = 'higgsfield-ai/soul/standard'  // maps to POST https://platform.higgsfield.ai/higgsfield-ai/soul/standard
 
 type AspectRatio = '1:1' | '16:9' | '9:16'
 

@@ -3,17 +3,6 @@ import type { HiggsfieldCreds } from '../credentialsReader.js'
 
 const BASE = 'https://platform.higgsfield.ai'
 
-// Higgsfield Soul image generation is synchronous — POST → get image back directly.
-// Endpoint is fixed; the model tier only affects which resolution literal we send.
-const IMAGE_ENDPOINT = '/v1/text2image/soul'
-
-// Specific resolution strings Higgsfield requires for each aspect ratio + tier.
-const IMAGE_RES: Record<string, { standard: string; hd: string }> = {
-  '1:1':  { standard: '1536x1536', hd: '2048x2048' },
-  '16:9': { standard: '1696x960',  hd: '2048x1152' },
-  '9:16': { standard: '960x1696',  hd: '1152x2048' },
-}
-
 export interface ImageResult    { resultUrl: string }
 export interface VideoJobResult { providerJobId: string }
 export interface PollResult     { status: 'generating' | 'done' | 'error'; resultUrl?: string; error?: string }
@@ -38,7 +27,7 @@ function throwNormalised(status: number, body: unknown): never {
   const msg = rawMsg != null
     ? `${typeof rawMsg === 'string' ? rawMsg : JSON.stringify(rawMsg)} (HTTP ${status})`
     : `Request failed (HTTP ${status})`
-  console.error('[higgsfield] throwNormalised', status, JSON.stringify(b).slice(0, 200))
+  console.error('[higgsfield] API error', status, JSON.stringify(b).slice(0, 200))
   throw { code: 'provider_error', message: msg }
 }
 
@@ -59,8 +48,7 @@ async function submitJob(c: HiggsfieldCreds, modelId: string, payload: unknown):
 }
 
 async function pollOnce(c: HiggsfieldCreds, requestId: string): Promise<Record<string, unknown>> {
-  // Try /v1/requests first (new versioned API); fall back to /requests (old path).
-  const url = `${BASE}/v1/requests/${requestId}/status`
+  const url = `${BASE}/requests/${requestId}/status`
   console.log('[higgsfield] GET', url)
   let res: Response
   try {
@@ -89,48 +77,11 @@ async function pollUntilDone(c: HiggsfieldCreds, requestId: string, timeoutMs = 
 }
 
 export async function generateImage(c: HiggsfieldCreds, p: { prompt: string; model: string; aspectRatio: string }): Promise<ImageResult> {
-  // Soul image generation is async: POST queues a job, poll requests/{id}/status until done.
-  // Response shape: { id, type, created_at, jobs: [{ id, job_set_type, ... }] }
-  const tier = p.model.includes('hd') ? 'hd' : 'standard'
-  const width_and_height = IMAGE_RES[p.aspectRatio]?.[tier] ?? '1536x1536'
-
-  let res: Response
-  try {
-    console.log('[higgsfield] POST', `${BASE}${IMAGE_ENDPOINT}`, { aspect_ratio: p.aspectRatio, width_and_height })
-    res = await fetch(`${BASE}${IMAGE_ENDPOINT}`, {
-      method: 'POST',
-      headers: authHeaders(c),
-      body: JSON.stringify({ params: { prompt: p.prompt, aspect_ratio: p.aspectRatio, width_and_height } }),
-    })
-  } catch (netErr: any) {
-    console.error('[higgsfield] fetch failed', netErr?.cause ?? netErr?.code ?? netErr?.message ?? netErr)
-    throw { code: 'network', message: `Could not reach Higgsfield: ${netErr?.cause?.code ?? netErr?.code ?? netErr?.message ?? 'unknown'}` }
-  }
-
-  if (!res.ok) throwNormalised(res.status, await res.json().catch(() => ({})))
-
-  const data = await res.json().catch(() => ({})) as Record<string, unknown>
-
-  // Prefer the individual job ID from jobs[0].id; fall back to the top-level job-set id.
-  const jobs = data?.['jobs'] as Array<Record<string, unknown>> | undefined
-  const jobId = (jobs?.[0]?.['id'] ?? data?.['id']) as string | null
-  if (!jobId) throw { code: 'provider_error', message: `Higgsfield returned no job ID. Body: ${JSON.stringify(data).slice(0, 200)}` }
-
-  console.log('[higgsfield] queued job', jobId, '— polling for result…')
-
-  // Poll until completed. pollUntilDone uses ${BASE}/requests/${jobId}/status.
-  const completed = await pollUntilDone(c, jobId)
-
-  // Extract image URL from the completed status response.
+  const requestId = await submitJob(c, p.model, { prompt: p.prompt, aspect_ratio: p.aspectRatio, resolution: '720p' })
+  const completed = await pollUntilDone(c, requestId)
   const images = completed?.['images'] as Array<{ url?: string }> | undefined
-  const url = (
-    images?.[0]?.url ??
-    (completed?.['output'] as any)?.['url'] ??
-    completed?.['url'] as string | undefined ??
-    (completed?.['outputs'] as any)?.[0]?.['url']
-  ) ?? null
-
-  if (!url) throw { code: 'provider_error', message: `Higgsfield completed but returned no image URL. Body: ${JSON.stringify(completed).slice(0, 200)}` }
+  const url = images?.[0]?.url ?? null
+  if (!url) throw { code: 'provider_error', message: 'Higgsfield completed but returned no image URL.' }
   return { resultUrl: url }
 }
 

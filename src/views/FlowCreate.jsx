@@ -67,7 +67,7 @@ function getCachedThumb(id) { return _thumbCache()[id] ?? null }
 
 // ── Higgsfield models (real API model IDs) ────────────────────────────────────
 const IMAGE_MODELS = [
-  { id: 'soul/standard',      label: 'Soul',  sublabel: 'recommended', default: true },
+  { id: 'higgsfield-ai/soul/standard', label: 'Soul',  sublabel: 'recommended', default: true },
   { id: 'reve/text-to-image', label: 'Reve',  sublabel: 'versatile'                  },
 ]
 
