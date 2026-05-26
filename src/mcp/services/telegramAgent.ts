@@ -15,7 +15,7 @@
 
 import { generateResponse } from '../../lib/llm/ollama.js'
 import { fetchCheapestPrice, buildLinks } from '../../flow-globe/FlightSearch.jsx'
-import { generateImage, subscribeJobEvents, getProviderStatus } from '../../lib/mediaGeneration.js'
+import { generateImage, subscribeJobEvents } from '../../lib/mediaGeneration.js'
 import { sendTelegramText, sendTelegramPhoto, sendTelegramDocument } from './telegramSender.js'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -265,6 +265,32 @@ async function doFlightSearch(
   return lines.filter(Boolean).join('\n')
 }
 
+// ── Telegram image dispatch ──────────────────────────────────────────────
+// Policy: Higgsfield "Soul" only. Default 1:1. User can override to 16:9 / 9:16.
+// No other models or providers — Telegram is intentionally locked.
+
+const SOUL_MODEL_ID = 'higgsfield/soul'  // adjust if Higgsfield's API path differs
+
+type AspectRatio = '1:1' | '16:9' | '9:16'
+
+function parseAspectRatio(text: string): AspectRatio {
+  const t = text.toLowerCase()
+  // Order matters — match the longest/most-specific patterns first.
+  if (/\b16:9\b|\b16x9\b|\blandscape\b|\bwidescreen\b|\bhorizontal\b/.test(t)) return '16:9'
+  if (/\b9:16\b|\b9x16\b|\bportrait\b|\bvertical\b|\bphone\b|\bstory\b|\breel\b/.test(t)) return '9:16'
+  return '1:1'  // default: square
+}
+
+function aspectRatioToDimensions(ar: AspectRatio): { width: number; height: number } {
+  // The daemon derives aspect ratio from width vs height (mediaService.ts:81):
+  //   w === h  → '1:1'
+  //   w >  h   → '16:9'
+  //   w <  h   → '9:16'
+  if (ar === '16:9') return { width: 1024, height: 576 }
+  if (ar === '9:16') return { width: 576,  height: 1024 }
+  return { width: 1024, height: 1024 }
+}
+
 async function doGenerateImage(
   slots: Record<string, any>,
   output: string,
@@ -272,44 +298,25 @@ async function doGenerateImage(
 ): Promise<null> {
   void sendTelegramText(chatId, '🎨 Generating your image — this usually takes 10–30 seconds…')
 
-  // 1. Auto-select provider based on which credentials are connected.
-  //    Prefer Higgsfield (matches the web UI default), fall back to Fal.ai
-  //    so a Fal-only setup still works from Telegram.
-  const providers = await getProviderStatus().catch(() => ({ higgsfield: false, falai: false }))
-  const provider: 'higgsfield' | 'falai' | null =
-    providers.higgsfield ? 'higgsfield' :
-    providers.falai ? 'falai' :
-    null
+  // Parse aspect ratio from the user's original prompt. Default 1:1.
+  const aspectRatio = parseAspectRatio(slots.image_prompt ?? '')
+  const { width, height } = aspectRatioToDimensions(aspectRatio)
 
-  if (!provider) {
-    await sendTelegramText(
-      chatId,
-      '⚠️ No image provider is connected.\n' +
-      'Open FlowAgent → Connections and add a Higgsfield or Fal.ai API key, then try again.',
-    )
-    return null
-  }
-
-  // 2. Pick a model that matches the provider — mirrors the FlowCreate UI choices.
-  const model = provider === 'higgsfield'
-    ? 'higgsfield/image-v1'
-    : 'fal-ai/flux/schnell'
-
-  // 3. Submit the job, surfacing the real error reason if it fails.
+  // Submit the job. Surface the real error reason on failure.
   let job: any
   try {
     job = await generateImage({
       prompt: slots.image_prompt,
-      model,
-      width: 1024,
-      height: 1024,
-      provider,
+      model: SOUL_MODEL_ID,
+      width,
+      height,
+      provider: 'higgsfield',
     })
   } catch (err: any) {
     const code = err?.code ?? 'error'
-    const msg  = err?.message ?? 'unknown error'
+    const msg  = err?.message ?? err?.error ?? 'unknown error'
     const help =
-      code === 'no_credentials'  ? '\nAdd your API key in Connections, then try again.' :
+      code === 'no_credentials'  ? '\nAdd your Higgsfield API key in Connections, then try again.' :
       code === 'busy'            ? '\nWait for the current image to finish, then try again.' :
       code === 'daemon_offline'  ? '\nMake sure the FlowAgent daemon is running.' :
       ''
@@ -322,21 +329,19 @@ async function doGenerateImage(
     return null
   }
 
-  // 4. SSE subscription — deliver photo when daemon signals done.
-  //    done + unsubscribe pattern guards two races:
-  //      (a) event fires before `unsubscribe` is assigned — post-await check cleans up
-  //      (b) done event with no URL — closes subscription rather than leaking
-  //    resultUrl is the field name the daemon stores (mediaService.ts:88); also
-  //    check outputUrl/thumbnailUrl in case different provider SSE shapes.
+  // SSE subscription with race guard.
   let unsubscribe: (() => void) | null = null
   let done = false
 
   const handler = async (update: any) => {
     if (done) return
-    if (update.status === 'done' && (update.resultUrl || update.outputUrl || update.thumbnailUrl)) {
+
+    const url: string | undefined =
+      update?.resultUrl ?? update?.outputUrl ?? update?.thumbnailUrl
+
+    if (update?.status === 'done' && url) {
       done = true
       unsubscribe?.()
-      const url: string = update.resultUrl ?? update.outputUrl ?? update.thumbnailUrl
       if (output === 'telegram_photo') {
         await sendTelegramPhoto(chatId, url, slots.image_prompt)
       } else if (output === 'link') {
@@ -344,15 +349,15 @@ async function doGenerateImage(
       } else {
         await sendTelegramDocument(chatId, url, `flowagent-${job.id}.png`)
       }
-    } else if (update.status === 'done') {
-      // Done but no URL — provider returned an unexpected payload; close anyway
+    } else if (update?.status === 'done') {
       done = true
       unsubscribe?.()
       await sendTelegramText(chatId, '🎨 Image finished but no URL was returned. Check the FlowCreate page in the app.')
-    } else if (update.status === 'failed' || update.status === 'error' || update.status === 'cancelled') {
+    } else if (update?.status === 'failed' || update?.status === 'error' || update?.status === 'cancelled') {
       done = true
       unsubscribe?.()
-      await sendTelegramText(chatId, `⚠️ Image generation failed: ${update.error ?? 'unknown error'}`)
+      const reason = update?.error ?? 'unknown error'
+      await sendTelegramText(chatId, `⚠️ Image generation failed: ${reason}`)
     }
   }
 
@@ -360,8 +365,7 @@ async function doGenerateImage(
     await sendTelegramText(chatId, '⚠️ Could not subscribe to image job events.')
     return () => {}
   })
-  // Race guard: if the done event fired before the await resolved, clean up now
-  if (done) unsubscribe?.()
+  if (done) unsubscribe?.()  // race: event fired before assign — clean up now
 
   return null
 }
