@@ -107,42 +107,6 @@ export async function processTelegramCommand(
     )
   }
 
-  // ── Pre-check: catch task requests before Ollama can hallucinate ─────────
-  // Layer 2 (see FlowAgent-Telegram-Task-Execution-Spec.md) will replace these
-  // with real dispatch. Until then we return honest "not wired up" messages so
-  // the bot stops claiming it's doing work it can't do.
-  const TASK_PATTERNS: Array<{ re: RegExp; reply: string }> = [
-    {
-      re: /\b(generate|create|make|draw|render)\s+(an?\s+)?(image|picture|photo|pic|illustration|render)\b/i,
-      reply:
-        "Image generation from Telegram isn't wired up yet. " +
-        'Open FlowAgent in the browser and use the image tool there — ' +
-        "I'll add Telegram dispatch in the next build.",
-    },
-    {
-      re: /\b(find|search|look\s*up|book)\s+(a\s+)?(flight|flights|fare|fares)\b/i,
-      reply:
-        "Flight search from Telegram isn't wired up yet. " +
-        'Use the Flight Search page in FlowAgent for now.',
-    },
-    {
-      re: /\b(generate|create|make|build)\s+(a\s+)?(deck|slides|presentation|pptx|powerpoint)\b/i,
-      reply:
-        "Slide generation from Telegram isn't wired up yet. " +
-        'Use the deck tool in the FlowAgent web app.',
-    },
-    {
-      re: /\b(send|deliver|forward)\s+(it|the\s+\w+|that)\s+(back\s+)?(to\s+me\s+)?(via|on|through|in)\s+telegram\b/i,
-      reply:
-        "I can't send files or media back through Telegram yet — that needs " +
-        'the dispatcher in Layer 2. For now any output stays in the web app.',
-    },
-  ]
-
-  for (const { re, reply } of TASK_PATTERNS) {
-    if (re.test(text)) return reply
-  }
-
   // ── Free-text → Ollama with hardened identity prompt ─────────────────────
   const prompt = [
     'IDENTITY:',

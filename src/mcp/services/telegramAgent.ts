@@ -179,13 +179,22 @@ function askForOutputChannel(task: TaskType): string {
   return 'How would you like me to send the result?'
 }
 
-function parseOutputChannel(text: string): OutputChannel {
+function parseOutputChannel(text: string, task: TaskType): OutputChannel {
   const t = text.toLowerCase()
-  if (/\btelegram\b|\bhere\b|\bin chat\b|\bphoto\b|\bfile\b|\bdoc\b/.test(t)) {
-    return /\bphoto\b|\bimage\b/.test(t) ? 'telegram_photo' : 'telegram_document'
-  }
+  // Explicit link request overrides everything
   if (/\blink\b|\burl\b|\bdownload\b/.test(t)) return 'link'
-  return 'telegram_document'  // safe default for files
+  // "telegram" / "here" / "in chat" → photo for images, document otherwise
+  if (/\btelegram\b|\bhere\b|\bin chat\b/.test(t)) {
+    return (task === 'generate_image' || task === 'generate_video')
+      ? 'telegram_photo'
+      : 'telegram_document'
+  }
+  if (/\bphoto\b|\bimage\b/.test(t)) return 'telegram_photo'
+  if (/\bfile\b|\bdoc\b/.test(t)) return 'telegram_document'
+  // Safe default: photo for images/video, document for everything else
+  return (task === 'generate_image' || task === 'generate_video')
+    ? 'telegram_photo'
+    : 'telegram_document'
 }
 
 // ─── Utility ──────────────────────────────────────────────────────────────────
@@ -193,6 +202,20 @@ function parseOutputChannel(text: string): OutputChannel {
 function addDays(dateStr: string, days: number): string {
   const d = new Date(dateStr)
   d.setDate(d.getDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+// Normalise a user-supplied date string to ISO YYYY-MM-DD.
+// Handles "June 1", "6/1", "2026-06-01" etc.  Returns null if unparseable.
+function normalizeDate(s: string): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
+  // Append current year when the string lacks a 4-digit year
+  const withYear = /\d{4}/.test(s) ? s : `${s} ${new Date().getFullYear()}`
+  const d = new Date(withYear)
+  if (isNaN(d.getTime())) return null
+  // If the resolved date is already in the past, bump a year
+  // (e.g. user says "June 1" in December — they mean next June)
+  if (d < new Date()) d.setFullYear(d.getFullYear() + 1)
   return d.toISOString().slice(0, 10)
 }
 
@@ -262,12 +285,19 @@ async function doGenerateImage(
   }
 
   // SSE subscription — deliver photo when daemon signals done.
-  // `unsubscribe` is initialised to a no-op so the closure can reference it
-  // before the await resolves.
-  let unsubscribe: () => void = () => {}
-  unsubscribe = await subscribeJobEvents(job.id, async (update: any) => {
+  // Pattern guards against two races:
+  //   (a) done event fires before `unsubscribe` is assigned → `done` flag prevents
+  //       double-delivery; the post-await check calls the real cleanup.
+  //   (b) done event arrives without a URL (provider weirdness) → third branch
+  //       closes the subscription and notifies the user instead of leaking.
+  let unsubscribe: (() => void) | null = null
+  let done = false
+
+  const handler = async (update: any) => {
+    if (done) return
     if (update.status === 'done' && (update.outputUrl || update.thumbnailUrl)) {
-      unsubscribe()
+      done = true
+      unsubscribe?.()
       const url: string = update.outputUrl ?? update.thumbnailUrl
       if (output === 'telegram_photo') {
         await sendTelegramPhoto(chatId, url, slots.image_prompt)
@@ -276,14 +306,24 @@ async function doGenerateImage(
       } else {
         await sendTelegramDocument(chatId, url, `flowagent-${job.id}.png`)
       }
+    } else if (update.status === 'done') {
+      // Done but no URL — provider returned an unexpected payload; close anyway
+      done = true
+      unsubscribe?.()
+      await sendTelegramText(chatId, '🎨 Image finished but no URL was returned. Check the FlowCreate page in the app.')
     } else if (update.status === 'failed' || update.status === 'cancelled') {
-      unsubscribe()
+      done = true
+      unsubscribe?.()
       await sendTelegramText(chatId, `⚠️ Image generation failed: ${update.error ?? 'unknown error'}`)
     }
-  }).catch(async () => {
+  }
+
+  unsubscribe = await subscribeJobEvents(job.id, handler).catch(async () => {
     await sendTelegramText(chatId, '⚠️ Could not subscribe to image job events.')
     return () => {}
   })
+  // Race guard: if the done event fired before the await resolved, clean up now
+  if (done) unsubscribe?.()
 
   // Return null — the SSE callback above delivers the final message.
   return null
@@ -354,14 +394,16 @@ async function dispatchTask(
   slots: Record<string, any>,
   output: string,
   chatId: string,
-): Promise<string | null> {
-  if (task === 'flight_search')  return doFlightSearch(slots, output, chatId)
-  if (task === 'generate_image') return doGenerateImage(slots, output, chatId)
-  if (task === 'generate_video') return doGenerateImage(slots, output, chatId)  // same flow, different prompt
-  if (task === 'generate_pptx') return doGeneratePptx(slots, output, chatId)
+): Promise<string> {
+  if (task === 'flight_search') return doFlightSearch(slots, output, chatId)
+  // Async tasks: await so the SSE subscription is registered, then return ''
+  // (empty string = "dispatched, no immediate reply needed"). Returning null
+  // would be misread by the responder as "agent couldn't classify — fall through."
+  if (task === 'generate_image') { await doGenerateImage(slots, output, chatId); return '' }
+  if (task === 'generate_video') { await doGenerateImage(slots, output, chatId); return '' }
+  if (task === 'generate_pptx') { await doGeneratePptx(slots, output, chatId); return '' }
   if (task === 'web_search')    return doWebSearch(slots, output, chatId)
-  // 'chat' — return null so the caller falls through to the Ollama free-text path
-  return null
+  return ''  // unreachable — 'chat' is filtered out before dispatchTask is called
 }
 
 // ─── Main entry point ─────────────────────────────────────────────────────────
@@ -379,12 +421,20 @@ export async function handleTelegramMessage(
   const pending = getPending(chatId)
   if (pending) {
     if (pending.awaiting === 'output_channel') {
-      output_channel = parseOutputChannel(text)
+      output_channel = parseOutputChannel(text, pending.task)
       task = pending.task
       slots = pending.slots
     } else {
       // User is filling a missing task slot
-      slots = { ...pending.slots, [pending.awaiting]: text.trim() }
+      const rawValue = text.trim()
+      // Date slots: normalise to ISO YYYY-MM-DD so the MCP tool gets a clean value.
+      // The classifier prompt does this on the initial pass but the clarification
+      // path bypasses it — apply the same resolution here.
+      const normalized =
+        (pending.awaiting === 'depart_date' || pending.awaiting === 'return_date')
+          ? (normalizeDate(rawValue) ?? rawValue)
+          : rawValue
+      slots = { ...pending.slots, [pending.awaiting]: normalized }
       task = pending.task
       output_channel = null
     }
