@@ -44,6 +44,48 @@ export function repairTruncated(s) {
 }
 
 /**
+ * Greedily extract all complete top-level JSON objects `{...}` from a string.
+ * Useful when the outer array brackets are missing or the last item is truncated:
+ * instead of failing, we return however many complete items we can parse.
+ *
+ * @param {string} s
+ * @returns {any[]}  Parsed objects (may be empty if nothing could be parsed)
+ */
+export function greedyExtractObjects(s) {
+  const results = []
+  let i = 0
+  while (i < s.length) {
+    const start = s.indexOf('{', i)
+    if (start === -1) break
+
+    let depth    = 0
+    let inString = false
+    let escape   = false
+    let j        = start
+
+    for (; j < s.length; j++) {
+      const ch = s[j]
+      if (escape)                         { escape = false; continue }
+      if (ch === '\\' && inString)        { escape = true;  continue }
+      if (ch === '"')                     { inString = !inString; continue }
+      if (inString)                       continue
+      if      (ch === '{')                depth++
+      else if (ch === '}') {
+        depth--
+        if (depth === 0) {
+          try { results.push(JSON.parse(s.slice(start, j + 1))) } catch {}
+          i = j + 1
+          break
+        }
+      }
+    }
+    if (depth > 0) break  // incomplete object — stop scanning
+    if (j >= s.length) break
+  }
+  return results
+}
+
+/**
  * Extract the first top-level JSON object or array from a string using a
  * bracket-depth scan. Returns the matched substring or null.
  * @param {string} s

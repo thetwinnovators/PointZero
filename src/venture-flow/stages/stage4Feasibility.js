@@ -1,6 +1,6 @@
 // src/venture-flow/stages/stage4Feasibility.js
 
-import { stripFences, extractFirstBlock } from './parseUtils.js'
+import { stripFences, extractFirstBlock, repairTruncated, greedyExtractObjects } from './parseUtils.js'
 
 function tryParseArray(rawBlock) {
   const trimmed = rawBlock.trim()
@@ -23,6 +23,26 @@ function tryParseArray(rawBlock) {
       if (Array.isArray(p)) return { parsed: p }
     } catch {}
   }
+
+  // Repair truncated JSON
+  const repaired = repairTruncated(fenceStripped)
+  if (repaired !== fenceStripped) {
+    try {
+      const p = JSON.parse(repaired)
+      if (Array.isArray(p)) return { parsed: p }
+    } catch {}
+    const repairedBlock = extractFirstBlock(repaired, '[')
+    if (repairedBlock) {
+      try {
+        const p = JSON.parse(repairedBlock)
+        if (Array.isArray(p)) return { parsed: p }
+      } catch {}
+    }
+  }
+
+  // Greedy extraction: return all complete {…} objects even if array brackets are broken
+  const objects = greedyExtractObjects(fenceStripped)
+  if (objects.length > 0) return { parsed: objects }
 
   return null
 }

@@ -151,7 +151,7 @@ Produce a JSON scorecard object:
     "Defensibility":  { "weight": 15, "score": <1-10>, "subFactors": [{"name":"Moat strength","score":<1-10>},{"name":"Network/data effects","score":<1-10>},{"name":"Switching cost","score":<1-10>}] },
     "Responsibility": { "weight": 15, "score": <1-10>, "subFactors": [{"name":"Compliance burden","score":<1-10>},{"name":"Ethical risk","score":<1-10>},{"name":"External harm potential","score":<1-10>}] }
   },
-  "compositeScore": <0-100, = weighted avg of pillar scores × 10, NEVER above 88>,
+  "compositeScore": <integer 0-88 — output ONLY the final number, never the formula>,
   "drivers": ["top driver 1","top driver 2","top driver 3"],
   "detractors": ["main detractor 1","main detractor 2"],
   "scoreAudit": {
@@ -161,7 +161,7 @@ Produce a JSON scorecard object:
   }
 }
 
-Rules: all scores 1-10, varied within each pillar. compositeScore = (D×25 + F×25 + V×20 + Def×15 + R×15) / 100 × 10. Max 88.` },
+Rules: all scores 1-10, varied within each pillar. Compute compositeScore as (D×25 + F×25 + V×20 + Def×15 + R×15) / 100 × 10, cap at 88, output only the integer result. Do not output the formula.` },
     { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}` },
   ]
 }

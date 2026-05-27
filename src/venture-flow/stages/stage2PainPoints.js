@@ -1,6 +1,6 @@
 // src/venture-flow/stages/stage2PainPoints.js
 
-import { stripFences, extractFirstBlock } from './parseUtils.js'
+import { stripFences, extractFirstBlock, repairTruncated, greedyExtractObjects } from './parseUtils.js'
 
 function tryParseArray(rawBlock) {
   const trimmed = rawBlock.trim()
@@ -26,6 +26,27 @@ function tryParseArray(rawBlock) {
       if (Array.isArray(p)) return { parsed: p, strategy: 'regex-extracted' }
     } catch {}
   }
+
+  // Strategy 4: repair truncated JSON (missing closing bracket at end)
+  const repaired = repairTruncated(fenceStripped)
+  if (repaired !== fenceStripped) {
+    try {
+      const p = JSON.parse(repaired)
+      if (Array.isArray(p)) return { parsed: p, strategy: 'repaired' }
+    } catch {}
+    const repairedBlock = extractFirstBlock(repaired, '[')
+    if (repairedBlock) {
+      try {
+        const p = JSON.parse(repairedBlock)
+        if (Array.isArray(p)) return { parsed: p, strategy: 'repaired-block' }
+      } catch {}
+    }
+  }
+
+  // Strategy 5: greedy object extraction — handles truncated or wrong-closer last item.
+  // Finds all complete {…} blocks regardless of surrounding array syntax.
+  const objects = greedyExtractObjects(fenceStripped)
+  if (objects.length > 0) return { parsed: objects, strategy: 'greedy' }
 
   return null
 }

@@ -1,6 +1,38 @@
 // src/venture-flow/stages/stage5Scorecard.js
 
-import { stripFences, extractFirstBlock } from './parseUtils.js'
+import { stripFences, extractFirstBlock, repairTruncated } from './parseUtils.js'
+
+/**
+ * Pre-process raw text before JSON parsing to fix known model quirks:
+ *
+ * 1. compositeScore formula: the model sometimes outputs the calculation
+ *    expression rather than just the final number, e.g.
+ *    `"compositeScore": (5×25 + ...) / 100 × 10 = 64`
+ *    → replace with `"compositeScore": 64`
+ *
+ * 2. Wrong closer inside scoreAudit inner objects: the model uses `]` to
+ *    close an object that was opened with `{`, e.g.
+ *    `"mostUncertain": { "name": "...", "whatWouldResolveIt": "..." ]`
+ *    → replace the rogue `]` with `}` when it appears directly after a
+ *    quoted string value (not inside an array).
+ */
+function preprocessStage5(s) {
+  // Fix 1: compositeScore formula  e.g.  (5×25 + 5×25 + ...) / 100 × 10 = 64
+  s = s.replace(
+    /"compositeScore"\s*:\s*[^,\n"{}[\]]*?=\s*(\d+(?:\.\d+)?)/g,
+    '"compositeScore": $1'
+  )
+
+  // Fix 2: wrong closer — "string value" ]  →  "string value" }
+  // Only when ] is the next non-whitespace char after a closing string quote
+  // AND is immediately followed by whitespace + } (i.e. closing the parent).
+  s = s.replace(
+    /(:\s*"(?:[^"\\]|\\.)*")\s*\]\s*(\n\s*\})/g,
+    '$1 }$2'
+  )
+
+  return s
+}
 
 function tryParseObject(rawBlock) {
   const trimmed = rawBlock.trim()
@@ -10,9 +42,25 @@ function tryParseObject(rawBlock) {
   const fenceStripped = stripFences(trimmed)
   try { return { parsed: JSON.parse(fenceStripped) } } catch {}
 
-  const objBlock = extractFirstBlock(fenceStripped, '{')
+  // Pre-process to fix known model quirks (formula, wrong closer)
+  const cleaned = preprocessStage5(fenceStripped)
+  if (cleaned !== fenceStripped) {
+    try { return { parsed: JSON.parse(cleaned) } } catch {}
+  }
+
+  const objBlock = extractFirstBlock(cleaned, '{')
   if (objBlock) {
     try { return { parsed: JSON.parse(objBlock) } } catch {}
+  }
+
+  // Repair truncated JSON (missing closing brace)
+  const repaired = repairTruncated(cleaned)
+  if (repaired !== cleaned) {
+    try { return { parsed: JSON.parse(repaired) } } catch {}
+    const repairedBlock = extractFirstBlock(repaired, '{')
+    if (repairedBlock) {
+      try { return { parsed: JSON.parse(repairedBlock) } } catch {}
+    }
   }
 
   return null
