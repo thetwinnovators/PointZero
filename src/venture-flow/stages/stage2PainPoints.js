@@ -1,0 +1,103 @@
+// src/venture-flow/stages/stage2PainPoints.js
+
+function stripFences(s) {
+  return s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim()
+}
+
+function extractFirstBlock(s, openChar = '[') {
+  const closeChar = openChar === '[' ? ']' : '}'
+  const start = s.indexOf(openChar)
+  if (start === -1) return null
+  let depth = 0
+  let inString = false
+  let escape = false
+  for (let i = start; i < s.length; i++) {
+    const ch = s[i]
+    if (escape) { escape = false; continue }
+    if (ch === '\\' && inString) { escape = true; continue }
+    if (ch === '"') { inString = !inString; continue }
+    if (inString) continue
+    if (ch === openChar) depth++
+    else if (ch === closeChar) {
+      depth--
+      if (depth === 0) return s.slice(start, i + 1)
+    }
+  }
+  return null
+}
+
+function tryParseArray(rawBlock) {
+  const trimmed = rawBlock.trim()
+
+  // Strategy 1: direct parse
+  try {
+    const p = JSON.parse(trimmed)
+    if (Array.isArray(p)) return { parsed: p, strategy: 'direct' }
+  } catch {}
+
+  // Strategy 2: strip fences
+  const fenceStripped = stripFences(trimmed)
+  try {
+    const p = JSON.parse(fenceStripped)
+    if (Array.isArray(p)) return { parsed: p, strategy: 'fence-stripped' }
+  } catch {}
+
+  // Strategy 3: extract first [...] block
+  const arrBlock = extractFirstBlock(fenceStripped, '[')
+  if (arrBlock) {
+    try {
+      const p = JSON.parse(arrBlock)
+      if (Array.isArray(p)) return { parsed: p, strategy: 'regex-extracted' }
+    } catch {}
+  }
+
+  return null
+}
+
+const VALID_SEVERITIES = new Set(['critical', 'significant', 'minor'])
+const VALID_CATEGORIES = new Set(['financial', 'emotional', 'time', 'risk', 'social', 'productivity'])
+
+/**
+ * Validate a single pain point entry.
+ * @param {any} pp
+ * @returns {boolean}
+ */
+function isValidPainPoint(pp) {
+  if (!pp || typeof pp !== 'object') return false
+  if (typeof pp.id !== 'string' || !pp.id) return false
+  if (typeof pp.title !== 'string' || !pp.title) return false
+  if (typeof pp.description !== 'string') return false
+  if (!VALID_SEVERITIES.has(pp.severity)) return false
+  if (!VALID_CATEGORIES.has(pp.category)) return false
+  return true
+}
+
+/**
+ * Extract and validate Stage 2: Pain Point Map.
+ *
+ * @param {string} rawBlock  Text between <<<STAGE_2_PAIN_POINTS>>> and <<<END_STAGE_2>>>
+ * @returns {{ data: object[] | null, status: 'success' | 'parse-failed' | 'model-incomplete' }}
+ */
+export function extractStage2(rawBlock) {
+  if (!rawBlock || !rawBlock.trim()) {
+    return { data: null, status: 'parse-failed' }
+  }
+
+  const result = tryParseArray(rawBlock)
+  if (!result) return { data: null, status: 'parse-failed' }
+
+  const { parsed } = result
+
+  // Must be an array with 6–10 items
+  if (!Array.isArray(parsed) || parsed.length < 6 || parsed.length > 10) {
+    return { data: parsed, status: 'model-incomplete' }
+  }
+
+  // Each item must have required fields
+  const allValid = parsed.every(isValidPainPoint)
+  if (!allValid) {
+    return { data: parsed, status: 'model-incomplete' }
+  }
+
+  return { data: parsed, status: 'success' }
+}
