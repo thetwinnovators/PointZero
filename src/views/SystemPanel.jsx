@@ -426,7 +426,7 @@ export default function SystemPanel() {
         </div>
 
         {/* Metrics grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 p-3">
 
           {/* Uptime — live ticking clock */}
           <div
@@ -505,7 +505,7 @@ export default function SystemPanel() {
         <div className="mx-4 h-px bg-white/[0.05]" />
 
         {/* Subsystem cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 p-3">
           <SubsystemCard
             Icon={Activity}
             label="Scheduler"
