@@ -42,8 +42,12 @@ async function fetchUpdates(
   token: string,
   offset: number,
   signal: AbortSignal,
-): Promise<{ ok: boolean; result: TelegramUpdate[] }> {
-  const url = `${BASE}/bot${token}/getUpdates?offset=${offset}&timeout=25&allowed_updates=${encodeURIComponent('["message"]')}`
+): Promise<{ ok: boolean; error_code?: number; description?: string; result: TelegramUpdate[] }> {
+  // timeout=10 (not 25): keeps the "stale session" window short after a tab
+  // closes or reloads. Telegram only releases the slot when the long-poll
+  // connection drops; a shorter timeout means the next instance can start
+  // cleanly after at most 10 s instead of 25 s.
+  const url = `${BASE}/bot${token}/getUpdates?offset=${offset}&timeout=10&allowed_updates=${encodeURIComponent('["message"]')}`
   const res = await fetch(url, { signal })
   return res.json()
 }
@@ -112,7 +116,20 @@ export async function startPolling(
       const data = await fetchUpdates(token, offset, signal)
 
       if (!data.ok) {
-        await sleep(5000)
+        if (data.error_code === 409) {
+          // 409 Conflict: another getUpdates session is active (different browser,
+          // incognito tab, or an external bot framework using the same token).
+          // navigator.locks only guards same-browser/same-origin tabs; cross-browser
+          // conflicts need a longer backoff to let the other session expire naturally.
+          console.warn(
+            '[telegram] 409 Conflict — another getUpdates session is active ' +
+            '(check for other open browser windows/profiles using this bot). ' +
+            'Waiting 30 s before retrying.',
+          )
+          await sleep(30_000)
+        } else {
+          await sleep(5000)
+        }
         continue
       }
 
