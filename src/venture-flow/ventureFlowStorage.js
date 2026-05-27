@@ -90,7 +90,13 @@ export async function saveItem(item) {
 }
 
 export async function deleteItem(id) {
-  await api.deleteItem(id)
+  try {
+    await api.deleteItem(id)
+  } catch {
+    // Daemon offline — remove from localStorage fallback store
+    const items = lsRead().filter((x) => x.id !== id)
+    lsPersist(items)
+  }
 }
 
 /**

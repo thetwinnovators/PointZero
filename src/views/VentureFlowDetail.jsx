@@ -274,7 +274,7 @@ export default function VentureFlowDetail() {
       error:         null,
       runLogs:       [],
     }
-    saveItem(reset)
+    await saveItem(reset)
     setItem(reset)
 
     try {
@@ -461,6 +461,16 @@ export default function VentureFlowDetail() {
                 </div>
               )}
             </div>
+          )}
+
+          {/* Stage 1 parse failure — surfaced in Overview since Stage 1 has no tab of its own */}
+          {stageErrors.stage1 != null && (
+            <StageFailureCard
+              n={1}
+              errorStatus={stageErrors.stage1}
+              rawPreview={stageRaw.stage1}
+              expected="A deconstructed problem statement with root causes and target persona."
+            />
           )}
 
           {/* Problem statement (editable) */}

@@ -138,7 +138,7 @@ export default function FeasibilityTable({ factors, onChange }) {
               className="text-right pt-2 pb-1 px-3 font-bold tabular-nums"
               style={{ color: scoreColor(totalScore * 10) }}
             >
-              {totalScore.toFixed(2)} / 10
+              {Math.round(totalScore * 10)} / 100
             </td>
             <td />
           </tr>
