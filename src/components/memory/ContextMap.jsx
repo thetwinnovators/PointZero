@@ -2,9 +2,48 @@
 // Horizontal sitemap-style tree — root on the left, branches extend right.
 import React from 'react'
 import {
-  Brain, Pin, Layers, BookOpen, Tag, Bookmark, Link as LinkIcon,
+  Bot, Pin, Layers, BookOpen, Tag, Bookmark, Link as LinkIcon,
   FileText, Search, StickyNote, Cpu, EyeOff, Zap,
 } from 'lucide-react'
+
+// ── Tooltip ───────────────────────────────────────────────────────────────────
+// Wraps any child; shows a floating description above on hover.
+
+function Tooltip({ text, children }) {
+  const [show, setShow] = React.useState(false)
+  if (!text) return children
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => setShow(true)}
+      onMouseLeave={() => setShow(false)}
+    >
+      {children}
+      {show && (
+        <div
+          className="absolute z-50 pointer-events-none"
+          style={{
+            bottom: 'calc(100% + 8px)',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 220,
+            background: 'rgba(12,12,18,0.97)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: 10,
+            padding: '8px 12px',
+            fontSize: 11,
+            color: 'rgba(255,255,255,0.72)',
+            lineHeight: 1.5,
+            backdropFilter: 'blur(12px)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+          }}
+        >
+          {text}
+        </div>
+      )}
+    </div>
+  )
+}
 
 // ── Horizontal connector ──────────────────────────────────────────────────────
 
@@ -19,22 +58,22 @@ function RootNode({ totalItems }) {
     <div
       className="flex flex-col items-center gap-3 px-5 py-5 rounded-2xl flex-shrink-0"
       style={{
-        width: 152,
-        background: 'linear-gradient(135deg, rgba(99,102,241,0.1) 0%, rgba(139,92,246,0.1) 100%)',
-        border: '1px solid rgba(99,102,241,0.28)',
-        boxShadow: '0 4px 28px rgba(99,102,241,0.1), inset 0 1px 0 rgba(255,255,255,0.05)',
+        width: 160,
+        background: 'linear-gradient(135deg, rgba(99,102,241,0.12) 0%, rgba(139,92,246,0.12) 100%)',
+        border: '1px solid rgba(99,102,241,0.3)',
+        boxShadow: '0 4px 28px rgba(99,102,241,0.12), inset 0 1px 0 rgba(255,255,255,0.06)',
       }}
     >
       <div
-        className="w-11 h-11 rounded-xl flex items-center justify-center"
-        style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.3)' }}
+        className="w-12 h-12 rounded-xl flex items-center justify-center"
+        style={{ background: 'rgba(99,102,241,0.22)', border: '1px solid rgba(99,102,241,0.35)' }}
       >
-        <Brain size={20} className="text-indigo-300" />
+        <Bot size={22} className="text-indigo-300" />
       </div>
       <div className="text-center">
-        <div className="text-[13px] font-bold text-white/90 tracking-tight">Flow AI</div>
-        <div className="text-[10px] text-white/28 leading-snug mt-0.5">{totalItems} context items</div>
-        <div className="text-[9px] text-white/18 mt-0.5">updates live</div>
+        <div className="text-[14px] font-bold text-white/92 tracking-tight">Flow AI</div>
+        <div className="text-[11px] text-white/40 leading-snug mt-1">{totalItems} context items</div>
+        <div className="text-[10px] text-white/22 mt-0.5">updates live</div>
       </div>
     </div>
   )
@@ -45,84 +84,92 @@ function RootNode({ totalItems }) {
 function BranchNode({ icon: Icon, label, sublabel, meta, color }) {
   return (
     <div
-      className="flex flex-col gap-1.5 px-3 py-3 rounded-xl flex-shrink-0"
+      className="flex flex-col gap-2 px-3 py-3 rounded-xl flex-shrink-0"
       style={{
-        width: 152,
+        width: 160,
         background: 'rgba(10,10,15,0.9)',
-        border: `1px solid ${color}28`,
-        boxShadow: `inset 0 1px 0 ${color}12`,
+        border: `1px solid ${color}2e`,
+        boxShadow: `inset 0 1px 0 ${color}14`,
       }}
     >
       <div className="flex items-center gap-2">
         <div
-          className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0"
-          style={{ background: `${color}18` }}
+          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+          style={{ background: `${color}1a` }}
         >
-          <Icon size={12} style={{ color }} />
+          <Icon size={13} style={{ color }} />
         </div>
-        <div className="text-[11px] font-semibold text-white/82 leading-tight">{label}</div>
+        <div className="text-[12px] font-semibold text-white/85 leading-tight">{label}</div>
       </div>
       {sublabel && (
-        <div className="text-[8.5px] text-white/25 uppercase tracking-wider">{sublabel}</div>
+        <div className="text-[9.5px] text-white/28 uppercase tracking-wider">{sublabel}</div>
       )}
       {meta != null && (
-        <div className="text-[10px] font-bold" style={{ color }}>{meta}</div>
+        <div className="text-[11px] font-bold" style={{ color }}>{meta}</div>
       )}
     </div>
   )
 }
 
-// ── Leaf stat chip ────────────────────────────────────────────────────────────
+// ── Leaf stat chip — with hover tooltip ───────────────────────────────────────
 
-function LeafChip({ label, count, color, icon: Icon }) {
+function LeafChip({ label, count, color, icon: Icon, description }) {
   return (
-    <div
-      className="flex flex-col items-center gap-1 px-3 py-3 rounded-xl text-center"
-      style={{
-        background: `${color}09`,
-        border: `1px solid ${color}1e`,
-        minWidth: 76,
-      }}
-    >
-      {Icon && <Icon size={10} style={{ color, opacity: 0.6 }} />}
-      <div className="text-[20px] font-bold tabular-nums leading-none" style={{ color }}>{count}</div>
-      <div className="text-[8.5px] text-white/28 uppercase tracking-wide leading-tight mt-0.5">{label}</div>
-    </div>
+    <Tooltip text={description}>
+      <div
+        className="flex flex-col items-center gap-1.5 px-3.5 py-3.5 rounded-xl text-center cursor-default transition-all duration-150 hover:scale-[1.04]"
+        style={{
+          background: `${color}0b`,
+          border: `1px solid ${color}22`,
+          minWidth: 84,
+        }}
+      >
+        {Icon && <Icon size={11} style={{ color, opacity: 0.65 }} />}
+        <div className="text-[22px] font-bold tabular-nums leading-none" style={{ color }}>{count}</div>
+        <div className="text-[10px] text-white/38 uppercase tracking-wide leading-tight">{label}</div>
+      </div>
+    </Tooltip>
   )
 }
 
-// ── Identity memory slot ──────────────────────────────────────────────────────
+// ── Identity memory slot — with hover tooltip ─────────────────────────────────
 
 function IdentitySlot({ entry, index }) {
   const filled = !!entry
+  const AMBER = 'rgba(245,158,11,0.75)'
+
   return (
-    <div
-      className="rounded-lg p-1.5 flex flex-col gap-1"
-      style={{
-        width: 70,
-        minHeight: 54,
-        background: filled ? 'rgba(245,158,11,0.06)' : 'rgba(255,255,255,0.018)',
-        border: `1px solid ${filled ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)'}`,
-      }}
-    >
-      {filled ? (
-        <>
-          <Pin size={7} style={{ color: 'rgba(245,158,11,0.75)', flexShrink: 0 }} />
-          <span className="text-[8px] leading-tight text-white/38 line-clamp-3">
-            {entry.content?.slice(0, 38)}{entry.content?.length > 38 ? '…' : ''}
-          </span>
-        </>
-      ) : (
-        <div className="flex-1 flex items-center justify-center">
-          <span className="text-[8px] text-white/10">{index + 1}</span>
-        </div>
-      )}
-    </div>
+    <Tooltip text={filled
+      ? `Pinned memory: "${entry.content?.slice(0, 120)}${entry.content?.length > 120 ? '…' : ''}" — always sent to Flow AI in every conversation.`
+      : `Empty slot ${index + 1} of 8 — pin a memory entry to fill it.`
+    }>
+      <div
+        className="rounded-lg p-2 flex flex-col gap-1 cursor-default transition-all duration-150 hover:scale-[1.03]"
+        style={{
+          width: 76,
+          minHeight: 58,
+          background: filled ? 'rgba(245,158,11,0.07)' : 'rgba(255,255,255,0.02)',
+          border: `1px solid ${filled ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.05)'}`,
+        }}
+      >
+        {filled ? (
+          <>
+            <Pin size={8} style={{ color: AMBER, flexShrink: 0 }} />
+            <span className="text-[9px] leading-tight text-white/45 line-clamp-3">
+              {entry.content?.slice(0, 40)}{entry.content?.length > 40 ? '…' : ''}
+            </span>
+          </>
+        ) : (
+          <div className="flex-1 flex items-center justify-center">
+            <span className="text-[9px] text-white/12">{index + 1}</span>
+          </div>
+        )}
+      </div>
+    </Tooltip>
   )
 }
 
-// ── One horizontal branch row ─────────────────────────────────────────────────
-// Layout: [H-stub from spine] [branch card] [H-connector] [leaf area]
+// ── One branch row ────────────────────────────────────────────────────────────
 
 function BranchRow({ branchNode, leaves, first = false, last = false }) {
   return (
@@ -145,15 +192,15 @@ function HealthTip({ active, label, tip, color }) {
     <div
       className="rounded-xl p-4 flex items-start gap-3"
       style={{
-        background: active ? `${color}07` : 'rgba(255,255,255,0.02)',
-        border: `1px solid ${active ? `${color}1e` : 'rgba(255,255,255,0.05)'}`,
+        background: active ? `${color}08` : 'rgba(255,255,255,0.02)',
+        border: `1px solid ${active ? `${color}20` : 'rgba(255,255,255,0.05)'}`,
       }}
     >
       <div className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5"
         style={{ background: active ? color : 'rgba(255,255,255,0.1)' }} />
       <div>
-        <div className="text-[11px] font-semibold text-white/58 mb-0.5">{label}</div>
-        <div className="text-[10px] text-white/28 leading-snug">{tip}</div>
+        <div className="text-[12px] font-semibold text-white/62 mb-0.5">{label}</div>
+        <div className="text-[11px] text-white/32 leading-snug">{tip}</div>
       </div>
     </div>
   )
@@ -163,13 +210,13 @@ function HealthTip({ active, label, tip, color }) {
 
 function EphemeralNote({ label, note }) {
   return (
-    <div className="flex items-start gap-3 py-3 px-4 rounded-xl"
-      style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)' }}
+    <div className="flex items-start gap-3 py-3.5 px-4 rounded-xl"
+      style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)' }}
     >
-      <EyeOff size={11} className="text-white/15 flex-shrink-0 mt-0.5" />
+      <EyeOff size={12} className="text-white/18 flex-shrink-0 mt-0.5" />
       <div>
-        <div className="text-[11px] font-semibold text-white/35">{label}</div>
-        <div className="text-[10px] text-white/20 leading-snug mt-0.5">{note}</div>
+        <div className="text-[12px] font-semibold text-white/38 mb-0.5">{label}</div>
+        <div className="text-[11px] text-white/22 leading-snug">{note}</div>
       </div>
     </div>
   )
@@ -205,17 +252,17 @@ export default function ContextMap({
   const INDIGO = 'rgba(99,102,241,0.9)'
 
   return (
-    <div className="py-4 select-none mx-auto" style={{ maxWidth: 960 }}>
+    <div className="py-4 select-none mx-auto" style={{ maxWidth: 980 }}>
 
       {/* ── Horizontal tree ───────────────────────────────────────────── */}
       <div className="flex items-stretch">
 
-        {/* Root — vertically centered within the branch column's height */}
+        {/* Root — self-centered against the branch column height */}
         <div className="self-center flex-shrink-0">
           <RootNode totalItems={totalItems} />
         </div>
 
-        {/* H-connector root → spine */}
+        {/* Connector root → spine */}
         <div className="self-center flex-shrink-0"
           style={{ width: 40, height: 1, background: 'rgba(255,255,255,0.07)' }} />
 
@@ -235,14 +282,18 @@ export default function ContextMap({
               />
             }
             leaves={
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <div className="flex gap-1.5">
-                  {slots.slice(0, 4).map((s, i) => <IdentitySlot key={i} entry={s} index={i} />)}
+                  {slots.slice(0, 4).map((s, i) => (
+                    <IdentitySlot key={i} entry={s} index={i} />
+                  ))}
                 </div>
                 <div className="flex gap-1.5">
-                  {slots.slice(4).map((s, i) => <IdentitySlot key={i + 4} entry={s} index={i + 4} />)}
+                  {slots.slice(4).map((s, i) => (
+                    <IdentitySlot key={i + 4} entry={s} index={i + 4} />
+                  ))}
                 </div>
-                <div className="text-[9px] uppercase tracking-widest text-white/15 pl-0.5">
+                <div className="text-[9.5px] uppercase tracking-widest text-white/18 pl-0.5">
                   {identityMemory.length} of 8 slots filled
                 </div>
               </div>
@@ -261,11 +312,23 @@ export default function ContextMap({
               />
             }
             leaves={
-              <div className="flex gap-2 flex-wrap">
-                <LeafChip label="Topic rules"    count={catCounts.topic_rule}     color={INDIGO} />
-                <LeafChip label="Source prefs"   count={catCounts.source_pref}    color={TEAL}   />
-                <LeafChip label="Research"       count={catCounts.research_focus} color={AMBER}  />
-                <LeafChip label="Personal stack" count={catCounts.personal_stack} color={VIOLET} />
+              <div className="flex gap-2.5 flex-wrap">
+                <LeafChip
+                  label="Topic rules" count={catCounts.topic_rule} color={INDIGO}
+                  description="Rules that tell Flow AI which topics to prioritise, track, or ignore in your feed and search results."
+                />
+                <LeafChip
+                  label="Source prefs" count={catCounts.source_pref} color={TEAL}
+                  description="Sites and publishers you've told Flow AI to favour or avoid when surfacing content."
+                />
+                <LeafChip
+                  label="Research" count={catCounts.research_focus} color={AMBER}
+                  description="Active research questions and investigations Flow AI stays aware of across all sessions."
+                />
+                <LeafChip
+                  label="Personal stack" count={catCounts.personal_stack} color={VIOLET}
+                  description="Your tools, languages, and frameworks. Helps Flow AI give relevant technical recommendations."
+                />
               </div>
             }
           />
@@ -282,11 +345,23 @@ export default function ContextMap({
               />
             }
             leaves={
-              <div className="flex gap-2 flex-wrap">
-                <LeafChip label="Topics"     count={followedTotal} color={INDIGO}  icon={Tag}      />
-                <LeafChip label="Saved"      count={savedCount}    color={TEAL}    icon={Bookmark} />
-                <LeafChip label="Documents"  count={documentCount} color={VIOLET}  icon={FileText} />
-                <LeafChip label="Added URLs" count={addedCount}    color={AMBER}   icon={LinkIcon} />
+              <div className="flex gap-2.5 flex-wrap">
+                <LeafChip
+                  label="Topics" count={followedTotal} color={INDIGO} icon={Tag}
+                  description="Topics you follow. Flow AI uses these to filter, rank, and personalise everything it surfaces for you."
+                />
+                <LeafChip
+                  label="Saved" count={savedCount} color={TEAL} icon={Bookmark}
+                  description="Articles, videos, and content you've bookmarked. Referenced when Flow AI looks for related material."
+                />
+                <LeafChip
+                  label="Documents" count={documentCount} color={VIOLET} icon={FileText}
+                  description="PDFs and notes you've added to your knowledge base. Searchable and available as AI context (full injection in Phase 2)."
+                />
+                <LeafChip
+                  label="Added URLs" count={addedCount} color={AMBER} icon={LinkIcon}
+                  description="Specific pages you've manually curated as reference material, with optional topic labels and relevance notes."
+                />
               </div>
             }
           />
@@ -304,9 +379,15 @@ export default function ContextMap({
               />
             }
             leaves={
-              <div className="flex gap-2 flex-wrap">
-                <LeafChip label="Searches" count={searchCount} color={VIOLET} icon={Search}     />
-                <LeafChip label="Notes"    count={noteCount}   color={TEAL}   icon={StickyNote} />
+              <div className="flex gap-2.5 flex-wrap">
+                <LeafChip
+                  label="Searches" count={searchCount} color={VIOLET} icon={Search}
+                  description="Your past search queries, logged with intent classification. Used to tune content ranking and surface smarter suggestions over time."
+                />
+                <LeafChip
+                  label="Notes" count={noteCount} color={TEAL} icon={StickyNote}
+                  description="Takeaways you've captured while reading. Refines your interest graph and helps Flow AI infer what matters to you."
+                />
               </div>
             }
           />
@@ -361,34 +442,32 @@ export default function ContextMap({
 
       {/* ── What's NOT in context ────────────────────────────────────────── */}
       <div className="mt-6">
-        <div className="text-[9px] uppercase tracking-widest text-white/18 mb-3 flex items-center gap-2">
-          <EyeOff size={9} className="text-white/15" />
+        <div className="text-[10px] uppercase tracking-widest text-white/20 mb-3 flex items-center gap-2">
+          <EyeOff size={10} className="text-white/18" />
           Not included — ephemeral, never stored
         </div>
         <div className="grid grid-cols-3 gap-3">
           <EphemeralNote
             label="Web search results"
-            note="Live results from SearXNG and Jina are shown in-app but not persisted. Only your search query text is logged."
+            note="Live results from SearXNG and Jina are shown in-app but never persisted. Only your search query text is logged as a behaviour signal."
           />
           <EphemeralNote
             label="Document content bodies"
-            note="Only document metadata is indexed. Full text is stored locally but not injected into AI context automatically (Phase 2)."
+            note="Only document metadata is indexed right now. Full-text injection into AI context is coming in Phase 2 alongside Ollama summarisation."
           />
           <EphemeralNote
             label="Live API / feed data"
-            note="Article bodies, video descriptions, and social signals are fetched on demand and never cached as context."
+            note="Article bodies, video descriptions, and social signals are fetched on demand and never cached as persistent context."
           />
         </div>
       </div>
 
       {/* ── Legend ───────────────────────────────────────────────────────── */}
-      <div className="mt-5 flex items-center justify-center">
-        <div className="flex items-center gap-1.5">
-          <Cpu size={10} className="text-white/18" />
-          <span className="text-[10px] text-white/18">
-            Priority order: Identity → Working Memory → Knowledge Base · Signals inform ranking only
-          </span>
-        </div>
+      <div className="mt-6 flex items-center justify-center gap-1.5">
+        <Cpu size={10} className="text-white/20" />
+        <span className="text-[10.5px] text-white/22">
+          Priority order: Identity → Working Memory → Knowledge Base · Signals inform ranking only · Hover metrics for details
+        </span>
       </div>
 
     </div>
