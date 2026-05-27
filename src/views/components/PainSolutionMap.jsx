@@ -171,7 +171,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick }) {
       {/* Two-column map */}
       <div
         ref={containerRef}
-        className="relative flex flex-col md:flex-row gap-6"
+        className="relative flex flex-col md:flex-row gap-14"
       >
         {/* Arrow overlay — absolutely positioned over the container */}
         <ArrowOverlay paths={arrowPaths} />
