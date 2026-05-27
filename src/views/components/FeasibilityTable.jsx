@@ -58,7 +58,7 @@ export default function FeasibilityTable({ factors, onChange }) {
       <table className="w-full text-[12px]">
         <thead>
           <tr className="border-b border-white/10">
-            <th className="text-left text-[10px] uppercase tracking-wider text-white/30 pb-2 pr-4">
+            <th className="text-left text-[10px] uppercase tracking-wider text-white/30 pb-2 pr-4 min-w-[200px]">
               Factor
             </th>
             <th className="text-right text-[10px] uppercase tracking-wider text-white/30 pb-2 px-3 w-16">
@@ -82,7 +82,7 @@ export default function FeasibilityTable({ factors, onChange }) {
 
             return (
               <tr key={index} className="border-b border-white/5 hover:bg-white/[0.02]">
-                <td className="text-left px-4 py-2 text-white/80 font-medium">
+                <td className="text-left px-4 py-2 text-white/80 font-medium min-w-[200px]">
                   {factor.name}
                 </td>
                 <td className="text-right px-3 py-2 tabular-nums text-white/60">
