@@ -241,14 +241,24 @@ export default function VentureFlowDetail() {
     await saveItem(reset)
     setItem(reset)
 
+    let succeeded = false
     try {
       await runVentureFlow(reset, (msg) => { setProgressMsg(msg); reload() }, ctrl.signal)
-    } catch { /* error persisted by runner */ }
-    finally {
+      succeeded = true
+    } catch (err) {
+      // Runner persists the error to the item in storage; also surface it here
+      // so the user gets feedback even if they're not watching the overview tab.
+      const isAbort = err?.name === 'AbortError'
+      if (!isAbort) {
+        const msg = err?.message ?? 'Analysis failed'
+        showToast(msg, 'error')
+      }
+    } finally {
       setRunning(false)
       setProgressMsg('')
       abortRef.current = null
       reload()
+      if (succeeded) showToast('Innovation Sprint complete!', 'success')
     }
   }
 
@@ -508,7 +518,7 @@ export default function VentureFlowDetail() {
           )}
 
           {/* Running state */}
-          {item.status === 'running' && (
+          {(item.status === 'running' || running) && (
             <div className="glass-panel p-5 flex items-center gap-3" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
               <RefreshCw size={14} className="animate-spin text-indigo-400 flex-shrink-0" />
               <div className="flex-1 min-w-0">

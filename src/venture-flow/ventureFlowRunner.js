@@ -158,13 +158,13 @@ export async function runVentureFlow(item, onProgress, signal) {
   const reportedStages = new Set()
 
   try {
-    onProgress?.('Starting analysis…')
     await saveItem({
       ...item,
       status:    'running',
       updatedAt: new Date().toISOString(),
       runLogs:   ['Starting analysis…'],
     })
+    onProgress?.('Starting analysis…')
 
     // ── Stream accumulation ──────────────────────────────────────────────────
     // Use a larger context window (16k) to fit the full 6-stage response, and
