@@ -62,23 +62,22 @@ export default function Scorecard({ scorecard }) {
       }))
     : []
 
-  // Build flat sub-factor data for horizontal bar
-  const subFactorData = pillars
-    ? Object.entries(pillars).flatMap(([pillarName, val]) =>
-        (val?.subFactors ?? []).map((sf) => ({
-          pillar: pillarName,
+  // Build pillar groups (each with their sub-factors) for the grouped bar chart
+  const pillarGroups = pillars
+    ? Object.entries(pillars).map(([pillarName, val]) => ({
+        name: pillarName,
+        score: val?.score ?? 0,
+        factors: (val?.subFactors ?? []).map((sf) => ({
           name: sf.name,
           score: sf.score ?? 0,
-        }))
-      )
+        })),
+      }))
     : []
 
   const hasRadar      = radarData.length > 0
-  const hasSubFactors = subFactorData.length > 0
+  const hasSubFactors = pillarGroups.some((g) => g.factors.length > 0)
   const hasDrivers    = drivers?.length > 0
   const hasDetractors = detractors?.length > 0
-
-  const barChartHeight = Math.max(240, subFactorData.length * 22)
 
   return (
     <div className="space-y-6">
@@ -195,35 +194,65 @@ export default function Scorecard({ scorecard }) {
                   </div>
                 )}
               </div>
-              <ResponsiveContainer width="100%" height={barChartHeight}>
-                <BarChart
-                  data={subFactorData}
-                  layout="vertical"
-                  margin={{ top: 0, right: 12, bottom: 0, left: 0 }}
-                >
-                  <XAxis
-                    type="number"
-                    domain={[0, 10]}
-                    tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    width={130}
-                    tick={{ fill: 'rgba(255,255,255,0.6)', fontSize: 10 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip content={<SubFactorTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
-                  <Bar dataKey="score" radius={[0, 3, 3, 0]} maxBarSize={12}>
-                    {subFactorData.map((entry, idx) => (
-                      <Cell key={idx} fill={barColor(entry.score)} fillOpacity={0.85} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+              {/* Grouped sections — one mini bar chart per pillar */}
+              <div className="space-y-5">
+                {pillarGroups.map((group, gi) => (
+                  <div key={group.name}>
+                    {/* Pillar divider header */}
+                    <div className="flex items-center gap-2 mb-2">
+                      <span
+                        className="text-[10px] font-bold uppercase tracking-widest flex-shrink-0"
+                        style={{ color: scoreColor(group.score) }}
+                      >
+                        {group.name}
+                      </span>
+                      <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.07)' }} />
+                      <span
+                        className="text-[11px] font-bold tabular-nums flex-shrink-0"
+                        style={{ color: scoreColor(group.score) }}
+                      >
+                        {group.score}
+                      </span>
+                    </div>
+
+                    {/* Mini bar chart for this group */}
+                    {group.factors.length > 0 && (
+                      <ResponsiveContainer width="100%" height={Math.max(40, group.factors.length * 22)}>
+                        <BarChart
+                          data={group.factors}
+                          layout="vertical"
+                          margin={{ top: 0, right: 12, bottom: 0, left: 0 }}
+                        >
+                          <XAxis
+                            type="number"
+                            domain={[0, 10]}
+                            tick={gi === pillarGroups.length - 1
+                              ? { fill: 'rgba(255,255,255,0.35)', fontSize: 9 }
+                              : false
+                            }
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            type="category"
+                            dataKey="name"
+                            width={130}
+                            tick={{ fill: 'rgba(255,255,255,0.55)', fontSize: 10 }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip content={<SubFactorTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
+                          <Bar dataKey="score" radius={[0, 3, 3, 0]} maxBarSize={11}>
+                            {group.factors.map((entry, idx) => (
+                              <Cell key={idx} fill={barColor(entry.score)} fillOpacity={0.82} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
