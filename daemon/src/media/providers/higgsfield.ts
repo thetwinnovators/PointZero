@@ -1,5 +1,6 @@
 // daemon/src/media/providers/higgsfield.ts
 import type { HiggsfieldCreds } from '../credentialsReader.js'
+import { ensurePublicImageUrl } from '../imageUpload.js'
 
 const BASE = 'https://platform.higgsfield.ai'
 
@@ -23,7 +24,12 @@ function throwNormalised(status: number, body: unknown): never {
     }
     throw { code: 'auth', message: 'Invalid Higgsfield credentials — check Connections.' }
   }
-  const rawMsg = b?.['message'] ?? b?.['error'] ?? b?.['detail']
+  // Pydantic v2 validation errors come back as { detail: [{type, loc, msg, input, url}] }
+  const detail = b?.['detail']
+  if (Array.isArray(detail) && detail[0]?.type === 'url_too_long') {
+    throw { code: 'url_too_long', message: 'Source image URL too long — upload to tmpfiles failed or was bypassed.' }
+  }
+  const rawMsg = b?.['message'] ?? b?.['error'] ?? (Array.isArray(detail) ? null : detail)
   const msg = rawMsg != null
     ? `${typeof rawMsg === 'string' ? rawMsg : JSON.stringify(rawMsg)} (HTTP ${status})`
     : `Request failed (HTTP ${status})`
@@ -85,8 +91,29 @@ export async function generateImage(c: HiggsfieldCreds, p: { prompt: string; mod
   return { resultUrl: url }
 }
 
-export async function startVideoJob(c: HiggsfieldCreds, p: { prompt: string; sourceImageUrl: string; model: string }): Promise<VideoJobResult> {
-  const requestId = await submitJob(c, p.model, { image_url: p.sourceImageUrl, prompt: p.prompt, duration: 5 })
+export async function startVideoJob(
+  c: HiggsfieldCreds,
+  p: { prompt: string; sourceImageUrl: string; model: string },
+): Promise<VideoJobResult> {
+  if (!p.sourceImageUrl) {
+    throw { code: 'bad_input', message: 'Img->Video requires a source image.' }
+  }
+
+  // Higgsfield rejects URLs >2083 chars and does not accept inline base64.
+  // If the client sent a data: URL (from a dropped file), upload it to a public
+  // host first and pass the returned CDN URL.
+  let publicUrl: string
+  try {
+    publicUrl = await ensurePublicImageUrl(p.sourceImageUrl)
+  } catch (e: any) {
+    throw { code: 'provider_error', message: e?.message ?? 'Could not prepare source image.' }
+  }
+
+  const requestId = await submitJob(c, p.model, {
+    image_url: publicUrl,
+    prompt:    p.prompt,
+    duration:  5,
+  })
   return { providerJobId: requestId }
 }
 

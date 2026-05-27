@@ -86,7 +86,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
       </div>
 
       {item.shortSummary && (
-        <p className="text-[12px] text-white/40 line-clamp-2 leading-relaxed">{item.shortSummary}</p>
+        <p className="text-[12px] text-white/40 leading-relaxed">{item.shortSummary}</p>
       )}
 
       {item.status === 'running' && item.runLogs?.length > 0 && (

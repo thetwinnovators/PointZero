@@ -8,6 +8,33 @@ import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
 import { showToast } from '../notifications/toastStore.js'
 
+// ── Provider error humaniser ──────────────────────────────────────────────────
+
+function humaniseProviderError(raw) {
+  if (!raw || typeof raw !== 'string') return 'Generation failed.'
+
+  // Pydantic-style array e.g. [{"type":"url_too_long","loc":[...],"msg":"..."}]
+  try {
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed) && parsed[0]?.type) {
+      const first = parsed[0]
+      if (first.type === 'url_too_long')
+        return 'Image upload to a public host failed before sending to the provider. Please try again, or use a smaller image.'
+      if (first.type === 'value_error')
+        return first.msg || 'The provider rejected this input.'
+      return first.msg || 'Generation failed.'
+    }
+  } catch { /* not JSON — fall through */ }
+
+  if (/url_too_long/i.test(raw))
+    return 'Image upload to a public host failed before sending to the provider. Please try again, or use a smaller image.'
+  if (/nsfw/i.test(raw))
+    return 'The provider flagged this content as unsafe. Try a different image or prompt.'
+  if (/credit|balance/i.test(raw))
+    return 'Your Higgsfield account is out of credits.'
+  return raw
+}
+
 // ── Thumbnail helpers (browser canvas utilities, not storage concerns) ─────────
 
 function makeThumbnailFromImage(imageUrl) {
@@ -71,13 +98,12 @@ const IMAGE_MODELS = [
   { id: 'reve/text-to-image', label: 'Reve',  sublabel: 'versatile'                  },
 ]
 
-// Higgsfield is image-to-video only — all models require image_url
+// All i2v models — Higgsfield API
 const VIDEO_I2V_MODELS = [
-  { id: 'higgsfield-ai/dop/lite',                   label: 'DoP Lite',     sublabel: 'fast',    default: true },
-  { id: 'higgsfield-ai/dop/standard',               label: 'DoP Standard', sublabel: 'quality'               },
-  { id: 'higgsfield-ai/dop/turbo',                  label: 'DoP Turbo',    sublabel: 'fastest'               },
-  { id: 'bytedance/seedance/v1/pro/image-to-video', label: 'Seedance Pro', sublabel: 'premium'               },
-  { id: 'kling-video/v2.1/pro/image-to-video',      label: 'Kling 2.1',   sublabel: 'cinema'                },
+  { id: 'higgsfield-ai/dop/lite',                    label: 'DoP Lite',     sublabel: 'fast',    default: true },
+  { id: 'higgsfield-ai/dop/standard',                label: 'DoP Standard', sublabel: 'quality'               },
+  { id: 'higgsfield-ai/dop/turbo',                   label: 'DoP Turbo',    sublabel: 'fastest'               },
+  { id: 'bytedance/seedance/v1/pro/image-to-video',  label: 'Seedance Pro', sublabel: 'premium'               },
 ]
 
 // No pure T2V on Higgsfield — kept as alias to i2v list so the mode toggle still works
@@ -591,7 +617,7 @@ function ImagePanel({ imageModels = IMAGE_MODELS }) {
             <div className="flex flex-col items-center gap-3 p-8 max-w-sm text-center">
               <AlertCircle size={28} className="text-rose-400/70" />
               <div className="text-[14px] font-medium text-rose-200/85">Generation failed</div>
-              <div className="text-[12px] text-white/50 leading-relaxed">{job.error}</div>
+              <div className="text-[12px] text-white/50 leading-relaxed">{humaniseProviderError(job.error)}</div>
               <div className="flex gap-2 mt-2 flex-wrap justify-center">
                 <button
                   onClick={handleGenerate}
@@ -780,8 +806,8 @@ function VideoPanel() {
   async function handleGenerate() {
     if (!generateGate.ok || isActive || generating) return
     const trimmed = prompt.trim()
-    const mode    = videoMode === 'i2v' ? 'image-to-video' : 'text-to-video'
-    const model   = videoMode === 'i2v' ? i2vModel : t2vModel
+    const mode  = videoMode === 'i2v' ? 'image-to-video' : 'text-to-video'
+    const model = videoMode === 'i2v' ? i2vModel : t2vModel
     setStartedAt(Date.now())
     setGenerating(true)
     try {
@@ -1055,7 +1081,7 @@ function VideoPanel() {
             <div className="flex flex-col items-center gap-3 p-8 max-w-sm text-center">
               <AlertCircle size={28} className="text-rose-400/70" />
               <div className="text-[14px] font-medium text-rose-200/85">Generation failed</div>
-              <div className="text-[12px] text-white/50">{job.error}</div>
+              <div className="text-[12px] text-white/50">{humaniseProviderError(job.error)}</div>
               <div className="flex gap-2 mt-2 flex-wrap justify-center">
                 <button onClick={handleGenerate} disabled={isActive || generating}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-medium transition-colors disabled:opacity-40"

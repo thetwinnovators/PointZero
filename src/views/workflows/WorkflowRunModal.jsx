@@ -38,11 +38,12 @@ function StepIcon({ state }) {
 // ── Main ───────────────────────────────────────────────────────────────────────
 
 export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onClose }) {
-  const steps     = workflow.steps ?? []
-  const isReal    = workflow.isRunnable === true
+  const steps          = workflow.steps ?? []
+  const isReal         = workflow.isRunnable === true
+  const needsUserInput = workflow.needsUserInput === true
 
   const [stepStates, setStepStates]   = useState(() => steps.map(() => 'idle'))
-  const [phase, setPhase]             = useState('setup') // setup | running | success | failed
+  const [phase, setPhase]             = useState(() => needsUserInput ? 'setup' : 'running')
   const [userTopic, setUserTopic]     = useState('')
   const [pendingApproval, setPending] = useState(false)
   const [artifactDeepLink, setArtifactDeepLink] = useState(null)

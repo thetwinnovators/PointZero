@@ -429,7 +429,7 @@ export default function VentureFlowDetail() {
   }
 
   return (
-    <div className="px-6 py-6 max-w-5xl mx-auto pb-24">
+    <div className="px-6 py-6 max-w-5xl mx-auto">
 
       {/* ── Breadcrumb ── */}
       <div className="mb-3">
@@ -464,7 +464,7 @@ export default function VentureFlowDetail() {
             <Clock size={9} /> Run {timeAgo(item.updatedAt || item.createdAt)}
           </div>
           {item.shortSummary && (
-            <p className="text-[12px] text-white/45 leading-relaxed mt-2 line-clamp-2">{item.shortSummary}</p>
+            <p className="text-[12px] text-white/45 leading-relaxed mt-2">{item.shortSummary}</p>
           )}
         </div>
 
@@ -474,19 +474,47 @@ export default function VentureFlowDetail() {
           </div>
         )}
 
-        <button
-          onClick={() => handleRerun()}
-          disabled={running}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium disabled:opacity-40 transition-opacity flex-shrink-0 mt-0.5"
-          style={{
-            background: 'rgba(13,148,136,0.15)',
-            border:     '1px solid rgba(45,212,191,0.25)',
-            color:      'var(--color-success)',
-          }}
-        >
-          <RefreshCw size={12} className={running ? 'animate-spin' : ''} />
-          {running ? 'Running…' : 'Rerun'}
-        </button>
+        <div className="flex items-center gap-2 flex-shrink-0 mt-0.5">
+          <button
+            onClick={() => handleRerun()}
+            disabled={running}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium disabled:opacity-40 transition-opacity"
+            style={{
+              background: 'rgba(13,148,136,0.15)',
+              border:     '1px solid rgba(45,212,191,0.25)',
+              color:      'var(--color-success)',
+            }}
+          >
+            <RefreshCw size={12} className={running ? 'animate-spin' : ''} />
+            {running ? 'Running…' : 'Rerun'}
+          </button>
+
+          {item.status === 'complete' && (
+            <>
+              {pdfUrl && (
+                <a
+                  href={pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium"
+                  style={{ background: 'rgba(13,148,136,0.9)', color: '#fff', border: '1px solid rgba(45,212,191,0.5)' }}
+                >
+                  <Download size={12} /> Download PDF
+                </a>
+              )}
+              <button
+                onClick={handleExportPDF}
+                disabled={exporting}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium disabled:opacity-40 transition-opacity"
+                style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.75)', border: '1px solid rgba(255,255,255,0.15)' }}
+                title="Export this sprint as a PDF"
+              >
+                {exporting ? <RefreshCw size={12} className="animate-spin" /> : <Download size={12} />}
+                {exporting ? 'Exporting…' : 'Export PDF'}
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* ── Tab strip ── */}
@@ -519,6 +547,9 @@ export default function VentureFlowDetail() {
               expected="A deconstructed problem statement with root causes and target persona."
             />
           )}
+
+          {/* ── 2-column: Problem Statement (left) + Composite Score (right) ── */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
 
           {/* Problem statement (editable) */}
           <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
@@ -573,8 +604,8 @@ export default function VentureFlowDetail() {
             )}
           </div>
 
-          {/* Composite score detail */}
-          {item.compositeScore != null && (
+          {/* Right column: Composite Score */}
+          {item.compositeScore != null ? (
             <div className="glass-panel p-5 flex items-center gap-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
               <ScoreRing score={item.compositeScore} size={72} />
               <div className="flex-1 min-w-0">
@@ -594,7 +625,9 @@ export default function VentureFlowDetail() {
                 <Gauge size={11} aria-hidden="true" /> See Scorecard
               </button>
             </div>
-          )}
+          ) : <div />}
+
+          </div>{/* end 2-col grid */}
 
           {/* Running state */}
           {(item.status === 'running' || running) && (
@@ -891,35 +924,6 @@ export default function VentureFlowDetail() {
           )
       )}
 
-      {/* ── Sticky bottom-right action bar ── */}
-      {item.status === 'complete' && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 z-50">
-          {pdfUrl && (
-            <a
-              href={pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12px] font-semibold shadow-lg"
-              style={{ background: 'rgba(13,148,136,0.9)', color: '#fff', border: '1px solid rgba(45,212,191,0.5)' }}
-            >
-              <Download size={13} /> Download PDF
-            </a>
-          )}
-          <button
-            onClick={handleExportPDF}
-            disabled={exporting}
-            className="glass-panel-strong flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12px] font-semibold shadow-lg disabled:opacity-50 transition-opacity"
-            style={{
-              color: 'rgba(255,255,255,0.85)',
-              border: '1px solid rgba(255,255,255,0.18)',
-            }}
-            title="Export this sprint as a PDF"
-          >
-            {exporting ? <RefreshCw size={13} className="animate-spin" /> : <Download size={13} />}
-            {exporting ? 'Exporting…' : 'Export PDF'}
-          </button>
-        </div>
-      )}
     </div>
   )
 }

@@ -162,7 +162,9 @@ export class MediaService {
 
   getProviderStatus(): { higgsfield: boolean } {
     const creds = readMediaCredentials()
-    return { higgsfield: !!(creds.higgsfield?.keyId && creds.higgsfield?.keySecret) }
+    return {
+      higgsfield: !!(creds.higgsfield?.keyId && creds.higgsfield?.keySecret),
+    }
   }
 
   shutdown(): void {

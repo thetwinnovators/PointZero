@@ -24,10 +24,10 @@ async function buildApp() {
 describe('GET /media/providers', () => {
   it('returns provider status object', async () => {
     const { app, svc } = await buildApp()
-    vi.spyOn(svc, 'getProviderStatus').mockReturnValue({ higgsfield: false, falai: true })
+    vi.spyOn(svc, 'getProviderStatus').mockReturnValue({ higgsfield: false })
     const res = await app.inject({ method: 'GET', url: '/media/providers' })
     expect(res.statusCode).toBe(200)
-    expect(JSON.parse(res.body)).toEqual({ higgsfield: false, falai: true })
+    expect(JSON.parse(res.body)).toEqual({ higgsfield: false })
     svc.shutdown()
     await app.close()
   })

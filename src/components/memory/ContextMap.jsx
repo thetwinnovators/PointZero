@@ -254,6 +254,21 @@ export default function ContextMap({
   return (
     <div className="py-4 select-none mx-auto" style={{ maxWidth: 980 }}>
 
+      {/* ── Color key ─────────────────────────────────────────────────── */}
+      <div className="flex items-center gap-5 mb-6 pl-1">
+        {[
+          { color: AMBER,  label: 'Identity Memory'   },
+          { color: TEAL,   label: 'Working Memory'    },
+          { color: INDIGO, label: 'Knowledge Base'    },
+          { color: VIOLET, label: 'Behaviour Signals' },
+        ].map(({ color, label }) => (
+          <div key={label} className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: color }} />
+            <span className="text-[11px] text-white/45">{label}</span>
+          </div>
+        ))}
+      </div>
+
       {/* ── Horizontal tree ───────────────────────────────────────────── */}
       <div className="flex items-stretch">
 
@@ -314,7 +329,7 @@ export default function ContextMap({
             leaves={
               <div className="flex gap-2.5 flex-wrap">
                 <LeafChip
-                  label="Topic rules" count={catCounts.topic_rule} color={INDIGO}
+                  label="Topic rules" count={catCounts.topic_rule} color={TEAL}
                   description="Rules that tell Flow AI which topics to prioritise, track, or ignore in your feed and search results."
                 />
                 <LeafChip
@@ -322,11 +337,11 @@ export default function ContextMap({
                   description="Sites and publishers you've told Flow AI to favour or avoid when surfacing content."
                 />
                 <LeafChip
-                  label="Research" count={catCounts.research_focus} color={AMBER}
+                  label="Research" count={catCounts.research_focus} color={TEAL}
                   description="Active research questions and investigations Flow AI stays aware of across all sessions."
                 />
                 <LeafChip
-                  label="Personal stack" count={catCounts.personal_stack} color={VIOLET}
+                  label="Personal stack" count={catCounts.personal_stack} color={TEAL}
                   description="Your tools, languages, and frameworks. Helps Flow AI give relevant technical recommendations."
                 />
               </div>
@@ -351,15 +366,15 @@ export default function ContextMap({
                   description="Topics you follow. Flow AI uses these to filter, rank, and personalise everything it surfaces for you."
                 />
                 <LeafChip
-                  label="Saved" count={savedCount} color={TEAL} icon={Bookmark}
+                  label="Saved" count={savedCount} color={INDIGO} icon={Bookmark}
                   description="Articles, videos, and content you've bookmarked. Referenced when Flow AI looks for related material."
                 />
                 <LeafChip
-                  label="Documents" count={documentCount} color={VIOLET} icon={FileText}
+                  label="Documents" count={documentCount} color={INDIGO} icon={FileText}
                   description="PDFs and notes you've added to your knowledge base. Searchable and available as AI context (full injection in Phase 2)."
                 />
                 <LeafChip
-                  label="Added URLs" count={addedCount} color={AMBER} icon={LinkIcon}
+                  label="Added URLs" count={addedCount} color={INDIGO} icon={LinkIcon}
                   description="Specific pages you've manually curated as reference material, with optional topic labels and relevance notes."
                 />
               </div>
@@ -385,7 +400,7 @@ export default function ContextMap({
                   description="Your past search queries, logged with intent classification. Used to tune content ranking and surface smarter suggestions over time."
                 />
                 <LeafChip
-                  label="Notes" count={noteCount} color={TEAL} icon={StickyNote}
+                  label="Notes" count={noteCount} color={VIOLET} icon={StickyNote}
                   description="Takeaways you've captured while reading. Refines your interest graph and helps Flow AI infer what matters to you."
                 />
               </div>

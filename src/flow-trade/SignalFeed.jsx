@@ -1,8 +1,55 @@
-import { useState, useEffect, useCallback, useMemo, memo } from 'react'
+import { useState, useEffect, useCallback, useMemo, memo, useRef } from 'react'
 import { Clock } from 'lucide-react'
 import { flowTradeApi } from './api.js'
 import { useFlowTradeSSE } from './useFlowTradeSSE.js'
 import { SignalCard } from './SignalCard.jsx'
+
+// ── Signal card skeleton — mirrors SignalCard layout exactly ──────────────────
+function SignalCardSkeleton() {
+  return (
+    <article className="rounded-lg border border-white/[0.06] p-4 bg-white/[0.015]">
+      <div className="flex flex-col gap-2">
+        {/* Badge */}
+        <div className="fm-skeleton w-20 h-4 rounded-full" />
+
+        <div className="flex-1 min-w-0">
+          {/* Title row: ticker + direction + status */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="fm-skeleton w-10 h-5 rounded" />
+            <div className="fm-skeleton w-3 h-3 rounded" />
+            <div className="fm-skeleton w-8 h-3.5 rounded" />
+            <div className="fm-skeleton ml-auto w-12 h-4 rounded-full" />
+          </div>
+
+          {/* Rationale text — 2 lines */}
+          <div className="mt-2.5 flex flex-col gap-1.5">
+            <div className="fm-skeleton w-full h-3 rounded" />
+            <div className="fm-skeleton w-4/5 h-3 rounded" />
+          </div>
+
+          {/* 2×2 stats grid */}
+          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+            {[0, 1, 2, 3].map(i => (
+              <div key={i} className="flex flex-col gap-1">
+                <div className="fm-skeleton w-14 h-2.5 rounded" />
+                <div className="fm-skeleton w-20 h-4 rounded" />
+              </div>
+            ))}
+          </div>
+
+          {/* AI recommendation block */}
+          <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 flex flex-col gap-1.5">
+            <div className="fm-skeleton w-full h-2.5 rounded" />
+            <div className="fm-skeleton w-3/4 h-2.5 rounded" />
+          </div>
+
+          {/* Timestamp */}
+          <div className="mt-3 fm-skeleton w-14 h-2.5 rounded" />
+        </div>
+      </div>
+    </article>
+  )
+}
 
 // ── Market clock with NYSE holiday support ────────────────────────────────────
 const NY = 'America/New_York'
@@ -184,8 +231,20 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
   const [signals,         setSignals]         = useState([])
   const [positionSymbols, setPositionSymbols] = useState(new Set())
   const [pendingSymbols,  setPendingSymbols]  = useState(new Set())
+  const [loading,         setLoading]         = useState(true)
+  const firstLoad = useRef(true)
 
-  useEffect(() => { flowTradeApi.getSignals().then(setSignals).catch(() => {}) }, [refreshTick])
+  useEffect(() => {
+    flowTradeApi.getSignals()
+      .then(setSignals)
+      .catch(() => {})
+      .finally(() => {
+        if (firstLoad.current) {
+          firstLoad.current = false
+          setLoading(false)
+        }
+      })
+  }, [refreshTick])
 
   const refreshPositions = useCallback(() => {
     Promise.allSettled([
@@ -253,7 +312,11 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
         </div>
       )}
 
-      {signals.length === 0 ? (
+      {loading ? (
+        <div className="grid gap-3 content-start" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+          {Array.from({ length: 6 }).map((_, i) => <SignalCardSkeleton key={i} />)}
+        </div>
+      ) : signals.length === 0 ? (
         <div className="flex flex-col items-center justify-center flex-1 py-16 text-center gap-4">
 
           {/* F2-F1: market clock is now isolated — only MarketStatusDisplay re-renders each second */}
