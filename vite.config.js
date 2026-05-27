@@ -125,9 +125,11 @@ export default defineConfig({
       'react-router-dom',
       'mammoth/mammoth.browser',
       'pdfjs-dist',
-      // recharts uses dynamic requires; pre-bundling gives it a stable hash and
-      // prevents the `require_isUnsafeProperty is not a function` cache-poisoning
-      // error that occurs on cold starts without --force.
+      // recharts: pre-bundling gives it a stable hash and avoids CJS interop
+      // issues on cold starts. Keep recharts@^2.x — recharts@3.x introduced
+      // an es-toolkit dependency that triggers a Rolldown/Vite 8 CJS thunk
+      // name-collision bug (`var require_isUnsafeProperty = require_isUnsafeProperty()`
+      // self-call → "not a function") that no optimizeDeps config can fix.
       'recharts',
     ],
   },
