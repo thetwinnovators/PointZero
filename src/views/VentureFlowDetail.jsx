@@ -673,12 +673,23 @@ export default function VentureFlowDetail() {
                 <div className="flex items-center gap-2 mb-3">
                   <Sparkles size={11} className="text-indigo-400/60 flex-shrink-0" aria-hidden="true" />
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">AI Enhanced Concept</span>
-                  <span className="ml-auto text-[9px] text-white/20">Paste your FlowAI response here — it auto-saves</span>
+                  <button
+                    onClick={() => openEnhanceChat(item)}
+                    className="ml-auto flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(20,184,166,0.9) 0%, rgba(99,102,241,0.9) 100%)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.16)',
+                    }}
+                    title="Continue this sprint in the corner chat"
+                  >
+                    <Sparkles size={9} aria-hidden="true" /> Enhance
+                  </button>
                 </div>
                 <textarea
                   value={aiConcept}
                   onChange={(e) => handleAiConceptChange(e.target.value)}
-                  placeholder="Run Enhance or any Generate action below, then paste the AI response here to keep it with this idea…"
+                  placeholder="Click Enhance to open FlowAI, then paste the response here — it auto-saves with this idea…"
                   rows={aiConcept ? Math.max(6, aiConcept.split('\n').length + 1) : 4}
                   className="w-full bg-transparent text-[12px] text-white/65 leading-relaxed resize-none outline-none placeholder:text-white/20 focus:text-white/80 transition-colors"
                 />
@@ -742,18 +753,6 @@ export default function VentureFlowDetail() {
               <Download size={13} /> Download PDF
             </a>
           )}
-          <button
-            onClick={() => openEnhanceChat(item)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12px] font-semibold shadow-lg transition-transform hover:-translate-y-[1px]"
-            style={{
-              background: 'linear-gradient(135deg, rgba(20,184,166,0.95) 0%, rgba(99,102,241,0.95) 100%)',
-              color: '#fff',
-              border: '1px solid rgba(255,255,255,0.18)',
-            }}
-            title="Continue this sprint in the corner chat"
-          >
-            <Sparkles size={13} /> Enhance
-          </button>
           <button
             onClick={handleExportPDF}
             disabled={exporting}
