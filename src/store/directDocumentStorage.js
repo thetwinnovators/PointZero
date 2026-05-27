@@ -34,7 +34,7 @@ export function addDocumentDirect(data) {
     summary:           data.summary    || null,
     excerpt:           plainText.slice(0, 240) || null,
     wordCount,
-    folderId:          null,
+    folderId:          data.folderId  || null,
     processingStatus:  'processed',
     processingError:   null,
     lastProcessedAt:   now,

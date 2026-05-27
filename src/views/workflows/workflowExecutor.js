@@ -7,6 +7,7 @@ import { runTool } from '../../mcp/services/mcpExecutionService.js'
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import { generateResponse } from '../../lib/llm/ollama.js'
 import { createExecution, finaliseExecution, addExecution } from './executionStorage.js'
+import { saveWorkflowArtifact } from './workflowArtifacts.js'
 
 // ── App-state reader ──────────────────────────────────────────────────────────
 
@@ -293,6 +294,13 @@ export async function executeWorkflow(workflow, trigger = 'Manual', callbacks = 
     }
 
     addExecution(finaliseExecution(execRecord, 'success'))
+
+    // Save artifact to destination (generated_doc → My Documents, etc.)
+    try {
+      const deepLink = await saveWorkflowArtifact(workflow, ctx)
+      if (deepLink) callbacks.onArtifactSaved?.(deepLink)
+    } catch {}
+
     return 'success'
   } catch (e) {
     addExecution(finaliseExecution(execRecord, 'failed'))

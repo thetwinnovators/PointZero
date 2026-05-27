@@ -4,6 +4,7 @@
 // Non-runnable workflows → simulation with realistic timing.
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { X, CheckCircle2, XCircle, Loader2, Circle, ShieldCheck } from 'lucide-react'
 import { addExecution, createExecution, finaliseExecution } from './executionStorage.js'
 import { executeWorkflow } from './workflowExecutor.js'
@@ -43,7 +44,9 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
   const [stepStates, setStepStates]   = useState(() => steps.map(() => 'idle'))
   const [phase, setPhase]             = useState('running') // running | success | failed
   const [pendingApproval, setPending] = useState(false)
+  const [artifactDeepLink, setArtifactDeepLink] = useState(null)
   const approvalResolveRef            = useRef(null)
+  const navigate = useNavigate()
 
   // ── Callbacks for real executor ──────────────────────────────────────────────
   const onStepStart = useCallback((i) => {
@@ -66,6 +69,10 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
       return prev.map((s, idx) => idx === approvalIdx ? 'approval' : s)
     })
     setPending(true)
+  }, [])
+
+  const onArtifactSaved = useCallback((deepLink) => {
+    setArtifactDeepLink(deepLink)
   }, [])
 
   function handleApprove() {
@@ -108,6 +115,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
         onStepDone,
         onStepFailed,
         onApprovalNeeded,
+        onArtifactSaved,
       })
       if (!cancelled) setPhase(status === 'success' ? 'success' : 'failed')
     }
@@ -291,12 +299,27 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
                 {isSimulated ? 'No messages sent, no files changed.' : 'Real tools were used where connected.'}
               </div>
             </div>
-            <button
-              onClick={onClose}
-              className="px-3 py-1.5 rounded-lg text-[11.5px] font-medium bg-white/[0.06] text-white/60 hover:bg-white/[0.1] hover:text-white/80 transition-colors"
-            >
-              Close
-            </button>
+            <div className="flex items-center gap-2">
+              {/* View result button — shown when artifact was saved or workflow has a static deepLink */}
+              {phase === 'success' && (artifactDeepLink || workflow.output?.deepLink) && (
+                <button
+                  onClick={() => {
+                    onClose()
+                    navigate(artifactDeepLink ?? workflow.output.deepLink)
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors"
+                  style={{ background: 'rgba(99,102,241,0.15)', color: 'rgb(165,180,252)', border: '1px solid rgba(99,102,241,0.25)' }}
+                >
+                  View result →
+                </button>
+              )}
+              <button
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-lg text-[11.5px] font-medium bg-white/[0.06] text-white/60 hover:bg-white/[0.1] hover:text-white/80 transition-colors"
+              >
+                Close
+              </button>
+            </div>
           </div>
         )}
       </div>
