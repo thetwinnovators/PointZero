@@ -33,7 +33,7 @@ function variantStyles(variant) {
   switch (variant) {
     case 'primary':
       return {
-        base: 'text-white font-medium shadow-sm',
+        base: 'text-[color:var(--color-text-primary)] font-medium shadow-sm',
         style: {
           background: 'var(--color-accent-primary)',
           border: 'none',
@@ -68,7 +68,7 @@ function variantStyles(variant) {
           borderColor: 'var(--color-danger-border)',
         },
         hover:
-          'hover:bg-[color:var(--color-surface-hover)] active:bg-[color:var(--color-surface-active)]',
+          'hover:bg-[rgba(248,113,113,0.20)] active:bg-[rgba(248,113,113,0.28)]',
       }
     default:
       return variantStyles('secondary')
@@ -94,11 +94,12 @@ export function Button({
   const isDisabled  = disabled || loading
   const iconOnly    = !children && (Icon || loading)
 
-  // The spinning loader replaces the icon slot when loading=true
+  // loading=true always replaces the icon with a spinner, even when an icon prop is provided
   const LeadIcon = loading ? Loader2 : Icon
 
   return (
     <button
+      type={rest.type ?? 'button'}
       disabled={isDisabled}
       style={{ ...vStyles.style, ...styleProp }}
       className={[
@@ -113,8 +114,10 @@ export function Button({
         vStyles.base,
         // Transition for all interactive states
         'transition-all',
-        `duration-[var(--transition-duration-quick)]`,
-        'ease-out',
+        'duration-[var(--transition-duration-quick)]',
+        'ease-[var(--transition-timing-function-out)]',
+        // Keyboard focus ring — uses accent token, invisible on mouse click
+        'focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent-primary)] focus-visible:ring-offset-1 focus-visible:outline-none',
         // Hover / active states — only apply when not disabled
         !isDisabled && vStyles.hover,
         // Disabled styling
