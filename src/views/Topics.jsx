@@ -2,7 +2,8 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
-import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown, LayoutGrid, List, Lightbulb, Loader2 } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown, LayoutGrid, List, Lightbulb } from 'lucide-react'
+import { Button } from '../components/ui/Button.jsx'
 import TopicCover from '../components/topic/TopicCover.jsx'
 import NewTopicModal from '../components/topic/NewTopicModal.jsx'
 import { getCached } from '../lib/search/cache.js'
@@ -280,17 +281,18 @@ export default function Topics() {
             ))}
           </div>
 
-          <button
+          <Button
             onClick={handleRecommendTopic}
-            disabled={recommendLoading}
-            className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-fuchsia-500/10 text-fuchsia-300/80 border border-fuchsia-500/25 hover:bg-fuchsia-500/20 hover:text-fuchsia-300 transition-colors disabled:opacity-50"
+            loading={recommendLoading}
+            icon={recommendLoading ? undefined : Lightbulb}
+            size="sm"
+            className="bg-fuchsia-500/10 text-fuchsia-300/80 border-fuchsia-500/25 hover:bg-fuchsia-500/20 hover:text-fuchsia-300"
           >
-            {recommendLoading ? <Loader2 size={13} className="animate-spin" /> : <Lightbulb size={13} />}
             Recommend Topic
-          </button>
-          <button onClick={() => setShowNew(true)} className="btn btn-primary text-sm">
-            <Plus size={13} /> New topic
-          </button>
+          </Button>
+          <Button variant="primary" size="sm" icon={Plus} onClick={() => setShowNew(true)}>
+            New topic
+          </Button>
         </div>
       </header>
 
@@ -336,26 +338,27 @@ export default function Topics() {
                   </span>
                   {t.isUserAdded ? (
                     <div className="inline-flex items-center gap-1.5">
-                      <span className="btn btn-primary text-xs cursor-default opacity-95" aria-label="Saved topic">
-                        <BookmarkCheck size={13} /> Saved
-                      </span>
-                      <button
+                      <Button variant="primary" size="sm" icon={BookmarkCheck} disabled aria-label="Saved topic">
+                        Saved
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        icon={Trash2}
                         onClick={() => askRemoveUserTopic(t)}
-                        className="btn text-xs text-rose-300 hover:text-rose-200 hover:border-rose-400/40 px-2"
                         aria-label={`Remove ${t.name}`}
                         title="Remove topic"
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      />
                     </div>
                   ) : (
-                    <button
+                    <Button
+                      variant={followed ? 'primary' : 'secondary'}
+                      size="sm"
+                      icon={followed ? BookmarkCheck : Bookmark}
                       onClick={() => toggleFollow(t.id)}
-                      className={`btn ${followed ? 'btn-primary' : ''} text-xs`}
                     >
-                      {followed ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
                       {followed ? 'Following' : 'Follow'}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </article>
@@ -422,26 +425,27 @@ export default function Topics() {
                 <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                   {t.isUserAdded ? (
                     <>
-                      <span className="btn btn-primary text-xs cursor-default opacity-95 py-1">
-                        <BookmarkCheck size={12} /> Saved
-                      </span>
-                      <button
+                      <Button variant="primary" size="sm" icon={BookmarkCheck} disabled aria-label="Saved topic">
+                        Saved
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        icon={Trash2}
                         onClick={() => askRemoveUserTopic(t)}
-                        className="btn text-xs text-rose-300 hover:text-rose-200 hover:border-rose-400/40 px-2 py-1"
                         aria-label={`Remove ${t.name}`}
                         title="Remove topic"
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      />
                     </>
                   ) : (
-                    <button
+                    <Button
+                      variant={followed ? 'primary' : 'secondary'}
+                      size="sm"
+                      icon={followed ? BookmarkCheck : Bookmark}
                       onClick={() => toggleFollow(t.id)}
-                      className={`btn ${followed ? 'btn-primary' : ''} text-xs py-1`}
                     >
-                      {followed ? <BookmarkCheck size={12} /> : <Bookmark size={12} />}
                       {followed ? 'Following' : 'Follow'}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </article>
