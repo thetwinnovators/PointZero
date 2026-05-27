@@ -70,7 +70,7 @@ export function Modal({ open, onClose, title, size = 'md', footer, children }) {
       <div
         ref={containerRef}
         onClick={(e) => e.stopPropagation()}
-        className={`glass-panel-strong relative w-full ${sizeClass} max-h-[80vh] overflow-y-auto rounded-xl border border-[color:var(--color-border-strong)] shadow-[0_16px_48px_rgba(0,0,0,0.5)]`}
+        className={`glass-panel-strong relative w-full ${sizeClass} max-h-[80vh] overflow-y-auto rounded-xl border border-[color:var(--color-border-strong)] shadow-[0_16px_48px_rgba(0,0,0,0.5)] backdrop-blur-xl`}
       >
         {/* Top shimmer line matching ConfirmDialog aesthetic */}
         <div className="absolute top-0 left-[12%] right-[12%] h-px bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none z-10" />
@@ -93,7 +93,7 @@ export function Modal({ open, onClose, title, size = 'md', footer, children }) {
         </div>
 
         {/* Body */}
-        <div className={`px-6 ${footer ? 'pb-2' : 'pb-5'}`}>
+        <div className={`px-6 pt-5 ${footer ? 'pb-2' : 'pb-5'}`}>
           {children}
         </div>
 
