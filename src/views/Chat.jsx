@@ -1,6 +1,8 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume, Volume2, VolumeX, Settings2, Radio, RotateCcw } from 'lucide-react'
+import { Button } from '../components/ui/Button.jsx'
+import { LoadingSpinner } from '../components/ui/Loading.jsx'
 import { generateImage, generateVideo, subscribeJobEvents, getProviderStatus } from '../lib/mediaGeneration.js'
 import { useMicTranscription } from '../lib/voice/useMicTranscription.js'
 import { useStore, useStoreSelector } from '../store/useStore.js'
@@ -505,9 +507,9 @@ function Sidebar({ activeId, onNew }) {
       style={{ background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)' }}
     >
       <div className="p-3">
-        <button onClick={onNew} className="btn btn-primary text-sm w-full justify-center">
+        <Button variant="primary" size="md" onClick={onNew} className="w-full justify-center">
           <Plus size={13} /> New conversation
-        </button>
+        </Button>
       </div>
       <div className="flex-1 overflow-auto px-2 pb-3 space-y-1">
         {conversations.length === 0 ? (
@@ -830,7 +832,7 @@ function Composer({
                       <span className="absolute -inset-1 rounded-full bg-rose-400/40 animate-ping" />
                     </span>
                   ) : mic.transcribing ? (
-                    <Loader2 size={14} className="animate-spin" />
+                    <LoadingSpinner size="sm" />
                   ) : (
                     <Mic size={14} />
                   )}
@@ -856,13 +858,14 @@ function Composer({
                   Stop
                 </button>
               ) : (
-                <button
+                <Button
+                  variant="primary"
+                  size="md"
+                  icon={Send}
                   onClick={submit}
                   disabled={disabled || !text.trim()}
-                  className="btn btn-primary disabled:opacity-40 disabled:cursor-not-allowed h-10 w-10 p-0"
-                >
-                  <Send size={14} />
-                </button>
+                  className="h-10 w-10 p-0 aspect-square"
+                />
               )}
             </div>
           </div>
@@ -1748,9 +1751,9 @@ export default function Chat() {
             </div>
           )}
           {conversation ? (
-            <button onClick={askDelete} className="btn text-xs text-rose-300 hover:text-rose-200 hover:border-rose-400/40">
+            <Button variant="danger" size="sm" onClick={askDelete}>
               <Trash2 size={13} /> Delete
-            </button>
+            </Button>
           ) : null}
         </header>
 
