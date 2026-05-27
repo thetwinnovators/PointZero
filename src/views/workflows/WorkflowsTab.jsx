@@ -628,7 +628,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
               <div className="flex items-center gap-1.5 text-[9.5px] uppercase tracking-wider text-white/25 mb-3">
                 <Pin size={9} /> Pinned
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {pinnedFiltered.map((wf) => (
                   <WorkflowCard key={wf.id} workflow={wf} onPin={onPin} isPinned onClick={() => onWorkflowSelect?.(wf)} onRun={onRun} onEditWorkflow={onEditWorkflow} />
                 ))}
@@ -640,7 +640,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
           {/* Grid */}
           {unpinned.length > 0 ? (
             <>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {pagedUnpinned.map((wf) => (
                   <WorkflowCard
                     key={wf.id}
