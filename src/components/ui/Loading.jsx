@@ -12,17 +12,15 @@ import { useEffect } from 'react';
  * @param {string} [props.className] - Additional CSS classes
  */
 export function LoadingSpinner({ size = 'md', onTimeout, className = '' }) {
-  const sizeClasses = size === 'sm' ? 'w-4 h-4' : 'w-6 h-6';
+  const isSm       = size === 'sm'
+  const sizeClasses = isSm ? 'w-4 h-4' : 'w-6 h-6'
+  const iconPx      = isSm ? 16 : 24
 
   useEffect(() => {
-    if (!onTimeout) return;
-
-    const timeoutId = setTimeout(() => {
-      onTimeout();
-    }, 30_000);
-
-    return () => clearTimeout(timeoutId);
-  }, [onTimeout]);
+    if (!onTimeout) return
+    const id = setTimeout(onTimeout, 30_000)
+    return () => clearTimeout(id)
+  }, [onTimeout])
 
   return (
     <span
@@ -31,11 +29,11 @@ export function LoadingSpinner({ size = 'md', onTimeout, className = '' }) {
       role="status"
     >
       <Loader2
-        size={size === 'sm' ? 16 : 24}
+        size={iconPx}
         className="animate-spin text-[color:var(--color-text-tertiary)]"
       />
     </span>
-  );
+  )
 }
 
 /**
@@ -65,4 +63,4 @@ export function LoadingSkeleton({ lines = 3, className = '' }) {
   );
 }
 
-export default { LoadingSpinner, LoadingSkeleton };
+// Named exports only — import { LoadingSpinner, LoadingSkeleton } from './Loading'
