@@ -10,7 +10,6 @@ import TaskEditor from '../components/flowtask/TaskEditor.jsx'
 import * as api from '../flowtask/flowtaskApi.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import { showToast } from '../notifications/toastStore.js'
-import PillTabs from '../components/ui/PillTabs.jsx'
 import { Button } from '../components/ui/Button.jsx'
 
 const VIEWS = [
@@ -113,15 +112,21 @@ export default function FlowTask() {
   return (
     <div className="flex h-full overflow-hidden">
       {/* Left pane */}
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden"
+        style={{ background: 'radial-gradient(ellipse 60% 25% at 50% 0%, rgba(20,184,166,0.07) 0%, transparent 70%)' }}>
         {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4 flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">FlowTask</h1>
-            <PillTabs tabs={VIEWS} value={view} onChange={setView} />
+        <div className="px-6 pt-6 pb-3 flex-shrink-0 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
+              <ListTodo size={20} className="text-[color:var(--color-topic)] flex-shrink-0" aria-hidden="true" />
+              FlowTask
+            </h1>
+            <p className="text-sm text-[color:var(--color-text-secondary)] mt-1">
+              Schedule tasks and run workflows on autopilot.
+            </p>
+            <DaemonStatusPill feature="FlowTask" />
           </div>
-
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-shrink-0">
             <Button variant="ghost" size="sm" icon={RefreshCw} onClick={refresh} disabled={loading} title="Refresh" />
             <button
               onClick={() => { setEditingTask(null); setEditorDefaults(null); setEditorOpen(true) }}
@@ -132,15 +137,29 @@ export default function FlowTask() {
                 color: 'var(--color-success)',
               }}
             >
-              <Plus size={13} />
+              <Plus size={13} aria-hidden="true" />
               New Task
             </button>
           </div>
         </div>
 
-        {/* Daemon status */}
-        <div className="px-6 flex-shrink-0">
-          <DaemonStatusPill feature="FlowTask" />
+        {/* Tab bar */}
+        <div className="flex gap-0 px-6 border-b border-[color:var(--color-border-subtle)] flex-shrink-0">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              onClick={() => setView(v.id)}
+              className={`relative px-3 py-2 text-sm font-medium transition-colors ${
+                view === v.id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
+              }`}
+            >
+              {v.label}
+              {view === v.id && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                  style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
+              )}
+            </button>
+          ))}
         </div>
 
         {/* Content */}

@@ -61,26 +61,29 @@ export default function LanguagePicker({ onSelectPython }) {
   const [placeholder, setPlaceholder] = useState(null)
 
   return (
-    <div className="p-6 max-w-3xl mx-auto">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold mb-1" style={{ color: 'rgba(255,255,255,0.9)' }}>
-          Choose a language
-        </h1>
-        <p className="text-sm" style={{ color: 'rgba(255,255,255,0.35)' }}>
+    <div
+      className="flex flex-col items-center px-6 pt-10 pb-10"
+      style={{ background: 'radial-gradient(ellipse 40% 25% at 50% 0%, rgba(53,114,165,0.12) 0%, transparent 70%)' }}
+    >
+      <div className="flex flex-col items-center gap-2 mb-8 text-center">
+        <h1 className="text-4xl font-light tracking-tight">Choose a language</h1>
+        <p className="text-sm text-[color:var(--color-text-tertiary)] max-w-[440px]">
           Python is the first available track. More are coming.
         </p>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-        <LanguageCard lang={ACTIVE_LANGUAGE} active onClick={onSelectPython} />
-        {COMING_SOON.map((lang) => (
-          <LanguageCard
-            key={lang.id}
-            lang={lang}
-            active={false}
-            onClick={() => setPlaceholder(lang.label)}
-          />
-        ))}
+      <div className="w-full max-w-3xl">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          <LanguageCard lang={ACTIVE_LANGUAGE} active onClick={onSelectPython} />
+          {COMING_SOON.map((lang) => (
+            <LanguageCard
+              key={lang.id}
+              lang={lang}
+              active={false}
+              onClick={() => setPlaceholder(lang.label)}
+            />
+          ))}
+        </div>
       </div>
 
       <PlaceholderModal

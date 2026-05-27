@@ -55,14 +55,14 @@ export default function Workflows() {
   }
 
   return (
-    <div className="flex" style={{ minHeight: '100%' }}>
+    <div className="flex min-h-full">
       {/* Left: page content */}
-      <div className="flex-1 min-w-0 p-6">
+      <div className="flex-1 min-w-0 flex flex-col">
         {/* Page header */}
-        <div className="mb-6 flex items-start justify-between">
-          <div>
+        <div className="px-6 pt-6 pb-3 flex-shrink-0 flex items-start justify-between gap-4">
+          <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
-              <Zap size={20} className="text-[color:var(--color-creator)]" />
+              <Zap size={20} className="text-[color:var(--color-creator)]" aria-hidden="true" />
               Workflows
             </h1>
             <p className="text-[13px] text-white/45 mt-1">
@@ -74,12 +74,12 @@ export default function Workflows() {
             onClick={openNew}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[rgba(217,70,239,0.18)] text-[#fae8ff] hover:bg-[rgba(217,70,239,0.28)] text-sm shrink-0 transition-colors"
           >
-            <Plus size={14} /> New workflow
+            <Plus size={14} aria-hidden="true" /> New workflow
           </button>
         </div>
 
         {/* Tab bar */}
-        <div className="flex border-b border-[color:var(--color-border-subtle)] mb-6">
+        <div className="flex gap-0 px-6 border-b border-[color:var(--color-border-subtle)] flex-shrink-0">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -98,21 +98,26 @@ export default function Workflows() {
         </div>
 
         {/* Tab content */}
-        {tab === 'workflows'  && (
-          <WorkflowsTab
-            onWorkflowSelect={setSelectedWorkflow}
-            pinnedIds={pinnedIds}
-            onPin={handlePin}
-            onRun={setRunningWorkflow}
-            onEditWorkflow={openEdit}
-          />
-        )}
-        {tab === 'scheduled'  && (
-          <ScheduledTab
-            onWorkflowSelect={setSelectedWorkflow}
-          />
-        )}
-        {tab === 'executions' && <WorkflowExecutionsTab />}
+        <div
+          className="flex-1 overflow-auto px-6 py-6"
+          style={{ background: 'radial-gradient(ellipse 40% 25% at 50% 0%, rgba(217,70,239,0.06) 0%, transparent 70%)' }}
+        >
+          {tab === 'workflows'  && (
+            <WorkflowsTab
+              onWorkflowSelect={setSelectedWorkflow}
+              pinnedIds={pinnedIds}
+              onPin={handlePin}
+              onRun={setRunningWorkflow}
+              onEditWorkflow={openEdit}
+            />
+          )}
+          {tab === 'scheduled'  && (
+            <ScheduledTab
+              onWorkflowSelect={setSelectedWorkflow}
+            />
+          )}
+          {tab === 'executions' && <WorkflowExecutionsTab />}
+        </div>
       </div>
 
       {/* Right: copilot-style drawer — layout sibling, not overlay */}
