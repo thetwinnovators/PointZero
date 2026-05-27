@@ -1,6 +1,8 @@
 ﻿import { useParams, Link, useSearchParams } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Bookmark, BookmarkCheck, ChevronLeft, Loader2, AlertCircle, Sparkles, Trash2, LinkIcon, Pencil, Save, X, FilePlus, LayoutGrid, List, Play, FileText, EyeOff, MessageSquare } from 'lucide-react'
+import { Bookmark, BookmarkCheck, ChevronLeft, AlertCircle, Sparkles, Trash2, LinkIcon, Pencil, Save, X, FilePlus, LayoutGrid, List, Play, FileText, EyeOff, MessageSquare } from 'lucide-react'
+import { Button } from '../components/ui/Button.jsx'
+import { LoadingSpinner } from '../components/ui/Loading.jsx'
 import { useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
@@ -339,12 +341,10 @@ export default function Topic() {
                 }}
                 className="text-3xl font-semibold tracking-tight flex-1 glass-input"
               />
-              <button onMouseDown={(e) => e.preventDefault()} onClick={commitTitle} className="btn" title="Save (Enter)">
-                <Save size={13} /> Save
-              </button>
-              <button onMouseDown={(e) => e.preventDefault()} onClick={cancelEdit} className="btn" title="Cancel (Esc)" aria-label="Cancel">
-                <X size={13} />
-              </button>
+              <Button variant="secondary" size="sm" icon={Save} onMouseDown={(e) => e.preventDefault()} onClick={commitTitle} title="Save (Enter)">
+                Save
+              </Button>
+              <Button variant="ghost" size="sm" icon={X} onMouseDown={(e) => e.preventDefault()} onClick={cancelEdit} title="Cancel (Esc)" aria-label="Cancel" />
             </div>
           ) : (
             <div className="group flex items-center gap-2">
@@ -378,27 +378,21 @@ export default function Topic() {
           ) : null}
         </div>
         <div className="flex flex-row gap-2 flex-shrink-0">
-          <button
-            onClick={() => setShowIngest(true)}
-            className="btn text-xs"
-          >
-            <FilePlus size={13} /> Add content
-          </button>
+          <Button variant="secondary" size="sm" icon={FilePlus} onClick={() => setShowIngest(true)}>
+            Add content
+          </Button>
           {isUser ? (
-            <button
-              onClick={askRemoveUserTopic}
-              className="btn text-xs text-rose-300 hover:text-rose-200 hover:border-rose-400/40"
-            >
-              <Trash2 size={13} /> Remove topic
-            </button>
+            <Button variant="danger" size="sm" icon={Trash2} onClick={askRemoveUserTopic}>
+              Remove topic
+            </Button>
           ) : (
-            <button
+            <Button
+              variant={followed ? 'primary' : 'secondary'}
+              icon={followed ? BookmarkCheck : Bookmark}
               onClick={() => toggleFollow(topic.id)}
-              className={`btn ${followed ? 'btn-primary' : ''}`}
             >
-              {followed ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
               {followed ? 'Following' : 'Follow'}
-            </button>
+            </Button>
           )}
         </div>
       </header>
@@ -449,7 +443,7 @@ export default function Topic() {
             <div className="ml-auto flex items-center gap-2 pb-1 self-end">
               {isUser && live.status === 'loading' ? (
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-[color:var(--color-text-tertiary)]">
-                  <Loader2 size={12} className="animate-spin" /> fetching…
+                  <LoadingSpinner size="sm" /> fetching…
                 </span>
               ) : null}
               <div className="flex items-center gap-px bg-white/[0.04] rounded-lg p-0.5 border border-white/[0.06]">
