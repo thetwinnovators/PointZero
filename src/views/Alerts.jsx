@@ -13,6 +13,7 @@ import * as api from '../notifications/notificationsApi.js'
 import { showToast } from '../notifications/toastStore.js'
 import { useStoreSelector, useStoreActions, allBriefsSorted, unreadBriefCount } from '../store/useStore.js'
 import BriefModal from '../components/briefs/BriefModal.jsx'
+import BriefDeliveryPrefsPanel from '../components/briefs/BriefDeliveryPrefsPanel.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -677,6 +678,12 @@ function ChannelsTab() {
                 Connections →
               </Link>
             </p>
+          )}
+
+          {ch.channelType === 'telegram' && (
+            <div className="mb-3">
+              <BriefDeliveryPrefsPanel />
+            </div>
           )}
 
           {ch.channelType === 'email' && (
