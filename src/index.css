@@ -68,6 +68,11 @@
   --radius-lg: 7px;   /* medium cards, dropdowns, tabs */
   --radius-xl: 9px;   /* modals, large panels */
 
+  /* ── Named radius scale (§II.6) — semantic aliases ── */
+  --radius-control: 8px;    /* buttons, inputs, chips */
+  --radius-card:    12px;   /* cards, sections, modals */
+  --radius-pill:    9999px; /* pills, avatars, status dots */
+
   /* FlowTask calendar tokens */
   --color-flowtask-today-bg:       rgba(13, 148, 136, 0.13);
   --color-flowtask-today-bg-hover: rgba(13, 148, 136, 0.18);
@@ -274,6 +279,42 @@
     background: var(--color-surface-inset);
     border: 1px solid var(--color-border-faint);
     border-radius: var(--radius-lg);
+  }
+}
+
+/* ─── Type ramp (§II.4) — 6 semantic sizes, locked ─────────── */
+@layer utilities {
+  .text-display {
+    font-size: 2rem;        /* 32px */
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .text-h1 {
+    font-size: 1.5rem;      /* 24px */
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .text-h2 {
+    font-size: 1.125rem;    /* 18px */
+    line-height: 1.2;
+    font-weight: 600;
+  }
+  .text-h3 {
+    font-size: 0.9375rem;   /* 15px */
+    line-height: 1.2;
+    font-weight: 600;
+  }
+  .text-body {
+    font-size: 0.875rem;    /* 14px */
+    line-height: 1.5;
+    font-weight: 400;
+  }
+  .text-meta {
+    font-size: 0.75rem;     /* 12px */
+    line-height: 1.4;
+    font-weight: 400;
   }
 }
 
