@@ -83,16 +83,6 @@ export default function Scorecard({ scorecard }) {
   return (
     <div className="space-y-6">
 
-      {/* ── 1. Composite score ring ── */}
-      {compositeScore != null && (
-        <div className="flex flex-col items-center gap-2">
-          <ScoreRing score={compositeScore} size={96} fontScale={0.22} />
-          <div className="text-xs text-white/50 uppercase tracking-wider">
-            Composite Score
-          </div>
-        </div>
-      )}
-
       {/* ── 2 & 3. Left: Radar + insight cards  |  Right: Sub-factor bar ── */}
       {(hasRadar || hasSubFactors || hasDrivers || hasDetractors) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
@@ -186,8 +176,24 @@ export default function Scorecard({ scorecard }) {
           {/* ── Right column: sub-factor bar chart ── */}
           {hasSubFactors && (
             <div className="glass-panel rounded-xl p-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
-                Sub-Factor Scores
+              {/* Header: label + composite score ring */}
+              <div className="flex items-center gap-4 mb-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40">
+                  Sub-Factor Scores
+                </div>
+                {compositeScore != null && (
+                  <div className="ml-auto flex items-center gap-3">
+                    <ScoreRing score={compositeScore} size={52} fontScale={0.24} />
+                    <div>
+                      <div className="text-[18px] font-bold tabular-nums leading-none" style={{ color: scoreColor(compositeScore) }}>
+                        {compositeScore}
+                      </div>
+                      <div className="text-[9px] uppercase tracking-wider text-white/35 mt-0.5">
+                        Composite
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
               <ResponsiveContainer width="100%" height={barChartHeight}>
                 <BarChart
