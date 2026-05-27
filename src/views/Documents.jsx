@@ -7,6 +7,7 @@ import PasteDocumentModal from '../components/document/PasteDocumentModal.jsx'
 import FolderCard from '../components/document/FolderCard.jsx'
 import FileTypeChip from '../components/document/FileTypeChip.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
+import EmptyState from '../components/ui/EmptyState.jsx'
 import { extractDocument, ACCEPT_ATTR } from '../lib/document/extract.js'
 import { normalizeMarkdown, PROCESSING_VERSION } from '../lib/document/normalizeMarkdown.js'
 
@@ -535,22 +536,16 @@ export default function Documents() {
       ) : null}
 
       {filtered.length === 0 && (activeFolderId ? true : allFolders.length === 0) ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-12 h-12 rounded-full bg-[color:var(--color-bg-glass-strong)] border border-[color:var(--color-border-default)] flex items-center justify-center mb-4">
-            <Inbox size={20} className="text-[color:var(--color-text-tertiary)]" />
-          </div>
-          <h3 className="text-base font-semibold">
-            {allDocs.length === 0 ? 'No documents yet' : activeFolderId ? 'Folder is empty' : 'Nothing matches'}
-          </h3>
-          <p className="text-sm text-[color:var(--color-text-tertiary)] mt-2 max-w-md">
-            {allDocs.length === 0
-              ? 'Paste a chat transcript or a long note to get started. AI summaries land in Phase 2.'
-              : activeFolderId
-                ? 'Drag documents here from the root view, or upload new files.'
-                : 'Loosen the filters above.'}
-          </p>
-          {allDocs.length === 0 ? (
-            <div className="flex items-center gap-2 mt-4">
+        <EmptyState
+          icon={Inbox}
+          title={allDocs.length === 0 ? 'No documents yet' : activeFolderId ? 'Folder is empty' : 'Nothing matches'}
+          body={allDocs.length === 0
+            ? 'Paste a chat transcript or a long note to get started. AI summaries land in Phase 2.'
+            : activeFolderId
+              ? 'Drag documents here from the root view, or upload new files.'
+              : 'Loosen the filters above.'}
+          action={allDocs.length === 0 ? (
+            <div className="flex items-center gap-2">
               <button
                 onClick={() => bulkInputRef.current?.click()}
                 className="btn text-sm"
@@ -565,7 +560,7 @@ export default function Documents() {
               </button>
             </div>
           ) : null}
-        </div>
+        />
       ) : (
         <>
         {/* AI Memory system folder — pinned above regular folders */}
