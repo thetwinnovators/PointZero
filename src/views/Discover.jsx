@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Filter, X, Loader2, Compass, RefreshCw, AlertTriangle } from 'lucide-react'
+import { Filter, X, Compass, RefreshCw, AlertTriangle } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import { filterContent } from '../lib/filter.js'
@@ -12,6 +12,8 @@ import SocialPostCard from '../components/content/SocialPostCard.jsx'
 import VideoPlayerModal from '../components/content/VideoPlayerModal.jsx'
 import ArticleReader from '../components/content/ArticleReader.jsx'
 import Chip from '../components/ui/Chip.jsx'
+import { Button } from '../components/ui/Button.jsx'
+import { LoadingSpinner } from '../components/ui/Loading.jsx'
 
 const TYPE_OPTS = [
   { id: '',             label: 'All' },
@@ -190,19 +192,12 @@ export default function Discover() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowRead((v) => !v)}
-            className="btn text-xs"
-          >
+          <Button variant="secondary" size="sm" onClick={() => setShowRead((v) => !v)}>
             {showRead ? 'Show only unread' : 'Show read items too'}
-          </button>
-          <button
-            onClick={handleRefresh}
-            className="btn text-xs"
-            disabled={liveStatus === 'loading'}
-          >
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handleRefresh} disabled={liveStatus === 'loading'}>
             <RefreshCw size={12} className={liveStatus === 'loading' ? 'animate-spin' : ''} /> Refresh
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -293,7 +288,7 @@ export default function Discover() {
               style={{ animationDuration: '1.8s' }}
             />
             <div className="absolute inset-0 rounded-full border border-teal-400/20" />
-            <Loader2 size={32} className="animate-spin text-teal-400" aria-hidden="true" />
+            <LoadingSpinner size="md" className="text-teal-400" aria-hidden="true" />
           </div>
           <div className="text-center">
             <p className="text-sm font-medium text-white/80">Fetching live content</p>
@@ -343,7 +338,7 @@ export default function Discover() {
           </div>
           <div className="text-center pt-6">
             {hasMore ? (
-              <button onClick={() => setPage(page + 1)} className="btn">Load more</button>
+              <Button variant="secondary" size="sm" onClick={() => setPage(page + 1)}>Load more</Button>
             ) : (
               <p className="text-[11px] text-[color:var(--color-text-tertiary)]">End of feed.</p>
             )}
