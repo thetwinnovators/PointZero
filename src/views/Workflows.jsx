@@ -1,5 +1,5 @@
 ﻿// src/views/Workflows.jsx
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Zap, Plus } from 'lucide-react'
 import WorkflowsTab, { WorkflowDrawer } from './workflows/WorkflowsTab.jsx'
@@ -8,7 +8,7 @@ import ScheduledTab from './workflows/ScheduledTab.jsx'
 import WorkflowExecutionsTab from './workflows/WorkflowExecutionsTab.jsx'
 import WorkflowRunModal from './workflows/WorkflowRunModal.jsx'
 import { useMCPIntegrations } from '../mcp/hooks/useMCPIntegrations.js'
-import { setWorkflowPin, getPinnedIds } from './workflows/workflowStorage.js'
+import { setWorkflowPin, getPinnedIds, pruneRemovedWorkflows } from './workflows/workflowStorage.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 
 // ── tab config ─────────────────────────────────────────────────────────────────
@@ -31,6 +31,9 @@ export default function Workflows() {
   const [runningWorkflow,   setRunningWorkflow]   = useState(null)
   const [editorOpen,        setEditorOpen]        = useState(false)
   const [editingWorkflow,   setEditingWorkflow]   = useState(null)
+
+  // One-time migration: remove stale localStorage entries for deleted workflows
+  useEffect(() => { pruneRemovedWorkflows() }, [])
 
   function selectTab(id) {
     if (id !== tab) setSelectedWorkflow(null)
