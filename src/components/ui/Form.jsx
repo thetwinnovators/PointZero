@@ -31,14 +31,14 @@ const FIELD_BASE = [
   // Focus ring — accent border + subtle glow
   'focus:outline-none',
   'focus:border-[color:var(--color-accent-primary)]',
-  'focus:shadow-[0_0_0_2px_rgba(217,70,239,0.25)]',
+  'focus:shadow-[0_0_0_2px_var(--color-accent-glow)]',
 ].join(' ')
 
 // Override border/glow to danger colour when an error is present
 const FIELD_ERROR = [
   'border-[color:var(--color-danger)]',
   'focus:border-[color:var(--color-danger)]',
-  'focus:shadow-[0_0_0_2px_rgba(248,113,113,0.25)]',
+  'focus:shadow-[0_0_0_2px_var(--color-danger-glow)]',
 ].join(' ')
 
 const LABEL_CLASS =

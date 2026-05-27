@@ -99,6 +99,10 @@
   --color-accent-secondary:  #2dd4bf;
   --color-accent-purple:     #a855f7;
 
+  /* ── Focus glow tokens (used by form primitives) ── */
+  --color-accent-glow:  rgba(217, 70, 239, 0.25);
+  --color-danger-glow:  rgba(248, 113, 113, 0.25);
+
   /* ── Motion duration tokens ── */
   --transition-duration-instant:     0ms;
   --transition-duration-quick:     120ms;
