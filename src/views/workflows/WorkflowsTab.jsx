@@ -523,7 +523,7 @@ const ALL_TRIGGERS   = [...new Set(WORKFLOWS.map((w) => w.triggerType))]
 const ALL_SUBGROUPS  = [...new Set(WORKFLOWS.map((w) => w.subgroup).filter(Boolean))]
 
 export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, onRun, onEditWorkflow }) {
-  const [filterOpen,       setFilterOpen]       = useState(false)
+  const [filterOpen,       setFilterOpen]       = useState(true)
   const [selCategories,    setSelCategories]    = useState([])
   const [selApproval,      setSelApproval]      = useState([])
   const [selTriggers,      setSelTriggers]      = useState([])

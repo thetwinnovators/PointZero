@@ -292,7 +292,7 @@ export default function SystemPanel() {
   const { state, health, lastError, start, stop, restart, pause, resume, getLogs } = useDaemonStatus()
 
   const [logLines,        setLogLines       ] = useState([])
-  const [logsExpanded,    setLogsExpanded   ] = useState(true)
+  const [logsExpanded,    setLogsExpanded   ] = useState(false)
   const [confirmStop,     setConfirmStop    ] = useState(false)
   const [confirmRestart,  setConfirmRestart ] = useState(false)
   const [busy,            setBusy           ] = useState(null)
