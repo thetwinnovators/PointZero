@@ -531,13 +531,20 @@ export default function QuickChatLauncher() {
     setChatPanelState({ open, mode: panelMode, sideWidth })
   }, [open, panelMode, sideWidth])
 
-  // Listen for messages injected from other pages (e.g. Venture Scope "Enhance with Flow.AI")
+  // Listen for messages injected from other pages (e.g. VentureFlow "Enhance with Flow.AI")
   useEffect(() => {
     function handleInject(e) {
-      pendingInjectRef.current = e.detail?.message ?? ''
+      const msg = e.detail?.message ?? ''
       if (e.detail?.conceptTarget) setConceptTarget(e.detail.conceptTarget)
       if (e.detail?.systemOverride) systemOverrideRef.current = e.detail.systemOverride
-      setOpen(true)
+      if (openRef.current) {
+        // Panel already open — send directly; setOpen(true) would be a no-op
+        // and the flush effect (which depends on open transitioning) would never fire.
+        setTimeout(() => sendRef.current?.(msg), 50)
+      } else {
+        pendingInjectRef.current = msg
+        setOpen(true)
+      }
     }
     window.addEventListener('fm-chat-inject', handleInject)
     return () => window.removeEventListener('fm-chat-inject', handleInject)
