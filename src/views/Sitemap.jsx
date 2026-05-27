@@ -21,6 +21,7 @@ import {
   getErrors, clearErrors, dismissError, onErrorsChange, offErrorsChange, getFixGuidance,
 } from '../diagnostics/errorStore.js'
 import { ErrorFixPanel } from './sitemap/ErrorFixPanel.jsx'
+import { RepoHealthPanel, DiagnosticsPanel } from './sitemap/HealthPanel.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
 
@@ -1455,7 +1456,9 @@ export default function Sitemap() {
   const TABS = [
     { id: 'sitemap',  label: 'Sitemap'  },
     { id: 'dataflow', label: `Data Flow` },
-    { id: 'errors',   label: `Error Log${errorCount > 0 ? ` (${errorCount})` : ''}` },
+    { id: 'errors',      label: `Error Log${errorCount > 0 ? ` (${errorCount})` : ''}` },
+    { id: 'repo-health', label: 'Repo Health' },
+    { id: 'diagnostics', label: 'Diagnostics' },
   ]
 
   return (
@@ -1649,6 +1652,16 @@ export default function Sitemap() {
             onFixError={handleFixError}
           />
         </div>
+      )}
+
+      {/* ── REPO HEALTH TAB ────────────────────────────────────────────────────── */}
+      {activeTab === 'repo-health' && (
+        <RepoHealthPanel />
+      )}
+
+      {/* ── DIAGNOSTICS TAB ────────────────────────────────────────────────────── */}
+      {activeTab === 'diagnostics' && (
+        <DiagnosticsPanel />
       )}
 
       {/* Detail panel */}
