@@ -14,6 +14,7 @@ import { resumeInterruptedJobs } from './lib/mediaGeneration.js'
 import { loadConnectionsFromServer } from './lib/connectionsSync.js'
 import { seedSystemWorkflowsToDaemon } from './views/workflows/workflowSeed.js'
 import RouteLoadingBar from './components/ui/RouteLoadingBar.jsx'
+import RouteErrorBoundary from './components/RouteErrorBoundary.jsx'
 import DaemonOfflineBanner from './components/layout/DaemonOfflineBanner.jsx'
 import { DaemonStatusProvider } from './context/DaemonStatusContext.jsx'
 import { useStore, useStoreSelector } from './store/useStore.js'
@@ -55,6 +56,7 @@ const VentureFlow            = lazy(() => import('./views/VentureFlow.jsx'))
 const VentureFlowDetail      = lazy(() => import('./views/VentureFlowDetail.jsx'))
 const VentureFlowPrint       = lazy(() => import('./views/VentureFlowPrint.jsx'))
 const Workflows              = lazy(() => import('./views/Workflows.jsx'))
+const ContentDrafts          = lazy(() => import('./views/ContentDrafts.jsx'))
 const OperatorWorkspace      = lazy(() => import('./views/OperatorWorkspace.jsx'))
 const OperatorShell          = lazy(() => import('./views/OperatorShell.jsx'))
 const FlowTrade              = lazy(() => import('./views/FlowTrade.jsx'))
@@ -90,6 +92,7 @@ function AnimatedRoutes({ isWorkspace }) {
   return (
     <Suspense fallback={<RouteLoadingBar />}>
       <ScrollToTop />
+      <RouteErrorBoundary resetKey={location.pathname}>
       <div key={location.pathname} className={isWorkspace ? 'fm-page-enter h-full' : 'fm-page-enter'}>
         <Routes>
           <Route path="/"                              element={<FlowAgent />} />
@@ -97,6 +100,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/discover"                      element={<Discover />} />
           <Route path="/signals"                       element={<Signals />} />
           <Route path="/workflows"                     element={<Workflows />} />
+          <Route path="/content-drafts"                element={<ContentDrafts />} />
           <Route path="/venture-flow"                  element={<VentureFlow />} />
           <Route path="/venture-flow/:id"              element={<VentureFlowDetail />} />
           <Route path="/venture-flow/:id/print/sprint"    element={<VentureFlowPrint type="sprint" />} />
@@ -134,6 +138,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/flowtask"                      element={<FlowTask />} />
         </Routes>
       </div>
+      </RouteErrorBoundary>
     </Suspense>
   )
 }

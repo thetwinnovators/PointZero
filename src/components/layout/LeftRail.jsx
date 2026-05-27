@@ -6,7 +6,7 @@ import { getErrors, onErrorsChange, offErrorsChange } from '../../diagnostics/er
 import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
-  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, ListTodo, Zap, Map, Wand2,
+  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, ListTodo, Zap, Map, Wand2, FileEdit,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -15,10 +15,11 @@ const NAV_GROUPS = [
     { to: '/memory',   label: 'Knowledge Base',  icon: Brain           },
   ],
   [
-    { to: '/signals',      label: 'Latest Signals', icon: Activity  },
-    { to: '/flowtask',     label: 'FlowTask',       icon: ListTodo  },
-    { to: '/workflows',    label: 'Workflows',      icon: Zap       },
-    { to: '/venture-flow', label: 'Venture Flow',   icon: Telescope },
+    { to: '/signals',         label: 'Latest Signals', icon: Activity  },
+    { to: '/flowtask',        label: 'FlowTask',       icon: ListTodo  },
+    { to: '/workflows',       label: 'Workflows',      icon: Zap       },
+    { to: '/content-drafts',  label: 'Content Drafts', icon: FileEdit  },
+    { to: '/venture-flow',    label: 'Venture Flow',   icon: Telescope },
   ],
   [
     { to: '/topics',    label: 'My Topics',    icon: BookOpen },

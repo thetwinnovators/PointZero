@@ -5,6 +5,7 @@
 
 import { addDocumentDirect } from '../../store/directDocumentStorage.js'
 import { ensureGeneratedDocsFolder } from './generatedDocsFolder.js'
+import { addDrafts } from '../../store/directContentDraftsStorage.js'
 
 /**
  * Save a workflow artifact after a successful run.
@@ -33,6 +34,35 @@ export async function saveWorkflowArtifact(workflow, ctx) {
 
     // Navigate to the specific document
     return `/documents/${doc.id}`
+  }
+
+  if (kind === 'content_draft') {
+    const content = ctx.getLastOutput('ai') || ctx.getLastOutput() || ''
+    if (!content) return null
+
+    // Derive platform from workflow id/name
+    const id = workflow.id ?? ''
+    const platform =
+      id.includes('linkedin')  ? 'linkedin'
+      : id.includes('instagram') ? 'instagram'
+      : id.includes('outreach') || id.includes('dm') || id.includes('reply') ? 'reply'
+      : id.includes('x_') || id.includes('_x_') || id.includes('twitter') ? 'x'
+      : 'blog'
+
+    // Split content into hook (first non-empty line) and body (the rest)
+    const lines = content.split('\n').map((l) => l.trim()).filter(Boolean)
+    const hook = lines[0] ?? ''
+    const body = lines.slice(1).join('\n').trim() || content
+
+    addDrafts([{
+      workflowId:   workflow.id,
+      workflowName: workflow.name,
+      platform,
+      hook,
+      body,
+    }])
+
+    return '/content-drafts'
   }
 
   // Other kinds handled in Phase 3 (venture_idea, notification)
