@@ -105,7 +105,7 @@ export default function Scorecard({ scorecard }) {
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
                   Pillar Breakdown
                 </div>
-                <ResponsiveContainer width="100%" height={300}>
+                <ResponsiveContainer width="100%" height={280}>
                   <RadarChart data={radarData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
                     <PolarGrid stroke="rgba(255,255,255,0.08)" />
                     <PolarAngleAxis
@@ -117,10 +117,35 @@ export default function Scorecard({ scorecard }) {
                       fill="rgba(99,102,241,0.25)"
                       stroke="rgba(99,102,241,0.7)"
                       strokeWidth={1.5}
-                      dot={false}
+                      dot={{ fill: 'rgba(99,102,241,0.9)', r: 3, strokeWidth: 0 }}
                     />
                   </RadarChart>
                 </ResponsiveContainer>
+
+                {/* Pillar score metrics */}
+                <div className="mt-3 pt-3 space-y-2" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                  {radarData.map((d) => (
+                    <div key={d.subject} className="flex items-center gap-3">
+                      <span className="text-[11px] text-white/50 w-28 flex-shrink-0">{d.subject}</span>
+                      <div className="flex-1 h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${d.score}%`,
+                            background: scoreColor(d.score),
+                            opacity: 0.75,
+                          }}
+                        />
+                      </div>
+                      <span
+                        className="text-[12px] font-bold tabular-nums w-8 text-right flex-shrink-0"
+                        style={{ color: scoreColor(d.score) }}
+                      >
+                        {d.score}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

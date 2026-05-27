@@ -675,15 +675,15 @@ export default function VentureFlowDetail() {
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">AI Enhanced Concept</span>
                   <button
                     onClick={() => openEnhanceChat(item)}
-                    className="ml-auto flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
+                    className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
                     style={{
                       background: 'linear-gradient(135deg, rgba(20,184,166,0.9) 0%, rgba(99,102,241,0.9) 100%)',
                       color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.16)',
+                      border: '1px solid rgba(255,255,255,0.18)',
                     }}
                     title="Continue this sprint in the corner chat"
                   >
-                    <Sparkles size={9} aria-hidden="true" /> Enhance
+                    <Sparkles size={12} aria-hidden="true" /> Enhance
                   </button>
                 </div>
                 <textarea
