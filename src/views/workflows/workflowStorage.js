@@ -65,3 +65,26 @@ export async function toggleScheduleEnabled(id, currentIds) {
 
 // Kept for backwards compatibility (sync callers may read overrides)
 export function getWorkflowOverrides() { return getOverrides() }
+
+// ── One-time migration: prune removed workflow ids ────────────────────────────
+
+const PRUNED_IDS = ['wf_output_validator']
+
+export function pruneRemovedWorkflows() {
+  // Overrides (pins)
+  const overrides = getOverrides()
+  let changed = false
+  for (const id of PRUNED_IDS) {
+    if (id in overrides) { delete overrides[id]; changed = true }
+  }
+  if (changed) saveOverrides(overrides)
+
+  // Schedule
+  const stored = getStoredScheduleIds()
+  if (stored) {
+    const pruned = stored.filter((id) => !PRUNED_IDS.includes(id))
+    if (pruned.length !== stored.length) {
+      localStorage.setItem(SCHEDULE_KEY, JSON.stringify(pruned))
+    }
+  }
+}

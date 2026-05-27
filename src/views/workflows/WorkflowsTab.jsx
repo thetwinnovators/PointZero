@@ -145,11 +145,15 @@ function relativeTime(ts) {
 }
 
 function inferOutputDestination(workflow) {
-  const hasSend = (workflow.steps ?? []).some((s) => s.type === 'send')
-  if (!hasSend) return 'Local log'
-  if (workflow.requiredIntegrations?.includes('telegram')) return 'Telegram'
-  if (workflow.requiredIntegrations?.includes('buffer'))   return 'Buffer'
-  return 'Local log'
+  if (workflow.output?.label) return workflow.output.label
+  switch (workflow.output?.kind) {
+    case 'health_panel':  return `Health: ${workflow.output.panelName || 'Dashboard'}`
+    case 'content_draft': return 'Content Drafts'
+    case 'venture_idea':  return 'Venture Flow'
+    case 'generated_doc': return 'Generated Docs (PDF + Markdown)'
+    case 'notification':  return workflow.output.viaTelegram ? 'In-app + Telegram' : 'In-app notification'
+    default:              return 'In-app notification'
+  }
 }
 
 function DrawerRow({ label, children }) {
@@ -193,6 +197,17 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
             <X size={14} />
           </button>
         </div>
+
+        {/* Why you need this */}
+        {workflow.whyYouNeedThis && (
+          <div
+            className="px-5 py-3"
+            style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
+          >
+            <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-1.5">Why you need this</div>
+            <p className="text-[11.5px] text-white/55 leading-relaxed">{workflow.whyYouNeedThis}</p>
+          </div>
+        )}
 
         {/* Meta chips */}
         <div

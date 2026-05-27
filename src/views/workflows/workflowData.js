@@ -24,6 +24,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: true,
     isEnabled: true,
+    whyYouNeedThis: 'Build authority without staring at a blank page. Turn one research signal into a tight, first-person LinkedIn post in your voice — ready to copy, edit, and post in under 90 seconds.',
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Load topic signals',        detail: 'Reads your latest research signals, notes, and saved articles for the topic' },
@@ -50,6 +52,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Generate 3 caption variants (different hooks, same core message) so you can A/B test what lands with your audience instead of guessing.',
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Load topic or signal',      detail: 'Reads the selected topic or most recent high-signal article' },
@@ -76,6 +80,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Stop scrambling Monday morning. Every Sunday at 9am, FlowAgent reviews your week\'s research signals and drops a full content packet (LinkedIn + Instagram + X thread) into Content Drafts — ready to schedule.',
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Gather week\'s signals',     detail: 'Reads signals, saves, and notes from the past 7 days' },
@@ -104,6 +110,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Stop staring at a blank reply box. Get a draft response within seconds of receiving a DM, approve it from your phone, and have it sent — without ever opening Instagram.',
+    output: { kind: 'notification', viaTelegram: true, label: 'In-app + Telegram' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Load inbound DMs',          detail: 'Reads the DM thread context provided as input' },
@@ -129,6 +137,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Inbound partnership / press / collab messages need fast, thoughtful replies — but a wrong tone can torch the opportunity. Get 2 response paths (warm-but-firm, exploratory) plus a recommended next step, in 15 seconds.',
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Read inbound message',      detail: 'Takes the message text as input and checks your research context' },
@@ -158,6 +168,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Your research base already signals which topics are emerging — you just can\'t see the pattern. Get a ranked list of 5 new topics worth tracking, with a clear rationale for each, delivered weekly without lifting a finger.',
+    output: { kind: 'notification', viaTelegram: true, label: 'Telegram + In-app Alerts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Load topic history',         detail: 'Reads your active topics, saved signals, and engagement patterns' },
@@ -184,6 +196,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Turn a topic you\'ve been following into a fully-scored product opportunity in 60 seconds — automatically dropped into Venture Flow alongside your other ideas so you can compare, pick, and pursue.',
+    output: { kind: 'venture_idea', deepLink: '/venture-flow', label: 'Venture Flow' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Load source material',       detail: 'Reads your saved articles, notes, and signals for the selected topic' },
@@ -211,6 +225,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Don\'t let the week end without knowing what\'s worth acting on. Every Friday, FlowAgent sweeps your research and delivers a ranked list of the strongest opportunities — so Monday starts with clarity, not catch-up.',
+    output: { kind: 'notification', viaTelegram: true, label: 'Telegram + In-app Alerts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Sweep knowledge base',        detail: 'Reads all signals, articles, and notes saved in the past 7 days' },
@@ -239,6 +255,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Turn a topic you know cold into a sharable deck in under a minute. Eight slides: hook → context → insight 1–3 → why now → CTA → next steps. Ready to refine and present.',
+    output: { kind: 'generated_doc', format: 'pdf', deepLink: '/documents', label: 'Generated Docs (PDF + Markdown)' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Load topic research',        detail: 'Reads your saved signals and notes for the selected topic' },
@@ -266,6 +284,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Stop losing ideas. FlowAgent reads your most recent notes, surfaces 5 ideas worth publishing, ranks them by recency + signal strength, and queues them in Content Drafts — pre-tagged for which platform fits each idea best.',
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Scan recent notes',          detail: 'Reads notes and saved articles from the last 14 days' },
@@ -293,6 +313,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Don\'t end the day wondering what you missed. Get a concise digest of today\'s top signals plus 3 concrete next actions — approved by you and delivered to Telegram so you actually act on them.',
+    output: { kind: 'generated_doc', format: 'pdf', viaTelegram: true, deepLink: '/documents', label: 'Telegram + Generated Docs' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Pull top signals',           detail: 'Reads highest-scored signals from the past 24 hours', toolId: 'flowagent_search_content' },
@@ -322,38 +344,14 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'When FlowAgent throws an error or behaves oddly, this scans your recent execution logs, console captures, and last 24 h of failed tool calls to surface the actual root cause — instead of you grepping random files.',
+    output: { kind: 'health_panel', panelName: 'Diagnostics', label: 'Health: Diagnostics' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Read execution logs',        detail: 'Fetches logs from the failed workflow run and any related tool calls' },
       { id: 's2', type: 'ai',       label: 'Diagnose failure',           detail: 'Identifies the step that failed, the likely cause, and contributing factors' },
       { id: 's3', type: 'ai',       label: 'Propose fix or retry',       detail: 'Recommends a targeted fix or a safe partial retry strategy' },
       { id: 's4', type: 'approval', label: 'Confirm action',             detail: 'You review the diagnosis and approve any retry before execution' },
-    ],
-  },
-
-  {
-    id: 'wf_output_validator',
-    name: 'Output Validator',
-    slug: 'output-validator',
-    description: 'Verifies that AI-generated posts, summaries, and documents meet minimum quality standards before they are delivered or published.',
-    category: 'Reliability',
-    moneyImpactType: 'Efficiency savings',
-    valueLevel: 'Medium',
-    riskLevel: 'Low',
-    approvalMode: 'Auto',
-    triggerType: 'Event-based',
-    requiredTools: ['flowagent_search_content'],
-    requiredIntegrations: ['daemon'],
-    isRunnable: true,
-    isTemplate: true,
-    isPinned: false,
-    isEnabled: true,
-    lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
-    steps: [
-      { id: 's1', type: 'read',     label: 'Read generated output',      detail: 'Receives the AI-generated content to be validated' },
-      { id: 's2', type: 'compute',  label: 'Run quality checks',         detail: 'Tests for blank output, minimum length, forbidden patterns, and basic coherence' },
-      { id: 's3', type: 'ai',       label: 'Score and classify',         detail: 'Rates the output pass/fail on relevance, specificity, and usefulness' },
-      { id: 's4', type: 'compute',  label: 'Route result',               detail: 'Passes quality outputs downstream; routes failures to a recovery prompt' },
     ],
   },
 
@@ -375,6 +373,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Don\'t find out an integration is broken mid-workflow. A daily sweep checks every connected service and alerts you the moment something degrades — before it causes a failed run.',
+    output: { kind: 'notification', viaTelegram: true, label: 'Telegram + In-app Alerts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Check integration status',   detail: 'Queries the status of all connected integrations' },
@@ -403,6 +403,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Spot regressions, stale branches, big files, secret leaks, and broken builds in your repos before they bite you. One scan beats reading 200 commits manually.',
+    output: { kind: 'health_panel', panelName: 'Repo Health', label: 'Health: Repo Health' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Scan project folder',        detail: 'Lists all files and directories in the target project root' },
@@ -430,6 +432,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Capture is the easy part. The pain is turning rambling notes into clean, dated tasks. FlowAgent reads your notes, extracts every commitment, proposes due dates from context, and drops them into FlowTask — ready for review.',
+    output: { kind: 'notification', label: 'FlowTask + In-app receipt' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Read notes files',           detail: 'Loads markdown files from the selected folder or file path' },
@@ -457,6 +461,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Reclaim disk space and find what matters. The assistant scans your Downloads, Desktop, and other clutter zones, groups files by type/age/size, archives or deletes by your rules, and tells you exactly what changed — no risky one-shot deletes.',
+    output: { kind: 'notification', viaTelegram: false, label: 'In-app notification' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Scan target folder',         detail: 'Lists all files with sizes, types, and last-modified dates' },
@@ -484,6 +490,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Upload a CSV, get summary stats, distributions, outliers, and key correlations in seconds — no Excel, no Python, no pivot tables.',
+    output: { kind: 'generated_doc', format: 'pdf', deepLink: '/documents', label: 'Generated Docs (PDF + Markdown)' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Read CSV file',              detail: 'Loads the selected CSV and infers schema from headers and first rows' },
@@ -512,6 +520,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Weekly status reports that don\'t lie. Pulls from git commits, Notes, and your stated goals to produce a real "what shipped, what\'s stuck, what\'s risky, what I need" report — sharable as a PDF.',
+    output: { kind: 'generated_doc', format: 'pdf', deepLink: '/documents', label: 'Generated Docs (PDF + Markdown)' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Load project context',       detail: 'Reads README, changelog, open issues, recent notes, and task files' },
@@ -539,6 +549,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
+    whyYouNeedThis: 'Don\'t find out the daemon is wedged when you try to run a workflow. Periodic checks (every 6 h or on-demand) verify Ollama is reachable, Telegram bot is alive, and disk space is sane.',
+    output: { kind: 'health_panel', panelName: 'Diagnostics', label: 'Health: Diagnostics' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'exec',     label: 'Check daemon process',       detail: 'Verifies daemon is running and reads its health endpoint response' },
