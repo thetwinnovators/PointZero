@@ -531,6 +531,13 @@ export default function VentureFlowDetail() {
                   {scoreLabel(item.compositeScore)}
                 </div>
               </div>
+              <button
+                onClick={() => setTab('scorecard')}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold flex-shrink-0 transition-colors hover:bg-white/[0.06]"
+                style={{ border: '1px solid rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.45)' }}
+              >
+                <Gauge size={11} aria-hidden="true" /> See Scorecard
+              </button>
             </div>
           )}
 
