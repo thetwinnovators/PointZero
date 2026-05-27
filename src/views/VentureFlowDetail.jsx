@@ -4,11 +4,12 @@ import { useParams, useNavigate } from 'react-router-dom'
 import {
   RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil,
   FileText, Download, LayoutDashboard, MapPin, Lightbulb, SlidersHorizontal, Gauge, Zap,
+  Users, FileCode2, BookOpen,
 } from 'lucide-react'
 import Breadcrumb from '../components/ui/Breadcrumb.jsx'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
-import { openEnhanceChat } from '../venture-flow/sprintChatBridge.js'
+import { openEnhanceChat, openVirtualUserTesting, openGeneratePRD, openGenerateTechSpec } from '../venture-flow/sprintChatBridge.js'
 import { showToast } from '../notifications/toastStore.js'
 import ChatMessage from '../components/chat/ChatMessage.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
@@ -265,6 +266,24 @@ export default function VentureFlowDetail() {
     const updated = { ...item, stage4: updatedFactors, updatedAt: new Date().toISOString() }
     setItem(updated)
     debouncedSaveFactors(updated)
+  }
+
+  // ── AI Concept notes (editable, auto-saved) ───────────────────────────────
+  const [aiConcept, setAiConcept] = useState('')
+  // Sync aiConcept when item loads / changes from outside
+  useEffect(() => { if (item) setAiConcept(item.aiConcept ?? '') }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const debouncedSaveAiConcept = useMemo(
+    () => debounce((updated) => { saveItem(updated) }, 600),
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  function handleAiConceptChange(text) {
+    if (!item) return
+    setAiConcept(text)
+    const updated = { ...item, aiConcept: text, updatedAt: new Date().toISOString() }
+    setItem(updated)
+    debouncedSaveAiConcept(updated)
   }
 
   async function handleCopySummary() {
@@ -648,6 +667,53 @@ export default function VentureFlowDetail() {
                   </ul>
                 </div>
               )}
+
+              {/* AI Enhanced Concept — editable notes from FlowAI chat */}
+              <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+                <div className="flex items-center gap-2 mb-3">
+                  <Sparkles size={11} className="text-indigo-400/60 flex-shrink-0" aria-hidden="true" />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">AI Enhanced Concept</span>
+                  <span className="ml-auto text-[9px] text-white/20">Paste your FlowAI response here — it auto-saves</span>
+                </div>
+                <textarea
+                  value={aiConcept}
+                  onChange={(e) => handleAiConceptChange(e.target.value)}
+                  placeholder="Run Enhance or any Generate action below, then paste the AI response here to keep it with this idea…"
+                  rows={aiConcept ? Math.max(6, aiConcept.split('\n').length + 1) : 4}
+                  className="w-full bg-transparent text-[12px] text-white/65 leading-relaxed resize-none outline-none placeholder:text-white/20 focus:text-white/80 transition-colors"
+                />
+              </div>
+
+              {/* Generate actions */}
+              <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-3">Generate with FlowAI</div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => openVirtualUserTesting(item)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
+                    style={{ background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.25)', color: 'rgba(165,180,252,0.85)' }}
+                  >
+                    <Users size={11} aria-hidden="true" /> Virtual User Testing
+                  </button>
+                  <button
+                    onClick={() => openGeneratePRD(item)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
+                    style={{ background: 'rgba(20,184,166,0.08)', border: '1px solid rgba(20,184,166,0.25)', color: 'rgba(94,234,212,0.8)' }}
+                  >
+                    <BookOpen size={11} aria-hidden="true" /> Generate PRD
+                  </button>
+                  <button
+                    onClick={() => openGenerateTechSpec(item)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
+                    style={{ background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.25)', color: 'rgba(196,181,253,0.8)' }}
+                  >
+                    <FileCode2 size={11} aria-hidden="true" /> Technical Spec
+                  </button>
+                </div>
+                <p className="text-[10px] text-white/20 mt-3 leading-relaxed">
+                  Each button opens FlowAI pre-loaded with a focused prompt. Paste the response into the AI Enhanced Concept box above to save it.
+                </p>
+              </div>
 
               {/* Copy markdown summary */}
               <button
