@@ -12,8 +12,22 @@ function lsRead() {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
-  } catch { return [] }
+    if (!Array.isArray(parsed)) return []
+    // Coerce required fields so downstream code doesn't blow up on partial/corrupt rows
+    return parsed
+      .filter((x) => x && typeof x === 'object' && x.id)
+      .map((x) => ({
+        id:            String(x.id),
+        title:         String(x.title ?? ''),
+        ideaScore:     Number.isFinite(Number(x.ideaScore)) ? Number(x.ideaScore) : null,
+        markdownOutput: typeof x.markdownOutput === 'string' ? x.markdownOutput : '',
+        createdAt:     x.createdAt ?? null,
+        ...x,
+      }))
+  } catch (e) {
+    console.warn('[ventureFlowStorage] corrupt fm_vf_items, resetting:', e)
+    return []
+  }
 }
 
 function lsPersist(items) {
@@ -34,6 +48,18 @@ function lsPersist(items) {
  */
 function migrateV1ToV2(item) {
   if (item.schemaVersion === 2) return item
+
+  // Item looks like a v2 item that was returned by the daemon without schemaVersion
+  // preserved in its response (common if the daemon doesn't SELECT that column).
+  // Stamp the version but don't touch existing status or stage fields.
+  const hasStageData       = item.stage1 != null || item.stageErrors != null
+  const hasRealStatus      = ['complete', 'failed', 'running'].includes(item.status)
+  const hasProblemStatement = item.problemStatement != null  // always set by createItem()
+  if (hasStageData || hasRealStatus || hasProblemStatement) {
+    return { ...item, schemaVersion: 2 }
+  }
+
+  // True v1 legacy item — no stage data, status unknown — full migration.
   return {
     ...item,
     schemaVersion: 2,

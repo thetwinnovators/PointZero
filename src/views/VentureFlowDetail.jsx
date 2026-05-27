@@ -237,6 +237,7 @@ export default function VentureFlowDetail() {
       stageRaw:      undefined,
       error:         null,
       runLogs:       [],
+      legacy:        undefined,   // clear any legacy field that migrateV1ToV2 may have added
     }
     await saveItem(reset)
     setItem(reset)

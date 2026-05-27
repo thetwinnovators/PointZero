@@ -80,6 +80,22 @@ export function parseBlocks(content) {
       continue
     }
 
+    // Markdown table — header row with pipes + separator row of dashes/colons
+    if (/\|/.test(line) && lines[i + 1] && /^\s*\|?[\s:|-]+\|[\s:|-]+/.test(lines[i + 1])) {
+      const splitRow = (r) =>
+        r.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.trim())
+      const headers = splitRow(line)
+      let j = i + 2 // skip separator
+      const rows = []
+      while (j < lines.length && /\|/.test(lines[j])) {
+        rows.push(splitRow(lines[j]))
+        j++
+      }
+      blocks.push({ type: 'table', headers, rows })
+      i = j
+      continue
+    }
+
     // Paragraph — gather consecutive non-blank, non-block-start lines
     const buf = [line]
     i++
@@ -295,6 +311,30 @@ const ChatMessage = memo(function ChatMessage({ content }) {
                   {block.items.map((item, i) => <li key={i}>{renderInlineText(item)}</li>)}
                 </ul>
               )
+
+          case 'table':
+            return (
+              <div key={idx} className="overflow-x-auto my-3 rounded-lg border border-white/10">
+                <table className="w-full text-sm">
+                  <thead className="bg-white/5">
+                    <tr>
+                      {block.headers.map((h, hi) => (
+                        <th key={hi} className="px-3 py-2 text-left text-white/80 font-medium">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {block.rows.map((row, ri) => (
+                      <tr key={ri} className="border-t border-white/5">
+                        {row.map((cell, ci) => (
+                          <td key={ci} className="px-3 py-2 text-white/70">{renderInlineText(cell)}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
 
           default: // paragraph
             return <p key={idx} className="text-slate-700 mb-3 last:mb-0">{renderInlineText(block.text)}</p>

@@ -13,63 +13,14 @@ import {
   Tooltip,
 } from 'recharts'
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+import ScoreRing, { scoreColor } from './ScoreRing.jsx'
 
-function scoreColor(n) {
-  if (n >= 75) return 'var(--color-success)'
-  if (n >= 60) return '#a78bfa'
-  if (n >= 45) return 'var(--color-warning)'
-  return 'var(--color-danger)'
-}
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function barColor(score) {
   if (score >= 7) return 'var(--color-success)'
   if (score >= 5) return 'var(--color-info)'
   return 'var(--color-warning)'
-}
-
-// ── ScoreRing (inline — VentureFlowDetail doesn't export it) ──────────────────
-
-function ScoreRing({ score, size = 72 }) {
-  const r    = size * 0.39
-  const circ = 2 * Math.PI * r
-  const fill = circ * (score / 100)
-  const col  = scoreColor(score)
-  const cx   = size / 2
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      style={{ flexShrink: 0 }}
-    >
-      <circle
-        cx={cx} cy={cx} r={r}
-        fill="none"
-        stroke="var(--color-bg-glass-strong)"
-        strokeWidth="5"
-      />
-      <circle
-        cx={cx} cy={cx} r={r}
-        fill="none"
-        stroke={col}
-        strokeWidth="5"
-        strokeDasharray={`${fill} ${circ - fill}`}
-        strokeLinecap="round"
-        transform={`rotate(-90 ${cx} ${cx})`}
-        style={{ opacity: 0.9, transition: 'stroke-dasharray 0.6s ease' }}
-      />
-      <text
-        x={cx} y={cx + 5}
-        textAnchor="middle"
-        fill={col}
-        fontSize={size * 0.22}
-        fontWeight="700"
-      >
-        {score}
-      </text>
-    </svg>
-  )
 }
 
 // ── Custom Tooltip for horizontal bar chart ───────────────────────────────────
@@ -135,7 +86,7 @@ export default function Scorecard({ scorecard }) {
       {/* ── 1. Composite score ring ── */}
       {compositeScore != null && (
         <div className="flex flex-col items-center gap-2">
-          <ScoreRing score={compositeScore} size={96} />
+          <ScoreRing score={compositeScore} size={96} fontScale={0.22} />
           <div className="text-xs text-white/50 uppercase tracking-wider">
             Composite Score
           </div>

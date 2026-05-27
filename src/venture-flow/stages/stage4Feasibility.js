@@ -1,30 +1,6 @@
 // src/venture-flow/stages/stage4Feasibility.js
 
-function stripFences(s) {
-  return s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim()
-}
-
-function extractFirstBlock(s, openChar = '[') {
-  const closeChar = openChar === '[' ? ']' : '}'
-  const start = s.indexOf(openChar)
-  if (start === -1) return null
-  let depth = 0
-  let inString = false
-  let escape = false
-  for (let i = start; i < s.length; i++) {
-    const ch = s[i]
-    if (escape) { escape = false; continue }
-    if (ch === '\\' && inString) { escape = true; continue }
-    if (ch === '"') { inString = !inString; continue }
-    if (inString) continue
-    if (ch === openChar) depth++
-    else if (ch === closeChar) {
-      depth--
-      if (depth === 0) return s.slice(start, i + 1)
-    }
-  }
-  return null
-}
+import { stripFences, extractFirstBlock } from './parseUtils.js'
 
 function tryParseArray(rawBlock) {
   const trimmed = rawBlock.trim()
