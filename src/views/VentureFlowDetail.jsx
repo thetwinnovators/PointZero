@@ -270,20 +270,36 @@ export default function VentureFlowDetail() {
 
   // ── AI Concept notes (editable, auto-saved) ───────────────────────────────
   const [aiConcept, setAiConcept] = useState('')
-  // Sync aiConcept when item loads / changes from outside
   useEffect(() => { if (item) setAiConcept(item.aiConcept ?? '') }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const debouncedSaveAiConcept = useMemo(
-    () => debounce((updated) => { saveItem(updated) }, 600),
-    [] // eslint-disable-line react-hooks/exhaustive-deps
-  )
-
+  const debouncedSaveAiConcept = useMemo(() => debounce((u) => saveItem(u), 600), []) // eslint-disable-line react-hooks/exhaustive-deps
   function handleAiConceptChange(text) {
     if (!item) return
     setAiConcept(text)
     const updated = { ...item, aiConcept: text, updatedAt: new Date().toISOString() }
     setItem(updated)
     debouncedSaveAiConcept(updated)
+  }
+
+  // ── Generated report fields (Virtual User Testing / PRD / Tech Spec) ──────
+  const [userTestingNotes, setUserTestingNotes] = useState('')
+  const [prdNotes,         setPrdNotes]         = useState('')
+  const [techSpecNotes,    setTechSpecNotes]    = useState('')
+
+  useEffect(() => {
+    if (!item) return
+    setUserTestingNotes(item.userTestingNotes ?? '')
+    setPrdNotes(item.prdNotes ?? '')
+    setTechSpecNotes(item.techSpecNotes ?? '')
+  }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const debouncedSaveReport = useMemo(() => debounce((u) => saveItem(u), 600), []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function handleReportFieldChange(field, setter, text) {
+    if (!item) return
+    setter(text)
+    const updated = { ...item, [field]: text, updatedAt: new Date().toISOString() }
+    setItem(updated)
+    debouncedSaveReport(updated)
   }
 
   async function handleCopySummary() {
@@ -702,35 +718,70 @@ export default function VentureFlowDetail() {
                 />
               </div>
 
-              {/* Generate actions */}
+              {/* Virtual User Testing */}
               <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-3">Generate with FlowAI</div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex items-center gap-2 mb-3">
+                  <Users size={11} className="text-indigo-400/60 flex-shrink-0" aria-hidden="true" />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Virtual User Testing</span>
                   <button
                     onClick={() => openVirtualUserTesting(item)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
-                    style={{ background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.25)', color: 'rgba(165,180,252,0.85)' }}
+                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold shadow-sm transition-transform hover:-translate-y-[1px]"
+                    style={{ background: 'rgba(99,102,241,0.18)', border: '1px solid rgba(99,102,241,0.35)', color: 'rgba(165,180,252,0.95)' }}
                   >
-                    <Users size={11} aria-hidden="true" /> Virtual User Testing
-                  </button>
-                  <button
-                    onClick={() => openGeneratePRD(item)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
-                    style={{ background: 'rgba(20,184,166,0.08)', border: '1px solid rgba(20,184,166,0.25)', color: 'rgba(94,234,212,0.8)' }}
-                  >
-                    <BookOpen size={11} aria-hidden="true" /> Generate PRD
-                  </button>
-                  <button
-                    onClick={() => openGenerateTechSpec(item)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
-                    style={{ background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.25)', color: 'rgba(196,181,253,0.8)' }}
-                  >
-                    <FileCode2 size={11} aria-hidden="true" /> Technical Spec
+                    <Users size={10} aria-hidden="true" /> Generate with Flow.AI
                   </button>
                 </div>
-                <p className="text-[10px] text-white/20 mt-3 leading-relaxed">
-                  Each button opens FlowAI pre-loaded with a focused prompt. Paste the response into the AI Enhanced Concept box above to save it.
-                </p>
+                <textarea
+                  value={userTestingNotes}
+                  onChange={(e) => handleReportFieldChange('userTestingNotes', setUserTestingNotes, e.target.value)}
+                  placeholder="Click 'Generate with Flow.AI' to simulate user archetypes testing this concept, then paste the results here…"
+                  rows={userTestingNotes ? Math.max(6, userTestingNotes.split('\n').length + 1) : 4}
+                  className="w-full bg-transparent text-[12px] text-white/65 leading-relaxed resize-none outline-none placeholder:text-white/20 focus:text-white/80 transition-colors"
+                />
+              </div>
+
+              {/* Product Requirements Document */}
+              <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+                <div className="flex items-center gap-2 mb-3">
+                  <BookOpen size={11} className="text-teal-400/60 flex-shrink-0" aria-hidden="true" />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Product Requirements Document</span>
+                  <button
+                    onClick={() => openGeneratePRD(item)}
+                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold shadow-sm transition-transform hover:-translate-y-[1px]"
+                    style={{ background: 'rgba(20,184,166,0.15)', border: '1px solid rgba(20,184,166,0.35)', color: 'rgba(94,234,212,0.95)' }}
+                  >
+                    <BookOpen size={10} aria-hidden="true" /> Generate with Flow.AI
+                  </button>
+                </div>
+                <textarea
+                  value={prdNotes}
+                  onChange={(e) => handleReportFieldChange('prdNotes', setPrdNotes, e.target.value)}
+                  placeholder="Click 'Generate with Flow.AI' to create a structured PRD with personas, v1 features, and a launch checklist…"
+                  rows={prdNotes ? Math.max(6, prdNotes.split('\n').length + 1) : 4}
+                  className="w-full bg-transparent text-[12px] text-white/65 leading-relaxed resize-none outline-none placeholder:text-white/20 focus:text-white/80 transition-colors"
+                />
+              </div>
+
+              {/* Technical Specification */}
+              <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+                <div className="flex items-center gap-2 mb-3">
+                  <FileCode2 size={11} className="text-violet-400/60 flex-shrink-0" aria-hidden="true" />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Technical Specification</span>
+                  <button
+                    onClick={() => openGenerateTechSpec(item)}
+                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold shadow-sm transition-transform hover:-translate-y-[1px]"
+                    style={{ background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.95)' }}
+                  >
+                    <FileCode2 size={10} aria-hidden="true" /> Generate with Flow.AI
+                  </button>
+                </div>
+                <textarea
+                  value={techSpecNotes}
+                  onChange={(e) => handleReportFieldChange('techSpecNotes', setTechSpecNotes, e.target.value)}
+                  placeholder="Click 'Generate with Flow.AI' to get stack recommendations, data models, API endpoints, and build phases…"
+                  rows={techSpecNotes ? Math.max(6, techSpecNotes.split('\n').length + 1) : 4}
+                  className="w-full bg-transparent text-[12px] text-white/65 leading-relaxed resize-none outline-none placeholder:text-white/20 focus:text-white/80 transition-colors"
+                />
               </div>
 
               {/* Copy markdown summary */}
