@@ -175,24 +175,8 @@ export default function Scorecard({ scorecard }) {
           {/* ── Right column: sub-factor bar chart ── */}
           {hasSubFactors && (
             <div className="glass-panel rounded-xl p-4">
-              {/* Header: label + composite score ring */}
-              <div className="flex items-center gap-4 mb-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40">
-                  Sub-Factor Scores
-                </div>
-                {compositeScore != null && (
-                  <div className="ml-auto flex items-center gap-3">
-                    <ScoreRing score={compositeScore} size={52} fontScale={0.24} />
-                    <div>
-                      <div className="text-[18px] font-bold tabular-nums leading-none" style={{ color: scoreColor(compositeScore) }}>
-                        {compositeScore}
-                      </div>
-                      <div className="text-[9px] uppercase tracking-wider text-white/35 mt-0.5">
-                        Composite
-                      </div>
-                    </div>
-                  </div>
-                )}
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-4">
+                Sub-Factor Scores
               </div>
               {/* Grouped sections — one mini bar chart per pillar */}
               <div className="space-y-5">
