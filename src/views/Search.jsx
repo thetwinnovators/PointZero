@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
-import { Loader2, AlertCircle, ExternalLink, Globe, FileText, MessageCircle, Plus, Check, Bookmark, BookmarkCheck, Play, FileDown } from 'lucide-react'
+import { AlertCircle, ExternalLink, Globe, FileText, MessageCircle, Plus, Check, Bookmark, BookmarkCheck, Play, FileDown } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import { fetchAll, groupByCategory, sortCategoryGroups } from '../lib/search/aggregate.js'
@@ -11,6 +11,8 @@ import { Link } from 'react-router-dom'
 import VideoPlayerModal from '../components/content/VideoPlayerModal.jsx'
 import ArticleReader from '../components/content/ArticleReader.jsx'
 import FileTypeChip from '../components/document/FileTypeChip.jsx'
+import { Button } from '../components/ui/Button.jsx'
+import { LoadingSpinner } from '../components/ui/Loading.jsx'
 
 function relativeDate(iso) {
   if (!iso) return ''
@@ -89,14 +91,15 @@ function ResultCard({ item, onOpen }) {
           <span className="text-[11px] uppercase tracking-wide font-medium truncate" style={{ color: accent }}>
             {item.source}
           </span>
-          <button
-            onClick={handleExternal}
-            className="ml-auto p-1 rounded text-[color:var(--color-text-tertiary)] opacity-0 group-hover:opacity-100 hover:text-white hover:bg-white/10 transition-all flex-shrink-0"
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={ExternalLink}
+            className="ml-auto opacity-0 group-hover:opacity-100 flex-shrink-0"
             aria-label="Open original in new tab"
             title="Open original in new tab"
-          >
-            <ExternalLink size={11} />
-          </button>
+            onClick={handleExternal}
+          />
         </div>
         <h3 className="text-[15px] font-semibold leading-snug line-clamp-3">{item.title}</h3>
         {item.summary ? (
@@ -104,16 +107,15 @@ function ResultCard({ item, onOpen }) {
         ) : null}
         <div className="mt-auto pt-3 flex items-center justify-between text-[11px] text-[color:var(--color-text-tertiary)]">
           <span>{item.publishedAt || ''}</span>
-          <button
-            onClick={handleSave}
-            className="p-1 rounded hover:bg-white/10"
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={saved ? BookmarkCheck : Bookmark}
             aria-label={saved ? 'Unsave' : 'Save to memory'}
             title={saved ? 'Saved' : 'Save to memory'}
-          >
-            {saved
-              ? <BookmarkCheck size={14} className="text-[color:var(--color-topic)]" />
-              : <Bookmark size={14} />}
-          </button>
+            className={saved ? 'text-[color:var(--color-topic)]' : ''}
+            onClick={handleSave}
+          />
         </div>
       </div>
     </article>
@@ -321,15 +323,17 @@ export default function Search() {
           <div className="text-[12px] text-[color:var(--color-text-secondary)]">
             Track this search? Save it as a topic to follow it on the Topics page.
           </div>
-          <button
-            onClick={handleSaveSearchAsTopic}
+          <Button
+            variant={userTopicSlugs.has(slugForName(query)) ? 'secondary' : 'primary'}
+            size="sm"
+            icon={userTopicSlugs.has(slugForName(query)) ? Check : Plus}
             disabled={userTopicSlugs.has(slugForName(query))}
-            className={`btn ${userTopicSlugs.has(slugForName(query)) ? '' : 'btn-primary'} text-xs`}
+            onClick={handleSaveSearchAsTopic}
           >
             {userTopicSlugs.has(slugForName(query))
-              ? <><Check size={13} /> Saved as topic</>
-              : <><Plus size={13} /> Save "{query.trim()}" as topic</>}
-          </button>
+              ? 'Saved as topic'
+              : `Save "${query.trim()}" as topic`}
+          </Button>
         </div>
       ) : null}
 
@@ -369,7 +373,7 @@ export default function Search() {
               </div>
               {state.status === 'loading' ? (
                 <span className="text-[11px] text-[color:var(--color-text-tertiary)] inline-flex items-center gap-1.5 pb-2">
-                  <Loader2 size={12} className="animate-spin" /> fetching…
+                  <LoadingSpinner size="sm" /> fetching…
                 </span>
               ) : null}
             </div>
@@ -433,15 +437,15 @@ export default function Search() {
                         {label} <span className="text-[10px] text-[color:var(--color-text-tertiary)] ml-1">{items.length}</span>
                       </h3>
                       {category !== 'uncategorized' ? (
-                        <button
-                          onClick={() => handleFollowCategory(category)}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={userTopicSlugs.has(slugForName(label)) ? Check : Plus}
                           disabled={userTopicSlugs.has(slugForName(label))}
-                          className="btn text-[11px] py-1 px-2"
+                          onClick={() => handleFollowCategory(category)}
                         >
-                          {userTopicSlugs.has(slugForName(label))
-                            ? <><Check size={11} /> Following</>
-                            : <><Plus size={11} /> Follow as topic</>}
-                        </button>
+                          {userTopicSlugs.has(slugForName(label)) ? 'Following' : 'Follow as topic'}
+                        </Button>
                       ) : null}
                     </div>
                     <div className="grid grid-cols-[repeat(auto-fill,300px)] gap-3">
