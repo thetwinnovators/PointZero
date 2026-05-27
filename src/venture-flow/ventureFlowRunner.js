@@ -213,7 +213,7 @@ export async function runVentureFlow(item, onProgress, signal) {
       if (r.status !== 'success') {
         captureError({
           type:    'venture-flow.stage-parse',
-          message: `VentureFlow ${key} parse status: ${r.status}. Raw tail: ${r.rawBlock.slice(-200)}`,
+          message: `VentureFlow ${key} parse status: ${r.status}. Raw tail: ${(r.rawBlock ?? '').slice(-200)}`,
           source:  'ventureFlowRunner.js',
         })
       }
