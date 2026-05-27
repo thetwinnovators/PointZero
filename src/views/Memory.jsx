@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Plus, Bookmark, BookmarkX, Database, Sparkles, Link as LinkIcon, Brain, Pin } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
@@ -39,7 +39,11 @@ export default function Memory() {
   const manualContent = useStoreSelector(s => s.manualContent)
   const { toggleFollow, addMemory, deleteMemory, isMemoryDismissed, removeUserTopic, pinMemoryAsIdentity } = useStoreActions()
 
-  const [tab, setTab] = useState('overview')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') || 'overview'
+  function setTab(value) {
+    setSearchParams({ tab: value }, { replace: true })
+  }
   const [showAdd, setShowAdd] = useState(false)
   const [showIngest, setShowIngest] = useState(false)
   const [catFilter, setCatFilter] = useState('all')

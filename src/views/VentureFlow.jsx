@@ -1,6 +1,6 @@
 ﻿// src/views/VentureFlow.jsx
 import { useState, useCallback, useRef, useEffect } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2, PenLine, LayoutGrid, Search, Sparkles, FileText } from 'lucide-react'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
 import { showToast } from '../notifications/toastStore.js'
@@ -9,15 +9,7 @@ import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
-
-// ── helpers ────────────────────────────────────────────────────────────────────
-
-function scoreColor(n) {
-  if (n >= 75) return 'var(--color-success)'
-  if (n >= 60) return '#a78bfa'
-  if (n >= 45) return 'var(--color-warning)'
-  return 'var(--color-danger)'
-}
+import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
 
 const WEDGE_LABELS = {
   TRUCKING:         '🚛 Trucking',
@@ -53,34 +45,6 @@ const STATUS_BADGE = {
   running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: 'var(--color-info)', border: 'rgba(99,102,241,0.25)' },
   complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: 'var(--color-success)', border: 'rgba(45,212,191,0.2)'  },
   failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: 'var(--color-danger)', border: 'rgba(239,68,68,0.2)'   },
-}
-
-// Small composite score ring for the venture card (48px).
-function MiniScoreRing({ score, size = 48 }) {
-  const r    = size * 0.39
-  const circ = 2 * Math.PI * r
-  const fill = circ * (score / 100)
-  const col  = scoreColor(score)
-  const cx   = size / 2
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
-      <circle cx={cx} cy={cx} r={r} fill="none" stroke="var(--color-bg-glass-strong)" strokeWidth="4" />
-      <circle
-        cx={cx} cy={cx} r={r}
-        fill="none"
-        stroke={col}
-        strokeWidth="4"
-        strokeDasharray={`${fill} ${circ - fill}`}
-        strokeLinecap="round"
-        transform={`rotate(-90 ${cx} ${cx})`}
-        style={{ opacity: 0.9 }}
-      />
-      <text x={cx} y={cx + 4} textAnchor="middle" fill={col}
-        fontSize={size * 0.32} fontWeight="700" fontFamily="var(--font-sans)">
-        {score}
-      </text>
-    </svg>
-  )
 }
 
 // Five tiny pillar bars (0–100 each), color-coded by score. Reads stage5.pillars.
@@ -190,7 +154,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
       {item.compositeScore != null && (
         <div className="flex items-center gap-3.5 py-2.5 px-3 rounded-lg"
           style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
-          <MiniScoreRing score={item.compositeScore} />
+          <ScoreRing score={item.compositeScore} size={48} fontScale={0.32} strokeWidth={4} />
           <div className="flex-1 min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">
               Composite Score
@@ -215,9 +179,12 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
 
 export default function VentureFlow() {
   const navigate = useNavigate()
-  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') || 'submit'
+  function setTab(value) {
+    setSearchParams({ tab: value }, { replace: true })
+  }
 
-  const [tab,         setTab        ] = useState(location.state?.tab ?? 'submit')
   const [items,       setItems      ] = useState([])
   const [title,       setTitle      ] = useState('')
   const [problem,     setProblem    ] = useState('')

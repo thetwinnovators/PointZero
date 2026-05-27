@@ -1,4 +1,4 @@
-﻿import { useParams, Link } from 'react-router-dom'
+﻿import { useParams, Link, useSearchParams } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bookmark, BookmarkCheck, ChevronLeft, Loader2, AlertCircle, Sparkles, Trash2, LinkIcon, Pencil, Save, X, FilePlus, LayoutGrid, List, Play, FileText, EyeOff, MessageSquare } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -188,7 +188,11 @@ export default function Topic() {
     if (ok) removeUserTopic(topic.id)
   }
 
-  const [tab, setTab] = useState('all')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') || 'all'
+  function setTab(value) {
+    setSearchParams({ tab: value }, { replace: true })
+  }
   const [viewMode, setViewMode] = useState(
     () => localStorage.getItem('flowagent.topic.viewMode') ?? 'grid',
   )
