@@ -39,7 +39,7 @@ const SEVERITY_BORDER = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function StickyNote({ painPoint, isHighlighted = false, onClick = () => {} }) {
+export default function StickyNote({ painPoint, isHighlighted = false, isDimmed = false, onClick = () => {} }) {
   const [expanded, setExpanded] = useState(false)
 
   if (!painPoint) return null
@@ -59,6 +59,8 @@ export default function StickyNote({ painPoint, isHighlighted = false, onClick =
   const highlightClasses = isHighlighted
     ? 'ring-2 ring-indigo-400 ring-offset-1 scale-[1.03] z-10'
     : ''
+
+  const dimClasses = isDimmed ? 'opacity-50' : 'opacity-100'
 
   function handleClick() {
     onClick(id)
@@ -85,10 +87,11 @@ export default function StickyNote({ painPoint, isHighlighted = false, onClick =
         data-pain-id={id}
         onClick={handleClick}
         className={[
-          'relative p-3 min-h-[100px] rounded-sm shadow-md cursor-pointer select-none transition-transform duration-150',
+          'relative p-3 min-h-[100px] rounded-sm shadow-md cursor-pointer select-none transition-all duration-200',
           rotation,
           bg,
           highlightClasses,
+          dimClasses,
         ].join(' ')}
       >
         {/* Category icon — top-right */}

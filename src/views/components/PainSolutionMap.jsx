@@ -185,6 +185,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick }) {
                   key={painPoint.id}
                   painPoint={painPoint}
                   isHighlighted={highlightedPainIds.has(painPoint.id)}
+                  isDimmed={hoveredSolutionId !== null && !highlightedPainIds.has(painPoint.id)}
                   onClick={onPainClick || (() => {})}
                 />
               ))}
