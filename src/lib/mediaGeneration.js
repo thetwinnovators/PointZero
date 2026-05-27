@@ -38,7 +38,7 @@ export async function loadJobs(limit = 50) {
 }
 
 export async function getProviderStatus() {
-  return daemonGetProviders().catch(() => ({ higgsfield: false, falai: false }))
+  return daemonGetProviders().catch(() => ({ higgsfield: false }))
 }
 
 // No-op — daemon handles interrupted video jobs on startup automatically

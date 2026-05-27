@@ -1,4 +1,4 @@
-// Reactive tool list for API-key-based integrations (Higgsfield, Fal.ai, Buffer, etc.).
+// Reactive tool list for API-key-based integrations (Higgsfield, Buffer, etc.).
 // Returns tools for any provider whose key is currently set, updating in real time.
 import { useState, useEffect } from 'react'
 import { getProviderStatus } from '../../lib/mediaGeneration.js'
@@ -47,44 +47,6 @@ const HIGGSFIELD_TOOLS: MCPToolDefinition[] = [
     toolName: 'check_job_status',
     displayName: 'Check Generation Job',
     description: 'Poll the status of a pending Higgsfield generation job',
-    riskLevel: 'read',
-    permissionMode: 'auto',
-    capabilityGroup: 'general',
-    tags: ['status', 'job'],
-  },
-]
-
-// ── Fal.ai tool catalogue ─────────────────────────────────────────────────────
-
-const FALAI_TOOLS: MCPToolDefinition[] = [
-  {
-    id: 'fal_text_to_video',
-    integrationId: 'api:falai',
-    toolName: 'text_to_video',
-    displayName: 'Text to Video (Wan 2.1)',
-    description: 'Generate a video from a text prompt using Wan 2.1 via Fal.ai',
-    riskLevel: 'write',
-    permissionMode: 'approval_required',
-    capabilityGroup: 'general',
-    tags: ['video', 'generation', 'wan2'],
-  },
-  {
-    id: 'fal_image_to_video',
-    integrationId: 'api:falai',
-    toolName: 'image_to_video',
-    displayName: 'Image to Video (Wan 2.1)',
-    description: 'Animate a source image into a video clip using Wan 2.1',
-    riskLevel: 'write',
-    permissionMode: 'approval_required',
-    capabilityGroup: 'general',
-    tags: ['video', 'animation', 'wan2'],
-  },
-  {
-    id: 'fal_check_job',
-    integrationId: 'api:falai',
-    toolName: 'check_video_job',
-    displayName: 'Check Video Job',
-    description: 'Poll the status of a Fal.ai video generation job',
     riskLevel: 'read',
     permissionMode: 'auto',
     capabilityGroup: 'general',
@@ -156,7 +118,6 @@ const BUFFER_TOOLS: MCPToolDefinition[] = [
 
 export const API_KEY_INTEGRATION_NAMES: Record<string, string> = {
   'api:higgsfield': 'Higgsfield AI',
-  'api:falai': 'Fal.ai',
   'api:buffer': 'Buffer',
 }
 
@@ -170,7 +131,6 @@ export function useApiKeyTools() {
       getProviderStatus().then((status) => {
         const out: MCPToolDefinition[] = []
         if (status.higgsfield) out.push(...HIGGSFIELD_TOOLS)
-        if (status.falai) out.push(...FALAI_TOOLS)
         if (BUFFER_CONFIG.key) out.push(...BUFFER_TOOLS)
         setTools(out)
       })

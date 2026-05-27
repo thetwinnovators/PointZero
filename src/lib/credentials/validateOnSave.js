@@ -57,30 +57,9 @@ async function validateHiggsfieldKey(creds) {
   return { valid: true }
 }
 
-async function validateFalKey(creds) {
-  const key = creds.key?.trim()
-  if (!key) return { valid: false, reason: 'API key is required' }
-  // fal.ai keys start with "fal_" in newer accounts, but older keys may differ.
-  // Attempt a lightweight auth check.
-  try {
-    const r = await fetch('https://fal.run/fal-ai/fast-sdxl', {
-      method: 'HEAD',
-      headers: { 'Authorization': `Key ${key}` },
-    })
-    if (r.status === 401 || r.status === 403) {
-      return { valid: false, reason: 'Fal.ai rejected the key — verify it at fal.ai/dashboard/keys' }
-    }
-    // 404/405/other = endpoint exists but key format accepted
-  } catch {
-    return { valid: true, detail: 'Saved (could not reach Fal.ai to verify)' }
-  }
-  return { valid: true }
-}
-
 const VALIDATORS = {
   elevenlabs:  validateElevenKey,
   higgsfield:  validateHiggsfieldKey,
-  falai:       validateFalKey,
 }
 
 /**

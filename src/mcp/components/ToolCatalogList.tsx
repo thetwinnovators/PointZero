@@ -21,6 +21,20 @@ function getExecType(tool: MCPToolDefinition): ExecType {
   return 'write'
 }
 
+// ── helpers ───────────────────────────────────────────────────────────────────
+
+/** Extract the parenthesised server name from a displayName like "browser_click (Playwright)".
+ *  Returns null if no parenthesised suffix is present. */
+function serverLabel(displayName: string): string | null {
+  const m = displayName.match(/\(([^)]+)\)\s*$/)
+  return m ? m[1] : null
+}
+
+/** displayName stripped of its "(Server)" suffix for use inside a sub-header section. */
+function toolLabel(displayName: string): string {
+  return displayName.replace(/\s*\([^)]+\)\s*$/, '')
+}
+
 // ── component ─────────────────────────────────────────────────────────────────
 
 interface Props {
@@ -37,7 +51,7 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
     )
   }
 
-  // Sort: execution type order → integration name → display name
+  // Sort: execution type order → integration name → server label → display name
   const sorted = [...tools].sort((a, b) => {
     const ta = getExecType(a)
     const tb = getExecType(b)
@@ -47,6 +61,10 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
     const ib = integrationName ? integrationName(b.integrationId) : b.integrationId
     const nc = ia.localeCompare(ib)
     if (nc !== 0) return nc
+    const sa = serverLabel(a.displayName) ?? ''
+    const sb = serverLabel(b.displayName) ?? ''
+    const sc = sa.localeCompare(sb)
+    if (sc !== 0) return sc
     return a.displayName.localeCompare(b.displayName)
   })
 
@@ -96,83 +114,117 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
               className="rounded-lg overflow-hidden"
               style={{ border: '1px solid var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.015)' }}
             >
-              {integrations.map(([integId, integTools], gi) => (
-                <div key={integId}>
-                  {/* Integration sub-header — only shown when >1 integration in this exec-type group */}
-                  {integrations.length > 1 && (
-                    <div
-                      className="px-4 py-1.5 flex items-center gap-2"
-                      style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}
-                    >
-                      <span className="text-[9.5px] uppercase tracking-wider font-semibold text-white/30">
-                        {integrationName ? integrationName(integId) : integId}
-                      </span>
-                      <span className="text-[9px] text-white/15">{integTools.length}</span>
-                    </div>
-                  )}
+              {integrations.map(([integId, integTools], gi) => {
+                // Detect whether tools in this integration have server sub-groups
+                // (i.e. displayNames like "tool_name (ServerName)")
+                const serverGroups: [string | null, MCPToolDefinition[]][] = []
+                const serverSeen = new Map<string | null, MCPToolDefinition[]>()
+                for (const tool of integTools) {
+                  const srv = serverLabel(tool.displayName)
+                  if (!serverSeen.has(srv)) {
+                    const list: MCPToolDefinition[] = []
+                    serverSeen.set(srv, list)
+                    serverGroups.push([srv, list])
+                  }
+                  serverSeen.get(srv)!.push(tool)
+                }
+                const hasServerGroups = serverGroups.length > 1 || serverGroups[0]?.[0] != null
 
-                  {integTools.map((tool, idx) => {
-                    const isLast =
-                      gi === integrations.length - 1 &&
-                      idx === integTools.length - 1
-                    const integLabel = integrationName
-                      ? integrationName(tool.integrationId)
-                      : tool.integrationId
-
-                    return (
-                      <Link
-                        key={tool.id}
-                        to={`/connections/tools/${tool.id}`}
-                        className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.04] transition-colors group"
-                        style={!isLast ? { borderBottom: '1px solid var(--color-bg-glass)' } : {}}
+                return (
+                  <div key={integId}>
+                    {/* Integration sub-header — only shown when >1 integration in this exec-type group */}
+                    {integrations.length > 1 && (
+                      <div
+                        className="px-4 py-1.5 flex items-center gap-2"
+                        style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}
                       >
-                        {/* Badge */}
-                        <span
-                          className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${meta.badge}`}
-                          style={{ minWidth: '46px', textAlign: 'center' }}
-                        >
-                          {meta.label}
+                        <span className="text-[9.5px] uppercase tracking-wider font-semibold text-white/30">
+                          {integrationName ? integrationName(integId) : integId}
                         </span>
+                        <span className="text-[9px] text-white/15">{integTools.length}</span>
+                      </div>
+                    )}
 
-                        {/* Integration: ToolName */}
-                        <span className="text-[12px] text-white/85 font-medium shrink-0 hidden sm:inline">
-                          {integrations.length === 1 ? integLabel : ''}
-                          {integrations.length === 1 && <span className="text-white/20 mx-1">:</span>}
-                          <span className="group-hover:text-white transition-colors">
-                            {tool.displayName}
-                          </span>
-                        </span>
-                        <span className="text-[12px] text-white/85 font-medium shrink-0 sm:hidden">
-                          {tool.displayName}
-                        </span>
+                    {serverGroups.map(([srv, srvTools], si) => {
+                      const isLastServer = si === serverGroups.length - 1
+                      const isLastInteg  = gi === integrations.length - 1
 
-                        {/* Description */}
-                        {tool.description ? (
-                          <span className="flex-1 min-w-0 text-[11px] text-white/35 truncate">
-                            — {tool.description.split('\n')[0].trim()}
-                          </span>
-                        ) : (
-                          <span className="flex-1" />
-                        )}
-
-                        {/* Tags */}
-                        {tool.tags && tool.tags.length > 0 && (
-                          <div className="flex items-center gap-1 shrink-0 hidden md:flex">
-                            {tool.tags.slice(0, 3).map((tag) => (
-                              <span
-                                key={tag}
-                                className="text-[9px] text-white/25 font-mono"
-                              >
-                                #{tag}
+                      return (
+                        <div key={srv ?? '__no_server__'}>
+                          {/* Server sub-header within an integration group */}
+                          {hasServerGroups && srv && (
+                            <div
+                              className="px-4 py-1 flex items-center gap-2"
+                              style={{
+                                background: 'rgba(255,255,255,0.015)',
+                                borderBottom: '1px solid rgba(255,255,255,0.05)',
+                                borderTop: si > 0 ? '1px solid rgba(255,255,255,0.05)' : undefined,
+                              }}
+                            >
+                              <span className="text-[9px] uppercase tracking-wider font-semibold text-white/20">
+                                {srv}
                               </span>
-                            ))}
-                          </div>
-                        )}
-                      </Link>
-                    )
-                  })}
-                </div>
-              ))}
+                              <span className="text-[9px] text-white/12">{srvTools.length}</span>
+                            </div>
+                          )}
+
+                          {srvTools.map((tool, idx) => {
+                            const isLastRow =
+                              isLastInteg && isLastServer && idx === srvTools.length - 1
+
+                            return (
+                              <Link
+                                key={tool.id}
+                                to={`/connections/tools/${tool.id}`}
+                                className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.04] transition-colors group"
+                                style={!isLastRow ? { borderBottom: '1px solid var(--color-bg-glass)' } : {}}
+                              >
+                                {/* Badge */}
+                                <span
+                                  className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${meta.badge}`}
+                                  style={{ minWidth: '46px', textAlign: 'center' }}
+                                >
+                                  {meta.label}
+                                </span>
+
+                                {/* Tool name — strip the "(Server)" suffix when a server sub-header is shown */}
+                                <span className="text-[12px] text-white/85 font-medium shrink-0 hidden sm:inline">
+                                  <span className="group-hover:text-white transition-colors">
+                                    {hasServerGroups ? toolLabel(tool.displayName) : tool.displayName}
+                                  </span>
+                                </span>
+                                <span className="text-[12px] text-white/85 font-medium shrink-0 sm:hidden">
+                                  {hasServerGroups ? toolLabel(tool.displayName) : tool.displayName}
+                                </span>
+
+                                {/* Description */}
+                                {tool.description ? (
+                                  <span className="flex-1 min-w-0 text-[11px] text-white/35 truncate">
+                                    — {tool.description.split('\n')[0].trim()}
+                                  </span>
+                                ) : (
+                                  <span className="flex-1" />
+                                )}
+
+                                {/* Tags */}
+                                {tool.tags && tool.tags.length > 0 && (
+                                  <div className="flex items-center gap-1 shrink-0 hidden md:flex">
+                                    {tool.tags.slice(0, 3).map((tag) => (
+                                      <span key={tag} className="text-[9px] text-white/25 font-mono">
+                                        #{tag}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </Link>
+                            )
+                          })}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })}
             </div>
           </section>
         )

@@ -1,0 +1,188 @@
+diff --git a/src/App.jsx b/src/App.jsx
+index a81b0de..bd6628a 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -44,9 +44,6 @@ const MCPExecutionLogPage    = lazy(() => import('./mcp/pages/MCPExecutionLogPag
+ const MCPToolDetailPage      = lazy(() => import('./mcp/pages/MCPToolDetailPage.jsx'))
+ const MCPUseCasesPage        = lazy(() => import('./mcp/pages/MCPUseCasesPage.jsx'))
+ const CodeAcademy            = lazy(() => import('./views/CodeAcademy.jsx'))
+-// Briefs is now a tab inside the Alerts page — keeping the import for any direct
+-// links that still reference /briefs (rendered via Alerts with defaultTab="briefs")
+-const Briefs                 = lazy(() => import('./views/Briefs.jsx'))
+ const VentureFlow            = lazy(() => import('./views/VentureFlow.jsx'))
+ const VentureFlowDetail      = lazy(() => import('./views/VentureFlowDetail.jsx'))
+ const Workflows              = lazy(() => import('./views/Workflows.jsx'))
+diff --git a/src/components/flow/QuickChatLauncher.jsx b/src/components/flow/QuickChatLauncher.jsx
+index f23652a..3cdd8e0 100644
+--- a/src/components/flow/QuickChatLauncher.jsx
++++ b/src/components/flow/QuickChatLauncher.jsx
+@@ -343,7 +343,17 @@ export default function QuickChatLauncher() {
+         assistantText += chunk
+         setStreaming(assistantText)
+       }
+-    } catch { /* logged inside streamChat */ }
++    } catch (streamErr) {
++      // Surface the failure as an assistant error bubble so the user knows
++      // something went wrong and isn't left staring at a frozen spinner.
++      if (!ctrl.signal.aborted) {
++        const hint = /network|failed to fetch|errno/i.test(String(streamErr))
++          ? "Couldn't reach the model — is Ollama running? Check Settings → Models."
++          : `Generation failed: ${streamErr?.message ?? streamErr}`
++        assistantText = `⚠️ ${hint}`
++        setStreaming(assistantText)
++      }
++    }
+ 
+     // ── Tool call execution round ──────────────────────────────────────────
+     // If the model emitted any <tool_call> blocks, run them and do one
+@@ -819,7 +829,10 @@ export default function QuickChatLauncher() {
+                     <p className="text-[12px] font-medium text-white/90 leading-tight">Mic transcription</p>
+                     <p className="text-[10px] text-white/35 mt-0.5">Click mic button to dictate</p>
+                   </div>
+-                  <span className="flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Active</span>
++                  {speechSupported
++                    ? <span className="flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Active</span>
++                    : <span className="flex-shrink-0 text-[11px] text-white/20 bg-white/[0.04] px-2 py-0.5 rounded-full">Unavailable</span>
++                  }
+                 </div>
+ 
+                 <div className="mx-3 h-px bg-white/[0.05]" />
+@@ -833,7 +846,10 @@ export default function QuickChatLauncher() {
+                       {' '}start · stop
+                     </p>
+                   </div>
+-                  <span className="flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Active</span>
++                  {speechSupported
++                    ? <span className="flex-shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">Active</span>
++                    : <span className="flex-shrink-0 text-[11px] text-white/20 bg-white/[0.04] px-2 py-0.5 rounded-full">Unavailable</span>
++                  }
+                 </div>
+ 
+                 <div className="mx-3 h-px bg-white/[0.05]" />
+diff --git a/src/components/layout/TopBar.jsx b/src/components/layout/TopBar.jsx
+index ac21d40..3f89adf 100644
+--- a/src/components/layout/TopBar.jsx
++++ b/src/components/layout/TopBar.jsx
+@@ -32,14 +32,14 @@ function initials(name) {
+ }
+ 
+ function UserBlock() {
+-  const [name,    setName]    = useState(() => localStorage.getItem('fm_user_name') ?? 'JenoU')
+-  const [role,    setRole]    = useState(() => localStorage.getItem('fm_user_role') ?? 'researcher')
++  const [name,    setName]    = useState(() => localStorage.getItem('fm_user_name') ?? '')
++  const [role,    setRole]    = useState(() => localStorage.getItem('fm_user_role') ?? '')
+   const [editing, setEditing] = useState(false)
+   const nameRef = useRef(null)
+ 
+   function save() {
+-    const n = name.trim() || 'JenoU'
+-    const r = role.trim() || 'researcher'
++    const n = name.trim() || 'You'
++    const r = role.trim() || ''
+     setName(n); setRole(r)
+     localStorage.setItem('fm_user_name', n)
+     localStorage.setItem('fm_user_role', r)
+diff --git a/src/lib/voice/voiceCapability.js b/src/lib/voice/voiceCapability.js
+index cd48d1a..9612498 100644
+--- a/src/lib/voice/voiceCapability.js
++++ b/src/lib/voice/voiceCapability.js
+@@ -39,13 +39,10 @@ export function getVoiceCapability() {
+     return VOICE_CAPS.WAKE_WORD_SUPPORTED
+   }
+ 
+-  // Browser with Web Speech API — wake word via SpeechRecognition
+-  // Accepted limitations: not a dedicated engine, may restart after Chrome
+-  // auto-stops on silence, shares mic permission with Whisper dictation.
+-  // Functional enough for personal single-user use without a desktop shell.
+-  if (window.SpeechRecognition || window.webkitSpeechRecognition) {
+-    return VOICE_CAPS.WAKE_WORD_SUPPORTED
+-  }
++  // Browser with Web Speech API — push-to-talk / hotkey transcription works,
++  // but wake-word is NOT supported: Web Speech is one-shot, not always-listening.
++  // Wake-word requires the desktop shell (Electron preload sets __FA_SHELL__).
++  // Do NOT promote this to WAKE_WORD_SUPPORTED; the UI would lie to the user.
+ 
+   // Plain browser with no speech API at all — push-to-talk only
+   return VOICE_CAPS.PUSH_TO_TALK_ONLY
+diff --git a/src/notifications/notificationsApi.js b/src/notifications/notificationsApi.js
+index b9b9bb0..72dab3e 100644
+--- a/src/notifications/notificationsApi.js
++++ b/src/notifications/notificationsApi.js
+@@ -16,14 +16,24 @@ async function call(path, opts = {}) {
+   const url = query
+     ? `${BASE}${path}?${new URLSearchParams(Object.fromEntries(Object.entries(query).filter(([, v]) => v != null))).toString()}`
+     : `${BASE}${path}`
+-  const token = await getToken()
+-  const headers = { ...(body ? { 'content-type': 'application/json' } : {}) }
+-  if (token) headers['authorization'] = `Bearer ${token}`
+-  const res = await fetch(url, {
+-    method,
+-    headers,
+-    body: body ? JSON.stringify(body) : undefined,
+-  })
++  const rawBody = body ? JSON.stringify(body) : undefined
++  const contentHeader = body ? { 'content-type': 'application/json' } : {}
++
++  async function attempt() {
++    const token = await getToken()
++    const headers = { ...contentHeader }
++    if (token) headers['authorization'] = `Bearer ${token}`
++    return fetch(url, { method, headers, body: rawBody })
++  }
++
++  let res = await attempt()
++
++  // Daemon restarted and issued a new token — clear cache and retry once.
++  if (res.status === 401) {
++    _tokenCache = null
++    res = await attempt()
++  }
++
+   if (!res.ok) throw new Error(`notifications ${path}: HTTP ${res.status}`)
+   // 204 No Content or empty body — return empty object instead of throwing a JSON parse error
+   const ct = res.headers.get('content-type') ?? ''
+diff --git a/src/notifications/useNotifications.js b/src/notifications/useNotifications.js
+index 8cc393f..6a9711b 100644
+--- a/src/notifications/useNotifications.js
++++ b/src/notifications/useNotifications.js
+@@ -44,7 +44,15 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
+       if (prevUnreadRef.current !== null && count > prevUnreadRef.current) {
+         const newCount = count - prevUnreadRef.current
+         const page = await api.listAlerts({ limit: Math.min(newCount, 5), unreadOnly: true })
+-        page.alerts.forEach((a) => showToast({ severity: a.severity, title: a.title, body: a.body ?? undefined }))
++        page.alerts.forEach((a) => {
++          // Strip generic daemon prefixes ("Task completed: X" → "X") so toasts
++          // match the cleaner title already shown in the notification tray.
++          const stripped = !a.entityTitle && a.title
++            ? a.title.replace(/^(?:Task (?:completed|failed|started)|Workflow (?:completed|failed)|Approval needed):\s*/i, '').trim()
++            : null
++          const title = a.entityTitle ?? (stripped && stripped !== a.title ? stripped : a.title)
++          showToast({ severity: a.severity, title, body: a.body ?? undefined })
++        })
+       }
+       prevUnreadRef.current = count
+       setUnreadCount(count)
+diff --git a/src/views/FlowAgent.jsx b/src/views/FlowAgent.jsx
+index ec79156..933c684 100644
+--- a/src/views/FlowAgent.jsx
++++ b/src/views/FlowAgent.jsx
+@@ -134,11 +134,18 @@ export default function FlowAgent() {
+   const pdfCount = userDocs.filter((d) => d.mimeType === 'application/pdf').length
+   const totalContent = content.length + userDocs.length
+ 
++  // Distinct platforms / source types across seed content + user docs.
++  const sourcePlatforms = new Set(
++    [...content, ...userDocs].map((c) => c.platform ?? c.sourceType ?? c.source).filter(Boolean)
++  )
++  const sourceCount = sourcePlatforms.size
++  const sourceSub   = sourceCount > 0 ? [...sourcePlatforms].slice(0, 3).join(' · ') : undefined
++
+   const kpis = [
+     { label: 'Followed topics', value: followedCount, live: true, sub: `of ${totalTopics}`, spark: followedCount / Math.max(1, totalTopics), color: '#d946ef' },
+     { label: 'Total content',   value: totalContent,  live: userDocs.length > 0, spark: Math.min(1, totalContent / 50),                     color: '#14b8a6' },
+     { label: 'Saved items',     value: savedCount,    live: true, spark: Math.min(1, savedCount / Math.max(1, totalContent)),                color: '#a855f7' },
+-    { label: 'Sources tracked', value: 1, sub: 'YouTube · v1.1 expands', spark: 0.2,                                                        color: '#06b6d4' },
++    { label: 'Sources tracked', value: sourceCount, sub: sourceSub, spark: Math.min(1, sourceCount / 5),                                    color: '#06b6d4' },
+     { label: 'Videos',          value: videos,   live: userDocs.some((d) => d.type === 'video'),        spark: videos   / Math.max(1, totalContent), color: '#ec4899' },
+     { label: 'Articles',        value: articles, live: userDocs.some((d) => d.type === 'article'),      spark: articles / Math.max(1, totalContent), color: '#6366f1' },
+     { label: 'Posts',           value: posts,    live: userDocs.some((d) => d.type === 'social_post'),  spark: posts    / Math.max(1, totalContent), color: '#8b5cf6' },

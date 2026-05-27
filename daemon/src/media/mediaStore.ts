@@ -6,7 +6,7 @@ import { initMediaDb } from './db.js'
 export type MediaJobStatus = 'queued' | 'generating' | 'done' | 'error' | 'cancelled'
 export type MediaJobType   = 'image' | 'video'
 export type MediaJobMode   = 'text-to-image' | 'image-to-video' | 'text-to-video'
-export type MediaProvider  = 'higgsfield' | 'falai'
+export type MediaProvider  = 'higgsfield'
 
 export interface MediaJob {
   id: string

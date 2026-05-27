@@ -3,7 +3,7 @@ import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 import { useMCPTools } from '../hooks/useMCPTools.js'
 import { IntegrationCard } from '../components/IntegrationCard.js'
 import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
-import { HiggsFieldCard, FalAiCard, VirusTotalCard, ElevenLabsCard, BufferCard, AlpacaCard } from '../../components/settings/ApiKeyCards.jsx'
+import { HiggsFieldCard, VirusTotalCard, ElevenLabsCard, BufferCard, AlpacaCard } from '../../components/settings/ApiKeyCards.jsx'
 import PageShell from '../../components/layout/PageShell.jsx'
 
 
@@ -37,7 +37,6 @@ export default function MCPIntegrationsPage() {
         <h2 className="text-[11px] uppercase tracking-wide text-white/40 mb-3">API Keys</h2>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
           <HiggsFieldCard />
-          <FalAiCard />
           <ElevenLabsCard />
           <BufferCard />
           <VirusTotalCard />

@@ -1,7 +1,7 @@
 ﻿// src/components/settings/ApiKeyCards.jsx
 // Individual cards for API key / credential connections shown on /connections.
 import { useEffect, useState } from 'react'
-import { Check, AlertCircle, ShieldCheck, TrendingUp, Video, AudioWaveform, Share2 } from 'lucide-react'
+import { Check, AlertCircle, ShieldCheck, TrendingUp, AudioWaveform, Share2 } from 'lucide-react'
 import { getProviderStatus } from '../../lib/mediaGeneration.js'
 import { VT_CONFIG, setVtApiKey, onVtKeyChange } from '../../lib/virustotal.js'
 import { ELEVEN_CONFIG, setElevenKey, onElevenKeyChange } from '../../lib/voice/elevenLabsConfig.js'
@@ -182,90 +182,6 @@ export function HiggsFieldCard() {
   )
 }
 
-// ── Fal.ai ────────────────────────────────────────────────────────────────────
-
-export function FalAiCard() {
-  const [value,      setValue     ] = useState('')
-  const [connected,  setConnected ] = useState(false)
-  const [saveStatus, setSaveStatus] = useState(null)
-
-  useEffect(() => {
-    // Load existing key (to pre-populate) and check connected status in parallel
-    Promise.all([
-      fetch('/api/connections').then(r => r.ok ? r.json() : {}).catch(() => ({})),
-      getProviderStatus().catch(() => ({ falai: false })),
-    ]).then(([data, status]) => {
-      const existingKey = data?.falai?.key ?? data?.fal?.key ?? ''
-      if (existingKey) setValue(existingKey)
-      setConnected(status.falai)
-    })
-  }, [])
-
-  async function save() {
-    const trimmed = value.trim()
-    if (!trimmed) return
-    setSaveStatus({ pending: true, message: 'Verifying…' })
-    const result = await validateBeforeSave('falai', { key: trimmed })
-    if (!result.valid) {
-      setSaveStatus({ ok: false, message: result.reason ?? 'Validation failed' })
-      setTimeout(() => setSaveStatus(null), 4000)
-      return
-    }
-    await saveConnectionToServer('falai', { key: trimmed })
-    // Re-check after a short delay (daemon reads connections.json fresh on each call)
-    setTimeout(async () => {
-      const status = await getProviderStatus().catch(() => ({ falai: false }))
-      setConnected(status.falai)
-    }, 300)
-    setSaveStatus({ ok: true, message: result.detail ?? 'Saved!' })
-    setTimeout(() => setSaveStatus(null), 2500)
-  }
-
-  return (
-    <Card
-      icon={<Video size={16} className="text-white/50" />}
-      name="Fal.ai"
-      description="Video generation — Wan 2.1 image-to-video and text-to-video"
-      connected={connected}
-    >
-      <input
-        type="password"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') { save(); e.target.blur() } }}
-        placeholder="fal_… API key"
-        className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
-      />
-      <div className="flex items-center gap-3">
-        <button
-          onClick={save}
-          disabled={!value.trim() || saveStatus?.pending}
-          className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300/90 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors"
-        >
-          {saveStatus?.pending ? 'Verifying…' : 'Save & connect'}
-        </button>
-        {saveStatus && !saveStatus.pending && (
-          <span className={`inline-flex items-center gap-1 text-[11px] ${saveStatus.ok ? 'text-emerald-400' : 'text-red-400'}`}>
-            {saveStatus.ok ? <Check size={11} /> : <AlertCircle size={11} />}
-            {saveStatus.message}
-          </span>
-        )}
-      </div>
-      <p className="text-[11px] text-white/25">
-        Get a key at{' '}
-        <a
-          href="https://fal.ai/dashboard/keys"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-violet-400/60 hover:text-violet-400/90 transition-colors"
-        >
-          fal.ai/dashboard/keys
-        </a>
-        . Starts with free credits.
-      </p>
-    </Card>
-  )
-}
 
 // ── VirusTotal ────────────────────────────────────────────────────────────────
 

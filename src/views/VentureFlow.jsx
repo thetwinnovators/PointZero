@@ -49,9 +49,60 @@ function timeAgo(iso) {
 
 const STATUS_BADGE = {
   draft:    { label: 'Draft',    bg: 'rgba(148,163,184,0.12)', color: '#94a3b8', border: 'rgba(148,163,184,0.2)'  },
+  partial:  { label: 'Legacy',   bg: 'rgba(148,163,184,0.12)', color: '#94a3b8', border: 'rgba(148,163,184,0.2)'  },
   running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: 'var(--color-info)', border: 'rgba(99,102,241,0.25)' },
   complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: 'var(--color-success)', border: 'rgba(45,212,191,0.2)'  },
   failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: 'var(--color-danger)', border: 'rgba(239,68,68,0.2)'   },
+}
+
+// Small composite score ring for the venture card (48px).
+function MiniScoreRing({ score, size = 48 }) {
+  const r    = size * 0.39
+  const circ = 2 * Math.PI * r
+  const fill = circ * (score / 100)
+  const col  = scoreColor(score)
+  const cx   = size / 2
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
+      <circle cx={cx} cy={cx} r={r} fill="none" stroke="var(--color-bg-glass-strong)" strokeWidth="4" />
+      <circle
+        cx={cx} cy={cx} r={r}
+        fill="none"
+        stroke={col}
+        strokeWidth="4"
+        strokeDasharray={`${fill} ${circ - fill}`}
+        strokeLinecap="round"
+        transform={`rotate(-90 ${cx} ${cx})`}
+        style={{ opacity: 0.9 }}
+      />
+      <text x={cx} y={cx + 4} textAnchor="middle" fill={col}
+        fontSize={size * 0.32} fontWeight="700" fontFamily="var(--font-sans)">
+        {score}
+      </text>
+    </svg>
+  )
+}
+
+// Five tiny pillar bars (0–100 each), color-coded by score. Reads stage5.pillars.
+function PillarBars({ pillars }) {
+  const entries = pillars ? Object.entries(pillars) : []
+  if (entries.length === 0) return null
+  return (
+    <div className="flex items-end gap-1 h-8" title="Pillar scores">
+      {entries.map(([name, val]) => {
+        const score = typeof val?.score === 'number' ? val.score : 0
+        const h = Math.max(3, Math.round((score / 100) * 32))
+        return (
+          <div
+            key={name}
+            className="w-1.5 rounded-full"
+            style={{ height: h, background: scoreColor(score), opacity: 0.8 }}
+            title={`${name}: ${score}/100`}
+          />
+        )
+      })}
+    </div>
+  )
 }
 
 const TABS = [
@@ -135,22 +186,16 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
         </div>
       )}
 
-      {/* Idea Score band */}
-      {item.ideaScore != null && (
-        <div className="flex items-center gap-3 py-2.5 px-3 rounded-lg"
+      {/* Composite Score band — ring + mini pillar bars */}
+      {item.compositeScore != null && (
+        <div className="flex items-center gap-3.5 py-2.5 px-3 rounded-lg"
           style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
-          <span className="text-[30px] font-bold tabular-nums leading-none flex-shrink-0"
-            style={{ color: scoreColor(item.ideaScore) }}>
-            {item.ideaScore}
-          </span>
+          <MiniScoreRing score={item.compositeScore} />
           <div className="flex-1 min-w-0">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1.5">
-              Idea Score
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">
+              Composite Score
             </div>
-            <div className="h-[3px] rounded-full" style={{ background: 'var(--color-bg-glass-strong)' }}>
-              <div className="h-[3px] rounded-full"
-                style={{ width: `${item.ideaScore}%`, background: scoreColor(item.ideaScore), opacity: 0.75 }} />
-            </div>
+            <PillarBars pillars={item.stage5?.pillars} />
           </div>
           <span className="text-[11px] text-white/20 flex-shrink-0 tabular-nums">/100</span>
         </div>
@@ -176,6 +221,7 @@ export default function VentureFlow() {
   const [items,       setItems      ] = useState([])
   const [title,       setTitle      ] = useState('')
   const [problem,     setProblem    ] = useState('')
+  const [deepResearch, setDeepResearch] = useState(false)
   const [running,     setRunning    ] = useState(false)
   const [progressMsg, setProgressMsg] = useState('')
   const abortRef = useRef(null)
@@ -220,7 +266,7 @@ export default function VentureFlow() {
     abortRef.current = ctrl
     setRunning(true)
 
-    const item = createItem(title.trim(), problem.trim())
+    const item = { ...createItem(title.trim(), problem.trim()), deepResearchEnabled: deepResearch }
     await saveItem(item)
     setTitle('')
     setProblem('')
@@ -246,7 +292,7 @@ export default function VentureFlow() {
   async function handleSaveDraft(e) {
     e.preventDefault()
     if (!title.trim()) return
-    await saveItem(createItem(title.trim(), problem.trim()))
+    await saveItem({ ...createItem(title.trim(), problem.trim()), deepResearchEnabled: deepResearch })
     setTitle('')
     setProblem('')
     refresh()
@@ -369,6 +415,11 @@ export default function VentureFlow() {
               disabled={running}
             />
           </div>
+
+          <label className="flex items-center gap-2 text-[12px] text-white/40 cursor-pointer select-none">
+            <input type="checkbox" checked={deepResearch} onChange={(e) => setDeepResearch(e.target.checked)} className="accent-indigo-400" />
+            Use Deep Research (slower, current web data)
+          </label>
 
           {running && progressMsg && (
             <p className="text-[12px] text-indigo-400/80 flex items-center gap-2">

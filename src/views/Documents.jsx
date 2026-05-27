@@ -635,8 +635,15 @@ export default function Documents() {
                     </span>
                   </div>
 
+                  {/* Title — below the file type chip */}
+                  <div className="px-3 pt-2">
+                    <h3 className="text-[13px] font-semibold leading-snug line-clamp-2 text-gray-900">
+                      {d.title}
+                    </h3>
+                  </div>
+
                   {/* Simulated page lines — represent document body text */}
-                  <div className="px-3 mt-3.5 flex flex-col gap-[5px]">
+                  <div className="px-3 mt-3 flex flex-col gap-[5px]">
                     {[1, 0.87, 1, 0.73, 0.94, 0.61, 1, 0.79].map((w, idx) => (
                       <div
                         key={idx}
@@ -644,16 +651,6 @@ export default function Documents() {
                         style={{ height: 5, width: `${w * 100}%` }}
                       />
                     ))}
-                  </div>
-
-                  {/* Title with white gradient fade from bottom */}
-                  <div
-                    className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-10"
-                    style={{ background: 'linear-gradient(to top, #fff 55%, transparent)' }}
-                  >
-                    <h3 className="text-[13px] font-semibold leading-snug line-clamp-2 text-gray-900">
-                      {d.title}
-                    </h3>
                   </div>
                 </div>
 

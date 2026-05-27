@@ -4,16 +4,13 @@ export function createMediaAdapter(mediaSvc: MediaService) {
   return {
     async generateImage(params: {
       prompt: string
-      provider?: 'higgsfield' | 'falai'
       model?: string
       width?: number
       height?: number
     }) {
-      // Default provider: prefer falai (t2i capable), fallback to higgsfield
-      const provider = params.provider ?? 'falai'
-      const model = params.model ?? (provider === 'falai' ? 'fal-ai/flux/schnell' : 'hi3d-v2')
+      const model = params.model ?? 'higgsfield-ai/soul/standard'
       const job = await mediaSvc.generateImage({
-        provider,
+        provider: 'higgsfield',
         model,
         prompt: params.prompt,
         width: params.width,
@@ -24,18 +21,16 @@ export function createMediaAdapter(mediaSvc: MediaService) {
 
     async generateVideo(params: {
       prompt: string
-      provider?: 'higgsfield' | 'falai'
       model?: string
       mode?: 'text-to-video' | 'image-to-video'
       sourceImageUrl?: string
     }) {
-      const provider = params.provider ?? 'higgsfield'
-      const model = params.model ?? (provider === 'higgsfield' ? 'hi3d-v2' : 'fal-ai/wan-i2v/turbo')
+      const model = params.model ?? 'higgsfield-ai/dop/lite'
       const job = await mediaSvc.generateVideo({
-        provider,
+        provider: 'higgsfield',
         model,
         prompt: params.prompt,
-        mode: params.mode ?? 'text-to-video',
+        mode: params.mode ?? 'image-to-video',
         sourceImageUrl: params.sourceImageUrl ?? null,
       } as GenerateVideoParams)
       return { jobId: job.id, status: job.status, resultUrl: job.resultUrl ?? null }

@@ -1433,16 +1433,13 @@ export default function Chat() {
     // excerpts), so we only have room for the last few turns of dialogue.
     const MAX_HISTORY = 12 // 6 user+assistant pairs
     const recent = allRecent.length > MAX_HISTORY ? allRecent.slice(-MAX_HISTORY) : allRecent
-    // ── Media generation tools (Higgsfield / Fal.ai) ─────────────────────────
+    // ── Media generation tools (Higgsfield) ──────────────────────────────────
     const providerStatus = await getProviderStatus()
     const higgsfieldOk = providerStatus.higgsfield
-    const falOk = providerStatus.falai
     const mediaTools = []
     if (higgsfieldOk) {
       mediaTools.push({ toolName: 'generate_image', description: 'Generate an image from a text prompt using Higgsfield AI. Args: prompt (string, required).' })
-    }
-    if (higgsfieldOk || falOk) {
-      mediaTools.push({ toolName: 'generate_video', description: 'Generate a short video clip from a text prompt using Fal.ai. Args: prompt (string, required).' })
+      mediaTools.push({ toolName: 'generate_video', description: 'Generate a short video clip from a text prompt using Higgsfield AI. Args: prompt (string, required).' })
     }
 
     // Build custom handlers so processToolCalls can invoke media generation
@@ -1472,7 +1469,7 @@ export default function Chat() {
         }
       })
     }
-    if (higgsfieldOk || falOk) {
+    if (higgsfieldOk) {
       customHandlers.set('generate_video', async (args) => {
         const vidPrompt = args.prompt ?? args.text ?? ''
         if (!vidPrompt) return { success: false, error: 'No prompt provided' }
@@ -1483,7 +1480,7 @@ export default function Chat() {
           generationJobId: null, generationThumbnail: null, generationError: null,
         })
         try {
-          const job = await generateVideo({ prompt: vidPrompt, sourceImageUrl: null, model: 'fal-ai/wan/v2.1/1.3b/text-to-video', mode: 'text-to-video' })
+          const job = await generateVideo({ prompt: vidPrompt, sourceImageUrl: null, model: 'higgsfield-ai/dop/lite', mode: 'image-to-video' })
           patchChatMessage(convId, vidMsgId, {
             generationStatus: job?.status ?? 'generating',
             generationJobId: job?.id ?? null,

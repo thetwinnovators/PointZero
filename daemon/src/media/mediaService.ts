@@ -2,7 +2,6 @@
 import { readMediaCredentials } from './credentialsReader.js'
 import { MediaStore, MediaJob, MediaProvider } from './mediaStore.js'
 import * as higgsfield from './providers/higgsfield.js'
-import * as falai from './providers/falai.js'
 import type { NotificationService } from '../notifications/notificationService.js'
 
 export interface GenerateImageParams {
@@ -62,29 +61,20 @@ export class MediaService {
 
   async generateImage(params: GenerateImageParams): Promise<MediaJob> {
     const creds = readMediaCredentials()
-    if (params.provider === 'higgsfield' && !creds.higgsfield) {
+    if (!creds.higgsfield) {
       throw { code: 'no_credentials', message: 'Add your Higgsfield credentials in Connections.' }
-    }
-    if (params.provider === 'falai' && !creds.falai) {
-      throw { code: 'no_credentials', message: 'Add your Fal.ai API key in Connections.' }
     }
     const active = this.store.list(200).find(j => j.type === 'image' && (j.status === 'queued' || j.status === 'generating'))
     if (active) throw { code: 'busy', message: 'Image is already generating…' }
 
-    const job = this.store.create({ provider: params.provider, type: 'image', mode: 'text-to-image', model: params.model, prompt: params.prompt })
+    const job = this.store.create({ provider: 'higgsfield', type: 'image', mode: 'text-to-image', model: params.model, prompt: params.prompt })
     this.store.update(job.id, { status: 'generating' })
 
     try {
-      let result: { resultUrl: string }
       const w = params.width ?? 1024
       const h = params.height ?? 1024
-      if (params.provider === 'higgsfield') {
-        const ar = w === h ? '1:1' : w > h ? '16:9' : '9:16'
-        result = await higgsfield.generateImage(creds.higgsfield!, { prompt: params.prompt, model: params.model, aspectRatio: ar })
-      } else {
-        const imageSize = w === h ? 'square_hd' : w > h ? 'landscape_16_9' : 'portrait_16_9'
-        result = await falai.generateImage(creds.falai!, { prompt: params.prompt, model: params.model, imageSize })
-      }
+      const ar = w === h ? '1:1' : w > h ? '16:9' : '9:16'
+      const result = await higgsfield.generateImage(creds.higgsfield, { prompt: params.prompt, model: params.model, aspectRatio: ar })
       const done = this.store.update(job.id, { status: 'done', resultUrl: result.resultUrl })!
       this._emitJobNotification(done)
       return done
@@ -97,34 +87,24 @@ export class MediaService {
 
   async generateVideo(params: GenerateVideoParams): Promise<MediaJob> {
     const creds = readMediaCredentials()
-    if (params.provider === 'higgsfield' && !creds.higgsfield) {
+    if (!creds.higgsfield) {
       throw { code: 'no_credentials', message: 'Add your Higgsfield credentials in Connections.' }
-    }
-    if (params.provider === 'falai' && !creds.falai) {
-      throw { code: 'no_credentials', message: 'Add your Fal.ai API key in Connections.' }
     }
     const active = this.store.list(200).find(j => j.type === 'video' && (j.status === 'queued' || j.status === 'generating'))
     if (active) throw { code: 'busy', message: 'Video is already generating…' }
 
     const job = this.store.create({
-      provider: params.provider, type: 'video', mode: params.mode,
+      provider: 'higgsfield', type: 'video', mode: params.mode,
       model: params.model, prompt: params.prompt, sourceImageUrl: params.sourceImageUrl,
     })
     this.store.update(job.id, { status: 'generating' })
 
     try {
-      let vjob: { providerJobId: string }
-      if (params.provider === 'higgsfield') {
-        vjob = await higgsfield.startVideoJob(creds.higgsfield!, {
-          prompt: params.prompt, sourceImageUrl: params.sourceImageUrl ?? '', model: params.model,
-        })
-      } else {
-        vjob = await falai.startVideoJob(creds.falai!, {
-          prompt: params.prompt, sourceImageUrl: params.sourceImageUrl, model: params.model,
-        })
-      }
+      const vjob = await higgsfield.startVideoJob(creds.higgsfield, {
+        prompt: params.prompt, sourceImageUrl: params.sourceImageUrl ?? '', model: params.model,
+      })
       this.store.update(job.id, { providerJobId: vjob.providerJobId })
-      this._startPoll(job.id, vjob.providerJobId, params.provider, params.model)
+      this._startPoll(job.id, vjob.providerJobId)
       return this.store.get(job.id)!
     } catch (err: any) {
       return this.store.update(job.id, { status: 'error', error: err?.message ?? err?.error ?? String(err) })!
@@ -180,9 +160,9 @@ export class MediaService {
     this.store.delete(id)
   }
 
-  getProviderStatus(): { higgsfield: boolean; falai: boolean } {
+  getProviderStatus(): { higgsfield: boolean } {
     const creds = readMediaCredentials()
-    return { higgsfield: !!(creds.higgsfield?.keyId && creds.higgsfield?.keySecret), falai: !!creds.falai?.key }
+    return { higgsfield: !!(creds.higgsfield?.keyId && creds.higgsfield?.keySecret) }
   }
 
   shutdown(): void {
@@ -193,7 +173,7 @@ export class MediaService {
     this.store.close()
   }
 
-  private _startPoll(jobId: string, providerJobId: string, provider: MediaProvider, model: string): void {
+  private _startPoll(jobId: string, providerJobId: string): void {
     const timer = setInterval(async () => {
       if (this._closed) return
       const job = this.store.get(jobId)
@@ -203,19 +183,11 @@ export class MediaService {
       try {
         const creds = readMediaCredentials()
         let result: { status: 'generating' | 'done' | 'error'; resultUrl?: string; error?: string }
-        if (provider === 'higgsfield') {
-          if (!creds.higgsfield) {
-            if (!this._closed) this.store.update(jobId, { status: 'error', error: 'Higgsfield credentials removed.' })
-            clearInterval(timer); this.polls.delete(jobId); return
-          }
-          result = await higgsfield.pollVideoJob(creds.higgsfield, providerJobId)
-        } else {
-          if (!creds.falai) {
-            if (!this._closed) this.store.update(jobId, { status: 'error', error: 'Fal.ai credentials removed.' })
-            clearInterval(timer); this.polls.delete(jobId); return
-          }
-          result = await falai.pollVideoJob(creds.falai, providerJobId, model)
+        if (!creds.higgsfield) {
+          if (!this._closed) this.store.update(jobId, { status: 'error', error: 'Higgsfield credentials removed.' })
+          clearInterval(timer); this.polls.delete(jobId); return
         }
+        result = await higgsfield.pollVideoJob(creds.higgsfield, providerJobId)
         if (result.status === 'done') {
           // Re-read the job before writing 'done' — the user may have cancelled
           // while this async poll iteration was in flight.

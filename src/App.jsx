@@ -53,6 +53,7 @@ const MCPUseCasesPage        = lazy(() => import('./mcp/pages/MCPUseCasesPage.js
 const CodeAcademy            = lazy(() => import('./views/CodeAcademy.jsx'))
 const VentureFlow            = lazy(() => import('./views/VentureFlow.jsx'))
 const VentureFlowDetail      = lazy(() => import('./views/VentureFlowDetail.jsx'))
+const VentureFlowPrint       = lazy(() => import('./views/VentureFlowPrint.jsx'))
 const Workflows              = lazy(() => import('./views/Workflows.jsx'))
 const OperatorWorkspace      = lazy(() => import('./views/OperatorWorkspace.jsx'))
 const OperatorShell          = lazy(() => import('./views/OperatorShell.jsx'))
@@ -98,6 +99,9 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/workflows"                     element={<Workflows />} />
           <Route path="/venture-flow"                  element={<VentureFlow />} />
           <Route path="/venture-flow/:id"              element={<VentureFlowDetail />} />
+          <Route path="/venture-flow/:id/print/sprint"    element={<VentureFlowPrint type="sprint" />} />
+          <Route path="/venture-flow/:id/print/user-test" element={<VentureFlowPrint type="user-test" />} />
+          <Route path="/venture-flow/:id/print/prd"       element={<VentureFlowPrint type="prd" />} />
           <Route path="/venture-scope"                 element={<Navigate to="/venture-flow" replace />} />
           <Route path="/search"                        element={<Search />} />
           <Route path="/topics"                        element={<Topics />} />

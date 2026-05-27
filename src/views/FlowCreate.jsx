@@ -84,22 +84,6 @@ const VIDEO_I2V_MODELS = [
 // (VideoPanel hides T2V tab for Higgsfield)
 const VIDEO_T2V_MODELS = VIDEO_I2V_MODELS
 
-// ── Fal.ai models ─────────────────────────────────────────────────────────────
-const FAL_IMAGE_MODELS = [
-  { id: 'fal-ai/flux/schnell',   label: 'FLUX Schnell', sublabel: 'fast',    default: true },
-  { id: 'fal-ai/flux/dev',       label: 'FLUX Dev',     sublabel: 'quality' },
-  { id: 'fal-ai/flux-pro/v1.1',  label: 'FLUX Pro',     sublabel: 'premium' },
-]
-
-const FAL_VIDEO_I2V_MODELS = [
-  { id: 'fal-ai/kling-video/v3/standard/image-to-video', label: 'Kling 3',     sublabel: 'recommended', default: true },
-  { id: 'fal-ai/kling-video/v2.1/pro/image-to-video',    label: 'Kling 2.1',   sublabel: 'stable'                    },
-]
-
-const FAL_VIDEO_T2V_MODELS = [
-  { id: 'fal-ai/kling-video/v3/standard/text-to-video', label: 'Kling 3',   sublabel: 'recommended', default: true },
-  { id: 'fal-ai/wan/v2.1/1.3b/text-to-video',           label: 'Wan 1.3B',  sublabel: 'fast'                      },
-]
 
 const ASPECT_RATIOS = [
   { id: '1:1',  label: '1:1',  width: 1024, height: 1024 },
@@ -282,8 +266,7 @@ function ModelPill({ models, value, onChange, accent = 'violet' }) {
 
 // ── No-key prompt ──────────────────────────────────────────────────────────────
 
-function NoKeyPrompt({ provider }) {
-  const isHiggsfield = provider !== 'falai'
+function NoKeyPrompt() {
   return (
     <div className="flex flex-col items-center justify-center flex-1 gap-5 text-center">
       <div
@@ -293,17 +276,13 @@ function NoKeyPrompt({ provider }) {
         <Settings2 size={28} className="text-white/15" />
       </div>
       <div>
-        <p className="text-[15px] text-white/50 font-medium">
-          {isHiggsfield ? 'Higgsfield' : 'Fal.ai'} API key required
-        </p>
+        <p className="text-[15px] text-white/50 font-medium">Higgsfield API key required</p>
         <p className="text-[13px] text-white/25 mt-2 leading-relaxed">
           Go to{' '}
           <Link to="/connections" className="text-violet-400/70 hover:text-violet-400 transition-colors underline underline-offset-2">
             Connections
           </Link>
-          {isHiggsfield
-            ? ' and add your Higgsfield Key ID and Key Secret.'
-            : ' and add your Fal.ai API key.'}
+          {' '}and add your Higgsfield Key ID and Key Secret.
         </p>
       </div>
     </div>
@@ -312,7 +291,7 @@ function NoKeyPrompt({ provider }) {
 
 // ── Image panel (Sora layout) ──────────────────────────────────────────────────
 
-function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
+function ImagePanel({ imageModels = IMAGE_MODELS }) {
   const [prompt,      setPrompt     ] = useState('')
   const [model,       setModel      ] = useState(imageModels[0].id)
   const [ratio,       setRatio      ] = useState(ASPECT_RATIOS[0].id)
@@ -350,15 +329,25 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
     if (!imageModels.find(m => m.id === model)) setModel(imageModels[0].id)
   }, [imageModels, model])
 
-  // Reload history whenever job status changes or an item is deleted
+  // Reload history whenever job status changes or an item is deleted.
+  // Also backfills thumbnails for done jobs that were never cached (completed in a prior session).
   useEffect(() => {
-    loadJobs(50).then(jobs => {
-      setHistoryJobs(
-        jobs
-          .filter(j => j.type === 'image' && (j.status === 'done' || j.status === 'error'))
-          .slice(0, 30)
-          .map(j => ({ ...j, thumbnailUrl: getCachedThumb(j.id) }))
-      )
+    loadJobs(50).then(async jobs => {
+      const filtered = jobs
+        .filter(j => j.type === 'image' && (j.status === 'done' || j.status === 'error'))
+        .slice(0, 30)
+      const mapped = filtered.map(j => ({ ...j, thumbnailUrl: getCachedThumb(j.id) }))
+      setHistoryJobs(mapped)
+      // Backfill missing thumbnails sequentially so we don't hammer the network
+      for (const j of mapped) {
+        if (j.status === 'done' && j.resultUrl && !j.thumbnailUrl) {
+          const thumb = await makeThumbnailFromImage(j.resultUrl)
+          if (thumb) {
+            saveThumb(j.id, thumb)
+            setHistoryJobs(prev => prev.map(h => h.id === j.id ? { ...h, thumbnailUrl: thumb } : h))
+          }
+        }
+      }
     }).catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.status, histVer])
@@ -417,7 +406,7 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
     const { width, height } = ASPECT_RATIOS.find(r => r.id === ratio)
     setGenerating(true)
     try {
-      const newJob = await generateImage({ prompt: trimmed, model, width, height, provider })
+      const newJob = await generateImage({ prompt: trimmed, model, width, height })
       setActiveJobId(newJob.id)
       setJob(newJob)
     } catch (err) {
@@ -645,11 +634,11 @@ function ImagePanel({ provider = 'higgsfield', imageModels = IMAGE_MODELS }) {
 
 // ── Video panel (Sora layout) ──────────────────────────────────────────────────
 
-function VideoPanel({ provider = 'higgsfield' }) {
-  const i2vModels = provider === 'falai' ? FAL_VIDEO_I2V_MODELS : VIDEO_I2V_MODELS
-  const t2vModels = provider === 'falai' ? FAL_VIDEO_T2V_MODELS : VIDEO_T2V_MODELS
-  // Higgsfield has no T2V — all models need an image
-  const supportsT2V = provider === 'falai'
+function VideoPanel() {
+  const i2vModels = VIDEO_I2V_MODELS
+  const t2vModels = VIDEO_T2V_MODELS
+  // Higgsfield is image-to-video only
+  const supportsT2V = false
 
   const [videoMode,    setVideoMode      ] = useState('i2v')
   const [prompt,       setPrompt         ] = useState('')
@@ -674,8 +663,8 @@ function VideoPanel({ provider = 'higgsfield' }) {
     return { ok: true, reason: null }
   }, [videoMode, sourceImage, prompt])
 
-  // Reset to i2v if provider switches away from one that supports T2V
-  useEffect(() => { if (!supportsT2V) setVideoMode('i2v') }, [supportsT2V])
+  // Always force i2v (Higgsfield doesn't support text-to-video)
+  useEffect(() => { setVideoMode('i2v') }, [])
 
   // Guard: reset model if stored ID is no longer in the current list
   // (handles hot-reload state preservation and stale history job model IDs)
@@ -753,13 +742,22 @@ function VideoPanel({ provider = 'higgsfield' }) {
   }, [prompt])
 
   useEffect(() => {
-    loadJobs(50).then(jobs => {
-      setHistoryJobs(
-        jobs
-          .filter(j => j.type === 'video' && (j.status === 'done' || j.status === 'error'))
-          .slice(0, 30)
-          .map(j => ({ ...j, thumbnailUrl: getCachedThumb(j.id) }))
-      )
+    loadJobs(50).then(async jobs => {
+      const filtered = jobs
+        .filter(j => j.type === 'video' && (j.status === 'done' || j.status === 'error'))
+        .slice(0, 30)
+      const mapped = filtered.map(j => ({ ...j, thumbnailUrl: getCachedThumb(j.id) }))
+      setHistoryJobs(mapped)
+      // Backfill missing thumbnails for done video jobs from prior sessions
+      for (const j of mapped) {
+        if (j.status === 'done' && j.resultUrl && !j.thumbnailUrl) {
+          const thumb = await makeThumbnailFromVideo(j.resultUrl)
+          if (thumb) {
+            saveThumb(j.id, thumb)
+            setHistoryJobs(prev => prev.map(h => h.id === j.id ? { ...h, thumbnailUrl: thumb } : h))
+          }
+        }
+      }
     }).catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.status, histVer])
@@ -792,7 +790,6 @@ function VideoPanel({ provider = 'higgsfield' }) {
         sourceImageUrl: sourceImage?.dataUrl ?? null,
         model,
         mode,
-        provider,
       })
       setActiveJobId(newJob.id)
       setJob(newJob)
@@ -1106,15 +1103,14 @@ function VideoPanel({ provider = 'higgsfield' }) {
 // ── Page root ──────────────────────────────────────────────────────────────────
 
 export default function FlowCreate() {
-  const [tab,      setTab     ] = useState('image')
-  const [provider, setProvider] = useState('higgsfield')
-  const [hasKey,   setHasKey  ] = useState(true)  // optimistic default
+  const [tab,    setTab   ] = useState('image')
+  const [hasKey, setHasKey] = useState(true)  // optimistic default
 
   const refreshKey = useCallback(() => {
     getProviderStatus().then(s => {
-      setHasKey(provider === 'falai' ? s.falai : s.higgsfield)
+      setHasKey(s.higgsfield)
     }).catch(() => {})
-  }, [provider])
+  }, [])
 
   useEffect(() => { refreshKey() }, [refreshKey])
 
@@ -1128,35 +1124,10 @@ export default function FlowCreate() {
     >
       {/* ── Thin header bar ── */}
       <div className="flex items-center flex-wrap gap-3 px-6 flex-shrink-0">
-        {/* Logo + provider switcher */}
+        {/* Logo */}
         <div className="flex items-center gap-2.5">
           <Wand2 size={18} className="text-violet-400/80" />
           <span className="text-[15px] font-semibold tracking-tight text-white/85">Flow Create</span>
-          {/* Provider toggle */}
-          <div
-            className="flex items-center gap-0.5 p-0.5 rounded-full ml-1"
-            style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-bg-glass-strong)' }}
-          >
-            {[
-              { id: 'higgsfield', label: 'Higgsfield' },
-              { id: 'falai',      label: 'Fal.ai'     },
-            ].map(p => (
-              <button
-                key={p.id}
-                onClick={() => setProvider(p.id)}
-                className="px-2.5 py-1 rounded-full text-[10px] font-medium transition-all"
-                style={provider === p.id ? {
-                  background: 'rgba(139,92,246,0.22)',
-                  border: '1px solid rgba(139,92,246,0.35)',
-                  color: 'rgba(196,181,253,0.90)',
-                } : {
-                  color: 'rgba(255,255,255,0.30)',
-                }}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* Tab switcher */}
@@ -1222,17 +1193,11 @@ export default function FlowCreate() {
 {/* ── Content area ── */}
       {!hasKey ? (
         <div className="flex flex-col flex-1 min-h-0 px-6">
-          <NoKeyPrompt provider={provider} />
+          <NoKeyPrompt />
         </div>
       ) : (
         <div className="flex flex-col flex-1 min-h-0 gap-4 overflow-hidden">
-          {tab === 'image'
-            ? <ImagePanel
-                key={provider}
-                provider={provider}
-                imageModels={provider === 'falai' ? FAL_IMAGE_MODELS : IMAGE_MODELS}
-              />
-            : <VideoPanel key={provider} provider={provider} />}
+          {tab === 'image' ? <ImagePanel /> : <VideoPanel />}
         </div>
       )}
 
