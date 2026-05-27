@@ -158,13 +158,18 @@ export async function runVentureFlow(item, onProgress, signal) {
       for (const { key: k } of STAGES) {
         if (k in stageData) processedStages[k] = stageData[k]
       }
+      // §4.3 — Normalize stageErrors to be exhaustive so the UI never sees
+      // undefined and falls through to the empty-state branch.
+      const normalizedStageErrors = Object.fromEntries(
+        STAGES.map(({ key: k }) => [k, stageErrors[k] ?? (stageData[k] == null ? 'not-run' : null)])
+      )
       await saveItem({
         ...item,
         status:    'running',
         updatedAt: new Date().toISOString(),
         runLogs:   [`Stage ${n}: ${label} complete`],
         ...processedStages,
-        stageErrors: { ...stageErrors },
+        stageErrors: normalizedStageErrors,
         stageRaw:    { ...stageRaw },
       })
     }
@@ -176,6 +181,9 @@ export async function runVentureFlow(item, onProgress, signal) {
         'No output received from Flow AI. Make sure Ollama is running and a model is loaded (Settings → System).',
       )
     }
+
+    // §4.2 — Reflect completeness honestly: partial run if any stages failed.
+    const finalStatus = successCount === STAGES.length ? 'complete' : 'partial'
 
     // ── Extract top-level convenience fields ──────────────────────────────
     onProgress?.('Finalising report…')
@@ -201,17 +209,25 @@ export async function runVentureFlow(item, onProgress, signal) {
 
     const assumptions = Array.isArray(s6data?.assumptions) ? s6data.assumptions : []
 
-    // ── Final save — status: complete ────────────────────────────────────
+    // ── Final save ───────────────────────────────────────────────────────
+    // §4.3 — Normalize stageErrors exhaustively for the final save too.
+    const finalStageErrors = Object.fromEntries(
+      STAGES.map(({ key: k }) => [k, stageErrors[k] ?? (stageData[k] == null ? 'not-run' : null)])
+    )
+    const finalRunLog = finalStatus === 'complete'
+      ? 'Analysis complete'
+      : `Partial run: ${successCount}/6 stages completed. Re-run to retry.`
+
     await saveItem({
       ...item,
-      status:       'complete',
+      status:       finalStatus,
       stage1:       stageData.stage1,
       stage2:       stageData.stage2,
       stage3:       stageData.stage3,
       stage4:       stageData.stage4,
       stage5:       stageData.stage5,
       stage6:       stageData.stage6,
-      stageErrors,
+      stageErrors:  finalStageErrors,
       stageRaw,
       compositeScore,
       conceptTitle,
@@ -220,7 +236,7 @@ export async function runVentureFlow(item, onProgress, signal) {
       assumptions,
       toolsUsed:    ['ollama'],
       updatedAt:    new Date().toISOString(),
-      runLogs:      ['Analysis complete'],
+      runLogs:      [finalRunLog],
       error:        null,
     })
 

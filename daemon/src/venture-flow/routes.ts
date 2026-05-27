@@ -2,7 +2,16 @@
 import type { FastifyInstance } from 'fastify'
 import type { VentureFlowService } from './ventureFlowService.js'
 
-const VALID_STATUS = new Set(['draft', 'running', 'complete', 'failed'])
+const VALID_STATUS = new Set(['draft', 'running', 'complete', 'failed', 'partial'])
+
+const KNOWN_FIELDS = new Set([
+  'id','title','problemStatement','status','wedge','ideaScore',
+  'shortSummary','conceptTitle','markdownOutput','assumptions',
+  'evidenceSummary','toolsUsed','runLogs','error','createdAt','updatedAt',
+  'stage1','stage2','stage3','stage4','stage5','stage6',
+  'stageErrors','stageRaw','compositeScore','schemaVersion',
+  'deepResearchEnabled','source',
+])
 
 export function registerVentureFlowRoutes(
   app: FastifyInstance,
@@ -34,6 +43,9 @@ export function registerVentureFlowRoutes(
     }
     if (body.status && !VALID_STATUS.has(body.status)) {
       return reply.code(400).send({ error: `Invalid status '${body.status}'` })
+    }
+    for (const k of Object.keys(body)) {
+      if (!KNOWN_FIELDS.has(k)) console.warn(`[venture-flow] upsertItem: ignored unknown field "${k}"`)
     }
     const item = svc.upsertItem(body)
     return item

@@ -40,12 +40,22 @@ const TAB_STAGE = {
 
 // ── Per-stage failure card (§11) ────────────────────────────────────────────────
 
-function StageFailureCard({ n, errorStatus, rawPreview, expected }) {
+function StageFailureCard({ n, errorStatus, rawPreview, expected, missing }) {
   return (
     <div className="rounded-xl p-5" style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.25)' }}>
       <div className="text-[11px] font-semibold text-amber-400/80 mb-2">Stage {n} incomplete</div>
-      {expected && <div className="text-[12px] text-white/55 mb-1">Expected: {expected}</div>}
-      <div className="text-[12px] text-white/50 mb-3">Parse status: {errorStatus}</div>
+      {missing ? (
+        <div className="text-[12px] text-white/55 mb-3">
+          Stage {n} didn't produce output on the last run. Click <strong>Rerun</strong> to try again.
+          If this keeps happening, the model may be too small for this prompt — try a 7B+ model in{' '}
+          <span className="text-indigo-400/80">Settings → System</span>.
+        </div>
+      ) : (
+        <>
+          {expected && <div className="text-[12px] text-white/55 mb-1">Expected: {expected}</div>}
+          <div className="text-[12px] text-white/50 mb-3">Parse status: {errorStatus}</div>
+        </>
+      )}
       {rawPreview && (
         <pre className="text-[10px] text-white/30 font-mono bg-white/[0.03] rounded p-2 overflow-x-auto">{rawPreview}</pre>
       )}
@@ -326,9 +336,22 @@ export default function VentureFlowDetail() {
   function stageFailedFor(tabId) {
     const meta = TAB_STAGE[tabId]
     if (!meta) return null
-    const status = stageErrors[meta.key]
-    if (status == null) return null  // null = success, undefined = not run (legacy)
-    return meta
+
+    const errStatus = stageErrors[meta.key]
+    const stageVal  = item[meta.key]
+
+    // Explicit failure recorded by the runner — definitely show the failure card.
+    if (typeof errStatus === 'string' && errStatus.length) return meta
+
+    // Item claims to be complete but the stage payload is missing.
+    // This is the "storage dropped my data" or "rerun half-finished" case.
+    // Show the failure card so the user sees something actionable instead
+    // of "No X yet" — that empty-state should only appear for drafts.
+    if (item.status === 'complete' && stageVal == null) {
+      return { ...meta, missing: true }
+    }
+
+    return null
   }
 
   return (
@@ -553,7 +576,7 @@ export default function VentureFlowDetail() {
       {/* Pain Map — pain points only */}
       {tab === 'pain' && (
         stageFailedFor('pain')
-          ? <StageFailureCard n={2} errorStatus={stageErrors.stage2} rawPreview={stageRaw.stage2} expected={TAB_STAGE.pain.expected} />
+          ? <StageFailureCard n={2} errorStatus={stageErrors.stage2} rawPreview={stageRaw.stage2} expected={TAB_STAGE.pain.expected} missing={stageFailedFor('pain')?.missing} />
           : <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
               <PainSolutionMap stage2={item.stage2} stage3={null} />
             </div>
@@ -562,7 +585,7 @@ export default function VentureFlowDetail() {
       {/* Solutions — full pain + solution map */}
       {tab === 'solutions' && (
         stageFailedFor('solutions')
-          ? <StageFailureCard n={3} errorStatus={stageErrors.stage3} rawPreview={stageRaw.stage3} expected={TAB_STAGE.solutions.expected} />
+          ? <StageFailureCard n={3} errorStatus={stageErrors.stage3} rawPreview={stageRaw.stage3} expected={TAB_STAGE.solutions.expected} missing={stageFailedFor('solutions')?.missing} />
           : <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
               <PainSolutionMap stage2={item.stage2} stage3={item.stage3} />
             </div>
@@ -571,7 +594,7 @@ export default function VentureFlowDetail() {
       {/* Feasibility */}
       {tab === 'feasibility' && (
         stageFailedFor('feasibility')
-          ? <StageFailureCard n={4} errorStatus={stageErrors.stage4} rawPreview={stageRaw.stage4} expected={TAB_STAGE.feasibility.expected} />
+          ? <StageFailureCard n={4} errorStatus={stageErrors.stage4} rawPreview={stageRaw.stage4} expected={TAB_STAGE.feasibility.expected} missing={stageFailedFor('feasibility')?.missing} />
           : <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
               <FeasibilityTable factors={item.stage4} onChange={handleFactorsChange} />
             </div>
@@ -580,7 +603,7 @@ export default function VentureFlowDetail() {
       {/* Scorecard */}
       {tab === 'scorecard' && (
         stageFailedFor('scorecard')
-          ? <StageFailureCard n={5} errorStatus={stageErrors.stage5} rawPreview={stageRaw.stage5} expected={TAB_STAGE.scorecard.expected} />
+          ? <StageFailureCard n={5} errorStatus={stageErrors.stage5} rawPreview={stageRaw.stage5} expected={TAB_STAGE.scorecard.expected} missing={stageFailedFor('scorecard')?.missing} />
           : (item.stage5
               ? (
                 <div className="space-y-6">
@@ -595,7 +618,7 @@ export default function VentureFlowDetail() {
       {/* Report */}
       {tab === 'report' && (
         stageFailedFor('report')
-          ? <StageFailureCard n={6} errorStatus={stageErrors.stage6} rawPreview={stageRaw.stage6} expected={TAB_STAGE.report.expected} />
+          ? <StageFailureCard n={6} errorStatus={stageErrors.stage6} rawPreview={stageRaw.stage6} expected={TAB_STAGE.report.expected} missing={stageFailedFor('report')?.missing} />
           : (
             <div className="space-y-5">
               {/* Recommended Next 30 Days */}

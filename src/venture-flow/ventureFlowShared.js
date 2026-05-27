@@ -52,11 +52,10 @@ export function timeAgo(iso) {
 // status. Backward-compat alias keeps old stored items rendering correctly.
 
 export const STATUS_BADGE = {
-  draft:    { label: 'Draft',    bg: 'rgba(148,163,184,0.12)', color: '#94a3b8',             border: 'rgba(148,163,184,0.2)'  },
-  legacy:   { label: 'Legacy',   bg: 'rgba(148,163,184,0.12)', color: '#94a3b8',             border: 'rgba(148,163,184,0.2)'  },
-  running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: 'var(--color-info)',    border: 'rgba(99,102,241,0.25)'  },
-  complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: 'var(--color-success)', border: 'rgba(45,212,191,0.2)'   },
-  failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: 'var(--color-danger)',  border: 'rgba(239,68,68,0.2)'    },
+  draft:    { label: 'Draft',    bg: 'rgba(148,163,184,0.12)', color: '#94a3b8',              border: 'rgba(148,163,184,0.2)'  },
+  legacy:   { label: 'Legacy',   bg: 'rgba(148,163,184,0.12)', color: '#94a3b8',              border: 'rgba(148,163,184,0.2)'  },
+  running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: 'var(--color-info)',     border: 'rgba(99,102,241,0.25)'  },
+  complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: 'var(--color-success)',  border: 'rgba(45,212,191,0.2)'   },
+  partial:  { label: 'Partial',  bg: 'rgba(245,158,11,0.12)', color: 'var(--color-warning)',  border: 'rgba(245,158,11,0.3)'   },
+  failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: 'var(--color-danger)',   border: 'rgba(239,68,68,0.2)'    },
 }
-// Backward-compat: items stored before the rename still display correctly.
-STATUS_BADGE.partial = STATUS_BADGE.legacy
