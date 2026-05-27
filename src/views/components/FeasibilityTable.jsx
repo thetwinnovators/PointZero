@@ -105,7 +105,7 @@ export default function FeasibilityTable({ factors, onChange }) {
                       max={10}
                       value={factor.userScore ?? factor.modelScore}
                       onChange={(e) => handleChange(index, e.target.value)}
-                      className={`w-16 text-right rounded px-1 py-0.5 text-[12px] outline-none transition-colors
+                      className={`w-16 text-center rounded px-1 py-1 text-[18px] font-semibold outline-none transition-colors
                         ${
                           factor.userScore !== null
                             ? 'bg-indigo-500/20 border border-indigo-500/40 text-indigo-300'
