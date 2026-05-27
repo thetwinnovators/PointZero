@@ -3,10 +3,11 @@ import { createPortal } from 'react-dom'
 import {
   Activity, Plus, Play, Pin, VolumeX, ChevronDown, ChevronUp,
   X, ExternalLink, AlertTriangle, Video, Bell, Clock, TrendingUp,
-  TrendingDown, Minus, Loader2, CheckCircle, BookOpen, RefreshCw,
+  TrendingDown, Minus, CheckCircle, BookOpen, RefreshCw,
   Zap, BarChart2, Sparkles,
   LayoutGrid, List, Filter, Check,
 } from 'lucide-react'
+import { LoadingSpinner } from '../components/ui/Loading.jsx'
 import Pagination from '../components/ui/Pagination.jsx'
 import { localSignalsStorage, hydrateSignalsFromDisk } from '../signals/storage/localSignalsStorage.js'
 import { runYoutubeScan, runYoutubeScanFromUserTopics } from '../signals/services/signalDetectionService.js'
@@ -489,7 +490,7 @@ function SignalDetailDrawer({ signal, topics, sources, onClose, onPin, onMute })
           </button>
           <button onClick={handleGenerateSummary} disabled={summarizing}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-white/5 text-white/50 border border-white/10 hover:bg-white/10 transition-colors disabled:opacity-40 ml-auto">
-            {summarizing ? <Loader2 size={11} className="animate-spin" /> : <Zap size={11} />}
+            {summarizing ? <LoadingSpinner size="sm" /> : <Zap size={11} />}
             Generate summary
           </button>
         </div>
@@ -1013,7 +1014,7 @@ export default function Signals() {
               disabled={scanning}
               className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-teal-500/20 text-teal-400 border border-teal-500/40 hover:bg-teal-500/30 transition-colors disabled:opacity-50"
             >
-              {scanning ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+              {scanning ? <LoadingSpinner size="sm" /> : <Play size={14} />}
               Run scan now
             </button>
           </div>
@@ -1322,7 +1323,7 @@ function EmptyState({ icon: Icon, title, description, action, onAction, actionLo
           disabled={actionLoading}
           className="flex items-center gap-1.5 text-sm px-4 py-2 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/40 hover:bg-purple-500/30 transition-colors disabled:opacity-50"
         >
-          {actionLoading ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+          {actionLoading ? <LoadingSpinner size="sm" /> : <Plus size={14} />}
           {action}
         </button>
       )}
@@ -1407,7 +1408,7 @@ function SignalAnalysisDrawer({ signals, loading, analysisText, onClose, onRefre
             <div className="rounded-lg bg-purple-500/[0.07] border border-purple-500/20 px-4 py-3.5 text-[12.5px] leading-relaxed text-white/70 min-h-[64px] flex items-start">
               {loading ? (
                 <span className="flex items-center gap-2 text-white/35">
-                  <Loader2 size={12} className="animate-spin" /> Generating analysis…
+                  <LoadingSpinner size="sm" /> Generating analysis…
                 </span>
               ) : analysisText ? (
                 analysisText
