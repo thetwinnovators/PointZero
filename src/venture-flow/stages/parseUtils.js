@@ -11,6 +11,39 @@ export function stripFences(s) {
 }
 
 /**
+ * Repair a truncated JSON string by appending any missing closing delimiters.
+ * Handles strings, escape sequences, and nested brackets/braces.
+ * Safe to call on already-valid JSON — returns it unchanged when nothing
+ * is missing.  Common cause: small models (3B) hit their token limit before
+ * outputting the final closing brace.
+ *
+ * @param {string} s
+ * @returns {string}
+ */
+export function repairTruncated(s) {
+  let inString = false
+  let escape   = false
+  const stack  = []   // expected closing chars in LIFO order
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]
+    if (escape)                         { escape = false; continue }
+    if (ch === '\\' && inString)        { escape = true;  continue }
+    if (ch === '"')                     { inString = !inString; continue }
+    if (inString)                       continue
+    if      (ch === '{')                stack.push('}')
+    else if (ch === '[')                stack.push(']')
+    else if (ch === '}' || ch === ']') {
+      if (stack.length && stack[stack.length - 1] === ch) stack.pop()
+    }
+  }
+  // If we ended mid-string, close the string literal first
+  let result = s
+  if (inString) result += '"'
+  // Append missing closing delimiters in LIFO order
+  return result + stack.reverse().join('')
+}
+
+/**
  * Extract the first top-level JSON object or array from a string using a
  * bracket-depth scan. Returns the matched substring or null.
  * @param {string} s

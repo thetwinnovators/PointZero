@@ -1,6 +1,6 @@
 // src/venture-flow/stages/stage6Report.js
 
-import { stripFences, extractFirstBlock } from './parseUtils.js'
+import { stripFences, extractFirstBlock, repairTruncated } from './parseUtils.js'
 
 function tryParseObject(rawBlock) {
   const trimmed = rawBlock.trim()
@@ -13,6 +13,17 @@ function tryParseObject(rawBlock) {
   const objBlock = extractFirstBlock(fenceStripped, '{')
   if (objBlock) {
     try { return { parsed: JSON.parse(objBlock) } } catch {}
+  }
+
+  // Last resort: repair truncated JSON — small models (3B) often omit the
+  // final closing brace when they hit their token limit mid-object.
+  const repaired = repairTruncated(fenceStripped)
+  if (repaired !== fenceStripped) {
+    try { return { parsed: JSON.parse(repaired) } } catch {}
+    const repairedBlock = extractFirstBlock(repaired, '{')
+    if (repairedBlock) {
+      try { return { parsed: JSON.parse(repairedBlock) } } catch {}
+    }
   }
 
   return null
