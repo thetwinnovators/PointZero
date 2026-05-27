@@ -20,9 +20,20 @@ const inflight = { newsDigest: false, topicBriefs: new Set() }
  *   - effect double-fires (Strict Mode dev)
  *   - TopBar remounts (route changes)
  *   - tab reloads (persistent ledger)
- *   - parallel tabs (atomic localStorage claim)
  *
- * Respects user preference: Settings → Notifications → "Send briefs to Telegram".
+ * Note: the module-scoped `inflight` guard (above) is the primary same-tab
+ * defense. The persistent ledger defends against reload/new-session duplicates.
+ * Two tabs racing to claim the same briefId share a localStorage key but JS
+ * localStorage writes are not transactionally atomic — if both tabs read before
+ * either writes, both could claim. In practice, this app is single-user/local
+ * so true parallel-tab conflicts are rare and tolerable.
+ *
+ * Claim-before-send: the ledger is claimed before the network call. A
+ * transient send failure will leave the brief permanently silenced on Telegram.
+ * This is intentional — silent drop is preferable to spam. If manual retry is
+ * needed, clear the ledger entry in localStorage under fm_brief_delivery_ledger.
+ *
+ * Respects user preference: Alerts → Channels → "Brief Delivery — Telegram".
  */
 async function deliverToTelegramOnce(brief) {
   if (!brief?.id) return
@@ -35,8 +46,9 @@ async function deliverToTelegramOnce(brief) {
     const text = formatBriefForTelegram(brief)
     await sendTelegramMessage(text)
   } catch {
-    // Failure is acceptable — ledger already claimed. The user can re-send
-    // manually from the brief detail modal if needed.
+    // Send failed — ledger is already claimed (claim-before-send is intentional).
+    // No automatic retry. To manually retry, remove the entry from
+    // localStorage key fm_brief_delivery_ledger and reload.
   }
 }
 
