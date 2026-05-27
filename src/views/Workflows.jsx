@@ -72,7 +72,7 @@ export default function Workflows() {
           </div>
           <button
             onClick={openNew}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-sm shrink-0"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[rgba(217,70,239,0.18)] text-[#fae8ff] hover:bg-[rgba(217,70,239,0.28)] text-sm shrink-0 transition-colors"
           >
             <Plus size={14} /> New workflow
           </button>

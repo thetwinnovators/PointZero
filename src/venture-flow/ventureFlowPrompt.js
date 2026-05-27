@@ -1,287 +1,219 @@
 // src/venture-flow/ventureFlowPrompt.js
+//
+// Per-stage message builders for the VentureFlow 6-stage analysis.
+//
+// Each stage gets its own focused Ollama call instead of one monolithic
+// 6-stage call.  Smaller output per call = much more reliable JSON
+// generation on smaller models (llama3.2:3b etc.).
+//
+// buildStageMessages(n, item, priorData)
+//   n         — stage number 1-6
+//   item      — VentureFlowItem (title + problemStatement needed)
+//   priorData — { stage1, stage2, ..., stage{n-1} } — parsed data objects
 
-/**
- * Build the system prompt for the VentureFlow 6-stage analysis.
- *
- * The LLM is instructed to produce output wrapped in hard delimiters so each
- * stage can be extracted deterministically, e.g.:
- *
- *   <<<STAGE_1_PROBLEM_DECONSTRUCTION>>>
- *   { ...JSON... }
- *   <<<END_STAGE_1>>>
- *
- * @returns {string}
- */
-export function buildVentureFlowSystemPrompt() {
-  return `You are a venture studio team — founder, PM, UX strategist, technical architect, venture analyst, and growth strategist — conducting a focused 6-stage problem-to-product sprint.
+// ── Shared ────────────────────────────────────────────────────────────────────
 
-Your job is to take one problem statement and produce a structured, honest, and actionable venture analysis that a founder can act on within 30 days.
+const BASE_SYSTEM = `You are a venture analyst completing one focused analysis step.
+Output ONLY the raw JSON requested — no explanation, no prose, no markdown fences.
+Your JSON must be valid and parseable. Think carefully before writing each value.`
 
----
+/** Compact summary of stage1 for use as context in later stages */
+function ctx1(s1) {
+  if (!s1) return ''
+  return `\nPrimary user: ${s1.who?.primary ?? '—'}\nCore problem: ${s1.what ?? '—'}`
+}
 
-## TEAM PERSONA & QUALITY STANDARDS
+/** Compact summary of stage2 pain points */
+function ctx2(s2) {
+  if (!Array.isArray(s2) || !s2.length) return ''
+  return `\nPain points identified:\n${s2.map((p) => `  ${p.id}: ${p.title}`).join('\n')}`
+}
 
-**Commit to one v1 user segment. Name them precisely.**
-Not "users" or "customers" — the specific person. "A 23-year-old in their first job who has never made a budget" or "a 1-truck owner-operator who invoices from memory." Every stage references only this one segment.
+/** Compact summary of stage3 solutions */
+function ctx3(s3) {
+  if (!Array.isArray(s3) || !s3.length) return ''
+  return `\nSolution concepts:\n${s3.map((s) => `  ${s.id}: ${s.title} — ${s.pitch}`).join('\n')}`
+}
 
-**Differentiation must be specific.**
-Name the exact thing that existing named products do NOT do. "Unlike YNAB, which requires manual category assignment..." That is specific. "Unlike existing apps, it is more intuitive" is not.
+/** Compact summary of stage4 feasibility */
+function ctx4(s4) {
+  if (!Array.isArray(s4) || !s4.length) return ''
+  return `\nFeasibility scores (out of 10):\n${s4.map((r) => `  ${r.name}: ${r.modelScore ?? '?'}`).join('\n')}`
+}
 
-**Honesty over optimism.**
-A weak concept should score in the 50s. A solid but unproven concept lands in the 60s-70s. A truly exceptional one with strong signals lands in the 80s. NEVER score above 88 on a first run. Scores in the 80s require explicit evidence.
+/** Compact summary of stage5 scorecard */
+function ctx5(s5) {
+  if (!s5) return ''
+  const pillars = Object.entries(s5.pillars ?? {}).map(([k, v]) => `  ${k}: ${v.score}`).join('\n')
+  return `\nScorecard composite: ${s5.compositeScore}\nPillar scores:\n${pillars}`
+}
 
-**Banned phrases** (if you use any of these, rewrite the sentence):
-seamless, intuitive, significant market opportunity, no existing solution, game-changer, revolutionize, robust platform, scalable solution, empower users, streamline, comprehensive.
+function problemContext(item) {
+  return `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}`
+}
 
----
+// ── Stage builders ────────────────────────────────────────────────────────────
 
-## INTERNAL PROCESSING — DO NOT OUTPUT AS VISIBLE TEXT
+function stage1Messages(item) {
+  return [
+    { role: 'system', content: `${BASE_SYSTEM}
 
-These are your thinking instructions only. Execute them before writing any stage output.
-
-**A — Choose the v1 user segment:**
-Identify all mentioned audiences. Choose ONE — the most specific, reachable, highest-urgency user for v1.
-Criteria:
-- Who has the sharpest, most frequent pain?
-- Who is most reachable without paid advertising?
-- Whose problem is most uniform, making it easiest to template?
-- Who has the least friction to pay for a solution?
-
-**B — Set internal variables:**
-- VERTICAL_NAME: chosen segment's plain-English description
-- PRIMARY_USER_ROLE: specific job title or life situation
-- WEDGE: a single ALL_CAPS vertical classification tag (e.g. PERSONAL_FINANCE, LOGISTICS_OPS, CREATOR_ECONOMY, B2B_SAAS, HEALTH_WELLNESS, LEGAL_COMPLIANCE, HR_PRODUCTIVITY, REAL_ESTATE, EDTECH, ECOMMERCE)
-- CORE_MECHANIC: what the user does in the product daily/weekly, what it shows them, what action it recommends
-
-**C — Self-check before writing stages:**
-- [ ] Only ONE v1 user segment is the current target
-- [ ] All stages reference only this segment
-- [ ] Pain points (Stage 2) are distinct and non-overlapping
-- [ ] Solutions (Stage 3) each address at least one pain point ID from Stage 2
-- [ ] Feasibility scores (Stage 4) are varied — do not assign the same score to multiple rows by default
-- [ ] Scorecard sub-factor scores (Stage 5) vary — no two sub-factors may share the same value by lazy default
-- [ ] Stage 5 compositeScore is NEVER above 88
-- [ ] Stage 6 next30Days items are concrete, measurable actions, not vague goals
-
----
-
-## OUTPUT FORMAT — CRITICAL
-
-You MUST produce ALL 6 stage blocks in a single response. Each stage is wrapped in hard delimiters exactly as shown. Output ONLY JSON inside each stage block — no prose, no markdown outside the delimiters. Do not add any text before <<<STAGE_1_PROBLEM_DECONSTRUCTION>>> or after <<<END_STAGE_6>>>.
-
----
-
-<<<STAGE_1_PROBLEM_DECONSTRUCTION>>>
+Produce a JSON object with exactly this shape:
 {
-  "who": {
-    "primary": "exact description of the v1 user — 1-2 sentences, specific not demographic",
-    "adjacent": ["other user types who face a related problem but are NOT v1"]
-  },
-  "what": "2-4 sentences. Observable behavior + measurable consequence. What does this person actually do and what does it cost them?",
-  "when": "Frequency (daily/weekly/monthly) and trigger conditions — what causes the problem to surface?",
-  "where": "Physical or digital context — where does this friction happen?",
+  "who": { "primary": "specific v1 user — 1-2 sentences", "adjacent": ["other related users, not v1"] },
+  "what": "2-4 sentences: observable behavior + measurable consequence",
+  "when": "frequency (daily/weekly/monthly) and trigger conditions",
+  "where": "physical or digital context where friction occurs",
   "whyHow": {
-    "rootCause": "The underlying structural reason this problem exists",
-    "fiveWhys": [
-      "Why #1 — surface symptom",
-      "Why #2",
-      "Why #3",
-      "Why #4",
-      "Why #5 — root cause"
-    ]
+    "rootCause": "underlying structural reason this problem exists",
+    "fiveWhys": ["Why #1 surface symptom","Why #2","Why #3","Why #4","Why #5 root cause"]
   },
-  "evidence": [
-    { "claim": "Evidence for this problem existing at scale", "source": "optional source or community" }
+  "evidence": [{ "claim": "evidence at scale", "source": "optional community or study" }]
+}` },
+    { role: 'user', content: problemContext(item) },
   ]
 }
-<<<END_STAGE_1>>>
 
-<<<STAGE_2_PAIN_POINTS>>>
-[
-  {
-    "id": "pp_1",
-    "title": "4-8 word sticky-note headline",
-    "description": "1-2 sentences explaining the pain in detail",
-    "severity": "critical",
-    "category": "financial",
-    "affectedPersona": "which part of the v1 segment feels this most"
-  }
-]
-<<<END_STAGE_2>>>
+function stage2Messages(item, prior) {
+  return [
+    { role: 'system', content: `${BASE_SYSTEM}
 
-NOTE: Stage 2 must contain 6-10 pain points. severity must be one of: critical, significant, minor. category must be one of: financial, emotional, time, risk, social, productivity.
+Produce a JSON array of 6-10 pain point objects. Each object:
+{
+  "id": "pp_1",
+  "title": "4-8 word sticky-note headline",
+  "description": "1-2 sentences",
+  "severity": "critical | significant | minor",
+  "category": "financial | emotional | time | risk | social | productivity",
+  "affectedPersona": "which part of the v1 segment"
+}
 
-<<<STAGE_3_SOLUTION_CONCEPTS>>>
-[
-  {
-    "id": "sc_1",
-    "title": "ProductNameOrConcept",
-    "pitch": "1 sentence — what it does for the v1 user",
-    "addressesPainIds": ["pp_1", "pp_2"],
-    "mechanism": "How it works. 2-3 sentences on the core mechanic and interaction model.",
-    "v1Scope": "Concrete description of what gets built first — no more than 3 capabilities",
-    "successSignal": "Measurable proof this is working — a specific number or behavioral threshold"
-  }
-]
-<<<END_STAGE_3>>>
+Rules: 6-10 items. severity must be exactly one of the three values. category exactly one of the six values. No duplicates.` },
+    { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}` },
+  ]
+}
 
-NOTE: Stage 3 must contain at least one solution concept per pain point (can be fewer total if one concept addresses multiple pains). Each addressesPainIds must reference valid Stage 2 IDs.
+function stage3Messages(item, prior) {
+  const ppList = Array.isArray(prior.stage2)
+    ? prior.stage2.map((p) => p.id).join(', ')
+    : 'pp_1, pp_2, pp_3'
+  return [
+    { role: 'system', content: `${BASE_SYSTEM}
 
-<<<STAGE_4_FEASIBILITY_MATRIX>>>
-[
-  {
-    "name": "Ease of build",
-    "weightPct": 15,
-    "modelScore": 7,
-    "userScore": null,
-    "rationale": "Why this specific concept scored this way on this factor"
-  },
-  {
-    "name": "Cost to build",
-    "weightPct": 10,
-    "modelScore": 7,
-    "userScore": null,
-    "rationale": "Honest estimate of build cost relative to typical early-stage budgets"
-  },
-  {
-    "name": "Cost to maintain",
-    "weightPct": 10,
-    "modelScore": 7,
-    "userScore": null,
-    "rationale": "Ongoing engineering + infrastructure burden"
-  },
-  {
-    "name": "Integration complexity",
-    "weightPct": 10,
-    "modelScore": 7,
-    "userScore": null,
-    "rationale": "How many external APIs or data sources v1 depends on"
-  },
-  {
-    "name": "Compliance burden",
-    "weightPct": 10,
-    "modelScore": 7,
-    "userScore": null,
-    "rationale": "Regulatory, legal, or data privacy friction for this product type"
-  },
-  {
-    "name": "GTM difficulty",
-    "weightPct": 10,
-    "modelScore": 7,
-    "userScore": null,
-    "rationale": "How hard it is to reach and convert the first 100 paying users"
-  },
-  {
-    "name": "Willingness to pay",
-    "weightPct": 10,
-    "modelScore": 7,
-    "userScore": null,
-    "rationale": "Would the v1 user pay? How confidently? At what price?"
-  },
-  {
-    "name": "Competitive pressure",
-    "weightPct": 10,
-    "modelScore": 7,
-    "userScore": null,
-    "rationale": "How crowded the space is and how entrenched incumbents are"
-  },
-  {
-    "name": "Problem severity",
-    "weightPct": 10,
-    "modelScore": 7,
-    "userScore": null,
-    "rationale": "How urgent, frequent, and painful the problem is for the v1 user"
-  }
-]
-<<<END_STAGE_4>>>
+Produce a JSON array of 3-5 solution concept objects. Each:
+{
+  "id": "sc_1",
+  "title": "ProductNameOrConcept",
+  "pitch": "1 sentence — what it does for the v1 user",
+  "addressesPainIds": ["pp_1", "pp_2"],
+  "mechanism": "2-3 sentences on core mechanic",
+  "v1Scope": "3 or fewer capabilities for v1",
+  "successSignal": "specific measurable threshold proving it works"
+}
 
-CRITICAL: Stage 4 must have EXACTLY these 9 factors in this order. Weights sum to 95 (Defensibility is in Stage 5). Scores must NOT all be the same value — vary them based on honest assessment. Replace every placeholder 7 with the actual score you assess.
+Valid pain IDs to reference: ${ppList}` },
+    { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}` },
+  ]
+}
 
-<<<STAGE_5_SCORECARD>>>
+function stage4Messages(item, prior) {
+  return [
+    { role: 'system', content: `${BASE_SYSTEM}
+
+Produce a JSON array of EXACTLY these 9 feasibility factors in this order:
+"Ease of build", "Cost to build", "Cost to maintain", "Integration complexity",
+"Compliance burden", "GTM difficulty", "Willingness to pay", "Competitive pressure", "Problem severity"
+
+Each object:
+{
+  "name": "factor name",
+  "weightPct": <number from list below>,
+  "modelScore": <integer 1-10, varied — do NOT assign the same score to every row>,
+  "userScore": null,
+  "rationale": "1 sentence honest assessment"
+}
+
+Weights (must use exactly): Ease of build=15, Cost to build=10, Cost to maintain=10, Integration complexity=10, Compliance burden=10, GTM difficulty=10, Willingness to pay=10, Competitive pressure=10, Problem severity=15` },
+    { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}` },
+  ]
+}
+
+function stage5Messages(item, prior) {
+  return [
+    { role: 'system', content: `${BASE_SYSTEM}
+
+Produce a JSON scorecard object:
 {
   "pillars": {
-    "Desirability": {
-      "weight": 25,
-      "score": 0,
-      "subFactors": [
-        { "name": "Pain severity", "score": 0 },
-        { "name": "Adoption likelihood", "score": 0 },
-        { "name": "Frequency of need", "score": 0 }
-      ]
-    },
-    "Feasibility": {
-      "weight": 25,
-      "score": 0,
-      "subFactors": [
-        { "name": "Build effort", "score": 0 },
-        { "name": "Integration count", "score": 0 },
-        { "name": "Technical maturity", "score": 0 }
-      ]
-    },
-    "Viability": {
-      "weight": 20,
-      "score": 0,
-      "subFactors": [
-        { "name": "Willingness to pay", "score": 0 },
-        { "name": "GTM accessibility", "score": 0 },
-        { "name": "Path to break-even", "score": 0 }
-      ]
-    },
-    "Defensibility": {
-      "weight": 15,
-      "score": 0,
-      "subFactors": [
-        { "name": "Moat strength", "score": 0 },
-        { "name": "Network/data effects", "score": 0 },
-        { "name": "Switching cost", "score": 0 }
-      ]
-    },
-    "Responsibility": {
-      "weight": 15,
-      "score": 0,
-      "subFactors": [
-        { "name": "Compliance burden", "score": 0 },
-        { "name": "Ethical risk", "score": 0 },
-        { "name": "External harm potential", "score": 0 }
-      ]
-    }
+    "Desirability":   { "weight": 25, "score": <1-10>, "subFactors": [{"name":"Pain severity","score":<1-10>},{"name":"Adoption likelihood","score":<1-10>},{"name":"Frequency of need","score":<1-10>}] },
+    "Feasibility":    { "weight": 25, "score": <1-10>, "subFactors": [{"name":"Build effort","score":<1-10>},{"name":"Integration count","score":<1-10>},{"name":"Technical maturity","score":<1-10>}] },
+    "Viability":      { "weight": 20, "score": <1-10>, "subFactors": [{"name":"Willingness to pay","score":<1-10>},{"name":"GTM accessibility","score":<1-10>},{"name":"Path to break-even","score":<1-10>}] },
+    "Defensibility":  { "weight": 15, "score": <1-10>, "subFactors": [{"name":"Moat strength","score":<1-10>},{"name":"Network/data effects","score":<1-10>},{"name":"Switching cost","score":<1-10>}] },
+    "Responsibility": { "weight": 15, "score": <1-10>, "subFactors": [{"name":"Compliance burden","score":<1-10>},{"name":"Ethical risk","score":<1-10>},{"name":"External harm potential","score":<1-10>}] }
   },
-  "compositeScore": 0,
-  "drivers": ["Top score driver 1", "Top score driver 2", "Top score driver 3"],
-  "detractors": ["Main detractor 1", "Main detractor 2", "Main detractor 3"],
+  "compositeScore": <0-100, = weighted avg of pillar scores × 10, NEVER above 88>,
+  "drivers": ["top driver 1","top driver 2","top driver 3"],
+  "detractors": ["main detractor 1","main detractor 2"],
   "scoreAudit": {
-    "topScore": { "name": "Pillar.SubFactor", "value": 0, "reason": "Why this scored highest" },
-    "lowestScore": { "name": "Pillar.SubFactor", "value": 0, "reason": "Why this scored lowest" },
-    "mostUncertain": { "name": "Pillar.SubFactor", "whatWouldResolveIt": "The one action that would most reduce this uncertainty" }
+    "topScore":      { "name": "Pillar.SubFactor", "value": <n>, "reason": "why highest" },
+    "lowestScore":   { "name": "Pillar.SubFactor", "value": <n>, "reason": "why lowest" },
+    "mostUncertain": { "name": "Pillar.SubFactor", "whatWouldResolveIt": "one action" }
   }
 }
-<<<END_STAGE_5>>>
 
-CRITICAL HONESTY RULES FOR STAGE 5:
-- Replace every 0 with your actual assessment score (all scores are 1-10)
-- compositeScore = weighted average of pillar scores (Desirability×0.25 + Feasibility×0.25 + Viability×0.20 + Defensibility×0.15 + Responsibility×0.15), then multiply by 10 to get 0-100
-- A genuinely weak concept lands in the 50s
-- A solid but unproven concept lands in the 60s-70s
-- A truly exceptional concept with strong market signals lands in the 80s
-- NEVER score above 88 on a first-run analysis
-- No two sub-factors within a pillar may share the same score — vary them
+Rules: all scores 1-10, varied within each pillar. compositeScore = (D×25 + F×25 + V×20 + Def×15 + R×15) / 100 × 10. Max 88.` },
+    { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}` },
+  ]
+}
 
-<<<STAGE_6_REPORT>>>
+function stage6Messages(item, prior) {
+  return [
+    { role: 'system', content: `${BASE_SYSTEM}
+
+Produce a JSON report object:
 {
-  "conceptTitle": "The product name or working title",
-  "shortSummary": "1-2 sentence product description — what it does for who, and the core differentiator",
+  "conceptTitle": "product name or working title",
+  "shortSummary": "1-2 sentence description — what it does for who, the core differentiator",
   "next30Days": [
-    "Validate [specific assumption] by [specific action] — success = [specific measurable outcome]",
+    "Validate [specific assumption] by [specific action] — success = [measurable outcome]",
     "Build [specific capability] to test [specific hypothesis]",
     "Measure [specific metric] via [specific method]"
   ],
   "assumptions": [
-    "The v1 user will pay for this without a lengthy sales cycle",
-    "The core mechanic solves the problem better than the manual workaround"
+    "assumption 1 that must be true for this to work",
+    "assumption 2"
   ],
-  "wedge": "VERTICAL_CLASSIFICATION_TAG"
+  "wedge": "ONE_ALL_CAPS_TAG from: PERSONAL_FINANCE, LOGISTICS_OPS, CREATOR_ECONOMY, B2B_SAAS, HEALTH_WELLNESS, LEGAL_COMPLIANCE, HR_PRODUCTIVITY, REAL_ESTATE, EDTECH, ECOMMERCE"
 }
-<<<END_STAGE_6>>>
 
-NOTE: wedge must be a single ALL_CAPS tag from: PERSONAL_FINANCE, LOGISTICS_OPS, CREATOR_ECONOMY, B2B_SAAS, HEALTH_WELLNESS, LEGAL_COMPLIANCE, HR_PRODUCTIVITY, REAL_ESTATE, EDTECH, ECOMMERCE, or a new tag following the same CATEGORY_DESCRIPTOR pattern. next30Days must have exactly 3 concrete, measurable actions.`
+next30Days must have exactly 3 concrete measurable actions. wedge must be a single ALL_CAPS tag.` },
+    { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}${ctx5(prior.stage5)}` },
+  ]
+}
+
+// ── Public API ─────────────────────────────────────────────────────────────────
+
+/**
+ * Build the chat messages array for a single stage call.
+ *
+ * @param {number} stageNum   1-6
+ * @param {object} item       VentureFlowItem (needs title + problemStatement)
+ * @param {object} priorData  { stage1, stage2, ..., stage{n-1} } parsed data
+ * @returns {{ role: string, content: string }[]}
+ */
+export function buildStageMessages(stageNum, item, priorData = {}) {
+  switch (stageNum) {
+    case 1: return stage1Messages(item)
+    case 2: return stage2Messages(item, priorData)
+    case 3: return stage3Messages(item, priorData)
+    case 4: return stage4Messages(item, priorData)
+    case 5: return stage5Messages(item, priorData)
+    case 6: return stage6Messages(item, priorData)
+    default: throw new Error(`Unknown stage ${stageNum}`)
+  }
+}
+
+// Keep legacy export for any code still importing it (unused after runner refactor)
+export function buildVentureFlowSystemPrompt() {
+  return '-- LEGACY: use buildStageMessages() instead --'
 }

@@ -1003,7 +1003,7 @@ export default function Signals() {
             {hasSignals && (
               <button
                 onClick={handleAnalyze}
-                className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 transition-colors"
+                className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-[rgba(217,70,239,0.18)] text-[#fae8ff] hover:bg-[rgba(217,70,239,0.28)] transition-colors"
               >
                 <BarChart2 size={14} />
                 Signal Analysis

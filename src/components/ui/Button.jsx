@@ -33,12 +33,13 @@ function variantStyles(variant) {
   switch (variant) {
     case 'primary':
       return {
-        base: 'text-[color:var(--color-text-primary)] font-medium shadow-sm',
+        base: 'font-medium shadow-sm',
         style: {
-          background: 'var(--color-accent-primary)',
+          background: 'rgba(217, 70, 239, 0.18)',
+          color: '#fae8ff',
           border: 'none',
         },
-        hover: 'hover:brightness-110 hover:scale-[1.02] active:scale-[0.98]',
+        hover: 'hover:bg-[rgba(217,70,239,0.28)] hover:scale-[1.02] active:scale-[0.98]',
       }
     case 'secondary':
       return {

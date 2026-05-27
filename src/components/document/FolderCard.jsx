@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pencil, Trash2, Brain } from 'lucide-react'
+import { Pencil, Trash2, Brain, Folder } from 'lucide-react'
 
 // ── Per-folder colour palette ─────────────────────────────────────────────────
 
 const PALETTE = [
-  '#e879f9', '#a78bfa', '#60a5fa', '#34d399',
-  '#fb923c', '#f472b6', '#facc15', '#2dd4bf',
+  '#818cf8', // indigo-400
+  '#a78bfa', // violet-400
+  '#60a5fa', // blue-400
+  '#5eead4', // teal-300
+  '#7dd3fc', // sky-300
+  '#c084fc', // purple-400
+  '#34d399', // emerald-400
+  '#94a3b8', // slate-400
 ]
 
 const AI_MEMORY_NAME = 'AI Memory'
@@ -14,59 +20,6 @@ function pickColor(id) {
   let h = 0
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
   return PALETTE[h % PALETTE.length]
-}
-
-// ── Folder SVG — the visual container ────────────────────────────────────────
-// Paths taken directly from folder.svg (svgrepo layered flat folder).
-// We colourise each layer using fillOpacity so the PALETTE colour reads
-// correctly against the dark app background.
-
-function FolderShape({ color, dragOver, hovered }) {
-  // Back panel opacity
-  const backOp  = dragOver ? 0.38 : hovered ? 0.32 : 0.26
-  // Tab opacity
-  const tabOp   = dragOver ? 0.62 : hovered ? 0.55 : 0.46
-  // Front-face opacity
-  const frontOp = dragOver ? 0.88 : hovered ? 0.82 : 0.74
-
-  return (
-    // viewBox matches the SVG's own 24×24 canvas.
-    // preserveAspectRatio="none" lets us stretch to whatever card size we choose.
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      preserveAspectRatio="none"
-      className="w-full h-full"
-      aria-hidden="true"
-    >
-      <g transform="translate(0 -1028.4)">
-        {/* Layer 1 — back panel */}
-        <path
-          d="m2 1033.4c-1.1046 0-2 0.9-2 2v14c0 1.1 0.89543 2 2 2h20c1.105 0 2-0.9 2-2v-14c0-1.1-0.895-2-2-2h-20z"
-          fill={color}
-          fillOpacity={backOp}
-        />
-        {/* Layer 2 — tab / header */}
-        <path
-          d="m3 1029.4c-1.1046 0-2 0.9-2 2v14c0 1.1 0.8954 2 2 2h11 5 2c1.105 0 2-0.9 2-2v-9-3c0-1.1-0.895-2-2-2h-2-5-1l-3-2h-7z"
-          fill={color}
-          fillOpacity={tabOp}
-        />
-        {/* Layer 3 — interior highlight (original was #bdc3c7, we use white) */}
-        <path
-          d="m23 1042.4v-8c0-1.1-0.895-2-2-2h-11-5-2c-1.1046 0-2 0.9-2 2v8h22z"
-          fill="white"
-          fillOpacity="0.05"
-        />
-        {/* Layer 4 — front face */}
-        <path
-          d="m2 1033.4c-1.1046 0-2 0.9-2 2v6 1 6c0 1.1 0.89543 2 2 2h20c1.105 0 2-0.9 2-2v-6-1-6c0-1.1-0.895-2-2-2h-20z"
-          fill={color}
-          fillOpacity={frontOp}
-        />
-      </g>
-    </svg>
-  )
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
@@ -141,39 +94,59 @@ export default function FolderCard({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {/* ── The SVG folder IS the card ── */}
       <div
-        className="relative w-full transition-transform duration-150"
+        className="relative w-full rounded-xl overflow-hidden transition-all duration-150"
         style={{
-          // 24:22 matches the SVG content's natural proportions
-          aspectRatio: '24 / 22',
-          filter: isDragOver
-            ? `drop-shadow(0 0 8px ${accentColor}99)`
+          aspectRatio: '4 / 3',
+          background: isDragOver
+            ? 'rgba(255,255,255,0.09)'
+            : isAiMemory
+              ? isHovered
+                ? 'linear-gradient(135deg, rgba(236,64,210,0.12) 0%, rgba(45,212,191,0.08) 100%)'
+                : 'linear-gradient(135deg, rgba(236,64,210,0.08) 0%, rgba(45,212,191,0.05) 100%)'
+              : isHovered
+                ? 'rgba(255,255,255,0.06)'
+                : 'rgba(255,255,255,0.035)',
+          border: isDragOver
+            ? `1px solid ${accentColor}55`
             : isHovered
-              ? `drop-shadow(0 2px 8px ${accentColor}55)`
-              : 'none',
-          transform: isHovered ? 'translateY(-1px)' : 'none',
+              ? `1px solid rgba(255,255,255,0.10)`
+              : `1px solid rgba(255,255,255,0.06)`,
+          backdropFilter: 'blur(10px)',
+          boxShadow: isDragOver
+            ? `0 0 20px ${accentColor}33, inset 0 1px 0 rgba(255,255,255,0.08)`
+            : isHovered
+              ? `0 6px 20px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.07)`
+              : `0 2px 8px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.04)`,
+          transform: isHovered ? 'translateY(-2px)' : 'none',
         }}
       >
-        <FolderShape color={accentColor} dragOver={isDragOver} hovered={isHovered} />
-
-        {/* AI Memory watermark — inside the folder body area */}
-        {isAiMemory && (
-          <Brain
-            size={52}
-            className="absolute bottom-[18%] right-[8%] pointer-events-none"
-            style={{ color: '#a855f7', opacity: 0.15 }}
-            aria-hidden="true"
-          />
-        )}
-
-        {/* ── Text content — sits in the lower half of the folder body ── */}
-        {/* The folder body starts ~35% from the top (the tab occupies the top portion).
-            We position text at ~55% from top so it lands squarely in the front face. */}
+        {/* Coloured top accent strip */}
         <div
-          className="absolute inset-x-0 px-3"
-          style={{ top: '52%' }}
-        >
+          className="absolute top-0 inset-x-0 h-[2px] rounded-t-xl"
+          style={{ background: accentColor, opacity: isDragOver ? 0.7 : isHovered ? 0.5 : 0.3 }}
+        />
+
+        {/* Icon area */}
+        <div className="absolute top-[18%] left-[12%]">
+          {isAiMemory ? (
+            <Brain size={32} style={{ color: accentColor, opacity: 0.75 }} aria-hidden="true" />
+          ) : (
+            <Folder size={32} style={{ color: accentColor, opacity: 0.75 }} aria-hidden="true" />
+          )}
+        </div>
+
+        {/* Faint large watermark icon */}
+        <div className="absolute bottom-[10%] right-[6%] pointer-events-none">
+          {isAiMemory ? (
+            <Brain size={52} style={{ color: accentColor, opacity: 0.07 }} aria-hidden="true" />
+          ) : (
+            <Folder size={52} style={{ color: accentColor, opacity: 0.07 }} aria-hidden="true" />
+          )}
+        </div>
+
+        {/* Text content */}
+        <div className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-2">
           {isRenaming && !isAiMemory ? (
             <input
               ref={inputRef}
@@ -187,7 +160,7 @@ export default function FolderCard({
             />
           ) : (
             <h3
-              className="text-[13px] font-semibold leading-snug line-clamp-2 text-white/90 drop-shadow-sm"
+              className="text-[13px] font-semibold leading-snug line-clamp-2 text-white/90"
               onDoubleClick={
                 !isAiMemory
                   ? (e) => { e.stopPropagation(); onRenameStart?.(folder.id) }
@@ -197,15 +170,13 @@ export default function FolderCard({
               {folder.name}
             </h3>
           )}
-          <p className="text-[11px] mt-0.5 text-white/55">
+          <p className="text-[11px] mt-0.5 text-white/45">
             {docCount} doc{docCount === 1 ? '' : 's'}
           </p>
         </div>
 
-        {/* ── Hover actions (rename / delete) ── */}
-        <div
-          className="absolute bottom-[6%] right-[4%] flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
-        >
+        {/* Hover actions */}
+        <div className="absolute top-[10%] right-[6%] flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
           {!isAiMemory && (
             <button
               onClick={(e) => { e.stopPropagation(); onRenameStart?.(folder.id) }}

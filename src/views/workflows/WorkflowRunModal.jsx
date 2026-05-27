@@ -42,7 +42,8 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
   const isReal    = workflow.isRunnable === true
 
   const [stepStates, setStepStates]   = useState(() => steps.map(() => 'idle'))
-  const [phase, setPhase]             = useState('running') // running | success | failed
+  const [phase, setPhase]             = useState('setup') // setup | running | success | failed
+  const [userTopic, setUserTopic]     = useState('')
   const [pendingApproval, setPending] = useState(false)
   const [artifactDeepLink, setArtifactDeepLink] = useState(null)
   const approvalResolveRef            = useRef(null)
@@ -93,6 +94,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
   const execRef = useRef(createExecution(workflow, trigger))
 
   useEffect(() => {
+    if (phase !== 'running') return
     let cancelled = false
 
     async function runSimulation() {
@@ -116,7 +118,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
         onStepFailed,
         onApprovalNeeded,
         onArtifactSaved,
-      })
+      }, userTopic)
       if (!cancelled) setPhase(status === 'success' ? 'success' : 'failed')
     }
 
@@ -127,7 +129,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
     }
 
     return () => { cancelled = true }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const doneCount = stepStates.filter((s) => s === 'done').length
   const progress  = steps.length > 0 ? (doneCount / steps.length) * 100 : 0
@@ -139,7 +141,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
       {/* Backdrop */}
       <div
         className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]"
-        onClick={phase !== 'running' && !pendingApproval ? onClose : undefined}
+        onClick={(phase === 'setup' || phase === 'success' || phase === 'failed') && !pendingApproval ? onClose : undefined}
       />
 
       {/* Panel */}
@@ -188,70 +190,122 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
           )}
         </div>
 
-        {/* Progress bar */}
-        <div className="px-5 pt-4 pb-1">
-          <div className="h-[3px] rounded-full bg-white/[0.06] overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-500"
-              style={{
-                width: `${progress}%`,
-                background:
-                  phase === 'success' ? 'rgb(52,211,153)'
-                  : phase === 'failed' ? 'rgb(248,113,113)'
-                  : pendingApproval   ? 'rgb(251,191,36)'
-                  : 'rgb(99,102,241)',
-              }}
-            />
-          </div>
-          <div className="flex justify-between mt-1.5">
-            <span className="text-[10px] text-white/25">
-              {pendingApproval
-                ? 'Waiting for approval'
-                : phase === 'running' ? `Step ${doneCount + 1} of ${steps.length}`
-                : phase === 'success' ? 'Completed'
-                : 'Failed'}
-            </span>
-            <span className="text-[10px] text-white/25">{Math.round(progress)}%</span>
-          </div>
-        </div>
-
-        {/* Steps */}
-        <div className="flex-1 overflow-y-auto px-5 pb-3 pt-3 flex flex-col gap-2">
-          {steps.map((step, i) => (
-            <div
-              key={step.id}
-              className={`flex items-start gap-2.5 px-3 py-2.5 rounded-lg transition-colors ${
-                stepStates[i] === 'running'
-                  ? 'bg-indigo-500/[0.08] border border-indigo-500/20'
-                  : stepStates[i] === 'approval'
-                  ? 'bg-amber-500/[0.08] border border-amber-500/20'
-                  : stepStates[i] === 'done'
-                  ? 'bg-emerald-500/[0.05] border border-emerald-500/10'
-                  : stepStates[i] === 'failed'
-                  ? 'bg-red-500/[0.07] border border-red-500/15'
-                  : 'border border-white/[0.04]'
-              }`}
-            >
-              <div className="mt-0.5">
-                <StepIcon state={stepStates[i]} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className={`text-[11.5px] font-medium leading-snug ${
-                  stepStates[i] === 'idle' ? 'text-white/30' : 'text-white/75'
-                }`}>
-                  {step.label}
-                </div>
-                {(stepStates[i] === 'running' || stepStates[i] === 'approval') && (
-                  <div className={`text-[10px] mt-0.5 ${
-                    stepStates[i] === 'approval' ? 'text-amber-300/60' : 'text-indigo-300/60'
-                  }`}>
-                    {step.detail}
-                  </div>
-                )}
+        {/* ── Setup phase: topic input ─────────────────────────────────────── */}
+        {phase === 'setup' && (
+          <div className="px-5 py-5 flex flex-col gap-4">
+            <div>
+              <label className="text-[11px] font-medium text-white/50 mb-2 block uppercase tracking-wider">
+                What should this workflow focus on?
+              </label>
+              <textarea
+                autoFocus
+                value={userTopic}
+                onChange={(e) => setUserTopic(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && userTopic.trim()) {
+                    setPhase('running')
+                  }
+                }}
+                placeholder={`e.g. "AI agents replacing SaaS — my take from this week's research"`}
+                rows={3}
+                className="w-full rounded-lg px-3 py-2.5 text-[12.5px] text-white/80 placeholder-white/20 resize-none focus:outline-none"
+                style={{
+                  background: 'rgba(255,255,255,0.05)',
+                  border: '1px solid rgba(255,255,255,0.10)',
+                  lineHeight: 1.55,
+                }}
+              />
+              <div className="text-[10px] text-white/20 mt-1.5">
+                Paste a topic, a sentence from a document, or a specific angle. ⌘↵ to run.
               </div>
             </div>
-          ))}
-        </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-lg text-[11.5px] font-medium bg-white/[0.06] text-white/50 hover:bg-white/[0.1] hover:text-white/70 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => setPhase('running')}
+                disabled={!userTopic.trim()}
+                className="px-4 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ background: 'rgba(217,70,239,0.22)', color: '#fae8ff' }}
+              >
+                Run workflow →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Progress bar + steps — hidden during setup */}
+        {phase !== 'setup' && (
+          <>
+            <div className="px-5 pt-4 pb-1">
+              <div className="h-[3px] rounded-full bg-white/[0.06] overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${progress}%`,
+                    background:
+                      phase === 'success' ? 'rgb(52,211,153)'
+                      : phase === 'failed' ? 'rgb(248,113,113)'
+                      : pendingApproval   ? 'rgb(251,191,36)'
+                      : 'rgb(99,102,241)',
+                  }}
+                />
+              </div>
+              <div className="flex justify-between mt-1.5">
+                <span className="text-[10px] text-white/25">
+                  {pendingApproval
+                    ? 'Waiting for approval'
+                    : phase === 'running' ? `Step ${doneCount + 1} of ${steps.length}`
+                    : phase === 'success' ? 'Completed'
+                    : 'Failed'}
+                </span>
+                <span className="text-[10px] text-white/25">{Math.round(progress)}%</span>
+              </div>
+            </div>
+
+            {/* Steps */}
+            <div className="flex-1 overflow-y-auto px-5 pb-3 pt-3 flex flex-col gap-2">
+              {steps.map((step, i) => (
+                <div
+                  key={step.id}
+                  className={`flex items-start gap-2.5 px-3 py-2.5 rounded-lg transition-colors ${
+                    stepStates[i] === 'running'
+                      ? 'bg-indigo-500/[0.08] border border-indigo-500/20'
+                      : stepStates[i] === 'approval'
+                      ? 'bg-amber-500/[0.08] border border-amber-500/20'
+                      : stepStates[i] === 'done'
+                      ? 'bg-emerald-500/[0.05] border border-emerald-500/10'
+                      : stepStates[i] === 'failed'
+                      ? 'bg-red-500/[0.07] border border-red-500/15'
+                      : 'border border-white/[0.04]'
+                  }`}
+                >
+                  <div className="mt-0.5">
+                    <StepIcon state={stepStates[i]} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className={`text-[11.5px] font-medium leading-snug ${
+                      stepStates[i] === 'idle' ? 'text-white/30' : 'text-white/75'
+                    }`}>
+                      {step.label}
+                    </div>
+                    {(stepStates[i] === 'running' || stepStates[i] === 'approval') && (
+                      <div className={`text-[10px] mt-0.5 ${
+                        stepStates[i] === 'approval' ? 'text-amber-300/60' : 'text-indigo-300/60'
+                      }`}>
+                        {step.detail}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
 
         {/* Approval gate */}
         {pendingApproval && (
@@ -280,7 +334,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
         )}
 
         {/* Footer — shown after completion */}
-        {phase !== 'running' && !pendingApproval && (
+        {(phase === 'success' || phase === 'failed') && !pendingApproval && (
           <div
             className="px-5 py-4 flex items-center justify-between"
             style={{ borderTop: '1px solid var(--color-bg-glass-strong)' }}

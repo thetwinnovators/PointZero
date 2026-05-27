@@ -134,14 +134,17 @@ async function executeReadStep(step, workflow) {
   return { success: true, output: `${step.label} — loaded from local store.` }
 }
 
-async function executeAIStep(step, workflow, ctx, stepIndex) {
+async function executeAIStep(step, workflow, ctx, stepIndex, userTopic = '') {
   const ctxSummary = ctx.getSummary(stepIndex)
   const prompt = [
     `You are an automation step in a workflow called "${workflow.name}".`,
+    userTopic
+      ? `The user has specified the following topic/context to focus on:\n"${userTopic}"\nBase your output on this topic specifically.`
+      : '',
     `Task: ${step.label}`,
     ctxSummary ? `Context from prior steps:\n${ctxSummary}` : '',
     `Instructions: ${step.detail}`,
-    `Complete this task concisely in 2–5 sentences. Return only the result, no preamble.`,
+    `Complete this task concisely. Return only the result, no preamble.`,
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -240,7 +243,7 @@ function formatOutput(output) {
  *
  * @returns {Promise<'success'|'failed'>}
  */
-export async function executeWorkflow(workflow, trigger = 'Manual', callbacks = {}) {
+export async function executeWorkflow(workflow, trigger = 'Manual', callbacks = {}, userTopic = '') {
   const steps     = workflow.steps ?? []
   const ctx       = new StepContext(workflow)
   const execRecord = createExecution(workflow, trigger)
@@ -257,7 +260,7 @@ export async function executeWorkflow(workflow, trigger = 'Manual', callbacks = 
             result = await executeReadStep(step, workflow)
             break
           case 'ai':
-            result = await executeAIStep(step, workflow, ctx, i)
+            result = await executeAIStep(step, workflow, ctx, i, userTopic)
             break
           case 'compute':
             result = await executeComputeStep(step)
