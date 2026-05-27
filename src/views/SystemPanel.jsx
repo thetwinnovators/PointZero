@@ -1,13 +1,14 @@
 ﻿import { useState, useEffect, useRef } from 'react'
 import {
   Server, Activity, Database, Play, Square, RotateCcw,
-  PauseCircle, PlayCircle, Terminal, AlertCircle, Loader2, Bell,
+  PauseCircle, PlayCircle, Terminal, AlertCircle, Bell,
   FolderOpen, Plus, X, ShieldCheck, ChevronRight,
 } from 'lucide-react'
 import { useDaemonStatus } from '../hooks/useDaemonStatus.js'
 import { daemonApi } from '../mcp/services/daemonApi.js'
 import { getMeasures, getAvg, getAllMetricNames } from '../lib/perf.js'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
+import { LoadingSpinner } from '../components/ui/Loading.jsx'
 import { getVoiceMetrics, resetVoiceMetrics } from '../lib/voice/voiceMetrics.js'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -575,7 +576,7 @@ export default function SystemPanel() {
       {/* Transitional status */}
       {(state === 'starting' || state === 'stopping') && (
         <div className="flex items-center gap-2 text-[12px] text-amber-300/70">
-          <Loader2 size={13} className="animate-spin" />
+          <LoadingSpinner size="sm" />
           {state === 'starting' ? 'Starting daemon — polling health…' : 'Stopping daemon…'}
         </div>
       )}
@@ -590,7 +591,7 @@ export default function SystemPanel() {
             className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50"
             style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
           >
-            {busy === 'start' ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
+            {busy === 'start' ? <LoadingSpinner size="sm" /> : <Play size={13} />}
             Start daemon
           </button>
         )}
@@ -609,7 +610,7 @@ export default function SystemPanel() {
               disabled={busy === 'stop'}
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-rose-500/30 text-rose-400/70 hover:text-rose-300 hover:bg-rose-500/10"
             >
-              {busy === 'stop' ? <Loader2 size={13} className="animate-spin" /> : <Square size={13} />}
+              {busy === 'stop' ? <LoadingSpinner size="sm" /> : <Square size={13} />}
               Stop daemon
             </button>
           )
@@ -629,7 +630,7 @@ export default function SystemPanel() {
               disabled={busy === 'restart'}
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
             >
-              {busy === 'restart' ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
+              {busy === 'restart' ? <LoadingSpinner size="sm" /> : <RotateCcw size={13} />}
               Restart daemon
             </button>
           )
@@ -643,7 +644,7 @@ export default function SystemPanel() {
             className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
           >
             {(busy === 'pause' || busy === 'resume')
-              ? <Loader2 size={13} className="animate-spin" />
+              ? <LoadingSpinner size="sm" />
               : isPaused ? <PlayCircle size={13} /> : <PauseCircle size={13} />}
             {isPaused ? 'Resume' : 'Pause'} scheduler
           </button>
@@ -718,7 +719,7 @@ export default function SystemPanel() {
                   className="text-[11px] px-2.5 py-1 rounded-lg disabled:opacity-40 transition-colors"
                   style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
                 >
-                  {rootBusy ? <Loader2 size={11} className="animate-spin" /> : 'Add'}
+                  {rootBusy ? <LoadingSpinner size="sm" /> : 'Add'}
                 </button>
                 <button
                   onClick={() => { setAddingRoot(false); setNewRootPath('') }}
