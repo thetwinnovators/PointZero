@@ -341,7 +341,7 @@ export default function VentureFlow() {
       {tab === 'submit' && (
         <div
           className="flex-1 flex flex-col items-center px-6 pt-12 pb-10 overflow-auto"
-          style={{ background: 'radial-gradient(ellipse 40% 30% at 50% 0%, rgba(99,102,241,0.07) 0%, transparent 70%)' }}
+          style={{ background: 'radial-gradient(ellipse 40% 25% at 50% 0%, rgba(99,102,241,0.12) 0%, transparent 70%)' }}
         >
           {/* Hero heading */}
           <div className="flex flex-col items-center gap-2 mb-10 text-center">
