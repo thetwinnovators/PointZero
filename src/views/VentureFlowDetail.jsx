@@ -2,9 +2,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
-  ArrowLeft, RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil,
+  RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil,
   FileText, Download, LayoutDashboard, MapPin, Lightbulb, SlidersHorizontal, Gauge,
 } from 'lucide-react'
+import Breadcrumb from '../components/ui/Breadcrumb.jsx'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import { openEnhanceChat } from '../venture-flow/sprintChatBridge.js'
@@ -15,15 +16,7 @@ import Scorecard from './components/Scorecard.jsx'
 import ScoreAudit from './components/ScoreAudit.jsx'
 import PainSolutionMap from './components/PainSolutionMap.jsx'
 import FeasibilityTable from './components/FeasibilityTable.jsx'
-
-// ── Score helpers ──────────────────────────────────────────────────────────────
-
-function scoreColor(n) {
-  if (n >= 75) return 'var(--color-success)'   // teal   — strong
-  if (n >= 60) return '#a78bfa'                // violet — promising
-  if (n >= 45) return 'var(--color-warning)'   // amber  — needs work
-  return 'var(--color-danger)'                 // red    — early stage
-}
+import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
 
 const WEDGE_LABELS = {
   TRUCKING:         '🚛 Trucking',
@@ -49,35 +42,6 @@ function scoreLabel(n) {
   if (n >= 60) return 'Promising — needs sharpening'
   if (n >= 45) return 'Early stage — key gaps remain'
   return 'Needs significant rethinking'
-}
-
-// Inline ScoreRing — Scorecard.jsx keeps its own copy; both are tiny so we
-// duplicate rather than share an export.
-function ScoreRing({ score, size = 72 }) {
-  const r    = size * 0.39
-  const circ = 2 * Math.PI * r
-  const fill = circ * (score / 100)
-  const col  = scoreColor(score)
-  const cx   = size / 2
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
-      <circle cx={cx} cy={cx} r={r} fill="none" stroke="var(--color-bg-glass-strong)" strokeWidth="5" />
-      <circle
-        cx={cx} cy={cx} r={r}
-        fill="none"
-        stroke={col}
-        strokeWidth="5"
-        strokeDasharray={`${fill} ${circ - fill}`}
-        strokeLinecap="round"
-        transform={`rotate(-90 ${cx} ${cx})`}
-        style={{ opacity: 0.9, transition: 'stroke-dasharray 0.6s ease' }}
-      />
-      <text x={cx} y={cx + 5} textAnchor="middle" fill={col}
-        fontSize={size * 0.24} fontWeight="700" fontFamily="var(--font-sans)">
-        {score}
-      </text>
-    </svg>
-  )
 }
 
 function timeAgo(iso) {
@@ -385,17 +349,18 @@ export default function VentureFlowDetail() {
   return (
     <div className="px-6 py-6 max-w-3xl mx-auto pb-24">
 
+      {/* ── Breadcrumb ── */}
+      <div className="mb-3">
+        <Breadcrumb
+          items={[
+            { label: 'Venture Flow', to: '/venture-flow' },
+            { label: item.conceptTitle || item.title, current: true },
+          ]}
+        />
+      </div>
+
       {/* ── Hero ── */}
       <div className="flex items-start gap-3 mb-5">
-        <button
-          onClick={() => navigate('/venture-flow', { state: { tab: 'ideas' } })}
-          className="p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors flex-shrink-0 mt-0.5"
-          style={{ color: 'rgba(255,255,255,0.4)' }}
-          title="Back"
-        >
-          <ArrowLeft size={16} />
-        </button>
-
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
             <h1 className="text-[17px] font-semibold truncate">{item.conceptTitle || item.title}</h1>

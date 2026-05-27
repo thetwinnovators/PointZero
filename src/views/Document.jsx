@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronDown, Sparkles, Trash2, Save, Pencil, Plus, RefreshCw, Loader2, Copy, Check, Download, Wand2, FileCode2, AlertCircle } from 'lucide-react'
+import { useParams, useNavigate } from 'react-router-dom'
+import Breadcrumb from '../components/ui/Breadcrumb.jsx'
+import { ChevronDown, Sparkles, Trash2, Save, Pencil, Plus, RefreshCw, Loader2, Copy, Check, Download, Wand2, FileCode2, AlertCircle } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
@@ -20,6 +21,7 @@ export default function Document() {
   const navigate = useNavigate()
   const { topics: seedTopics, topicById } = useSeed()
   const userTopics         = useStoreSelector(s => s.userTopics)
+  const folders            = useStoreSelector(s => s.folders)
   // Subscription-only selectors: not used by name, but keep this component
   // subscribed so documentById/documentContentById (which read memoryState
   // directly) return fresh data whenever documents or their contents change.
@@ -67,12 +69,9 @@ export default function Document() {
   if (!meta) {
     return (
       <div className="p-6">
-        <Link
-          to="/documents"
-          className="text-sm text-[color:var(--color-text-tertiary)] hover:text-white inline-flex items-center gap-1 mb-4"
-        >
-          <ChevronLeft size={14} /> Back
-        </Link>
+        <div className="mb-4">
+          <Breadcrumb items={[{ label: 'My Documents', to: '/documents' }, { label: 'Not found', current: true }]} />
+        </div>
         <h1 className="text-2xl font-semibold mt-4">Document not found</h1>
       </div>
     )
@@ -172,12 +171,18 @@ export default function Document() {
 
   return (
     <div className="p-6">
-      <Link
-        to={meta.folderId ? `/documents?folder=${meta.folderId}` : '/documents'}
-        className="text-sm text-[color:var(--color-text-tertiary)] hover:text-white inline-flex items-center gap-1 mb-4"
-      >
-        <ChevronLeft size={14} /> Back
-      </Link>
+      {/* Breadcrumb navigation */}
+      <div className="mb-4">
+        <Breadcrumb
+          items={[
+            { label: 'My Documents', to: '/documents' },
+            ...(meta.folderId && folders?.[meta.folderId]
+              ? [{ label: folders[meta.folderId].name, to: `/documents?folder=${meta.folderId}` }]
+              : []),
+            { label: meta.title, current: true },
+          ]}
+        />
+      </div>
 
       <header className="glass-panel p-6 mb-6">
         <div className="flex items-center gap-2 mb-3">
