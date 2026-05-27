@@ -73,6 +73,39 @@
   --color-flowtask-today-bg-hover: rgba(13, 148, 136, 0.18);
   --color-flowtask-today-accent:   rgba(45, 212, 191, 0.55);
   --color-flowtask-weekend-bg:     rgba(255, 255, 255, 0.012);
+
+  /* ── Design-language surface layers (L0–L3 + interactive) ── */
+  --color-surface-canvas:    #05070f;
+  --color-surface-chrome:    rgba(255,255,255,0.04);
+  --color-surface-section:   rgba(255,255,255,0.03);
+  --color-surface-inset:     rgba(255,255,255,0.02);
+  --color-surface-hover:     rgba(255,255,255,0.06);
+  --color-surface-active:    rgba(255,255,255,0.08);
+
+  /* ── Border scale (4 levels, named) ── */
+  --color-border-faint:      rgba(255,255,255,0.05);
+  /* border-subtle / default / strong already defined above */
+
+  /* ── Text scale (4 levels — quaternary is new) ── */
+  --color-text-quaternary:   rgba(255,255,255,0.26);
+
+  /* ── Brand accent aliases ── */
+  --color-accent-primary:    #d946ef;
+  --color-accent-secondary:  #2dd4bf;
+  --color-accent-purple:     #a855f7;
+
+  /* ── Motion duration tokens ── */
+  --transition-duration-instant:     0ms;
+  --transition-duration-quick:     120ms;
+  --transition-duration-base:      200ms;
+  --transition-duration-emphasis:  300ms;
+  --transition-duration-deliberate: 500ms;
+
+  /* ── Easing curves (override Tailwind defaults with branded curves) ── */
+  --transition-timing-function-out:    cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-timing-function-in:     cubic-bezier(0.7, 0, 0.84, 0);
+  --transition-timing-function-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --transition-timing-function-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @layer base {
@@ -229,6 +262,19 @@
   .btn-teal:hover {
     background: rgba(20, 184, 166, 0.28);
   }
+
+  /* ── Surface layer utility classes (§II.2) ── */
+  .glass-section {
+    background: var(--color-surface-section);
+    border: 1px solid var(--color-border-faint);
+    border-radius: var(--radius-xl);
+  }
+
+  .glass-inset {
+    background: var(--color-surface-inset);
+    border: 1px solid var(--color-border-faint);
+    border-radius: var(--radius-lg);
+  }
 }
 
 /* ─── Page-level entrance transition ──────────────────────── */
@@ -254,6 +300,23 @@
 .fm-fade-up {
   animation: fm-fade-up 220ms cubic-bezier(0.2, 0, 0, 1) both;
   animation-delay: var(--fm-delay, 0ms);
+}
+
+/* ─── Skeleton shimmer (§III.6.6) ──────────────────────────── */
+@keyframes fm-shimmer {
+  0%   { background-position:  200% 0; }
+  100% { background-position: -200% 0; }
+}
+.fm-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(255,255,255,0.04) 0%,
+    rgba(255,255,255,0.08) 50%,
+    rgba(255,255,255,0.04) 100%
+  );
+  background-size: 200% 100%;
+  animation: fm-shimmer 1.6s ease-in-out infinite;
+  border-radius: var(--radius-md);
 }
 
 /* ─── Card hover lift — applies to all article.group cards ─── */
@@ -356,4 +419,16 @@ button.glass-panel:not(:disabled):active {
   font-size: 16px;
   line-height: 1.8;
   color: #334155; /* slate-700 */
+}
+
+/* ─── Reduced motion (§III.7, accessibility hard requirement) ── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
