@@ -6,6 +6,8 @@
 import { addDocumentDirect } from '../../store/directDocumentStorage.js'
 import { ensureGeneratedDocsFolder } from './generatedDocsFolder.js'
 import { addDrafts } from '../../store/directContentDraftsStorage.js'
+import { addVentureFlowItemDirect } from '../../venture-flow/directVentureFlowStorage.js'
+import { addAlert } from '../../store/directAlertsStorage.js'
 
 /**
  * Save a workflow artifact after a successful run.
@@ -65,6 +67,39 @@ export async function saveWorkflowArtifact(workflow, ctx) {
     return '/content-drafts'
   }
 
-  // Other kinds handled in Phase 3 (venture_idea, notification)
+  if (kind === 'venture_idea') {
+    const content = ctx.getLastOutput('ai') || ctx.getLastOutput() || ''
+    if (!content) return null
+
+    // First non-empty line becomes the title; rest is the problem statement
+    const lines = content.split('\n').map((l) => l.trim()).filter(Boolean)
+    const title = lines[0] ?? workflow.name
+    const body  = lines.slice(1).join('\n').trim() || content
+
+    const item = await addVentureFlowItemDirect({
+      title,
+      problemStatement: body,
+      source: `workflow:${workflow.id}`,
+    })
+
+    return `/venture-flow/${item.id}`
+  }
+
+  if (kind === 'notification') {
+    const summary = ctx.getLastOutput('ai') || ctx.getLastOutput() || `${workflow.name} complete`
+    const deepLink = workflow.output?.deepLink ?? null
+
+    await addAlert({
+      title:      `${workflow.name} complete`,
+      body:       summary.slice(0, 300),
+      deepLink,
+      severity:   'success',
+      workflowId: workflow.id,
+    })
+
+    // Return the deepLink if available, otherwise navigate to alerts
+    return deepLink ?? '/alerts'
+  }
+
   return null
 }
