@@ -58,14 +58,16 @@ export default function VentureFlowPrint({ type = 'sprint' }) {
     return () => { cancelled = true }
   }, [id])
 
-  // Signal Playwright that the page is ready to print once we've resolved the
-  // load (either found the item or confirmed it's missing). §6.3.
+  // S1: Only signal Playwright when the item is genuinely not found (print an
+  // error page). While the print layout is a placeholder ("not yet available"),
+  // withhold the flag so the PDF export endpoint never captures an empty page.
+  // Move the `item && PRINT_LAYOUT_COMPLETE` branch here once the real layout ships.
   useEffect(() => {
-    if (item || notFound) {
+    if (notFound) {
       window.__VF_REPORT_READY = true
+      return () => { delete window.__VF_REPORT_READY }
     }
-    return () => { delete window.__VF_REPORT_READY }
-  }, [item, notFound])
+  }, [notFound])
 
   const label = TYPE_LABELS[type] || TYPE_LABELS.sprint
 

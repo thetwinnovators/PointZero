@@ -45,55 +45,73 @@ function lsPersist(items) {
 /**
  * Migrate a v1 item to v2 schema. Pure function, no side effects.
  * If already v2, returns as-is.
+ *
+ * C2: Uses the `looksLikeV1` heuristic — v1 items had a top-level
+ * `markdownOutput` string and no `schemaVersion`. Everything else is a v2
+ * item the daemon returned without its schemaVersion column; stamp it but
+ * don't override any existing status.
+ *
+ * C3: The legacy migration sentinel is now `'legacy'` instead of `'partial'`
+ * so it can't be confused with a runtime status. Items already stored with
+ * `status: 'partial'` are converted on read via the backward-compat branch.
  */
 function migrateV1ToV2(item) {
   if (item.schemaVersion === 2) return item
 
-  // Item looks like a v2 item that was returned by the daemon without schemaVersion
-  // preserved in its response (common if the daemon doesn't SELECT that column).
-  // Stamp the version but don't touch existing status or stage fields.
-  const hasStageData       = item.stage1 != null || item.stageErrors != null
-  const hasRealStatus      = ['complete', 'failed', 'running'].includes(item.status)
-  const hasProblemStatement = item.problemStatement != null  // always set by createItem()
-  if (hasStageData || hasRealStatus || hasProblemStatement) {
-    return { ...item, schemaVersion: 2 }
+  // Backward-compat: items persisted before the partial→legacy rename.
+  if (item.status === 'partial') {
+    return { ...item, schemaVersion: 2, status: 'legacy' }
   }
 
-  // True v1 legacy item — no stage data, status unknown — full migration.
-  return {
-    ...item,
-    schemaVersion: 2,
-    deepResearchEnabled: false,
-    status: 'partial',           // forces re-run UI
-    legacy: {
-      markdownOutput: item.markdownOutput ?? '',
-      ideaScore: item.ideaScore ?? null,
-    },
+  // C2: True v1 item — had a top-level markdownOutput string, no schemaVersion.
+  const looksLikeV1 = !item.schemaVersion && typeof item.markdownOutput === 'string'
+  if (looksLikeV1) {
+    return {
+      ...item,
+      schemaVersion: 2,
+      deepResearchEnabled: false,
+      status: 'legacy',          // C3: was 'partial' — renamed
+      legacy: {
+        markdownOutput: item.markdownOutput ?? '',
+        ideaScore: item.ideaScore ?? null,
+      },
+    }
   }
+
+  // Everything else is a v2 item the daemon returned without schemaVersion stamped.
+  // Preserve all existing fields — especially status and stage data.
+  return { ...item, schemaVersion: 2 }
 }
 
 // ── One-shot migration: localStorage → daemon ─────────────────────────────────
+// S2: Replaced module-level fire-and-forget with an on-demand promise that is
+// triggered only when loadItems() is first called. This avoids the race where
+// any page that imports this module would trigger a daemon POST on every load,
+// and prevents the race between migrateIfNeeded() and the first loadItems() call.
 
-async function migrateIfNeeded() {
-  if (localStorage.getItem(MIGRATED_KEY) === '1') return
-  const existing = lsRead()
-  if (!existing.length) { localStorage.setItem(MIGRATED_KEY, '1'); return }
-  try {
+let _migrationPromise = null
+
+function migrateOnce() {
+  if (_migrationPromise) return _migrationPromise
+  _migrationPromise = (async () => {
+    if (localStorage.getItem(MIGRATED_KEY) === '1') return
+    const existing = lsRead()
+    if (!existing.length) { localStorage.setItem(MIGRATED_KEY, '1'); return }
     await api.migrateItems(existing)
     localStorage.setItem(MIGRATED_KEY, '1')
     localStorage.removeItem(STORAGE_KEY)
     console.info(`[VentureFlow] Migrated ${existing.length} item(s) from localStorage to daemon.`)
-  } catch (e) {
-    console.warn('[VentureFlow] Migration to daemon failed (will retry next session):', e)
-  }
+  })().catch((e) => {
+    console.warn('[VentureFlow] Migration to daemon failed (will retry on next loadItems call):', e)
+    _migrationPromise = null  // allow retry
+  })
+  return _migrationPromise
 }
-
-// Fire and forget — callers don't need to await this
-migrateIfNeeded()
 
 // ── Public API ─────────────────────────────────────────────────────────────────
 
 export async function loadItems() {
+  await migrateOnce()   // S2: triggers only on first call; no-ops if already done
   try {
     const data = await api.listItems({ limit: MAX_ITEMS })
     if (!data?.items) return lsRead().map(migrateV1ToV2)

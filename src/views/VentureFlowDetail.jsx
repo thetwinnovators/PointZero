@@ -1,9 +1,9 @@
 // src/views/VentureFlowDetail.jsx
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil,
-  FileText, Download, LayoutDashboard, MapPin, Lightbulb, SlidersHorizontal, Gauge,
+  FileText, Download, LayoutDashboard, MapPin, Lightbulb, SlidersHorizontal, Gauge, Zap,
 } from 'lucide-react'
 import Breadcrumb from '../components/ui/Breadcrumb.jsx'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
@@ -17,49 +17,8 @@ import ScoreAudit from './components/ScoreAudit.jsx'
 import PainSolutionMap from './components/PainSolutionMap.jsx'
 import FeasibilityTable from './components/FeasibilityTable.jsx'
 import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
-
-const WEDGE_LABELS = {
-  TRUCKING:         '🚛 Trucking',
-  LAW:              '⚖️ Law',
-  REAL_ESTATE:      '🏠 Real Estate',
-  PERSONAL_FINANCE: '💰 Personal Finance',
-  CONSUMER_FINANCE: '💰 Consumer Finance',
-  FINTECH:          '💳 Fintech',
-  HEALTHCARE:       '🏥 Healthcare',
-  EDUCATION:        '📚 Education',
-  ECOMMERCE:        '🛒 E-Commerce',
-  HOSPITALITY:      '🏨 Hospitality',
-}
-
-function wedgeLabel(wedge) {
-  if (!wedge) return null
-  if (WEDGE_LABELS[wedge]) return WEDGE_LABELS[wedge]
-  return wedge.split('_').map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(' ')
-}
-
-function scoreLabel(n) {
-  if (n >= 75) return 'Strong concept'
-  if (n >= 60) return 'Promising — needs sharpening'
-  if (n >= 45) return 'Early stage — key gaps remain'
-  return 'Needs significant rethinking'
-}
-
-function timeAgo(iso) {
-  if (!iso) return ''
-  const diff = Date.now() - new Date(iso).getTime()
-  if (diff < 60_000)     return 'just now'
-  if (diff < 3_600_000)  return `${Math.floor(diff / 60_000)}m ago`
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`
-  return `${Math.floor(diff / 86_400_000)}d ago`
-}
-
-const STATUS_BADGE = {
-  draft:    { label: 'Draft',    bg: 'rgba(148,163,184,0.12)', color: '#94a3b8',             border: 'rgba(148,163,184,0.2)'  },
-  partial:  { label: 'Legacy',   bg: 'rgba(148,163,184,0.12)', color: '#94a3b8',             border: 'rgba(148,163,184,0.2)'  },
-  running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: 'var(--color-info)',    border: 'rgba(99,102,241,0.25)' },
-  complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: 'var(--color-success)', border: 'rgba(45,212,191,0.2)'  },
-  failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: 'var(--color-danger)',  border: 'rgba(239,68,68,0.2)'   },
-}
+import { wedgeLabel, timeAgo, STATUS_BADGE } from '../venture-flow/ventureFlowShared.js'
+import { debounce } from '../lib/util/debounce.js'
 
 const TABS = [
   { id: 'overview',    label: 'Overview',    Icon: LayoutDashboard   },
@@ -92,6 +51,13 @@ function StageFailureCard({ n, errorStatus, rawPreview, expected }) {
       )}
     </div>
   )
+}
+
+function scoreLabel(n) {
+  if (n >= 75) return 'Strong concept'
+  if (n >= 60) return 'Promising — needs sharpening'
+  if (n >= 45) return 'Early stage — key gaps remain'
+  return 'Needs significant rethinking'
 }
 
 // ── Markdown summary builder (for the Report tab copy button) ────────────────────
@@ -220,24 +186,17 @@ export default function VentureFlowDetail() {
     setRunning(true)
     setTab('overview')
 
+    // C1: Don't wipe prior stage data before the new run finishes.
+    // Keep existing stage cards visible (subtly faded by the 'running' state) until
+    // each stage is overwritten in place. If the run fails partway, the user still
+    // has the previous complete data for the stages not yet rerun.
     const reset = {
       ...base,
-      status:        'draft',
-      shortSummary:  null,
-      conceptTitle:  null,
-      compositeScore: null,
-      assumptions:   [],
-      stage1:        undefined,
-      stage2:        undefined,
-      stage3:        undefined,
-      stage4:        undefined,
-      stage5:        undefined,
-      stage6:        undefined,
-      stageErrors:   undefined,
-      stageRaw:      undefined,
-      error:         null,
-      runLogs:       [],
-      legacy:        undefined,   // clear any legacy field that migrateV1ToV2 may have added
+      status:    'running',
+      runLogs:   ['Starting analysis…'],
+      updatedAt: new Date().toISOString(),
+      error:     null,
+      legacy:    undefined,   // clear any legacy field that migrateV1ToV2 may have added
     }
     await saveItem(reset)
     setItem(reset)
@@ -278,27 +237,42 @@ export default function VentureFlowDetail() {
     const trimmed = editedProblem.trim()
     if (!trimmed || !item) return
     const updated = { ...item, problemStatement: trimmed }
-    saveItem(updated)
+    await saveItem(updated)   // S3: must complete before handleRerun reads storage
     setItem(updated)
     setEditingProblem(false)
     if (andRerun) await handleRerun(updated)
   }
 
-  // FeasibilityTable onChange — persist the edited stage4 factors.
-  async function handleFactorsChange(updatedFactors) {
+  // FeasibilityTable onChange — debounced so rapid edits produce one write.
+  // S3: fire-and-forget was firing one PUT per click; 250ms debounce collapses bursts.
+  const debouncedSaveFactors = useMemo(
+    () => debounce((updated) => { saveItem(updated) }, 250),
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
+  function handleFactorsChange(updatedFactors) {
     if (!item) return
     const updated = { ...item, stage4: updatedFactors, updatedAt: new Date().toISOString() }
     setItem(updated)
-    saveItem(updated)
+    debouncedSaveFactors(updated)
   }
 
   async function handleCopySummary() {
     if (!item) return
+    const text = buildMarkdownSummary(item)
     try {
-      await navigator.clipboard.writeText(buildMarkdownSummary(item))
+      await navigator.clipboard.writeText(text)
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
-    } catch { /* clipboard unavailable */ }
+    } catch {
+      // M5: clipboard blocked (Safari iOS, insecure origin, iframe, missing permission).
+      // Surface the text in a selectable toast so the user can still copy manually.
+      showToast({
+        severity: 'info',
+        title: 'Clipboard blocked',
+        body: 'Your browser blocked auto-copy. Open the report tab and select the text manually, or use the Export PDF button.',
+      })
+    }
   }
 
   async function handleExportPDF() {
@@ -545,13 +519,33 @@ export default function VentureFlowDetail() {
             </div>
           )}
 
-          {/* Draft with no output */}
+          {/* Draft with no output — distinguish workflow-generated from user-saved */}
           {item.status === 'draft' && (
-            <div className="py-14 text-center">
-              <Telescope size={28} className="mx-auto mb-3 text-white/10" />
-              <p className="text-[13px] text-white/25">This is a saved draft.</p>
-              <p className="text-[12px] text-white/15 mt-1">Click Rerun to generate the full Innovation Sprint.</p>
-            </div>
+            item.source?.startsWith('workflow:') ? (
+              // C3: workflow-generated idea landed here as a blank draft.
+              // Show the source context so the user understands why it exists.
+              <div className="rounded-xl p-5" style={{ background: 'rgba(99,102,241,0.07)', border: '1px solid rgba(99,102,241,0.2)' }}>
+                <div className="flex items-center gap-2 mb-2">
+                  <Zap size={13} className="text-indigo-400 flex-shrink-0" />
+                  <div className="text-[12px] font-medium text-indigo-300/80">Generated by a workflow</div>
+                </div>
+                <div className="text-[11px] text-white/40 mb-3">
+                  This opportunity brief was created automatically from your workflow output.
+                  Click <strong className="text-white/60">Rerun</strong> to run the full 6-stage Innovation Sprint on it.
+                </div>
+                {item.problemStatement && (
+                  <p className="text-[12px] text-white/50 leading-relaxed whitespace-pre-wrap border-t border-white/[0.06] pt-3 mt-1">
+                    {item.problemStatement}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="py-14 text-center">
+                <Telescope size={28} className="mx-auto mb-3 text-white/10" />
+                <p className="text-[13px] text-white/25">This is a saved draft.</p>
+                <p className="text-[12px] text-white/15 mt-1">Click Rerun to generate the full Innovation Sprint.</p>
+              </div>
+            )
           )}
         </div>
       )}

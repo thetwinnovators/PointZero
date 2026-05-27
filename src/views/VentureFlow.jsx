@@ -1,4 +1,4 @@
-﻿// src/views/VentureFlow.jsx
+// src/views/VentureFlow.jsx
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2, PenLine, LayoutGrid, Search, Sparkles, FileText } from 'lucide-react'
@@ -12,42 +12,7 @@ import PageHeader from '../components/ui/PageHeader.jsx'
 import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Input, Textarea } from '../components/ui/Form.jsx'
-
-const WEDGE_LABELS = {
-  TRUCKING:         '🚛 Trucking',
-  LAW:              '⚖️ Law',
-  REAL_ESTATE:      '🏠 Real Estate',
-  PERSONAL_FINANCE: '💰 Personal Finance',
-  CONSUMER_FINANCE: '💰 Consumer Finance',
-  FINTECH:          '💳 Fintech',
-  HEALTHCARE:       '🏥 Healthcare',
-  EDUCATION:        '📚 Education',
-  ECOMMERCE:        '🛒 E-Commerce',
-  HOSPITALITY:      '🏨 Hospitality',
-}
-
-function wedgeLabel(wedge) {
-  if (!wedge) return null
-  if (WEDGE_LABELS[wedge]) return WEDGE_LABELS[wedge]
-  // Unknown — format "PERSONAL_FINANCE" → "Personal Finance"
-  return wedge.split('_').map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(' ')
-}
-
-function timeAgo(iso) {
-  const diff = Date.now() - new Date(iso).getTime()
-  if (diff < 60_000)     return 'just now'
-  if (diff < 3_600_000)  return `${Math.floor(diff / 60_000)}m ago`
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`
-  return `${Math.floor(diff / 86_400_000)}d ago`
-}
-
-const STATUS_BADGE = {
-  draft:    { label: 'Draft',    bg: 'rgba(148,163,184,0.12)', color: '#94a3b8', border: 'rgba(148,163,184,0.2)'  },
-  partial:  { label: 'Legacy',   bg: 'rgba(148,163,184,0.12)', color: '#94a3b8', border: 'rgba(148,163,184,0.2)'  },
-  running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: 'var(--color-info)', border: 'rgba(99,102,241,0.25)' },
-  complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: 'var(--color-success)', border: 'rgba(45,212,191,0.2)'  },
-  failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: 'var(--color-danger)', border: 'rgba(239,68,68,0.2)'   },
-}
+import { wedgeLabel, timeAgo, STATUS_BADGE } from '../venture-flow/ventureFlowShared.js'
 
 // Five tiny pillar bars (0–100 each), color-coded by score. Reads stage5.pillars.
 function PillarBars({ pillars }) {

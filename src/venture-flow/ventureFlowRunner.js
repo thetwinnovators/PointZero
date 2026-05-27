@@ -32,6 +32,26 @@ const STAGES = [
 ]
 
 // ---------------------------------------------------------------------------
+// Token estimation (§3) — rough guard against context overflow on small models
+// ---------------------------------------------------------------------------
+
+/**
+ * Estimate the token count for a messages array (1 token ≈ 4 chars).
+ * Logs a warning when the prompt is close to the configured num_ctx limit so
+ * the developer knows context truncation may be occurring.
+ */
+function warnIfContextTight(messages, num_ctx = 8192, stageLabel = '') {
+  const chars = messages.reduce((n, m) => n + (m.content?.length ?? 0), 0)
+  const estimatedTokens = Math.ceil(chars / 4)
+  if (estimatedTokens > num_ctx - 1500) {
+    console.warn(
+      `[VentureFlow] ${stageLabel}: estimated prompt ~${estimatedTokens} tokens ` +
+      `(num_ctx=${num_ctx}). Risk of truncation — context summaries may be too long.`
+    )
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Stream a single stage call and collect the full response text
 // ---------------------------------------------------------------------------
 
@@ -95,6 +115,9 @@ export async function runVentureFlow(item, onProgress, signal) {
       // Build messages for this stage, passing all prior parsed data as context
       const messages = buildStageMessages(n, item, stageData)
 
+      // §3 — warn if the prompt is approaching the context window limit
+      warnIfContextTight(messages, 8192, `stage${n}`)
+
       // Stream the response
       const rawText = await streamStage(messages, signal)
 
@@ -128,16 +151,19 @@ export async function runVentureFlow(item, onProgress, signal) {
       }
 
       // ── Incremental save after each stage ──────────────────────────────
-      // Gives the user live updates: tab content appears as each stage lands.
+      // S4: Only write stage keys that have actually been processed so far.
+      // This preserves the previous run's data for stages not yet overwritten
+      // (pairs with C1's "keep prior data visible" rerun strategy).
+      const processedStages = {}
+      for (const { key: k } of STAGES) {
+        if (k in stageData) processedStages[k] = stageData[k]
+      }
       await saveItem({
         ...item,
         status:    'running',
         updatedAt: new Date().toISOString(),
         runLogs:   [`Stage ${n}: ${label} complete`],
-        // Spread all stage keys collected so far
-        ...Object.fromEntries(
-          STAGES.map(({ key: k }) => [k, stageData[k] ?? null])
-        ),
+        ...processedStages,
         stageErrors: { ...stageErrors },
         stageRaw:    { ...stageRaw },
       })
@@ -170,7 +196,7 @@ export async function runVentureFlow(item, onProgress, signal) {
       : ''
 
     const wedge = typeof s6data?.wedge === 'string' && s6data.wedge
-      ? s6data.wedge.toUpperCase()
+      ? s6data.wedge.replace(/[\s-]+/g, '_').toUpperCase()   // Co1: normalise spaces/hyphens
       : null
 
     const assumptions = Array.isArray(s6data?.assumptions) ? s6data.assumptions : []
