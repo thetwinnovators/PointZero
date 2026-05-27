@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Breadcrumb from '../components/ui/Breadcrumb.jsx'
-import { ChevronDown, Sparkles, Trash2, Save, Pencil, Plus, RefreshCw, Loader2, Copy, Check, Download, Wand2, FileCode2, AlertCircle } from 'lucide-react'
+import { ChevronDown, Sparkles, Trash2, Save, Pencil, Plus, RefreshCw, Copy, Check, Download, Wand2, FileCode2, AlertCircle } from 'lucide-react'
+import Button from '../components/ui/Button.jsx'
+import { Input } from '../components/ui/Form.jsx'
+import { LoadingSpinner } from '../components/ui/Loading.jsx'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
@@ -200,38 +203,38 @@ export default function Document() {
 
         {editingTitle ? (
           <div className="flex items-center gap-2">
-            <input
+            <Input
               autoFocus
               value={titleDraft}
               onChange={(e) => setTitleDraft(e.target.value)}
               onBlur={commitTitle}
               onKeyDown={(e) => { if (e.key === 'Enter') commitTitle(); if (e.key === 'Escape') { setTitleDraft(meta.title); setEditingTitle(false) } }}
-              className="flex-1 glass-input text-2xl font-semibold tracking-tight"
+              className="flex-1 text-2xl font-semibold tracking-tight"
             />
-            <button onClick={commitTitle} className="btn">
-              <Save size={13} /> Save
-            </button>
+            <Button size="sm" icon={Save} onClick={commitTitle}>
+              Save
+            </Button>
           </div>
         ) : (
           <div className="flex items-start gap-2">
             <h1 className="text-3xl font-semibold tracking-tight flex-1">{meta.title}</h1>
             <div className="flex items-center gap-1 flex-shrink-0 mt-1">
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={Pencil}
                 onClick={() => setEditingTitle(true)}
-                className="p-1.5 rounded-md border border-[color:var(--color-border-default)] bg-[color:var(--color-bg-glass)] text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-bg-glass-strong)] transition-colors"
                 aria-label="Edit title"
                 title="Edit title"
-              >
-                <Pencil size={13} />
-              </button>
-              <button
+              />
+              <Button
+                variant="danger"
+                size="sm"
+                icon={Trash2}
                 onClick={askDelete}
                 aria-label="Delete document"
                 title="Delete document"
-                className="p-1.5 rounded-md text-rose-300 hover:text-rose-200 hover:bg-rose-500/10 border border-rose-500/30 transition-colors"
-              >
-                <Trash2 size={13} />
-              </button>
+              />
             </div>
           </div>
         )}
@@ -269,7 +272,7 @@ export default function Document() {
                 }
               >
                 {autoSelecting ? (
-                  <><Loader2 size={10} className="animate-spin" /> Thinking…</>
+                  <><LoadingSpinner size="sm" /> Thinking…</>
                 ) : autoSelectResult === null ? (
                   <><Wand2 size={10} /> Auto-select</>
                 ) : autoSelectResult > 0 ? (
@@ -312,12 +315,12 @@ export default function Document() {
           <label htmlFor="doc-tags" className="block text-[11px] uppercase tracking-wide text-[color:var(--color-text-tertiary)] font-medium mb-2">
             Tags <span className="text-[color:var(--color-text-tertiary)] normal-case ml-1">(comma-separated)</span>
           </label>
-          <input
+          <Input
             id="doc-tags"
             value={tagsInput}
             onChange={(e) => { setTagsInput(e.target.value); setTagsTouched(true) }}
             placeholder="research, notes, claude"
-            className="w-full glass-input text-sm"
+            className="text-sm"
           />
         </div>
       </header>
@@ -330,20 +333,21 @@ export default function Document() {
             <h2 className="text-[11px] uppercase tracking-wide text-[color:var(--color-text-tertiary)] font-medium">Summary</h2>
             {meta.summaryStatus === 'pending' ? (
               <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide text-[color:var(--color-text-tertiary)]">
-                <Loader2 size={10} className="animate-spin" /> generating
+                <LoadingSpinner size="sm" /> generating
               </span>
             ) : null}
           </div>
           {OLLAMA_CONFIG.enabled ? (
-            <button
-              onClick={() => requestSummary(meta.id)}
+            <Button
+              size="sm"
+              icon={RefreshCw}
+              loading={meta.summaryStatus === 'pending'}
               disabled={meta.summaryStatus === 'pending'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border border-[color:var(--color-border-default)] bg-[color:var(--color-bg-glass)] text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-bg-glass-strong)] disabled:opacity-40 disabled:cursor-not-allowed"
+              onClick={() => requestSummary(meta.id)}
               title={meta.summary ? 'Regenerate summary' : 'Generate summary'}
             >
-              <RefreshCw size={12} className={meta.summaryStatus === 'pending' ? 'animate-spin' : ''} />
               {meta.summary ? 'Regenerate' : 'Generate'}
-            </button>
+            </Button>
           ) : null}
         </div>
         {meta.summary ? (
@@ -386,7 +390,7 @@ export default function Document() {
             )}
             {meta.processingStatus === 'reprocessing' && (
               <span className="inline-flex items-center gap-1 text-[10px] text-gray-400">
-                <Loader2 size={9} className="animate-spin" /> reformatting…
+                <LoadingSpinner size="sm" /> reformatting…
               </span>
             )}
             {meta.processingStatus === 'failed' && (
@@ -399,20 +403,25 @@ export default function Document() {
           {content?.plainText ? (
             <div className="flex items-center gap-1">
               {/* Reprocess button — available for any stored document */}
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={FileCode2}
+                loading={meta.processingStatus === 'reprocessing'}
+                disabled={meta.processingStatus === 'reprocessing'}
                 onClick={() => {
                   updateDocument(meta.id, { processingStatus: 'reprocessing' })
                   reprocessDocument(meta.id)
                 }}
-                disabled={meta.processingStatus === 'reprocessing'}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[12px] font-medium text-gray-500 hover:text-gray-800 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 title="Re-convert to Markdown"
               >
-                <FileCode2 size={13} />
                 {meta.processingStatus === 'reprocessing' ? 'Processing…' : 'Reprocess'}
-              </button>
+              </Button>
 
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={copied ? Check : Copy}
                 onClick={async () => {
                   const textToCopy = content.normalizedMarkdown || content.plainText
                   try {
@@ -432,14 +441,15 @@ export default function Document() {
                   setCopied(true)
                   setTimeout(() => setCopied(false), 1500)
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[12px] font-medium text-gray-500 hover:text-gray-800 hover:bg-slate-200 transition-colors"
                 title="Copy content"
               >
-                {copied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
                 {copied ? 'Copied' : 'Copy'}
-              </button>
+              </Button>
 
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={Download}
                 onClick={() => {
                   const text = content.normalizedMarkdown || content.plainText
                   const ext = content.normalizedMarkdown ? 'md' : 'txt'
@@ -451,11 +461,10 @@ export default function Document() {
                   a.click()
                   URL.revokeObjectURL(url)
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[12px] font-medium text-gray-500 hover:text-gray-800 hover:bg-slate-200 transition-colors"
                 title="Download"
               >
-                <Download size={13} /> Download
-              </button>
+                Download
+              </Button>
             </div>
           ) : null}
         </div>
