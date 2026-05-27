@@ -93,36 +93,72 @@ export default function Scorecard({ scorecard }) {
         </div>
       )}
 
-      {/* ── 2 & 3. Radar + Sub-factors — 2-column grid ── */}
-      {(hasRadar || hasSubFactors) && (
+      {/* ── 2 & 3. Left: Radar + insight cards  |  Right: Sub-factor bar ── */}
+      {(hasRadar || hasSubFactors || hasDrivers || hasDetractors) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
 
-          {/* Radar chart */}
-          {hasRadar && (
-            <div className="glass-panel rounded-xl p-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
-                Pillar Breakdown
-              </div>
-              <ResponsiveContainer width="100%" height={300}>
-                <RadarChart data={radarData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
-                  <PolarGrid stroke="rgba(255,255,255,0.08)" />
-                  <PolarAngleAxis
-                    dataKey="subject"
-                    tick={{ fill: 'rgba(255,255,255,0.7)', fontSize: 11 }}
-                  />
-                  <Radar
-                    dataKey="score"
-                    fill="rgba(99,102,241,0.25)"
-                    stroke="rgba(99,102,241,0.7)"
-                    strokeWidth={1.5}
-                    dot={false}
-                  />
-                </RadarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+          {/* ── Left column: radar + drivers + detractors ── */}
+          <div className="space-y-5">
 
-          {/* Horizontal bar chart (sub-factors) */}
+            {hasRadar && (
+              <div className="glass-panel rounded-xl p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
+                  Pillar Breakdown
+                </div>
+                <ResponsiveContainer width="100%" height={300}>
+                  <RadarChart data={radarData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
+                    <PolarGrid stroke="rgba(255,255,255,0.08)" />
+                    <PolarAngleAxis
+                      dataKey="subject"
+                      tick={{ fill: 'rgba(255,255,255,0.7)', fontSize: 11 }}
+                    />
+                    <Radar
+                      dataKey="score"
+                      fill="rgba(99,102,241,0.25)"
+                      stroke="rgba(99,102,241,0.7)"
+                      strokeWidth={1.5}
+                      dot={false}
+                    />
+                  </RadarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+
+            {hasDrivers && (
+              <div className="glass-panel rounded-xl p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
+                  What&apos;s driving the score
+                </div>
+                <ul className="space-y-2">
+                  {drivers.map((d, i) => (
+                    <li key={i} className="flex items-start gap-2 text-sm">
+                      <span style={{ color: 'var(--color-success)' }} className="mt-0.5 text-base leading-none">▲</span>
+                      <span className="text-white/75">{d}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {hasDetractors && (
+              <div className="glass-panel rounded-xl p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
+                  What&apos;s pulling it down
+                </div>
+                <ul className="space-y-2">
+                  {detractors.map((d, i) => (
+                    <li key={i} className="flex items-start gap-2 text-sm">
+                      <span style={{ color: 'var(--color-warning)' }} className="mt-0.5 text-base leading-none">▼</span>
+                      <span className="text-white/75">{d}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+          </div>
+
+          {/* ── Right column: sub-factor bar chart ── */}
           {hasSubFactors && (
             <div className="glass-panel rounded-xl p-4">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
@@ -157,49 +193,6 @@ export default function Scorecard({ scorecard }) {
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            </div>
-          )}
-
-        </div>
-      )}
-
-      {/* ── 4 & 5. Drivers + Detractors — 2-column grid ── */}
-      {(hasDrivers || hasDetractors) && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-
-          {hasDrivers && (
-            <div className="glass-panel rounded-xl p-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
-                What&apos;s driving the score
-              </div>
-              <ul className="space-y-2">
-                {drivers.map((d, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm">
-                    <span style={{ color: 'var(--color-success)' }} className="mt-0.5 text-base leading-none">
-                      ▲
-                    </span>
-                    <span className="text-white/75">{d}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {hasDetractors && (
-            <div className="glass-panel rounded-xl p-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
-                What&apos;s pulling it down
-              </div>
-              <ul className="space-y-2">
-                {detractors.map((d, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm">
-                    <span style={{ color: 'var(--color-warning)' }} className="mt-0.5 text-base leading-none">
-                      ▼
-                    </span>
-                    <span className="text-white/75">{d}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
 
