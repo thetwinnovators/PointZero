@@ -125,6 +125,10 @@ export default defineConfig({
       'react-router-dom',
       'mammoth/mammoth.browser',
       'pdfjs-dist',
+      // recharts uses dynamic requires; pre-bundling gives it a stable hash and
+      // prevents the `require_isUnsafeProperty is not a function` cache-poisoning
+      // error that occurs on cold starts without --force.
+      'recharts',
     ],
   },
   build: {
