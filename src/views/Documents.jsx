@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, Loader2, ChevronDown, MoreHorizontal } from 'lucide-react'
+import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, ChevronDown, MoreHorizontal } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStore, useStoreSelector } from '../store/useStore.js'
 import PasteDocumentModal from '../components/document/PasteDocumentModal.jsx'
@@ -8,6 +8,9 @@ import FolderCard from '../components/document/FolderCard.jsx'
 import FileTypeChip from '../components/document/FileTypeChip.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import EmptyState from '../components/ui/EmptyState.jsx'
+import Button from '../components/ui/Button.jsx'
+import { Input, Select } from '../components/ui/Form.jsx'
+import { LoadingSpinner } from '../components/ui/Loading.jsx'
 import { extractDocument, ACCEPT_ATTR } from '../lib/document/extract.js'
 import { normalizeMarkdown, PROCESSING_VERSION } from '../lib/document/normalizeMarkdown.js'
 
@@ -308,7 +311,9 @@ export default function Documents() {
               <span className="text-[11px] text-[color:var(--color-text-tertiary)] mr-1">
                 {selectedIds.size} selected
               </span>
-              <button
+              <Button
+                size="sm"
+                icon={CheckSquare}
                 onClick={() => {
                   const allSelected = visible.every((d) => selectedIds.has(d.id))
                   setSelectedIds((prev) => {
@@ -318,20 +323,20 @@ export default function Documents() {
                     return next
                   })
                 }}
-                className="btn text-sm"
               >
-                <CheckSquare size={13} /> Select visible
-              </button>
+                Select visible
+              </Button>
               <div className="relative">
-                <button
+                <Button
                   ref={moveBtnRef}
+                  size="sm"
+                  icon={FolderInput}
                   onClick={() => setShowMoveMenu((v) => !v)}
                   disabled={selectedIds.size === 0}
-                  className="btn text-sm disabled:opacity-40 disabled:cursor-not-allowed"
                   title="Move selected documents to a folder"
                 >
-                  <FolderInput size={13} /> Move to…
-                </button>
+                  Move to…
+                </Button>
                 {showMoveMenu ? (
                   <div
                     ref={moveMenuRef}
@@ -363,16 +368,18 @@ export default function Documents() {
                   </div>
                 ) : null}
               </div>
-              <button
+              <Button
+                variant="danger"
+                size="sm"
+                icon={Trash2}
                 onClick={askBulkDelete}
                 disabled={selectedIds.size === 0}
-                className="btn text-sm text-rose-300 hover:text-rose-200 hover:border-rose-400/40 disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <Trash2 size={13} /> Delete {selectedIds.size > 0 ? selectedIds.size : ''}
-              </button>
-              <button onClick={exitSelectMode} className="btn text-sm">
-                <X size={13} /> Cancel
-              </button>
+                Delete {selectedIds.size > 0 ? selectedIds.size : ''}
+              </Button>
+              <Button size="sm" icon={X} onClick={exitSelectMode}>
+                Cancel
+              </Button>
             </>
           ) : (
             <>
@@ -387,26 +394,29 @@ export default function Documents() {
               />
 
               {/* New Folder button */}
-              <button
+              <Button
+                size="sm"
+                icon={FolderPlus}
                 onClick={() => {
                   const f = addFolder('New Folder')
                   setRenamingFolderId(f.id)
                 }}
-                className="btn text-sm"
                 title="Create a new folder"
               >
-                <FolderPlus size={13} /> New Folder
-              </button>
+                New Folder
+              </Button>
 
               {/* Add documents dropdown */}
               <div className="relative" data-menu-container>
-                <button
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={Plus}
                   onClick={() => { setAddMenuOpen(o => !o); setOverflowMenuOpen(false) }}
-                  className="btn btn-primary text-sm flex items-center gap-1"
                   title="Upload or paste a document"
                 >
-                  <Plus size={13} /> Add documents <ChevronDown size={11} className="opacity-60 ml-0.5" />
-                </button>
+                  Add documents <ChevronDown size={11} className="opacity-60 ml-0.5" />
+                </Button>
                 {addMenuOpen && (
                   <div
                     className="glass-panel-strong absolute right-0 top-full mt-1 z-50 w-48 overflow-hidden py-1"
@@ -430,13 +440,13 @@ export default function Documents() {
 
               {/* Overflow menu — Format All + Select */}
               <div className="relative" data-menu-container>
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={MoreHorizontal}
                   onClick={() => { setOverflowMenuOpen(o => !o); setAddMenuOpen(false) }}
-                  className="btn text-sm p-2"
                   title="More actions"
-                >
-                  <MoreHorizontal size={14} />
-                </button>
+                />
                 {overflowMenuOpen && (
                   <div
                     className="glass-panel-strong absolute right-0 top-full mt-1 z-50 w-48 overflow-hidden py-1"
@@ -448,7 +458,7 @@ export default function Documents() {
                       className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] text-white/80 hover:bg-white/[0.06] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {formatAllProgress && !formatAllProgress.done ? (
-                        <><Loader2 size={13} className="animate-spin flex-shrink-0" /> {formatAllProgress.current}/{formatAllProgress.total}</>
+                        <><LoadingSpinner size="sm" className="flex-shrink-0" /> {formatAllProgress.current}/{formatAllProgress.total}</>
                       ) : (
                         <><Wand2 size={13} className="text-white/50 flex-shrink-0" /> Format All</>
                       )}
@@ -489,32 +499,32 @@ export default function Documents() {
 
       {/* Filter bar */}
       <div className="p-3 mb-6 flex items-center gap-3 flex-wrap">
-        <input
+        <Input
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
           placeholder="Search title, excerpt, tags…"
-          className="glass-input text-sm flex-1 min-w-[200px] max-w-[360px]"
+          className="text-sm flex-1 min-w-[200px] max-w-[360px]"
         />
-        <select
+        <Select
           value={filterTopic}
           onChange={(e) => setFilterTopic(e.target.value)}
-          className="glass-input text-sm"
+          className="text-sm"
         >
           <option value="">All topics</option>
           {allTopics.map((t) => (
             <option key={t.id} value={t.id}>{t.name}{t.isUser ? ' (saved)' : ''}</option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           value={filterSource}
           onChange={(e) => setFilterSource(e.target.value)}
-          className="glass-input text-sm"
+          className="text-sm"
         >
           <option value="">All sources</option>
           <option value="pasted">Pasted</option>
           <option value="upload">Upload</option>
           <option value="saved-url">Saved URL</option>
-        </select>
+        </Select>
         <span className="text-[11px] text-[color:var(--color-text-tertiary)] ml-auto">
           {filtered.length} of {activeFolderId ? (docCountFor[activeFolderId] || 0) : allDocs.length}
         </span>
@@ -522,12 +532,14 @@ export default function Documents() {
 
       {activeFolderId ? (
         <div className="mb-4 flex items-center gap-1.5 text-sm">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setActiveFolderId(null)}
-            className="text-[color:var(--color-topic)] hover:underline"
+            className="text-[color:var(--color-topic)] px-0"
           >
             Documents
-          </button>
+          </Button>
           <ChevronRight size={13} className="text-white/30" />
           <span className="font-medium text-white/80">
             {(folders || {})[activeFolderId]?.name || 'Folder'}
@@ -546,18 +558,21 @@ export default function Documents() {
               : 'Loosen the filters above.'}
           action={allDocs.length === 0 ? (
             <div className="flex items-center gap-2">
-              <button
+              <Button
+                size="sm"
+                icon={Upload}
                 onClick={() => bulkInputRef.current?.click()}
-                className="btn text-sm"
               >
-                <Upload size={13} /> Upload file(s)
-              </button>
-              <button
+                Upload file(s)
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Plus}
                 onClick={() => setShowPaste(true)}
-                className="btn btn-primary text-sm"
               >
-                <Plus size={13} /> New from text
-              </button>
+                New from text
+              </Button>
             </div>
           ) : null}
         />
@@ -696,7 +711,7 @@ export default function Documents() {
                     type="button"
                     onClick={() => toggleSelect(d.id)}
                     aria-pressed={isSelected}
-                    className="block p-5 flex-1 text-left w-full"
+                    className="block p-5 flex-1 text-left w-full focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent-primary)] focus-visible:outline-none"
                   >
                     {body}
                   </button>
@@ -710,20 +725,24 @@ export default function Documents() {
                   {selectMode ? null : (
                     <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                       {activeFolderId ? (
-                        <button
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={() => updateDocument(d.id, { folderId: null })}
-                          className="text-gray-400 hover:text-gray-600 px-1.5 py-1 rounded hover:bg-gray-200 transition-colors text-[10px]"
                           title="Remove from folder"
+                          className="text-gray-400 hover:text-gray-600 text-[10px]"
                         >
                           Eject
-                        </button>
+                        </Button>
                       ) : null}
-                      <button
+                      <Button
+                        variant="danger"
+                        size="sm"
                         onClick={() => askRemove(d)}
-                        className="text-rose-400/70 hover:text-rose-500 px-1.5 py-1 rounded hover:bg-rose-100 transition-colors text-[10px]"
+                        className="text-[10px]"
                       >
                         Delete
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -734,9 +753,9 @@ export default function Documents() {
 
         <div className="text-center pt-6">
           {hasMore ? (
-            <button onClick={() => setPage((p) => p + 1)} className="btn">
+            <Button onClick={() => setPage((p) => p + 1)}>
               Load more <span className="text-[11px] text-[color:var(--color-text-tertiary)] ml-1">{visible.length} of {filtered.length}</span>
-            </button>
+            </Button>
           ) : filtered.length > PAGE_SIZE ? (
             <p className="text-[11px] text-[color:var(--color-text-tertiary)]">All {filtered.length} documents loaded.</p>
           ) : null}
