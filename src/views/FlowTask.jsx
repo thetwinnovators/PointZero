@@ -11,6 +11,7 @@ import * as api from '../flowtask/flowtaskApi.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import { showToast } from '../notifications/toastStore.js'
 import PillTabs from '../components/ui/PillTabs.jsx'
+import { Button } from '../components/ui/Button.jsx'
 
 const VIEWS = [
   { id: 'today',    label: 'Today',     Icon: Sun          },
@@ -121,9 +122,7 @@ export default function FlowTask() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button onClick={refresh} disabled={loading} className="btn p-2" title="Refresh">
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            </button>
+            <Button variant="ghost" size="sm" icon={RefreshCw} onClick={refresh} disabled={loading} title="Refresh" />
             <button
               onClick={() => { setEditingTask(null); setEditorDefaults(null); setEditorOpen(true) }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium"
