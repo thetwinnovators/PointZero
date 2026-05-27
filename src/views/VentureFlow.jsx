@@ -1,20 +1,19 @@
 // src/views/VentureFlow.jsx
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2, PenLine, LayoutGrid, Search, Sparkles, FileText } from 'lucide-react'
+import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2, PenLine, Search, Sparkles, FileText } from 'lucide-react'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
 import { showToast } from '../notifications/toastStore.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
-import TabBar from '../components/ui/TabBar.jsx'
-import PageHeader from '../components/ui/PageHeader.jsx'
 import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Input, Textarea } from '../components/ui/Form.jsx'
 import { wedgeLabel, timeAgo, STATUS_BADGE } from '../venture-flow/ventureFlowShared.js'
 
-// Five tiny pillar bars (0–100 each), color-coded by score. Reads stage5.pillars.
+// ── Pillar bars ────────────────────────────────────────────────────────────────
+
 function PillarBars({ pillars }) {
   const entries = pillars ? Object.entries(pillars) : []
   if (entries.length === 0) return null
@@ -36,10 +35,7 @@ function PillarBars({ pillars }) {
   )
 }
 
-const TABS = [
-  { id: 'submit', label: 'Submit a Problem', Icon: PenLine    },
-  { id: 'ideas',  label: 'Venture Ideas',    Icon: LayoutGrid },
-]
+// ── Status badge ───────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }) {
   const s = STATUS_BADGE[status] ?? STATUS_BADGE.draft
@@ -119,7 +115,6 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
         </div>
       )}
 
-      {/* Composite Score band — ring + mini pillar bars */}
       {item.compositeScore != null && (
         <div className="flex items-center gap-3.5 py-2.5 px-3 rounded-lg"
           style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
@@ -154,12 +149,12 @@ export default function VentureFlow() {
     setSearchParams({ tab: value }, { replace: true })
   }
 
-  const [items,       setItems      ] = useState([])
-  const [title,       setTitle      ] = useState('')
-  const [problem,     setProblem    ] = useState('')
+  const [items,        setItems      ] = useState([])
+  const [title,        setTitle      ] = useState('')
+  const [problem,      setProblem    ] = useState('')
   const [deepResearch, setDeepResearch] = useState(false)
-  const [running,     setRunning    ] = useState(false)
-  const [progressMsg, setProgressMsg] = useState('')
+  const [running,      setRunning    ] = useState(false)
+  const [progressMsg,  setProgressMsg] = useState('')
   const abortRef = useRef(null)
 
   const refresh = useCallback(async () => {
@@ -207,7 +202,6 @@ export default function VentureFlow() {
     setTitle('')
     setProblem('')
     refresh()
-    // Switch to Ideas tab so the user sees the card running
     setTab('ideas')
 
     try {
@@ -250,7 +244,6 @@ export default function VentureFlow() {
     abortRef.current = ctrl
     setRunning(true)
 
-    // Reset the item back to running state
     const resetItem = {
       ...item,
       status:    'running',
@@ -277,15 +270,26 @@ export default function VentureFlow() {
     }
   }
 
-  return (
-    <div className="px-6 py-6 max-w-3xl mx-auto">
+  const TABS = [
+    { id: 'submit', label: 'Submit a Problem' },
+    { id: 'ideas',  label: 'Venture Ideas', count: items.length },
+  ]
 
-      {/* Page header */}
-      <PageHeader
-        icon={Telescope}
-        title="Venture Flow"
-        subtitle="Describe a problem or opportunity. Flow AI returns a full venture analysis, product concept, and idea score."
-        actions={
+  return (
+    <div className="flex flex-col min-h-full">
+
+      {/* ── Page header ── */}
+      <div className="px-6 pt-6 pb-3 flex-shrink-0">
+        <div className="flex items-start justify-between gap-4 mb-2">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
+              <Telescope size={20} className="text-[color:var(--color-topic)] flex-shrink-0" aria-hidden="true" />
+              Venture Flow
+            </h1>
+            <p className="text-sm text-[color:var(--color-text-secondary)] mt-1">
+              Submit a market problem — Flow AI returns a full venture analysis with a 0–100 idea score.
+            </p>
+          </div>
           <HowItWorks
             pageKey="venture-flow"
             title="How Venture Flow works"
@@ -294,129 +298,160 @@ export default function VentureFlow() {
               { icon: PenLine,  title: 'You submit',      body: 'A problem title and 1–2 paragraphs of context.' },
               { icon: Search,   title: 'AI classifies',   body: 'FlowAgent maps the problem to a wedge category and researches existing solutions.' },
               { icon: Sparkles, title: 'AI synthesizes',  body: 'Drafts a product concept, GTM plan, and scores the idea 0–100.' },
-              { icon: FileText, title: 'You review',      body: 'Open the card to read the full 7-section report and export to Markdown.' },
+              { icon: FileText, title: 'You review',      body: 'Open the card to read the full 6-tab report and export to Markdown.' },
             ]}
             caveats={[
               'Output is directional, not investment-grade. Validate with real customer interviews before building.',
               'Idea Score is a heuristic — use it to rank and compare ideas, not as a final decision.',
             ]}
           />
-        }
-      />
-      <DaemonStatusPill feature="Venture Flow" />
+        </div>
+        <DaemonStatusPill feature="Venture Flow" />
+      </div>
 
-      {/* Tab bar */}
-      <TabBar
-        tabs={TABS.map((t) =>
-          t.id === 'ideas' && items.length > 0 ? { ...t, badge: items.length } : t
-        )}
-        value={tab}
-        onChange={setTab}
-        className="mb-6"
-      />
-
-      {/* ── Submit a Problem tab ── */}
-      {tab === 'submit' && (
-        <>
-        <form
-          onSubmit={handleRun}
-          className="glass-panel p-5 space-y-4"
-          style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}
-        >
-          <h2 className="text-[14px] font-semibold text-white/80">Enter your problem statement</h2>
-
-          <Input
-            label="Problem Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Flight search is too fragmented for budget travellers"
-            className="text-sm"
-            disabled={running}
-          />
-
-          <Textarea
-            label="Problem Statement"
-            value={problem}
-            onChange={(e) => setProblem(e.target.value)}
-            placeholder="Describe the problem in detail — who faces it, how often, what they currently do, what's broken or missing, and the real cost of the gap…"
-            rows={5}
-            className="text-sm resize-none"
-            disabled={running}
-          />
-
-          <label className="flex items-center gap-2 text-[12px] text-white/40 cursor-pointer select-none">
-            <input type="checkbox" checked={deepResearch} onChange={(e) => setDeepResearch(e.target.checked)} className="accent-indigo-400" />
-            Use Deep Research (slower, current web data)
-          </label>
-
-          {running && progressMsg && (
-            <p className="text-[12px] text-indigo-400/80 flex items-center gap-2">
-              <RefreshCw size={11} className="animate-spin flex-shrink-0" />
-              {progressMsg}
-            </p>
-          )}
-
-          <div className="flex items-center gap-2 pt-1">
-            <Button
-              type="submit"
-              variant="secondary"
-              size="sm"
-              icon={running ? undefined : Plus}
-              loading={running}
-              disabled={!title.trim() || !problem.trim() || running}
-              style={{
-                background: 'rgba(13,148,136,0.18)',
-                border:     '1px solid rgba(45,212,191,0.3)',
-                color:      'var(--color-success)',
-              }}
-            >
-              {running ? 'Running…' : 'Run Venture Flow'}
-            </Button>
-
-            {running ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => abortRef.current?.abort()}
-              >
-                Cancel
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleSaveDraft}
-                disabled={!title.trim() || running}
-              >
-                Save draft
-              </Button>
+      {/* ── Tab bar — full-bleed ── */}
+      <div className="flex gap-0 px-6 border-b border-[color:var(--color-border-subtle)] flex-shrink-0">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
+              tab === t.id
+                ? 'text-white'
+                : 'text-[color:var(--color-text-tertiary)] hover:text-white'
+            }`}
+          >
+            {t.label}
+            {t.count > 0 && (
+              <span className="ml-0.5 text-[11px] text-[color:var(--color-text-tertiary)]">
+                {t.count}
+              </span>
             )}
+            {tab === t.id && (
+              <span
+                className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                style={{ background: 'linear-gradient(90deg, #818cf8, #6366f1)' }}
+              />
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Submit a Problem tab: centered hero ── */}
+      {tab === 'submit' && (
+        <div
+          className="flex-1 flex flex-col items-center px-6 pt-12 pb-10 overflow-auto"
+          style={{ background: 'radial-gradient(ellipse 40% 30% at 50% 0%, rgba(99,102,241,0.07) 0%, transparent 70%)' }}
+        >
+          {/* Hero heading */}
+          <div className="flex flex-col items-center gap-2 mb-10 text-center">
+            <h2 className="text-4xl font-light tracking-tight">What problem are you solving?</h2>
+            <p className="text-sm text-[color:var(--color-text-tertiary)] max-w-[440px]">
+              Describe a market gap in detail. Flow AI runs a 6-stage analysis and returns
+              a scored venture concept, pain map, and product brief.
+            </p>
           </div>
-        </form>
-        </>
+
+          {/* Form */}
+          <div className="w-full max-w-2xl">
+            <form onSubmit={handleRun} className="space-y-4">
+              <Input
+                label="Problem Title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Flight search is too fragmented for budget travellers"
+                className="text-sm"
+                disabled={running}
+              />
+
+              <Textarea
+                label="Problem Statement"
+                value={problem}
+                onChange={(e) => setProblem(e.target.value)}
+                placeholder="Describe the problem in detail — who faces it, how often, what they currently do, what's broken or missing, and the real cost of the gap…"
+                rows={6}
+                className="text-sm resize-none"
+                disabled={running}
+              />
+
+              <div className="flex items-center justify-between pt-1">
+                <label className="flex items-center gap-2 text-[12px] text-white/40 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={deepResearch}
+                    onChange={(e) => setDeepResearch(e.target.checked)}
+                    className="accent-indigo-400"
+                  />
+                  Use Deep Research (slower, current web data)
+                </label>
+
+                <div className="flex items-center gap-2">
+                  {running ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => abortRef.current?.abort()}
+                    >
+                      Cancel
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleSaveDraft}
+                      disabled={!title.trim() || running}
+                    >
+                      Save draft
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    size="sm"
+                    icon={running ? undefined : Plus}
+                    loading={running}
+                    disabled={!title.trim() || !problem.trim() || running}
+                    style={{
+                      background: 'rgba(99,102,241,0.18)',
+                      border:     '1px solid rgba(99,102,241,0.3)',
+                      color:      'var(--color-info)',
+                    }}
+                  >
+                    {running ? 'Running…' : 'Run Venture Flow'}
+                  </Button>
+                </div>
+              </div>
+
+              {running && progressMsg && (
+                <p className="text-[12px] text-indigo-400/80 flex items-center gap-2 pt-1">
+                  <RefreshCw size={11} className="animate-spin flex-shrink-0" />
+                  {progressMsg}
+                </p>
+              )}
+            </form>
+          </div>
+        </div>
       )}
 
       {/* ── Venture Ideas tab ── */}
       {tab === 'ideas' && (
         items.length === 0 ? (
-          <div className="py-16 text-center">
-            <Telescope size={32} className="mx-auto mb-3 text-white/10" />
+          <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
+            <Telescope size={32} className="mb-3 text-white/10" />
             <p className="text-[13px] text-white/25">No venture analyses yet.</p>
             <p className="text-[12px] text-white/15 mt-1">
               Go to{' '}
-              <Button
-                variant="ghost"
-                size="sm"
+              <button
                 onClick={() => setTab('submit')}
-                className="underline underline-offset-2 px-0 h-auto"
+                className="underline underline-offset-2 text-white/30 hover:text-white/50 transition-colors"
               >
                 Submit a Problem
-              </Button>
+              </button>
               {' '}to get started.
             </p>
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="px-6 py-6 max-w-3xl w-full mx-auto flex flex-col gap-4">
             {items.map((item) => (
               <VentureCard
                 key={item.id}
@@ -429,6 +464,7 @@ export default function VentureFlow() {
           </div>
         )
       )}
+
     </div>
   )
 }
