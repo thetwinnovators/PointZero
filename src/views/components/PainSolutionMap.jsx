@@ -179,15 +179,14 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick }) {
         {/* Left column: pain notes grid (40%) */}
         <div className="md:w-[40%] w-full">
           {hasPains ? (
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-2 gap-3">
               {stage2.map((painPoint) => (
-                <div key={painPoint.id} className="w-[calc(50%-6px)]">
-                  <StickyNote
-                    painPoint={painPoint}
-                    isHighlighted={highlightedPainIds.has(painPoint.id)}
-                    onClick={onPainClick || (() => {})}
-                  />
-                </div>
+                <StickyNote
+                  key={painPoint.id}
+                  painPoint={painPoint}
+                  isHighlighted={highlightedPainIds.has(painPoint.id)}
+                  onClick={onPainClick || (() => {})}
+                />
               ))}
             </div>
           ) : (
