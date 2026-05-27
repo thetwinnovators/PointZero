@@ -10,6 +10,8 @@ import HowItWorks from '../components/ui/HowItWorks.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
+import { Button } from '../components/ui/Button.jsx'
+import { Input, Textarea } from '../components/ui/Form.jsx'
 
 const WEDGE_LABELS = {
   TRUCKING:         '🚛 Trucking',
@@ -99,14 +101,14 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           <StatusBadge status={item.status} />
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={Trash2}
             onClick={(e) => { e.stopPropagation(); onDelete(item.id) }}
-            className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-white/[0.06]"
-            style={{ color: 'rgba(255,255,255,0.3)' }}
+            className="opacity-0 group-hover:opacity-100 transition-opacity"
             title="Delete"
-          >
-            <Trash2 size={11} />
-          </button>
+          />
         </div>
       </div>
 
@@ -136,9 +138,11 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
       {item.status === 'failed' && item.error && (
         <div className="flex items-center gap-2">
           <p className="text-[11px] text-red-400/70 truncate flex-1">{item.error}</p>
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={(e) => { e.stopPropagation(); onRetry(item) }}
-            className="flex-shrink-0 text-[10px] font-semibold px-2 py-1 rounded"
+            className="flex-shrink-0"
             style={{
               background: 'rgba(99,102,241,0.12)',
               border: '1px solid rgba(99,102,241,0.25)',
@@ -146,7 +150,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
             }}
           >
             Retry
-          </button>
+          </Button>
         </div>
       )}
 
@@ -356,32 +360,24 @@ export default function VentureFlow() {
         >
           <h2 className="text-[14px] font-semibold text-white/80">Enter your problem statement</h2>
 
-          <div>
-            <label className="block text-[10px] font-semibold text-white/30 uppercase tracking-wider mb-1.5">
-              Problem Title
-            </label>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Flight search is too fragmented for budget travellers"
-              className="glass-input w-full text-sm"
-              disabled={running}
-            />
-          </div>
+          <Input
+            label="Problem Title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Flight search is too fragmented for budget travellers"
+            className="text-sm"
+            disabled={running}
+          />
 
-          <div>
-            <label className="block text-[10px] font-semibold text-white/30 uppercase tracking-wider mb-1.5">
-              Problem Statement
-            </label>
-            <textarea
-              value={problem}
-              onChange={(e) => setProblem(e.target.value)}
-              placeholder="Describe the problem in detail — who faces it, how often, what they currently do, what's broken or missing, and the real cost of the gap…"
-              rows={5}
-              className="glass-input w-full text-sm resize-none"
-              disabled={running}
-            />
-          </div>
+          <Textarea
+            label="Problem Statement"
+            value={problem}
+            onChange={(e) => setProblem(e.target.value)}
+            placeholder="Describe the problem in detail — who faces it, how often, what they currently do, what's broken or missing, and the real cost of the gap…"
+            rows={5}
+            className="text-sm resize-none"
+            disabled={running}
+          />
 
           <label className="flex items-center gap-2 text-[12px] text-white/40 cursor-pointer select-none">
             <input type="checkbox" checked={deepResearch} onChange={(e) => setDeepResearch(e.target.checked)} className="accent-indigo-400" />
@@ -396,39 +392,39 @@ export default function VentureFlow() {
           )}
 
           <div className="flex items-center gap-2 pt-1">
-            <button
+            <Button
               type="submit"
+              variant="secondary"
+              size="sm"
+              icon={running ? undefined : Plus}
+              loading={running}
               disabled={!title.trim() || !problem.trim() || running}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold disabled:opacity-40 transition-opacity"
               style={{
                 background: 'rgba(13,148,136,0.18)',
                 border:     '1px solid rgba(45,212,191,0.3)',
                 color:      'var(--color-success)',
               }}
             >
-              {running
-                ? <><RefreshCw size={12} className="animate-spin" /> Running…</>
-                : <><Plus size={12} /> Run Venture Flow</>
-              }
-            </button>
+              {running ? 'Running…' : 'Run Venture Flow'}
+            </Button>
 
             {running ? (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => abortRef.current?.abort()}
-                className="px-3 py-2 rounded-lg text-[13px] text-white/35 hover:text-white/65 transition-colors"
               >
                 Cancel
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={handleSaveDraft}
                 disabled={!title.trim() || running}
-                className="px-3 py-2 rounded-lg text-[13px] text-white/35 hover:text-white/65 transition-colors disabled:opacity-40"
               >
                 Save draft
-              </button>
+              </Button>
             )}
           </div>
         </form>
@@ -443,12 +439,14 @@ export default function VentureFlow() {
             <p className="text-[13px] text-white/25">No venture analyses yet.</p>
             <p className="text-[12px] text-white/15 mt-1">
               Go to{' '}
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setTab('submit')}
-                className="underline underline-offset-2 hover:text-white/35 transition-colors"
+                className="underline underline-offset-2 px-0 h-auto"
               >
                 Submit a Problem
-              </button>
+              </Button>
               {' '}to get started.
             </p>
           </div>
