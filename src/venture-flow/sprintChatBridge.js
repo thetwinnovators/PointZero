@@ -1,8 +1,13 @@
 // src/venture-flow/sprintChatBridge.js
 /**
- * Open the corner chat panel pre-loaded with the sprint context.
- * QuickChatLauncher (src/components/flow/QuickChatLauncher.jsx) listens for
- * `fm-chat-inject` events on window and opens itself with the provided message.
+ * Sprint chat bridge — two modes:
+ *
+ * 1. openXxx(vfItem)   — dispatches an fm-chat-inject event so QuickChatLauncher
+ *    opens with the pre-loaded message (legacy / manual-paste workflow).
+ *
+ * 2. buildXxxPayload(vfItem) — returns { message, systemOverride } so the caller
+ *    can stream the LLM response directly into a textarea without opening the
+ *    chat panel (in-container generation workflow).
  *
  * @param {object} vfItem  A VentureFlowItem (v2 schema)
  */
@@ -11,8 +16,9 @@ function dispatch(message, systemOverride) {
   window.dispatchEvent(new CustomEvent('fm-chat-inject', { detail: { message, systemOverride } }))
 }
 
-export function openEnhanceChat(vfItem) {
-  // Build a rich initial message from the sprint data
+// ── Enhance ──────────────────────────────────────────────────────────────────
+
+export function buildEnhancePayload(vfItem) {
   const conceptName = vfItem.conceptTitle || vfItem.title
   const score = vfItem.compositeScore != null ? ` (Composite Score: ${vfItem.compositeScore}/100)` : ''
 
@@ -41,12 +47,19 @@ export function openEnhanceChat(vfItem) {
     'Be direct, specific, and honest. Avoid vague encouragement.',
   ].join(' ')
 
+  return { message, systemOverride }
+}
+
+export function openEnhanceChat(vfItem) {
+  const { message, systemOverride } = buildEnhancePayload(vfItem)
   dispatch(message, systemOverride)
 }
 
-/** Virtual User Testing — AI simulates 3 user archetypes testing the concept */
-export function openVirtualUserTesting(vfItem) {
+// ── Virtual User Testing ─────────────────────────────────────────────────────
+
+export function buildVirtualUserTestingPayload(vfItem) {
   const conceptName = vfItem.conceptTitle || vfItem.title
+
   const message = [
     `Run a **virtual user testing session** for "${conceptName}".`,
     '',
@@ -69,11 +82,17 @@ export function openVirtualUserTesting(vfItem) {
     'Identify friction, confusion, and drop-off points honestly.',
   ].join(' ')
 
+  return { message, systemOverride }
+}
+
+export function openVirtualUserTesting(vfItem) {
+  const { message, systemOverride } = buildVirtualUserTestingPayload(vfItem)
   dispatch(message, systemOverride)
 }
 
-/** Generate PRD — structured product requirements document */
-export function openGeneratePRD(vfItem) {
+// ── Generate PRD ─────────────────────────────────────────────────────────────
+
+export function buildGeneratePRDPayload(vfItem) {
   const conceptName = vfItem.conceptTitle || vfItem.title
   const score = vfItem.compositeScore != null ? ` (Score: ${vfItem.compositeScore}/100)` : ''
   const s6 = vfItem.stage6 ?? {}
@@ -102,11 +121,17 @@ export function openGeneratePRD(vfItem) {
     'Focus on v1 scope only. Flag any assumption that is not yet validated.',
   ].join(' ')
 
+  return { message, systemOverride }
+}
+
+export function openGeneratePRD(vfItem) {
+  const { message, systemOverride } = buildGeneratePRDPayload(vfItem)
   dispatch(message, systemOverride)
 }
 
-/** Generate Technical Spec — architecture and implementation blueprint */
-export function openGenerateTechSpec(vfItem) {
+// ── Generate Technical Spec ──────────────────────────────────────────────────
+
+export function buildGenerateTechSpecPayload(vfItem) {
   const conceptName = vfItem.conceptTitle || vfItem.title
   const s4 = Array.isArray(vfItem.stage4) ? vfItem.stage4 : []
   const buildScore = s4.find((f) => f.name === 'Ease of build')?.modelScore
@@ -137,5 +162,10 @@ export function openGenerateTechSpec(vfItem) {
     'Keep it implementable by a small team (2–4 engineers).',
   ].join(' ')
 
+  return { message, systemOverride }
+}
+
+export function openGenerateTechSpec(vfItem) {
+  const { message, systemOverride } = buildGenerateTechSpecPayload(vfItem)
   dispatch(message, systemOverride)
 }

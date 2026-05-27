@@ -9,7 +9,8 @@ import {
 import Breadcrumb from '../components/ui/Breadcrumb.jsx'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
-import { openEnhanceChat, openVirtualUserTesting, openGeneratePRD, openGenerateTechSpec } from '../venture-flow/sprintChatBridge.js'
+import { buildEnhancePayload, buildVirtualUserTestingPayload, buildGeneratePRDPayload, buildGenerateTechSpecPayload } from '../venture-flow/sprintChatBridge.js'
+import { streamChat } from '../lib/llm/ollama.js'
 import { showToast } from '../notifications/toastStore.js'
 import ChatMessage from '../components/chat/ChatMessage.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
@@ -158,10 +159,12 @@ export default function VentureFlowDetail() {
   const [exporting, setExporting]     = useState(false)
   const [pdfUrl, setPdfUrl]           = useState(null)
   const abortRef = useRef(null)
+  const [generatingField, setGeneratingField] = useState(null)
+  const generateAbortRef = useRef(null)
 
-  // Abort any in-flight run when the component unmounts (e.g. navigate away)
+  // Abort any in-flight run or generation when the component unmounts
   useEffect(() => {
-    return () => { abortRef.current?.abort() }
+    return () => { abortRef.current?.abort(); generateAbortRef.current?.abort() }
   }, [])
 
   useEffect(() => {
@@ -300,6 +303,42 @@ export default function VentureFlowDetail() {
     const updated = { ...item, [field]: text, updatedAt: new Date().toISOString() }
     setItem(updated)
     debouncedSaveReport(updated)
+  }
+
+  // Stream an LLM response directly into a report textarea field.
+  // fieldKey must match the key used in ventureFlowStorage (e.g. 'aiConcept').
+  async function generateInto(fieldKey, setter, payload) {
+    if (!item) return
+    generateAbortRef.current?.abort()
+    const ctrl = new AbortController()
+    generateAbortRef.current = ctrl
+    setGeneratingField(fieldKey)
+    const baseItem = item  // snapshot — stable for the lifetime of this call
+
+    setter('')
+    setItem({ ...baseItem, [fieldKey]: '', updatedAt: new Date().toISOString() })
+
+    const messages = [
+      { role: 'system', content: payload.systemOverride },
+      { role: 'user',   content: payload.message },
+    ]
+
+    let accumulated = ''
+    try {
+      for await (const chunk of streamChat(messages, { signal: ctrl.signal })) {
+        if (ctrl.signal.aborted) break
+        accumulated += chunk
+        setter(accumulated)
+      }
+    } finally {
+      setGeneratingField(null)
+      generateAbortRef.current = null
+      if (accumulated) {
+        const saved = { ...baseItem, [fieldKey]: accumulated, updatedAt: new Date().toISOString() }
+        setItem(saved)
+        await saveItem(saved)
+      }
+    }
   }
 
   async function handleCopySummary() {
@@ -696,23 +735,36 @@ export default function VentureFlowDetail() {
                 <div className="flex items-center gap-2 mb-3">
                   <Sparkles size={11} className="text-indigo-400/60 flex-shrink-0" aria-hidden="true" />
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">AI Enhanced Concept</span>
-                  <button
-                    onClick={() => openEnhanceChat(item)}
-                    className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
-                    style={{
-                      background: 'linear-gradient(135deg, rgba(20,184,166,0.9) 0%, rgba(99,102,241,0.9) 100%)',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.18)',
-                    }}
-                    title="Continue this sprint in the corner chat"
-                  >
-                    <Sparkles size={12} aria-hidden="true" /> Enhance with Flow.AI
-                  </button>
+                  {generatingField === 'aiConcept' ? (
+                    <div className="ml-auto flex items-center gap-2">
+                      <RefreshCw size={11} className="animate-spin text-white/40" />
+                      <span className="text-[10px] text-white/35">Generating…</span>
+                      <button
+                        onClick={() => generateAbortRef.current?.abort()}
+                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold"
+                        style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
+                      >
+                        Stop
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => generateInto('aiConcept', setAiConcept, buildEnhancePayload(item))}
+                      className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
+                      style={{
+                        background: 'linear-gradient(135deg, rgba(20,184,166,0.9) 0%, rgba(99,102,241,0.9) 100%)',
+                        color: '#fff',
+                        border: '1px solid rgba(255,255,255,0.18)',
+                      }}
+                    >
+                      <Sparkles size={12} aria-hidden="true" /> Enhance with Flow.AI
+                    </button>
+                  )}
                 </div>
                 <textarea
                   value={aiConcept}
                   onChange={(e) => handleAiConceptChange(e.target.value)}
-                  placeholder="Click 'Enhance with Flow.AI' above, then paste the response here — it auto-saves with this idea…"
+                  placeholder="Click 'Enhance with Flow.AI' to generate an AI critique of this concept — it streams directly here and auto-saves…"
                   rows={aiConcept ? Math.max(6, aiConcept.split('\n').length + 1) : 4}
                   className="w-full bg-transparent text-[12px] text-white/65 leading-relaxed resize-none outline-none placeholder:text-white/20 focus:text-white/80 transition-colors"
                 />
@@ -723,18 +775,32 @@ export default function VentureFlowDetail() {
                 <div className="flex items-center gap-2 mb-3">
                   <Users size={11} className="text-indigo-400/60 flex-shrink-0" aria-hidden="true" />
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Virtual User Testing</span>
-                  <button
-                    onClick={() => openVirtualUserTesting(item)}
-                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold shadow-sm transition-transform hover:-translate-y-[1px]"
-                    style={{ background: 'rgba(99,102,241,0.18)', border: '1px solid rgba(99,102,241,0.35)', color: 'rgba(165,180,252,0.95)' }}
-                  >
-                    <Users size={10} aria-hidden="true" /> Generate with Flow.AI
-                  </button>
+                  {generatingField === 'userTestingNotes' ? (
+                    <div className="ml-auto flex items-center gap-2">
+                      <RefreshCw size={10} className="animate-spin text-indigo-300/60" />
+                      <span className="text-[10px] text-white/35">Generating…</span>
+                      <button
+                        onClick={() => generateAbortRef.current?.abort()}
+                        className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold"
+                        style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
+                      >
+                        Stop
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => generateInto('userTestingNotes', setUserTestingNotes, buildVirtualUserTestingPayload(item))}
+                      className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold shadow-sm transition-transform hover:-translate-y-[1px]"
+                      style={{ background: 'rgba(99,102,241,0.18)', border: '1px solid rgba(99,102,241,0.35)', color: 'rgba(165,180,252,0.95)' }}
+                    >
+                      <Users size={10} aria-hidden="true" /> Generate with Flow.AI
+                    </button>
+                  )}
                 </div>
                 <textarea
                   value={userTestingNotes}
                   onChange={(e) => handleReportFieldChange('userTestingNotes', setUserTestingNotes, e.target.value)}
-                  placeholder="Click 'Generate with Flow.AI' to simulate user archetypes testing this concept, then paste the results here…"
+                  placeholder="Click 'Generate with Flow.AI' to stream a virtual user testing session directly here — it auto-saves when complete…"
                   rows={userTestingNotes ? Math.max(6, userTestingNotes.split('\n').length + 1) : 4}
                   className="w-full bg-transparent text-[12px] text-white/65 leading-relaxed resize-none outline-none placeholder:text-white/20 focus:text-white/80 transition-colors"
                 />
@@ -745,18 +811,32 @@ export default function VentureFlowDetail() {
                 <div className="flex items-center gap-2 mb-3">
                   <BookOpen size={11} className="text-teal-400/60 flex-shrink-0" aria-hidden="true" />
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Product Requirements Document</span>
-                  <button
-                    onClick={() => openGeneratePRD(item)}
-                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold shadow-sm transition-transform hover:-translate-y-[1px]"
-                    style={{ background: 'rgba(20,184,166,0.15)', border: '1px solid rgba(20,184,166,0.35)', color: 'rgba(94,234,212,0.95)' }}
-                  >
-                    <BookOpen size={10} aria-hidden="true" /> Generate with Flow.AI
-                  </button>
+                  {generatingField === 'prdNotes' ? (
+                    <div className="ml-auto flex items-center gap-2">
+                      <RefreshCw size={10} className="animate-spin text-teal-300/60" />
+                      <span className="text-[10px] text-white/35">Generating…</span>
+                      <button
+                        onClick={() => generateAbortRef.current?.abort()}
+                        className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold"
+                        style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
+                      >
+                        Stop
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => generateInto('prdNotes', setPrdNotes, buildGeneratePRDPayload(item))}
+                      className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold shadow-sm transition-transform hover:-translate-y-[1px]"
+                      style={{ background: 'rgba(20,184,166,0.15)', border: '1px solid rgba(20,184,166,0.35)', color: 'rgba(94,234,212,0.95)' }}
+                    >
+                      <BookOpen size={10} aria-hidden="true" /> Generate with Flow.AI
+                    </button>
+                  )}
                 </div>
                 <textarea
                   value={prdNotes}
                   onChange={(e) => handleReportFieldChange('prdNotes', setPrdNotes, e.target.value)}
-                  placeholder="Click 'Generate with Flow.AI' to create a structured PRD with personas, v1 features, and a launch checklist…"
+                  placeholder="Click 'Generate with Flow.AI' to stream a structured PRD with personas, v1 features, and a launch checklist…"
                   rows={prdNotes ? Math.max(6, prdNotes.split('\n').length + 1) : 4}
                   className="w-full bg-transparent text-[12px] text-white/65 leading-relaxed resize-none outline-none placeholder:text-white/20 focus:text-white/80 transition-colors"
                 />
@@ -767,18 +847,32 @@ export default function VentureFlowDetail() {
                 <div className="flex items-center gap-2 mb-3">
                   <FileCode2 size={11} className="text-violet-400/60 flex-shrink-0" aria-hidden="true" />
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Technical Specification</span>
-                  <button
-                    onClick={() => openGenerateTechSpec(item)}
-                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold shadow-sm transition-transform hover:-translate-y-[1px]"
-                    style={{ background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.95)' }}
-                  >
-                    <FileCode2 size={10} aria-hidden="true" /> Generate with Flow.AI
-                  </button>
+                  {generatingField === 'techSpecNotes' ? (
+                    <div className="ml-auto flex items-center gap-2">
+                      <RefreshCw size={10} className="animate-spin text-violet-300/60" />
+                      <span className="text-[10px] text-white/35">Generating…</span>
+                      <button
+                        onClick={() => generateAbortRef.current?.abort()}
+                        className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold"
+                        style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
+                      >
+                        Stop
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => generateInto('techSpecNotes', setTechSpecNotes, buildGenerateTechSpecPayload(item))}
+                      className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold shadow-sm transition-transform hover:-translate-y-[1px]"
+                      style={{ background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.95)' }}
+                    >
+                      <FileCode2 size={10} aria-hidden="true" /> Generate with Flow.AI
+                    </button>
+                  )}
                 </div>
                 <textarea
                   value={techSpecNotes}
                   onChange={(e) => handleReportFieldChange('techSpecNotes', setTechSpecNotes, e.target.value)}
-                  placeholder="Click 'Generate with Flow.AI' to get stack recommendations, data models, API endpoints, and build phases…"
+                  placeholder="Click 'Generate with Flow.AI' to stream stack recommendations, data models, API endpoints, and build phases…"
                   rows={techSpecNotes ? Math.max(6, techSpecNotes.split('\n').length + 1) : 4}
                   className="w-full bg-transparent text-[12px] text-white/65 leading-relaxed resize-none outline-none placeholder:text-white/20 focus:text-white/80 transition-colors"
                 />

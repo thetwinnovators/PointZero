@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Plus, Bookmark, BookmarkX, Database, Sparkles, Link as LinkIcon, Brain, Pin } from 'lucide-react'
+import { Plus, Bookmark, BookmarkX, Database, Sparkles, Link as LinkIcon, Brain, Pin, Network } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
 import MemoryEntryCard from '../components/memory/MemoryEntryCard.jsx'
@@ -9,6 +9,7 @@ import SavedItemsGrid from '../components/memory/SavedItemsGrid.jsx'
 import AddedUrlsGrid from '../components/memory/AddedUrlsGrid.jsx'
 import BackupPanel from '../components/memory/BackupPanel.jsx'
 import KnowledgeOverview from '../components/memory/KnowledgeOverview.jsx'
+import ContextMap from '../components/memory/ContextMap.jsx'
 import UrlIngestModal from '../components/ingest/UrlIngestModal.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
@@ -21,6 +22,7 @@ const TABS = [
   { id: 'followed', label: 'Followed topics'   },
   { id: 'memory',   label: 'Memory entries'    },
   { id: 'sources',  label: 'Source preferences' },
+  { id: 'context',  label: 'Context map', Icon: Network },
 ]
 
 const CATEGORY_FILTERS = [
@@ -38,6 +40,9 @@ export default function Memory() {
   const memoryEntries = useStoreSelector(s => s.memoryEntries)
   const userTopics    = useStoreSelector(s => s.userTopics)
   const manualContent = useStoreSelector(s => s.manualContent)
+  const documents     = useStoreSelector(s => s.documents)
+  const searches      = useStoreSelector(s => s.searches)
+  const userNotes     = useStoreSelector(s => s.userNotes)
   const { toggleFollow, addMemory, deleteMemory, isMemoryDismissed, removeUserTopic, pinMemoryAsIdentity } = useStoreActions()
 
   const [searchParams, setSearchParams] = useSearchParams()
@@ -299,6 +304,19 @@ export default function Memory() {
       )}
 
       {tab === 'sources' && <BackupPanel />}
+
+      {tab === 'context' && (
+        <ContextMap
+          identityMemory={identityMemory}
+          workingMemory={workingMemory}
+          followedTotal={followedTotal}
+          savedCount={savedCount}
+          addedCount={addedCount}
+          documentCount={Object.keys(documents).length}
+          searchCount={Object.keys(searches).length}
+          noteCount={Object.keys(userNotes).length}
+        />
+      )}
 
       <UrlIngestModal open={showIngest} onClose={() => setShowIngest(false)} />
     </div>
