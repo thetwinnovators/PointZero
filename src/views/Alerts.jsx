@@ -680,12 +680,6 @@ function ChannelsTab() {
             </p>
           )}
 
-          {ch.channelType === 'telegram' && (
-            <div className="mb-3">
-              <BriefDeliveryPrefsPanel />
-            </div>
-          )}
-
           {ch.channelType === 'email' && (
             <div className="space-y-2 mb-3">
               <div className="grid grid-cols-2 gap-2">
@@ -771,6 +765,11 @@ function ChannelsTab() {
           </div>
         </div>
       ))}
+
+      {/* Brief delivery prefs — always visible, even before Telegram is configured */}
+      <div className="mt-4">
+        <BriefDeliveryPrefsPanel isConnected={channels.some(c => c.channelType === 'telegram' && c.connectionState === 'connected')} />
+      </div>
     </div>
   )
 }

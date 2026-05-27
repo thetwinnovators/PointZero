@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Bell, BellOff } from 'lucide-react'
 import { getBriefDeliveryPrefs, setBriefDeliveryPrefs } from '../../lib/briefs/briefDeliveryPrefs.js'
 
-export default function BriefDeliveryPrefsPanel() {
+export default function BriefDeliveryPrefsPanel({ isConnected = false }) {
   const [prefs, setPrefs] = useState(getBriefDeliveryPrefs)
 
   useEffect(() => {
@@ -26,33 +26,41 @@ export default function BriefDeliveryPrefsPanel() {
         checked={prefs.telegramEnabled}
         onChange={(v) => update({ telegramEnabled: v })}
       />
+      {!isConnected && (
+        <p className="text-xs text-white/35 mt-1 mb-1">
+          Telegram not yet connected — settings will apply once connected.
+        </p>
+      )}
 
-      <div className={prefs.telegramEnabled ? '' : 'opacity-40 pointer-events-none'}>
+      <div className={prefs.telegramEnabled ? '' : 'opacity-40'}>
         <Toggle
           label="Daily AI News Digest"
           sub="The morning roundup of AI developments."
           checked={prefs.newsDigest}
           onChange={(v) => update({ newsDigest: v })}
+          disabled={!prefs.telegramEnabled}
         />
         <Toggle
           label="Topic Briefs"
           sub="Per-topic briefs when ≥3 items accumulate."
           checked={prefs.topicBriefs}
           onChange={(v) => update({ topicBriefs: v })}
+          disabled={!prefs.telegramEnabled}
         />
       </div>
     </div>
   )
 }
 
-function Toggle({ label, sub, checked, onChange }) {
+function Toggle({ label, sub, checked, onChange, disabled = false }) {
   return (
-    <label className="flex items-start gap-3 py-3 border-t border-white/5 first:border-t-0 cursor-pointer">
+    <label className={`flex items-start gap-3 py-3 border-t border-white/5 first:border-t-0 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-1 accent-purple-500"
+        disabled={disabled}
+        className="mt-1 accent-purple-500 disabled:opacity-50"
       />
       <div className="flex-1">
         <div className="text-sm text-white/90">{label}</div>
