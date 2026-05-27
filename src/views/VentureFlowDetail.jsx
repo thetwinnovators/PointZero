@@ -683,13 +683,13 @@ export default function VentureFlowDetail() {
                     }}
                     title="Continue this sprint in the corner chat"
                   >
-                    <Sparkles size={12} aria-hidden="true" /> Enhance
+                    <Sparkles size={12} aria-hidden="true" /> Enhance with Flow.AI
                   </button>
                 </div>
                 <textarea
                   value={aiConcept}
                   onChange={(e) => handleAiConceptChange(e.target.value)}
-                  placeholder="Click Enhance to open FlowAI, then paste the response here — it auto-saves with this idea…"
+                  placeholder="Click 'Enhance with Flow.AI' above, then paste the response here — it auto-saves with this idea…"
                   rows={aiConcept ? Math.max(6, aiConcept.split('\n').length + 1) : 4}
                   className="w-full bg-transparent text-[12px] text-white/65 leading-relaxed resize-none outline-none placeholder:text-white/20 focus:text-white/80 transition-colors"
                 />
