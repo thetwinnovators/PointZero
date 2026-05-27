@@ -12,6 +12,7 @@ import KnowledgeOverview from '../components/memory/KnowledgeOverview.jsx'
 import UrlIngestModal from '../components/ingest/UrlIngestModal.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
+import { Button } from '../components/ui/Button.jsx'
 
 const TABS = [
   { id: 'overview', label: 'Overview'          },
@@ -117,9 +118,9 @@ export default function Memory() {
             What you've saved, followed, and the rules shaping your map.
           </p>
         </div>
-        <button onClick={() => setShowIngest(true)} className="btn text-sm flex-shrink-0">
-          <LinkIcon size={13} /> Add URL
-        </button>
+        <Button variant="secondary" size="sm" icon={LinkIcon} className="flex-shrink-0" onClick={() => setShowIngest(true)}>
+          Add URL
+        </Button>
       </header>
 
       <TabBar
@@ -183,20 +184,25 @@ export default function Memory() {
                       </div>
                     </Link>
                     {t._kind === 'seed' ? (
-                      <button
-                        onClick={() => askUnfollow(t)}
-                        className="btn text-xs flex-shrink-0"
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={BookmarkX}
+                        className="flex-shrink-0"
                         aria-label="Unfollow"
+                        onClick={() => askUnfollow(t)}
                       >
-                        <BookmarkX size={13} /> Unfollow
-                      </button>
+                        Unfollow
+                      </Button>
                     ) : (
-                      <button
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        className="flex-shrink-0"
                         onClick={() => askRemoveUserTopic(t)}
-                        className="btn text-xs flex-shrink-0 text-rose-300 hover:text-rose-200 hover:border-rose-400/40"
                       >
                         Remove
-                      </button>
+                      </Button>
                     )}
                   </li>
                 )
@@ -260,9 +266,9 @@ export default function Memory() {
                   </button>
                 ))}
               </div>
-              <button onClick={() => setShowAdd((v) => !v)} className="btn btn-primary text-sm">
-                <Plus size={13} /> Add memory
-              </button>
+              <Button variant="primary" size="sm" icon={Plus} onClick={() => setShowAdd((v) => !v)}>
+                Add memory
+              </Button>
             </div>
 
             {showAdd ? <MemoryAddForm onSubmit={onAddSubmit} onCancel={() => setShowAdd(false)} /> : null}
