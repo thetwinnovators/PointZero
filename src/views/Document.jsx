@@ -67,12 +67,12 @@ export default function Document() {
   if (!meta) {
     return (
       <div className="p-6">
-        <button
-          onClick={() => navigate(-1)}
-          className="text-sm text-[color:var(--color-text-tertiary)] hover:text-white inline-flex items-center gap-1"
+        <Link
+          to="/documents"
+          className="text-sm text-[color:var(--color-text-tertiary)] hover:text-white inline-flex items-center gap-1 mb-4"
         >
           <ChevronLeft size={14} /> Back
-        </button>
+        </Link>
         <h1 className="text-2xl font-semibold mt-4">Document not found</h1>
       </div>
     )
@@ -172,12 +172,12 @@ export default function Document() {
 
   return (
     <div className="p-6">
-      <button
-        onClick={() => navigate(-1)}
+      <Link
+        to={meta.folderId ? `/documents?folder=${meta.folderId}` : '/documents'}
         className="text-sm text-[color:var(--color-text-tertiary)] hover:text-white inline-flex items-center gap-1 mb-4"
       >
         <ChevronLeft size={14} /> Back
-      </button>
+      </Link>
 
       <header className="glass-panel p-6 mb-6">
         <div className="flex items-center gap-2 mb-3">

@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, Loader2, ChevronDown, MoreHorizontal } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStore, useStoreSelector } from '../store/useStore.js'
@@ -48,7 +48,12 @@ export default function Documents() {
   // Bulk-select mode: checkboxes on each card; bulk delete from header.
   const [selectMode, setSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
-  const [activeFolderId, setActiveFolderId] = useState(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeFolderId = searchParams.get('folder') || null
+  function setActiveFolderId(id) {
+    if (id) setSearchParams({ folder: id }, { replace: true })
+    else setSearchParams({}, { replace: true })
+  }
   const [showMoveMenu, setShowMoveMenu] = useState(false)
   const moveMenuRef = useRef(null)
   const moveBtnRef = useRef(null)
@@ -571,7 +576,7 @@ export default function Documents() {
             </p>
             <div
               className="grid gap-4"
-              style={{ gridTemplateColumns: 'repeat(auto-fill, 300px)' }}
+              style={{ gridTemplateColumns: 'repeat(auto-fill, 200px)' }}
             >
               {systemFolders.map((folder) => (
                 <FolderCard
@@ -593,7 +598,7 @@ export default function Documents() {
 
         <div
           className="grid gap-3"
-          style={{ gridTemplateColumns: 'repeat(auto-fill, 220px)' }}
+          style={{ gridTemplateColumns: 'repeat(auto-fill, 190px)' }}
         >
           {/* Regular folder cards — only shown in root view */}
           {!activeFolderId ? regularFolders.map((folder, i) => (
