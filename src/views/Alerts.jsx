@@ -15,6 +15,7 @@ import { useStoreSelector, useStoreActions, allBriefsSorted, unreadBriefCount } 
 import BriefModal from '../components/briefs/BriefModal.jsx'
 import BriefDeliveryPrefsPanel from '../components/briefs/BriefDeliveryPrefsPanel.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
+import { Button } from '../components/ui/Button.jsx'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const CONTENT_TABS = ['alerts', 'briefs', 'delivery-log']
@@ -709,20 +710,22 @@ function ChannelsTab() {
                 {fieldErrors.emTo && <p className="text-[11px] text-red-400 mt-0.5 pl-1">{fieldErrors.emTo}</p>}
               </div>
               <div className="flex items-center gap-2">
-                <button
+                <Button
                   onClick={saveEmail}
                   disabled={saving.email || verifyingEmail}
-                  className="btn btn-primary text-xs px-4 py-1.5 disabled:opacity-40"
+                  variant="primary"
+                  size="sm"
                 >
                   {saving.email ? 'Saving…' : 'Save Email'}
-                </button>
-                <button
+                </Button>
+                <Button
                   onClick={verifyAndSave}
                   disabled={saving.email || verifyingEmail}
-                  className="btn btn-secondary text-xs px-4 py-1.5 disabled:opacity-40"
+                  variant="secondary"
+                  size="sm"
                 >
                   {verifyingEmail ? 'Verifying…' : 'Verify & Save'}
-                </button>
+                </Button>
               </div>
               {testResult[ch.channelType] && (
                 <div className={`mt-3 p-3 rounded-lg border ${
