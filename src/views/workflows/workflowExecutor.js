@@ -8,6 +8,7 @@ import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import { generateResponse } from '../../lib/llm/ollama.js'
 import { createExecution, finaliseExecution, addExecution } from './executionStorage.js'
 import { saveWorkflowArtifact } from './workflowArtifacts.js'
+import { createTask } from '../../flowtask/flowtaskApi.js'
 
 // ── Desktop Commander tool resolver ───────────────────────────────────────────
 
@@ -287,6 +288,71 @@ async function executeExecStep(step, workflow, ctx, userTopic = '') {
         })
         if (result.success) return { success: true, output: `Report saved to ${fileName}` }
       }
+    }
+  }
+
+  // DC execute_command routing (runs scripts / checks processes)
+  if (requiresDC(workflow)) {
+    const detail = (step.detail ?? '').toLowerCase()
+    if (
+      detail.includes('run') || detail.includes('execute') || detail.includes('script') ||
+      detail.includes('command') || detail.includes('verif') || detail.includes('check') ||
+      detail.includes('process')
+    ) {
+      const dcTool = getDCTool('execute_command')
+      if (dcTool) {
+        // If a prior AI step generated a script, extract and run it
+        // Otherwise fall through to a safe fallback
+        const lastAI = ctx?.getLastOutput('ai') ?? ''
+        const codeMatch = lastAI.match(/```(?:python|bash|sh)?\n([\s\S]*?)```/)
+        const command = codeMatch
+          ? codeMatch[1].trim()
+          : 'echo "FlowAgent: no script to execute"'
+        const result = await runTool({
+          toolId: dcTool.id,
+          input: { command, timeout: 30 },
+          sourceSurface: 'workflow',
+        })
+        if (result.success) return { success: true, output: formatOutput(result.output) }
+      }
+    }
+  }
+
+  // FlowTask creation routing for notes-to-tasks exec step
+  if (
+    workflow.id === 'wf_notes_to_tasks' ||
+    step.label.toLowerCase().includes('flowtask') ||
+    (step.detail ?? '').toLowerCase().includes('task record')
+  ) {
+    const lastAI = ctx?.getLastOutput('ai') ?? ''
+    // Extract bullet/numbered/checkbox lines as task titles
+    const taskLines = lastAI
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => /^[-*•]|\d+\.|\[[ xX]\]/.test(l))
+      .map((l) => l.replace(/^[-*•]\s+|\d+\.\s+|\[[ xX]\]\s*/, '').trim())
+      .filter(Boolean)
+
+    if (taskLines.length > 0) {
+      const created = []
+      for (const title of taskLines.slice(0, 20)) {
+        try {
+          await createTask({ title, source: 'workflow', workflowId: workflow.id })
+          created.push(title)
+        } catch { /* flowtask unavailable — skip silently */ }
+      }
+      if (created.length > 0) {
+        const preview = created.slice(0, 5).join('\n')
+        const more = created.length > 5 ? `\n…and ${created.length - 5} more` : ''
+        return {
+          success: true,
+          output: `Created ${created.length} FlowTask item(s):\n${preview}${more}`,
+        }
+      }
+    }
+    return {
+      success: true,
+      output: `Save to FlowTask — no actionable items found in AI output.`,
     }
   }
 
