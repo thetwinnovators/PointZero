@@ -201,14 +201,15 @@ function CenterSphere({ totalItems }) {
 
       {/* Float group — sphere + inner glow + label */}
       <div style={{ animation: 'cm-float 4s ease-in-out infinite', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        {/* Inner glow halo */}
+        {/* Oval shadow behind sphere */}
         <div style={{
           position: 'absolute',
           left: '50%', top: '50%',
           transform: 'translate(-50%, -50%)',
-          width: 100, height: 100,
+          width: 134, height: 62,
           borderRadius: '50%',
-          boxShadow: '0 0 42px rgba(99,102,241,0.6), 0 0 84px rgba(99,102,241,0.22)',
+          background: 'radial-gradient(ellipse, rgba(99,102,241,0.18) 0%, rgba(99,102,241,0.07) 55%, transparent 80%)',
+          boxShadow: '0 0 28px rgba(99,102,241,0.35), 0 0 56px rgba(99,102,241,0.12)',
           pointerEvents: 'none',
         }} />
 
