@@ -10,7 +10,6 @@ import { flowTradeApi } from '../flow-trade/api.js'
 import { useFlowTradeSSE } from '../flow-trade/useFlowTradeSSE.js'
 import { useDailyStockReport } from '../flow-trade/useDailyStockReport.js'
 import { StockTicker } from '../flow-trade/StockTicker.jsx'
-import { Ticker } from '../flow-trade/Ticker.jsx'
 
 function useStatus() {
   const [status, setStatus] = useState(null)
@@ -169,8 +168,6 @@ export default function FlowTrade() {
   const [rightTab,         setRightTab]         = useState('risk')
   const [refreshTick,      setRefreshTick]      = useState(0)
   const [watchlistSymbols, setWatchlistSymbols] = useState(null)
-  const tickerSymbols = watchlistSymbols ? [...watchlistSymbols].slice(0, 30) : []
-
   const handleWatchlistChange = useCallback((wl) => {
     setWatchlistSymbols(new Set(wl.filter((e) => e.active).map((e) => e.symbol)))
   }, [])
@@ -344,7 +341,6 @@ export default function FlowTrade() {
 
           {/* Signal feed — main content */}
           <div className="flex-1 min-w-0 overflow-y-auto p-4">
-            <Ticker symbols={tickerSymbols} />
             <SignalFeed isBlocked={isBlocked} refreshTick={refreshTick} watchlistSymbols={watchlistSymbols} />
           </div>
 

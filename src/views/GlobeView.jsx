@@ -296,29 +296,27 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
         )}
       </div>
 
-      {/* Save globe-selected location */}
-      <div
-        className="flex-shrink-0 px-3 py-2 border-b"
-        style={{ borderColor: 'var(--color-border-subtle)' }}
-      >
-        <button
-          onClick={addCurrent}
-          disabled={!selectedLoc || alreadySaved}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[12px] font-medium transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-          style={{
-            background: 'rgba(14,210,238,0.08)',
-            border: '1px solid rgba(14,210,238,0.15)',
-            color: 'rgba(14,210,238,0.75)',
-          }}
+      {/* Save globe-selected location — only rendered when a location is active */}
+      {selectedLoc && (
+        <div
+          className="flex-shrink-0 px-3 py-2 border-b"
+          style={{ borderColor: 'var(--color-border-subtle)' }}
         >
-          <Plus size={13} />
-          {selectedLoc
-            ? alreadySaved
-              ? `"${selectedLoc.name}" already saved`
-              : `Save "${selectedLoc.name}"`
-            : 'Click a location on the globe to save it'}
-        </button>
-      </div>
+          <button
+            onClick={addCurrent}
+            disabled={alreadySaved}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[12px] font-medium transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+            style={{
+              background: 'rgba(14,210,238,0.08)',
+              border: '1px solid rgba(14,210,238,0.15)',
+              color: 'rgba(14,210,238,0.75)',
+            }}
+          >
+            <Plus size={13} />
+            {alreadySaved ? `"${selectedLoc.name}" already saved` : `Save "${selectedLoc.name}"`}
+          </button>
+        </div>
+      )}
 
       {/* Places list */}
       <div className="flex-1 overflow-y-auto min-h-0 p-3 space-y-2">
