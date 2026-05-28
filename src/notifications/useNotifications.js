@@ -51,6 +51,8 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
             ? a.title.replace(/^(?:Task (?:completed|failed|started)|Workflow (?:completed|failed)|Approval needed):\s*/i, '').trim()
             : null
           const title = a.entityTitle ?? (stripped && stripped !== a.title ? stripped : a.title)
+          // Suppress generic bare "Task completed" toasts — they carry no useful info
+          if (/^task completed$/i.test(title?.trim())) return
           showToast({ severity: a.severity, title, body: a.body ?? undefined })
         })
       }

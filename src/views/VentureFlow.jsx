@@ -1,36 +1,100 @@
 // src/views/VentureFlow.jsx
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Telescope, Plus, RefreshCw, ChevronRight, Clock, Trash2, PenLine, Search, Sparkles, FileText } from 'lucide-react'
+import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText } from 'lucide-react'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
 import { showToast } from '../notifications/toastStore.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
-import HowItWorks from '../components/ui/HowItWorks.jsx'
 import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Input, Textarea } from '../components/ui/Form.jsx'
 import { wedgeLabel, timeAgo, STATUS_BADGE } from '../venture-flow/ventureFlowShared.js'
 
-// ── Pillar bars ────────────────────────────────────────────────────────────────
+// ── Pillar radial chart ────────────────────────────────────────────────────────
 
-function PillarBars({ pillars }) {
+const PILLAR_ABBR = {
+  Desirability:   'Des',
+  Feasibility:    'Feas',
+  Viability:      'Via',
+  Defensibility:  'Def',
+  Responsibility: 'Resp',
+}
+
+// ── Pillar colour scale (0–10) ─────────────────────────────────────────────────
+
+function pillarColor(s10) {
+  if (s10 >= 7.5) return 'var(--color-success)'
+  if (s10 >= 5.5) return '#a78bfa'
+  if (s10 >= 4)   return 'var(--color-warning)'
+  return 'var(--color-danger)'
+}
+
+// ── Isometric cylinder bar chart ───────────────────────────────────────────────
+
+const CYL_W  = 22   // cylinder face width
+const CYL_RY = 6    // ellipse y-radius → 3-D depth
+const CYL_G  = 10   // gap between cylinders
+const CYL_MH = 52   // max body height (score = 10)
+const CYL_B  = CYL_MH + CYL_RY + 4   // baseline y (62)
+
+function PillarCylindersChart({ pillars }) {
   const entries = pillars ? Object.entries(pillars) : []
   if (entries.length === 0) return null
+
+  const totalW = entries.length * (CYL_W + CYL_G) - CYL_G   // 150 for 5 pillars
+  const svgH   = CYL_B + CYL_RY + 16                        // 84
+
   return (
-    <div className="flex items-end gap-1 h-8" title="Pillar scores">
-      {entries.map(([name, val]) => {
-        const score = typeof val?.score === 'number' ? val.score : 0
-        const h = Math.max(3, Math.round((score / 100) * 32))
-        return (
-          <div
-            key={name}
-            className="w-1.5 rounded-full"
-            style={{ height: h, background: scoreColor(score), opacity: 0.8 }}
-            title={`${name}: ${score}/100`}
-          />
-        )
-      })}
+    <div className="pt-2 border-t border-white/[0.05]">
+      <div className="flex justify-center">
+        <svg width={totalW} height={svgH} viewBox={`0 0 ${totalW} ${svgH}`}>
+          {entries.map(([name, val], i) => {
+            const score = typeof val?.score === 'number' ? val.score : 0
+            const col   = pillarColor(score)
+            const h     = Math.max(3, Math.round(CYL_MH * score / 10))
+            const xOff  = i * (CYL_W + CYL_G)
+            const cx    = xOff + CYL_W / 2
+            const abbr  = PILLAR_ABBR[name] ?? name.slice(0, 4)
+
+            return (
+              <g key={name}>
+                {/* Background track cylinder */}
+                <rect x={xOff} y={CYL_B - CYL_MH} width={CYL_W} height={CYL_MH}
+                  fill={col} fillOpacity={0.08} />
+                <ellipse cx={cx} cy={CYL_B - CYL_MH} rx={CYL_W / 2} ry={CYL_RY}
+                  fill={col} fillOpacity={0.10} />
+                <ellipse cx={cx} cy={CYL_B} rx={CYL_W / 2} ry={CYL_RY}
+                  fill={col} fillOpacity={0.08} />
+
+                {/* Filled cylinder */}
+                <rect x={xOff} y={CYL_B - h} width={CYL_W} height={h}
+                  fill={col} fillOpacity={0.72} />
+                <ellipse cx={cx} cy={CYL_B - h} rx={CYL_W / 2} ry={CYL_RY}
+                  fill={col} fillOpacity={0.95} />
+
+                {/* Score above top cap */}
+                <text
+                  x={cx} y={CYL_B - h - CYL_RY - 2}
+                  textAnchor="middle" fontSize={8}
+                  fill={col} fillOpacity={0.9} fontWeight="600" fontFamily="inherit"
+                >
+                  {score}
+                </text>
+
+                {/* Abbreviated label below base */}
+                <text
+                  x={cx} y={CYL_B + CYL_RY + 11}
+                  textAnchor="middle" fontSize={8}
+                  fill="rgba(255,255,255,0.4)" fontFamily="inherit"
+                >
+                  {abbr}
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+      </div>
     </div>
   )
 }
@@ -47,51 +111,133 @@ function StatusBadge({ status }) {
   )
 }
 
+// ── SubmitCard ─────────────────────────────────────────────────────────────────
+
+function SubmitCard({ onSubmit }) {
+  return (
+    <div
+      onClick={onSubmit}
+      className="glass-panel p-5 flex flex-col items-center justify-center gap-4 cursor-pointer transition-shadow hover:[box-shadow:0_8px_40px_rgba(99,102,241,0.18),inset_0_1px_0_var(--color-bg-glass-strong)] min-h-[160px]"
+      style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)', border: '1px dashed rgba(99,102,241,0.25)' }}
+    >
+      <div
+        className="w-12 h-12 rounded-xl flex items-center justify-center"
+        style={{ background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.25)' }}
+      >
+        <Plus size={22} className="text-indigo-400" />
+      </div>
+      <div className="text-center">
+        <div className="text-[15px] font-semibold text-white/75">Submit a Problem</div>
+        <div className="text-[12px] text-white/35 mt-1 leading-relaxed max-w-[180px]">
+          Describe a market gap — Flow AI returns a scored venture concept
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function scoreLabel(n) {
+  if (n >= 75) return 'Strong concept'
+  if (n >= 60) return 'Promising'
+  if (n >= 45) return 'Early stage'
+  return 'Needs rethinking'
+}
+
+// ── IsometricDiscScore ────────────────────────────────────────────────────────
+
+function IsometricDiscScore({ score, size = 80 }) {
+  const s   = Math.max(0, Math.min(100, score ?? 0))
+  const col = scoreColor(s)
+  const cx    = size / 2
+  const topY  = size * 0.425
+  const rx    = size * 0.425
+  const ry    = size * 0.155
+  const depth = size * 0.09
+  const startAng = -Math.PI / 2
+  const endAng   = startAng + (s / 100) * 2 * Math.PI
+  const sx = cx + rx * Math.cos(startAng)
+  const sy = topY + ry * Math.sin(startAng)
+  const ex = cx + rx * Math.cos(endAng)
+  const ey = topY + ry * Math.sin(endAng)
+  const largeArc = s > 50 ? 1 : 0
+  let sectorPath = ''
+  if (s >= 100) {
+    sectorPath = `M ${cx - rx} ${topY} A ${rx} ${ry} 0 1 1 ${cx + rx} ${topY} A ${rx} ${ry} 0 1 1 ${cx - rx} ${topY} Z`
+  } else if (s > 0) {
+    sectorPath = `M ${cx} ${topY} L ${sx} ${sy} A ${rx} ${ry} 0 ${largeArc} 1 ${ex} ${ey} Z`
+  }
+  const rimPath = [
+    `M ${cx + rx} ${topY}`,
+    `A ${rx} ${ry} 0 0 1 ${cx - rx} ${topY}`,
+    `L ${cx - rx} ${topY + depth}`,
+    `A ${rx} ${ry} 0 0 0 ${cx + rx} ${topY + depth}`,
+    'Z',
+  ].join(' ')
+  const fSize = Math.round(size * 0.22)
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
+      <path d={rimPath} fill={col} fillOpacity={0.18} />
+      <path d={rimPath} fill="none" stroke={col} strokeOpacity={0.25} strokeWidth={0.75} />
+      <ellipse cx={cx} cy={topY} rx={rx} ry={ry} fill="rgba(255,255,255,0.04)" />
+      {sectorPath && <path d={sectorPath} fill={col} fillOpacity={0.70} />}
+      <ellipse cx={cx} cy={topY} rx={rx} ry={ry} fill="none" stroke={col} strokeOpacity={0.45} strokeWidth={0.75} />
+      <text x={cx} y={topY + fSize * 0.38} textAnchor="middle" dominantBaseline="auto"
+        fontSize={fSize} fontWeight="700" fill="white" fillOpacity={0.92} fontFamily="inherit">{s}</text>
+    </svg>
+  )
+}
+
 // ── VentureCard ────────────────────────────────────────────────────────────────
 
 function VentureCard({ item, onOpen, onDelete, onRetry }) {
+  const hasPillars = item.stage5?.pillars && Object.keys(item.stage5.pillars).length > 0
+
   return (
     <div
       onClick={() => onOpen(item)}
       className="glass-panel p-5 flex flex-col gap-3 cursor-pointer transition-shadow hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),inset_0_1px_0_var(--color-bg-glass-strong)] group"
       style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="font-semibold text-[14px] text-white/90 leading-snug flex-1 min-w-0 truncate">
-          {item.title}
-        </div>
-        <div className="flex items-center gap-1.5 flex-shrink-0">
-          <StatusBadge status={item.status} />
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={Trash2}
-            onClick={(e) => { e.stopPropagation(); onDelete(item.id) }}
-            className="opacity-0 group-hover:opacity-100 transition-opacity"
-            title="Delete"
-          />
+      {/* Title */}
+      <div className="flex-1 min-w-0">
+        <div className="font-semibold text-[21px] text-white/90 leading-snug">
+          {item.conceptTitle || item.title}
         </div>
       </div>
 
-      <div className="flex items-center gap-2 flex-wrap">
-        {item.wedge && (
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded"
-            style={{ background: 'rgba(99,102,241,0.1)', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.2)' }}>
-            {wedgeLabel(item.wedge)}
-          </span>
-        )}
-        {item.conceptTitle && (
-          <div className="text-[11px] font-medium text-teal-400/70">{item.conceptTitle}</div>
-        )}
+      {/* Status + delete */}
+      <div className="flex items-center justify-between gap-2">
+        <StatusBadge status={item.status} />
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={Trash2}
+          onClick={(e) => { e.stopPropagation(); onDelete(item.id) }}
+          className="opacity-0 group-hover:opacity-100 transition-opacity"
+          title="Delete"
+        />
       </div>
 
-      {item.shortSummary && (
-        <p className="text-[12px] text-white/40 leading-relaxed">{item.shortSummary}</p>
+      {(item.shortSummary || item.compositeScore != null) && (
+        <div className="flex items-start gap-5">
+          {item.compositeScore != null && (
+            <div className="flex flex-col items-center gap-1.5 flex-shrink-0">
+              <span className="text-[9px] uppercase tracking-widest text-white/25 font-semibold">Idea Score</span>
+              <IsometricDiscScore score={item.compositeScore} size={156} />
+              <span className="text-[11px] font-semibold" style={{ color: scoreColor(item.compositeScore) }}>
+                {scoreLabel(item.compositeScore)}
+              </span>
+            </div>
+          )}
+          {item.shortSummary && (
+            <p className="flex-1 text-[12px] text-white/65 leading-relaxed pt-1">{item.shortSummary}</p>
+          )}
+        </div>
       )}
 
       {item.status === 'running' && item.runLogs?.length > 0 && (
         <p className="text-[11px] text-indigo-400/70 italic flex items-center gap-1.5">
-          <RefreshCw size={9} className="animate-spin" />
+          <RefreshCw size={9} className="animate-spin flex-shrink-0" />
           {item.runLogs[item.runLogs.length - 1]}
         </p>
       )}
@@ -104,37 +250,14 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
             size="sm"
             onClick={(e) => { e.stopPropagation(); onRetry(item) }}
             className="flex-shrink-0"
-            style={{
-              background: 'rgba(99,102,241,0.12)',
-              border: '1px solid rgba(99,102,241,0.25)',
-              color: 'var(--color-info)',
-            }}
+            style={{ background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.25)', color: 'var(--color-info)' }}
           >
             Retry
           </Button>
         </div>
       )}
 
-      {item.compositeScore != null && (
-        <div className="flex items-center gap-3.5 py-2.5 px-3 rounded-lg"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
-          <ScoreRing score={item.compositeScore} size={48} fontScale={0.32} strokeWidth={4} />
-          <div className="flex-1 min-w-0">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">
-              Composite Score
-            </div>
-            <PillarBars pillars={item.stage5?.pillars} />
-          </div>
-          <span className="text-[11px] text-white/20 flex-shrink-0 tabular-nums">/100</span>
-        </div>
-      )}
 
-      <div className="flex items-center justify-between pt-2 border-t border-white/[0.05]">
-        <div className="flex items-center gap-1 text-[10px] text-white/20">
-          <Clock size={9} /> {timeAgo(item.createdAt)}
-        </div>
-        <ChevronRight size={12} className="text-white/20 group-hover:text-white/45 transition-colors" />
-      </div>
     </div>
   )
 }
@@ -144,7 +267,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
 export default function VentureFlow() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') || 'submit'
+  const tab = searchParams.get('tab') || 'ideas'
   function setTab(value) {
     setSearchParams({ tab: value }, { replace: true })
   }
@@ -271,8 +394,8 @@ export default function VentureFlow() {
   }
 
   const TABS = [
-    { id: 'submit', label: 'Submit a Problem' },
     { id: 'ideas',  label: 'Venture Ideas', count: items.length },
+    { id: 'submit', label: 'New Analysis' },
   ]
 
   return (
@@ -280,33 +403,15 @@ export default function VentureFlow() {
 
       {/* ── Page header ── */}
       <div className="px-6 pt-6 pb-3 flex-shrink-0">
-        <div className="flex items-start justify-between gap-4 mb-2">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
-              <Telescope size={20} className="text-[color:var(--color-topic)] flex-shrink-0" aria-hidden="true" />
-              Venture Flow
-            </h1>
-            <p className="text-sm text-[color:var(--color-text-secondary)] mt-1">
-              Submit a market problem — Flow AI returns a full venture analysis with a 0–100 idea score.
-            </p>
-          </div>
-          <HowItWorks
-            pageKey="venture-flow"
-            title="How Venture Flow works"
-            oneLiner="Submit a market problem — Flow AI returns a 7-section venture analysis with a 0-100 Idea Score."
-            steps={[
-              { icon: PenLine,  title: 'You submit',      body: 'A problem title and 1–2 paragraphs of context.' },
-              { icon: Search,   title: 'AI classifies',   body: 'FlowAgent maps the problem to a wedge category and researches existing solutions.' },
-              { icon: Sparkles, title: 'AI synthesizes',  body: 'Drafts a product concept, GTM plan, and scores the idea 0–100.' },
-              { icon: FileText, title: 'You review',      body: 'Open the card to read the full 6-tab report and export to Markdown.' },
-            ]}
-            caveats={[
-              'Output is directional, not investment-grade. Validate with real customer interviews before building.',
-              'Idea Score is a heuristic — use it to rank and compare ideas, not as a final decision.',
-            ]}
-          />
+        <div className="mb-2">
+          <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
+            <Telescope size={20} className="text-[color:var(--color-topic)] flex-shrink-0" aria-hidden="true" />
+            Venture Flow
+          </h1>
+          <p className="text-sm text-[color:var(--color-text-secondary)] mt-1">
+            Submit a market problem — Flow AI returns a full venture analysis with a 0–100 idea score.
+          </p>
         </div>
-        <DaemonStatusPill feature="Venture Flow" />
       </div>
 
       {/* ── Tab bar — full-bleed ── */}
@@ -337,7 +442,25 @@ export default function VentureFlow() {
         ))}
       </div>
 
-      {/* ── Submit a Problem tab: centered hero ── */}
+      {/* ── Venture Ideas tab ── */}
+      {tab === 'ideas' && (
+        <div className="px-6 py-6 flex-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <SubmitCard onSubmit={() => setTab('submit')} />
+            {items.map((item) => (
+              <VentureCard
+                key={item.id}
+                item={item}
+                onOpen={(it) => navigate(`/venture-flow/${it.id}`)}
+                onDelete={handleDelete}
+                onRetry={handleRetry}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── Submit / New Analysis tab: centered hero ── */}
       {tab === 'submit' && (
         <div
           className="flex-1 flex flex-col items-center px-6 pt-12 pb-10 overflow-auto"
@@ -431,38 +554,6 @@ export default function VentureFlow() {
             </form>
           </div>
         </div>
-      )}
-
-      {/* ── Venture Ideas tab ── */}
-      {tab === 'ideas' && (
-        items.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
-            <Telescope size={32} className="mb-3 text-white/10" />
-            <p className="text-[13px] text-white/25">No venture analyses yet.</p>
-            <p className="text-[12px] text-white/15 mt-1">
-              Go to{' '}
-              <button
-                onClick={() => setTab('submit')}
-                className="underline underline-offset-2 text-white/30 hover:text-white/50 transition-colors"
-              >
-                Submit a Problem
-              </button>
-              {' '}to get started.
-            </p>
-          </div>
-        ) : (
-          <div className="px-6 py-6 max-w-3xl w-full mx-auto flex flex-col gap-4">
-            {items.map((item) => (
-              <VentureCard
-                key={item.id}
-                item={item}
-                onOpen={(it) => navigate(`/venture-flow/${it.id}`)}
-                onDelete={handleDelete}
-                onRetry={handleRetry}
-              />
-            ))}
-          </div>
-        )
       )}
 
     </div>

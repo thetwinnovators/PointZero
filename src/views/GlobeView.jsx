@@ -3,24 +3,358 @@ import FlowGlobe from '../flow-globe/FlowGlobe.jsx'
 import { GlobeOverlay } from '../flow-globe/GlobeOverlay.jsx'
 import { useGlobeState } from '../flow-globe/useGlobeState.js'
 import {
-  Search, Plane, Navigation, Map, ExternalLink,
+  MapPin, Plus, X, Plane, Navigation, Map, ExternalLink,
   GripVertical, PictureInPicture2, LayoutPanelLeft,
-  Wind, Droplets,
+  Wind, Droplets, Search, Loader2, Pencil,
 } from 'lucide-react'
 import LiveMap, { latSpanToZoom } from '../flow-globe/LiveMap.jsx'
 import BottomBar from '../flow-globe/BottomBar.jsx'
 import { fetchWeather } from '../flow-globe/weatherService.js'
+import { fetchCheapestPrice } from '../flow-globe/flightUtils.js'
+import { searchAirports } from '../flow-globe/airportData.js'
 
-const LocationSearch = lazy(() => import('../flow-globe/LocationSearch.jsx'))
 const FlightSearch   = lazy(() => import('../flow-globe/FlightSearch.jsx'))
 const MapSearch      = lazy(() => import('../flow-globe/MapSearch.jsx'))
 
 const TABS = [
   { id: 'flights',    label: 'Flights',    icon: Plane      },
   { id: 'directions', label: 'Directions', icon: Navigation },
-  { id: 'search',     label: 'Search',     icon: Search     },
+  { id: 'places',     label: 'My Places',  icon: MapPin     },
   { id: 'map',        label: 'Map',        icon: Map        },
 ]
+
+// ── My Places ─────────────────────────────────────────────────────────────────
+const PLACES_KEY = 'flowagent_my_places'
+const HOME_KEY   = 'flowagent_home_airport'
+
+function daysFromNow(n) {
+  const d = new Date()
+  d.setDate(d.getDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
+  const [price,        setPrice       ] = useState(null)
+  const [priceLoading, setPriceLoading] = useState(false)
+
+  useEffect(() => {
+    if (!homeAirport) { setPrice(null); return }
+    const destAirport = searchAirports(place.name, 1)[0]
+    if (!destAirport || destAirport.iata === homeAirport) return
+    let cancelled = false
+    setPrice(null)
+    setPriceLoading(true)
+    fetchCheapestPrice({
+      origin:     homeAirport,
+      dest:       destAirport.iata,
+      departDate: daysFromNow(14),
+      returnDate: daysFromNow(21),
+      tripType:   'roundtrip',
+    }).then(({ price: p }) => {
+      if (!cancelled) { setPrice(p); setPriceLoading(false) }
+    })
+    return () => { cancelled = true }
+  }, [homeAirport, place.name])
+
+  return (
+    <div
+      className="glass-panel p-3 flex items-stretch gap-3 cursor-pointer hover:bg-white/[0.03] transition-colors"
+      onClick={onFlyTo}
+    >
+      {/* Left: location details */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 mb-0.5">
+          <MapPin size={11} className="text-teal-400/60 flex-shrink-0" />
+          <span className="text-[13px] font-medium text-white/80 truncate flex-1">{place.name}</span>
+          <button
+            onClick={e => { e.stopPropagation(); onRemove() }}
+            className="flex-shrink-0 text-white/20 hover:text-white/60 transition-colors"
+          >
+            <X size={12} />
+          </button>
+        </div>
+        <div className="text-[10px] text-white/30 font-mono ml-[19px]">
+          {place.lat.toFixed(3)}°, {place.lng.toFixed(3)}°
+        </div>
+        <div className="ml-[19px] mt-1 h-4 flex items-center">
+          {priceLoading && (
+            <Loader2 size={9} className="animate-spin text-white/25" />
+          )}
+          {!priceLoading && price != null && (
+            <span
+              className="text-[11px] font-mono font-semibold"
+              style={{ color: 'rgba(52,211,153,0.82)' }}
+              title="Estimated cheapest round-trip from your home airport"
+            >
+              ~${price} <span className="text-[9px] text-white/25 font-normal">rt</span>
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Right: Book a Flight */}
+      <button
+        onClick={e => { e.stopPropagation(); onBookFlight() }}
+        className="flex-shrink-0 flex flex-col items-center justify-center gap-1 px-3 rounded-md transition-all hover:opacity-90 active:scale-95"
+        style={{
+          background: 'linear-gradient(135deg, rgba(14,210,238,0.10), rgba(99,102,241,0.10))',
+          border: '1px solid rgba(14,210,238,0.16)',
+          color: 'rgba(14,210,238,0.80)',
+          width: 100, minWidth: 100,
+        }}
+      >
+        <Plane size={13} />
+        <span className="text-[9px] font-medium whitespace-nowrap">Book a Flight</span>
+      </button>
+    </div>
+  )
+}
+
+function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
+  const [places, setPlaces] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(PLACES_KEY) || '[]') } catch { return [] }
+  })
+  const [homeAirport, setHomeAirport] = useState(
+    () => localStorage.getItem(HOME_KEY) || ''
+  )
+  const [editingHome, setEditingHome] = useState(false)
+  const [homeInput,   setHomeInput  ] = useState('')
+  const [searchQuery,   setSearchQuery  ] = useState('')
+  const [searchResults, setSearchResults] = useState([])
+  const [searchLoading, setSearchLoading] = useState(false)
+  const searchTimer = useRef(null)
+
+  function save(list) {
+    setPlaces(list)
+    localStorage.setItem(PLACES_KEY, JSON.stringify(list))
+  }
+
+  function remove(id) {
+    save(places.filter(p => p.id !== id))
+  }
+
+  function saveHome(val) {
+    const v = val.trim().toUpperCase().slice(0, 4)
+    setHomeAirport(v)
+    if (v) localStorage.setItem(HOME_KEY, v)
+    else   localStorage.removeItem(HOME_KEY)
+    setEditingHome(false)
+  }
+
+  const alreadySaved = selectedLoc
+    ? places.some(p => p.lat === selectedLoc.lat && p.lng === selectedLoc.lng)
+    : false
+
+  function addCurrent() {
+    if (!selectedLoc || alreadySaved) return
+    save([...places, { ...selectedLoc, id: Date.now() }])
+  }
+
+  function handleSearchChange(val) {
+    setSearchQuery(val)
+    setSearchResults([])
+    clearTimeout(searchTimer.current)
+    if (!val.trim()) { setSearchLoading(false); return }
+    setSearchLoading(true)
+    searchTimer.current = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(val.trim())}&format=json&limit=4&addressdetails=1`,
+          { headers: { 'Accept-Language': 'en' } }
+        )
+        const data = await res.json()
+        setSearchResults(data.map(r => ({
+          name: (
+            r.address?.city || r.address?.town || r.address?.village ||
+            r.address?.county || r.address?.state || r.address?.country ||
+            r.display_name.split(',')[0]
+          ).trim(),
+          country: r.address?.country || '',
+          lat: parseFloat(r.lat),
+          lng: parseFloat(r.lon),
+        })))
+      } catch { /* ignore network errors */ }
+      setSearchLoading(false)
+    }, 350)
+  }
+
+  function addSearchResult(result) {
+    if (places.some(p =>
+      Math.abs(p.lat - result.lat) < 0.01 &&
+      Math.abs(p.lng - result.lng) < 0.01
+    )) return
+    save([...places, { id: Date.now(), name: result.name, lat: result.lat, lng: result.lng }])
+    setSearchQuery('')
+    setSearchResults([])
+    flyTo({ lat: result.lat, lng: result.lng, altitude: 1.8, label: result.name })
+  }
+
+  function handleBookFlight(place) {
+    const destAirport = searchAirports(place.name, 1)[0]
+    flyTo({ lat: place.lat, lng: place.lng, altitude: 2.5, label: place.name })
+    onBookFlight({
+      dest:   destAirport?.iata || '',
+      origin: homeAirport || '',
+    })
+  }
+
+  return (
+    <div className="flex flex-col h-full overflow-hidden">
+      {/* Home airport row */}
+      <div
+        className="flex-shrink-0 px-3 py-2 border-b flex items-center gap-2"
+        style={{ borderColor: 'var(--color-border-subtle)' }}
+      >
+        <span className="text-[10px] text-white/25 uppercase tracking-wide flex-shrink-0">From</span>
+        {editingHome ? (
+          <input
+            value={homeInput}
+            onChange={e => setHomeInput(e.target.value.toUpperCase().slice(0, 4))}
+            onKeyDown={e => {
+              if (e.key === 'Enter')  saveHome(homeInput)
+              if (e.key === 'Escape') setEditingHome(false)
+            }}
+            onBlur={() => homeInput.length >= 2 ? saveHome(homeInput) : setEditingHome(false)}
+            placeholder="LHR"
+            maxLength={4}
+            autoFocus
+            className="flex-1 text-[12px] font-mono bg-transparent border-b outline-none py-0.5 text-white/80"
+            style={{ borderColor: 'rgba(14,210,238,0.35)' }}
+          />
+        ) : (
+          <button
+            onClick={() => { setHomeInput(homeAirport); setEditingHome(true) }}
+            className="flex items-center gap-1.5 text-[12px] font-mono group"
+            style={{ color: homeAirport ? 'rgba(14,210,238,0.75)' : 'rgba(255,255,255,0.22)' }}
+          >
+            {homeAirport || 'Set home airport'}
+            <Pencil size={9} className="opacity-0 group-hover:opacity-60 transition-opacity" />
+          </button>
+        )}
+      </div>
+
+      {/* City / country search input */}
+      <div
+        className="flex-shrink-0 px-3 py-2 border-b relative"
+        style={{ borderColor: 'var(--color-border-subtle)' }}
+      >
+        <div
+          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg"
+          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
+        >
+          {searchLoading
+            ? <Loader2 size={11} className="animate-spin text-white/30 flex-shrink-0" />
+            : <Search  size={11} className="text-white/25 flex-shrink-0" />}
+          <input
+            value={searchQuery}
+            onChange={e => handleSearchChange(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Escape') { setSearchQuery(''); setSearchResults([]) }
+            }}
+            placeholder="Search city or country…"
+            className="flex-1 bg-transparent text-[12px] outline-none placeholder-white/20"
+            style={{ color: 'rgba(255,255,255,0.72)' }}
+          />
+          {searchQuery && (
+            <button
+              onMouseDown={e => { e.preventDefault(); setSearchQuery(''); setSearchResults([]) }}
+              className="text-white/25 hover:text-white/55 transition-colors"
+            >
+              <X size={10} />
+            </button>
+          )}
+        </div>
+        {searchResults.length > 0 && (
+          <div
+            className="absolute left-3 right-3 z-50 rounded-lg overflow-hidden"
+            style={{
+              top: '100%',
+              marginTop: 2,
+              background: 'rgba(4,12,26,0.97)',
+              backdropFilter: 'blur(20px)',
+              WebkitBackdropFilter: 'blur(20px)',
+              border: '1px solid var(--color-border-subtle)',
+              boxShadow: '0 12px 40px rgba(0,0,0,0.7)',
+            }}
+          >
+            {searchResults.map((r, i) => (
+              <button
+                key={i}
+                onMouseDown={e => { e.preventDefault(); addSearchResult(r) }}
+                className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-white/[0.05] transition-colors"
+                style={{ borderBottom: i < searchResults.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}
+              >
+                <MapPin size={10} className="text-teal-400/50 flex-shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[12px] text-white/70 truncate">{r.name}</p>
+                  {r.country && <p className="text-[10px] text-white/30 truncate">{r.country}</p>}
+                </div>
+                <Plus size={10} className="text-white/25 flex-shrink-0" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Save globe-selected location */}
+      <div
+        className="flex-shrink-0 px-3 py-2 border-b"
+        style={{ borderColor: 'var(--color-border-subtle)' }}
+      >
+        <button
+          onClick={addCurrent}
+          disabled={!selectedLoc || alreadySaved}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[12px] font-medium transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+          style={{
+            background: 'rgba(14,210,238,0.08)',
+            border: '1px solid rgba(14,210,238,0.15)',
+            color: 'rgba(14,210,238,0.75)',
+          }}
+        >
+          <Plus size={13} />
+          {selectedLoc
+            ? alreadySaved
+              ? `"${selectedLoc.name}" already saved`
+              : `Save "${selectedLoc.name}"`
+            : 'Click a location on the globe to save it'}
+        </button>
+      </div>
+
+      {/* Places list */}
+      <div className="flex-1 overflow-y-auto min-h-0 p-3 space-y-2">
+        {places.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full gap-3 text-center pt-8">
+            <MapPin size={26} className="text-white/12" />
+            <p className="text-[12px] text-white/25 leading-relaxed max-w-[180px]">
+              Search above or click the globe to save places.
+            </p>
+          </div>
+        ) : (
+          places.map(place => (
+            <PlaceCard
+              key={place.id}
+              place={place}
+              homeAirport={homeAirport}
+              onRemove={() => remove(place.id)}
+              onFlyTo={() => onFlyToPlace?.(place)}
+              onBookFlight={() => handleBookFlight(place)}
+            />
+          ))
+        )}
+      </div>
+
+      {/* Footer note */}
+      <div
+        className="flex-shrink-0 px-3 py-2 border-t text-[10px] text-white/20 text-center"
+        style={{ borderColor: 'var(--color-border-subtle)' }}
+      >
+        {homeAirport
+          ? `Prices shown from ${homeAirport} · round-trip · ~2 weeks out`
+          : 'Set home airport above to see estimated round-trip prices'}
+      </div>
+    </div>
+  )
+}
 
 
 function PanelLoader() {
@@ -38,6 +372,7 @@ export default function GlobeView() {
   // Explicitly-selected location (label click / feature click) — drives weather fetch
   const [selectedLoc,  setSelectedLoc ] = useState(null)   // { lat, lng, name }
   const [mapWeather,   setMapWeather  ] = useState(null)
+  const [flightPrefill, setFlightPrefill] = useState(null)
   const mapWeatherRef  = useRef({ lat: null, lng: null })
 
   // ── Fetch weather when user explicitly selects a location ────────────────────
@@ -382,14 +717,24 @@ export default function GlobeView() {
 
         {/* Panel content */}
         <div className="flex-1 overflow-hidden min-h-0">
-          {activeTab === 'search' && (
-            <Suspense fallback={<PanelLoader />}>
-              <LocationSearch addPins={addPins} flyTo={flyTo} onResult={setMapOverlay} />
-            </Suspense>
+          {activeTab === 'places' && (
+            <MyPlaces
+              selectedLoc={selectedLoc}
+              flyTo={flyTo}
+              onFlyToPlace={(place) => {
+                flyTo({ lat: place.lat, lng: place.lng, altitude: 1.8, label: place.name })
+                setMapOverlay({ type: 'location', lat: place.lat, lng: place.lng, address: place.name })
+                setSelectedLoc({ lat: place.lat, lng: place.lng, name: place.name })
+              }}
+              onBookFlight={(prefill) => {
+                setFlightPrefill(prefill)
+                setActiveTab('flights')
+              }}
+            />
           )}
           {activeTab === 'flights' && (
             <Suspense fallback={<PanelLoader />}>
-              <FlightSearch />
+              <FlightSearch prefill={flightPrefill} />
             </Suspense>
           )}
           {activeTab === 'directions' && (

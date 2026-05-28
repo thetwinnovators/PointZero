@@ -14,7 +14,7 @@
  */
 
 import { generateResponse } from '../../lib/llm/ollama.js'
-import { fetchCheapestPrice, buildLinks } from '../../flow-globe/FlightSearch.jsx'
+import { fetchCheapestPrice, buildLinks } from '../../flow-globe/flightUtils.js'
 import { generateImage, subscribeJobEvents } from '../../lib/mediaGeneration.js'
 import { sendTelegramText, sendTelegramPhoto, sendTelegramDocument } from './telegramSender.js'
 

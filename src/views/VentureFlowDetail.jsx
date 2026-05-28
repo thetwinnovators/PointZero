@@ -42,24 +42,43 @@ const TAB_STAGE = {
 
 // ── Per-stage failure card (§11) ────────────────────────────────────────────────
 
-function StageFailureCard({ n, errorStatus, rawPreview, expected, missing }) {
+function StageFailureCard({ n, errorStatus, rawPreview, expected, missing, onRerun }) {
+  const STATUS_MSG = {
+    'model-incomplete': 'The model returned partial JSON — the output was cut off mid-generation. A rerun usually fixes this.',
+    'parse-failed':     'The model output couldn\'t be parsed as valid JSON. A rerun with a larger model usually fixes this.',
+    'missing':          `Stage ${n} didn't produce output on the last run.`,
+  }
+  const msg = missing
+    ? `Stage ${n} didn't produce output on the last run.`
+    : (STATUS_MSG[errorStatus] ?? `Parse status: ${errorStatus}`)
+
   return (
     <div className="rounded-xl p-5" style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.25)' }}>
-      <div className="text-[11px] font-semibold text-amber-400/80 mb-2">Stage {n} incomplete</div>
-      {missing ? (
-        <div className="text-[12px] text-white/55 mb-3">
-          Stage {n} didn't produce output on the last run. Click <strong>Rerun</strong> to try again.
-          If this keeps happening, the model may be too small for this prompt — try a 7B+ model in{' '}
-          <span className="text-indigo-400/80">Settings → System</span>.
+      <div className="flex items-start justify-between gap-3 mb-2">
+        <div className="text-[11px] font-semibold text-amber-400/80">Stage {n} incomplete</div>
+        {onRerun && (
+          <button
+            onClick={onRerun}
+            className="flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-md transition-colors flex-shrink-0"
+            style={{ background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.28)', color: 'rgba(245,158,11,0.85)' }}
+          >
+            <RefreshCw size={10} />
+            Rerun
+          </button>
+        )}
+      </div>
+      {expected && <div className="text-[12px] text-white/45 mb-1.5">Expected: {expected}</div>}
+      <div className="text-[12px] text-white/55 mb-3">{msg}</div>
+      {(missing || errorStatus) && (
+        <div className="text-[11px] text-indigo-400/60">
+          If this keeps happening, try a 7B+ model in <span className="text-indigo-400/80">Settings → System</span>.
         </div>
-      ) : (
-        <>
-          {expected && <div className="text-[12px] text-white/55 mb-1">Expected: {expected}</div>}
-          <div className="text-[12px] text-white/50 mb-3">Parse status: {errorStatus}</div>
-        </>
       )}
       {rawPreview && (
-        <pre className="text-[10px] text-white/30 font-mono bg-white/[0.03] rounded p-2 overflow-x-auto">{rawPreview}</pre>
+        <details className="mt-3">
+          <summary className="text-[10px] text-white/25 cursor-pointer hover:text-white/40 transition-colors">Show raw output</summary>
+          <pre className="text-[10px] text-white/30 font-mono bg-white/[0.03] rounded p-2 overflow-x-auto mt-2">{rawPreview}</pre>
+        </details>
       )}
     </div>
   )
@@ -70,6 +89,52 @@ function scoreLabel(n) {
   if (n >= 60) return 'Promising — needs sharpening'
   if (n >= 45) return 'Early stage — key gaps remain'
   return 'Needs significant rethinking'
+}
+
+// ── Pillar cylinders chart (shared with VentureFlow card) ─────────────────────
+
+const PILLAR_ABBR = { Desirability: 'Des', Feasibility: 'Feas', Viability: 'Via', Defensibility: 'Def', Responsibility: 'Resp' }
+const CYL_W = 22; const CYL_RY = 6; const CYL_G = 10; const CYL_MH = 52; const CYL_B = CYL_MH + CYL_RY + 4
+
+function pillarColor(s10) {
+  if (s10 >= 7.5) return 'var(--color-success)'
+  if (s10 >= 5.5) return '#a78bfa'
+  if (s10 >= 4)   return 'var(--color-warning)'
+  return 'var(--color-danger)'
+}
+
+function PillarCylindersChart({ pillars }) {
+  const entries = pillars ? Object.entries(pillars) : []
+  if (entries.length === 0) return null
+  const totalW = entries.length * (CYL_W + CYL_G) - CYL_G
+  const svgH   = CYL_B + CYL_RY + 16
+  return (
+    <div className="pt-3 border-t border-white/[0.06]">
+      <div className="flex justify-center">
+        <svg width={totalW} height={svgH} viewBox={`0 0 ${totalW} ${svgH}`}>
+          {entries.map(([name, val], i) => {
+            const score = typeof val?.score === 'number' ? val.score : 0
+            const col   = pillarColor(score)
+            const h     = Math.max(3, Math.round(CYL_MH * score / 10))
+            const xOff  = i * (CYL_W + CYL_G)
+            const cx    = xOff + CYL_W / 2
+            const abbr  = PILLAR_ABBR[name] ?? name.slice(0, 4)
+            return (
+              <g key={name}>
+                <rect x={xOff} y={CYL_B - CYL_MH} width={CYL_W} height={CYL_MH} fill={col} fillOpacity={0.08} />
+                <ellipse cx={cx} cy={CYL_B - CYL_MH} rx={CYL_W / 2} ry={CYL_RY} fill={col} fillOpacity={0.10} />
+                <ellipse cx={cx} cy={CYL_B} rx={CYL_W / 2} ry={CYL_RY} fill={col} fillOpacity={0.08} />
+                <rect x={xOff} y={CYL_B - h} width={CYL_W} height={h} fill={col} fillOpacity={0.72} />
+                <ellipse cx={cx} cy={CYL_B - h} rx={CYL_W / 2} ry={CYL_RY} fill={col} fillOpacity={0.95} />
+                <text x={cx} y={CYL_B - h - CYL_RY - 2} textAnchor="middle" fontSize={8} fill={col} fillOpacity={0.9} fontWeight="600" fontFamily="inherit">{score}</text>
+                <text x={cx} y={CYL_B + CYL_RY + 11} textAnchor="middle" fontSize={8} fill="rgba(255,255,255,0.4)" fontFamily="inherit">{abbr}</text>
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+    </div>
+  )
 }
 
 // ── Markdown summary builder (for the Report tab copy button) ────────────────────
@@ -140,7 +205,84 @@ function buildMarkdownSummary(item) {
     for (const a of assumptions) lines.push(`- ${a}`)
   }
 
+  // Report tab generated content
+  if (item.aiConcept?.trim())           lines.push(`\n## AI Enhanced Concept\n${item.aiConcept}`)
+  if (item.userTestingNotes?.trim())    lines.push(`\n## Virtual User Testing\n${item.userTestingNotes}`)
+  if (item.prdNotes?.trim())            lines.push(`\n## Product Requirements Document\n${item.prdNotes}`)
+  if (item.techSpecNotes?.trim())       lines.push(`\n## Technical Specification\n${item.techSpecNotes}`)
+
   return lines.join('\n')
+}
+
+// ── Isometric disc score chart ────────────────────────────────────────────────
+
+function IsometricDiscScore({ score, size = 80 }) {
+  const s   = Math.max(0, Math.min(100, score ?? 0))
+  const col = scoreColor(s)
+
+  // Disc geometry — isometric coin look
+  const cx    = size / 2
+  const topY  = size * 0.425        // disc face centre Y
+  const rx    = size * 0.425        // horizontal radius
+  const ry    = size * 0.155        // vertical radius (flattened for isometric tilt)
+  const depth = size * 0.09         // coin thickness (visible rim)
+
+  // Score arc sector: start at 12-o'clock, sweep clockwise
+  const startAng = -Math.PI / 2
+  const endAng   = startAng + (s / 100) * 2 * Math.PI
+  const sx       = cx + rx * Math.cos(startAng)
+  const sy       = topY + ry * Math.sin(startAng)
+  const ex       = cx + rx * Math.cos(endAng)
+  const ey       = topY + ry * Math.sin(endAng)
+  const largeArc = s > 50 ? 1 : 0
+
+  let sectorPath = ''
+  if (s >= 100) {
+    // Full ellipse (two half-arcs, since a full arc with A is degenerate)
+    sectorPath = `M ${cx - rx} ${topY} A ${rx} ${ry} 0 1 1 ${cx + rx} ${topY} A ${rx} ${ry} 0 1 1 ${cx - rx} ${topY} Z`
+  } else if (s > 0) {
+    sectorPath = `M ${cx} ${topY} L ${sx} ${sy} A ${rx} ${ry} 0 ${largeArc} 1 ${ex} ${ey} Z`
+  }
+
+  // Rim — visible lower edge of coin (bottom arc of face + offset copy)
+  const rimPath = [
+    `M ${cx + rx} ${topY}`,
+    `A ${rx} ${ry} 0 0 1 ${cx - rx} ${topY}`,
+    `L ${cx - rx} ${topY + depth}`,
+    `A ${rx} ${ry} 0 0 0 ${cx + rx} ${topY + depth}`,
+    'Z',
+  ].join(' ')
+
+  const fSize = Math.round(size * 0.22)
+
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
+      {/* Rim (coin edge) */}
+      <path d={rimPath} fill={col} fillOpacity={0.18} />
+      <path d={rimPath} fill="none" stroke={col} strokeOpacity={0.25} strokeWidth={0.75} />
+
+      {/* Disc background */}
+      <ellipse cx={cx} cy={topY} rx={rx} ry={ry} fill="rgba(255,255,255,0.04)" />
+
+      {/* Score sector */}
+      {sectorPath && <path d={sectorPath} fill={col} fillOpacity={0.70} />}
+
+      {/* Disc face border */}
+      <ellipse cx={cx} cy={topY} rx={rx} ry={ry}
+        fill="none" stroke={col} strokeOpacity={0.45} strokeWidth={0.75} />
+
+      {/* Score number */}
+      <text
+        x={cx} y={topY + fSize * 0.38}
+        textAnchor="middle" dominantBaseline="auto"
+        fontSize={fSize} fontWeight="700"
+        fill="white" fillOpacity={0.92}
+        fontFamily="inherit"
+      >
+        {s}
+      </text>
+    </svg>
+  )
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
@@ -157,7 +299,6 @@ export default function VentureFlowDetail() {
   const [editingProblem, setEditingProblem] = useState(false)
   const [editedProblem,  setEditedProblem]  = useState('')
   const [exporting, setExporting]     = useState(false)
-  const [pdfUrl, setPdfUrl]           = useState(null)
   const abortRef = useRef(null)
   const [generatingField, setGeneratingField] = useState(null)
   const generateAbortRef = useRef(null)
@@ -271,6 +412,30 @@ export default function VentureFlowDetail() {
     debouncedSaveFactors(updated)
   }
 
+  // PainSolutionMap — user-added pain points
+  async function handleAddPain(newPain) {
+    if (!item) return
+    const updated = {
+      ...item,
+      stage2:    [...(Array.isArray(item.stage2) ? item.stage2 : []), newPain],
+      updatedAt: new Date().toISOString(),
+    }
+    setItem(updated)
+    await saveItem(updated)
+  }
+
+  // PainSolutionMap — user-added solutions
+  async function handleAddSolution(newSolution) {
+    if (!item) return
+    const updated = {
+      ...item,
+      stage3:    [...(Array.isArray(item.stage3) ? item.stage3 : []), newSolution],
+      updatedAt: new Date().toISOString(),
+    }
+    setItem(updated)
+    await saveItem(updated)
+  }
+
   // ── AI Concept notes (editable, auto-saved) ───────────────────────────────
   const [aiConcept, setAiConcept] = useState('')
   useEffect(() => { if (item) setAiConcept(item.aiConcept ?? '') }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -362,35 +527,87 @@ export default function VentureFlowDetail() {
   async function handleExportPDF() {
     if (!item || exporting) return
     setExporting(true)
-    setPdfUrl(null)
     try {
-      const res = await fetch('/api/daemon-proxy/vf/export-pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          vfItemId:   item.id,
-          reportType: 'sprint',
-          baseUrl:    window.location.origin,
-        }),
-      })
-      if (!res.ok) {
-        // Endpoint not implemented yet (404) or daemon error (502).
-        if (res.status === 404 || res.status === 502) {
-          showToast({ severity: 'info', title: 'PDF export not yet available', body: 'The export service is still being wired up. Use Copy markdown summary for now.' })
-        } else {
-          showToast({ severity: 'error', title: 'Export failed', body: `The PDF export returned HTTP ${res.status}.` })
+      const md    = buildMarkdownSummary(item)
+      const title = item.conceptTitle || item.title || 'Sprint Report'
+
+      // ── Inline markdown → HTML converter ────────────────────────────────────
+      // Only handles the patterns produced by buildMarkdownSummary above.
+      function mdToHtml(src) {
+        const esc    = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        const inline = (s) => esc(s)
+          .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+          .replace(/_\((.+?)\)_/g,   '<em>($1)</em>')
+          .replace(/\*(.+?)\*/g,      '<em>$1</em>')
+
+        const lines = src.split('\n')
+        let out = ''; let listTag = null; const items = []
+
+        function flushList() {
+          if (!listTag) return
+          out += `<${listTag}>${items.join('')}</${listTag}>`
+          listTag = null; items.length = 0
         }
+
+        for (const raw of lines) {
+          if (raw.startsWith('### ')) { flushList(); out += `<h3>${inline(raw.slice(4))}</h3>`; continue }
+          if (raw.startsWith('## '))  { flushList(); out += `<h2>${inline(raw.slice(3))}</h2>`;  continue }
+          if (raw.startsWith('# '))   { flushList(); out += `<h1>${inline(raw.slice(2))}</h1>`;  continue }
+          const olM = raw.match(/^(\d+)\. (.+)$/)
+          if (olM)  { if (listTag !== 'ol') { flushList(); listTag = 'ol' }; items.push(`<li>${inline(olM[2])}</li>`);   continue }
+          const ulM = raw.match(/^- (.+)$/)
+          if (ulM)  { if (listTag !== 'ul') { flushList(); listTag = 'ul' }; items.push(`<li>${inline(ulM[1])}</li>`);   continue }
+          const subM = raw.match(/^  - (.+)$/)
+          if (subM) { items.push(`<li style="margin-left:1.5em">${inline(subM[1])}</li>`); continue }
+          flushList()
+          out += raw.trim() === '' ? '<div style="height:10px"></div>' : `<p>${inline(raw)}</p>`
+        }
+        flushList()
+        return out
+      }
+
+      const bodyHtml = mdToHtml(md)
+
+      // Build the full HTML document. The auto-print listener fires once
+      // fonts/layout are ready so the user sees the print dialog immediately.
+      const parts = [
+        '<!DOCTYPE html>',
+        '<html lang="en">',
+        '<head>',
+        '<meta charset="utf-8">',
+        `<title>${title}</title>`,
+        '<style>',
+        '* { box-sizing: border-box; margin: 0; padding: 0 }',
+        'body { font-family: Georgia, serif; font-size: 13px; line-height: 1.75; color: #1a1a1a; max-width: 720px; margin: 40px auto; padding: 0 24px }',
+        'h1 { font-size: 24px; font-weight: 700; border-bottom: 2px solid #222; padding-bottom: 10px; margin-bottom: 22px }',
+        'h2 { font-size: 16px; font-weight: 700; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin: 26px 0 10px }',
+        'h3 { font-size: 14px; font-weight: 600; color: #444; margin: 18px 0 6px }',
+        'p  { margin: 6px 0 }',
+        'ul, ol { margin: 4px 0 10px 22px }',
+        'li { margin: 3px 0 }',
+        'strong { font-weight: 600 }',
+        '@media print { body { margin: 20px auto } h2 { page-break-after: avoid } }',
+        '</style>',
+        '</head>',
+        `<body>${bodyHtml}</body>`,
+        '</html>',
+      ]
+      const html = parts.join('\n')
+
+      // Use a Blob URL so no document.write() is needed
+      const blob    = new Blob([html], { type: 'text/html' })
+      const blobUrl = URL.createObjectURL(blob)
+      const win     = window.open(blobUrl, '_blank', 'width=860,height=960,scrollbars=yes')
+      if (!win) {
+        URL.revokeObjectURL(blobUrl)
+        showToast({ severity: 'info', title: 'Pop-up blocked', body: 'Allow pop-ups for this site, then try again.' })
         return
       }
-      const data = await res.json()
-      if (data?.pdfUrl) {
-        setPdfUrl(data.pdfUrl)
-        showToast({ severity: 'success', title: 'PDF ready', body: 'Your sprint report PDF is ready to download.' })
-      } else {
-        showToast({ severity: 'error', title: 'Export failed', body: 'No PDF URL returned from the export service.' })
-      }
-    } catch {
-      showToast({ severity: 'info', title: 'PDF export not yet available', body: 'Could not reach the export service. Use Copy markdown summary for now.' })
+      // Revoke after the browser has had enough time to load the page
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000)
+      showToast({ severity: 'success', title: 'Print / Save as PDF', body: 'Use your browser\'s print dialog to save as PDF.' })
+    } catch (err) {
+      showToast({ severity: 'error', title: 'Export failed', body: err?.message ?? 'Could not generate the report.' })
     } finally {
       setExporting(false)
     }
@@ -429,7 +646,7 @@ export default function VentureFlowDetail() {
   }
 
   return (
-    <div className="px-6 py-6 max-w-5xl mx-auto">
+    <div className="px-6 py-6">
 
       {/* ── Breadcrumb ── */}
       <div className="mb-3">
@@ -457,9 +674,7 @@ export default function VentureFlowDetail() {
               </span>
             )}
           </div>
-          {item.conceptTitle && item.conceptTitle !== item.title && (
-            <div className="text-[12px] text-white/35 mt-0.5 truncate">{item.title}</div>
-          )}
+
           <div className="flex items-center gap-1 text-[10px] text-white/20 mt-1">
             <Clock size={9} /> Run {timeAgo(item.updatedAt || item.createdAt)}
           </div>
@@ -467,12 +682,6 @@ export default function VentureFlowDetail() {
             <p className="text-[12px] text-white/45 leading-relaxed mt-2">{item.shortSummary}</p>
           )}
         </div>
-
-        {item.compositeScore != null && (
-          <div className="flex flex-col items-center flex-shrink-0">
-            <ScoreRing score={item.compositeScore} size={64} />
-          </div>
-        )}
 
         <div className="flex items-center gap-2 flex-shrink-0 mt-0.5">
           <button
@@ -491,17 +700,6 @@ export default function VentureFlowDetail() {
 
           {item.status === 'complete' && (
             <>
-              {pdfUrl && (
-                <a
-                  href={pdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium"
-                  style={{ background: 'rgba(13,148,136,0.9)', color: '#fff', border: '1px solid rgba(45,212,191,0.5)' }}
-                >
-                  <Download size={12} /> Download PDF
-                </a>
-              )}
               <button
                 onClick={handleExportPDF}
                 disabled={exporting}
@@ -549,10 +747,10 @@ export default function VentureFlowDetail() {
           )}
 
           {/* ── 2-column: Problem Statement (left) + Composite Score (right) ── */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
 
           {/* Problem statement (editable) */}
-          <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+          <div className="glass-panel p-5 lg:col-span-2" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
             <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-2 flex items-center justify-between">
               <span>Problem Statement</span>
               {!editingProblem && !running && (
@@ -606,24 +804,26 @@ export default function VentureFlowDetail() {
 
           {/* Right column: Composite Score */}
           {item.compositeScore != null ? (
-            <div className="glass-panel p-5 flex items-center gap-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
-              <ScoreRing score={item.compositeScore} size={72} />
-              <div className="flex-1 min-w-0">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">Composite Score</div>
-                <div className="text-[22px] font-bold leading-none mb-1" style={{ color: scoreColor(item.compositeScore) }}>
-                  {item.compositeScore}<span className="text-[13px] font-normal text-white/25 ml-1">/ 100</span>
+            <div className="glass-panel p-5 flex flex-col gap-4" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+              <div className="flex items-center gap-5">
+                <IsometricDiscScore score={item.compositeScore} size={110} />
+                <div className="flex-1 min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-2">Composite Score</div>
+                  <div className="text-[15px] font-semibold leading-snug" style={{ color: scoreColor(item.compositeScore), opacity: 0.88 }}>
+                    {scoreLabel(item.compositeScore)}
+                  </div>
                 </div>
-                <div className="text-[12px]" style={{ color: scoreColor(item.compositeScore), opacity: 0.75 }}>
-                  {scoreLabel(item.compositeScore)}
-                </div>
+                <button
+                  onClick={() => setTab('scorecard')}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold flex-shrink-0 transition-colors hover:bg-white/[0.06]"
+                  style={{ border: '1px solid rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.45)' }}
+                >
+                  <Gauge size={11} aria-hidden="true" /> See Scorecard
+                </button>
               </div>
-              <button
-                onClick={() => setTab('scorecard')}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold flex-shrink-0 transition-colors hover:bg-white/[0.06]"
-                style={{ border: '1px solid rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.45)' }}
-              >
-                <Gauge size={11} aria-hidden="true" /> See Scorecard
-              </button>
+              {item.stage5?.pillars && Object.keys(item.stage5.pillars).length > 0 && (
+                <PillarCylindersChart pillars={item.stage5.pillars} />
+              )}
             </div>
           ) : <div />}
 
@@ -690,34 +890,34 @@ export default function VentureFlowDetail() {
       {/* Pain Map — pain points only */}
       {tab === 'pain' && (
         stageFailedFor('pain')
-          ? <StageFailureCard n={2} errorStatus={stageErrors.stage2} rawPreview={stageRaw.stage2} expected={TAB_STAGE.pain.expected} missing={stageFailedFor('pain')?.missing} />
+          ? <StageFailureCard n={2} errorStatus={stageErrors.stage2} rawPreview={stageRaw.stage2} expected={TAB_STAGE.pain.expected} missing={stageFailedFor('pain')?.missing} onRerun={() => handleRerun()} />
           : <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
-              <PainSolutionMap stage2={item.stage2} stage3={null} />
+              <PainSolutionMap stage2={item.stage2} stage3={null} onAddPain={handleAddPain} />
             </div>
       )}
 
       {/* Solutions — full pain + solution map */}
       {tab === 'solutions' && (
         stageFailedFor('solutions')
-          ? <StageFailureCard n={3} errorStatus={stageErrors.stage3} rawPreview={stageRaw.stage3} expected={TAB_STAGE.solutions.expected} missing={stageFailedFor('solutions')?.missing} />
+          ? <StageFailureCard n={3} errorStatus={stageErrors.stage3} rawPreview={stageRaw.stage3} expected={TAB_STAGE.solutions.expected} missing={stageFailedFor('solutions')?.missing} onRerun={() => handleRerun()} />
           : <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
-              <PainSolutionMap stage2={item.stage2} stage3={item.stage3} />
+              <PainSolutionMap stage2={item.stage2} stage3={item.stage3} onAddPain={handleAddPain} onAddSolution={handleAddSolution} />
             </div>
       )}
 
       {/* Feasibility */}
       {tab === 'feasibility' && (
         stageFailedFor('feasibility')
-          ? <StageFailureCard n={4} errorStatus={stageErrors.stage4} rawPreview={stageRaw.stage4} expected={TAB_STAGE.feasibility.expected} missing={stageFailedFor('feasibility')?.missing} />
+          ? <StageFailureCard n={4} errorStatus={stageErrors.stage4} rawPreview={stageRaw.stage4} expected={TAB_STAGE.feasibility.expected} missing={stageFailedFor('feasibility')?.missing} onRerun={() => handleRerun()} />
           : <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
-              <FeasibilityTable factors={item.stage4} onChange={handleFactorsChange} />
+              <FeasibilityTable factors={item.stage4} item={item} onChange={handleFactorsChange} />
             </div>
       )}
 
       {/* Scorecard */}
       {tab === 'scorecard' && (
         stageFailedFor('scorecard')
-          ? <StageFailureCard n={5} errorStatus={stageErrors.stage5} rawPreview={stageRaw.stage5} expected={TAB_STAGE.scorecard.expected} missing={stageFailedFor('scorecard')?.missing} />
+          ? <StageFailureCard n={5} errorStatus={stageErrors.stage5} rawPreview={stageRaw.stage5} expected={TAB_STAGE.scorecard.expected} missing={stageFailedFor('scorecard')?.missing} onRerun={() => handleRerun()} />
           : (item.stage5
               ? (
                 <div className="space-y-6">
@@ -732,7 +932,7 @@ export default function VentureFlowDetail() {
       {/* Report */}
       {tab === 'report' && (
         stageFailedFor('report')
-          ? <StageFailureCard n={6} errorStatus={stageErrors.stage6} rawPreview={stageRaw.stage6} expected={TAB_STAGE.report.expected} missing={stageFailedFor('report')?.missing} />
+          ? <StageFailureCard n={6} errorStatus={stageErrors.stage6} rawPreview={stageRaw.stage6} expected={TAB_STAGE.report.expected} missing={stageFailedFor('report')?.missing} onRerun={() => handleRerun()} />
           : (
             <div className="space-y-5">
               {/* Recommended Next 30 Days */}

@@ -5,12 +5,6 @@ import {
   PolarGrid,
   PolarAngleAxis,
   ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Cell,
-  Tooltip,
 } from 'recharts'
 
 import ScoreRing, { scoreColor } from './ScoreRing.jsx'
@@ -23,26 +17,85 @@ function barColor(score) {
   return 'var(--color-warning)'
 }
 
-// ── Custom Tooltip for horizontal bar chart ───────────────────────────────────
+// ── 3-D horizontal cylinder sub-factor chart ─────────────────────────────────
 
-function SubFactorTooltip({ active, payload }) {
-  if (!active || !payload?.length) return null
-  const d = payload[0].payload
+const VB_W    = 300   // SVG viewBox width
+const LBL_W   = 118  // label region width
+const SCR_W   = 22   // score region width
+const BAR_X0  = LBL_W + 4           // bar start x
+const BAR_MAX = VB_W - BAR_X0 - SCR_W - 4  // max bar length (~152)
+const BAR_H   = 9    // cylinder diameter
+const CAP_RX  = 3    // ellipse x-radius for depth effect
+const ROW_H   = 20   // height per row
+
+function HorizCylinderChart({ factors }) {
+  if (!factors?.length) return null
+  const svgH = factors.length * ROW_H + 4
+
   return (
-    <div
-      className="rounded-lg px-3 py-2 text-xs"
-      style={{
-        background: 'rgba(15,15,20,0.92)',
-        border: '1px solid rgba(255,255,255,0.1)',
-        backdropFilter: 'blur(8px)',
-      }}
+    <svg
+      width="100%"
+      height={svgH}
+      viewBox={`0 0 ${VB_W} ${svgH}`}
+      preserveAspectRatio="xMidYMid meet"
+      style={{ display: 'block', overflow: 'visible' }}
     >
-      <div className="font-medium text-white/90">{d.name}</div>
-      <div className="text-white/55 mt-0.5">{d.pillar}</div>
-      <div className="mt-1 font-semibold" style={{ color: barColor(d.score) }}>
-        {d.score} / 10
-      </div>
-    </div>
+      {factors.map((f, i) => {
+        const col  = barColor(f.score)
+        const cy   = i * ROW_H + ROW_H / 2
+        const y0   = cy - BAR_H / 2
+        const w    = Math.max(CAP_RX * 2, (f.score / 10) * BAR_MAX)
+        const rx   = CAP_RX
+
+        return (
+          <g key={f.name}>
+            {/* Label */}
+            <text
+              x={0} y={cy + 1}
+              dominantBaseline="middle"
+              fontSize={9} fill="rgba(255,255,255,0.52)"
+              fontFamily="inherit"
+              style={{ userSelect: 'none' }}
+            >
+              {f.name.length > 20 ? f.name.slice(0, 19) + '…' : f.name}
+            </text>
+
+            {/* Track */}
+            <rect x={BAR_X0 + rx} y={y0} width={BAR_MAX - rx * 2} height={BAR_H}
+              fill={col} fillOpacity={0.08} />
+            <ellipse cx={BAR_X0 + rx} cy={cy} rx={rx} ry={BAR_H / 2}
+              fill={col} fillOpacity={0.10} />
+            <ellipse cx={BAR_X0 + BAR_MAX - rx} cy={cy} rx={rx} ry={BAR_H / 2}
+              fill={col} fillOpacity={0.08} />
+
+            {/* Filled cylinder body */}
+            <rect x={BAR_X0 + rx} y={y0} width={Math.max(0, w - rx * 2)} height={BAR_H}
+              fill={col} fillOpacity={0.68} />
+            {/* Top highlight strip */}
+            <rect x={BAR_X0 + rx} y={y0} width={Math.max(0, w - rx * 2)} height={BAR_H * 0.28}
+              fill="white" fillOpacity={0.10} />
+            {/* Back cap (far left edge, dimmer) */}
+            <ellipse cx={BAR_X0 + rx} cy={cy} rx={rx} ry={BAR_H / 2}
+              fill={col} fillOpacity={0.22} />
+            {/* Front cap (right face, brighter) */}
+            <ellipse cx={BAR_X0 + w - rx} cy={cy} rx={rx} ry={BAR_H / 2}
+              fill={col} fillOpacity={0.95} />
+
+            {/* Score number */}
+            <text
+              x={VB_W - SCR_W + 2} y={cy + 1}
+              dominantBaseline="middle" textAnchor="end"
+              fontSize={9} fontWeight="700"
+              fill={col} fillOpacity={0.9}
+              fontFamily="inherit"
+              style={{ userSelect: 'none' }}
+            >
+              {f.score}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
   )
 }
 
@@ -199,40 +252,9 @@ export default function Scorecard({ scorecard }) {
                       </span>
                     </div>
 
-                    {/* Mini bar chart for this group */}
+                    {/* 3-D cylinder chart for this group */}
                     {group.factors.length > 0 && (
-                      <ResponsiveContainer width="100%" height={Math.max(40, group.factors.length * 22)}>
-                        <BarChart
-                          data={group.factors}
-                          layout="vertical"
-                          margin={{ top: 0, right: 12, bottom: 0, left: 0 }}
-                        >
-                          <XAxis
-                            type="number"
-                            domain={[0, 10]}
-                            tick={gi === pillarGroups.length - 1
-                              ? { fill: 'rgba(255,255,255,0.35)', fontSize: 9 }
-                              : false
-                            }
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <YAxis
-                            type="category"
-                            dataKey="name"
-                            width={130}
-                            tick={{ fill: 'rgba(255,255,255,0.55)', fontSize: 10 }}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <Tooltip content={<SubFactorTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
-                          <Bar dataKey="score" radius={[0, 3, 3, 0]} maxBarSize={11}>
-                            {group.factors.map((entry, idx) => (
-                              <Cell key={idx} fill={barColor(entry.score)} fillOpacity={0.82} />
-                            ))}
-                          </Bar>
-                        </BarChart>
-                      </ResponsiveContainer>
+                      <HorizCylinderChart factors={group.factors} />
                     )}
                   </div>
                 ))}
