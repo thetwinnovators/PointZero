@@ -69,6 +69,7 @@ const SitemapPage            = lazy(() => import('./views/Sitemap.jsx'))
 const Alerts                 = lazy(() => import('./views/Alerts.jsx'))
 const FlowTask               = lazy(() => import('./views/FlowTask.jsx'))
 const Yesterday              = lazy(() => import('./views/Yesterday.jsx'))
+const SmartPastePopover      = lazy(() => import('./components/smart-paste/SmartPastePopover.jsx'))
 
 // ─── Scroll restoration ───────────────────────────────────────────────────────
 // Scrolls the main content panel to the top on every route change so the user
@@ -277,6 +278,7 @@ function AppShell() {
   const [createOpen, setCreateOpen] = useState(false)
   const [createTab,  setCreateTab ] = useState('image')
   const [focusJob,   setFocusJob  ] = useState(null)
+  const [pasteText,  setPasteText ] = useState(null)
 
   // Load API keys from ~/.flowagent/connections.json on startup so they survive
   // browser localStorage clears. Runs once; populates all config singletons.
@@ -302,6 +304,21 @@ function AppShell() {
     }
     window.addEventListener('flow-create:open', onFlowCreateOpen)
     return () => window.removeEventListener('flow-create:open', onFlowCreateOpen)
+  }, [])
+
+  // Smart Paste — global listener, shows popover for substantive pastes
+  useEffect(() => {
+    function onPaste(e) {
+      const text = (e.clipboardData?.getData('text/plain') ?? '').trim()
+      if (!text) return
+      // Skip trivial pastes: short text that isn't a URL or ticker
+      const isUrl    = /^https?:\/\/\S+$/.test(text)
+      const isTicker = /^\$?[A-Z]{1,5}$/.test(text)
+      if (!isUrl && !isTicker && text.length < 20) return
+      setPasteText(text)
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
   }, [])
 
   return (
@@ -339,6 +356,11 @@ function AppShell() {
             onTabChange={setCreateTab}
             focusJob={focusJob}
           />
+        </Suspense>
+      )}
+      {pasteText && (
+        <Suspense fallback={null}>
+          <SmartPastePopover text={pasteText} onClose={() => setPasteText(null)} />
         </Suspense>
       )}
     </>
