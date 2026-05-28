@@ -306,8 +306,9 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
   }, [signals, watchlistSymbols])
 
   return (
-    <div className="flex flex-col gap-3 h-full overflow-y-auto relative">
+    <div className="relative h-full flex flex-col">
       <PageProgressBar loading={loading} />
+    <div className="flex flex-col gap-3 flex-1 overflow-y-auto">
       {isBlocked && (
         <div className="sticky top-0 z-10 rounded-lg border border-red-500/30 bg-red-500/15 px-4 py-3 text-[13px] font-medium text-red-300">
           Risk limit reached — no new entries today
@@ -346,6 +347,7 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
           ))}
         </div>
       )}
+    </div>
     </div>
   )
 }
