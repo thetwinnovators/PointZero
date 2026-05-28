@@ -1,8 +1,32 @@
 // src/views/ContentDrafts.jsx
 import { useState, useEffect, useCallback } from 'react'
-import { Copy, Star, Archive, Trash2, FileEdit, ExternalLink } from 'lucide-react'
+import { Copy, Star, Archive, Trash2, FileEdit, ExternalLink, Link, BookOpen, Sparkles } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { getDrafts, updateDraft, deleteDraft } from '../store/directContentDraftsStorage.js'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
+
+const DRAFT_SEEDS = {
+  All:       [
+    { id: 'wf_linkedin_thought_leader', icon: ExternalLink, label: 'LinkedIn thought-leader post', hint: 'Drafts in your voice' },
+    { id: 'wf_instagram_post_builder',  icon: Link,         label: 'Instagram post builder',       hint: 'Caption + hashtag set' },
+    { id: 'wf_weekly_brand_engine',     icon: BookOpen,     label: 'Brand voice memo',             hint: 'Tone & style guide' },
+  ],
+  LinkedIn:  [
+    { id: 'wf_linkedin_thought_leader', icon: ExternalLink, label: 'LinkedIn thought-leader post', hint: 'Drafts in your voice' },
+    { id: 'wf_weekly_brand_engine',     icon: Sparkles,     label: 'Weekly brand engine',          hint: '5-slide narrative' },
+  ],
+  Instagram: [
+    { id: 'wf_instagram_post_builder',  icon: Link,         label: 'Instagram post builder',       hint: 'Caption + hashtag set' },
+    { id: 'wf_visual_post_generator',   icon: Sparkles,     label: 'Visual post generator',        hint: '30s hook + outline' },
+  ],
+  Blog:      [
+    { id: 'wf_notes_to_content_queue',  icon: BookOpen,     label: 'Notes to content queue',       hint: 'H2/H3 + key claims' },
+    { id: 'wf_weekly_brand_engine',     icon: BookOpen,     label: 'Brand voice memo',             hint: 'Tone & style guide' },
+  ],
+  X:         [],
+  Replies:   [],
+  Starred:   [],
+}
 
 const PLATFORM_BADGE = {
   linkedin:  { label: 'LinkedIn',  color: 'bg-blue-500/15 text-blue-400 border border-blue-500/25' },
@@ -26,6 +50,7 @@ function platformFilter(filter) {
 }
 
 export default function ContentDrafts() {
+  const navigate = useNavigate()
   const [drafts, setDrafts]         = useState(() => getDrafts().filter((d) => d.status !== 'archived'))
   const [filter, setFilter]         = useState('All')
   const [selectedId, setSelectedId] = useState(null)
@@ -133,10 +158,42 @@ export default function ContentDrafts() {
           {visible.length === 0 ? (
             <EmptyState
               icon={FileEdit}
-              title="No drafts yet"
+              title={filter === 'All' ? 'No drafts yet' : `No ${filter} drafts yet`}
               body={filter === 'All'
-                ? 'Run a LinkedIn, Instagram, or content workflow and your drafts will appear here.'
-                : `No ${filter} drafts yet.`}
+                ? 'Drafts created by content workflows land here. Pick a starter, or browse the full library.'
+                : `Run a ${filter} workflow to populate this view.`}
+              action={
+                (DRAFT_SEEDS[filter] ?? DRAFT_SEEDS['All']).length > 0 ? (
+                  <div className="flex flex-col items-stretch gap-2 w-[320px] mx-auto">
+                    {(DRAFT_SEEDS[filter] ?? DRAFT_SEEDS['All']).map(s => (
+                      <button
+                        key={s.id}
+                        onClick={() => navigate(`/workflows?run=${s.id}`)}
+                        className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/[0.12] transition-colors text-left"
+                      >
+                        <s.icon size={14} className="text-[color:var(--color-accent-primary)] flex-shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-[12px] text-white/85 font-medium truncate">{s.label}</div>
+                          <div className="text-[11px] text-white/40 truncate">{s.hint}</div>
+                        </div>
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => navigate('/workflows')}
+                      className="text-[11px] text-white/45 hover:text-white/70 mt-1"
+                    >
+                      Browse all workflows →
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => navigate('/workflows')}
+                    className="text-[11px] text-white/45 hover:text-white/70"
+                  >
+                    Browse all workflows →
+                  </button>
+                )
+              }
             />
           ) : (
             visible.map((draft) => {
