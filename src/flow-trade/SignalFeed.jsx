@@ -3,6 +3,7 @@ import { Clock } from 'lucide-react'
 import { flowTradeApi } from './api.js'
 import { useFlowTradeSSE } from './useFlowTradeSSE.js'
 import { SignalCard } from './SignalCard.jsx'
+import { PageProgressBar } from '../components/ui/PageProgressBar.jsx'
 
 // ── Signal card skeleton — mirrors SignalCard layout exactly ──────────────────
 function SignalCardSkeleton() {
@@ -305,7 +306,8 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
   }, [signals, watchlistSymbols])
 
   return (
-    <div className="flex flex-col gap-3 h-full overflow-y-auto">
+    <div className="flex flex-col gap-3 h-full overflow-y-auto relative">
+      <PageProgressBar loading={loading} />
       {isBlocked && (
         <div className="sticky top-0 z-10 rounded-lg border border-red-500/30 bg-red-500/15 px-4 py-3 text-[13px] font-medium text-red-300">
           Risk limit reached — no new entries today

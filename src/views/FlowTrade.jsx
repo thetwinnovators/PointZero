@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { TrendingUp, WifiOff, AlertTriangle, Bot, BarChart2, Copy, Check, RefreshCw, Terminal, List } from 'lucide-react'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
+import { PageProgressBar } from '../components/ui/PageProgressBar.jsx'
 import { WatchlistPanel } from '../flow-trade/WatchlistPanel.jsx'
 import { SignalFeed } from '../flow-trade/SignalFeed.jsx'
 import { RiskDashboard } from '../flow-trade/RiskDashboard.jsx'
@@ -8,6 +9,7 @@ import { FlowTradeChat } from '../flow-trade/FlowTradeChat.jsx'
 import { flowTradeApi } from '../flow-trade/api.js'
 import { useFlowTradeSSE } from '../flow-trade/useFlowTradeSSE.js'
 import { useDailyStockReport } from '../flow-trade/useDailyStockReport.js'
+import { StockTicker } from '../flow-trade/StockTicker.jsx'
 
 function useStatus() {
   const [status, setStatus] = useState(null)
@@ -196,7 +198,8 @@ export default function FlowTrade() {
   useFlowTradeSSE(handleSSE)
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full relative">
+      <PageProgressBar loading={status === null} />
       {/* Header */}
       <div className="flex items-center gap-3 flex-wrap px-5 py-4 border-b border-white/[0.06]">
         <div>
@@ -259,6 +262,11 @@ export default function FlowTrade() {
           />
         </div>
       </div>
+
+      {/* Stock ticker — always attempts to fetch from Yahoo Finance proxy;
+           independent of whether the FlowTrade daemon is online. Returns null
+           until at least one quote arrives so it doesn't flash an empty strip. */}
+      <StockTicker watchlistSymbols={watchlistSymbols} />
 
       {/* Body */}
       {status === null ? (
