@@ -437,7 +437,10 @@ export default function ContextMap({
       <NodeModal node={activeNode} badge={activeBadge} onClose={() => setActiveNode(null)} />
 
       {/* ── Isometric diagram ───────────────────────────────────────────────── */}
-      {/* paddingTop=52% → aspect ratio 1000:520 matches SVG viewBox */}
+      {/* Outer wrapper is 50% wide + centred → halves both canvas dimensions   */}
+      {/* while the HTML node cards remain at their fixed pixel sizes.           */}
+      {/* paddingTop=52% → aspect ratio 1000:520 matches SVG viewBox            */}
+      <div style={{ width: '50%', margin: '0 auto' }}>
       <div style={{ position: 'relative', paddingTop: '52%', width: '100%' }}>
         <div style={{ position: 'absolute', inset: 0 }}>
 
@@ -488,6 +491,7 @@ export default function ContextMap({
 
         </div>
       </div>
+      </div>{/* end 50%-wide centring wrapper */}
 
       {/* ── Context health strip ─────────────────────────────────────────────── */}
       <div className="mt-8 pt-7 grid grid-cols-2 sm:grid-cols-4 gap-3"
