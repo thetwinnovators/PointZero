@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
-import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume, Volume2, VolumeX, Settings2, Radio, RotateCcw } from 'lucide-react'
+import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume, Volume2, VolumeX, Settings2, Radio, RotateCcw, Bookmark, BookmarkCheck } from 'lucide-react'
 import { Button } from '../components/ui/Button.jsx'
 import { LoadingSpinner } from '../components/ui/Loading.jsx'
 import { generateImage, generateVideo, subscribeJobEvents, getProviderStatus } from '../lib/mediaGeneration.js'
@@ -30,6 +30,7 @@ import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../l
 import { localMCPStorage } from '../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../components/chat/ToolMentionPicker.jsx'
 import { mark, measure } from '../lib/perf.js'
+import { addDocumentDirect } from '../store/directDocumentStorage.js'
 
 function relativeDate(iso) {
   if (!iso) return ''
@@ -386,6 +387,21 @@ function MessageBubble({ message }) {
 
   const isUser = message.role === 'user'
   const [copied, setCopied] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  function handleSaveToKB() {
+    const text = message.content || ''
+    if (!text || saved) return
+    addDocumentDirect({
+      title: text.slice(0, 60).replace(/\n/g, ' ') + (text.length > 60 ? '…' : ''),
+      plainText: text,
+      normalizedMarkdown: text,
+      sourceType: 'chat',
+      tags: ['chat'],
+    })
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2_000)
+  }
 
   async function handleCopy() {
     const text = message.content || ''
@@ -452,6 +468,28 @@ function MessageBubble({ message }) {
     </button>
   ) : null
 
+  const SaveKBButton = !isUser ? (
+    <button
+      onClick={handleSaveToKB}
+      className={`self-end mb-1 rounded-lg flex items-center gap-1 transition-all flex-shrink-0
+        ${saved
+          ? 'px-2 py-1 bg-indigo-500/15 border border-indigo-400/25 text-indigo-500 opacity-100'
+          : 'p-1.5 opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60'
+        }`}
+      title={saved ? 'Saved to Knowledge Base!' : 'Save to Knowledge Base'}
+      aria-label="Save to Knowledge Base"
+    >
+      {saved ? (
+        <>
+          <BookmarkCheck size={12} className="text-indigo-400" />
+          <span className="text-[11px] font-medium leading-none">Saved</span>
+        </>
+      ) : (
+        <Bookmark size={13} />
+      )}
+    </button>
+  ) : null
+
   return (
     <div className={`flex flex-col mb-4 ${isUser ? 'items-end' : 'items-start'}`}>
       <div className={`group flex items-end gap-1 ${isUser ? 'justify-end' : 'justify-start'}`}>
@@ -468,7 +506,7 @@ function MessageBubble({ message }) {
             : (message.content ? <ChatMessage content={message.content} /> : <span className="text-white/40 italic">empty</span>)
           }
         </div>
-        {!isUser ? <>{CopyButton}{StopTtsButton}{message.id ? <MuteToggle msgId={message.id} /> : null}</> : null}
+        {!isUser ? <>{CopyButton}{StopTtsButton}{SaveKBButton}{message.id ? <MuteToggle msgId={message.id} /> : null}</> : null}
       </div>
       {!isUser && message.context ? <MessageContextPanel context={message.context} /> : null}
     </div>
@@ -629,6 +667,16 @@ function Composer({
   convActive, convState, convInterim, onConvToggle,
 }) {
   const [text, setText] = useState('')
+
+  // Pick up pre-fill from Smart Paste "Chat about this"
+  useEffect(() => {
+    const prefill = sessionStorage.getItem('fm.chat.prefill')
+    if (prefill) {
+      setText(prefill)
+      sessionStorage.removeItem('fm.chat.prefill')
+    }
+  }, [])
+
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
   const [voiceOn,           setVoiceOn]           = useState(VOICE_CONFIG.enabled)
   const [voiceSettingsOpen, setVoiceSettingsOpen] = useState(false)
