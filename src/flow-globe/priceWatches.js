@@ -1,33 +1,50 @@
-// ── Price-watch persistence ────────────────────────────────────────────────────
-// Each watch: { id, origin, dest, departDate, returnDate|null, tripType,
-//              targetPrice, currentPrice|null, lowestSeen|null,
-//              lastChecked|null, triggered }
+// src/flow-globe/priceWatches.js
+// Thin async wrapper — canonical state in daemon SQLite.
 
-const KEY = 'flowagent_price_watches'
+import { globeApi } from './globeApi.js'
 
-export function getWatches() {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') }
-  catch { return [] }
+const LS_KEY = 'flowagent_price_watches'
+
+export async function getWatches() {
+  const data = await globeApi.getWatches()
+  if (data != null) {
+    localStorage.setItem(LS_KEY, JSON.stringify(data))
+    return data
+  }
+  try { return JSON.parse(localStorage.getItem(LS_KEY) ?? '[]') } catch { return [] }
 }
 
-function save(watches) {
-  localStorage.setItem(KEY, JSON.stringify(watches))
+export async function addWatch(watch) {
+  const data = await globeApi.addWatch(watch)
+  if (data != null) {
+    localStorage.setItem(LS_KEY, JSON.stringify(data))
+    return data
+  }
+  const existing = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]')
+  const next = [watch, ...existing]
+  localStorage.setItem(LS_KEY, JSON.stringify(next))
+  return next
 }
 
-export function addWatch(watch) {
-  const w = [watch, ...getWatches()]
-  save(w)
-  return w
+export async function removeWatch(id) {
+  const data = await globeApi.deleteWatch(id)
+  if (data != null) {
+    localStorage.setItem(LS_KEY, JSON.stringify(data))
+    return data
+  }
+  const next = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]').filter(x => x.id !== id)
+  localStorage.setItem(LS_KEY, JSON.stringify(next))
+  return next
 }
 
-export function removeWatch(id) {
-  const w = getWatches().filter((x) => x.id !== id)
-  save(w)
-  return w
-}
-
-export function patchWatch(id, updates) {
-  const w = getWatches().map((x) => (x.id === id ? { ...x, ...updates } : x))
-  save(w)
-  return w
+export async function patchWatch(id, updates) {
+  const data = await globeApi.patchWatch(id, updates)
+  if (data != null) {
+    localStorage.setItem(LS_KEY, JSON.stringify(data))
+    return data
+  }
+  const next = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]')
+    .map(x => x.id === id ? { ...x, ...updates } : x)
+  localStorage.setItem(LS_KEY, JSON.stringify(next))
+  return next
 }

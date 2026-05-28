@@ -1,29 +1,41 @@
-// ── Saved-route persistence ────────────────────────────────────────────────────
-// Each route: { id, origin, dest, tripType }
+// src/flow-globe/savedRoutes.js
+// Thin async wrapper — all state is canonical in the daemon SQLite DB.
+// localStorage is used as an offline write-buffer only.
 
-const KEY = 'flowagent_saved_routes'
+import { globeApi } from './globeApi.js'
 
-export function getSavedRoutes() {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') }
-  catch { return [] }
+const LS_KEY = 'flowagent_saved_routes'
+
+export async function getSavedRoutes() {
+  const data = await globeApi.getRoutes()
+  if (data != null) {
+    localStorage.setItem(LS_KEY, JSON.stringify(data))
+    return data
+  }
+  try { return JSON.parse(localStorage.getItem(LS_KEY) ?? '[]') } catch { return [] }
 }
 
-function save(routes) {
-  localStorage.setItem(KEY, JSON.stringify(routes))
+export async function addRoute(route) {
+  const data = await globeApi.addRoute(route)
+  if (data != null) {
+    localStorage.setItem(LS_KEY, JSON.stringify(data))
+    return data
+  }
+  // Offline fallback
+  const existing = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]')
+    .filter(r => !(r.origin === route.origin && r.dest === route.dest))
+  const next = [route, ...existing]
+  localStorage.setItem(LS_KEY, JSON.stringify(next))
+  return next
 }
 
-/** Add or bump-to-top a route (deduplicated by origin+dest). */
-export function addRoute(route) {
-  const existing = getSavedRoutes().filter(
-    (r) => !(r.origin === route.origin && r.dest === route.dest),
-  )
-  const r = [route, ...existing]
-  save(r)
-  return r
-}
-
-export function removeRoute(id) {
-  const r = getSavedRoutes().filter((x) => x.id !== id)
-  save(r)
-  return r
+export async function removeRoute(id) {
+  const data = await globeApi.deleteRoute(id)
+  if (data != null) {
+    localStorage.setItem(LS_KEY, JSON.stringify(data))
+    return data
+  }
+  const next = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]').filter(x => x.id !== id)
+  localStorage.setItem(LS_KEY, JSON.stringify(next))
+  return next
 }

@@ -12,6 +12,7 @@ import BottomBar from '../flow-globe/BottomBar.jsx'
 import { fetchWeather } from '../flow-globe/weatherService.js'
 import { fetchCheapestPrice } from '../flow-globe/flightUtils.js'
 import { searchAirports } from '../flow-globe/airportData.js'
+import { globeApi } from '../flow-globe/globeApi.js'
 
 const FlightSearch   = lazy(() => import('../flow-globe/FlightSearch.jsx'))
 const MapSearch      = lazy(() => import('../flow-globe/MapSearch.jsx'))
@@ -111,18 +112,48 @@ function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
 }
 
 function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
-  const [places, setPlaces] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(PLACES_KEY) || '[]') } catch { return [] }
-  })
-  const [homeAirport, setHomeAirport] = useState(
-    () => localStorage.getItem(HOME_KEY) || ''
-  )
+  const [places, setPlaces] = useState([])
+  const [homeAirport, setHomeAirport] = useState('')
   const [editingHome, setEditingHome] = useState(false)
   const [homeInput,   setHomeInput  ] = useState('')
   const [searchQuery,   setSearchQuery  ] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [searchLoading, setSearchLoading] = useState(false)
   const searchTimer = useRef(null)
+
+  // ── Load places from daemon on mount (with localStorage migration) ────────
+  useEffect(() => {
+    globeApi.getPlaces().then(async (data) => {
+      if (data && Array.isArray(data) && data.length > 0) {
+        setPlaces(data)
+        localStorage.setItem(PLACES_KEY, JSON.stringify(data))
+      } else {
+        // Migrate from localStorage if daemon returned nothing
+        const local = JSON.parse(localStorage.getItem(PLACES_KEY) || '[]')
+        for (const p of local) {
+          await globeApi.addPlace({ id: String(p.id), name: p.name, lat: p.lat, lng: p.lng })
+        }
+        if (local.length > 0) setPlaces(local)
+      }
+    })
+  }, [])
+
+  // ── Load home airport from daemon on mount (with localStorage migration) ──
+  useEffect(() => {
+    globeApi.getHomeSetting().then(data => {
+      if (data?.value) {
+        setHomeAirport(data.value)
+        localStorage.setItem(HOME_KEY, data.value)
+      } else {
+        // Seed from localStorage if daemon has nothing
+        const local = localStorage.getItem(HOME_KEY) || ''
+        if (local) {
+          setHomeAirport(local)
+          globeApi.setHomeSetting(local) // migrate to daemon
+        }
+      }
+    })
+  }, [])
 
   function save(list) {
     setPlaces(list)
@@ -131,13 +162,19 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
 
   function remove(id) {
     save(places.filter(p => p.id !== id))
+    globeApi.deletePlace(String(id)) // fire-and-forget
   }
 
   function saveHome(val) {
     const v = val.trim().toUpperCase().slice(0, 4)
     setHomeAirport(v)
-    if (v) localStorage.setItem(HOME_KEY, v)
-    else   localStorage.removeItem(HOME_KEY)
+    if (v) {
+      localStorage.setItem(HOME_KEY, v)
+      globeApi.setHomeSetting(v)
+    } else {
+      localStorage.removeItem(HOME_KEY)
+      globeApi.setHomeSetting('')
+    }
     setEditingHome(false)
   }
 
@@ -147,7 +184,9 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
 
   function addCurrent() {
     if (!selectedLoc || alreadySaved) return
-    save([...places, { ...selectedLoc, id: Date.now() }])
+    const newPlace = { ...selectedLoc, id: Date.now() }
+    save([...places, newPlace])
+    globeApi.addPlace({ id: String(newPlace.id), name: newPlace.name, lat: newPlace.lat, lng: newPlace.lng }) // fire-and-forget
   }
 
   function handleSearchChange(val) {
@@ -183,7 +222,9 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
       Math.abs(p.lat - result.lat) < 0.01 &&
       Math.abs(p.lng - result.lng) < 0.01
     )) return
-    save([...places, { id: Date.now(), name: result.name, lat: result.lat, lng: result.lng }])
+    const newPlace = { id: Date.now(), name: result.name, lat: result.lat, lng: result.lng }
+    save([...places, newPlace])
+    globeApi.addPlace({ id: String(newPlace.id), name: newPlace.name, lat: newPlace.lat, lng: newPlace.lng }) // fire-and-forget
     setSearchQuery('')
     setSearchResults([])
     flyTo({ lat: result.lat, lng: result.lng, altitude: 1.8, label: result.name })

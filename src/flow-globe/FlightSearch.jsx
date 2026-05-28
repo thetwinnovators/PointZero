@@ -569,6 +569,10 @@ export default function FlightSearch({ prefill }) {
   const [priceLoading,  setPriceLoading ] = useState(false)
   const [priceError,    setPriceError   ] = useState(null)
 
+  // ── Saved routes + price watches ──────────────────────────────────────────
+  const [savedRoutes, setSavedRoutes] = useState([])
+  const [watches,     setWatches    ] = useState([])
+
   // ── Prefill from My Places "Book a Flight" ────────────────────────────────
   useEffect(() => {
     if (!prefill) return
@@ -576,8 +580,34 @@ export default function FlightSearch({ prefill }) {
     if (prefill.origin) setOrigin(prefill.origin)
   }, [prefill])
 
-  // ── Saved routes ───────────────────────────────────────────────────────────
-  const [savedRoutes, setSavedRoutes] = useState(() => getSavedRoutes())
+  // ── Load saved routes + watches from daemon on mount (with LS migration) ──
+  useEffect(() => {
+    getSavedRoutes().then(async (data) => {
+      if (data && data.length > 0) {
+        setSavedRoutes(data)
+      } else {
+        // Migrate from localStorage if daemon returned nothing
+        const local = JSON.parse(localStorage.getItem('flowagent_saved_routes') ?? '[]')
+        for (const r of local) {
+          await saveRoute(r)
+        }
+        if (local.length > 0) setSavedRoutes(local)
+      }
+    })
+    getWatches().then(async (data) => {
+      if (data && data.length > 0) {
+        setWatches(data)
+      } else {
+        // Migrate from localStorage if daemon returned nothing
+        const local = JSON.parse(localStorage.getItem('flowagent_price_watches') ?? '[]')
+        for (const w of local) {
+          await addWatch(w)
+        }
+        if (local.length > 0) setWatches(local)
+      }
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const isSaved = links
     ? savedRoutes.find(
@@ -585,7 +615,7 @@ export default function FlightSearch({ prefill }) {
       )
     : null
 
-  function handleSaveRoute() {
+  async function handleSaveRoute() {
     if (!origin.trim() || !dest.trim()) return
     const route = {
       id:       Math.random().toString(36).slice(2),
@@ -593,12 +623,14 @@ export default function FlightSearch({ prefill }) {
       dest:     dest.trim().toUpperCase(),
       tripType,
     }
-    setSavedRoutes(saveRoute(route))
+    const updated = await saveRoute(route)
+    if (updated) setSavedRoutes(updated)
   }
 
-  function handleUnsaveRoute() {
+  async function handleUnsaveRoute() {
     if (!isSaved) return
-    setSavedRoutes(deleteSavedRoute(isSaved.id))
+    const updated = await deleteSavedRoute(isSaved.id)
+    if (updated) setSavedRoutes(updated)
   }
 
   function applyRoute(r) {
@@ -608,7 +640,6 @@ export default function FlightSearch({ prefill }) {
   }
 
   // ── Price watches ──────────────────────────────────────────────────────────
-  const [watches,     setWatches    ] = useState(() => getWatches())
   const [checkingIds, setCheckingIds] = useState(new Set())
   const [addingAlert, setAddingAlert] = useState(false)
   const [alertTarget, setAlertTarget] = useState('')
@@ -621,9 +652,9 @@ export default function FlightSearch({ prefill }) {
         w.departDate === departDate)
     : []
 
-  // ── Check all watch prices (reads fresh from localStorage) ────────────
+  // ── Check all watch prices ────────────────────────────────────────────────
   const checkAllWatches = useCallback(async () => {
-    const current = getWatches()
+    const current = watches
     if (!current.length) return
     setCheckingIds(new Set(current.map((w) => w.id)))
 
@@ -639,8 +670,8 @@ export default function FlightSearch({ prefill }) {
         // Live API unavailable — re-evaluate any manually-logged price so that
         // "Check now" can still fire a notification the user is waiting for.
         if (w.currentPrice != null && w.currentPrice <= w.targetPrice && !w.triggered) {
-          const updated = patchWatch(w.id, { triggered: true })
-          setWatches([...updated])
+          const updated = await patchWatch(w.id, { triggered: true })
+          if (updated) setWatches([...updated])
           sendNotification(w, w.currentPrice)
         }
         setCheckingIds((ids) => { const n = new Set(ids); n.delete(w.id); return n })
@@ -654,8 +685,8 @@ export default function FlightSearch({ prefill }) {
         lastChecked:  new Date().toISOString(),
         triggered:    nowTriggered,
       }
-      const updated = patchWatch(w.id, updates)
-      setWatches([...updated])
+      const updated = await patchWatch(w.id, updates)
+      if (updated) setWatches([...updated])
 
       // Notify if this is the first time hitting the target
       if (nowTriggered && !w.triggered) {
@@ -666,25 +697,26 @@ export default function FlightSearch({ prefill }) {
 
       setCheckingIds((ids) => { const n = new Set(ids); n.delete(w.id); return n })
     }
-  }, [])
+  }, [watches])
 
   // ── Edit watch fields ─────────────────────────────────────────────────────
-  function editWatch(watchId, updates) {
-    setWatches([...patchWatch(watchId, updates)])
+  async function editWatch(watchId, updates) {
+    const updated = await patchWatch(watchId, updates)
+    if (updated) setWatches([...updated])
   }
 
   // ── Manual price log (used when live API is unavailable) ─────────────────
-  function logManualPrice(watchId, price) {
+  async function logManualPrice(watchId, price) {
     const w = watches.find((ww) => ww.id === watchId)
     if (!w) return
     const nowTriggered = price <= w.targetPrice
-    const updated = patchWatch(watchId, {
+    const updated = await patchWatch(watchId, {
       currentPrice: price,
       lowestSeen:   w.lowestSeen != null ? Math.min(w.lowestSeen, price) : price,
       lastChecked:  new Date().toISOString(),
       triggered:    nowTriggered,
     })
-    setWatches([...updated])
+    if (updated) setWatches([...updated])
     if (nowTriggered && !w.triggered) sendNotification(w, price)
   }
 
@@ -739,7 +771,7 @@ export default function FlightSearch({ prefill }) {
       lastChecked:  price != null ? new Date().toISOString() : null,
       triggered:    price != null && price <= target,
     }
-    setWatches(addWatch(watch))
+    addWatch(watch).then(updated => { if (updated) setWatches(updated) })
     // Show spinner immediately on the new card — checkAllWatches will
     // fire via the stale-check effect, but add the ID now to prevent
     // the "—" flash on the first render.
@@ -848,7 +880,7 @@ export default function FlightSearch({ prefill }) {
                     {r.origin} → {r.dest}
                   </button>
                   <button
-                    onClick={() => setSavedRoutes(deleteSavedRoute(r.id))}
+                    onClick={() => deleteSavedRoute(r.id).then(u => { if (u) setSavedRoutes(u) })}
                     className="px-1.5 py-1.5 text-white/20 hover:text-rose-400/70 transition-colors"
                     title="Remove"
                   >
@@ -952,7 +984,7 @@ export default function FlightSearch({ prefill }) {
                     Alert below ${w.targetPrice}
                   </span>
                   <button
-                    onClick={() => setWatches(removeWatch(w.id))}
+                    onClick={() => removeWatch(w.id).then(u => { if (u) setWatches(u) })}
                     className="ml-auto text-[9px] text-white/25 hover:text-rose-400/70 transition-colors"
                   >
                     Remove
@@ -1057,7 +1089,7 @@ export default function FlightSearch({ prefill }) {
                 key={w.id}
                 watch={w}
                 checking={checkingIds.has(w.id)}
-                onRemove={() => setWatches(removeWatch(w.id))}
+                onRemove={() => removeWatch(w.id).then(u => { if (u) setWatches(u) })}
                 onLogPrice={(price) => logManualPrice(w.id, price)}
                 onEdit={(updates) => editWatch(w.id, updates)}
               />

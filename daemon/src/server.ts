@@ -28,6 +28,8 @@ import { VentureFlowService } from './venture-flow/ventureFlowService.js'
 import { registerVentureFlowRoutes } from './venture-flow/routes.js'
 import { createGoogleDriveAdapter } from './adapters/googleDriveOAuthAdapter.js'
 import { registerGoogleOAuthRoutes } from './adapters/googleOAuthRoutes.js'
+import { GlobeService } from './globe/service.js'
+import { registerGlobeRoutes } from './globe/routes.js'
 
 export interface ServerOptions {
   token: string
@@ -53,7 +55,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // /health behind a bearer token, so reflecting origin is safe.
   await app.register(cors, {
     origin: true,
-    methods: ['GET', 'POST', 'DELETE', 'PATCH', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['authorization', 'content-type'],
     exposedHeaders: ['X-Query-Time'],
   })
@@ -159,6 +161,10 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // ── Venture Flow ──────────────────────────────────────────────────────────
   const ventureFlowSvc = new VentureFlowService(opts.dbPath)
   registerVentureFlowRoutes(app, ventureFlowSvc, requireAuth)
+
+  // ── Globe (My Places, Saved Routes, Price Watches) ────────────────────────
+  const globeSvc = new GlobeService(opts.dbPath)
+  registerGlobeRoutes(app, globeSvc, requireAuth)
 
   app.get('/health', async () => ({ ok: true, version: '0.0.1' }))
 
@@ -480,6 +486,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     notifSvc.close()
     mediaSvc.shutdown()
     ventureFlowSvc.close()
+    globeSvc.close()
     await registry.shutdown()
     await mcpManager.shutdown()
   })
