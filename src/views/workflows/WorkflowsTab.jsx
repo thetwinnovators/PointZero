@@ -123,6 +123,16 @@ function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun, onEditWorkflo
               <Play size={10} />
             </button>
           )}
+          {!isRunnable && workflow.requiredIntegrations?.includes('desktop_commander') && (
+            <a
+              href="/connections"
+              onClick={(e) => e.stopPropagation()}
+              className="text-[10px] text-indigo-400/70 hover:text-indigo-400 transition-colors whitespace-nowrap"
+              title="Connect Desktop Commander to run this workflow"
+            >
+              Connect DC →
+            </a>
+          )}
         </div>
       </div>
     </div>
