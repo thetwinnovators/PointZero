@@ -17,12 +17,12 @@ import { Button } from '../components/ui/Button.jsx'
 
 const TABS = [
   { id: 'overview', label: 'Overview'          },
+  { id: 'context',  label: 'Context' },
   { id: 'saved',    label: 'Saved items'       },
   { id: 'added',    label: 'Added URLs'        },
   { id: 'followed', label: 'Followed topics'   },
   { id: 'memory',   label: 'Memory entries'    },
   { id: 'sources',  label: 'Source preferences' },
-  { id: 'context',  label: 'Context map', Icon: Network },
 ]
 
 const CATEGORY_FILTERS = [

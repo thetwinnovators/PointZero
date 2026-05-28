@@ -55,7 +55,7 @@ const RAW_NODES = [
     icon:  Globe,
     label: 'Web Search',
     sub:   'SearXNG · Jina Reader',
-    desc:  'Live search via SearXNG aggregator and Jina content reader. Powers /search and /signals. Not injected into chat context unless the user explicitly attaches a URL to a message.',
+    desc:  'Live search via SearXNG aggregator and Jina content reader. Results surface in: Discover feed, Search view, and Signals. Saved articles land in Knowledge Base → Saves. Topics found here can be followed via Discover. Not injected into chat unless you explicitly attach a URL to a message.',
     badgeFn: () => 'On demand',
   },
   {
@@ -65,7 +65,7 @@ const RAW_NODES = [
     icon:  Zap,
     label: 'Behaviour Log',
     sub:   'Searches · Notes · Views',
-    desc:  'Your past queries, notes, and interaction signals. Logged for interest-graph inference and search ranking improvement — not injected into AI prompts directly.',
+    desc:  'Signal types logged: search queries, article saves & dismissals, topic follows & unfollows, document views, note entries, URL additions, and topic browsing patterns. Used for interest-graph inference and search ranking — never injected into AI prompts.',
     badgeFn: (p) => `${p.searchCount + p.noteCount} signals`,
   },
   {
@@ -75,7 +75,7 @@ const RAW_NODES = [
     icon:  BookOpen,
     label: 'Knowledge Base',
     sub:   'Topics · Docs · Saves · URLs',
-    desc:  'Topics you follow, saved articles, uploaded documents, and manually curated URLs. Referenced by relevance scoring when building AI context.',
+    desc:  'Source types: followed topics, saved articles, uploaded documents (PDF · text · markdown), manually added URLs, and pinned research notes. Ranked by recency and relevance — highest-scoring sources are pulled into AI context when relevant.',
     badgeFn: (p) => `${p.followedTotal + p.savedCount + p.addedCount + p.documentCount} sources`,
   },
   {
@@ -85,7 +85,7 @@ const RAW_NODES = [
     icon:  Pin,
     label: 'User Identity',
     sub:   'Pinned prefs · Working rules',
-    desc:  'Pinned memory entries always sent to Flow AI, plus topic rules, source preferences, and personal stack entries you\'ve configured in Working Memory.',
+    desc:  'Entry types: pinned facts (always injected), topic interest rules, preferred source domains, avoided sources, personal tech stack, tone & response style prefs, and working context notes. Managed in the Working Memory panel.',
     badgeFn: (p) => `${p.identityMemory.length + p.workingMemory.length} entries`,
   },
   {
@@ -95,7 +95,7 @@ const RAW_NODES = [
     icon:  Package,
     label: 'Tool Agents',
     sub:   'Docker · Code · APIs',
-    desc:  'Containerised specialist agents for code execution, file access, and external API calls. Coming in Operator Phase 3 alongside the Goal Interpreter.',
+    desc:  'Planned tools: code execution sandbox, local file reader/writer, shell runner, GitHub API, Notion API, calendar & email hooks, web scraper, image analyser, and custom HTTP connectors. Ships in Operator Phase 3 alongside the Goal Interpreter.',
     badgeFn: () => 'Phase 3',
     muted: true,
   },
@@ -200,9 +200,9 @@ function CenterSphere({ totalItems }) {
         animation: 'cm-pulse 3.6s ease-in-out infinite',
       }} />
 
-      {/* Float group — sphere + inner glow + label */}
-      <div style={{ animation: 'cm-float 4s ease-in-out infinite', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        {/* Oval shadow behind sphere */}
+      {/* Layout group — shadow + sphere + label; only sphere animates */}
+      <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        {/* Oval shadow — fixed, does NOT float */}
         <div style={{
           position: 'absolute',
           left: '50%', top: '50%',
@@ -214,7 +214,7 @@ function CenterSphere({ totalItems }) {
           pointerEvents: 'none',
         }} />
 
-        {/* Sphere body */}
+        {/* Sphere body — floats independently */}
         <div style={{
           width: 78, height: 78,
           borderRadius: '50%',
@@ -222,6 +222,7 @@ function CenterSphere({ totalItems }) {
           boxShadow: '0 0 0 1px rgba(139,92,246,0.5), 0 2px 20px rgba(99,102,241,0.4), inset 0 1px 0 rgba(255,255,255,0.35)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           position: 'relative', zIndex: 1,
+          animation: 'cm-float 4s ease-in-out infinite',
         }}>
           <Bot size={26} style={{ color: 'white', opacity: 0.92, filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.45))' }} />
         </div>
@@ -373,7 +374,7 @@ function NodeModal({ node, badge, onClose }) {
 
 // ── Health tip ────────────────────────────────────────────────────────────────
 
-function HealthTip({ active, label, tip, color }) {
+function HealthTip({ active, label, tip, color, pill }) {
   return (
     <div
       className="rounded-xl p-4 flex items-start gap-3"
@@ -384,8 +385,20 @@ function HealthTip({ active, label, tip, color }) {
     >
       <div className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5"
         style={{ background: active ? color : 'rgba(255,255,255,0.1)' }} />
-      <div>
-        <div className="text-[12px] font-semibold text-white/62 mb-0.5">{label}</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+          <div className="text-[12px] font-semibold text-white/62">{label}</div>
+          {pill && (
+            <span style={{
+              fontSize: 9, padding: '1px 7px', borderRadius: 999,
+              background: `${pill.color}10`,
+              border: `1px solid ${pill.color}30`,
+              color: pill.color,
+              letterSpacing: '0.02em',
+              flexShrink: 0,
+            }}>{pill.label}</span>
+          )}
+        </div>
         <div className="text-[11px] text-white/32 leading-snug">{tip}</div>
       </div>
     </div>
@@ -438,107 +451,113 @@ export default function ContextMap({
       <style>{ANIM_CSS}</style>
       <NodeModal node={activeNode} badge={activeBadge} onClose={() => setActiveNode(null)} />
 
-      {/* ── Isometric diagram ───────────────────────────────────────────────── */}
-      {/* Outer wrapper is 50% wide + centred → halves both canvas dimensions   */}
-      {/* while the HTML node cards remain at their fixed pixel sizes.           */}
-      {/* paddingTop=52% → aspect ratio 1000:520 matches SVG viewBox            */}
-      <div style={{ width: '50%', margin: '0 auto' }}>
-      <div style={{ position: 'relative', paddingTop: '52%', width: '100%' }}>
-        <div style={{ position: 'absolute', inset: 0 }}>
+      {/* ── Diagram + Stats side-by-side ─────────────────────────────────────── */}
+      <div style={{ display: 'flex', gap: 28, alignItems: 'flex-start' }}>
 
-          {/* Background SVG — dot grid + connection lines */}
-          <svg
-            viewBox={`0 0 ${VBW} ${VBH}`}
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-            preserveAspectRatio="xMidYMid meet"
-          >
-            {/* Subtle dot-grid for the isometric floor feel */}
-            <defs>
-              <pattern id="cm-dotgrid" x="0" y="0" width="48" height="48" patternUnits="userSpaceOnUse">
-                <circle cx="24" cy="24" r="1.1" fill="rgba(255,255,255,0.04)" />
-              </pattern>
-              {/* Radial fade mask so grid fades at edges */}
-              <radialGradient id="cm-fade" cx="50%" cy="50%" r="50%">
-                <stop offset="0%"   stopColor="white" stopOpacity="0.9" />
-                <stop offset="75%"  stopColor="white" stopOpacity="0.3" />
-                <stop offset="100%" stopColor="white" stopOpacity="0"   />
-              </radialGradient>
-              <mask id="cm-fade-mask">
-                <rect width={VBW} height={VBH} fill="url(#cm-fade)" />
-              </mask>
-            </defs>
-            <rect width={VBW} height={VBH} fill="url(#cm-dotgrid)" mask="url(#cm-fade-mask)" />
+        {/* Diagram — takes ~65% of the row */}
+        <div style={{ flex: '0 0 65%', minWidth: 0 }}>
+          {/* paddingTop=52% → aspect ratio 1000:520 matches SVG viewBox */}
+          <div style={{ position: 'relative', paddingTop: '52%', width: '100%' }}>
+            <div style={{ position: 'absolute', inset: 0 }}>
 
-            {/* Soft glow ring behind sphere */}
-            <ellipse cx={SX} cy={SY} rx={90} ry={55}
-              fill="rgba(99,102,241,0.07)" />
-            <ellipse cx={SX} cy={SY} rx={140} ry={82}
-              fill="rgba(99,102,241,0.04)" />
+              {/* Background SVG — dot grid + connection lines */}
+              <svg
+                viewBox={`0 0 ${VBW} ${VBH}`}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+                preserveAspectRatio="xMidYMid meet"
+              >
+                {/* Subtle dot-grid for the isometric floor feel */}
+                <defs>
+                  <pattern id="cm-dotgrid" x="0" y="0" width="48" height="48" patternUnits="userSpaceOnUse">
+                    <circle cx="24" cy="24" r="1.1" fill="rgba(255,255,255,0.04)" />
+                  </pattern>
+                  {/* Radial fade mask so grid fades at edges */}
+                  <radialGradient id="cm-fade" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%"   stopColor="white" stopOpacity="0.9" />
+                    <stop offset="75%"  stopColor="white" stopOpacity="0.3" />
+                    <stop offset="100%" stopColor="white" stopOpacity="0"   />
+                  </radialGradient>
+                  <mask id="cm-fade-mask">
+                    <rect width={VBW} height={VBH} fill="url(#cm-fade)" />
+                  </mask>
+                </defs>
+                <rect width={VBW} height={VBH} fill="url(#cm-dotgrid)" mask="url(#cm-fade-mask)" />
 
-            {/* Connection lines — rendered below nodes */}
-            {NODES.map((n, i) => (
-              <ConnLine key={n.id} node={n} index={i} />
-            ))}
-          </svg>
+                {/* Soft glow ring behind sphere */}
+                <ellipse cx={SX} cy={SY} rx={90} ry={55}
+                  fill="rgba(99,102,241,0.07)" />
+                <ellipse cx={SX} cy={SY} rx={140} ry={82}
+                  fill="rgba(99,102,241,0.04)" />
 
-          {/* Source node HTML cards */}
-          {NODES.map((n) => (
-            <SourceNode key={n.id} node={n} p={p}
-              onOpen={(node, badge) => { setActiveNode(node); setActiveBadge(badge) }}
-            />
-          ))}
+                {/* Connection lines — rendered below nodes */}
+                {NODES.map((n, i) => (
+                  <ConnLine key={n.id} node={n} index={i} />
+                ))}
+              </svg>
 
-          {/* Animated centre sphere */}
-          <CenterSphere totalItems={totalItems} />
+              {/* Source node HTML cards */}
+              {NODES.map((n) => (
+                <SourceNode key={n.id} node={n} p={p}
+                  onOpen={(node, badge) => { setActiveNode(node); setActiveBadge(badge) }}
+                />
+              ))}
 
+              {/* Animated centre sphere */}
+              <CenterSphere totalItems={totalItems} />
+
+            </div>
+          </div>
         </div>
-      </div>
-      </div>{/* end 50%-wide centring wrapper */}
 
-      {/* ── Context health strip ─────────────────────────────────────────────── */}
-      <div className="mt-8 pt-7 grid grid-cols-2 sm:grid-cols-4 gap-3"
-        style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-        <HealthTip
-          active={identityMemory.length > 0}
-          label="Identity layer"
-          color={AMBER}
-          tip={
-            identityMemory.length > 0
-              ? `${identityMemory.length} pinned ${identityMemory.length === 1 ? 'entry is' : 'entries are'} always sent to Flow AI.`
-              : 'Pin memory entries to permanently anchor your preferences in every conversation.'
-          }
-        />
-        <HealthTip
-          active={workingMemory.length >= 3}
-          label="Working memory"
-          color={TEAL}
-          tip={
-            workingMemory.length >= 3
-              ? `${workingMemory.length} rules covering your preferences and research focus.`
-              : 'Add source preferences, topic rules, or research entries to improve AI quality.'
-          }
-        />
-        <HealthTip
-          active={knowledgeTotal >= 5}
-          label="Knowledge base"
-          color={INDIGO}
-          tip={
-            knowledgeTotal >= 5
-              ? `${knowledgeTotal} items — topics, documents, saves, and URLs all in scope.`
-              : "Follow topics, save articles, or paste documents to enrich Flow AI's knowledge."
-          }
-        />
-        <HealthTip
-          active={searchCount >= 5}
-          label="Behaviour signals"
-          color={VIOLET}
-          tip={
-            searchCount >= 5
-              ? `${searchCount} search queries logged — used to tune ranking and suggestions.`
-              : 'Your search history and notes are logged to improve search ranking over time.'
-          }
-        />
-      </div>
+        {/* Context health strip — stacked vertically on the right */}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 6 }}>
+          <HealthTip
+            active={identityMemory.length > 0}
+            label="Identity layer"
+            color={AMBER}
+            pill={{ label: 'You', color: '#f59e0b' }}
+            tip={
+              identityMemory.length > 0
+                ? `${identityMemory.length} pinned ${identityMemory.length === 1 ? 'entry is' : 'entries are'} always sent to Flow AI.`
+                : 'Pin memory entries to permanently anchor your preferences in every conversation.'
+            }
+          />
+          <HealthTip
+            active={workingMemory.length >= 3}
+            label="Working memory"
+            color={TEAL}
+            pill={{ label: 'Model', color: '#8b5cf6' }}
+            tip={
+              workingMemory.length >= 3
+                ? `${workingMemory.length} rules covering your preferences and research focus.`
+                : 'Add source preferences, topic rules, or research entries to improve AI quality.'
+            }
+          />
+          <HealthTip
+            active={knowledgeTotal >= 5}
+            label="Knowledge base"
+            color={INDIGO}
+            pill={{ label: 'Web', color: '#06b6d4' }}
+            tip={
+              knowledgeTotal >= 5
+                ? `${knowledgeTotal} items — topics, documents, saves, and URLs all in scope.`
+                : "Follow topics, save articles, or paste documents to enrich Flow AI's knowledge."
+            }
+          />
+          <HealthTip
+            active={searchCount >= 5}
+            label="Behaviour signals"
+            color={VIOLET}
+            pill={{ label: 'Derived', color: '#a78bfa' }}
+            tip={
+              searchCount >= 5
+                ? `${searchCount} search queries logged — used to tune ranking and suggestions.`
+                : 'Your search history and notes are logged to improve search ranking over time.'
+            }
+          />
+        </div>
+
+      </div>{/* end side-by-side row */}
 
       {/* ── What's NOT in context ─────────────────────────────────────────────── */}
       <div className="mt-6">
@@ -562,26 +581,6 @@ export default function ContextMap({
         </div>
       </div>
 
-      {/* ── Legend ────────────────────────────────────────────────────────────── */}
-      <div style={{
-        display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap',
-        marginTop: 14, marginBottom: 6,
-      }}>
-        {[
-          { label: 'You',     color: '#f59e0b' },
-          { label: 'Web',     color: '#06b6d4' },
-          { label: 'Tools',   color: '#64748b' },
-          { label: 'Model',   color: '#8b5cf6' },
-          { label: 'Derived', color: '#a78bfa' },
-        ].map(({ label, color }) => (
-          <span key={label} style={{
-            fontSize: 10, padding: '2px 8px', borderRadius: 999,
-            background: `${color}14`, border: `1px solid ${color}33`, color,
-          }}>
-            {label}
-          </span>
-        ))}
-      </div>
       <div className="mt-6 flex items-center justify-center gap-1.5">
         <Cpu size={10} className="text-white/20" />
         <span className="text-[10.5px] text-white/22">
