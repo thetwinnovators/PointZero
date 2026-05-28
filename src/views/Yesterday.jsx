@@ -54,7 +54,8 @@ export default function Yesterday() {
     const all = []
 
     // 1 · Workflow executions
-    for (const exec of getExecutions()) {
+    const executions = getExecutions()
+    for (const exec of (Array.isArray(executions) ? executions : [])) {
       const ts = exec.startedAt ?? 0
       if (ts >= start && ts < end) {
         all.push({
@@ -71,7 +72,8 @@ export default function Yesterday() {
     }
 
     // 2 · Content drafts
-    for (const draft of getDrafts()) {
+    const drafts = getDrafts()
+    for (const draft of (Array.isArray(drafts) ? drafts : [])) {
       const ts = toMs(draft.createdAt)
       if (ts >= start && ts < end) {
         all.push({
