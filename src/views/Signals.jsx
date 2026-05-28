@@ -104,6 +104,7 @@ function SourceChip({ type }) {
 // F1-S2: memo prevents 24-card re-render on every parent state change
 const SignalCard = memo(function SignalCard({ signal, topics, onPin, onMute, onDetail }) {
   const primaryTopic = topics.find((t) => t.id === signal.primaryTopicId)
+  const [whyOpen, setWhyOpen] = useState(false)
   if (signal.muted) return null
   return (
     <div
@@ -146,6 +147,16 @@ const SignalCard = memo(function SignalCard({ signal, topics, onPin, onMute, onD
           <span>{fmtRelative(signal.lastDetectedAt)}</span>
         </div>
         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+          {signal.summary && (
+            <button
+              className="flex items-center gap-1 text-[10px] text-white/30 hover:text-white/60 transition-colors px-1 rounded"
+              title="Why this signal?"
+              onClick={(e) => { e.stopPropagation(); setWhyOpen(v => !v) }}
+            >
+              {whyOpen ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
+              <span>why?</span>
+            </button>
+          )}
           <button
             className={`p-1 rounded transition-colors ${signal.pinned ? 'text-white/70' : 'text-white/30 hover:text-white/60'}`}
             title={signal.pinned ? 'Unpin' : 'Pin'}
@@ -162,6 +173,50 @@ const SignalCard = memo(function SignalCard({ signal, topics, onPin, onMute, onD
           </button>
         </div>
       </div>
+      {whyOpen && (
+        <div
+          className="pt-3 mt-1 border-t border-white/[0.05]"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Full AI reasoning */}
+          {signal.summary && (
+            <p className="text-[11px] text-white/55 leading-relaxed mb-3">
+              {signal.summary}
+            </p>
+          )}
+          {/* Evidence sources */}
+          {signal.evidence.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">
+                Evidence ({signal.evidence.length})
+              </div>
+              {signal.evidence.slice(0, 5).map((ev, i) => (
+                <div key={i} className="flex items-start gap-2 text-[11px]">
+                  <span className="text-white/20 flex-shrink-0 mt-0.5">·</span>
+                  {ev.url ? (
+                    <a
+                      href={ev.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-indigo-400/70 hover:text-indigo-400 transition-colors leading-snug"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {ev.label}
+                    </a>
+                  ) : (
+                    <span className="text-white/45 leading-snug">{ev.label}</span>
+                  )}
+                </div>
+              ))}
+              {signal.evidence.length > 5 && (
+                <div className="text-[10px] text-white/25">
+                  +{signal.evidence.length - 5} more evidence items
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 })

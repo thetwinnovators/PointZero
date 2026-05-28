@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
-  RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil,
+  RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil, ChevronDown, ChevronRight,
   FileText, Download, LayoutDashboard, MapPin, Lightbulb, SlidersHorizontal, Gauge, Zap,
   Users, FileCode2, BookOpen,
 } from 'lucide-react'
@@ -23,12 +23,12 @@ import { wedgeLabel, timeAgo, STATUS_BADGE } from '../venture-flow/ventureFlowSh
 import { debounce } from '../lib/util/debounce.js'
 
 const TABS = [
-  { id: 'overview',    label: 'Overview',    Icon: LayoutDashboard   },
-  { id: 'pain',        label: 'Pain Map',    Icon: MapPin            },
-  { id: 'solutions',   label: 'Solutions',   Icon: Lightbulb         },
-  { id: 'feasibility', label: 'Feasibility', Icon: SlidersHorizontal },
-  { id: 'scorecard',   label: 'Scorecard',   Icon: Gauge             },
-  { id: 'report',      label: 'Report',      Icon: FileText          },
+  { id: 'overview',    label: 'Overview'    },
+  { id: 'pain',        label: 'Pain Map'    },
+  { id: 'solutions',   label: 'Solutions'   },
+  { id: 'feasibility', label: 'Feasibility' },
+  { id: 'scorecard',   label: 'Scorecard'   },
+  { id: 'report',      label: 'Report'      },
 ]
 
 // Map a tab to the stage key whose failure card belongs in that slot.
@@ -302,6 +302,7 @@ export default function VentureFlowDetail() {
   const abortRef = useRef(null)
   const [generatingField, setGeneratingField] = useState(null)
   const generateAbortRef = useRef(null)
+  const [whyScoreOpen, setWhyScoreOpen] = useState(false)
 
   // Abort any in-flight run or generation when the component unmounts
   useEffect(() => {
@@ -823,6 +824,48 @@ export default function VentureFlowDetail() {
               </div>
               {item.stage5?.pillars && Object.keys(item.stage5.pillars).length > 0 && (
                 <PillarCylindersChart pillars={item.stage5.pillars} />
+              )}
+              {(item.stage5?.drivers?.length > 0 || item.stage5?.detractors?.length > 0) && (
+                <>
+                  <button
+                    onClick={() => setWhyScoreOpen(v => !v)}
+                    className="flex items-center gap-1 text-[11px] text-white/35 hover:text-white/60 transition-colors"
+                  >
+                    {whyScoreOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                    <span>Why this score?</span>
+                  </button>
+
+                  {whyScoreOpen && (
+                    <div className="space-y-3 pt-1">
+                      {item.stage5.drivers?.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25">
+                            What's driving it up
+                          </div>
+                          {item.stage5.drivers.map((d, i) => (
+                            <div key={i} className="flex items-start gap-2 text-[12px] text-white/65">
+                              <span style={{ color: 'var(--color-success)' }} className="flex-shrink-0 mt-0.5">▲</span>
+                              <span>{d}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {item.stage5.detractors?.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25">
+                            What's pulling it down
+                          </div>
+                          {item.stage5.detractors.map((d, i) => (
+                            <div key={i} className="flex items-start gap-2 text-[12px] text-white/65">
+                              <span style={{ color: 'var(--color-warning)' }} className="flex-shrink-0 mt-0.5">▼</span>
+                              <span>{d}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           ) : <div />}
