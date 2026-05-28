@@ -54,7 +54,7 @@ const RAW_NODES = [
     icon:  Globe,
     label: 'Web Search',
     sub:   'SearXNG · Jina Reader',
-    desc:  'Live search via SearXNG aggregator and Jina content reader. Results are shown in-app and may be injected into a query but are never persistently stored.',
+    desc:  'Live search via SearXNG aggregator and Jina content reader. Powers /search and /signals. Not injected into chat context unless the user explicitly attaches a URL to a message.',
     badgeFn: () => 'On demand',
   },
   {
@@ -557,10 +557,29 @@ export default function ContextMap({
       </div>
 
       {/* ── Legend ────────────────────────────────────────────────────────────── */}
+      <div style={{
+        display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap',
+        marginTop: 14, marginBottom: 6,
+      }}>
+        {[
+          { label: 'You',     color: '#f59e0b' },
+          { label: 'Web',     color: '#06b6d4' },
+          { label: 'Tools',   color: '#64748b' },
+          { label: 'Model',   color: '#8b5cf6' },
+          { label: 'Derived', color: '#a78bfa' },
+        ].map(({ label, color }) => (
+          <span key={label} style={{
+            fontSize: 10, padding: '2px 8px', borderRadius: 999,
+            background: `${color}14`, border: `1px solid ${color}33`, color,
+          }}>
+            {label}
+          </span>
+        ))}
+      </div>
       <div className="mt-6 flex items-center justify-center gap-1.5">
         <Cpu size={10} className="text-white/20" />
         <span className="text-[10.5px] text-white/22">
-          Data flows inward to Flow AI · Priority order: Identity → Working Memory → Knowledge Base · Hover nodes for details
+          Data flows inward to Flow AI · Priority: Identity → Knowledge → Web → Tools → Model · Hover any node for details
         </span>
       </div>
     </div>
