@@ -2,6 +2,7 @@
 import { TrendingUp, TrendingDown, Clock } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
 import { SignalDetailModal } from './SignalDetailModal.jsx'
+import { useInView } from '../hooks/useInView.js'
 
 const SETUP_META = {
   momentum_breakout: { label: 'MOMENTUM',     color: 'bg-blue-500/15 text-blue-300 border-blue-500/25'    },
@@ -15,10 +16,11 @@ const STATUS_COLOR = {
   risk_blocked: 'text-red-400',
 }
 
-function useRecommendation(signal) {
+function useRecommendation(signal, enabled) {
   const [rec, setRec] = useState('')
 
   useEffect(() => {
+    if (!enabled) return
     if (signal.status !== 'active') return
     const ctrl = new AbortController()
     const setup = (signal.setup_type ?? '').replace(/_/g, ' ').toUpperCase()
@@ -34,7 +36,7 @@ function useRecommendation(signal) {
       }
     })()
     return () => ctrl.abort()
-  }, [signal.id, signal.status]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [signal.id, signal.status, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return rec
 }
@@ -44,8 +46,9 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
   const meta     = SETUP_META[signal.setup_type] ?? SETUP_META.momentum_breakout
   const isActive = signal.status === 'active'
   const isLong   = signal.direction === 'long'
-  const rec      = useRecommendation(signal)
   const [modalOpen, setModalOpen] = useState(false)
+  const [cardRef, inView] = useInView({ rootMargin: '300px 0px' })
+  const rec      = useRecommendation(signal, inView)
 
   return (
     <>
@@ -57,6 +60,7 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
       />
     )}
     <article
+      ref={cardRef}
       onClick={isActive ? () => setModalOpen(true) : undefined}
       className={`rounded-lg border p-4 transition-all duration-150 ${
         isActive
@@ -128,7 +132,7 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
                   : <TrendingDown size={11} className="text-red-400 mt-0.5 flex-shrink-0" />
                 }
                 <p className="text-[11px] text-white/55 leading-relaxed group-hover:text-white/75 transition-colors">
-                  {rec || <span className="text-white/20 italic">Thinking…</span>}
+                  {rec || (inView ? <span className="text-white/20 italic">Analysing…</span> : <div className="h-[16px]" />)}
                 </p>
               </div>
             </button>
