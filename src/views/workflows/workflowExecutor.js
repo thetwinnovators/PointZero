@@ -304,16 +304,16 @@ async function executeExecStep(step, workflow, ctx, userTopic = '') {
         // If a prior AI step generated a script, extract and run it
         // Otherwise fall through to a safe fallback
         const lastAI = ctx?.getLastOutput('ai') ?? ''
-        const codeMatch = lastAI.match(/```(?:python|bash|sh)?\n([\s\S]*?)```/)
-        const command = codeMatch
-          ? codeMatch[1].trim()
-          : 'echo "FlowAgent: no script to execute"'
+        const allMatches = [...lastAI.matchAll(/```(?:python|bash|sh)?\n([\s\S]*?)```/g)]
+        const rawCommand = allMatches.length > 0 ? allMatches[allMatches.length - 1][1].trim() : ''
+        const command = rawCommand || 'echo "FlowAgent: no script to execute"'
         const result = await runTool({
           toolId: dcTool.id,
           input: { command, timeout: 30 },
           sourceSurface: 'workflow',
         })
         if (result.success) return { success: true, output: formatOutput(result.output) }
+        if (result.error) console.warn('[WorkflowExecutor] execute_command failed:', result.error)
       }
     }
   }
