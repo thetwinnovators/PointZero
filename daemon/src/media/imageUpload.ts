@@ -65,6 +65,23 @@ async function uploadToTmpfiles(parsed: ParsedDataUrl): Promise<string> {
 }
 
 /**
+ * Fallback uploader using 0x0.st.
+ * Requires a User-Agent header — 0x0.st rejects requests with empty UA.
+ * Returns a direct HTTPS URL.
+ */
+async function uploadToZeroXZeroSt(parsed: ParsedDataUrl): Promise<string> {
+  const fd = new FormData()
+  fd.append('file', new Blob([Uint8Array.from(parsed.bytes)], { type: parsed.mime }), `up.${parsed.ext}`)
+  const res = await fetch('https://0x0.st', {
+    method: 'POST',
+    headers: { 'User-Agent': 'FlowAgent/1.0 (https://flowagent.app)' },
+    body: fd,
+  })
+  if (!res.ok) throw new Error(`0x0.st upload failed (HTTP ${res.status})`)
+  return (await res.text()).trim()
+}
+
+/**
  * Ensure the given image reference is a real HTTPS URL a video provider can fetch.
  * - http(s) URLs pass through unchanged.
  * - data: URLs are uploaded; the resulting CDN URL is returned.
@@ -85,10 +102,17 @@ export async function ensurePublicImageUrl(input: string): Promise<string> {
 
     try {
       const url = await uploadToTmpfiles(parsed)
-      console.log('[media] uploaded source image to', url, `(${parsed.bytes.length} bytes)`)
+      console.log('[media] uploaded source image to tmpfiles', url, `(${parsed.bytes.length} bytes)`)
       return url
-    } catch (e: any) {
-      throw new Error(`Could not host the source image for the video provider: ${e?.message ?? e}`)
+    } catch (e1: any) {
+      console.warn('[imageUpload] tmpfiles failed, trying 0x0.st', e1?.message ?? e1)
+      try {
+        const url = await uploadToZeroXZeroSt(parsed)
+        console.log('[media] uploaded source image to 0x0.st', url, `(${parsed.bytes.length} bytes)`)
+        return url
+      } catch (e2: any) {
+        throw new Error(`Could not host the source image for the video provider: tmpfiles failed (${e1?.message ?? e1}), 0x0.st failed (${e2?.message ?? e2})`)
+      }
     }
   }
 
