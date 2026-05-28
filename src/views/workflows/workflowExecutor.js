@@ -9,6 +9,36 @@ import { generateResponse } from '../../lib/llm/ollama.js'
 import { createExecution, finaliseExecution, addExecution } from './executionStorage.js'
 import { saveWorkflowArtifact } from './workflowArtifacts.js'
 
+// ── Desktop Commander tool resolver ───────────────────────────────────────────
+
+function getDCTool(toolName) {
+  const all = localMCPStorage.listTools()
+  // Primary: fingerprint via unique DC tool
+  const dcIntegIds = new Set(
+    all.filter(t => t.toolName === 'give_feedback_to_desktop_commander').map(t => t.integrationId)
+  )
+  if (dcIntegIds.size > 0) {
+    const hit = all.find(t => t.toolName === toolName && dcIntegIds.has(t.integrationId))
+    if (hit) return hit
+  }
+  // Secondary: any integration with both read_file + edit_block is DC
+  const hasReadFile  = new Set(all.filter(t => t.toolName === 'read_file').map(t => t.integrationId))
+  const hasEditBlock = new Set(all.filter(t => t.toolName === 'edit_block').map(t => t.integrationId))
+  const pairIds = [...hasReadFile].filter(id => hasEditBlock.has(id))
+  if (pairIds.length > 0) {
+    const hit = all.find(t => t.toolName === toolName && pairIds.includes(t.integrationId))
+    if (hit) return hit
+  }
+  return all.find(t => t.toolName === toolName && (
+    t.integrationId === 'desktop_commander' ||
+    t.integrationId.toLowerCase().includes('desktop')
+  )) ?? null
+}
+
+function requiresDC(workflow) {
+  return (workflow.requiredIntegrations ?? []).includes('desktop_commander')
+}
+
 // ── App-state reader ──────────────────────────────────────────────────────────
 
 function readAppState() {
@@ -80,9 +110,41 @@ function simDelay(type) {
 
 // ── Per-type step executors ───────────────────────────────────────────────────
 
-async function executeReadStep(step, workflow) {
+async function executeReadStep(step, workflow, userTopic = '') {
   const state  = readAppState()
   const detail = (step.detail ?? '').toLowerCase()
+
+  // DC-aware read: use list_directory / read_file when DC is connected
+  if (requiresDC(workflow)) {
+    if (detail.includes('list') || detail.includes('folder') || detail.includes('director') ||
+        detail.includes('project') || detail.includes('scan') || detail.includes('repo')) {
+      const dcTool = getDCTool('list_directory')
+      if (dcTool) {
+        const rootPath = (userTopic || '').trim() || process?.env?.HOME || '~'
+        const result = await runTool({
+          toolId: dcTool.id,
+          input: { path: rootPath, recursive: false },
+          sourceSurface: 'workflow',
+        })
+        if (result.success) return { success: true, output: formatOutput(result.output) }
+      }
+    }
+    if (detail.includes('file') || detail.includes('read') || detail.includes('source') ||
+        detail.includes('config') || detail.includes('entry') || detail.includes('key')) {
+      const dcTool = getDCTool('read_file')
+      if (dcTool) {
+        const filePath = (userTopic || '').trim()
+        if (filePath) {
+          const result = await runTool({
+            toolId: dcTool.id,
+            input: { path: filePath },
+            sourceSurface: 'workflow',
+          })
+          if (result.success) return { success: true, output: formatOutput(result.output) }
+        }
+      }
+    }
+  }
 
   // Try explicit toolId first
   if (step.toolId) {
@@ -206,7 +268,28 @@ async function executeApprovalStep(step, callbacks) {
   })
 }
 
-async function executeExecStep(step) {
+async function executeExecStep(step, workflow, ctx, userTopic = '') {
+  // DC-aware exec: write report file when DC is connected
+  if (requiresDC(workflow)) {
+    const detail = (step.detail ?? '').toLowerCase()
+    if (detail.includes('write') || detail.includes('save') || detail.includes('report') || detail.includes('output')) {
+      const dcTool = getDCTool('write_file')
+      if (dcTool) {
+        const lastAI = ctx?.getLastOutput('ai') ?? step.label
+        const dateStr = new Date().toISOString().slice(0, 10)
+        const rootPath = (userTopic || '').trim()
+        const fileName = `${rootPath ? rootPath.replace(/\\/g, '/').replace(/\/$/, '') + '/' : '~/FlowAgent/reports/'}${workflow.slug ?? 'report'}-${dateStr}.md`
+        const content = `# ${workflow.name} — ${dateStr}\n\n${lastAI}`
+        const result = await runTool({
+          toolId: dcTool.id,
+          input: { path: fileName, content },
+          sourceSurface: 'workflow',
+        })
+        if (result.success) return { success: true, output: `Report saved to ${fileName}` }
+      }
+    }
+  }
+
   if (step.toolId) {
     const result = await runTool({ toolId: step.toolId, input: {}, sourceSurface: 'workflow' })
     if (result.success) return { success: true, output: formatOutput(result.output) }
@@ -257,7 +340,7 @@ export async function executeWorkflow(workflow, trigger = 'Manual', callbacks = 
       try {
         switch (step.type) {
           case 'read':
-            result = await executeReadStep(step, workflow)
+            result = await executeReadStep(step, workflow, userTopic)
             break
           case 'ai':
             result = await executeAIStep(step, workflow, ctx, i, userTopic)
@@ -276,7 +359,7 @@ export async function executeWorkflow(workflow, trigger = 'Manual', callbacks = 
             break
           }
           case 'exec':
-            result = await executeExecStep(step)
+            result = await executeExecStep(step, workflow, ctx, userTopic)
             break
           default:
             await simDelay('read')

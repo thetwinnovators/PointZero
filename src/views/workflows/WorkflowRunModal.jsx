@@ -196,7 +196,9 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
           <div className="px-5 py-5 flex flex-col gap-4">
             <div>
               <label className="text-[11px] font-medium text-white/50 mb-2 block uppercase tracking-wider">
-                What should this workflow focus on?
+                {workflow.requiredIntegrations?.includes('desktop_commander')
+                  ? 'Project or folder path'
+                  : 'What should this workflow focus on?'}
               </label>
               <textarea
                 autoFocus
@@ -207,7 +209,9 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
                     setPhase('running')
                   }
                 }}
-                placeholder={`e.g. "AI agents replacing SaaS — my take from this week's research"`}
+                placeholder={workflow.requiredIntegrations?.includes('desktop_commander')
+                  ? `e.g. "C:\\Users\\You\\Projects\\my-repo" or "/home/user/project"`
+                  : `e.g. "AI agents replacing SaaS — my take from this week's research"`}
                 rows={3}
                 className="w-full rounded-lg px-3 py-2.5 text-[12.5px] text-white/80 placeholder-white/20 resize-none focus:outline-none"
                 style={{
@@ -217,7 +221,9 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
                 }}
               />
               <div className="text-[10px] text-white/20 mt-1.5">
-                Paste a topic, a sentence from a document, or a specific angle. ⌘↵ to run.
+                {workflow.requiredIntegrations?.includes('desktop_commander')
+                  ? 'Paste the full path to your project folder or file. ⌘↵ to run.'
+                  : 'Paste a topic, a sentence from a document, or a specific angle. ⌘↵ to run.'}
               </div>
             </div>
             <div className="flex items-center justify-end gap-2">
