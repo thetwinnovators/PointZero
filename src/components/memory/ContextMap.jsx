@@ -35,11 +35,12 @@ const SPH_PCT = { cx: 50, cy: 50 }                      // sphere centre as %
 const SX = (SPH_PCT.cx / 100) * VBW   // 500
 const SY = (SPH_PCT.cy / 100) * VBH   // 218.4
 
-// Six source nodes arranged in an elliptical orbit
+// Six source nodes — 3 left, 3 right, sphere centre.
+// py rows: 18 (upper) · 50 (mid, same height as sphere) · 82 (lower)
 const RAW_NODES = [
   {
     id:    'llm',
-    px: 50, py: 8,
+    px: 86, py: 18,
     color: '#8b5cf6',
     icon:  Cpu,
     label: 'LLM Knowledge',
@@ -49,7 +50,7 @@ const RAW_NODES = [
   },
   {
     id:    'search',
-    px: 84, py: 23,
+    px: 86, py: 50,
     color: '#06b6d4',
     icon:  Globe,
     label: 'Web Search',
@@ -59,7 +60,7 @@ const RAW_NODES = [
   },
   {
     id:    'signals',
-    px: 84, py: 64,
+    px: 86, py: 82,
     color: '#a78bfa',
     icon:  Zap,
     label: 'Behaviour Log',
@@ -69,7 +70,7 @@ const RAW_NODES = [
   },
   {
     id:    'knowledge',
-    px: 50, py: 78,
+    px: 14, py: 82,
     color: '#10b981',
     icon:  BookOpen,
     label: 'Knowledge Base',
@@ -79,7 +80,7 @@ const RAW_NODES = [
   },
   {
     id:    'memory',
-    px: 16, py: 64,
+    px: 14, py: 50,
     color: '#f59e0b',
     icon:  Pin,
     label: 'User Identity',
@@ -89,7 +90,7 @@ const RAW_NODES = [
   },
   {
     id:    'tools',
-    px: 16, py: 23,
+    px: 14, py: 18,
     color: '#64748b',
     icon:  Package,
     label: 'Tool Agents',
