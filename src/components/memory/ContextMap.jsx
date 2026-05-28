@@ -200,7 +200,7 @@ function CenterSphere({ totalItems }) {
       }} />
 
       {/* Float group — sphere + inner glow + label */}
-      <div style={{ animation: 'cm-float 4s ease-in-out infinite', position: 'relative' }}>
+      <div style={{ animation: 'cm-float 4s ease-in-out infinite', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {/* Inner glow halo */}
         <div style={{
           position: 'absolute',
