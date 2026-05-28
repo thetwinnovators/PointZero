@@ -447,6 +447,14 @@ export default function TopBar() {
       </form>
 
       <div className="flex items-center gap-3">
+        <button
+          onClick={() => navigate('/yesterday')}
+          className="btn p-2"
+          title="Yesterday's activity"
+          aria-label="Yesterday"
+        >
+          <Clock size={15} />
+        </button>
         <UserBlock />
           <NotificationBell
           onOpenBrief={(brief) => setActiveBrief(brief)}
