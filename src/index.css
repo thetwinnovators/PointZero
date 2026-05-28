@@ -451,6 +451,10 @@ button.glass-panel:not(:disabled):active {
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
 }
+@keyframes tickerScroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
 .typing-dot {
   display: inline-block;
   animation: flowagent-typing-bounce 1.3s infinite ease-in-out;

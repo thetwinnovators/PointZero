@@ -59,7 +59,6 @@ export function Ticker({ symbols }) {
           )
         })}
       </div>
-      <style>{`@keyframes tickerScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }`}</style>
     </div>
   )
 }
