@@ -311,6 +311,41 @@ export class FlowTradeModule {
       } catch (e: any) { return reply.code(502).send({ error: e.message }) }
     })
 
+    // ── Snapshot quotes (for Ticker component) ────────────────────────────────
+    // In-memory cache: TTL 10 s keyed by sorted symbol string
+    const snapshotCache = new Map<string, { ts: number; data: Record<string, { price: number; changePct: number }> }>()
+
+    app.get('/flow-trade/quotes/snapshots', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
+      try {
+        const { symbols } = req.query as { symbols?: string }
+        if (!symbols) return reply.code(400).send({ error: 'symbols required (comma-separated)' })
+        const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 30)
+        if (cleaned.length === 0) return reply.send({})
+
+        const cacheKey = cleaned.sort().join(',')
+        const cached = snapshotCache.get(cacheKey)
+        if (cached && Date.now() - cached.ts < 10_000) return reply.send(cached.data)
+
+        const data = await this.alpacaFetch(
+          `/v2/stocks/snapshots?symbols=${cleaned.join(',')}&feed=iex`,
+          { base: 'https://data.alpaca.markets' },
+        )
+        const out: Record<string, { price: number; changePct: number }> = {}
+        for (const sym of cleaned) {
+          const snap = data?.[sym]
+          const last = snap?.latestTrade?.p ?? snap?.minuteBar?.c
+          const prev = snap?.prevDailyBar?.c
+          if (last != null && prev) {
+            out[sym] = { price: last, changePct: ((last - prev) / prev) * 100 }
+          }
+        }
+        snapshotCache.set(cacheKey, { ts: Date.now(), data: out })
+        return reply.send(out)
+      } catch (e: any) { return reply.code(502).send({ error: e.message }) }
+    })
+
     // ── Place a bracket order from a signal ───────────────────────────────
     app.post('/flow-trade/orders', async (req, reply) => {
       if (!requireAuth(req, reply)) return
