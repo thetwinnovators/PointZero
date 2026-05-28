@@ -554,43 +554,68 @@ function Sidebar({ activeId, onNew }) {
           <p className="text-[12px] text-[color:var(--color-text-tertiary)] px-2 py-3">
             No conversations yet. Start one with the button above.
           </p>
-        ) : conversations.map((c) => (
-          <Link
-            key={c.id}
-            to={`/chat/${c.id}`}
-            className={`group relative block pl-3 pr-2 py-2 rounded-lg text-sm transition-colors ${
-              activeId === c.id
-                ? 'bg-white/[0.06] text-white'
-                : 'text-[color:var(--color-text-secondary)] hover:bg-white/[0.04] hover:text-white'
-            }`}
-          >
-            <div className="flex items-center gap-1.5 pr-14">
-              {c.pinned ? (
-                <Pin size={11} className="text-[color:var(--color-creator)] flex-shrink-0 -rotate-45" />
-              ) : null}
-              <div className="truncate">{c.title}</div>
-            </div>
-            <div className="text-[11px] text-[color:var(--color-text-tertiary)] mt-0.5">{relativeDate(c.updatedAt)}</div>
-            <div className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5">
-              <button
-                onClick={(e) => togglePin(e, c)}
-                className="p-1 rounded-lg text-[color:var(--color-text-tertiary)] hover:text-white hover:bg-white/[0.08]"
-                aria-label={c.pinned ? 'Unpin conversation' : 'Pin conversation'}
-                title={c.pinned ? 'Unpin' : 'Pin to top'}
+        ) : (() => {
+          const pinned   = conversations.filter(c => c.pinned)
+          const unpinned = conversations.filter(c => !c.pinned)
+          const hasBoth  = pinned.length > 0 && unpinned.length > 0
+
+          function renderLink(c) {
+            return (
+              <Link
+                key={c.id}
+                to={`/chat/${c.id}`}
+                className={`group relative block pl-3 pr-2 py-2 rounded-lg text-sm transition-colors ${
+                  activeId === c.id
+                    ? 'bg-white/[0.06] text-white'
+                    : 'text-[color:var(--color-text-secondary)] hover:bg-white/[0.04] hover:text-white'
+                }`}
               >
-                {c.pinned ? <PinOff size={12} /> : <Pin size={12} />}
-              </button>
-              <button
-                onClick={(e) => askDelete(e, c)}
-                className="p-1 rounded-lg text-[color:var(--color-text-tertiary)] hover:text-rose-300 hover:bg-rose-500/10"
-                aria-label="Delete conversation"
-                title="Delete conversation"
-              >
-                <Trash2 size={12} />
-              </button>
-            </div>
-          </Link>
-        ))}
+                <div className="flex items-center gap-1.5 pr-14">
+                  {c.pinned ? (
+                    <Pin size={11} className="text-[color:var(--color-creator)] flex-shrink-0 -rotate-45" />
+                  ) : null}
+                  <div className="truncate">{c.title}</div>
+                </div>
+                <div className="text-[11px] text-[color:var(--color-text-tertiary)] mt-0.5">{relativeDate(c.updatedAt)}</div>
+                <div className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5">
+                  <button
+                    onClick={(e) => togglePin(e, c)}
+                    className="p-1 rounded-lg text-[color:var(--color-text-tertiary)] hover:text-white hover:bg-white/[0.08]"
+                    aria-label={c.pinned ? 'Unpin conversation' : 'Pin conversation'}
+                    title={c.pinned ? 'Unpin' : 'Pin to top'}
+                  >
+                    {c.pinned ? <PinOff size={12} /> : <Pin size={12} />}
+                  </button>
+                  <button
+                    onClick={(e) => askDelete(e, c)}
+                    className="p-1 rounded-lg text-[color:var(--color-text-tertiary)] hover:text-rose-300 hover:bg-rose-500/10"
+                    aria-label="Delete conversation"
+                    title="Delete conversation"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              </Link>
+            )
+          }
+
+          return (
+            <>
+              {hasBoth && (
+                <div className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[color:var(--color-text-tertiary)] opacity-50">
+                  Pinned
+                </div>
+              )}
+              {pinned.map(renderLink)}
+              {hasBoth && (
+                <div className="px-2 pt-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[color:var(--color-text-tertiary)] opacity-50">
+                  Other
+                </div>
+              )}
+              {unpinned.map(renderLink)}
+            </>
+          )
+        })()}
       </div>
     </aside>
   )
@@ -1799,9 +1824,23 @@ export default function Chat() {
             </div>
           )}
           {conversation ? (
-            <Button variant="danger" size="sm" onClick={askDelete}>
-              <Trash2 size={13} /> Delete
-            </Button>
+            <>
+              <button
+                onClick={() => updateConversation(conversation.id, { pinned: !conversation.pinned })}
+                className={`p-2 rounded-lg transition-colors flex-shrink-0 ${
+                  conversation.pinned
+                    ? 'text-[color:var(--color-creator)] bg-white/[0.06]'
+                    : 'text-[color:var(--color-text-tertiary)] hover:text-white hover:bg-white/[0.06]'
+                }`}
+                aria-label={conversation.pinned ? 'Unpin conversation' : 'Pin conversation'}
+                title={conversation.pinned ? 'Unpin from top' : 'Pin to top'}
+              >
+                {conversation.pinned ? <PinOff size={14} /> : <Pin size={14} />}
+              </button>
+              <Button variant="danger" size="sm" onClick={askDelete}>
+                <Trash2 size={13} /> Delete
+              </Button>
+            </>
           ) : null}
         </header>
 
