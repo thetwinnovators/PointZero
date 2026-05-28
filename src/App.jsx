@@ -312,7 +312,7 @@ function AppShell() {
       const text = (e.clipboardData?.getData('text/plain') ?? '').trim()
       if (!text) return
       // Skip trivial pastes: short text that isn't a URL or ticker
-      const isUrl    = /^https?:\/\/\S+$/.test(text)
+      const isUrl    = /https?:\/\/\S+/.test(text)
       const isTicker = /^\$?[A-Z]{1,5}$/.test(text)
       if (!isUrl && !isTicker && text.length < 20) return
       setPasteText(text)

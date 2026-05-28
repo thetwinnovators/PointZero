@@ -170,7 +170,7 @@ export default function SmartPastePopover({ text, onClose }) {
         {type === 'url' && (<>
           <ActionBtn icon={Bookmark}     label={saved ? 'Saved ✓' : 'Save to KB'}    onClick={saveToKB}                                      loading={saving} accent={color} />
           <ActionBtn icon={ExternalLink} label="Venture Flow"                         onClick={openInVentureFlow}                              loading={saving} />
-          <ActionBtn icon={Globe}        label="Open URL"                             onClick={() => { window.open(extractUrl(text), '_blank'); onClose() }} />
+          <ActionBtn icon={Globe}        label="Open URL"                             onClick={() => { window.open(extractUrl(text), '_blank', 'noopener,noreferrer'); onClose() }} />
         </>)}
 
         {type === 'code' && (<>
