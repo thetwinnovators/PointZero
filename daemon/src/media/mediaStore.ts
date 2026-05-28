@@ -6,7 +6,7 @@ import { initMediaDb } from './db.js'
 export type MediaJobStatus = 'queued' | 'generating' | 'done' | 'error' | 'cancelled'
 export type MediaJobType   = 'image' | 'video'
 export type MediaJobMode   = 'text-to-image' | 'image-to-video' | 'text-to-video'
-export type MediaProvider  = 'higgsfield'
+export type MediaProvider  = 'higgsfield' | 'falai'
 
 export interface MediaJob {
   id: string
@@ -22,6 +22,9 @@ export interface MediaJob {
   error: string | null
   createdAt: string
   updatedAt: string
+  stillUrl: string | null
+  stage1ModelId: string | null
+  stage: number
 }
 
 export interface CreateMediaJobParams {
@@ -80,7 +83,7 @@ export class MediaStore {
     return row ? this._row(row) : null
   }
 
-  update(id: string, patch: Partial<Pick<MediaJob, 'status' | 'resultUrl' | 'error' | 'providerJobId'>>): MediaJob | null {
+  update(id: string, patch: Partial<Pick<MediaJob, 'status' | 'resultUrl' | 'error' | 'providerJobId' | 'stillUrl' | 'stage1ModelId' | 'stage'>>): MediaJob | null {
     if (!this.get(id)) return null
     const now = new Date().toISOString()
     const keys = Object.keys(patch) as Array<keyof typeof patch>
@@ -119,6 +122,9 @@ export class MediaStore {
       error: r.error ?? null,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
+      stillUrl: r.stillUrl ?? null,
+      stage1ModelId: r.stage1ModelId ?? null,
+      stage: r.stage ?? 1,
     }
   }
 }

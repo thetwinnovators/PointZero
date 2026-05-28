@@ -106,9 +106,12 @@ const VIDEO_I2V_MODELS = [
   { id: 'bytedance/seedance/v1/pro/image-to-video',  label: 'Seedance Pro', sublabel: 'premium'               },
 ]
 
-// No pure T2V on Higgsfield — kept as alias to i2v list so the mode toggle still works
-// (VideoPanel hides T2V tab for Higgsfield)
-const VIDEO_T2V_MODELS = VIDEO_I2V_MODELS
+// Higgsfield T2V is delivered as a chained Soul→DoP job on the daemon.
+// The label tells the user this is a 2-stage flow before they commit credits.
+const VIDEO_T2V_MODELS = [
+  { id: 'higgsfield-ai/soul/standard+dop/lite',     label: 'Soul + DoP Lite',     sublabel: '2-stage · fast',    default: true },
+  { id: 'higgsfield-ai/soul/standard+dop/standard', label: 'Soul + DoP Standard', sublabel: '2-stage · quality'             },
+]
 
 
 const ASPECT_RATIOS = [
@@ -663,8 +666,7 @@ function ImagePanel({ imageModels = IMAGE_MODELS }) {
 function VideoPanel() {
   const i2vModels = VIDEO_I2V_MODELS
   const t2vModels = VIDEO_T2V_MODELS
-  // Higgsfield is image-to-video only
-  const supportsT2V = false
+  const supportsT2V = true
 
   const [videoMode,    setVideoMode      ] = useState('i2v')
   const [prompt,       setPrompt         ] = useState('')
@@ -688,9 +690,6 @@ function VideoPanel() {
       return { ok: false, reason: 'Enter a prompt to generate a video.' }
     return { ok: true, reason: null }
   }, [videoMode, sourceImage, prompt])
-
-  // Always force i2v (Higgsfield doesn't support text-to-video)
-  useEffect(() => { setVideoMode('i2v') }, [])
 
   // Guard: reset model if stored ID is no longer in the current list
   // (handles hot-reload state preservation and stale history job model IDs)
@@ -813,7 +812,7 @@ function VideoPanel() {
     try {
       const newJob = await generateVideo({
         prompt: trimmed,
-        sourceImageUrl: sourceImage?.dataUrl ?? null,
+        sourceImageUrl: videoMode === 'i2v' ? (sourceImage?.dataUrl ?? null) : null,
         model,
         mode,
       })
@@ -1037,10 +1036,22 @@ function VideoPanel() {
           {isActive && (
             <>
               <Shimmer />
+              {/* Stage 1 still preview — shown when T2V stage 2 is underway */}
+              {job?.stillUrl && job?.stage === 2 && (
+                <img src={job.stillUrl} className="absolute inset-0 w-full h-full rounded-xl opacity-40 object-cover" alt="Stage 1 preview" />
+              )}
               <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 backdrop-blur-sm px-5 py-2.5 rounded-full"
                 style={{ background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(245,158,11,0.20)' }}>
                 <div className="w-3 h-3 rounded-full border-2 border-amber-400/40 border-t-amber-400/90 animate-spin flex-shrink-0" />
-                <span className="text-[12px] text-amber-300/80">Generating… {fmtElapsed(elapsed)}</span>
+                {job?.stage != null && job.stage <= 2 && job.mode === 'text-to-video' ? (
+                  <span className="flex items-center gap-1.5 text-[11px] text-white/55">
+                    <span className={job.stage >= 1 ? 'text-emerald-400' : ''}>① Generating still</span>
+                    <span className="text-white/20">→</span>
+                    <span className={job.stage >= 2 ? 'text-emerald-400' : ''}>② Animating</span>
+                  </span>
+                ) : (
+                  <span className="text-[12px] text-amber-300/80">Generating… {fmtElapsed(elapsed)}</span>
+                )}
                 <span className="text-[10px] text-amber-300/35">· 2–10 min</span>
                 <button
                   onClick={() => { if (!activeJobId) return; cancelJob(activeJobId); setJob(j => j ? { ...j, status: 'cancelled' } : j) }}

@@ -138,3 +138,35 @@ export async function cancelJob(c: HiggsfieldCreds, requestId: string): Promise<
     await fetch(`${BASE}/requests/${requestId}/cancel`, { method: 'POST', headers: authHeaders(c) })
   } catch { /* best-effort */ }
 }
+
+/**
+ * Higgsfield does NOT expose a pure text-to-video endpoint. We chain Soul (T2I)
+ * into DoP (I2V) using the same prompt, then return a synthetic two-stage job
+ * descriptor that mediaService.ts will poll.
+ *
+ * Stage 1 (Soul) blocks here — it's fast (<30s) and the result feeds Stage 2.
+ * Stage 2 (DoP) returns its request_id so the existing poll loop handles it.
+ */
+export async function startTextToVideoJob(
+  c: HiggsfieldCreds,
+  p: { prompt: string; t2iModel: string; i2vModel: string; aspectRatio: string },
+): Promise<{ providerJobId: string; stillUrl: string; stage1ModelId: string }> {
+  // Stage 1 — Soul T2I (synchronous wait)
+  const t2iRequestId = await submitJob(c, p.t2iModel, {
+    prompt:        p.prompt,
+    aspect_ratio:  p.aspectRatio,
+    resolution:    '720p',
+  })
+  const completed = await pollUntilDone(c, t2iRequestId)
+  const images    = completed?.['images'] as Array<{ url?: string }> | undefined
+  const stillUrl  = images?.[0]?.url ?? null
+  if (!stillUrl) throw { code: 'provider_error', message: 'T2V stage 1 (Soul) returned no image.' }
+
+  // Stage 2 — DoP I2V (returns request_id, the existing poll loop handles it)
+  const i2vRequestId = await submitJob(c, p.i2vModel, {
+    image_url: stillUrl,
+    prompt:    p.prompt,
+    duration:  5,
+  })
+  return { providerJobId: i2vRequestId, stillUrl, stage1ModelId: p.t2iModel }
+}

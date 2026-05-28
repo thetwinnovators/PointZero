@@ -23,4 +23,12 @@ const CREATE_INDEX = `CREATE INDEX IF NOT EXISTS media_jobs_createdAt_idx ON med
 export function initMediaDb(db: Database.Database): void {
   db.prepare(CREATE_TABLE).run()
   db.prepare(CREATE_INDEX).run()
+  // Migration: add T2V stage columns (idempotent — SQLite throws if column exists)
+  for (const sql of [
+    `ALTER TABLE media_jobs ADD COLUMN stillUrl TEXT`,
+    `ALTER TABLE media_jobs ADD COLUMN stage1ModelId TEXT`,
+    `ALTER TABLE media_jobs ADD COLUMN stage INTEGER DEFAULT 1`,
+  ]) {
+    try { db.prepare(sql).run() } catch { /* column already exists */ }
+  }
 }

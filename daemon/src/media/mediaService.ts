@@ -18,6 +18,9 @@ export interface GenerateVideoParams {
   prompt: string
   mode: 'image-to-video' | 'text-to-video'
   sourceImageUrl?: string | null
+  t2iModel?: string
+  i2vModel?: string
+  aspectRatio?: string
 }
 
 export class MediaService {
@@ -100,6 +103,28 @@ export class MediaService {
     this.store.update(job.id, { status: 'generating' })
 
     try {
+      if (params.mode === 'text-to-video' && params.provider === 'higgsfield') {
+        // Chained Soul→DoP: stage 1 blocks (T2I), stage 2 is async (I2V poll)
+        const plusIdx = params.model.indexOf('+')
+        const t2iModel = plusIdx !== -1 ? params.model.slice(0, plusIdx) : (params.t2iModel ?? 'higgsfield-ai/soul/standard')
+        const i2vPart  = plusIdx !== -1 ? params.model.slice(plusIdx + 1) : null
+        const i2vModel = params.i2vModel ?? (i2vPart ? `higgsfield-ai/${i2vPart}` : 'higgsfield-ai/dop/lite')
+        const result = await higgsfield.startTextToVideoJob(creds.higgsfield, {
+          prompt:      params.prompt,
+          t2iModel,
+          i2vModel,
+          aspectRatio: params.aspectRatio ?? '16:9',
+        })
+        this.store.update(job.id, {
+          providerJobId:  result.providerJobId,
+          stillUrl:       result.stillUrl,
+          stage1ModelId:  result.stage1ModelId,
+          stage:          2,
+        })
+        this._startPoll(job.id, result.providerJobId)
+        return this.store.get(job.id)!
+      }
+      // Standard I2V path
       const vjob = await higgsfield.startVideoJob(creds.higgsfield, {
         prompt: params.prompt, sourceImageUrl: params.sourceImageUrl ?? '', model: params.model,
       })
