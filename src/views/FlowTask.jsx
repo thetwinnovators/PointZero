@@ -119,7 +119,7 @@ export default function FlowTask() {
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
               <ListTodo size={20} className="text-[color:var(--color-topic)] flex-shrink-0" aria-hidden="true" />
-              FlowTask
+              Flow Task
             </h1>
             <p className="text-sm text-[color:var(--color-text-secondary)] mt-1">
               Schedule tasks and run workflows on autopilot.
@@ -180,6 +180,7 @@ export default function FlowTask() {
             onSelect={(id) => setSelectedId(selectedId === id ? null : id)}
             onRunNow={handleRunNow}
             onToggleEnabled={handleToggleEnabled}
+            onCreateTask={() => { setEditingTask(null); setEditorDefaults(null); setEditorOpen(true) }}
           />
         ) : (
           <TaskCalendar

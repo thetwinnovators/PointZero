@@ -1,6 +1,8 @@
 ﻿// src/components/flowtask/TaskInbox.jsx
 import { memo } from 'react'
 import { Play, ListFilter, Pause, ChevronRight, Timer } from 'lucide-react'
+import { EmptyState } from '../ui/EmptyState.jsx'
+import { useNavigate } from 'react-router-dom'
 import VirtualList from '../ui/VirtualList.jsx'
 import { STATUS_META } from './statusMeta.js'
 import { formatDuration, formatRelative } from './timeFormat.js'
@@ -121,7 +123,8 @@ function TaskListSkeleton() {
   )
 }
 
-export default function TaskInbox({ tasks, loading, tab, onTabChange, selectedId, onSelect, onRunNow, onToggleEnabled }) {
+export default function TaskInbox({ tasks, loading, tab, onTabChange, selectedId, onSelect, onRunNow, onToggleEnabled, onCreateTask }) {
+  const navigate = useNavigate()
   return (
     <div className="flex flex-col flex-1 min-h-0">
       {/* Status tabs */}
@@ -147,10 +150,22 @@ export default function TaskInbox({ tasks, loading, tab, onTabChange, selectedId
       <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
         {loading && tasks.length === 0 && <TaskListSkeleton />}
         {!loading && tasks.length === 0 && (
-          <div className="px-4 py-12 text-center">
-            <ListFilter size={22} className="mx-auto mb-2 text-white/15" />
-            <div className="text-[12px] text-white/25">No tasks in this view</div>
-          </div>
+          <EmptyState
+            icon={ListFilter}
+            title={`No ${tab === 'all' ? '' : tab + ' '}tasks`}
+            body={tab === 'all'
+              ? 'Create your first task to schedule a workflow on autopilot.'
+              : `Switch filters to see other tasks, or create a new one.`}
+            action={
+              <button
+                onClick={onCreateTask}
+                className="px-3 py-1.5 rounded-lg text-[12px] font-medium"
+                style={{ background: 'rgba(13,148,136,0.18)', color: '#5eead4', border: '1px solid rgba(13,148,136,0.35)' }}
+              >
+                Create your first task
+              </button>
+            }
+          />
         )}
         {tasks.length > 0 && (
           <VirtualList

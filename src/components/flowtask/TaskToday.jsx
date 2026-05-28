@@ -1,11 +1,18 @@
 ﻿// src/components/flowtask/TaskToday.jsx
 import { useEffect, useState, useCallback } from 'react'
-import { Sun, Zap, Play, Edit2, RotateCcw, CalendarDays, ChevronRight } from 'lucide-react'
+import { Sun, Zap, Play, Edit2, RotateCcw, CalendarDays, ChevronRight, Sparkles, GitBranch, ExternalLink } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import * as api from '../../flowtask/flowtaskApi.js'
 import { getWorkflowCalendarEvents } from '../../views/workflows/workflowCalendarUtils.js'
 import { STATUS_META } from './statusMeta.js'
 import { formatRelative, formatDuration } from './timeFormat.js'
+import { EmptyState } from '../ui/EmptyState.jsx'
+
+const TASK_TODAY_SEEDS = [
+  { id: 'wf_research_digest_with_actions', icon: Sparkles,     label: 'Daily 8AM brief',           hint: 'Sends a digest each morning' },
+  { id: 'wf_repo_health_scan',             icon: GitBranch,    label: 'Repo health · Mondays',     hint: 'Audits your GitHub repos weekly' },
+  { id: 'wf_linkedin_thought_leader',      icon: ExternalLink, label: 'LinkedIn drafts · Tuesdays', hint: 'Drafts 3 posts in your voice' },
+]
 
 // Date helpers
 function startOfDay(date) {
@@ -324,13 +331,34 @@ export default function TaskToday({ onRunNow, onEdit, onSelect, onRefresh }) {
 
       {/* EMPTY STATE */}
       {totalToday === 0 && completedToday.length === 0 && failedToday.length === 0 && (
-        <div className="flex flex-col items-center justify-center flex-1 py-16 px-6 text-center">
-          <Sun size={28} className="text-white/10 mb-3" />
-          <div className="text-[13px] text-white/30 font-medium mb-1">Nothing scheduled today</div>
-          <div className="text-[12px] text-white/20">
-            Create a task or schedule a workflow to see it here.
-          </div>
-        </div>
+        <EmptyState
+          icon={Sun}
+          title="Nothing scheduled today"
+          body="Schedule a workflow on a cadence and it'll appear here when it's due. Pick a starter or browse the full library."
+          action={
+            <div className="flex flex-col items-stretch gap-2 w-[320px] mx-auto">
+              {TASK_TODAY_SEEDS.map(s => (
+                <button
+                  key={s.id}
+                  onClick={() => navigate(`/workflows?run=${s.id}`)}
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/[0.12] transition-colors text-left"
+                >
+                  <s.icon size={14} className="text-[color:var(--color-topic)] flex-shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[12px] text-white/85 font-medium truncate">{s.label}</div>
+                    <div className="text-[11px] text-white/40 truncate">{s.hint}</div>
+                  </div>
+                </button>
+              ))}
+              <button
+                onClick={() => navigate('/workflows')}
+                className="text-[11px] text-white/45 hover:text-white/70 mt-1"
+              >
+                Browse all workflows →
+              </button>
+            </div>
+          }
+        />
       )}
     </div>
   )
