@@ -214,6 +214,8 @@ async function executeReadStep(step, workflow, userTopic = '') {
           }
           return { success: true, output: 'No unread emails in the last 24 hours.' }
         }
+      } else {
+        return { success: false, error: 'Daemon offline — Gmail IMAP requires the daemon to be running.' }
       }
     } catch { /* fall through to simulation */ }
   }
@@ -394,24 +396,26 @@ async function executeExecStep(step, workflow, ctx, userTopic = '') {
       const infoRes = await fetch('/api/daemon/info').catch(() => null)
       const info = infoRes?.ok ? await infoRes.json() : null
       const token = info?.token
-      if (token && draftBlocks.length > 0) {
-        let created = 0
-        for (const block of draftBlocks.slice(0, 10)) {
-          const toMatch      = block.match(/To:\s*(.+)/i)
-          const subjectMatch = block.match(/Subject:\s*(.+)/i)
-          const bodyMatch    = block.split('\n\n').slice(1).join('\n\n').trim()
-          if (!toMatch || !subjectMatch) continue
-          const res = await fetch('/api/daemon-proxy/gmail-imap/create-draft', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'authorization': `Bearer ${token}` },
-            body: JSON.stringify({ to: toMatch[1].trim(), subject: subjectMatch[1].trim(), body: bodyMatch }),
-          })
-          if (res.ok) created++
+      if (token) {
+        if (draftBlocks.length > 0) {
+          let created = 0
+          for (const block of draftBlocks.slice(0, 10)) {
+            const toMatch      = block.match(/To:\s*(.+)/i)
+            const subjectMatch = block.match(/Subject:\s*(.+)/i)
+            const bodyMatch    = block.split('\n\n').slice(1).join('\n\n').trim()
+            if (!toMatch || !subjectMatch) continue
+            const res = await fetch('/api/daemon-proxy/gmail-imap/create-draft', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', 'authorization': `Bearer ${token}` },
+              body: JSON.stringify({ to: toMatch[1].trim(), subject: subjectMatch[1].trim(), body: bodyMatch }),
+            })
+            if (res.ok) created++
+          }
+          return { success: true, output: `Created ${created} Gmail draft(s) for review.` }
         }
-        return { success: true, output: `Created ${created} Gmail draft(s) for review.` }
-      }
-      if (token && draftBlocks.length === 0) {
         return { success: true, output: 'Gmail Inbox Triage complete. No draft replies to create — review manually.' }
+      } else {
+        return { success: false, error: 'Daemon offline — Gmail IMAP requires the daemon to be running.' }
       }
     } catch { /* fall through */ }
   }

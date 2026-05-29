@@ -497,7 +497,7 @@ export function GmailImapCard() {
       .then(data => {
         if (data?.gmail_imap?.user) {
           setUser(data.gmail_imap.user)
-          setAppPassword(data.gmail_imap.appPassword ?? '')
+          // appPassword intentionally not pre-populated — credential stays server-side
           setConnected(true)
         }
       })

@@ -67,9 +67,9 @@ export async function listUnread(
       )
       let count = 0
       for await (const msg of messages) {
+        if (!msg.source) continue
         if (count >= limit) break
         count++
-        if (!msg.source) continue
         // simpleParser is typed oddly in @types/mailparser — cast to any to unwrap the void&Promise intersection
         const parsed: any = await (simpleParser as any)(msg.source)
         out.push({
@@ -98,16 +98,17 @@ export async function createDraft(
   const client = makeImapClient(creds)
   await client.connect()
   try {
-    const raw = [
+    const rawLines = [
       `From: ${creds.user}`,
       `To: ${params.to}`,
       `Subject: ${params.subject}`,
       `MIME-Version: 1.0`,
       `Content-Type: text/plain; charset=utf-8`,
+      `Content-Transfer-Encoding: base64`,
       '',
-      params.body,
+      Buffer.from(params.body, 'utf8').toString('base64'),
     ].join('\r\n')
-    await client.append('[Gmail]/Drafts', raw, ['\\Draft'])
+    await client.append('[Gmail]/Drafts', rawLines, ['\\Draft'])
     return { ok: true }
   } finally {
     await client.logout()
@@ -140,6 +141,7 @@ export async function testConnection(creds: GmailImapCreds): Promise<{ ok: boole
     await client.logout()
     return { ok: true }
   } catch (err: any) {
+    client.close()
     return { ok: false, error: err?.message ?? 'IMAP connection failed' }
   }
 }
