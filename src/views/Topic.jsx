@@ -19,6 +19,7 @@ import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import { fetchAll, groupByCategory, isRecent } from '../lib/search/aggregate.js'
 import { buildTopicContext } from '../lib/search/topicContext.js'
 import { getOgImage } from '../lib/search/ogImage.js'
+import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 
 // ─── content list card (list-view row) ───────────────────────────────────────
 
@@ -176,6 +177,19 @@ export default function Topic() {
     setEditingTitle(false)
   }
   const topic = seedTopic || userTopic
+
+  usePublishFocus({
+    type: 'topic',
+    id: topic?.id ?? slug ?? null,
+    label: topic?.name ?? null,
+    snippet: (topic?.summary ?? '').slice(0, 200) || null,
+  }, [topic?.id])
+
+  usePublishViewState({
+    activeTab: searchParams.get('tab') ?? 'articles',
+    itemCount: topic?.items?.length ?? 0,
+  }, [searchParams.get('tab'), topic?.items?.length])
+
   const isUser = Boolean(userTopic)
 
   async function askRemoveUserTopic() {

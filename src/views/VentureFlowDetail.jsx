@@ -21,6 +21,7 @@ import FeasibilityTable from './components/FeasibilityTable.jsx'
 import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
 import { wedgeLabel, timeAgo, STATUS_BADGE } from '../venture-flow/ventureFlowShared.js'
 import { debounce } from '../lib/util/debounce.js'
+import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 
 const TABS = [
   { id: 'overview',    label: 'Overview'    },
@@ -303,6 +304,18 @@ export default function VentureFlowDetail() {
   const [generatingField, setGeneratingField] = useState(null)
   const generateAbortRef = useRef(null)
   const [whyScoreOpen, setWhyScoreOpen] = useState(false)
+
+  usePublishFocus({
+    type: item ? 'venture' : null,
+    id: item?.id ?? id ?? null,
+    label: item?.name ?? item?.title ?? null,
+    snippet: (item?.problem ?? item?.description ?? '').slice(0, 200) || null,
+  }, [item?.id])
+
+  usePublishViewState({
+    activeTab: tab,
+    stage: item?.currentStage ?? null,
+  }, [tab, item?.id])
 
   // Abort any in-flight run or generation when the component unmounts
   useEffect(() => {

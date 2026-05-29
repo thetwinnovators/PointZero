@@ -13,6 +13,7 @@ import { generateResponse } from '../lib/llm/ollama.js'
 import FileTypeChip from '../components/document/FileTypeChip.jsx'
 import MarkdownViewer from '../components/document/MarkdownViewer.jsx'
 import { PROCESSING_VERSION } from '../lib/document/normalizeMarkdown.js'
+import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 
 function formatDate(iso) {
   if (!iso) return ''
@@ -35,6 +36,17 @@ export default function Document() {
 
   const meta = documentById(id)
   const content = documentContentById(id)
+
+  usePublishFocus({
+    type: 'document',
+    id: meta?.id ?? id ?? null,
+    label: meta?.title ?? null,
+    snippet: (content?.plainText ?? '').slice(0, 200) || null,
+  }, [meta?.id, meta?.title])
+
+  usePublishViewState({
+    wordCount: content?.plainText ? Math.round(content.plainText.split(/\s+/).length) : 0,
+  }, [meta?.id])
 
   const [copied, setCopied] = useState(false)
   const [editingTitle, setEditingTitle] = useState(false)

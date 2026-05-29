@@ -11,6 +11,7 @@ import * as api from '../flowtask/flowtaskApi.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import { showToast } from '../notifications/toastStore.js'
 import { Button } from '../components/ui/Button.jsx'
+import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 
 const VIEWS = [
   { id: 'today',    label: 'Today',     Icon: Sun          },
@@ -32,6 +33,16 @@ export default function FlowTask() {
   const [tasks,         setTasks]         = useState([])
   const [loading,       setLoading]       = useState(false)
   const [selectedId,    setSelectedId]    = useState(null)
+
+  usePublishFocus({
+    type: selectedId ? 'task' : null,
+    id: selectedId ?? null,
+    label: null,  // task label not readily available at this level
+    snippet: null,
+  }, [selectedId])
+
+  usePublishViewState({}, [])
+
   const [editorOpen,    setEditorOpen]    = useState(false)
   const [editingTask,   setEditingTask]   = useState(null)
   // Pre-fill values when opening the editor from a calendar day click

@@ -14,6 +14,7 @@ import UrlIngestModal from '../components/ingest/UrlIngestModal.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
 import { Button } from '../components/ui/Button.jsx'
+import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 
 const TABS = [
   { id: 'overview', label: 'Overview'          },
@@ -50,6 +51,19 @@ export default function Memory() {
   function setTab(value) {
     setSearchParams({ tab: value }, { replace: true })
   }
+
+  usePublishFocus({
+    type: null,
+    id: null,
+    label: null,
+    snippet: null,
+  }, [])
+
+  usePublishViewState({
+    activeTab: tab,
+    memoryCount: memoryEntries?.length ?? 0,
+  }, [tab, memoryEntries?.length])
+
   const [showAdd, setShowAdd] = useState(false)
   const [showIngest, setShowIngest] = useState(false)
   const [catFilter, setCatFilter] = useState('all')

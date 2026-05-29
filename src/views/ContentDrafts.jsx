@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { getDrafts, updateDraft, deleteDraft } from '../store/directContentDraftsStorage.js'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
 import DraftDiff from '../components/ui/DraftDiff.jsx'
+import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 
 const DRAFT_SEEDS = {
   All:       [
@@ -72,6 +73,18 @@ export default function ContentDrafts() {
 
   const visible = drafts.filter(platformFilter(filter))
   const selected = visible.find((d) => d.id === selectedId) ?? null
+
+  usePublishFocus({
+    type: selected ? 'draft' : null,
+    id: selected?.id ?? null,
+    label: selected?.title ?? selected?.platform ?? null,
+    snippet: (selected?.body ?? selected?.content ?? '').slice(0, 200) || null,
+  }, [selected?.id])
+
+  usePublishViewState({
+    activeFilter: filter,
+    totalDrafts: drafts.length,
+  }, [filter, drafts.length])
 
   // When selection changes, sync edit body and reset diff mode
   useEffect(() => {

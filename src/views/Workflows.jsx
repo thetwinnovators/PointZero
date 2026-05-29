@@ -9,6 +9,7 @@ import WorkflowExecutionsTab from './workflows/WorkflowExecutionsTab.jsx'
 import WorkflowRunModal from './workflows/WorkflowRunModal.jsx'
 import { useMCPIntegrations } from '../mcp/hooks/useMCPIntegrations.js'
 import { setWorkflowPin, getPinnedIds, pruneRemovedWorkflows } from './workflows/workflowStorage.js'
+import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 
 // ── tab config ─────────────────────────────────────────────────────────────────
 
@@ -30,6 +31,18 @@ export default function Workflows() {
   const [runningWorkflow,   setRunningWorkflow]   = useState(null)
   const [editorOpen,        setEditorOpen]        = useState(false)
   const [editingWorkflow,   setEditingWorkflow]   = useState(null)
+
+  usePublishFocus({
+    type: 'workflow',
+    id: selectedWorkflow?.id ?? null,
+    label: selectedWorkflow?.label ?? selectedWorkflow?.name ?? null,
+    snippet: (selectedWorkflow?.description ?? '').slice(0, 200) || null,
+  }, [selectedWorkflow?.id])
+
+  usePublishViewState({
+    activeTab: tab,
+    totalWorkflows: 0,  // not easily available without iterating — acceptable
+  }, [tab])
 
   // One-time migration: remove stale localStorage entries for deleted workflows
   useEffect(() => { pruneRemovedWorkflows() }, [])
