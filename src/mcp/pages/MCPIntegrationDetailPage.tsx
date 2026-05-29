@@ -448,10 +448,10 @@ function IntegrationDetailInner({
                 body: (
                   <>
                     Left menu: <strong className="text-white/70">APIs &amp; Services → Credentials → Create Credentials → OAuth client ID</strong>.
-                    <div className="bg-purple-500/10 border border-purple-500/30 rounded p-2 mt-1">
+                    <p className="bg-purple-500/10 border border-purple-500/30 rounded p-2 mt-1">
                       <strong className="text-white/70">Application type: Desktop app</strong> ← this is the key choice. Do{' '}
                       <strong className="text-white/70">NOT</strong> pick "Web application" — that's the one that demands a website.
-                    </div>
+                    </p>
                     <span className="block mt-1">
                       Name: <code className="text-white/60 bg-white/[0.06] px-1 rounded">FlowAgent Local</code>. Click <strong className="text-white/70">Create</strong>.
                     </span>
@@ -496,28 +496,30 @@ function IntegrationDetailInner({
 
           <div className="space-y-3 mb-4">
             <div>
-              <label className="block text-[11px] text-white/40 mb-1">Client ID</label>
+              <label htmlFor="gd-client-id" className="block text-[11px] text-white/40 mb-1">Client ID</label>
               <input
+                id="gd-client-id"
                 type="text"
                 value={gdClientId}
                 onChange={(e) => setGdClientId(e.target.value)}
                 placeholder="123456789-abc.apps.googleusercontent.com"
-                className="w-full bg-white/[0.05] border border-white/[0.1] rounded px-3 py-2 text-[12px] text-white placeholder-white/20 focus:outline-none focus:border-white/30"
+                className="glass-input w-full text-[12px]"
               />
             </div>
             <div>
-              <label className="block text-[11px] text-white/40 mb-1">Client Secret</label>
+              <label htmlFor="gd-client-secret" className="block text-[11px] text-white/40 mb-1">Client Secret</label>
               <input
+                id="gd-client-secret"
                 type="password"
                 value={gdClientSecret}
                 onChange={(e) => setGdClientSecret(e.target.value)}
                 placeholder="GOCSPX-..."
-                className="w-full bg-white/[0.05] border border-white/[0.1] rounded px-3 py-2 text-[12px] text-white placeholder-white/20 focus:outline-none focus:border-white/30"
+                className="glass-input w-full text-[12px]"
               />
             </div>
           </div>
           {gdError ? (
-            <p className="text-rose-400 text-[11px] mb-3">{gdError}</p>
+            <p className="text-[11px] text-rose-300 bg-rose-500/10 rounded-lg px-3 py-2 border border-rose-500/20 mb-3">{gdError}</p>
           ) : null}
           {gdPolling ? (
             <p className="text-teal-400 text-[11px] mb-3">
