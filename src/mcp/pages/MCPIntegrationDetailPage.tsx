@@ -170,6 +170,24 @@ function IntegrationDetailInner({
       .catch(() => {})
   }, [isGoogleDrive])
 
+  // Handle ?error=wrong_client_type redirected back from G5 OAuth callback
+  useEffect(() => {
+    if (!isGoogleDrive) return
+    const params = new URLSearchParams(window.location.search)
+    const errorParam = params.get('error')
+    const hintParam  = params.get('hint')
+    if (errorParam === 'wrong_client_type') {
+      setGdError(
+        hintParam
+          ? decodeURIComponent(hintParam)
+          : 'Google rejected the redirect — the OAuth client is likely set to "Web application" instead of "Desktop app". In Google Cloud Console: Credentials → Create Credentials → OAuth client ID → Application type: Desktop app. Then paste the new Client ID / Secret.'
+      )
+      // Remove the error params from the URL without a page reload
+      const clean = window.location.pathname
+      window.history.replaceState(null, '', clean)
+    }
+  }, [isGoogleDrive])
+
   // Auto-discover tools whenever this integration is connected, or when Docker MCP
   // servers change (dockerToolsKey increments after each sync/import).
   useEffect(() => {
@@ -219,6 +237,16 @@ function IntegrationDetailInner({
   async function handleGoogleDriveConnect() {
     if (!gdClientId.trim() || !gdClientSecret.trim()) {
       setGdError('Client ID and Client Secret are both required.')
+      return
+    }
+    // Validate Client ID format before attempting OAuth round-trip
+    const CLIENT_ID_RE = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/
+    if (!CLIENT_ID_RE.test(gdClientId.trim())) {
+      setGdError(
+        'Client ID format looks wrong — it should look like: ' +
+        '123456789-abc.apps.googleusercontent.com. ' +
+        'Check that you copied the full Client ID from the Google Cloud Console.'
+      )
       return
     }
     setGdSaving(true)
