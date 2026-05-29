@@ -1,7 +1,9 @@
 ﻿import { useState } from 'react'
-import { Bookmark, BookmarkCheck, EyeOff, FileText, LayoutGrid, List, MessageCircle, Play } from 'lucide-react'
+import { Bookmark, BookmarkCheck, EyeOff, FileText, LayoutGrid, List, MessageCircle, Play, ExternalLink, X, BookmarkMinus, FileDown } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
+import { ContextMenu } from '../ui/ContextMenu.jsx'
+import { useContextMenu } from '../../hooks/useContextMenu.js'
 import VideoCard from '../content/VideoCard.jsx'
 import ArticleCard from '../content/ArticleCard.jsx'
 import SocialPostCard from '../content/SocialPostCard.jsx'
@@ -24,6 +26,7 @@ function SavedItemRow({ item, onOpen }) {
   const { isSaved, toggleSave, dismiss } = useStoreActions()
   const { creatorById } = useSeed()
   const saved = isSaved(item.id)
+  const menu = useContextMenu()
 
   const { Icon, text: textCls, bg: bgCls } = TYPE_META[item.type] ?? TYPE_META.article
   const creator = item.type === 'video' ? creatorById?.(item.creatorId) : null
@@ -33,6 +36,18 @@ function SavedItemRow({ item, onOpen }) {
   return (
     <article
       onClick={() => onOpen?.(item)}
+      onContextMenu={(e) => menu.open(e, [
+        { label: 'Open',    icon: ExternalLink, onClick: () => onOpen?.(item) },
+        { divider: true },
+        { label: 'Export .md', icon: FileDown, onClick: () => {
+            const blob = new Blob([`# ${item.title}\n\n${item.url ?? ''}`], { type: 'text/plain' })
+            const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${item.title?.replace(/[^a-z0-9]/gi, '-') ?? 'item'}.md` })
+            a.click(); URL.revokeObjectURL(a.href)
+        }},
+        { divider: true },
+        { label: isSaved(item.id) ? 'Unsave' : 'Save', icon: BookmarkMinus, onClick: () => toggleSave(item.id, item) },
+        { label: 'Dismiss', icon: X, danger: true, onClick: () => dismiss(item.id) },
+      ])}
       className="group cursor-pointer flex items-center gap-3 px-3 py-2.5 rounded-lg border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors"
     >
       {/* Thumbnail (video/article) or fallback type icon */}
@@ -83,6 +98,7 @@ function SavedItemRow({ item, onOpen }) {
             : <Bookmark size={13} />}
         </button>
       </div>
+      <ContextMenu {...menu} onClose={menu.close} />
     </article>
   )
 }

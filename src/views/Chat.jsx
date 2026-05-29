@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import { Plus, Send, MessageSquare, Sparkles, Loader2, Trash2, FileText, AlertCircle, Copy, Check, ChevronUp, ChevronDown, ChevronRight, Pencil, NotebookPen, Compass, Pin, PinOff, Mic, MicOff, Square, Hash, X, Image, Video, Volume, Volume2, VolumeX, Settings2, Radio, RotateCcw, Bookmark, BookmarkCheck } from 'lucide-react'
 import { Button } from '../components/ui/Button.jsx'
 import { LoadingSpinner } from '../components/ui/Loading.jsx'
+import { ContextMenu } from '../components/ui/ContextMenu.jsx'
+import { useContextMenu } from '../hooks/useContextMenu.js'
 import { generateImage, generateVideo, subscribeJobEvents, getProviderStatus } from '../lib/mediaGeneration.js'
 import { useMicTranscription } from '../lib/voice/useMicTranscription.js'
 import { useStore, useStoreSelector } from '../store/useStore.js'
@@ -388,6 +390,7 @@ function MessageBubble({ message }) {
   const isUser = message.role === 'user'
   const [copied, setCopied] = useState(false)
   const [saved, setSaved] = useState(false)
+  const msgMenu = useContextMenu()
 
   function handleSaveToKB() {
     const text = message.content || ''
@@ -490,8 +493,22 @@ function MessageBubble({ message }) {
     </button>
   ) : null
 
+  function buildMsgItems() {
+    const base = [
+      { label: 'Copy text',    icon: Copy,     onClick: () => handleCopy() },
+      { label: 'Save to KB',   icon: Bookmark, onClick: () => handleSaveToKB() },
+    ]
+    if (message.role === 'user') {
+      // no extra user-specific items needed for now
+    }
+    return base
+  }
+
   return (
-    <div className={`flex flex-col mb-4 ${isUser ? 'items-end' : 'items-start'}`}>
+    <div
+      className={`flex flex-col mb-4 ${isUser ? 'items-end' : 'items-start'}`}
+      onContextMenu={(e) => msgMenu.open(e, buildMsgItems())}
+    >
       <div className={`group flex items-end gap-1 ${isUser ? 'justify-end' : 'justify-start'}`}>
         {isUser ? CopyButton : null}
         <div
@@ -509,6 +526,7 @@ function MessageBubble({ message }) {
         {!isUser ? <>{CopyButton}{StopTtsButton}{SaveKBButton}{message.id ? <MuteToggle msgId={message.id} /> : null}</> : null}
       </div>
       {!isUser && message.context ? <MessageContextPanel context={message.context} /> : null}
+      <ContextMenu {...msgMenu} onClose={msgMenu.close} />
     </div>
   )
 }
@@ -1012,7 +1030,7 @@ export default function Chat() {
   // underlying slice actually changes (thanks to selector-stable references).
   const allMemory = useMemo(() => [
     ...(seedMemory || []).filter((m) => !isMemoryDismissed(m.id)),
-    ...Object.values(memoryEntries || {}),
+    ...Object.values(memoryEntries || {}).filter((m) => m.forgotten !== true),
   ], [seedMemory, memoryEntries, isMemoryDismissed])
 
   const allTopics = useMemo(() => [

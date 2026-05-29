@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Link as LinkIcon, Trash2 } from 'lucide-react'
+import { Link as LinkIcon, Trash2, ExternalLink, Copy } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
+import { ContextMenu } from '../ui/ContextMenu.jsx'
+import { useContextMenu } from '../../hooks/useContextMenu.js'
 import VideoCard from '../content/VideoCard.jsx'
 import ArticleCard from '../content/ArticleCard.jsx'
 import SocialPostCard from '../content/SocialPostCard.jsx'
@@ -21,10 +23,81 @@ function relativeDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
-export default function AddedUrlsGrid() {
+function ManualContentCard({ entry, onOpen, onRemove }) {
   const { topicById } = useSeed()
+  const userTopics = useStoreSelector(s => s.userTopics)
+  const menu = useContextMenu()
+
+  const item = entry.item
+  if (!item) return null
+
+  const Card =
+    item.type === 'video' ? VideoCard :
+    item.type === 'article' ? ArticleCard :
+    SocialPostCard
+
+  const topicNames = (entry.topicIds || []).map(id =>
+    topicById(id)?.name || userTopics[id]?.name || null
+  ).filter(Boolean)
+
+  return (
+    <div
+      className="space-y-2"
+      onContextMenu={(e) => menu.open(e, [
+        { label: 'Open URL', icon: ExternalLink, onClick: () => window.open(entry.item?.url, '_blank', 'noopener,noreferrer') },
+        { label: 'Copy URL', icon: Copy, onClick: () => navigator.clipboard.writeText(entry.item?.url ?? '') },
+        { divider: true },
+        { label: 'Delete',   icon: Trash2, danger: true, onClick: () => onRemove(entry) },
+      ])}
+    >
+      <Card item={item} onOpen={onOpen} />
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+          {topicNames.map((name, i) => (
+            <span
+              key={i}
+              className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide font-medium text-[color:var(--color-topic)] px-1.5 py-0.5 rounded border border-[color:var(--color-topic)]/30 bg-[color:var(--color-topic)]/10"
+            >
+              {name}
+            </span>
+          ))}
+          <span className="text-[10px] text-[color:var(--color-text-tertiary)]">
+            {relativeDate(entry.savedAt)}
+          </span>
+        </div>
+        <button
+          onClick={() => onRemove(entry)}
+          className="text-[color:var(--color-text-tertiary)] hover:text-rose-300 transition-colors flex-shrink-0"
+          title="Remove"
+          aria-label="Remove"
+        >
+          <Trash2 size={13} />
+        </button>
+      </div>
+      {entry.tags?.length ? (
+        <div className="flex flex-wrap gap-1 px-1">
+          {entry.tags.map((tag, i) => (
+            <span
+              key={i}
+              className="text-[10px] text-[color:var(--color-text-secondary)] px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.02]"
+            >
+              #{tag}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {entry.relevanceNote ? (
+        <p className="text-[11px] italic text-[color:var(--color-text-tertiary)] px-1 line-clamp-2">
+          "{entry.relevanceNote}"
+        </p>
+      ) : null}
+      <ContextMenu {...menu} onClose={menu.close} />
+    </div>
+  )
+}
+
+export default function AddedUrlsGrid() {
   const manualContent = useStoreSelector(s => s.manualContent)
-  const userTopics    = useStoreSelector(s => s.userTopics)
   const { removeManualContent } = useStoreActions()
   const confirm = useConfirm()
   const [openVideo, setOpenVideo] = useState(null)
@@ -43,10 +116,6 @@ export default function AddedUrlsGrid() {
   const entries = Object.values(manualContent || {}).sort((a, b) =>
     (b.savedAt || '').localeCompare(a.savedAt || '')
   )
-
-  function topicNameFor(id) {
-    return topicById(id)?.name || userTopics[id]?.name || null
-  }
 
   function open(item) {
     if (item.type === 'video') setOpenVideo(item)
@@ -70,60 +139,9 @@ export default function AddedUrlsGrid() {
   return (
     <>
       <div className="grid grid-cols-[repeat(auto-fill,300px)] gap-3">
-        {entries.map((entry) => {
-          const item = entry.item
-          if (!item) return null
-          const Card =
-            item.type === 'video' ? VideoCard :
-            item.type === 'article' ? ArticleCard :
-            SocialPostCard
-          const topicNames = (entry.topicIds || []).map(topicNameFor).filter(Boolean)
-          return (
-            <div key={entry.id} className="space-y-2">
-              <Card item={item} onOpen={open} />
-              <div className="flex items-center justify-between gap-2 px-1">
-                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                  {topicNames.map((name, i) => (
-                    <span
-                      key={i}
-                      className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide font-medium text-[color:var(--color-topic)] px-1.5 py-0.5 rounded border border-[color:var(--color-topic)]/30 bg-[color:var(--color-topic)]/10"
-                    >
-                      {name}
-                    </span>
-                  ))}
-                  <span className="text-[10px] text-[color:var(--color-text-tertiary)]">
-                    {relativeDate(entry.savedAt)}
-                  </span>
-                </div>
-                <button
-                  onClick={() => askRemove(entry)}
-                  className="text-[color:var(--color-text-tertiary)] hover:text-rose-300 transition-colors flex-shrink-0"
-                  title="Remove"
-                  aria-label="Remove"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-              {entry.tags?.length ? (
-                <div className="flex flex-wrap gap-1 px-1">
-                  {entry.tags.map((tag, i) => (
-                    <span
-                      key={i}
-                      className="text-[10px] text-[color:var(--color-text-secondary)] px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.02]"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-              {entry.relevanceNote ? (
-                <p className="text-[11px] italic text-[color:var(--color-text-tertiary)] px-1 line-clamp-2">
-                  "{entry.relevanceNote}"
-                </p>
-              ) : null}
-            </div>
-          )
-        })}
+        {entries.map((entry) => (
+          <ManualContentCard key={entry.id} entry={entry} onOpen={open} onRemove={askRemove} />
+        ))}
       </div>
       <VideoPlayerModal item={openVideo} onClose={() => setOpenVideo(null)} />
       <ArticleReader item={openArticle} onClose={() => setOpenArticle(null)} />

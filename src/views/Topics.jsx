@@ -2,8 +2,10 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
-import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown, LayoutGrid, List, Lightbulb } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown, LayoutGrid, List, Lightbulb, Copy, BookmarkX, LogIn } from 'lucide-react'
 import { Button } from '../components/ui/Button.jsx'
+import { ContextMenu } from '../components/ui/ContextMenu.jsx'
+import { useContextMenu } from '../hooks/useContextMenu.js'
 import TopicCover from '../components/topic/TopicCover.jsx'
 import NewTopicModal from '../components/topic/NewTopicModal.jsx'
 import { getCached } from '../lib/search/cache.js'
@@ -113,6 +115,26 @@ export default function Topics() {
   const [recommendPrefill, setRecommendPrefill] = useState(null)
   const [recommendLoading, setRecommendLoading] = useState(false)
   const [page, setPage] = useState(1)
+  const [wikiCovers, setWikiCovers] = useState({})
+  const topicMenu = useContextMenu()
+
+  function buildTopicItems(t) {
+    const items = []
+    items.push({ label: 'Open topic', icon: LogIn, onClick: () => navigate(`/topic/${t.slug}`) })
+    items.push({ label: 'Copy name',  icon: Copy,  onClick: () => navigator.clipboard.writeText(t.name) })
+    items.push({ divider: true })
+    if (t.isUserAdded) {
+      items.push({ label: 'Delete topic', icon: Trash2, danger: true, onClick: () => askRemoveUserTopic(t) })
+    } else {
+      const isFollowed = isFollowing(t.id)
+      items.push({
+        label: isFollowed ? 'Unfollow' : 'Follow',
+        icon: BookmarkX,
+        onClick: () => toggleFollow(t.id),
+      })
+    }
+    return items
+  }
 
   // Reset to page 1 whenever sort order or view mode changes
   useEffect(() => { setPage(1) }, [sortBy, viewMode])
@@ -200,6 +222,36 @@ export default function Topics() {
   ]
 
   const coversById = buildTopicCovers(merged, contentByTopic)
+
+  // Async-fetch Wikipedia thumbnails for topics that have no cached cover
+  useEffect(() => {
+    let cancelled = false
+    const missing = merged.filter(t => !coversById[t.id])
+    if (missing.length === 0) return
+    async function load() {
+      const results = await Promise.allSettled(
+        missing.map(async (t) => {
+          const query = encodeURIComponent(t.name)
+          const res = await fetch(
+            `https://en.wikipedia.org/api/rest_v1/page/summary/${query}`,
+            { headers: { Accept: 'application/json' } }
+          )
+          if (!res.ok) return [t.id, null]
+          const data = await res.json()
+          return [t.id, data.thumbnail?.source ?? null]
+        })
+      )
+      if (cancelled) return
+      const patch = {}
+      for (const r of results) {
+        if (r.status === 'fulfilled' && r.value[1]) patch[r.value[0]] = r.value[1]
+      }
+      if (Object.keys(patch).length > 0) setWikiCovers(prev => ({ ...prev, ...patch }))
+    }
+    load()
+    return () => { cancelled = true }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merged.map(t => t.id).join(',')])
 
   const sorted = [...merged].sort((a, b) => {
     if (sortBy === 'az') return a.name.localeCompare(b.name)
@@ -302,12 +354,12 @@ export default function Topics() {
             const followed = t.isUserAdded ? t.followed : isFollowing(t.id)
             const count = t.isUserAdded ? null : contentByTopic(t.id).length
             return (
-              <article key={t.id} className="fm-fade-up glass-panel p-4 flex flex-col gap-3 [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow" style={{ '--fm-delay': `${idx * 35}ms` }}>
+              <article key={t.id} onContextMenu={(e) => topicMenu.open(e, buildTopicItems(t))} className="fm-fade-up glass-panel p-4 flex flex-col gap-3 [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow" style={{ '--fm-delay': `${idx * 35}ms` }}>
                 <Link to={`/topic/${t.slug}`} className="block">
                   <TopicCover
                     slug={t.slug}
                     name={t.name}
-                    image={coversById[t.id]}
+                    image={coversById[t.id] ?? wikiCovers[t.id] ?? null}
                   />
                 </Link>
 
@@ -383,6 +435,7 @@ export default function Topics() {
               <article
                 key={t.id}
                 onClick={() => navigate(`/topic/${t.slug}`)}
+                onContextMenu={(e) => topicMenu.open(e, buildTopicItems(t))}
                 className={`fm-fade-up px-4 py-3 flex items-center gap-4 cursor-pointer bg-white/[0.03] hover:bg-white/[0.07] transition-colors ${radius}`}
                 style={{ '--fm-delay': `${idx * 35}ms` }}
               >
@@ -453,6 +506,8 @@ export default function Topics() {
           })}
         </div>
       )}
+
+      <ContextMenu {...topicMenu} onClose={topicMenu.close} />
 
       {pageCount > 1 && (
         <Pagination
