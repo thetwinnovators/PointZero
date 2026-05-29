@@ -304,16 +304,19 @@ async function _directDcRead(absolutePath) {
 
 // ── Code fix pipeline ─────────────────────────────────────────────────────────
 // Runs only when triageError returns { kind: 'code' }.
-// Returns a CodeFixResult or null on any failure.
+// Returns a CodeFixResult on success, or { failed: true, reason: string } on failure.
 //
 // CodeFixResult: { explanation, original, replacement, confidence, filePath, line, absolutePath, fileContent, model }
-export async function runCodeFix(err) {
+// Failure reasons: 'no-project-root' | 'no-stack-path' | 'cannot-read-file' | 'model-bad-json' |
+//                  'not-found' | 'syntax-imbalance' | 'empty-original' | 'no-change' |
+//                  'empty-replacement' | 'no-file-content' | 'unknown'
+export async function runCodeFix(err, { modelOverride } = {}) {
   try {
     const projectRoot = getProjectRoot()
-    if (!projectRoot) return null
+    if (!projectRoot) return { failed: true, reason: 'no-project-root' }
 
     const parsed = parseStack(err.stack)
-    if (!parsed) return null
+    if (!parsed) return { failed: true, reason: 'no-stack-path' }
 
     const { filePath, line } = parsed
     const absolutePath = `${projectRoot}/${filePath}`
@@ -337,7 +340,7 @@ export async function runCodeFix(err) {
       // Tool registry miss or execution failed — bypass the registry entirely.
       fileContent = await _directDcRead(absolutePath)
     }
-    if (!fileContent) return null
+    if (!fileContent) return { failed: true, reason: 'cannot-read-file' }
 
     // Stage 2 — optionally read imported files for cross-module errors
     let extraContext = ''
@@ -397,22 +400,33 @@ export async function runCodeFix(err) {
       },
     ]
 
-    const result = await chatJson(messages, { num_ctx: 16384 })
-    if (!result) return null
+    const chatOptions = { num_ctx: 16384 }
+    if (modelOverride) chatOptions.model = modelOverride
+    const result = await chatJson(messages, chatOptions)
+    if (!result) return { failed: true, reason: 'model-bad-json' }
+
+    const original    = String(result.original    ?? '')
+    const replacement = String(result.replacement ?? '')
+
+    // Validate the diff before returning — catches 'not-found', 'syntax-imbalance', etc.
+    if (original) {
+      const validated = validateDiff(original, replacement, fileContent)
+      if (!validated.ok) return { failed: true, reason: validated.reason }
+    }
 
     return {
       explanation:  String(result.explanation  ?? ''),
-      original:     String(result.original     ?? ''),
-      replacement:  String(result.replacement  ?? ''),
+      original,
+      replacement,
       confidence:   ['high', 'medium', 'low'].includes(result.confidence) ? result.confidence : 'low',
       filePath,
       line,
       absolutePath,
       fileContent,
-      model:        OLLAMA_CONFIG.model,
+      model:        modelOverride ?? OLLAMA_CONFIG.model,
     }
   } catch {
-    return null
+    return { failed: true, reason: 'unknown' }
   }
 }
 

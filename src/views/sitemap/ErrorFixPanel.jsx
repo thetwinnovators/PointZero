@@ -12,7 +12,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Wrench, X, CheckCircle2, AlertTriangle, Loader2, ChevronRight,
-  Bot, ExternalLink, Info,
+  Bot, ExternalLink, Info, Lightbulb,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { triageError, runCodeFix, applyFix, validateDiff, pickBetterOllamaModel } from '../../diagnostics/errorFixer.js'
@@ -62,7 +62,7 @@ function ErrorContext({ err, plan, guidance }) {
       {/* Triage decision chip */}
       {plan && (
         <div className="text-[10px] text-white/25 flex items-center gap-1.5">
-          <Wrench size={9} />
+          {plan.kind === 'none' ? <Lightbulb size={9} /> : <Wrench size={9} />}
           {plan.kind === 'service' && plan.action.mode === 'repair' && 'Service repair'}
           {plan.kind === 'service' && plan.action.mode === 'assist' && 'Navigation assist'}
           {plan.kind === 'code'    && 'Code fix'}
@@ -257,8 +257,28 @@ function StateReasoningOnly({ fixResult, onOpenChat }) {
   )
 }
 
-function StateCannotInspect() {
+function StateCannotInspect({ failureReason, onRetry, onSwitchModel, onConfigureRoot }) {
   const navigate = useNavigate()
+  if (failureReason) {
+    return (
+      <div className="flex flex-col gap-4 h-full">
+        <FailureCard
+          reason={failureReason}
+          onRetry={onRetry}
+          onSwitchModel={onSwitchModel}
+          onConfigureRoot={onConfigureRoot}
+        />
+        <button
+          onClick={() => navigate('/connections')}
+          className="mt-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[13px] text-white/60 hover:text-white/80 transition-colors"
+          style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
+        >
+          <ExternalLink size={13} />
+          Open /connections
+        </button>
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col gap-4 h-full">
       <div
@@ -278,6 +298,86 @@ function StateCannotInspect() {
         <ExternalLink size={13} />
         Open /connections
       </button>
+    </div>
+  )
+}
+
+// ── Failure card ──────────────────────────────────────────────────────────────
+
+const FAILURE_META = {
+  'no-project-root': {
+    title: 'Code repair needs a project root',
+    body: 'Set VITE_PROJECT_ROOT in your .env (e.g. VITE_PROJECT_ROOT=/path/to/project) so the fixer can locate source files.',
+    actions: (handlers) => [{ label: 'Configure root', fn: handlers.onConfigureRoot }],
+  },
+  'no-stack-path': {
+    title: 'Stack trace has no source file',
+    body: 'No file:line reference was found in the stack. Manual inspection is needed.',
+    actions: () => [],
+  },
+  'cannot-read-file': {
+    title: 'Could not read source file',
+    body: 'The source file could not be read — it may have been moved or is outside the project root.',
+    actions: (handlers) => [{ label: 'Retry', fn: handlers.onRetry }],
+  },
+  'ollama-unreachable': {
+    title: 'Local model is offline',
+    body: 'Start Ollama (ollama serve) and ensure a model is pulled before using code repair.',
+    actions: (handlers) => [{ label: 'Retry', fn: handlers.onRetry }],
+  },
+  'model-bad-json': {
+    title: 'Model returned invalid output',
+    body: 'The model did not return valid JSON. A larger model may give better results.',
+    actions: (handlers) => [
+      { label: 'Switch to 7B+ & retry', fn: handlers.onSwitchModel },
+      { label: 'Retry same model', fn: handlers.onRetry },
+    ],
+  },
+  'not-found': {
+    title: 'Patch did not match source',
+    body: 'The suggested patch could not be located in the current file. The file may have changed.',
+    actions: (handlers) => [{ label: 'Re-read & retry', fn: handlers.onRetry }],
+  },
+  'syntax-imbalance': {
+    title: 'Patch broke bracket balance',
+    body: 'The replacement has unbalanced brackets/braces. Retrying with a larger model may fix this.',
+    actions: (handlers) => [
+      { label: 'Switch to 7B+ & retry', fn: handlers.onSwitchModel },
+      { label: 'Retry', fn: handlers.onRetry },
+    ],
+  },
+  'apply-failed': {
+    title: 'File write failed',
+    body: 'The fix was generated but could not be written to disk.',
+    actions: (handlers) => [{ label: 'Retry', fn: handlers.onRetry }],
+  },
+  'unknown': {
+    title: 'Fix attempt failed',
+    body: 'An unexpected error occurred during code repair.',
+    actions: (handlers) => [{ label: 'Retry', fn: handlers.onRetry }],
+  },
+}
+
+function FailureCard({ reason, onRetry, onSwitchModel, onConfigureRoot }) {
+  const meta = FAILURE_META[reason] ?? FAILURE_META['unknown']
+  const actions = meta.actions({ onRetry, onSwitchModel, onConfigureRoot }).filter(a => a.fn)
+  return (
+    <div className="mx-4 mb-4 rounded-lg p-3 border border-rose-500/20 bg-rose-500/5">
+      <p className="text-[12px] font-semibold text-rose-300 mb-1">{meta.title}</p>
+      <p className="text-[11px] text-white/50 leading-relaxed mb-3">{meta.body}</p>
+      {actions.length > 0 && (
+        <div className="flex gap-2 flex-wrap">
+          {actions.map((a) => (
+            <button
+              key={a.label}
+              onClick={a.fn}
+              className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-white/5 hover:bg-white/10 text-white/60 hover:text-white/90 border border-white/10 transition-colors"
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -325,17 +425,35 @@ function StateApplied({ filePath, onClose }) {
   )
 }
 
+// ── Auto-retry reasons — try a bigger model once before showing failure card ──
+const AUTO_RETRY_REASONS = new Set(['model-bad-json', 'syntax-imbalance', 'not-found'])
+
 // ── Main panel ────────────────────────────────────────────────────────────────
 export function ErrorFixPanel({ error, onClose }) {
   const navigate = useNavigate()
 
-  const [phase,     setPhase    ] = useState('triaging')
-  const [plan,      setPlan     ] = useState(null)
-  const [fixResult, setFixResult] = useState(null)
-  const [busy,      setBusy     ] = useState(false)
-  const [applyErr,  setApplyErr ] = useState(null)
+  const [phase,         setPhase        ] = useState('triaging')
+  const [plan,          setPlan         ] = useState(null)
+  const [fixResult,     setFixResult    ] = useState(null)
+  const [busy,          setBusy         ] = useState(false)
+  const [applyErr,      setApplyErr     ] = useState(null)
+  const [failureReason, setFailureReason] = useState(null)
+  const [retryModel,    setRetryModel   ] = useState(null)
+  const [retryTick,     setRetryTick    ] = useState(0)
 
   const guidance = getFixGuidance(error)
+
+  // Reset all transient state when the error changes
+  useEffect(() => {
+    setPhase('triaging')
+    setPlan(null)
+    setFixResult(null)
+    setBusy(false)
+    setApplyErr(null)
+    setFailureReason(null)
+    setRetryModel(null)
+    setRetryTick(0)
+  }, [error.id])
 
   // Run triage synchronously on mount, then kick off async code read if needed
   useEffect(() => {
@@ -350,12 +468,32 @@ export function ErrorFixPanel({ error, onClose }) {
       setPhase('none')
     } else if (fp.kind === 'code') {
       setPhase('code_loading')
-      runCodeFix(error).then(result => {
+      runCodeFix(error, retryModel ? { modelOverride: retryModel } : {}).then(async result => {
         if (cancelled) return
+
+        // Handle discriminated failure
+        if (result && result.failed === true) {
+          // Auto-retry once with a bigger model for recoverable reasons
+          if (AUTO_RETRY_REASONS.has(result.reason) && !retryModel) {
+            const betterModel = await pickBetterOllamaModel()
+            if (betterModel && betterModel !== (retryModel ?? OLLAMA_CONFIG.model)) {
+              if (cancelled) return
+              setRetryModel(betterModel)
+              setRetryTick(t => t + 1)
+              return
+            }
+          }
+          setFailureReason(result.reason)
+          setPhase('cannot_inspect')
+          return
+        }
+
+        // Legacy null guard (defensive — runCodeFix no longer returns null)
         if (!result) {
           setPhase('cannot_inspect')
           return
         }
+
         if (!result.original) {
           setFixResult(result)
           setPhase('reasoning_only')
@@ -367,7 +505,7 @@ export function ErrorFixPanel({ error, onClose }) {
     }
 
     return () => { cancelled = true }
-  }, [error.id]) // re-run only when a different error is opened
+  }, [error.id, retryTick]) // re-run when error changes or retryTick increments
 
   const handleServiceConfirm = useCallback(async () => {
     if (!plan || plan.kind !== 'service') return
@@ -425,6 +563,27 @@ export function ErrorFixPanel({ error, onClose }) {
     onClose()
   }, [onClose])
 
+  const handleRetry = useCallback(() => {
+    setFailureReason(null)
+    setRetryModel(null)
+    setPhase('triaging')
+    setRetryTick(t => t + 1)
+  }, [])
+
+  const handleSwitchModel = useCallback(async () => {
+    const betterModel = await pickBetterOllamaModel()
+    setRetryModel(betterModel ?? null)
+    setFailureReason(null)
+    setPhase('triaging')
+    setRetryTick(t => t + 1)
+  }, [])
+
+  const handleConfigureRoot = useCallback(() => {
+    // Body text in FailureCard already explains what to set;
+    // navigate to connections where env vars can be configured.
+    navigate('/connections')
+  }, [navigate])
+
   return createPortal(
     <div
       className="fixed inset-0 z-[110] bg-black/60 backdrop-blur-md flex items-center justify-center p-6"
@@ -448,7 +607,10 @@ export function ErrorFixPanel({ error, onClose }) {
           className="flex items-center gap-3 px-5 py-3.5 flex-shrink-0"
           style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
-          <Wrench size={14} className="text-indigo-400/60" />
+          {plan?.kind === 'none'
+            ? <Lightbulb size={14} className="text-amber-400/60" />
+            : <Wrench size={14} className="text-indigo-400/60" />
+          }
           <span className="text-[13px] font-medium text-white/60">Fix with AI</span>
           <button
             onClick={onClose}
@@ -484,7 +646,14 @@ export function ErrorFixPanel({ error, onClose }) {
               </>
             )}
             {phase === 'reasoning_only' && <StateReasoningOnly fixResult={fixResult} onOpenChat={handleOpenChat} />}
-            {phase === 'cannot_inspect' && <StateCannotInspect />}
+            {phase === 'cannot_inspect' && (
+              <StateCannotInspect
+                failureReason={failureReason}
+                onRetry={handleRetry}
+                onSwitchModel={handleSwitchModel}
+                onConfigureRoot={handleConfigureRoot}
+              />
+            )}
             {phase === 'none'           && plan?.kind === 'none' && <StateNeedsContext plan={plan} />}
             {phase === 'applied'        && <StateApplied filePath={fixResult?.filePath ?? plan?.filePath ?? ''} onClose={onClose} />}
           </div>
