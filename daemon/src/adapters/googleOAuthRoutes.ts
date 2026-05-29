@@ -36,6 +36,32 @@ export function registerGoogleOAuthRoutes(
   app.get('/oauth/google/callback', async (req, reply) => {
     const { code, error } = (req.query ?? {}) as any
     if (error || !code) {
+      if (error === 'redirect_uri_mismatch') {
+        return reply.type('text/html').send(
+          `<html>
+          <head><title>FlowAgent — OAuth Error</title>
+          <style>
+            body { font-family: system-ui, sans-serif; background: #160c28; color: #fff;
+                   max-width: 600px; margin: 60px auto; padding: 0 20px; }
+            h3 { color: #f87171; }
+            .box { background: rgba(168,85,247,0.1); border: 1px solid rgba(168,85,247,0.3);
+                   border-radius: 8px; padding: 16px; margin: 16px 0; }
+            code { background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 4px; }
+          </style></head>
+          <body>
+            <h3>Wrong OAuth client type</h3>
+            <p>Google rejected the redirect because the client is set to <strong>Web application</strong>
+               instead of <strong>Desktop app</strong>.</p>
+            <div class="box">
+              <strong>Fix:</strong> In Google Cloud Console:<br>
+              Credentials → Create Credentials → OAuth client ID →<br>
+              <strong>Application type: Desktop app</strong> ← this is the correct choice.<br>
+              Then paste the new Client ID and Client Secret into FlowAgent.
+            </div>
+            <p>You can close this tab and return to FlowAgent.</p>
+          </body></html>`,
+        )
+      }
       return reply.type('text/html').send(
         `<html><body><h3>Authorization failed: ${error ?? 'no code'}</h3>
          <p>You can close this window.</p></body></html>`,
