@@ -2,7 +2,7 @@
 // M10 — Settings at /money-flow/settings.
 // Three sections: restart setup, export data, audit log viewer.
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
@@ -11,16 +11,14 @@ import { getMoneyFlowAuditLog, clearMoneyFlowAuditLog } from '../../lib/moneyFlo
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function fmtTimestamp(iso) {
-  try {
-    return new Date(iso).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  } catch {
-    return iso
-  }
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return iso ?? '—'
+  return d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
 // ── Main component ─────────────────────────────────────────────────────────────
@@ -32,30 +30,29 @@ export default function MoneyFlowSettings() {
   const { resetMoneyFlowOnboarding } = useStoreActions()
 
   const [confirmReset, setConfirmReset] = useState(false)
-  const [exporting, setExporting]       = useState(false)
   const [auditLog, setAuditLog]         = useState(() => getMoneyFlowAuditLog())
+
+  // Refresh log when settings page mounts (entries may have been added while on other routes)
+  useEffect(() => { setAuditLog(getMoneyFlowAuditLog()) }, [])
 
   // ── Export handler ──────────────────────────────────────────────────────────
   const handleExport = () => {
-    setExporting(true)
-    try {
-      const payload = {
-        exportedAt: new Date().toISOString(),
-        version: 1,
-        moneyFlowOnboarding: onboarding,
-        moneyFlowPlan: moneyFlowPlan,
-        auditLog: getMoneyFlowAuditLog(),
-      }
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `money-flow-export-${new Date().toISOString().slice(0, 10)}.json`
-      a.click()
-      URL.revokeObjectURL(url)
-    } finally {
-      setExporting(false)
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      version: 1,
+      moneyFlowOnboarding: onboarding,
+      moneyFlowPlan: moneyFlowPlan,
+      auditLog: getMoneyFlowAuditLog(),
     }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `money-flow-export-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
   }
 
   return (
@@ -147,10 +144,9 @@ export default function MoneyFlowSettings() {
         </p>
         <button
           className="btn btn-primary text-xs"
-          disabled={exporting}
           onClick={handleExport}
         >
-          {exporting ? 'Preparing…' : 'Export Money Flow data'}
+          Export Money Flow data
         </button>
       </div>
 
