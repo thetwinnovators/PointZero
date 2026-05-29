@@ -5,6 +5,13 @@ export interface ApprovalRequest {
   integrationName: string
   inputSummary: string
   riskLevel: 'read' | 'write' | 'publish' | 'unknown'
+  previewContent?: {
+    kind: 'markdown' | 'plain' | 'html' | 'json' | 'image' | 'video'
+    title?: string
+    body: string
+    mediaUrl?: string
+    meta?: Record<string, string>
+  }
 }
 
 export type ApprovalFn = (req: ApprovalRequest) => Promise<boolean>

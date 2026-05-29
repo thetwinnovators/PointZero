@@ -16,6 +16,22 @@ const PALETTE = [
 
 const AI_MEMORY_NAME = 'AI Memory'
 
+function timeAgoShort(dateStr) {
+  if (!dateStr) return null
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return null
+  const diff = Date.now() - d.getTime()
+  const m = Math.floor(diff / 60_000)
+  if (m < 1)  return 'just now'
+  if (m < 60) return `${m}m ago`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h ago`
+  const day = Math.floor(h / 24)
+  if (day < 7) return `${day}d ago`
+  if (day < 31) return `${Math.floor(day / 7)}w ago`
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
 function pickColor(id) {
   let h = 0
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
@@ -27,6 +43,7 @@ function pickColor(id) {
 export default function FolderCard({
   folder,
   docCount,
+  lastDocAt,
   isRenaming,
   onRenameStart,
   onRenameCommit,
@@ -170,8 +187,11 @@ export default function FolderCard({
               {folder.name}
             </h3>
           )}
-          <p className="text-[11px] mt-0.5 text-white/45">
-            {docCount} doc{docCount === 1 ? '' : 's'}
+          <p className="text-[11px] mt-0.5 text-white/45 flex items-center gap-1.5">
+            <span>{docCount} doc{docCount === 1 ? '' : 's'}</span>
+            {timeAgoShort(lastDocAt) && (
+              <span className="text-white/25">· {timeAgoShort(lastDocAt)}</span>
+            )}
           </p>
         </div>
 

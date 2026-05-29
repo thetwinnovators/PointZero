@@ -19,6 +19,7 @@
     "@rolldown/binding-win32-x64-msvc": "^1.0.0-rc.17",
     "@tailwindcss/vite": "^4.2.4",
     "@tanstack/react-virtual": "^3.13.25",
+    "diff-match-patch": "^1.0.5",
     "jszip": "^3.10.1",
     "leaflet": "^1.9.4",
     "lightweight-charts": "^5.2.0",

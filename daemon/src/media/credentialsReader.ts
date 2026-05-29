@@ -8,8 +8,13 @@ export interface HiggsfieldCreds {
   keySecret: string
 }
 
+export interface FalCreds {
+  key: string
+}
+
 export interface MediaCredentials {
   higgsfield?: HiggsfieldCreds
+  falai?: FalCreds
 }
 
 export function readMediaCredentials(homeDir?: string): MediaCredentials {
@@ -21,6 +26,9 @@ export function readMediaCredentials(homeDir?: string): MediaCredentials {
     const result: MediaCredentials = {}
     if (raw?.higgsfield?.keyId && raw?.higgsfield?.keySecret) {
       result.higgsfield = { keyId: raw.higgsfield.keyId, keySecret: raw.higgsfield.keySecret }
+    }
+    if (raw?.falai?.key) {
+      result.falai = { key: raw.falai.key }
     }
     return result
   } catch {

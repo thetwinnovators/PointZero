@@ -6,6 +6,7 @@ import flowagentSync from './vite-plugin-flowagent-sync.js'
 import elevenlabs from './vite-plugin-elevenlabs.js'
 import daemonInfo from './vite-plugin-daemon-info.js'
 
+// v2
 export default defineConfig({
   plugins: [
     react(),
@@ -36,6 +37,12 @@ export default defineConfig({
       ignored: ['**/memory-index.json', '**/memory-index.md'],
     },
     proxy: {
+      '/api/yahoo-finance': {
+        target: 'https://query1.finance.yahoo.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/yahoo-finance/, ''),
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FlowAgent/1.0)' },
+      },
       '/api/reddit': {
         target: 'https://www.reddit.com',
         changeOrigin: true,

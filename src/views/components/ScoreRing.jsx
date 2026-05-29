@@ -7,7 +7,7 @@ export function scoreColor(n) {
   return 'var(--color-danger)'
 }
 
-export default function ScoreRing({ score, size = 72, fontScale = 0.24, strokeWidth = 5 }) {
+export default function ScoreRing({ score, size = 72, fontScale = 0.24, strokeWidth = 5, textColor }) {
   const safeScore = Number.isFinite(Number(score))
     ? Math.max(0, Math.min(100, Number(score)))
     : 0
@@ -32,7 +32,7 @@ export default function ScoreRing({ score, size = 72, fontScale = 0.24, strokeWi
       <text
         x={cx} y={cx + 5}
         textAnchor="middle"
-        fill={col}
+        fill={textColor ?? col}
         fontSize={size * fontScale}
         fontWeight="700"
         fontFamily="var(--font-sans)"

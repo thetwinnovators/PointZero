@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Map as MapIcon, AlertTriangle, CheckCircle2, XCircle, Circle,
   ChevronRight, ExternalLink, Trash2, RefreshCw, X,
-  Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Wrench,
+  Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Wrench, Lightbulb,
 } from 'lucide-react'
 import {
   PAGE_REGISTRY, SECTION_REGISTRY,
@@ -20,6 +20,7 @@ import {
 import {
   getErrors, clearErrors, dismissError, onErrorsChange, offErrorsChange, getFixGuidance,
 } from '../diagnostics/errorStore.js'
+import { triageError } from '../diagnostics/errorFixer.js'
 import { ErrorFixPanel } from './sitemap/ErrorFixPanel.jsx'
 import { RepoHealthPanel, DiagnosticsPanel } from './sitemap/HealthPanel.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
@@ -888,6 +889,8 @@ function DetailPanel({ page, errors, onClose }) {
 // ── Single error row — memoized so getFixGuidance only re-runs when err changes ─
 const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onSelectPage, onFixError }) {
   const guidance   = useMemo(() => getFixGuidance(err), [err])
+  const plan       = useMemo(() => triageError(err), [err.id, err.message, err.stack, err.count])
+  const canFix     = plan && plan.kind !== 'none'
   const isExpanded = expandedId === err.id
   return (
     <div
@@ -940,19 +943,26 @@ const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onS
                 <ChevronRight size={11} className={`flex-shrink-0 text-white/20 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
               </button>
 
-              {/* Fix with AI */}
-              {onFixError && err.fixStatus !== 'fixed' && (
+              {/* Fix with AI — only when triage says we can actually do something */}
+              {onFixError && err.fixStatus !== 'fixed' && canFix && (
                 <button
-                  title="Fix with AI"
+                  title={plan.kind === 'service' ? 'Repair' : 'Fix with AI'}
                   onClick={(e) => { e.stopPropagation(); onFixError(err) }}
                   className="flex-shrink-0 flex items-center justify-center w-10 border-l transition-colors hover:bg-violet-500/10 group"
                   style={{ borderColor: 'rgba(255,255,255,0.05)' }}
                 >
-                  <Wrench
-                    size={12}
-                    className="text-white/15 group-hover:text-violet-400 transition-colors"
-                  />
+                  <Wrench size={12} className="text-white/15 group-hover:text-violet-400 transition-colors" />
                 </button>
+              )}
+              {/* Guidance-only chip — replaces the misleading wrench */}
+              {onFixError && err.fixStatus !== 'fixed' && !canFix && (
+                <div
+                  title={`Guidance only — ${plan?.reason ?? 'no automatic fix available'}`}
+                  className="flex-shrink-0 flex items-center justify-center w-10 border-l"
+                  style={{ borderColor: 'rgba(255,255,255,0.05)' }}
+                >
+                  <Lightbulb size={11} className="text-white/15" />
+                </div>
               )}
 
               {/* Mark resolved — sits outside the expand button so it doesn't expand */}

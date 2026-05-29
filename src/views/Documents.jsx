@@ -236,6 +236,19 @@ export default function Documents() {
     return counts
   }, [documents])
 
+  // Most-recently updated document per folder, for the "added X ago" label
+  const lastDocAtFor = useMemo(() => {
+    const dates = {}
+    for (const doc of Object.values(documents || {})) {
+      if (!doc.folderId) continue
+      const ts = doc.updatedAt || doc.createdAt
+      if (ts && (!dates[doc.folderId] || ts > dates[doc.folderId])) {
+        dates[doc.folderId] = ts
+      }
+    }
+    return dates
+  }, [documents])
+
   async function askRemoveFolder(folder) {
     const count = docCountFor[folder.id] || 0
     const ok = await confirm({
@@ -593,6 +606,7 @@ export default function Documents() {
                   key={folder.id}
                   folder={folder}
                   docCount={docCountFor[folder.id] || 0}
+                  lastDocAt={lastDocAtFor[folder.id]}
                   isRenaming={false}
                   onRenameStart={() => {}}
                   onRenameCommit={() => {}}
@@ -616,6 +630,7 @@ export default function Documents() {
               <FolderCard
                 folder={folder}
                 docCount={docCountFor[folder.id] || 0}
+                lastDocAt={lastDocAtFor[folder.id]}
                 isRenaming={renamingFolderId === folder.id}
                 onRenameStart={(id) => setRenamingFolderId(id)}
                 onRenameCommit={(id, name) => {

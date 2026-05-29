@@ -180,7 +180,7 @@ export default function SmartPastePopover({ text, onClose }) {
         </>)}
 
         {type === 'ticker' && (<>
-          <ActionBtn icon={DollarSign}    label="Flow Trade"  onClick={() => { navigate('/flowtrade');                                   onClose() }} accent={color} />
+          <ActionBtn icon={DollarSign}    label="Flow Trade"  onClick={() => { navigate('/flow-trade');                                   onClose() }} accent={color} />
           <ActionBtn icon={FileText}      label="Research"    onClick={() => { navigate(`/search?q=${encodeURIComponent(text.trim())}`); onClose() }} />
         </>)}
 

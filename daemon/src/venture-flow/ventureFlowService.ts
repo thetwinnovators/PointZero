@@ -33,6 +33,12 @@ export interface VentureFlowItem {
   schemaVersion: number
   deepResearchEnabled: boolean
   source: string | null
+
+  // ── AI-generated free-text fields ──
+  aiConcept:         string | null
+  userTestingNotes:  string | null
+  prdNotes:          string | null
+  techSpecNotes:     string | null
 }
 
 function rowToItem(row: any): VentureFlowItem {
@@ -70,6 +76,11 @@ function rowToItem(row: any): VentureFlowItem {
     schemaVersion:       row.schema_version ?? 2,
     deepResearchEnabled: !!row.deep_research_enabled,
     source:              row.source ?? null,
+
+    aiConcept:           row.ai_concept         ?? null,
+    userTestingNotes:    row.user_testing_notes  ?? null,
+    prdNotes:            row.prd_notes           ?? null,
+    techSpecNotes:       row.tech_spec_notes     ?? null,
   }
 }
 
@@ -106,8 +117,9 @@ export class VentureFlowService {
       error_message, created_at, updated_at,
       stage1_json, stage2_json, stage3_json, stage4_json, stage5_json, stage6_json,
       stage_errors_json, stage_raw_json,
-      composite_score, schema_version, deep_research_enabled, source
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      composite_score, schema_version, deep_research_enabled, source,
+      ai_concept, user_testing_notes, prd_notes, tech_spec_notes
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET
       title                 = excluded.title,
       problem_statement     = excluded.problem_statement,
@@ -134,7 +146,11 @@ export class VentureFlowService {
       composite_score       = excluded.composite_score,
       schema_version        = excluded.schema_version,
       deep_research_enabled = excluded.deep_research_enabled,
-      source                = excluded.source`).run(
+      source                = excluded.source,
+      ai_concept            = excluded.ai_concept,
+      user_testing_notes    = excluded.user_testing_notes,
+      prd_notes             = excluded.prd_notes,
+      tech_spec_notes       = excluded.tech_spec_notes`).run(
       item.id,
       item.title,
       item.problemStatement,
@@ -163,6 +179,10 @@ export class VentureFlowService {
       item.schemaVersion ?? 2,
       item.deepResearchEnabled ? 1 : 0,
       item.source ?? null,
+      item.aiConcept        ?? null,
+      item.userTestingNotes ?? null,
+      item.prdNotes         ?? null,
+      item.techSpecNotes    ?? null,
     )
     return this.getItem(item.id)!
   }

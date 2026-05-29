@@ -4,6 +4,7 @@ import { checkPermission } from './mcpPermissionService.js'
 import { getProvider } from './mcpToolRegistry.js'
 import { writeExecutionMemory } from './mcpMemoryService.js'
 import { requestApproval, shouldGate, buildInputSummary } from './approvalBridge.js'
+import { buildApprovalPreview } from './approvalPreview.js'
 
 export interface RunToolParams {
   toolId: string
@@ -76,6 +77,7 @@ export async function runTool(params: RunToolParams): Promise<RunToolResult> {
       integrationName: integration.name,
       inputSummary: buildInputSummary(input),
       riskLevel: tool.riskLevel ?? 'unknown',
+      previewContent: buildApprovalPreview(tool.toolName ?? tool.id ?? '', input),
     })
     if (!approved) {
       localMCPStorage.updateExecutionRecord(id, {

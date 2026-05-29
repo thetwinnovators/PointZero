@@ -5,6 +5,7 @@ import {
   PolarGrid,
   PolarAngleAxis,
   ResponsiveContainer,
+  Customized,
 } from 'recharts'
 
 import ScoreRing, { scoreColor } from './ScoreRing.jsx'
@@ -149,6 +150,20 @@ export default function Scorecard({ scorecard }) {
                 </div>
                 <ResponsiveContainer width="100%" height={280}>
                   <RadarChart data={radarData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
+                    {/* Inject radial gradient: teal center → magenta outer */}
+                    <Customized component={({ cx, cy, outerRadius }) => (
+                      <defs>
+                        <radialGradient
+                          id="radarScoreGrad"
+                          cx={cx} cy={cy} r={outerRadius ?? 104}
+                          gradientUnits="userSpaceOnUse"
+                        >
+                          <stop offset="0%"   stopColor="#14b8a6" stopOpacity="0.55" />
+                          <stop offset="60%"  stopColor="#a855f7" stopOpacity="0.38" />
+                          <stop offset="100%" stopColor="#ec4899" stopOpacity="0.22" />
+                        </radialGradient>
+                      </defs>
+                    )} />
                     <PolarGrid stroke="rgba(255,255,255,0.08)" />
                     <PolarAngleAxis
                       dataKey="subject"
@@ -156,10 +171,10 @@ export default function Scorecard({ scorecard }) {
                     />
                     <Radar
                       dataKey="score"
-                      fill="rgba(99,102,241,0.25)"
-                      stroke="rgba(99,102,241,0.7)"
+                      fill="url(#radarScoreGrad)"
+                      stroke="rgba(236,72,153,0.7)"
                       strokeWidth={1.5}
-                      dot={{ fill: 'rgba(99,102,241,0.9)', r: 3, strokeWidth: 0 }}
+                      dot={{ fill: 'rgba(236,72,153,0.95)', r: 3, strokeWidth: 0 }}
                     />
                   </RadarChart>
                 </ResponsiveContainer>

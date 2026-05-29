@@ -43,7 +43,7 @@ export default function Memory() {
   const documents     = useStoreSelector(s => s.documents)
   const searches      = useStoreSelector(s => s.searches)
   const userNotes     = useStoreSelector(s => s.userNotes)
-  const { toggleFollow, addMemory, deleteMemory, isMemoryDismissed, removeUserTopic, pinMemoryAsIdentity } = useStoreActions()
+  const { toggleFollow, addMemory, deleteMemory, isMemoryDismissed, removeUserTopic, pinMemoryAsIdentity, forgetMemory, restoreMemory } = useStoreActions()
 
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') || 'overview'
@@ -96,8 +96,9 @@ export default function Memory() {
   ]
   const visibleSeedMemory = (seedMemory || []).filter((m) => !isMemoryDismissed(m.id))
   const allMemory      = [...visibleSeedMemory, ...Object.values(memoryEntries)]
-  const identityMemory = allMemory.filter((m) => m.isIdentityPinned === true)
-  const workingMemory  = allMemory.filter((m) => !m.isIdentityPinned)
+  const allEntries     = allMemory
+  const identityMemory = allMemory.filter((m) => m.isIdentityPinned === true && m.forgotten !== true)
+  const workingMemory  = allMemory.filter((m) => !m.isIdentityPinned && m.forgotten !== true)
   const filteredWorking = catFilter === 'all'
     ? workingMemory
     : workingMemory.filter((m) => m.category === catFilter)
@@ -135,7 +136,7 @@ export default function Memory() {
             t.id === 'saved'    ? savedCount :
             t.id === 'added'    ? addedCount :
             t.id === 'followed' ? followedTotal :
-            t.id === 'memory'   ? allMemory.length :
+            t.id === 'memory'   ? allMemory.filter(m => m.forgotten !== true).length :
             undefined,
         }))}
         value={tab}
@@ -244,6 +245,8 @@ export default function Memory() {
                     entry={entry}
                     onDelete={askDeleteMemory}
                     onPin={pinMemoryAsIdentity}
+                    onForget={forgetMemory}
+                    onRestore={restoreMemory}
                   />
                 ))}
               </div>
@@ -295,11 +298,35 @@ export default function Memory() {
                     entry={entry}
                     onDelete={askDeleteMemory}
                     onPin={pinMemoryAsIdentity}
+                    onForget={forgetMemory}
+                    onRestore={restoreMemory}
                   />
                 ))}
               </div>
             )}
           </div>
+
+          {/* ── Forgotten memories (audit trail) ─────────────────────────── */}
+          {(() => {
+            const forgottenEntries = allEntries.filter(e => e.forgotten === true)
+            if (forgottenEntries.length === 0) return null
+            return (
+              <details className="mt-6">
+                <summary className="text-[11px] text-white/30 cursor-pointer select-none hover:text-white/50 transition-colors">
+                  Forgotten ({forgottenEntries.length}) — kept for audit, excluded from AI context
+                </summary>
+                <div className="grid grid-cols-[repeat(auto-fill,300px)] gap-3 mt-3">
+                  {forgottenEntries.map((entry) => (
+                    <MemoryEntryCard
+                      key={entry.id}
+                      entry={entry}
+                      onRestore={restoreMemory}
+                    />
+                  ))}
+                </div>
+              </details>
+            )
+          })()}
         </div>
       )}
 

@@ -10,6 +10,46 @@ const ApprovalContext = createContext({ requestApproval: async () => false })
 
 export function useApproval() { return useContext(ApprovalContext) }
 
+function ApprovalPreview({ content }) {
+  return (
+    <>
+      {content.title && (
+        <div className="text-[11px] uppercase tracking-widest text-white/35 mb-1">{content.title}</div>
+      )}
+      {content.kind === 'image' && content.mediaUrl && (
+        <img src={content.mediaUrl} alt="" className="rounded-lg w-full max-h-64 object-cover mb-2" />
+      )}
+      {content.kind === 'video' && content.mediaUrl && (
+        <video src={content.mediaUrl} controls className="rounded-lg w-full max-h-64 mb-2" />
+      )}
+      {(content.kind === 'markdown' || content.kind === 'plain') && (
+        <div className="text-[13px] text-white/85 whitespace-pre-wrap leading-relaxed max-h-80 overflow-auto rounded p-2 bg-black/20 border border-white/[0.04]">
+          {content.body}
+        </div>
+      )}
+      {content.kind === 'json' && (
+        <pre className="text-[11px] text-white/70 max-h-80 overflow-auto rounded p-2 bg-black/30">
+          {typeof content.body === 'string' ? content.body : JSON.stringify(content.body, null, 2)}
+        </pre>
+      )}
+      {content.meta && Object.keys(content.meta).length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mt-3">
+          {Object.entries(content.meta).map(([k, v]) => (
+            <span
+              key={k}
+              className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-full"
+              style={{ background: 'rgba(139,92,246,0.10)', border: '1px solid rgba(139,92,246,0.25)', color: 'rgba(216,180,254,0.85)' }}
+            >
+              <span className="text-white/40">{k}</span>
+              <span>{v}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
 export function ApprovalDialogProvider({ children }) {
   const [pending, setPending] = useState(null)
 
@@ -99,6 +139,8 @@ export function ApprovalDialogProvider({ children }) {
                   replacement={pending.diffView.replacement}
                   filePath={pending.diffView.filePath}
                 />
+              ) : pending.previewContent ? (
+                <ApprovalPreview content={pending.previewContent} />
               ) : pending.inputSummary ? (
                 <>
                   <div className="text-[11px] uppercase tracking-widest text-white/35 mb-1">Input</div>

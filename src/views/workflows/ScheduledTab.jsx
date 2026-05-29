@@ -9,7 +9,6 @@ import {
   SCHEDULED,
 } from './WorkflowsTab.jsx'
 import Pagination from '../../components/ui/Pagination.jsx'
-import DaemonStatusPill from '../../components/DaemonStatusPill.jsx'
 
 const SCHEDULED_PAGE_SIZE = 15
 
@@ -33,7 +32,6 @@ export default function ScheduledTab({ onWorkflowSelect }) {
 
   return (
     <>
-      <DaemonStatusPill feature="scheduling" />
       {/* Summary strip */}
       <div className="flex items-center gap-4 mb-5 text-[11px] text-white/30">
         <span>{SCHEDULED.length} scheduled</span>

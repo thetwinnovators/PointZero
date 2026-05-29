@@ -4,7 +4,7 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
-export function ContextMenu({ open, x, y, items, onClose }) {
+export function ContextMenu({ open, x, y, items = [], onClose }) {
   const ref = useRef(null)
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export function ContextMenu({ open, x, y, items, onClose }) {
             key={i}
             role="menuitem"
             disabled={it.disabled}
-            onClick={() => { it.onClick?.(); onClose() }}
+            onClick={(e) => { e.stopPropagation(); it.onClick?.(); onClose() }}
             className="w-full px-3 py-1.5 text-left flex items-center gap-2.5 text-[13px] transition-colors duration-75 disabled:opacity-40 disabled:cursor-not-allowed"
             style={{ color: it.danger ? '#f87171' : 'rgba(255,255,255,0.82)' }}
             onMouseEnter={e => { if (!it.disabled) e.currentTarget.style.background = it.danger ? 'rgba(248,113,113,0.08)' : 'rgba(45,212,191,0.07)'; e.currentTarget.style.color = it.danger ? '#fca5a5' : it.disabled ? '' : '#2dd4bf' }}

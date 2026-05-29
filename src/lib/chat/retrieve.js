@@ -316,6 +316,7 @@ export function buildIdentityBlock(memoryEntries) {
   const entries = memoryEntries.filter((m) =>
     (m.status || 'active') === 'active' &&
     m.content &&
+    m.forgotten !== true &&
     (m.isIdentityPinned === true || _IDENTITY_CATEGORIES.has(m.category))
   )
   if (entries.length === 0) return ''

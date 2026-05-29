@@ -44,7 +44,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
 
   if (!painPoint) return null
 
-  const { id, title, description, severity = 'minor', category, affectedPersona } = painPoint
+  const { id, title, description, severity = 'minor', category, affectedPersona, noteColor } = painPoint
 
   // Alternate rotation based on id suffix digit or fallback to index trick via id string
   const lastChar = id ? id.slice(-1) : '0'
@@ -89,10 +89,11 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
         className={[
           'relative p-3 min-h-[100px] rounded-sm shadow-md cursor-pointer select-none transition-all duration-200',
           rotation,
-          bg,
+          noteColor ? '' : bg,
           highlightClasses,
           dimClasses,
         ].join(' ')}
+        style={noteColor ? { backgroundColor: noteColor } : undefined}
       >
         {/* Category icon — top-right */}
         {Icon && (
@@ -132,10 +133,10 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
             className={[
               'relative w-full max-w-lg rounded-md shadow-2xl p-7',
               'border',
-              bg,
+              noteColor ? '' : bg,
               borderClr,
             ].join(' ')}
-            style={{ transform: 'rotate(-0.5deg)' }}
+            style={{ transform: 'rotate(-0.5deg)', ...(noteColor ? { backgroundColor: noteColor } : {}) }}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close button */}

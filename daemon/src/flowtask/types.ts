@@ -95,8 +95,11 @@ export interface TaskUpdateInput {
   checklist?: Array<{ label: string; toolRef?: string }>
 }
 
+/** Lightweight last-run summary built from denormalized task-row columns; id may be null. */
+export type LatestRunSummary = Omit<FlowTaskRun, 'id'> & { id: string | null }
+
 export interface TaskWithLatestRun extends FlowTask {
-  latestRun: FlowTaskRun | null
+  latestRun: LatestRunSummary | null
   runCount: number
 }
 

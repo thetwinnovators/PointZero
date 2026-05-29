@@ -48,4 +48,10 @@ export function initVentureFlowDb(db: Database.Database): void {
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN schema_version     INTEGER NOT NULL DEFAULT 2`)
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN deep_research_enabled INTEGER NOT NULL DEFAULT 0`)
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN source             TEXT`)
+
+  // ── Additive migrations: AI-generated free-text fields ────────────────
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN ai_concept           TEXT`)
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN user_testing_notes   TEXT`)
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN prd_notes            TEXT`)
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN tech_spec_notes      TEXT`)
 }

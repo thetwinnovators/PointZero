@@ -9,7 +9,7 @@ const LOSS_LIMIT_PCT = 0.02
 function formatMarketTime(hour, min) {
   const period = hour >= 12 ? 'PM' : 'AM'
   const h12    = hour % 12 || 12
-  return `${h12}:${String(min).padStart(2, '0')} ${period}`
+  return `${h12}:${String(min).padStart(2, '0')} ${period} ET`
 }
 
 export function RiskDashboard({ refreshTick = 0 }) {

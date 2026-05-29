@@ -1,5 +1,6 @@
 // daemon/src/media/providers/falai.ts
 import type { FalCreds } from '../credentialsReader.js'
+import { ensurePublicImageUrl } from '../imageUpload.js'
 
 const SYNC_BASE  = 'https://fal.run'
 const QUEUE_BASE = 'https://queue.fal.run'
@@ -48,7 +49,10 @@ export async function generateImage(c: FalCreds, p: { prompt: string; model: str
 
 export async function startVideoJob(c: FalCreds, p: { prompt: string; sourceImageUrl?: string | null; model: string }): Promise<VideoJobResult> {
   const payload: Record<string, unknown> = { prompt: p.prompt }
-  if (p.sourceImageUrl) payload['image_url'] = p.sourceImageUrl
+  if (p.sourceImageUrl) {
+    const publicUrl = await ensurePublicImageUrl(p.sourceImageUrl)
+    payload['image_url'] = publicUrl
+  }
   let res: Response
   try {
     res = await fetch(`${QUEUE_BASE}/${p.model}`, { method: 'POST', headers: authHeaders(c), body: JSON.stringify(payload) })

@@ -4,6 +4,7 @@ import { Copy, Star, Archive, Trash2, FileEdit, ExternalLink, Link, BookOpen, Sp
 import { useNavigate } from 'react-router-dom'
 import { getDrafts, updateDraft, deleteDraft } from '../store/directContentDraftsStorage.js'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
+import DraftDiff from '../components/ui/DraftDiff.jsx'
 
 const DRAFT_SEEDS = {
   All:       [
@@ -56,6 +57,7 @@ export default function ContentDrafts() {
   const [selectedId, setSelectedId] = useState(null)
   const [copied, setCopied]         = useState(false)
   const [editBody, setEditBody]     = useState('')
+  const [diffMode, setDiffMode]     = useState(false)
 
   // Reload on storage events (e.g. workflow run just added drafts)
   useEffect(() => {
@@ -71,10 +73,11 @@ export default function ContentDrafts() {
   const visible = drafts.filter(platformFilter(filter))
   const selected = visible.find((d) => d.id === selectedId) ?? null
 
-  // When selection changes, sync edit body
+  // When selection changes, sync edit body and reset diff mode
   useEffect(() => {
     if (selected) setEditBody(selected.body)
     else setEditBody('')
+    setDiffMode(false)
   }, [selectedId, selected?.body])
 
   function handleCopy(text) {
@@ -296,14 +299,35 @@ export default function ContentDrafts() {
             )}
 
             <div className="mb-4">
-              <div className="text-[9.5px] uppercase tracking-wider text-[color:var(--color-text-quaternary)] mb-1">Body (editable)</div>
-              <textarea
-                value={editBody}
-                onChange={(e) => setEditBody(e.target.value)}
-                rows={10}
-                className="w-full px-3 py-2 rounded-lg text-[12.5px] text-[color:var(--color-text-primary)] bg-[color:var(--color-surface-inset)] border border-[color:var(--color-border-default)] focus:outline-none focus:border-[color:var(--color-accent-primary)] font-mono resize-none leading-relaxed"
-                style={{ fontFamily: 'var(--font-mono, monospace)' }}
-              />
+              <div className="flex items-center justify-between mb-1">
+                <div className="text-[9.5px] uppercase tracking-wider text-[color:var(--color-text-quaternary)]">
+                  Body {diffMode ? '— diff view' : '(editable)'}
+                </div>
+                {editBody !== selected.body && (
+                  <button
+                    onClick={() => setDiffMode(v => !v)}
+                    className="text-[10px] px-2 py-0.5 rounded border transition-colors"
+                    style={diffMode
+                      ? { background: 'rgba(99,102,241,0.15)', color: 'rgb(165,180,252)', borderColor: 'rgba(99,102,241,0.35)' }
+                      : { background: 'transparent', color: 'rgba(255,255,255,0.35)', borderColor: 'rgba(255,255,255,0.12)' }
+                    }
+                  >
+                    {diffMode ? 'Edit' : 'Diff'}
+                  </button>
+                )}
+              </div>
+              {diffMode
+                ? <DraftDiff original={selected.body} revised={editBody} />
+                : (
+                  <textarea
+                    value={editBody}
+                    onChange={(e) => setEditBody(e.target.value)}
+                    rows={10}
+                    className="w-full px-3 py-2 rounded-lg text-[12.5px] text-[color:var(--color-text-primary)] bg-[color:var(--color-surface-inset)] border border-[color:var(--color-border-default)] focus:outline-none focus:border-[color:var(--color-accent-primary)] font-mono resize-none leading-relaxed"
+                    style={{ fontFamily: 'var(--font-mono, monospace)' }}
+                  />
+                )
+              }
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">

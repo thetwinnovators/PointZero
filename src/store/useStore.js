@@ -494,6 +494,44 @@ function useActions() {
     []
   )
 
+  // Forget = soft-delete. Works for both seed and user entries.
+  // Sets forgotten:true + forgottenAt timestamp. Entry stays in storage for audit.
+  const forgetMemory = useCallback((id) => {
+    const cur = memoryState
+    const existing = cur.memoryEntries[id]
+    if (existing) {
+      persist({
+        ...cur,
+        memoryEntries: {
+          ...cur.memoryEntries,
+          [id]: { ...existing, forgotten: true, forgottenAt: new Date().toISOString() },
+        },
+      })
+      return
+    }
+    // Seed entry — also mark in memoryDismisses for existing filter compatibility
+    if (String(id).startsWith('mem_seed_')) {
+      persist({ ...cur, memoryDismisses: { ...cur.memoryDismisses, [id]: true } })
+    }
+  }, [])
+
+  const restoreMemory = useCallback((id) => {
+    const cur = memoryState
+    const existing = cur.memoryEntries[id]
+    if (existing) {
+      // Strip forgotten/forgottenAt cleanly — do NOT re-add forgotten: false
+      const { forgotten: _f, forgottenAt: _fa, ...rest } = existing
+      persist({ ...cur, memoryEntries: { ...cur.memoryEntries, [id]: rest } })
+      return
+    }
+    // Seed entry: restore by removing from memoryDismisses
+    if (String(id).startsWith('mem_seed_')) {
+      const next = { ...cur.memoryDismisses }
+      delete next[id]
+      persist({ ...cur, memoryDismisses: next })
+    }
+  }, [])
+
   const pinMemoryAsIdentity = useCallback((id, pinned) => {
     const cur = memoryState
     const existing = cur.memoryEntries[id]
@@ -1147,6 +1185,7 @@ function useActions() {
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
     addMemory, updateMemory, deleteMemory, isMemoryDismissed, pinMemoryAsIdentity,
+    forgetMemory, restoreMemory,
     notesFor, addNote, removeNote,
     addUserTopic, removeUserTopic, updateUserTopic, userTopicBySlug,
     addManualContent, removeManualContent, manualContentForTopic, manualContentByUrl,

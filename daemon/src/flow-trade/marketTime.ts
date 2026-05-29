@@ -107,7 +107,7 @@ export function getNextResetMs(now = new Date()): number {
   const openMin  = 9 * 60 + 30
 
   const nyDate  = new Intl.DateTimeFormat('en-CA', { timeZone: NY_TZ }).format(now)
-  const [nyYear, nyMonth, nyDay] = nyDate.split('-').map(Number)
+  const [nyYear, nyMonth, nyDay] = nyDate.split('-').map(Number) as [number, number, number]
   const todayHolidays = getHolidays(nyYear)
   const isWeekday = day !== 'Sat' && day !== 'Sun'
 

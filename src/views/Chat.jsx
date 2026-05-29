@@ -382,15 +382,15 @@ function MuteToggle({ msgId }) {
 }
 
 function MessageBubble({ message }) {
-  // Generation cards bypass normal bubble rendering
-  if (message.generationType) {
-    return <GenerationCard message={message} />
-  }
-
   const isUser = message.role === 'user'
   const [copied, setCopied] = useState(false)
   const [saved, setSaved] = useState(false)
   const msgMenu = useContextMenu()
+
+  // Generation cards bypass normal bubble rendering
+  if (message.generationType) {
+    return <GenerationCard message={message} />
+  }
 
   function handleSaveToKB() {
     const text = message.content || ''

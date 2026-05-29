@@ -1,4 +1,4 @@
-import { Trash2, Pin, PinOff } from 'lucide-react'
+import { Trash2, Pin, PinOff, EyeOff, RotateCcw } from 'lucide-react'
 import Pill from '../ui/Pill.jsx'
 
 const CATEGORY = {
@@ -18,7 +18,7 @@ const STATUS_TONE = {
   learning:  'warning',
 }
 
-export default function MemoryEntryCard({ entry, onDelete, onPin }) {
+export default function MemoryEntryCard({ entry, onDelete, onPin, onForget, onRestore }) {
   const cat = CATEGORY[entry.category] || { label: entry.category, color: '#94a3b8' }
   const isSeed   = String(entry.id || '').startsWith('mem_seed_')
   const isPinned = entry.isIdentityPinned === true
@@ -27,7 +27,7 @@ export default function MemoryEntryCard({ entry, onDelete, onPin }) {
     <article
       className={`glass-panel p-4 group flex flex-col gap-3 relative rounded-b-none ${
         isPinned ? 'border-l-2 border-[color:var(--color-topic)]/40' : ''
-      }`}
+      } ${entry.forgotten ? 'opacity-40' : ''}`}
     >
       <div className="flex items-center justify-between">
         <span
@@ -57,6 +57,29 @@ export default function MemoryEntryCard({ entry, onDelete, onPin }) {
               {isPinned ? <PinOff size={13} /> : <Pin size={13} />}
             </button>
           ) : null}
+          {/* Forget / Restore */}
+          {entry.forgotten
+            ? onRestore && (
+                <button
+                  onClick={() => onRestore(entry.id)}
+                  className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-white/30 hover:text-emerald-400 hover:bg-emerald-500/10"
+                  title="Restore to memory"
+                  aria-label="Restore"
+                >
+                  <RotateCcw size={13} />
+                </button>
+              )
+            : onForget && (
+                <button
+                  onClick={() => onForget(entry.id)}
+                  className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-white/30 hover:text-amber-400 hover:bg-amber-500/10"
+                  title="Forget this — removes from agent context"
+                  aria-label="Forget"
+                >
+                  <EyeOff size={13} />
+                </button>
+              )
+          }
           {onDelete ? (
             <button
               onClick={() => onDelete(entry.id)}
