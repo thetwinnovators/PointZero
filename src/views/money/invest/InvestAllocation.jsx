@@ -15,25 +15,30 @@ const INVEST_SUB_NAV = [
   { label: '401(k)',        path: '/money/invest/401k' },
 ]
 
-function InvestSubNav({ active }) {
+function InvestSideNav({ active }) {
   const navigate = useNavigate()
   return (
-    <div className="flex gap-1 mb-6 overflow-x-auto pb-0.5">
-      {INVEST_SUB_NAV.map(item => (
-        <button
-          key={item.path}
-          onClick={() => navigate(item.path)}
-          className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
-          style={
-            active === item.path
-              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
-              : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
-          }
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
+    <aside className="flex-shrink-0 self-start sticky top-6" style={{ width: 148 }}>
+      <p className="text-[10px] uppercase tracking-widest px-2 mb-1.5" style={{ color: 'var(--color-text-tertiary)' }}>
+        Invest
+      </p>
+      <div className="flex flex-col gap-0.5">
+        {INVEST_SUB_NAV.map(item => (
+          <button
+            key={item.path}
+            onClick={() => navigate(item.path)}
+            className="px-3 py-2 text-xs font-medium rounded-lg text-left transition-all"
+            style={
+              active === item.path
+                ? { background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }
+                : { background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid transparent' }
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </aside>
   )
 }
 
@@ -493,8 +498,9 @@ export default function InvestAllocation() {
 
   return (
     <MoneyLayout activeTab="invest">
-      <InvestSubNav active="/money/invest/allocation" />
-      <div className="flex flex-col gap-4">
+      <div className="flex gap-6">
+        <InvestSideNav active="/money/invest/allocation" />
+        <div className="flex-1 min-w-0 flex flex-col gap-4">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <CurrentVsTargetCard accounts={investAccounts} holdings={investHoldings} targetAlloc={investTargetAlloc} />
           <DriftBarsCard accounts={investAccounts} holdings={investHoldings} targetAlloc={investTargetAlloc} />
@@ -505,6 +511,7 @@ export default function InvestAllocation() {
           <SectorCard />
         </div>
         <RebalancingCalcCard accounts={investAccounts} holdings={investHoldings} targetAlloc={investTargetAlloc} />
+        </div>
       </div>
     </MoneyLayout>
   )

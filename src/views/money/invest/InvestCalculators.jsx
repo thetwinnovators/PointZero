@@ -642,35 +642,48 @@ function BondTentCalc() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function InvestCalculators() {
+function InvestSideNav({ active }) {
   const navigate = useNavigate()
-
   return (
-    <MoneyLayout activeTab="invest">
-      <div className="flex gap-1 mb-6 overflow-x-auto pb-0.5">
+    <aside className="flex-shrink-0 self-start sticky top-6" style={{ width: 148 }}>
+      <p className="text-[10px] uppercase tracking-widest px-2 mb-1.5" style={{ color: 'var(--color-text-tertiary)' }}>
+        Invest
+      </p>
+      <div className="flex flex-col gap-0.5">
         {INVEST_SUB_NAV.map(item => (
           <button
             key={item.path}
             onClick={() => navigate(item.path)}
-            className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
+            className="px-3 py-2 text-xs font-medium rounded-lg text-left transition-all"
             style={
-              item.path === '/money/invest/calculators'
-                ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
-                : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
+              active === item.path
+                ? { background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }
+                : { background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid transparent' }
             }
           >
             {item.label}
           </button>
         ))}
       </div>
+    </aside>
+  )
+}
 
-      <div className="flex flex-col gap-5">
+export default function InvestCalculators() {
+  const navigate = useNavigate()
+
+  return (
+    <MoneyLayout activeTab="invest">
+      <div className="flex gap-6">
+        <InvestSideNav active="/money/invest/calculators" />
+        <div className="flex-1 min-w-0 flex flex-col gap-5">
         <CompoundInterestCalc />
         <TimeToFICalc />
         <TargetRetirementCalc />
         <WithdrawalSustainabilityCalc />
         <AssetAllocationByAgeCalc />
         <BondTentCalc />
+        </div>
       </div>
     </MoneyLayout>
   )

@@ -635,6 +635,33 @@ function ConceptCard({ concept }) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+function InvestSideNav({ active }) {
+  const navigate = useNavigate()
+  return (
+    <aside className="flex-shrink-0 self-start sticky top-6" style={{ width: 148 }}>
+      <p className="text-[10px] uppercase tracking-widest px-2 mb-1.5" style={{ color: 'var(--color-text-tertiary)' }}>
+        Invest
+      </p>
+      <div className="flex flex-col gap-0.5">
+        {INVEST_SUB_NAV.map(item => (
+          <button
+            key={item.path}
+            onClick={() => navigate(item.path)}
+            className="px-3 py-2 text-xs font-medium rounded-lg text-left transition-all"
+            style={
+              active === item.path
+                ? { background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }
+                : { background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid transparent' }
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </aside>
+  )
+}
+
 export default function InvestConcepts() {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
@@ -654,23 +681,9 @@ export default function InvestConcepts() {
 
   return (
     <MoneyLayout activeTab="invest">
-      <div className="flex gap-1 mb-6 overflow-x-auto pb-0.5">
-        {INVEST_SUB_NAV.map(item => (
-          <button
-            key={item.path}
-            onClick={() => navigate(item.path)}
-            className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
-            style={
-              item.path === '/money/invest/concepts'
-                ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
-                : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
-            }
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
+      <div className="flex gap-6">
+        <InvestSideNav active="/money/invest/concepts" />
+        <div className="flex-1 min-w-0">
       {/* Search + filter */}
       <div className="flex flex-col gap-3 mb-5">
         <input
@@ -732,6 +745,8 @@ export default function InvestConcepts() {
           ))}
         </div>
       )}
+        </div>
+      </div>
     </MoneyLayout>
   )
 }
