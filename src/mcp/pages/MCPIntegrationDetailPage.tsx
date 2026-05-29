@@ -542,12 +542,18 @@ function IntegrationDetailInner({
           <h2 className="text-[12px] font-medium text-white/70 mb-3">
             Gmail — Google OAuth
           </h2>
-          <p className="text-[11px] text-white/40 mb-4">
-            Gmail uses the same Google OAuth credentials as Google Drive.
-            Connect Google Drive first — Gmail will activate automatically with the same grant.
+          <p className="text-[11px] text-white/50 mb-3 leading-relaxed">
+            Gmail uses the same{' '}
+            <strong className="text-white/70">Desktop app</strong>{' '}
+            OAuth credential as Google Drive — one credential covers all Google connectors.
           </p>
-          <p className="text-[11px] text-white/50">
-            Once connected, the agent can send emails, create drafts, and search your inbox.
+          <div className="text-[11px] text-white/60 bg-purple-500/10 border border-purple-500/30 rounded-lg px-3 py-2.5 mb-4 leading-relaxed">
+            <strong className="text-white/80">Already set up Google Drive?</strong>{' '}
+            Paste the same Client ID and Secret from that credential here — no new credential needed.
+            Or connect Google Drive first and Gmail activates automatically with the same grant.
+          </div>
+          <p className="text-[11px] text-white/40">
+            Once connected, FlowAI can send emails, create drafts, and search your inbox.
           </p>
         </div>
       ) : null}
