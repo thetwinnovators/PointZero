@@ -390,16 +390,110 @@ function IntegrationDetailInner({
       {isGoogleDrive && !isConnected ? (
         <div className="mb-6 p-4 rounded-lg bg-white/[0.04] border border-white/[0.08]">
           <h2 className="text-[12px] font-medium text-white/70 mb-3">
-            Google OAuth Credentials
+            Connect Google Drive (no website required)
           </h2>
-          <p className="text-[11px] text-white/40 mb-4">
-            Create a Google Cloud project, enable the Drive API, and create OAuth 2.0 credentials
-            with redirect URI{' '}
-            <code className="text-white/60 bg-white/[0.06] px-1 rounded">
-              http://127.0.0.1:&lt;daemon-port&gt;/oauth/google/callback
-            </code>
-            .
-          </p>
+          <div className="mb-5 space-y-2.5">
+            <p className="text-[11px] uppercase tracking-widest font-bold text-white/30">Setup instructions</p>
+            {[
+              {
+                n: 1,
+                title: 'Create a Google Cloud project',
+                body: (
+                  <>
+                    Open{' '}
+                    <a
+                      href="https://console.cloud.google.com/projectcreate"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-teal-400 hover:underline inline-flex items-center gap-0.5"
+                    >
+                      Google Cloud Console <ExternalLink size={10} />
+                    </a>{' '}
+                    and create a new project (or pick an existing one).
+                  </>
+                ),
+              },
+              {
+                n: 2,
+                title: 'Enable the Google Drive API',
+                body: (
+                  <>
+                    In the left menu: <strong className="text-white/70">APIs &amp; Services → Library</strong>. Search for{' '}
+                    <strong className="text-white/70">Google Drive API</strong> and click <strong className="text-white/70">Enable</strong>.
+                  </>
+                ),
+              },
+              {
+                n: 3,
+                title: 'Configure the OAuth consent screen',
+                body: (
+                  <>
+                    Left menu: <strong className="text-white/70">APIs &amp; Services → OAuth consent screen</strong>. Choose{' '}
+                    <strong className="text-white/70">External</strong>, fill in:
+                    <ul className="mt-1 ml-3 space-y-0.5 list-disc list-inside">
+                      <li>App name: <code className="text-white/60 bg-white/[0.06] px-1 rounded">FlowAgent (personal)</code></li>
+                      <li>User support email: your Gmail</li>
+                      <li>Developer contact email: your Gmail</li>
+                    </ul>
+                    <span className="block mt-1">
+                      Skip the optional fields (app domain, logo, etc. — <strong className="text-white/70">not required</strong>). Click{' '}
+                      <strong className="text-white/70">Save and Continue</strong> through Scopes and Test users (add your own Gmail under Test users so you can sign in).
+                    </span>
+                  </>
+                ),
+              },
+              {
+                n: 4,
+                title: 'Create OAuth credentials — choose Desktop app',
+                body: (
+                  <>
+                    Left menu: <strong className="text-white/70">APIs &amp; Services → Credentials → Create Credentials → OAuth client ID</strong>.
+                    <div className="bg-purple-500/10 border border-purple-500/30 rounded p-2 mt-1">
+                      <strong className="text-white/70">Application type: Desktop app</strong> ← this is the key choice. Do{' '}
+                      <strong className="text-white/70">NOT</strong> pick "Web application" — that's the one that demands a website.
+                    </div>
+                    <span className="block mt-1">
+                      Name: <code className="text-white/60 bg-white/[0.06] px-1 rounded">FlowAgent Local</code>. Click <strong className="text-white/70">Create</strong>.
+                    </span>
+                  </>
+                ),
+              },
+              {
+                n: 5,
+                title: 'Copy credentials and connect',
+                body: (
+                  <>
+                    Copy the <strong className="text-white/70">Client ID</strong> and{' '}
+                    <strong className="text-white/70">Client Secret</strong> from the popup, paste them below, click{' '}
+                    <strong className="text-white/70">Save &amp; Connect with Google</strong>. The daemon will open Google's consent page in your browser.
+                  </>
+                ),
+              },
+            ].map(({ n, title, body }) => (
+              <div key={n} className="flex gap-3">
+                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[color:var(--color-topic)]/15 border border-[color:var(--color-topic)]/25 text-[color:var(--color-topic)] text-[10px] font-bold flex items-center justify-center mt-0.5">
+                  {n}
+                </span>
+                <div>
+                  <p className="text-[12px] font-medium text-white/75">{title}</p>
+                  <div className="text-[11px] text-white/45 mt-0.5 leading-relaxed">{body}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <details className="text-[11px] text-white/40 mb-4">
+            <summary className="cursor-pointer hover:text-white/60">
+              Why no website is needed
+            </summary>
+            <p className="mt-2 leading-relaxed">
+              FlowAgent runs locally on your machine. Google's <strong className="text-white/70">Desktop app</strong>{' '}
+              client type is designed exactly for this — it accepts loopback redirects
+              (<code className="text-white/60 bg-white/[0.06] px-1 rounded">http://127.0.0.1:&lt;any-port&gt;/…</code>)
+              per RFC 8252. The "homepage URL" field you may have seen only appears for the Web app client type.
+            </p>
+          </details>
+
           <div className="space-y-3 mb-4">
             <div>
               <label className="block text-[11px] text-white/40 mb-1">Client ID</label>
