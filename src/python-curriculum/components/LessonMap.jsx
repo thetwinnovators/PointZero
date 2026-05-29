@@ -105,6 +105,9 @@ export default function LessonMap({ progress, onSelectLesson, onBack, initialScr
                 return (
                   <button
                     key={sl.id}
+                    data-fm-entity="code-exercise"
+                    data-fm-entity-id={sl.id}
+                    data-fm-entity-label={sl.title}
                     onClick={() => onSelectLesson(group.id, sl.id)}
                     title={tip ?? undefined}
                     className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all hover:brightness-110"

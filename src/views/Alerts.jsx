@@ -300,6 +300,9 @@ function AlertsTab() {
           return (
             <div
               key={alert.id}
+              data-fm-entity="alert"
+              data-fm-entity-id={alert.id}
+              data-fm-entity-label={alert.entityTitle || alert.title}
               className="group w-full text-left px-4 py-3 rounded-lg border border-white/[0.06] hover:bg-white/[0.03] transition-colors flex items-start gap-3"
             >
               <SevIcon size={16} style={{ color: sev.color }} className="mt-0.5 flex-shrink-0" />

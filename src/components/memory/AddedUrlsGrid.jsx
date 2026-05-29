@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link as LinkIcon, Trash2, ExternalLink, Copy, Share2 } from 'lucide-react'
+import { Link as LinkIcon, Trash2, ExternalLink, Copy, Share2, HelpCircle, Layers } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { ContextMenu } from '../ui/ContextMenu.jsx'
@@ -10,6 +10,8 @@ import SocialPostCard from '../content/SocialPostCard.jsx'
 import VideoPlayerModal from '../content/VideoPlayerModal.jsx'
 import ArticleReader from '../content/ArticleReader.jsx'
 import { useConfirm } from '../ui/ConfirmProvider.jsx'
+import { buildExplainPrompt } from '../../lib/flowAI/buildExplainPrompt.js'
+import { openChatWithMessage } from '../../lib/chatPanelState.js'
 
 function relativeDate(iso) {
   if (!iso) return ''
@@ -50,6 +52,13 @@ function ManualContentCard({ entry, onOpen, onRemove }) {
         { label: entry.item?.shared ? 'Stop sharing with bro' : 'Share with bro', icon: Share2, onClick: () => setShared('manualContent', entry.id, !entry.item?.shared) },
         { divider: true },
         { label: 'Delete',   icon: Trash2, danger: true, onClick: () => onRemove(entry) },
+        { divider: true },
+        { label: 'Explain this saved URL', icon: HelpCircle, onClick: () => openChatWithMessage(
+            buildExplainPrompt({ kind: 'entity', target: { viewId: 'memory', entity: { type: 'memory-item', id: entry.id, label: entry.item?.title || entry.item?.url } }, routeContext: null })
+          ) },
+        { label: 'Explain Knowledge Base', icon: Layers, onClick: () => openChatWithMessage(
+            buildExplainPrompt({ kind: 'feature', target: { viewId: 'memory', feature: { id: 'memory' } }, routeContext: null })
+          ) },
       ])}
     >
       <Card item={item} onOpen={onOpen} />

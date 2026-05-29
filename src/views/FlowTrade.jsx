@@ -200,7 +200,7 @@ export default function FlowTrade() {
     <div className="flex flex-col h-full relative">
       <PageProgressBar loading={status === null} />
       {/* Header */}
-      <div className="flex items-center gap-3 flex-wrap px-5 py-4 border-b border-white/[0.06]">
+      <div className="flex items-center gap-3 flex-wrap px-5 py-4 border-b border-white/[0.06]" data-fm-feature="flow-trade-toolbar" data-fm-region="ticker-search">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
             <TrendingUp size={20} className="text-[color:var(--color-topic)]" /> Flow Trade

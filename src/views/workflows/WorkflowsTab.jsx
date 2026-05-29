@@ -6,7 +6,7 @@ import {
   Play, SlidersHorizontal, Pin, PinOff, X, Clock, Pencil,
   Database, Sparkles, Cpu, SendHorizontal, ShieldCheck, Zap as ZapExec,
   ScrollText, CalendarClock, CheckCircle2, XCircle, TrendingUp,
-  Copy, FileCode,
+  Copy, FileCode, HelpCircle, Layers,
 } from 'lucide-react'
 import { WORKFLOWS } from './workflowData.js'
 import Pagination from '../../components/ui/Pagination.jsx'
@@ -15,6 +15,8 @@ import { getExecutions } from './executionStorage.js'
 import { ContextMenu } from '../../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../../hooks/useContextMenu.js'
 import { useInViewCards } from '../../hooks/useInViewCards.js'
+import { buildExplainPrompt } from '../../lib/flowAI/buildExplainPrompt.js'
+import { openChatWithMessage } from '../../lib/chatPanelState.js'
 
 // ── Integration label helpers ──────────────────────────────────────────────────
 
@@ -89,12 +91,30 @@ function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun, onEditWorkflo
     }
     items.push({ divider: true })
     items.push({ label: 'Copy name', icon: Copy, onClick: () => navigator.clipboard.writeText(workflow.name) })
+    items.push({ divider: true })
+    items.push({
+      label: `Explain this workflow`,
+      icon: HelpCircle,
+      onClick: () => openChatWithMessage(
+        buildExplainPrompt({ kind: 'entity', target: { viewId: 'workflows', entity: { type: 'workflow', id: workflow.id, label: workflow.name } }, routeContext: null })
+      ),
+    })
+    items.push({
+      label: 'Explain Workflows',
+      icon: Layers,
+      onClick: () => openChatWithMessage(
+        buildExplainPrompt({ kind: 'feature', target: { viewId: 'workflows', feature: { id: 'workflows' } }, routeContext: null })
+      ),
+    })
     return items
   }
 
   return (
     <div
       className="canvas-card group relative flex flex-col rounded-lg p-4 transition-all cursor-pointer bg-white/[0.025] border border-white/[0.07] hover:bg-white/[0.045] hover:border-white/[0.15]"
+      data-fm-entity="workflow"
+      data-fm-entity-id={workflow.id}
+      data-fm-entity-label={workflow.name}
       onClick={onClick}
       onContextMenu={(e) => menu.open(e, buildItems())}
     >
@@ -602,6 +622,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
           <div
             className="flex-shrink-0 w-[196px]"
             style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--color-bg-glass-strong)', borderRadius: 'var(--radius-lg)', padding: '14px 16px' }}
+            data-fm-feature="workflows-palette"
           >
             <div className="flex items-center justify-between mb-4">
               <span className="text-[11px] font-medium text-white/50">Filters</span>
@@ -627,7 +648,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
         )}
 
         {/* Main content */}
-        <div ref={workflowsRef} className="flex-1 min-w-0">
+        <div ref={workflowsRef} className="flex-1 min-w-0" data-fm-feature="workflows-canvas">
           {/* Top bar */}
           <div className="flex items-center gap-3 mb-5">
             <button

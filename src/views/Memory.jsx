@@ -277,7 +277,7 @@ export default function Memory() {
               <h3 className="text-sm font-semibold text-[color:var(--color-text-secondary)]">
                 Working Memory
               </h3>
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap" data-fm-feature="memory-filters">
                 {CATEGORY_FILTERS.map((c) => (
                   <button
                     key={c.id}

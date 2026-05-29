@@ -223,6 +223,9 @@ export default function ContentDrafts() {
               return (
                 <div
                   key={draft.id}
+                  data-fm-entity="content-draft"
+                  data-fm-entity-id={draft.id}
+                  data-fm-entity-label={draft.title || draft.kind}
                   onClick={() => setSelectedId(isSelected ? null : draft.id)}
                   className={`canvas-card rounded-lg p-4 cursor-pointer transition-colors border ${
                     isSelected

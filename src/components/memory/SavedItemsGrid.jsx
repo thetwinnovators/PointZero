@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react'
-import { Bookmark, BookmarkCheck, EyeOff, FileText, LayoutGrid, List, MessageCircle, Play, ExternalLink, X, BookmarkMinus, FileDown, Share2 } from 'lucide-react'
+import { Bookmark, BookmarkCheck, EyeOff, FileText, LayoutGrid, List, MessageCircle, Play, ExternalLink, X, BookmarkMinus, FileDown, Share2, HelpCircle, Layers } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { ContextMenu } from '../ui/ContextMenu.jsx'
@@ -9,6 +9,8 @@ import ArticleCard from '../content/ArticleCard.jsx'
 import SocialPostCard from '../content/SocialPostCard.jsx'
 import VideoPlayerModal from '../content/VideoPlayerModal.jsx'
 import ArticleReader from '../content/ArticleReader.jsx'
+import { buildExplainPrompt } from '../../lib/flowAI/buildExplainPrompt.js'
+import { openChatWithMessage } from '../../lib/chatPanelState.js'
 
 const TYPE_ORDER  = { video: 0, article: 1, social_post: 2 }
 const TYPE_LABELS = { video: 'Videos', article: 'Articles', social_post: 'Posts' }
@@ -48,6 +50,13 @@ function SavedItemRow({ item, onOpen }) {
         { divider: true },
         { label: isSaved(item.id) ? 'Unsave' : 'Save', icon: BookmarkMinus, onClick: () => toggleSave(item.id, item) },
         { label: 'Dismiss', icon: X, danger: true, onClick: () => dismiss(item.id) },
+        { divider: true },
+        { label: 'Explain this saved item', icon: HelpCircle, onClick: () => openChatWithMessage(
+            buildExplainPrompt({ kind: 'entity', target: { viewId: 'memory', entity: { type: 'memory-item', id: item.id, label: item.title } }, routeContext: null })
+          ) },
+        { label: 'Explain Knowledge Base', icon: Layers, onClick: () => openChatWithMessage(
+            buildExplainPrompt({ kind: 'feature', target: { viewId: 'memory', feature: { id: 'memory' } }, routeContext: null })
+          ) },
       ])}
       className="group cursor-pointer flex items-center gap-3 px-3 py-2.5 rounded-lg border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)] hover:border-[color:var(--color-border-default)] transition-colors"
     >

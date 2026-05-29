@@ -311,7 +311,7 @@ export default function Documents() {
   ], [seedTopics, userTopics])
 
   return (
-    <div className="p-6">
+    <div className="p-6" data-fm-feature="documents-upload">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
@@ -701,6 +701,9 @@ export default function Documents() {
             return (
               <article
                 key={d.id}
+                data-fm-entity="document"
+                data-fm-entity-id={d.id}
+                data-fm-entity-label={d.title}
                 draggable={!selectMode && !activeFolderId}
                 onDragStart={(!selectMode && !activeFolderId) ? (e) => {
                   draggedDocId.current = d.id

@@ -2,7 +2,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
-import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown, LayoutGrid, List, Lightbulb, Copy, BookmarkX, LogIn, Share2 } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown, LayoutGrid, List, Lightbulb, Copy, BookmarkX, LogIn, Share2, HelpCircle, Layers } from 'lucide-react'
 import { Button } from '../components/ui/Button.jsx'
 import { ContextMenu } from '../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../hooks/useContextMenu.js'
@@ -14,6 +14,8 @@ import Pagination from '../components/ui/Pagination.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
 import { generateSummary } from '../lib/llm/ollama.js'
+import { buildExplainPrompt } from '../lib/flowAI/buildExplainPrompt.js'
+import { openChatWithMessage } from '../lib/chatPanelState.js'
 
 const PAGE_SIZE = 24
 
@@ -141,6 +143,21 @@ export default function Topics() {
         onClick: () => toggleFollow(t.id),
       })
     }
+    items.push({ divider: true })
+    items.push({
+      label: `Explain this topic`,
+      icon: HelpCircle,
+      onClick: () => openChatWithMessage(
+        buildExplainPrompt({ kind: 'entity', target: { viewId: 'topics', entity: { type: 'topic', id: t.id, label: t.name } }, routeContext: null })
+      ),
+    })
+    items.push({
+      label: 'Explain Topics',
+      icon: Layers,
+      onClick: () => openChatWithMessage(
+        buildExplainPrompt({ kind: 'feature', target: { viewId: 'topics', feature: { id: 'topics-list' } }, routeContext: null })
+      ),
+    })
     return items
   }
 
@@ -285,7 +302,7 @@ export default function Topics() {
   const paged     = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   return (
-    <div className="p-6">
+    <div className="p-6" data-fm-feature="topics-knowledge-base">
       <header className="mb-6 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
@@ -363,7 +380,15 @@ export default function Topics() {
             const followed = t.isUserAdded ? t.followed : isFollowing(t.id)
             const count = t.isUserAdded ? null : contentByTopic(t.id).length
             return (
-              <article key={t.id} onContextMenu={(e) => topicMenu.open(e, buildTopicItems(t))} className="fm-fade-up glass-panel canvas-card p-4 flex flex-col gap-3 [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow" style={{ '--fm-delay': `${idx * 35}ms` }}>
+              <article
+                key={t.id}
+                data-fm-entity="topic"
+                data-fm-entity-id={t.id}
+                data-fm-entity-label={t.name}
+                onContextMenu={(e) => topicMenu.open(e, buildTopicItems(t))}
+                className="fm-fade-up glass-panel canvas-card p-4 flex flex-col gap-3 [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow"
+                style={{ '--fm-delay': `${idx * 35}ms` }}
+              >
                 <Link to={`/topic/${t.slug}`} className="block">
                   <TopicCover
                     slug={t.slug}
@@ -443,6 +468,9 @@ export default function Topics() {
             return (
               <article
                 key={t.id}
+                data-fm-entity="topic"
+                data-fm-entity-id={t.id}
+                data-fm-entity-label={t.name}
                 onClick={() => navigate(`/topic/${t.slug}`)}
                 onContextMenu={(e) => topicMenu.open(e, buildTopicItems(t))}
                 className={`fm-fade-up px-4 py-3 flex items-center gap-4 cursor-pointer bg-white/[0.03] hover:bg-white/[0.07] transition-colors ${radius}`}

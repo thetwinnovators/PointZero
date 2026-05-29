@@ -61,7 +61,7 @@ export function WatchlistPanel({ onWatchlistChange } = {}) {
     .sort((a, b) => b.pinned - a.pinned || a.symbol.localeCompare(b.symbol))
 
   return (
-    <div className="flex flex-col gap-2 h-full">
+    <div className="flex flex-col gap-2 h-full" data-fm-feature="flow-trade-watchlist">
       <div className="text-[10px] font-semibold uppercase tracking-widest text-white/30 px-1 pt-1">
         Watchlist
       </div>
@@ -74,6 +74,9 @@ export function WatchlistPanel({ onWatchlistChange } = {}) {
           <div
             key={entry.symbol}
             className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/[0.04]"
+            data-fm-entity="trade-ticker"
+            data-fm-entity-id={entry.symbol}
+            data-fm-entity-label={entry.name || entry.symbol}
           >
             {entry.pinned === 1 && (
               <Pin size={9} className="text-fuchsia-400 flex-shrink-0" />

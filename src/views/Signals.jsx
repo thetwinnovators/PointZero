@@ -110,6 +110,9 @@ const SignalCard = memo(function SignalCard({ signal, topics, onPin, onMute, onD
     <div
       className="glass-panel canvas-card p-5 flex flex-col gap-4 cursor-pointer [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow"
       style={{}}
+      data-fm-entity="signal"
+      data-fm-entity-id={signal.id}
+      data-fm-entity-label={signal.title}
       onClick={() => { setWhyOpen(false); onDetail(signal) }}
     >
       {/* header row */}

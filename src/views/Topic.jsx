@@ -185,6 +185,9 @@ export default function Topic() {
     snippet: (topic?.summary ?? '').slice(0, 200) || null,
   }, [topic?.id])
 
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') || 'all'
+
   usePublishViewState({
     activeTab: searchParams.get('tab') ?? 'articles',
     itemCount: topic?.items?.length ?? 0,
@@ -203,9 +206,6 @@ export default function Topic() {
     })
     if (ok) removeUserTopic(topic.id)
   }
-
-  const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') || 'all'
   function setTab(value) {
     setSearchParams({ tab: value }, { replace: true })
   }

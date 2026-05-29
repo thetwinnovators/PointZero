@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Map as MapIcon, AlertTriangle, CheckCircle2, XCircle, Circle,
   ChevronRight, ExternalLink, Trash2, RefreshCw, X,
-  Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Wrench, Lightbulb, Copy,
+  Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Wrench, Lightbulb, Copy, Layers,
 } from 'lucide-react'
 import { ContextMenu } from '../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../hooks/useContextMenu.js'
@@ -24,6 +24,9 @@ import {
 } from '../diagnostics/errorStore.js'
 import { triageError } from '../diagnostics/errorFixer.js'
 import { ErrorFixPanel } from './sitemap/ErrorFixPanel.jsx'
+import { buildExplainPrompt } from '../lib/flowAI/buildExplainPrompt.js'
+import { getExplainEventsThisWeek } from '../lib/flowAI/explainTelemetry.js'
+import { openChatWithMessage } from '../lib/chatPanelState.js'
 import { RepoHealthPanel, DiagnosticsPanel } from './sitemap/HealthPanel.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
@@ -906,6 +909,14 @@ const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onS
     if (err.stack) {
       items.push({ label: 'Copy stack trace', icon: Copy, onClick: () => navigator.clipboard.writeText(err.stack ?? '') })
     }
+    items.push({ divider: true })
+    items.push({
+      label: 'Explain Sitemap',
+      icon: Layers,
+      onClick: () => openChatWithMessage(
+        buildExplainPrompt({ kind: 'feature', target: { viewId: 'sitemap', feature: { id: 'sitemap' } }, routeContext: null })
+      ),
+    })
     return items
   }
 
@@ -1431,6 +1442,51 @@ function DataFlowDiagram({ errors = [] }) {
   )
 }
 
+// ── Most-Explained features panel ──────────────────────────────────────────
+function MostExplainedPanel() {
+  const [rows, setRows] = useState([])
+
+  useEffect(() => {
+    getExplainEventsThisWeek().then(events => {
+      const counts = {}
+      for (const ev of events) {
+        const key = ev.featureId || ev.viewId || 'unknown'
+        counts[key] = (counts[key] ?? 0) + 1
+      }
+      const sorted = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([key, count]) => ({ key, count }))
+      setRows(sorted)
+    })
+  }, [])
+
+  if (rows.length === 0) return (
+    <p className="text-[12px] text-[color:var(--color-text-tertiary)] px-4 py-3">
+      No explain events this week yet. Right-click any card to try it.
+    </p>
+  )
+
+  return (
+    <div className="canvas-card rounded-lg overflow-hidden">
+      <div className="px-4 py-2.5 border-b border-[color:var(--color-border-subtle)]">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--color-text-tertiary)]">
+          Most-explained features this week
+        </span>
+      </div>
+      <ul className="divide-y divide-[color:var(--color-border-subtle)]">
+        {rows.map(({ key, count }, i) => (
+          <li key={key} className="flex items-center gap-3 px-4 py-2 text-[12px]">
+            <span className="w-4 text-right text-[color:var(--color-text-tertiary)]">{i + 1}</span>
+            <span className="flex-1 text-[color:var(--color-text-primary)] font-medium truncate">{key}</span>
+            <span className="text-[color:var(--color-text-tertiary)]">{count}×</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 // ── AI debug helpers ──────────────────────────────────────────────────────────
 
@@ -1698,7 +1754,10 @@ export default function Sitemap() {
 
       {/* ── DIAGNOSTICS TAB ────────────────────────────────────────────────────── */}
       {activeTab === 'diagnostics' && (
-        <DiagnosticsPanel />
+        <div className="flex flex-col gap-6">
+          <DiagnosticsPanel />
+          <MostExplainedPanel />
+        </div>
       )}
 
       {/* Detail panel */}

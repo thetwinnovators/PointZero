@@ -1,35 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
-export default function PageTransition({ children, className = '' }) {
+// Key-based remount: React unmounts the old div and mounts a fresh one on each
+// navigation. This is atomic — no setTimeout, no content-swap state, no frames
+// where the container is empty. CSS handles the animation via .page-transition--in.
+//
+// noTransition: skip the fade entirely (used for pages that manage their own
+// render loop, e.g. the 3D Flow Graph canvas).
+export default function PageTransition({ children, className = '', noTransition = false }) {
   const location = useLocation()
-  const [phase, setPhase] = useState('idle')
-  const [displayChildren, setDisplayChildren] = useState(children)
-  const prevChildrenRef = useRef(children)
-  const pendingChildren = useRef(children)
-
-  useEffect(() => {
-    pendingChildren.current = children
-    // Show the OLD page during the out-phase
-    setDisplayChildren(prevChildrenRef.current)
-    setPhase('out')
-    const swap = setTimeout(() => {
-      prevChildrenRef.current = pendingChildren.current
-      setDisplayChildren(pendingChildren.current)
-      setPhase('in')
-    }, 140)
-    const settle = setTimeout(() => {
-      setPhase('idle')
-    }, 320)
-    return () => { clearTimeout(swap); clearTimeout(settle) }
-  }, [location.pathname])
-
+  const animClass = noTransition ? '' : 'page-transition--in'
   return (
     <div
-      className={`page-transition page-transition--${phase} ${className}`.trim()}
-      style={{ '--fade-out': '140ms', '--fade-in': '180ms' }}
+      key={location.pathname}
+      className={`page-transition ${animClass} ${className}`.trim()}
     >
-      {displayChildren}
+      {children}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 // src/views/VentureFlow.jsx
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText, ExternalLink, RotateCcw, Copy } from 'lucide-react'
+import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText, ExternalLink, RotateCcw, Copy, HelpCircle, Layers } from 'lucide-react'
 import { ContextMenu } from '../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../hooks/useContextMenu.js'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
@@ -12,6 +12,8 @@ import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Input, Textarea } from '../components/ui/Form.jsx'
 import { wedgeLabel, timeAgo, STATUS_BADGE } from '../venture-flow/ventureFlowShared.js'
+import { buildExplainPrompt } from '../lib/flowAI/buildExplainPrompt.js'
+import { openChatWithMessage } from '../lib/chatPanelState.js'
 
 // ── Pillar radial chart ────────────────────────────────────────────────────────
 
@@ -206,6 +208,21 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
     items.push({ label: 'Copy title', icon: Copy, onClick: () => navigator.clipboard.writeText(item.conceptTitle || item.title || '') })
     items.push({ divider: true })
     items.push({ label: 'Delete', icon: Trash2, danger: true, onClick: () => onDelete?.(item.id) })
+    items.push({ divider: true })
+    items.push({
+      label: `Explain this venture`,
+      icon: HelpCircle,
+      onClick: () => openChatWithMessage(
+        buildExplainPrompt({ kind: 'entity', target: { viewId: 'venture-flow', entity: { type: 'venture', id: item.id, label: item.conceptTitle || item.title } }, routeContext: null })
+      ),
+    })
+    items.push({
+      label: 'Explain Venture Flow',
+      icon: Layers,
+      onClick: () => openChatWithMessage(
+        buildExplainPrompt({ kind: 'feature', target: { viewId: 'venture-flow', feature: { id: 'venture-flow' } }, routeContext: null })
+      ),
+    })
     return items
   }
 
@@ -215,6 +232,9 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
       onContextMenu={(e) => vcMenu.open(e, buildVcItems())}
       className="glass-panel p-5 flex flex-col gap-3 cursor-pointer transition-shadow hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),inset_0_1px_0_var(--color-bg-glass-strong)] group"
       style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}
+      data-fm-entity="venture"
+      data-fm-entity-id={item.id}
+      data-fm-entity-label={item.conceptTitle || item.title}
     >
       {/* Title */}
       <div className="flex-1 min-w-0">
@@ -433,7 +453,7 @@ export default function VentureFlow() {
       </div>
 
       {/* ── Tab bar — full-bleed ── */}
-      <div className="flex gap-0 px-6 border-b border-[color:var(--color-border-subtle)] flex-shrink-0">
+      <div className="flex gap-0 px-6 border-b border-[color:var(--color-border-subtle)] flex-shrink-0" data-fm-feature="venture-flow-stages">
         {TABS.map((t) => (
           <button
             key={t.id}

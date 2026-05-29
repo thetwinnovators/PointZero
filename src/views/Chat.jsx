@@ -583,6 +583,9 @@ function Sidebar({ activeId, onNew }) {
             return (
               <Link
                 key={c.id}
+                data-fm-entity="chat-session"
+                data-fm-entity-id={c.id}
+                data-fm-entity-label={c.title}
                 to={`/chat/${c.id}`}
                 className={`group relative block pl-3 pr-2 py-2 rounded-lg text-sm transition-colors ${
                   activeId === c.id

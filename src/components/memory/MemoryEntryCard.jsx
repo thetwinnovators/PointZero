@@ -28,6 +28,9 @@ export default function MemoryEntryCard({ entry, onDelete, onPin, onForget, onRe
       className={`glass-panel canvas-card p-4 group flex flex-col gap-3 relative rounded-b-none ${
         isPinned ? 'border-l-2 border-[color:var(--color-topic)]/40' : ''
       } ${entry.forgotten ? 'opacity-40' : ''}`}
+      data-fm-entity="memory-item"
+      data-fm-entity-id={entry.id}
+      data-fm-entity-label={cat.label}
     >
       <div className="flex items-center justify-between">
         <span

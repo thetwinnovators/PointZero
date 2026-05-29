@@ -474,6 +474,7 @@ function ImagePanel({ imageModels = IMAGE_MODELS }) {
         <div
           className="flex-shrink-0 rounded-xl px-4 pt-3 pb-3"
           style={{ background: 'rgba(255,255,255,0.035)', border: '1px solid var(--color-border-subtle)' }}
+          data-fm-feature="flow-create-composer"
         >
           <textarea
             ref={textareaRef}

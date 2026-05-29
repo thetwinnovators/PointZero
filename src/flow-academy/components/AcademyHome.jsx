@@ -100,6 +100,9 @@ function CourseCard({ course, onOpen }) {
         borderColor: isCompleted ? 'rgba(52,211,153,0.25)' : 'var(--color-border-subtle)',
         boxShadow: isCompleted ? '0 0 0 1px rgba(52,211,153,0.1) inset' : 'none',
       }}
+      data-fm-entity="lesson"
+      data-fm-entity-id={course.id}
+      data-fm-entity-label={course.title}
       onClick={() => !confirming && onOpen(course.id)}
     >
       <div className="p-5">

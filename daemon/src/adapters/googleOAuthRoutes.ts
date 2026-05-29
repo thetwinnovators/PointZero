@@ -34,6 +34,8 @@ export function registerGoogleOAuthRoutes(
 
   // GET /oauth/google/callback — browser redirect after user approves OAuth (NO auth)
   app.get('/oauth/google/callback', async (req, reply) => {
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
     const { code, error } = (req.query ?? {}) as any
     if (error || !code) {
       if (error === 'redirect_uri_mismatch') {
@@ -63,7 +65,7 @@ export function registerGoogleOAuthRoutes(
         )
       }
       return reply.type('text/html').send(
-        `<html><body><h3>Authorization failed: ${error ?? 'no code'}</h3>
+        `<html><body><h3>Authorization failed: ${esc(error ?? 'no code')}</h3>
          <p>You can close this window.</p></body></html>`,
       )
     }
@@ -76,7 +78,7 @@ export function registerGoogleOAuthRoutes(
       )
     } catch (err: any) {
       return reply.type('text/html').send(
-        `<html><body><h3>Connection failed</h3><p>${err.message}</p>
+        `<html><body><h3>Connection failed</h3><p>${esc(err.message)}</p>
          <p>You can close this window.</p></body></html>`,
       )
     }

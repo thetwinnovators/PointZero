@@ -94,7 +94,9 @@ function MoneyFlowTooltip({ active, payload, buckets, selectedBucket }) {
 
 function AnchorNumber({ anchor }) {
   if (!anchor) return null
-  const { label, value, subline, valuePositive } = anchor
+  // valuePrefix / valueSuffix: optional strings rendered before/after the formatted number
+  // e.g. prefix="~" suffix=" projected" → "~$1.2M projected"
+  const { label, value, subline, valuePositive, valuePrefix = '', valueSuffix = '' } = anchor
 
   let valueColor = 'var(--money-flow-neutral)'
   if (value !== 0 && value != null) {
@@ -109,7 +111,7 @@ function AnchorNumber({ anchor }) {
         </div>
       )}
       <div style={{ fontSize: 28, fontWeight: 700, color: valueColor, lineHeight: 1.15 }}>
-        {fmtDollar(value)}
+        {valuePrefix}{fmtDollar(value)}{valueSuffix}
       </div>
       {subline && (
         <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>
