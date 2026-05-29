@@ -137,6 +137,13 @@
   --tracking-normal: 0;
   --tracking-wide:   0.02em;
   --tracking-caps:   0.06em;
+
+  /* Money Flow accents */
+  --money-flow-positive: #14b8a6;
+  --money-flow-neutral:  #a855f7;
+  --money-flow-negative: #ef4444;
+  --money-flow-bar-from: rgba(20, 184, 166, 0.9);
+  --money-flow-bar-to:   rgba(13, 148, 136, 0.5);
 }
 
 @layer base {
@@ -565,10 +572,10 @@
 /* ─── Page transition ─────────────────────────────────────── */
 @keyframes page-fade-out {
   from { opacity: 1; transform: translateY(0); }
-  to   { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 0; transform: translateY(-4px); }
 }
 @keyframes page-fade-in {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
@@ -576,18 +583,12 @@
   position: relative;
   height: 100%;
 }
-.page-transition--idle {
-  opacity: 1;
-  transform: translateY(0);
-}
-.page-transition--out {
-  animation: page-fade-out var(--fade-out, 140ms) ease-out forwards;
-}
+/* --in uses `both` so the element holds opacity:0 on the very first paint,
+   preventing the single-frame flash that occurred with `forwards` only. */
 .page-transition--in {
-  animation: page-fade-in var(--fade-in, 180ms) ease-out forwards;
+  animation: page-fade-in var(--fade-in, 180ms) ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .page-transition--out,
   .page-transition--in {
     animation: none;
   }
