@@ -296,9 +296,9 @@ async function executeApprovalStep(step, callbacks) {
 }
 
 async function executeExecStep(step, workflow, ctx, userTopic = '') {
+  const detail = (step.detail ?? '').toLowerCase()
   // DC-aware exec: write report file when DC is connected
   if (requiresDC(workflow)) {
-    const detail = (step.detail ?? '').toLowerCase()
     if (detail.includes('write') || detail.includes('save') || detail.includes('report') || detail.includes('output')) {
       const dcTool = getDCTool('write_file')
       if (dcTool) {
@@ -319,7 +319,6 @@ async function executeExecStep(step, workflow, ctx, userTopic = '') {
 
   // DC execute_command routing (runs scripts / checks processes)
   if (requiresDC(workflow)) {
-    const detail = (step.detail ?? '').toLowerCase()
     if (
       detail.includes('run') || detail.includes('execute') || detail.includes('script') ||
       detail.includes('command') || detail.includes('verif') || detail.includes('check') ||
