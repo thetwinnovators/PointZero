@@ -39,7 +39,7 @@ export default function MoneyLayout({ activeTab, children }) {
       <header className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
-            <Wallet size={20} style={{ color: '#facc15' }} />
+            <Wallet size={20} style={{ color: '#2dd4bf' }} />
             Flow Money
           </h1>
           <p className="text-sm text-[color:var(--color-text-secondary)] mt-1">
@@ -51,7 +51,7 @@ export default function MoneyLayout({ activeTab, children }) {
         </span>
       </header>
 
-      {/* Tab bar — amber 3px active underline */}
+      {/* Tab bar — teal 3px active underline */}
       <div className="flex items-center gap-1 border-b border-[color:var(--color-border-subtle)] mb-6 -mx-6 px-6">
         {TABS.map(t => (
           <button
@@ -60,7 +60,7 @@ export default function MoneyLayout({ activeTab, children }) {
             className={[
               'px-4 py-2.5 text-sm font-medium transition-colors relative',
               activeTab === t.id
-                ? 'text-[#facc15]'
+                ? 'text-[#2dd4bf]'
                 : 'text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]',
             ].join(' ')}
           >
@@ -68,7 +68,7 @@ export default function MoneyLayout({ activeTab, children }) {
             {activeTab === t.id && (
               <span
                 className="absolute bottom-0 left-0 right-0 h-[3px] rounded-t-full"
-                style={{ background: '#facc15' }}
+                style={{ background: '#2dd4bf' }}
               />
             )}
           </button>

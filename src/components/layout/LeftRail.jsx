@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { useMCPIntegrations } from '../../mcp/hooks/useMCPIntegrations.js'
 import { getUnreadCount } from '../../notifications/notificationsApi.js'
 import { getErrors, onErrorsChange, offErrorsChange } from '../../diagnostics/errorStore.js'
@@ -132,7 +132,7 @@ function NavSubItem({ to, label, icon: Icon }) {
         [
           'flex items-center gap-2 px-2 py-1 rounded-md text-[11px] transition-colors',
           isActive
-            ? 'text-[#facc15]'
+            ? 'text-[#2dd4bf]'
             : 'text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)]',
         ].join(' ')
       }
@@ -214,6 +214,8 @@ export default function LeftRail() {
   }, [collapsed])
 
   const dotForDaemon = DAEMON_DOT[daemonState] ?? null
+  const { pathname } = useLocation()
+  const onMoneyRoute = pathname.startsWith('/money')
 
   const toggleBtn = (
     <button
@@ -288,7 +290,7 @@ export default function LeftRail() {
         <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
         <div className="flex flex-col gap-1">
           <NavItem to="/money" label="Flow Money" icon={Wallet} collapsed={collapsed} />
-          {!collapsed && (
+          {!collapsed && onMoneyRoute && (
             <div className="flex flex-col gap-0.5 pl-4">
               <NavSubItem to="/money/cash"     label="Cash"     icon={Banknote}  />
               <NavSubItem to="/money/invest"   label="Invest"   icon={LineChart} />
