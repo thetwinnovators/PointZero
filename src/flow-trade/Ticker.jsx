@@ -48,7 +48,7 @@ export function Ticker({ symbols }) {
           return (
             <span key={`${sym}-${i}`} className="flex items-center gap-1.5 text-[12px]">
               <span className="font-semibold text-white/85">{sym}</span>
-              <span className="text-white/55">{q?.price != null ? `$${q.price.toFixed(2)}` : '—'}</span>
+              <span className="text-white/55 numeric-display">{q?.price != null ? `$${q.price.toFixed(2)}` : '—'}</span>
               {pct != null && (
                 <span className={`flex items-center gap-0.5 ${up ? 'text-emerald-400' : 'text-red-400'}`}>
                   {up ? <TrendingUp size={11} /> : <TrendingDown size={11} />}

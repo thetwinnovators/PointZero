@@ -214,7 +214,7 @@ export function RiskDashboard({ refreshTick = 0 }) {
       {/* Account */}
       <div className="text-[13px] text-white/30 border-t border-white/[0.06] pt-3">
         Paper account:{' '}
-        <span className="text-white/55">
+        <span className="text-white/55 numeric-display">
           ${alpacaAccount ? parseFloat(alpacaAccount.equity).toLocaleString('en-US', { maximumFractionDigits: 2 }) : LOCAL_BALANCE.toLocaleString()}
         </span>
       </div>

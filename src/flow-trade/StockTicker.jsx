@@ -65,7 +65,7 @@ export function StockTicker({ watchlistSymbols }) {
           return (
             <span
               key={i}
-              className="inline-flex items-center gap-1.5 px-4 h-full border-r border-white/[0.04]"
+              className="inline-flex items-center gap-1.5 px-4 h-full border-r border-white/[0.04] numeric-display"
             >
               <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.65)' }}>
                 {q.symbol}

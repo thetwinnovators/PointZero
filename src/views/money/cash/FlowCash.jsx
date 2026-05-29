@@ -133,7 +133,7 @@ function NetCashCard({ accounts }) {
         <Empty text="Add accounts to start tracking your cash position." />
       ) : (
         <>
-          <p className="text-3xl font-bold" style={{ color: '#2dd4bf' }}>{fmtFull(total)}</p>
+          <p className="text-3xl font-bold numeric-display" style={{ color: '#2dd4bf' }}>{fmtFull(total)}</p>
           <p className="text-xs text-[color:var(--color-text-tertiary)]">
             {count} account{count !== 1 ? 's' : ''} linked
           </p>
@@ -170,20 +170,20 @@ function CashFlowCard({ transactions }) {
           <tbody className="divide-y" style={{ borderColor: 'var(--color-border-subtle)' }}>
             <tr>
               <td className="py-1.5 text-[color:var(--color-text-secondary)]">Income</td>
-              <td className="py-1.5 text-right font-medium" style={{ color: '#4ade80' }}>
+              <td className="py-1.5 text-right font-medium numeric-display" style={{ color: '#4ade80' }}>
                 {fmtFull(income)}
               </td>
             </tr>
             <tr>
               <td className="py-1.5 text-[color:var(--color-text-secondary)]">Expenses</td>
-              <td className="py-1.5 text-right font-medium" style={{ color: '#f87171' }}>
+              <td className="py-1.5 text-right font-medium numeric-display" style={{ color: '#f87171' }}>
                 {fmtFull(expenses)}
               </td>
             </tr>
             <tr>
               <td className="py-1.5 font-semibold text-[color:var(--color-text-primary)]">Net</td>
               <td
-                className="py-1.5 text-right font-bold"
+                className="py-1.5 text-right font-bold numeric-display"
                 style={{ color: net >= 0 ? '#4ade80' : '#f87171' }}
               >
                 {fmtFull(net)}
@@ -425,7 +425,7 @@ function AccountBalancesCard({ accounts }) {
                   {acct.name}
                 </span>
               </div>
-              <span className="text-sm font-semibold flex-shrink-0"
+              <span className="text-sm font-semibold flex-shrink-0 numeric-display"
                 style={{ color: (acct.balance || 0) >= 0 ? 'var(--color-text-primary)' : '#f87171' }}>
                 {fmtFull(acct.balance || 0)}
               </span>
@@ -477,7 +477,7 @@ function CashRunwayCard({ accounts, transactions }) {
         <Empty text="Add accounts and transactions to compute runway." />
       ) : (
         <div className="flex flex-col gap-1">
-          <p className="text-3xl font-bold" style={{ color: '#2dd4bf' }}>
+          <p className="text-3xl font-bold numeric-display" style={{ color: '#2dd4bf' }}>
             {data.runway < 999 ? `${data.runway.toFixed(1)} mo` : '999+ mo'}
           </p>
           <p className="text-xs text-[color:var(--color-text-tertiary)]">
