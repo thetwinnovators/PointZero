@@ -91,6 +91,37 @@ const EMPTY = {
   moneyObservations:  {},   // id -> { id, module, text, surfacedAt, dismissed }
   moneyConcepts:      {},   // concept library cache
   moneyReferrals:     {},   // refer-out events logged
+
+  // M2 — conversational onboarding wizard. completedAt === null gates the
+  // /money-flow landing page behind the 6-step setup flow.
+  moneyFlowOnboarding: {
+    startedAt: null,
+    completedAt: null,
+    currentStep: 1,
+    income: {
+      net: 0,
+      frequency: 'biweekly',
+      additionalSources: [],
+      bonusAnnualEstimate: 0,
+      hasBonus: false,
+    },
+    bills: [],        // [{ id, label, amount, dueDay, category, isAssumed }]
+    debts: [],        // [{ id, type, balance, apr, minPayment, isAssumed }]
+    retirement: {
+      fourOhOneK: { enabled: false, balance: 0, contribPct: 0, matchFormula: '', vesting: 'immediate' },
+      rothIra: { enabled: false, ytdContrib: 0 },
+      tradIra: { enabled: false, balance: 0 },
+      taxableBrokerage: { enabled: false, balance: 0 },
+      hsa: { enabled: false, balance: 0 },
+    },
+    goals: [],        // [{ id, label, target, dueDate, priority, monthlyNeeded }]
+    personality: {
+      riskComfort: 3,
+      frugality: 3,
+      detailLevel: 3,
+      freeNote: '',
+    },
+  },
 }
 
 let memoryState = EMPTY
@@ -334,6 +365,24 @@ function slugify(s) {
     .replace(/[^a-z0-9\s-]/g, '')
     .replace(/[\s-]+/g, '-')
     .replace(/^-+|-+$/g, '')
+}
+
+// Recursive merge used by setMoneyFlowOnboarding. Plain objects merge key-by-key;
+// arrays and primitives in the patch replace the target wholesale (so e.g. a new
+// `bills` array overwrites the old one rather than index-merging). Never mutates
+// either argument — always returns a fresh tree so persist()'s reference change
+// is detected by useSyncExternalStore.
+function isPlainObject(v) {
+  return v != null && typeof v === 'object' && !Array.isArray(v)
+}
+function deepMerge(target, patch) {
+  if (!isPlainObject(patch)) return patch
+  const out = { ...(isPlainObject(target) ? target : {}) }
+  for (const key of Object.keys(patch)) {
+    const pv = patch[key]
+    out[key] = isPlainObject(pv) ? deepMerge(out[key], pv) : pv
+  }
+  return out
 }
 
 // ─── Module-level sync singleton ─────────────────────────────────────────────
@@ -1545,6 +1594,16 @@ function useActions() {
     persist({ ...cur, taxOpportunities: { ...cur.taxOpportunities, [id]: { ...existing, dismissedAt: Date.now() } } })
   }, [])
 
+  // ── Money Flow Onboarding (M2) ──────────────────────────────────────────────
+  // Deep-merges `patch` into moneyFlowOnboarding and persists. Use top-level
+  // array keys (bills/debts/goals) to replace those lists; nested objects
+  // (income/retirement/personality) merge field-by-field.
+  const setMoneyFlowOnboarding = useCallback((patch) => {
+    const cur = memoryState
+    const base = cur.moneyFlowOnboarding ?? EMPTY.moneyFlowOnboarding
+    persist({ ...cur, moneyFlowOnboarding: deepMerge(base, patch) })
+  }, [])
+
   return {
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
@@ -1586,6 +1645,8 @@ function useActions() {
     // Flow Tax
     addTaxYear, updateTaxYear, setTaxAssumptions,
     addTaxOpportunity, dismissTaxOpportunity,
+    // Money Flow Onboarding (M2)
+    setMoneyFlowOnboarding,
   }
 }
 

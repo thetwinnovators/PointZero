@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import MoneyLayout from './MoneyLayout.jsx'
 import { useStoreSelector } from '../../store/useStore.js'
+import MoneyFlowOnboarding from '../moneyFlow/MoneyFlowOnboarding.jsx'
 
 // ─── Formatters ───────────────────────────────────────────────────────────────
 
@@ -441,7 +442,18 @@ function EducationalCard() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+// M2 — gate the landing page behind the onboarding wizard until it's completed.
+// The gate is its own component so MoneyOverviewContent's hooks always run in a
+// stable order (no conditional hooks / early-return-before-hooks violation).
 export default function MoneyOverview() {
+  const onboarding = useStoreSelector(s => s.moneyFlowOnboarding)
+  if (!onboarding?.completedAt) {
+    return <MoneyFlowOnboarding />
+  }
+  return <MoneyOverviewContent />
+}
+
+function MoneyOverviewContent() {
   const cashAccounts      = useStoreSelector(s => s.cashAccounts)
   const investAccounts    = useStoreSelector(s => s.investAccounts)
   const properties        = useStoreSelector(s => s.properties)
