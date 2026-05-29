@@ -3,6 +3,7 @@ import { classifyQueryIntent, isFreshnessSensitiveQuery } from '../lib/search/qu
 import { generateSummary } from '../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../lib/llm/ollamaConfig.js'
 import { pullFromDisk, pushToDisk } from '../lib/sync/fileSync.js'
+import { startSharedSyncLoop } from '../lib/sync/sharedSync.js'
 import { notifyWrite } from '../memory-index/memoryService.js'
 import { shouldGenerateTopicBrief } from '../lib/briefs/briefTrigger.js'
 import { generateTopicBrief } from '../lib/briefs/generateTopicBrief.js'
@@ -340,6 +341,18 @@ function initSync() {
   setInterval(() => {
     if (document.visibilityState === 'visible') pullSyncedState()
   }, 10_000)
+
+  // Shared KB sync (only active when VITE_SHARE_WORKER_URL is set in .env.local)
+  if (import.meta.env.VITE_SHARE_WORKER_URL) {
+    startSharedSyncLoop(
+      () => memoryState,
+      (updater) => {
+        memoryState = typeof updater === 'function' ? updater(memoryState) : updater
+        _stateHasBeenWritten = true
+        listeners.forEach(l => l())
+      }
+    )
+  }
 }
 
 export function unreadBriefCount(briefs = {}) {
@@ -704,6 +717,20 @@ function useActions() {
       urlScans: {
         ...(cur.urlScans || {}),
         [url]: { ...result, checkedAt: Date.now() },
+      },
+    })
+  }, [])
+
+  const setShared = useCallback((type, id, value) => {
+    // type: 'userTopics' | 'documents' | 'manualContent' | 'memoryEntries' | 'briefs'
+    const cur = memoryState
+    const slice = cur[type]
+    if (!slice || !slice[id]) return
+    persist({
+      ...cur,
+      [type]: {
+        ...slice,
+        [id]: { ...slice[id], shared: value, updatedAt: Date.now() },
       },
     })
   }, [])
@@ -1200,7 +1227,7 @@ function useActions() {
     forgetMemory, restoreMemory,
     notesFor, addNote, removeNote,
     addUserTopic, removeUserTopic, updateUserTopic, userTopicBySlug,
-    addManualContent, removeManualContent, manualContentForTopic, manualContentByUrl, setUrlScan,
+    addManualContent, removeManualContent, manualContentForTopic, manualContentByUrl, setUrlScan, setShared,
     addDocument, updateDocument, removeDocument, reprocessDocument, documentById, documentContentById, documentsForTopic, requestSummary,
     addFolder, renameFolder, removeFolder, ensureFolderByName,
     setTopicSummary, clearTopicSummary,
