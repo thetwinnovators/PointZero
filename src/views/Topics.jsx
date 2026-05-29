@@ -2,7 +2,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
-import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown, LayoutGrid, List, Lightbulb, Copy, BookmarkX, LogIn } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown, LayoutGrid, List, Lightbulb, Copy, BookmarkX, LogIn, Share2 } from 'lucide-react'
 import { Button } from '../components/ui/Button.jsx'
 import { ContextMenu } from '../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../hooks/useContextMenu.js'
@@ -103,7 +103,7 @@ function buildTopicCovers(topicsInOrder, contentByTopic) {
 export default function Topics() {
   const { topics, contentByTopic } = useSeed()
   const userTopics = useStoreSelector(s => s.userTopics)
-  const { isFollowing, toggleFollow, removeUserTopic } = useStoreActions()
+  const { isFollowing, toggleFollow, removeUserTopic, setShared } = useStoreActions()
   const confirm = useConfirm()
   const navigate = useNavigate()
   const [showNew, setShowNew] = useState(false)
@@ -122,6 +122,11 @@ export default function Topics() {
     const items = []
     items.push({ label: 'Open topic', icon: LogIn, onClick: () => navigate(`/topic/${t.slug}`) })
     items.push({ label: 'Copy name',  icon: Copy,  onClick: () => navigator.clipboard.writeText(t.name) })
+    items.push({
+      label: t.shared ? 'Stop sharing with bro' : 'Share with bro',
+      icon: Share2,
+      onClick: () => setShared('userTopics', t.id, !t.shared),
+    })
     items.push({ divider: true })
     if (t.isUserAdded) {
       items.push({ label: 'Delete topic', icon: Trash2, danger: true, onClick: () => askRemoveUserTopic(t) })

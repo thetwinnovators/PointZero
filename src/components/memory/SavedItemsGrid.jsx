@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react'
-import { Bookmark, BookmarkCheck, EyeOff, FileText, LayoutGrid, List, MessageCircle, Play, ExternalLink, X, BookmarkMinus, FileDown } from 'lucide-react'
+import { Bookmark, BookmarkCheck, EyeOff, FileText, LayoutGrid, List, MessageCircle, Play, ExternalLink, X, BookmarkMinus, FileDown, Share2 } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { ContextMenu } from '../ui/ContextMenu.jsx'
@@ -23,7 +23,7 @@ const TYPE_META = {
 // ─── List-view row ────────────────────────────────────────────────────────────
 
 function SavedItemRow({ item, onOpen }) {
-  const { isSaved, toggleSave, dismiss } = useStoreActions()
+  const { isSaved, toggleSave, dismiss, setShared } = useStoreActions()
   const { creatorById } = useSeed()
   const saved = isSaved(item.id)
   const menu = useContextMenu()
@@ -44,6 +44,7 @@ function SavedItemRow({ item, onOpen }) {
             const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${item.title?.replace(/[^a-z0-9]/gi, '-') ?? 'item'}.md` })
             a.click(); URL.revokeObjectURL(a.href)
         }},
+        { label: item.shared ? 'Stop sharing with bro' : 'Share with bro', icon: Share2, onClick: () => setShared('documents', item.id, !item.shared) },
         { divider: true },
         { label: isSaved(item.id) ? 'Unsave' : 'Save', icon: BookmarkMinus, onClick: () => toggleSave(item.id, item) },
         { label: 'Dismiss', icon: X, danger: true, onClick: () => dismiss(item.id) },

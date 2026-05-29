@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link as LinkIcon, Trash2, ExternalLink, Copy } from 'lucide-react'
+import { Link as LinkIcon, Trash2, ExternalLink, Copy, Share2 } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { ContextMenu } from '../ui/ContextMenu.jsx'
@@ -26,6 +26,7 @@ function relativeDate(iso) {
 function ManualContentCard({ entry, onOpen, onRemove }) {
   const { topicById } = useSeed()
   const userTopics = useStoreSelector(s => s.userTopics)
+  const { setShared } = useStoreActions()
   const menu = useContextMenu()
 
   const item = entry.item
@@ -46,6 +47,7 @@ function ManualContentCard({ entry, onOpen, onRemove }) {
       onContextMenu={(e) => menu.open(e, [
         { label: 'Open URL', icon: ExternalLink, onClick: () => window.open(entry.item?.url, '_blank', 'noopener,noreferrer') },
         { label: 'Copy URL', icon: Copy, onClick: () => navigator.clipboard.writeText(entry.item?.url ?? '') },
+        { label: entry.item?.shared ? 'Stop sharing with bro' : 'Share with bro', icon: Share2, onClick: () => setShared('manualContent', entry.id, !entry.item?.shared) },
         { divider: true },
         { label: 'Delete',   icon: Trash2, danger: true, onClick: () => onRemove(entry) },
       ])}
