@@ -408,11 +408,23 @@ export async function runCodeFix(err, { modelOverride } = {}) {
     const original    = String(result.original    ?? '')
     const replacement = String(result.replacement ?? '')
 
-    // Validate the diff before returning — catches 'not-found', 'syntax-imbalance', etc.
-    if (original) {
-      const validated = validateDiff(original, replacement, fileContent)
-      if (!validated.ok) return { failed: true, reason: validated.reason }
+    // Model signalled it cannot produce a targeted patch — surface as reasoning-only
+    if (!original) {
+      return {
+        explanation: String(result.explanation ?? ''),
+        original: '',
+        replacement: '',
+        confidence: 'low',
+        filePath,
+        line,
+        absolutePath,
+        fileContent,
+        model: modelOverride ?? OLLAMA_CONFIG.model,
+      }
     }
+
+    const validated = validateDiff(original, replacement, fileContent)
+    if (!validated.ok) return { failed: true, reason: validated.reason }
 
     return {
       explanation:  String(result.explanation  ?? ''),
