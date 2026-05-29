@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { useMCPIntegrations } from '../../mcp/hooks/useMCPIntegrations.js'
 import { getUnreadCount } from '../../notifications/notificationsApi.js'
 import { getErrors, onErrorsChange, offErrorsChange } from '../../diagnostics/errorStore.js'
@@ -7,7 +7,7 @@ import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
   TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, ListTodo, Zap, Map, Wand2, FileEdit,
-  Wallet, Banknote, LineChart, Target, Receipt, Home,
+  Wallet,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -123,26 +123,6 @@ function NavItem({ to, label, icon: Icon, collapsed, badge, badgeVariant = 'defa
   )
 }
 
-// ── NavSubItem ────────────────────────────────────────────────────────────────
-function NavSubItem({ to, label, icon: Icon }) {
-  return (
-    <NavLink
-      to={to}
-      className={({ isActive }) =>
-        [
-          'flex items-center gap-2 px-2 py-1 rounded-md text-[11px] transition-colors',
-          isActive
-            ? 'text-[#2dd4bf]'
-            : 'text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)]',
-        ].join(' ')
-      }
-    >
-      <Icon size={12} />
-      <span>{label}</span>
-    </NavLink>
-  )
-}
-
 // ── LeftRail ──────────────────────────────────────────────────────────────────
 export default function LeftRail() {
   const [collapsed, setCollapsed] = useState(() => {
@@ -214,8 +194,6 @@ export default function LeftRail() {
   }, [collapsed])
 
   const dotForDaemon = DAEMON_DOT[daemonState] ?? null
-  const { pathname } = useLocation()
-  const onMoneyRoute = pathname.startsWith('/money')
 
   const toggleBtn = (
     <button
@@ -290,15 +268,6 @@ export default function LeftRail() {
         <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
         <div className="flex flex-col gap-1">
           <NavItem to="/money" label="Flow Money" icon={Wallet} collapsed={collapsed} />
-          {!collapsed && onMoneyRoute && (
-            <div className="flex flex-col gap-0.5 pl-4">
-              <NavSubItem to="/money/cash"     label="Cash"     icon={Banknote}  />
-              <NavSubItem to="/money/invest"   label="Invest"   icon={LineChart} />
-              <NavSubItem to="/money/plan"     label="Plan"     icon={Target}    />
-              <NavSubItem to="/money/tax"      label="Tax"      icon={Receipt}   />
-              <NavSubItem to="/money/property" label="Property" icon={Home}      />
-            </div>
-          )}
         </div>
       </nav>
 
