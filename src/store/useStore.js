@@ -1420,6 +1420,93 @@ function useActions() {
     persist({ ...cur, cashGoals: next })
   }, [])
 
+  // ── Flow Invest ───────────────────────────────────────────────────────────────
+
+  const addInvestAccount = useCallback((data) => {
+    const cur = memoryState
+    const id = genId('iacct')
+    const now = new Date().toISOString()
+    const account = {
+      id,
+      name: String(data.name || '').trim() || 'Unnamed Account',
+      type: data.type || 'taxable',
+      institution: String(data.institution || '').trim() || '',
+      accountNumber: data.accountNumber ? String(data.accountNumber).slice(-4) : null,
+      balance: Number(data.balance) || 0,
+      notes: String(data.notes || '').trim() || '',
+      updatedAt: now,
+      createdAt: now,
+    }
+    persist({ ...cur, investAccounts: { ...cur.investAccounts, [id]: account } })
+    return account
+  }, [])
+
+  const updateInvestAccount = useCallback((id, patch) => {
+    const cur = memoryState
+    const existing = cur.investAccounts?.[id]
+    if (!existing) return null
+    const next = { ...existing, ...patch, id, updatedAt: new Date().toISOString() }
+    persist({ ...cur, investAccounts: { ...cur.investAccounts, [id]: next } })
+    return next
+  }, [])
+
+  const removeInvestAccount = useCallback((id) => {
+    const cur = memoryState
+    const next = { ...cur.investAccounts }
+    delete next[id]
+    persist({ ...cur, investAccounts: next })
+  }, [])
+
+  const addInvestHolding = useCallback((data) => {
+    const cur = memoryState
+    const id = genId('ihold')
+    const holding = {
+      id,
+      accountId: data.accountId || null,
+      ticker: String(data.ticker || '').trim().toUpperCase() || '',
+      shares: Number(data.shares) || 0,
+      costBasisPerShare: Number(data.costBasisPerShare) || 0,
+      currentPrice: Number(data.currentPrice) || 0,
+      purchaseDate: data.purchaseDate || null,
+      assetClass: data.assetClass || 'stocks',  // stocks | bonds | cash | alts
+      notes: String(data.notes || '').trim() || '',
+      createdAt: new Date().toISOString(),
+    }
+    persist({ ...cur, investHoldings: { ...cur.investHoldings, [id]: holding } })
+    return holding
+  }, [])
+
+  const updateInvestHolding = useCallback((id, patch) => {
+    const cur = memoryState
+    const existing = cur.investHoldings?.[id]
+    if (!existing) return null
+    const next = { ...existing, ...patch, id }
+    persist({ ...cur, investHoldings: { ...cur.investHoldings, [id]: next } })
+    return next
+  }, [])
+
+  const removeInvestHolding = useCallback((id) => {
+    const cur = memoryState
+    const next = { ...cur.investHoldings }
+    delete next[id]
+    persist({ ...cur, investHoldings: next })
+  }, [])
+
+  const setInvestTargetAlloc = useCallback((alloc) => {
+    const cur = memoryState
+    // alloc: { stocks, bonds, cash, alts } — percentages (0-100), should sum to 100
+    persist({ ...cur, investTargetAlloc: { ...alloc } })
+  }, [])
+
+  const setInvestContribution = useCallback((accountId, year, amount) => {
+    const cur = memoryState
+    const key = `${accountId}_${year}`
+    persist({
+      ...cur,
+      investContributions: { ...cur.investContributions, [key]: Number(amount) || 0 },
+    })
+  }, [])
+
   return {
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
@@ -1451,6 +1538,11 @@ function useActions() {
     setCashBudget,
     addCashSubscription, updateCashSubscription, removeCashSubscription,
     addCashGoal, updateCashGoal, removeCashGoal,
+    // Flow Invest
+    addInvestAccount, updateInvestAccount, removeInvestAccount,
+    addInvestHolding, updateInvestHolding, removeInvestHolding,
+    setInvestTargetAlloc,
+    setInvestContribution,
   }
 }
 
