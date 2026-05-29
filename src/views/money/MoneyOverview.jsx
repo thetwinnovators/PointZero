@@ -7,6 +7,7 @@ import {
 import MoneyLayout from './MoneyLayout.jsx'
 import { useStoreSelector } from '../../store/useStore.js'
 import MoneyFlowOnboarding from '../moneyFlow/MoneyFlowOnboarding.jsx'
+import MoneyFlowLanding from '../moneyFlow/MoneyFlowLanding.jsx'
 
 // ─── Formatters ───────────────────────────────────────────────────────────────
 
@@ -442,7 +443,9 @@ function EducationalCard() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-// M2 — gate the landing page behind the onboarding wizard until it's completed.
+// M2/M4 — gate the landing page behind the onboarding wizard until completed.
+// Once onboarding.completedAt is set, render the M4 Weekly Budget landing
+// (MoneyFlowLanding) instead of the old card-grid overview content.
 // The gate is its own component so MoneyOverviewContent's hooks always run in a
 // stable order (no conditional hooks / early-return-before-hooks violation).
 export default function MoneyOverview() {
@@ -450,7 +453,7 @@ export default function MoneyOverview() {
   if (!onboarding?.completedAt) {
     return <MoneyFlowOnboarding />
   }
-  return <MoneyOverviewContent />
+  return <MoneyFlowLanding />
 }
 
 function MoneyOverviewContent() {
