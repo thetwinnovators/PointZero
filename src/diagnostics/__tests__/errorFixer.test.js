@@ -240,35 +240,35 @@ describe('runCodeFix', () => {
     localMCPStorage.listTools.mockReturnValue(DEFAULT_DC_TOOLS)
   })
 
-  it('returns null when project root is not set', async () => {
+  it('returns failure object when project root is not set', async () => {
     localStorage.clear()
     const err = { type: 'uncaught', message: 'Cannot read properties of null', stack: 'at Foo (src/Foo.jsx:10:5)', count: 1 }
-    expect(await runCodeFix(err)).toBeNull()
+    expect(await runCodeFix(err)).toMatchObject({ failed: true, reason: 'no-project-root' })
   })
 
-  it('returns null when stack has no src/ path', async () => {
+  it('returns failure object when stack has no src/ path', async () => {
     const err = { type: 'uncaught', message: 'error', stack: 'at node_modules/react:1:1', count: 1 }
-    expect(await runCodeFix(err)).toBeNull()
+    expect(await runCodeFix(err)).toMatchObject({ failed: true, reason: 'no-stack-path' })
   })
 
-  it('returns null when read_file tool is not found', async () => {
+  it('returns failure object when read_file tool is not found', async () => {
     const { localMCPStorage } = await import('../../mcp/storage/localMCPStorage.js')
     localMCPStorage.listTools.mockReturnValue([]) // no tools
     const err = { type: 'uncaught', message: 'error', stack: 'at Foo (src/Foo.jsx:10:5)', count: 1 }
-    expect(await runCodeFix(err)).toBeNull()
+    expect(await runCodeFix(err)).toMatchObject({ failed: true, reason: 'cannot-read-file' })
   })
 
-  it('returns null when Desktop Commander read_file fails', async () => {
+  it('returns failure object when Desktop Commander read_file fails', async () => {
     runTool.mockResolvedValue({ success: false, executionId: 'x', error: 'not connected' })
     const err = { type: 'uncaught', message: 'error', stack: 'at Foo (src/Foo.jsx:10:5)', count: 1 }
-    expect(await runCodeFix(err)).toBeNull()
+    expect(await runCodeFix(err)).toMatchObject({ failed: true, reason: 'cannot-read-file' })
   })
 
-  it('returns null when Ollama chatJson returns null', async () => {
+  it('returns failure object when Ollama chatJson returns null', async () => {
     runTool.mockResolvedValue({ success: true, executionId: 'x', output: 'const x = 1;' })
     chatJson.mockResolvedValue(null)
     const err = { type: 'uncaught', message: 'error', stack: 'at Foo (src/Foo.jsx:10:5)', count: 1 }
-    expect(await runCodeFix(err)).toBeNull()
+    expect(await runCodeFix(err)).toMatchObject({ failed: true, reason: 'model-bad-json' })
   })
 
   it('finds Desktop Commander tool when registered via Docker MCP', async () => {
