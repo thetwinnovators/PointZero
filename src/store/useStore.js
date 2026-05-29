@@ -92,6 +92,12 @@ const EMPTY = {
   moneyConcepts:      {},   // concept library cache
   moneyReferrals:     {},   // refer-out events logged
 
+  // M5 — weekly plan targets. weeklyTargets maps bucketId → dollar amount.
+  moneyFlowPlan: {
+    weeklyTargets: {},  // bucketId -> dollar amount
+    appliedAt: null,
+  },
+
   // M2 — conversational onboarding wizard. completedAt === null gates the
   // /money-flow landing page behind the 6-step setup flow.
   moneyFlowOnboarding: {
@@ -1604,6 +1610,13 @@ function useActions() {
     persist({ ...cur, moneyFlowOnboarding: deepMerge(base, patch) })
   }, [])
 
+  // M5 — save the weekly plan targets.
+  const setMoneyFlowPlan = useCallback((patch) => {
+    const cur = memoryState
+    const base = cur.moneyFlowPlan ?? EMPTY.moneyFlowPlan
+    persist({ ...cur, moneyFlowPlan: deepMerge(base, patch) })
+  }, [])
+
   return {
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
@@ -1647,6 +1660,8 @@ function useActions() {
     addTaxOpportunity, dismissTaxOpportunity,
     // Money Flow Onboarding (M2)
     setMoneyFlowOnboarding,
+    // Money Flow Plan (M5)
+    setMoneyFlowPlan,
   }
 }
 
