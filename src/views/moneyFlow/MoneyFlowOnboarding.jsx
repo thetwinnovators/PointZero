@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Sparkles, Plus, X, Check, ArrowRight, ArrowLeft, Wand2,
+  Sparkles, Plus, X, Check, ArrowRight, ArrowLeft, Wand2, Wallet,
 } from 'lucide-react'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import {
@@ -970,7 +970,7 @@ export default function MoneyFlowOnboarding() {
   const debtTotal = (draft.none ? [] : draft.debts).reduce((s, d) => s + (Number(d.balance) || 0), 0)
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-[#160c28] to-[#0d0820] flex items-center justify-center p-4">
+    <div className="relative min-h-screen bg-gradient-to-br from-[#160c28] to-[#0d0820] flex items-start justify-center pt-10 px-4 pb-4">
       {/* Dotted canvas backdrop */}
       <div
         className="absolute inset-0 pointer-events-none"
@@ -983,6 +983,14 @@ export default function MoneyFlowOnboarding() {
       />
 
       <div className="relative max-w-xl w-full mx-auto">
+        {/* Money Flow header */}
+        <div className="flex items-center gap-2 mb-5">
+          <Wallet size={18} style={{ color: '#2dd4bf' }} />
+          <span className="text-base font-semibold tracking-tight text-[color:var(--color-text-primary)]">
+            Money Flow
+          </span>
+        </div>
+
         <div className="canvas-card in-view p-8">
           {done ? (
             <Completion

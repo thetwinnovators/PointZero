@@ -4,11 +4,10 @@ import { Wallet } from 'lucide-react'
 import MoneyDisclaimer from '../../components/money/MoneyDisclaimer.jsx'
 
 const TABS = [
-  { id: 'overview',  label: 'Overview',  path: '/money-flow'       },
+  { id: 'overview',  label: 'Overview',  path: '/money-flow'      },
   { id: 'cash',      label: 'Cash',      path: '/money/cash'      },
   { id: 'invest',    label: 'Invest',    path: '/money/invest'    },
   { id: 'plan',      label: 'Plan',      path: '/money/plan'      },
-  { id: 'tax',       label: 'Tax',       path: '/money/tax'       },
   { id: 'property',  label: 'Property',  path: '/money/property'  },
 ]
 
