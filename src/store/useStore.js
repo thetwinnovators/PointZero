@@ -1610,6 +1610,13 @@ function useActions() {
     persist({ ...cur, moneyFlowOnboarding: deepMerge(base, patch) })
   }, [])
 
+  // Fully reset Money Flow onboarding to the initial empty state.
+  // Used by the Settings → "Restart setup" action.
+  const resetMoneyFlowOnboarding = useCallback(() => {
+    const cur = memoryState
+    persist({ ...cur, moneyFlowOnboarding: EMPTY.moneyFlowOnboarding })
+  }, [])
+
   // M5 — save the weekly plan targets.
   const setMoneyFlowPlan = useCallback((patch) => {
     const cur = memoryState
@@ -1660,6 +1667,7 @@ function useActions() {
     addTaxOpportunity, dismissTaxOpportunity,
     // Money Flow Onboarding (M2)
     setMoneyFlowOnboarding,
+    resetMoneyFlowOnboarding,
     // Money Flow Plan (M5)
     setMoneyFlowPlan,
   }

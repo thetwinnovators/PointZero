@@ -11,6 +11,7 @@ import { useStoreSelector } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
 import { runRules401k, parseMatchFormula, computeAnnualMatch } from '../../lib/moneyFlow/rules401k.js'
+import { recordMoneyFlowAudit } from '../../lib/moneyFlow/moneyFlowAudit.js'
 
 // ── Time-range options ────────────────────────────────────────────────────────
 
@@ -108,6 +109,19 @@ export default function Money401kLanding() {
 
   const is401kEnabled = onboarding?.retirement?.fourOhOneK?.enabled
 
+  // Top-rule apply handler — records to audit log then opens chat
+  const handleTopRuleApply = () => {
+    if (!topRule) return
+    recordMoneyFlowAudit({
+      feature: '401k-planner',
+      recommendation: topRule.ask,
+      action: topRule.actionLabel,
+    })
+    openChatWithMessage(
+      `401k recommendation: ${topRule.ask}. ${topRule.math}. Help me understand the steps to implement this.`
+    )
+  }
+
   // Anchor label
   const anchorSubline = proj.contribPct > 0
     ? `at current ${proj.contribPct}% contribution`
@@ -170,11 +184,7 @@ export default function Money401kLanding() {
           <div className="flex items-center gap-2 ml-6">
             <button
               className="btn btn-primary text-xs"
-              onClick={() =>
-                openChatWithMessage(
-                  `401k recommendation: ${topRule.ask}. ${topRule.math}. Help me understand the steps to implement this.`
-                )
-              }
+              onClick={handleTopRuleApply}
             >
               {topRule.actionLabel}
             </button>

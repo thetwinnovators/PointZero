@@ -79,6 +79,7 @@ const SmartPastePopover      = lazy(() => import('./components/smart-paste/Smart
 const MoneyFlowPlanWeek  = lazy(() => import('./views/moneyFlow/MoneyFlowPlanWeek.jsx'))
 const Money401kLanding   = lazy(() => import('./views/moneyFlow/Money401kLanding.jsx'))
 const MoneyDebtLanding   = lazy(() => import('./views/moneyFlow/MoneyDebtLanding.jsx'))
+const MoneyFlowSettings  = lazy(() => import('./views/moneyFlow/MoneyFlowSettings.jsx'))
 const MoneyOverview    = lazy(() => import('./views/money/MoneyOverview.jsx'))
 const FlowCash         = lazy(() => import('./views/money/cash/FlowCash.jsx'))
 const CashTransactions = lazy(() => import('./views/money/cash/CashTransactions.jsx'))
@@ -193,6 +194,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/money-flow/goals"              element={<MoneyGoalsLanding />} />
           <Route path="/money-flow/goals/:id"          element={<MoneyGoalDetail />} />
           <Route path="/money-flow/plan-week"          element={<MoneyFlowPlanWeek />} />
+          <Route path="/money-flow/settings"           element={<MoneyFlowSettings />} />
           <Route path="/money/cash"                    element={<FlowCash />} />
           <Route path="/money/cash/transactions"       element={<CashTransactions />} />
           <Route path="/money/cash/budgets"            element={<CashBudgets />} />

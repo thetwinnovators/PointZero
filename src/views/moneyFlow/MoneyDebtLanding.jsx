@@ -9,6 +9,7 @@ import { avalanche, snowball } from '../../lib/moneyFlow/debtStrategies.js'
 import { useStoreSelector } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
+import { recordMoneyFlowAudit } from '../../lib/moneyFlow/moneyFlowAudit.js'
 
 // ── Formatting helpers ────────────────────────────────────────────────────────
 
@@ -177,6 +178,11 @@ export default function MoneyDebtLanding() {
     setToast(`${capitalize(strategyId)} strategy applied. Check Debt Eliminator weekly.`)
     clearTimeout(toastTimerRef.current)
     toastTimerRef.current = setTimeout(() => setToast(null), 3500)
+    recordMoneyFlowAudit({
+      feature: 'debt-eliminator',
+      recommendation: `${capitalize(strategyId)} payoff strategy`,
+      action: `Applied ${capitalize(strategyId)}`,
+    })
   }
 
   // ── Subline for anchor ────────────────────────────────────────────────────
