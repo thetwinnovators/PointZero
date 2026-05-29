@@ -17,6 +17,7 @@ import RouteLoadingBar from './components/ui/RouteLoadingBar.jsx'
 import RouteErrorBoundary from './components/RouteErrorBoundary.jsx'
 import DaemonOfflineBanner from './components/layout/DaemonOfflineBanner.jsx'
 import { DaemonStatusProvider } from './context/DaemonStatusContext.jsx'
+import { RouteContextProvider } from './context/RouteContextProvider.jsx'
 import { useStore, useStoreSelector } from './store/useStore.js'
 import { useIngestionWorker } from './flow-ai/hooks/useIngestionWorker.js'
 import { useMemoryIndex } from './memory-index/useMemoryIndex.js'
@@ -440,9 +441,11 @@ export default function App() {
           <ApprovalDialogProvider>
             <WakeWordListener />
             <DeferredWorkers />
-            <AppShell />
-            <ToastContainer />
-            <AutoFixToast />
+            <RouteContextProvider>
+              <AppShell />
+              <ToastContainer />
+              <AutoFixToast />
+            </RouteContextProvider>
           </ApprovalDialogProvider>
         </ConfirmProvider>
       </DaemonStatusProvider>
