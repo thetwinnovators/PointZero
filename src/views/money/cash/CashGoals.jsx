@@ -54,7 +54,7 @@ function getTrackStatus(goal) {
 
 const TRACK_LABELS = {
   ahead:    { label: 'Ahead',    color: '#4ade80' },
-  on_track: { label: 'On Track', color: '#facc15' },
+  on_track: { label: 'On Track', color: '#2dd4bf' },
   behind:   { label: 'Behind',   color: '#f87171' },
 }
 
@@ -71,7 +71,7 @@ function CashSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -84,7 +84,7 @@ function CashSubNav({ active }) {
 
 // ─── Progress ring ────────────────────────────────────────────────────────────
 
-function ProgressRing({ pct, color = '#facc15', size = 72, stroke = 7 }) {
+function ProgressRing({ pct, color = '#2dd4bf', size = 72, stroke = 7 }) {
   const r = (size - stroke) / 2
   const circ = 2 * Math.PI * r
   const clamped = Math.max(0, Math.min(100, pct))
@@ -145,7 +145,7 @@ function AddGoalModal({ accounts, onAdd, onClose }) {
                 onClick={() => set('type', p.type)}
                 className="rounded-lg px-3 py-2 text-xs text-left transition-all"
                 style={form.type === p.type
-                  ? { background: 'rgba(250,204,21,0.15)', border: '1px solid rgba(250,204,21,0.4)', color: '#facc15' }
+                  ? { background: 'rgba(45,212,191,0.15)', border: '1px solid rgba(45,212,191,0.4)', color: '#2dd4bf' }
                   : { background: 'rgba(255,255,255,0.04)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-secondary)' }}
               >
                 <span className="mr-1">{p.icon}</span> {p.label}
@@ -193,7 +193,7 @@ function AddGoalModal({ accounts, onAdd, onClose }) {
         <div className="flex gap-2">
           <button onClick={handleSubmit}
             className="px-4 py-1.5 text-xs font-medium rounded-lg"
-            style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}>
+            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}>
             Add Goal
           </button>
           <button onClick={onClose} className="px-3 py-1.5 text-xs rounded-lg"
@@ -235,7 +235,7 @@ function GoalCard({ goal, accounts, avgMonthlyIncome, avgMonthlyExpenses, action
       style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
     >
       <div className="flex items-start gap-4">
-        <ProgressRing pct={pct} color={ts?.color ?? '#facc15'} />
+        <ProgressRing pct={pct} color={ts?.color ?? '#2dd4bf'} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-0.5">
             <p className="text-sm font-semibold text-[color:var(--color-text-primary)] truncate">
@@ -286,7 +286,7 @@ function GoalCard({ goal, accounts, avgMonthlyIncome, avgMonthlyExpenses, action
         <button
           onClick={updateCurrent}
           className="text-xs px-3 py-1.5 rounded-lg"
-          style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15', border: '1px solid rgba(250,204,21,0.3)' }}
+          style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
         >
           Update progress
         </button>
@@ -399,7 +399,7 @@ export default function CashGoals() {
         <button
           onClick={() => setShowAdd(true)}
           className="px-3 py-1.5 text-xs rounded-lg"
-          style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15', border: '1px solid rgba(250,204,21,0.3)' }}
+          style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
         >
           + Add Goal
         </button>
@@ -411,7 +411,7 @@ export default function CashGoals() {
             <button
               key={p.type}
               onClick={() => setShowAdd(true)}
-              className="rounded-xl p-4 text-left transition-all hover:border-amber-400/30"
+              className="rounded-xl p-4 text-left transition-all hover:border-[#2dd4bf]/30"
               style={{ background: 'var(--color-bg-glass)', border: '1px dashed var(--color-border-subtle)' }}
             >
               <p className="text-xl mb-1">{p.icon}</p>

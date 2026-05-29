@@ -52,7 +52,7 @@ function NetWorthCard({ cashAccounts, investAccounts, properties, propertyMortga
       className="rounded-xl p-6 mb-6"
       style={{
         background: 'var(--color-bg-glass-strong)',
-        border: '1px solid rgba(250,204,21,0.15)',
+        border: '1px solid rgba(45,212,191,0.15)',
       }}
     >
       {/* Primary metric */}
@@ -61,7 +61,7 @@ function NetWorthCard({ cashAccounts, investAccounts, properties, propertyMortga
           <p className="text-xs text-[color:var(--color-text-tertiary)] uppercase tracking-widest mb-1">
             Est. Net Worth
           </p>
-          <p className="text-4xl font-bold" style={{ color: '#facc15' }}>
+          <p className="text-4xl font-bold" style={{ color: '#2dd4bf' }}>
             {formatCurrency(netWorth)}
           </p>
         </div>
@@ -93,13 +93,13 @@ function NetWorthCard({ cashAccounts, investAccounts, properties, propertyMortga
           <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
             <div
               className="h-full rounded-full transition-all"
-              style={{ width: `${goalProgress}%`, background: '#facc15' }}
+              style={{ width: `${goalProgress}%`, background: '#2dd4bf' }}
             />
           </div>
         </div>
       ) : (
         <p className="text-xs text-[color:var(--color-text-tertiary)] mb-4">
-          No retirement goal set — add one in <span className="text-[#facc15]">Plan</span> to track progress here.
+          No retirement goal set — add one in <span className="text-[#2dd4bf]">Plan</span> to track progress here.
         </p>
       )}
 
@@ -228,14 +228,14 @@ function AtAGlance({ state }) {
                 border: '1px solid var(--color-border-subtle)',
               }}
               onMouseEnter={e => {
-                e.currentTarget.style.border = '1px solid rgba(250,204,21,0.35)'
+                e.currentTarget.style.border = '1px solid rgba(45,212,191,0.35)'
               }}
               onMouseLeave={e => {
                 e.currentTarget.style.border = '1px solid var(--color-border-subtle)'
               }}
             >
               <div className="flex items-center gap-2 mb-2">
-                <Icon size={14} style={{ color: '#facc15' }} />
+                <Icon size={14} style={{ color: '#2dd4bf' }} />
                 <span className="text-xs font-medium text-[color:var(--color-text-secondary)]">
                   {card.label}
                 </span>
@@ -377,14 +377,14 @@ function RecentWorkflows() {
             onClick={() => navigate('/workflows')}
           >
             <div>
-              <p className="text-sm text-[color:var(--color-text-primary)] group-hover:text-[#facc15] transition-colors">
+              <p className="text-sm text-[color:var(--color-text-primary)] group-hover:text-[#2dd4bf] transition-colors">
                 {wf.name}
               </p>
               <p className="text-[11px] text-[color:var(--color-text-tertiary)] mt-0.5">
                 {wf.schedule}
               </p>
             </div>
-            <ChevronRight size={14} className="text-[color:var(--color-text-tertiary)] group-hover:text-[#facc15] transition-colors" />
+            <ChevronRight size={14} className="text-[color:var(--color-text-tertiary)] group-hover:text-[#2dd4bf] transition-colors" />
           </div>
         ))}
       </div>
@@ -405,14 +405,14 @@ function EducationalCard() {
         className="rounded-xl p-5 flex items-start gap-4"
         style={{
           background: 'var(--color-bg-glass)',
-          border: '1px solid rgba(250,204,21,0.12)',
+          border: '1px solid rgba(45,212,191,0.12)',
         }}
       >
         <div
           className="flex-shrink-0 rounded-lg p-2.5"
-          style={{ background: 'rgba(250,204,21,0.1)' }}
+          style={{ background: 'rgba(45,212,191,0.1)' }}
         >
-          <BookOpen size={18} style={{ color: '#facc15' }} />
+          <BookOpen size={18} style={{ color: '#2dd4bf' }} />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-[color:var(--color-text-primary)] mb-0.5">
@@ -426,7 +426,7 @@ function EducationalCard() {
             <button
               onClick={() => navigate('/money/invest/401k/strategies')}
               className="text-xs font-medium transition-colors"
-              style={{ color: '#facc15' }}
+              style={{ color: '#2dd4bf' }}
               onMouseEnter={e => { e.currentTarget.style.opacity = '0.8' }}
               onMouseLeave={e => { e.currentTarget.style.opacity = '1' }}
             >

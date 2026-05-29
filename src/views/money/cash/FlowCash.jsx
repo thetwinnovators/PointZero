@@ -70,7 +70,7 @@ function CashSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -122,7 +122,7 @@ function NetCashCard({ accounts }) {
       action={
         <button
           className="text-[11px] transition-colors"
-          style={{ color: '#facc15' }}
+          style={{ color: '#2dd4bf' }}
           onClick={() => navigate('/money/cash/accounts')}
         >
           Manage accounts →
@@ -133,7 +133,7 @@ function NetCashCard({ accounts }) {
         <Empty text="Add accounts to start tracking your cash position." />
       ) : (
         <>
-          <p className="text-3xl font-bold" style={{ color: '#facc15' }}>{fmtFull(total)}</p>
+          <p className="text-3xl font-bold" style={{ color: '#2dd4bf' }}>{fmtFull(total)}</p>
           <p className="text-xs text-[color:var(--color-text-tertiary)]">
             {count} account{count !== 1 ? 's' : ''} linked
           </p>
@@ -234,20 +234,20 @@ function SavingsRingCard({ transactions }) {
             <circle cx="48" cy="48" r="40" fill="none" strokeWidth="8" stroke="rgba(255,255,255,0.08)" />
             <circle
               cx="48" cy="48" r="40" fill="none" strokeWidth="8"
-              stroke={rate >= 0 ? '#facc15' : '#f87171'}
+              stroke={rate >= 0 ? '#2dd4bf' : '#f87171'}
               strokeDasharray={`${Math.abs(dash)} ${circumference}`}
               strokeDashoffset={circumference / 4}
               strokeLinecap="round"
               style={{ transition: 'stroke-dasharray 0.5s ease' }}
             />
             <text x="48" y="48" textAnchor="middle" dominantBaseline="middle"
-              fill={rate >= 0 ? '#facc15' : '#f87171'} fontSize="18" fontWeight="700">
+              fill={rate >= 0 ? '#2dd4bf' : '#f87171'} fontSize="18" fontWeight="700">
               {rate}%
             </text>
           </svg>
           <div className="flex-1">
             <p className="text-sm text-[color:var(--color-text-primary)] font-medium mb-0.5">
-              This month: <span style={{ color: rate >= 0 ? '#facc15' : '#f87171' }}>{rate}%</span>
+              This month: <span style={{ color: rate >= 0 ? '#2dd4bf' : '#f87171' }}>{rate}%</span>
             </p>
             {avg90 !== null && (
               <p className="text-xs text-[color:var(--color-text-tertiary)]">
@@ -287,7 +287,7 @@ function SubscriptionRadarCard({ subscriptions }) {
       action={
         <button
           className="text-[11px]"
-          style={{ color: '#facc15' }}
+          style={{ color: '#2dd4bf' }}
           onClick={() => navigate('/money/cash/subscriptions')}
         >
           All →
@@ -305,7 +305,7 @@ function SubscriptionRadarCard({ subscriptions }) {
               </span>
               <span
                 className="text-[10px] px-1.5 py-0.5 rounded-full flex-shrink-0"
-                style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15' }}
+                style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf' }}
               >
                 {CADENCE_LABELS[sub.cadence] || sub.cadence}
               </span>
@@ -372,7 +372,7 @@ function CategoryHeatmapCard({ transactions }) {
                 </td>
                 <td className="py-1.5 text-right">
                   {r.drift !== null ? (
-                    <span style={{ color: r.drift > 25 ? '#f87171' : r.drift > 0 ? '#facc15' : '#4ade80' }}>
+                    <span style={{ color: r.drift > 25 ? '#f87171' : r.drift > 0 ? '#2dd4bf' : '#4ade80' }}>
                       {r.drift > 0 ? '+' : ''}{r.drift}%
                     </span>
                   ) : '—'}
@@ -401,7 +401,7 @@ function AccountBalancesCard({ accounts }) {
       action={
         <button
           className="text-[11px]"
-          style={{ color: '#facc15' }}
+          style={{ color: '#2dd4bf' }}
           onClick={() => navigate('/money/cash/accounts')}
         >
           + Add account
@@ -477,7 +477,7 @@ function CashRunwayCard({ accounts, transactions }) {
         <Empty text="Add accounts and transactions to compute runway." />
       ) : (
         <div className="flex flex-col gap-1">
-          <p className="text-3xl font-bold" style={{ color: '#facc15' }}>
+          <p className="text-3xl font-bold" style={{ color: '#2dd4bf' }}>
             {data.runway < 999 ? `${data.runway.toFixed(1)} mo` : '999+ mo'}
           </p>
           <p className="text-xs text-[color:var(--color-text-tertiary)]">

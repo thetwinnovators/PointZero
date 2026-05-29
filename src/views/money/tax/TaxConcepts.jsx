@@ -25,7 +25,7 @@ function TaxSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -410,7 +410,7 @@ const CONCEPTS = [
 // ─── Category colors ──────────────────────────────────────────────────────────
 
 const CATEGORY_COLORS = {
-  'Tax-Advantaged Accounts': { bg: 'rgba(250,204,21,0.12)',  fg: '#facc15' },
+  'Tax-Advantaged Accounts': { bg: 'rgba(45,212,191,0.12)',  fg: '#2dd4bf' },
   'Tax Strategies':          { bg: 'rgba(74,222,128,0.12)',  fg: '#4ade80' },
   'Special Income':          { bg: 'rgba(96,165,250,0.12)',  fg: '#60a5fa' },
   'Deductions':              { bg: 'rgba(249,115,22,0.12)',  fg: '#f97316' },
@@ -448,7 +448,7 @@ function ConceptCard({ concept }) {
         <button
           onClick={() => setExpanded(v => !v)}
           className="text-xs flex-shrink-0 transition-colors"
-          style={{ color: '#facc15' }}
+          style={{ color: '#2dd4bf' }}
         >
           {expanded ? 'Less ▲' : 'More ▼'}
         </button>
@@ -470,7 +470,7 @@ function ConceptCard({ concept }) {
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs px-3 py-1 rounded-full transition-all"
-              style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15', border: '1px solid rgba(250,204,21,0.25)' }}
+              style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.25)' }}
             >
               Find a CPA for this situation &rarr;
             </a>
@@ -478,7 +478,7 @@ function ConceptCard({ concept }) {
               href={concept.source}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs transition-colors text-[color:var(--color-text-tertiary)] hover:text-amber-400 underline"
+              className="text-xs transition-colors text-[color:var(--color-text-tertiary)] hover:text-[#2dd4bf] underline"
             >
               {concept.sourceName} &#8599;
             </a>
@@ -527,7 +527,7 @@ export default function TaxConcepts() {
             className="px-3 py-1 text-xs rounded-full transition-all"
             style={
               !activeCategory
-                ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+                ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
                 : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
             }
           >

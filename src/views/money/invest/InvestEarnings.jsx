@@ -178,7 +178,7 @@ export default function InvestEarnings() {
             className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
             style={
               item.path === '/money/invest/earnings'
-                ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+                ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
                 : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
             }
           >
@@ -190,9 +190,9 @@ export default function InvestEarnings() {
       {/* Notice banner */}
       <div
         className="rounded-xl px-4 py-3 mb-5 text-xs"
-        style={{ background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.15)', color: 'var(--color-text-secondary)' }}
+        style={{ background: 'rgba(45,212,191,0.06)', border: '1px solid rgba(45,212,191,0.15)', color: 'var(--color-text-secondary)' }}
       >
-        <span style={{ color: '#facc15' }} className="font-medium">Placeholder data — </span>
+        <span style={{ color: '#2dd4bf' }} className="font-medium">Placeholder data — </span>
         Earnings dates and EPS estimates shown here are sample data for UI purposes.
         Live earnings data will be populated via Alpaca or yfinance when connected.
       </div>
@@ -208,7 +208,7 @@ export default function InvestEarnings() {
           <button
             onClick={() => navigate('/money/invest/accounts')}
             className="px-4 py-2 text-xs font-semibold rounded-lg"
-            style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}
+            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
           >
             Add holdings →
           </button>
@@ -223,14 +223,14 @@ export default function InvestEarnings() {
             onClick={() => setActiveTab(t.id)}
             className="px-4 py-2.5 text-xs font-medium transition-colors relative"
             style={{
-              color: activeTab === t.id ? '#facc15' : 'var(--color-text-secondary)',
+              color: activeTab === t.id ? '#2dd4bf' : 'var(--color-text-secondary)',
             }}
           >
             {t.label}
             {activeTab === t.id && (
               <span
                 className="absolute bottom-0 left-0 right-0 h-[2px] rounded-t-full"
-                style={{ background: '#facc15' }}
+                style={{ background: '#2dd4bf' }}
               />
             )}
           </button>

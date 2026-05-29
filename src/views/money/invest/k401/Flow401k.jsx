@@ -32,7 +32,7 @@ function SubNav({ items, active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -230,7 +230,7 @@ function NoProfile({ navigate }) {
       <button
         onClick={() => navigate('/money/invest/401k/profile')}
         className="px-4 py-2 text-sm font-semibold rounded-lg"
-        style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}
+        style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
       >
         Set Up Profile →
       </button>
@@ -254,7 +254,7 @@ function Sparkline({ data }) {
   }).join(' ')
   return (
     <svg width="100%" viewBox={`0 0 ${w} ${h}`} style={{ height: 48 }}>
-      <polyline fill="none" stroke="#facc15" strokeWidth="1.5" points={pts} />
+      <polyline fill="none" stroke="#2dd4bf" strokeWidth="1.5" points={pts} />
     </svg>
   )
 }
@@ -309,7 +309,7 @@ export default function Flow401k() {
               <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
                 <div
                   className="h-full rounded-full transition-all"
-                  style={{ width: `${pacing.pct}%`, background: pacing.pct >= 100 ? '#4ade80' : '#facc15' }}
+                  style={{ width: `${pacing.pct}%`, background: pacing.pct >= 100 ? '#4ade80' : '#2dd4bf' }}
                 />
               </div>
               <div className="flex items-baseline justify-between text-xs">
@@ -357,7 +357,7 @@ export default function Flow401k() {
           {!profile ? <NoProfile navigate={navigate} /> : (
             <div className="flex flex-col gap-2">
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-bold" style={{ color: '#facc15' }}>
+                <span className="text-3xl font-bold" style={{ color: '#2dd4bf' }}>
                   {effectiveRate.toFixed(1)}%
                 </span>
                 <span className="text-xs" style={{ color: 'var(--color-text-tertiary)' }}>of salary</span>
@@ -385,20 +385,20 @@ export default function Flow401k() {
               <div className="flex items-center gap-2">
                 <span
                   className="text-[10px] px-2 py-0.5 rounded-full"
-                  style={{ background: superCatchUpEligible ? 'rgba(250,204,21,0.15)' : 'rgba(74,222,128,0.15)', color: superCatchUpEligible ? '#facc15' : '#4ade80', border: `1px solid ${superCatchUpEligible ? 'rgba(250,204,21,0.4)' : 'rgba(74,222,128,0.4)'}` }}
+                  style={{ background: superCatchUpEligible ? 'rgba(45,212,191,0.15)' : 'rgba(74,222,128,0.15)', color: superCatchUpEligible ? '#2dd4bf' : '#4ade80', border: `1px solid ${superCatchUpEligible ? 'rgba(45,212,191,0.4)' : 'rgba(74,222,128,0.4)'}` }}
                 >
                   {superCatchUpEligible ? 'Super Catch-Up (60–63)' : 'Catch-Up (50+)'}
                 </span>
               </div>
-              <p className="text-2xl font-bold" style={{ color: '#facc15' }}>{fmt(catchUpBucket)}</p>
+              <p className="text-2xl font-bold" style={{ color: '#2dd4bf' }}>{fmt(catchUpBucket)}</p>
               <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
                 {superCatchUpEligible
                   ? `SECURE 2.0 super catch-up for ages 60–63 in ${year}. This is $11,250 — more than the standard $7,500 for ages 50–59 and 64+.`
                   : `Standard catch-up for ages 50+ in ${year}. Your total employee deferral limit is ${fmt(limits.employeeDeferral401k + catchUpBucket)}.`}
               </p>
               {salary >= 145000 && (
-                <div className="rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(250,204,21,0.07)', border: '1px solid rgba(250,204,21,0.2)' }}>
-                  <span style={{ color: '#facc15' }} className="font-medium">SECURE 2.0 High-Earner Rule: </span>
+                <div className="rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(45,212,191,0.07)', border: '1px solid rgba(45,212,191,0.2)' }}>
+                  <span style={{ color: '#2dd4bf' }} className="font-medium">SECURE 2.0 High-Earner Rule: </span>
                   <span style={{ color: 'var(--color-text-secondary)' }}>
                     Because your salary exceeds $145,000, catch-up contributions must be designated Roth (not pre-tax). Confirm this with your plan administrator.
                   </span>
@@ -454,7 +454,7 @@ export default function Flow401k() {
               <button
                 onClick={() => navigate('/money/invest/401k/profile')}
                 className="self-start px-3 py-1.5 text-xs font-semibold rounded-lg"
-                style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}
+                style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
               >
                 Add Snapshot →
               </button>
@@ -489,7 +489,7 @@ export default function Flow401k() {
             key={item.path}
             onClick={() => navigate(item.path)}
             className="px-4 py-2 text-sm font-semibold rounded-lg transition-all"
-            style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15', border: '1px solid rgba(250,204,21,0.25)' }}
+            style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.25)' }}
           >
             {item.label} →
           </button>

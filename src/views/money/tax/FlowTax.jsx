@@ -26,7 +26,7 @@ function TaxSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -41,16 +41,16 @@ function TaxSubNav({ active }) {
 
 export function TaxAdviceBanner() {
   return (
-    <div className="mb-4 p-3 rounded-lg border border-amber-700/40 bg-amber-950/30">
-      <p className="text-sm text-amber-200">
+    <div className="mb-4 p-3 rounded-lg border border-[#0f766e]/40 bg-[#042f2e]/30">
+      <p className="text-sm text-[#99f6e4]">
         &#9888; Flow Tax provides educational information and observations only.
         This is not tax advice. Consult a CPA or Enrolled Agent for decisions specific to your situation.
       </p>
       <div className="flex gap-3 mt-2">
         <a href="https://www.aicpa-cima.com/forms/findacpa" target="_blank" rel="noopener noreferrer"
-           className="text-xs text-amber-400 hover:underline">Find a CPA &rarr;</a>
+           className="text-xs text-[#2dd4bf] hover:underline">Find a CPA &rarr;</a>
         <a href="https://irs.treasury.gov/rpo/rpo.jsf" target="_blank" rel="noopener noreferrer"
-           className="text-xs text-amber-400 hover:underline">Find an EA &rarr;</a>
+           className="text-xs text-[#2dd4bf] hover:underline">Find an EA &rarr;</a>
       </div>
     </div>
   )
@@ -157,7 +157,7 @@ function ProjectedBracketCard({ taxYears, taxAssumptions }) {
     <Card
       title="Projected Bracket"
       action={
-        <button className="text-[11px]" style={{ color: '#facc15' }} onClick={() => navigate('/money/tax/current')}>
+        <button className="text-[11px]" style={{ color: '#2dd4bf' }} onClick={() => navigate('/money/tax/current')}>
           Edit &rarr;
         </button>
       }
@@ -166,7 +166,7 @@ function ProjectedBracketCard({ taxYears, taxAssumptions }) {
         <Empty text="Add AGI in Current Year to see your projected bracket." />
       ) : (
         <>
-          <p className="text-3xl font-bold" style={{ color: '#facc15' }}>
+          <p className="text-3xl font-bold" style={{ color: '#2dd4bf' }}>
             {(bracket.rate * 100).toFixed(0)}%
           </p>
           <p className="text-xs text-[color:var(--color-text-secondary)]">
@@ -199,7 +199,7 @@ function EffectiveRateCard({ taxYears }) {
         <Empty text="Add income data to see effective rate." />
       ) : (
         <>
-          <p className="text-3xl font-bold" style={{ color: '#facc15' }}>
+          <p className="text-3xl font-bold" style={{ color: '#2dd4bf' }}>
             {effectiveRate.toFixed(1)}%
           </p>
           <div className="text-xs text-[color:var(--color-text-secondary)] flex flex-col gap-0.5">
@@ -273,7 +273,7 @@ function TaxAdvantYTDCard({ investContributions, flow401kSnapshots }) {
 
   return (
     <Card title="Tax-Advantaged YTD">
-      <p className="text-3xl font-bold" style={{ color: '#facc15' }}>
+      <p className="text-3xl font-bold" style={{ color: '#2dd4bf' }}>
         {fmtFull(totals.total)}
       </p>
       <div className="flex flex-col gap-1 text-xs text-[color:var(--color-text-secondary)]">
@@ -366,15 +366,15 @@ function DeadlinesCard() {
             <div key={d.label} className="flex items-center justify-between gap-2 text-xs">
               <span
                 className="text-[color:var(--color-text-secondary)] flex-1 truncate"
-                style={soon ? { color: '#facc15' } : past ? { color: 'var(--color-text-tertiary)' } : {}}
+                style={soon ? { color: '#2dd4bf' } : past ? { color: 'var(--color-text-tertiary)' } : {}}
               >
                 {soon && '⚡ '}{d.label}
               </span>
-              <span className="flex-shrink-0 font-medium" style={soon ? { color: '#facc15' } : {}}>
+              <span className="flex-shrink-0 font-medium" style={soon ? { color: '#2dd4bf' } : {}}>
                 {fmt2(d.date)}
               </span>
               {soon && (
-                <span className="flex-shrink-0 text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(250,204,21,0.15)', color: '#facc15' }}>
+                <span className="flex-shrink-0 text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(45,212,191,0.15)', color: '#2dd4bf' }}>
                   {d.daysAway}d
                 </span>
               )}

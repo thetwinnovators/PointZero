@@ -26,7 +26,7 @@ function TaxSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -121,7 +121,7 @@ function IncomeSources({ rows, setRows }) {
         <button
           onClick={addRow}
           className="text-xs px-3 py-1 rounded-full transition-all"
-          style={{ background: 'rgba(250,204,21,0.12)', color: '#facc15', border: '1px solid rgba(250,204,21,0.3)' }}
+          style={{ background: 'rgba(45,212,191,0.12)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
         >
           + Add
         </button>
@@ -423,7 +423,7 @@ export default function TaxCurrentYear() {
             className="px-3 py-1 text-xs rounded-full transition-all"
             style={
               filingStatus === val
-                ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+                ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
                 : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
             }
           >
@@ -452,7 +452,7 @@ export default function TaxCurrentYear() {
           <AboveTheLineDeductions deductions={atlDeductions} setDeductions={setAtlDeductions} />
           <div className="flex items-center justify-between pt-2 border-t text-sm font-semibold" style={{ borderColor: 'var(--color-border-subtle)' }}>
             <span className="text-[color:var(--color-text-secondary)]">Adjusted Gross Income (AGI)</span>
-            <span style={{ color: '#facc15' }}>{fmtFull(agi)}</span>
+            <span style={{ color: '#2dd4bf' }}>{fmtFull(agi)}</span>
           </div>
         </Section>
 
@@ -461,7 +461,7 @@ export default function TaxCurrentYear() {
           <StandardVsItemized filingStatus={filingStatus} agi={agi} itemized={itemized} setItemized={setItemized} />
           <div className="flex items-center justify-between pt-2 border-t text-sm font-semibold" style={{ borderColor: 'var(--color-border-subtle)' }}>
             <span className="text-[color:var(--color-text-secondary)]">Taxable Income</span>
-            <span style={{ color: '#facc15' }}>{fmtFull(taxableIncome)}</span>
+            <span style={{ color: '#2dd4bf' }}>{fmtFull(taxableIncome)}</span>
           </div>
         </Section>
 
@@ -481,11 +481,11 @@ export default function TaxCurrentYear() {
               ))}
               <div className="flex items-center justify-between pt-2 border-t font-bold text-sm" style={{ borderColor: 'var(--color-border-subtle)' }}>
                 <span className="text-[color:var(--color-text-secondary)]">Total Federal Tax</span>
-                <span style={{ color: '#facc15' }}>{fmtFull(federalTax)}</span>
+                <span style={{ color: '#2dd4bf' }}>{fmtFull(federalTax)}</span>
               </div>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-[color:var(--color-text-secondary)]">Effective Rate</span>
-                <span className="font-semibold" style={{ color: '#facc15' }}>{effectiveRate.toFixed(1)}%</span>
+                <span className="font-semibold" style={{ color: '#2dd4bf' }}>{effectiveRate.toFixed(1)}%</span>
               </div>
               {state === 'FL' && (
                 <p className="text-xs mt-1" style={{ color: '#4ade80' }}>Florida has no state income tax.</p>
@@ -504,7 +504,7 @@ export default function TaxCurrentYear() {
                 <p className="text-[color:var(--color-text-secondary)]">
                   AGI exceeds the AMT exemption phase-out threshold for {filingStatus === 'mfj' ? 'MFJ' : 'single'} filers. ISO exercises, high state deductions, and other preference items can trigger AMT. Consult a CPA.
                 </p>
-                <a href="https://www.irs.gov/taxtopics/tc556" target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-[color:var(--color-text-tertiary)] hover:text-amber-400 underline">IRS: AMT &rarr;</a>
+                <a href="https://www.irs.gov/taxtopics/tc556" target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-[color:var(--color-text-tertiary)] hover:text-[#2dd4bf] underline">IRS: AMT &rarr;</a>
               </div>
             )}
             {showNIIT && (
@@ -513,7 +513,7 @@ export default function TaxCurrentYear() {
                 <p className="text-[color:var(--color-text-secondary)]">
                   MAGI exceeds the Net Investment Income Tax threshold. Dividends, interest, capital gains, and rental income may be subject to an additional 3.8% tax. Consult a CPA.
                 </p>
-                <a href="https://www.irs.gov/taxtopics/tc559" target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-[color:var(--color-text-tertiary)] hover:text-amber-400 underline">IRS: NIIT &rarr;</a>
+                <a href="https://www.irs.gov/taxtopics/tc559" target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-[color:var(--color-text-tertiary)] hover:text-[#2dd4bf] underline">IRS: NIIT &rarr;</a>
               </div>
             )}
           </Section>

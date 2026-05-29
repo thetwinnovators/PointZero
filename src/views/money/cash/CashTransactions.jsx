@@ -79,7 +79,7 @@ function CashSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -132,7 +132,7 @@ function ImportPanel({ onClose, onImport }) {
         <button
           onClick={() => fileRef.current?.click()}
           className="px-3 py-1.5 text-xs rounded-lg"
-          style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15', border: '1px solid rgba(250,204,21,0.3)' }}
+          style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
         >
           Choose file
         </button>
@@ -157,7 +157,7 @@ function ImportPanel({ onClose, onImport }) {
         <button
           onClick={handleImport}
           className="px-4 py-1.5 text-xs font-medium rounded-lg"
-          style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}
+          style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
         >
           Import
         </button>
@@ -188,7 +188,7 @@ function TagEditor({ tags, onChange }) {
         <span
           key={tag}
           className="text-[10px] px-1.5 py-0.5 rounded-full flex items-center gap-1"
-          style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15' }}
+          style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf' }}
         >
           {tag}
           <button onClick={() => onChange(tags.filter(t => t !== tag))} className="opacity-70 hover:opacity-100">×</button>
@@ -224,7 +224,7 @@ function BulkCategoryModal({ onApply, onClose }) {
         </select>
         <div className="flex gap-2">
           <button onClick={() => onApply(cat)} className="px-4 py-1.5 text-xs font-medium rounded-lg"
-            style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}>
+            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}>
             Apply
           </button>
           <button onClick={onClose} className="px-3 py-1.5 text-xs rounded-lg"
@@ -357,7 +357,7 @@ export default function CashTransactions() {
         <button
           onClick={() => setShowImport(v => !v)}
           className="px-3 py-1.5 text-sm rounded-lg"
-          style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15', border: '1px solid rgba(250,204,21,0.3)' }}
+          style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
         >
           Import
         </button>
@@ -376,13 +376,13 @@ export default function CashTransactions() {
       {selected.size > 0 && (
         <div
           className="flex items-center gap-3 px-4 py-2.5 rounded-xl mb-4 text-xs"
-          style={{ background: 'rgba(250,204,21,0.08)', border: '1px solid rgba(250,204,21,0.2)' }}
+          style={{ background: 'rgba(45,212,191,0.08)', border: '1px solid rgba(45,212,191,0.2)' }}
         >
           <span className="text-[color:var(--color-text-secondary)]">{selected.size} selected</span>
-          <button onClick={() => setShowBulkCat(true)} className="font-medium" style={{ color: '#facc15' }}>
+          <button onClick={() => setShowBulkCat(true)} className="font-medium" style={{ color: '#2dd4bf' }}>
             Set category
           </button>
-          <button onClick={handleBulkTag} className="font-medium" style={{ color: '#facc15' }}>
+          <button onClick={handleBulkTag} className="font-medium" style={{ color: '#2dd4bf' }}>
             Add tag
           </button>
           <button onClick={handleBulkDelete} className="font-medium" style={{ color: '#f87171' }}>

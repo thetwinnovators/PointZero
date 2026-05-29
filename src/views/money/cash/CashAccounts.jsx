@@ -27,7 +27,7 @@ const TYPE_COLORS = {
   savings:  { background: 'rgba(74,222,128,0.1)',  color: '#4ade80' },
   hysa:     { background: 'rgba(167,139,250,0.1)', color: '#a78bfa' },
   credit:   { background: 'rgba(248,113,113,0.1)', color: '#f87171' },
-  other:    { background: 'rgba(250,204,21,0.1)',  color: '#facc15' },
+  other:    { background: 'rgba(45,212,191,0.1)',  color: '#2dd4bf' },
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -49,7 +49,7 @@ function CashSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -147,7 +147,7 @@ function AddAccountForm({ onAdd, onClose }) {
         <button
           type="submit"
           className="px-4 py-1.5 text-xs font-medium rounded-lg"
-          style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}
+          style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
         >
           Add Account
         </button>
@@ -224,7 +224,7 @@ function AccountCard({ account, actions }) {
               onBlur={commitBalance}
               onKeyDown={e => e.key === 'Enter' && commitBalance()}
               className="text-2xl font-bold w-40 bg-transparent rounded px-2 py-0.5"
-              style={{ border: '1px solid rgba(250,204,21,0.4)', color: 'var(--color-text-primary)', outline: 'none' }}
+              style={{ border: '1px solid rgba(45,212,191,0.4)', color: 'var(--color-text-primary)', outline: 'none' }}
             />
             <span className="text-xs text-[color:var(--color-text-tertiary)]">↵ to save</span>
           </div>
@@ -254,7 +254,7 @@ function AccountCard({ account, actions }) {
             onBlur={commitNote}
             rows={2}
             className="w-full text-xs rounded-lg px-3 py-2 resize-none"
-            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(250,204,21,0.3)', color: 'var(--color-text-primary)', outline: 'none' }}
+            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(45,212,191,0.3)', color: 'var(--color-text-primary)', outline: 'none' }}
           />
         ) : (
           <button
@@ -336,7 +336,7 @@ export default function CashAccounts() {
         <button
           onClick={() => setShowAdd(v => !v)}
           className="px-3 py-1.5 text-xs rounded-lg"
-          style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15', border: '1px solid rgba(250,204,21,0.3)' }}
+          style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
         >
           + Add Account
         </button>

@@ -79,11 +79,11 @@ function Input({ value, onChange, placeholder, type = 'number', step = '1', min 
   )
 }
 
-function ResultBox({ children, color = '#facc15' }) {
+function ResultBox({ children, color = '#2dd4bf' }) {
   return (
     <div
       className="rounded-lg p-4 flex flex-col gap-1"
-      style={{ background: 'rgba(250,204,21,0.06)', border: `1px solid ${color}33` }}
+      style={{ background: 'rgba(45,212,191,0.06)', border: `1px solid ${color}33` }}
     >
       {children}
     </div>
@@ -151,7 +151,7 @@ function CompoundInterestCalc() {
       {result && (
         <ResultBox>
           <p className="text-xs text-[color:var(--color-text-secondary)]">Final Value after {form.years} years</p>
-          <p className="text-2xl font-bold" style={{ color: '#facc15' }}>{fmt(result.finalValue)}</p>
+          <p className="text-2xl font-bold" style={{ color: '#2dd4bf' }}>{fmt(result.finalValue)}</p>
           <div className="flex gap-4 text-xs mt-1">
             <span className="text-[color:var(--color-text-secondary)]">
               Contributions: {fmt(result.totalContributions)}
@@ -163,7 +163,7 @@ function CompoundInterestCalc() {
           <button
             onClick={() => setShowTable(v => !v)}
             className="text-xs mt-2 text-left transition-colors"
-            style={{ color: '#facc15' }}
+            style={{ color: '#2dd4bf' }}
           >
             {showTable ? 'Hide year-by-year ▲' : 'Show year-by-year ▼'}
           </button>
@@ -269,7 +269,7 @@ function TimeToFICalc() {
       {result && (
         <ResultBox>
           <p className="text-xs text-[color:var(--color-text-secondary)]">FI Target</p>
-          <p className="text-xl font-bold" style={{ color: '#facc15' }}>{fmt(result.target)}</p>
+          <p className="text-xl font-bold" style={{ color: '#2dd4bf' }}>{fmt(result.target)}</p>
           {result.years === 0 ? (
             <p className="text-sm font-semibold" style={{ color: '#4ade80' }}>
               You have already reached FI at this spending rate.
@@ -288,7 +288,7 @@ function TimeToFICalc() {
             <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
               <div
                 className="h-full rounded-full transition-all"
-                style={{ width: `${result.pct}%`, background: '#facc15' }}
+                style={{ width: `${result.pct}%`, background: '#2dd4bf' }}
               />
             </div>
           </div>
@@ -342,7 +342,7 @@ function TargetRetirementCalc() {
       {result && (
         <ResultBox>
           <p className="text-xs text-[color:var(--color-text-secondary)]">Required Portfolio at {form.swr}% SWR</p>
-          <p className="text-3xl font-bold" style={{ color: '#facc15' }}>{fmt(result.target)}</p>
+          <p className="text-3xl font-bold" style={{ color: '#2dd4bf' }}>{fmt(result.target)}</p>
           <p className="text-xs text-[color:var(--color-text-secondary)]">
             {fmtFull(result.monthly)}/mo spend → {fmtFull(result.target)} portfolio
           </p>
@@ -505,18 +505,18 @@ function AssetAllocationByAgeCalc() {
                 className="border-t"
                 style={{
                   borderColor: 'var(--color-border-subtle)',
-                  background: fw.name === result.recommended.name ? 'rgba(250,204,21,0.08)' : undefined,
+                  background: fw.name === result.recommended.name ? 'rgba(45,212,191,0.08)' : undefined,
                 }}
               >
                 <td className="py-2 pr-3 text-[color:var(--color-text-secondary)]">
                   {fw.name}
                   {fw.name === result.recommended.name && (
-                    <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15' }}>
+                    <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf' }}>
                       your level
                     </span>
                   )}
                 </td>
-                <td className="py-2 text-right font-semibold" style={{ color: '#facc15' }}>{fw.stocks}%</td>
+                <td className="py-2 text-right font-semibold" style={{ color: '#2dd4bf' }}>{fw.stocks}%</td>
                 <td className="py-2 text-right text-[color:var(--color-text-secondary)]">{fw.bonds}%</td>
               </tr>
             ))}
@@ -612,13 +612,13 @@ function BondTentCalc() {
                   className="border-t"
                   style={{
                     borderColor: 'var(--color-border-subtle)',
-                    background: r.phase === 'retire' ? 'rgba(250,204,21,0.08)' : undefined,
+                    background: r.phase === 'retire' ? 'rgba(45,212,191,0.08)' : undefined,
                   }}
                 >
                   <td className="py-1.5 pr-4 text-[color:var(--color-text-secondary)]">
                     {r.label}
                     {r.phase === 'retire' && (
-                      <span className="ml-1.5 text-[10px] px-1.5 rounded-full" style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15' }}>
+                      <span className="ml-1.5 text-[10px] px-1.5 rounded-full" style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf' }}>
                         peak tent
                       </span>
                     )}
@@ -626,7 +626,7 @@ function BondTentCalc() {
                   <td className="py-1.5 pr-4 text-right" style={{ color: '#60a5fa' }}>
                     {r.bonds.toFixed(0)}%
                   </td>
-                  <td className="py-1.5 text-right" style={{ color: '#facc15' }}>
+                  <td className="py-1.5 text-right" style={{ color: '#2dd4bf' }}>
                     {(100 - r.bonds).toFixed(0)}%
                   </td>
                 </tr>
@@ -655,7 +655,7 @@ export default function InvestCalculators() {
             className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
             style={
               item.path === '/money/invest/calculators'
-                ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+                ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
                 : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
             }
           >

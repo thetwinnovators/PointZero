@@ -33,7 +33,7 @@ function SubNav({ items, active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -87,8 +87,8 @@ function Def({ children }) {
 
 function Example({ children }) {
   return (
-    <div className="rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.12)' }}>
-      <p className="font-semibold mb-1" style={{ color: '#facc15' }}>Worked Example</p>
+    <div className="rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(45,212,191,0.06)', border: '1px solid rgba(45,212,191,0.12)' }}>
+      <p className="font-semibold mb-1" style={{ color: '#2dd4bf' }}>Worked Example</p>
       <p style={{ color: 'var(--color-text-secondary)' }}>{children}</p>
     </div>
   )
@@ -170,9 +170,9 @@ export default function K401Strategies() {
       {/* IRS limits banner */}
       <div
         className="rounded-xl px-4 py-3 mb-4 text-xs"
-        style={{ background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.15)', color: 'var(--color-text-secondary)' }}
+        style={{ background: 'rgba(45,212,191,0.06)', border: '1px solid rgba(45,212,191,0.15)', color: 'var(--color-text-secondary)' }}
       >
-        <span style={{ color: '#facc15' }} className="font-medium">{year} IRS Limits — </span>
+        <span style={{ color: '#2dd4bf' }} className="font-medium">{year} IRS Limits — </span>
         Employee deferral: {fmtFull(limits.employeeDeferral401k)} ·
         Catch-up (50–59, 64+): {fmtFull(limits.catchUp50Plus)} ·
         Super catch-up (60–63): {fmtFull(limits.superCatchUp60to63)} ·
@@ -204,7 +204,7 @@ export default function K401Strategies() {
         </StrategyCard>
 
         {/* Strategy 2 */}
-        <StrategyCard num="2" title="Front-load vs spread (with true-up)" tag="Timing" tagColor="#facc15">
+        <StrategyCard num="2" title="Front-load vs spread (with true-up)" tag="Timing" tagColor="#2dd4bf">
           <Def>
             If your plan has a year-end true-up, you can front-load contributions (reach the IRS limit early in the year) without missing match dollars.
             The plan calculates the full-year match you earned and credits any shortfall caused by front-loading.
@@ -268,7 +268,7 @@ At the exact same rate (22% today and in retirement): mathematically equivalent 
           num="5"
           title="Mega Backdoor Roth"
           tag={canMegaBackdoor ? "Advanced" : "Plan Gated"}
-          tagColor={canMegaBackdoor ? "#facc15" : "#f87171"}
+          tagColor={canMegaBackdoor ? "#2dd4bf" : "#f87171"}
           locked={!canMegaBackdoor}
         >
           {!canMegaBackdoor && (
@@ -304,7 +304,7 @@ Those after-tax dollars convert to Roth, giving you Roth treatment on that addit
         </StrategyCard>
 
         {/* Strategy 6 */}
-        <StrategyCard num="6" title="Roth conversion ladder" tag="Advanced" tagColor="#facc15">
+        <StrategyCard num="6" title="Roth conversion ladder" tag="Advanced" tagColor="#2dd4bf">
           <Def>
             A Roth conversion ladder is a multi-year strategy: retire (or semi-retire) early, then convert a Traditional 401(k)/IRA balance to Roth each year
             in amounts that keep you in a low tax bracket. After the 5-year holding period, converted amounts are accessible penalty-free.
@@ -327,7 +327,7 @@ Those after-tax dollars convert to Roth, giving you Roth treatment on that addit
         </StrategyCard>
 
         {/* Strategy 7 */}
-        <StrategyCard num="7" title="After-tax to Backdoor Roth (for high-MAGI)" tag="Advanced" tagColor="#facc15">
+        <StrategyCard num="7" title="After-tax to Backdoor Roth (for high-MAGI)" tag="Advanced" tagColor="#2dd4bf">
           <Def>
             Roth IRA direct contributions phase out at high MAGI levels. The backdoor Roth IRA lets high earners still fund a Roth by making a non-deductible
             Traditional IRA contribution (Form 8606) and then immediately converting it to Roth. The 401(k) connect: rolling old 401(k) balances to your current plan
@@ -374,7 +374,7 @@ Critical: keep no pre-tax IRA dollars — or the pro-rata rule applies and part 
         </StrategyCard>
 
         {/* Strategy 9 */}
-        <StrategyCard num="9" title="Net Unrealized Appreciation (NUA)" tag="Company Stock" tagColor="#facc15">
+        <StrategyCard num="9" title="Net Unrealized Appreciation (NUA)" tag="Company Stock" tagColor="#2dd4bf">
           <Def>
             If your 401(k) holds employer stock that has appreciated significantly, NUA treatment lets you take a lump-sum distribution of that stock,
             pay ordinary income tax only on the cost basis (what the plan paid for the shares), and then pay long-term capital gains rates on all the appreciation

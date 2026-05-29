@@ -27,7 +27,7 @@ function TaxSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -75,7 +75,7 @@ function OpportunityCard({ title, applicable, why, what, concept, irsLink }) {
             className="text-[10px] px-2 py-0.5 rounded-full self-start"
             style={
               applicable
-                ? { background: 'rgba(250,204,21,0.12)', color: '#facc15' }
+                ? { background: 'rgba(45,212,191,0.12)', color: '#2dd4bf' }
                 : { background: 'rgba(255,255,255,0.05)', color: 'var(--color-text-tertiary)' }
             }
           >
@@ -102,12 +102,12 @@ function OpportunityCard({ title, applicable, why, what, concept, irsLink }) {
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs px-3 py-1.5 rounded-full transition-all font-medium"
-              style={{ background: 'rgba(250,204,21,0.15)', color: '#facc15', border: '1px solid rgba(250,204,21,0.3)' }}
+              style={{ background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
             >
               Consult a CPA or EA &rarr;
             </a>
             {irsLink && (
-              <a href={irsLink.url} target="_blank" rel="noopener noreferrer" className="text-xs text-[color:var(--color-text-tertiary)] hover:text-amber-400 underline">
+              <a href={irsLink.url} target="_blank" rel="noopener noreferrer" className="text-xs text-[color:var(--color-text-tertiary)] hover:text-[#2dd4bf] underline">
                 {irsLink.label} &rarr;
               </a>
             )}

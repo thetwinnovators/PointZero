@@ -26,7 +26,7 @@ function InvestSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -45,7 +45,7 @@ function fmtFull(n) {
 }
 
 const ALLOC_COLORS = {
-  stocks: '#facc15',
+  stocks: '#2dd4bf',
   bonds:  '#60a5fa',
   cash:   '#4ade80',
   alts:   '#c084fc',
@@ -180,7 +180,7 @@ function DriftBarsCard({ accounts, holdings, targetAlloc }) {
       const targetPct = Number(targetAlloc[key]) || 0
       const drift = actualPct - targetPct
       const absDrift = Math.abs(drift)
-      const color = absDrift < 3 ? '#4ade80' : absDrift < 7 ? '#facc15' : '#f87171'
+      const color = absDrift < 3 ? '#4ade80' : absDrift < 7 ? '#2dd4bf' : '#f87171'
       return { key, actualPct, targetPct, drift, color }
     })
   }, [hasTarget, actual, targetAlloc])
@@ -220,7 +220,7 @@ function DriftBarsCard({ accounts, holdings, targetAlloc }) {
           ))}
           <div className="flex gap-4 text-[10px] pt-1">
             <span style={{ color: '#4ade80' }}>Green: &lt;3% drift</span>
-            <span style={{ color: '#facc15' }}>Amber: 3–7%</span>
+            <span style={{ color: '#2dd4bf' }}>Amber: 3–7%</span>
             <span style={{ color: '#f87171' }}>Red: &gt;7%</span>
           </div>
         </div>
@@ -296,7 +296,7 @@ function SetTargetCard({ targetAlloc }) {
         <button
           onClick={save}
           className="px-4 py-2 text-sm font-semibold rounded-lg transition-colors"
-          style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}
+          style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
         >
           Save Target
         </button>
@@ -311,7 +311,7 @@ function SetTargetCard({ targetAlloc }) {
 
 const GEO_KEYS = ['domestic', 'international', 'emerging']
 const GEO_LABELS = { domestic: 'Domestic', international: 'International', emerging: 'Emerging Markets' }
-const GEO_COLORS = { domestic: '#facc15', international: '#60a5fa', emerging: '#4ade80' }
+const GEO_COLORS = { domestic: '#2dd4bf', international: '#60a5fa', emerging: '#4ade80' }
 
 function GeographicCard() {
   const [form, setForm] = useState({ domestic: '70', international: '20', emerging: '10' })
@@ -418,7 +418,7 @@ function RebalancingCalcCard({ accounts, holdings, targetAlloc }) {
     <Card title="Rebalancing Calculator">
       <div
         className="rounded-lg px-3 py-2 text-xs mb-1"
-        style={{ background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.15)', color: '#facc15' }}
+        style={{ background: 'rgba(45,212,191,0.06)', border: '1px solid rgba(45,212,191,0.15)', color: '#2dd4bf' }}
       >
         No trades are executed — this is for planning only.
       </div>
@@ -458,7 +458,7 @@ function RebalancingCalcCard({ accounts, holdings, targetAlloc }) {
                 const projPct = projected.pcts[key] || 0
                 const targetPct = hasTarget ? (Number(targetAlloc[key]) || 0) : null
                 const drift = targetPct !== null ? projPct - targetPct : null
-                const driftColor = drift === null ? undefined : Math.abs(drift) < 3 ? '#4ade80' : Math.abs(drift) < 7 ? '#facc15' : '#f87171'
+                const driftColor = drift === null ? undefined : Math.abs(drift) < 3 ? '#4ade80' : Math.abs(drift) < 7 ? '#2dd4bf' : '#f87171'
                 return (
                   <div key={key} className="flex items-center justify-between text-xs">
                     <span className="text-[color:var(--color-text-secondary)] w-24">{ALLOC_LABELS[key]}</span>

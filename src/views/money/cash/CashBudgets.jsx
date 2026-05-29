@@ -34,7 +34,7 @@ function getMonthBounds() {
 
 function progressColor(pct) {
   if (pct >= 100) return '#f87171'
-  if (pct >= 75)  return '#facc15'
+  if (pct >= 75)  return '#2dd4bf'
   return '#4ade80'
 }
 
@@ -51,7 +51,7 @@ function CashSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -87,7 +87,7 @@ function CapEditor({ value, onSave }) {
           className="w-24 text-sm rounded px-2 py-0.5"
           style={{
             background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(250,204,21,0.4)',
+            border: '1px solid rgba(45,212,191,0.4)',
             color: 'var(--color-text-primary)',
             outline: 'none',
           }}
@@ -98,7 +98,7 @@ function CapEditor({ value, onSave }) {
   return (
     <button
       className="text-sm font-medium hover:opacity-80 transition-opacity"
-      style={{ color: value ? 'var(--color-text-primary)' : '#facc15' }}
+      style={{ color: value ? 'var(--color-text-primary)' : '#2dd4bf' }}
       onClick={() => { setDraft(String(value || '')); setEditing(true) }}
     >
       {value ? fmt(value) : '+ Set cap'}
@@ -157,7 +157,7 @@ function BudgetRow({ category, budget, spent }) {
       <label className="flex items-center gap-2 cursor-pointer w-fit">
         <span
           className="relative inline-flex h-4 w-7 items-center rounded-full transition-colors"
-          style={{ background: rollover ? 'rgba(250,204,21,0.4)' : 'rgba(255,255,255,0.12)' }}
+          style={{ background: rollover ? 'rgba(45,212,191,0.4)' : 'rgba(255,255,255,0.12)' }}
         >
           <span
             className="inline-block h-3 w-3 rounded-full bg-white transition-transform"

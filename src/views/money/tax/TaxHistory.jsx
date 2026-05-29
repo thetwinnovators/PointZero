@@ -26,7 +26,7 @@ function TaxSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -94,7 +94,7 @@ function AddYearForm({ onAdd, onCancel }) {
   return (
     <div
       className="rounded-xl p-5 flex flex-col gap-4"
-      style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(250,204,21,0.25)' }}
+      style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(45,212,191,0.25)' }}
     >
       <h3 className="text-sm font-semibold text-[color:var(--color-text-primary)]">Add Past Tax Year</h3>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -122,9 +122,9 @@ function AddYearForm({ onAdd, onCancel }) {
           disabled={!form.year}
           className="px-4 py-2 text-xs font-semibold rounded-full transition-all"
           style={{
-            background: form.year ? 'rgba(250,204,21,0.15)' : 'rgba(255,255,255,0.05)',
-            color: form.year ? '#facc15' : 'var(--color-text-tertiary)',
-            border: `1px solid ${form.year ? 'rgba(250,204,21,0.35)' : 'var(--color-border-subtle)'}`,
+            background: form.year ? 'rgba(45,212,191,0.15)' : 'rgba(255,255,255,0.05)',
+            color: form.year ? '#2dd4bf' : 'var(--color-text-tertiary)',
+            border: `1px solid ${form.year ? 'rgba(45,212,191,0.35)' : 'var(--color-border-subtle)'}`,
           }}
         >
           Save Year
@@ -194,7 +194,7 @@ export default function TaxHistory() {
           <button
             onClick={() => setShowForm(true)}
             className="text-xs px-3 py-1.5 rounded-full transition-all font-medium"
-            style={{ background: 'rgba(250,204,21,0.12)', color: '#facc15', border: '1px solid rgba(250,204,21,0.3)' }}
+            style={{ background: 'rgba(45,212,191,0.12)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
           >
             + Add Year
           </button>
@@ -214,7 +214,7 @@ export default function TaxHistory() {
             <button
               onClick={() => setShowForm(true)}
               className="mt-4 text-xs px-4 py-2 rounded-full"
-              style={{ background: 'rgba(250,204,21,0.12)', color: '#facc15', border: '1px solid rgba(250,204,21,0.3)' }}
+              style={{ background: 'rgba(45,212,191,0.12)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
             >
               + Add First Year
             </button>
@@ -245,7 +245,7 @@ export default function TaxHistory() {
                     className="border-b last:border-0 transition-colors hover:bg-white/[0.02]"
                     style={{ borderColor: 'var(--color-border-subtle)' }}
                   >
-                    <td className="px-3 py-3 text-sm font-bold" style={{ color: '#facc15' }}>{yr}</td>
+                    <td className="px-3 py-3 text-sm font-bold" style={{ color: '#2dd4bf' }}>{yr}</td>
                     <td className={colClass}>
                       {fmtFull(d.agi)}
                       {prev && <TrendArrow prev={getNumVal(prev.agi)} current={getNumVal(d.agi)} format={fmtFull} />}

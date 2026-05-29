@@ -36,11 +36,11 @@ export default function MoneyDisclaimer() {
   if (isNew) {
     return (
       <div
-        className="sticky bottom-0 z-40 w-full border-t border-amber-700/30 bg-amber-950/40 p-3"
+        className="sticky bottom-0 z-40 w-full border-t border-[#0f766e]/30 bg-[#042f2e]/40 p-3"
         role="note"
         aria-label="Financial disclaimer"
       >
-        <p className="text-center text-xs leading-relaxed text-amber-200/80">
+        <p className="text-center text-xs leading-relaxed text-[#99f6e4]/80">
           {FULL_TEXT}
         </p>
       </div>

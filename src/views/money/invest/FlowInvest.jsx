@@ -27,7 +27,7 @@ function InvestSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -116,7 +116,7 @@ function TotalPortfolioCard({ accounts }) {
       action={
         <button
           className="text-[11px] transition-colors"
-          style={{ color: '#facc15' }}
+          style={{ color: '#2dd4bf' }}
           onClick={() => navigate('/money/invest/accounts')}
         >
           Manage →
@@ -127,7 +127,7 @@ function TotalPortfolioCard({ accounts }) {
         <Empty text="Add investment accounts to see your total portfolio value." />
       ) : (
         <>
-          <p className="text-4xl font-bold tracking-tight" style={{ color: '#facc15' }}>
+          <p className="text-4xl font-bold tracking-tight" style={{ color: '#2dd4bf' }}>
             {fmt(total)}
           </p>
           <p className="text-xs text-[color:var(--color-text-tertiary)]">
@@ -142,7 +142,7 @@ function TotalPortfolioCard({ accounts }) {
 // ─── 2. Asset Allocation Donut ────────────────────────────────────────────────
 
 const ALLOC_COLORS = {
-  stocks: '#facc15',
+  stocks: '#2dd4bf',
   bonds:  '#60a5fa',
   cash:   '#4ade80',
   alts:   '#c084fc',
@@ -181,7 +181,7 @@ function AssetAllocationCard({ targetAlloc }) {
       action={
         <button
           className="text-[11px]"
-          style={{ color: '#facc15' }}
+          style={{ color: '#2dd4bf' }}
           onClick={() => navigate('/money/invest/allocation')}
         >
           Edit target →
@@ -233,7 +233,7 @@ function AssetAllocationCard({ targetAlloc }) {
 // ─── 3. Account Type Mix ──────────────────────────────────────────────────────
 
 const ACCT_TYPE_COLORS = {
-  taxable:        '#facc15',
+  taxable:        '#2dd4bf',
   roth:           '#4ade80',
   roth_ira:       '#4ade80',
   traditional:    '#60a5fa',
@@ -342,7 +342,7 @@ function ContributionTrackerCard({ accounts, contributions }) {
                   {r.name}
                   <span
                     className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full"
-                    style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15' }}
+                    style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf' }}
                   >
                     {ACCT_TYPE_LABELS[r.type] || r.type}
                   </span>
@@ -359,7 +359,7 @@ function ContributionTrackerCard({ accounts, contributions }) {
                   className="h-full rounded-full transition-all"
                   style={{
                     width: `${r.pct}%`,
-                    background: r.pct >= 100 ? '#4ade80' : '#facc15',
+                    background: r.pct >= 100 ? '#4ade80' : '#2dd4bf',
                   }}
                 />
               </div>
@@ -387,7 +387,7 @@ function PerformanceBenchmarkCard() {
         </p>
         <div
           className="rounded-lg p-3 text-xs"
-          style={{ background: 'rgba(250,204,21,0.05)', border: '1px solid rgba(250,204,21,0.15)' }}
+          style={{ background: 'rgba(45,212,191,0.05)', border: '1px solid rgba(45,212,191,0.15)' }}
         >
           <p className="text-[color:var(--color-text-tertiary)]">
             When connected, this card will show:
@@ -506,7 +506,7 @@ function DriftIndicatorCard({ accounts, targetAlloc }) {
         <div className="flex flex-col gap-2">
           {driftRows.map(r => {
             const abs = Math.abs(r.drift)
-            const color = abs < 3 ? '#4ade80' : abs < 7 ? '#facc15' : '#f87171'
+            const color = abs < 3 ? '#4ade80' : abs < 7 ? '#2dd4bf' : '#f87171'
             return (
               <div key={r.key} className="flex items-center justify-between gap-3 text-xs">
                 <span className="text-[color:var(--color-text-secondary)] w-20 flex-shrink-0">

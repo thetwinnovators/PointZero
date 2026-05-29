@@ -33,7 +33,7 @@ function SubNav({ items, active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -174,7 +174,7 @@ export default function K401YearEnd() {
             <h3 className="text-sm font-semibold text-[color:var(--color-text-primary)]">
               {year} Year-End 401(k) Checklist
             </h3>
-            <span className="text-xs font-semibold" style={{ color: allDone ? '#4ade80' : '#facc15' }}>
+            <span className="text-xs font-semibold" style={{ color: allDone ? '#4ade80' : '#2dd4bf' }}>
               {doneCount}/{totalCount}
             </span>
           </div>
@@ -182,13 +182,13 @@ export default function K401YearEnd() {
           <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
             <div
               className="h-full rounded-full transition-all"
-              style={{ width: `${(doneCount / totalCount) * 100}%`, background: allDone ? '#4ade80' : '#facc15' }}
+              style={{ width: `${(doneCount / totalCount) * 100}%`, background: allDone ? '#4ade80' : '#2dd4bf' }}
             />
           </div>
 
           {/* Limits reminder */}
-          <div className="rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.15)' }}>
-            <span style={{ color: '#facc15' }} className="font-medium">{year} Key Limits — </span>
+          <div className="rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(45,212,191,0.06)', border: '1px solid rgba(45,212,191,0.15)' }}>
+            <span style={{ color: '#2dd4bf' }} className="font-medium">{year} Key Limits — </span>
             <span style={{ color: 'var(--color-text-secondary)' }}>
               Employee deferral: {fmtFull(limits.employeeDeferral401k)} ·
               Catch-up (50–59, 64+): {fmtFull(limits.catchUp50Plus)} ·
@@ -212,7 +212,7 @@ export default function K401YearEnd() {
                       checked={done}
                       onChange={() => toggle(item.id)}
                       className="mt-0.5 flex-shrink-0"
-                      style={{ accentColor: '#facc15' }}
+                      style={{ accentColor: '#2dd4bf' }}
                     />
                     <div className="flex flex-col gap-0.5">
                       <span
@@ -300,7 +300,7 @@ export default function K401YearEnd() {
               <span
                 className="text-[10px] px-2 py-0.5 rounded-full"
                 style={superCatchUp
-                  ? { background: 'rgba(250,204,21,0.15)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+                  ? { background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
                   : { background: 'rgba(74,222,128,0.15)', color: '#4ade80', border: '1px solid rgba(74,222,128,0.35)' }
                 }
               >
@@ -312,8 +312,8 @@ export default function K401YearEnd() {
               {superCatchUp && ` (${fmtFull(limits.superCatchUp60to63)} super catch-up, ages 60–63 under SECURE 2.0 — greater than the standard $${(limits.catchUp50Plus/1000).toFixed(0)}K for ages 50–59 and 64+)`}.
             </p>
             {salary >= 145000 && (
-              <div className="rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(250,204,21,0.07)', border: '1px solid rgba(250,204,21,0.2)' }}>
-                <span style={{ color: '#facc15' }} className="font-medium">SECURE 2.0 High-Earner Rule: </span>
+              <div className="rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(45,212,191,0.07)', border: '1px solid rgba(45,212,191,0.2)' }}>
+                <span style={{ color: '#2dd4bf' }} className="font-medium">SECURE 2.0 High-Earner Rule: </span>
                 <span style={{ color: 'var(--color-text-secondary)' }}>
                   Salary exceeds $145,000 — catch-up contributions must be designated Roth. Confirm with your plan administrator.
                 </span>
@@ -336,7 +336,7 @@ export default function K401YearEnd() {
           {profile && salary > 0 && (
             <p className="text-xs" style={{ color: 'var(--color-text-tertiary)' }}>
               At your salary of {fmtFull(salary)}, hitting the {nextYear} limit would require approximately{' '}
-              <span style={{ color: '#facc15' }}>
+              <span style={{ color: '#2dd4bf' }}>
                 {((nextLimits.employeeDeferral401k / salary) * 100).toFixed(1)}%
               </span>{' '}
               contribution rate ({fmtFull(nextLimits.employeeDeferral401k / totalPP)} per paycheck over {totalPP} pay periods).

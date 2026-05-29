@@ -25,7 +25,7 @@ function TaxSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -161,7 +161,7 @@ export default function TaxYearEnd() {
         </div>
         <div
           className="rounded-full px-4 py-1.5 text-sm font-semibold"
-          style={{ background: 'rgba(250,204,21,0.12)', color: '#facc15', border: '1px solid rgba(250,204,21,0.25)' }}
+          style={{ background: 'rgba(45,212,191,0.12)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.25)' }}
         >
           {completedCount} / {checklist.length} done
         </div>
@@ -176,7 +176,7 @@ export default function TaxYearEnd() {
           className="h-full rounded-full transition-all duration-500"
           style={{
             width: `${(completedCount / checklist.length) * 100}%`,
-            background: completedCount === checklist.length ? '#4ade80' : '#facc15',
+            background: completedCount === checklist.length ? '#4ade80' : '#2dd4bf',
           }}
         />
       </div>
@@ -221,7 +221,7 @@ export default function TaxYearEnd() {
                   </p>
                   <span
                     className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0"
-                    style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15' }}
+                    style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf' }}
                   >
                     {item.deadline}
                   </span>
@@ -233,7 +233,7 @@ export default function TaxYearEnd() {
                   href={item.irsLink.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[10px] text-[color:var(--color-text-tertiary)] hover:text-amber-400 underline self-start mt-0.5"
+                  className="text-[10px] text-[color:var(--color-text-tertiary)] hover:text-[#2dd4bf] underline self-start mt-0.5"
                 >
                   {item.irsLink.label} &rarr;
                 </a>
@@ -247,8 +247,8 @@ export default function TaxYearEnd() {
       <div className="mt-6 p-3 rounded-lg text-xs text-[color:var(--color-text-tertiary)]" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-border-subtle)' }}>
         Checklist progress is saved locally in your browser. This is a personal planning tool &mdash; consult a CPA or Enrolled Agent for decisions specific to your tax situation.
         <div className="flex gap-3 mt-2">
-          <a href="https://www.aicpa-cima.com/forms/findacpa" target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:underline">Find a CPA &rarr;</a>
-          <a href="https://irs.treasury.gov/rpo/rpo.jsf" target="_blank" rel="noopener noreferrer" className="text-amber-400 hover:underline">Find an EA &rarr;</a>
+          <a href="https://www.aicpa-cima.com/forms/findacpa" target="_blank" rel="noopener noreferrer" className="text-[#2dd4bf] hover:underline">Find a CPA &rarr;</a>
+          <a href="https://irs.treasury.gov/rpo/rpo.jsf" target="_blank" rel="noopener noreferrer" className="text-[#2dd4bf] hover:underline">Find an EA &rarr;</a>
         </div>
       </div>
     </MoneyLayout>

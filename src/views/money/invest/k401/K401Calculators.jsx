@@ -33,7 +33,7 @@ function SubNav({ items, active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -112,7 +112,7 @@ function NumInput({ label, value, onChange, placeholder, step = '1', min = '0', 
 
 function ResultBox({ children }) {
   return (
-    <div className="rounded-lg p-4 flex flex-col gap-2" style={{ background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.15)' }}>
+    <div className="rounded-lg p-4 flex flex-col gap-2" style={{ background: 'rgba(45,212,191,0.06)', border: '1px solid rgba(45,212,191,0.15)' }}>
       {children}
     </div>
   )
@@ -204,7 +204,7 @@ function MatchOptimizer({ profile }) {
           {[['tiered', 'Tiered'], ['flat', 'Flat %'], ['discretionary', 'Discretionary']].map(([val, lbl]) => (
             <button key={val} onClick={() => set('matchType', val)} className="px-3 py-1 text-xs font-medium rounded-full"
               style={f.matchType === val
-                ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+                ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
                 : { background: 'rgba(255,255,255,0.05)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }}>
               {lbl}
             </button>
@@ -219,14 +219,14 @@ function MatchOptimizer({ profile }) {
         {f.matchType === 'flat' && <NumInput label="Employer contributes X% of salary" value={f.matchFlatPct} onChange={v => set('matchFlatPct', v)} placeholder="3" step="0.5" />}
         {f.matchType === 'discretionary' && <NumInput label="Expected employer $ amount" value={f.matchDiscAmt} onChange={v => set('matchDiscAmt', v)} placeholder="2000" step="100" />}
         <label className="flex items-center gap-2 text-xs cursor-pointer" style={{ color: 'var(--color-text-secondary)' }}>
-          <input type="checkbox" checked={f.trueUp} onChange={e => set('trueUp', e.target.checked)} style={{ accentColor: '#facc15' }} />
+          <input type="checkbox" checked={f.trueUp} onChange={e => set('trueUp', e.target.checked)} style={{ accentColor: '#2dd4bf' }} />
           Plan offers true-up at year-end
         </label>
       </div>
 
       {r && (
         <ResultBox>
-          <Row label="Minimum % to capture full match" value={`${r.minPct}%`} valueColor="#facc15" />
+          <Row label="Minimum % to capture full match" value={`${r.minPct}%`} valueColor="#2dd4bf" />
           <Row label="Full match value / year" value={fmtFull(r.fullMatchAmt)} valueColor="#4ade80" />
           <Row label="Current match at your %" value={fmtFull(r.currentMatch)} />
           <Row label="Dollars left on table" value={r.leftOnTable > 0 ? fmtFull(r.leftOnTable) : 'None — full match captured'} valueColor={r.leftOnTable > 0 ? '#f87171' : '#4ade80'} />
@@ -317,7 +317,7 @@ function ContribPacing({ profile }) {
         <NumInput label="Current Contribution %" value={f.currentPct} onChange={v => set('currentPct', v)} placeholder="6" step="0.5" max="100" />
         <NumInput label="Paychecks Remaining" value={f.ppRemaining} onChange={v => set('ppRemaining', v)} placeholder="12" step="1" max="52" />
         <label className="flex items-center gap-2 text-xs cursor-pointer col-span-2" style={{ color: 'var(--color-text-secondary)' }}>
-          <input type="checkbox" checked={f.trueUp} onChange={e => set('trueUp', e.target.checked)} style={{ accentColor: '#facc15' }} />
+          <input type="checkbox" checked={f.trueUp} onChange={e => set('trueUp', e.target.checked)} style={{ accentColor: '#2dd4bf' }} />
           Plan has true-up
         </label>
       </div>
@@ -325,7 +325,7 @@ function ContribPacing({ profile }) {
       {r && (
         <ResultBox>
           <Row label={`${year} IRS employee limit`} value={fmtFull(r.employeeLimit)} />
-          <Row label="Projected year-end total" value={fmtFull(r.projected)} valueColor={r.limitHit ? '#4ade80' : '#facc15'} />
+          <Row label="Projected year-end total" value={fmtFull(r.projected)} valueColor={r.limitHit ? '#4ade80' : '#2dd4bf'} />
           {r.shortfall > 0 && <Row label="Shortfall" value={fmtFull(r.shortfall)} valueColor="#f87171" />}
           {r.excess > 0 && <Row label="Over-contribution risk" value={fmtFull(r.excess)} valueColor="#f87171" sub="Excess deferrals must be withdrawn by April 15 and are taxable in the year contributed." />}
           {!r.limitHit && r.ppToLimit < r.ppRemaining && (
@@ -417,12 +417,12 @@ function RothVsTraditional() {
                 <p className="mt-1 font-bold" style={{ color: '#4ade80' }}>Spendable: {fmt(r.rothSpendable)}</p>
               </div>
               <div>
-                <p className="font-semibold mb-1" style={{ color: '#facc15' }}>Traditional Path</p>
+                <p className="font-semibold mb-1" style={{ color: '#2dd4bf' }}>Traditional Path</p>
                 <p style={{ color: 'var(--color-text-secondary)' }}>Contribute pre-tax: {fmtFull(Number(f.contribution))}</p>
                 <p style={{ color: 'var(--color-text-secondary)' }}>Tax saved today: {fmtFull(r.tradPreTaxSavings)}</p>
                 <p style={{ color: 'var(--color-text-secondary)' }}>Grows to: {fmt(r.tradFV)}</p>
                 <p style={{ color: 'var(--color-text-secondary)' }}>After-tax (at ret. bracket): {fmt(r.tradAfterTax)}</p>
-                <p className="mt-1 font-bold" style={{ color: '#facc15' }}>Spendable: {fmt(r.tradAfterTax)}</p>
+                <p className="mt-1 font-bold" style={{ color: '#2dd4bf' }}>Spendable: {fmt(r.tradAfterTax)}</p>
                 <p style={{ color: 'var(--color-text-tertiary)' }}>If tax savings also invested: {fmt(r.tradPlusSavings)}</p>
               </div>
             </div>
@@ -448,9 +448,9 @@ function RothVsTraditional() {
                   {r.sensitivity.map(row => (
                     <tr key={row.bracket} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
                       <td className="py-1 pr-3" style={{ color: 'var(--color-text-secondary)' }}>{row.bracket}%</td>
-                      <td className="text-right px-2" style={{ color: '#facc15' }}>{row.tradSpendable}</td>
+                      <td className="text-right px-2" style={{ color: '#2dd4bf' }}>{row.tradSpendable}</td>
                       <td className="text-right px-2" style={{ color: '#60a5fa' }}>{row.rothSpendable}</td>
-                      <td className="text-right pl-2 font-semibold" style={{ color: row.rothWins ? '#60a5fa' : '#facc15' }}>
+                      <td className="text-right pl-2 font-semibold" style={{ color: row.rothWins ? '#60a5fa' : '#2dd4bf' }}>
                         {row.rothWins ? 'Roth' : 'Traditional'}
                       </td>
                     </tr>
@@ -616,10 +616,10 @@ function CatchUpCalc({ profile }) {
           <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 8, marginTop: 4 }}>
             {r.isSuperWindow ? (
               <>
-                <p className="text-xs font-semibold mb-2" style={{ color: '#facc15' }}>
+                <p className="text-xs font-semibold mb-2" style={{ color: '#2dd4bf' }}>
                   SECURE 2.0 Super Catch-Up (Ages 60–63)
                 </p>
-                <Row label="Super catch-up amount" value={fmtFull(r.superCatchUp)} valueColor="#facc15" sub="$11,250 for ages 60–63 in 2026 — greater than the standard $7,500 for ages 50–59 and 64+" />
+                <Row label="Super catch-up amount" value={fmtFull(r.superCatchUp)} valueColor="#2dd4bf" sub="$11,250 for ages 60–63 in 2026 — greater than the standard $7,500 for ages 50–59 and 64+" />
                 <Row label="Standard catch-up (age 50–59, 64+)" value={fmtFull(r.catchUp50)} sub="For comparison" />
                 <Row label="Your total deferral limit" value={fmtFull(r.totalLimit)} valueColor="#4ade80" />
               </>
@@ -631,7 +631,7 @@ function CatchUpCalc({ profile }) {
                 <Row label="Catch-up amount" value={fmtFull(r.catchUp50)} valueColor="#4ade80" />
                 <Row label="Your total deferral limit" value={fmtFull(r.totalLimit)} valueColor="#4ade80" />
                 {r.age >= 57 && r.age < 60 && (
-                  <p className="text-xs mt-2" style={{ color: '#facc15' }}>
+                  <p className="text-xs mt-2" style={{ color: '#2dd4bf' }}>
                     Note: When you turn 60, you enter the SECURE 2.0 super catch-up window and your catch-up increases to ${r.superCatchUp.toLocaleString()}.
                   </p>
                 )}
@@ -644,11 +644,11 @@ function CatchUpCalc({ profile }) {
             )}
           </div>
           {Number(f.currentEmpContrib) > 0 && (
-            <Row label="Additional catch-up room available" value={fmtFull(r.additional)} valueColor={r.additional > 0 ? '#facc15' : '#4ade80'} />
+            <Row label="Additional catch-up room available" value={fmtFull(r.additional)} valueColor={r.additional > 0 ? '#2dd4bf' : '#4ade80'} />
           )}
           {r.highEarner && (
-            <div className="rounded-lg px-3 py-2 mt-2 text-xs" style={{ background: 'rgba(250,204,21,0.07)', border: '1px solid rgba(250,204,21,0.2)' }}>
-              <p className="font-semibold mb-1" style={{ color: '#facc15' }}>SECURE 2.0 High-Earner Catch-Up Rule</p>
+            <div className="rounded-lg px-3 py-2 mt-2 text-xs" style={{ background: 'rgba(45,212,191,0.07)', border: '1px solid rgba(45,212,191,0.2)' }}>
+              <p className="font-semibold mb-1" style={{ color: '#2dd4bf' }}>SECURE 2.0 High-Earner Catch-Up Rule</p>
               <p style={{ color: 'var(--color-text-secondary)' }}>
                 Your salary exceeds $145,000. Under SECURE 2.0, catch-up contributions for high earners (prior-year wages &gt; $145,000)
                 must be designated as Roth — they cannot be made on a pre-tax basis. Confirm this requirement with your plan administrator.
@@ -726,7 +726,7 @@ function VestingCost({ profile }) {
         {[['immediate', 'Immediate'], ['cliff', 'Cliff'], ['graded', 'Graded']].map(([val, lbl]) => (
           <button key={val} onClick={() => setVestType(val)} className="px-3 py-1 text-xs font-medium rounded-full"
             style={vestType === val
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'rgba(255,255,255,0.05)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }}>
             {lbl}
           </button>
@@ -760,7 +760,7 @@ function VestingCost({ profile }) {
           <Row label="Vested employer match" value={fmtFull(r.vestedAmt)} valueColor="#4ade80" />
           <Row label="Unvested (forfeited if you leave now)" value={fmtFull(r.unvestedAmt)} valueColor={r.unvestedAmt > 0 ? '#f87171' : '#4ade80'} />
           {r.nextDate && (
-            <Row label="Next vesting date" value={r.nextDate} sub={`${fmtFull(r.nextEventAmt)} vests on this date`} valueColor="#facc15" />
+            <Row label="Next vesting date" value={r.nextDate} sub={`${fmtFull(r.nextEventAmt)} vests on this date`} valueColor="#2dd4bf" />
           )}
           {r.perMonthVest != null && (
             <Row label="Monthly vest pace" value={fmtFull(r.perMonthVest)} />

@@ -27,7 +27,7 @@ function InvestSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -68,7 +68,7 @@ function limitKeyForType(type) {
 }
 
 const ACCT_TYPE_COLORS = {
-  taxable: { bg: 'rgba(250,204,21,0.12)', fg: '#facc15' },
+  taxable: { bg: 'rgba(45,212,191,0.12)', fg: '#2dd4bf' },
   roth: { bg: 'rgba(74,222,128,0.12)', fg: '#4ade80' },
   roth_ira: { bg: 'rgba(74,222,128,0.12)', fg: '#4ade80' },
   traditional: { bg: 'rgba(96,165,250,0.12)', fg: '#60a5fa' },
@@ -212,7 +212,7 @@ function AddAccountPanel({ onClose, onAdd }) {
   return (
     <div
       className="rounded-xl p-5 flex flex-col gap-4"
-      style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(250,204,21,0.25)' }}
+      style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(45,212,191,0.25)' }}
     >
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-[color:var(--color-text-primary)]">
@@ -290,7 +290,7 @@ function AddAccountPanel({ onClose, onAdd }) {
           <button
             type="submit"
             className="px-4 py-2 rounded-lg text-sm font-semibold"
-            style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}
+            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
           >
             Add Account
           </button>
@@ -378,7 +378,7 @@ function AccountCard({ account, holdings, contributions }) {
           )}
         </div>
         <div className="flex flex-col items-end gap-1 flex-shrink-0">
-          <p className="text-xl font-bold" style={{ color: '#facc15' }}>
+          <p className="text-xl font-bold" style={{ color: '#2dd4bf' }}>
             {fmtFull(Number(account.balance) || 0)}
           </p>
           <button
@@ -399,7 +399,7 @@ function AccountCard({ account, holdings, contributions }) {
           <button
             onClick={() => setShowAddHolding(v => !v)}
             className="text-[11px] transition-colors"
-            style={{ color: '#facc15' }}
+            style={{ color: '#2dd4bf' }}
           >
             {showAddHolding ? 'Cancel' : '+ Add holding'}
           </button>
@@ -453,7 +453,7 @@ function AccountCard({ account, holdings, contributions }) {
             <button
               type="submit"
               className="rounded-lg px-3 py-1.5 text-xs font-semibold"
-              style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}
+              style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
             >
               Add
             </button>
@@ -481,7 +481,7 @@ function AccountCard({ account, holdings, contributions }) {
               className="h-full rounded-full transition-all"
               style={{
                 width: `${contribPct}%`,
-                background: contribPct >= 100 ? '#4ade80' : '#facc15',
+                background: contribPct >= 100 ? '#4ade80' : '#2dd4bf',
               }}
             />
           </div>
@@ -532,7 +532,7 @@ export default function InvestAccounts() {
           <button
             onClick={() => setShowAdd(true)}
             className="px-3 py-1.5 text-xs font-semibold rounded-lg"
-            style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}
+            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
           >
             + Add Account
           </button>
@@ -556,7 +556,7 @@ export default function InvestAccounts() {
           <button
             onClick={() => setShowAdd(true)}
             className="px-4 py-2 text-sm font-semibold rounded-lg"
-            style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}
+            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
           >
             Add your first account
           </button>

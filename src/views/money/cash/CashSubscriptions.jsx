@@ -27,7 +27,7 @@ const STATUS_OPTIONS = ['active', 'paused', 'cancelled']
 
 const STATUS_STYLES = {
   active:    { background: 'rgba(74,222,128,0.1)',  color: '#4ade80' },
-  paused:    { background: 'rgba(250,204,21,0.1)',  color: '#facc15' },
+  paused:    { background: 'rgba(45,212,191,0.1)',  color: '#2dd4bf' },
   cancelled: { background: 'rgba(248,113,113,0.1)', color: '#f87171' },
 }
 
@@ -78,7 +78,7 @@ function CashSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -185,7 +185,7 @@ function AddSubModal({ onAdd, onClose }) {
         <div className="flex gap-2">
           <button onClick={handleSubmit}
             className="px-4 py-1.5 text-xs font-medium rounded-lg"
-            style={{ background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }}>
+            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}>
             Add
           </button>
           <button onClick={onClose} className="px-3 py-1.5 text-xs rounded-lg"
@@ -295,7 +295,7 @@ export default function CashSubscriptions() {
           <button
             onClick={handleScan}
             className="px-3 py-1.5 text-xs rounded-lg"
-            style={{ background: 'rgba(250,204,21,0.1)', color: '#facc15', border: '1px solid rgba(250,204,21,0.3)' }}
+            style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
           >
             Scan transactions
           </button>

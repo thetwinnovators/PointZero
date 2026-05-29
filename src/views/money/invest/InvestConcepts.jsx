@@ -25,7 +25,7 @@ function InvestSubNav({ active }) {
           className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
           style={
             active === item.path
-              ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
               : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
           }
         >
@@ -527,7 +527,7 @@ const CONCEPTS = [
 // ─── Category colors ──────────────────────────────────────────────────────────
 
 const CATEGORY_COLORS = {
-  'Account Types':           { bg: 'rgba(250,204,21,0.12)',  fg: '#facc15' },
+  'Account Types':           { bg: 'rgba(45,212,191,0.12)',  fg: '#2dd4bf' },
   'Tax Strategies':          { bg: 'rgba(74,222,128,0.12)',  fg: '#4ade80' },
   'Allocation Frameworks':   { bg: 'rgba(96,165,250,0.12)',  fg: '#60a5fa' },
   'Order Types':             { bg: 'rgba(249,115,22,0.12)',  fg: '#f97316' },
@@ -568,7 +568,7 @@ function ConceptCard({ concept }) {
         <button
           onClick={() => setExpanded(v => !v)}
           className="text-xs flex-shrink-0 transition-colors"
-          style={{ color: '#facc15' }}
+          style={{ color: '#2dd4bf' }}
         >
           {expanded ? 'Less ▲' : 'More ▼'}
         </button>
@@ -623,7 +623,7 @@ function ConceptCard({ concept }) {
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs transition-colors"
-            style={{ color: '#facc15' }}
+            style={{ color: '#2dd4bf' }}
           >
             Source: {concept.sourceName} ↗
           </a>
@@ -662,7 +662,7 @@ export default function InvestConcepts() {
             className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
             style={
               item.path === '/money/invest/concepts'
-                ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+                ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
                 : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
             }
           >
@@ -686,7 +686,7 @@ export default function InvestConcepts() {
             className="px-3 py-1 text-xs rounded-full transition-all"
             style={
               !activeCategory
-                ? { background: 'rgba(250,204,21,0.18)', color: '#facc15', border: '1px solid rgba(250,204,21,0.35)' }
+                ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
                 : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
             }
           >
