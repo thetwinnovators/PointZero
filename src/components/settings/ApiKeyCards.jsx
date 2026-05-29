@@ -1,7 +1,7 @@
 ﻿// src/components/settings/ApiKeyCards.jsx
 // Individual cards for API key / credential connections shown on /connections.
 import { useEffect, useState } from 'react'
-import { Check, AlertCircle, ShieldCheck, TrendingUp, AudioWaveform, Share2 } from 'lucide-react'
+import { Check, AlertCircle, ShieldCheck, TrendingUp, AudioWaveform, Share2, Mail } from 'lucide-react'
 import { getProviderStatus } from '../../lib/mediaGeneration.js'
 import { VT_CONFIG, setVtApiKey, onVtKeyChange } from '../../lib/virustotal.js'
 import { ELEVEN_CONFIG, setElevenKey, onElevenKeyChange } from '../../lib/voice/elevenLabsConfig.js'
@@ -360,6 +360,11 @@ export function BufferCard() {
   )
 }
 
+// ── Shared style constants ────────────────────────────────────────────────────
+
+const INPUT_CLS = 'w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors'
+const BTN_CLS   = 'px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300/90 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors'
+
 // ── Alpaca Paper Trading ──────────────────────────────────────────────────────
 
 export function AlpacaCard() {
@@ -475,6 +480,83 @@ export function AlpacaCard() {
         </a>
         . No real money — simulated trades only.
       </p>
+    </Card>
+  )
+}
+
+// ── Gmail IMAP (App Password) ─────────────────────────────────────────────────
+
+export function GmailImapCard() {
+  const [user,        setUser]        = useState('')
+  const [appPassword, setAppPassword] = useState('')
+  const [connected,   setConnected]   = useState(false)
+  const [status,      setStatus]      = useState(null) // { pending, ok, message }
+
+  useEffect(() => {
+    fetch('/api/connections').then(r => r.ok ? r.json() : {}).catch(() => ({}))
+      .then(data => {
+        if (data?.gmail_imap?.user) {
+          setUser(data.gmail_imap.user)
+          setAppPassword(data.gmail_imap.appPassword ?? '')
+          setConnected(true)
+        }
+      })
+  }, [])
+
+  async function save() {
+    const u = user.trim(), p = appPassword.trim()
+    if (!u || !p) { setStatus({ ok: false, message: 'Both fields are required' }); return }
+    setStatus({ pending: true, message: 'Saving…' })
+    await saveConnectionToServer('gmail_imap', { user: u, appPassword: p })
+    setStatus({ pending: true, message: 'Testing connection…' })
+    try {
+      const info = await fetch('/api/daemon-proxy/gmail-imap/test', { method: 'POST' }).then(r => r.json())
+      if (info.ok) {
+        setConnected(true)
+        setStatus({ ok: true, message: 'Connected ✓' })
+        setTimeout(() => setStatus(null), 3000)
+      } else {
+        setStatus({ ok: false, message: info.error ?? 'IMAP test failed' })
+      }
+    } catch {
+      setStatus({ ok: false, message: 'Could not reach daemon to test connection' })
+    }
+  }
+
+  return (
+    <Card icon={<Mail size={16} className="text-white/50" />} name="Gmail (IMAP)" description="Read inbox and create drafts via App Password" connected={connected}>
+      <div className="flex flex-col gap-2">
+        <input
+          type="email"
+          value={user}
+          onChange={e => setUser(e.target.value)}
+          placeholder="your.email@gmail.com"
+          className={INPUT_CLS}
+        />
+        <input
+          type="password"
+          value={appPassword}
+          onChange={e => setAppPassword(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && save()}
+          placeholder="App password (16 chars, spaces OK)"
+          className={INPUT_CLS}
+        />
+        <div className="flex items-center gap-3">
+          <button onClick={save} disabled={!user.trim() || !appPassword.trim() || !!status?.pending} className={BTN_CLS}>
+            {status?.pending ? status.message : 'Save & verify'}
+          </button>
+          {status && !status.pending && (
+            <span className={`text-[11px] flex items-center gap-1 ${status.ok ? 'text-emerald-400' : 'text-rose-400'}`}>
+              {status.message}
+            </span>
+          )}
+        </div>
+        <p className="text-[11px] text-white/30 mt-1">
+          Requires 2-step verification. Generate at{' '}
+          <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer"
+             className="underline hover:text-white/60">myaccount.google.com/apppasswords</a>.
+        </p>
+      </div>
     </Card>
   )
 }

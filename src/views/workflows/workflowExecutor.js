@@ -192,6 +192,32 @@ async function executeReadStep(step, workflow, userTopic = '') {
     return { success: true, output: `Loaded ${entries.length} memory entry/entries.` }
   }
 
+  // Gmail IMAP: fetch unread emails
+  if (detail.includes('gmail') || (detail.includes('unread') && detail.includes('email'))) {
+    try {
+      const infoRes = await fetch('/api/daemon/info').catch(() => null)
+      const info = infoRes?.ok ? await infoRes.json() : null
+      const token = info?.token
+      if (token) {
+        const res = await fetch('/api/daemon-proxy/gmail-imap/list-unread', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'authorization': `Bearer ${token}` },
+          body: JSON.stringify({ limit: 20, sinceHours: 24 }),
+        })
+        if (res.ok) {
+          const { emails } = await res.json()
+          if (emails?.length > 0) {
+            const summary = emails.map((e, i) =>
+              `${i + 1}. From: ${e.from}\n   Subject: ${e.subject}\n   Date: ${e.date}\n   Preview: ${e.snippet}`
+            ).join('\n\n')
+            return { success: true, output: `Fetched ${emails.length} unread email(s):\n\n${summary}` }
+          }
+          return { success: true, output: 'No unread emails in the last 24 hours.' }
+        }
+      }
+    } catch { /* fall through to simulation */ }
+  }
+
   // Generic fallback
   await simDelay('read')
   return { success: true, output: `${step.label} — loaded from local store.` }
@@ -354,6 +380,41 @@ async function executeExecStep(step, workflow, ctx, userTopic = '') {
       success: true,
       output: `Save to FlowTask — no actionable items found in AI output.`,
     }
+  }
+
+  // Gmail IMAP: create drafts from AI-generated content
+  if (
+    workflow.id === 'wf_inbox_triage' ||
+    (detail.includes('draft') && (detail.includes('gmail') || detail.includes('email')))
+  ) {
+    const lastAI = ctx?.getLastOutput('ai') ?? ''
+    // Parse draft blocks from AI output: "Draft: To: X\nSubject: Y\n\nBody"
+    const draftBlocks = lastAI.match(/Draft:\s*To:\s*(.+)\n.*?Subject:\s*(.+)\n\n([\s\S]+?)(?=\nDraft:|$)/gi) ?? []
+
+    try {
+      const infoRes = await fetch('/api/daemon/info').catch(() => null)
+      const info = infoRes?.ok ? await infoRes.json() : null
+      const token = info?.token
+      if (token && draftBlocks.length > 0) {
+        let created = 0
+        for (const block of draftBlocks.slice(0, 10)) {
+          const toMatch      = block.match(/To:\s*(.+)/i)
+          const subjectMatch = block.match(/Subject:\s*(.+)/i)
+          const bodyMatch    = block.split('\n\n').slice(1).join('\n\n').trim()
+          if (!toMatch || !subjectMatch) continue
+          const res = await fetch('/api/daemon-proxy/gmail-imap/create-draft', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'authorization': `Bearer ${token}` },
+            body: JSON.stringify({ to: toMatch[1].trim(), subject: subjectMatch[1].trim(), body: bodyMatch }),
+          })
+          if (res.ok) created++
+        }
+        return { success: true, output: `Created ${created} Gmail draft(s) for review.` }
+      }
+      if (token && draftBlocks.length === 0) {
+        return { success: true, output: 'Gmail Inbox Triage complete. No draft replies to create — review manually.' }
+      }
+    } catch { /* fall through */ }
   }
 
   if (step.toolId) {

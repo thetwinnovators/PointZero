@@ -585,7 +585,7 @@ export const WORKFLOWS = [
     schedule: 'Daily · 07:30',
     requiredTools: ['gmail.search', 'gmail.draft'],
     requiredIntegrations: ['daemon'],
-    isRunnable: false,
+    isRunnable: true,
     isTemplate: true,
     isPinned: false,
     isEnabled: true,

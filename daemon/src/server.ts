@@ -30,6 +30,7 @@ import { createGoogleDriveAdapter } from './adapters/googleDriveOAuthAdapter.js'
 import { registerGoogleOAuthRoutes } from './adapters/googleOAuthRoutes.js'
 import { GlobeService } from './globe/service.js'
 import { registerGlobeRoutes } from './globe/routes.js'
+import { registerGmailImapRoutes } from './integrations/gmailImapRoutes.js'
 
 export interface ServerOptions {
   token: string
@@ -165,6 +166,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // ── Globe (My Places, Saved Routes, Price Watches) ────────────────────────
   const globeSvc = new GlobeService(opts.dbPath)
   registerGlobeRoutes(app, globeSvc, requireAuth)
+
+  // ── Gmail IMAP / SMTP (App Password) ──────────────────────────────────────
+  registerGmailImapRoutes(app, opts.configDir, requireAuth)
 
   app.get('/health', async () => ({ ok: true, version: '0.0.1' }))
 
