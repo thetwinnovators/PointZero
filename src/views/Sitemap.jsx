@@ -910,6 +910,7 @@ const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onS
   }
 
   return (
+    <>
     <div
       style={{ borderTop: idx === 0 ? 'none' : '1px solid rgba(255,255,255,0.05)' }}
       onContextMenu={(e) => errMenu.open(e, buildErrItems())}
@@ -1023,6 +1024,7 @@ const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onS
             )}
           </div>
       <ContextMenu {...errMenu} onClose={errMenu.close} />
+    </>
   )
 })
 
