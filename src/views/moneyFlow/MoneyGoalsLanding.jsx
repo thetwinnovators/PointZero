@@ -90,6 +90,7 @@ export default function MoneyGoalsLanding() {
       </button>
 
       {/* Chart */}
+      <div data-fm-feature="money-flow-goals-chart">
       <MoneyFlowChart
         anchor={{
           label: 'Goal targets',
@@ -102,6 +103,7 @@ export default function MoneyGoalsLanding() {
         timeRangeOptions={TIME_RANGE_OPTIONS}
         onTimeRangeChange={setTimeRange}
       />
+      </div>{/* /money-flow-goals-chart */}
 
       {/* Empty state */}
       {goals.length === 0 && (
@@ -119,6 +121,7 @@ export default function MoneyGoalsLanding() {
       )}
 
       {/* Goal rows — vertical list, no grid */}
+      <div data-fm-feature="money-flow-goals-list">
       {goals.map(goal => {
         const pillStyle = PRIORITY_STYLES[goal.priority] ?? PRIORITY_STYLES.low
         return (
@@ -159,6 +162,7 @@ export default function MoneyGoalsLanding() {
           </div>
         )
       })}
+      </div>{/* /money-flow-goals-list */}
 
       {/* FlowAI chip — only when goals exist, max one chip per screen */}
       {goals.length > 0 && (

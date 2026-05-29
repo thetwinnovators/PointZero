@@ -3,7 +3,7 @@
 // Spec §5: sliders for each discretionary bucket, live math hints, over-budget
 // warning, "Apply for next week" and "Ask FlowAI to plan" actions.
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import MoneyFlowChart from '../../components/moneyFlow/MoneyFlowChart.jsx'
 import { annualizeIncome } from '../../lib/money/onboardingDefaults.js'
@@ -67,6 +67,29 @@ function liveHint(bucketId, newValue, defaultValue) {
   return `${fmtDollar(newValue)}/week allocated to ${label}`
 }
 
+// ── Bucket constants (module scope — stable, no closure capture) ──────────────
+
+const BUCKETS = [
+  { id: 'groceries', label: 'Groceries', deltaGood: false },
+  { id: 'gas',       label: 'Gas',       deltaGood: false },
+  { id: 'fun',       label: 'Fun',       deltaGood: false },
+  { id: 'saved',     label: 'Saved',     deltaGood: true  },
+  { id: 'invested',  label: 'Invested',  deltaGood: true  },
+]
+
+const RATIOS = { groceries: 0.20, gas: 0.10, fun: 0.20, saved: 0.20, invested: 0.15 }
+
+function buildDefaultTargets(savedPlan, weeklyDiscretionary) {
+  const out = {}
+  for (const b of BUCKETS) {
+    const savedVal = savedPlan?.weeklyTargets?.[b.id]
+    out[b.id] = savedVal != null
+      ? savedVal
+      : Math.round(weeklyDiscretionary * (RATIOS[b.id] ?? 0))
+  }
+  return out
+}
+
 // ── Bills row (locked) ────────────────────────────────────────────────────────
 
 function BillsRow({ weeklyBills, bills, isExpanded, onToggle }) {
@@ -108,8 +131,7 @@ function BillsRow({ weeklyBills, bills, isExpanded, onToggle }) {
 
         {/* Toggle arrow */}
         <span
-          className="text-xs text-[color:var(--color-text-tertiary)] group-hover:text-[color:var(--color-text-secondary)] transition-colors flex-shrink-0"
-          style={{ transform: isExpanded ? 'rotate(180deg)' : 'none', display: 'inline-block', transition: 'transform 0.2s' }}
+          className={`text-xs text-[color:var(--color-text-tertiary)] group-hover:text-[color:var(--color-text-secondary)] transition-colors flex-shrink-0 inline-block transition-transform duration-200${isExpanded ? ' rotate-180' : ''}`}
         >
           ▾
         </span>
@@ -177,6 +199,7 @@ function SliderRow({ bucket, value, defaultValue, weeklyBudget, isActive, onFocu
           value={value}
           onFocus={onFocus}
           onChange={e => onChange(Number(e.target.value))}
+          aria-label={`${bucket.label} weekly allocation`}
           className="flex-1 h-1.5 appearance-none rounded-full cursor-pointer"
           style={{
             accentColor: isActive ? 'rgba(168,85,247,0.9)' : '#2dd4bf',
@@ -188,8 +211,8 @@ function SliderRow({ bucket, value, defaultValue, weeklyBudget, isActive, onFocu
       {/* Live hint */}
       {hint && (
         <p
-          className="text-[11px] ml-7 pl-28 pl-[calc(1rem+7rem+0.75rem)]"
-          style={{ color: 'rgba(45,212,191,0.75)', paddingLeft: 'calc(1rem + 7rem + 3.75rem)' }}
+          className="text-[11px] ml-7 pl-[12rem]"
+          style={{ color: 'rgba(45,212,191,0.75)' }}
         >
           {hint}
         </p>
@@ -200,7 +223,7 @@ function SliderRow({ bucket, value, defaultValue, weeklyBudget, isActive, onFocu
 
 // ── Toast ──────────────────────────────────────────────────────────────────────
 
-function Toast({ message, onDone }) {
+function Toast({ message }) {
   return (
     <div
       className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl text-sm font-medium"
@@ -241,31 +264,25 @@ export default function MoneyFlowPlanWeek() {
   const weeklyFixedShare   = (totalFixedBills * 12) / 52
   const weeklyDiscretionary = weeklyBudget - weeklyFixedShare
 
-  // ── Default bucket split (same ratios as landing) ─────────────────────────
-  const BUCKETS = [
-    { id: 'groceries', label: 'Groceries', deltaGood: false },
-    { id: 'fun',       label: 'Fun',       deltaGood: false },
-    { id: 'saved',     label: 'Saved',     deltaGood: true  },
-    { id: 'invested',  label: 'Invested',  deltaGood: true  },
-  ]
-
-  const RATIOS = { groceries: 0.25, fun: 0.20, saved: 0.20, invested: 0.15 }
-
-  function defaultTargets() {
-    const out = {}
-    for (const b of BUCKETS) {
-      const savedVal = savedPlan?.weeklyTargets?.[b.id]
-      out[b.id] = savedVal != null
-        ? savedVal
-        : Math.round(weeklyDiscretionary * (RATIOS[b.id] ?? 0))
-    }
-    return out
-  }
-
-  const [values, setValues] = useState(defaultTargets)
+  // ── Slider state — initialised from saved plan or default ratios ────────────
+  const [values, setValues] = useState(() =>
+    buildDefaultTargets(savedPlan, weeklyDiscretionary)
+  )
   const [activeId, setActiveId] = useState(null)
   const [billsOpen, setBillsOpen] = useState(false)
   const [toast, setToast] = useState(null)
+  const toastTimerRef = useRef(null)
+
+  // Re-seed values once onboarding data has hydrated from the store
+  const didHydrate = useRef(false)
+  useEffect(() => {
+    if (!onboarding || didHydrate.current) return
+    didHydrate.current = true
+    setValues(buildDefaultTargets(savedPlan, weeklyDiscretionary))
+  }, [onboarding]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Cleanup toast timer on unmount
+  useEffect(() => () => clearTimeout(toastTimerRef.current), [])
 
   const setValue = useCallback((id, v) => {
     setValues(prev => ({ ...prev, [id]: v }))
@@ -300,7 +317,8 @@ export default function MoneyFlowPlanWeek() {
       appliedAt: new Date().toISOString(),
     })
     setToast('Plan saved. New week starts Monday.')
-    setTimeout(() => setToast(null), 3500)
+    clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = setTimeout(() => setToast(null), 3500)
   }
 
   const handleAskFlowAI = () => {
@@ -323,6 +341,7 @@ export default function MoneyFlowPlanWeek() {
       </button>
 
       {/* Chart — shows PLANNED values */}
+      <div data-fm-feature="money-flow-plan-week">
       <MoneyFlowChart
         anchor={{
           label: 'Weekly budget',
@@ -338,6 +357,7 @@ export default function MoneyFlowPlanWeek() {
       {/* Bucket rows */}
       <div
         className="rounded-xl p-4 mt-4 space-y-4"
+        data-fm-feature="money-flow-plan-sliders"
         style={{
           background: 'var(--color-bg-glass)',
           border: '1px solid rgba(255,255,255,0.08)',
@@ -393,10 +413,11 @@ export default function MoneyFlowPlanWeek() {
               color: '#f59e0b',
             }}
           >
-            ${overAmount} over — pull from where?
+            {fmtDollar(overAmount)} over — pull from where?
           </div>
         )}
       </div>
+      </div>{/* /money-flow-plan-week */}
 
       {/* Action buttons */}
       <div className="flex items-center gap-3 justify-end mt-5">
@@ -409,7 +430,7 @@ export default function MoneyFlowPlanWeek() {
       </div>
 
       {/* Toast */}
-      {toast && <Toast message={toast} onDone={() => setToast(null)} />}
+      {toast && <Toast message={toast} />}
     </MoneyLayout>
   )
 }

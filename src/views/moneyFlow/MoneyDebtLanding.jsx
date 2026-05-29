@@ -195,6 +195,7 @@ export default function MoneyDebtLanding() {
       </button>
 
       {/* Chart */}
+      <div data-fm-feature="money-flow-debt-chart">
       <MoneyFlowChart
         anchor={{
           label: 'Total debt',
@@ -207,6 +208,7 @@ export default function MoneyDebtLanding() {
         timeRangeOptions={TIME_RANGE_OPTIONS}
         onTimeRangeChange={setTimeRange}
       />
+      </div>{/* /money-flow-debt-chart */}
 
       {/* Empty state */}
       {debts.length === 0 && (
@@ -227,6 +229,7 @@ export default function MoneyDebtLanding() {
       {debts.length > 0 && (
         <div
           className="rounded-xl p-4 mt-4"
+          data-fm-feature="money-flow-debt-guidance"
           style={{
             background: 'rgba(168,85,247,0.08)',
             border: '1px solid rgba(168,85,247,0.25)',
@@ -297,6 +300,7 @@ export default function MoneyDebtLanding() {
       {debts.length > 0 && (
         <div
           className="rounded-xl p-4 mt-4"
+          data-fm-feature="money-flow-debt-extra-payment"
           style={{
             background: 'var(--color-bg-glass)',
             border: '1px solid rgba(255,255,255,0.08)',

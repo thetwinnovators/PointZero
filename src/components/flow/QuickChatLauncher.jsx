@@ -11,6 +11,7 @@ import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
 import { getCurrentRouteContext, useRouteContext } from '../../context/RouteContextProvider.jsx'
 import { buildProductKnowledgeBlock } from '../../lib/flowAI/flowAgentKnowledgeBase.js'
+import { buildMoneyFlowProfileBlock, isMoneyFlowRoute } from '../../lib/moneyFlow/moneyFlowSystemPrompt.js'
 import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled, setWakeWord } from '../../lib/voice/wakeWordConfig.js'
 import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
@@ -88,6 +89,7 @@ export default function QuickChatLauncher() {
   const memoryEntries    = useStoreSelector(s => s.memoryEntries)
   const userTopics       = useStoreSelector(s => s.userTopics)
   const userNotes        = useStoreSelector(s => s.userNotes)
+  const moneyFlowOnboarding = useStoreSelector(s => s.moneyFlowOnboarding)
   const { seedMemory, topics: seedTopics, contentById } = useSeed()
 
   const allDocs = useMemo(() => Object.values(documents || {}), [documents])
@@ -336,7 +338,11 @@ export default function QuickChatLauncher() {
     // that..." style confirmations for every greeting.
     const intent = classifyIntent(text)
     const rc = getCurrentRouteContext()
-    const productKnowledge = buildProductKnowledgeBlock(rc)
+    let productKnowledge = buildProductKnowledgeBlock(rc)
+    if (isMoneyFlowRoute(rc?.pathname)) {
+      const mfBlock = buildMoneyFlowProfileBlock(moneyFlowOnboarding)
+      if (mfBlock) productKnowledge = mfBlock + '\n\n---\n\n' + productKnowledge
+    }
     const baseSystemMessage = buildSystemMessage(retrieved, text, allMemory, allTopics, allNotes, intent, {}, null, allDocs, [], rc, productKnowledge)
     // Append MCP tool descriptions so the model knows what tools it can call.
     const mcpTools = [
@@ -748,6 +754,7 @@ export default function QuickChatLauncher() {
       )}
     <div
       id="quick-chat-panel"
+      data-fm-feature="quick-chat"
       className={`flex flex-col${isSide ? '' : ' w-[min(420px,calc(100vw-2rem))]'} ${minimized ? 'rounded-xl' : isSide ? '' : 'rounded-xl'}`}
       style={isSide
         ? {

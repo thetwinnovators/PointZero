@@ -132,6 +132,7 @@ export default function MoneyGoalDetail() {
       {/* Progress section */}
       <div
         className="rounded-xl p-4 mt-4"
+        data-fm-feature="money-flow-goal-progress"
         style={{
           background: 'var(--color-bg-glass)',
           border: '1px solid rgba(255,255,255,0.08)',
@@ -167,6 +168,7 @@ export default function MoneyGoalDetail() {
       {goal.monthlyNeeded > 0 && (
         <div
           className="rounded-xl p-4 mt-4"
+          data-fm-feature="money-flow-goal-projection"
           style={{
             background: 'rgba(168,85,247,0.08)',
             border: '1px solid rgba(168,85,247,0.25)',

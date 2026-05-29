@@ -10,6 +10,15 @@ import { useStoreSelector } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
 
+// ── Formatting helpers ─────────────────────────────────────────────────────────
+
+function fmtDollar(n) {
+  if (n == null) return '$—'
+  const abs = Math.abs(n)
+  if (abs >= 1000) return `$${(n / 1000).toFixed(1)}k`
+  return `$${Math.round(n)}`
+}
+
 // ── Time-range options ─────────────────────────────────────────────────────────
 
 const TIME_RANGE_OPTIONS = [
@@ -210,6 +219,90 @@ function BucketDrill({ selectedBucket, weeklyBuckets, bills }) {
   )
 }
 
+// ── Daily check-in chip — §10.2 ───────────────────────────────────────────────
+
+function DailyCheckin({ onboarding }) {
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('flowmap-mf-checkin') ?? '{}')
+      const today = new Date().toISOString().slice(0, 10)
+      return stored.dismissedDate === today
+    } catch {
+      return false
+    }
+  })
+
+  const handleDismiss = () => {
+    const today = new Date().toISOString().slice(0, 10)
+    localStorage.setItem('flowmap-mf-checkin', JSON.stringify({ dismissedDate: today }))
+    setDismissed(true)
+  }
+
+  // Don't show before onboarding is complete
+  if (!onboarding?.completedAt || dismissed) return null
+
+  // Compute insight
+  const debts    = onboarding.debts ?? []
+  const goals    = onboarding.goals ?? []
+  const fourOhOneK = onboarding.retirement?.fourOhOneK ?? {}
+
+  let insight = ''
+
+  if (debts.length > 0) {
+    const totalDebt = debts.reduce((s, d) => s + (Number(d.balance) || 0), 0)
+    const s = debts.length === 1 ? '' : 's'
+    insight = `${debts.length} debt${s} totalling ${fmtDollar(totalDebt)} — Debt Eliminator shows your fastest payoff path.`
+  } else if (fourOhOneK.enabled && fourOhOneK.contribPct != null) {
+    const matchFormula = fourOhOneK.matchFormula ?? ''
+    const m = matchFormula.match(/(\d+(?:\.\d+)?)\s*%.*?(\d+(?:\.\d+)?)\s*%/)
+    const matchCapPct = m ? parseFloat(m[2]) : 3
+    if (Number(fourOhOneK.contribPct) < matchCapPct) {
+      const annualSalary = Number(onboarding.income?.net ?? 0) * 26 // biweekly approx
+      const matchRate = m ? parseFloat(m[1]) : 100
+      const leavingOnTable = (annualSalary * (matchCapPct / 100)) * (matchRate / 100) - (annualSalary * (Number(fourOhOneK.contribPct) / 100)) * (matchRate / 100)
+      if (leavingOnTable > 0) {
+        insight = `You're contributing ${fourOhOneK.contribPct}% but your match cap is ${matchCapPct}% — ${fmtDollar(leavingOnTable)}/year left on the table.`
+      }
+    }
+  }
+
+  if (!insight && goals.length > 0) {
+    const totalMonthlyNeeded = goals.reduce((s, g) => s + (Number(g.monthlyNeeded) || 0), 0)
+    const s = goals.length === 1 ? '' : 's'
+    insight = `${goals.length} goal${s} need${goals.length === 1 ? 's' : ''} ${fmtDollar(totalMonthlyNeeded)}/month combined. Your Goals tracker is ready.`
+  }
+
+  if (!insight) {
+    insight = 'Money Flow is ready. Check your weekly plan to stay on track.'
+  }
+
+  return (
+    <div
+      className="rounded-xl px-4 py-3 mt-4 flex items-start justify-between gap-3"
+      style={{
+        background: 'rgba(168,85,247,0.08)',
+        border: '1px solid rgba(168,85,247,0.25)',
+      }}
+    >
+      <div className="flex items-start gap-2 flex-1 min-w-0">
+        <span style={{ fontSize: 13, flexShrink: 0 }}>⚡</span>
+        <div>
+          <p className="text-xs font-semibold text-[color:var(--color-text-primary)] mb-0.5">FlowAI daily check-in</p>
+          <p className="text-sm text-[color:var(--color-text-secondary)]">{insight}</p>
+        </div>
+      </div>
+      <button
+        onClick={handleDismiss}
+        aria-label="Dismiss daily check-in"
+        className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors flex-shrink-0"
+        style={{ fontSize: 16, lineHeight: 1, marginTop: 1 }}
+      >
+        ×
+      </button>
+    </div>
+  )
+}
+
 // ── Main landing ───────────────────────────────────────────────────────────────
 
 export default function MoneyFlowLanding() {
@@ -283,31 +376,36 @@ export default function MoneyFlowLanding() {
 
   return (
     <MoneyLayout activeTab="overview">
-      {/* Chart */}
-      <MoneyFlowChart
-        anchor={{
-          label: 'This Week',
-          value: leftToSpend,
-          subline: `of $${weeklyDiscretionary.toFixed(0)} weekly`,
-          valuePositive: leftToSpend >= 0,
-        }}
-        buckets={weeklyBuckets}
-        selectedBucket={selectedBucket}
-        onBucketSelect={setSelectedBucket}
-        timeRange={timeRange}
-        timeRangeOptions={TIME_RANGE_OPTIONS}
-        onTimeRangeChange={setTimeRange}
-      />
+      {/* Chart + bucket drill + daily check-in chip */}
+      <div data-fm-feature="money-flow-weekly-budget">
+        <MoneyFlowChart
+          anchor={{
+            label: 'This Week',
+            value: leftToSpend,
+            subline: `of $${weeklyDiscretionary.toFixed(0)} weekly`,
+            valuePositive: leftToSpend >= 0,
+          }}
+          buckets={weeklyBuckets}
+          selectedBucket={selectedBucket}
+          onBucketSelect={setSelectedBucket}
+          timeRange={timeRange}
+          timeRangeOptions={TIME_RANGE_OPTIONS}
+          onTimeRangeChange={setTimeRange}
+        />
 
-      {/* Bucket drill — §4.2 */}
-      <BucketDrill
-        selectedBucket={selectedBucket}
-        weeklyBuckets={weeklyBuckets}
-        bills={onboarding?.bills ?? []}
-      />
+        {/* Bucket drill — §4.2 */}
+        <BucketDrill
+          selectedBucket={selectedBucket}
+          weeklyBuckets={weeklyBuckets}
+          bills={onboarding?.bills ?? []}
+        />
+
+        {/* Daily check-in chip — §10.2 */}
+        <DailyCheckin onboarding={onboarding} />
+      </div>
 
       {/* Three action buttons — §2.1 */}
-      <div className="flex items-center gap-3 justify-end mt-6">
+      <div className="flex items-center gap-3 justify-end mt-6" data-fm-feature="money-flow-weekly-actions">
         <button className="btn btn-primary" onClick={() => setShowLogSpend(true)}>
           Log spend
         </button>
