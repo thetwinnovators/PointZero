@@ -62,7 +62,7 @@ const EMPTY_PROFILE = {
 
 export default function K401Profile() {
   const flow401kProfile = useStoreSelector(s => s.flow401kProfile)
-  const { updateStore } = useStoreActions()
+  const { setFlow401kProfile } = useStoreActions()
   const limits = currentLimits()
   const year = new Date().getFullYear()
 
@@ -75,17 +75,8 @@ export default function K401Profile() {
   }
 
   function save() {
-    // Persist by patching store directly via a custom path — we'll use updateCashGoal-style pattern
-    // Since flow401kProfile is already in EMPTY state, we update it directly
-    if (typeof window !== 'undefined') {
-      // Use the store's raw localStorage key approach via the useStore persist mechanism.
-      // We persist it as a direct field update — use useStore's internal `persist` via action dispatch
-      // In this simple case, we'll use the store selector to get the current state and write back
-      const cur = JSON.parse(localStorage.getItem('flowagent.v1') || '{}')
-      const next = { ...cur, flow401kProfile: { ...form, updatedAt: new Date().toISOString() } }
-      localStorage.setItem('flowagent.v1', JSON.stringify(next))
-      setSaved(true)
-    }
+    setFlow401kProfile(form)
+    setSaved(true)
   }
 
   // Computed values

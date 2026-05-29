@@ -71,6 +71,38 @@ const FlowTask               = lazy(() => import('./views/FlowTask.jsx'))
 const Yesterday              = lazy(() => import('./views/Yesterday.jsx'))
 const SmartPastePopover      = lazy(() => import('./components/smart-paste/SmartPastePopover.jsx'))
 
+// Flow Money
+const MoneyOverview    = lazy(() => import('./views/money/MoneyOverview.jsx'))
+const FlowCash         = lazy(() => import('./views/money/cash/FlowCash.jsx'))
+const CashTransactions = lazy(() => import('./views/money/cash/CashTransactions.jsx'))
+const CashBudgets      = lazy(() => import('./views/money/cash/CashBudgets.jsx'))
+const CashSubscriptions= lazy(() => import('./views/money/cash/CashSubscriptions.jsx'))
+const CashGoals        = lazy(() => import('./views/money/cash/CashGoals.jsx'))
+const CashAccounts     = lazy(() => import('./views/money/cash/CashAccounts.jsx'))
+const FlowInvest       = lazy(() => import('./views/money/invest/FlowInvest.jsx'))
+const InvestAccounts   = lazy(() => import('./views/money/invest/InvestAccounts.jsx'))
+const InvestAllocation = lazy(() => import('./views/money/invest/InvestAllocation.jsx'))
+const InvestConcepts   = lazy(() => import('./views/money/invest/InvestConcepts.jsx'))
+const InvestCalculators= lazy(() => import('./views/money/invest/InvestCalculators.jsx'))
+const InvestEarnings   = lazy(() => import('./views/money/invest/InvestEarnings.jsx'))
+const Flow401k         = lazy(() => import('./views/money/invest/k401/Flow401k.jsx'))
+const K401Profile      = lazy(() => import('./views/money/invest/k401/K401Profile.jsx'))
+const K401Calculators  = lazy(() => import('./views/money/invest/k401/K401Calculators.jsx'))
+const K401Strategies   = lazy(() => import('./views/money/invest/k401/K401Strategies.jsx'))
+const K401YearEnd      = lazy(() => import('./views/money/invest/k401/K401YearEnd.jsx'))
+const FlowPlan         = lazy(() => import('./views/money/plan/FlowPlan.jsx'))
+const PlanGoals        = lazy(() => import('./views/money/plan/PlanGoals.jsx'))
+const PlanScenarios    = lazy(() => import('./views/money/plan/PlanScenarios.jsx'))
+const PlanTimeline     = lazy(() => import('./views/money/plan/PlanTimeline.jsx'))
+const PlanFrameworks   = lazy(() => import('./views/money/plan/PlanFrameworks.jsx'))
+const FlowTax          = lazy(() => import('./views/money/tax/FlowTax.jsx'))
+const TaxCurrentYear   = lazy(() => import('./views/money/tax/TaxCurrentYear.jsx'))
+const TaxOpportunities = lazy(() => import('./views/money/tax/TaxOpportunities.jsx'))
+const TaxYearEnd       = lazy(() => import('./views/money/tax/TaxYearEnd.jsx'))
+const TaxHistory       = lazy(() => import('./views/money/tax/TaxHistory.jsx'))
+const TaxConcepts      = lazy(() => import('./views/money/tax/TaxConcepts.jsx'))
+const FlowProperty     = lazy(() => import('./views/money/property/FlowProperty.jsx'))
+
 // ─── Scroll restoration ───────────────────────────────────────────────────────
 // Scrolls the main content panel to the top on every route change so the user
 // always starts at the top when navigating to a new page.
@@ -139,6 +171,38 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/alerts"                        element={<Alerts />} />
           <Route path="/flowtask"                      element={<FlowTask />} />
           <Route path="/yesterday"                     element={<Yesterday />} />
+
+          {/* ── Flow Money ── */}
+          <Route path="/money"                         element={<MoneyOverview />} />
+          <Route path="/money/cash"                    element={<FlowCash />} />
+          <Route path="/money/cash/transactions"       element={<CashTransactions />} />
+          <Route path="/money/cash/budgets"            element={<CashBudgets />} />
+          <Route path="/money/cash/subscriptions"      element={<CashSubscriptions />} />
+          <Route path="/money/cash/goals"              element={<CashGoals />} />
+          <Route path="/money/cash/accounts"           element={<CashAccounts />} />
+          <Route path="/money/invest"                  element={<FlowInvest />} />
+          <Route path="/money/invest/accounts"         element={<InvestAccounts />} />
+          <Route path="/money/invest/allocation"       element={<InvestAllocation />} />
+          <Route path="/money/invest/concepts"         element={<InvestConcepts />} />
+          <Route path="/money/invest/calculators"      element={<InvestCalculators />} />
+          <Route path="/money/invest/earnings"         element={<InvestEarnings />} />
+          <Route path="/money/invest/401k"             element={<Flow401k />} />
+          <Route path="/money/invest/401k/profile"     element={<K401Profile />} />
+          <Route path="/money/invest/401k/calc"        element={<K401Calculators />} />
+          <Route path="/money/invest/401k/strategies"  element={<K401Strategies />} />
+          <Route path="/money/invest/401k/year-end"    element={<K401YearEnd />} />
+          <Route path="/money/plan"                    element={<FlowPlan />} />
+          <Route path="/money/plan/goals"              element={<PlanGoals />} />
+          <Route path="/money/plan/scenarios"          element={<PlanScenarios />} />
+          <Route path="/money/plan/timeline"           element={<PlanTimeline />} />
+          <Route path="/money/plan/frameworks"         element={<PlanFrameworks />} />
+          <Route path="/money/tax"                     element={<FlowTax />} />
+          <Route path="/money/tax/current"             element={<TaxCurrentYear />} />
+          <Route path="/money/tax/opportunities"       element={<TaxOpportunities />} />
+          <Route path="/money/tax/year-end"            element={<TaxYearEnd />} />
+          <Route path="/money/tax/history"             element={<TaxHistory />} />
+          <Route path="/money/tax/concepts"            element={<TaxConcepts />} />
+          <Route path="/money/property"                element={<FlowProperty />} />
         </Routes>
       </div>
       </RouteErrorBoundary>

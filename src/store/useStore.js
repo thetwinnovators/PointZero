@@ -1507,6 +1507,14 @@ function useActions() {
     })
   }, [])
 
+  const setFlow401kProfile = useCallback((profile) => {
+    const cur = memoryState
+    persist({
+      ...cur,
+      flow401kProfile: profile ? { ...profile, updatedAt: new Date().toISOString() } : null,
+    })
+  }, [])
+
   return {
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
@@ -1543,6 +1551,8 @@ function useActions() {
     addInvestHolding, updateInvestHolding, removeInvestHolding,
     setInvestTargetAlloc,
     setInvestContribution,
+    // Flow 401k
+    setFlow401kProfile,
   }
 }
 
