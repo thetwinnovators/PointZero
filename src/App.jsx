@@ -76,7 +76,9 @@ const Yesterday              = lazy(() => import('./views/Yesterday.jsx'))
 const SmartPastePopover      = lazy(() => import('./components/smart-paste/SmartPastePopover.jsx'))
 
 // Money Flow
-const MoneyFlowPlanWeek = lazy(() => import('./views/moneyFlow/MoneyFlowPlanWeek.jsx'))
+const MoneyFlowPlanWeek  = lazy(() => import('./views/moneyFlow/MoneyFlowPlanWeek.jsx'))
+const Money401kLanding   = lazy(() => import('./views/moneyFlow/Money401kLanding.jsx'))
+const MoneyDebtLanding   = lazy(() => import('./views/moneyFlow/MoneyDebtLanding.jsx'))
 const MoneyOverview    = lazy(() => import('./views/money/MoneyOverview.jsx'))
 const FlowCash         = lazy(() => import('./views/money/cash/FlowCash.jsx'))
 const CashTransactions = lazy(() => import('./views/money/cash/CashTransactions.jsx'))
@@ -98,6 +100,8 @@ const K401YearEnd      = lazy(() => import('./views/money/invest/k401/K401YearEn
 const FlowPlan         = lazy(() => import('./views/money/plan/FlowPlan.jsx'))
 const PlanGoals        = lazy(() => import('./views/money/plan/PlanGoals.jsx'))
 const PlanScenarios    = lazy(() => import('./views/money/plan/PlanScenarios.jsx'))
+const MoneyGoalsLanding = lazy(() => import('./views/moneyFlow/MoneyGoalsLanding.jsx'))
+const MoneyGoalDetail   = lazy(() => import('./views/moneyFlow/MoneyGoalDetail.jsx'))
 const PlanTimeline     = lazy(() => import('./views/money/plan/PlanTimeline.jsx'))
 const PlanFrameworks   = lazy(() => import('./views/money/plan/PlanFrameworks.jsx'))
 const FlowTax          = lazy(() => import('./views/money/tax/FlowTax.jsx'))
@@ -183,9 +187,11 @@ function AnimatedRoutes({ isWorkspace }) {
           {/* ── Money Flow ── */}
           <Route path="/money"                         element={<Navigate to="/money-flow" replace />} />
           <Route path="/money-flow"                    element={<MoneyOverview />} />
-          <Route path="/money-flow/401k"               element={<Flow401k />} />
-          <Route path="/money-flow/debt"               element={<div className="p-6 text-white/40">Debt Eliminator coming soon</div>} />
-          <Route path="/money-flow/goals"              element={<PlanGoals />} />
+          <Route path="/money-flow/401k"                    element={<Money401kLanding />} />
+          <Route path="/money-flow/401k/calculators"        element={<K401Calculators />} />
+          <Route path="/money-flow/debt"               element={<MoneyDebtLanding />} />
+          <Route path="/money-flow/goals"              element={<MoneyGoalsLanding />} />
+          <Route path="/money-flow/goals/:id"          element={<MoneyGoalDetail />} />
           <Route path="/money-flow/plan-week"          element={<MoneyFlowPlanWeek />} />
           <Route path="/money/cash"                    element={<FlowCash />} />
           <Route path="/money/cash/transactions"       element={<CashTransactions />} />
