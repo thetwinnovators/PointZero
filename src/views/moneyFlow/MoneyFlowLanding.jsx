@@ -4,6 +4,7 @@
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { TrendingUp, CreditCard, Target, Settings } from 'lucide-react'
 import MoneyFlowChart from '../../components/moneyFlow/MoneyFlowChart.jsx'
 import { annualizeIncome } from '../../lib/money/onboardingDefaults.js'
 import { useStoreSelector } from '../../store/useStore.js'
@@ -310,9 +311,21 @@ function DailyCheckin({ onboarding }) {
 
 // ── Main landing ───────────────────────────────────────────────────────────────
 
+// ── Sub-tools quick-access ─────────────────────────────────────────────────────
+
+const SUB_TOOLS = [
+  { label: '401(k) Planner', path: '/money-flow/401k',  Icon: TrendingUp  },
+  { label: 'Debt Eliminator', path: '/money-flow/debt', Icon: CreditCard  },
+  { label: 'Goals',          path: '/money-flow/goals', Icon: Target       },
+  { label: 'Edit Profile',   path: '/money-flow/settings', Icon: Settings  },
+]
+
+// ── Main landing ───────────────────────────────────────────────────────────────
+
 export default function MoneyFlowLanding() {
   const navigate = useNavigate()
-  const onboarding = useStoreSelector(s => s.moneyFlowOnboarding)
+  const onboarding    = useStoreSelector(s => s.moneyFlowOnboarding)
+  const moneyFlowPlan = useStoreSelector(s => s.moneyFlowPlan)
 
   const [selectedBucket, setSelectedBucket] = useState(null)
   const [timeRange, setTimeRange] = useState('this-week')
@@ -329,48 +342,35 @@ export default function MoneyFlowLanding() {
     0,
   )
 
-  const weeklyBudget          = (monthlyNetIncome * 12) / 52
-  const weeklyFixedShare      = (totalFixedBills * 12) / 52
-  const weeklyAutoSavings     = 0   // placeholder until M5
-  const weeklyAutoInvesting   = 0   // placeholder until M6
-  const weeklyDiscretionary   = weeklyBudget - weeklyFixedShare - weeklyAutoSavings - weeklyAutoInvesting
+  const weeklyBudget        = (monthlyNetIncome * 12) / 52
+  const weeklyFixedShare    = (totalFixedBills * 12) / 52
+  const weeklyDiscretionary = weeklyBudget - weeklyFixedShare
 
   // No transaction log yet → spent = 0
   const spentThisWeek = 0
   const leftToSpend   = weeklyDiscretionary - spentThisWeek
 
-  // ── Weekly buckets ─────────────────────────────────────────────────────────
+  // ── Weekly buckets — use saved plan targets when available ──────────────────
+  // If the user has never applied a plan, only show Bills (real onboarding data).
+  // Dummy %-splits are removed — real allocations come from Plan next week.
+  const targets       = moneyFlowPlan?.weeklyTargets ?? {}
+  const hasPlannedWeek = !!(moneyFlowPlan?.appliedAt)
+
+  const PLAN_BUCKETS = [
+    { id: 'groceries', label: 'Groceries', deltaGood: false },
+    { id: 'gas',       label: 'Gas',       deltaGood: false },
+    { id: 'fun',       label: 'Fun',       deltaGood: false },
+    { id: 'saved',     label: 'Saved',     deltaGood: true  },
+    { id: 'invested',  label: 'Invested',  deltaGood: true  },
+  ]
+
   const weeklyBuckets = [
-    {
-      id: 'bills',
-      label: 'Bills',
-      value: Math.round(weeklyFixedShare),
-      deltaGood: false,
-    },
-    {
-      id: 'groceries',
-      label: 'Groceries',
-      value: Math.round(weeklyDiscretionary * 0.25),
-      deltaGood: false,
-    },
-    {
-      id: 'fun',
-      label: 'Fun',
-      value: Math.round(weeklyDiscretionary * 0.20),
-      deltaGood: false,
-    },
-    {
-      id: 'saved',
-      label: 'Saved',
-      value: Math.round(weeklyDiscretionary * 0.20),
-      deltaGood: true,
-    },
-    {
-      id: 'invested',
-      label: 'Invested',
-      value: Math.round(weeklyDiscretionary * 0.15),
-      deltaGood: true,
-    },
+    { id: 'bills', label: 'Bills', value: Math.round(weeklyFixedShare), deltaGood: false },
+    ...(hasPlannedWeek
+      ? PLAN_BUCKETS
+          .map(b => ({ ...b, value: Math.round(targets[b.id] ?? 0) }))
+          .filter(b => b.value > 0)
+      : []),
   ].filter(b => b.value > 0)
 
   // ── §4.3 Ask FlowAI ────────────────────────────────────────────────────────
@@ -405,6 +405,20 @@ export default function MoneyFlowLanding() {
           bills={onboarding?.bills ?? []}
         />
 
+        {/* Prompt to plan when no targets saved yet */}
+        {!hasPlannedWeek && (
+          <p className="text-xs text-[color:var(--color-text-tertiary)] mt-3">
+            Only your bills are shown — use{' '}
+            <button
+              className="text-[#2dd4bf] hover:opacity-80 transition-opacity"
+              onClick={() => navigate('/money-flow/plan-week')}
+            >
+              Plan next week
+            </button>
+            {' '}to set your full budget targets.
+          </p>
+        )}
+
         {/* Daily check-in chip — §10.2 */}
         <DailyCheckin onboarding={onboarding} />
       </div>
@@ -422,8 +436,26 @@ export default function MoneyFlowLanding() {
         </button>
       </div>
 
+      {/* Sub-tools quick access */}
+      <div className="grid grid-cols-4 gap-2 mt-5">
+        {SUB_TOOLS.map(({ label, path, Icon }) => (
+          <button
+            key={path}
+            onClick={() => navigate(path)}
+            className="flex flex-col items-center gap-1.5 rounded-xl py-3 px-2 transition-colors text-center"
+            style={{
+              background: 'var(--color-bg-glass)',
+              border: '1px solid rgba(255,255,255,0.07)',
+            }}
+          >
+            <Icon size={16} style={{ color: '#2dd4bf' }} />
+            <span className="text-[11px] text-[color:var(--color-text-secondary)] leading-tight">{label}</span>
+          </button>
+        ))}
+      </div>
+
       {/* §4.4 Disclaimer — one line at bottom, never above fold */}
-      <p className="text-[10px] text-white/20 mt-6">
+      <p className="text-[10px] text-white/20 mt-5">
         <a href="/money-flow/settings" className="hover:text-white/40 transition-colors">
           How Money Flow guides you →
         </a>
