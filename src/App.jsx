@@ -16,6 +16,7 @@ import { seedSystemWorkflowsToDaemon } from './views/workflows/workflowSeed.js'
 import RouteLoadingBar from './components/ui/RouteLoadingBar.jsx'
 import RouteErrorBoundary from './components/RouteErrorBoundary.jsx'
 import DaemonOfflineBanner from './components/layout/DaemonOfflineBanner.jsx'
+import CanvasBackdrop from './components/layout/CanvasBackdrop.jsx'
 import { DaemonStatusProvider } from './context/DaemonStatusContext.jsx'
 import { RouteContextProvider } from './context/RouteContextProvider.jsx'
 import { useStore, useStoreSelector } from './store/useStore.js'
@@ -388,6 +389,7 @@ function AppShell() {
 
   return (
     <>
+      <CanvasBackdrop />
       <div className="flex h-full">
         <LeftRail />
         <div className="flex flex-col flex-1 min-w-0">

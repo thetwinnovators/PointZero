@@ -118,19 +118,26 @@
 }
 
 @layer base {
-  html, body, #root {
+  html {
     height: 100%;
     font-size: 17px; /* legibility bump — scales all rem-based Tailwind text sizes */
-    background:
-      radial-gradient(ellipse 80% 60% at 15% 0%, rgba(99, 102, 241, 0.10) 0%, transparent 55%),
-      radial-gradient(ellipse 70% 60% at 85% 100%, rgba(217, 70, 239, 0.08) 0%, transparent 55%),
-      radial-gradient(ellipse 100% 80% at 50% 50%, rgba(20, 184, 166, 0.04) 0%, transparent 60%),
-      linear-gradient(160deg, var(--color-bg-canvas) 0%, var(--color-bg-deep) 100%);
-    background-attachment: fixed;
+    background: var(--color-bg-canvas);   /* solid fallback if backdrop fails to mount */
     color: var(--color-text-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    height: 100%;
+    background: transparent;              /* let CanvasBackdrop show through */
+  }
+
+  #root {
+    height: 100%;
+    background: transparent;
+    position: relative;
+    z-index: 1;                           /* shell sits above z-index 0 backdrop */
   }
 
   * {
@@ -153,13 +160,13 @@
     --color-border-default: rgba(15, 18, 35, 0.14);
     --color-border-strong:  rgba(15, 18, 35, 0.22);
   }
-  html[data-theme="light"] body {
+  /* Light theme — apply gradient to html, not body (body is transparent) */
+  html[data-theme="light"] {
     background:
       radial-gradient(ellipse 80% 60% at 15% 0%, rgba(99, 102, 241, 0.07) 0%, transparent 55%),
       radial-gradient(ellipse 70% 60% at 85% 100%, rgba(217, 70, 239, 0.05) 0%, transparent 55%),
       linear-gradient(160deg, #f6f7fc 0%, #eef0f8 100%);
     background-attachment: fixed;
-    color: var(--color-text-primary);
   }
   /* Soften shadows in light mode — heavy black shadows look unnatural on light surfaces */
   html[data-theme="light"] .glass-panel {
@@ -283,6 +290,87 @@
     background: var(--color-surface-inset);
     border: 1px solid var(--color-border-faint);
     border-radius: var(--radius-lg);
+  }
+
+  /* ── Canvas Backdrop ──────────────────────────────────────────────────────── */
+
+  .canvas-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--color-bg-canvas);
+    overflow: hidden;
+  }
+
+  /* Dot grid — Railway-style, very subtle */
+  .canvas-backdrop__grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(
+      rgba(255, 255, 255, 0.045) 1px,
+      transparent 1px
+    );
+    background-size: 28px 28px;
+    background-position: 0 0;
+    mask-image: radial-gradient(
+      ellipse at center,
+      black 30%,
+      rgba(0, 0, 0, 0.6) 70%,
+      transparent 100%
+    );
+    -webkit-mask-image: radial-gradient(
+      ellipse at center,
+      black 30%,
+      rgba(0, 0, 0, 0.6) 70%,
+      transparent 100%
+    );
+  }
+
+  /* Soft brand gradients — top-left teal, bottom-right purple */
+  .canvas-backdrop__gradient {
+    position: absolute;
+    width: 720px;
+    height: 720px;
+    border-radius: 50%;
+    filter: blur(120px);
+    opacity: 0.18;
+  }
+
+  .canvas-backdrop__gradient--tl {
+    top: -200px;
+    left: -200px;
+    background: radial-gradient(
+      circle,
+      rgba(20, 184, 166, 0.65) 0%,
+      transparent 70%
+    );
+  }
+
+  .canvas-backdrop__gradient--br {
+    bottom: -250px;
+    right: -250px;
+    background: radial-gradient(
+      circle,
+      rgba(168, 85, 247, 0.45) 0%,
+      transparent 70%
+    );
+  }
+
+  /* Subtle vignette to deepen corners */
+  .canvas-backdrop__vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse at center,
+      transparent 50%,
+      rgba(0, 0, 0, 0.35) 100%
+    );
+  }
+
+  /* Reduce motion / low-power: drop the blur gradient layers */
+  @media (prefers-reduced-motion: reduce) {
+    .canvas-backdrop__gradient { display: none; }
   }
 }
 
