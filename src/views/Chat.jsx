@@ -1305,6 +1305,52 @@ export default function Chat() {
     }
     addChatMessage(convId, { role: 'user', content: text })
 
+    // ── /about command — explains the current page ────────────────────────────
+    const isAboutCommand = text.trim() === '/about' || /^explain\s+this\s+page$/i.test(text.trim())
+    if (isAboutCommand) {
+      const aboutRc = getCurrentRouteContext()
+      const aboutSystem = `You are FlowAI, the resident expert on the FlowAgent app.
+The user wants you to explain the current page.
+${aboutRc ? `They are on: ${aboutRc.viewName} (${aboutRc.pathname}).` : ''}
+Use the CURRENT PAGE block in your context window. Cover in under 200 words:
+1. What this page does
+2. What the user can do here right now
+3. Related features worth knowing
+4. Any gotchas or limitations
+Be concrete, not generic. Reference the actual feature name.`
+
+      setBusy(true)
+      const msgId = crypto.randomUUID()
+      addChatMessage(convId, {
+        id: msgId, role: 'assistant', content: '',
+        streaming: true, streamDone: false,
+      })
+
+      try {
+        let reply = ''
+        for await (const chunk of streamChat(
+          [
+            { role: 'system', content: aboutSystem },
+            { role: 'user', content: 'Explain this page.' },
+          ],
+          { model },
+        )) {
+          reply += chunk
+          patchChatMessage(convId, msgId, { content: reply })
+        }
+        patchChatMessage(convId, msgId, { content: reply, streaming: false, streamDone: true })
+      } catch (err) {
+        patchChatMessage(convId, msgId, {
+          content: 'Sorry, I could not explain this page right now.',
+          streaming: false, streamDone: true,
+        })
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+    // ── End /about command ────────────────────────────────────────────────────
+
     // ── Media generation commands ─────────────────────────────────────────────
     const imgMatch = text.match(/^#generate-image\s+(.+)/is)
     const vidMatch = text.match(/^#generate-video\s+(.+)/is)

@@ -9,7 +9,7 @@ import { useSeed } from '../../store/useSeed.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
-import { getCurrentRouteContext } from '../../context/RouteContextProvider.jsx'
+import { getCurrentRouteContext, useRouteContext } from '../../context/RouteContextProvider.jsx'
 import { buildProductKnowledgeBlock } from '../../lib/flowAI/flowAgentKnowledgeBase.js'
 import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled, setWakeWord } from '../../lib/voice/wakeWordConfig.js'
@@ -31,6 +31,7 @@ import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
 // That means everything tied to that pipeline (graph edge glow, captions
 // panel) lights up here too.
 export default function QuickChatLauncher() {
+  const rc = useRouteContext()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [messages, setMessages] = useState([])
@@ -781,6 +782,17 @@ export default function QuickChatLauncher() {
       >
         <Sparkles size={14} className="text-[color:var(--color-creator)]" />
         <span className="text-sm font-medium text-white">Ask Flow.AI</span>
+        {rc?.viewName && rc.viewName !== 'FlowAgent' && rc.viewName !== 'Chat (Full)' && (
+          <span
+            className="ml-1 inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full"
+            style={{ background: 'rgba(45,212,191,0.12)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.2)' }}
+            title="FlowAI knows you're on this page"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#2dd4bf]" aria-hidden="true" />
+            {rc.viewName}
+            {rc.focus?.label && ` · ${rc.focus.label}`}
+          </span>
+        )}
         {minimized && messages.length > 0 && (
           <span className="text-[11px] text-white/30 ml-1">· {messages.length} message{messages.length !== 1 ? 's' : ''}</span>
         )}

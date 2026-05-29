@@ -11,6 +11,7 @@
  */
 import { useMemo } from 'react'
 import { FileText, Compass, TrendingUp, Search, Sparkles, BookOpen } from 'lucide-react'
+import { useRouteContext } from '../../context/RouteContextProvider.jsx'
 
 const ICONS = {
   document: FileText,
@@ -43,6 +44,49 @@ const TYPE_COLORS = {
 function trunc(str, n) {
   if (!str) return ''
   return str.length > n ? str.slice(0, n - 1) + '…' : str
+}
+
+const PROMPTS_BY_VIEW = {
+  'topic-detail': (rc) => [
+    rc?.focus?.label ? `Summarize what I have saved on "${rc.focus.label}"` : 'Summarize this topic',
+    rc?.focus?.label ? `What's new in "${rc.focus.label}" this week?` : "What's new in this topic?",
+    rc?.focus?.label ? `Find gaps in my "${rc.focus.label}" coverage` : 'Find gaps in my coverage',
+  ],
+  'workflows': () => [
+    'Which workflows can I run right now?',
+    'Show me workflows that need a connection',
+    'Build a workflow that summarizes today\'s signals',
+  ],
+  'memory': () => [
+    'What do you know about me?',
+    'What rules should you always follow?',
+    'What should I remember to do this week?',
+  ],
+  'flowtask': () => [
+    "What's on my calendar tomorrow?",
+    'Add a task for next Tuesday',
+    'Move incomplete tasks from yesterday to today',
+  ],
+  'content-drafts': () => [
+    "Show me drafts I haven't reviewed",
+    'Re-roll the last draft with a tighter tone',
+    'What draft should I focus on today?',
+  ],
+  'signals': () => [
+    'What are the top signals from today?',
+    'What patterns are emerging across my signals?',
+    'Which signals should I save to a topic?',
+  ],
+  'flow-trade': () => [
+    'What are my top movers today?',
+    'Summarize my watchlist performance',
+    'What should I research this week?',
+  ],
+  'venture-flow': () => [
+    'How strong is my current venture idea?',
+    'What stage should I focus on next?',
+    'What research would strengthen my business case?',
+  ],
 }
 
 function buildPrompts({ docs, userTopics, searches, signals }) {
@@ -128,15 +172,30 @@ function buildPrompts({ docs, userTopics, searches, signals }) {
 }
 
 export default function StarterPromptGrid({ docs, userTopics, searches, signals, onSend }) {
+  const rc = useRouteContext()
+
   const prompts = useMemo(
-    () => buildPrompts({
-      docs:       docs       || [],
-      userTopics: userTopics || [],
-      searches:   searches   || [],
-      signals:    signals    || [],
-    }),
+    () => {
+      // Get page-specific prompts (up to 3) — these take priority over generic ones
+      const viewPromptBuilder = PROMPTS_BY_VIEW[rc?.viewKey]
+      const viewPrompts = viewPromptBuilder
+        ? viewPromptBuilder(rc).map(text => ({ type: 'overview', prompt: text, display: text }))
+        : []
+
+      // Generic data-driven prompts
+      const genericPrompts = buildPrompts({
+        docs:       docs       || [],
+        userTopics: userTopics || [],
+        searches:   searches   || [],
+        signals:    signals    || [],
+      })
+
+      // View-specific prompts take first slots; fill remaining with generic
+      const combined = [...viewPrompts, ...genericPrompts]
+      return combined.slice(0, 6)
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [docs.length, userTopics.length, searches.length, signals.length],
+    [rc?.viewKey, rc?.focus?.label, docs.length, userTopics.length, searches.length, signals.length],
   )
 
   if (prompts.length === 0) return null
