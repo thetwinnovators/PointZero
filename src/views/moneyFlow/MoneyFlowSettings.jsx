@@ -183,7 +183,7 @@ export default function MoneyFlowSettings() {
           </p>
         ) : (
           <div className="space-y-2">
-            {auditLog.map(entry => (
+            {auditLog.slice(0, 20).map(entry => (
               <div
                 key={entry.id}
                 className="rounded-lg px-3 py-2"
