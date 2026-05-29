@@ -132,6 +132,13 @@ function IntegrationDetailInner({
   const [gdPolling, setGdPolling] = useState(false)
   const [daemonPort, setDaemonPort] = useState<number | null>(null)
 
+  // Gmail OAuth state (reuses same Desktop app credential as Drive)
+  const [gmClientId,     setGmClientId]     = useState('')
+  const [gmClientSecret, setGmClientSecret] = useState('')
+  const [gmSaving,       setGmSaving]       = useState(false)
+  const [gmError,        setGmError]        = useState<string | null>(null)
+  const [gmPolling,      setGmPolling]      = useState(false)
+
   // Derived flags — integration is guaranteed non-null here.
   const isTelegram    = integration.type === 'telegram'
   const isGoogleDrive = integration.type === 'google-drive'
@@ -278,6 +285,51 @@ function IntegrationDetailInner({
     } finally {
       setGdSaving(false)
     }
+  }
+
+  async function handleGmailConnect() {
+    if (!gmClientId.trim() || !gmClientSecret.trim()) {
+      setGmError('Client ID and Client Secret are both required.')
+      return
+    }
+    const CLIENT_ID_RE = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/
+    if (!CLIENT_ID_RE.test(gmClientId.trim())) {
+      setGmError('Client ID format looks wrong — should end in .apps.googleusercontent.com')
+      return
+    }
+    setGmSaving(true)
+    setGmError(null)
+    try {
+      const { daemonApi } = await import('../services/daemonApi.js')
+      // Gmail reuses the Google Drive OAuth adapter — set credentials and start OAuth
+      await (daemonApi as any).googleOAuth_setCredentials(gmClientId, gmClientSecret)
+      const url = await (daemonApi as any).googleOAuth_getStartUrl()
+      window.open(url, '_blank', 'noopener')
+      setGmPolling(true)
+      let attempts = 0
+      const poll = setInterval(async () => {
+        attempts++
+        const status = await (daemonApi as any).googleOAuth_getStatus()
+        if (status.status === 'connected') {
+          clearInterval(poll)
+          setGmPolling(false)
+          connect(integrationId) // connects the gmail integration
+        } else if (attempts > 60) {
+          clearInterval(poll)
+          setGmPolling(false)
+          setGmError('Timed out waiting for authorization. Try again.')
+        }
+      }, 2000)
+    } catch (err) {
+      setGmError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setGmSaving(false)
+    }
+  }
+
+  async function handleReuseFromDrive() {
+    // Navigate to the Google Drive panel to complete that connection first
+    navigate('/connections/integ_google_drive')
   }
 
   async function handleDetectChatId() {
@@ -599,25 +651,65 @@ function IntegrationDetailInner({
         </div>
       ) : null}
 
-      {/* Gmail OAuth info panel (disconnected only) */}
+      {/* Gmail OAuth credential form (disconnected only) */}
       {isGmail && !isConnected ? (
         <div className="mb-6 p-4 rounded-lg bg-white/[0.04] border border-white/[0.08]">
           <h2 className="text-[12px] font-medium text-white/70 mb-3">
             Gmail — Google OAuth
           </h2>
           <p className="text-[11px] text-white/50 mb-3 leading-relaxed">
-            Gmail uses the same{' '}
-            <strong className="text-white/70">Desktop app</strong>{' '}
+            Gmail uses the same <strong className="text-white/70">Desktop app</strong>{' '}
             OAuth credential as Google Drive — one credential covers all Google connectors.
           </p>
-          <div className="text-[11px] text-white/60 bg-purple-500/10 border border-purple-500/30 rounded-lg px-3 py-2.5 mb-4 leading-relaxed">
-            <strong className="text-white/80">Already set up Google Drive?</strong>{' '}
-            Paste the same Client ID and Secret from that credential here — no new credential needed.
-            Or connect Google Drive first and Gmail activates automatically with the same grant.
+          <div className="flex items-center gap-2 mb-4">
+            <button
+              type="button"
+              onClick={handleReuseFromDrive}
+              className="btn text-[11px] flex items-center gap-1.5"
+            >
+              ↩ Reuse from Drive
+            </button>
+            <span className="text-[11px] text-white/30">or enter manually below</span>
           </div>
-          <p className="text-[11px] text-white/40">
-            Once connected, FlowAI can send emails, create drafts, and search your inbox.
-          </p>
+          <div className="space-y-3 mb-4">
+            <div>
+              <label htmlFor="gm-client-id" className="block text-[11px] text-white/40 mb-1">Client ID</label>
+              <input
+                id="gm-client-id"
+                type="text"
+                value={gmClientId}
+                onChange={(e) => setGmClientId(e.target.value)}
+                placeholder="123456789-abc.apps.googleusercontent.com"
+                className="glass-input w-full text-[12px]"
+              />
+            </div>
+            <div>
+              <label htmlFor="gm-client-secret" className="block text-[11px] text-white/40 mb-1">Client Secret</label>
+              <input
+                id="gm-client-secret"
+                type="password"
+                value={gmClientSecret}
+                onChange={(e) => setGmClientSecret(e.target.value)}
+                placeholder="GOCSPX-..."
+                className="glass-input w-full text-[12px]"
+              />
+            </div>
+          </div>
+          {gmError ? (
+            <p className="text-[11px] text-rose-300 bg-rose-500/10 rounded-lg px-3 py-2 border border-rose-500/20 mb-3">{gmError}</p>
+          ) : null}
+          {gmPolling ? (
+            <p className="text-teal-400 text-[11px] mb-3">
+              Waiting for Google authorization… (keep this tab open)
+            </p>
+          ) : null}
+          <button
+            onClick={handleGmailConnect}
+            disabled={gmSaving || gmPolling}
+            className="btn text-[12px] disabled:opacity-40"
+          >
+            {gmPolling ? 'Waiting…' : gmSaving ? 'Saving…' : 'Save & Connect Gmail'}
+          </button>
         </div>
       ) : null}
 
