@@ -572,7 +572,11 @@ export function ErrorFixPanel({ error, onClose }) {
 
   const handleSwitchModel = useCallback(async () => {
     const betterModel = await pickBetterOllamaModel()
-    setRetryModel(betterModel ?? null)
+    if (!betterModel) {
+      setFailureReason('ollama-unreachable')
+      return
+    }
+    setRetryModel(betterModel)
     setFailureReason(null)
     setPhase('triaging')
     setRetryTick(t => t + 1)
