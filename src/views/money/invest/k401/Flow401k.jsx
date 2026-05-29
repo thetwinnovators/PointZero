@@ -21,24 +21,31 @@ const K401_SUB_NAV = [
   { label: 'Year-End',    path: '/money/invest/401k/year-end' },
 ]
 
-function SubNav({ items, active }) {
+function SideNav({ label, items, active }) {
   const navigate = useNavigate()
   return (
-    <div className="flex gap-1 mb-4 overflow-x-auto pb-0.5">
-      {items.map(item => (
-        <button
-          key={item.path}
-          onClick={() => navigate(item.path)}
-          className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
-          style={
-            active === item.path
-              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
-              : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
-          }
-        >
-          {item.label}
-        </button>
-      ))}
+    <div>
+      {label && (
+        <p className="text-[10px] uppercase tracking-widest px-2 mb-1.5" style={{ color: 'var(--color-text-tertiary)' }}>
+          {label}
+        </p>
+      )}
+      <div className="flex flex-col gap-0.5">
+        {items.map(item => (
+          <button
+            key={item.path}
+            onClick={() => navigate(item.path)}
+            className="px-3 py-2 text-xs font-medium rounded-lg text-left transition-all"
+            style={
+              active === item.path
+                ? { background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }
+                : { background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid transparent' }
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -289,9 +296,20 @@ export default function Flow401k() {
 
   return (
     <MoneyLayout activeTab="invest">
-      <SubNav items={INVEST_SUB_NAV} active="/money/invest/401k" />
-      <SubNav items={K401_SUB_NAV} active="/money/invest/401k" />
+      <div className="flex gap-6">
 
+        {/* ── Vertical left sidebar ───────────────────────────────────────── */}
+        <aside
+          className="flex-shrink-0 flex flex-col gap-5 self-start sticky top-6"
+          style={{ width: 148 }}
+        >
+          <SideNav label="Invest" items={INVEST_SUB_NAV} active="/money/invest/401k" />
+          <div style={{ height: 1, background: 'rgba(255,255,255,0.07)' }} />
+          <SideNav label="401(k)" items={K401_SUB_NAV} active="/money/invest/401k" />
+        </aside>
+
+        {/* ── Main content ────────────────────────────────────────────────── */}
+        <div className="flex-1 min-w-0">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
         {/* Card 1: Pacing Dial */}
@@ -495,6 +513,8 @@ export default function Flow401k() {
           </button>
         ))}
       </div>
+        </div> {/* end main content */}
+      </div> {/* end flex gap-6 */}
     </MoneyLayout>
   )
 }
