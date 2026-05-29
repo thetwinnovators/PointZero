@@ -130,6 +130,7 @@ function IntegrationDetailInner({
   const [gdSaving, setGdSaving] = useState(false)
   const [gdError, setGdError] = useState<string | null>(null)
   const [gdPolling, setGdPolling] = useState(false)
+  const [daemonPort, setDaemonPort] = useState<number | null>(null)
 
   // Derived flags — integration is guaranteed non-null here.
   const isTelegram    = integration.type === 'telegram'
@@ -159,6 +160,15 @@ function IntegrationDetailInner({
     }).catch(() => {})
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isTelegram, isConnected])
+
+  // Fetch daemon port for the Advanced redirect URI display (Google Drive only)
+  useEffect(() => {
+    if (!isGoogleDrive) return
+    fetch('/api/daemon/info')
+      .then((r) => r.json())
+      .then((info: { port?: number }) => { if (info.port) setDaemonPort(info.port) })
+      .catch(() => {})
+  }, [isGoogleDrive])
 
   // Auto-discover tools whenever this integration is connected, or when Docker MCP
   // servers change (dockerToolsKey increments after each sync/import).
@@ -491,6 +501,31 @@ function IntegrationDetailInner({
               client type is designed exactly for this — it accepts loopback redirects
               (<code className="text-white/60 bg-white/[0.06] px-1 rounded">http://127.0.0.1:&lt;any-port&gt;/…</code>)
               per RFC 8252. The "homepage URL" field you may have seen only appears for the Web app client type.
+            </p>
+          </details>
+
+          <details className="text-[10px] text-white/30 mb-3">
+            <summary className="cursor-pointer hover:text-white/50">Advanced: redirect URI</summary>
+            <p className="mt-1 leading-relaxed">
+              The daemon listens on a dynamic port.{' '}
+              {daemonPort ? (
+                <>
+                  Current:{' '}
+                  <code className="text-white/60 bg-white/[0.06] px-1 rounded">
+                    {`http://127.0.0.1:${daemonPort}/oauth/google/callback`}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => navigator.clipboard.writeText(`http://127.0.0.1:${daemonPort}/oauth/google/callback`)}
+                    className="ml-2 text-teal-400 hover:text-teal-300 transition-colors"
+                  >
+                    Copy
+                  </button>
+                </>
+              ) : (
+                <span className="text-white/20">starting daemon…</span>
+              )}
+              {' '}Desktop app clients accept this automatically — you normally do not need to register it.
             </p>
           </details>
 

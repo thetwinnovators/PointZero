@@ -159,6 +159,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   registerMediaRoutes(app, mediaSvc, requireAuth)
   registerGoogleOAuthRoutes(app, gdriveAdapt, () => (app.server.address() as any)?.port ?? 0, requireAuth)
 
+  // GET /daemon/info — public, no auth, returns port + version for renderer
+  app.get('/daemon/info', async (_req, reply) => {
+    return reply.send({
+      port: (app.server.address() as any)?.port ?? 0,
+      version: process.env['npm_package_version'] ?? '1.0.0',
+    })
+  })
+
   // ── Venture Flow ──────────────────────────────────────────────────────────
   const ventureFlowSvc = new VentureFlowService(opts.dbPath)
   registerVentureFlowRoutes(app, ventureFlowSvc, requireAuth)
