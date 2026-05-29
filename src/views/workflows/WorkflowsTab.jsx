@@ -82,7 +82,7 @@ function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun, onEditWorkflo
     if (workflow.isRunnable !== false) {
       items.push({ label: 'Run now', icon: Play, onClick: () => onRun?.(workflow) })
     }
-    items.push({ label: isPinned ? 'Unpin' : 'Pin to top', icon: Pin, onClick: () => onPin?.(workflow.id, isPinned) })
+    items.push({ label: isPinned ? 'Unpin' : 'Pin to top', icon: Pin, onClick: () => onPin?.(workflow.id, !isPinned) })
     if (onEditWorkflow) {
       items.push({ label: 'Edit', icon: FileCode, onClick: () => onEditWorkflow?.(workflow) })
     }
