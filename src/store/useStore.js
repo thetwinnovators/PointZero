@@ -1515,6 +1515,36 @@ function useActions() {
     })
   }, [])
 
+  // ── Flow Tax ──────────────────────────────────────────────────────────────
+  const addTaxYear = useCallback((year, data) => {
+    const cur = memoryState
+    persist({ ...cur, taxYears: { ...cur.taxYears, [year]: { ...data } } })
+  }, [])
+
+  const updateTaxYear = useCallback((year, patch) => {
+    const cur = memoryState
+    const existing = cur.taxYears?.[year] ?? {}
+    persist({ ...cur, taxYears: { ...cur.taxYears, [year]: { ...existing, ...patch } } })
+  }, [])
+
+  const setTaxAssumptions = useCallback((patch) => {
+    const cur = memoryState
+    persist({ ...cur, taxAssumptions: { ...cur.taxAssumptions, ...patch } })
+  }, [])
+
+  const addTaxOpportunity = useCallback((data) => {
+    const cur = memoryState
+    const id = `txopp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+    persist({ ...cur, taxOpportunities: { ...cur.taxOpportunities, [id]: { ...data, id, surfacedAt: Date.now() } } })
+  }, [])
+
+  const dismissTaxOpportunity = useCallback((id) => {
+    const cur = memoryState
+    const existing = cur.taxOpportunities?.[id]
+    if (!existing) return
+    persist({ ...cur, taxOpportunities: { ...cur.taxOpportunities, [id]: { ...existing, dismissedAt: Date.now() } } })
+  }, [])
+
   return {
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
@@ -1553,6 +1583,9 @@ function useActions() {
     setInvestContribution,
     // Flow 401k
     setFlow401kProfile,
+    // Flow Tax
+    addTaxYear, updateTaxYear, setTaxAssumptions,
+    addTaxOpportunity, dismissTaxOpportunity,
   }
 }
 
