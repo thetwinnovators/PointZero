@@ -6,7 +6,7 @@
 
 import { checkUrl } from './virustotal.js'
 
-const TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
+export const TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 
 // Domains we never scan — first-party, local, or trusted infra
 const SKIP_PATTERNS = [

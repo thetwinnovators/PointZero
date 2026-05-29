@@ -5,44 +5,41 @@
 import { useEffect, useState } from 'react'
 import { ShieldCheck, ShieldAlert, ShieldQuestion } from 'lucide-react'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
-import { scanUrl, shouldScanUrl } from '../../lib/vtScan.js'
-
-const TTL_MS = 7 * 24 * 60 * 60 * 1000
+import { scanUrl, shouldScanUrl, TTL_MS } from '../../lib/vtScan.js'
 
 export function VtBadge({ url }) {
-  const urlScans       = useStoreSelector(s => s.urlScans || {})
+  const cached     = useStoreSelector(s => s.urlScans?.[url] ?? null)
   const { setUrlScan } = useStoreActions()
-  const [result,  setResult]  = useState(urlScans[url] ?? null)
-  const [loading, setLoading] = useState(false)
+  const [scanning, setScanning] = useState(false)
 
   useEffect(() => {
     if (!shouldScanUrl(url)) return
-    const cached = urlScans[url]
-    if (cached && Date.now() - cached.checkedAt < TTL_MS) {
-      setResult(cached)
-      return
-    }
+    // Fresh entry in cache — no scan needed
+    if (cached && Date.now() - cached.checkedAt < TTL_MS) return
+    // Already scanning
+    if (scanning) return
     let cancelled = false
-    setLoading(true)
-    scanUrl(url, urlScans, setUrlScan).then((r) => {
-      if (!cancelled) { setResult(r); setLoading(false) }
+    setScanning(true)
+    scanUrl(url, {}, setUrlScan).then(() => {
+      if (!cancelled) setScanning(false)
     })
     return () => { cancelled = true }
-  }, [url])
+  }, [url, cached])
 
-  if (loading) return null // wait silently
-  if (!result) return null
-  if (result.unknown) return (
+  // During scan: show nothing (silent)
+  if (scanning && !cached) return null
+  if (!cached) return null
+
+  if (cached.unknown) return (
     <span title="Not in VirusTotal database" className="inline-flex items-center ml-0.5 opacity-40">
       <ShieldQuestion size={10} className="text-amber-400" />
     </span>
   )
-  if (result.clean === false) return (
-    <span title={`VirusTotal: ${result.malicious} malicious, ${result.suspicious} suspicious`} className="inline-flex items-center ml-0.5">
+  if (cached.clean === false) return (
+    <span title={`VirusTotal: ${cached.malicious} malicious, ${cached.suspicious} suspicious`} className="inline-flex items-center ml-0.5">
       <ShieldAlert size={10} className="text-rose-400" />
     </span>
   )
-  // clean === true
   return (
     <span title="VirusTotal: clean" className="inline-flex items-center ml-0.5 opacity-50">
       <ShieldCheck size={10} className="text-emerald-400" />

@@ -51,6 +51,16 @@ function readAppState() {
   }
 }
 
+function cacheUrlScan(url, result) {
+  try {
+    const raw = localStorage.getItem('flowagent.v1')
+    const state = raw ? JSON.parse(raw) : {}
+    const urlScans = state.urlScans || {}
+    urlScans[url] = { ...result, checkedAt: Date.now() }
+    localStorage.setItem('flowagent.v1', JSON.stringify({ ...state, urlScans }))
+  } catch { /* silent — caching is best-effort */ }
+}
+
 // ── Tool resolver ─────────────────────────────────────────────────────────────
 
 function findTool(predicate) {
@@ -117,7 +127,7 @@ async function executeReadStep(step, workflow, userTopic = '') {
     const { scanUrl, shouldScanUrl } = await import('../../lib/vtScan.js')
     if (shouldScanUrl(userTopic)) {
       const state = readAppState()
-      const vtResult = await scanUrl(userTopic, state.urlScans || {}, null)
+      const vtResult = await scanUrl(userTopic, state.urlScans || {}, (url, result) => cacheUrlScan(url, result))
       if (vtResult && vtResult.clean === false) {
         return {
           success: false,
