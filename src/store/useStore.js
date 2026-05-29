@@ -43,6 +43,54 @@ const EMPTY = {
   pythonProgress: {},   // Python Curriculum — subLessonId -> SubLessonProgress
   briefs: {},
   urlScans: {},  // url -> { clean, malicious, suspicious, total, permalink, checkedAt }
+
+  // ── Flow Money ────────────────────────────────────────────────────────────────
+  cashAccounts:       {},   // id -> { id, name, type, institution, balance, updatedAt }
+  cashTransactions:   {},   // id -> { id, accountId, date, amount, merchant, category, tags, notes, isSplit, splits }
+  cashBudgets:        {},   // categoryId -> { cap, rollover, alertThresholds }
+  cashSubscriptions:  {},   // id -> { id, merchant, amount, cadence, lastChargeAt, status }
+  cashGoals:          {},   // id -> { id, name, targetAmount, targetDate, currentAmount, accountId }
+
+  investAccounts:     {},   // id -> { id, type, institution, name, holdings, balance, updatedAt }
+  investHoldings:     {},   // id -> { id, accountId, ticker, shares, costBasis, purchaseDate }
+  investTargetAlloc:  {},   // single record: { stocks, bonds, cash, alts, intl, emerging }
+  investContributions:{},   // accountId+year -> contributed amount
+
+  flow401kProfile:    null,          // single record — see spec §5.7.1 Profile inputs
+  flow401kSnapshots:  [],            // YTD snapshots
+  flow401kAssumptions: {
+    expectedReturn:        0.07,
+    currentTaxBracket:     0.22,
+    retirementTaxBracket:  0.22,
+    yearsToRetirement:     25,
+  },
+
+  planGoals:          {},   // id -> { id, type, name, targetAmount, targetDate, currentAmount, linkedAccountIds }
+  planScenarios:      {},   // id -> { id, type, inputs, computedAt }
+  planAssumptions: {
+    expectedReturn:        7.0,
+    inflationRate:         3.0,
+    expectedRetirementAge: 60,
+    expectedRetirementBracket: 22,
+  },
+
+  taxYears:           {},   // year -> { agi, taxable, federal, state, effectiveRate, contributions }
+  taxOpportunities:   {},   // id -> { id, type, condition, surfacedAt, dismissedAt }
+  taxAssumptions: {
+    filingStatus:   'single',
+    state:          'FL',
+    numDependents:  0,
+  },
+
+  properties:           {},  // id -> { id, address, type, purchaseDate, purchasePrice, value, mortgage }
+  propertyMortgages:    {},  // id -> { id, propertyId, balance, rate, term, payment }
+  propertyRentals:      {},  // id -> { id, propertyId, monthlyRent, leaseStart, leaseEnd, tenant }
+  propertyTransactions: {},  // id -> { id, propertyId, date, type, amount, category, notes }
+  propertyWatchlist:    {},  // id -> { id, address, askingPrice, capRate, notes, status }
+
+  moneyObservations:  {},   // id -> { id, module, text, surfacedAt, dismissed }
+  moneyConcepts:      {},   // concept library cache
+  moneyReferrals:     {},   // refer-out events logged
 }
 
 let memoryState = EMPTY
@@ -1220,6 +1268,158 @@ function useActions() {
     persist({ ...cur, pythonProgress: { ...cur.pythonProgress, [id]: updated } })
   }, [])
 
+  // ── Flow Cash ─────────────────────────────────────────────────────────────────
+
+  function genId(prefix) {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+  }
+
+  const addCashAccount = useCallback((data) => {
+    const cur = memoryState
+    const id = genId('cacct')
+    const now = new Date().toISOString()
+    const account = {
+      id,
+      name: String(data.name || '').trim() || 'Unnamed Account',
+      type: data.type || 'checking',
+      institution: String(data.institution || '').trim() || '',
+      balance: Number(data.balance) || 0,
+      notes: String(data.notes || '').trim() || '',
+      updatedAt: now,
+      createdAt: now,
+    }
+    persist({ ...cur, cashAccounts: { ...cur.cashAccounts, [id]: account } })
+    return account
+  }, [])
+
+  const updateCashAccount = useCallback((id, patch) => {
+    const cur = memoryState
+    const existing = cur.cashAccounts?.[id]
+    if (!existing) return null
+    const next = { ...existing, ...patch, id, updatedAt: new Date().toISOString() }
+    persist({ ...cur, cashAccounts: { ...cur.cashAccounts, [id]: next } })
+    return next
+  }, [])
+
+  const removeCashAccount = useCallback((id) => {
+    const cur = memoryState
+    const next = { ...cur.cashAccounts }
+    delete next[id]
+    persist({ ...cur, cashAccounts: next })
+  }, [])
+
+  const addCashTransaction = useCallback((data) => {
+    const cur = memoryState
+    const id = genId('ctxn')
+    const txn = {
+      id,
+      accountId: data.accountId || null,
+      date: data.date || new Date().toISOString().slice(0, 10),
+      amount: Number(data.amount) || 0,
+      merchant: String(data.merchant || '').trim() || 'Unknown',
+      category: data.category || 'Uncategorized',
+      tags: Array.isArray(data.tags) ? data.tags : [],
+      notes: String(data.notes || '').trim() || '',
+      isSplit: Boolean(data.isSplit),
+      splits: Array.isArray(data.splits) ? data.splits : [],
+    }
+    persist({ ...cur, cashTransactions: { ...cur.cashTransactions, [id]: txn } })
+    return txn
+  }, [])
+
+  const updateCashTransaction = useCallback((id, patch) => {
+    const cur = memoryState
+    const existing = cur.cashTransactions?.[id]
+    if (!existing) return null
+    const next = { ...existing, ...patch, id }
+    persist({ ...cur, cashTransactions: { ...cur.cashTransactions, [id]: next } })
+    return next
+  }, [])
+
+  const removeCashTransaction = useCallback((id) => {
+    const cur = memoryState
+    const next = { ...cur.cashTransactions }
+    delete next[id]
+    persist({ ...cur, cashTransactions: next })
+  }, [])
+
+  const setCashBudget = useCallback((categoryId, data) => {
+    const cur = memoryState
+    const existing = cur.cashBudgets?.[categoryId] || {}
+    const next = { ...existing, ...data, categoryId }
+    persist({ ...cur, cashBudgets: { ...cur.cashBudgets, [categoryId]: next } })
+    return next
+  }, [])
+
+  const addCashSubscription = useCallback((data) => {
+    const cur = memoryState
+    const id = genId('csub')
+    const sub = {
+      id,
+      merchant: String(data.merchant || '').trim() || 'Unknown',
+      amount: Number(data.amount) || 0,
+      cadence: data.cadence || 'monthly',
+      lastChargeAt: data.lastChargeAt || null,
+      status: data.status || 'active',
+      notes: String(data.notes || '').trim() || '',
+      createdAt: new Date().toISOString(),
+    }
+    persist({ ...cur, cashSubscriptions: { ...cur.cashSubscriptions, [id]: sub } })
+    return sub
+  }, [])
+
+  const updateCashSubscription = useCallback((id, patch) => {
+    const cur = memoryState
+    const existing = cur.cashSubscriptions?.[id]
+    if (!existing) return null
+    const next = { ...existing, ...patch, id }
+    persist({ ...cur, cashSubscriptions: { ...cur.cashSubscriptions, [id]: next } })
+    return next
+  }, [])
+
+  const removeCashSubscription = useCallback((id) => {
+    const cur = memoryState
+    const next = { ...cur.cashSubscriptions }
+    delete next[id]
+    persist({ ...cur, cashSubscriptions: next })
+  }, [])
+
+  const addCashGoal = useCallback((data) => {
+    const cur = memoryState
+    const id = genId('cgoal')
+    const now = new Date().toISOString()
+    const goal = {
+      id,
+      name: String(data.name || '').trim() || 'New Goal',
+      type: data.type || 'savings',
+      targetAmount: Number(data.targetAmount) || 0,
+      targetDate: data.targetDate || null,
+      currentAmount: Number(data.currentAmount) || 0,
+      accountId: data.accountId || null,
+      notes: String(data.notes || '').trim() || '',
+      createdAt: now,
+      updatedAt: now,
+    }
+    persist({ ...cur, cashGoals: { ...cur.cashGoals, [id]: goal } })
+    return goal
+  }, [])
+
+  const updateCashGoal = useCallback((id, patch) => {
+    const cur = memoryState
+    const existing = cur.cashGoals?.[id]
+    if (!existing) return null
+    const next = { ...existing, ...patch, id, updatedAt: new Date().toISOString() }
+    persist({ ...cur, cashGoals: { ...cur.cashGoals, [id]: next } })
+    return next
+  }, [])
+
+  const removeCashGoal = useCallback((id) => {
+    const cur = memoryState
+    const next = { ...cur.cashGoals }
+    delete next[id]
+    persist({ ...cur, cashGoals: next })
+  }, [])
+
   return {
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
@@ -1245,6 +1445,12 @@ function useActions() {
     addCodeLesson, deleteCodeLesson, getCodeLesson, saveCodeProgress, getCodeProgress, allCodeProgress,
     // Python Curriculum
     updatePythonProgress,
+    // Flow Cash
+    addCashAccount, updateCashAccount, removeCashAccount,
+    addCashTransaction, updateCashTransaction, removeCashTransaction,
+    setCashBudget,
+    addCashSubscription, updateCashSubscription, removeCashSubscription,
+    addCashGoal, updateCashGoal, removeCashGoal,
   }
 }
 
