@@ -207,7 +207,7 @@ export default function MoneyGoalDetail() {
         </div>
       )}
 
-      {/* Action row */}
+      {/* Action row — single FlowAI surface (anti-pattern #122) */}
       <div className="mt-5 flex gap-3">
         <button
           className="btn btn-primary text-xs"
@@ -217,17 +217,7 @@ export default function MoneyGoalDetail() {
             )
           }
         >
-          Adjust auto-save
-        </button>
-        <button
-          className="text-xs text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors ml-auto"
-          onClick={() =>
-            openChatWithMessage(
-              `Tell me more about the best savings strategies for my "${goal.label}" goal (target: ${fmtDollar(goal.target)}).`
-            )
-          }
-        >
-          ✨ Ask FlowAI →
+          ✨ Adjust auto-save with FlowAI
         </button>
       </div>
     </MoneyLayout>
