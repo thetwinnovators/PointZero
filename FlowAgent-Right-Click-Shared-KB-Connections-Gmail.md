@@ -664,7 +664,9 @@ Each instance increments its own `used_*`, pushes to D1. UI shows both users' co
 
 ### The real constraint
 
-Google OAuth requires a public HTTPS callback URL. FlowAgent runs at `localhost:5173` with no public domain. **You're right that this blocks the obvious path.**
+Google OAuth in web applications requires a public HTTPS callback URL. However, **for Desktop applications**, Google allows `http://localhost` loopback callback URIs without needing a public domain. FlowAgent is a Desktop app, so this is not a blocker for Path B (OAuth).
+
+**Path A (App Password) is the fastest approach today** and doesn't require any OAuth setup at all.
 
 ### Audit of what's in the repo
 
@@ -805,17 +807,25 @@ export async function sendMail({ user, appPassword, to, subject, body }) {
 
 ### Path B sketch (later — for Calendar/Drive/Docs)
 
-Google [allows `http://localhost` as redirect URI for "Desktop application" client type](https://developers.google.com/identity/protocols/oauth2/native-app). Daemon adds two routes:
+**Application type: Desktop application** — not Web application.
 
-- `GET /oauth/google/start` → redirect user to Google consent
-- `GET /oauth/google/callback` → receive code, exchange for tokens, store in `connections.json`
+Google Cloud Console setup:
+1. Create OAuth 2.0 Client ID of type **"Desktop application"** (not "Web application")
+2. Register redirect URI: `http://localhost:9099/oauth/google/callback` (or any loopback port)
+3. Desktop client type accepts any loopback port automatically — no hardcoded allowlist needed
+
+Daemon adds two routes:
+
+- `GET /oauth/google/start` → redirect user to Google consent screen
+- `GET /oauth/google/callback` → receive auth code, exchange for tokens via `/token` endpoint, store in `connections.json`
 
 **Catches:**
-- Need a Google Cloud Console project (free, but click-heavy)
+- Need a Google Cloud Console project (free tier, minimal clicks)
 - App stays in "Testing" mode unless published — testing allows max 100 users, refresh tokens expire after 7 days
 - Restricted scopes (Gmail full access) require Google security review to publish
+- Desktop client setup is simpler than Web app — no domain/homepage registration required
 
-**~6 hours total** including Cloud Console setup.
+**~6 hours total** including Cloud Console setup (mostly reading Google docs, not complexity).
 
 ---
 
