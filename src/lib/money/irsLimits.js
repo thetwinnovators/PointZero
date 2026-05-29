@@ -6,9 +6,9 @@
 
 export const IRS_LIMITS = {
   2025: {
-    employeeDeferral401k:        23000,
+    employeeDeferral401k:        23500,
     catchUp50Plus:                7500,
-    superCatchUp60to63:           7500,   // SECURE 2.0 — same as 50+ catch-up in 2025; enhanced amount phases in 2025
+    superCatchUp60to63:          11250,   // SECURE 2.0 §109 — higher catch-up for ages 60-63, effective 2025 (IRS IR-2024-285)
     totalAnnualAdditions:        69000,   // IRC §415(c) limit
     iraContribution:              7000,
     catchUpIRA:                   1000,

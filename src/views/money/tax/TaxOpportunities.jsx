@@ -209,8 +209,8 @@ export default function TaxOpportunities() {
 
     // 8. Mega backdoor
     const megaApplicable = !!(
-      flow401kProfile?.allowsAfterTax &&
-      flow401kProfile?.allowsInService
+      flow401kProfile?.planAllowsAfterTax &&
+      flow401kProfile?.planAllowsInServiceConversion
     )
 
     return {
