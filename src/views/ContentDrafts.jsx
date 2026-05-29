@@ -220,7 +220,7 @@ export default function ContentDrafts() {
                 <div
                   key={draft.id}
                   onClick={() => setSelectedId(isSelected ? null : draft.id)}
-                  className={`rounded-lg p-4 cursor-pointer transition-colors border ${
+                  className={`canvas-card rounded-lg p-4 cursor-pointer transition-colors border ${
                     isSelected
                       ? 'border-[color:var(--color-accent-primary)] bg-[color:var(--color-bg-glass-strong)]'
                       : 'border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] hover:bg-[color:var(--color-bg-glass-strong)]'

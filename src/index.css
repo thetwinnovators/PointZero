@@ -393,6 +393,58 @@
       0 1px 0 rgba(255, 255, 255, 0.03) inset,
       0 4px 24px rgba(0, 0, 0, 0.18);
   }
+
+  /* ── Canvas content layout ───────────────────────────────────────────────── */
+
+  /* The full content region — transparent so canvas backdrop bleeds through */
+  .canvas-content {
+    background: transparent;
+    padding: 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Inner sheet where actual content lives */
+  .canvas-sheet {
+    position: relative;
+  }
+
+  /* Footer strip at the bottom of a page shell */
+  .canvas-footer {
+    margin-top: auto;
+    padding: 16px 24px;
+    border-top: 1px solid var(--color-border-subtle);
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+  }
+
+  /* ── Canvas card — the standard glass surface ─────────────────────────────── */
+  /* Used for any card, panel, or content block that should float on the canvas */
+  .canvas-card {
+    background: rgba(11, 13, 24, 0.65);         /* opaque-ish default (no backdrop-filter) */
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow:
+      0 4px 24px rgba(0, 0, 0, 0.25),
+      inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    transition: border-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  .canvas-card:hover {
+    border-color: var(--color-border-default);
+    box-shadow:
+      0 8px 32px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  /* backdrop-filter applied only when .in-view (toggled by IntersectionObserver in CD-8) */
+  @supports (backdrop-filter: blur(8px)) {
+    .canvas-card.in-view {
+      background: var(--color-bg-glass);
+      backdrop-filter: blur(8px) saturate(1.2);
+      -webkit-backdrop-filter: blur(8px) saturate(1.2);
+    }
+  }
 }
 
 /* ─── Type ramp (§II.4) — 6 semantic sizes, locked ─────────── */

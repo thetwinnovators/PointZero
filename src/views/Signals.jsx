@@ -108,7 +108,7 @@ const SignalCard = memo(function SignalCard({ signal, topics, onPin, onMute, onD
   if (signal.muted) return null
   return (
     <div
-      className="glass-panel p-5 flex flex-col gap-4 cursor-pointer [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow"
+      className="glass-panel canvas-card p-5 flex flex-col gap-4 cursor-pointer [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow"
       style={{}}
       onClick={() => { setWhyOpen(false); onDetail(signal) }}
     >
@@ -228,7 +228,7 @@ function SignalListCard({ signal, topics, onPin, onMute, onDetail }) {
   if (signal.muted) return null
   return (
     <div
-      className="glass-panel px-4 py-3 flex items-center gap-3 cursor-pointer [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_6px_28px_rgba(0,0,0,0.40),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow group"
+      className="glass-panel canvas-card px-4 py-3 flex items-center gap-3 cursor-pointer [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_6px_28px_rgba(0,0,0,0.40),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow group"
       onClick={() => onDetail(signal)}
     >
       {/* score + direction */}
@@ -362,7 +362,7 @@ function StatStrip({ risingCount, newThisWeek, repeatingHooks, sourcesLen, pinne
 
   return (
     <div
-      className="glass-panel overflow-hidden border-white/[0.09]"
+      className="glass-panel canvas-card overflow-hidden border-white/[0.09]"
       style={{
         background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)',
         boxShadow: 'rgba(0,0,0,0.65) 0px 18px 48px, rgba(0,0,0,0.45) 0px 6px 16px, var(--color-border-subtle) 0px 1px 0px inset',

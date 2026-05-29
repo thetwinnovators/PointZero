@@ -25,7 +25,7 @@ export default function MemoryEntryCard({ entry, onDelete, onPin, onForget, onRe
 
   return (
     <article
-      className={`glass-panel p-4 group flex flex-col gap-3 relative rounded-b-none ${
+      className={`glass-panel canvas-card p-4 group flex flex-col gap-3 relative rounded-b-none ${
         isPinned ? 'border-l-2 border-[color:var(--color-topic)]/40' : ''
       } ${entry.forgotten ? 'opacity-40' : ''}`}
     >
