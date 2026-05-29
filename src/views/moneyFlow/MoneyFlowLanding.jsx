@@ -234,7 +234,9 @@ function DailyCheckin({ onboarding }) {
 
   const handleDismiss = () => {
     const today = new Date().toISOString().slice(0, 10)
-    localStorage.setItem('flowmap-mf-checkin', JSON.stringify({ dismissedDate: today }))
+    try {
+      localStorage.setItem('flowmap-mf-checkin', JSON.stringify({ dismissedDate: today }))
+    } catch { /* quota exceeded — dismiss in-memory only */ }
     setDismissed(true)
   }
 
@@ -257,7 +259,10 @@ function DailyCheckin({ onboarding }) {
     const m = matchFormula.match(/(\d+(?:\.\d+)?)\s*%.*?(\d+(?:\.\d+)?)\s*%/)
     const matchCapPct = m ? parseFloat(m[2]) : 3
     if (Number(fourOhOneK.contribPct) < matchCapPct) {
-      const annualSalary = Number(onboarding.income?.net ?? 0) * 26 // biweekly approx
+      const annualSalary = annualizeIncome(
+        Number(onboarding.income?.net ?? 0),
+        onboarding.income?.frequency ?? 'biweekly',
+      )
       const matchRate = m ? parseFloat(m[1]) : 100
       const leavingOnTable = (annualSalary * (matchCapPct / 100)) * (matchRate / 100) - (annualSalary * (Number(fourOhOneK.contribPct) / 100)) * (matchRate / 100)
       if (leavingOnTable > 0) {
