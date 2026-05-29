@@ -287,7 +287,7 @@ export default function TopBar() {
   const currentMode = SEARCH_MODES.find((m) => m.id === searchMode)
 
   return (
-    <header className="glass-panel m-3 mb-0 pl-5 pr-4 py-2.5 flex items-center justify-between gap-4 flex-shrink-0">
+    <header className="glass-panel app-topbar m-3 mb-0 pl-5 pr-4 py-2.5 flex items-center justify-between gap-4 flex-shrink-0">
       <form onSubmit={onSubmit} className="flex items-center gap-2 flex-1 max-w-[640px]" ref={wrapRef}>
         <div className="relative flex-1">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-text-tertiary)] z-10" />

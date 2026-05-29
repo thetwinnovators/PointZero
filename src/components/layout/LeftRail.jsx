@@ -208,7 +208,7 @@ export default function LeftRail() {
 
   return (
     <aside
-      className={`glass-panel m-3 mr-0 flex-shrink-0 flex flex-col gap-1 overflow-hidden transition-[width] duration-200 ease-out ${
+      className={`glass-panel app-leftrail m-3 mr-0 flex-shrink-0 flex flex-col gap-1 overflow-hidden transition-[width] duration-200 ease-out ${
         collapsed ? 'w-[56px] px-2 py-4' : 'w-[240px] p-4'
       }`}
     >
