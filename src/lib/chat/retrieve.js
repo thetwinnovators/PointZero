@@ -5,6 +5,7 @@
 import { retrieve as _pipelineRetrieve } from '../../flow-ai/services/retrievalService.js'
 import { buildContext as _buildContext }  from '../../flow-ai/services/contextBuilderService.js'
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
+import { buildProductKnowledgeBlock } from '../flowAI/flowAgentKnowledgeBase.js'
 
 // Module-level cache — avoids re-tokenizing the same title/summary/content on
 // every query. Bounded to 500 entries so it can't grow without limit over a
@@ -618,7 +619,33 @@ function formatDocumentsIndexBlock(documents, folders = {}, limit = 5) {
   return `${header}\n${lines.join('\n')}\n\n`
 }
 
-export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _topics = [], _notes = [], intent = 'retrieval_request', folders = {}, overrideContextText = null, allDocuments = [], recentMessages = []) {
+/**
+ * Build a compact context block describing the user's current location in FlowAgent.
+ * Injected into the system prompt so the model knows "where" the user is.
+ */
+function buildRouteContextBlock(rc) {
+  const focusLine = rc.focus?.type
+    ? `Selected item: ${rc.focus.type} "${rc.focus.label}"${rc.focus.snippet ? ` — ${rc.focus.snippet}` : ''}`
+    : 'No item currently selected.'
+
+  const stateLines = rc.viewState && Object.keys(rc.viewState).length
+    ? `View state: ${JSON.stringify(rc.viewState)}`
+    : ''
+
+  const dwellSec = Math.round((Date.now() - rc.arrivedAt) / 1000)
+  const dwellLine = dwellSec > 5 ? `User has been on this page for ${dwellSec}s.` : ''
+
+  return [
+    `USER'S CURRENT LOCATION IN FLOWAGENT:`,
+    `Page: ${rc.viewName} (${rc.pathname})`,
+    focusLine,
+    stateLines,
+    dwellLine,
+    `When the user references "this", "this page", "this topic", "this workflow", they mean the item above. Be concrete and reference the actual selected item by name.`,
+  ].filter(Boolean).join('\n')
+}
+
+export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _topics = [], _notes = [], intent = 'retrieval_request', folders = {}, overrideContextText = null, allDocuments = [], recentMessages = [], routeContext = null, productKnowledge = null) {
   // Casual turns get a lightweight conversational prompt — no retrieval context.
   // Identity memory (Personal Stack, personal facts, rules) must always be
   // included so the model respects "call me Sir", greetings format, etc.
@@ -688,6 +715,9 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
     )
   }
 
+  const routeBlock = routeContext ? buildRouteContextBlock(routeContext) : ''
+  const productBlock = productKnowledge ?? (routeContext ? buildProductKnowledgeBlock(routeContext) : '')
+
   // Build connected integrations block so the model knows what tools are live
   // and can say "I can do that via Telegram" rather than refusing.
   const connectedIntegrations = localMCPStorage.listIntegrations().filter((i) => i.status === 'connected')
@@ -728,6 +758,8 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
     return (
       preamble +
       identityBlock +
+      (routeBlock ? routeBlock + '\n\n' : '') +
+      (productBlock ? productBlock + '\n\n' : '') +
       taskStateBlock +
       docIndexBlock +
       `THIS TURN: The user asked: "${userQuery}"\n` +
@@ -746,6 +778,8 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
     return (
       preamble +
       identityBlock +
+      (routeBlock ? routeBlock + '\n\n' : '') +
+      (productBlock ? productBlock + '\n\n' : '') +
       taskStateBlock +
       docIndexBlock +
       overrideContextText
@@ -788,6 +822,8 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
   return (
     preamble +
     identityBlock +
+    (routeBlock ? routeBlock + '\n\n' : '') +
+    (productBlock ? productBlock + '\n\n' : '') +
     taskStateBlock +
     docIndexBlock +
     `${turnBanner}\n\n` +

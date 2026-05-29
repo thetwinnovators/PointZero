@@ -12,6 +12,8 @@ import { useSeed } from '../store/useSeed.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../lib/llm/ollamaConfig.js'
 import { streamChat, probeOllama } from '../lib/llm/ollama.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent, retrieveWithPipeline } from '../lib/chat/retrieve.js'
+import { getCurrentRouteContext } from '../context/RouteContextProvider.jsx'
+import { buildProductKnowledgeBlock } from '../lib/flowAI/flowAgentKnowledgeBase.js'
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import { VOICE_CONFIG, setVoiceEnabled, setVoiceSpeed, SPEED_PRESETS } from '../lib/voice/voiceConfig.js'
@@ -1514,11 +1516,15 @@ export default function Chat() {
     }
     // Compute allRecent BEFORE buildSystemMessage so we can pass recentMessages
     const allRecent = chatMessagesFor(convId) // includes the user msg we just added
+    const rc = getCurrentRouteContext()
+    const productKnowledge = buildProductKnowledgeBlock(rc)
     const systemMessage = buildSystemMessage(
       retrieved, text, allMemory, allTopics, allNotes, resolvedIntent, folders,
       pipelineResult?.contextText ?? null,
       allDocs,
       allRecent.slice(-4, -1),
+      rc,
+      productKnowledge,
     )
 
     // Construct the message array for Ollama: system + recent history + new user msg.

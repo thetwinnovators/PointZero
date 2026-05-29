@@ -9,6 +9,8 @@ import { useSeed } from '../../store/useSeed.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
+import { getCurrentRouteContext } from '../../context/RouteContextProvider.jsx'
+import { buildProductKnowledgeBlock } from '../../lib/flowAI/flowAgentKnowledgeBase.js'
 import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled, setWakeWord } from '../../lib/voice/wakeWordConfig.js'
 import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
@@ -332,7 +334,9 @@ export default function QuickChatLauncher() {
     // instructions — without this, the small model hallucinates "I've noted
     // that..." style confirmations for every greeting.
     const intent = classifyIntent(text)
-    const baseSystemMessage = buildSystemMessage(retrieved, text, allMemory, allTopics, allNotes, intent, {}, null, allDocs)
+    const rc = getCurrentRouteContext()
+    const productKnowledge = buildProductKnowledgeBlock(rc)
+    const baseSystemMessage = buildSystemMessage(retrieved, text, allMemory, allTopics, allNotes, intent, {}, null, allDocs, [], rc, productKnowledge)
     // Append MCP tool descriptions so the model knows what tools it can call.
     const mcpTools = [
       ...getActiveMCPTools(),
