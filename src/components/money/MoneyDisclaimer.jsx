@@ -4,7 +4,7 @@
 //
 // localStorage key: 'flow_money_first_use' — stores timestamp (ms) of first render.
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 const STORAGE_KEY = 'flow_money_first_use'
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
@@ -15,25 +15,23 @@ const FULL_TEXT =
 const SHORT_TEXT =
   'ⓘ Flow Money is educational only — not investment, tax, legal, or financial advice.'
 
-export default function MoneyDisclaimer() {
-  const [isNew, setIsNew] = useState(true) // true = within 30-day full-bar period
-
-  useEffect(() => {
-    try {
-      let firstUse = localStorage.getItem(STORAGE_KEY)
-
-      if (!firstUse) {
-        firstUse = String(Date.now())
-        localStorage.setItem(STORAGE_KEY, firstUse)
-      }
-
-      const age = Date.now() - Number(firstUse)
-      setIsNew(age < THIRTY_DAYS_MS)
-    } catch {
-      // localStorage unavailable — default to full bar (safer)
-      setIsNew(true)
+// Read localStorage synchronously during initial render — avoids flash on
+// post-30-day renders that would otherwise show the full bar for one frame.
+function getIsNew() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (!stored || !Number.isFinite(Number(stored))) {
+      localStorage.setItem(STORAGE_KEY, String(Date.now()))
+      return true
     }
-  }, [])
+    return (Date.now() - Number(stored)) < THIRTY_DAYS_MS
+  } catch {
+    return true
+  }
+}
+
+export default function MoneyDisclaimer() {
+  const [isNew] = useState(getIsNew) // lazy initializer — runs once synchronously
 
   if (isNew) {
     return (
