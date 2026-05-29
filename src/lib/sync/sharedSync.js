@@ -32,6 +32,10 @@ async function sign(body) {
 
 export async function pushShared(state) {
   if (!WORKER_URL) return { ok: true, skipped: true }
+  if (!SECRET) {
+    console.warn('[sharedSync] VITE_SHARE_SECRET is not set — skipping sync')
+    return { ok: true, skipped: true }
+  }
   const records = {}
   for (const [table, slice] of Object.entries(SLICES)) {
     const rows = Object.values(state[slice] || {})
@@ -54,6 +58,10 @@ export async function pushShared(state) {
 
 export async function pullShared(setState) {
   if (!WORKER_URL) return { ok: true, skipped: true }
+  if (!SECRET) {
+    console.warn('[sharedSync] VITE_SHARE_SECRET is not set — skipping sync')
+    return { ok: true, skipped: true }
+  }
   const lastPullKey = `share_lastPull_${INSTANCE}`
   const lastPullAt = Number(localStorage.getItem(lastPullKey) || 0)
   const headers = await sign('')
