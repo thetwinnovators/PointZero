@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import {
-  DEFAULT_APR, MEDIAN_BILLS,
+  DEFAULT_APR, MEDIAN_BILLS, ASSUMED_MEDIAN_SALARY,
   annualizeIncome, monthlyIncome, project401kAt65,
 } from '../../lib/money/onboardingDefaults.js'
 
@@ -534,7 +534,7 @@ function StepRetirement({ retirement, set }) {
   const projection = useMemo(() => {
     if (!k.enabled || (!k.balance && !k.contribPct)) return null
     // Without salary we approximate annual contribution from % of a ~$60k median.
-    const assumedSalary = 60000
+    const assumedSalary = ASSUMED_MEDIAN_SALARY
     const annualContrib = (Number(k.contribPct) || 0) / 100 * assumedSalary
     const employerMatch = annualContrib * 0.5
     return project401kAt65(Number(k.balance) || 0, annualContrib, employerMatch)
@@ -786,6 +786,7 @@ function StepPersonality({ personality, set }) {
               onChange={(e) => set({ [s.key]: Number(e.target.value) })}
               className="w-full"
               style={{ accentColor: TEAL }}
+              aria-label={s.label}
             />
             <div className="flex justify-between text-xs text-[color:var(--color-text-tertiary)] mt-1">
               <span>{s.left}</span>

@@ -52,3 +52,6 @@ export function project401kAt65(currentBalance, annualContrib, employerMatch, ye
   const fvContrib = (annualContrib + employerMatch) * ((Math.pow(1 + rate, years) - 1) / rate)
   return fvLump + fvContrib
 }
+
+// Median household salary used for retirement projections when actual salary is unknown
+export const ASSUMED_MEDIAN_SALARY = 60_000
