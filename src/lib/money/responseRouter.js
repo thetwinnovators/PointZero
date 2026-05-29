@@ -1,4 +1,4 @@
-// Flow Money — Response Router
+// Money Flow — Response Router
 // Gates every AI-generated response through the compliance classifier before
 // it can be displayed to the user.
 //
@@ -19,7 +19,7 @@ import { logMoneyResponse } from './auditLog.js'
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 export const STANDARD_DISCLAIMER =
-  `Flow Money provides educational information only. Not investment, tax, legal, or financial advice. For decisions specific to your situation, consult a licensed professional.`
+  `Money Flow provides educational information only. Not investment, tax, legal, or financial advice. For decisions specific to your situation, consult a licensed professional.`
 
 export const REFER_OUT_LINKS = {
   aicpa: 'https://www.aicpa-cima.com/forms/findacpa',

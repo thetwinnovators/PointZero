@@ -72,6 +72,9 @@ function NavItem({ to, label, icon: Icon, collapsed, badge, badgeVariant = 'defa
       to={to}
       end={to === '/'}
       title={collapsed ? label : undefined}
+      data-fm-entity="nav-link"
+      data-fm-entity-id={to}
+      data-fm-entity-label={label}
       className={({ isActive }) =>
         [
           'flex items-center rounded-lg text-[12px] transition-colors',
@@ -264,10 +267,10 @@ export default function LeftRail() {
           <NavItem to="/globe"      label="Flow Globe" icon={Globe}      collapsed={collapsed} />
         </div>
 
-        {/* Flow Money */}
+        {/* Money Flow */}
         <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
         <div className="flex flex-col gap-1">
-          <NavItem to="/money" label="Flow Money" icon={Wallet} collapsed={collapsed} />
+          <NavItem to="/money-flow" label="Money Flow" icon={Wallet} collapsed={collapsed} />
         </div>
       </nav>
 

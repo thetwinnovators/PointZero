@@ -39,5 +39,5 @@ export const VIEW_REGISTRY = [
   { match: /^\/money\/plan(\/.*)?$/, key: 'flow-plan', name: 'Flow Plan', purpose: 'Financial planning workspace — goals, scenarios, timeline.' },
   { match: /^\/money\/tax(\/.*)?$/, key: 'flow-tax', name: 'Flow Tax', purpose: 'Tax education — current year, opportunities, year-end, history.' },
   { match: /^\/money\/property(\/.*)?$/, key: 'flow-property', name: 'Flow Property', purpose: 'Property intelligence — mortgages, equity, rental analysis.' },
-  { match: /^\/money$/, key: 'flow-money', name: 'Flow Money', purpose: 'Personal finance workspace — Cash, Invest, Plan, Tax, Property.' },
+  { match: /^\/money(-flow)?(\/.*)?$/, key: 'money-flow', name: 'Money Flow', purpose: 'Personal finance workspace — Weekly Budget, 401(k) Planner, Debt Eliminator, Goals, Cash, Invest, Plan, Tax, Property.' },
 ]

@@ -1,4 +1,4 @@
-// Flow Money — Audit Log (v1: localStorage)
+// Money Flow — Audit Log (v1: localStorage)
 // Upgradeable to SQLite/IndexedDB in a later phase without changing the API surface.
 //
 // Storage key : 'fm_money_audit_log'

@@ -44,7 +44,7 @@ const EMPTY = {
   briefs: {},
   urlScans: {},  // url -> { clean, malicious, suspicious, total, permalink, checkedAt }
 
-  // ── Flow Money ────────────────────────────────────────────────────────────────
+  // ── Money Flow ────────────────────────────────────────────────────────────────
   cashAccounts:       {},   // id -> { id, name, type, institution, balance, updatedAt }
   cashTransactions:   {},   // id -> { id, accountId, date, amount, merchant, category, tags, notes, isSplit, splits }
   cashBudgets:        {},   // categoryId -> { cap, rollover, alertThresholds }

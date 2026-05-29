@@ -1,4 +1,4 @@
-// Flow Money — Compliance Disclaimer
+// Money Flow — Compliance Disclaimer
 // Non-dismissable. Renders in sticky full-bar mode for the first 30 days after
 // first use, then collapses to a condensed one-liner once the user is familiar.
 //
@@ -10,10 +10,10 @@ const STORAGE_KEY = 'flow_money_first_use'
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
 
 const FULL_TEXT =
-  'ⓘ Flow Money provides educational information and tools only. It is not investment, tax, legal, or financial advice. For decisions specific to your situation, consult a licensed professional. Past performance does not guarantee future results.'
+  'ⓘ Money Flow provides educational information and tools only. It is not investment, tax, legal, or financial advice. For decisions specific to your situation, consult a licensed professional. Past performance does not guarantee future results.'
 
 const SHORT_TEXT =
-  'ⓘ Flow Money is educational only — not investment, tax, legal, or financial advice.'
+  'ⓘ Money Flow is educational only — not investment, tax, legal, or financial advice.'
 
 // Read localStorage synchronously during initial render — avoids flash on
 // post-30-day renders that would otherwise show the full bar for one frame.

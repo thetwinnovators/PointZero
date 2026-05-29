@@ -4,7 +4,7 @@ import { Wallet } from 'lucide-react'
 import MoneyDisclaimer from '../../components/money/MoneyDisclaimer.jsx'
 
 const TABS = [
-  { id: 'overview',  label: 'Overview',  path: '/money'           },
+  { id: 'overview',  label: 'Overview',  path: '/money-flow'       },
   { id: 'cash',      label: 'Cash',      path: '/money/cash'      },
   { id: 'invest',    label: 'Invest',    path: '/money/invest'    },
   { id: 'plan',      label: 'Plan',      path: '/money/plan'      },
@@ -40,7 +40,7 @@ export default function MoneyLayout({ activeTab, children }) {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
             <Wallet size={20} style={{ color: '#2dd4bf' }} />
-            Flow Money
+            Money Flow
           </h1>
           <p className="text-sm text-[color:var(--color-text-secondary)] mt-1">
             Your complete financial picture — education, tracking, and synthesis.

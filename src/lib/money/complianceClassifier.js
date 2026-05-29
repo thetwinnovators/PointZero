@@ -1,4 +1,4 @@
-// Flow Money — Compliance Classifier
+// Money Flow — Compliance Classifier
 // classifyResponse(text) → 'educational' | 'observational' | 'advisory' | 'transactional'
 //
 // Uses the Ollama Vite proxy at /api/ollama (same pattern as src/lib/llm/ollama.js).

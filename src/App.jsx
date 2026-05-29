@@ -75,7 +75,7 @@ const FlowTask               = lazy(() => import('./views/FlowTask.jsx'))
 const Yesterday              = lazy(() => import('./views/Yesterday.jsx'))
 const SmartPastePopover      = lazy(() => import('./components/smart-paste/SmartPastePopover.jsx'))
 
-// Flow Money
+// Money Flow
 const MoneyOverview    = lazy(() => import('./views/money/MoneyOverview.jsx'))
 const FlowCash         = lazy(() => import('./views/money/cash/FlowCash.jsx'))
 const CashTransactions = lazy(() => import('./views/money/cash/CashTransactions.jsx'))
@@ -123,15 +123,18 @@ function ScrollToTop() {
 // Suspense wraps the route tree so the loading bar shows whenever a lazy chunk
 // is being fetched (first visit to any page). The shell (LeftRail, TopBar)
 // renders immediately — only the content area shows the fallback.
-const WORKSPACE_ROUTES = ['/flow-trade', '/globe']
+const WORKSPACE_ROUTES    = ['/flow-trade', '/globe']
+// Pages that manage their own render loop — skip the fade transition entirely.
+const NO_TRANSITION_ROUTES = ['/', '/flow']
 
 function AnimatedRoutes({ isWorkspace }) {
   const location = useLocation()
+  const noTransition = NO_TRANSITION_ROUTES.includes(location.pathname)
   return (
     <Suspense fallback={<RouteSuspenseFallback />}>
       <ScrollToTop />
       <RouteErrorBoundary resetKey={location.pathname}>
-      <PageTransition className={isWorkspace ? 'h-full' : ''}>
+      <PageTransition className={isWorkspace ? 'h-full' : ''} noTransition={noTransition}>
         <Routes>
           <Route path="/"                              element={<FlowAgent />} />
           <Route path="/flow"                          element={<FlowAgent />} />
@@ -176,8 +179,13 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/flowtask"                      element={<FlowTask />} />
           <Route path="/yesterday"                     element={<Yesterday />} />
 
-          {/* ── Flow Money ── */}
-          <Route path="/money"                         element={<MoneyOverview />} />
+          {/* ── Money Flow ── */}
+          <Route path="/money"                         element={<Navigate to="/money-flow" replace />} />
+          <Route path="/money-flow"                    element={<MoneyOverview />} />
+          <Route path="/money-flow/401k"               element={<Flow401k />} />
+          <Route path="/money-flow/debt"               element={<div className="p-6 text-white/40">Debt Eliminator coming soon</div>} />
+          <Route path="/money-flow/goals"              element={<PlanGoals />} />
+          <Route path="/money-flow/plan-week"          element={<div className="p-6 text-white/40">Weekly Planner coming soon</div>} />
           <Route path="/money/cash"                    element={<FlowCash />} />
           <Route path="/money/cash/transactions"       element={<CashTransactions />} />
           <Route path="/money/cash/budgets"            element={<CashBudgets />} />

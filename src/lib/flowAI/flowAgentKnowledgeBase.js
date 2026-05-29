@@ -191,7 +191,7 @@ export const FEATURES = [
     ],
     inputs: ['Tickers', 'Watchlist additions'],
     outputs: ['Price data', 'Ticker analysis from chat'],
-    related: ['globe', 'flow-money'],
+    related: ['globe', 'money-flow'],
     limitations: [
       'Read-only without Alpaca key; trading requires personal key (Tier 3 connection)',
     ],
@@ -459,12 +459,12 @@ export const FEATURES = [
     cost: 'free',
   },
   {
-    key: 'flow-money',
-    name: 'Flow Money',
+    key: 'money-flow',
+    name: 'Money Flow',
     category: 'intelligence',
     status: 'production',
     purpose: 'Personal finance education workspace — Cash, Invest, 401k, Plan, Tax, Property modules. Education and observation only. Never advice.',
-    location: { route: '/money', leftRailLabel: 'Flow Money' },
+    location: { route: '/money-flow', leftRailLabel: 'Money Flow' },
     capabilities: [
       'Cash flow tracking (FlowCash)',
       '401(k) contribution calculators with IRS 2025 limits (SECURE 2.0)',
@@ -513,7 +513,7 @@ DESIGN LANGUAGE:
 
 HARD CONSTRAINTS:
 - No payment features (no Stripe, no Plaid, no monetization rails).
-- Flow Money is education-only. Never advisory. Refer-out to CPA/EA/advisor.
+- Money Flow is education-only. Never advisory. Refer-out to CPA/EA/advisor.
 - Personal-tier connections (Telegram, Alpaca, Gmail, GitHub) are never shared.
 - Local-first wherever possible. Ollama for LLM. IndexedDB for storage.
 - Sayvings is a SEPARATE product, not part of FlowAgent. Do not link them.
