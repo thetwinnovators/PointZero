@@ -1,5 +1,5 @@
 ﻿// src/views/workflows/WorkflowsTab.jsx
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 import { useNavigate } from 'react-router-dom'
 import {
@@ -14,6 +14,7 @@ import { useWorkflowStatus } from './useWorkflowStatus.js'
 import { getExecutions } from './executionStorage.js'
 import { ContextMenu } from '../../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../../hooks/useContextMenu.js'
+import { useInViewCards } from '../../hooks/useInViewCards.js'
 
 // ── Integration label helpers ──────────────────────────────────────────────────
 
@@ -93,7 +94,7 @@ function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun, onEditWorkflo
 
   return (
     <div
-      className="group relative flex flex-col rounded-lg p-4 transition-all cursor-pointer bg-white/[0.025] border border-white/[0.07] hover:bg-white/[0.045] hover:border-white/[0.15]"
+      className="canvas-card group relative flex flex-col rounded-lg p-4 transition-all cursor-pointer bg-white/[0.025] border border-white/[0.07] hover:bg-white/[0.045] hover:border-white/[0.15]"
       onClick={onClick}
       onContextMenu={(e) => menu.open(e, buildItems())}
     >
@@ -559,6 +560,8 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
   const [selTriggers,      setSelTriggers]      = useState([])
   const [selSubgroups,     setSelSubgroups]     = useState([])
   const [page,             setPage]             = useState(1)
+  const workflowsRef = useRef(null)
+  useInViewCards(workflowsRef)
 
   function toggle(setter, value) {
     setter((prev) => prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value])
@@ -624,7 +627,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
         )}
 
         {/* Main content */}
-        <div className="flex-1 min-w-0">
+        <div ref={workflowsRef} className="flex-1 min-w-0">
           {/* Top bar */}
           <div className="flex items-center gap-3 mb-5">
             <button

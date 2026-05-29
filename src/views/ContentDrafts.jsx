@@ -1,11 +1,12 @@
 // src/views/ContentDrafts.jsx
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Copy, Star, Archive, Trash2, FileEdit, ExternalLink, Link, BookOpen, Sparkles } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { getDrafts, updateDraft, deleteDraft } from '../store/directContentDraftsStorage.js'
 import { EmptyState } from '../components/ui/EmptyState.jsx'
 import DraftDiff from '../components/ui/DraftDiff.jsx'
 import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
+import { useInViewCards } from '../hooks/useInViewCards.js'
 
 const DRAFT_SEEDS = {
   All:       [
@@ -53,6 +54,9 @@ function platformFilter(filter) {
 
 export default function ContentDrafts() {
   const navigate = useNavigate()
+  const draftsRef = useRef(null)
+  useInViewCards(draftsRef)
+
   const [drafts, setDrafts]         = useState(() => getDrafts().filter((d) => d.status !== 'archived'))
   const [filter, setFilter]         = useState('All')
   const [selectedId, setSelectedId] = useState(null)
@@ -170,7 +174,7 @@ export default function ContentDrafts() {
       {/* Content area */}
       <div className="flex-1 min-h-0 flex">
         {/* List */}
-        <div className={`flex-shrink-0 overflow-y-auto ${selected ? 'w-[380px]' : 'w-full max-w-2xl'} px-6 pb-6 flex flex-col gap-3`}>
+        <div ref={draftsRef} className={`flex-shrink-0 overflow-y-auto ${selected ? 'w-[380px]' : 'w-full max-w-2xl'} px-6 pb-6 flex flex-col gap-3`}>
           {visible.length === 0 ? (
             <EmptyState
               icon={FileEdit}

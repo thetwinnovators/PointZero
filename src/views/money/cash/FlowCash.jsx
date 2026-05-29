@@ -247,7 +247,7 @@ function SavingsRingCard({ transactions }) {
           </svg>
           <div className="flex-1">
             <p className="text-sm text-[color:var(--color-text-primary)] font-medium mb-0.5">
-              This month: <span style={{ color: rate >= 0 ? '#2dd4bf' : '#f87171' }}>{rate}%</span>
+              This month: <span className="numeric-display" style={{ color: rate >= 0 ? '#2dd4bf' : '#f87171' }}>{rate}%</span>
             </p>
             {avg90 !== null && (
               <p className="text-xs text-[color:var(--color-text-tertiary)]">
@@ -309,7 +309,7 @@ function SubscriptionRadarCard({ subscriptions }) {
               >
                 {CADENCE_LABELS[sub.cadence] || sub.cadence}
               </span>
-              <span className="text-sm font-medium text-right flex-shrink-0 w-20"
+              <span className="text-sm font-medium text-right flex-shrink-0 w-20 numeric-display"
                 style={{ color: '#f87171' }}>
                 {fmt(sub.annualCost)}/yr
               </span>
@@ -366,13 +366,13 @@ function CategoryHeatmapCard({ transactions }) {
             {rows.map(r => (
               <tr key={r.cat} className="border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
                 <td className="py-1.5 text-[color:var(--color-text-primary)]">{r.cat}</td>
-                <td className="py-1.5 text-right">{fmt(r.cur)}</td>
-                <td className="py-1.5 text-right text-[color:var(--color-text-secondary)]">
+                <td className="py-1.5 text-right numeric-display">{fmt(r.cur)}</td>
+                <td className="py-1.5 text-right text-[color:var(--color-text-secondary)] numeric-display">
                   {r.avg > 0 ? fmt(r.avg) : '—'}
                 </td>
                 <td className="py-1.5 text-right">
                   {r.drift !== null ? (
-                    <span style={{ color: r.drift > 25 ? '#f87171' : r.drift > 0 ? '#2dd4bf' : '#4ade80' }}>
+                    <span className="numeric-display" style={{ color: r.drift > 25 ? '#f87171' : r.drift > 0 ? '#2dd4bf' : '#4ade80' }}>
                       {r.drift > 0 ? '+' : ''}{r.drift}%
                     </span>
                   ) : '—'}

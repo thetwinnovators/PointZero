@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+﻿import { useState, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Plus, Bookmark, BookmarkX, Database, Sparkles, Link as LinkIcon, Brain, Pin, Network } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
@@ -15,6 +15,7 @@ import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
+import { useInViewCards } from '../hooks/useInViewCards.js'
 
 const TABS = [
   { id: 'overview', label: 'Overview'          },
@@ -63,6 +64,9 @@ export default function Memory() {
     activeTab: tab,
     memoryCount: memoryEntries?.length ?? 0,
   }, [tab, memoryEntries?.length])
+
+  const memoryRef = useRef(null)
+  useInViewCards(memoryRef)
 
   const [showAdd, setShowAdd] = useState(false)
   const [showIngest, setShowIngest] = useState(false)
@@ -232,7 +236,7 @@ export default function Memory() {
       )}
 
       {tab === 'memory' && (
-        <div className="space-y-6">
+        <div ref={memoryRef} className="space-y-6">
           {/* ── Identity Memory ──────────────────────────────────────────── */}
           <div>
             <div className="flex items-center justify-between mb-3">

@@ -1,4 +1,4 @@
-﻿import { useState, useCallback, useEffect } from 'react'
+﻿import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
@@ -9,6 +9,7 @@ import { useContextMenu } from '../hooks/useContextMenu.js'
 import TopicCover from '../components/topic/TopicCover.jsx'
 import NewTopicModal from '../components/topic/NewTopicModal.jsx'
 import { getCached } from '../lib/search/cache.js'
+import { useInViewCards } from '../hooks/useInViewCards.js'
 import Pagination from '../components/ui/Pagination.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
@@ -117,6 +118,8 @@ export default function Topics() {
   const [page, setPage] = useState(1)
   const [wikiCovers, setWikiCovers] = useState({})
   const topicMenu = useContextMenu()
+  const topicsRef = useRef(null)
+  useInViewCards(topicsRef)
 
   function buildTopicItems(t) {
     const items = []
@@ -353,6 +356,7 @@ export default function Topics() {
         </div>
       </header>
 
+      <div ref={topicsRef}>
       {viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {paged.map((t, idx) => {
@@ -511,6 +515,7 @@ export default function Topics() {
           })}
         </div>
       )}
+      </div>
 
       <ContextMenu {...topicMenu} onClose={topicMenu.close} />
 

@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { ExternalLink } from 'lucide-react'
+import DraggableModal from '../ui/DraggableModal.jsx'
 
 // ── OG image thumbnail ────────────────────────────────────────────────────────
 // Module-level cache: url → image-url-string | null (null = no image / failed)
@@ -284,103 +284,66 @@ function relativeTime(ts) {
 // ── Main modal ────────────────────────────────────────────────────────────────
 export default function BriefModal({ brief, onClose, onRefresh, refreshing }) {
   useEffect(() => {
+    if (!brief) return
     function onKey(e) { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [brief, onClose])
 
   if (!brief) return null
 
   const isNews = brief.type === 'news_digest'
 
-  return createPortal(
-    <>
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(15,23,42,0.5)', backdropFilter: 'blur(6px)' }}
-      />
-
-      {/* Modal — light mode */}
-      <div
-        style={{
-          position: 'fixed', top: '50%', left: '50%',
-          transform: 'translate(-50%, -50%)',
-          zIndex: 301, width: '100%', maxWidth: 640, maxHeight: '90vh',
-          background: '#f4f6f9',
-          border: '1px solid #d8dde6',
-          borderRadius: 'var(--radius-xl)',
-          boxShadow: '0 24px 60px rgba(15,23,42,0.18), 0 4px 16px rgba(15,23,42,0.08)',
-          display: 'flex', flexDirection: 'column', overflow: 'hidden',
-        }}
-      >
-        {/* Header */}
-        <div className="flex-shrink-0 px-7 py-5" style={{ background: '#eaecf1', borderBottom: '1px solid #d8dde6' }}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div
-                className="flex-shrink-0 flex items-center justify-center text-xl rounded-xl"
-                style={{
-                  width: 44, height: 44,
-                  background: isNews ? '#ede9fe' : '#ccfbf1',
-                  border: isNews ? '1px solid #ddd6fe' : '1px solid #99f6e4',
-                }}
-              >
-                {isNews ? '📰' : '🧠'}
-              </div>
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-widest mb-1 text-teal-600">
-                  {isNews ? 'AI News Digest' : 'Topic Brief'}
-                </div>
-                <h2 className="text-[20px] font-bold leading-tight text-slate-900">{brief.title}</h2>
-              </div>
-            </div>
-            <button
-              onClick={onClose}
-              className="flex-shrink-0 flex items-center justify-center rounded-lg text-sm transition-colors hover:bg-slate-100"
-              style={{ width: 30, height: 30, background: '#f1f5f9', border: '1px solid #e2e8f0', color: '#64748b' }}
-            >
-              ✕
-            </button>
-          </div>
-
-          {/* Meta pills */}
-          <div className="flex items-center gap-1.5 mt-3 flex-wrap">
-            {brief.newItemCount > 0 && (
-              <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-slate-100 text-slate-500">
-                {isNews ? `${brief.newItemCount} stories` : `+${brief.newItemCount} new items`}
-              </span>
-            )}
-            <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-slate-100 text-slate-500">
-              {relativeTime(brief.generatedAt)}
-            </span>
-            {brief.sourceCount > 0 && (
-              <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-slate-100 text-slate-500">
-                {brief.sourceCount} source{brief.sourceCount !== 1 ? 's' : ''}
-              </span>
-            )}
-          </div>
+  return (
+    <DraggableModal
+      title={isNews ? 'AI News Digest' : brief.title}
+      onClose={onClose}
+    >
+      {/* Brief header meta (emoji + title + pills) */}
+      <div className="flex items-start gap-3 mb-4">
+        <div className="flex-shrink-0 flex items-center justify-center text-xl rounded-xl" style={{ width: 44, height: 44, background: isNews ? '#ede9fe' : '#ccfbf1', border: isNews ? '1px solid #ddd6fe' : '1px solid #99f6e4' }}>
+          {isNews ? '📰' : '🧠'}
         </div>
-
-        {/* Body — no dividers, just sections with py-5 spacing */}
-        <div className="flex-1 overflow-y-auto" style={{ scrollbarWidth: 'thin' }}>
-          {(brief.sections ?? []).map((section, i) => (
-            <BriefSection key={i} section={section} />
-          ))}
-        </div>
-
-        {/* Footer */}
-        {(isNews && onRefresh) && (
-          <div className="flex-shrink-0 px-7 py-4" style={{ background: '#eaecf1', borderTop: '1px solid #d8dde6' }}>
-            <ActionBtn
-              label={refreshing ? '⏳ Refreshing…' : '🔄 Refresh digest'}
-              variant="secondary"
-              onClick={() => !refreshing && onRefresh(brief.id)}
-            />
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-widest mb-1 text-teal-600">
+            {isNews ? 'AI News Digest' : 'Topic Brief'}
           </div>
+          <h2 className="text-[20px] font-bold leading-tight text-white">{brief.title}</h2>
+        </div>
+      </div>
+
+      {/* Meta pills */}
+      <div className="flex items-center gap-1.5 mb-4 flex-wrap">
+        {brief.newItemCount > 0 && (
+          <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-white/10 text-white/50">
+            {isNews ? `${brief.newItemCount} stories` : `+${brief.newItemCount} new items`}
+          </span>
+        )}
+        <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-white/10 text-white/50">
+          {relativeTime(brief.generatedAt)}
+        </span>
+        {brief.sourceCount > 0 && (
+          <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-white/10 text-white/50">
+            {brief.sourceCount} source{brief.sourceCount !== 1 ? 's' : ''}
+          </span>
         )}
       </div>
-    </>,
-    document.body,
+
+      {/* Sections */}
+      {(brief.sections ?? []).map((section, i) => (
+        <BriefSection key={i} section={section} />
+      ))}
+
+      {/* Footer refresh button */}
+      {(isNews && onRefresh) && (
+        <div className="mt-4 pt-4 border-t border-[color:var(--color-border-subtle)]">
+          <ActionBtn
+            label={refreshing ? '⏳ Refreshing…' : '🔄 Refresh digest'}
+            variant="secondary"
+            onClick={() => !refreshing && onRefresh(brief.id)}
+          />
+        </div>
+      )}
+    </DraggableModal>
   )
 }

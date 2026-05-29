@@ -1,6 +1,6 @@
-﻿import { useEffect } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import DraggableModal from './DraggableModal.jsx'
 
 
 export default function ConfirmDialog({
@@ -25,51 +25,32 @@ export default function ConfirmDialog({
 
   if (!open) return null
 
-  return createPortal(
-    <div
-      onClick={onCancel}
-      className="fixed inset-0 z-[110] bg-black/65 backdrop-blur-md flex items-center justify-center p-6"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="glass-panel-strong relative w-full max-w-[480px] overflow-hidden"
-      >
-        <div className="absolute top-0 left-[12%] right-[12%] h-px bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none z-10" />
-
-        <div className="px-6 py-5">
-          <div className="flex items-start gap-3">
-            {danger ? (
-              <div className="w-9 h-9 rounded-full bg-rose-500/15 border border-rose-400/30 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <AlertTriangle size={16} className="text-rose-300" />
-              </div>
-            ) : null}
-            <div className="flex-1 min-w-0">
-              <h2 className="text-base font-semibold text-white">{title}</h2>
-              {message ? (
-                <p className="mt-2 text-sm text-[color:var(--color-text-secondary)] leading-relaxed">{message}</p>
-              ) : null}
-            </div>
+  return (
+    <DraggableModal title={title} onClose={onCancel}>
+      {/* danger icon + message */}
+      <div className="flex items-start gap-3 mb-4">
+        {danger && (
+          <div className="w-9 h-9 rounded-full bg-rose-500/15 border border-rose-400/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <AlertTriangle size={16} className="text-rose-300" />
           </div>
+        )}
+        <div className="flex-1 min-w-0">
+          {message && (
+            <p className="text-sm text-[color:var(--color-text-secondary)] leading-relaxed">{message}</p>
+          )}
         </div>
-
-        <footer className="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-2">
-          <button onClick={onCancel} className="btn text-sm">{cancelLabel}</button>
-          <button
-            onClick={onConfirm}
-            autoFocus
-            className={`btn text-sm ${
-              danger
-                ? 'text-rose-200 border-rose-400/50 hover:border-rose-300/70 hover:bg-rose-500/10 hover:text-rose-100'
-                : 'btn-primary'
-            }`}
-          >
-            {confirmLabel}
-          </button>
-        </footer>
       </div>
-    </div>,
-    document.body
+      {/* action buttons */}
+      <div className="flex items-center justify-end gap-2 mt-4 pt-4 border-t border-[color:var(--color-border-subtle)]">
+        <button onClick={onCancel} className="btn text-sm">{cancelLabel}</button>
+        <button
+          onClick={onConfirm}
+          autoFocus
+          className={`btn text-sm ${danger ? 'text-rose-200 border-rose-400/50 hover:border-rose-300/70 hover:bg-rose-500/10 hover:text-rose-100' : 'btn-primary'}`}
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </DraggableModal>
   )
 }

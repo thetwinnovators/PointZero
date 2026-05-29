@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
+import { useInViewCards } from '../hooks/useInViewCards.js'
 import { Link, useSearchParams } from 'react-router-dom'
 import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, ChevronDown, MoreHorizontal } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
@@ -65,6 +66,8 @@ export default function Documents() {
   const [addMenuOpen,      setAddMenuOpen     ] = useState(false)
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false)
   const draggedDocId = useRef(null)
+  const docsRef = useRef(null)
+  useInViewCards(docsRef)
 
   function toggleSelect(id) {
     setSelectedIds((prev) => {
@@ -621,6 +624,7 @@ export default function Documents() {
         ) : null}
 
         <div
+          ref={docsRef}
           className="grid gap-3"
           style={{ gridTemplateColumns: 'repeat(auto-fill, 190px)' }}
         >
@@ -704,7 +708,7 @@ export default function Documents() {
                   e.dataTransfer.effectAllowed = 'move'
                 } : undefined}
                 style={{ '--fm-delay': `${i * 35}ms` }}
-                className={`fm-fade-up rounded-lg overflow-hidden border transition-colors flex flex-col group shadow-sm relative ${
+                className={`canvas-card rounded-lg overflow-hidden border transition-colors flex flex-col group shadow-sm relative ${
                   isSelected
                     ? 'border-teal-400 ring-2 ring-teal-400/40 bg-slate-50'
                     : selectMode

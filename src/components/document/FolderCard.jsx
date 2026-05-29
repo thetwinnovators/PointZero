@@ -102,7 +102,7 @@ export default function FolderCard({
 
   return (
     <article
-      className="group relative select-none"
+      className="canvas-card group relative select-none"
       style={{ cursor: isRenaming ? 'default' : 'pointer' }}
       onClick={!isRenaming ? () => onClick?.() : undefined}
       onMouseEnter={() => setIsHovered(true)}

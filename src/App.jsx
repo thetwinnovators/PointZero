@@ -15,6 +15,8 @@ import { loadConnectionsFromServer } from './lib/connectionsSync.js'
 import { seedSystemWorkflowsToDaemon } from './views/workflows/workflowSeed.js'
 import RouteLoadingBar from './components/ui/RouteLoadingBar.jsx'
 import RouteErrorBoundary from './components/RouteErrorBoundary.jsx'
+import PageTransition from './components/layout/PageTransition.jsx'
+import RouteSuspenseFallback from './components/layout/RouteSuspenseFallback.jsx'
 import DaemonOfflineBanner from './components/layout/DaemonOfflineBanner.jsx'
 import CanvasBackdrop from './components/layout/CanvasBackdrop.jsx'
 import { DaemonStatusProvider } from './context/DaemonStatusContext.jsx'
@@ -126,10 +128,10 @@ const WORKSPACE_ROUTES = ['/flow-trade', '/globe']
 function AnimatedRoutes({ isWorkspace }) {
   const location = useLocation()
   return (
-    <Suspense fallback={<RouteLoadingBar />}>
+    <Suspense fallback={<RouteSuspenseFallback />}>
       <ScrollToTop />
       <RouteErrorBoundary resetKey={location.pathname}>
-      <div key={location.pathname} className={isWorkspace ? 'fm-page-enter h-full' : 'fm-page-enter'}>
+      <PageTransition className={isWorkspace ? 'h-full' : ''}>
         <Routes>
           <Route path="/"                              element={<FlowAgent />} />
           <Route path="/flow"                          element={<FlowAgent />} />
@@ -206,7 +208,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/money/tax/concepts"            element={<TaxConcepts />} />
           <Route path="/money/property"                element={<FlowProperty />} />
         </Routes>
-      </div>
+      </PageTransition>
       </RouteErrorBoundary>
     </Suspense>
   )

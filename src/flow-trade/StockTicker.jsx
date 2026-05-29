@@ -70,11 +70,11 @@ export function StockTicker({ watchlistSymbols }) {
               <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.65)' }}>
                 {q.symbol}
               </span>
-              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.38)', fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.38)' }}>
                 ${price}
               </span>
               {pct != null && (
-                <span style={{ fontSize: 10, color, fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ fontSize: 10, color }}>
                   {up ? '+' : ''}{pct.toFixed(2)}%
                 </span>
               )}

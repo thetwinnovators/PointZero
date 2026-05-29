@@ -121,10 +121,10 @@ export function RiskDashboard({ refreshTick = 0 }) {
                     <span className="text-white/30 text-[11px] ml-auto">{+qty.toFixed(4)} share{qty !== 1 ? 's' : ''}</span>
                   </div>
                   <div className="flex justify-between text-[11px]">
-                    <span className="text-white/30">
+                    <span className="text-white/30 numeric-display">
                       ${entry.toFixed(2)} → <span className="text-white/50">${current.toFixed(2)}</span>
                     </span>
-                    <span className={upl >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                    <span className={`numeric-display ${upl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                       {upl >= 0 ? '+' : ''}${upl.toFixed(2)}
                     </span>
                   </div>
@@ -179,9 +179,9 @@ export function RiskDashboard({ refreshTick = 0 }) {
       <div className="space-y-2">
         <div className="flex justify-between text-[13px]">
           <span className="text-white/40">Daily P&L</span>
-          <span className={pnl >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+          <span className={`numeric-display ${pnl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
             {pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}{' '}
-            <span className="text-white/30">({pnl >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%)</span>
+            <span className="numeric-display text-white/30">({pnl >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%)</span>
           </span>
         </div>
         <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
@@ -190,7 +190,7 @@ export function RiskDashboard({ refreshTick = 0 }) {
             style={{ width: `${barPct}%` }}
           />
         </div>
-        <div className="text-[11px] text-white/20">Limit: −${lossLimit.toFixed(0)} (−2%)</div>
+        <div className="text-[11px] text-white/20 numeric-display">Limit: −${lossLimit.toFixed(0)} (−2%)</div>
       </div>
 
       {isBlocked && (
