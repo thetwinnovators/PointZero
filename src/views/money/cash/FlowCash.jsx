@@ -447,14 +447,25 @@ function CashRunwayCard({ accounts, transactions }) {
     }, 0)
     const txnArr = Object.values(transactions)
     const bounds = get90DayBounds()
-    let totalExp = 0, months = 0
+    let totalExp = 0
+    const expTxns = []
     txnArr.forEach(t => {
       if (t.date < bounds.start || t.date > bounds.end) return
       const a = Number(t.amount) || 0
-      if (a < 0) totalExp += Math.abs(a)
+      if (a < 0) {
+        totalExp += Math.abs(a)
+        expTxns.push(t)
+      }
     })
-    // 90 days ≈ 3 months
-    if (totalExp > 0) months = 3
+    // Compute months as the actual calendar span of the transaction window
+    const now = new Date()
+    const ninetyDaysAgo = new Date(now - 90 * 86400_000)
+    const oldestTxn = expTxns.length > 0
+      ? new Date(expTxns.reduce((min, t) => t.date < min ? t.date : min, expTxns[0].date))
+      : null
+    const windowStart = oldestTxn && oldestTxn > ninetyDaysAgo ? oldestTxn : ninetyDaysAgo
+    const msPerMonth = 30.44 * 86400_000
+    const months = Math.max(1, (now - windowStart) / msPerMonth)
     const avgMonthly = months > 0 ? totalExp / months : 0
     const runway = avgMonthly > 0 ? liquid / avgMonthly : null
     return { liquid, avgMonthly, runway }
