@@ -9,8 +9,10 @@ import { useNavigate } from 'react-router-dom'
 import {
   Map as MapIcon, AlertTriangle, CheckCircle2, XCircle, Circle,
   ChevronRight, ExternalLink, Trash2, RefreshCw, X,
-  Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Wrench, Lightbulb,
+  Clock, Hash, FileCode, ArrowRight, AlertCircle, Info, Wrench, Lightbulb, Copy,
 } from 'lucide-react'
+import { ContextMenu } from '../components/ui/ContextMenu.jsx'
+import { useContextMenu } from '../hooks/useContextMenu.js'
 import {
   PAGE_REGISTRY, SECTION_REGISTRY,
   getSectionTopPages, getChildPages, getPageById,
@@ -892,9 +894,25 @@ const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onS
   const plan       = useMemo(() => triageError(err), [err.id, err.message, err.stack, err.count])
   const canFix     = plan && plan.kind !== 'none'
   const isExpanded = expandedId === err.id
+  const errMenu    = useContextMenu()
+
+  function buildErrItems() {
+    const items = []
+    if (canFix && onFixError) {
+      items.push({ label: 'Fix with AI', icon: Wrench, onClick: () => onFixError(err) })
+      items.push({ divider: true })
+    }
+    items.push({ label: 'Copy error message', icon: Copy, onClick: () => navigator.clipboard.writeText(err.message ?? '') })
+    if (err.stack) {
+      items.push({ label: 'Copy stack trace', icon: Copy, onClick: () => navigator.clipboard.writeText(err.stack ?? '') })
+    }
+    return items
+  }
+
   return (
     <div
       style={{ borderTop: idx === 0 ? 'none' : '1px solid rgba(255,255,255,0.05)' }}
+      onContextMenu={(e) => errMenu.open(e, buildErrItems())}
     >
             <div className="flex items-stretch">
               {/* Expand / collapse trigger — takes up the whole row */}
@@ -1004,6 +1022,7 @@ const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onS
               </div>
             )}
           </div>
+      <ContextMenu {...errMenu} onClose={errMenu.close} />
   )
 })
 

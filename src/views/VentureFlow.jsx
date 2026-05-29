@@ -1,7 +1,9 @@
 // src/views/VentureFlow.jsx
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText } from 'lucide-react'
+import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText, ExternalLink, RotateCcw, Copy } from 'lucide-react'
+import { ContextMenu } from '../components/ui/ContextMenu.jsx'
+import { useContextMenu } from '../hooks/useContextMenu.js'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
 import { showToast } from '../notifications/toastStore.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
@@ -191,10 +193,26 @@ function IsometricDiscScore({ score, size = 80 }) {
 
 function VentureCard({ item, onOpen, onDelete, onRetry }) {
   const hasPillars = item.stage5?.pillars && Object.keys(item.stage5.pillars).length > 0
+  const vcMenu = useContextMenu()
+
+  function buildVcItems() {
+    const items = [
+      { label: 'Open', icon: ExternalLink, onClick: () => onOpen?.(item) },
+    ]
+    if (item.status === 'failed' && onRetry) {
+      items.push({ label: 'Retry analysis', icon: RotateCcw, onClick: () => onRetry?.(item) })
+    }
+    items.push({ divider: true })
+    items.push({ label: 'Copy title', icon: Copy, onClick: () => navigator.clipboard.writeText(item.conceptTitle || item.title || '') })
+    items.push({ divider: true })
+    items.push({ label: 'Delete', icon: Trash2, danger: true, onClick: () => onDelete?.(item.id) })
+    return items
+  }
 
   return (
     <div
       onClick={() => onOpen(item)}
+      onContextMenu={(e) => vcMenu.open(e, buildVcItems())}
       className="glass-panel p-5 flex flex-col gap-3 cursor-pointer transition-shadow hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),inset_0_1px_0_var(--color-bg-glass-strong)] group"
       style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}
     >
@@ -257,7 +275,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
         </div>
       )}
 
-
+      <ContextMenu {...vcMenu} onClose={vcMenu.close} />
     </div>
   )
 }

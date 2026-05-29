@@ -6,11 +6,14 @@ import {
   Play, SlidersHorizontal, Pin, PinOff, X, Clock, Pencil,
   Database, Sparkles, Cpu, SendHorizontal, ShieldCheck, Zap as ZapExec,
   ScrollText, CalendarClock, CheckCircle2, XCircle, TrendingUp,
+  Copy, FileCode,
 } from 'lucide-react'
 import { WORKFLOWS } from './workflowData.js'
 import Pagination from '../../components/ui/Pagination.jsx'
 import { useWorkflowStatus } from './useWorkflowStatus.js'
 import { getExecutions } from './executionStorage.js'
+import { ContextMenu } from '../../components/ui/ContextMenu.jsx'
+import { useContextMenu } from '../../hooks/useContextMenu.js'
 
 // ── Integration label helpers ──────────────────────────────────────────────────
 
@@ -62,6 +65,7 @@ export function dotTitle(state, missing) {
 
 function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun, onEditWorkflow }) {
   const { connectionState, isRunnable, missingIntegrations } = useWorkflowStatus(workflow)
+  const menu = useContextMenu()
 
   function handleRun(e) {
     e.stopPropagation()
@@ -73,10 +77,25 @@ function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun, onEditWorkflo
     onPin(workflow.id, !isPinned)
   }
 
+  function buildItems() {
+    const items = []
+    if (workflow.isRunnable !== false) {
+      items.push({ label: 'Run now', icon: Play, onClick: () => onRun?.(workflow) })
+    }
+    items.push({ label: isPinned ? 'Unpin' : 'Pin to top', icon: Pin, onClick: () => onPin?.(workflow.id, isPinned) })
+    if (onEditWorkflow) {
+      items.push({ label: 'Edit', icon: FileCode, onClick: () => onEditWorkflow?.(workflow) })
+    }
+    items.push({ divider: true })
+    items.push({ label: 'Copy name', icon: Copy, onClick: () => navigator.clipboard.writeText(workflow.name) })
+    return items
+  }
+
   return (
     <div
       className="group relative flex flex-col rounded-lg p-4 transition-all cursor-pointer bg-white/[0.025] border border-white/[0.07] hover:bg-white/[0.045] hover:border-white/[0.15]"
       onClick={onClick}
+      onContextMenu={(e) => menu.open(e, buildItems())}
     >
       <button
         onClick={handlePin}
@@ -135,6 +154,7 @@ function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun, onEditWorkflo
           )}
         </div>
       </div>
+      <ContextMenu {...menu} onClose={menu.close} />
     </div>
   )
 }
