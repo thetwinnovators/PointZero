@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { X, AlertCircle, Plus, Check, Image as ImageIcon } from 'lucide-react'
 import { useSeed } from '../../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
+import { scanUrl, shouldScanUrl } from '../../lib/vtScan.js'
 
 const MAX_BANNER_BYTES = 2 * 1024 * 1024  // 2MB — keeps localStorage from blowing up
 
@@ -63,7 +64,8 @@ const LIQUID_GLASS = {
 export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultTopicSlug }) {
   const { topics: seedTopics } = useSeed()
   const userTopics = useStoreSelector(s => s.userTopics)
-  const { addManualContent } = useStoreActions()
+  const urlScans   = useStoreSelector(s => s.urlScans || {})
+  const { addManualContent, setUrlScan } = useStoreActions()
 
   const allTopics = [
     ...seedTopics.map((t) => ({ id: t.id, slug: t.slug, name: t.name, isUser: false })),
@@ -85,6 +87,8 @@ export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultT
   const [tagsTouched, setTagsTouched] = useState(false)
   const [relevanceNote, setRelevanceNote] = useState('')
   const [savedTitle, setSavedTitle] = useState(null)
+  const [vtWarning, setVtWarning] = useState(null)
+  const [saving, setSaving] = useState(false)
   const fileInputRef = useRef(null)
 
   // Reset on open
@@ -100,6 +104,8 @@ export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultT
     setTagsTouched(false)
     setRelevanceNote('')
     setSavedTitle(null)
+    setVtWarning(null)
+    setSaving(false)
   }, [open, initialTopicId])
 
   // Re-suggest tags whenever title/body/topic changes, until the user has
@@ -160,8 +166,10 @@ export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultT
     return added
   }
 
-  function handleSave() {
-    if (!canSave) return
+  async function handleSave() {
+    if (!canSave || saving) return
+    setSaving(true)
+    setVtWarning(null)
     const trimmedBody = body.trim()
     const id = `manual_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
     const item = {
@@ -177,6 +185,18 @@ export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultT
       published_at: new Date().toISOString(),
       topicIds: [topicId],
     }
+
+    // VirusTotal check for the URL being saved
+    const urlToScan = item.url
+    if (urlToScan && shouldScanUrl(urlToScan)) {
+      const vtResult = await scanUrl(urlToScan, urlScans, setUrlScan)
+      if (vtResult && vtResult.clean === false) {
+        setVtWarning(`VirusTotal flagged this URL (${vtResult.malicious} malicious, ${vtResult.suspicious} suspicious). Not saved.`)
+        setSaving(false)
+        return
+      }
+    }
+
     addManualContent({
       item,
       topicIds: [topicId],
@@ -349,13 +369,18 @@ export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultT
                 />
               </div>
 
+              {vtWarning && (
+                <p className="text-[11px] text-rose-400 mt-1 flex items-center gap-1.5">
+                  <AlertCircle size={11} /> {vtWarning}
+                </p>
+              )}
               <div className="flex items-center justify-end pt-2">
                 <button
                   type="submit"
-                  disabled={!canSave}
+                  disabled={!canSave || saving}
                   className="btn btn-primary text-sm disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  <Check size={13} /> Save to topic
+                  <Check size={13} /> {saving ? 'Checking…' : 'Save to topic'}
                 </button>
               </div>
             </form>

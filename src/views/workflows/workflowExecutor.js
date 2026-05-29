@@ -112,6 +112,21 @@ function simDelay(type) {
 // ── Per-type step executors ───────────────────────────────────────────────────
 
 async function executeReadStep(step, workflow, userTopic = '') {
+  // VirusTotal scan for URL-shaped userTopic inputs
+  if (userTopic && /^https?:\/\//.test(userTopic.trim())) {
+    const { scanUrl, shouldScanUrl } = await import('../../lib/vtScan.js')
+    if (shouldScanUrl(userTopic)) {
+      const state = readAppState()
+      const vtResult = await scanUrl(userTopic, state.urlScans || {}, null)
+      if (vtResult && vtResult.clean === false) {
+        return {
+          success: false,
+          error: `VirusTotal flagged the input URL as malicious (${vtResult.malicious} detections). Workflow aborted for safety.`,
+        }
+      }
+    }
+  }
+
   const state  = readAppState()
   const detail = (step.detail ?? '').toLowerCase()
 

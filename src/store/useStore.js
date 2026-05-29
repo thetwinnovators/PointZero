@@ -41,6 +41,7 @@ const EMPTY = {
   codeProgress: {},     // Code Academy — lessonKey -> CodeLessonProgress
   pythonProgress: {},   // Python Curriculum — subLessonId -> SubLessonProgress
   briefs: {},
+  urlScans: {},  // url -> { clean, malicious, suspicious, total, permalink, checkedAt }
 }
 
 let memoryState = EMPTY
@@ -696,6 +697,17 @@ function useActions() {
     return enriched
   }, [])
 
+  const setUrlScan = useCallback((url, result) => {
+    const cur = memoryState
+    persist({
+      ...cur,
+      urlScans: {
+        ...(cur.urlScans || {}),
+        [url]: { ...result, checkedAt: Date.now() },
+      },
+    })
+  }, [])
+
   const removeManualContent = useCallback((id) => {
     const cur = memoryState
     const next = { ...cur.manualContent }
@@ -1188,7 +1200,7 @@ function useActions() {
     forgetMemory, restoreMemory,
     notesFor, addNote, removeNote,
     addUserTopic, removeUserTopic, updateUserTopic, userTopicBySlug,
-    addManualContent, removeManualContent, manualContentForTopic, manualContentByUrl,
+    addManualContent, removeManualContent, manualContentForTopic, manualContentByUrl, setUrlScan,
     addDocument, updateDocument, removeDocument, reprocessDocument, documentById, documentContentById, documentsForTopic, requestSummary,
     addFolder, renameFolder, removeFolder, ensureFolderByName,
     setTopicSummary, clearTopicSummary,

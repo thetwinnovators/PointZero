@@ -1,7 +1,8 @@
-﻿import { useState, useRef, useEffect, memo, useMemo } from 'react'
+﻿import { useState, useRef, useEffect, memo, useMemo, Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { Copy, Check, ExternalLink } from 'lucide-react'
 import { Highlight, themes } from 'prism-react-renderer'
+import { VtBadge } from './VtBadge.jsx'
 
 const oneDark = themes.oneDark
 
@@ -141,20 +142,28 @@ export function renderInlineText(text) {
           </Link>
         )
       } else {
+        const k = key++
         parts.push(
-          <a key={key++} href={href} target="_blank" rel="noopener noreferrer"
-            className="underline text-teal-700 hover:text-teal-500 transition-colors">
-            {label}
-          </a>
+          <Fragment key={k}>
+            <a href={href} target="_blank" rel="noopener noreferrer"
+              className="underline text-teal-700 hover:text-teal-500 transition-colors">
+              {label}
+            </a>
+            {href.startsWith('http') && <VtBadge url={href} />}
+          </Fragment>
         )
       }
     } else if (m[3] != null) {
       // Bare external URL
+      const k = key++
       parts.push(
-        <a key={key++} href={m[3]} target="_blank" rel="noopener noreferrer"
-          className="underline text-teal-600/80 hover:text-teal-600 transition-colors break-all">
-          {m[3]}
-        </a>
+        <Fragment key={k}>
+          <a href={m[3]} target="_blank" rel="noopener noreferrer"
+            className="underline text-teal-600/80 hover:text-teal-600 transition-colors break-all">
+            {m[3]}
+          </a>
+          <VtBadge url={m[3]} />
+        </Fragment>
       )
     } else if (m[4] != null) {
       // Bare internal FlowAgent path
