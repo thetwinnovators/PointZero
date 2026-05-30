@@ -26,7 +26,6 @@ export const VIEW_REGISTRY = [
   { match: /^\/operator\/settings$/, key: 'operator-settings', name: 'Operator Settings', purpose: 'Daemon, voice, wake-word, and integration configuration.' },
   { match: /^\/operator(\/.*)?$/, key: 'operator', name: 'Operator Workspace', purpose: 'Internal control panel for daemon, MCP, voice settings.' },
   { match: /^\/connections(\/.*)?$/, key: 'integrations', name: 'Integrations (MCP)', purpose: 'Connected services — Telegram, Daemon, ElevenLabs, etc.' },
-  { match: /^\/yesterday$/, key: 'yesterday', name: 'Yesterday Brief', purpose: 'Daily catch-up of what changed in your knowledge graph overnight.' },
   { match: /^\/alerts$/, key: 'alerts', name: 'Alerts', purpose: 'Notifications inbox — shared, system, workflow.' },
   { match: /^\/briefs$/, key: 'briefs', name: 'Briefs', purpose: 'Daily AI-generated digests.' },
   { match: /^\/flow-trade$/, key: 'flow-trade', name: 'Flow Trade', purpose: 'Markets surface — tickers, watchlists, prices, education-only.' },

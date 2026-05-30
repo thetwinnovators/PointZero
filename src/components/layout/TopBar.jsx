@@ -452,17 +452,6 @@ export default function TopBar() {
 
         <div className="w-px h-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
 
-        <button
-          onClick={() => navigate('/yesterday')}
-          className="btn p-2"
-          title="Yesterday's activity"
-          aria-label="Yesterday"
-        >
-          <Clock size={15} />
-        </button>
-
-        <div className="w-px h-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
-
         <UserBlock />
 
         <div className="w-px h-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />

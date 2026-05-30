@@ -13,7 +13,7 @@ const KNOWN_APP_ROUTES = [
   '/chat', '/chat/conv_xyz',
   '/education', '/code-academy',
   '/flow-trade', '/globe', '/create', '/system', '/sitemap',
-  '/alerts', '/yesterday',
+  '/alerts',
   '/connections', '/connections/integ_telegram',
   '/operator/terminal', '/operator/settings',
   '/money', '/money/cash', '/money/invest', '/money/invest/401k',

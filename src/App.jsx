@@ -72,7 +72,6 @@ const SystemPanelPage        = lazy(() => import('./views/SystemPanel.jsx'))
 const SitemapPage            = lazy(() => import('./views/Sitemap.jsx'))
 const Alerts                 = lazy(() => import('./views/Alerts.jsx'))
 const FlowTask               = lazy(() => import('./views/FlowTask.jsx'))
-const Yesterday              = lazy(() => import('./views/Yesterday.jsx'))
 const SmartPastePopover      = lazy(() => import('./components/smart-paste/SmartPastePopover.jsx'))
 
 // Money Flow
@@ -187,7 +186,6 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/sitemap"                       element={<SitemapPage />} />
           <Route path="/alerts"                        element={<Alerts />} />
           <Route path="/flowtask"                      element={<FlowTask />} />
-          <Route path="/yesterday"                     element={<Yesterday />} />
 
           {/* ── Money Flow ── */}
           <Route path="/money"                         element={<Navigate to="/money-flow" replace />} />
