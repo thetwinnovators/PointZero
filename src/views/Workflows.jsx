@@ -1,11 +1,12 @@
 ﻿// src/views/Workflows.jsx
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Zap, Plus, CalendarDays } from 'lucide-react'
+import { Zap, Plus } from 'lucide-react'
 import WorkflowsTab, { WorkflowDrawer } from './workflows/WorkflowsTab.jsx'
 import WorkflowEditor from './workflows/WorkflowEditor.jsx'
 import ScheduledTab from './workflows/ScheduledTab.jsx'
 import WorkflowExecutionsTab from './workflows/WorkflowExecutionsTab.jsx'
+import TaskCalendar from '../components/flowtask/TaskCalendar.jsx'
 import WorkflowRunModal from './workflows/WorkflowRunModal.jsx'
 import { useMCPIntegrations } from '../mcp/hooks/useMCPIntegrations.js'
 import { setWorkflowPin, getPinnedIds, pruneRemovedWorkflows } from './workflows/workflowStorage.js'
@@ -129,17 +130,7 @@ export default function Workflows() {
             />
           )}
           {tab === 'calendar' && (
-            <div className="flex flex-col items-center justify-center py-20 text-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-[color:var(--color-bg-glass-strong)] border border-[color:var(--color-border-default)] flex items-center justify-center">
-                <CalendarDays size={20} className="text-[color:var(--color-text-tertiary)]" />
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-white/80">Workflow Calendar</h3>
-                <p className="text-sm text-[color:var(--color-text-tertiary)] mt-1 max-w-sm">
-                  A calendar view of scheduled and upcoming workflow runs. Coming soon.
-                </p>
-              </div>
-            </div>
+            <TaskCalendar onDayClick={null} />
           )}
           {tab === 'executions' && <WorkflowExecutionsTab />}
         </div>

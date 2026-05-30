@@ -608,15 +608,18 @@ export default function MoneyFlowLanding() {
 
       <TimeRangePill value={timeRange} onChange={setTimeRange} />
 
-      <SmoothFlowChart
-        data={chartData}
-        anchor={{
-          label: 'Left to spend',
-          value: leftToSpend,
-          subline: `of $${weeklyDiscretionary.toFixed(0)} this week`,
-          valuePositive: leftToSpend >= 0,
-        }}
-      />
+      <div className="grid grid-cols-[1fr_260px] gap-3 items-start mb-3">
+        <SmoothFlowChart
+          data={chartData}
+          anchor={{
+            label: 'Left to spend',
+            value: leftToSpend,
+            subline: `of $${weeklyDiscretionary.toFixed(0)} this week`,
+            valuePositive: leftToSpend >= 0,
+          }}
+        />
+        <SpendingTrendsCard habits={habits} />
+      </div>
 
       <div className="grid grid-cols-2 gap-3 mb-3">
         <InlineAllocationBar
@@ -627,8 +630,6 @@ export default function MoneyFlowLanding() {
         />
         <MonthHistoryChart income={monthlyNetIncome} bills={totalFixedBills} compact />
       </div>
-
-      <SpendingTrendsCard habits={habits} />
 
       {showLogSpend && <LogSpendModal onClose={() => setShowLogSpend(false)} />}
       {pendingRows && (
