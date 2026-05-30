@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { TrendingUp, Gift, Percent, Clock, Shield, BarChart2 } from 'lucide-react'
 import MoneyLayout from '../../MoneyLayout.jsx'
 import { useStoreSelector } from '../../../../store/useStore.js'
 import { currentLimits } from '../../../../lib/money/irsLimits.js'
@@ -214,26 +215,31 @@ function computeVesting(profile, matchDollars) {
   return null
 }
 
-function InfoCard({ title, children }) {
+function InfoCard({ title, children, icon, iconColor }) {
   return (
     <div
       className="rounded-xl p-5 flex flex-col gap-3"
       style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
     >
-      <h4 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--color-text-tertiary)' }}>
-        {title}
-      </h4>
+      <div className="flex items-center gap-1.5">
+        {icon && <span style={{ color: iconColor || 'var(--color-text-secondary)', opacity: 0.45 }}>{icon}</span>}
+        <h4 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--color-text-tertiary)' }}>
+          {title}
+        </h4>
+      </div>
       {children}
     </div>
   )
 }
 
-function NoProfile({ navigate }) {
+function NoProfile({ navigate, hint, icon }) {
   return (
-    <div className="flex flex-col items-center gap-3 py-4">
+    <div className="flex flex-col items-center gap-3 py-4 text-center">
+      {icon && <span style={{ color: 'var(--color-text-secondary)', opacity: 0.35 }}>{icon}</span>}
       <p className="text-sm text-[color:var(--color-text-secondary)]">
-        Set up your 401(k) profile to see pacing and match data.
+        Set up your 401(k) profile to unlock this card.
       </p>
+      {hint && <p className="text-[11px] text-[color:var(--color-text-tertiary)] leading-relaxed" style={{ opacity: 0.75, maxWidth: 200 }}>{hint}</p>}
       <button
         onClick={() => navigate('/money/invest/401k/profile')}
         className="px-4 py-2 text-sm font-semibold rounded-lg"
@@ -313,8 +319,8 @@ export default function Flow401k() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
         {/* Card 1: Pacing Dial */}
-        <InfoCard title={`401(k) Pacing — ${year}`}>
-          {!profile ? <NoProfile navigate={navigate} /> : !pacing ? (
+        <InfoCard title={`401(k) Pacing — ${year}`} icon={<TrendingUp size={13} />}>
+          {!profile ? <NoProfile navigate={navigate} icon={<TrendingUp size={28} />} hint="Tracks your YTD contributions against the IRS limit and projects whether you'll max out by year-end." /> : !pacing ? (
             <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Add salary to your profile to see pacing.</p>
           ) : (
             <div className="flex flex-col gap-2">
@@ -346,8 +352,8 @@ export default function Flow401k() {
         </InfoCard>
 
         {/* Card 2: Match Capture */}
-        <InfoCard title="Employer Match Capture">
-          {!profile ? <NoProfile navigate={navigate} /> : !match ? (
+        <InfoCard title="Employer Match Capture" icon={<Gift size={13} />}>
+          {!profile ? <NoProfile navigate={navigate} icon={<Gift size={28} />} hint="See how much employer match you're capturing each year — and how much you're leaving on the table." /> : !match ? (
             <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Configure salary and match formula in Profile.</p>
           ) : (
             <div className="flex flex-col gap-2">
@@ -371,8 +377,8 @@ export default function Flow401k() {
         </InfoCard>
 
         {/* Card 3: Effective Contribution Rate */}
-        <InfoCard title="Effective Contribution Rate">
-          {!profile ? <NoProfile navigate={navigate} /> : (
+        <InfoCard title="Effective Contribution Rate" icon={<Percent size={13} />}>
+          {!profile ? <NoProfile navigate={navigate} icon={<Percent size={28} />} hint="Your combined contribution rate including employer match — the real percentage of your salary going toward retirement." /> : (
             <div className="flex flex-col gap-2">
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-bold" style={{ color: '#2dd4bf' }}>
@@ -398,7 +404,7 @@ export default function Flow401k() {
 
         {/* Card 4: Catch-Up Eligibility (only if eligible) */}
         {catchUpEligible ? (
-          <InfoCard title="Catch-Up Eligibility">
+          <InfoCard title="Catch-Up Eligibility" icon={<Clock size={13} />}>
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
                 <span
@@ -425,7 +431,7 @@ export default function Flow401k() {
             </div>
           </InfoCard>
         ) : (
-          <InfoCard title="Catch-Up Eligibility">
+          <InfoCard title="Catch-Up Eligibility" icon={<Clock size={13} />}>
             <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
               Catch-up contributions are available at age 50+. {age > 0 ? `You have ${Math.max(0, 50 - age)} years until eligibility.` : 'Add your age to the profile.'}
             </p>
@@ -433,8 +439,8 @@ export default function Flow401k() {
         )}
 
         {/* Card 5: Vesting Schedule */}
-        <InfoCard title="Vesting Schedule">
-          {!profile ? <NoProfile navigate={navigate} /> : !match ? (
+        <InfoCard title="Vesting Schedule" icon={<Shield size={13} />}>
+          {!profile ? <NoProfile navigate={navigate} icon={<Shield size={28} />} hint="Know how much of your employer match you'd keep if you changed jobs today." /> : !match ? (
             <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Configure match formula in Profile to see vesting.</p>
           ) : !vesting ? (
             <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Add hire date to your profile to calculate vesting.</p>
@@ -463,15 +469,19 @@ export default function Flow401k() {
         </InfoCard>
 
         {/* Card 6: Account Growth */}
-        <InfoCard title="Account Growth">
+        <InfoCard title="Account Growth" icon={<BarChart2 size={13} />}>
           {snapList.length === 0 ? (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col items-center gap-3 py-4 text-center">
+              <span style={{ color: 'var(--color-text-secondary)', opacity: 0.35 }}><BarChart2 size={28} /></span>
               <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-                No balance snapshots yet. Add snapshots in your Profile to track growth over time.
+                No balance snapshots yet.
+              </p>
+              <p className="text-[11px] text-[color:var(--color-text-tertiary)] leading-relaxed" style={{ opacity: 0.75, maxWidth: 200 }}>
+                Add balance snapshots in your Profile to see how your 401(k) has grown over time.
               </p>
               <button
                 onClick={() => navigate('/money/invest/401k/profile')}
-                className="self-start px-3 py-1.5 text-xs font-semibold rounded-lg"
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg"
                 style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
               >
                 Add Snapshot →

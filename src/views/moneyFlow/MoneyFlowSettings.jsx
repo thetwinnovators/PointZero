@@ -130,6 +130,26 @@ export default function MoneyFlowSettings() {
         )}
       </div>
 
+      {/* ── Section 1b: Manage goals (re-run Goal Planner) ─────────────────── */}
+      <div
+        className="rounded-xl p-4 mt-4"
+        style={{ background: 'var(--color-bg-glass)', border: '1px solid rgba(255,255,255,0.08)' }}
+        data-fm-feature="money-flow-settings-goals"
+      >
+        <p className="text-[10px] uppercase tracking-widest text-[color:var(--color-text-tertiary)] mb-1">
+          Manage goals
+        </p>
+        <p className="text-sm text-[color:var(--color-text-secondary)] mb-3">
+          Re-open the Goal Planner to add or adjust your financial goals. Your existing goals and plan history are preserved.
+        </p>
+        <button
+          className="btn btn-teal text-xs"
+          onClick={() => navigate('/money-flow/goals/new')}
+        >
+          Open Goal Planner →
+        </button>
+      </div>
+
       {/* ── Section 2: Export data ──────────────────────────────────────────── */}
       <div
         className="rounded-xl p-4 mt-4"

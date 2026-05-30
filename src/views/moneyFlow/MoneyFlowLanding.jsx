@@ -2,7 +2,7 @@
 // v3 — Two-column dashboard. Hero card, smooth area chart, right rail with wallet + activity.
 // See FlowAgent-Money-Flow-Dashboard-v3-Implementation.md.
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { annualizeIncome } from '../../lib/money/onboardingDefaults.js'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
@@ -21,6 +21,7 @@ import { extractFromImage } from '../../lib/moneyFlow/visionExtract.js'
 import VisionReviewModal from '../../components/moneyFlow/VisionReviewModal.jsx'
 import { evaluateCheckIn } from '../../lib/moneyFlow/replanEngine.js'
 import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import { Upload } from 'lucide-react'
 
 // ── Formatting helpers ─────────────────────────────────────────────────────────
 
@@ -517,6 +518,9 @@ export default function MoneyFlowLanding() {
   const [pendingRows, setPendingRows]       = useState(null)
   const [pendingKind, setPendingKind]       = useState(null)
 
+  const statementRef = useRef(null)
+  const receiptRef   = useRef(null)
+
   // Computed values
   const monthlyNetIncome = annualizeIncome(
     Number(onboarding?.income?.net ?? 0),
@@ -581,6 +585,40 @@ export default function MoneyFlowLanding() {
         accounts={walletAccounts}
         onOpenAccount={(a) => navigate(a.kind === 'cash' ? '/money/cash' : a.kind === 'invest' ? '/money/invest' : '/money-flow/debt')}
       />
+
+      {/* Import buttons — below wallet card */}
+      <div
+        className="rounded-lg px-3 py-2.5 flex items-center gap-2"
+        style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
+      >
+        <input
+          ref={statementRef}
+          type="file"
+          accept="image/*,application/pdf"
+          className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImageImport(f, 'statement'); e.target.value = '' }}
+        />
+        <input
+          ref={receiptRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImageImport(f, 'receipt'); e.target.value = '' }}
+        />
+        <button
+          onClick={() => statementRef.current?.click()}
+          className="btn flex-1 py-1.5 text-[11px] flex items-center justify-center gap-1.5"
+        >
+          <Upload size={11} aria-hidden="true" /> Bank Statement
+        </button>
+        <button
+          onClick={() => receiptRef.current?.click()}
+          className="btn flex-1 py-1.5 text-[11px] flex items-center justify-center gap-1.5"
+        >
+          <Upload size={11} aria-hidden="true" /> Receipts
+        </button>
+      </div>
+
       <QuickActions
         onLogSpend={() => setShowLogSpend(true)}
         onPlanWeek={() => navigate('/money-flow/plan-week')}
@@ -603,7 +641,6 @@ export default function MoneyFlowLanding() {
         plan={advisorPlan}
         onOpenFullPlan={() => navigate('/money-flow/plan')}
         onToggleItem={togglePlanItem}
-        onImport={handleImageImport}
       />
 
       <TimeRangePill value={timeRange} onChange={setTimeRange} />

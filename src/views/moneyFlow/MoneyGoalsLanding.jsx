@@ -168,7 +168,8 @@ export default function MoneyGoalsLanding() {
       {goals.length > 0 && (
         <div className="mt-5">
           <button
-            className="text-sm text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)] transition-colors flex items-center gap-1"
+            className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg transition-all"
+            style={{ background: 'linear-gradient(135deg, #2dd4bf 0%, #d946ef 100%)', color: '#fff', border: 'none' }}
             onClick={() =>
               openChatWithMessage(
                 `I have ${goals.length} financial goals totalling ${fmtDollar(totalTarget)}. Help me prioritise them and build a monthly contribution plan.`

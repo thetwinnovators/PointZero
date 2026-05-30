@@ -212,7 +212,8 @@ export default function MoneyGoalDetail() {
       {/* Action row — single FlowAI surface (anti-pattern #122) */}
       <div className="mt-5 flex gap-3">
         <button
-          className="btn btn-primary text-xs"
+          className="btn text-xs flex items-center gap-1.5"
+          style={{ background: 'linear-gradient(135deg, #2dd4bf 0%, #d946ef 100%)', color: '#fff', border: 'none' }}
           onClick={() =>
             openChatWithMessage(
               `I'm working on my "${goal.label}" goal — target ${fmtDollar(goal.target)} by ${goal.dueDate ?? 'no date'}. My current monthly contribution is ${fmtDollar(goal.monthlyNeeded)}. Help me adjust my auto-save plan.`

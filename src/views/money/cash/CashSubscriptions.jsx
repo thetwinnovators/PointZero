@@ -67,25 +67,30 @@ function fmtAnnual(n) {
 
 // ─── Sub-nav ──────────────────────────────────────────────────────────────────
 
-function CashSubNav({ active }) {
+function CashSideNav({ active }) {
   const navigate = useNavigate()
   return (
-    <div className="flex gap-1 mb-6 overflow-x-auto">
-      {CASH_SUB_NAV.map(item => (
-        <button
-          key={item.path}
-          onClick={() => navigate(item.path)}
-          className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
-          style={
-            active === item.path
-              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
-              : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
-          }
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
+    <aside className="flex-shrink-0 self-start sticky top-6" style={{ width: 148 }}>
+      <p className="text-[10px] uppercase tracking-widest px-2 mb-1.5" style={{ color: 'var(--color-text-tertiary)' }}>
+        Cash
+      </p>
+      <div className="flex flex-col gap-0.5">
+        {CASH_SUB_NAV.map(item => (
+          <button
+            key={item.path}
+            onClick={() => navigate(item.path)}
+            className="px-3 py-2 text-xs font-medium rounded-lg text-left transition-all"
+            style={
+              active === item.path
+                ? { background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }
+                : { background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid transparent' }
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </aside>
   )
 }
 
@@ -278,160 +283,163 @@ export default function CashSubscriptions() {
 
   return (
     <MoneyLayout activeTab="cash">
-      <CashSubNav active="/money/cash/subscriptions" />
-
-      <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
-        <div>
-          <h2 className="text-sm font-semibold text-[color:var(--color-text-secondary)] uppercase tracking-widest">
-            Subscriptions
-          </h2>
-          {list.length > 0 && (
-            <p className="text-xs text-[color:var(--color-text-tertiary)] mt-0.5">
-              Total: <strong style={{ color: '#f87171' }}>{fmtAnnual(totalAnnual)}</strong>
-            </p>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={handleScan}
-            className="px-3 py-1.5 text-xs rounded-lg"
-            style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
-          >
-            Scan transactions
-          </button>
-          <button
-            onClick={() => setShowAdd(true)}
-            className="px-3 py-1.5 text-xs rounded-lg"
-            style={{ background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }}
-          >
-            + Add
-          </button>
-        </div>
-      </div>
-
-      {scanResult !== null && (
-        <div
-          className="mb-4 px-4 py-2.5 rounded-xl text-xs"
-          style={{ background: scanResult.added > 0 ? 'rgba(74,222,128,0.08)' : 'rgba(255,255,255,0.05)', border: '1px solid var(--color-border-subtle)' }}
-        >
-          {scanResult.count === 0
-            ? 'No subscription patterns detected in your transactions.'
-            : `Found ${scanResult.count} potential subscription${scanResult.count !== 1 ? 's' : ''} — added ${scanResult.added} new.`}
-          <button onClick={() => setScanResult(null)} className="ml-3 opacity-60 hover:opacity-100">×</button>
-        </div>
-      )}
-
-      {list.length === 0 ? (
-        <div
-          className="rounded-xl p-8 text-center text-sm text-[color:var(--color-text-tertiary)]"
-          style={{ background: 'var(--color-bg-glass)', border: '1px dashed var(--color-border-subtle)' }}
-        >
-          No subscriptions tracked yet. Use "Scan transactions" to auto-detect or add manually.
-        </div>
-      ) : (
-        <div
-          className="rounded-xl overflow-hidden"
-          style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
-        >
-          <table className="w-full text-sm">
-            <thead>
-              <tr
-                className="text-[10px] text-[color:var(--color-text-tertiary)] uppercase tracking-wide border-b"
-                style={{ borderColor: 'var(--color-border-subtle)' }}
+      <div className="flex gap-6">
+        <CashSideNav active="/money/cash/subscriptions" />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
+            <div>
+              <h2 className="text-sm font-semibold text-[color:var(--color-text-secondary)] uppercase tracking-widest">
+                Subscriptions
+              </h2>
+              {list.length > 0 && (
+                <p className="text-xs text-[color:var(--color-text-tertiary)] mt-0.5">
+                  Total: <strong style={{ color: '#f87171' }}>{fmtAnnual(totalAnnual)}</strong>
+                </p>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={handleScan}
+                className="px-3 py-1.5 text-xs rounded-lg"
+                style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
               >
-                <th className="px-4 py-2.5 text-left">Merchant</th>
-                <th className="px-4 py-2.5 text-right">Amount</th>
-                <th className="px-4 py-2.5 text-left">Cadence</th>
-                <th className="px-4 py-2.5 text-right">Annual</th>
-                <th className="px-4 py-2.5 text-left">Last Charge</th>
-                <th className="px-4 py-2.5 text-left">Status</th>
-                <th className="px-4 py-2.5 text-left">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map(sub => {
-                const annual = (Number(sub.amount) || 0) * cadenceMultiplier(sub.cadence)
-                const st = STATUS_STYLES[sub.status] || STATUS_STYLES.active
-                return (
+                Scan transactions
+              </button>
+              <button
+                onClick={() => setShowAdd(true)}
+                className="px-3 py-1.5 text-xs rounded-lg"
+                style={{ background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }}
+              >
+                + Add
+              </button>
+            </div>
+          </div>
+
+          {scanResult !== null && (
+            <div
+              className="mb-4 px-4 py-2.5 rounded-xl text-xs"
+              style={{ background: scanResult.added > 0 ? 'rgba(74,222,128,0.08)' : 'rgba(255,255,255,0.05)', border: '1px solid var(--color-border-subtle)' }}
+            >
+              {scanResult.count === 0
+                ? 'No subscription patterns detected in your transactions.'
+                : `Found ${scanResult.count} potential subscription${scanResult.count !== 1 ? 's' : ''} — added ${scanResult.added} new.`}
+              <button onClick={() => setScanResult(null)} className="ml-3 opacity-60 hover:opacity-100">×</button>
+            </div>
+          )}
+
+          {list.length === 0 ? (
+            <div
+              className="rounded-xl p-8 text-center text-sm text-[color:var(--color-text-tertiary)]"
+              style={{ background: 'var(--color-bg-glass)', border: '1px dashed var(--color-border-subtle)' }}
+            >
+              No subscriptions tracked yet. Use "Scan transactions" to auto-detect or add manually.
+            </div>
+          ) : (
+            <div
+              className="rounded-xl overflow-hidden"
+              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
+            >
+              <table className="w-full text-sm">
+                <thead>
                   <tr
-                    key={sub.id}
-                    className="border-t hover:bg-white/[0.02] transition-colors"
+                    className="text-[10px] text-[color:var(--color-text-tertiary)] uppercase tracking-wide border-b"
                     style={{ borderColor: 'var(--color-border-subtle)' }}
                   >
-                    <td className="px-4 py-3 text-[color:var(--color-text-primary)] font-medium">{sub.merchant}</td>
-                    <td className="px-4 py-3 text-right">{fmt(sub.amount)}</td>
-                    <td className="px-4 py-3">
-                      <select
-                        value={sub.cadence}
-                        onChange={e => actions.updateCashSubscription(sub.id, { cadence: e.target.value })}
-                        className="text-xs rounded px-1.5 py-1"
-                        style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)' }}
-                      >
-                        {CADENCE_OPTIONS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                      </select>
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium" style={{ color: '#f87171' }}>
-                      {fmtAnnual(annual)}
-                    </td>
-                    <td className="px-4 py-3 text-[color:var(--color-text-tertiary)] text-xs">
-                      {sub.lastChargeAt || '—'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <select
-                        value={sub.status}
-                        onChange={e => actions.updateCashSubscription(sub.id, { status: e.target.value })}
-                        className="text-xs rounded px-1.5 py-1"
-                        style={{ background: st.background, color: st.color, border: `1px solid ${st.color}33` }}
-                      >
-                        {STATUS_OPTIONS.map(s => (
-                          <option key={s} value={s} style={{ background: '#1a1a2e', color: '#fff' }}>{s}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => setGuideFor(sub.merchant)}
-                          className="text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors"
-                        >
-                          Cancel guide
-                        </button>
-                        <button
-                          onClick={() => actions.removeCashSubscription(sub.id)}
-                          className="text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[#f87171] transition-colors"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    </td>
+                    <th className="px-4 py-2.5 text-left">Merchant</th>
+                    <th className="px-4 py-2.5 text-right">Amount</th>
+                    <th className="px-4 py-2.5 text-left">Cadence</th>
+                    <th className="px-4 py-2.5 text-right">Annual</th>
+                    <th className="px-4 py-2.5 text-left">Last Charge</th>
+                    <th className="px-4 py-2.5 text-left">Status</th>
+                    <th className="px-4 py-2.5 text-left">Actions</th>
                   </tr>
-                )
-              })}
-            </tbody>
-            <tfoot>
-              <tr className="border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                <td colSpan={3} className="px-4 py-3 text-xs text-[color:var(--color-text-tertiary)]">
-                  Active subscriptions total
-                </td>
-                <td className="px-4 py-3 text-right font-bold" style={{ color: '#f87171' }}>
-                  {fmtAnnual(totalAnnual)}
-                </td>
-                <td colSpan={3} />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      )}
+                </thead>
+                <tbody>
+                  {list.map(sub => {
+                    const annual = (Number(sub.amount) || 0) * cadenceMultiplier(sub.cadence)
+                    const st = STATUS_STYLES[sub.status] || STATUS_STYLES.active
+                    return (
+                      <tr
+                        key={sub.id}
+                        className="border-t hover:bg-white/[0.02] transition-colors"
+                        style={{ borderColor: 'var(--color-border-subtle)' }}
+                      >
+                        <td className="px-4 py-3 text-[color:var(--color-text-primary)] font-medium">{sub.merchant}</td>
+                        <td className="px-4 py-3 text-right">{fmt(sub.amount)}</td>
+                        <td className="px-4 py-3">
+                          <select
+                            value={sub.cadence}
+                            onChange={e => actions.updateCashSubscription(sub.id, { cadence: e.target.value })}
+                            className="text-xs rounded px-1.5 py-1"
+                            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)' }}
+                          >
+                            {CADENCE_OPTIONS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                          </select>
+                        </td>
+                        <td className="px-4 py-3 text-right font-medium" style={{ color: '#f87171' }}>
+                          {fmtAnnual(annual)}
+                        </td>
+                        <td className="px-4 py-3 text-[color:var(--color-text-tertiary)] text-xs">
+                          {sub.lastChargeAt || '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <select
+                            value={sub.status}
+                            onChange={e => actions.updateCashSubscription(sub.id, { status: e.target.value })}
+                            className="text-xs rounded px-1.5 py-1"
+                            style={{ background: st.background, color: st.color, border: `1px solid ${st.color}33` }}
+                          >
+                            {STATUS_OPTIONS.map(s => (
+                              <option key={s} value={s} style={{ background: '#1a1a2e', color: '#fff' }}>{s}</option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => setGuideFor(sub.merchant)}
+                              className="text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors"
+                            >
+                              Cancel guide
+                            </button>
+                            <button
+                              onClick={() => actions.removeCashSubscription(sub.id)}
+                              className="text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[#f87171] transition-colors"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+                    <td colSpan={3} className="px-4 py-3 text-xs text-[color:var(--color-text-tertiary)]">
+                      Active subscriptions total
+                    </td>
+                    <td className="px-4 py-3 text-right font-bold" style={{ color: '#f87171' }}>
+                      {fmtAnnual(totalAnnual)}
+                    </td>
+                    <td colSpan={3} />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
 
-      {guideFor !== null && (
-        <CancelGuideModal merchant={guideFor} onClose={() => setGuideFor(null)} />
-      )}
-      {showAdd && (
-        <AddSubModal
-          onAdd={data => actions.addCashSubscription(data)}
-          onClose={() => setShowAdd(false)}
-        />
-      )}
+          {guideFor !== null && (
+            <CancelGuideModal merchant={guideFor} onClose={() => setGuideFor(null)} />
+          )}
+          {showAdd && (
+            <AddSubModal
+              onAdd={data => actions.addCashSubscription(data)}
+              onClose={() => setShowAdd(false)}
+            />
+          )}
+        </div>
+      </div>
     </MoneyLayout>
   )
 }

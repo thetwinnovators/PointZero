@@ -40,25 +40,30 @@ function progressColor(pct) {
 
 // ─── Sub-nav ──────────────────────────────────────────────────────────────────
 
-function CashSubNav({ active }) {
+function CashSideNav({ active }) {
   const navigate = useNavigate()
   return (
-    <div className="flex gap-1 mb-6 overflow-x-auto">
-      {CASH_SUB_NAV.map(item => (
-        <button
-          key={item.path}
-          onClick={() => navigate(item.path)}
-          className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
-          style={
-            active === item.path
-              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
-              : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
-          }
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
+    <aside className="flex-shrink-0 self-start sticky top-6" style={{ width: 148 }}>
+      <p className="text-[10px] uppercase tracking-widest px-2 mb-1.5" style={{ color: 'var(--color-text-tertiary)' }}>
+        Cash
+      </p>
+      <div className="flex flex-col gap-0.5">
+        {CASH_SUB_NAV.map(item => (
+          <button
+            key={item.path}
+            onClick={() => navigate(item.path)}
+            className="px-3 py-2 text-xs font-medium rounded-lg text-left transition-all"
+            style={
+              active === item.path
+                ? { background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }
+                : { background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid transparent' }
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </aside>
   )
 }
 
@@ -200,24 +205,28 @@ export default function CashBudgets() {
 
   return (
     <MoneyLayout activeTab="cash">
-      <CashSubNav active="/money/cash/budgets" />
-      <div className="mb-4">
-        <h2 className="text-sm font-semibold text-[color:var(--color-text-secondary)] uppercase tracking-widest mb-1">
-          Monthly Budgets
-        </h2>
-        <p className="text-xs text-[color:var(--color-text-tertiary)]">
-          Set a monthly spending cap per category. Click any cap amount to edit it inline.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {CASH_CATEGORIES.map(cat => (
-          <BudgetRow
-            key={cat}
-            category={cat}
-            budget={budgets[cat] || null}
-            spent={spentByCategory[cat] || 0}
-          />
-        ))}
+      <div className="flex gap-6">
+        <CashSideNav active="/money/cash/budgets" />
+        <div className="flex-1 min-w-0">
+          <div className="mb-4">
+            <h2 className="text-sm font-semibold text-[color:var(--color-text-secondary)] uppercase tracking-widest mb-1">
+              Monthly Budgets
+            </h2>
+            <p className="text-xs text-[color:var(--color-text-tertiary)]">
+              Set a monthly spending cap per category. Click any cap amount to edit it inline.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {CASH_CATEGORIES.map(cat => (
+              <BudgetRow
+                key={cat}
+                category={cat}
+                budget={budgets[cat] || null}
+                spent={spentByCategory[cat] || 0}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </MoneyLayout>
   )

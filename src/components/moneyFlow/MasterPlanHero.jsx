@@ -1,44 +1,10 @@
 // src/components/moneyFlow/MasterPlanHero.jsx
-import { useRef } from 'react'
-import { Check, AlertTriangle, ChevronRight, ListChecks, Upload } from 'lucide-react'
+import { Check, AlertTriangle, ChevronRight, ListChecks } from 'lucide-react'
 
 const TEAL    = '#2dd4bf'
 const MAGENTA = '#d946ef'
 
-export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem, onImport }) {
-  const statementRef = useRef(null)
-  const receiptRef   = useRef(null)
-
-  const importBar = onImport ? (
-    <div className="mt-3 pt-3 border-t border-white/[0.06] flex items-center gap-2">
-      <input
-        ref={statementRef}
-        type="file"
-        accept="image/*,application/pdf"
-        className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f, 'statement'); e.target.value = '' }}
-      />
-      <input
-        ref={receiptRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f, 'receipt'); e.target.value = '' }}
-      />
-      <button
-        onClick={() => statementRef.current?.click()}
-        className="btn flex-1 py-1.5 text-[11px] flex items-center justify-center gap-1.5"
-      >
-        <Upload size={11} /> Bank Statement
-      </button>
-      <button
-        onClick={() => receiptRef.current?.click()}
-        className="btn flex-1 py-1.5 text-[11px] flex items-center justify-center gap-1.5"
-      >
-        <Upload size={11} /> Receipts
-      </button>
-    </div>
-  ) : null
+export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
 
   if (!plan) {
     return (
@@ -61,7 +27,6 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem, onI
         <p className="text-xs text-white/60 mt-2">
           Generate your personalised checklist. Takes about 2 minutes.
         </p>
-        {importBar}
       </div>
     )
   }
@@ -159,7 +124,6 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem, onI
         </div>
       )}
 
-      {importBar}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Wallet, ArrowUpDown, Target, RefreshCw, LayoutGrid, CreditCard, Gauge } from 'lucide-react'
 import MoneyLayout from '../MoneyLayout.jsx'
 import { useStoreSelector } from '../../../store/useStore.js'
 
@@ -59,40 +60,48 @@ function cadenceMultiplier(cadence) {
 
 // ─── Sub-nav bar ─────────────────────────────────────────────────────────────
 
-function CashSubNav({ active }) {
+function CashSideNav({ active }) {
   const navigate = useNavigate()
   return (
-    <div className="flex gap-1 mb-6 overflow-x-auto">
-      {CASH_SUB_NAV.map(item => (
-        <button
-          key={item.path}
-          onClick={() => navigate(item.path)}
-          className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
-          style={
-            active === item.path
-              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
-              : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
-          }
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
+    <aside className="flex-shrink-0 self-start sticky top-6" style={{ width: 148 }}>
+      <p className="text-[10px] uppercase tracking-widest px-2 mb-1.5" style={{ color: 'var(--color-text-tertiary)' }}>
+        Cash
+      </p>
+      <div className="flex flex-col gap-0.5">
+        {CASH_SUB_NAV.map(item => (
+          <button
+            key={item.path}
+            onClick={() => navigate(item.path)}
+            className="px-3 py-2 text-xs font-medium rounded-lg text-left transition-all"
+            style={
+              active === item.path
+                ? { background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }
+                : { background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid transparent' }
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </aside>
   )
 }
 
 // ─── Card wrapper ─────────────────────────────────────────────────────────────
 
-function Card({ title, children, action }) {
+function Card({ title, children, action, icon }) {
   return (
     <div
       className="rounded-xl p-5 flex flex-col gap-3"
       style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
     >
-      <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold text-[color:var(--color-text-secondary)] uppercase tracking-widest">
-          {title}
-        </h3>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          {icon && <span style={{ color: 'var(--color-text-secondary)', opacity: 0.45 }}>{icon}</span>}
+          <h3 className="text-xs font-semibold text-[color:var(--color-text-secondary)] uppercase tracking-widest">
+            {title}
+          </h3>
+        </div>
         {action}
       </div>
       {children}
@@ -100,9 +109,13 @@ function Card({ title, children, action }) {
   )
 }
 
-function Empty({ text }) {
+function Empty({ text, icon, hint }) {
   return (
-    <p className="text-xs text-[color:var(--color-text-tertiary)] py-2">{text}</p>
+    <div className="flex flex-col items-center gap-2 py-5 text-center">
+      {icon && <span style={{ color: 'var(--color-text-secondary)', opacity: 0.35 }}>{icon}</span>}
+      <p className="text-xs text-[color:var(--color-text-tertiary)]">{text}</p>
+      {hint && <p className="text-[11px] text-[color:var(--color-text-tertiary)] leading-relaxed" style={{ opacity: 0.75, maxWidth: 220 }}>{hint}</p>}
+    </div>
   )
 }
 
@@ -119,6 +132,7 @@ function NetCashCard({ accounts }) {
   return (
     <Card
       title="Net Cash Position"
+      icon={<Wallet size={13} />}
       action={
         <button
           className="text-[11px] transition-colors"
@@ -130,7 +144,11 @@ function NetCashCard({ accounts }) {
       }
     >
       {count === 0 ? (
-        <Empty text="Add accounts to start tracking your cash position." />
+        <Empty
+          icon={<Wallet size={28} />}
+          text="Add accounts to start tracking your cash position."
+          hint="Total net cash across checking, savings, and HYSA — minus any credit card balances."
+        />
       ) : (
         <>
           <p className="text-3xl font-bold numeric-display" style={{ color: '#2dd4bf' }}>{fmtFull(total)}</p>
@@ -162,9 +180,13 @@ function CashFlowCard({ transactions }) {
   const hasData = Object.keys(transactions).length > 0
 
   return (
-    <Card title="Monthly Cash Flow">
+    <Card title="Monthly Cash Flow" icon={<ArrowUpDown size={13} />}>
       {!hasData ? (
-        <Empty text="Import transactions or add manually to see cash flow." />
+        <Empty
+          icon={<ArrowUpDown size={28} />}
+          text="Import transactions or add manually to see cash flow."
+          hint="Income vs expenses for the current calendar month. Log transactions to track where your cash goes."
+        />
       ) : (
         <table className="w-full text-sm">
           <tbody className="divide-y" style={{ borderColor: 'var(--color-border-subtle)' }}>
@@ -225,9 +247,13 @@ function SavingsRingCard({ transactions }) {
   const hasData = txnArr.length > 0
 
   return (
-    <Card title="Savings Rate">
+    <Card title="Savings Rate" icon={<Target size={13} />}>
       {!hasData ? (
-        <Empty text="Add transactions to compute your savings rate." />
+        <Empty
+          icon={<Target size={28} />}
+          text="Add transactions to compute your savings rate."
+          hint="How much of your income you're keeping each month. Calculated from this month's transactions."
+        />
       ) : (
         <div className="flex items-center gap-5">
           <svg width="96" height="96" className="flex-shrink-0">
@@ -284,6 +310,7 @@ function SubscriptionRadarCard({ subscriptions }) {
   return (
     <Card
       title="Subscription Radar"
+      icon={<RefreshCw size={13} />}
       action={
         <button
           className="text-[11px]"
@@ -295,7 +322,11 @@ function SubscriptionRadarCard({ subscriptions }) {
       }
     >
       {top5.length === 0 ? (
-        <Empty text="No subscriptions detected. Go to Subscriptions to scan transactions." />
+        <Empty
+          icon={<RefreshCw size={28} />}
+          text="No subscriptions detected. Go to Subscriptions to scan transactions."
+          hint="Recurring charges ranked by annual cost — the subscriptions eating the most of your budget."
+        />
       ) : (
         <div className="flex flex-col gap-2">
           {top5.map(sub => (
@@ -349,9 +380,13 @@ function CategoryHeatmapCard({ transactions }) {
   }, [txnArr, start, end, bounds90])
 
   return (
-    <Card title="Spending by Category">
+    <Card title="Spending by Category" icon={<LayoutGrid size={13} />}>
       {rows.length === 0 ? (
-        <Empty text="Import transactions to see spending breakdown." />
+        <Empty
+          icon={<LayoutGrid size={28} />}
+          text="Import transactions to see spending breakdown."
+          hint="Spending by category this month vs your 90-day average. Spot categories drifting above trend."
+        />
       ) : (
         <table className="w-full text-xs">
           <thead>
@@ -398,6 +433,7 @@ function AccountBalancesCard({ accounts }) {
   return (
     <Card
       title="Account Balances"
+      icon={<CreditCard size={13} />}
       action={
         <button
           className="text-[11px]"
@@ -409,7 +445,11 @@ function AccountBalancesCard({ accounts }) {
       }
     >
       {list.length === 0 ? (
-        <Empty text="No accounts added yet." />
+        <Empty
+          icon={<CreditCard size={28} />}
+          text="No accounts added yet."
+          hint="Add checking, savings, HYSA, and credit card accounts to see all balances in one place."
+        />
       ) : (
         <div className="flex flex-col gap-2">
           {list.map(acct => (
@@ -472,9 +512,13 @@ function CashRunwayCard({ accounts, transactions }) {
   }, [accounts, transactions])
 
   return (
-    <Card title="Cash Runway">
+    <Card title="Cash Runway" icon={<Gauge size={13} />}>
       {data.runway === null ? (
-        <Empty text="Add accounts and transactions to compute runway." />
+        <Empty
+          icon={<Gauge size={28} />}
+          text="Add accounts and transactions to compute runway."
+          hint="Liquid cash ÷ average monthly spend. A healthy emergency fund covers 3–6 months of expenses."
+        />
       ) : (
         <div className="flex flex-col gap-1">
           <p className="text-3xl font-bold numeric-display" style={{ color: '#2dd4bf' }}>
@@ -498,15 +542,19 @@ export default function FlowCash() {
 
   return (
     <MoneyLayout activeTab="cash">
-      <CashSubNav active="/money/cash" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <NetCashCard accounts={cashAccounts} />
-        <CashFlowCard transactions={cashTransactions} />
-        <SavingsRingCard transactions={cashTransactions} />
-        <SubscriptionRadarCard subscriptions={cashSubscriptions} />
-        <CategoryHeatmapCard transactions={cashTransactions} />
-        <AccountBalancesCard accounts={cashAccounts} />
-        <CashRunwayCard accounts={cashAccounts} transactions={cashTransactions} />
+      <div className="flex gap-6">
+        <CashSideNav active="/money/cash" />
+        <div className="flex-1 min-w-0">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <NetCashCard accounts={cashAccounts} />
+            <CashFlowCard transactions={cashTransactions} />
+            <SavingsRingCard transactions={cashTransactions} />
+            <SubscriptionRadarCard subscriptions={cashSubscriptions} />
+            <CategoryHeatmapCard transactions={cashTransactions} />
+            <AccountBalancesCard accounts={cashAccounts} />
+            <CashRunwayCard accounts={cashAccounts} transactions={cashTransactions} />
+          </div>
+        </div>
       </div>
     </MoneyLayout>
   )

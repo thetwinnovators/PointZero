@@ -572,6 +572,7 @@ export default function FlightSearch({ prefill }) {
   // ── Saved routes + price watches ──────────────────────────────────────────
   const [savedRoutes, setSavedRoutes] = useState([])
   const [watches,     setWatches    ] = useState([])
+  const [dataLoading, setDataLoading] = useState(true)
 
   // ── Prefill from My Places "Book a Flight" ────────────────────────────────
   useEffect(() => {
@@ -582,7 +583,7 @@ export default function FlightSearch({ prefill }) {
 
   // ── Load saved routes + watches from daemon on mount (with LS migration) ──
   useEffect(() => {
-    getSavedRoutes().then(async (data) => {
+    const routesP = getSavedRoutes().then(async (data) => {
       if (data && data.length > 0) {
         setSavedRoutes(data)
       } else {
@@ -594,7 +595,7 @@ export default function FlightSearch({ prefill }) {
         if (local.length > 0) setSavedRoutes(local)
       }
     })
-    getWatches().then(async (data) => {
+    const watchesP = getWatches().then(async (data) => {
       if (data && data.length > 0) {
         setWatches(data)
       } else {
@@ -606,6 +607,7 @@ export default function FlightSearch({ prefill }) {
         if (local.length > 0) setWatches(local)
       }
     })
+    Promise.all([routesP, watchesP]).finally(() => setDataLoading(false))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -857,11 +859,18 @@ export default function FlightSearch({ prefill }) {
       <div className="flex-1 overflow-y-auto px-3 pb-3 min-h-0 space-y-4">
 
         {/* ── Saved routes — always visible ───────────────────────────── */}
-        {savedRoutes.length > 0 && (
-          <div className="space-y-1.5">
-            <p className="text-[9px] text-white/25 uppercase tracking-wide font-medium px-0.5">
-              Saved routes
-            </p>
+        <div className="space-y-1.5">
+          <p className="text-[9px] text-white/25 uppercase tracking-wide font-medium px-0.5">
+            Saved routes
+          </p>
+          {dataLoading ? (
+            <div className="flex gap-1.5">
+              {[72, 56, 64].map((w) => (
+                <div key={w} className="h-6 rounded-lg animate-pulse flex-shrink-0"
+                  style={{ width: w, background: 'rgba(255,255,255,0.04)' }} />
+              ))}
+            </div>
+          ) : savedRoutes.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {savedRoutes.map((r) => (
                 <div
@@ -889,8 +898,12 @@ export default function FlightSearch({ prefill }) {
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          ) : (
+            <p className="text-[10px] px-0.5" style={{ color: 'rgba(255,255,255,0.18)' }}>
+              Search a route then tap <Bookmark size={9} className="inline mx-0.5 align-middle" style={{ color: 'rgba(255,255,255,0.28)' }} /> Save route to pin it here.
+            </p>
+          )}
+        </div>
 
         {/* ── Search results ───────────────────────────────────────────── */}
         {links && (
@@ -1046,31 +1059,25 @@ export default function FlightSearch({ prefill }) {
           </div>
         )}
 
-        {/* Empty state — only when nothing at all to show */}
-        {!links && savedRoutes.length === 0 && watches.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-32 gap-2 text-center">
-            <Plane size={20} className="text-white/15" />
-            <p className="text-[11px] text-white/25">Enter airports and a date to find flights.</p>
-          </div>
-        )}
-
-        {/* ── Price alerts section ─────────────────────────────────────── */}
-        {watches.length > 0 && (
-          <div className="space-y-2">
-            {/* Section header */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Bell size={12} className="text-white/35" />
-                <span className="text-[12px] text-white/40 uppercase tracking-wide font-medium">
-                  Price Alerts
-                </span>
+        {/* ── Price alerts section — always visible ────────────────────── */}
+        <div className="space-y-2">
+          {/* Section header */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <Bell size={12} className="text-white/35" />
+              <span className="text-[12px] text-white/40 uppercase tracking-wide font-medium">
+                Price Alerts
+              </span>
+              {watches.length > 0 && (
                 <span
                   className="text-[11px] font-mono px-1.5 rounded-full"
                   style={{ background: 'rgba(14,210,238,0.10)', color: 'rgba(14,210,238,0.70)' }}
                 >
                   {watches.length}
                 </span>
-              </div>
+              )}
+            </div>
+            {watches.length > 0 && (
               <button
                 onClick={checkAllWatches}
                 disabled={checkingIds.size > 0}
@@ -1082,24 +1089,38 @@ export default function FlightSearch({ prefill }) {
                   : <RefreshCw size={12} />}
                 {checkingIds.size > 0 ? 'Checking…' : 'Check now'}
               </button>
-            </div>
-
-            {watches.map((w) => (
-              <WatchCard
-                key={w.id}
-                watch={w}
-                checking={checkingIds.has(w.id)}
-                onRemove={() => removeWatch(w.id).then(u => { if (u) setWatches(u) })}
-                onLogPrice={(price) => logManualPrice(w.id, price)}
-                onEdit={(updates) => editWatch(w.id, updates)}
-              />
-            ))}
-
-            <p className="text-[9px] text-white/15 text-center leading-relaxed">
-              Checks every 5 min while this tab is open · browser notification on drop
-            </p>
+            )}
           </div>
-        )}
+
+          {dataLoading ? (
+            <div className="space-y-1.5">
+              {[1, 2].map((i) => (
+                <div key={i} className="h-16 rounded-lg animate-pulse"
+                  style={{ background: 'rgba(255,255,255,0.03)' }} />
+              ))}
+            </div>
+          ) : watches.length > 0 ? (
+            <>
+              {watches.map((w) => (
+                <WatchCard
+                  key={w.id}
+                  watch={w}
+                  checking={checkingIds.has(w.id)}
+                  onRemove={() => removeWatch(w.id).then(u => { if (u) setWatches(u) })}
+                  onLogPrice={(price) => logManualPrice(w.id, price)}
+                  onEdit={(updates) => editWatch(w.id, updates)}
+                />
+              ))}
+              <p className="text-[9px] text-white/15 text-center leading-relaxed">
+                Checks every 5 min while this tab is open · browser notification on drop
+              </p>
+            </>
+          ) : (
+            <p className="text-[10px] px-0.5" style={{ color: 'rgba(255,255,255,0.18)' }}>
+              Search a route, then tap <Bell size={9} className="inline mx-0.5 align-middle" style={{ color: 'rgba(255,255,255,0.28)' }} /> Alert me if price drops to set a target fare.
+            </p>
+          )}
+        </div>
 
       </div>
     </div>

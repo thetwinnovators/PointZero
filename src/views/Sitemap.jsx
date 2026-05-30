@@ -1144,7 +1144,7 @@ function DataFlowDiagram({ errors = [] }) {
     return { errorPageIds: epIds, errorCount: errors.length }
   }, [errors])
 
-  const PAGE_X = 12, PAGE_W = 158, SYS_X = 700, SVG_W = 880
+  const PAGE_X = 12, PAGE_W = 158, SYS_X = 700, SVG_W = 880, NODE_H = 22
 
   // Set of page IDs that have at least one data connection (from or to)
   const connectedPageIds = useMemo(

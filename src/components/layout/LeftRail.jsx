@@ -6,29 +6,37 @@ import { getErrors, onErrorsChange, offErrorsChange } from '../../diagnostics/er
 import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
-  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, ListTodo, Zap, Map, Wand2, FileEdit,
+  TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, Zap, Map, Wand2, FileEdit,
   Wallet,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
   [
-    { to: '/',         label: 'Flow Graph',      icon: LayoutDashboard },
-    { to: '/memory',   label: 'Knowledge Base',  icon: Brain           },
-  ],
-  [
-    { to: '/signals',         label: 'Latest Signals', icon: Activity  },
-    { to: '/flowtask',        label: 'FlowTask',       icon: ListTodo  },
-    { to: '/workflows',       label: 'Workflows',      icon: Zap       },
-    { to: '/content-drafts',  label: 'Content Drafts', icon: FileEdit  },
-    { to: '/venture-flow',    label: 'Venture Flow',   icon: Telescope },
+    { to: '/',       label: 'Flow Graph',     icon: LayoutDashboard },
+    { to: '/memory', label: 'Knowledge Base', icon: Brain           },
   ],
   [
     { to: '/topics',    label: 'My Topics',    icon: BookOpen },
     { to: '/documents', label: 'My Documents', icon: FileText },
   ],
   [
+    { to: '/money-flow',  label: 'Money Flow',  icon: Wallet     },
+    { to: '/flow-trade',  label: 'Flow Trade',  icon: TrendingUp },
+    { to: '/globe',       label: 'Flow Globe',  icon: Globe      },
+    { to: '/create',      label: 'Flow Create', icon: Wand2      },
+  ],
+  [
+    { to: '/workflows',      label: 'Workflows',      icon: Zap       },
+    { to: '/content-drafts', label: 'Content Drafts', icon: FileEdit  },
+    { to: '/venture-flow',   label: 'Venture Flow',   icon: Telescope },
+  ],
+  [
     { to: '/education',    label: 'Flow Academy', icon: GraduationCap },
     { to: '/code-academy', label: 'Flow Code',    icon: Code2         },
+    { to: '/chat',         label: 'Ask Flow.AI',  icon: Bot           },
+  ],
+  [
+    { to: '/signals', label: 'Latest Signals', icon: Activity },
   ],
 ]
 
@@ -248,30 +256,6 @@ export default function LeftRail() {
           </div>
         ))}
 
-        {/* Ask Flow.AI */}
-        <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
-        <div className="flex flex-col gap-1">
-          <NavItem to="/chat" label="Ask Flow.AI" icon={Bot} collapsed={collapsed} />
-        </div>
-
-        {/* Flow Create */}
-        <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
-        <div className="flex flex-col gap-1">
-          <NavItem to="/create" label="Flow Create" icon={Wand2} collapsed={collapsed} />
-        </div>
-
-        {/* Flow Trade + Flow Globe */}
-        <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
-        <div className="flex flex-col gap-1">
-          <NavItem to="/flow-trade" label="Flow Trade" icon={TrendingUp} collapsed={collapsed} />
-          <NavItem to="/globe"      label="Flow Globe" icon={Globe}      collapsed={collapsed} />
-        </div>
-
-        {/* Money Flow */}
-        <div className="my-2 border-t border-[color:var(--color-border-subtle)]" />
-        <div className="flex flex-col gap-1">
-          <NavItem to="/money-flow" label="Money Flow" icon={Wallet} collapsed={collapsed} />
-        </div>
       </nav>
 
       {/* Bottom — pinned */}

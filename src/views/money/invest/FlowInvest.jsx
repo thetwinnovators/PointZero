@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Wallet, PieChart, Layers, TrendingUp, Activity, BarChart2, Target } from 'lucide-react'
 import MoneyLayout from '../MoneyLayout.jsx'
 import { useStoreSelector, useStoreActions } from '../../../store/useStore.js'
 import { currentLimits } from '../../../lib/money/irsLimits.js'
@@ -67,16 +68,19 @@ function fmtPct(n) {
 
 // ─── Card ─────────────────────────────────────────────────────────────────────
 
-function Card({ title, children, action, span }) {
+function Card({ title, children, action, span, icon }) {
   return (
     <div
       className={['rounded-xl p-5 flex flex-col gap-3', span].filter(Boolean).join(' ')}
       style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-[color:var(--color-text-secondary)] uppercase tracking-widest">
-          {title}
-        </h3>
+        <div className="flex items-center gap-1.5">
+          {icon && <span style={{ color: 'var(--color-text-secondary)', opacity: 0.45 }}>{icon}</span>}
+          <h3 className="text-xs font-semibold text-[color:var(--color-text-secondary)] uppercase tracking-widest">
+            {title}
+          </h3>
+        </div>
         {action}
       </div>
       {children}
@@ -84,8 +88,14 @@ function Card({ title, children, action, span }) {
   )
 }
 
-function Empty({ text }) {
-  return <p className="text-xs text-[color:var(--color-text-tertiary)] py-2">{text}</p>
+function Empty({ text, icon, hint }) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-5 text-center">
+      {icon && <span style={{ color: 'var(--color-text-secondary)', opacity: 0.35 }}>{icon}</span>}
+      <p className="text-xs text-[color:var(--color-text-tertiary)]">{text}</p>
+      {hint && <p className="text-[11px] text-[color:var(--color-text-tertiary)] leading-relaxed" style={{ opacity: 0.75, maxWidth: 220 }}>{hint}</p>}
+    </div>
+  )
 }
 
 // ─── TAX-ADVANTAGED ACCOUNT TYPES ─────────────────────────────────────────────
@@ -118,6 +128,7 @@ function TotalPortfolioCard({ accounts }) {
   return (
     <Card
       title="Total Portfolio Value"
+      icon={<Wallet size={13} />}
       action={
         <button
           className="text-[11px] transition-colors"
@@ -129,7 +140,11 @@ function TotalPortfolioCard({ accounts }) {
       }
     >
       {count === 0 ? (
-        <Empty text="Add investment accounts to see your total portfolio value." />
+        <Empty
+          icon={<Wallet size={28} />}
+          text="Add investment accounts to see your total portfolio value."
+          hint="Tracks market value across all your investment accounts in one number."
+        />
       ) : (
         <>
           <p className="text-4xl font-bold tracking-tight" style={{ color: '#2dd4bf' }}>
@@ -183,6 +198,7 @@ function AssetAllocationCard({ targetAlloc }) {
   return (
     <Card
       title="Asset Allocation"
+      icon={<PieChart size={13} />}
       action={
         <button
           className="text-[11px]"
@@ -194,7 +210,11 @@ function AssetAllocationCard({ targetAlloc }) {
       }
     >
       {!hasAlloc ? (
-        <Empty text="Set target allocation to see donut." />
+        <Empty
+          icon={<PieChart size={28} />}
+          text="Set target allocation to see donut."
+          hint="Define target weights for Stocks, Bonds, Cash, and Alternatives to visualize your portfolio balance."
+        />
       ) : (
         <div className="flex items-center gap-5">
           {/* Donut */}
@@ -281,9 +301,13 @@ function AccountTypeMixCard({ accounts }) {
   }, [accounts])
 
   return (
-    <Card title="Account Type Mix">
+    <Card title="Account Type Mix" icon={<Layers size={13} />}>
       {rows.length === 0 ? (
-        <Empty text="Add accounts to see type mix." />
+        <Empty
+          icon={<Layers size={28} />}
+          text="Add accounts to see type mix."
+          hint="Shows how your assets split across tax-advantaged (401k, IRA, HSA) vs taxable accounts."
+        />
       ) : (
         <div className="flex flex-col gap-2">
           {rows.map(r => (
@@ -335,9 +359,13 @@ function ContributionTrackerCard({ accounts, contributions }) {
   }, [accounts, contributions, limits, year])
 
   return (
-    <Card title="Contribution YTD Tracker">
+    <Card title="Contribution YTD Tracker" icon={<TrendingUp size={13} />}>
       {rows.length === 0 ? (
-        <Empty text="Add tax-advantaged accounts (IRA, 401k, HSA) to track contributions." />
+        <Empty
+          icon={<TrendingUp size={28} />}
+          text="Add tax-advantaged accounts (IRA, 401k, HSA) to track contributions."
+          hint="Tracks how close you are to the IRS annual limits across all your tax-advantaged accounts."
+        />
       ) : (
         <div className="flex flex-col gap-3">
           {rows.map(r => (
@@ -385,7 +413,7 @@ function ContributionTrackerCard({ accounts, contributions }) {
 
 function PerformanceBenchmarkCard() {
   return (
-    <Card title="Performance vs Benchmark">
+    <Card title="Performance vs Benchmark" icon={<Activity size={13} />}>
       <div className="flex flex-col gap-2">
         <p className="text-xs text-[color:var(--color-text-secondary)]">
           Link an Alpaca account to see performance vs VTI / VOO.
@@ -437,9 +465,13 @@ function CostBasisCard({ holdings, accounts }) {
   const hasHoldings = Object.keys(holdings).length > 0
 
   return (
-    <Card title="Cost Basis Overview">
+    <Card title="Cost Basis Overview" icon={<BarChart2 size={13} />}>
       {!hasHoldings ? (
-        <Empty text="Add holdings to your accounts to see cost basis and unrealized gains." />
+        <Empty
+          icon={<BarChart2 size={28} />}
+          text="Add holdings to your accounts to see cost basis and unrealized gains."
+          hint="Add holdings with a cost basis per share to see your total unrealized gain or loss across all positions."
+        />
       ) : (
         <table className="w-full text-sm">
           <tbody className="divide-y" style={{ borderColor: 'var(--color-border-subtle)' }}>
@@ -502,11 +534,19 @@ function DriftIndicatorCard({ accounts, targetAlloc }) {
   }, [accounts, targetAlloc, hasTarget])
 
   return (
-    <Card title="Drift Indicator">
+    <Card title="Drift Indicator" icon={<Target size={13} />}>
       {!hasTarget ? (
-        <Empty text="No target set. Go to Allocation to set a target portfolio mix." />
+        <Empty
+          icon={<Target size={28} />}
+          text="No target set. Go to Allocation to set a target portfolio mix."
+          hint="Set a target allocation in the Allocation tab to start monitoring how far your portfolio has drifted."
+        />
       ) : driftRows.length === 0 ? (
-        <Empty text="Add accounts to compare against your target allocation." />
+        <Empty
+          icon={<Target size={28} />}
+          text="Add accounts to compare against your target allocation."
+          hint="Drift is measured per asset class. Green <3%, amber 3–7%, red >7% from your target."
+        />
       ) : (
         <div className="flex flex-col gap-2">
           {driftRows.map(r => {

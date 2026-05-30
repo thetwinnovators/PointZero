@@ -223,11 +223,10 @@ export default function TaxOpportunities() {
       backdoor: { applicable: backdoorApplicable, agi, rothThreshold },
       mega: { applicable: megaApplicable },
     }
-  }, [investHoldings, investAccounts, investContributions, flow401kProfile, yearData, agi, bkey, limits, year, stdDed])
+  }, [investHoldings, investAccounts, investContributions, flow401kProfile, yearData, agi, bkey, limits, year])
 
   // destructure for clarity
   const { tlh, bunching, hsaGap, rothConv, cgHarvest, fsa, backdoor, mega } = opportunities
-  const stdDed = STANDARD_DEDUCTIONS_2026[bkey]
 
   return (
     <MoneyLayout activeTab="tax">

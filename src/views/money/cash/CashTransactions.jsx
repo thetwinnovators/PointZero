@@ -68,25 +68,30 @@ function downloadCSV(transactions) {
 
 // ─── Sub-nav ──────────────────────────────────────────────────────────────────
 
-function CashSubNav({ active }) {
+function CashSideNav({ active }) {
   const navigate = useNavigate()
   return (
-    <div className="flex gap-1 mb-6 overflow-x-auto">
-      {CASH_SUB_NAV.map(item => (
-        <button
-          key={item.path}
-          onClick={() => navigate(item.path)}
-          className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
-          style={
-            active === item.path
-              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
-              : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
-          }
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
+    <aside className="flex-shrink-0 self-start sticky top-6" style={{ width: 148 }}>
+      <p className="text-[10px] uppercase tracking-widest px-2 mb-1.5" style={{ color: 'var(--color-text-tertiary)' }}>
+        Cash
+      </p>
+      <div className="flex flex-col gap-0.5">
+        {CASH_SUB_NAV.map(item => (
+          <button
+            key={item.path}
+            onClick={() => navigate(item.path)}
+            className="px-3 py-2 text-xs font-medium rounded-lg text-left transition-all"
+            style={
+              active === item.path
+                ? { background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }
+                : { background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid transparent' }
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </aside>
   )
 }
 
@@ -316,227 +321,230 @@ export default function CashTransactions() {
 
   return (
     <MoneyLayout activeTab="cash">
-      <CashSubNav active="/money/cash/transactions" />
+      <div className="flex gap-6">
+        <CashSideNav active="/money/cash/transactions" />
+        <div className="flex-1 min-w-0">
+          {showImport && (
+            <ImportPanel onClose={() => setShowImport(false)} onImport={handleImport} />
+          )}
 
-      {showImport && (
-        <ImportPanel onClose={() => setShowImport(false)} onImport={handleImport} />
-      )}
-
-      {/* Filter bar */}
-      <div className="flex flex-wrap gap-2 mb-4 items-center">
-        <input
-          type="text"
-          placeholder="Search merchant or notes…"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="flex-1 min-w-48 text-sm rounded-lg px-3 py-1.5"
-          style={{
-            background: 'var(--color-bg-glass)',
-            border: '1px solid var(--color-border-subtle)',
-            color: 'var(--color-text-primary)',
-            outline: 'none',
-          }}
-        />
-        <select
-          value={catFilter}
-          onChange={e => setCatFilter(e.target.value)}
-          className="text-sm rounded-lg px-3 py-1.5"
-          style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)' }}
-        >
-          <option value="All">All categories</option>
-          {CASH_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <select
-          value={dateRange}
-          onChange={e => setDateRange(e.target.value)}
-          className="text-sm rounded-lg px-3 py-1.5"
-          style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)' }}
-        >
-          {DATE_RANGES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
-        </select>
-        <button
-          onClick={() => setShowImport(v => !v)}
-          className="px-3 py-1.5 text-sm rounded-lg"
-          style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
-        >
-          Import
-        </button>
-        {filtered.length > 0 && (
-          <button
-            onClick={() => downloadCSV(filtered)}
-            className="px-3 py-1.5 text-sm rounded-lg"
-            style={{ background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }}
-          >
-            Export CSV
-          </button>
-        )}
-      </div>
-
-      {/* Bulk action bar */}
-      {selected.size > 0 && (
-        <div
-          className="flex items-center gap-3 px-4 py-2.5 rounded-xl mb-4 text-xs"
-          style={{ background: 'rgba(45,212,191,0.08)', border: '1px solid rgba(45,212,191,0.2)' }}
-        >
-          <span className="text-[color:var(--color-text-secondary)]">{selected.size} selected</span>
-          <button onClick={() => setShowBulkCat(true)} className="font-medium" style={{ color: '#2dd4bf' }}>
-            Set category
-          </button>
-          <button onClick={handleBulkTag} className="font-medium" style={{ color: '#2dd4bf' }}>
-            Add tag
-          </button>
-          <button onClick={handleBulkDelete} className="font-medium" style={{ color: '#f87171' }}>
-            Delete
-          </button>
-          <button onClick={() => setSelected(new Set())} className="ml-auto text-[color:var(--color-text-tertiary)]">
-            Clear
-          </button>
-        </div>
-      )}
-
-      {/* Table */}
-      <div
-        className="rounded-xl overflow-hidden"
-        style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
-      >
-        {filtered.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[color:var(--color-text-tertiary)]">
-            {Object.keys(txns).length === 0
-              ? 'No transactions yet. Use Import to add your bank history.'
-              : 'No transactions match your filters.'}
-          </div>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr
-                className="text-[10px] text-[color:var(--color-text-tertiary)] uppercase tracking-wide border-b"
-                style={{ borderColor: 'var(--color-border-subtle)' }}
+          {/* Filter bar */}
+          <div className="flex flex-wrap gap-2 mb-4 items-center">
+            <input
+              type="text"
+              placeholder="Search merchant or notes…"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="flex-1 min-w-48 text-sm rounded-lg px-3 py-1.5"
+              style={{
+                background: 'var(--color-bg-glass)',
+                border: '1px solid var(--color-border-subtle)',
+                color: 'var(--color-text-primary)',
+                outline: 'none',
+              }}
+            />
+            <select
+              value={catFilter}
+              onChange={e => setCatFilter(e.target.value)}
+              className="text-sm rounded-lg px-3 py-1.5"
+              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)' }}
+            >
+              <option value="All">All categories</option>
+              {CASH_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select
+              value={dateRange}
+              onChange={e => setDateRange(e.target.value)}
+              className="text-sm rounded-lg px-3 py-1.5"
+              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)' }}
+            >
+              {DATE_RANGES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
+            <button
+              onClick={() => setShowImport(v => !v)}
+              className="px-3 py-1.5 text-sm rounded-lg"
+              style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
+            >
+              Import
+            </button>
+            {filtered.length > 0 && (
+              <button
+                onClick={() => downloadCSV(filtered)}
+                className="px-3 py-1.5 text-sm rounded-lg"
+                style={{ background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }}
               >
-                <th className="px-3 py-2 text-left w-8">
-                  <input
-                    type="checkbox"
-                    checked={selected.size === filtered.length && filtered.length > 0}
-                    onChange={toggleAll}
-                    className="cursor-pointer"
-                  />
-                </th>
-                <th className="px-3 py-2 text-left">Date</th>
-                <th className="px-3 py-2 text-left">Merchant</th>
-                <th className="px-3 py-2 text-left">Category</th>
-                <th className="px-3 py-2 text-right">Amount</th>
-                <th className="px-3 py-2 text-left">Tags</th>
-                <th className="px-3 py-2 text-left w-20">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(t => {
-                const isExpanded = expandedSplits.has(t.id)
-                return (
-                  <React.Fragment key={t.id}>
-                    <tr
-                      className="border-t hover:bg-white/[0.02] transition-colors"
-                      style={{ borderColor: 'var(--color-border-subtle)' }}
-                    >
-                      <td className="px-3 py-2.5">
-                        <input
-                          type="checkbox"
-                          checked={selected.has(t.id)}
-                          onChange={() => toggleSelect(t.id)}
-                          className="cursor-pointer"
-                        />
-                      </td>
-                      <td className="px-3 py-2.5 text-[color:var(--color-text-tertiary)] whitespace-nowrap">
-                        {fmtDate(t.date)}
-                      </td>
-                      <td className="px-3 py-2.5 text-[color:var(--color-text-primary)] max-w-[200px] truncate">
-                        {t.merchant}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <select
-                          value={t.category}
-                          onChange={e => actions.updateCashTransaction(t.id, { category: e.target.value })}
-                          className="text-xs rounded px-1.5 py-1"
-                          style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)' }}
-                        >
-                          {CASH_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                        </select>
-                      </td>
-                      <td
-                        className="px-3 py-2.5 text-right font-mono font-medium"
-                        style={{ color: t.amount >= 0 ? '#4ade80' : '#f87171' }}
-                      >
-                        {t.amount >= 0 ? '+' : '-'}{fmtAmt(t.amount)}
-                      </td>
-                      <td className="px-3 py-2.5 max-w-[150px]">
-                        <TagEditor
-                          tags={t.tags || []}
-                          onChange={tags => actions.updateCashTransaction(t.id, { tags })}
-                        />
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => toggleSplits(t.id)}
-                            className="text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)]"
-                            title="Toggle splits"
-                          >
-                            {isExpanded ? '▲' : '⊞'}
-                          </button>
-                          <button
-                            onClick={() => actions.removeCashTransaction(t.id)}
-                            className="text-[11px] hover:text-[#f87171] text-[color:var(--color-text-tertiary)]"
-                            title="Delete"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    {isExpanded && (
-                      <tr
-                        key={`${t.id}-splits`}
-                        className="border-t"
-                        style={{ borderColor: 'var(--color-border-subtle)' }}
-                      >
-                        <td />
-                        <td colSpan={6} className="px-4 pb-3 pt-2">
-                          <p className="text-xs text-[color:var(--color-text-tertiary)] mb-2">Split transactions</p>
-                          {(t.splits || []).length === 0 ? (
-                            <p className="text-xs text-[color:var(--color-text-tertiary)] italic">No splits defined.</p>
-                          ) : (
-                            <table className="w-full text-xs">
-                              <thead>
-                                <tr className="text-[color:var(--color-text-tertiary)]">
-                                  <th className="text-left py-1 font-normal">Category</th>
-                                  <th className="text-right py-1 font-normal">Amount</th>
-                                  <th className="text-left py-1 font-normal">Notes</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {t.splits.map((s, i) => (
-                                  <tr key={i}>
-                                    <td className="py-1">{s.category}</td>
-                                    <td className="py-1 text-right">{fmtAmt(s.amount)}</td>
-                                    <td className="py-1">{s.notes || ''}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                )
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
+                Export CSV
+              </button>
+            )}
+          </div>
 
-      {showBulkCat && (
-        <BulkCategoryModal onApply={handleBulkCategory} onClose={() => setShowBulkCat(false)} />
-      )}
+          {/* Bulk action bar */}
+          {selected.size > 0 && (
+            <div
+              className="flex items-center gap-3 px-4 py-2.5 rounded-xl mb-4 text-xs"
+              style={{ background: 'rgba(45,212,191,0.08)', border: '1px solid rgba(45,212,191,0.2)' }}
+            >
+              <span className="text-[color:var(--color-text-secondary)]">{selected.size} selected</span>
+              <button onClick={() => setShowBulkCat(true)} className="font-medium" style={{ color: '#2dd4bf' }}>
+                Set category
+              </button>
+              <button onClick={handleBulkTag} className="font-medium" style={{ color: '#2dd4bf' }}>
+                Add tag
+              </button>
+              <button onClick={handleBulkDelete} className="font-medium" style={{ color: '#f87171' }}>
+                Delete
+              </button>
+              <button onClick={() => setSelected(new Set())} className="ml-auto text-[color:var(--color-text-tertiary)]">
+                Clear
+              </button>
+            </div>
+          )}
+
+          {/* Table */}
+          <div
+            className="rounded-xl overflow-hidden"
+            style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
+          >
+            {filtered.length === 0 ? (
+              <div className="p-8 text-center text-sm text-[color:var(--color-text-tertiary)]">
+                {Object.keys(txns).length === 0
+                  ? 'No transactions yet. Use Import to add your bank history.'
+                  : 'No transactions match your filters.'}
+              </div>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr
+                    className="text-[10px] text-[color:var(--color-text-tertiary)] uppercase tracking-wide border-b"
+                    style={{ borderColor: 'var(--color-border-subtle)' }}
+                  >
+                    <th className="px-3 py-2 text-left w-8">
+                      <input
+                        type="checkbox"
+                        checked={selected.size === filtered.length && filtered.length > 0}
+                        onChange={toggleAll}
+                        className="cursor-pointer"
+                      />
+                    </th>
+                    <th className="px-3 py-2 text-left">Date</th>
+                    <th className="px-3 py-2 text-left">Merchant</th>
+                    <th className="px-3 py-2 text-left">Category</th>
+                    <th className="px-3 py-2 text-right">Amount</th>
+                    <th className="px-3 py-2 text-left">Tags</th>
+                    <th className="px-3 py-2 text-left w-20">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map(t => {
+                    const isExpanded = expandedSplits.has(t.id)
+                    return (
+                      <React.Fragment key={t.id}>
+                        <tr
+                          className="border-t hover:bg-white/[0.02] transition-colors"
+                          style={{ borderColor: 'var(--color-border-subtle)' }}
+                        >
+                          <td className="px-3 py-2.5">
+                            <input
+                              type="checkbox"
+                              checked={selected.has(t.id)}
+                              onChange={() => toggleSelect(t.id)}
+                              className="cursor-pointer"
+                            />
+                          </td>
+                          <td className="px-3 py-2.5 text-[color:var(--color-text-tertiary)] whitespace-nowrap">
+                            {fmtDate(t.date)}
+                          </td>
+                          <td className="px-3 py-2.5 text-[color:var(--color-text-primary)] max-w-[200px] truncate">
+                            {t.merchant}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <select
+                              value={t.category}
+                              onChange={e => actions.updateCashTransaction(t.id, { category: e.target.value })}
+                              className="text-xs rounded px-1.5 py-1"
+                              style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)' }}
+                            >
+                              {CASH_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                          </td>
+                          <td
+                            className="px-3 py-2.5 text-right font-mono font-medium"
+                            style={{ color: t.amount >= 0 ? '#4ade80' : '#f87171' }}
+                          >
+                            {t.amount >= 0 ? '+' : '-'}{fmtAmt(t.amount)}
+                          </td>
+                          <td className="px-3 py-2.5 max-w-[150px]">
+                            <TagEditor
+                              tags={t.tags || []}
+                              onChange={tags => actions.updateCashTransaction(t.id, { tags })}
+                            />
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => toggleSplits(t.id)}
+                                className="text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)]"
+                                title="Toggle splits"
+                              >
+                                {isExpanded ? '▲' : '⊞'}
+                              </button>
+                              <button
+                                onClick={() => actions.removeCashTransaction(t.id)}
+                                className="text-[11px] hover:text-[#f87171] text-[color:var(--color-text-tertiary)]"
+                                title="Delete"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr
+                            key={`${t.id}-splits`}
+                            className="border-t"
+                            style={{ borderColor: 'var(--color-border-subtle)' }}
+                          >
+                            <td />
+                            <td colSpan={6} className="px-4 pb-3 pt-2">
+                              <p className="text-xs text-[color:var(--color-text-tertiary)] mb-2">Split transactions</p>
+                              {(t.splits || []).length === 0 ? (
+                                <p className="text-xs text-[color:var(--color-text-tertiary)] italic">No splits defined.</p>
+                              ) : (
+                                <table className="w-full text-xs">
+                                  <thead>
+                                    <tr className="text-[color:var(--color-text-tertiary)]">
+                                      <th className="text-left py-1 font-normal">Category</th>
+                                      <th className="text-right py-1 font-normal">Amount</th>
+                                      <th className="text-left py-1 font-normal">Notes</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {t.splits.map((s, i) => (
+                                      <tr key={i}>
+                                        <td className="py-1">{s.category}</td>
+                                        <td className="py-1 text-right">{fmtAmt(s.amount)}</td>
+                                        <td className="py-1">{s.notes || ''}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {showBulkCat && (
+            <BulkCategoryModal onApply={handleBulkCategory} onClose={() => setShowBulkCat(false)} />
+          )}
+        </div>
+      </div>
     </MoneyLayout>
   )
 }

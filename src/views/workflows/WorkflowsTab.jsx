@@ -175,7 +175,7 @@ function WorkflowCard({ workflow, onPin, isPinned, onClick, onRun, onEditWorkflo
           )}
         </div>
       </div>
-      <ContextMenu {...menu} onClose={menu.close} />
+      <ContextMenu {...menu} open={menu.isOpen} onClose={menu.close} />
     </div>
   )
 }

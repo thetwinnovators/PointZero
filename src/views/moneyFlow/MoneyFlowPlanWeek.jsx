@@ -424,7 +424,7 @@ export default function MoneyFlowPlanWeek() {
         <button className="btn btn-primary" onClick={handleApply}>
           Apply for next week
         </button>
-        <button className="btn flex items-center gap-1.5" onClick={handleAskFlowAI}>
+        <button className="btn flex items-center gap-1.5" onClick={handleAskFlowAI} style={{ background: 'linear-gradient(135deg, #2dd4bf 0%, #d946ef 100%)', color: '#fff', border: 'none' }}>
           <span style={{ fontSize: '12px' }}>✨</span> Ask FlowAI to plan
         </button>
       </div>

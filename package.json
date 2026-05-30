@@ -33,6 +33,7 @@
     "react-router-dom": "^7.14.2",
     "recharts": "^2.15.4",
     "tailwindcss": "^4.2.4",
+    "tesseract.js": "^5.1.1",
     "three": "^0.184.0",
     "xlsx": "^0.18.5"
   },

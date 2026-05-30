@@ -289,7 +289,8 @@ export default function MoneyDebtLanding() {
               {showComparison ? 'Hide comparison' : 'Show me both side-by-side'}
             </button>
             <button
-              className="text-xs text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors ml-auto"
+              className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ml-auto"
+              style={{ background: 'linear-gradient(135deg, #2dd4bf 0%, #d946ef 100%)', color: '#fff', border: 'none' }}
               onClick={() =>
                 openChatWithMessage(
                   `I have ${debts.length} debts totalling ${fmtDollar(totalDebt)}. Help me build a personalised payoff plan using the ${appliedStrategy ?? 'avalanche'} strategy.`
@@ -389,7 +390,8 @@ export default function MoneyDebtLanding() {
       {debts.length > 0 && (
         <div className="mt-5">
           <button
-            className="text-sm text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)] transition-colors flex items-center gap-1"
+            className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg transition-all"
+            style={{ background: 'linear-gradient(135deg, #2dd4bf 0%, #d946ef 100%)', color: '#fff', border: 'none' }}
             onClick={() =>
               openChatWithMessage(
                 `I have ${debts.length} debts totalling ${fmtDollar(totalDebt)}. Help me build a personalised payoff plan using the ${appliedStrategy ?? 'avalanche'} strategy.`
