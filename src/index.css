@@ -542,6 +542,56 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'cv11', 'ss01';
   }
+
+  /* ─── Money Flow horizontal sticky nav ──────────────────── */
+  .site-nav {
+    position: sticky; top: 0; left: 0; right: 0; z-index: 50;
+    background: rgba(5,7,15,0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--color-border-subtle);
+    padding: 12px 32px;
+    display: flex; flex-direction: row; align-items: center; gap: 24px;
+    overflow-x: auto;
+  }
+  .site-nav .brand {
+    font-weight: 600; font-size: 13px; color: rgba(255,255,255,0.94);
+    display: flex; align-items: center; gap: 8px;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .site-nav .brand-dot {
+    width: 10px; height: 10px; border-radius: 3px;
+    background: linear-gradient(135deg, #5eead4, #c4b5d8); flex-shrink: 0;
+  }
+  .site-nav .tabs {
+    display: flex; flex-direction: row; align-items: center; gap: 2px;
+    flex: 1; min-width: 0;
+  }
+  .site-nav .tab {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 12px; font-size: 13px; font-weight: 500;
+    color: rgba(255,255,255,0.55); position: relative;
+    white-space: nowrap; border-radius: 8px; text-decoration: none;
+    cursor: pointer; background: transparent; border: none;
+    font-family: inherit; transition: color 0.15s, background 0.15s;
+  }
+  .site-nav .tab:hover { color: rgba(255,255,255,0.94); background: rgba(255,255,255,0.04); }
+  .site-nav .tab.active { color: #c4b5d8; background: rgba(167,139,250,0.10); }
+  .site-nav .tab.active::after {
+    content: ''; position: absolute; left: 8px; right: 8px; bottom: -13px;
+    height: 2px; background: #c4b5d8; border-radius: 2px 2px 0 0;
+  }
+  .site-nav .tab.optional.active { color: #5eead4; background: rgba(45,212,191,0.10); }
+  .site-nav .tab.optional.active::after { background: #5eead4; }
+  .site-nav .tab-divider {
+    display: inline-block; width: 1px; height: 18px;
+    background: var(--color-border-subtle); margin: 0 6px; flex-shrink: 0;
+  }
+  .site-nav .tab-group-label {
+    display: inline-block; font-size: 9px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: rgba(255,255,255,0.20);
+    padding: 0 6px 0 4px; white-space: nowrap;
+  }
 }
 
 /* ─── Type ramp (§II.4) — 6 semantic sizes, locked ─────────── */
