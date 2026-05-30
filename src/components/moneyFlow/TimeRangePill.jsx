@@ -11,7 +11,7 @@ export const TIME_RANGES = [
   { value: 'all', label: 'All' },
 ]
 
-function resolveRange(value) {
+export function resolveRange(value) {
   const now = new Date()
   const end = now.toISOString().slice(0, 10)
   if (value === 'ytd') {

@@ -6,14 +6,6 @@ export default function ImportCard({ onImport }) {
   const statementRef = useRef(null)
   const receiptRef = useRef(null)
 
-  const pick = (ref, kind) => () => {
-    ref.current?.click()
-    ref.current.onchange = (e) => {
-      const f = e.target.files?.[0]
-      if (f) onImport(f, kind)
-    }
-  }
-
   return (
     <div
       className="rounded-2xl p-4 mb-3 flex items-center gap-3"
@@ -26,12 +18,30 @@ export default function ImportCard({ onImport }) {
         <p className="text-sm font-medium">Import a statement or receipt</p>
         <p className="text-xs text-white/50">Local extraction. Nothing leaves your device.</p>
       </div>
-      <input ref={statementRef} type="file" accept="image/*,application/pdf" className="hidden" />
-      <input ref={receiptRef}   type="file" accept="image/*"                 className="hidden" />
-      <button onClick={pick(statementRef, 'statement')} className="btn px-3 py-1.5 text-xs flex items-center gap-1.5">
+      <input
+        ref={statementRef}
+        type="file"
+        accept="image/*,application/pdf"
+        className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f, 'statement') }}
+      />
+      <input
+        ref={receiptRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f, 'receipt') }}
+      />
+      <button
+        onClick={() => statementRef.current?.click()}
+        className="btn px-3 py-1.5 text-xs flex items-center gap-1.5"
+      >
         <FileText size={12} /> Statement
       </button>
-      <button onClick={pick(receiptRef, 'receipt')} className="btn px-3 py-1.5 text-xs flex items-center gap-1.5">
+      <button
+        onClick={() => receiptRef.current?.click()}
+        className="btn px-3 py-1.5 text-xs flex items-center gap-1.5"
+      >
         <Receipt size={12} /> Receipt
       </button>
     </div>
