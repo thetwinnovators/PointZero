@@ -61,22 +61,25 @@ export default function MoneyLayout({ children, rightRail, activeTab: _activeTab
           </h1>
 
           <div className="flex items-center gap-2">
-            {/* Seed data toggle */}
-            <button
-              onClick={toggleSeed}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider transition-all"
-              style={{
-                background: seedMode ? 'rgba(45,212,191,0.12)' : 'rgba(255,255,255,0.04)',
-                border:     `1px solid ${seedMode ? 'rgba(45,212,191,0.35)' : 'rgba(255,255,255,0.08)'}`,
-                color:      seedMode ? '#2dd4bf' : 'rgba(255,255,255,0.30)',
-              }}
-              title="Toggle demo seed data across all Money Flow pages"
-            >
-              <Database size={10} strokeWidth={2} />
-              {seedMode ? 'Seed: on' : 'Seed data'}
-            </button>
-
-            <div className="w-px h-3.5 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.10)' }} />
+            {import.meta.env.DEV && (
+              <>
+                {/* Seed data toggle */}
+                <button
+                  onClick={toggleSeed}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider transition-all"
+                  style={{
+                    background: seedMode ? 'rgba(45,212,191,0.12)' : 'rgba(255,255,255,0.04)',
+                    border:     `1px solid ${seedMode ? 'rgba(45,212,191,0.35)' : 'rgba(255,255,255,0.08)'}`,
+                    color:      seedMode ? '#2dd4bf' : 'rgba(255,255,255,0.30)',
+                  }}
+                  title="Toggle demo seed data across all Money Flow pages"
+                >
+                  <Database size={10} strokeWidth={2} />
+                  {seedMode ? 'Seed: on' : 'Seed data'}
+                </button>
+                <div className="w-px h-3.5 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.10)' }} />
+              </>
+            )}
 
             <span
               className="flex items-center gap-1.5 text-[11px]"
@@ -126,9 +129,6 @@ export default function MoneyLayout({ children, rightRail, activeTab: _activeTab
             )
           })}
 
-          {/* Divider between core and optional */}
-          <span className="self-center w-px h-4 flex-shrink-0 mx-1" style={{ background: 'rgba(255,255,255,0.10)' }} />
-
           {OPTIONAL_TABS.map(t => {
             const active = isActive(pathname, t.path)
             return (
@@ -145,7 +145,7 @@ export default function MoneyLayout({ children, rightRail, activeTab: _activeTab
                 {active && (
                   <span
                     className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
-                    style={{ background: 'linear-gradient(90deg, #5eead4, #2dd4bf)' }}
+                    style={{ background: 'linear-gradient(90deg, #a78bfa, #2dd4bf)' }}
                   />
                 )}
               </button>

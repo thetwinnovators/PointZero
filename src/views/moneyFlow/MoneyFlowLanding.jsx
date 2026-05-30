@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { annualizeIncome } from '../../lib/money/onboardingDefaults.js'
-import { useStoreSelector } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
 import InfoTip from '../../components/moneyFlow/InfoTip.jsx'
@@ -38,7 +38,7 @@ const SEED_MERCHANTS   = ['Groceries', 'Coffee shop', 'Gas station', 'Pharmacy',
 const SPEND_CATEGORIES = ['Groceries', 'Bills', 'Fun', 'Transport', 'Health', 'Dining', 'Shopping', 'Other']
 const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Gift', 'Refund', 'Tax', 'Side hustle', 'Other']
 
-function LogSpendModal({ onClose }) {
+function LogSpendModal({ onClose, onSave }) {
   const [type, setType]         = useState('expense')
   const [amount, setAmount]     = useState(25)
   const [category, setCategory] = useState('Groceries')
@@ -52,6 +52,21 @@ function LogSpendModal({ onClose }) {
   const handleTypeChange = (newType) => {
     setType(newType)
     setCategory(newType === 'expense' ? SPEND_CATEGORIES[0] : INCOME_CATEGORIES[0])
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    if (!amount || Number(amount) <= 0) return
+    onSave({
+      id: `spend-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      amount: -Math.abs(Number(amount)),
+      category,
+      merchant: merchant.trim() || category,
+      date,
+      source: 'manual',
+      createdAt: new Date().toISOString(),
+    })
+    onClose()
   }
 
   return (
@@ -69,7 +84,7 @@ function LogSpendModal({ onClose }) {
         </>
       }
     >
-      <form id="quick-log-form" onSubmit={(e) => { e.preventDefault(); onClose() }} className="space-y-5">
+      <form id="quick-log-form" onSubmit={handleSubmit} className="space-y-5">
         {/* Type toggle */}
         <div
           className="flex gap-1.5 p-1 rounded-lg"
@@ -461,6 +476,47 @@ function AdvisorItemCard({ item, index, onNavigate }) {
   )
 }
 
+// ── Inline allocation stack-bar ────────────────────────────────────────────────
+
+function InlineAllocationBar({ income, bills, goalsMonthly }) {
+  if (!income || income <= 0) return null
+  const billsPct = Math.round((bills / income) * 100)
+  const goalsPct = Math.min(Math.round((goalsMonthly / income) * 100), Math.max(0, 100 - billsPct))
+  const discPct  = Math.max(0, 100 - billsPct - goalsPct)
+  const segs = [
+    { label: 'Bills', pct: billsPct, color: '#f0abfc' },
+    { label: 'Goals', pct: goalsPct, color: '#a78bfa' },
+    { label: 'Free',  pct: discPct,  color: '#5eead4' },
+  ].filter(s => s.pct > 0)
+  if (!segs.length) return null
+  return (
+    <div
+      className="rounded-xl px-4 py-3 mb-3"
+      style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
+    >
+      <p className="text-[10px] uppercase tracking-widest mb-2" style={{ color: 'rgba(255,255,255,0.35)' }}>Allocation this month</p>
+      <div className="flex overflow-hidden gap-px mb-2" style={{ height: 10, background: 'rgba(255,255,255,0.05)', borderRadius: 2 }}>
+        {segs.map(s => (
+          <div
+            key={s.label}
+            title={`${s.label} ${s.pct}%`}
+            style={{ width: `${s.pct}%`, background: s.color, transition: 'width 0.6s ease', borderRadius: 2 }}
+          />
+        ))}
+      </div>
+      <div className="flex items-center gap-4 flex-wrap">
+        {segs.map(s => (
+          <div key={s.label} className="flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full" style={{ background: s.color }} />
+            <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.55)' }}>{s.label}</span>
+            <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.30)' }}>{s.pct}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // ── Master Plan summary card (right rail) ─────────────────────────────────────
 
 function MasterPlanSummaryRail({ plan, onOpenFullPlan }) {
@@ -542,6 +598,7 @@ function MasterPlanSummaryRail({ plan, onOpenFullPlan }) {
 
 export default function MoneyFlowLanding() {
   const navigate = useNavigate()
+  const { addSpendEntry } = useStoreActions()
   const onboarding         = useStoreSelector(s => s.moneyFlowOnboarding)
   const advisorPlan        = useStoreSelector(s => s.moneyFlowAdvisorPlan)
   const checkIns           = useStoreSelector(s => s.moneyFlowCheckIns) || []
@@ -688,12 +745,15 @@ export default function MoneyFlowLanding() {
         <TrendTakeaway income={_income} bills={_bills} navigate={navigate} />
       </div>
 
+      {/* ── Allocation bar ── */}
+      <InlineAllocationBar income={_income} bills={_bills} goalsMonthly={_goalsMonthly} />
+
       {/* ── Allocation targets ── */}
       <p
         className="text-[10px] uppercase tracking-widest mb-3"
         style={{ color: 'rgba(255,255,255,0.30)' }}
       >
-        Allocation this month
+        Allocation breakdown
       </p>
       <div className="grid grid-cols-3 gap-3 mb-6">
         <AllocationTargetCard
@@ -779,7 +839,7 @@ export default function MoneyFlowLanding() {
       )}
 
       {/* ── Modals ── */}
-      {showLogSpend && <LogSpendModal onClose={() => setShowLogSpend(false)} />}
+      {showLogSpend && <LogSpendModal onClose={() => setShowLogSpend(false)} onSave={addSpendEntry} />}
     </MoneyLayout>
   )
 }

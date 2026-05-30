@@ -1,50 +1,37 @@
 // src/components/moneyFlow/MasterPlanHero.jsx
 import { Check, AlertTriangle, ChevronRight, ListChecks } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { useStoreSelector } from '../../store/useStore.js'
 
 const TEAL    = '#2dd4bf'
 const MAGENTA = '#d946ef'
 
 export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
+  const navigate = useNavigate()
 
-  if (!plan) {
+  const items = plan?.items ?? []
+  if (!items.length) {
     return (
-      <div
-        className="rounded-lg p-5 mb-5"
-        style={{
-          background: 'linear-gradient(135deg, rgba(45,212,191,0.10), rgba(167,139,250,0.08))',
-          border: '1px solid rgba(45,212,191,0.20)',
-        }}
-      >
+      <div className="mf-card p-4 mb-5">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ListChecks size={16} style={{ color: TEAL }} />
-            <span className="text-sm font-medium">Master Plan</span>
+          <div>
+            <p className="text-[10px] uppercase tracking-widest mb-1" style={{ color: 'var(--text-tertiary, rgba(255,255,255,0.36))' }}>Master plan</p>
+            <p className="text-[13px] mt-1" style={{ color: 'var(--text-secondary, rgba(255,255,255,0.55))' }}>Build your plan to see weekly checkpoints here.</p>
           </div>
-          <button onClick={onOpenFullPlan} className="text-xs flex items-center gap-1" style={{ color: TEAL }}>
-            Build your plan <ChevronRight size={12} />
-          </button>
+          <button onClick={() => navigate('/money-flow/plan')} className="btn btn-primary text-xs">Build plan</button>
         </div>
-        <p className="text-xs text-white/60 mt-2">
-          Generate your personalised checklist. Takes about 2 minutes.
-        </p>
       </div>
     )
   }
 
-  const { progress = {}, items = [] } = plan
+  const { progress = {} } = plan
   const top3 = items
     .filter((i) => i.status !== 'done' && i.status !== 'replanned')
     .slice(0, 3)
   const completedRecent = items.filter((i) => i.status === 'done').slice(0, 1)
 
   return (
-    <div
-      className="rounded-lg p-5 mb-5"
-      style={{
-        background: 'linear-gradient(135deg, rgba(45,212,191,0.08), rgba(167,139,250,0.06))',
-        border: '1px solid rgba(255,255,255,0.08)',
-      }}
-    >
+    <div className="mf-card p-5 mb-5">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <ListChecks size={16} style={{ color: TEAL }} />
