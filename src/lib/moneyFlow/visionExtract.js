@@ -8,6 +8,7 @@
 
 import Tesseract from 'tesseract.js'
 import { streamChat, probeOllama } from '../llm/ollama.js'
+import { OLLAMA_CONFIG } from '../llm/ollamaConfig.js'
 
 const KIND_PROMPTS = {
   statement: `You are reading a bank or credit card statement. Extract every transaction.
@@ -36,6 +37,22 @@ export async function extractFromImage(file, kind = 'statement') {
   if (probe !== 'ok') {
     return { ok: false, error: 'ollama-unavailable', detail: probe }
   }
+
+  // Verify the vision model is available. probeOllama only checks the configured
+  // chat model — we need qwen2.5-vl:7b specifically for image extraction.
+  try {
+    const tagsRes = await fetch(`${OLLAMA_CONFIG.baseUrl}/api/tags`)
+    if (tagsRes.ok) {
+      const { models = [] } = await tagsRes.json()
+      const pulled = models.some(m => {
+        const name = typeof m === 'string' ? m : m.name ?? ''
+        return name === 'qwen2.5-vl:7b' || name.startsWith('qwen2.5-vl:')
+      })
+      if (!pulled) {
+        return { ok: false, error: 'vision-model-missing', detail: 'qwen2.5-vl:7b not pulled. Run: docker exec ollama ollama pull qwen2.5-vl:7b' }
+      }
+    }
+  } catch { /* non-fatal */ }
 
   // Stage 1. Tesseract OCR. Browser WASM. Free, local.
   const dataUrl = await fileToDataUrl(file)

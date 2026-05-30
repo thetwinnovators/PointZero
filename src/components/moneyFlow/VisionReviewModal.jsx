@@ -7,7 +7,9 @@ import { useState, useRef } from 'react'
 import { X, Trash2, Check, AlertTriangle } from 'lucide-react'
 
 export default function VisionReviewModal({ rows: initialRows, kind, onConfirm, onClose }) {
-  const [rows, setRows] = useState(initialRows)
+  const [rows, setRows] = useState(() =>
+    initialRows.map((r, i) => ({ _id: `row_${i}`, ...r }))
+  )
   const dragRef = useRef({ x: 0, y: 0, dragging: false })
   const [pos, setPos] = useState({ x: 0, y: 0 })
 
@@ -45,7 +47,7 @@ export default function VisionReviewModal({ rows: initialRows, kind, onConfirm, 
 
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
           {rows.map((row, idx) => (
-            <RowEditor key={idx} row={row} onChange={(patch) => updateRow(idx, patch)} onRemove={() => removeRow(idx)} />
+            <RowEditor key={row._id} row={row} onChange={(patch) => updateRow(idx, patch)} onRemove={() => removeRow(idx)} />
           ))}
         </div>
 
