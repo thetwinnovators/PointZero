@@ -35,12 +35,12 @@ export default function WalletRail({ netWorth, accounts, onOpenAccount }) {
                   style={{ background: a.accent ?? '#2dd4bf' }}
                 />
                 <div className="min-w-0">
-                  <p className="text-sm text-white/85 truncate">{a.label}</p>
+                  <p className="text-sm text-[color:var(--text-primary)] truncate">{a.label}</p>
                   <p className="text-[10px] uppercase tracking-widest text-white/35">{a.kind}</p>
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <p className={`text-sm money ${a.balance < 0 ? 'text-rose-300' : 'text-white/85'}`}>
+                <p className={`text-sm money ${a.balance < 0 ? 'text-rose-300' : 'text-[color:var(--text-primary)]'}`}>
                   ${Math.abs(a.balance).toLocaleString()}
                 </p>
                 <ChevronRight size={11} className="inline text-white/30" />

@@ -49,7 +49,7 @@ export default function ActivityFeed({ entries }) {
                 </span>
               )}
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-white/85 truncate">{e.merchant ?? 'Unknown'}</p>
+                <p className="text-sm text-[color:var(--text-primary)] truncate">{e.merchant ?? 'Unknown'}</p>
                 <p className="text-[10px] text-white/40">{e.date}</p>
               </div>
               <span className={`money text-sm shrink-0 ${e.amount < 0 ? 'text-rose-300' : 'text-teal-300'}`}>

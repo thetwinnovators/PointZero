@@ -149,7 +149,7 @@ function ItemDrawer({ item, onClose, onUpdate }) {
           </button>
         </div>
 
-        <h2 className="text-[17px] font-semibold text-white/90 mb-1 leading-snug">
+        <h2 className="text-[17px] font-semibold text-[color:var(--text-bright)] mb-1 leading-snug">
           {item.label}
         </h2>
 
