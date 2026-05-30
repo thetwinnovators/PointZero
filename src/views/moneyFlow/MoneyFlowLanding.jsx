@@ -19,6 +19,8 @@ import AskFlowAIPill from '../../components/moneyFlow/AskFlowAIPill.jsx'
 import { detectHabits } from '../../lib/moneyFlow/habitDetect.js'
 import { extractFromImage } from '../../lib/moneyFlow/visionExtract.js'
 import VisionReviewModal from '../../components/moneyFlow/VisionReviewModal.jsx'
+import { Modal } from '../../components/ui/Modal.jsx'
+import Button from '../../components/ui/Button.jsx'
 import { evaluateCheckIn } from '../../lib/moneyFlow/replanEngine.js'
 import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { Upload } from 'lucide-react'
@@ -52,110 +54,85 @@ function LogSpendModal({ onClose }) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)' }}
-      onClick={onClose}
+    <Modal
+      open
+      onClose={onClose}
+      title="Log Spend"
+      size="sm"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" form="log-spend-form">Log</Button>
+        </>
+      }
     >
-      <div
-        className="rounded-lg p-6 w-full max-w-sm"
-        style={{
-          background: 'var(--color-bg-glass-strong)',
-          border: '1px solid rgba(255,255,255,0.10)',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.55)',
-        }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-sm font-semibold text-[color:var(--color-text-primary)] uppercase tracking-widest">
-            Log Spend
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors text-lg leading-none"
-            aria-label="Close"
-          >
-            ×
-          </button>
+      <form id="log-spend-form" onSubmit={handleSubmit} className="space-y-4">
+        {/* Amount */}
+        <div>
+          <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
+            Amount
+          </label>
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-text-tertiary)] text-sm pointer-events-none">$</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              value={amount}
+              onChange={e => setAmount(e.target.value)}
+              placeholder="0.00"
+              className="glass-input w-full pl-7"
+              autoFocus
+              required
+            />
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Amount */}
-          <div>
-            <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
-              Amount
-            </label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-text-tertiary)] text-sm pointer-events-none">$</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                value={amount}
-                onChange={e => setAmount(e.target.value)}
-                placeholder="0.00"
-                className="glass-input w-full pl-7"
-                autoFocus
-                required
-              />
-            </div>
-          </div>
+        {/* Category */}
+        <div>
+          <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
+            Category
+          </label>
+          <select
+            value={category}
+            onChange={e => setCategory(e.target.value)}
+            className="glass-input w-full"
+          >
+            {SPEND_CATEGORIES.map(c => (
+              <option key={c} value={c} style={{ background: '#1a1c2e' }}>{c}</option>
+            ))}
+          </select>
+        </div>
 
-          {/* Category */}
-          <div>
-            <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
-              Category
-            </label>
-            <select
-              value={category}
-              onChange={e => setCategory(e.target.value)}
-              className="glass-input w-full"
-            >
-              {SPEND_CATEGORIES.map(c => (
-                <option key={c} value={c} style={{ background: '#1a1c2e' }}>{c}</option>
-              ))}
-            </select>
-          </div>
+        {/* Merchant */}
+        <div>
+          <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
+            Merchant
+          </label>
+          <input
+            type="text"
+            value={merchant}
+            onChange={e => setMerchant(e.target.value)}
+            placeholder="e.g. Sainsbury's"
+            className="glass-input w-full"
+          />
+        </div>
 
-          {/* Merchant */}
-          <div>
-            <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
-              Merchant
-            </label>
-            <input
-              type="text"
-              value={merchant}
-              onChange={e => setMerchant(e.target.value)}
-              placeholder="e.g. Sainsbury's"
-              className="glass-input w-full"
-            />
-          </div>
-
-          {/* Date */}
-          <div>
-            <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
-              Date
-            </label>
-            <input
-              type="date"
-              value={date}
-              onChange={e => setDate(e.target.value)}
-              className="glass-input w-full"
-            />
-          </div>
-
-          <div className="flex gap-3 pt-1">
-            <button type="button" onClick={onClose} className="btn flex-1 justify-center">
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-primary flex-1 justify-center">
-              Log
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {/* Date */}
+        <div>
+          <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
+            Date
+          </label>
+          <input
+            type="date"
+            value={date}
+            onChange={e => setDate(e.target.value)}
+            className="glass-input w-full"
+          />
+        </div>
+      </form>
+    </Modal>
   )
 }
 
