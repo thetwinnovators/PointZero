@@ -80,6 +80,7 @@ const MoneyTransactionsLanding = lazy(() => import('./views/moneyFlow/MoneyTrans
 const Money401kLanding   = lazy(() => import('./views/moneyFlow/Money401kLanding.jsx'))
 const MoneyDebtLanding   = lazy(() => import('./views/moneyFlow/MoneyDebtLanding.jsx'))
 const MoneyFlowSettings  = lazy(() => import('./views/moneyFlow/MoneyFlowSettings.jsx'))
+const MoneyFlowOnboardingV2 = lazy(() => import('./views/moneyFlow/MoneyFlowOnboardingV2.jsx'))
 const MoneyOverview    = lazy(() => import('./views/money/MoneyOverview.jsx'))
 const FlowCash         = lazy(() => import('./views/money/cash/FlowCash.jsx'))
 const CashTransactions = lazy(() => import('./views/money/cash/CashTransactions.jsx'))
@@ -203,6 +204,8 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/money-flow/checkin"            element={<MonthlyCheckIn />} />
           <Route path="/money-flow/plan-week"          element={<MoneyFlowPlanWeek />} />
           <Route path="/money-flow/settings"           element={<MoneyFlowSettings />} />
+          <Route path="/money-flow/onboarding"               element={<MoneyFlowOnboardingV2 />} />
+          <Route path="/money-flow/onboarding/:step"          element={<MoneyFlowOnboardingV2 />} />
           <Route path="/money/cash"                    element={<FlowCash />} />
           <Route path="/money/cash/transactions"       element={<CashTransactions />} />
           <Route path="/money/cash/budgets"            element={<CashBudgets />} />

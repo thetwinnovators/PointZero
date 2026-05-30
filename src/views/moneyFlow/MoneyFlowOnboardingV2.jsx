@@ -1,0 +1,1103 @@
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate, useParams, Navigate } from 'react-router-dom'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function fmt(n) {
+  return '$' + Number(n).toLocaleString('en-US')
+}
+
+function fuzzyFilter(list, query) {
+  if (!query.trim()) return list
+  const q = query.toLowerCase()
+  return list.filter(item => item.name.toLowerCase().includes(q))
+}
+
+// ─── Inline SVG icons ────────────────────────────────────────────────────────
+
+function IconLock({ size = 10 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  )
+}
+
+function IconArrow({ size = 10 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12h14M12 5l7 7-7 7" />
+    </svg>
+  )
+}
+
+function IconCheck({ size = 28, color = '#2dd4bf' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke={color} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  )
+}
+
+function IconX({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  )
+}
+
+// ─── StepBadge ───────────────────────────────────────────────────────────────
+
+function StepBadge({ number, state }) {
+  // state: 'required' | 'optional' | 'done'
+  const isRequired = state === 'required'
+  const isOptional = state === 'optional'
+
+  return (
+    <div
+      className="num"
+      style={{
+        width: 48, height: 48, borderRadius: '50%',
+        border: `1.5px solid ${isRequired ? 'rgba(167,139,250,0.40)' : 'rgba(255,255,255,0.10)'}`,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: 18, fontWeight: 600,
+        color: isRequired ? '#c4b5d8' : 'rgba(255,255,255,0.78)',
+        position: 'relative', marginTop: 4, flexShrink: 0,
+      }}
+    >
+      {number}
+      {(isRequired || isOptional) && (
+        <span
+          style={{
+            position: 'absolute', bottom: -4, right: -4,
+            width: 18, height: 18, borderRadius: '50%',
+            background: 'rgba(10,8,20,0.95)',
+            border: `1px solid ${isRequired ? 'rgba(167,139,250,0.40)' : 'rgba(255,255,255,0.10)'}`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontSize: 9,
+            color: isRequired ? '#c4b5d8' : 'rgba(255,255,255,0.55)',
+          }}
+        >
+          {isRequired ? <IconLock size={9} /> : <IconArrow size={9} />}
+        </span>
+      )}
+    </div>
+  )
+}
+
+// ─── Progress rail ───────────────────────────────────────────────────────────
+
+function ProgressRail({ currentStep, unlockedDashboard }) {
+  const totalSteps = unlockedDashboard ? 9 : 4
+  const pct = Math.min(100, (currentStep / totalSteps) * 100)
+  const label = unlockedDashboard
+    ? `${currentStep} of 9 total`
+    : `${currentStep} of 4 required`
+
+  return (
+    <div className="onb-progress-rail">
+      <div className="rail-meta">{label}</div>
+      <div className="rail-track">
+        <div className="rail-fill" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  )
+}
+
+// ─── Combo input (reusable) ──────────────────────────────────────────────────
+
+function ComboInput({ value, onChange, placeholder, items, onSelect, addCustomLabel }) {
+  const [open, setOpen] = useState(false)
+  const [focused, setFocused] = useState(0)
+  const filtered = fuzzyFilter(items, value)
+
+  function handleBlur() {
+    setTimeout(() => setOpen(false), 150)
+  }
+
+  function handleFocus() {
+    setOpen(true)
+    setFocused(0)
+  }
+
+  function handleKeyDown(e) {
+    if (!open) return
+    const total = filtered.length + 1 // +1 for custom row
+    if (e.key === 'ArrowDown') { e.preventDefault(); setFocused(f => (f + 1) % total) }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setFocused(f => (f - 1 + total) % total) }
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      if (focused < filtered.length) onSelect(filtered[focused])
+      else onSelect(null) // custom
+      setOpen(false)
+    }
+    if (e.key === 'Escape') setOpen(false)
+  }
+
+  return (
+    <div className="combo-wrap" style={{ marginBottom: 16 }}>
+      <input
+        className="combo-input"
+        value={value}
+        onChange={e => { onChange(e.target.value); setOpen(true); setFocused(0) }}
+        placeholder={placeholder}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
+      />
+      {open && (filtered.length > 0 || value.trim()) && (
+        <div className="combo-dropdown">
+          {filtered.map((item, i) => (
+            <button
+              key={item.key}
+              className={`combo-option${i === focused ? ' focused' : ''}`}
+              onMouseDown={() => { onSelect(item); setOpen(false) }}
+            >
+              {item.name}
+              {item.industry && <span className="combo-meta">{item.industry}</span>}
+              {item.type && <span className="combo-meta">{item.type}</span>}
+            </button>
+          ))}
+          {value.trim() && (
+            <button
+              className={`combo-option add-custom${focused === filtered.length ? ' focused' : ''}`}
+              onMouseDown={() => { onSelect(null); setOpen(false) }}
+            >
+              + Add "{value}" as a custom {addCustomLabel || 'entry'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── Shared layout wrapper ───────────────────────────────────────────────────
+
+function StepLayout({ stepNum, state, currentStep, unlockedDashboard, eyebrow, title, sub, actions, children }) {
+  return (
+    <div className="onb-page">
+      <ProgressRail currentStep={currentStep} unlockedDashboard={unlockedDashboard} />
+      <div className="onb-step">
+        <StepBadge number={stepNum} state={state} />
+        <div className="onb-card">
+          <div className="onb-eyebrow">{eyebrow}</div>
+          <div className="onb-title">{title}</div>
+          {sub && <div className="onb-sub">{sub}</div>}
+          {children}
+          <div className="onb-actions">{actions}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── Step 1: Welcome ─────────────────────────────────────────────────────────
+
+function Step1Welcome({ onboarding, setMoneyFlowOnboarding, navigate }) {
+  const [name, setName] = useState(onboarding.firstName || '')
+  const canContinue = name.trim().length > 0
+
+  function handleContinue() {
+    setMoneyFlowOnboarding({ firstName: name.trim(), v2Step: 2 })
+    navigate('/money-flow/onboarding/snapshot')
+  }
+
+  return (
+    <StepLayout
+      stepNum={1} state="required" currentStep={1}
+      unlockedDashboard={onboarding.unlockedDashboard}
+      eyebrow="Step 1 of 9"
+      title="Welcome to Money Flow"
+      sub="Tell us your name so we can make this personal. No accounts, no sync, all local."
+      actions={
+        <button
+          className="btn-plum"
+          disabled={!canContinue}
+          onClick={handleContinue}
+          style={plumBtn(canContinue)}
+        >
+          Continue
+        </button>
+      }
+    >
+      <input
+        type="text"
+        value={name}
+        onChange={e => setName(e.target.value)}
+        placeholder="First name"
+        onKeyDown={e => e.key === 'Enter' && canContinue && handleContinue()}
+        style={inputStyle()}
+      />
+    </StepLayout>
+  )
+}
+
+// ─── Step 2: Snapshot ────────────────────────────────────────────────────────
+
+function Step2Snapshot({ onboarding, setMoneyFlowOnboarding, navigate }) {
+  const [takeHome, setTakeHome] = useState(onboarding.monthlyTakeHome ?? 5800)
+  const [fixed, setFixed] = useState(onboarding.monthlyFixedBills ?? 0)
+  const [variable, setVariable] = useState(onboarding.monthlyVariableSpend ?? 0)
+  const net = takeHome - fixed - variable
+
+  function handleContinue() {
+    setMoneyFlowOnboarding({
+      monthlyTakeHome: takeHome,
+      monthlyFixedBills: fixed,
+      monthlyVariableSpend: variable,
+      v2Step: 3,
+    })
+    navigate('/money-flow/onboarding/goal')
+  }
+
+  return (
+    <StepLayout
+      stepNum={2} state="required" currentStep={2}
+      unlockedDashboard={onboarding.unlockedDashboard}
+      eyebrow="Step 2 of 9"
+      title="Quick financial snapshot"
+      sub="Rough numbers are fine. You can adjust everything from the dashboard later."
+      actions={
+        <button className="btn-plum" onClick={handleContinue} style={plumBtn(true)}>
+          Continue
+        </button>
+      }
+    >
+      <SliderRow label="Monthly take-home" value={takeHome} min={0} max={20000} step={100}
+        onChange={setTakeHome} />
+      <SliderRow label="Fixed bills" value={fixed} min={0} max={8000} step={50}
+        onChange={setFixed} />
+      <SliderRow label="Variable spend" value={variable} min={0} max={5000} step={50}
+        onChange={setVariable} />
+
+      <div className="snap-summary">
+        <div className="row">
+          <span className="label">Money in</span>
+          <span className="value money">{fmt(takeHome)}</span>
+        </div>
+        <div className="row">
+          <span className="label">Fixed bills</span>
+          <span className="value neg money">{net < 0 || fixed > 0 ? `-${fmt(fixed)}` : fmt(fixed)}</span>
+        </div>
+        <div className="row">
+          <span className="label">Variable spend</span>
+          <span className="value neg money">{variable > 0 ? `-${fmt(variable)}` : fmt(variable)}</span>
+        </div>
+        <div className="divider" />
+        <div className="row">
+          <span className="label" style={{ fontWeight: 600 }}>Net</span>
+          <span className="value net money">{fmt(net)}</span>
+        </div>
+      </div>
+      {net < 0 && (
+        <div className="snap-tight-note">
+          Looks tight. We'll surface ways to find slack on the dashboard.
+        </div>
+      )}
+    </StepLayout>
+  )
+}
+
+function SliderRow({ label, value, min, max, step, onChange }) {
+  return (
+    <div className="onb-slider-row">
+      <div className="slider-label">
+        <span className="slider-name">{label}</span>
+        <span className="slider-value money">{fmt(value)} /mo</span>
+      </div>
+      <input
+        type="range"
+        min={min} max={max} step={step}
+        value={value}
+        onChange={e => onChange(Number(e.target.value))}
+      />
+    </div>
+  )
+}
+
+// ─── Step 3: Goal ────────────────────────────────────────────────────────────
+
+const GOAL_CHIPS = [
+  { id: 'pay_off_debt', label: 'Pay off debt' },
+  { id: 'emergency_fund', label: 'Emergency fund' },
+  { id: 'save_house', label: 'Save for a house' },
+  { id: 'retire', label: 'Retire comfortably' },
+  { id: 'paycheck_to_paycheck', label: 'Living paycheck to paycheck' },
+  { id: 'custom', label: 'Something else' },
+]
+
+function Step3Goal({ onboarding, setMoneyFlowOnboarding, navigate }) {
+  const savedGoal = onboarding.primaryGoal
+  const initialId = savedGoal
+    ? (typeof savedGoal === 'object' ? 'custom' : savedGoal)
+    : null
+  const [selected, setSelected] = useState(initialId)
+  const [customLabel, setCustomLabel] = useState(
+    savedGoal && typeof savedGoal === 'object' ? savedGoal.label : ''
+  )
+
+  const canContinue = selected !== null &&
+    (selected !== 'custom' || customLabel.trim().length > 0)
+
+  function handleContinue() {
+    const goal = selected === 'custom'
+      ? { kind: 'custom', label: customLabel.trim() }
+      : selected
+    setMoneyFlowOnboarding({ primaryGoal: goal, v2Step: 4 })
+    navigate('/money-flow/onboarding/income')
+  }
+
+  return (
+    <StepLayout
+      stepNum={3} state="required" currentStep={3}
+      unlockedDashboard={onboarding.unlockedDashboard}
+      eyebrow="Step 3 of 9"
+      title="What's your main financial goal?"
+      sub="Pick the one that matters most right now. You can track multiple goals later."
+      actions={
+        <button
+          className="btn-plum"
+          disabled={!canContinue}
+          onClick={handleContinue}
+          style={plumBtn(canContinue)}
+        >
+          Continue
+        </button>
+      }
+    >
+      <div className="goal-grid">
+        {GOAL_CHIPS.map(chip => (
+          <button
+            key={chip.id}
+            className={`goal-chip${selected === chip.id ? ' active' : ''}`}
+            onClick={() => setSelected(chip.id)}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+      {selected === 'custom' && (
+        <input
+          type="text"
+          value={customLabel}
+          onChange={e => setCustomLabel(e.target.value)}
+          placeholder="Describe your goal"
+          style={{ ...inputStyle(), marginTop: 4 }}
+        />
+      )}
+    </StepLayout>
+  )
+}
+
+// ─── Step 4: Income (unlocks dashboard) ──────────────────────────────────────
+
+function Step4Income({ onboarding, setMoneyFlowOnboarding, navigate }) {
+  const src = onboarding.incomeSource ?? {}
+  const [employer, setEmployer] = useState(src.employer || '')
+  const [employerKey, setEmployerKey] = useState(src.employerKey || null)
+  const [cadence, setCadence] = useState(src.cadence || 'biweekly')
+  const [takeHome, setTakeHome] = useState(src.takeHomePerPaycheck ?? 2700)
+  const [employers, setEmployers] = useState([])
+
+  useEffect(() => {
+    fetch('/data/employers-us.json')
+      .then(r => r.json())
+      .then(setEmployers)
+      .catch(() => {})
+  }, [])
+
+  const canContinue = employer.trim().length > 0
+
+  function handleSelectEmployer(item) {
+    if (item) {
+      setEmployer(item.name)
+      setEmployerKey(item.key)
+    } else {
+      setEmployerKey(null)
+    }
+  }
+
+  function handleContinue() {
+    setMoneyFlowOnboarding({
+      unlockedDashboard: true,
+      v2Step: 5,
+      incomeSource: {
+        employer: employer.trim(),
+        employerKey,
+        cadence,
+        takeHomePerPaycheck: takeHome,
+      },
+    })
+    navigate('/money-flow')
+  }
+
+  return (
+    <StepLayout
+      stepNum={4} state="required" currentStep={4}
+      unlockedDashboard={onboarding.unlockedDashboard}
+      eyebrow="Step 4 of 9 - Required"
+      title="Where does your income come from?"
+      sub="This unlocks the dashboard. Bills, debts, and retirement info come next and are all optional."
+      actions={
+        <button
+          className="btn-plum"
+          disabled={!canContinue}
+          onClick={handleContinue}
+          style={plumBtn(canContinue)}
+        >
+          Save and continue
+        </button>
+      }
+    >
+      <div style={{ marginBottom: 6 }}>
+        <label style={labelStyle()}>Employer or income source</label>
+        <ComboInput
+          value={employer}
+          onChange={v => { setEmployer(v); setEmployerKey(null) }}
+          placeholder="Search or type employer name"
+          items={employers}
+          onSelect={handleSelectEmployer}
+          addCustomLabel="employer"
+        />
+      </div>
+
+      <div style={{ marginBottom: 16 }}>
+        <label style={labelStyle()}>Pay cadence</label>
+        <select value={cadence} onChange={e => setCadence(e.target.value)} style={selectStyle()}>
+          <option value="biweekly">Biweekly (every 2 weeks)</option>
+          <option value="semimonthly">Semimonthly (twice a month)</option>
+          <option value="monthly">Monthly</option>
+          <option value="weekly">Weekly</option>
+          <option value="irregular">Irregular / freelance</option>
+        </select>
+      </div>
+
+      <div>
+        <div className="slider-label">
+          <span className="slider-name">Take-home per paycheck</span>
+          <span className="slider-value money">{fmt(takeHome)}</span>
+        </div>
+        <input
+          type="range"
+          min={500} max={10000} step={50}
+          value={takeHome}
+          onChange={e => setTakeHome(Number(e.target.value))}
+          style={{ width: '100%', accentColor: '#5eead4' }}
+        />
+      </div>
+    </StepLayout>
+  )
+}
+
+// ─── Step 5: Bills (optional) ────────────────────────────────────────────────
+
+function Step5Bills({ onboarding, setMoneyFlowOnboarding, navigate }) {
+  const [bills, setBills] = useState(onboarding.recurringBills || [])
+  const [merchants, setMerchants] = useState([])
+  const [merchant, setMerchant] = useState('')
+  const [amount, setAmount] = useState('')
+  const [billCadence, setBillCadence] = useState('monthly')
+
+  useEffect(() => {
+    fetch('/data/merchants-common.json')
+      .then(r => r.json())
+      .then(setMerchants)
+      .catch(() => {})
+  }, [])
+
+  function handleAdd() {
+    if (!merchant.trim() || amount === '') return
+    setBills(prev => [...prev, {
+      id: `bill_${Date.now()}`,
+      merchant: merchant.trim(),
+      amount: Number(amount),
+      cadence: billCadence,
+    }])
+    setMerchant('')
+    setAmount('')
+    setBillCadence('monthly')
+  }
+
+  function handleRemove(id) {
+    setBills(prev => prev.filter(b => b.id !== id))
+  }
+
+  function handleSkip() {
+    navigate('/money-flow/onboarding/debts')
+  }
+
+  function handleSave() {
+    setMoneyFlowOnboarding({ recurringBills: bills, v2Step: Math.max(onboarding.v2Step || 1, 6) })
+    navigate('/money-flow/onboarding/debts')
+  }
+
+  return (
+    <StepLayout
+      stepNum={5} state="optional" currentStep={5}
+      unlockedDashboard={onboarding.unlockedDashboard}
+      eyebrow="Step 5 of 9 - Optional"
+      title="Recurring bills"
+      sub="Add any fixed bills you pay regularly. You can also skip and add them from your dashboard."
+      actions={
+        <>
+          <button className="onb-skip" onClick={handleSkip}>Skip for now</button>
+          <button className="btn-plum" onClick={handleSave} style={plumBtn(true)}>
+            Save and continue
+          </button>
+        </>
+      }
+    >
+      {bills.length > 0 && (
+        <div className="add-stack">
+          {bills.map(b => (
+            <div key={b.id} className="add-bill">
+              <span className="bill-name">{b.merchant}</span>
+              <span className="bill-meta">{b.cadence}</span>
+              <span className="bill-amount money">-{fmt(b.amount)}</span>
+              <button className="bill-remove" onClick={() => handleRemove(b.id)}>
+                <IconX size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {bills.length === 0 && (
+        <div className="add-bill-hint">
+          Don't remember any off the top of your head? Skip and we'll spot them from your imports.
+        </div>
+      )}
+
+      <div className="add-bill-input">
+        <div style={{ flex: 2, minWidth: 140 }}>
+          <ComboInput
+            value={merchant}
+            onChange={setMerchant}
+            placeholder="Merchant name"
+            items={merchants}
+            onSelect={item => item && setMerchant(item.name)}
+            addCustomLabel="merchant"
+          />
+        </div>
+        <input
+          type="number"
+          value={amount}
+          onChange={e => setAmount(e.target.value)}
+          placeholder="Amount"
+          min={0}
+          style={{ ...inputStyle(), width: 90, marginBottom: 0 }}
+        />
+        <select value={billCadence} onChange={e => setBillCadence(e.target.value)}
+          style={{ ...selectStyle(), marginBottom: 0 }}>
+          <option value="weekly">Weekly</option>
+          <option value="biweekly">Biweekly</option>
+          <option value="monthly">Monthly</option>
+          <option value="quarterly">Quarterly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+        <button
+          onClick={handleAdd}
+          disabled={!merchant.trim() || amount === ''}
+          style={{
+            padding: '9px 16px',
+            background: merchant.trim() && amount !== '' ? 'rgba(94,234,212,0.12)' : 'rgba(255,255,255,0.04)',
+            border: `1px solid ${merchant.trim() && amount !== '' ? 'rgba(94,234,212,0.35)' : 'rgba(255,255,255,0.10)'}`,
+            borderRadius: 8,
+            color: merchant.trim() && amount !== '' ? '#5eead4' : 'rgba(255,255,255,0.36)',
+            cursor: merchant.trim() && amount !== '' ? 'pointer' : 'not-allowed',
+            fontSize: 13, fontFamily: 'inherit', whiteSpace: 'nowrap',
+          }}
+        >
+          + Add
+        </button>
+      </div>
+    </StepLayout>
+  )
+}
+
+// ─── Step 6: Debts (optional) ────────────────────────────────────────────────
+
+function Step6Debts({ onboarding, setMoneyFlowOnboarding, navigate }) {
+  const [debts, setDebts] = useState(onboarding.v2Debts || [])
+  const [lenders, setLenders] = useState([])
+  const [debtType, setDebtType] = useState('credit_card')
+  const [lender, setLender] = useState('')
+  const [lenderKey, setLenderKey] = useState(null)
+  const [balance, setBalance] = useState(0)
+  const [apr, setApr] = useState(18)
+
+  useEffect(() => {
+    fetch('/data/lenders-us.json')
+      .then(r => r.json())
+      .then(setLenders)
+      .catch(() => {})
+  }, [])
+
+  function handleAddDebt() {
+    if (!lender.trim()) return
+    setDebts(prev => [...prev, {
+      id: `debt_${Date.now()}`,
+      type: debtType,
+      lender: lender.trim(),
+      lenderKey,
+      balance,
+      apr,
+    }])
+    setLender('')
+    setLenderKey(null)
+    setBalance(0)
+    setApr(18)
+  }
+
+  function handleNoDebts() {
+    navigate('/money-flow/onboarding/retirement')
+  }
+
+  function handleSave() {
+    const allDebts = lender.trim()
+      ? [...debts, { id: `debt_${Date.now()}`, type: debtType, lender: lender.trim(), lenderKey, balance, apr }]
+      : debts
+    setMoneyFlowOnboarding({ v2Debts: allDebts, v2Step: Math.max(onboarding.v2Step || 1, 7) })
+    navigate('/money-flow/onboarding/retirement')
+  }
+
+  return (
+    <StepLayout
+      stepNum={6} state="optional" currentStep={6}
+      unlockedDashboard={onboarding.unlockedDashboard}
+      eyebrow="Step 6 of 9 - Optional"
+      title="Any debts to track?"
+      sub="Adding debts unlocks payoff strategies and interest cost projections."
+      actions={
+        <>
+          <button className="onb-skip" onClick={handleNoDebts}>No debts to add</button>
+          <button className="btn-plum" onClick={handleSave} style={plumBtn(true)}>
+            + Add debt and continue
+          </button>
+        </>
+      }
+    >
+      {debts.length > 0 && (
+        <div className="add-stack" style={{ marginBottom: 20 }}>
+          {debts.map(d => (
+            <div key={d.id} className="add-bill">
+              <span className="bill-name">{d.lender}</span>
+              <span className="bill-meta">{d.type} / {d.apr}% APR</span>
+              <span className="bill-amount money">{fmt(d.balance)}</span>
+              <button className="bill-remove" onClick={() => setDebts(prev => prev.filter(x => x.id !== d.id))}>
+                <IconX size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{ marginBottom: 12 }}>
+        <label style={labelStyle()}>Debt type</label>
+        <select value={debtType} onChange={e => setDebtType(e.target.value)} style={selectStyle()}>
+          <option value="credit_card">Credit card</option>
+          <option value="auto">Auto loan</option>
+          <option value="student">Student loan</option>
+          <option value="mortgage">Mortgage</option>
+          <option value="personal">Personal loan</option>
+          <option value="medical">Medical debt</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+
+      <div style={{ marginBottom: 12 }}>
+        <label style={labelStyle()}>Lender</label>
+        <ComboInput
+          value={lender}
+          onChange={v => { setLender(v); setLenderKey(null) }}
+          placeholder="Search or type lender name"
+          items={lenders.filter(l => l.type === debtType || true)}
+          onSelect={item => {
+            if (item) {
+              setLender(item.name)
+              setLenderKey(item.key)
+              if (item.defaultApr !== undefined) setApr(item.defaultApr)
+            } else {
+              setLenderKey(null)
+            }
+          }}
+          addCustomLabel="lender"
+        />
+      </div>
+
+      <div className="onb-slider-row">
+        <div className="slider-label">
+          <span className="slider-name">Balance</span>
+          <span className="slider-value money">{fmt(balance)}</span>
+        </div>
+        <input type="range" min={0} max={100000} step={500} value={balance}
+          onChange={e => setBalance(Number(e.target.value))}
+          style={{ width: '100%', accentColor: '#5eead4' }} />
+      </div>
+
+      <div className="onb-slider-row">
+        <div className="slider-label">
+          <span className="slider-name">APR</span>
+          <span className="slider-value">{apr}%</span>
+        </div>
+        <input type="range" min={0} max={35} step={0.5} value={apr}
+          onChange={e => setApr(Number(e.target.value))}
+          style={{ width: '100%', accentColor: '#5eead4' }} />
+      </div>
+
+      {lender.trim() && (
+        <button
+          onClick={handleAddDebt}
+          style={{
+            padding: '9px 16px', marginTop: 4,
+            background: 'rgba(94,234,212,0.12)',
+            border: '1px solid rgba(94,234,212,0.35)',
+            borderRadius: 8, color: '#5eead4',
+            cursor: 'pointer', fontSize: 13, fontFamily: 'inherit',
+          }}
+        >
+          + Add this debt to list
+        </button>
+      )}
+    </StepLayout>
+  )
+}
+
+// ─── Step 7: Retirement (optional) ───────────────────────────────────────────
+
+function Step7Retirement({ onboarding, setMoneyFlowOnboarding, navigate }) {
+  const saved = onboarding.v2Retirement ?? {}
+  const [accountType, setAccountType] = useState(saved.accountType || '401k')
+  const [contribRate, setContribRate] = useState(saved.contributionRatePercent ?? 6)
+  const [matchRate, setMatchRate] = useState(saved.employerMatchPercent ?? 3)
+
+  function handleSkip() {
+    navigate('/money-flow/onboarding/notifications')
+  }
+
+  function handleSave() {
+    setMoneyFlowOnboarding({
+      v2Retirement: { accountType, contributionRatePercent: contribRate, employerMatchPercent: matchRate },
+      v2Step: Math.max(onboarding.v2Step || 1, 8),
+    })
+    navigate('/money-flow/onboarding/notifications')
+  }
+
+  return (
+    <StepLayout
+      stepNum={7} state="optional" currentStep={7}
+      unlockedDashboard={onboarding.unlockedDashboard}
+      eyebrow="Step 7 of 9 - Optional"
+      title="Retirement account"
+      sub="Helps the dashboard calculate your long-term savings rate and employer match capture."
+      actions={
+        <>
+          <button className="onb-skip" onClick={handleSkip}>Skip for now</button>
+          <button className="btn-plum" onClick={handleSave} style={plumBtn(true)}>
+            Save and continue
+          </button>
+        </>
+      }
+    >
+      <div style={{ marginBottom: 16 }}>
+        <label style={labelStyle()}>Account type</label>
+        <select value={accountType} onChange={e => setAccountType(e.target.value)} style={selectStyle()}>
+          <option value="401k">401(k)</option>
+          <option value="roth_ira">Roth IRA</option>
+          <option value="traditional_ira">Traditional IRA</option>
+          <option value="403b">403(b)</option>
+          <option value="sep_solo">SEP / Solo 401(k)</option>
+          <option value="none">None / not sure yet</option>
+        </select>
+      </div>
+
+      {accountType === 'none' ? (
+        <div style={{
+          padding: '14px 16px',
+          background: 'rgba(94,234,212,0.06)',
+          border: '1px solid rgba(94,234,212,0.20)',
+          borderRadius: 10,
+          fontSize: 13.5,
+          color: 'rgba(255,255,255,0.62)',
+          lineHeight: 1.6,
+        }}>
+          Hop over to the 401k Advisor when you want help setting one up.
+        </div>
+      ) : (
+        <>
+          <div className="onb-slider-row">
+            <div className="slider-label">
+              <span className="slider-name">Your contribution rate</span>
+              <span className="slider-value">{contribRate}%</span>
+            </div>
+            <input type="range" min={0} max={20} step={1} value={contribRate}
+              onChange={e => setContribRate(Number(e.target.value))}
+              style={{ width: '100%', accentColor: '#5eead4' }} />
+          </div>
+
+          <div className="onb-slider-row">
+            <div className="slider-label">
+              <span className="slider-name">Employer match</span>
+              <span className="slider-value">{matchRate}%</span>
+            </div>
+            <input type="range" min={0} max={10} step={1} value={matchRate}
+              onChange={e => setMatchRate(Number(e.target.value))}
+              style={{ width: '100%', accentColor: '#5eead4' }} />
+          </div>
+        </>
+      )}
+    </StepLayout>
+  )
+}
+
+// ─── Step 8: Notifications (optional) ────────────────────────────────────────
+
+function Step8Notifications({ onboarding, setMoneyFlowOnboarding, navigate }) {
+  const saved = onboarding.notifications ?? {}
+  const [spendAlerts, setSpendAlerts] = useState(saved.spendAlerts ?? true)
+  const [billReminders, setBillReminders] = useState(saved.billReminders ?? true)
+  const [weeklyRecap, setWeeklyRecap] = useState(saved.weeklyRecap ?? false)
+  const [goalMilestones, setGoalMilestones] = useState(saved.goalMilestones ?? true)
+  const [quietHours, setQuietHours] = useState(saved.quietHours || '10p_7a')
+
+  const defaults = { spendAlerts: true, billReminders: true, weeklyRecap: false, goalMilestones: true, quietHours: '10p_7a' }
+
+  function saveAndGo(prefs) {
+    setMoneyFlowOnboarding({
+      notifications: prefs,
+      v2Step: Math.max(onboarding.v2Step || 1, 9),
+    })
+    navigate('/money-flow/onboarding/finish')
+  }
+
+  return (
+    <StepLayout
+      stepNum={8} state="optional" currentStep={8}
+      unlockedDashboard={onboarding.unlockedDashboard}
+      eyebrow="Step 8 of 9 - Optional"
+      title="Notification preferences"
+      sub="These live in your local settings. You can change them any time from the dashboard."
+      actions={
+        <>
+          <button className="onb-skip" onClick={() => saveAndGo(defaults)}>Use defaults</button>
+          <button className="btn-plum" onClick={() => saveAndGo({ spendAlerts, billReminders, weeklyRecap, goalMilestones, quietHours })} style={plumBtn(true)}>
+            Save and continue
+          </button>
+        </>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20 }}>
+        <ToggleRow label="Spend alerts" sub="Get notified when you approach a budget limit"
+          value={spendAlerts} onChange={setSpendAlerts} />
+        <ToggleRow label="Bill reminders" sub="Reminder a few days before a bill is due"
+          value={billReminders} onChange={setBillReminders} />
+        <ToggleRow label="Weekly recap" sub="Summary of your spending each Sunday"
+          value={weeklyRecap} onChange={setWeeklyRecap} />
+        <ToggleRow label="Goal milestones" sub="Celebrate when you hit a savings target"
+          value={goalMilestones} onChange={setGoalMilestones} />
+      </div>
+
+      <div>
+        <label style={labelStyle()}>Quiet hours</label>
+        <select value={quietHours} onChange={e => setQuietHours(e.target.value)} style={selectStyle()}>
+          <option value="10p_7a">10pm to 7am</option>
+          <option value="9p_8a">9pm to 8am</option>
+          <option value="11p_6a">11pm to 6am</option>
+          <option value="never_quiet">No quiet hours</option>
+          <option value="always_quiet">Always quiet</option>
+        </select>
+      </div>
+    </StepLayout>
+  )
+}
+
+function ToggleRow({ label, sub, value, onChange }) {
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      padding: '12px 14px',
+      background: 'rgba(255,255,255,0.03)',
+      border: '1px solid rgba(255,255,255,0.10)',
+      borderRadius: 10,
+    }}>
+      <div>
+        <div style={{ fontSize: 13.5, fontWeight: 500, color: 'rgba(255,255,255,0.78)', marginBottom: 2 }}>
+          {label}
+        </div>
+        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.38)' }}>{sub}</div>
+      </div>
+      <button
+        onClick={() => onChange(!value)}
+        style={{
+          width: 44, height: 24, borderRadius: 12, border: 'none',
+          background: value ? 'rgba(94,234,212,0.35)' : 'rgba(255,255,255,0.10)',
+          cursor: 'pointer', position: 'relative', flexShrink: 0, transition: 'background 0.2s',
+        }}
+      >
+        <span style={{
+          position: 'absolute', top: 3,
+          left: value ? 23 : 3,
+          width: 18, height: 18, borderRadius: '50%',
+          background: value ? '#5eead4' : 'rgba(255,255,255,0.40)',
+          transition: 'left 0.2s',
+        }} />
+      </button>
+    </div>
+  )
+}
+
+// ─── Step 9: Finish ───────────────────────────────────────────────────────────
+
+function Step9Finish({ onboarding, setMoneyFlowOnboarding, navigate }) {
+  const name = onboarding.firstName || 'there'
+
+  function handleOpen() {
+    setMoneyFlowOnboarding({ completedAt: new Date().toISOString() })
+    navigate('/money-flow')
+  }
+
+  return (
+    <div className="onb-page">
+      <ProgressRail currentStep={9} unlockedDashboard={true} />
+      <div className="onb-step">
+        <StepBadge number={9} state="done" />
+        <div className="onb-card">
+          <div className="onb-eyebrow">Step 9 of 9</div>
+
+          <div className="onb-finish-hero">
+            <div className="check-circle">
+              <IconCheck size={28} color="#2dd4bf" />
+            </div>
+            <h2>You're set, {name}.</h2>
+            <p>
+              Your data stays on your device. No accounts, no cloud sync, no tracking.
+              Everything you entered is stored locally and only you can see it.
+            </p>
+          </div>
+
+          <div className="onb-next-card">
+            <div className="next-title">What happens next</div>
+            <ul>
+              <li>Your dashboard is ready with an overview based on the numbers you entered.</li>
+              <li>Import a bank statement to let FlowMap spot your real spending patterns.</li>
+              <li>The advisor will surface opportunities and flag anything that looks off.</li>
+            </ul>
+          </div>
+
+          <div className="onb-actions" style={{ justifyContent: 'center', borderTop: 'none', paddingTop: 0, marginTop: 0 }}>
+            <button className="btn-plum" onClick={handleOpen} style={plumBtn(true)}>
+              Open my dashboard
+              <span style={{ marginLeft: 6, display: 'inline-flex', verticalAlign: 'middle' }}>
+                <IconArrow size={14} />
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── Shared style helpers ─────────────────────────────────────────────────────
+
+function inputStyle() {
+  return {
+    width: '100%', padding: '10px 14px', boxSizing: 'border-box',
+    background: 'rgba(0,0,0,0.18)',
+    border: '1px solid rgba(255,255,255,0.10)',
+    borderRadius: 8,
+    color: 'rgba(255,255,255,0.78)',
+    fontFamily: 'inherit', fontSize: 13.5, outline: 'none',
+    marginBottom: 16,
+  }
+}
+
+function selectStyle() {
+  return {
+    width: '100%', padding: '10px 12px', boxSizing: 'border-box',
+    background: 'rgba(0,0,0,0.18)',
+    border: '1px solid rgba(255,255,255,0.10)',
+    borderRadius: 8,
+    color: 'rgba(255,255,255,0.78)',
+    fontFamily: 'inherit', fontSize: 13, outline: 'none',
+    marginBottom: 0,
+    appearance: 'none',
+  }
+}
+
+function labelStyle() {
+  return {
+    display: 'block', marginBottom: 6,
+    fontSize: 12.5, fontWeight: 500,
+    color: 'rgba(255,255,255,0.55)',
+    textTransform: 'uppercase', letterSpacing: '0.08em',
+  }
+}
+
+function plumBtn(enabled) {
+  return {
+    padding: '10px 22px', borderRadius: 8, border: 'none',
+    background: enabled ? 'rgba(167,139,250,0.20)' : 'rgba(255,255,255,0.05)',
+    color: enabled ? '#c4b5d8' : 'rgba(255,255,255,0.30)',
+    fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600,
+    cursor: enabled ? 'pointer' : 'not-allowed',
+    transition: 'all 0.15s',
+    border: `1px solid ${enabled ? 'rgba(167,139,250,0.35)' : 'rgba(255,255,255,0.08)'}`,
+    display: 'inline-flex', alignItems: 'center', gap: 6,
+  }
+}
+
+// ─── Step slug map ────────────────────────────────────────────────────────────
+
+const SLUG_TO_STEP = {
+  welcome: 1, snapshot: 2, goal: 3, income: 4,
+  bills: 5, debts: 6, retirement: 7, notifications: 8, finish: 9,
+}
+const STEP_TO_SLUG = ['welcome', 'snapshot', 'goal', 'income', 'bills', 'debts', 'retirement', 'notifications', 'finish']
+
+// ─── Root component ───────────────────────────────────────────────────────────
+
+export default function MoneyFlowOnboardingV2() {
+  const { step: stepSlug } = useParams()
+  const navigate = useNavigate()
+  const onboarding = useStoreSelector(s => s.moneyFlowOnboarding)
+  const { setMoneyFlowOnboarding } = useStoreActions()
+
+  // Redirect bare /money-flow/onboarding to first incomplete step
+  useEffect(() => {
+    if (!stepSlug) {
+      const v2Step = onboarding?.v2Step || 1
+      const clampedStep = Math.min(Math.max(v2Step, 1), 9)
+      const slug = STEP_TO_SLUG[clampedStep - 1]
+      navigate(`/money-flow/onboarding/${slug}`, { replace: true })
+    }
+  }, [stepSlug, onboarding, navigate])
+
+  if (!stepSlug) return null
+
+  const currentStep = SLUG_TO_STEP[stepSlug] ?? 1
+  const props = { onboarding: onboarding ?? {}, setMoneyFlowOnboarding, navigate }
+
+  switch (stepSlug) {
+    case 'welcome':      return <Step1Welcome {...props} />
+    case 'snapshot':     return <Step2Snapshot {...props} />
+    case 'goal':         return <Step3Goal {...props} />
+    case 'income':       return <Step4Income {...props} />
+    case 'bills':        return <Step5Bills {...props} />
+    case 'debts':        return <Step6Debts {...props} />
+    case 'retirement':   return <Step7Retirement {...props} />
+    case 'notifications':return <Step8Notifications {...props} />
+    case 'finish':       return <Step9Finish {...props} />
+    default:
+      return <Navigate to="/money-flow/onboarding/welcome" replace />
+  }
+}

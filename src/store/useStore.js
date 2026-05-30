@@ -135,6 +135,34 @@ const EMPTY = {
       detailLevel: 3,
       freeNote: '',
     },
+    // V2 9-step onboarding
+    unlockedDashboard: false,
+    v2Step: 1,
+    firstName: '',
+    monthlyTakeHome: 5800,
+    monthlyFixedBills: 0,
+    monthlyVariableSpend: 0,
+    primaryGoal: null,
+    incomeSource: {
+      employer: '',
+      employerKey: null,
+      cadence: 'biweekly',
+      takeHomePerPaycheck: 2700,
+    },
+    recurringBills: [],
+    v2Debts: [],
+    v2Retirement: {
+      accountType: '401k',
+      contributionRatePercent: 6,
+      employerMatchPercent: 3,
+    },
+    notifications: {
+      spendAlerts: true,
+      billReminders: true,
+      weeklyRecap: false,
+      goalMilestones: true,
+      quietHours: '10p_7a',
+    },
   },
 }
 
