@@ -200,40 +200,44 @@ function CenterSphere({ totalItems }) {
         animation: 'cm-pulse 3.6s ease-in-out infinite',
       }} />
 
-      {/* Layout group — shadow + sphere + label; only sphere animates */}
+      {/* Layout group — label above, sphere below */}
       <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        {/* Oval shadow — fixed, does NOT float */}
-        <div style={{
-          position: 'absolute',
-          left: '50%', top: '50%',
-          transform: 'translate(-50%, -50%)',
-          width: 134, height: 62,
-          borderRadius: '50%',
-          background: 'radial-gradient(ellipse, rgba(99,102,241,0.18) 0%, rgba(99,102,241,0.07) 55%, transparent 80%)',
-          boxShadow: '0 0 28px rgba(99,102,241,0.35), 0 0 56px rgba(99,102,241,0.12)',
-          pointerEvents: 'none',
-        }} />
 
-        {/* Sphere body — floats independently */}
-        <div style={{
-          width: 78, height: 78,
-          borderRadius: '50%',
-          background: 'radial-gradient(circle at 34% 34%, rgba(167,139,250,0.97), rgba(99,102,241,0.86), rgba(59,130,246,0.48))',
-          boxShadow: '0 0 0 1px rgba(139,92,246,0.5), 0 2px 20px rgba(99,102,241,0.4), inset 0 1px 0 rgba(255,255,255,0.35)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          position: 'relative', zIndex: 1,
-          animation: 'cm-float 4s ease-in-out infinite',
-        }}>
-          <Bot size={26} style={{ color: 'white', opacity: 0.92, filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.45))' }} />
-        </div>
-
-        {/* Label below sphere */}
-        <div style={{ textAlign: 'center', marginTop: 11, whiteSpace: 'nowrap', pointerEvents: 'none' }}>
+        {/* Label above sphere */}
+        <div style={{ textAlign: 'center', marginBottom: 10, whiteSpace: 'nowrap', pointerEvents: 'none' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.84)', letterSpacing: '0.01em' }}>
             Flow AI
           </div>
           <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', marginTop: 2 }}>
             {totalItems} context items · updates live
+          </div>
+        </div>
+
+        {/* Sphere wrapper — shadow and body stay paired so shadow centers on sphere */}
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {/* Oval shadow — fixed, does NOT float */}
+          <div style={{
+            position: 'absolute',
+            left: '50%', top: '50%',
+            transform: 'translate(-50%, -30%)',
+            width: 134, height: 62,
+            borderRadius: '50%',
+            background: 'radial-gradient(ellipse, rgba(99,102,241,0.18) 0%, rgba(99,102,241,0.07) 55%, transparent 80%)',
+            boxShadow: '0 0 28px rgba(99,102,241,0.35), 0 0 56px rgba(99,102,241,0.12)',
+            pointerEvents: 'none',
+          }} />
+
+          {/* Sphere body — floats independently */}
+          <div style={{
+            width: 78, height: 78,
+            borderRadius: '50%',
+            background: 'radial-gradient(circle at 34% 34%, rgba(167,139,250,0.97), rgba(99,102,241,0.86), rgba(59,130,246,0.48))',
+            boxShadow: '0 0 0 1px rgba(139,92,246,0.5), 0 2px 20px rgba(99,102,241,0.4), inset 0 1px 0 rgba(255,255,255,0.35)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            position: 'relative', zIndex: 1,
+            animation: 'cm-float 4s ease-in-out infinite',
+          }}>
+            <Bot size={26} style={{ color: 'white', opacity: 0.92, filter: 'drop-shadow(0 0 5px rgba(255,255,255,0.45))' }} />
           </div>
         </div>
       </div>
@@ -483,10 +487,10 @@ export default function ContextMap({
                 </defs>
                 <rect width={VBW} height={VBH} fill="url(#cm-dotgrid)" mask="url(#cm-fade-mask)" />
 
-                {/* Soft glow ring behind sphere */}
-                <ellipse cx={SX} cy={SY} rx={90} ry={55}
+                {/* Soft glow ring behind sphere — offset matches shadow translate(-50%,-30%) */}
+                <ellipse cx={SX} cy={SY + 16} rx={90} ry={55}
                   fill="rgba(99,102,241,0.07)" />
-                <ellipse cx={SX} cy={SY} rx={140} ry={82}
+                <ellipse cx={SX} cy={SY + 16} rx={140} ry={82}
                   fill="rgba(99,102,241,0.04)" />
 
                 {/* Connection lines — rendered below nodes */}

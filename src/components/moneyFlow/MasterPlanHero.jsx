@@ -1,14 +1,49 @@
 // src/components/moneyFlow/MasterPlanHero.jsx
-import { Check, AlertTriangle, ChevronRight, ListChecks } from 'lucide-react'
+import { useRef } from 'react'
+import { Check, AlertTriangle, ChevronRight, ListChecks, Upload } from 'lucide-react'
 
-const TEAL = '#2dd4bf'
-const AMBER = '#fb923c'
+const TEAL    = '#2dd4bf'
+const MAGENTA = '#d946ef'
 
-export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
+export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem, onImport }) {
+  const statementRef = useRef(null)
+  const receiptRef   = useRef(null)
+
+  const importBar = onImport ? (
+    <div className="mt-3 pt-3 border-t border-white/[0.06] flex items-center gap-2">
+      <input
+        ref={statementRef}
+        type="file"
+        accept="image/*,application/pdf"
+        className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f, 'statement'); e.target.value = '' }}
+      />
+      <input
+        ref={receiptRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f, 'receipt'); e.target.value = '' }}
+      />
+      <button
+        onClick={() => statementRef.current?.click()}
+        className="btn flex-1 py-1.5 text-[11px] flex items-center justify-center gap-1.5"
+      >
+        <Upload size={11} /> Bank Statement
+      </button>
+      <button
+        onClick={() => receiptRef.current?.click()}
+        className="btn flex-1 py-1.5 text-[11px] flex items-center justify-center gap-1.5"
+      >
+        <Upload size={11} /> Receipts
+      </button>
+    </div>
+  ) : null
+
   if (!plan) {
     return (
       <div
-        className="rounded-2xl p-5 mb-5"
+        className="rounded-lg p-5 mb-5"
         style={{
           background: 'linear-gradient(135deg, rgba(45,212,191,0.10), rgba(167,139,250,0.08))',
           border: '1px solid rgba(45,212,191,0.20)',
@@ -26,6 +61,7 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
         <p className="text-xs text-white/60 mt-2">
           Generate your personalised checklist. Takes about 2 minutes.
         </p>
+        {importBar}
       </div>
     )
   }
@@ -38,7 +74,7 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
 
   return (
     <div
-      className="rounded-2xl p-5 mb-5"
+      className="rounded-lg p-5 mb-5"
       style={{
         background: 'linear-gradient(135deg, rgba(45,212,191,0.08), rgba(167,139,250,0.06))',
         border: '1px solid rgba(255,255,255,0.08)',
@@ -71,12 +107,12 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
                 onClick={() => onToggleItem?.(item.id)}
                 className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${
                   missed
-                    ? 'border-amber-400/60 bg-amber-400/10'
+                    ? 'border-fuchsia-400/60 bg-fuchsia-400/10'
                     : 'border-white/25 hover:border-teal-400/60'
                 }`}
                 aria-label={`Toggle ${item.label}`}
               >
-                {missed && <AlertTriangle size={9} className="text-amber-400" />}
+                {missed && <AlertTriangle size={9} className="text-fuchsia-400" />}
               </button>
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-white/90">{item.label}</p>
@@ -86,7 +122,7 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
                   </p>
                 )}
                 {missed && (
-                  <p className="text-[11px] text-amber-300/80 mt-0.5">
+                  <p className="text-[11px] text-fuchsia-300/80 mt-0.5">
                     Missed last week. Catch up this week.
                   </p>
                 )}
@@ -112,7 +148,7 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
               className="h-full rounded-full"
               style={{
                 width: `${progress.onTrackPercent}%`,
-                background: progress.onTrackPercent >= 90 ? TEAL : AMBER,
+                background: progress.onTrackPercent >= 90 ? TEAL : MAGENTA,
                 transition: 'width 0.6s ease',
               }}
             />
@@ -122,6 +158,8 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
           </span>
         </div>
       )}
+
+      {importBar}
     </div>
   )
 }

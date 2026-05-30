@@ -528,7 +528,7 @@ function MessageBubble({ message }) {
         {!isUser ? <>{CopyButton}{StopTtsButton}{SaveKBButton}{message.id ? <MuteToggle msgId={message.id} /> : null}</> : null}
       </div>
       {!isUser && message.context ? <MessageContextPanel context={message.context} /> : null}
-      <ContextMenu {...msgMenu} onClose={msgMenu.close} />
+      <ContextMenu {...msgMenu} open={msgMenu.isOpen} onClose={msgMenu.close} />
     </div>
   )
 }

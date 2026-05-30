@@ -15,7 +15,9 @@ import { LoadingSpinner } from '../components/ui/Loading.jsx'
 import { extractDocument, ACCEPT_ATTR } from '../lib/document/extract.js'
 import { normalizeMarkdown, PROCESSING_VERSION } from '../lib/document/normalizeMarkdown.js'
 
-const PAGE_SIZE = 24
+const PAGE_SIZE      = 24
+const SHARED_DOCS_ID = 'system-shared-docs'
+const SHARED_FOLDER  = { id: SHARED_DOCS_ID, name: 'Shared Documents' }
 
 function relativeDate(iso) {
   if (!iso) return ''
@@ -558,7 +560,9 @@ export default function Documents() {
           </Button>
           <ChevronRight size={13} className="text-white/30" />
           <span className="font-medium text-white/80">
-            {(folders || {})[activeFolderId]?.name || 'Folder'}
+            {activeFolderId === SHARED_DOCS_ID
+              ? 'Shared Documents'
+              : (folders || {})[activeFolderId]?.name || 'Folder'}
           </span>
         </div>
       ) : null}
@@ -594,11 +598,11 @@ export default function Documents() {
         />
       ) : (
         <>
-        {/* AI Memory system folder — pinned above regular folders */}
-        {!activeFolderId && systemFolders.length > 0 ? (
+        {/* System folders — AI Memory (if present) + Shared Documents (always pinned) */}
+        {!activeFolderId ? (
           <div className="mb-5 pb-5 border-b border-white/[0.06]">
             <p className="text-[11px] uppercase tracking-wide text-[color:var(--color-text-tertiary)] font-medium mb-3">
-              AI-generated
+              System
             </p>
             <div
               className="grid gap-4"
@@ -619,6 +623,19 @@ export default function Documents() {
                   onDrop={(e) => handleDrop(e, folder.id)}
                 />
               ))}
+              {/* Shared Documents — static folder for bro's FlowAgent documents */}
+              <FolderCard
+                folder={SHARED_FOLDER}
+                docCount={docCountFor[SHARED_DOCS_ID] || 0}
+                lastDocAt={lastDocAtFor[SHARED_DOCS_ID]}
+                isRenaming={false}
+                onRenameStart={() => {}}
+                onRenameCommit={() => {}}
+                onDelete={() => {}}
+                onClick={() => { setActiveFolderId(SHARED_DOCS_ID); setPage(1) }}
+                onDragOver={handleDragOver}
+                onDrop={(e) => handleDrop(e, SHARED_DOCS_ID)}
+              />
             </div>
           </div>
         ) : null}

@@ -11,7 +11,7 @@ export default function SpendingTrendsCard({ habits }) {
   if (!habits || habits.length === 0) {
     return (
       <div
-        className="rounded-2xl p-4 mb-3"
+        className="rounded-lg p-4 mb-3"
         style={{
           background: 'rgba(255,255,255,0.025)',
           border: '1px solid rgba(255,255,255,0.07)',
@@ -29,7 +29,7 @@ export default function SpendingTrendsCard({ habits }) {
 
   return (
     <div
-      className="rounded-2xl p-4 mb-3"
+      className="rounded-lg p-4 mb-3"
       style={{
         background: 'rgba(255,255,255,0.025)',
         border: '1px solid rgba(255,255,255,0.07)',

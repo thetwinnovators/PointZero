@@ -152,13 +152,13 @@ export default function SyncStatus() {
       <div
         className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] select-none"
         style={{
-          background: 'rgba(74,222,128,0.08)',
-          color: '#4ade80',
-          border: '1px solid rgba(74,222,128,0.18)',
+          background: 'rgba(45,212,191,0.08)',
+          color: '#2dd4bf',
+          border: '1px solid rgba(45,212,191,0.18)',
         }}
         title={`Last synced ${new Date(lastOkAt).toLocaleTimeString()}`}
       >
-        <span>🟢</span>
+        <span style={{ fontSize: 8, lineHeight: 1 }}>●</span>
         <span>Synced {relativeTime(lastOkAt)}</span>
       </div>
     )

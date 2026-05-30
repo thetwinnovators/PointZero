@@ -149,7 +149,7 @@ export function RouteContextProvider({ children }) {
       <div onContextMenu={handleContextMenu} className="contents">
         {children}
       </div>
-      <ContextMenu {...menuState} onClose={closeMenu} />
+      <ContextMenu {...menuState} open={menuState.isOpen} onClose={closeMenu} />
     </RouteContextCtx.Provider>
   )
 }

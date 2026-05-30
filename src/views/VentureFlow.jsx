@@ -295,7 +295,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
         </div>
       )}
 
-      <ContextMenu {...vcMenu} onClose={vcMenu.close} />
+      <ContextMenu {...vcMenu} open={vcMenu.isOpen} onClose={vcMenu.close} />
     </div>
   )
 }

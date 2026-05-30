@@ -8,7 +8,7 @@ export default function ImportCard({ onImport }) {
 
   return (
     <div
-      className="rounded-2xl p-4 mb-3 flex items-center gap-3"
+      className="rounded-lg p-4 mb-3 flex items-center gap-3"
       style={{
         background: 'rgba(255,255,255,0.02)',
         border: '1px dashed rgba(255,255,255,0.18)',

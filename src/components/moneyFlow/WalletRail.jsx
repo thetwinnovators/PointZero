@@ -4,10 +4,11 @@ import { Wallet, ChevronRight } from 'lucide-react'
 export default function WalletRail({ netWorth, accounts, onOpenAccount }) {
   return (
     <div
-      className="rounded-2xl p-4"
+      className="rounded-lg p-4"
       style={{
         background: 'linear-gradient(135deg, rgba(45,212,191,0.12), rgba(167,139,250,0.10))',
         border: '1px solid rgba(255,255,255,0.10)',
+        boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
       }}
     >
       <div className="flex items-center gap-2 mb-3">

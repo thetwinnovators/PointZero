@@ -14,5 +14,15 @@ export function useContextMenu() {
 
   const close = useCallback(() => setState(s => ({ ...s, open: false })), [])
 
-  return { ...state, open, close }
+  // FIX: explicitly pull the boolean out so the `open` function below
+  // doesn't shadow it. Consumers use `menu.isOpen` for the boolean
+  // and `menu.open(e, items)` to trigger the menu.
+  return {
+    isOpen: state.open,
+    x:      state.x,
+    y:      state.y,
+    items:  state.items,
+    open,
+    close,
+  }
 }

@@ -11,7 +11,6 @@ import MoneyLayout from '../money/MoneyLayout.jsx'
 import MasterPlanHero from '../../components/moneyFlow/MasterPlanHero.jsx'
 import TimeRangePill, { TIME_RANGES } from '../../components/moneyFlow/TimeRangePill.jsx'
 import SmoothFlowChart from '../../components/moneyFlow/SmoothFlowChart.jsx'
-import ImportCard from '../../components/moneyFlow/ImportCard.jsx'
 import SpendingTrendsCard from '../../components/moneyFlow/SpendingTrendsCard.jsx'
 import WalletRail from '../../components/moneyFlow/WalletRail.jsx'
 import ActivityFeed from '../../components/moneyFlow/ActivityFeed.jsx'
@@ -58,7 +57,7 @@ function LogSpendModal({ onClose }) {
       onClick={onClose}
     >
       <div
-        className="rounded-2xl p-6 w-full max-w-sm"
+        className="rounded-lg p-6 w-full max-w-sm"
         style={{
           background: 'var(--color-bg-glass-strong)',
           border: '1px solid rgba(255,255,255,0.10)',
@@ -383,7 +382,7 @@ function DailyCheckin({ onboarding, advisorPlan, checkIns, advisorGoals, navigat
 
 // ── 6-month history chart ─────────────────────────────────────────────────────
 
-function MonthHistoryChart({ income, bills }) {
+function MonthHistoryChart({ income, bills, compact }) {
   if (!income || income <= 0) return null
 
   const data = Array.from({ length: 6 }, (_, i) => {
@@ -423,7 +422,7 @@ function MonthHistoryChart({ income, bills }) {
 
   return (
     <div
-      className="rounded-xl px-3 py-3 mt-3"
+      className={`rounded-xl px-3 py-3${compact ? '' : ' mt-3'}`}
       style={{
         background: 'rgba(255,255,255,0.025)',
         border: '1px solid rgba(255,255,255,0.07)',
@@ -447,7 +446,7 @@ function MonthHistoryChart({ income, bills }) {
           data={data}
           barCategoryGap="28%"
           barGap={2}
-          margin={{ top: 2, right: 2, left: 0, bottom: 0 }}
+          margin={{ top: 2, right: 2, left: -8, bottom: 0 }}
         >
           <defs>
             <linearGradient id="hist-inc" x1="0" y1="0" x2="0" y2="1">
@@ -465,7 +464,13 @@ function MonthHistoryChart({ income, bills }) {
             axisLine={false}
             tickLine={false}
           />
-          <YAxis hide />
+          <YAxis
+            width={40}
+            tick={{ fill: 'rgba(255,255,255,0.25)', fontSize: 9 }}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(v) => v >= 1000 ? `$${(v / 1000).toFixed(1)}k` : `$${v}`}
+          />
           <Tooltip
             content={HistTooltip}
             cursor={{ fill: 'rgba(255,255,255,0.04)' }}
@@ -581,6 +586,13 @@ export default function MoneyFlowLanding() {
         onPlanWeek={() => navigate('/money-flow/plan-week')}
       />
       <ActivityFeed entries={activityEntries} />
+      <DailyCheckin
+        onboarding={onboarding}
+        advisorPlan={advisorPlan}
+        checkIns={checkIns}
+        advisorGoals={advisorGoals}
+        navigate={navigate}
+      />
       <AskFlowAIPill onAsk={handleAskFlowAI} />
     </>
   )
@@ -591,6 +603,7 @@ export default function MoneyFlowLanding() {
         plan={advisorPlan}
         onOpenFullPlan={() => navigate('/money-flow/plan')}
         onToggleItem={togglePlanItem}
+        onImport={handleImageImport}
       />
 
       <TimeRangePill value={timeRange} onChange={setTimeRange} />
@@ -605,25 +618,17 @@ export default function MoneyFlowLanding() {
         }}
       />
 
-      <InlineAllocationBar
-        income={monthlyNetIncome}
-        bills={totalFixedBills}
-        goalsMonthly={totalGoalsMonthly}
-      />
-
-      <ImportCard onImport={handleImageImport} />
+      <div className="grid grid-cols-2 gap-3 mb-3">
+        <InlineAllocationBar
+          income={monthlyNetIncome}
+          bills={totalFixedBills}
+          goalsMonthly={totalGoalsMonthly}
+          compact
+        />
+        <MonthHistoryChart income={monthlyNetIncome} bills={totalFixedBills} compact />
+      </div>
 
       <SpendingTrendsCard habits={habits} />
-
-      <MonthHistoryChart income={monthlyNetIncome} bills={totalFixedBills} />
-
-      <DailyCheckin
-        onboarding={onboarding}
-        advisorPlan={advisorPlan}
-        checkIns={checkIns}
-        advisorGoals={advisorGoals}
-        navigate={navigate}
-      />
 
       {showLogSpend && <LogSpendModal onClose={() => setShowLogSpend(false)} />}
       {pendingRows && (
@@ -670,7 +675,7 @@ function buildChartSeries(spendLog, range, weeklyDiscretionary) {
   })
 }
 
-function InlineAllocationBar({ income, bills, goalsMonthly }) {
+function InlineAllocationBar({ income, bills, goalsMonthly, compact }) {
   if (!income || income <= 0) return null
   const billsPct = Math.round((bills / income) * 100)
   const goalsPct = Math.min(Math.round((goalsMonthly / income) * 100), Math.max(0, 100 - billsPct))
@@ -683,13 +688,13 @@ function InlineAllocationBar({ income, bills, goalsMonthly }) {
   if (!segs.length) return null
   return (
     <div
-      className="rounded-2xl px-4 py-3 mb-3"
+      className={`rounded-lg px-4 py-3${compact ? '' : ' mb-3'}`}
       style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
     >
       <p className="text-[10px] uppercase tracking-widest text-white/35 mb-2">Allocation this month</p>
-      <div className="flex rounded-full overflow-hidden gap-px mb-2" style={{ height: 10, background: 'rgba(255,255,255,0.05)' }}>
+      <div className="flex gap-1 mb-2" style={{ height: 10 }}>
         {segs.map(s => (
-          <div key={s.label} title={`${s.label} ${s.pct}%`} style={{ width: `${s.pct}%`, background: s.color, transition: 'width 0.6s ease' }} />
+          <div key={s.label} title={`${s.label} ${s.pct}%`} style={{ flex: s.pct, background: s.color, borderRadius: 999, transition: 'flex 0.6s ease' }} />
         ))}
       </div>
       <div className="flex items-center gap-4 flex-wrap">

@@ -80,7 +80,7 @@ export default function MoneyLayout({ activeTab, children, rightRail }) {
             {children}
             <MoneyDisclaimer />
           </div>
-          <aside className="space-y-4">{rightRail}</aside>
+          <aside className="space-y-2">{rightRail}</aside>
         </div>
       ) : (
         <>

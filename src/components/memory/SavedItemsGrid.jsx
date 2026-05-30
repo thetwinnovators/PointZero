@@ -108,7 +108,7 @@ function SavedItemRow({ item, onOpen }) {
             : <Bookmark size={13} />}
         </button>
       </div>
-      <ContextMenu {...menu} onClose={menu.close} />
+      <ContextMenu {...menu} open={menu.isOpen} onClose={menu.close} />
     </article>
   )
 }

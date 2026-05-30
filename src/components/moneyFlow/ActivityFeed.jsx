@@ -15,7 +15,7 @@ export default function ActivityFeed({ entries }) {
   if (!entries || entries.length === 0) {
     return (
       <div
-        className="rounded-2xl p-4"
+        className="rounded-lg p-4"
         style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
       >
         <p className="text-[10px] uppercase tracking-widest text-white/35 mb-2">Recent activity</p>
@@ -25,7 +25,7 @@ export default function ActivityFeed({ entries }) {
   }
   return (
     <div
-      className="rounded-2xl p-4"
+      className="rounded-lg p-4"
       style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
     >
       <p className="text-[10px] uppercase tracking-widest text-white/35 mb-3">Recent activity</p>

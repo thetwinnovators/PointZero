@@ -102,7 +102,7 @@ function ManualContentCard({ entry, onOpen, onRemove }) {
           "{entry.relevanceNote}"
         </p>
       ) : null}
-      <ContextMenu {...menu} onClose={menu.close} />
+      <ContextMenu {...menu} open={menu.isOpen} onClose={menu.close} />
     </div>
   )
 }

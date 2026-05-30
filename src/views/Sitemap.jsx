@@ -1034,7 +1034,7 @@ const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onS
               </div>
             )}
           </div>
-      <ContextMenu {...errMenu} onClose={errMenu.close} />
+      <ContextMenu {...errMenu} open={errMenu.isOpen} onClose={errMenu.close} />
     </>
   )
 })

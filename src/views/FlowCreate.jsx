@@ -505,11 +505,11 @@ function ImagePanel({ imageModels = IMAGE_MODELS }) {
             onClick={handleGenerate}
             disabled={busy || !generateGate.ok}
             title={!generateGate.ok ? generateGate.reason : 'Generate'}
-            className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 rounded-full text-[13px] font-semibold transition-all cursor-pointer hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 rounded-full text-[13px] font-semibold transition-all cursor-pointer hover:bg-[rgba(217,70,239,0.28)] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
             style={{
-              background: busy ? 'rgba(139,92,246,0.15)' : 'linear-gradient(135deg, #7c3aed, #4f46e5)',
-              color: 'white',
-              boxShadow: busy ? 'none' : '0 0 20px rgba(124,58,237,0.35)',
+              background: 'rgba(217,70,239,0.18)',
+              color: '#fae8ff',
+              border: 'none',
             }}
           >
             {busy ? (

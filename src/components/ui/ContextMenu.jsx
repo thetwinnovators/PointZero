@@ -28,20 +28,22 @@ export function ContextMenu({ open, x, y, items = [], onClose }) {
   const top  = Math.min(y, window.innerHeight - H - 8)
 
   return createPortal(
-    <div
-      ref={ref}
-      role="menu"
-      aria-label="Context menu"
-      className="fixed z-[9999] min-w-[220px] py-1.5 rounded-xl border text-sm select-none"
-      style={{
-        left,
-        top,
-        background:     'rgba(22,12,40,0.97)',
-        border:         '1px solid rgba(255,255,255,0.08)',
-        boxShadow:      '0 8px 32px rgba(0,0,0,0.45)',
-        backdropFilter: 'blur(20px)',
-      }}
-    >
+    <>
+      {/* Transparent backdrop — captures any click/mousedown outside the menu */}
+      <div className="fixed inset-0 z-[9998]" onMouseDown={onClose} onClick={onClose} />
+      <div
+        ref={ref}
+        role="menu"
+        aria-label="Context menu"
+        className="fixed z-[9999] min-w-[220px] py-1.5 rounded-xl border text-sm select-none"
+        style={{
+          left,
+          top,
+          background:     '#0c0c0c',
+          border:         '1px solid rgba(255,255,255,0.10)',
+          boxShadow:      '0 8px 32px rgba(0,0,0,0.70)',
+        }}
+      >
       {items.map((it, i) =>
         it.divider ? (
           <div key={i} className="my-1 border-t" style={{ borderColor: 'rgba(255,255,255,0.06)' }} />
@@ -64,7 +66,8 @@ export function ContextMenu({ open, x, y, items = [], onClose }) {
           </button>
         )
       )}
-    </div>,
+    </div>
+    </>,
     document.body
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pencil, Trash2, Brain, Folder } from 'lucide-react'
+import { Pencil, Trash2, Brain, Folder, Share2 } from 'lucide-react'
 
 // ── Per-folder colour palette ─────────────────────────────────────────────────
 
@@ -14,7 +14,8 @@ const PALETTE = [
   '#94a3b8', // slate-400
 ]
 
-const AI_MEMORY_NAME = 'AI Memory'
+const AI_MEMORY_NAME  = 'AI Memory'
+const SHARED_DOCS_ID  = 'system-shared-docs'
 
 function timeAgoShort(dateStr) {
   if (!dateStr) return null
@@ -59,7 +60,8 @@ export default function FolderCard({
   const cancelledRef = useRef(false)
   const color = pickColor(folder.id)
   const isAiMemory = folder.name === AI_MEMORY_NAME
-  const accentColor = isAiMemory ? '#c084fc' : color
+  const isShared   = folder.id   === SHARED_DOCS_ID
+  const accentColor = isAiMemory ? '#c084fc' : isShared ? '#22d3ee' : color
 
   useEffect(() => {
     setDraft(folder.name)
@@ -121,9 +123,13 @@ export default function FolderCard({
               ? isHovered
                 ? 'linear-gradient(135deg, rgba(236,64,210,0.12) 0%, rgba(45,212,191,0.08) 100%)'
                 : 'linear-gradient(135deg, rgba(236,64,210,0.08) 0%, rgba(45,212,191,0.05) 100%)'
-              : isHovered
-                ? 'rgba(255,255,255,0.06)'
-                : 'rgba(255,255,255,0.035)',
+              : isShared
+                ? isHovered
+                  ? 'linear-gradient(135deg, rgba(34,211,238,0.12) 0%, rgba(99,102,241,0.08) 100%)'
+                  : 'linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(99,102,241,0.05) 100%)'
+                : isHovered
+                  ? 'rgba(255,255,255,0.06)'
+                  : 'rgba(255,255,255,0.035)',
           border: isDragOver
             ? `1px solid ${accentColor}55`
             : isHovered
@@ -147,24 +153,28 @@ export default function FolderCard({
         {/* Icon area */}
         <div className="absolute top-[18%] left-[12%]">
           {isAiMemory ? (
-            <Brain size={32} style={{ color: accentColor, opacity: 0.75 }} aria-hidden="true" />
+            <Brain   size={32} style={{ color: accentColor, opacity: 0.75 }} aria-hidden="true" />
+          ) : isShared ? (
+            <Share2  size={32} style={{ color: accentColor, opacity: 0.75 }} aria-hidden="true" />
           ) : (
-            <Folder size={32} style={{ color: accentColor, opacity: 0.75 }} aria-hidden="true" />
+            <Folder  size={32} style={{ color: accentColor, opacity: 0.75 }} aria-hidden="true" />
           )}
         </div>
 
         {/* Faint large watermark icon */}
         <div className="absolute bottom-[10%] right-[6%] pointer-events-none">
           {isAiMemory ? (
-            <Brain size={52} style={{ color: accentColor, opacity: 0.07 }} aria-hidden="true" />
+            <Brain   size={52} style={{ color: accentColor, opacity: 0.07 }} aria-hidden="true" />
+          ) : isShared ? (
+            <Share2  size={52} style={{ color: accentColor, opacity: 0.07 }} aria-hidden="true" />
           ) : (
-            <Folder size={52} style={{ color: accentColor, opacity: 0.07 }} aria-hidden="true" />
+            <Folder  size={52} style={{ color: accentColor, opacity: 0.07 }} aria-hidden="true" />
           )}
         </div>
 
         {/* Text content */}
         <div className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-2">
-          {isRenaming && !isAiMemory ? (
+          {isRenaming && !isAiMemory && !isShared ? (
             <input
               ref={inputRef}
               value={draft}
@@ -179,7 +189,7 @@ export default function FolderCard({
             <h3
               className="text-[13px] font-semibold leading-snug line-clamp-2 text-white/90"
               onDoubleClick={
-                !isAiMemory
+                !isAiMemory && !isShared
                   ? (e) => { e.stopPropagation(); onRenameStart?.(folder.id) }
                   : undefined
               }
@@ -197,7 +207,7 @@ export default function FolderCard({
 
         {/* Hover actions */}
         <div className="absolute top-[10%] right-[6%] flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-          {!isAiMemory && (
+          {!isAiMemory && !isShared && (
             <button
               onClick={(e) => { e.stopPropagation(); onRenameStart?.(folder.id) }}
               className="p-1.5 rounded transition-colors text-white/40 hover:text-white/80 hover:bg-white/[0.12]"
@@ -207,7 +217,7 @@ export default function FolderCard({
               <Pencil size={11} />
             </button>
           )}
-          {!isAiMemory && (
+          {!isAiMemory && !isShared && (
             <button
               onClick={(e) => { e.stopPropagation(); onDelete?.(folder) }}
               className="p-1.5 rounded transition-colors text-rose-400/50 hover:text-rose-300 hover:bg-rose-500/[0.15]"

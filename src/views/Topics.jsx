@@ -9,6 +9,7 @@ import { useContextMenu } from '../hooks/useContextMenu.js'
 import TopicCover from '../components/topic/TopicCover.jsx'
 import NewTopicModal from '../components/topic/NewTopicModal.jsx'
 import { getCached } from '../lib/search/cache.js'
+import { getMeta } from '../lib/search/ogImage.js'
 import { useInViewCards } from '../hooks/useInViewCards.js'
 import Pagination from '../components/ui/Pagination.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
@@ -256,14 +257,11 @@ export default function Topics() {
     async function load() {
       const results = await Promise.allSettled(
         missing.map(async (t) => {
-          const query = encodeURIComponent(t.name)
-          const res = await fetch(
-            `https://en.wikipedia.org/api/rest_v1/page/summary/${query}`,
-            { headers: { Accept: 'application/json' } }
-          )
-          if (!res.ok) return [t.id, null]
-          const data = await res.json()
-          return [t.id, data.thumbnail?.source ?? null]
+          // getMeta: tries Wikipedia REST API first (fast, no rate-limit),
+          // then falls back to microlink OG metadata.
+          const wikiUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(t.name)}`
+          const meta = await getMeta(wikiUrl)
+          return [t.id, meta?.image ?? null]
         })
       )
       if (cancelled) return
@@ -375,7 +373,7 @@ export default function Topics() {
 
       <div ref={topicsRef}>
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
           {paged.map((t, idx) => {
             const followed = t.isUserAdded ? t.followed : isFollowing(t.id)
             const count = t.isUserAdded ? null : contentByTopic(t.id).length
@@ -386,7 +384,7 @@ export default function Topics() {
                 data-fm-entity-id={t.id}
                 data-fm-entity-label={t.name}
                 onContextMenu={(e) => topicMenu.open(e, buildTopicItems(t))}
-                className="fm-fade-up glass-panel canvas-card p-4 flex flex-col gap-3 [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow"
+                className="group fm-fade-up glass-panel canvas-card p-4 flex flex-col gap-3 [box-shadow:inset_0_1px_0_var(--color-bg-glass-strong)] hover:[box-shadow:0_8px_40px_rgba(0,0,0,0.45),_inset_0_1px_0_var(--color-bg-glass-strong)] transition-shadow"
                 style={{ '--fm-delay': `${idx * 35}ms` }}
               >
                 <Link to={`/topic/${t.slug}`} className="block">
@@ -423,8 +421,15 @@ export default function Topics() {
                     {count !== null ? `${count} ${count === 1 ? 'item' : 'items'}` : 'live · fetched on visit'}
                   </span>
                   {t.isUserAdded ? (
-                    <div className="inline-flex items-center gap-1.5">
-                      <Button variant="primary" size="sm" icon={BookmarkCheck} disabled aria-label="Saved topic">
+                    <div className="inline-flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={BookmarkCheck}
+                        onClick={() => askRemoveUserTopic(t)}
+                        aria-label="Unsave topic"
+                        title="Click to unsave"
+                      >
                         Saved
                       </Button>
                       <Button
@@ -473,7 +478,7 @@ export default function Topics() {
                 data-fm-entity-label={t.name}
                 onClick={() => navigate(`/topic/${t.slug}`)}
                 onContextMenu={(e) => topicMenu.open(e, buildTopicItems(t))}
-                className={`fm-fade-up px-4 py-3 flex items-center gap-4 cursor-pointer bg-white/[0.03] hover:bg-white/[0.07] transition-colors ${radius}`}
+                className={`group fm-fade-up px-4 py-3 flex items-center gap-4 cursor-pointer bg-white/[0.03] hover:bg-white/[0.07] transition-colors ${radius}`}
                 style={{ '--fm-delay': `${idx * 35}ms` }}
               >
                 {/* thumbnail */}
@@ -514,8 +519,15 @@ export default function Topics() {
                 {/* actions — stop propagation so they don't trigger card navigation */}
                 <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                   {t.isUserAdded ? (
-                    <>
-                      <Button variant="primary" size="sm" icon={BookmarkCheck} disabled aria-label="Saved topic">
+                    <div className="inline-flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={BookmarkCheck}
+                        onClick={() => askRemoveUserTopic(t)}
+                        aria-label="Unsave topic"
+                        title="Click to unsave"
+                      >
                         Saved
                       </Button>
                       <Button
@@ -526,7 +538,7 @@ export default function Topics() {
                         aria-label={`Remove ${t.name}`}
                         title="Remove topic"
                       />
-                    </>
+                    </div>
                   ) : (
                     <Button
                       variant={followed ? 'primary' : 'secondary'}
@@ -545,7 +557,7 @@ export default function Topics() {
       )}
       </div>
 
-      <ContextMenu {...topicMenu} onClose={topicMenu.close} />
+      <ContextMenu {...topicMenu} open={topicMenu.isOpen} onClose={topicMenu.close} />
 
       {pageCount > 1 && (
         <Pagination
