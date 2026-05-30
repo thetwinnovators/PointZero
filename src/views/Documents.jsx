@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInViewCards } from '../hooks/useInViewCards.js'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, ChevronDown, MoreHorizontal } from 'lucide-react'
+import { FileText, Folder, FolderPlus, Plus, Inbox, Upload, CheckSquare, Square, X, Trash2, ChevronRight, FolderInput, Wand2, ChevronDown, MoreHorizontal, Share2 } from 'lucide-react'
 import { useSeed } from '../store/useSeed.js'
 import { useStore, useStoreSelector } from '../store/useStore.js'
 import PasteDocumentModal from '../components/document/PasteDocumentModal.jsx'
@@ -774,6 +774,29 @@ export default function Documents() {
                           Eject
                         </Button>
                       ) : null}
+                      {activeFolderId !== SHARED_DOCS_ID && (
+                        d.folderId === SHARED_DOCS_ID ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => updateDocument(d.id, { folderId: null })}
+                            title="Remove from Shared Documents"
+                            className="text-[10px] text-[color:var(--color-accent-primary)]"
+                          >
+                            Unshare
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => updateDocument(d.id, { folderId: SHARED_DOCS_ID })}
+                            title="Share with Bro"
+                            className="text-[10px] flex items-center gap-0.5"
+                          >
+                            <Share2 className="w-3 h-3" />Share
+                          </Button>
+                        )
+                      )}
                       <Button
                         variant="danger"
                         size="sm"

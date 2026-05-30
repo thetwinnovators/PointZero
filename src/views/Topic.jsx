@@ -266,6 +266,22 @@ export default function Topic() {
     return () => ctrl.abort()
   }, [isUser, userTopic?.query])
 
+  // Banner image — first thumbnail found in the topic's content cards, or
+  // fetched via OG if none have one already.
+  const [bannerUrl, setBannerUrl] = useState(null)
+  useEffect(() => {
+    if (!topic) return
+    setBannerUrl(null)
+    const candidates = isUser ? live.items.slice(0, 10) : contentByTopic(topic.id).slice(0, 10)
+    const withThumb = candidates.find(i => i.thumbnail)
+    if (withThumb) { setBannerUrl(withThumb.thumbnail); return }
+    const firstArticle = candidates.find(i => i.url && (i.type === 'article' || i.type === 'web'))
+    if (!firstArticle) return
+    let cancelled = false
+    getOgImage(firstArticle.url).then(url => { if (!cancelled && url) setBannerUrl(url) })
+    return () => { cancelled = true }
+  }, [topic?.id, isUser, live.items]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!topic) {
     return (
       <div className="p-6">
@@ -323,7 +339,7 @@ export default function Topic() {
           so scrolling content doesn't bleed through and make the title hard to read. */}
       <header
         ref={headerRef}
-        className="glass-panel p-6 mb-6 flex items-start justify-between gap-6 sticky top-0 z-20"
+        className="glass-panel p-6 mb-6 flex items-start justify-between gap-6 sticky top-0 z-20 overflow-hidden"
         style={{
           background: 'linear-gradient(160deg, #0d0f1c 0%, #07090f 100%)',
           boxShadow:
@@ -332,7 +348,33 @@ export default function Topic() {
             'inset 0 1px 0 var(--color-border-subtle)',
         }}
       >
-        <div className="flex-1">
+        {/* Banner image layer — blurred, behind all content */}
+        {bannerUrl && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              backgroundImage: `url(${bannerUrl})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              filter: 'blur(18px) saturate(1.2)',
+              opacity: 0.22,
+              transform: 'scale(1.08)',
+            }}
+          />
+        )}
+        {/* Left-to-right gradient vignette so text stays readable */}
+        {bannerUrl && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(7,9,15,0.97) 0%, rgba(7,9,15,0.88) 50%, rgba(7,9,15,0.68) 100%)',
+            }}
+          />
+        )}
+        <div className="flex-1 relative z-10">
           <div className="flex items-center gap-2 mb-2">
             <span className="w-2 h-2 rounded-full bg-[color:var(--color-topic)]" />
             <span className="text-[11px] uppercase tracking-wide text-[color:var(--color-topic)] font-medium">topic</span>
@@ -391,7 +433,7 @@ export default function Topic() {
             </p>
           ) : null}
         </div>
-        <div className="flex flex-row gap-2 flex-shrink-0">
+        <div className="flex flex-row gap-2 flex-shrink-0 relative z-10">
           <Button variant="secondary" size="sm" icon={FilePlus} onClick={() => setShowIngest(true)}>
             Add content
           </Button>

@@ -142,6 +142,53 @@ function rangeLabel(range) {
   return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 }
 
+// ─── Arc ring — animated radial progress (mirrors the KPI card design) ────────
+
+const RING_CIRC   = 2 * Math.PI * 20         // 125.664
+const RING_ARC    = RING_CIRC * 0.75          // 270° visible arc ≈ 94.248
+const RING_GAP    = RING_CIRC - RING_ARC      // remaining ≈ 31.416
+
+function ArcRing({ ratio, color, size = 60 }) {
+  const fill = Math.min(1, Math.max(0, ratio)) * RING_ARC
+  const uid  = `r-${color.replace(/[^a-z0-9]/gi, '')}`
+  return (
+    <svg
+      width={size} height={size} viewBox="0 0 44 44"
+      className="absolute -bottom-2 -right-2 pointer-events-none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={uid} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.25" />
+          <stop offset="100%" stopColor={color} stopOpacity="1" />
+        </linearGradient>
+      </defs>
+      {/* Background track */}
+      <circle
+        cx="22" cy="22" r="20" fill="none"
+        stroke={color} strokeOpacity="0.12" strokeWidth="4" strokeLinecap="round"
+        strokeDasharray={`${RING_ARC} ${RING_GAP}`}
+        transform="rotate(135 22 22)"
+      />
+      {/* Animated fill */}
+      <circle
+        cx="22" cy="22" r="20" fill="none"
+        stroke={`url(#${uid})`} strokeWidth="4.5" strokeLinecap="round"
+        strokeDasharray={`${fill} ${RING_CIRC}`}
+        transform="rotate(135 22 22)"
+      >
+        <animate
+          attributeName="stroke-dasharray"
+          from={`0 ${RING_CIRC}`}
+          to={`${fill} ${RING_CIRC}`}
+          dur="0.85s" begin="0s" fill="freeze"
+          calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1"
+        />
+      </circle>
+    </svg>
+  )
+}
+
 // ─── Stats strip ──────────────────────────────────────────────────────────────
 
 function StatsStrip({ transactions }) {
@@ -150,60 +197,78 @@ function StatsStrip({ transactions }) {
   const netKept  = moneyIn - moneyOut
   const needsReviewCount = transactions.filter(t => t.needsReview).length
 
+  const spendRatio = moneyIn > 0 ? moneyOut / moneyIn : 0
+  const keepRatio  = moneyIn > 0 ? Math.max(0, netKept) / moneyIn : 0
+  const netColor   = netKept >= 0 ? '#5eead4' : '#f87171'
+
   const cells = [
     {
       label: 'Money In',
       value: formatAmount(moneyIn),
-      icon: <ArrowDownCircle size={16} />,
+      sub: 'Total credits',
       color: '#5eead4',
-      bg: 'rgba(45,212,191,0.07)',
-      border: 'rgba(45,212,191,0.18)',
+      ratio: 1,
+      bg: 'rgba(45,212,191,0.05)',
     },
     {
       label: 'Money Out',
       value: formatAmount(-moneyOut),
-      icon: <ArrowUpCircle size={16} />,
+      sub: `${Math.round(spendRatio * 100)}% of income`,
       color: '#f87171',
-      bg: 'rgba(248,113,113,0.07)',
-      border: 'rgba(248,113,113,0.18)',
+      ratio: spendRatio,
+      bg: 'rgba(248,113,113,0.05)',
     },
     {
       label: 'Net Kept',
       value: formatAmount(netKept),
-      icon: <TrendingUp size={16} />,
-      color: netKept >= 0 ? '#5eead4' : '#f87171',
-      bg: netKept >= 0 ? 'rgba(45,212,191,0.07)' : 'rgba(248,113,113,0.07)',
-      border: netKept >= 0 ? 'rgba(45,212,191,0.18)' : 'rgba(248,113,113,0.18)',
-    },
-    {
-      label: 'Needs Review',
-      value: needsReviewCount,
-      icon: <AlertCircle size={16} />,
-      color: needsReviewCount > 0 ? '#fbbf24' : 'rgba(255,255,255,0.38)',
-      bg: needsReviewCount > 0 ? 'rgba(251,191,36,0.07)' : 'rgba(255,255,255,0.03)',
-      border: needsReviewCount > 0 ? 'rgba(251,191,36,0.18)' : 'rgba(255,255,255,0.08)',
+      sub: `${Math.round(keepRatio * 100)}% savings rate`,
+      color: netColor,
+      ratio: keepRatio,
+      bg: netKept >= 0 ? 'rgba(45,212,191,0.05)' : 'rgba(248,113,113,0.05)',
     },
   ]
 
   return (
-    <div className="grid grid-cols-4 gap-3 mb-5">
-      {cells.map(cell => (
-        <div
-          key={cell.label}
-          className="rounded-xl p-4"
-          style={{ background: cell.bg, border: `1px solid ${cell.border}` }}
-        >
-          <div className="flex items-center gap-2 mb-2" style={{ color: cell.color }}>
-            {cell.icon}
-            <span style={{ fontSize: '10.5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.10em', color: 'rgba(255,255,255,0.45)' }}>
+    <div
+      className="mb-5 rounded-xl overflow-hidden"
+      style={{ border: '1px solid rgba(255,255,255,0.08)' }}
+    >
+      <div className="grid grid-cols-3">
+        {cells.map((cell, i) => (
+          <div
+            key={cell.label}
+            className="relative overflow-hidden p-5"
+            style={{
+              background: cell.bg,
+              borderRight: i < cells.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none',
+            }}
+          >
+            <ArcRing ratio={cell.ratio} color={cell.color} />
+            <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.38)', marginBottom: 8 }}>
               {cell.label}
-            </span>
+            </div>
+            <div className="font-mono font-bold money" style={{ fontSize: '22px', color: cell.color, marginBottom: 4 }}>
+              {cell.value}
+            </div>
+            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.36)' }}>
+              {cell.sub}
+            </div>
           </div>
-          <div className="font-mono font-semibold" style={{ fontSize: '18px', color: cell.color }}>
-            {cell.value}
-          </div>
+        ))}
+      </div>
+      {/* Needs Review — slim bottom strip */}
+      {needsReviewCount > 0 && (
+        <div
+          className="px-5 py-2.5 flex items-center gap-2"
+          style={{ borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(251,191,36,0.04)' }}
+        >
+          <AlertCircle size={13} style={{ color: '#fbbf24', flexShrink: 0 }} />
+          <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.55)' }}>
+            <span style={{ color: '#fbbf24', fontWeight: 600 }}>{needsReviewCount}</span>
+            {' '}transaction{needsReviewCount !== 1 ? 's' : ''} need your attention
+          </span>
         </div>
-      ))}
+      )}
     </div>
   )
 }

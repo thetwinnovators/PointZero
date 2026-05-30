@@ -3,6 +3,20 @@ import { getCached, setCached } from './cache.js'
 const META_TTL = 7 * 24 * 60 * 60 * 1000
 const FAIL_TTL = 60 * 60 * 1000 // retry failed fetches after 1 hour
 
+// Reject favicon / logo URLs masquerading as cover images. These are tiny
+// 16–32 px icons that look broken when stretched to fill a card.
+function isFaviconUrl(url) {
+  if (!url) return false
+  const lower = url.toLowerCase()
+  return (
+    lower.includes('favicon') ||
+    lower.includes('/icon') ||
+    lower.endsWith('.ico') ||
+    /\/apple-touch-icon/i.test(lower) ||
+    /\/logo\.(png|svg|jpg|webp)/i.test(lower)
+  )
+}
+
 // Wikipedia article URL? Pull metadata via Wikipedia's own REST API — faster,
 // more reliable, never rate-limits us like microlink does, and CORS is allowed.
 function parseWikipediaUrl(url) {
@@ -74,8 +88,9 @@ export async function getMeta(url) {
       return null
     }
     const d = json.data || {}
+    const rawImage = d.image?.url && !isFaviconUrl(d.image.url) ? d.image.url : null
     const meta = {
-      image: d.image?.url || d.logo?.url || null,
+      image: rawImage,
       description: d.description || null,
       title: d.title || null,
       author: d.author || null,
