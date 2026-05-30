@@ -142,54 +142,108 @@ function rangeLabel(range) {
   return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 }
 
-// ─── Arc ring — animated radial progress (mirrors the KPI card design) ────────
+// ─── Combined ring — single donut with Out + Net arcs on one shared track ─────
+//
+// The 270° arc is split into two back-to-back segments:
+//   [rose] Money Out  →  starts at 135° (rotate origin)
+//   [teal] Net Kept   →  starts right after Out (strokeDashoffset = -outLen)
+// Together they fill exactly the Money In total.
 
-const RING_CIRC   = 2 * Math.PI * 20         // 125.664
-const RING_ARC    = RING_CIRC * 0.75          // 270° visible arc ≈ 94.248
-const RING_GAP    = RING_CIRC - RING_ARC      // remaining ≈ 31.416
+const CR_R    = 38
+const CR_CX   = 44
+const CR_CY   = 44
+const CR_CIRC = 2 * Math.PI * CR_R   // 238.761
+const CR_ARC  = CR_CIRC * 0.75       // 270° ≈ 179.071
+const CR_GAP  = CR_CIRC - CR_ARC     // ≈ 59.690
 
-function ArcRing({ ratio, color, size = 60 }) {
-  const fill = Math.min(1, Math.max(0, ratio)) * RING_ARC
-  const uid  = `r-${color.replace(/[^a-z0-9]/gi, '')}`
+function CombinedRing({ outRatio, keepRatio, savingsRate, size = 88 }) {
+  const outLen  = Math.min(Math.max(outRatio,  0), 1) * CR_ARC
+  const keepLen = Math.min(Math.max(keepRatio, 0), 1) * CR_ARC
+
   return (
     <svg
-      width={size} height={size} viewBox="0 0 44 44"
-      className="absolute -bottom-2 -right-2 pointer-events-none"
+      width={size} height={size} viewBox="0 0 88 88"
       aria-hidden="true"
+      style={{ flexShrink: 0 }}
     >
       <defs>
-        <linearGradient id={uid} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.25" />
-          <stop offset="100%" stopColor={color} stopOpacity="1" />
+        <linearGradient id="cr-out" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#f87171" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#f87171" stopOpacity="1" />
+        </linearGradient>
+        <linearGradient id="cr-keep" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#5eead4" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#5eead4" stopOpacity="1" />
         </linearGradient>
       </defs>
-      {/* Background track */}
+
+      {/* Track — full 270° arc */}
       <circle
-        cx="22" cy="22" r="20" fill="none"
-        stroke={color} strokeOpacity="0.12" strokeWidth="4" strokeLinecap="round"
-        strokeDasharray={`${RING_ARC} ${RING_GAP}`}
-        transform="rotate(135 22 22)"
+        cx={CR_CX} cy={CR_CY} r={CR_R} fill="none"
+        stroke="rgba(255,255,255,0.07)" strokeWidth="5" strokeLinecap="round"
+        strokeDasharray={`${CR_ARC} ${CR_GAP}`}
+        transform={`rotate(135 ${CR_CX} ${CR_CY})`}
       />
-      {/* Animated fill */}
-      <circle
-        cx="22" cy="22" r="20" fill="none"
-        stroke={`url(#${uid})`} strokeWidth="4.5" strokeLinecap="round"
-        strokeDasharray={`${fill} ${RING_CIRC}`}
-        transform="rotate(135 22 22)"
+
+      {/* Segment 1 — Money Out (rose), starts at the 135° origin */}
+      {outLen > 0.5 && (
+        <circle
+          cx={CR_CX} cy={CR_CY} r={CR_R} fill="none"
+          stroke="url(#cr-out)" strokeWidth="5.5" strokeLinecap="round"
+          strokeDasharray={`${outLen} ${CR_CIRC - outLen}`}
+          transform={`rotate(135 ${CR_CX} ${CR_CY})`}
+        >
+          <animate
+            attributeName="stroke-dasharray"
+            from={`0 ${CR_CIRC}`}
+            to={`${outLen} ${CR_CIRC - outLen}`}
+            dur="0.75s" begin="0s" fill="freeze"
+            calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1"
+          />
+        </circle>
+      )}
+
+      {/* Segment 2 — Net Kept (teal), offset to start right after Out */}
+      {keepLen > 0.5 && (
+        <circle
+          cx={CR_CX} cy={CR_CY} r={CR_R} fill="none"
+          stroke="url(#cr-keep)" strokeWidth="5.5" strokeLinecap="round"
+          strokeDasharray={`${keepLen} ${CR_CIRC - keepLen}`}
+          strokeDashoffset={`${-outLen}`}
+          transform={`rotate(135 ${CR_CX} ${CR_CY})`}
+        >
+          <animate
+            attributeName="stroke-dasharray"
+            from={`0 ${CR_CIRC}`}
+            to={`${keepLen} ${CR_CIRC - keepLen}`}
+            dur="0.75s" begin="0.08s" fill="freeze"
+            calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1"
+          />
+        </circle>
+      )}
+
+      {/* Center label — savings rate */}
+      <text
+        x={CR_CX} y={CR_CY - 5}
+        textAnchor="middle"
+        fill="rgba(255,255,255,0.88)"
+        fontSize="15" fontWeight="700" fontFamily="ui-monospace,monospace"
       >
-        <animate
-          attributeName="stroke-dasharray"
-          from={`0 ${RING_CIRC}`}
-          to={`${fill} ${RING_CIRC}`}
-          dur="0.85s" begin="0s" fill="freeze"
-          calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1"
-        />
-      </circle>
+        {savingsRate}%
+      </text>
+      <text
+        x={CR_CX} y={CR_CY + 10}
+        textAnchor="middle"
+        fill="rgba(255,255,255,0.30)"
+        fontSize="8.5"
+      >
+        saved
+      </text>
     </svg>
   )
 }
 
-// ─── Stats strip ──────────────────────────────────────────────────────────────
+// ─── Stats strip — one card, one ring ─────────────────────────────────────────
 
 function StatsStrip({ transactions }) {
   const moneyIn  = transactions.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0)
@@ -197,35 +251,15 @@ function StatsStrip({ transactions }) {
   const netKept  = moneyIn - moneyOut
   const needsReviewCount = transactions.filter(t => t.needsReview).length
 
-  const spendRatio = moneyIn > 0 ? moneyOut / moneyIn : 0
+  const outRatio   = moneyIn > 0 ? Math.min(moneyOut / moneyIn, 1) : 0
   const keepRatio  = moneyIn > 0 ? Math.max(0, netKept) / moneyIn : 0
+  const savingsRate = Math.round(keepRatio * 100)
   const netColor   = netKept >= 0 ? '#5eead4' : '#f87171'
 
-  const cells = [
-    {
-      label: 'Money In',
-      value: formatAmount(moneyIn),
-      sub: 'Total credits',
-      color: '#5eead4',
-      ratio: 1,
-      bg: 'rgba(45,212,191,0.05)',
-    },
-    {
-      label: 'Money Out',
-      value: formatAmount(-moneyOut),
-      sub: `${Math.round(spendRatio * 100)}% of income`,
-      color: '#f87171',
-      ratio: spendRatio,
-      bg: 'rgba(248,113,113,0.05)',
-    },
-    {
-      label: 'Net Kept',
-      value: formatAmount(netKept),
-      sub: `${Math.round(keepRatio * 100)}% savings rate`,
-      color: netColor,
-      ratio: keepRatio,
-      bg: netKept >= 0 ? 'rgba(45,212,191,0.05)' : 'rgba(248,113,113,0.05)',
-    },
+  const rows = [
+    { label: 'Money In',  value: formatAmount(moneyIn),   sub: 'Total credits',                              color: '#5eead4' },
+    { label: 'Money Out', value: formatAmount(-moneyOut),  sub: `${Math.round(outRatio * 100)}% of income`,   color: '#f87171' },
+    { label: 'Net Kept',  value: formatAmount(netKept),    sub: `${savingsRate}% savings rate`,               color: netColor  },
   ]
 
   return (
@@ -233,30 +267,34 @@ function StatsStrip({ transactions }) {
       className="mb-5 rounded-xl overflow-hidden"
       style={{ border: '1px solid rgba(255,255,255,0.08)' }}
     >
-      <div className="grid grid-cols-3">
-        {cells.map((cell, i) => (
-          <div
-            key={cell.label}
-            className="relative overflow-hidden p-5"
-            style={{
-              background: cell.bg,
-              borderRight: i < cells.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none',
-            }}
-          >
-            <ArcRing ratio={cell.ratio} color={cell.color} />
-            <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.38)', marginBottom: 8 }}>
-              {cell.label}
+      <div
+        className="flex items-center gap-6 px-5 py-4"
+        style={{ background: 'rgba(255,255,255,0.02)' }}
+      >
+        <CombinedRing outRatio={outRatio} keepRatio={keepRatio} savingsRate={savingsRate} />
+
+        {/* Divider */}
+        <div style={{ width: 1, alignSelf: 'stretch', background: 'rgba(255,255,255,0.07)', flexShrink: 0 }} />
+
+        {/* Three stat columns */}
+        <div className="flex-1 grid grid-cols-3 gap-4">
+          {rows.map(row => (
+            <div key={row.label}>
+              <div style={{ fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.38)', marginBottom: 5 }}>
+                {row.label}
+              </div>
+              <div className="font-mono font-bold money" style={{ fontSize: '19px', color: row.color, marginBottom: 3 }}>
+                {row.value}
+              </div>
+              <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.36)' }}>
+                {row.sub}
+              </div>
             </div>
-            <div className="font-mono font-bold money" style={{ fontSize: '22px', color: cell.color, marginBottom: 4 }}>
-              {cell.value}
-            </div>
-            <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.36)' }}>
-              {cell.sub}
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
-      {/* Needs Review — slim bottom strip */}
+
+      {/* Needs Review — slim bottom strip, only when flagged txns exist */}
       {needsReviewCount > 0 && (
         <div
           className="px-5 py-2.5 flex items-center gap-2"
