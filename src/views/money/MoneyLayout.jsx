@@ -7,7 +7,7 @@ const TABS = [
   { id: 'overview',  label: 'Overview',  path: '/money-flow'      },
   { id: 'cash',      label: 'Cash',      path: '/money/cash'      },
   { id: 'invest',    label: 'Invest',    path: '/money/invest'    },
-  { id: 'plan',      label: 'Plan',      path: '/money/plan'      },
+  { id: 'plan',      label: 'Plan',      path: '/money-flow/plan' },
   { id: 'property',  label: 'Property',  path: '/money/property'  },
 ]
 
@@ -19,7 +19,7 @@ function formatUpdatedLabel(ts) {
   return `${diffMin} min ago`
 }
 
-export default function MoneyLayout({ activeTab, children }) {
+export default function MoneyLayout({ activeTab, children, rightRail }) {
   const navigate = useNavigate()
   const lastUpdatedRef = useRef(Date.now())
   const [updatedLabel, setUpdatedLabel] = useState('just now')
@@ -74,8 +74,20 @@ export default function MoneyLayout({ activeTab, children }) {
         ))}
       </div>
 
-      {children}
-      <MoneyDisclaimer />
+      {rightRail ? (
+        <div className="grid grid-cols-[1fr_320px] gap-6">
+          <div className="min-w-0">
+            {children}
+            <MoneyDisclaimer />
+          </div>
+          <aside className="space-y-4">{rightRail}</aside>
+        </div>
+      ) : (
+        <>
+          {children}
+          <MoneyDisclaimer />
+        </>
+      )}
     </div>
   )
 }

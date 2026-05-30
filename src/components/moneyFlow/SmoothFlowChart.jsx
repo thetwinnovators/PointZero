@@ -1,0 +1,63 @@
+// src/components/moneyFlow/SmoothFlowChart.jsx
+import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts'
+
+export default function SmoothFlowChart({ data, anchor }) {
+  return (
+    <div
+      className="canvas-card rounded-2xl p-5 mb-3"
+      style={{
+        background: 'rgba(255,255,255,0.025)',
+        border: '1px solid rgba(255,255,255,0.07)',
+      }}
+    >
+      <div className="mb-3">
+        <p className="text-[10px] uppercase tracking-widest text-white/35 mb-1">{anchor.label}</p>
+        <p className={`text-3xl font-semibold money ${anchor.valuePositive ? 'text-teal-300' : 'text-rose-300'}`}>
+          {anchor.value < 0 ? '-' : ''}${Math.abs(anchor.value).toLocaleString()}
+        </p>
+        <p className="text-xs text-white/45 mt-1">{anchor.subline}</p>
+      </div>
+
+      <ResponsiveContainer width="100%" height={180}>
+        <AreaChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id="flow-area" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%"   stopColor="#a78bfa" stopOpacity={0.55} />
+              <stop offset="60%"  stopColor="#2dd4bf" stopOpacity={0.25} />
+              <stop offset="100%" stopColor="#2dd4bf" stopOpacity={0.00} />
+            </linearGradient>
+            <linearGradient id="flow-stroke" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%"   stopColor="#a78bfa" />
+              <stop offset="100%" stopColor="#2dd4bf" />
+            </linearGradient>
+            <filter id="flow-glow">
+              <feGaussianBlur stdDeviation="2" result="b" />
+              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+          <XAxis dataKey="label" tick={{ fill: 'rgba(255,255,255,0.30)', fontSize: 10 }} axisLine={false} tickLine={false} />
+          <YAxis hide />
+          <Tooltip
+            content={({ active, payload, label }) =>
+              active && payload?.length ? (
+                <div className="rounded-lg px-3 py-2" style={{ background: 'rgba(10,12,22,0.95)', border: '1px solid rgba(255,255,255,0.12)', fontSize: 12 }}>
+                  <p className="text-white/60 mb-1">{label}</p>
+                  <p className="money text-white">${payload[0].value.toLocaleString()}</p>
+                </div>
+              ) : null
+            }
+          />
+          <Area
+            type="monotone"
+            dataKey="value"
+            stroke="url(#flow-stroke)"
+            strokeWidth={2.5}
+            fill="url(#flow-area)"
+            filter="url(#flow-glow)"
+            isAnimationActive
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
