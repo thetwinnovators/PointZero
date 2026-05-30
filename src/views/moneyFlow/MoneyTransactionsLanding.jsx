@@ -409,7 +409,7 @@ function TxnRow({ txn }) {
       <div className="date">{formatDate(txn.date)}</div>
 
       {/* Amount */}
-      <div className={`amount ${txn.amount > 0 ? 'pos' : 'neg'}`}>
+      <div className={`amount money ${txn.amount > 0 ? 'pos' : 'neg'}`}>
         {formatAmount(txn.amount)}
       </div>
     </div>
@@ -554,19 +554,19 @@ function RightRail() {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-const DEFAULT_RANGE = currentMonthRange()
-
-const DEFAULT_FILTERS = {
-  query: '',
-  type: 'all',
-  groupBy: 'date',
-  range: DEFAULT_RANGE,
-  category: 'all',
-  sort: { key: 'date', dir: 'desc' },
+function makeDefaultFilters() {
+  return {
+    query: '',
+    type: 'all',
+    groupBy: 'date',
+    range: currentMonthRange(),   // evaluated at mount time, not module load
+    category: 'all',
+    sort: { key: 'date', dir: 'desc' },
+  }
 }
 
 export default function MoneyTransactionsLanding() {
-  const [filters, setFilters] = useState(DEFAULT_FILTERS)
+  const [filters, setFilters] = useState(makeDefaultFilters)
 
   // Sort toggle
   const handleSort = useCallback((key) => {
@@ -693,7 +693,7 @@ export default function MoneyTransactionsLanding() {
           }}
         >
           <Upload size={14} />
-          Import statement or receipt
+          + Import statement or receipt
         </button>
       </div>
 
