@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { annualizeIncome } from '../../lib/money/onboardingDefaults.js'
-import { useStoreSelector } from '../../store/useStore.js'
+import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
 import MasterPlanHero from '../../components/moneyFlow/MasterPlanHero.jsx'
@@ -498,8 +498,7 @@ export default function MoneyFlowLanding() {
   const investAccountsMap   = useStoreSelector(s => s.investAccounts) || {}
   const propertyMortgagesMap = useStoreSelector(s => s.propertyMortgages) || {}
   const spendLog          = useStoreSelector(s => s.moneyFlowSpendLog) || []
-  const togglePlanItem    = useStoreSelector(s => s.toggleAdvisorPlanItem)
-  const addSpendEntry     = useStoreSelector(s => s.addSpendEntry)
+  const { toggleAdvisorPlanItem: togglePlanItem, addSpendEntry } = useStoreActions()
 
   // Cash/Invest/Property are stored as id -> obj maps. Convert to arrays.
   const cashAccounts      = Object.values(cashAccountsMap)
@@ -536,7 +535,7 @@ export default function MoneyFlowLanding() {
   const walletAccounts = [
     ...cashAccounts.slice(0, 2).map(a => ({ id: a.id, label: a.name ?? a.label ?? 'Cash', kind: 'cash',   balance: a.balance, accent: '#2dd4bf' })),
     ...investAccounts.slice(0, 1).map(a => ({ id: a.id, label: a.name ?? a.label ?? 'Invest', kind: 'invest', balance: a.balance, accent: '#a78bfa' })),
-    ...(onboarding?.debts ?? []).slice(0, 1).map(d => ({ id: d.id, label: d.type, kind: 'debt', balance: -d.balance, accent: '#f87171' })),
+    ...(onboarding?.debts ?? []).slice(0, 1).map(d => ({ id: d.id, label: d.type, kind: 'debt', balance: -(Number(d.balance) || 0), accent: '#f87171' })),
   ].slice(0, 4)
 
   // Chart series

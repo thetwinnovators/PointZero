@@ -1,7 +1,9 @@
 // src/components/moneyFlow/SmoothFlowChart.jsx
+import { useId } from 'react'
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts'
 
 export default function SmoothFlowChart({ data, anchor }) {
+  const uid = useId().replace(/:/g, '')
   return (
     <div
       className="canvas-card rounded-2xl p-5 mb-3"
@@ -21,16 +23,16 @@ export default function SmoothFlowChart({ data, anchor }) {
       <ResponsiveContainer width="100%" height={180}>
         <AreaChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
           <defs>
-            <linearGradient id="flow-area" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={`flow-area-${uid}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%"   stopColor="#a78bfa" stopOpacity={0.55} />
               <stop offset="60%"  stopColor="#2dd4bf" stopOpacity={0.25} />
               <stop offset="100%" stopColor="#2dd4bf" stopOpacity={0.00} />
             </linearGradient>
-            <linearGradient id="flow-stroke" x1="0" y1="0" x2="1" y2="0">
+            <linearGradient id={`flow-stroke-${uid}`} x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%"   stopColor="#a78bfa" />
               <stop offset="100%" stopColor="#2dd4bf" />
             </linearGradient>
-            <filter id="flow-glow">
+            <filter id={`flow-glow-${uid}`}>
               <feGaussianBlur stdDeviation="2" result="b" />
               <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
             </filter>
@@ -50,10 +52,10 @@ export default function SmoothFlowChart({ data, anchor }) {
           <Area
             type="monotone"
             dataKey="value"
-            stroke="url(#flow-stroke)"
+            stroke={`url(#flow-stroke-${uid})`}
             strokeWidth={2.5}
-            fill="url(#flow-area)"
-            filter="url(#flow-glow)"
+            fill={`url(#flow-area-${uid})`}
+            filter={`url(#flow-glow-${uid})`}
             isAnimationActive
           />
         </AreaChart>

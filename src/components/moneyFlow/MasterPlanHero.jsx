@@ -30,7 +30,7 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
     )
   }
 
-  const { progress, items = [] } = plan
+  const { progress = {}, items = [] } = plan
   const top3 = items
     .filter((i) => i.status !== 'done' && i.status !== 'replanned')
     .slice(0, 3)
@@ -48,9 +48,11 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
         <div className="flex items-center gap-2">
           <ListChecks size={16} style={{ color: TEAL }} />
           <span className="text-sm font-medium">Master Plan</span>
-          <span className="text-[11px] text-white/40">
-            {progress.doneItems}/{progress.totalItems} done
-          </span>
+          {progress && (
+            <span className="text-[11px] text-white/40">
+              {progress.doneItems}/{progress.totalItems} done
+            </span>
+          )}
         </div>
         <button
           onClick={onOpenFullPlan}
@@ -103,21 +105,23 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
         ))}
       </ul>
 
-      <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center gap-3">
-        <div className="flex-1 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
-          <div
-            className="h-full rounded-full"
-            style={{
-              width: `${progress.onTrackPercent}%`,
-              background: progress.onTrackPercent >= 90 ? TEAL : AMBER,
-              transition: 'width 0.6s ease',
-            }}
-          />
+      {progress && (
+        <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center gap-3">
+          <div className="flex-1 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: `${progress.onTrackPercent}%`,
+                background: progress.onTrackPercent >= 90 ? TEAL : AMBER,
+                transition: 'width 0.6s ease',
+              }}
+            />
+          </div>
+          <span className="text-[11px] text-white/40">
+            {progress.onTrackPercent}% on track
+          </span>
         </div>
-        <span className="text-[11px] text-white/40">
-          {progress.onTrackPercent}% on track
-        </span>
-      </div>
+      )}
     </div>
   )
 }
