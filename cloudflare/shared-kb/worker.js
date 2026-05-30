@@ -1,62 +1,190 @@
-// Cloudflare Worker — FlowAgent Shared KB + Connections sync
-// Setup: wrangler d1 create flowagent-shared-kb → copy DB_ID to wrangler.toml
-//        wrangler secret put SHARED_SECRET
-//        wrangler deploy
+// cloudflare/shared-kb/worker.js
+// FlowAgent Shared KB Worker v2 — single shared_records table, HMAC-signed, rate-limited
+//
+// External API (pinned to existing sharedSync.js client):
+//   GET  /health                             → { ok, version, serverTime }
+//   GET  /pull?since=<ms>    x-sig x-ts      → { records: { topics, documents, … }, serverTime }
+//   POST /push               x-sig x-ts      → { ok, serverTime, written }
+//
+// Auth: HMAC-SHA256 over (requestBody + x-ts), window ±5 min
+// CF secret: SHARE_SECRET  (set via: wrangler secret put SHARE_SECRET)
 
-const TABLES = ['topics', 'documents', 'manual_content', 'memory_entries', 'briefs']
+const TABLES        = ['topics', 'documents', 'manual_content', 'memory_entries', 'briefs']
+const MAX_ROW_BYTES = 256 * 1024   // silently drop rows larger than 256 KB
+const MAX_PULL_ROWS = 5_000        // cap pull response at 5 000 rows
+const RATE_LIMIT    = 240          // requests per instance per minute
 
-export default {
-  async fetch(req, env) {
-    const url = new URL(req.url)
-    const sig = req.headers.get('x-sig')
-    const ts  = req.headers.get('x-ts')
-    if (!sig || !ts || Math.abs(Date.now() - Number(ts)) > 60_000) {
-      return new Response('bad auth', { status: 401 })
-    }
-    const body = req.method === 'POST' ? await req.text() : ''
-    const expected = await hmac(env.SHARED_SECRET, body + ts)
-    if (sig !== expected) return new Response('bad sig', { status: 401 })
+// ─── HMAC ──────────────────────────────────────────────────────────────────────
 
-    if (url.pathname === '/pull' && req.method === 'GET') {
-      const since = Number(url.searchParams.get('since') || 0)
-      const out = {}
-      for (const t of TABLES) {
-        const { results } = await env.DB.prepare(
-          `SELECT id, instance, data, updated_at, deleted FROM ${t} WHERE updated_at > ?`
-        ).bind(since).all()
-        out[t] = results
-      }
-      return Response.json({ records: out, serverTime: Date.now() })
-    }
+async function hmacHex(secret, msg) {
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  )
+  const buf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg))
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')
+}
 
-    if (url.pathname === '/push' && req.method === 'POST') {
-      const { records } = JSON.parse(body)
-      const now = Date.now()
-      const stmts = []
-      for (const t of TABLES) {
-        for (const r of (records[t] || [])) {
-          stmts.push(env.DB.prepare(
-            `INSERT INTO ${t} (id, instance, data, updated_at, deleted) VALUES (?,?,?,?,?)
-             ON CONFLICT(id) DO UPDATE SET
-               instance=excluded.instance, data=excluded.data,
-               updated_at=excluded.updated_at, deleted=excluded.deleted
-             WHERE excluded.updated_at > ${t}.updated_at`
-          ).bind(r.id, r.instance, JSON.stringify(r.data), r.updated_at || now, r.deleted ? 1 : 0))
-        }
-      }
-      if (stmts.length) await env.DB.batch(stmts)
-      return Response.json({ ok: true, serverTime: now })
-    }
+async function verifyRequest(req, body, secret) {
+  const sig = req.headers.get('x-sig')
+  const ts  = req.headers.get('x-ts')
+  if (!sig || !ts) return false
+  if (Math.abs(Date.now() - Number(ts)) > 5 * 60_000) return false  // ±5 min replay window
+  const expected = await hmacHex(secret, body + ts)
+  return sig === expected
+}
 
-    if (url.pathname === '/health') return Response.json({ ok: true })
+// ─── Rate limit ────────────────────────────────────────────────────────────────
 
-    return new Response('not found', { status: 404 })
+async function checkRateLimit(db, instance) {
+  const bucket = Math.floor(Date.now() / 60_000)
+  try {
+    const row = await db.prepare(
+      `INSERT INTO rate_buckets (instance, minute_bucket, count)
+       VALUES (?, ?, 1)
+       ON CONFLICT (instance, minute_bucket)
+       DO UPDATE SET count = count + 1
+       RETURNING count`
+    ).bind(instance, bucket).first()
+    return (row?.count ?? 1) <= RATE_LIMIT
+  } catch {
+    return true  // fail open — if rate_buckets table is missing, allow the request
   }
 }
 
-async function hmac(secret, msg) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg))
-  return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('')
+// ─── Worker ────────────────────────────────────────────────────────────────────
+
+export default {
+  async fetch(req, env) {
+    const url  = new URL(req.url)
+    const body = req.method === 'POST' ? await req.text() : ''
+
+    // /health — unauthenticated
+    if (url.pathname === '/health') {
+      return Response.json({ ok: true, version: '1.0.0', serverTime: Date.now() })
+    }
+
+    // Require SHARE_SECRET
+    if (!env.SHARE_SECRET) {
+      return new Response('worker misconfigured: SHARE_SECRET not set', { status: 500 })
+    }
+
+    // Verify HMAC signature
+    const authed = await verifyRequest(req, body, env.SHARE_SECRET)
+    if (!authed) return new Response('bad auth', { status: 401 })
+
+    // Rate limit per instance
+    const instance = req.headers.get('x-instance') || 'unknown'
+    const allowed  = await checkRateLimit(env.DB, instance)
+    if (!allowed) return new Response('rate limit exceeded', { status: 429 })
+
+    // ── GET /pull?since=<ms> ─────────────────────────────────────────────────
+    if (url.pathname === '/pull' && req.method === 'GET') {
+      const since = Number(url.searchParams.get('since') || 0)
+
+      const { results } = await env.DB.prepare(
+        `SELECT table_name, id, instance, data, updated_at, deleted
+         FROM shared_records
+         WHERE updated_at > ?
+         ORDER BY updated_at ASC
+         LIMIT ?`
+      ).bind(since, MAX_PULL_ROWS).all()
+
+      // Reconstruct the per-table shape the client expects
+      const records = {}
+      for (const t of TABLES) records[t] = []
+      for (const row of results) {
+        if (TABLES.includes(row.table_name)) {
+          records[row.table_name].push({
+            id:         row.id,
+            instance:   row.instance,
+            data:       row.data,   // still serialised JSON string; client parses it
+            updated_at: row.updated_at,
+            deleted:    row.deleted,
+          })
+        }
+      }
+
+      return Response.json({ records, serverTime: Date.now() })
+    }
+
+    // ── POST /heartbeat ──────────────────────────────────────────────────────
+    if (url.pathname === '/heartbeat' && req.method === 'POST') {
+      let parsed = {}
+      try { parsed = JSON.parse(body) } catch {}
+      const now = Date.now()
+      try {
+        await env.DB.prepare(
+          `INSERT INTO presence (instance, last_seen, label)
+           VALUES (?, ?, ?)
+           ON CONFLICT (instance)
+           DO UPDATE SET last_seen = excluded.last_seen,
+                         label     = excluded.label`
+        ).bind(instance, now, parsed.label ?? instance).run()
+      } catch {
+        // If the presence table doesn't exist yet (migration pending), fail silently
+      }
+      return Response.json({ ok: true, serverTime: now })
+    }
+
+    // ── GET /presence ─────────────────────────────────────────────────────────
+    if (url.pathname === '/presence' && req.method === 'GET') {
+      try {
+        const { results } = await env.DB.prepare(
+          `SELECT instance, last_seen, label FROM presence ORDER BY last_seen DESC`
+        ).all()
+        return Response.json({ peers: results, serverTime: Date.now() })
+      } catch {
+        // Presence table not yet migrated — return empty safely
+        return Response.json({ peers: [], serverTime: Date.now() })
+      }
+    }
+
+    // ── POST /push ────────────────────────────────────────────────────────────
+    if (url.pathname === '/push' && req.method === 'POST') {
+      let parsed
+      try { parsed = JSON.parse(body) }
+      catch { return new Response('bad json', { status: 400 }) }
+
+      const now   = Date.now()
+      const stmts = []
+
+      for (const table of TABLES) {
+        for (const r of (parsed.records?.[table] ?? [])) {
+          if (!r.id) continue
+
+          const serialised = JSON.stringify(r.data ?? r)
+          if (serialised.length > MAX_ROW_BYTES) continue  // silently skip oversized rows
+
+          stmts.push(env.DB.prepare(
+            `INSERT INTO shared_records (table_name, id, instance, data, updated_at, deleted)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT (table_name, id)
+             DO UPDATE SET
+               instance   = excluded.instance,
+               data       = excluded.data,
+               updated_at = excluded.updated_at,
+               deleted    = excluded.deleted
+             WHERE excluded.updated_at >= shared_records.updated_at`
+          ).bind(
+            table,
+            r.id,
+            r.instance || instance,
+            serialised,
+            r.updated_at || now,
+            r.deleted ? 1 : 0
+          ))
+        }
+      }
+
+      // D1 batch limit is 100 statements — chunk if needed
+      for (let i = 0; i < stmts.length; i += 100) {
+        await env.DB.batch(stmts.slice(i, i + 100))
+      }
+
+      return Response.json({ ok: true, serverTime: now, written: stmts.length })
+    }
+
+    return new Response('not found', { status: 404 })
+  }
 }
