@@ -270,7 +270,7 @@ function StatsStrip({ transactions }) {
     >
       <div
         className="flex items-center gap-6 px-5 py-4"
-        style={{ background: 'rgba(255,255,255,0.02)' }}
+        style={{ background: '#0d0f1c' }}
       >
         <CombinedRing outRatio={outRatio} keepRatio={keepRatio} savingsRate={savingsRate} />
 
@@ -607,7 +607,7 @@ function RightRail() {
       <div
         className="rounded-xl p-4"
         style={{
-          background: 'rgba(255,255,255,0.03)',
+          background: '#0d0f1c',
           border: '1px solid rgba(255,255,255,0.08)',
         }}
       >
@@ -638,7 +638,7 @@ function RightRail() {
       <div
         className="rounded-xl p-4"
         style={{
-          background: 'rgba(255,255,255,0.02)',
+          background: '#0d0f1c',
           border: '1px solid rgba(255,255,255,0.06)',
         }}
       >

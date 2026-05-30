@@ -329,8 +329,86 @@ export default function MoneyFlowPlanWeek() {
     )
   }
 
+  const rightRail = (
+    <div className="space-y-3">
+      {/* Budget summary card */}
+      <div
+        className="rounded-xl p-4 space-y-3"
+        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+      >
+        <p className="text-[10px] uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.35)' }}>
+          Budget summary
+        </p>
+        <div className="space-y-2">
+          {[
+            { label: 'Weekly income', value: fmtDollar(Math.round(weeklyBudget)), color: '#5eead4' },
+            { label: 'Fixed bills',   value: fmtDollar(Math.round(weeklyFixedShare)),   color: 'rgba(255,255,255,0.45)' },
+            { label: 'Discretionary', value: fmtDollar(Math.round(weeklyDiscretionary)), color: '#a78bfa' },
+          ].map(r => (
+            <div key={r.label} className="flex items-center justify-between">
+              <span className="text-xs" style={{ color: 'rgba(255,255,255,0.50)' }}>{r.label}</span>
+              <span className="text-sm font-semibold tabular-nums" style={{ color: r.color }}>{r.value}</span>
+            </div>
+          ))}
+          <div className="border-t pt-2" style={{ borderColor: 'rgba(255,255,255,0.07)' }}>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.60)' }}>Allocated</span>
+              <span
+                className="text-sm font-bold tabular-nums"
+                style={{ color: isOverBudget ? '#f87171' : '#2dd4bf' }}
+              >
+                {fmtDollar(allBucketsTotal)} / {fmtDollar(Math.round(weeklyBudget))}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Over-budget warning */}
+        {isOverBudget && (
+          <div
+            className="rounded-lg px-3 py-2 text-xs font-medium"
+            style={{ background: 'rgba(248,113,113,0.10)', border: '1px solid rgba(248,113,113,0.25)', color: '#f87171' }}
+          >
+            {fmtDollar(overAmount)} over budget
+          </div>
+        )}
+      </div>
+
+      {/* Actions */}
+      <button className="btn btn-primary w-full justify-center" onClick={handleApply}>
+        Apply for next week
+      </button>
+      <button
+        className="btn w-full justify-center flex items-center gap-1.5"
+        onClick={handleAskFlowAI}
+        style={{ background: 'linear-gradient(135deg, #2dd4bf 0%, #d946ef 100%)', color: '#fff', border: 'none' }}
+      >
+        <span style={{ fontSize: '12px' }}>✨</span> Ask FlowAI to plan
+      </button>
+
+      {/* Quick tips */}
+      <div
+        className="rounded-xl p-4"
+        style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
+      >
+        <p className="text-[10px] uppercase tracking-widest mb-2.5" style={{ color: 'rgba(255,255,255,0.30)' }}>Tips</p>
+        <ul className="space-y-2">
+          {[
+            'Drag sliders to redistribute.',
+            'Raise Saved to build your emergency fund.',
+            'Increase Invested for long-term compounding.',
+          ].map(t => (
+            <li key={t} className="flex items-start gap-1.5 text-[11px]" style={{ color: 'rgba(255,255,255,0.40)' }}>
+              <span style={{ color: '#a78bfa', flexShrink: 0 }}>·</span>{t}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+
   return (
-    <MoneyLayout activeTab="overview">
+    <MoneyLayout activeTab="overview" rightRail={rightRail}>
       {/* Back link */}
       <button
         onClick={() => navigate('/money-flow')}
@@ -396,37 +474,13 @@ export default function MoneyFlowPlanWeek() {
           <span className="text-xs text-[color:var(--color-text-tertiary)]">Total</span>
           <span
             className="text-sm font-semibold"
-            style={{ color: isOverBudget ? '#f59e0b' : '#2dd4bf' }}
+            style={{ color: isOverBudget ? '#f87171' : '#2dd4bf' }}
           >
             {fmtDollar(allBucketsTotal)} / {fmtDollar(Math.round(weeklyBudget))}
           </span>
         </div>
-
-        {/* Over-budget warning */}
-        {isOverBudget && (
-          <div
-            className="rounded-lg px-3 py-2 text-xs font-medium"
-            style={{
-              background: 'rgba(245,158,11,0.10)',
-              border: '1px solid rgba(245,158,11,0.25)',
-              color: '#f59e0b',
-            }}
-          >
-            {fmtDollar(overAmount)} over — pull from where?
-          </div>
-        )}
       </div>
       </div>{/* /money-flow-plan-week */}
-
-      {/* Action buttons */}
-      <div className="flex items-center gap-3 justify-end mt-5">
-        <button className="btn btn-primary" onClick={handleApply}>
-          Apply for next week
-        </button>
-        <button className="btn flex items-center gap-1.5" onClick={handleAskFlowAI} style={{ background: 'linear-gradient(135deg, #2dd4bf 0%, #d946ef 100%)', color: '#fff', border: 'none' }}>
-          <span style={{ fontSize: '12px' }}>✨</span> Ask FlowAI to plan
-        </button>
-      </div>
 
       {/* Toast */}
       {toast && <Toast message={toast} />}

@@ -207,7 +207,10 @@ function Step1Welcome({ onboarding, setMoneyFlowOnboarding, navigate }) {
   const canContinue = name.trim().length > 0
 
   function handleContinue() {
-    setMoneyFlowOnboarding({ firstName: name.trim(), v2Step: 2 })
+    const trimmed = name.trim()
+    setMoneyFlowOnboarding({ firstName: trimmed, v2Step: 2 })
+    // Sync to TopBar UserBlock
+    try { localStorage.setItem('fm_user_name', trimmed) } catch {}
     navigate('/money-flow/onboarding/snapshot')
   }
 
@@ -955,15 +958,135 @@ function ToggleRow({ label, sub, value, onChange }) {
   )
 }
 
+// ─── Master Plan generator ───────────────────────────────────────────────────
+// Deterministic rules-based plan — no API needed, runs instantly on completion.
+
+function generateAdvisorPlan(onboarding) {
+  const income        = onboarding.monthlyTakeHome ?? 0
+  const fixedBills    = onboarding.monthlyFixedBills ?? 0
+  const variableSpend = onboarding.monthlyVariableSpend ?? 0
+  const debts         = onboarding.v2Debts ?? []
+  const primaryGoal   = onboarding.primaryGoal
+  const retirement    = onboarding.v2Retirement ?? {}
+
+  const totalDebt  = debts.reduce((s, d) => s + (Number(d.balance) || 0), 0)
+  const totalSpend = fixedBills + variableSpend
+  const surplus    = Math.max(0, income - totalSpend)
+  const needsPct   = income > 0 ? fixedBills / income : 0
+  const savingsPct = income > 0 ? surplus / income : 0
+
+  const items = []
+  let idx = 0
+  function addItem(label, dollars, priority = 2, category = 'general') {
+    items.push({ id: `plan-${++idx}`, label, dollars: Math.round(Math.max(0, dollars)),
+      status: 'pending', missedAt: null, priority, category })
+  }
+
+  // 1. Emergency fund (3-month buffer) — always first
+  addItem('Build a 3-month emergency fund', income * 3, 1, 'savings')
+
+  // 2. Debt payoff — highest balance first
+  if (debts.length > 0) {
+    const top = [...debts].sort((a, b) => (Number(b.balance) || 0) - (Number(a.balance) || 0))[0]
+    const label = top.lender
+      ? `Pay off ${top.lender} (${top.type?.replace('_', ' ') ?? 'debt'})`
+      : `Pay off ${top.type?.replace('_', ' ') ?? 'high-interest debt'}`
+    addItem(label, Number(top.balance) || 0, 1, 'debt')
+    if (debts.length > 1) {
+      addItem('Clear remaining debt balances using avalanche method',
+        totalDebt - (Number(top.balance) || 0), 1, 'debt')
+    }
+  }
+
+  // 3. 401k / retirement optimisation
+  const contrib = Number(retirement.contributionRatePercent ?? 0)
+  const match   = Number(retirement.employerMatchPercent ?? 3)
+  if (retirement.accountType) {
+    if (contrib < match) {
+      const annualMissed = income * (match - contrib) / 100 * 12
+      addItem(
+        `Increase ${retirement.accountType} contributions to capture full ${match}% employer match`,
+        annualMissed, 1, 'retirement')
+    } else if (contrib < 15) {
+      addItem(`Increase ${retirement.accountType} contributions toward 15% of income`,
+        income * 0.15 * 12, 2, 'retirement')
+    }
+  } else {
+    // No retirement account set up
+    addItem('Open and start contributing to a retirement account (401k or IRA)',
+      income * 0.10 * 12, 2, 'retirement')
+  }
+
+  // 4. Savings rate < 20%
+  if (savingsPct < 0.20 && income > 0) {
+    addItem('Increase savings rate to 20% of monthly take-home pay',
+      income * 0.20 * 12, 2, 'savings')
+  }
+
+  // 5. Needs over 50% — flag fixed cost reduction
+  if (needsPct > 0.50) {
+    addItem('Reduce fixed bills below 50% of income — review subscriptions and housing',
+      (fixedBills - income * 0.50) * 12, 2, 'budget')
+  }
+
+  // 6. Goal-specific item
+  if (primaryGoal === 'save_house') {
+    addItem('Save for a 20% house down payment', income * 12 * 0.20, 2, 'goals')
+  } else if (primaryGoal === 'retire') {
+    addItem('Maximise annual IRA / 401k contributions ($23,000 limit)',
+      23000, 1, 'retirement')
+  } else if (primaryGoal === 'pay_off_debt' && totalDebt === 0) {
+    addItem('Stay debt-free — redirect freed payments to savings', income * 0.10 * 12, 3, 'savings')
+  } else if (primaryGoal === 'paycheck_to_paycheck') {
+    addItem('Create a $1,000 starter buffer to break the paycheck cycle', 1000, 1, 'savings')
+  }
+
+  // 7. Invest surplus if debt-free
+  if (surplus > 300 && totalDebt === 0) {
+    addItem('Invest surplus in a low-cost index fund (S&P 500)',
+      surplus * 12, 3, 'invest')
+  }
+
+  // Sort by priority, cap at 8
+  const sorted = items.sort((a, b) => a.priority - b.priority).slice(0, 8)
+  return {
+    id:          `plan-${Date.now()}`,
+    generatedAt: new Date().toISOString(),
+    items:       sorted,
+    progress:    { totalItems: sorted.length, doneItems: 0, onTrackPercent: 0 },
+  }
+}
+
 // ─── Step 9: Finish ───────────────────────────────────────────────────────────
 
-function Step9Finish({ onboarding, setMoneyFlowOnboarding, navigate }) {
+function Step9Finish({ onboarding, setMoneyFlowOnboarding, setMoneyFlowAdvisorPlan, navigate }) {
   const name = onboarding.firstName || 'there'
+  // Generate plan once on mount — synchronous, no network required
+  const [plan] = useState(() => generateAdvisorPlan(onboarding))
 
   function handleOpen() {
+    setMoneyFlowAdvisorPlan(plan)
     setMoneyFlowOnboarding({ completedAt: new Date().toISOString() })
     navigate('/money-flow')
   }
+
+  // Category labels for the summary pills
+  const CATEGORY_LABEL = {
+    savings:    'Savings',
+    debt:       'Debt',
+    retirement: 'Retirement',
+    budget:     'Budget',
+    invest:     'Invest',
+    goals:      'Goals',
+    general:    'General',
+  }
+
+  // Tally categories
+  const categoryCounts = plan.items.reduce((acc, item) => {
+    const cat = item.category ?? 'general'
+    acc[cat] = (acc[cat] ?? 0) + 1
+    return acc
+  }, {})
 
   return (
     <div className="onb-page">
@@ -984,12 +1107,71 @@ function Step9Finish({ onboarding, setMoneyFlowOnboarding, navigate }) {
             </p>
           </div>
 
+          {/* Master Plan preview */}
+          <div
+            style={{
+              background: 'rgba(45,212,191,0.06)', borderRadius: 10,
+              border: '1px solid rgba(45,212,191,0.20)', padding: '14px 16px', marginBottom: 16,
+            }}
+          >
+            <div style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              marginBottom: 10,
+            }}>
+              <span style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase',
+                letterSpacing: '0.08em', color: '#2dd4bf' }}>
+                ✦ Master Plan ready
+              </span>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>
+                {plan.items.length} action items
+              </span>
+            </div>
+            {/* Top 3 items preview */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+              {plan.items.slice(0, 3).map((item, i) => (
+                <div key={item.id} style={{
+                  display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5,
+                  color: 'rgba(255,255,255,0.72)',
+                }}>
+                  <span style={{ color: i === 0 ? '#f87171' : '#a78bfa', fontSize: 10, flexShrink: 0 }}>
+                    {i === 0 ? '⚠' : '⌁'}
+                  </span>
+                  {item.label}
+                  {item.dollars > 0 && (
+                    <span style={{ marginLeft: 'auto', color: '#2dd4bf', fontWeight: 600,
+                      fontSize: 11, flexShrink: 0 }}>
+                      ${item.dollars.toLocaleString()}
+                    </span>
+                  )}
+                </div>
+              ))}
+              {plan.items.length > 3 && (
+                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', paddingLeft: 18 }}>
+                  +{plan.items.length - 3} more items on the dashboard
+                </div>
+              )}
+            </div>
+            {/* Category chips */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+              {Object.entries(categoryCounts).map(([cat, count]) => (
+                <span key={cat} style={{
+                  fontSize: 10, fontWeight: 600, padding: '2px 8px',
+                  borderRadius: 20, textTransform: 'uppercase', letterSpacing: '0.06em',
+                  background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.50)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                }}>
+                  {CATEGORY_LABEL[cat] ?? cat} · {count}
+                </span>
+              ))}
+            </div>
+          </div>
+
           <div className="onb-next-card">
             <div className="next-title">What happens next</div>
             <ul>
-              <li>Your dashboard is ready with an overview based on the numbers you entered.</li>
+              <li>Your Master Plan is ready — each item has a recommended action.</li>
               <li>Import a bank statement to let FlowMap spot your real spending patterns.</li>
-              <li>The advisor will surface opportunities and flag anything that looks off.</li>
+              <li>Complete monthly check-ins to keep your plan up to date.</li>
             </ul>
           </div>
 
@@ -1070,7 +1252,7 @@ export default function MoneyFlowOnboardingV2() {
   const { step: stepSlug } = useParams()
   const navigate = useNavigate()
   const onboarding = useStoreSelector(s => s.moneyFlowOnboarding)
-  const { setMoneyFlowOnboarding } = useStoreActions()
+  const { setMoneyFlowOnboarding, setMoneyFlowAdvisorPlan } = useStoreActions()
 
   // Redirect bare /money-flow/onboarding to first incomplete step
   useEffect(() => {
@@ -1085,7 +1267,7 @@ export default function MoneyFlowOnboardingV2() {
   if (!stepSlug) return null
 
   const currentStep = SLUG_TO_STEP[stepSlug] ?? 1
-  const props = { onboarding: onboarding ?? {}, setMoneyFlowOnboarding, navigate }
+  const props = { onboarding: onboarding ?? {}, setMoneyFlowOnboarding, setMoneyFlowAdvisorPlan, navigate }
 
   switch (stepSlug) {
     case 'welcome':      return <Step1Welcome {...props} />

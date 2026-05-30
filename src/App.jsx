@@ -81,6 +81,12 @@ const Money401kLanding   = lazy(() => import('./views/moneyFlow/Money401kLanding
 const MoneyDebtLanding   = lazy(() => import('./views/moneyFlow/MoneyDebtLanding.jsx'))
 const MoneyFlowSettings  = lazy(() => import('./views/moneyFlow/MoneyFlowSettings.jsx'))
 const MoneyFlowOnboardingV2 = lazy(() => import('./views/moneyFlow/MoneyFlowOnboardingV2.jsx'))
+const MoneyBudgetLanding   = lazy(() => import('./views/moneyFlow/MoneyBudgetLanding.jsx'))
+const MoneyExpensesLanding = lazy(() => import('./views/moneyFlow/MoneyExpensesLanding.jsx'))
+const MoneyCalendarLanding = lazy(() => import('./views/moneyFlow/MoneyCalendarLanding.jsx'))
+const MoneyInvestLanding   = lazy(() => import('./views/moneyFlow/MoneyInvestLanding.jsx'))
+const MoneyPropertyLanding = lazy(() => import('./views/moneyFlow/MoneyPropertyLanding.jsx'))
+const MoneyFlowNotFound    = lazy(() => import('./views/moneyFlow/MoneyFlowNotFound.jsx'))
 const MoneyOverview    = lazy(() => import('./views/money/MoneyOverview.jsx'))
 const FlowCash         = lazy(() => import('./views/money/cash/FlowCash.jsx'))
 const CashTransactions = lazy(() => import('./views/money/cash/CashTransactions.jsx'))
@@ -204,8 +210,14 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/money-flow/checkin"            element={<MonthlyCheckIn />} />
           <Route path="/money-flow/plan-week"          element={<MoneyFlowPlanWeek />} />
           <Route path="/money-flow/settings"           element={<MoneyFlowSettings />} />
-          <Route path="/money-flow/onboarding"               element={<MoneyFlowOnboardingV2 />} />
-          <Route path="/money-flow/onboarding/:step"          element={<MoneyFlowOnboardingV2 />} />
+          <Route path="/money-flow/onboarding"         element={<MoneyFlowOnboardingV2 />} />
+          <Route path="/money-flow/onboarding/:step"   element={<MoneyFlowOnboardingV2 />} />
+          <Route path="/money-flow/budget"             element={<MoneyBudgetLanding />} />
+          <Route path="/money-flow/expenses"           element={<MoneyExpensesLanding />} />
+          <Route path="/money-flow/calendar"           element={<MoneyCalendarLanding />} />
+          <Route path="/money-flow/invest"             element={<MoneyInvestLanding />} />
+          <Route path="/money-flow/property"           element={<MoneyPropertyLanding />} />
+          <Route path="/money-flow/*"                  element={<MoneyFlowNotFound />} />
           <Route path="/money/cash"                    element={<FlowCash />} />
           <Route path="/money/cash/transactions"       element={<CashTransactions />} />
           <Route path="/money/cash/budgets"            element={<CashBudgets />} />

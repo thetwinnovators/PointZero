@@ -62,7 +62,12 @@ export async function getMeta(url) {
   const cacheKey = `meta:${url}`
   const cached = getCached(cacheKey, META_TTL)
   if (cached !== null) {
-    if (cached) return cached // success — use 7-day cache
+    if (cached) {
+      // Re-validate image on every cache hit: old entries may have stored
+      // favicon-class URLs before the isFaviconUrl filter was added.
+      const validImage = cached.image && !isFaviconUrl(cached.image) ? cached.image : null
+      return validImage !== cached.image ? { ...cached, image: validImage } : cached
+    }
     // empty-string = cached failure; only block retry within 1 hour
     if (getCached(cacheKey, FAIL_TTL) !== null) return null
     // failure is older than 1 hour — fall through and retry

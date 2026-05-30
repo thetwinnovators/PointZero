@@ -119,7 +119,7 @@ export default function Topics() {
   const [recommendPrefill, setRecommendPrefill] = useState(null)
   const [recommendLoading, setRecommendLoading] = useState(false)
   const [page, setPage] = useState(1)
-  const [wikiCovers, setWikiCovers] = useState({})
+  const [ogCovers, setOgCovers] = useState({})
   const topicMenu = useContextMenu()
   const topicsRef = useRef(null)
   useInViewCards(topicsRef)
@@ -249,7 +249,11 @@ export default function Topics() {
 
   const coversById = buildTopicCovers(merged, contentByTopic)
 
-  // Async-fetch Wikipedia thumbnails for topics that have no cached cover
+  // Async-fetch OG cover images for topics that have no thumbnail from their
+  // cached search results. Tries getMeta on the first few article URLs in the
+  // search cache — these have proper og:image / twitter:image tags that render
+  // well at card size. Falls back cleanly to the procedural gradient; never
+  // touches Wikipedia so we can't get the favicon back.
   useEffect(() => {
     let cancelled = false
     const missing = merged.filter(t => !coversById[t.id])
@@ -257,11 +261,19 @@ export default function Topics() {
     async function load() {
       const results = await Promise.allSettled(
         missing.map(async (t) => {
-          // getMeta: tries Wikipedia REST API first (fast, no rate-limit),
-          // then falls back to microlink OG metadata.
-          const wikiUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(t.name)}`
-          const meta = await getMeta(wikiUrl)
-          return [t.id, meta?.image ?? null]
+          const query = t.query || t.name
+          const key   = 'all:' + String(query).trim().toLowerCase()
+          const hit   = getCached(key, Number.MAX_SAFE_INTEGER)
+          const urls  = (hit?.items || [])
+            .filter(it => it?.url && it.url.startsWith('http'))
+            .slice(0, 3)
+            .map(it => it.url)
+
+          for (const url of urls) {
+            const meta = await getMeta(url)
+            if (meta?.image) return [t.id, meta.image]
+          }
+          return [t.id, null]
         })
       )
       if (cancelled) return
@@ -269,7 +281,7 @@ export default function Topics() {
       for (const r of results) {
         if (r.status === 'fulfilled' && r.value[1]) patch[r.value[0]] = r.value[1]
       }
-      if (Object.keys(patch).length > 0) setWikiCovers(prev => ({ ...prev, ...patch }))
+      if (Object.keys(patch).length > 0) setOgCovers(prev => ({ ...prev, ...patch }))
     }
     load()
     return () => { cancelled = true }
@@ -391,7 +403,7 @@ export default function Topics() {
                   <TopicCover
                     slug={t.slug}
                     name={t.name}
-                    image={coversById[t.id] ?? wikiCovers[t.id] ?? null}
+                    image={coversById[t.id] ?? ogCovers[t.id] ?? null}
                   />
                 </Link>
 
@@ -462,7 +474,7 @@ export default function Topics() {
           {paged.map((t, idx) => {
             const followed = t.isUserAdded ? t.followed : isFollowing(t.id)
             const count    = t.isUserAdded ? null : contentByTopic(t.id).length
-            const cover    = coversById[t.id]
+            const cover    = coversById[t.id] ?? ogCovers[t.id] ?? null
             const gradient = coverGradient(t.slug, t.name)
             const isFirst  = idx === 0
             const isLast   = idx === paged.length - 1

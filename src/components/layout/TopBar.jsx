@@ -33,10 +33,19 @@ function initials(name) {
 }
 
 function UserBlock() {
+  const onbFirstName = useStoreSelector(s => s.moneyFlowOnboarding?.firstName ?? '')
   const [name,    setName]    = useState(() => localStorage.getItem('fm_user_name') ?? '')
   const [role,    setRole]    = useState(() => localStorage.getItem('fm_user_role') ?? '')
   const [editing, setEditing] = useState(false)
   const nameRef = useRef(null)
+
+  // Sync from onboarding when localStorage has no name yet
+  useEffect(() => {
+    if (!localStorage.getItem('fm_user_name') && onbFirstName) {
+      setName(onbFirstName)
+      localStorage.setItem('fm_user_name', onbFirstName)
+    }
+  }, [onbFirstName])
 
   function save() {
     const n = name.trim() || 'You'
