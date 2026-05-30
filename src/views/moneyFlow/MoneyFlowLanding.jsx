@@ -4,12 +4,14 @@
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { TrendingUp, CreditCard, Target, Settings } from 'lucide-react'
+import { TrendingUp, CreditCard, Target, ListChecks, ChevronRight, AlertTriangle } from 'lucide-react'
 import MoneyFlowChart from '../../components/moneyFlow/MoneyFlowChart.jsx'
 import { annualizeIncome } from '../../lib/money/onboardingDefaults.js'
 import { useStoreSelector } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
+import { evaluateCheckIn } from '../../lib/moneyFlow/replanEngine.js'
+import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 
 // ── Formatting helpers ─────────────────────────────────────────────────────────
 
@@ -222,7 +224,7 @@ function BucketDrill({ selectedBucket, weeklyBuckets, bills }) {
 
 // ── Daily check-in chip — §10.2 ───────────────────────────────────────────────
 
-function DailyCheckin({ onboarding }) {
+function DailyCheckin({ onboarding, advisorPlan, checkIns, advisorGoals, navigate }) {
   const [dismissed, setDismissed] = useState(() => {
     try {
       const stored = JSON.parse(localStorage.getItem('flowmap-mf-checkin') ?? '{}')
@@ -237,14 +239,91 @@ function DailyCheckin({ onboarding }) {
     const today = new Date().toISOString().slice(0, 10)
     try {
       localStorage.setItem('flowmap-mf-checkin', JSON.stringify({ dismissedDate: today }))
-    } catch { /* quota exceeded — dismiss in-memory only */ }
+    } catch {}
     setDismissed(true)
   }
 
-  // Don't show before onboarding is complete
   if (!onboarding?.completedAt || dismissed) return null
 
-  // Compute insight
+  // ── Priority 1: Monthly check-in due (1st–7th of month, not yet done) ────────
+  const today = new Date()
+  const isCheckInWindow = today.getDate() >= 1 && today.getDate() <= 7
+  const lastMonth = (() => {
+    const d = new Date()
+    d.setMonth(d.getMonth() - 1)
+    return d.toISOString().slice(0, 7)
+  })()
+  const checkInDoneThisMonth = (checkIns || []).some(c => c.forMonth === lastMonth)
+
+  if (isCheckInWindow && !checkInDoneThisMonth && advisorPlan) {
+    return (
+      <div
+        className="rounded-xl px-4 py-3 mt-4 flex items-start justify-between gap-3"
+        style={{ background: 'rgba(45,212,191,0.08)', border: '1px solid rgba(45,212,191,0.25)' }}
+      >
+        <div className="flex items-start gap-2 flex-1 min-w-0">
+          <span style={{ fontSize: 13, flexShrink: 0 }}>📅</span>
+          <div>
+            <p className="text-xs font-semibold text-[color:var(--color-text-primary)] mb-0.5">Monthly check-in due</p>
+            <p className="text-sm text-[color:var(--color-text-secondary)]">
+              Takes 30 seconds — just two numbers.{' '}
+              <button
+                onClick={() => navigate('/money-flow/checkin')}
+                className="font-medium transition-colors"
+                style={{ color: '#2dd4bf' }}
+              >
+                Start now →
+              </button>
+            </p>
+          </div>
+        </div>
+        <button onClick={handleDismiss} aria-label="Dismiss" className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors flex-shrink-0" style={{ fontSize: 16, lineHeight: 1, marginTop: 1 }}>×</button>
+      </div>
+    )
+  }
+
+  // ── Priority 2: Off-track warning ─────────────────────────────────────────────
+  if (advisorPlan && advisorPlan.progress) {
+    const { onTrackPercent, totalItems } = advisorPlan.progress
+    if (totalItems > 0 && onTrackPercent < 90) {
+      // Also check last check-in for >10% deviation
+      const lastCheckIn = (checkIns || [])
+        .sort((a, b) => (b.forMonth || '').localeCompare(a.forMonth || ''))
+        [0]
+      const result = lastCheckIn
+        ? evaluateCheckIn(lastCheckIn, advisorPlan, advisorGoals)
+        : { shouldReplan: false }
+
+      if (result.shouldReplan) {
+        return (
+          <div
+            className="rounded-xl px-4 py-3 mt-4 flex items-start justify-between gap-3"
+            style={{ background: 'rgba(251,146,60,0.08)', border: '1px solid rgba(251,146,60,0.25)' }}
+          >
+            <div className="flex items-start gap-2 flex-1 min-w-0">
+              <span style={{ fontSize: 13, flexShrink: 0 }}>⚠️</span>
+              <div>
+                <p className="text-xs font-semibold text-[color:var(--color-text-primary)] mb-0.5">Plan may need updating</p>
+                <p className="text-sm text-[color:var(--color-text-secondary)]">
+                  {result.reason}.{' '}
+                  <button
+                    onClick={() => navigate('/money-flow/checkin')}
+                    className="font-medium transition-colors"
+                    style={{ color: '#fb923c' }}
+                  >
+                    Review →
+                  </button>
+                </p>
+              </div>
+            </div>
+            <button onClick={handleDismiss} aria-label="Dismiss" className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors flex-shrink-0" style={{ fontSize: 16, lineHeight: 1, marginTop: 1 }}>×</button>
+          </div>
+        )
+      }
+    }
+  }
+
+  // ── Priority 3: Existing onboarding-based insights (original logic) ───────────
   const debts    = onboarding.debts ?? []
   const goals    = onboarding.goals ?? []
   const fourOhOneK = onboarding.retirement?.fourOhOneK ?? {}
@@ -285,10 +364,7 @@ function DailyCheckin({ onboarding }) {
   return (
     <div
       className="rounded-xl px-4 py-3 mt-4 flex items-start justify-between gap-3"
-      style={{
-        background: 'rgba(168,85,247,0.08)',
-        border: '1px solid rgba(168,85,247,0.25)',
-      }}
+      style={{ background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.25)' }}
     >
       <div className="flex items-start gap-2 flex-1 min-w-0">
         <span style={{ fontSize: 13, flexShrink: 0 }}>⚡</span>
@@ -297,14 +373,7 @@ function DailyCheckin({ onboarding }) {
           <p className="text-sm text-[color:var(--color-text-secondary)]">{insight}</p>
         </div>
       </div>
-      <button
-        onClick={handleDismiss}
-        aria-label="Dismiss daily check-in"
-        className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors flex-shrink-0"
-        style={{ fontSize: 16, lineHeight: 1, marginTop: 1 }}
-      >
-        ×
-      </button>
+      <button onClick={handleDismiss} aria-label="Dismiss daily check-in" className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors flex-shrink-0" style={{ fontSize: 16, lineHeight: 1, marginTop: 1 }}>×</button>
     </div>
   )
 }
@@ -317,8 +386,388 @@ const SUB_TOOLS = [
   { label: '401(k) Planner', path: '/money-flow/401k',  Icon: TrendingUp  },
   { label: 'Debt Eliminator', path: '/money-flow/debt', Icon: CreditCard  },
   { label: 'Goals',          path: '/money-flow/goals', Icon: Target       },
-  { label: 'Edit Profile',   path: '/money-flow/settings', Icon: Settings  },
+  { label: 'My Plan',        path: '/money-flow/plan',     Icon: ListChecks },
 ]
+
+// ── Your Plan tile ────────────────────────────────────────────────────────────
+
+function YourPlanTile({ plan, goals, navigate }) {
+  const TEAL = '#2dd4bf'
+
+  // ── No plan yet ──────────────────────────────────────────────────────────────
+  if (!plan) {
+    return (
+      <div
+        className="rounded-xl px-4 py-4 mb-5"
+        data-fm-feature="money-flow-plan-tile"
+        style={{
+          background: 'rgba(45,212,191,0.05)',
+          border: '1px solid rgba(45,212,191,0.18)',
+        }}
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <ListChecks size={16} style={{ color: TEAL }} />
+            <span className="text-sm font-medium text-[color:var(--color-text-primary)]">Your plan</span>
+          </div>
+          <button
+            onClick={() => navigate('/money-flow/goals/new')}
+            className="text-xs font-medium transition-colors flex items-center gap-1"
+            style={{ color: TEAL }}
+          >
+            Set goals → build plan <ChevronRight size={12} />
+          </button>
+        </div>
+        <p className="text-xs text-[color:var(--color-text-tertiary)] mt-1.5">
+          Generate your personalised checklist — takes about 2 minutes.
+        </p>
+      </div>
+    )
+  }
+
+  // ── Plan exists ──────────────────────────────────────────────────────────────
+  const { progress, items = [] } = plan
+  const activeGoals = goals.filter(g => g.status === 'active')
+
+  // This week / this month items
+  const today = new Date()
+  const endOfWeek = new Date(today)
+  endOfWeek.setDate(today.getDate() + (7 - today.getDay()))
+  const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0)
+
+  const weekItems = items.filter(i =>
+    i.status !== 'done' && i.status !== 'replanned' &&
+    new Date(i.dueDate) <= endOfWeek
+  ).slice(0, 3)
+
+  const monthItems = items.filter(i =>
+    i.status !== 'done' && i.status !== 'replanned' &&
+    new Date(i.dueDate) > endOfWeek &&
+    new Date(i.dueDate) <= endOfMonth
+  ).slice(0, 3)
+
+  const offTrack = progress.onTrackPercent < 90 && progress.totalItems > 0
+
+  function fmtDollarLocal(n) {
+    const v = Number(n) || 0
+    if (v >= 1000) return `$${(v / 1000).toFixed(1)}k`
+    return `$${Math.round(v)}`
+  }
+
+  return (
+    <div
+      className="rounded-xl px-4 py-4 mb-5"
+      data-fm-feature="money-flow-plan-tile"
+      style={{
+        background: 'rgba(255,255,255,0.025)',
+        border: '1px solid rgba(255,255,255,0.07)',
+      }}
+    >
+      {/* Header row */}
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <ListChecks size={15} style={{ color: TEAL }} />
+          <span className="text-sm font-medium text-[color:var(--color-text-primary)]">Your plan</span>
+          {offTrack && (
+            <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(251,146,60,0.12)', color: '#fb923c', border: '1px solid rgba(251,146,60,0.25)' }}>
+              <AlertTriangle size={9} /> off track
+            </span>
+          )}
+        </div>
+        <button
+          onClick={() => navigate('/money-flow/plan')}
+          className="text-[11px] transition-colors flex items-center gap-0.5"
+          style={{ color: 'rgba(255,255,255,0.35)' }}
+          onMouseEnter={e => e.currentTarget.style.color = TEAL}
+          onMouseLeave={e => e.currentTarget.style.color = 'rgba(255,255,255,0.35)'}
+        >
+          Open full plan <ChevronRight size={11} />
+        </button>
+      </div>
+
+      {/* Goal progress bars */}
+      {activeGoals.length > 0 && (
+        <div className="space-y-2 mb-3">
+          {activeGoals.slice(0, 2).map(goal => {
+            const pct = goal.target > 0
+              ? Math.min(100, Math.round(((goal.savedAmount ?? 0) / goal.target) * 100))
+              : 0
+            return (
+              <div key={goal.id}>
+                <div className="flex items-center justify-between text-[11px] mb-1">
+                  <span style={{ color: 'rgba(255,255,255,0.55)' }}>{goal.label}</span>
+                  <span style={{ color: 'rgba(255,255,255,0.35)' }}>{fmtDollarLocal(goal.monthlyNeeded)}/mo</span>
+                </div>
+                <div className="h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.07)' }}>
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${pct}%`, background: 'linear-gradient(90deg, #2dd4bf, #a78bfa)' }}
+                  />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* This week / This month rollup */}
+      {weekItems.length > 0 && (
+        <div className="mb-2">
+          <p className="text-[10px] uppercase tracking-widest mb-1.5" style={{ color: 'rgba(255,255,255,0.25)' }}>This week</p>
+          <div className="space-y-1">
+            {weekItems.map(item => (
+              <div key={item.id} className="flex items-center gap-2 text-xs">
+                <span style={{ color: item.status === 'done' ? TEAL : 'rgba(255,255,255,0.25)' }}>
+                  {item.status === 'done' ? '✓' : '◌'}
+                </span>
+                <span style={{ color: item.status === 'done' ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.70)', textDecoration: item.status === 'done' ? 'line-through' : 'none' }}>
+                  {item.label}
+                </span>
+                {item.dollars > 0 && (
+                  <span className="ml-auto flex-shrink-0" style={{ color: 'rgba(255,255,255,0.30)' }}>{fmtDollarLocal(item.dollars)}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {monthItems.length > 0 && (
+        <div>
+          <p className="text-[10px] uppercase tracking-widest mb-1.5" style={{ color: 'rgba(255,255,255,0.25)' }}>This month</p>
+          <div className="space-y-1">
+            {monthItems.map(item => (
+              <div key={item.id} className="flex items-center gap-2 text-xs">
+                <span style={{ color: 'rgba(255,255,255,0.25)' }}>◌</span>
+                <span style={{ color: 'rgba(255,255,255,0.55)' }}>{item.label}</span>
+                {item.dollars > 0 && (
+                  <span className="ml-auto flex-shrink-0" style={{ color: 'rgba(255,255,255,0.30)' }}>{fmtDollarLocal(item.dollars)}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Overall progress mini-bar */}
+      <div className="mt-3 pt-3 border-t border-white/[0.05] flex items-center gap-3">
+        <div className="flex-1 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.07)' }}>
+          <div
+            className="h-full rounded-full"
+            style={{ width: `${progress.onTrackPercent}%`, background: TEAL }}
+          />
+        </div>
+        <span className="text-[11px] flex-shrink-0" style={{ color: 'rgba(255,255,255,0.35)' }}>
+          {progress.doneItems}/{progress.totalItems} done
+        </span>
+      </div>
+
+      {/* Monthly check-in prompt (first 7 days of month) */}
+      {new Date().getDate() <= 7 && (
+        <button
+          onClick={() => navigate('/money-flow/checkin')}
+          className="mt-3 w-full rounded-lg py-2 text-xs font-medium text-center transition-colors"
+          style={{ background: 'rgba(45,212,191,0.10)', color: TEAL, border: '1px solid rgba(45,212,191,0.22)' }}
+        >
+          Monthly check-in due — takes 30 seconds →
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ── Stat chip ─────────────────────────────────────────────────────────────────
+
+function StatChip({ label, value, sub, color = '#2dd4bf' }) {
+  return (
+    <div
+      className="rounded-xl p-3 flex flex-col gap-1.5"
+      style={{
+        background: 'rgba(255,255,255,0.025)',
+        border: `1px solid ${color}1a`,
+      }}
+    >
+      <span
+        className="text-[10px] uppercase tracking-widest leading-none"
+        style={{ color: 'rgba(255,255,255,0.32)' }}
+      >
+        {label}
+      </span>
+      <span className="text-base font-bold leading-none" style={{ color }}>
+        {value}
+      </span>
+      {sub && (
+        <span className="text-[11px] leading-none" style={{ color: 'rgba(255,255,255,0.32)' }}>
+          {sub}
+        </span>
+      )}
+    </div>
+  )
+}
+
+// ── Budget allocation bar ─────────────────────────────────────────────────────
+
+function BudgetAllocationBar({ income, bills, goalsMonthly }) {
+  if (!income || income <= 0) return null
+
+  const billsPct  = Math.round((bills / income) * 100)
+  const goalsPct  = Math.min(Math.round((goalsMonthly / income) * 100), Math.max(0, 100 - billsPct))
+  const discPct   = Math.max(0, 100 - billsPct - goalsPct)
+
+  const segments = [
+    { label: 'Bills',  pct: billsPct, color: 'rgba(251,146,60,0.80)' },
+    { label: 'Goals',  pct: goalsPct, color: 'rgba(167,139,250,0.80)' },
+    { label: 'Free',   pct: discPct,  color: 'rgba(45,212,191,0.80)'  },
+  ].filter(s => s.pct > 0)
+
+  if (!segments.length) return null
+
+  return (
+    <div
+      className="rounded-xl px-3 py-3 mb-3"
+      style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
+    >
+      <p
+        className="text-[10px] uppercase tracking-widest mb-2"
+        style={{ color: 'rgba(255,255,255,0.32)' }}
+      >
+        Monthly Budget Flow
+      </p>
+      {/* Stacked bar */}
+      <div
+        className="flex rounded-full overflow-hidden gap-px mb-2"
+        style={{ height: 10, background: 'rgba(255,255,255,0.05)' }}
+      >
+        {segments.map(s => (
+          <div
+            key={s.label}
+            style={{ width: `${s.pct}%`, background: s.color, transition: 'width 0.6s ease' }}
+            title={`${s.label}: ${s.pct}%`}
+          />
+        ))}
+      </div>
+      {/* Legend */}
+      <div className="flex items-center gap-4 flex-wrap">
+        {segments.map(s => (
+          <div key={s.label} className="flex items-center gap-1.5">
+            <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: s.color }} />
+            <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.50)' }}>
+              {s.label}
+            </span>
+            <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
+              {s.pct}%
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ── 6-month history chart ─────────────────────────────────────────────────────
+
+function MonthHistoryChart({ income, bills }) {
+  if (!income || income <= 0) return null
+
+  const data = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date()
+    d.setDate(1)
+    d.setMonth(d.getMonth() - (5 - i))
+    return {
+      month: d.toLocaleDateString('en-US', { month: 'short' }),
+      income: Math.round(income),
+      bills:  Math.round(bills),
+      isCurrent: i === 5,
+    }
+  })
+
+  function HistTooltip({ active, payload, label }) {
+    if (!active || !payload?.length) return null
+    return (
+      <div
+        style={{
+          background: 'rgba(10,12,22,0.95)',
+          border: '1px solid rgba(255,255,255,0.12)',
+          borderRadius: 8,
+          padding: '8px 12px',
+          fontSize: 12,
+        }}
+      >
+        <p style={{ color: 'rgba(255,255,255,0.65)', marginBottom: 4, fontWeight: 600 }}>{label}</p>
+        {payload.map(p => (
+          <p key={p.dataKey} style={{ color: p.fill ?? '#fff', margin: '2px 0' }}>
+            {p.name}:{' '}
+            {p.value >= 1000 ? `$${(p.value / 1000).toFixed(1)}k` : `$${p.value}`}
+          </p>
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className="rounded-xl px-3 py-3 mt-3"
+      style={{
+        background: 'rgba(255,255,255,0.025)',
+        border: '1px solid rgba(255,255,255,0.07)',
+        backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.02) 1px, transparent 1px)',
+        backgroundSize: '16px 16px',
+      }}
+    >
+      <div className="flex items-center justify-between mb-2">
+        <p
+          className="text-[10px] uppercase tracking-widest"
+          style={{ color: 'rgba(255,255,255,0.32)' }}
+        >
+          6-Month Overview
+        </p>
+        <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.20)' }}>
+          budget targets · tx log coming
+        </span>
+      </div>
+      <ResponsiveContainer width="100%" height={100}>
+        <BarChart
+          data={data}
+          barCategoryGap="28%"
+          barGap={2}
+          margin={{ top: 2, right: 2, left: 0, bottom: 0 }}
+        >
+          <defs>
+            <linearGradient id="hist-inc" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="rgba(45,212,191,0.85)" />
+              <stop offset="100%" stopColor="rgba(45,212,191,0.30)" />
+            </linearGradient>
+            <linearGradient id="hist-bill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="rgba(251,146,60,0.75)" />
+              <stop offset="100%" stopColor="rgba(251,146,60,0.25)" />
+            </linearGradient>
+          </defs>
+          <XAxis
+            dataKey="month"
+            tick={{ fill: 'rgba(255,255,255,0.30)', fontSize: 10 }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis hide />
+          <Tooltip
+            content={HistTooltip}
+            cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+          />
+          <Bar dataKey="income" name="Income" fill="url(#hist-inc)" radius={[4, 4, 0, 0]}>
+            {data.map((entry, idx) => (
+              <Cell key={idx} opacity={entry.isCurrent ? 1 : 0.55} />
+            ))}
+          </Bar>
+          <Bar dataKey="bills" name="Bills" fill="url(#hist-bill)" radius={[4, 4, 0, 0]}>
+            {data.map((entry, idx) => (
+              <Cell key={idx} opacity={entry.isCurrent ? 1 : 0.55} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
 
 // ── Main landing ───────────────────────────────────────────────────────────────
 
@@ -326,6 +775,9 @@ export default function MoneyFlowLanding() {
   const navigate = useNavigate()
   const onboarding    = useStoreSelector(s => s.moneyFlowOnboarding)
   const moneyFlowPlan = useStoreSelector(s => s.moneyFlowPlan)
+  const advisorPlan   = useStoreSelector(s => s.moneyFlowAdvisorPlan)
+  const checkIns      = useStoreSelector(s => s.moneyFlowCheckIns) || []
+  const advisorGoals  = useStoreSelector(s => s.moneyFlowGoals)
 
   const [selectedBucket, setSelectedBucket] = useState(null)
   const [timeRange, setTimeRange] = useState('this-week')
@@ -349,6 +801,11 @@ export default function MoneyFlowLanding() {
   // No transaction log yet → spent = 0
   const spentThisWeek = 0
   const leftToSpend   = weeklyDiscretionary - spentThisWeek
+
+  const totalGoalsMonthly = (onboarding?.goals ?? []).reduce(
+    (sum, g) => sum + (Number(g.monthlyNeeded) || 0),
+    0,
+  )
 
   // ── Weekly buckets — use saved plan targets when available ──────────────────
   // If the user has never applied a plan, only show Bills (real onboarding data).
@@ -383,11 +840,55 @@ export default function MoneyFlowLanding() {
     <MoneyLayout activeTab="overview">
       {/* Chart + bucket drill + daily check-in chip */}
       <div data-fm-feature="money-flow-weekly-budget">
+        <YourPlanTile plan={advisorPlan} goals={advisorGoals} navigate={navigate} />
+
+        {/* Monthly snapshot header */}
+        <div className="flex items-center justify-between mb-2.5 mt-1">
+          <p
+            className="text-[10px] uppercase tracking-widest"
+            style={{ color: 'rgba(255,255,255,0.32)' }}
+          >
+            {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+          </p>
+        </div>
+
+        {/* Stat chips — income / bills / free cash */}
+        {monthlyNetIncome > 0 && (
+          <div className="grid grid-cols-3 gap-2 mb-3">
+            <StatChip
+              label="Monthly Income"
+              value={fmtDollar(monthlyNetIncome)}
+              sub="net / month"
+              color="#2dd4bf"
+            />
+            <StatChip
+              label="Fixed Bills"
+              value={fmtDollar(totalFixedBills)}
+              sub={`${Math.round((totalFixedBills / monthlyNetIncome) * 100)}% of income`}
+              color="#fb923c"
+            />
+            <StatChip
+              label="Free Cash"
+              value={fmtDollar(Math.max(0, monthlyNetIncome - totalFixedBills - totalGoalsMonthly))}
+              sub="after bills & goals"
+              color="#a78bfa"
+            />
+          </div>
+        )}
+
+        {/* Budget allocation bar */}
+        <BudgetAllocationBar
+          income={monthlyNetIncome}
+          bills={totalFixedBills}
+          goalsMonthly={totalGoalsMonthly}
+        />
+
+        {/* This Week chart */}
         <MoneyFlowChart
           anchor={{
             label: 'This Week',
             value: leftToSpend,
-            subline: `of $${weeklyDiscretionary.toFixed(0)} weekly`,
+            subline: `of ${fmtDollar(weeklyDiscretionary)} weekly`,
             valuePositive: leftToSpend >= 0,
           }}
           buckets={weeklyBuckets}
@@ -397,6 +898,9 @@ export default function MoneyFlowLanding() {
           timeRangeOptions={TIME_RANGE_OPTIONS}
           onTimeRangeChange={setTimeRange}
         />
+
+        {/* 6-month overview */}
+        <MonthHistoryChart income={monthlyNetIncome} bills={totalFixedBills} />
 
         {/* Bucket drill — §4.2 */}
         <BucketDrill
@@ -420,7 +924,13 @@ export default function MoneyFlowLanding() {
         )}
 
         {/* Daily check-in chip — §10.2 */}
-        <DailyCheckin onboarding={onboarding} />
+        <DailyCheckin
+          onboarding={onboarding}
+          advisorPlan={advisorPlan}
+          checkIns={checkIns}
+          advisorGoals={advisorGoals}
+          navigate={navigate}
+        />
       </div>
 
       {/* Three action buttons — §2.1 */}
@@ -431,7 +941,7 @@ export default function MoneyFlowLanding() {
         <button className="btn" onClick={() => navigate('/money-flow/plan-week')}>
           Plan next week
         </button>
-        <button className="btn flex items-center gap-1.5" onClick={handleAskFlowAI}>
+        <button className="btn flex items-center gap-1.5" onClick={handleAskFlowAI} style={{ background: 'linear-gradient(135deg, #2dd4bf 0%, #d946ef 100%)', color: '#fff', border: 'none' }}>
           <span style={{ fontSize: '12px' }}>✨</span> Ask FlowAI
         </button>
       </div>

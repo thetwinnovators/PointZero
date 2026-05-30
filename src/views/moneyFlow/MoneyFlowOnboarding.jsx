@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Sparkles, Plus, X, Check, ArrowRight, ArrowLeft, Wand2, Wallet,
+  Bot, Plus, X, Check, ArrowRight, ArrowLeft, Wand2, Wallet, Info, Sparkles,
 } from 'lucide-react'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import {
   DEFAULT_APR, MEDIAN_BILLS, ASSUMED_MEDIAN_SALARY,
   annualizeIncome, monthlyIncome, project401kAt65,
 } from '../../lib/money/onboardingDefaults.js'
+import { syncOnboardingToModules } from '../../lib/moneyFlow/syncOnboardingToModules.js'
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -131,7 +132,7 @@ function ProgressDots({ current }) {
   )
 }
 
-// FlowAI "message" bubble — light purple left-border, teal sparkle icon.
+// FlowAI "message" bubble — light purple left-border, robot icon.
 function AiMessage({ children }) {
   return (
     <div
@@ -142,7 +143,7 @@ function AiMessage({ children }) {
         className="flex-shrink-0 mt-0.5 rounded-lg p-1.5 h-fit"
         style={{ background: 'rgba(45,212,191,0.12)' }}
       >
-        <Sparkles size={15} style={{ color: TEAL }} />
+        <Bot size={15} aria-hidden="true" style={{ color: TEAL }} />
       </span>
       <div className="text-[15px] leading-relaxed text-[color:var(--color-text-primary)] pt-1">
         {children}
@@ -251,6 +252,72 @@ function SectionLabel({ children }) {
   )
 }
 
+// ─── How It Works modal ───────────────────────────────────────────────────────
+
+const HOW_IT_WORKS = [
+  { step: '1', title: 'Your income', body: 'Take-home pay after tax. Add every source — salary, freelance, side income.' },
+  { step: '2', title: 'Fixed bills', body: 'Rent, subscriptions, insurance — anything that hits every month on a schedule.' },
+  { step: '3', title: 'Debt', body: 'Credit cards, loans, anything with a balance. We calculate your fastest payoff path.' },
+  { step: '4', title: 'Long-term accounts', body: '401(k), IRA, investment accounts. Optional — helps us project your future money.' },
+  { step: '5', title: 'Goals', body: 'Emergency fund, big purchase, travel. We slot these into your monthly budget.' },
+  { step: '6', title: 'Your style', body: 'Risk comfort, frugality, detail level. Shapes how FlowAI talks to you about money.' },
+]
+
+function HowItWorksModal({ onClose }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)' }}
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-md rounded-2xl p-6"
+        style={{
+          background: 'rgba(15,8,30,0.95)',
+          border: '1px solid rgba(255,255,255,0.10)',
+          boxShadow: '0 24px 64px rgba(0,0,0,0.70)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-[17px] font-semibold text-white/90">How it works</h2>
+          <button
+            onClick={onClose}
+            className="p-1 rounded-lg transition-colors text-white/30 hover:text-white/70"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <p className="text-[13px] text-white/50 mb-5 leading-relaxed">
+          Six quick questions — all local, never sent anywhere. FlowAI uses your answers to give you a real monthly picture and personalised guidance.
+        </p>
+
+        <div className="space-y-3.5">
+          {HOW_IT_WORKS.map(({ step, title, body }) => (
+            <div key={step} className="flex gap-3">
+              <span
+                className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold mt-0.5"
+                style={{ background: 'rgba(45,212,191,0.15)', color: TEAL }}
+              >
+                {step}
+              </span>
+              <div>
+                <p className="text-[13px] font-medium text-white/80 leading-snug">{title}</p>
+                <p className="text-[12px] text-white/40 leading-relaxed mt-0.5">{body}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <p className="text-[11px] text-white/25 mt-5 text-center">
+          🔒 All data stays on your device — no accounts, no cloud.
+        </p>
+      </div>
+    </div>
+  )
+}
+
 // ─── Step 1 — Income ──────────────────────────────────────────────────────────
 
 function StepIncome({ income, set }) {
@@ -278,37 +345,66 @@ function StepIncome({ income, set }) {
         </select>
       </div>
 
+      {/* ── Additional income sources ────────────────────────────────── */}
+      {(income.additionalSources || []).length > 0 && (
+        <div className="mt-3 space-y-2">
+          {(income.additionalSources).map((src) => (
+            <div key={src.id} className="flex items-end gap-2">
+              <CurrencyInput
+                value={src.net}
+                onChange={(v) => set({
+                  additionalSources: income.additionalSources.map(s =>
+                    s.id === src.id ? { ...s, net: v } : s
+                  ),
+                })}
+                className="flex-1"
+                placeholder="0"
+              />
+              <select
+                value={src.frequency}
+                onChange={(e) => set({
+                  additionalSources: income.additionalSources.map(s =>
+                    s.id === src.id ? { ...s, frequency: e.target.value } : s
+                  ),
+                })}
+                className="glass-input"
+                style={{ minWidth: 140 }}
+              >
+                {FREQUENCIES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+              </select>
+              <button
+                type="button"
+                onClick={() => set({
+                  additionalSources: income.additionalSources.filter(s => s.id !== src.id),
+                })}
+                className="p-1.5 rounded-lg transition-colors flex-shrink-0"
+                style={{ color: 'rgba(255,255,255,0.25)' }}
+                title="Remove"
+                onMouseEnter={(e) => e.currentTarget.style.color = 'rgba(248,113,113,0.75)'}
+                onMouseLeave={(e) => e.currentTarget.style.color = 'rgba(255,255,255,0.25)'}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => set({
+          additionalSources: [
+            ...(income.additionalSources || []),
+            { id: uid(), net: 0, frequency: 'biweekly' },
+          ],
+        })}
+        className="flex items-center gap-1.5 text-[13px] font-medium mt-3 transition-colors"
+        style={{ color: TEAL }}
+      >
+        <Plus size={13} /> Add income source
+      </button>
+
       <div className="mt-3 divide-y divide-[color:var(--color-border-subtle)]">
-        <Toggle
-          label="I have another source"
-          checked={(income.additionalSources || []).length > 0}
-          onChange={(on) => set({
-            additionalSources: on
-              ? [{ id: uid(), net: 0, frequency: 'biweekly' }]
-              : [],
-          })}
-        />
-        {(income.additionalSources || []).length > 0 && (
-          <div className="py-3 flex items-end gap-2">
-            <CurrencyInput
-              value={income.additionalSources[0].net}
-              onChange={(v) => set({
-                additionalSources: [{ ...income.additionalSources[0], net: v }],
-              })}
-              className="flex-1"
-            />
-            <select
-              value={income.additionalSources[0].frequency}
-              onChange={(e) => set({
-                additionalSources: [{ ...income.additionalSources[0], frequency: e.target.value }],
-              })}
-              className="glass-input"
-              style={{ minWidth: 150 }}
-            >
-              {FREQUENCIES.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-            </select>
-          </div>
-        )}
         <Toggle
           label="I get occasional bonuses or 1099 income"
           checked={income.hasBonus}
@@ -328,8 +424,8 @@ function StepIncome({ income, set }) {
 
       {annual > 0 && (
         <AiNote>
-          That&rsquo;s about <strong className="text-[color:var(--color-text-primary)]">{fmt(monthly)}/month</strong> after
-          taxes already withheld. Sound right? <Check size={14} className="inline" style={{ color: TEAL }} />
+          That works out to about <strong className="text-[color:var(--color-text-primary)]">{fmt(monthly)}/month</strong>.
+          If that looks off, adjust the amount or switch the frequency above.
         </AiNote>
       )}
     </>
@@ -889,7 +985,8 @@ function canAdvance(step, d) {
 export default function MoneyFlowOnboarding() {
   const navigate = useNavigate()
   const stored = useStoreSelector(s => s.moneyFlowOnboarding)
-  const { setMoneyFlowOnboarding } = useStoreActions()
+  const actions = useStoreActions()
+  const { setMoneyFlowOnboarding } = actions
 
   // Local working copy — keeps typing snappy and lets us validate before
   // committing each step to the store. Seeded once from the persisted slice.
@@ -905,6 +1002,7 @@ export default function MoneyFlowOnboarding() {
   }))
   const [step, setStep] = useState(() => stored.currentStep || 1)
   const [done, setDone] = useState(false)
+  const [howOpen, setHowOpen] = useState(false)
 
   // Stamp startedAt the first time the wizard mounts for a fresh user.
   useEffect(() => {
@@ -957,7 +1055,15 @@ export default function MoneyFlowOnboarding() {
   }
 
   const finish = () => {
-    commit({ completedAt: new Date().toISOString(), currentStep: TOTAL_STEPS })
+    const completedAt = new Date().toISOString()
+    commit({ completedAt, currentStep: TOTAL_STEPS })
+    // Push onboarding data into module state slices (goals, invest accounts,
+    // budget caps). Pass the draft directly so timing is deterministic —
+    // no reliance on the React store selector having re-rendered yet.
+    syncOnboardingToModules(
+      { ...draft, debts: draft.none ? [] : draft.debts, completedAt, syncedToModulesAt: null },
+      actions,
+    )
     setDone(true)
   }
 
@@ -970,74 +1076,92 @@ export default function MoneyFlowOnboarding() {
   const debtTotal = (draft.none ? [] : draft.debts).reduce((s, d) => s + (Number(d.balance) || 0), 0)
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-[#160c28] to-[#0d0820] flex items-start justify-center pt-10 px-4 pb-4">
-      {/* Dotted canvas backdrop */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage: 'radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-          maskImage: 'radial-gradient(ellipse at center, black 30%, rgba(0,0,0,0.5) 70%, transparent 100%)',
-          WebkitMaskImage: 'radial-gradient(ellipse at center, black 30%, rgba(0,0,0,0.5) 70%, transparent 100%)',
-        }}
-      />
+    <>
+    {howOpen && <HowItWorksModal onClose={() => setHowOpen(false)} />}
+    <div className="flex flex-col min-h-full">
+      {/* Page header — matches Flow Academy / Documents style */}
+      <div className="px-6 pt-6 pb-1 flex-shrink-0">
+        <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5">
+          <Wallet size={20} className="text-teal-400" aria-hidden="true" /> Money Flow
+        </h1>
+      </div>
 
-      <div className="relative max-w-xl w-full mx-auto">
-        {/* Money Flow header */}
-        <div className="flex items-center gap-2 mb-5">
-          <Wallet size={18} style={{ color: '#2dd4bf' }} />
-          <span className="text-base font-semibold tracking-tight text-[color:var(--color-text-primary)]">
-            Money Flow
-          </span>
-        </div>
+      {/* Card area — dots backdrop kept, centred in the page */}
+      <div className="relative flex flex-1 items-start justify-center px-4 pt-6 pb-8 overflow-hidden">
+        {/* Dotted canvas backdrop — kept per user request */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px)',
+            backgroundSize: '28px 28px',
+            maskImage: 'radial-gradient(ellipse at center, black 30%, rgba(0,0,0,0.5) 70%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(ellipse at center, black 30%, rgba(0,0,0,0.5) 70%, transparent 100%)',
+          }}
+        />
 
-        <div className="canvas-card in-view p-8">
-          {done ? (
-            <Completion
-              summary={{
-                monthlyNet,
-                monthlyBills: billsTotal,
-                leftover,
-                debtCount: (draft.none ? [] : draft.debts).length,
-                debtTotal,
-                retirementCount,
-                goalCount: (draft.goals || []).length,
-              }}
-              onOpen={() => navigate('/money-flow')}
-            />
-          ) : (
-            <>
-              <ProgressDots current={step} />
-
-              <div className="min-h-[280px]">
-                {step === 1 && <StepIncome income={draft.income} set={setIncome} />}
-                {step === 2 && <StepBills bills={draft.bills} monthly={monthlyNet} set={setBills} />}
-                {step === 3 && <StepDebt debts={draft.debts} none={draft.none} setNone={setNone} set={setDebts} />}
-                {step === 4 && <StepRetirement retirement={draft.retirement} set={setRetire} />}
-                {step === 5 && <StepGoals goals={draft.goals} monthlyAvailable={leftover} set={setGoals} />}
-                {step === 6 && <StepPersonality personality={draft.personality} set={setPers} />}
-              </div>
-
-              {/* Nav */}
-              <div className="flex items-center justify-between mt-8 pt-5 border-t border-[color:var(--color-border-subtle)]">
-                {step > 1 ? (
-                  <button onClick={goBack} className="btn">
-                    <ArrowLeft size={15} /> Back
+        <div className="relative max-w-xl w-full mx-auto">
+          <div className="canvas-card in-view p-8" style={{ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }}>
+            {done ? (
+              <Completion
+                summary={{
+                  monthlyNet,
+                  monthlyBills: billsTotal,
+                  leftover,
+                  debtCount: (draft.none ? [] : draft.debts).length,
+                  debtTotal,
+                  retirementCount,
+                  goalCount: (draft.goals || []).length,
+                }}
+                onOpen={() => navigate('/money-flow')}
+              />
+            ) : (
+              <>
+                {/* Progress dots + how it works button */}
+                <div className="relative">
+                  <ProgressDots current={step} />
+                  <button
+                    type="button"
+                    onClick={() => setHowOpen(true)}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[11px] transition-colors"
+                    style={{ color: 'rgba(255,255,255,0.30)' }}
+                    onMouseEnter={(e) => e.currentTarget.style.color = TEAL}
+                    onMouseLeave={(e) => e.currentTarget.style.color = 'rgba(255,255,255,0.30)'}
+                  >
+                    <Info size={12} /> How it works
                   </button>
-                ) : <span />}
-                <button
-                  onClick={goNext}
-                  disabled={!canAdvance(step, draft)}
-                  className="btn btn-teal disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  {step === TOTAL_STEPS ? 'Finish' : 'Next'} <ArrowRight size={15} />
-                </button>
-              </div>
-            </>
-          )}
+                </div>
+
+                <div className="min-h-[280px]">
+                  {step === 1 && <StepIncome income={draft.income} set={setIncome} />}
+                  {step === 2 && <StepBills bills={draft.bills} monthly={monthlyNet} set={setBills} />}
+                  {step === 3 && <StepDebt debts={draft.debts} none={draft.none} setNone={setNone} set={setDebts} />}
+                  {step === 4 && <StepRetirement retirement={draft.retirement} set={setRetire} />}
+                  {step === 5 && <StepGoals goals={draft.goals} monthlyAvailable={leftover} set={setGoals} />}
+                  {step === 6 && <StepPersonality personality={draft.personality} set={setPers} />}
+                </div>
+
+                {/* Nav */}
+                <div className="flex items-center justify-between mt-8 pt-5 border-t border-[color:var(--color-border-subtle)]">
+                  {step > 1 ? (
+                    <button onClick={goBack} className="btn">
+                      <ArrowLeft size={15} /> Back
+                    </button>
+                  ) : <span />}
+                  <button
+                    onClick={goNext}
+                    disabled={!canAdvance(step, draft)}
+                    className="btn btn-teal disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {step === TOTAL_STEPS ? 'Finish' : 'Next'} <ArrowRight size={15} />
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>
+    </>
   )
 }
 

@@ -98,12 +98,19 @@ const EMPTY = {
     appliedAt: null,
   },
 
+  // Money Flow Agentic Advisor (FlowAgent-Money-Flow-Agentic-Advisor.md)
+  moneyFlowGoals:       [],     // goal objects per G.4 data model
+  moneyFlowAdvisorPlan: null,   // master plan object per P.3 data model (NOT the weekly plan)
+  moneyFlowCheckIns:    [],     // monthly check-in objects per M.4 data model
+  moneyFlowReplans:     [],     // replan ledger per R.3 data model
+
   // M2 — conversational onboarding wizard. completedAt === null gates the
   // /money-flow landing page behind the 6-step setup flow.
   moneyFlowOnboarding: {
     startedAt: null,
     completedAt: null,
     currentStep: 1,
+    syncedToModulesAt: null, // set once when onboarding data is pushed to module slices
     income: {
       net: 0,
       frequency: 'biweekly',
@@ -1624,6 +1631,111 @@ function useActions() {
     persist({ ...cur, moneyFlowPlan: deepMerge(base, patch) })
   }, [])
 
+  // ── Money Flow Agentic Advisor — Goals (G.4) ───────────────────────────────
+  const addMoneyFlowGoal = useCallback((goalData) => {
+    const cur = memoryState
+    const id = `goal_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+    const goal = {
+      id,
+      label:        goalData.label || '',
+      target:       Number(goalData.target) || 0,
+      targetDate:   goalData.targetDate || null,
+      priority:     goalData.priority ?? 3,
+      autoAllocate: Boolean(goalData.autoAllocate),
+      monthlyNeeded: Number(goalData.monthlyNeeded) || 0,
+      feasibility:  goalData.feasibility || 'feasible',
+      status:       goalData.status || 'active',
+      createdAt:    new Date().toISOString(),
+      achievedAt:   null,
+    }
+    persist({ ...cur, moneyFlowGoals: [...(cur.moneyFlowGoals || []), goal] })
+    return goal
+  }, [])
+
+  const updateMoneyFlowGoal = useCallback((id, patch) => {
+    const cur = memoryState
+    const goals = (cur.moneyFlowGoals || []).map(g => g.id === id ? { ...g, ...patch } : g)
+    persist({ ...cur, moneyFlowGoals: goals })
+  }, [])
+
+  const deleteMoneyFlowGoal = useCallback((id) => {
+    const cur = memoryState
+    const goals = (cur.moneyFlowGoals || []).filter(g => g.id !== id)
+    persist({ ...cur, moneyFlowGoals: goals })
+  }, [])
+
+  // ── Money Flow Agentic Advisor — Master Plan (P.3) ─────────────────────────
+  const setMoneyFlowAdvisorPlan = useCallback((plan) => {
+    const cur = memoryState
+    persist({ ...cur, moneyFlowAdvisorPlan: plan })
+  }, [])
+
+  const updateMoneyFlowPlanItem = useCallback((itemId, patch) => {
+    const cur = memoryState
+    const existing = cur.moneyFlowAdvisorPlan
+    if (!existing) return
+    const items = (existing.items || []).map(item =>
+      item.id === itemId ? { ...item, ...patch } : item
+    )
+    const doneItems = items.filter(i => i.status === 'done').length
+    persist({
+      ...cur,
+      moneyFlowAdvisorPlan: {
+        ...existing,
+        items,
+        progress: {
+          ...existing.progress,
+          doneItems,
+          onTrackPercent: items.length > 0 ? Math.round(doneItems / items.length * 100) : 0,
+        },
+      },
+    })
+  }, [])
+
+  // ── Money Flow Agentic Advisor — Monthly Check-Ins (M.4) ──────────────────
+  const addMoneyFlowCheckIn = useCallback((data) => {
+    const cur = memoryState
+    const id = `checkin_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+    const checkIn = {
+      id,
+      forMonth:             data.forMonth || new Date().toISOString().slice(0, 7),
+      completedAt:          new Date().toISOString(),
+      endingBalance:        Number(data.endingBalance) || 0,
+      savedThisMonth:       Number(data.savedThisMonth) || 0,
+      paidToDebtThisMonth:  Number(data.paidToDebtThisMonth) || 0,
+      spentThisMonth:       Number(data.spentThisMonth) || 0,
+      isUnverified:         Boolean(data.isUnverified),
+      decisions:            Array.isArray(data.decisions) ? data.decisions : [],
+    }
+    persist({ ...cur, moneyFlowCheckIns: [...(cur.moneyFlowCheckIns || []), checkIn] })
+    return checkIn
+  }, [])
+
+  // ── Money Flow Agentic Advisor — Replan Ledger (R.3) ──────────────────────
+  const addMoneyFlowReplan = useCallback((data) => {
+    const cur = memoryState
+    const id = `replan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+    const replan = {
+      id,
+      at:             new Date().toISOString(),
+      trigger:        data.trigger || 'manual',
+      scope:          data.scope || 'partial',
+      itemsAdded:     data.itemsAdded || [],
+      itemsRemoved:   data.itemsRemoved || [],
+      itemsModified:  data.itemsModified || [],
+      goalImpacts:    data.goalImpacts || [],
+      userDecision:   data.userDecision || null,
+    }
+    persist({ ...cur, moneyFlowReplans: [...(cur.moneyFlowReplans || []), replan] })
+    return replan
+  }, [])
+
+  const updateMoneyFlowReplan = useCallback((id, patch) => {
+    const cur = memoryState
+    const replans = (cur.moneyFlowReplans || []).map(r => r.id === id ? { ...r, ...patch } : r)
+    persist({ ...cur, moneyFlowReplans: replans })
+  }, [])
+
   return {
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
@@ -1670,6 +1782,11 @@ function useActions() {
     resetMoneyFlowOnboarding,
     // Money Flow Plan (M5)
     setMoneyFlowPlan,
+    // Money Flow Agentic Advisor — Goals / Plan / Check-Ins / Replans
+    addMoneyFlowGoal, updateMoneyFlowGoal, deleteMoneyFlowGoal,
+    setMoneyFlowAdvisorPlan, updateMoneyFlowPlanItem,
+    addMoneyFlowCheckIn,
+    addMoneyFlowReplan, updateMoneyFlowReplan,
   }
 }
 

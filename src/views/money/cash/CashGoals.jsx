@@ -1,4 +1,6 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import MoneyLayout from '../MoneyLayout.jsx'
 import { useStoreSelector, useStoreActions } from '../../../store/useStore.js'
@@ -60,25 +62,30 @@ const TRACK_LABELS = {
 
 // ─── Sub-nav ──────────────────────────────────────────────────────────────────
 
-function CashSubNav({ active }) {
+function CashSideNav({ active }) {
   const navigate = useNavigate()
   return (
-    <div className="flex gap-1 mb-6 overflow-x-auto">
-      {CASH_SUB_NAV.map(item => (
-        <button
-          key={item.path}
-          onClick={() => navigate(item.path)}
-          className="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-all"
-          style={
-            active === item.path
-              ? { background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }
-              : { background: 'var(--color-bg-glass)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }
-          }
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
+    <aside className="flex-shrink-0 self-start sticky top-6" style={{ width: 148 }}>
+      <p className="text-[10px] uppercase tracking-widest px-2 mb-1.5" style={{ color: 'var(--color-text-tertiary)' }}>
+        Cash
+      </p>
+      <div className="flex flex-col gap-0.5">
+        {CASH_SUB_NAV.map(item => (
+          <button
+            key={item.path}
+            onClick={() => navigate(item.path)}
+            className="px-3 py-2 text-xs font-medium rounded-lg text-left transition-all"
+            style={
+              active === item.path
+                ? { background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }
+                : { background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid transparent' }
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </aside>
   )
 }
 
@@ -108,6 +115,16 @@ function ProgressRing({ pct, color = '#2dd4bf', size = 72, stroke = 7 }) {
   )
 }
 
+// ─── Liquid-glass style (matches SignalDetailModal in FlowTrade) ──────────────
+
+const LIQUID_GLASS = {
+  background: 'linear-gradient(160deg, var(--color-border-subtle) 0%, var(--color-bg-glass) 50%, var(--color-bg-glass-strong) 100%)',
+  backdropFilter: 'blur(40px) saturate(180%)',
+  WebkitBackdropFilter: 'blur(40px) saturate(180%)',
+  border: '1px solid rgba(255,255,255,0.13)',
+  boxShadow: '0 30px 80px rgba(0,0,0,0.65), 0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(255,255,255,0.05)',
+}
+
 // ─── Add goal modal ───────────────────────────────────────────────────────────
 
 function AddGoalModal({ accounts, onAdd, onClose }) {
@@ -117,9 +134,16 @@ function AddGoalModal({ accounts, onAdd, onClose }) {
   })
   const set = (k, v) => setForm(prev => ({ ...prev, [k]: v }))
   const preset = GOAL_PRESETS.find(p => p.type === form.type)
+  const canSubmit = form.name.trim() && form.targetAmount
+
+  useEffect(() => {
+    function onKey(e) { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
 
   function handleSubmit() {
-    if (!form.name.trim() || !form.targetAmount) return
+    if (!canSubmit) return
     onAdd({
       ...form,
       targetAmount: parseFloat(form.targetAmount) || 0,
@@ -128,81 +152,128 @@ function AddGoalModal({ accounts, onAdd, onClose }) {
     onClose()
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)' }}>
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-md flex items-center justify-center p-6"
+      onClick={onClose}
+    >
       <div
-        className="rounded-xl p-6 max-w-sm w-full"
-        style={{ background: 'var(--color-bg-glass-strong)', border: '1px solid var(--color-border-subtle)' }}
+        className="relative w-full max-w-sm rounded-xl overflow-hidden flex flex-col"
+        style={{ ...LIQUID_GLASS, maxHeight: '90vh' }}
+        onClick={e => e.stopPropagation()}
       >
-        <h3 className="text-sm font-semibold text-[color:var(--color-text-primary)] mb-4">Add Goal</h3>
+        {/* ── Header ── */}
+        <div className="flex-shrink-0 flex items-center gap-3 px-5 py-4 border-b border-white/[0.07]">
+          <h3 className="text-[15px] font-semibold text-white/90">Add Goal</h3>
+          <button
+            onClick={onClose}
+            className="ml-auto p-1.5 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] transition-colors"
+          >
+            <X size={15} />
+          </button>
+        </div>
 
-        <div className="mb-3">
-          <label className="block text-xs text-[color:var(--color-text-secondary)] mb-2">Goal Type</label>
-          <div className="grid grid-cols-2 gap-2">
-            {GOAL_PRESETS.map(p => (
-              <button
-                key={p.type}
-                onClick={() => set('type', p.type)}
-                className="rounded-lg px-3 py-2 text-xs text-left transition-all"
-                style={form.type === p.type
-                  ? { background: 'rgba(45,212,191,0.15)', border: '1px solid rgba(45,212,191,0.4)', color: '#2dd4bf' }
-                  : { background: 'rgba(255,255,255,0.04)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-secondary)' }}
-              >
-                <span className="mr-1">{p.icon}</span> {p.label}
-              </button>
-            ))}
+        {/* ── Scrollable body ── */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 space-y-4">
+
+          {/* Goal type chips */}
+          <div>
+            <label className="block text-[10px] font-semibold uppercase tracking-widest text-white/30 mb-2">
+              Goal Type
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {GOAL_PRESETS.map(p => (
+                <button
+                  key={p.type}
+                  onClick={() => set('type', p.type)}
+                  className="rounded-lg px-3 py-2 text-xs text-left transition-all"
+                  style={form.type === p.type
+                    ? { background: 'rgba(45,212,191,0.15)', border: '1px solid rgba(45,212,191,0.4)', color: '#2dd4bf' }
+                    : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.55)' }}
+                >
+                  <span className="mr-1">{p.icon}</span> {p.label}
+                </button>
+              ))}
+            </div>
+            {preset && (
+              <p className="text-[11px] text-white/30 mt-1.5">{preset.description}</p>
+            )}
           </div>
-          {preset && (
-            <p className="text-[11px] text-[color:var(--color-text-tertiary)] mt-1.5">{preset.description}</p>
+
+          {/* Text / number / date fields */}
+          {[
+            { label: 'Goal Name',          key: 'name',          type: 'text',   placeholder: 'e.g. 3-Month Emergency Fund' },
+            { label: 'Target Amount ($)',   key: 'targetAmount',  type: 'number', placeholder: '10000' },
+            { label: 'Current Amount ($)',  key: 'currentAmount', type: 'number', placeholder: '0' },
+            { label: 'Target Date',         key: 'targetDate',    type: 'date',   placeholder: '' },
+          ].map(f => (
+            <div key={f.key}>
+              <label className="block text-[10px] font-semibold uppercase tracking-widest text-white/30 mb-1.5">
+                {f.label}
+              </label>
+              <input
+                type={f.type}
+                value={form[f.key]}
+                onChange={e => set(f.key, e.target.value)}
+                placeholder={f.placeholder}
+                className="w-full text-sm rounded-lg px-3 py-2 outline-none transition-colors"
+                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.85)' }}
+                onFocus={e => e.target.style.borderColor = 'rgba(255,255,255,0.25)'}
+                onBlur={e  => e.target.style.borderColor = 'rgba(255,255,255,0.09)'}
+              />
+            </div>
+          ))}
+
+          {/* Linked account */}
+          {Object.keys(accounts).length > 0 && (
+            <div>
+              <label className="block text-[10px] font-semibold uppercase tracking-widest text-white/30 mb-1.5">
+                Linked Account (optional)
+              </label>
+              <select
+                value={form.accountId}
+                onChange={e => set('accountId', e.target.value)}
+                className="w-full text-sm rounded-lg px-3 py-2 outline-none"
+                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.85)' }}
+              >
+                <option value="">None</option>
+                {Object.values(accounts).map(a => (
+                  <option key={a.id} value={a.id}>{a.name}</option>
+                ))}
+              </select>
+            </div>
           )}
         </div>
 
-        {[
-          { label: 'Goal Name',         key: 'name',          type: 'text',   placeholder: 'e.g. 3-Month Emergency Fund' },
-          { label: 'Target Amount ($)', key: 'targetAmount',  type: 'number', placeholder: '10000' },
-          { label: 'Current Amount ($)', key: 'currentAmount', type: 'number', placeholder: '0' },
-          { label: 'Target Date',        key: 'targetDate',    type: 'date',   placeholder: '' },
-        ].map(f => (
-          <div key={f.key} className="mb-3">
-            <label className="block text-xs text-[color:var(--color-text-secondary)] mb-1">{f.label}</label>
-            <input
-              type={f.type}
-              value={form[f.key]}
-              onChange={e => set(f.key, e.target.value)}
-              placeholder={f.placeholder}
-              className="w-full text-sm rounded-lg px-3 py-2"
-              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)', outline: 'none' }}
-            />
-          </div>
-        ))}
-
-        {Object.keys(accounts).length > 0 && (
-          <div className="mb-4">
-            <label className="block text-xs text-[color:var(--color-text-secondary)] mb-1">Linked Account (optional)</label>
-            <select value={form.accountId} onChange={e => set('accountId', e.target.value)}
-              className="w-full text-sm rounded-lg px-3 py-2"
-              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-primary)' }}>
-              <option value="">None</option>
-              {Object.values(accounts).map(a => (
-                <option key={a.id} value={a.id}>{a.name}</option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        <div className="flex gap-2">
-          <button onClick={handleSubmit}
-            className="px-4 py-1.5 text-xs font-medium rounded-lg"
-            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}>
+        {/* ── Footer ── */}
+        <div
+          className="flex-shrink-0 flex items-center gap-2 px-5 py-4 border-t border-white/[0.07]"
+          style={{ background: 'rgba(0,0,0,0.25)', backdropFilter: 'blur(8px)' }}
+        >
+          <button
+            onClick={handleSubmit}
+            disabled={!canSubmit}
+            className="flex items-center gap-1.5 px-5 py-2.5 text-[13px] font-semibold rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{
+              background: 'linear-gradient(135deg, rgba(232,121,249,0.18) 0%, rgba(192,38,211,0.12) 100%)',
+              border: '1px solid rgba(232,121,249,0.30)',
+              color: 'rgba(240,171,252,0.90)',
+              boxShadow: canSubmit ? '0 0 14px rgba(232,121,249,0.18)' : 'none',
+            }}
+          >
             Add Goal
           </button>
-          <button onClick={onClose} className="px-3 py-1.5 text-xs rounded-lg"
-            style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-subtle)' }}>
+          <button
+            onClick={onClose}
+            className="px-4 py-2.5 text-[13px] rounded-lg transition-colors"
+            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)', color: 'rgba(255,255,255,0.45)' }}
+          >
             Cancel
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -286,7 +357,7 @@ function GoalCard({ goal, accounts, avgMonthlyIncome, avgMonthlyExpenses, action
         <button
           onClick={updateCurrent}
           className="text-xs px-3 py-1.5 rounded-lg"
-          style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
+          style={{ background: 'rgba(232,121,249,0.12)', color: '#f0abfc', border: '1px solid rgba(232,121,249,0.28)' }}
         >
           Update progress
         </button>
@@ -390,58 +461,71 @@ export default function CashGoals() {
 
   return (
     <MoneyLayout activeTab="cash">
-      <CashSubNav active="/money/cash/goals" />
-
-      <div className="flex items-center justify-between mb-4 gap-4">
-        <h2 className="text-sm font-semibold text-[color:var(--color-text-secondary)] uppercase tracking-widest">
-          Savings Goals
-        </h2>
-        <button
-          onClick={() => setShowAdd(true)}
-          className="px-3 py-1.5 text-xs rounded-lg"
-          style={{ background: 'rgba(45,212,191,0.1)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.3)' }}
-        >
-          + Add Goal
-        </button>
-      </div>
-
-      {goalList.length === 0 ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 mb-6">
-          {GOAL_PRESETS.map(p => (
+      <div className="flex gap-6">
+        <CashSideNav active="/money/cash/goals" />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between mb-4 gap-4">
+            <h2 className="text-sm font-semibold text-[color:var(--color-text-secondary)] uppercase tracking-widest">
+              Savings Goals
+            </h2>
             <button
-              key={p.type}
               onClick={() => setShowAdd(true)}
-              className="rounded-xl p-4 text-left transition-all hover:border-[#2dd4bf]/30"
-              style={{ background: 'var(--color-bg-glass)', border: '1px dashed var(--color-border-subtle)' }}
+              className="px-3 py-1.5 text-xs rounded-lg"
+              style={{ background: 'rgba(232,121,249,0.12)', color: '#f0abfc', border: '1px solid rgba(232,121,249,0.28)' }}
             >
-              <p className="text-xl mb-1">{p.icon}</p>
-              <p className="text-xs font-medium text-[color:var(--color-text-primary)]">{p.label}</p>
-              <p className="text-[11px] text-[color:var(--color-text-tertiary)] mt-0.5">{p.description}</p>
+              + Add Goal
             </button>
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {goalList.map(goal => (
-            <GoalCard
-              key={goal.id}
-              goal={goal}
-              accounts={accounts}
-              avgMonthlyIncome={avgMonthlyIncome}
-              avgMonthlyExpenses={avgMonthlyExpenses}
-              actions={actions}
-            />
-          ))}
-        </div>
-      )}
+          </div>
 
-      {showAdd && (
-        <AddGoalModal
-          accounts={accounts}
-          onAdd={data => actions.addCashGoal(data)}
-          onClose={() => setShowAdd(false)}
-        />
-      )}
+          {goalList.length === 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 mb-6">
+              {GOAL_PRESETS.map(p => (
+                <button
+                  key={p.type}
+                  onClick={() => setShowAdd(true)}
+                  className="rounded-xl p-4 text-left transition-all"
+                  style={{ background: 'var(--color-bg-glass)', border: '1px dashed var(--color-border-subtle)' }}
+                  onMouseEnter={e => {
+                    e.currentTarget.style.background = 'rgba(45,212,191,0.07)'
+                    e.currentTarget.style.border = '1px dashed rgba(45,212,191,0.45)'
+                    e.currentTarget.style.boxShadow = '0 0 16px rgba(45,212,191,0.08)'
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.background = 'var(--color-bg-glass)'
+                    e.currentTarget.style.border = '1px dashed var(--color-border-subtle)'
+                    e.currentTarget.style.boxShadow = 'none'
+                  }}
+                >
+                  <p className="text-xl mb-1">{p.icon}</p>
+                  <p className="text-xs font-medium text-[color:var(--color-text-primary)]">{p.label}</p>
+                  <p className="text-[11px] text-[color:var(--color-text-tertiary)] mt-0.5">{p.description}</p>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {goalList.map(goal => (
+                <GoalCard
+                  key={goal.id}
+                  goal={goal}
+                  accounts={accounts}
+                  avgMonthlyIncome={avgMonthlyIncome}
+                  avgMonthlyExpenses={avgMonthlyExpenses}
+                  actions={actions}
+                />
+              ))}
+            </div>
+          )}
+
+          {showAdd && (
+            <AddGoalModal
+              accounts={accounts}
+              onAdd={data => actions.addCashGoal(data)}
+              onClose={() => setShowAdd(false)}
+            />
+          )}
+        </div>
+      </div>
     </MoneyLayout>
   )
 }

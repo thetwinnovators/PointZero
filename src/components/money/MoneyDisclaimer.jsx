@@ -36,7 +36,7 @@ export default function MoneyDisclaimer() {
   if (isNew) {
     return (
       <div
-        className="sticky bottom-0 z-40 w-full border-t border-[#0f766e]/30 bg-[#042f2e]/40 p-3"
+        className="mt-8 w-full border-t border-[#0f766e]/30 bg-[#042f2e]/40 px-3 py-3 rounded-lg"
         role="note"
         aria-label="Financial disclaimer"
       >

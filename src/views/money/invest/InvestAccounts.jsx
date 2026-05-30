@@ -295,7 +295,7 @@ function AddAccountPanel({ onClose, onAdd }) {
           <button
             type="submit"
             className="px-4 py-2 rounded-lg text-sm font-semibold"
-            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
+            style={{ background: 'rgba(232,121,249,0.14)', color: '#f0abfc', border: '1px solid rgba(232,121,249,0.30)' }}
           >
             Add Account
           </button>
@@ -458,7 +458,7 @@ function AccountCard({ account, holdings, contributions }) {
             <button
               type="submit"
               className="rounded-lg px-3 py-1.5 text-xs font-semibold"
-              style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
+              style={{ background: 'rgba(232,121,249,0.14)', color: '#f0abfc', border: '1px solid rgba(232,121,249,0.30)' }}
             >
               Add
             </button>
@@ -538,7 +538,7 @@ export default function InvestAccounts() {
           <button
             onClick={() => setShowAdd(true)}
             className="px-3 py-1.5 text-xs font-semibold rounded-lg"
-            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
+            style={{ background: 'rgba(232,121,249,0.14)', color: '#f0abfc', border: '1px solid rgba(232,121,249,0.30)' }}
           >
             + Add Account
           </button>
@@ -562,7 +562,7 @@ export default function InvestAccounts() {
           <button
             onClick={() => setShowAdd(true)}
             className="px-4 py-2 text-sm font-semibold rounded-lg"
-            style={{ background: 'rgba(45,212,191,0.18)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.35)' }}
+            style={{ background: 'rgba(232,121,249,0.14)', color: '#f0abfc', border: '1px solid rgba(232,121,249,0.30)' }}
           >
             Add your first account
           </button>

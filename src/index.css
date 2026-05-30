@@ -307,6 +307,16 @@
   .btn-teal:hover {
     background: rgba(20, 184, 166, 0.28);
   }
+  /* Magenta accent — Money Flow CTAs. */
+  .btn-magenta {
+    background: rgba(232, 121, 249, 0.14);
+    color: #f0abfc;
+    border: 1px solid rgba(232, 121, 249, 0.30);
+  }
+  .btn-magenta:hover {
+    background: rgba(232, 121, 249, 0.22);
+    border-color: rgba(232, 121, 249, 0.45);
+  }
 
   /* ── Surface layer utility classes (§II.2) ── */
   .glass-section {

@@ -101,8 +101,12 @@ const K401YearEnd      = lazy(() => import('./views/money/invest/k401/K401YearEn
 const FlowPlan         = lazy(() => import('./views/money/plan/FlowPlan.jsx'))
 const PlanGoals        = lazy(() => import('./views/money/plan/PlanGoals.jsx'))
 const PlanScenarios    = lazy(() => import('./views/money/plan/PlanScenarios.jsx'))
-const MoneyGoalsLanding = lazy(() => import('./views/moneyFlow/MoneyGoalsLanding.jsx'))
-const MoneyGoalDetail   = lazy(() => import('./views/moneyFlow/MoneyGoalDetail.jsx'))
+const MoneyGoalsLanding  = lazy(() => import('./views/moneyFlow/MoneyGoalsLanding.jsx'))
+const MoneyGoalDetail    = lazy(() => import('./views/moneyFlow/MoneyGoalDetail.jsx'))
+const GoalPlannerWizard  = lazy(() => import('./views/moneyFlow/GoalPlannerWizard.jsx'))
+const MasterPlanView     = lazy(() => import('./views/moneyFlow/MasterPlanView.jsx'))
+const PlanHistoryView    = lazy(() => import('./views/moneyFlow/PlanHistoryView.jsx'))
+const MonthlyCheckIn     = lazy(() => import('./views/moneyFlow/MonthlyCheckIn.jsx'))
 const PlanTimeline     = lazy(() => import('./views/money/plan/PlanTimeline.jsx'))
 const PlanFrameworks   = lazy(() => import('./views/money/plan/PlanFrameworks.jsx'))
 const FlowTax          = lazy(() => import('./views/money/tax/FlowTax.jsx'))
@@ -192,7 +196,11 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/money-flow/401k/calculators"        element={<K401Calculators />} />
           <Route path="/money-flow/debt"               element={<MoneyDebtLanding />} />
           <Route path="/money-flow/goals"              element={<MoneyGoalsLanding />} />
+          <Route path="/money-flow/goals/new"          element={<GoalPlannerWizard />} />
           <Route path="/money-flow/goals/:id"          element={<MoneyGoalDetail />} />
+          <Route path="/money-flow/plan/history"       element={<PlanHistoryView />} />
+          <Route path="/money-flow/plan"               element={<MasterPlanView />} />
+          <Route path="/money-flow/checkin"            element={<MonthlyCheckIn />} />
           <Route path="/money-flow/plan-week"          element={<MoneyFlowPlanWeek />} />
           <Route path="/money-flow/settings"           element={<MoneyFlowSettings />} />
           <Route path="/money/cash"                    element={<FlowCash />} />
@@ -422,10 +430,50 @@ function AppShell() {
               <AnimatedRoutes isWorkspace={isWorkspace} />
             </div>
           </main>
-          <footer className="flex-shrink-0 flex items-center gap-3 px-5 py-1.5 text-[10px] text-white/18 select-none" style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
-            <span className="font-medium text-white/25">FlowAgent</span>
-            <span>Local-first · All data stays on your device</span>
-            <span className="ml-auto">v1</span>
+          <footer
+            className="flex-shrink-0 flex items-center gap-3 px-6 select-none overflow-hidden"
+            style={{
+              height: 56,
+              borderTop: '1px solid rgba(255,255,255,0.18)',
+              background: 'rgba(12,6,24,0.88)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+            }}
+          >
+            {/* Brand — logo + version on top row, privacy chips on row below */}
+            <div className="flex flex-col justify-center flex-shrink-0 gap-0.5">
+              <div className="flex items-center gap-2">
+                <img src="/favicon.svg" alt="FlowAgent logo" className="w-6 h-6 flex-shrink-0" />
+                <span className="text-[14px] font-semibold tracking-tight text-[color:var(--color-text-primary)]">FlowAgent</span>
+                <span className="text-[10px] font-mono text-[color:var(--color-text-tertiary)]">v1</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {['Local-first', 'Private by design', 'No cloud required'].map(label => (
+                  <span
+                    key={label}
+                    className="text-[8px] uppercase tracking-widest px-1.5 py-0.5 rounded-full"
+                    style={{ color: 'rgba(255,255,255,0.45)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}
+                  >
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Divider */}
+            <span className="flex-shrink-0 w-px h-3.5" style={{ background: 'rgba(255,255,255,0.15)' }} />
+
+            {/* Copyright */}
+            <span className="text-[11px] flex-shrink-0" style={{ color: 'rgba(255,255,255,0.55)' }}>© 2026 The Twinnovators</span>
+
+            {/* Divider */}
+            <span className="flex-shrink-0 w-px h-3.5" style={{ background: 'rgba(255,255,255,0.15)' }} />
+
+            {/* Slogan */}
+            <span className="text-[11px] font-light italic hidden md:block flex-shrink-0" style={{ color: 'rgba(255,255,255,0.80)' }}>"Think deeper. Move faster. Stay ahead."</span>
+
+            {/* Spacer */}
+            <span className="flex-1" />
           </footer>
         </div>
       </div>
