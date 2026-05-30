@@ -37,7 +37,6 @@ export default function MoneyLayout({ children, rightRail, activeTab: _activeTab
           Money Flow
         </div>
         <div className="tabs">
-          <span className="tab-group-label">Core</span>
           {CORE_TABS.map(t => (
             <button
               key={t.path}
@@ -48,7 +47,6 @@ export default function MoneyLayout({ children, rightRail, activeTab: _activeTab
             </button>
           ))}
           <span className="tab-divider" />
-          <span className="tab-group-label">Optional</span>
           {OPTIONAL_TABS.map(t => (
             <button
               key={t.path}
