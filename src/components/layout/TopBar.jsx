@@ -10,6 +10,7 @@ import BriefModal from '../briefs/BriefModal.jsx'
 import { useDailyDigestCheck } from '../briefs/useDailyDigestCheck.js'
 import { fetchAiNews } from '../../lib/briefs/fetchAiNews.js'
 import { generateNewsDigest } from '../../lib/briefs/generateNewsDigest.js'
+import SyncStatus from '../sync/SyncStatus.jsx'
 
 const TYPE_META = {
   recent:  { Icon: Clock,     label: 'Recent',   accent: 'var(--color-text-tertiary)' },
@@ -447,6 +448,10 @@ export default function TopBar() {
       </form>
 
       <div className="flex items-center gap-3">
+        <SyncStatus />
+
+        <div className="w-px h-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
+
         <button
           onClick={() => navigate('/yesterday')}
           className="btn p-2"
@@ -455,8 +460,14 @@ export default function TopBar() {
         >
           <Clock size={15} />
         </button>
+
+        <div className="w-px h-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
+
         <UserBlock />
-          <NotificationBell
+
+        <div className="w-px h-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
+
+        <NotificationBell
           onOpenBrief={(brief) => setActiveBrief(brief)}
           onViewAllBriefs={() => navigate('/briefs')}
         />

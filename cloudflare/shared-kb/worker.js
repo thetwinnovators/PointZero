@@ -14,6 +14,28 @@ const MAX_ROW_BYTES = 256 * 1024   // silently drop rows larger than 256 KB
 const MAX_PULL_ROWS = 5_000        // cap pull response at 5 000 rows
 const RATE_LIMIT    = 240          // requests per instance per minute
 
+// ─── CORS ──────────────────────────────────────────────────────────────────────
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin':  '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, x-sig, x-ts, x-instance',
+  'Access-Control-Max-Age':       '86400',
+}
+
+function withCors(response) {
+  const r = new Response(response.body, response)
+  for (const [k, v] of Object.entries(CORS_HEADERS)) r.headers.set(k, v)
+  return r
+}
+
+function corsJson(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+  })
+}
+
 // ─── HMAC ──────────────────────────────────────────────────────────────────────
 
 async function hmacHex(secret, msg) {
@@ -59,24 +81,29 @@ export default {
     const url  = new URL(req.url)
     const body = req.method === 'POST' ? await req.text() : ''
 
+    // Handle CORS preflight
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS })
+    }
+
     // /health — unauthenticated
     if (url.pathname === '/health') {
-      return Response.json({ ok: true, version: '1.0.0', serverTime: Date.now() })
+      return corsJson({ ok: true, version: '1.0.0', serverTime: Date.now() })
     }
 
     // Require SHARE_SECRET
     if (!env.SHARE_SECRET) {
-      return new Response('worker misconfigured: SHARE_SECRET not set', { status: 500 })
+      return new Response('worker misconfigured: SHARE_SECRET not set', { status: 500, headers: CORS_HEADERS })
     }
 
     // Verify HMAC signature
     const authed = await verifyRequest(req, body, env.SHARE_SECRET)
-    if (!authed) return new Response('bad auth', { status: 401 })
+    if (!authed) return new Response('bad auth', { status: 401, headers: CORS_HEADERS })
 
     // Rate limit per instance
     const instance = req.headers.get('x-instance') || 'unknown'
     const allowed  = await checkRateLimit(env.DB, instance)
-    if (!allowed) return new Response('rate limit exceeded', { status: 429 })
+    if (!allowed) return new Response('rate limit exceeded', { status: 429, headers: CORS_HEADERS })
 
     // ── GET /pull?since=<ms> ─────────────────────────────────────────────────
     if (url.pathname === '/pull' && req.method === 'GET') {
@@ -105,7 +132,7 @@ export default {
         }
       }
 
-      return Response.json({ records, serverTime: Date.now() })
+      return corsJson({ records, serverTime: Date.now() })
     }
 
     // ── POST /heartbeat ──────────────────────────────────────────────────────
@@ -124,7 +151,7 @@ export default {
       } catch {
         // If the presence table doesn't exist yet (migration pending), fail silently
       }
-      return Response.json({ ok: true, serverTime: now })
+      return corsJson({ ok: true, serverTime: now })
     }
 
     // ── GET /presence ─────────────────────────────────────────────────────────
@@ -133,10 +160,10 @@ export default {
         const { results } = await env.DB.prepare(
           `SELECT instance, last_seen, label FROM presence ORDER BY last_seen DESC`
         ).all()
-        return Response.json({ peers: results, serverTime: Date.now() })
+        return corsJson({ peers: results, serverTime: Date.now() })
       } catch {
         // Presence table not yet migrated — return empty safely
-        return Response.json({ peers: [], serverTime: Date.now() })
+        return corsJson({ peers: [], serverTime: Date.now() })
       }
     }
 
@@ -182,9 +209,9 @@ export default {
         await env.DB.batch(stmts.slice(i, i + 100))
       }
 
-      return Response.json({ ok: true, serverTime: now, written: stmts.length })
+      return corsJson({ ok: true, serverTime: now, written: stmts.length })
     }
 
-    return new Response('not found', { status: 404 })
+    return new Response('not found', { status: 404, headers: CORS_HEADERS })
   }
 }
