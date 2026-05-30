@@ -1737,6 +1737,27 @@ function useActions() {
     persist({ ...cur, moneyFlowReplans: replans })
   }, [])
 
+  // ── Master Plan — toggle item done/pending (Dashboard v3) ────────────────
+  const toggleAdvisorPlanItem = useCallback((itemId) => {
+    const cur = memoryState
+    const plan = cur.moneyFlowAdvisorPlan
+    if (!plan) return
+    const items = (plan.items ?? []).map((i) =>
+      i.id === itemId ? { ...i, status: i.status === 'done' ? 'pending' : 'done' } : i,
+    )
+    const doneItems = items.filter((i) => i.status === 'done').length
+    const totalItems = items.length
+    const onTrackPercent = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0
+    persist({
+      ...cur,
+      moneyFlowAdvisorPlan: {
+        ...plan,
+        items,
+        progress: { ...plan.progress, doneItems, totalItems, onTrackPercent },
+      },
+    })
+  }, [])
+
   // ── Vision Pipeline — Spend Log (Vision Pipeline V1) ──────────────────────
   const addSpendEntry = useCallback((entry) => {
     const cur = memoryState
@@ -1796,6 +1817,7 @@ function useActions() {
     // Money Flow Agentic Advisor — Goals / Plan / Check-Ins / Replans
     addMoneyFlowGoal, updateMoneyFlowGoal, deleteMoneyFlowGoal,
     setMoneyFlowAdvisorPlan, updateMoneyFlowPlanItem,
+    toggleAdvisorPlanItem,
     addMoneyFlowCheckIn,
     addMoneyFlowReplan, updateMoneyFlowReplan,
     // Vision Pipeline V1
