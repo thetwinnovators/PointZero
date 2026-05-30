@@ -431,9 +431,8 @@ function AppShell() {
             </div>
           </main>
           <footer
-            className="flex-shrink-0 flex items-center gap-3 px-6 select-none overflow-hidden"
+            className="flex-shrink-0 flex items-center gap-3 px-6 py-5 select-none overflow-hidden"
             style={{
-              height: 56,
               borderTop: '1px solid rgba(255,255,255,0.18)',
               background: 'rgba(12,6,24,0.88)',
               backdropFilter: 'blur(16px)',
