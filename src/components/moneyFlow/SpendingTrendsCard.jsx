@@ -21,7 +21,7 @@ export default function SpendingTrendsCard({ habits }) {
           Spending trends and habits
         </p>
         <p className="text-xs text-white/45">
-          Log spend or import a statement to see habit trends.
+          Quick log or import a statement to see habit trends.
         </p>
       </div>
     )

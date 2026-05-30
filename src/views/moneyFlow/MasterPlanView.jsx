@@ -136,7 +136,6 @@ function ItemDrawer({ item, onClose, onUpdate }) {
         style={{
           background: 'rgba(15,8,30,0.97)',
           border: '1px solid rgba(255,255,255,0.10)',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.70)',
         }}
         onClick={e => e.stopPropagation()}
       >

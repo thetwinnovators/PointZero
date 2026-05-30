@@ -80,7 +80,7 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
                 {missed && <AlertTriangle size={9} className="text-fuchsia-400" />}
               </button>
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-white/90">{item.label}</p>
+                <p className="text-sm text-[color:var(--text-primary)]">{item.label}</p>
                 {item.dollars > 0 && (
                   <p className="text-[11px] text-white/45 money mt-0.5">
                     ${item.dollars.toLocaleString()}
@@ -101,19 +101,19 @@ export default function MasterPlanHero({ plan, onOpenFullPlan, onToggleItem }) {
             <span className="mt-0.5 w-4 h-4 rounded border border-teal-400/40 bg-teal-400/20 flex items-center justify-center shrink-0">
               <Check size={9} className="text-teal-300" />
             </span>
-            <p className="text-sm text-white/60 line-through">{item.label}</p>
+            <p className="text-sm line-through" style={{ color: 'rgba(255,255,255,0.20)' }}>{item.label}</p>
           </li>
         ))}
       </ul>
 
       {progress && (
         <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center gap-3">
-          <div className="flex-1 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+          <div className="flex-1 h-[4px] rounded-sm overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
             <div
-              className="h-full rounded-full"
+              className="h-full"
               style={{
                 width: `${progress.onTrackPercent}%`,
-                background: progress.onTrackPercent >= 90 ? TEAL : MAGENTA,
+                background: 'linear-gradient(90deg, #5eead4, #c4b5d8)',
                 transition: 'width 0.6s ease',
               }}
             />

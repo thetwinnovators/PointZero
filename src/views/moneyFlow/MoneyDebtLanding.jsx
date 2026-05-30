@@ -9,6 +9,7 @@ import { avalanche, snowball } from '../../lib/moneyFlow/debtStrategies.js'
 import { useStoreSelector } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
+import PageHeader from '../../components/moneyFlow/PageHeader.jsx'
 import { recordMoneyFlowAudit } from '../../lib/moneyFlow/moneyFlowAudit.js'
 
 // ── Formatting helpers ────────────────────────────────────────────────────────
@@ -41,7 +42,6 @@ function Toast({ message }) {
         border: '1px solid rgba(20,184,166,0.35)',
         color: '#2dd4bf',
         backdropFilter: 'blur(12px)',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.45)',
         animation: 'fadeInUp 0.25s ease',
       }}
     >
@@ -192,6 +192,8 @@ export default function MoneyDebtLanding() {
 
   return (
     <MoneyLayout activeTab="overview">
+      <PageHeader title="Debts" />
+
       {/* Back nav */}
       <button
         className="flex items-center gap-1.5 text-xs text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors mb-4"

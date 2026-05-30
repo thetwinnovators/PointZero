@@ -232,7 +232,6 @@ function Toast({ message }) {
         border: '1px solid rgba(20,184,166,0.35)',
         color: '#2dd4bf',
         backdropFilter: 'blur(12px)',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.45)',
         animation: 'fadeInUp 0.25s ease',
       }}
     >

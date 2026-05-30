@@ -35,7 +35,7 @@ export default function ProposedReplanModal({ diff, trigger, onApply, onReject }
         style={{
           background: 'rgba(15,8,30,0.97)',
           border: '1px solid rgba(255,255,255,0.10)',
-          boxShadow: '0 32px 80px rgba(0,0,0,0.75)',
+          boxShadow: '0 16px 40px rgba(0,0,0,0.55)',
         }}
       >
         {/* ── Header ── */}

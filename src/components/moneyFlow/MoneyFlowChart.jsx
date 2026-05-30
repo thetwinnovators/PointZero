@@ -60,7 +60,6 @@ function MoneyFlowTooltip({ active, payload, buckets, selectedBucket }) {
         border: '1px solid rgba(168, 85, 247, 0.30)',
         borderRadius: 10,
         padding: '10px 14px',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.45)',
         minWidth: 170,
         backdropFilter: 'blur(12px)',
       }}
@@ -277,7 +276,6 @@ export default function MoneyFlowChart({
 
           <Bar
             dataKey="_value"
-            radius={[8, 8, 0, 0]}
             onClick={handleClick}
             cursor="pointer"
             isAnimationActive={true}

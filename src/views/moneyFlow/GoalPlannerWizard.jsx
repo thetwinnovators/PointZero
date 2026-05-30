@@ -123,7 +123,7 @@ function AiMessage({ children }) {
 // AiNote uses Check instead of Sparkles per constraint
 function AiNote({ children, tone = 'info' }) {
   const palette = tone === 'warn'
-    ? { bg: 'rgba(251,146,60,0.10)', border: 'rgba(251,146,60,0.28)', icon: '#fb923c' }
+    ? { bg: 'rgba(248,113,113,0.10)', border: 'rgba(248,113,113,0.28)', icon: '#f87171' }
     : { bg: 'rgba(45,212,191,0.08)', border: 'rgba(45,212,191,0.22)', icon: TEAL }
   return (
     <div

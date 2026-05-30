@@ -5,7 +5,7 @@ function initials(name) {
   return (name ?? '?').trim().slice(0, 1).toUpperCase()
 }
 function color(name) {
-  const palette = ['#2dd4bf', '#a78bfa', '#fb923c', '#f87171', '#d946ef', '#60a5fa']
+  const palette = ['#2dd4bf', '#a78bfa', '#c4b5d8', '#f87171', '#d946ef', '#60a5fa']
   let h = 0
   for (let i = 0; i < (name ?? '').length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0
   return palette[h % palette.length]
@@ -19,7 +19,7 @@ export default function ActivityFeed({ entries }) {
         style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
       >
         <p className="text-[10px] uppercase tracking-widest text-white/35 mb-2">Recent activity</p>
-        <p className="text-xs text-white/45">No activity yet. Log spend or import a statement.</p>
+        <p className="text-xs text-white/45">No activity yet. Quick log or import a statement.</p>
       </div>
     )
   }

@@ -8,6 +8,8 @@ import { annualizeIncome } from '../../lib/money/onboardingDefaults.js'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
+import PageHeader from '../../components/moneyFlow/PageHeader.jsx'
+import InfoTip from '../../components/moneyFlow/InfoTip.jsx'
 import MasterPlanHero from '../../components/moneyFlow/MasterPlanHero.jsx'
 import TimeRangePill, { TIME_RANGES } from '../../components/moneyFlow/TimeRangePill.jsx'
 import SmoothFlowChart from '../../components/moneyFlow/SmoothFlowChart.jsx'
@@ -34,22 +36,19 @@ function fmtDollar(n) {
   return `$${Math.round(n)}`
 }
 
-// ── Log Spend inline modal ─────────────────────────────────────────────────────
+// ── Quick log inline modal ─────────────────────────────────────────────────────
 
-const SPEND_CATEGORIES = [
-  'Groceries', 'Bills', 'Fun', 'Transport', 'Health',
-  'Dining', 'Shopping', 'Other',
-]
+const SEED_MERCHANTS = ['Groceries', 'Coffee shop', 'Gas station', 'Pharmacy', 'Restaurant', 'Supermarket', 'Gym', 'Transport']
+const SPEND_CATEGORIES = ['Groceries', 'Bills', 'Fun', 'Transport', 'Health', 'Dining', 'Shopping', 'Other']
 
 function LogSpendModal({ onClose }) {
-  const [amount, setAmount] = useState('')
+  const [amount, setAmount] = useState(25)
   const [category, setCategory] = useState('Groceries')
   const [merchant, setMerchant] = useState('')
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    // Placeholder — transaction log shipping in a later milestone.
     onClose()
   }
 
@@ -57,73 +56,74 @@ function LogSpendModal({ onClose }) {
     <Modal
       open
       onClose={onClose}
-      title="Log Spend"
+      title="Quick log"
       size="sm"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" type="submit" form="log-spend-form">Log</Button>
+          <Button variant="primary" type="submit" form="quick-log-form">Log ${amount}</Button>
         </>
       }
     >
-      <form id="log-spend-form" onSubmit={handleSubmit} className="space-y-4">
-        {/* Amount */}
+      <form id="quick-log-form" onSubmit={handleSubmit} className="space-y-5">
+        {/* Amount — slider */}
         <div>
-          <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
-            Amount
-          </label>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--color-text-tertiary)] text-sm pointer-events-none">$</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={amount}
-              onChange={e => setAmount(e.target.value)}
-              placeholder="0.00"
-              className="glass-input w-full pl-7"
-              autoFocus
-              required
-            />
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-xs uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>Amount</label>
+            <span className="text-xl font-semibold money" style={{ color: 'var(--text-bright)' }}>${amount}</span>
+          </div>
+          <input
+            type="range"
+            min={0} max={500} step={5}
+            value={amount}
+            onChange={e => setAmount(Number(e.target.value))}
+            className="w-full"
+            style={{ accentColor: 'var(--plum-strong)' }}
+          />
+          <div className="flex justify-between text-[10px] mt-1" style={{ color: 'var(--text-faint)' }}>
+            <span>$0</span><span>$250</span><span>$500</span>
           </div>
         </div>
 
-        {/* Category */}
+        {/* Category — chip row */}
         <div>
-          <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
-            Category
-          </label>
-          <select
-            value={category}
-            onChange={e => setCategory(e.target.value)}
-            className="glass-input w-full"
-          >
+          <label className="block text-xs uppercase tracking-widest mb-2" style={{ color: 'var(--text-tertiary)' }}>Category</label>
+          <div className="flex flex-wrap gap-1.5">
             {SPEND_CATEGORIES.map(c => (
-              <option key={c} value={c} style={{ background: '#1a1c2e' }}>{c}</option>
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCategory(c)}
+                className="px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors"
+                style={{
+                  background: category === c ? 'rgba(167,139,250,0.22)' : 'rgba(255,255,255,0.05)',
+                  color: category === c ? '#c4b5d8' : 'rgba(255,255,255,0.55)',
+                  border: `1px solid ${category === c ? 'rgba(167,139,250,0.40)' : 'rgba(255,255,255,0.08)'}`,
+                }}
+              >{c}</button>
             ))}
-          </select>
+          </div>
         </div>
 
-        {/* Merchant */}
+        {/* Merchant — autocomplete */}
         <div>
-          <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
-            Merchant
-          </label>
+          <label className="block text-xs uppercase tracking-widest mb-1.5" style={{ color: 'var(--text-tertiary)' }}>Merchant</label>
           <input
+            list="merchant-suggest"
             type="text"
             value={merchant}
             onChange={e => setMerchant(e.target.value)}
             placeholder="e.g. Sainsbury's"
             className="glass-input w-full"
           />
+          <datalist id="merchant-suggest">
+            {SEED_MERCHANTS.map(m => <option key={m} value={m} />)}
+          </datalist>
         </div>
 
         {/* Date */}
         <div>
-          <label className="block text-xs text-[color:var(--color-text-tertiary)] mb-1.5 uppercase tracking-widest">
-            Date
-          </label>
+          <label className="block text-xs uppercase tracking-widest mb-1.5" style={{ color: 'var(--text-tertiary)' }}>Date</label>
           <input
             type="date"
             value={date}
@@ -180,7 +180,7 @@ function BucketDrill({ selectedBucket, weeklyBuckets, bills }) {
   } else {
     content = (
       <p className="text-xs text-[color:var(--color-text-secondary)]">
-        Log spend to track <strong className="text-[color:var(--color-text-primary)]">{bucketLabel}</strong> transactions
+        Quick log to track <strong className="text-[color:var(--color-text-primary)]">{bucketLabel}</strong> transactions
       </p>
     )
   }
@@ -289,7 +289,7 @@ function DailyCheckin({ onboarding, advisorPlan, checkIns, advisorGoals, navigat
                   <button
                     onClick={() => navigate('/money-flow/checkin')}
                     className="font-medium transition-colors"
-                    style={{ color: '#fb923c' }}
+                    style={{ color: '#f87171' }}
                   >
                     Review →
                   </button>
@@ -410,10 +410,10 @@ function MonthHistoryChart({ income, bills, compact }) {
     >
       <div className="flex items-center justify-between mb-2">
         <p
-          className="text-[10px] uppercase tracking-widest"
+          className="text-[10px] uppercase tracking-widest flex items-center gap-1.5"
           style={{ color: 'rgba(255,255,255,0.32)' }}
         >
-          6-Month Overview
+          6-Month Overview <InfoTip label="Teal bars = income. Plum bars = fixed bills. Lighter shade = past months." />
         </p>
         <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.20)' }}>
           budget targets · tx log coming
@@ -428,12 +428,12 @@ function MonthHistoryChart({ income, bills, compact }) {
         >
           <defs>
             <linearGradient id="hist-inc" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="rgba(45,212,191,0.85)" />
-              <stop offset="100%" stopColor="rgba(45,212,191,0.30)" />
+              <stop offset="0%"   stopColor="#2dd4bf" stopOpacity={0.85} />
+              <stop offset="100%" stopColor="#2dd4bf" stopOpacity={0.00} />
             </linearGradient>
             <linearGradient id="hist-bill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="rgba(251,146,60,0.75)" />
-              <stop offset="100%" stopColor="rgba(251,146,60,0.25)" />
+              <stop offset="0%"   stopColor="#a78bfa" stopOpacity={0.80} />
+              <stop offset="100%" stopColor="#a78bfa" stopOpacity={0.00} />
             </linearGradient>
           </defs>
           <XAxis
@@ -453,15 +453,11 @@ function MonthHistoryChart({ income, bills, compact }) {
             content={HistTooltip}
             cursor={{ fill: 'rgba(255,255,255,0.04)' }}
           />
-          <Bar dataKey="income" name="Income" fill="url(#hist-inc)" radius={[4, 4, 0, 0]}>
-            {data.map((entry, idx) => (
-              <Cell key={idx} opacity={entry.isCurrent ? 1 : 0.55} />
-            ))}
+          <Bar dataKey="income" name="Income" fill="url(#hist-inc)">
+            {data.map((entry, idx) => <Cell key={idx} opacity={entry.isCurrent ? 1 : 0.55} />)}
           </Bar>
-          <Bar dataKey="bills" name="Bills" fill="url(#hist-bill)" radius={[4, 4, 0, 0]}>
-            {data.map((entry, idx) => (
-              <Cell key={idx} opacity={entry.isCurrent ? 1 : 0.55} />
-            ))}
+          <Bar dataKey="bills" name="Bills" fill="url(#hist-bill)">
+            {data.map((entry, idx) => <Cell key={idx} opacity={entry.isCurrent ? 1 : 0.55} />)}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -614,28 +610,42 @@ export default function MoneyFlowLanding() {
 
   return (
     <MoneyLayout activeTab="overview" rightRail={rightRail}>
+      <PageHeader
+        title="Money Flow"
+        subtitle="Your personal financial advisor. Curated weekly. Based on your goals."
+        updatedAt="5 min ago"
+      />
+
       <MasterPlanHero
         plan={advisorPlan}
         onOpenFullPlan={() => navigate('/money-flow/plan')}
         onToggleItem={togglePlanItem}
       />
 
-      <TimeRangePill value={timeRange} onChange={setTimeRange} />
+      <SmoothFlowChart
+        data={chartData}
+        anchor={{
+          label: 'Net kept · since Dec 1, 2025',
+          value: netWorth,
+          subline: `+${Math.round(((netWorth / Math.max(1, netWorth - leftToSpend)) - 1) * 100)}% vs last month`,
+          valuePositive: netWorth >= 0,
+        }}
+        periods={['1D', '7D', '1M', '3M', 'All']}
+        legend={[
+          { key: 'income',   label: 'Income',    color: '#5eead4' },
+          { key: 'out',      label: 'Out',       color: '#c4b5d8' },
+          { key: 'debtCost', label: 'Debt cost', color: '#f87171' },
+          { key: 'saved',    label: 'Saved',     color: '#86efac' },
+        ]}
+        callouts={[
+          { label: 'Income',    value: monthlyNetIncome, color: '#5eead4', delta: monthlyNetIncome * 0.124 },
+          { label: 'Out',       value: totalFixedBills,  color: '#c4b5d8', delta: -totalFixedBills * 0.05 },
+          { label: 'Debt cost', value: debtsTotal * 0.02, color: '#f87171', delta: -88 },
+          { label: 'Saved',     value: Math.max(0, netWorth), color: '#86efac', delta: leftToSpend * 4 },
+        ]}
+      />
 
-      <div className="grid grid-cols-[1fr_260px] gap-3 items-start mb-3">
-        <SmoothFlowChart
-          data={chartData}
-          anchor={{
-            label: 'Left to spend',
-            value: leftToSpend,
-            subline: `of $${weeklyDiscretionary.toFixed(0)} this week`,
-            valuePositive: leftToSpend >= 0,
-          }}
-        />
-        <SpendingTrendsCard habits={habits} />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 mb-3">
+      <div className="grid grid-cols-[1fr_1.4fr] gap-4 mt-4 mb-4">
         <InlineAllocationBar
           income={monthlyNetIncome}
           bills={totalFixedBills}
@@ -696,9 +706,9 @@ function InlineAllocationBar({ income, bills, goalsMonthly, compact }) {
   const goalsPct = Math.min(Math.round((goalsMonthly / income) * 100), Math.max(0, 100 - billsPct))
   const discPct  = Math.max(0, 100 - billsPct - goalsPct)
   const segs = [
-    { label: 'Bills', pct: billsPct, color: '#fb923c' },
+    { label: 'Bills', pct: billsPct, color: '#f0abfc' },
     { label: 'Goals', pct: goalsPct, color: '#a78bfa' },
-    { label: 'Free',  pct: discPct,  color: '#2dd4bf' },
+    { label: 'Free',  pct: discPct,  color: '#5eead4' },
   ].filter(s => s.pct > 0)
   if (!segs.length) return null
   return (
@@ -706,10 +716,10 @@ function InlineAllocationBar({ income, bills, goalsMonthly, compact }) {
       className={`rounded-lg px-4 py-3${compact ? '' : ' mb-3'}`}
       style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
     >
-      <p className="text-[10px] uppercase tracking-widest text-white/35 mb-2">Allocation this month</p>
+      <p className="text-[10px] uppercase tracking-widest text-white/35 mb-2 flex items-center gap-1.5">Allocation this month <InfoTip label="Shows how your monthly income is split across bills, goals, and discretionary spending." /></p>
       <div className="flex gap-1 mb-2" style={{ height: 10 }}>
         {segs.map(s => (
-          <div key={s.label} title={`${s.label} ${s.pct}%`} style={{ flex: s.pct, background: s.color, borderRadius: 999, transition: 'flex 0.6s ease' }} />
+          <div key={s.label} title={`${s.label} ${s.pct}%`} style={{ flex: s.pct, background: s.color, borderRadius: 2, transition: 'flex 0.6s ease' }} />
         ))}
       </div>
       <div className="flex items-center gap-4 flex-wrap">

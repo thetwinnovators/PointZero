@@ -8,6 +8,7 @@ import MoneyFlowChart from '../../components/moneyFlow/MoneyFlowChart.jsx'
 import { useStoreSelector } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
+import PageHeader from '../../components/moneyFlow/PageHeader.jsx'
 
 // ── Formatting helpers ────────────────────────────────────────────────────────
 
@@ -81,6 +82,8 @@ export default function MoneyGoalsLanding() {
 
   return (
     <MoneyLayout activeTab="overview">
+      <PageHeader title="Goals" />
+
       {/* Back nav */}
       <button
         className="flex items-center gap-1.5 text-xs text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors mb-4"

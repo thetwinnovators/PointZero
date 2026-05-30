@@ -10,6 +10,7 @@ import { currentLimits } from '../../lib/money/irsLimits.js'
 import { useStoreSelector } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
+import PageHeader from '../../components/moneyFlow/PageHeader.jsx'
 import { runRules401k, parseMatchFormula, computeAnnualMatch } from '../../lib/moneyFlow/rules401k.js'
 import { recordMoneyFlowAudit } from '../../lib/moneyFlow/moneyFlowAudit.js'
 
@@ -129,6 +130,8 @@ export default function Money401kLanding() {
 
   return (
     <MoneyLayout activeTab="overview">
+      <PageHeader title="401k Advisor" />
+
       {/* Back nav */}
       <button
         className="flex items-center gap-1.5 text-xs text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)] transition-colors mb-4"

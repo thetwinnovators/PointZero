@@ -8,7 +8,6 @@ export default function WalletRail({ netWorth, accounts, onOpenAccount }) {
       style={{
         background: 'linear-gradient(135deg, rgba(45,212,191,0.12), rgba(167,139,250,0.10))',
         border: '1px solid rgba(255,255,255,0.10)',
-        boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
       }}
     >
       <div className="flex items-center gap-2 mb-3">

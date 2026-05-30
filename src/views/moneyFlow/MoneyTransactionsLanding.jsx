@@ -12,6 +12,7 @@ import {
   Upload, Plus, Lock, Zap
 } from 'lucide-react'
 import MoneyLayout from '../money/MoneyLayout.jsx'
+import PageHeader from '../../components/moneyFlow/PageHeader.jsx'
 
 // ─── Sample data ──────────────────────────────────────────────────────────────
 
@@ -778,6 +779,8 @@ export default function MoneyTransactionsLanding() {
     <MoneyLayout
       rightRail={<RightRail />}
     >
+      <PageHeader title="Transactions" subtitle="All credits and debits across your accounts." />
+
       {/* Stats strip */}
       <StatsStrip transactions={SAMPLE_TRANSACTIONS} />
 

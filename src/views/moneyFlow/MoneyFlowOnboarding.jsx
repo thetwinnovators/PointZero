@@ -155,7 +155,7 @@ function AiMessage({ children }) {
 // FlowAI computed read-back ("That's about $X/month…").
 function AiNote({ children, tone = 'info' }) {
   const palette = tone === 'warn'
-    ? { bg: 'rgba(251,146,60,0.10)', border: 'rgba(251,146,60,0.28)', icon: '#fb923c' }
+    ? { bg: 'rgba(248,113,113,0.10)', border: 'rgba(248,113,113,0.28)', icon: '#f87171' }
     : { bg: 'rgba(45,212,191,0.08)', border: 'rgba(45,212,191,0.22)', icon: TEAL }
   return (
     <div
@@ -275,7 +275,7 @@ function HowItWorksModal({ onClose }) {
         style={{
           background: 'rgba(15,8,30,0.95)',
           border: '1px solid rgba(255,255,255,0.10)',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.70)',
+          boxShadow: '0 16px 40px rgba(0,0,0,0.55)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
