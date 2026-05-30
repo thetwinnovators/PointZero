@@ -103,6 +103,7 @@ const EMPTY = {
   moneyFlowAdvisorPlan: null,   // master plan object per P.3 data model (NOT the weekly plan)
   moneyFlowCheckIns:    [],     // monthly check-in objects per M.4 data model
   moneyFlowReplans:     [],     // replan ledger per R.3 data model
+  moneyFlowSpendLog:    [],     // vision-extracted spend entries (Vision Pipeline V1)
 
   // M2 — conversational onboarding wizard. completedAt === null gates the
   // /money-flow landing page behind the 6-step setup flow.
@@ -1736,6 +1737,16 @@ function useActions() {
     persist({ ...cur, moneyFlowReplans: replans })
   }, [])
 
+  // ── Vision Pipeline — Spend Log (Vision Pipeline V1) ──────────────────────
+  const addSpendEntry = useCallback((entry) => {
+    const cur = memoryState
+    const updated = [
+      ...(cur.moneyFlowSpendLog ?? []),
+      { id: crypto.randomUUID(), createdAt: Date.now(), ...entry },
+    ]
+    persist({ ...cur, moneyFlowSpendLog: updated })
+  }, [])
+
   return {
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
@@ -1787,6 +1798,8 @@ function useActions() {
     setMoneyFlowAdvisorPlan, updateMoneyFlowPlanItem,
     addMoneyFlowCheckIn,
     addMoneyFlowReplan, updateMoneyFlowReplan,
+    // Vision Pipeline V1
+    addSpendEntry,
   }
 }
 

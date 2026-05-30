@@ -142,7 +142,7 @@ export async function* streamChat(messages, opts = {}) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/x-ndjson' },
       body: JSON.stringify({
-        model: OLLAMA_CONFIG.model,
+        model: opts.model ?? OLLAMA_CONFIG.model,
         messages,
         stream: true,
         keep_alive: -1,   // keep model resident indefinitely — eviction would add ~10s cold-start per reply
