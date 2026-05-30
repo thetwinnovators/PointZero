@@ -1,8 +1,10 @@
-name = "flowagent-shared-kb"
-main = "worker.js"
-compatibility_date = "2024-01-01"
+name            = "flowagent-shared-kb"
+main            = "worker.js"
+compatibility_date = "2024-09-23"
+workers_dev     = true
 
 [[d1_databases]]
-binding = "DB"
-database_name = "flowagent-shared-kb"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+binding        = "DB"
+database_name  = "flowagent-shared-kb"
+database_id    = "177e5cc3-790f-48af-a317-f017fe0305ab"
+migrations_dir = "migrations"
