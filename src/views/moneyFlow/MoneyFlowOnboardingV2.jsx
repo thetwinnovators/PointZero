@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate, useParams, Navigate } from 'react-router-dom'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
+import { ArrowRight, ArrowLeft, CreditCard, ShieldCheck, Target, TrendingUp, Scissors, LayoutDashboard } from 'lucide-react'
+import MoneyLayout from '../money/MoneyLayout.jsx'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -74,21 +76,33 @@ function StepBadge({ number, state }) {
       }}
     >
       {number}
-      {(isRequired || isOptional) && (
+      {isRequired && (
         <span
           style={{
             position: 'absolute', bottom: -4, right: -4,
             width: 18, height: 18, borderRadius: '50%',
             background: 'rgba(10,8,20,0.95)',
-            border: `1px solid ${isRequired ? 'rgba(167,139,250,0.40)' : 'rgba(255,255,255,0.10)'}`,
+            border: '1px solid rgba(167,139,250,0.40)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: 9,
-            color: isRequired ? '#c4b5d8' : 'rgba(255,255,255,0.55)',
+            color: '#c4b5d8',
           }}
         >
-          {isRequired ? <IconLock size={9} /> : <IconArrow size={9} />}
+          <IconLock size={9} />
         </span>
       )}
+    </div>
+  )
+}
+
+// ─── Onboarding intro (shown only on step 1) ─────────────────────────────────
+
+function OnboardingIntro({ currentStep }) {
+  if (currentStep > 1) return null
+  return (
+    <div className="onb-header">
+      <h1 className="onb-page-title">Let's set up Money Flow</h1>
+      <p className="onb-page-sub">Four quick questions unlock your dashboard. Five more steps are optional and you can do them anytime.</p>
     </div>
   )
 }
@@ -98,16 +112,16 @@ function StepBadge({ number, state }) {
 function ProgressRail({ currentStep, unlockedDashboard }) {
   const totalSteps = unlockedDashboard ? 9 : 4
   const pct = Math.min(100, (currentStep / totalSteps) * 100)
-  const label = unlockedDashboard
+  const right = unlockedDashboard
     ? `${currentStep} of 9 total`
     : `${currentStep} of 4 required`
-
   return (
     <div className="onb-progress-rail">
-      <div className="rail-meta">{label}</div>
+      <span className="rail-meta">Setup</span>
       <div className="rail-track">
         <div className="rail-fill" style={{ width: `${pct}%` }} />
       </div>
+      <span className="rail-meta">{right}</span>
     </div>
   )
 }
@@ -180,23 +194,62 @@ function ComboInput({ value, onChange, placeholder, items, onSelect, addCustomLa
   )
 }
 
+// ─── StepActions helper ───────────────────────────────────────────────────────
+
+function StepActions({ onBack, onContinue, onSkip, continueLabel = 'Continue', meta, disabled }) {
+  return (
+    <>
+      <div className="left">
+        {onBack && (
+          <button className="btn btn-ghost" type="button" onClick={onBack}>
+            <ArrowLeft size={14} strokeWidth={2} /> Back
+          </button>
+        )}
+        {onSkip && (
+          <button className="btn btn-ghost onb-skip" type="button" onClick={onSkip}>Skip for now</button>
+        )}
+      </div>
+      <div className="right">
+        {meta && <span className="step-meta">{meta}</span>}
+        <button
+          className="btn btn-primary"
+          type="button"
+          onClick={onContinue}
+          disabled={disabled}
+        >
+          {continueLabel} <ArrowRight size={14} strokeWidth={2} />
+        </button>
+      </div>
+    </>
+  )
+}
+
 // ─── Shared layout wrapper ───────────────────────────────────────────────────
 
 function StepLayout({ stepNum, state, currentStep, unlockedDashboard, eyebrow, title, sub, actions, children }) {
+  const isRequired = state === 'required'
   return (
-    <div className="onb-page">
-      <ProgressRail currentStep={currentStep} unlockedDashboard={unlockedDashboard} />
-      <div className="onb-step">
-        <StepBadge number={stepNum} state={state} />
-        <div className="onb-card">
-          <div className="onb-eyebrow">{eyebrow}</div>
-          <div className="onb-title">{title}</div>
-          {sub && <div className="onb-sub">{sub}</div>}
-          {children}
-          <div className="onb-actions">{actions}</div>
+    <MoneyLayout onboardingMode>
+      <div className="onb-page">
+        <OnboardingIntro currentStep={currentStep} />
+        <ProgressRail currentStep={currentStep} unlockedDashboard={unlockedDashboard} />
+        <div className="onb-step">
+          <StepBadge number={stepNum} state={state} />
+          <div className="onb-card">
+            <div className="onb-eyebrow">
+              <span>{eyebrow}</span>
+              <span className={`badge ${isRequired ? 'req' : 'skip'}`}>
+                {isRequired ? 'Required' : 'Skippable'}
+              </span>
+            </div>
+            <div className="onb-title">{title}</div>
+            {sub && <div className="onb-sub">{sub}</div>}
+            {children}
+            <div className="onb-actions">{actions}</div>
+          </div>
         </div>
       </div>
-    </div>
+    </MoneyLayout>
   )
 }
 
@@ -219,17 +272,14 @@ function Step1Welcome({ onboarding, setMoneyFlowOnboarding, navigate }) {
       stepNum={1} state="required" currentStep={1}
       unlockedDashboard={onboarding.unlockedDashboard}
       eyebrow="Step 1 of 9"
-      title="Welcome to Money Flow"
-      sub="Tell us your name so we can make this personal. No accounts, no sync, all local."
+      title="Hey. What should we call you?"
+      sub="Just a first name. We use it to make the dashboard feel a little less robotic."
       actions={
-        <button
-          className="btn-plum"
+        <StepActions
+          onContinue={handleContinue}
+          meta="Takes 5 seconds"
           disabled={!canContinue}
-          onClick={handleContinue}
-          style={plumBtn(canContinue)}
-        >
-          Continue
-        </button>
+        />
       }
     >
       <input
@@ -267,12 +317,14 @@ function Step2Snapshot({ onboarding, setMoneyFlowOnboarding, navigate }) {
       stepNum={2} state="required" currentStep={2}
       unlockedDashboard={onboarding.unlockedDashboard}
       eyebrow="Step 2 of 9"
-      title="Quick financial snapshot"
-      sub="Rough numbers are fine. You can adjust everything from the dashboard later."
+      title="A quick money snapshot"
+      sub="Slide three numbers. They never leave your device, and you can refine them later."
       actions={
-        <button className="btn-plum" onClick={handleContinue} style={plumBtn(true)}>
-          Continue
-        </button>
+        <StepActions
+          onBack={() => navigate('/money-flow/onboarding/welcome')}
+          onContinue={handleContinue}
+          meta="Slide. Don't type."
+        />
       }
     >
       <SliderRow label="Monthly take-home" value={takeHome} min={0} max={20000} step={100}
@@ -330,12 +382,12 @@ function SliderRow({ label, value, min, max, step, onChange }) {
 // ─── Step 3: Goal ────────────────────────────────────────────────────────────
 
 const GOAL_CHIPS = [
-  { id: 'pay_off_debt', label: 'Pay off debt' },
-  { id: 'emergency_fund', label: 'Emergency fund' },
-  { id: 'save_house', label: 'Save for a house' },
-  { id: 'retire', label: 'Retire comfortably' },
-  { id: 'paycheck_to_paycheck', label: 'Living paycheck to paycheck' },
-  { id: 'custom', label: 'Something else' },
+  { id: 'debt',       Icon: CreditCard,      label: 'Pay off debt',            sub: 'Credit cards, loans, student debt' },
+  { id: 'emergency',  Icon: ShieldCheck,     label: 'Build emergency fund',    sub: '3 to 6 months of expenses' },
+  { id: 'purchase',   Icon: Target,          label: 'Save for a big purchase', sub: 'House, car, vacation' },
+  { id: 'invest',     Icon: TrendingUp,      label: 'Invest for the future',   sub: 'Retirement, brokerage' },
+  { id: 'cut',        Icon: Scissors,        label: 'Cut monthly spending',    sub: 'Lower bills, reduce waste' },
+  { id: 'organized',  Icon: LayoutDashboard, label: 'Just get organized',      sub: 'See everything in one place' },
 ]
 
 function Step3Goal({ onboarding, setMoneyFlowOnboarding, navigate }) {
@@ -364,29 +416,47 @@ function Step3Goal({ onboarding, setMoneyFlowOnboarding, navigate }) {
       stepNum={3} state="required" currentStep={3}
       unlockedDashboard={onboarding.unlockedDashboard}
       eyebrow="Step 3 of 9"
-      title="What's your main financial goal?"
-      sub="Pick the one that matters most right now. You can track multiple goals later."
+      title="What's the one thing you want Money Flow to help with?"
+      sub="Pick a primary goal. We use it to prioritize what shows up on your dashboard."
       actions={
-        <button
-          className="btn-plum"
+        <StepActions
+          onBack={() => navigate('/money-flow/onboarding/snapshot')}
+          onContinue={handleContinue}
           disabled={!canContinue}
-          onClick={handleContinue}
-          style={plumBtn(canContinue)}
-        >
-          Continue
-        </button>
+        />
       }
     >
       <div className="goal-grid">
-        {GOAL_CHIPS.map(chip => (
-          <button
-            key={chip.id}
-            className={`goal-chip${selected === chip.id ? ' active' : ''}`}
-            onClick={() => setSelected(chip.id)}
-          >
-            {chip.label}
-          </button>
-        ))}
+        {GOAL_CHIPS.map(({ id, Icon, label, sub }) => {
+          const active = selected === id
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSelected(id)}
+              className={`goal-chip${active ? ' selected' : ''}`}
+            >
+              <span className="gc-icon"><Icon size={16} strokeWidth={1.75} /></span>
+              <span>
+                <span className="gc-label">{label}</span>
+                <span className="gc-sub">{sub}</span>
+              </span>
+            </button>
+          )
+        })}
+        {/* Custom option spanning full width */}
+        <button
+          type="button"
+          onClick={() => setSelected('custom')}
+          className={`goal-chip${selected === 'custom' ? ' selected' : ''}`}
+          style={{ gridColumn: '1 / -1' }}
+        >
+          <span className="gc-icon"><Target size={16} strokeWidth={1.75} /></span>
+          <span>
+            <span className="gc-label">Something else</span>
+            <span className="gc-sub">Tell us in your own words</span>
+          </span>
+        </button>
       </div>
       {selected === 'custom' && (
         <input
@@ -403,7 +473,7 @@ function Step3Goal({ onboarding, setMoneyFlowOnboarding, navigate }) {
 
 // ─── Step 4: Income (unlocks dashboard) ──────────────────────────────────────
 
-function Step4Income({ onboarding, setMoneyFlowOnboarding, navigate }) {
+function Step4Income({ onboarding, setMoneyFlowOnboarding, setMoneyFlowAdvisorPlan, navigate }) {
   const src = onboarding.incomeSource ?? {}
   const [employer, setEmployer] = useState(src.employer || '')
   const [employerKey, setEmployerKey] = useState(src.employerKey || null)
@@ -440,6 +510,17 @@ function Step4Income({ onboarding, setMoneyFlowOnboarding, navigate }) {
         takeHomePerPaycheck: takeHome,
       },
     })
+    // A14.9: Seed a starter Master Plan on first unlock so dashboard is not empty.
+    setMoneyFlowAdvisorPlan({
+      id: `plan-${Date.now()}`,
+      generatedAt: new Date().toISOString(),
+      progress: { totalItems: 3, doneItems: 0, onTrackPercent: 100 },
+      items: [
+        { id: 'starter-1', title: `Save $${Math.round(takeHome * 0.10)}/mo toward emergency fund`, status: 'open', kind: 'savings', dollars: Math.round(takeHome * 0.10) },
+        { id: 'starter-2', title: 'Log every spend this week',                                     status: 'open', kind: 'habit',   dollars: 0 },
+        { id: 'starter-3', title: `Keep total bills under $${Math.round(takeHome * 0.50)}`,        status: 'open', kind: 'budget',  dollars: Math.round(takeHome * 0.50) },
+      ],
+    })
     navigate('/money-flow')
   }
 
@@ -447,18 +528,16 @@ function Step4Income({ onboarding, setMoneyFlowOnboarding, navigate }) {
     <StepLayout
       stepNum={4} state="required" currentStep={4}
       unlockedDashboard={onboarding.unlockedDashboard}
-      eyebrow="Step 4 of 9 - Required"
-      title="Where does your income come from?"
-      sub="This unlocks the dashboard. Bills, debts, and retirement info come next and are all optional."
+      eyebrow="Step 4 of 9"
+      title="Income"
+      sub="One paycheck source unlocks your dashboard. You can add more later in settings."
       actions={
-        <button
-          className="btn-plum"
+        <StepActions
+          onBack={() => navigate('/money-flow/onboarding/goal')}
+          onContinue={handleContinue}
+          meta="Saves automatically"
           disabled={!canContinue}
-          onClick={handleContinue}
-          style={plumBtn(canContinue)}
-        >
-          Save and continue
-        </button>
+        />
       }
     >
       <div style={{ marginBottom: 6 }}>
@@ -547,16 +626,16 @@ function Step5Bills({ onboarding, setMoneyFlowOnboarding, navigate }) {
     <StepLayout
       stepNum={5} state="optional" currentStep={5}
       unlockedDashboard={onboarding.unlockedDashboard}
-      eyebrow="Step 5 of 9 - Optional"
-      title="Recurring bills"
-      sub="Add any fixed bills you pay regularly. You can also skip and add them from your dashboard."
+      eyebrow="Step 5 of 9"
+      title="Recurring bills (optional)"
+      sub="Rent, utilities, subscriptions. Add what you remember. Skip and import a statement later if it's easier."
       actions={
-        <>
-          <button className="onb-skip" onClick={handleSkip}>Skip for now</button>
-          <button className="btn-plum" onClick={handleSave} style={plumBtn(true)}>
-            Save and continue
-          </button>
-        </>
+        <StepActions
+          onBack={() => navigate('/money-flow/onboarding/income')}
+          onContinue={handleSave}
+          onSkip={() => navigate('/money-flow/onboarding/debts')}
+          meta="Skip if you want"
+        />
       }
     >
       {bills.length > 0 && (
@@ -677,16 +756,16 @@ function Step6Debts({ onboarding, setMoneyFlowOnboarding, navigate }) {
     <StepLayout
       stepNum={6} state="optional" currentStep={6}
       unlockedDashboard={onboarding.unlockedDashboard}
-      eyebrow="Step 6 of 9 - Optional"
-      title="Any debts to track?"
-      sub="Adding debts unlocks payoff strategies and interest cost projections."
+      eyebrow="Step 6 of 9"
+      title="Debts (optional)"
+      sub="Credit cards, loans, student debt. The Master Plan uses these to pace payoff."
       actions={
-        <>
-          <button className="onb-skip" onClick={handleNoDebts}>No debts to add</button>
-          <button className="btn-plum" onClick={handleSave} style={plumBtn(true)}>
-            + Add debt and continue
-          </button>
-        </>
+        <StepActions
+          onBack={() => navigate('/money-flow/onboarding/bills')}
+          onContinue={handleSave}
+          onSkip={() => navigate('/money-flow/onboarding/retirement')}
+          meta="Skip if you want"
+        />
       }
     >
       {debts.length > 0 && (
@@ -799,16 +878,16 @@ function Step7Retirement({ onboarding, setMoneyFlowOnboarding, navigate }) {
     <StepLayout
       stepNum={7} state="optional" currentStep={7}
       unlockedDashboard={onboarding.unlockedDashboard}
-      eyebrow="Step 7 of 9 - Optional"
-      title="Retirement account"
-      sub="Helps the dashboard calculate your long-term savings rate and employer match capture."
+      eyebrow="Step 7 of 9"
+      title="Retirement (optional)"
+      sub="401k or IRA. Pull from a recent statement, or skip and we'll prompt later."
       actions={
-        <>
-          <button className="onb-skip" onClick={handleSkip}>Skip for now</button>
-          <button className="btn-plum" onClick={handleSave} style={plumBtn(true)}>
-            Save and continue
-          </button>
-        </>
+        <StepActions
+          onBack={() => navigate('/money-flow/onboarding/debts')}
+          onContinue={handleSave}
+          onSkip={() => navigate('/money-flow/onboarding/notifications')}
+          meta="Skip if you want"
+        />
       }
     >
       <div style={{ marginBottom: 16 }}>
@@ -886,16 +965,15 @@ function Step8Notifications({ onboarding, setMoneyFlowOnboarding, navigate }) {
     <StepLayout
       stepNum={8} state="optional" currentStep={8}
       unlockedDashboard={onboarding.unlockedDashboard}
-      eyebrow="Step 8 of 9 - Optional"
-      title="Notification preferences"
-      sub="These live in your local settings. You can change them any time from the dashboard."
+      eyebrow="Step 8 of 9"
+      title="Notifications (optional)"
+      sub="Choose where you want nudges and how often. Quiet hours are respected."
       actions={
-        <>
-          <button className="onb-skip" onClick={() => saveAndGo(defaults)}>Use defaults</button>
-          <button className="btn-plum" onClick={() => saveAndGo({ spendAlerts, billReminders, weeklyRecap, goalMilestones, quietHours })} style={plumBtn(true)}>
-            Save and continue
-          </button>
-        </>
+        <StepActions
+          onBack={() => navigate('/money-flow/onboarding/retirement')}
+          onContinue={() => saveAndGo({ spendAlerts, billReminders, weeklyRecap, goalMilestones, quietHours })}
+          meta="Change anytime"
+        />
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20 }}>
@@ -1089,21 +1167,23 @@ function Step9Finish({ onboarding, setMoneyFlowOnboarding, setMoneyFlowAdvisorPl
   }, {})
 
   return (
+    <MoneyLayout onboardingMode>
     <div className="onb-page">
       <ProgressRail currentStep={9} unlockedDashboard={true} />
       <div className="onb-step">
         <StepBadge number={9} state="done" />
         <div className="onb-card">
-          <div className="onb-eyebrow">Step 9 of 9</div>
+          <div className="onb-eyebrow">
+            <span>Step 9 of 9</span>
+          </div>
 
           <div className="onb-finish-hero">
             <div className="check-circle">
               <IconCheck size={28} color="#2dd4bf" />
             </div>
-            <h2>You're set, {name}.</h2>
+            <h2>You're set up.</h2>
             <p>
-              Your data stays on your device. No accounts, no cloud sync, no tracking.
-              Everything you entered is stored locally and only you can see it.
+              Your dashboard is ready. Anything you skipped lives in settings.
             </p>
           </div>
 
@@ -1175,17 +1255,17 @@ function Step9Finish({ onboarding, setMoneyFlowOnboarding, setMoneyFlowAdvisorPl
             </ul>
           </div>
 
-          <div className="onb-actions" style={{ justifyContent: 'center', borderTop: 'none', paddingTop: 0, marginTop: 0 }}>
-            <button className="btn-plum" onClick={handleOpen} style={plumBtn(true)}>
-              Open my dashboard
-              <span style={{ marginLeft: 6, display: 'inline-flex', verticalAlign: 'middle' }}>
-                <IconArrow size={14} />
-              </span>
-            </button>
+          <div className="onb-actions">
+            <StepActions
+              onBack={() => navigate('/money-flow/onboarding/notifications')}
+              onContinue={handleOpen}
+              continueLabel="Open dashboard"
+            />
           </div>
         </div>
       </div>
     </div>
+    </MoneyLayout>
   )
 }
 

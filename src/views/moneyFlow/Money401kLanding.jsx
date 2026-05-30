@@ -130,7 +130,7 @@ export default function Money401kLanding() {
 
   return (
     <MoneyLayout activeTab="overview">
-      <PageHeader title="401k Advisor" />
+      <PageHeader title="401k Advisor" subtitle="Project your balance, catch free match money, and plan contributions." />
 
       {/* Back nav */}
       <button

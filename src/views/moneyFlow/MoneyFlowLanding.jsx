@@ -21,7 +21,7 @@ import { Modal } from '../../components/ui/Modal.jsx'
 import Button from '../../components/ui/Button.jsx'
 import { evaluateCheckIn } from '../../lib/moneyFlow/replanEngine.js'
 import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { ListChecks, ChevronRight } from 'lucide-react'
+import { ListChecks, ChevronRight, CalendarDays, AlertTriangle, Zap as ZapIcon } from 'lucide-react'
 
 // ── Formatting helpers ─────────────────────────────────────────────────────────
 
@@ -194,7 +194,7 @@ function DailyCheckin({ onboarding, advisorPlan, checkIns, advisorGoals, navigat
       <div className="rounded-xl px-4 py-3 mt-4 flex items-start justify-between gap-3"
         style={{ background: 'rgba(45,212,191,0.08)', border: '1px solid rgba(45,212,191,0.25)' }}>
         <div className="flex items-start gap-2 flex-1 min-w-0">
-          <span style={{ fontSize: 13, flexShrink: 0 }}>📅</span>
+          <CalendarDays size={14} strokeWidth={1.75} style={{ color: '#2dd4bf', flexShrink: 0, marginTop: 2 }} />
           <div>
             <p className="text-xs font-semibold text-[color:var(--color-text-primary)] mb-0.5">Monthly check-in due</p>
             <p className="text-sm text-[color:var(--color-text-secondary)]">
@@ -220,7 +220,7 @@ function DailyCheckin({ onboarding, advisorPlan, checkIns, advisorGoals, navigat
           <div className="rounded-xl px-4 py-3 mt-4 flex items-start justify-between gap-3"
             style={{ background: 'rgba(251,146,60,0.08)', border: '1px solid rgba(251,146,60,0.25)' }}>
             <div className="flex items-start gap-2 flex-1 min-w-0">
-              <span style={{ fontSize: 13, flexShrink: 0 }}>⚠️</span>
+              <AlertTriangle size={14} strokeWidth={1.75} style={{ color: '#f87171', flexShrink: 0, marginTop: 2 }} />
               <div>
                 <p className="text-xs font-semibold text-[color:var(--color-text-primary)] mb-0.5">Plan may need updating</p>
                 <p className="text-sm text-[color:var(--color-text-secondary)]">
@@ -264,7 +264,7 @@ function DailyCheckin({ onboarding, advisorPlan, checkIns, advisorGoals, navigat
     <div className="rounded-xl px-4 py-3 mt-4 flex items-start justify-between gap-3"
       style={{ background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.25)' }}>
       <div className="flex items-start gap-2 flex-1 min-w-0">
-        <span style={{ fontSize: 13, flexShrink: 0 }}>⚡</span>
+        <ZapIcon size={14} strokeWidth={1.75} style={{ color: '#a78bfa', flexShrink: 0, marginTop: 2 }} />
         <div>
           <p className="text-xs font-semibold text-[color:var(--color-text-primary)] mb-0.5">FlowAI daily check-in</p>
           <p className="text-sm text-[color:var(--color-text-secondary)]">{insight}</p>
@@ -438,7 +438,7 @@ function AdvisorItemCard({ item, index, onNavigate }) {
   if (!item) return null
   const isPrimary = index === 0
   const accent    = isPrimary ? '#f87171' : '#d946ef'
-  const pillLabel = isPrimary ? '⚠ High priority' : '⌁ Worth a look'
+  const pillLabel = isPrimary ? 'High priority' : 'Worth a look'
 
   return (
     <div
@@ -494,7 +494,10 @@ function InlineAllocationBar({ income, bills, goalsMonthly }) {
       className="rounded-xl px-4 py-3 mb-3"
       style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
     >
-      <p className="text-[10px] uppercase tracking-widest mb-2" style={{ color: 'rgba(255,255,255,0.35)' }}>Allocation this month</p>
+      <p className="text-[10px] uppercase tracking-widest mb-2 flex items-center gap-1.5" style={{ color: 'rgba(255,255,255,0.35)' }}>
+        Allocation this month
+        <InfoTip label="How your income is split: Bills (committed), Goals (targeted savings), Free (discretionary). Based on your onboarding data." />
+      </p>
       <div className="flex overflow-hidden gap-px mb-2" style={{ height: 10, background: 'rgba(255,255,255,0.05)', borderRadius: 2 }}>
         {segs.map(s => (
           <div
@@ -735,10 +738,11 @@ export default function MoneyFlowLanding() {
 
       {/* ── 6-month overview ── */}
       <p
-        className="text-[10px] uppercase tracking-widest mb-3 mt-1"
+        className="text-[10px] uppercase tracking-widest mb-3 mt-1 flex items-center gap-1.5"
         style={{ color: 'rgba(255,255,255,0.30)' }}
       >
         6-month overview
+        <InfoTip label="Teal = income. Plum = fixed bills. Lighter shade = past months. Current month highlighted at full opacity." />
       </p>
       <div className="grid gap-3 mb-6" style={{ gridTemplateColumns: '1fr 280px' }}>
         <MonthHistoryChart income={_income} bills={_bills} />

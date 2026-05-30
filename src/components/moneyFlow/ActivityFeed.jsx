@@ -1,5 +1,6 @@
 // src/components/moneyFlow/ActivityFeed.jsx
 import { MERCHANT_LOGOS } from '../../lib/moneyFlow/merchantLogos.js'
+import InfoTip from './InfoTip.jsx'
 
 function initials(name) {
   return (name ?? '?').trim().slice(0, 1).toUpperCase()
@@ -28,7 +29,10 @@ export default function ActivityFeed({ entries }) {
       className="rounded-lg p-4"
       style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
     >
-      <p className="text-[10px] uppercase tracking-widest text-white/35 mb-3">Recent activity</p>
+      <p className="text-[10px] uppercase tracking-widest text-white/35 mb-3 flex items-center gap-1.5">
+        Recent activity
+        <InfoTip label="Your last 5 logged transactions. Tap + Quick log to add one, or import a bank statement." />
+      </p>
       <ul className="space-y-2.5">
         {entries.map((e) => {
           const logo = MERCHANT_LOGOS[e.merchant?.toLowerCase()]

@@ -1,5 +1,6 @@
 // src/components/moneyFlow/WalletRail.jsx
 import { Wallet, ChevronRight } from 'lucide-react'
+import InfoTip from './InfoTip.jsx'
 
 export default function WalletRail({ netWorth, accounts, onOpenAccount }) {
   return (
@@ -11,7 +12,10 @@ export default function WalletRail({ netWorth, accounts, onOpenAccount }) {
     >
       <div className="flex items-center gap-2 mb-3">
         <Wallet size={14} className="text-teal-300" />
-        <p className="text-[10px] uppercase tracking-widest text-white/55">Wallet</p>
+        <p className="text-[10px] uppercase tracking-widest text-white/55 flex items-center gap-1.5">
+          Wallet · Net worth
+          <InfoTip label="Sum of all cash, investment, and property accounts minus total debts. Tap any account to see details." />
+        </p>
       </div>
       <p className="text-[11px] text-white/55 mb-0.5">Net worth</p>
       <p className="text-2xl font-semibold money text-white mb-4">

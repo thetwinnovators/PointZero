@@ -24,6 +24,15 @@ const OPTIONAL_TABS = [
   { label: 'Property',     path: '/money-flow/property' },
 ]
 
+const ONBOARDING_SETUP_TABS = [
+  { label: 'Onboarding', path: '/money-flow/onboarding' },
+]
+const ONBOARDING_PREVIEW_TABS = [
+  { label: 'Dashboard',    path: '/money-flow' },
+  { label: 'Transactions', path: '/money-flow/transactions' },
+  { label: '401k Advisor', path: '/money-flow/401k' },
+]
+
 function isActive(pathname, tabPath) {
   if (tabPath === '/money-flow') {
     if (pathname === '/money-flow') return true
@@ -35,9 +44,12 @@ function isActive(pathname, tabPath) {
 }
 
 // activeTab prop accepted but ignored — active state is derived from the URL.
-export default function MoneyLayout({ children, rightRail, activeTab: _activeTab }) {
+export default function MoneyLayout({ children, rightRail, activeTab: _activeTab, onboardingMode }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
+
+  const coreTabs     = onboardingMode ? ONBOARDING_SETUP_TABS   : CORE_TABS
+  const optionalTabs = onboardingMode ? ONBOARDING_PREVIEW_TABS : OPTIONAL_TABS
 
   const [settingsOpen, setSettingsOpen] = useState(false)
 
@@ -106,7 +118,7 @@ export default function MoneyLayout({ children, rightRail, activeTab: _activeTab
         <div className="flex gap-0 px-6 border-b border-[color:var(--color-border-subtle)] flex-shrink-0 overflow-x-auto"
           style={{ scrollbarWidth: 'none' }}
         >
-          {CORE_TABS.map(t => {
+          {coreTabs.map(t => {
             const active = isActive(pathname, t.path)
             return (
               <button
@@ -129,7 +141,7 @@ export default function MoneyLayout({ children, rightRail, activeTab: _activeTab
             )
           })}
 
-          {OPTIONAL_TABS.map(t => {
+          {optionalTabs.map(t => {
             const active = isActive(pathname, t.path)
             return (
               <button

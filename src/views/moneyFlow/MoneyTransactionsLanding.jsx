@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import MoneyLayout from '../money/MoneyLayout.jsx'
 import PageHeader from '../../components/moneyFlow/PageHeader.jsx'
+import { useStoreSelector } from '../../store/useStore.js'
 
 // ─── Sample data ──────────────────────────────────────────────────────────────
 
@@ -672,6 +673,27 @@ function makeDefaultFilters() {
 export default function MoneyTransactionsLanding() {
   const [filters, setFilters] = useState(makeDefaultFilters)
 
+  // ── Store data ────────────────────────────────────────────────────────────
+  const spendLog = useStoreSelector(s => s.moneyFlowSpendLog) || []
+
+  // Normalize logged entries to the transaction row shape.
+  const userTxns = spendLog.map(s => ({
+    id: s.id,
+    date: s.date,
+    merchant: s.merchant ?? s.category ?? 'Unknown',
+    category: s.category ?? 'Other',
+    amount: s.amount,
+    source: s.source ?? 'manual',
+    sourceFile: null,
+    iconKey: null,
+    confirmedRecurring: false,
+    autoTagged: false,
+    needsReview: false,
+  }))
+
+  // First-run: show sample data until the user logs anything real.
+  const allTxns = userTxns.length ? userTxns : SAMPLE_TRANSACTIONS
+
   // Sort toggle
   const handleSort = useCallback((key) => {
     setFilters(f => ({
@@ -685,7 +707,7 @@ export default function MoneyTransactionsLanding() {
 
   // Filtering + grouping pipeline
   const { filteredCount, groups } = useMemo(() => {
-    let txns = [...SAMPLE_TRANSACTIONS]
+    let txns = [...allTxns]
 
     // 1. Range filter
     txns = txns.filter(t => t.date >= filters.range.from && t.date <= filters.range.to)
@@ -782,7 +804,7 @@ export default function MoneyTransactionsLanding() {
       <PageHeader title="Transactions" subtitle="All credits and debits across your accounts." />
 
       {/* Stats strip */}
-      <StatsStrip transactions={SAMPLE_TRANSACTIONS} />
+      <StatsStrip transactions={allTxns} />
 
       {/* Section header */}
       <div className="flex items-center justify-between mb-4">
@@ -807,7 +829,7 @@ export default function MoneyTransactionsLanding() {
       <TxnToolbar
         filters={filters}
         setFilters={setFilters}
-        totalCount={SAMPLE_TRANSACTIONS.length}
+        totalCount={allTxns.length}
         filteredCount={filteredCount}
       />
 

@@ -82,7 +82,7 @@ export default function MoneyGoalsLanding() {
 
   return (
     <MoneyLayout activeTab="overview">
-      <PageHeader title="Goals" />
+      <PageHeader title="Goals" subtitle="Set targets, track monthly contributions, and stay on pace." />
 
       {/* Back nav */}
       <button

@@ -192,7 +192,7 @@ export default function MoneyDebtLanding() {
 
   return (
     <MoneyLayout activeTab="overview">
-      <PageHeader title="Debts" />
+      <PageHeader title="Debts" subtitle="Track balances, interest, and your fastest payoff path." />
 
       {/* Back nav */}
       <button
