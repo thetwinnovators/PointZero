@@ -1,15 +1,25 @@
 // src/views/moneyFlow/MoneyFlowLanding.jsx
-// M4 — Weekly Budget landing page for /money-flow (post-onboarding).
-// Spec §2.1 and §4: one chart + three action buttons, no card grid, no above-fold banner.
+// v3 — Two-column dashboard. Hero card, smooth area chart, right rail with wallet + activity.
+// See FlowAgent-Money-Flow-Dashboard-v3-Implementation.md.
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { TrendingUp, CreditCard, Target, ListChecks, ChevronRight, AlertTriangle } from 'lucide-react'
-import MoneyFlowChart from '../../components/moneyFlow/MoneyFlowChart.jsx'
 import { annualizeIncome } from '../../lib/money/onboardingDefaults.js'
 import { useStoreSelector } from '../../store/useStore.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
 import MoneyLayout from '../money/MoneyLayout.jsx'
+import MasterPlanHero from '../../components/moneyFlow/MasterPlanHero.jsx'
+import TimeRangePill, { TIME_RANGES } from '../../components/moneyFlow/TimeRangePill.jsx'
+import SmoothFlowChart from '../../components/moneyFlow/SmoothFlowChart.jsx'
+import ImportCard from '../../components/moneyFlow/ImportCard.jsx'
+import SpendingTrendsCard from '../../components/moneyFlow/SpendingTrendsCard.jsx'
+import WalletRail from '../../components/moneyFlow/WalletRail.jsx'
+import ActivityFeed from '../../components/moneyFlow/ActivityFeed.jsx'
+import QuickActions from '../../components/moneyFlow/QuickActions.jsx'
+import AskFlowAIPill from '../../components/moneyFlow/AskFlowAIPill.jsx'
+import { detectHabits } from '../../lib/moneyFlow/habitDetect.js'
+import { extractFromImage } from '../../lib/moneyFlow/visionExtract.js'
+import VisionReviewModal from '../../components/moneyFlow/VisionReviewModal.jsx'
 import { evaluateCheckIn } from '../../lib/moneyFlow/replanEngine.js'
 import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 
@@ -21,14 +31,6 @@ function fmtDollar(n) {
   if (abs >= 1000) return `$${(n / 1000).toFixed(1)}k`
   return `$${Math.round(n)}`
 }
-
-// ── Time-range options ─────────────────────────────────────────────────────────
-
-const TIME_RANGE_OPTIONS = [
-  { value: 'this-week', label: 'This week' },
-  { value: 'last-week', label: 'Last week' },
-  { value: 'month',     label: 'This month' },
-]
 
 // ── Log Spend inline modal ─────────────────────────────────────────────────────
 
@@ -157,8 +159,9 @@ function LogSpendModal({ onClose }) {
   )
 }
 
-// ── Bucket drill panel ─────────────────────────────────────────────────────────
+// ── Bucket drill panel (kept for future wiring) ────────────────────────────────
 
+// eslint-disable-next-line no-unused-vars
 function BucketDrill({ selectedBucket, weeklyBuckets, bills }) {
   if (!selectedBucket) return null
 
@@ -378,292 +381,6 @@ function DailyCheckin({ onboarding, advisorPlan, checkIns, advisorGoals, navigat
   )
 }
 
-// ── Main landing ───────────────────────────────────────────────────────────────
-
-// ── Sub-tools quick-access ─────────────────────────────────────────────────────
-
-const SUB_TOOLS = [
-  { label: '401(k) Planner', path: '/money-flow/401k',  Icon: TrendingUp  },
-  { label: 'Debt Eliminator', path: '/money-flow/debt', Icon: CreditCard  },
-  { label: 'Goals',          path: '/money-flow/goals', Icon: Target       },
-  { label: 'My Plan',        path: '/money-flow/plan',     Icon: ListChecks },
-]
-
-// ── Your Plan tile ────────────────────────────────────────────────────────────
-
-function YourPlanTile({ plan, goals, navigate }) {
-  const TEAL = '#2dd4bf'
-
-  // ── No plan yet ──────────────────────────────────────────────────────────────
-  if (!plan) {
-    return (
-      <div
-        className="rounded-xl px-4 py-4 mb-5"
-        data-fm-feature="money-flow-plan-tile"
-        style={{
-          background: 'rgba(45,212,191,0.05)',
-          border: '1px solid rgba(45,212,191,0.18)',
-        }}
-      >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <ListChecks size={16} style={{ color: TEAL }} />
-            <span className="text-sm font-medium text-[color:var(--color-text-primary)]">Your plan</span>
-          </div>
-          <button
-            onClick={() => navigate('/money-flow/goals/new')}
-            className="text-xs font-medium transition-colors flex items-center gap-1"
-            style={{ color: TEAL }}
-          >
-            Set goals → build plan <ChevronRight size={12} />
-          </button>
-        </div>
-        <p className="text-xs text-[color:var(--color-text-tertiary)] mt-1.5">
-          Generate your personalised checklist — takes about 2 minutes.
-        </p>
-      </div>
-    )
-  }
-
-  // ── Plan exists ──────────────────────────────────────────────────────────────
-  const { progress, items = [] } = plan
-  const activeGoals = goals.filter(g => g.status === 'active')
-
-  // This week / this month items
-  const today = new Date()
-  const endOfWeek = new Date(today)
-  endOfWeek.setDate(today.getDate() + (7 - today.getDay()))
-  const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0)
-
-  const weekItems = items.filter(i =>
-    i.status !== 'done' && i.status !== 'replanned' &&
-    new Date(i.dueDate) <= endOfWeek
-  ).slice(0, 3)
-
-  const monthItems = items.filter(i =>
-    i.status !== 'done' && i.status !== 'replanned' &&
-    new Date(i.dueDate) > endOfWeek &&
-    new Date(i.dueDate) <= endOfMonth
-  ).slice(0, 3)
-
-  const offTrack = progress.onTrackPercent < 90 && progress.totalItems > 0
-
-  function fmtDollarLocal(n) {
-    const v = Number(n) || 0
-    if (v >= 1000) return `$${(v / 1000).toFixed(1)}k`
-    return `$${Math.round(v)}`
-  }
-
-  return (
-    <div
-      className="rounded-xl px-4 py-4 mb-5"
-      data-fm-feature="money-flow-plan-tile"
-      style={{
-        background: 'rgba(255,255,255,0.025)',
-        border: '1px solid rgba(255,255,255,0.07)',
-      }}
-    >
-      {/* Header row */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <ListChecks size={15} style={{ color: TEAL }} />
-          <span className="text-sm font-medium text-[color:var(--color-text-primary)]">Your plan</span>
-          {offTrack && (
-            <span className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(251,146,60,0.12)', color: '#fb923c', border: '1px solid rgba(251,146,60,0.25)' }}>
-              <AlertTriangle size={9} /> off track
-            </span>
-          )}
-        </div>
-        <button
-          onClick={() => navigate('/money-flow/plan')}
-          className="text-[11px] transition-colors flex items-center gap-0.5"
-          style={{ color: 'rgba(255,255,255,0.35)' }}
-          onMouseEnter={e => e.currentTarget.style.color = TEAL}
-          onMouseLeave={e => e.currentTarget.style.color = 'rgba(255,255,255,0.35)'}
-        >
-          Open full plan <ChevronRight size={11} />
-        </button>
-      </div>
-
-      {/* Goal progress bars */}
-      {activeGoals.length > 0 && (
-        <div className="space-y-2 mb-3">
-          {activeGoals.slice(0, 2).map(goal => {
-            const pct = goal.target > 0
-              ? Math.min(100, Math.round(((goal.savedAmount ?? 0) / goal.target) * 100))
-              : 0
-            return (
-              <div key={goal.id}>
-                <div className="flex items-center justify-between text-[11px] mb-1">
-                  <span style={{ color: 'rgba(255,255,255,0.55)' }}>{goal.label}</span>
-                  <span style={{ color: 'rgba(255,255,255,0.35)' }}>{fmtDollarLocal(goal.monthlyNeeded)}/mo</span>
-                </div>
-                <div className="h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.07)' }}>
-                  <div
-                    className="h-full rounded-full"
-                    style={{ width: `${pct}%`, background: 'linear-gradient(90deg, #2dd4bf, #a78bfa)' }}
-                  />
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* This week / This month rollup */}
-      {weekItems.length > 0 && (
-        <div className="mb-2">
-          <p className="text-[10px] uppercase tracking-widest mb-1.5" style={{ color: 'rgba(255,255,255,0.25)' }}>This week</p>
-          <div className="space-y-1">
-            {weekItems.map(item => (
-              <div key={item.id} className="flex items-center gap-2 text-xs">
-                <span style={{ color: item.status === 'done' ? TEAL : 'rgba(255,255,255,0.25)' }}>
-                  {item.status === 'done' ? '✓' : '◌'}
-                </span>
-                <span style={{ color: item.status === 'done' ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.70)', textDecoration: item.status === 'done' ? 'line-through' : 'none' }}>
-                  {item.label}
-                </span>
-                {item.dollars > 0 && (
-                  <span className="ml-auto flex-shrink-0" style={{ color: 'rgba(255,255,255,0.30)' }}>{fmtDollarLocal(item.dollars)}</span>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {monthItems.length > 0 && (
-        <div>
-          <p className="text-[10px] uppercase tracking-widest mb-1.5" style={{ color: 'rgba(255,255,255,0.25)' }}>This month</p>
-          <div className="space-y-1">
-            {monthItems.map(item => (
-              <div key={item.id} className="flex items-center gap-2 text-xs">
-                <span style={{ color: 'rgba(255,255,255,0.25)' }}>◌</span>
-                <span style={{ color: 'rgba(255,255,255,0.55)' }}>{item.label}</span>
-                {item.dollars > 0 && (
-                  <span className="ml-auto flex-shrink-0" style={{ color: 'rgba(255,255,255,0.30)' }}>{fmtDollarLocal(item.dollars)}</span>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Overall progress mini-bar */}
-      <div className="mt-3 pt-3 border-t border-white/[0.05] flex items-center gap-3">
-        <div className="flex-1 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.07)' }}>
-          <div
-            className="h-full rounded-full"
-            style={{ width: `${progress.onTrackPercent}%`, background: TEAL }}
-          />
-        </div>
-        <span className="text-[11px] flex-shrink-0" style={{ color: 'rgba(255,255,255,0.35)' }}>
-          {progress.doneItems}/{progress.totalItems} done
-        </span>
-      </div>
-
-      {/* Monthly check-in prompt (first 7 days of month) */}
-      {new Date().getDate() <= 7 && (
-        <button
-          onClick={() => navigate('/money-flow/checkin')}
-          className="mt-3 w-full rounded-lg py-2 text-xs font-medium text-center transition-colors"
-          style={{ background: 'rgba(45,212,191,0.10)', color: TEAL, border: '1px solid rgba(45,212,191,0.22)' }}
-        >
-          Monthly check-in due — takes 30 seconds →
-        </button>
-      )}
-    </div>
-  )
-}
-
-// ── Stat chip ─────────────────────────────────────────────────────────────────
-
-function StatChip({ label, value, sub, color = '#2dd4bf' }) {
-  return (
-    <div
-      className="rounded-xl p-3 flex flex-col gap-1.5"
-      style={{
-        background: 'rgba(255,255,255,0.025)',
-        border: `1px solid ${color}1a`,
-      }}
-    >
-      <span
-        className="text-[10px] uppercase tracking-widest leading-none"
-        style={{ color: 'rgba(255,255,255,0.32)' }}
-      >
-        {label}
-      </span>
-      <span className="text-base font-bold leading-none" style={{ color }}>
-        {value}
-      </span>
-      {sub && (
-        <span className="text-[11px] leading-none" style={{ color: 'rgba(255,255,255,0.32)' }}>
-          {sub}
-        </span>
-      )}
-    </div>
-  )
-}
-
-// ── Budget allocation bar ─────────────────────────────────────────────────────
-
-function BudgetAllocationBar({ income, bills, goalsMonthly }) {
-  if (!income || income <= 0) return null
-
-  const billsPct  = Math.round((bills / income) * 100)
-  const goalsPct  = Math.min(Math.round((goalsMonthly / income) * 100), Math.max(0, 100 - billsPct))
-  const discPct   = Math.max(0, 100 - billsPct - goalsPct)
-
-  const segments = [
-    { label: 'Bills',  pct: billsPct, color: 'rgba(251,146,60,0.80)' },
-    { label: 'Goals',  pct: goalsPct, color: 'rgba(167,139,250,0.80)' },
-    { label: 'Free',   pct: discPct,  color: 'rgba(45,212,191,0.80)'  },
-  ].filter(s => s.pct > 0)
-
-  if (!segments.length) return null
-
-  return (
-    <div
-      className="rounded-xl px-3 py-3 mb-3"
-      style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
-    >
-      <p
-        className="text-[10px] uppercase tracking-widest mb-2"
-        style={{ color: 'rgba(255,255,255,0.32)' }}
-      >
-        Monthly Budget Flow
-      </p>
-      {/* Stacked bar */}
-      <div
-        className="flex rounded-full overflow-hidden gap-px mb-2"
-        style={{ height: 10, background: 'rgba(255,255,255,0.05)' }}
-      >
-        {segments.map(s => (
-          <div
-            key={s.label}
-            style={{ width: `${s.pct}%`, background: s.color, transition: 'width 0.6s ease' }}
-            title={`${s.label}: ${s.pct}%`}
-          />
-        ))}
-      </div>
-      {/* Legend */}
-      <div className="flex items-center gap-4 flex-wrap">
-        {segments.map(s => (
-          <div key={s.label} className="flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: s.color }} />
-            <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.50)' }}>
-              {s.label}
-            </span>
-            <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
-              {s.pct}%
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 // ── 6-month history chart ─────────────────────────────────────────────────────
 
 function MonthHistoryChart({ income, bills }) {
@@ -773,206 +490,218 @@ function MonthHistoryChart({ income, bills }) {
 
 export default function MoneyFlowLanding() {
   const navigate = useNavigate()
-  const onboarding    = useStoreSelector(s => s.moneyFlowOnboarding)
-  const moneyFlowPlan = useStoreSelector(s => s.moneyFlowPlan)
-  const advisorPlan   = useStoreSelector(s => s.moneyFlowAdvisorPlan)
-  const checkIns      = useStoreSelector(s => s.moneyFlowCheckIns) || []
-  const advisorGoals  = useStoreSelector(s => s.moneyFlowGoals)
+  const onboarding        = useStoreSelector(s => s.moneyFlowOnboarding)
+  const advisorPlan       = useStoreSelector(s => s.moneyFlowAdvisorPlan)
+  const checkIns          = useStoreSelector(s => s.moneyFlowCheckIns) || []
+  const advisorGoals      = useStoreSelector(s => s.moneyFlowGoals)
+  const cashAccountsMap     = useStoreSelector(s => s.cashAccounts) || {}
+  const investAccountsMap   = useStoreSelector(s => s.investAccounts) || {}
+  const propertyMortgagesMap = useStoreSelector(s => s.propertyMortgages) || {}
+  const spendLog          = useStoreSelector(s => s.moneyFlowSpendLog) || []
+  const togglePlanItem    = useStoreSelector(s => s.toggleAdvisorPlanItem)
+  const addSpendEntry     = useStoreSelector(s => s.addSpendEntry)
 
+  // Cash/Invest/Property are stored as id -> obj maps. Convert to arrays.
+  const cashAccounts      = Object.values(cashAccountsMap)
+  const investAccounts    = Object.values(investAccountsMap)
+  const propertyMortgages = Object.values(propertyMortgagesMap)
+
+  // eslint-disable-next-line no-unused-vars
   const [selectedBucket, setSelectedBucket] = useState(null)
-  const [timeRange, setTimeRange] = useState('this-week')
-  const [showLogSpend, setShowLogSpend] = useState(false)
+  const [timeRange, setTimeRange]           = useState('7d')
+  const [showLogSpend, setShowLogSpend]     = useState(false)
+  const [pendingRows, setPendingRows]       = useState(null)
+  const [pendingKind, setPendingKind]       = useState(null)
 
-  // ── §4.1 Formula ────────────────────────────────────────────────────────────
+  // Computed values
   const monthlyNetIncome = annualizeIncome(
     Number(onboarding?.income?.net ?? 0),
     onboarding?.income?.frequency ?? 'monthly',
   ) / 12
+  const totalFixedBills      = (onboarding?.bills ?? []).reduce((s, b) => s + (Number(b.amount) || 0), 0)
+  const weeklyBudget         = (monthlyNetIncome * 12) / 52
+  const weeklyFixedShare     = (totalFixedBills * 12) / 52
+  const weeklyDiscretionary  = weeklyBudget - weeklyFixedShare
+  const spentThisWeek        = computeSpentThisWeek(spendLog)
+  const leftToSpend          = weeklyDiscretionary - spentThisWeek
+  const totalGoalsMonthly    = (onboarding?.goals ?? []).reduce((s, g) => s + (Number(g.monthlyNeeded) || 0), 0)
 
-  const totalFixedBills = (onboarding?.bills ?? []).reduce(
-    (sum, b) => sum + (Number(b.amount) || 0),
-    0,
-  )
+  // Wallet rail data
+  const cashTotal     = cashAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0)
+  const investTotal   = investAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0)
+  const propertyTotal = propertyMortgages.reduce((s, a) => s + (Number(a.equity ?? a.value) || 0), 0)
+  const debtsTotal    = (onboarding?.debts ?? []).reduce((s, d) => s + (Number(d.balance) || 0), 0)
+  const netWorth      = cashTotal + investTotal + propertyTotal - debtsTotal
 
-  const weeklyBudget        = (monthlyNetIncome * 12) / 52
-  const weeklyFixedShare    = (totalFixedBills * 12) / 52
-  const weeklyDiscretionary = weeklyBudget - weeklyFixedShare
+  const walletAccounts = [
+    ...cashAccounts.slice(0, 2).map(a => ({ id: a.id, label: a.name ?? a.label ?? 'Cash', kind: 'cash',   balance: a.balance, accent: '#2dd4bf' })),
+    ...investAccounts.slice(0, 1).map(a => ({ id: a.id, label: a.name ?? a.label ?? 'Invest', kind: 'invest', balance: a.balance, accent: '#a78bfa' })),
+    ...(onboarding?.debts ?? []).slice(0, 1).map(d => ({ id: d.id, label: d.type, kind: 'debt', balance: -d.balance, accent: '#f87171' })),
+  ].slice(0, 4)
 
-  // No transaction log yet → spent = 0
-  const spentThisWeek = 0
-  const leftToSpend   = weeklyDiscretionary - spentThisWeek
+  // Chart series
+  const chartData = buildChartSeries(spendLog, timeRange, weeklyDiscretionary)
 
-  const totalGoalsMonthly = (onboarding?.goals ?? []).reduce(
-    (sum, g) => sum + (Number(g.monthlyNeeded) || 0),
-    0,
-  )
+  // Spending habits
+  const habits = detectHabits(spendLog, weeklyDiscretionary)
 
-  // ── Weekly buckets — use saved plan targets when available ──────────────────
-  // If the user has never applied a plan, only show Bills (real onboarding data).
-  // Dummy %-splits are removed — real allocations come from Plan next week.
-  const targets       = moneyFlowPlan?.weeklyTargets ?? {}
-  const hasPlannedWeek = !!(moneyFlowPlan?.appliedAt)
+  // Activity feed entries (most recent 5)
+  const activityEntries = spendLog
+    .slice()
+    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+    .slice(0, 5)
 
-  const PLAN_BUCKETS = [
-    { id: 'groceries', label: 'Groceries', deltaGood: false },
-    { id: 'gas',       label: 'Gas',       deltaGood: false },
-    { id: 'fun',       label: 'Fun',       deltaGood: false },
-    { id: 'saved',     label: 'Saved',     deltaGood: true  },
-    { id: 'invested',  label: 'Invested',  deltaGood: true  },
-  ]
+  // Vision import handler
+  async function handleImageImport(file, kind) {
+    const result = await extractFromImage(file, kind)
+    if (!result.ok) { alert(`Could not extract. ${result.error}.`); return }
+    const rows = Array.isArray(result.data) ? result.data : [result.data]
+    setPendingRows(rows); setPendingKind(kind)
+  }
+  function handleConfirmRows(rows) {
+    rows.forEach((r) => addSpendEntry(r))
+    setPendingRows(null); setPendingKind(null)
+  }
 
-  const weeklyBuckets = [
-    { id: 'bills', label: 'Bills', value: Math.round(weeklyFixedShare), deltaGood: false },
-    ...(hasPlannedWeek
-      ? PLAN_BUCKETS
-          .map(b => ({ ...b, value: Math.round(targets[b.id] ?? 0) }))
-          .filter(b => b.value > 0)
-      : []),
-  ].filter(b => b.value > 0)
-
-  // ── §4.3 Ask FlowAI ────────────────────────────────────────────────────────
+  // Ask FlowAI
   const handleAskFlowAI = () => {
-    const prompt = `I've spent $${spentThisWeek} of $${weeklyDiscretionary.toFixed(0)} this week on my Money Flow budget. My weekly breakdown: ${weeklyBuckets.map(b => b.label + ': $' + b.value).join(', ')}. What's your top suggestion?`
+    const prompt = `My Money Flow this week. Left to spend $${leftToSpend.toFixed(0)} of $${weeklyDiscretionary.toFixed(0)}. Top habits: ${habits.map(h => h.title).join(', ') || 'none yet'}. What is your top suggestion?`
     openChatWithMessage(prompt)
   }
 
+  // Right rail
+  const rightRail = (
+    <>
+      <WalletRail
+        netWorth={netWorth}
+        accounts={walletAccounts}
+        onOpenAccount={(a) => navigate(a.kind === 'cash' ? '/money/cash' : a.kind === 'invest' ? '/money/invest' : '/money-flow/debt')}
+      />
+      <QuickActions
+        onLogSpend={() => setShowLogSpend(true)}
+        onPlanWeek={() => navigate('/money-flow/plan-week')}
+      />
+      <ActivityFeed entries={activityEntries} />
+      <AskFlowAIPill onAsk={handleAskFlowAI} />
+    </>
+  )
+
   return (
-    <MoneyLayout activeTab="overview">
-      {/* Chart + bucket drill + daily check-in chip */}
-      <div data-fm-feature="money-flow-weekly-budget">
-        <YourPlanTile plan={advisorPlan} goals={advisorGoals} navigate={navigate} />
+    <MoneyLayout activeTab="overview" rightRail={rightRail}>
+      <MasterPlanHero
+        plan={advisorPlan}
+        onOpenFullPlan={() => navigate('/money-flow/plan')}
+        onToggleItem={togglePlanItem}
+      />
 
-        {/* Monthly snapshot header */}
-        <div className="flex items-center justify-between mb-2.5 mt-1">
-          <p
-            className="text-[10px] uppercase tracking-widest"
-            style={{ color: 'rgba(255,255,255,0.32)' }}
-          >
-            {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-          </p>
-        </div>
+      <TimeRangePill value={timeRange} onChange={setTimeRange} />
 
-        {/* Stat chips — income / bills / free cash */}
-        {monthlyNetIncome > 0 && (
-          <div className="grid grid-cols-3 gap-2 mb-3">
-            <StatChip
-              label="Monthly Income"
-              value={fmtDollar(monthlyNetIncome)}
-              sub="net / month"
-              color="#2dd4bf"
-            />
-            <StatChip
-              label="Fixed Bills"
-              value={fmtDollar(totalFixedBills)}
-              sub={`${Math.round((totalFixedBills / monthlyNetIncome) * 100)}% of income`}
-              color="#fb923c"
-            />
-            <StatChip
-              label="Free Cash"
-              value={fmtDollar(Math.max(0, monthlyNetIncome - totalFixedBills - totalGoalsMonthly))}
-              sub="after bills & goals"
-              color="#a78bfa"
-            />
-          </div>
-        )}
+      <SmoothFlowChart
+        data={chartData}
+        anchor={{
+          label: 'Left to spend',
+          value: leftToSpend,
+          subline: `of $${weeklyDiscretionary.toFixed(0)} this week`,
+          valuePositive: leftToSpend >= 0,
+        }}
+      />
 
-        {/* Budget allocation bar */}
-        <BudgetAllocationBar
-          income={monthlyNetIncome}
-          bills={totalFixedBills}
-          goalsMonthly={totalGoalsMonthly}
+      <InlineAllocationBar
+        income={monthlyNetIncome}
+        bills={totalFixedBills}
+        goalsMonthly={totalGoalsMonthly}
+      />
+
+      <ImportCard onImport={handleImageImport} />
+
+      <SpendingTrendsCard habits={habits} />
+
+      <MonthHistoryChart income={monthlyNetIncome} bills={totalFixedBills} />
+
+      <DailyCheckin
+        onboarding={onboarding}
+        advisorPlan={advisorPlan}
+        checkIns={checkIns}
+        advisorGoals={advisorGoals}
+        navigate={navigate}
+      />
+
+      {showLogSpend && <LogSpendModal onClose={() => setShowLogSpend(false)} />}
+      {pendingRows && (
+        <VisionReviewModal
+          rows={pendingRows}
+          kind={pendingKind}
+          onConfirm={handleConfirmRows}
+          onClose={() => { setPendingRows(null); setPendingKind(null) }}
         />
+      )}
+    </MoneyLayout>
+  )
+}
 
-        {/* This Week chart */}
-        <MoneyFlowChart
-          anchor={{
-            label: 'This Week',
-            value: leftToSpend,
-            subline: `of ${fmtDollar(weeklyDiscretionary)} weekly`,
-            valuePositive: leftToSpend >= 0,
-          }}
-          buckets={weeklyBuckets}
-          selectedBucket={selectedBucket}
-          onBucketSelect={setSelectedBucket}
-          timeRange={timeRange}
-          timeRangeOptions={TIME_RANGE_OPTIONS}
-          onTimeRangeChange={setTimeRange}
-        />
+function computeSpentThisWeek(spendLog) {
+  const now = new Date()
+  const weekStart = new Date(now)
+  weekStart.setDate(now.getDate() - now.getDay())
+  weekStart.setHours(0, 0, 0, 0)
+  return (spendLog ?? [])
+    .filter((e) => new Date(e.date).getTime() >= weekStart.getTime() && e.amount < 0)
+    .reduce((s, e) => s + Math.abs(e.amount), 0)
+}
 
-        {/* 6-month overview */}
-        <MonthHistoryChart income={monthlyNetIncome} bills={totalFixedBills} />
+function buildChartSeries(spendLog, range, weeklyDiscretionary) {
+  const cfg = TIME_RANGES.find(r => r.value === range)
+  const days = cfg?.days ?? 30
+  const bucketSize = days <= 14 ? 1 : days <= 60 ? 7 : 30
+  const buckets = Math.ceil(days / bucketSize)
+  const now = Date.now()
+  return Array.from({ length: buckets }, (_, i) => {
+    const end = now - (buckets - 1 - i) * bucketSize * 86_400_000
+    const start = end - bucketSize * 86_400_000
+    const spent = (spendLog ?? [])
+      .filter(e => {
+        const t = new Date(e.date).getTime()
+        return t >= start && t < end && e.amount < 0
+      })
+      .reduce((s, e) => s + Math.abs(e.amount), 0)
+    return {
+      label: new Date(end).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      value: Math.round(weeklyDiscretionary - spent),
+    }
+  })
+}
 
-        {/* Bucket drill — §4.2 */}
-        <BucketDrill
-          selectedBucket={selectedBucket}
-          weeklyBuckets={weeklyBuckets}
-          bills={onboarding?.bills ?? []}
-        />
-
-        {/* Prompt to plan when no targets saved yet */}
-        {!hasPlannedWeek && (
-          <p className="text-xs text-[color:var(--color-text-tertiary)] mt-3">
-            Only your bills are shown — use{' '}
-            <button
-              className="text-[#2dd4bf] hover:opacity-80 transition-opacity"
-              onClick={() => navigate('/money-flow/plan-week')}
-            >
-              Plan next week
-            </button>
-            {' '}to set your full budget targets.
-          </p>
-        )}
-
-        {/* Daily check-in chip — §10.2 */}
-        <DailyCheckin
-          onboarding={onboarding}
-          advisorPlan={advisorPlan}
-          checkIns={checkIns}
-          advisorGoals={advisorGoals}
-          navigate={navigate}
-        />
-      </div>
-
-      {/* Three action buttons — §2.1 */}
-      <div className="flex items-center gap-3 justify-end mt-6" data-fm-feature="money-flow-weekly-actions">
-        <button className="btn btn-primary" onClick={() => setShowLogSpend(true)}>
-          Log spend
-        </button>
-        <button className="btn" onClick={() => navigate('/money-flow/plan-week')}>
-          Plan next week
-        </button>
-        <button className="btn flex items-center gap-1.5" onClick={handleAskFlowAI} style={{ background: 'linear-gradient(135deg, #2dd4bf 0%, #d946ef 100%)', color: '#fff', border: 'none' }}>
-          <span style={{ fontSize: '12px' }}>✨</span> Ask FlowAI
-        </button>
-      </div>
-
-      {/* Sub-tools quick access */}
-      <div className="grid grid-cols-4 gap-2 mt-5">
-        {SUB_TOOLS.map(({ label, path, Icon }) => (
-          <button
-            key={path}
-            onClick={() => navigate(path)}
-            className="flex flex-col items-center gap-1.5 rounded-xl py-3 px-2 transition-colors text-center"
-            style={{
-              background: 'var(--color-bg-glass)',
-              border: '1px solid rgba(255,255,255,0.07)',
-            }}
-          >
-            <Icon size={16} style={{ color: '#2dd4bf' }} />
-            <span className="text-[11px] text-[color:var(--color-text-secondary)] leading-tight">{label}</span>
-          </button>
+function InlineAllocationBar({ income, bills, goalsMonthly }) {
+  if (!income || income <= 0) return null
+  const billsPct = Math.round((bills / income) * 100)
+  const goalsPct = Math.min(Math.round((goalsMonthly / income) * 100), Math.max(0, 100 - billsPct))
+  const discPct  = Math.max(0, 100 - billsPct - goalsPct)
+  const segs = [
+    { label: 'Bills', pct: billsPct, color: '#fb923c' },
+    { label: 'Goals', pct: goalsPct, color: '#a78bfa' },
+    { label: 'Free',  pct: discPct,  color: '#2dd4bf' },
+  ].filter(s => s.pct > 0)
+  if (!segs.length) return null
+  return (
+    <div
+      className="rounded-2xl px-4 py-3 mb-3"
+      style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
+    >
+      <p className="text-[10px] uppercase tracking-widest text-white/35 mb-2">Allocation this month</p>
+      <div className="flex rounded-full overflow-hidden gap-px mb-2" style={{ height: 10, background: 'rgba(255,255,255,0.05)' }}>
+        {segs.map(s => (
+          <div key={s.label} title={`${s.label} ${s.pct}%`} style={{ width: `${s.pct}%`, background: s.color, transition: 'width 0.6s ease' }} />
         ))}
       </div>
-
-      {/* §4.4 Disclaimer — one line at bottom, never above fold */}
-      <p className="text-[10px] text-white/20 mt-5">
-        <a href="/money-flow/settings" className="hover:text-white/40 transition-colors">
-          How Money Flow guides you →
-        </a>
-      </p>
-
-      {/* Log Spend modal */}
-      {showLogSpend && <LogSpendModal onClose={() => setShowLogSpend(false)} />}
-    </MoneyLayout>
+      <div className="flex items-center gap-4 flex-wrap">
+        {segs.map(s => (
+          <div key={s.label} className="flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full" style={{ background: s.color }} />
+            <span className="text-[11px] text-white/55">{s.label}</span>
+            <span className="text-[11px] text-white/30">{s.pct}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
