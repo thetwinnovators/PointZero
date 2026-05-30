@@ -301,11 +301,13 @@
     background: var(--color-bg-glass-strong);
   }
   .btn-primary {
-    background: rgba(217, 70, 239, 0.18);
-    color: #fae8ff;
+    background: #3a2a4d;
+    border: 1px solid rgba(167,139,250,0.28);
+    color: #c4b5d8;
   }
   .btn-primary:hover {
-    background: rgba(217, 70, 239, 0.28);
+    background: #4a366a;
+    border-color: rgba(167,139,250,0.55);
   }
   /* Teal accent (matches `--color-creator` and the "Live · seed" pill). */
   .btn-teal {
