@@ -35,7 +35,7 @@ export default function Documents() {
   const { topics: seedTopics, topicById } = useSeed()
   const {
     removeDocument, addDocument,
-    addFolder, renameFolder, removeFolder, updateDocument,
+    addFolder, renameFolder, removeFolder, updateFolder, updateDocument,
     reprocessDocument, requestSummary,
   } = useStore()
   // Selector subscriptions — only re-render when these specific slices change,
@@ -659,6 +659,7 @@ export default function Documents() {
                   setRenamingFolderId(null)
                 }}
                 onDelete={askRemoveFolder}
+                onToggleShare={(f) => updateFolder(f.id, { shared: !f.shared })}
                 onClick={() => { setActiveFolderId(folder.id); setPage(1) }}
                 onDragOver={handleDragOver}
                 onDrop={(e) => handleDrop(e, folder.id)}

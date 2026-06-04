@@ -5,7 +5,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, XCircle, Loader2, Circle, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, XCircle, Loader2, Circle, ShieldCheck, FileText } from 'lucide-react'
 import { addExecution, createExecution, finaliseExecution } from './executionStorage.js'
 import { executeWorkflow } from './workflowExecutor.js'
 import DraggableModal from '../../components/ui/DraggableModal.jsx'
@@ -48,6 +48,7 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
   const [userTopic, setUserTopic]     = useState('')
   const [pendingApproval, setPending] = useState(false)
   const [artifactDeepLink, setArtifactDeepLink] = useState(null)
+  const [generatedContent, setGeneratedContent] = useState('')
   const approvalResolveRef            = useRef(null)
   const navigate = useNavigate()
 
@@ -56,9 +57,14 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
     setStepStates((prev) => prev.map((s, idx) => idx === i ? 'running' : s))
   }, [])
 
-  const onStepDone = useCallback((i) => {
+  const onStepDone = useCallback((i, output) => {
     setStepStates((prev) => prev.map((s, idx) => idx === i ? 'done' : s))
-  }, [])
+    // Capture the latest AI-generated text so the user can read the actual draft
+    // at the approval gate and after completion — not just the step labels.
+    if (steps[i]?.type === 'ai' && output && String(output).trim()) {
+      setGeneratedContent(String(output))
+    }
+  }, [steps])
 
   const onStepFailed = useCallback((i) => {
     setStepStates((prev) => prev.map((s, idx) => idx === i ? 'failed' : s))
@@ -282,6 +288,26 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
               </div>
             ))}
           </div>
+
+          {/* Generated draft preview — the actual content produced, shown at the
+              approval gate (so the user can read it before approving) and after a
+              successful run. Applies to any content-generating workflow. */}
+          {generatedContent && (pendingApproval || phase === 'success') ? (
+            <div className="mt-3">
+              <div className="flex items-center gap-1.5 mb-1.5">
+                <FileText size={11} className="text-white/40 flex-shrink-0" />
+                <span className="text-[10px] uppercase tracking-wider text-white/40 font-medium">
+                  {pendingApproval ? 'Draft to review' : 'Generated draft'}
+                </span>
+              </div>
+              <div
+                className="rounded-lg px-3 py-2.5 text-[11.5px] leading-relaxed text-white/70 whitespace-pre-wrap max-h-52 overflow-y-auto"
+                style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
+              >
+                {generatedContent}
+              </div>
+            </div>
+          ) : null}
         </>
       )}
 

@@ -47,7 +47,7 @@ function SparkArc({ pct, color = '#d946ef', delay = 0 }) {
 
 export default function KpiRow({ items }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-3">
       {items.map((it, i) => (
         <button
           key={it.label}

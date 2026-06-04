@@ -1078,6 +1078,13 @@ function useActions() {
     persist({ ...cur, folders: { ...(cur.folders || {}), [id]: { ...folder, name: trimmed } } })
   }, [])
 
+  const updateFolder = useCallback((id, patch) => {
+    const cur = memoryState
+    const folder = (cur.folders || {})[id]
+    if (!folder) return
+    persist({ ...cur, folders: { ...(cur.folders || {}), [id]: { ...folder, ...patch } } })
+  }, [])
+
   const removeFolder = useCallback((id) => {
     const cur = memoryState
     const folders = { ...(cur.folders || {}) }
@@ -1798,7 +1805,7 @@ function useActions() {
     addUserTopic, removeUserTopic, updateUserTopic, userTopicBySlug,
     addManualContent, removeManualContent, manualContentForTopic, setUrlScan, setShared,
     addDocument, updateDocument, removeDocument, reprocessDocument, documentById, documentContentById, requestSummary,
-    addFolder, renameFolder, removeFolder, ensureFolderByName,
+    addFolder, renameFolder, removeFolder, updateFolder, ensureFolderByName,
     setTopicSummary,
     createConversation, updateConversation, deleteConversation, addChatMessage, patchChatMessage,
     conversationById, chatMessagesFor, allConversationsSorted,

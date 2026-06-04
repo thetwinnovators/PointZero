@@ -49,6 +49,7 @@ export default function FolderCard({
   onRenameStart,
   onRenameCommit,
   onDelete,
+  onToggleShare,
   onClick,
   onDragOver,
   onDrop,
@@ -59,8 +60,10 @@ export default function FolderCard({
   const inputRef = useRef(null)
   const cancelledRef = useRef(false)
   const color = pickColor(folder.id)
-  const isAiMemory = folder.name === AI_MEMORY_NAME
-  const isShared   = folder.id   === SHARED_DOCS_ID
+  const isAiMemory     = folder.name === AI_MEMORY_NAME
+  const isSystemShared = folder.id   === SHARED_DOCS_ID   // the pinned "Shared Documents" folder
+  const isUserShared   = !!folder.shared                  // a regular folder the user shared with bro
+  const isShared       = isSystemShared || isUserShared   // drives the cyan "shared" treatment
   const accentColor = isAiMemory ? '#c084fc' : isShared ? '#22d3ee' : color
 
   useEffect(() => {
@@ -154,7 +157,7 @@ export default function FolderCard({
         <div className="absolute top-[18%] left-[12%]">
           {isAiMemory ? (
             <Brain   size={32} style={{ color: accentColor, opacity: 0.75 }} aria-hidden="true" />
-          ) : isShared ? (
+          ) : isSystemShared ? (
             <Share2  size={32} style={{ color: accentColor, opacity: 0.75 }} aria-hidden="true" />
           ) : (
             <Folder  size={32} style={{ color: accentColor, opacity: 0.75 }} aria-hidden="true" />
@@ -165,7 +168,7 @@ export default function FolderCard({
         <div className="absolute bottom-[10%] right-[6%] pointer-events-none">
           {isAiMemory ? (
             <Brain   size={52} style={{ color: accentColor, opacity: 0.07 }} aria-hidden="true" />
-          ) : isShared ? (
+          ) : isSystemShared ? (
             <Share2  size={52} style={{ color: accentColor, opacity: 0.07 }} aria-hidden="true" />
           ) : (
             <Folder  size={52} style={{ color: accentColor, opacity: 0.07 }} aria-hidden="true" />
@@ -174,7 +177,7 @@ export default function FolderCard({
 
         {/* Text content */}
         <div className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-2">
-          {isRenaming && !isAiMemory && !isShared ? (
+          {isRenaming && !isAiMemory && !isSystemShared ? (
             <input
               ref={inputRef}
               value={draft}
@@ -189,7 +192,7 @@ export default function FolderCard({
             <h3
               className="text-[13px] font-semibold leading-snug line-clamp-2 text-white/90"
               onDoubleClick={
-                !isAiMemory && !isShared
+                !isAiMemory && !isSystemShared
                   ? (e) => { e.stopPropagation(); onRenameStart?.(folder.id) }
                   : undefined
               }
@@ -202,12 +205,27 @@ export default function FolderCard({
             {timeAgoShort(lastDocAt) && (
               <span className="text-white/25">· {timeAgoShort(lastDocAt)}</span>
             )}
+            {isUserShared && (
+              <span className="ml-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-medium text-cyan-300 bg-cyan-400/10 border border-cyan-400/20">
+                <Share2 size={8} /> Shared
+              </span>
+            )}
           </p>
         </div>
 
         {/* Hover actions */}
         <div className="absolute top-[10%] right-[6%] flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-          {!isAiMemory && !isShared && (
+          {!isAiMemory && !isSystemShared && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onToggleShare?.(folder) }}
+              className={`p-1.5 rounded transition-colors hover:bg-white/[0.12] ${isUserShared ? 'text-cyan-300' : 'text-white/40 hover:text-cyan-300'}`}
+              title={isUserShared ? 'Unshare folder' : 'Share folder with Bro'}
+              aria-label={isUserShared ? 'Unshare folder' : 'Share folder with Bro'}
+            >
+              <Share2 size={11} />
+            </button>
+          )}
+          {!isAiMemory && !isSystemShared && (
             <button
               onClick={(e) => { e.stopPropagation(); onRenameStart?.(folder.id) }}
               className="p-1.5 rounded transition-colors text-white/40 hover:text-white/80 hover:bg-white/[0.12]"
@@ -217,7 +235,7 @@ export default function FolderCard({
               <Pencil size={11} />
             </button>
           )}
-          {!isAiMemory && !isShared && (
+          {!isAiMemory && !isSystemShared && (
             <button
               onClick={(e) => { e.stopPropagation(); onDelete?.(folder) }}
               className="p-1.5 rounded transition-colors text-rose-400/50 hover:text-rose-300 hover:bg-rose-500/[0.15]"
