@@ -1,4 +1,4 @@
-﻿// src/views/sitemap/ErrorFixPanel.jsx
+// src/views/sitemap/ErrorFixPanel.jsx
 // Side-by-side fix panel. Left column: error context. Right column: fix surface.
 // Nine states: triaging | service/repair | service/assist | code/loading |
 //              code/ready | code/reasoning-only | cannot-inspect-file |
@@ -75,7 +75,7 @@ function ErrorContext({ err, plan, guidance }) {
         <div className="flex flex-col gap-1">
           <span className="text-[10px] text-white/20 uppercase tracking-wider">Stack</span>
           <pre
-            className="text-[9px] text-white/25 overflow-x-auto leading-4 whitespace-pre-wrap break-all rounded p-2"
+            className="text-[10px] text-white/25 overflow-x-auto leading-4 whitespace-pre-wrap break-all rounded p-2"
             style={{ background: 'rgba(0,0,0,0.3)', maxHeight: '100%' }}
           >
             {err.stack.slice(0, 800)}

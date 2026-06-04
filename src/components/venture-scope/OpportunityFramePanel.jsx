@@ -122,7 +122,7 @@ export default function OpportunityFramePanel({ frame }) {
                       >
                         <span className="truncate max-w-[140px] capitalize">{entity.value}</span>
                         {entity.frequency > 1 && (
-                          <span className="text-[9px] opacity-40">×{entity.frequency}</span>
+                          <span className="text-[10px] opacity-40">×{entity.frequency}</span>
                         )}
                       </span>
                     ))}
@@ -158,7 +158,7 @@ export default function OpportunityFramePanel({ frame }) {
                       <span className="text-[color:var(--color-text-tertiary)]">{relLabel}</span>
                       <span className="text-[color:var(--color-text-secondary)] capitalize">{toEntity.value}</span>
                       {rel.strength >= 0.7 && (
-                        <span className="text-[9px] text-[color:var(--color-text-tertiary)] opacity-50 ml-auto shrink-0">strong</span>
+                        <span className="text-[10px] text-[color:var(--color-text-tertiary)] opacity-50 ml-auto shrink-0">strong</span>
                       )}
                     </div>
                   )

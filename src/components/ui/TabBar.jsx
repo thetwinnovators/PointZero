@@ -31,7 +31,7 @@ export default function TabBar({ tabs, value, onChange, className = '' }) {
           )}
           {badge != null && badge > 0 && (
             <span
-              className="ml-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full leading-none"
+              className="ml-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none"
               style={{
                 background: 'linear-gradient(135deg,#8b5cf6,#6366f1)',
                 color: '#fff',

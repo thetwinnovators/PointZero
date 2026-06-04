@@ -130,7 +130,7 @@ export function useMicTranscription({ getDraft, setDraft }) {
       const blob = await ctl.stop()
 
       // Debug: log so we can see what was captured in the browser console.
-      console.log('[stt] blob size:', blob.size, 'bytes · type:', blob.type)
+      if (import.meta.env.DEV) console.log('[stt] blob size:', blob.size, 'bytes · type:', blob.type)
 
       // A very small blob almost certainly means the recording was stopped
       // too quickly — there's no real audio to transcribe.
@@ -144,7 +144,7 @@ export function useMicTranscription({ getDraft, setDraft }) {
       measure('stt.duration', 'stt.request_start')
 
       // Debug: log what Whisper returned.
-      console.log('[stt] whisper result:', JSON.stringify(text))
+      if (import.meta.env.DEV) console.log('[stt] whisper result:', JSON.stringify(text))
 
       // Discard Whisper hallucination "you" — common on silent / very short clips.
       // Keep whatever Web Speech preview was already shown (Step 1) or the baseline.

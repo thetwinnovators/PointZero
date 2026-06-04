@@ -20,7 +20,6 @@
 
 import { playTtsAndWait, stopVoice } from './player.js'
 import { createSentenceSplitter } from './sentenceSplitter.js'
-import { mark } from '../perf.js'
 import { acquireMic, releaseMic } from './micArbiter.js'
 import { VOICE_CONFIG } from './voiceConfig.js'
 
@@ -244,13 +243,8 @@ export class ConversationalVoice {
     // Prevent re-entrant drains
     if (this._ttsDraining) return
     this._ttsDraining = true
-    let firstSentence = true
     while (this._ttsQueue.length > 0 && this._state !== CONV_STATE.IDLE) {
       const sentence = this._ttsQueue.shift()
-      if (firstSentence) {
-        mark('tts.playback_start')
-        firstSentence = false
-      }
       try {
         await playTtsAndWait(sentence)
       } catch {}

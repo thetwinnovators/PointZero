@@ -12,16 +12,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts'
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-/** Format a dollar value: $123 for whole numbers, $1.2k for thousands. */
-function fmtDollar(n) {
-  if (n == null) return '$—'
-  const abs = Math.abs(n)
-  if (abs >= 1000) return `$${(n / 1000).toFixed(1)}k`
-  return `$${Math.round(n)}`
-}
+import { fmtDollar } from '../../lib/money/format.js'
 
 /** Format a delta number with sign and arrow arrow indicator. */
 function fmtDelta(delta) {

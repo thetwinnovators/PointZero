@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search, ChevronRight, ArrowRight, Play, BookOpen, MessageCircle, ExternalLink } from 'lucide-react'
 import { NODE_TYPES, TIERS, getTypeMeta } from '../../lib/graph/nodeTaxonomy.js'
@@ -181,7 +181,7 @@ export default function GlassSidebar({
             {tiered.map(({ tier, groups }) => (
               <div key={tier.id}>
                 <div className="flex items-center gap-2 px-2 py-1">
-                  <span className="text-[9px] uppercase tracking-widest font-bold text-white/30">{tier.label}</span>
+                  <span className="text-[10px] uppercase tracking-widest font-bold text-white/30">{tier.label}</span>
                   <div className="flex-1 h-px bg-white/[0.06]" />
                 </div>
                 <div className="space-y-0.5">

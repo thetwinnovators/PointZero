@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { request as httprequest } from 'node:http'
 import { request as httpsrequest } from 'node:https'
 import { LauncherService } from './launcher/LauncherService.js'
+import { loadEnv } from 'vite'
 
 // Exposes the local operator daemon's connection info ({port, token}) to the
 // browser via Vite dev middleware. Also manages the daemon lifecycle via
@@ -11,9 +12,15 @@ import { LauncherService } from './launcher/LauncherService.js'
 // control routes under /api/launcher/*.
 export default function daemonInfo() {
   const launcher = new LauncherService()
+  let env = {}
 
   return {
     name: 'flowagent-daemon-info',
+    config(_userConfig, { mode }) {
+      // Capture ALL env vars (incl. non-VITE server-side keys) so /api/env-keys
+      // can report which credentials are present in .env / .env.local.
+      env = loadEnv(mode, process.cwd(), '')
+    },
     configureServer(server) {
       launcher.start()
       launcher.killOnExit()
@@ -109,6 +116,21 @@ export default function daemonInfo() {
           } catch (err) {
             json(res, { error: String(err) }, 500)
           }
+        })
+      })
+
+      // ── /api/env-keys — which server-side .env credentials are present ──────
+      // Lets the System panel reflect .env directly (the browser can't read
+      // non-VITE_ env vars). Returns booleans only — never the values.
+      server.middlewares.use('/api/env-keys', (_req, res) => {
+        const has = (k) => typeof env[k] === 'string' && env[k].trim().length > 0
+        json(res, {
+          elevenlabs: has('ELEVENLABS_API_KEY'),
+          buffer:     has('BUFFER_ACCESS_TOKEN'),
+          virustotal: has('VIRUSTOTAL_API_KEY'),
+          higgsfield: has('HIGGSFIELD_KEY_ID') && has('HIGGSFIELD_KEY_SECRET'),
+          alpaca:     has('ALPACA_API_KEY') && has('ALPACA_API_SECRET'),
+          gmail_imap: has('GMAIL_IMAP_USER') && has('GMAIL_IMAP_APP_PASSWORD'),
         })
       })
 

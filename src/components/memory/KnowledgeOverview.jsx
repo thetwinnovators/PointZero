@@ -1,4 +1,4 @@
-﻿/**
+/**
  * KnowledgeOverview — "Overview" tab on the Knowledge Base page.
  * Design language: glass-panel, SparkArc KPI cards, chip labels, Pill values,
  * fm-fade-up stagger. Hero 7-day multi-series line chart at the top.
@@ -743,7 +743,7 @@ function SignalPulse({ signals, clusters = [] }) {
                   marginTop: `${topPct}%`,
                 }} />
               </div>
-              <span className="text-[9px] font-mono text-white/30 tabular-nums">{intensity.toFixed(1)}</span>
+              <span className="text-[10px] font-mono text-white/30 tabular-nums">{intensity.toFixed(1)}</span>
             </div>
 
             {/* Content */}
@@ -1305,7 +1305,7 @@ function OllamaModels() {
 
       <div className="overflow-x-auto">
       {/* Column headers */}
-      <div className="flex items-center gap-3 px-3 my-2 py-1.5 rounded-md bg-black/20 text-[9px] text-[color:var(--color-text-tertiary)] uppercase tracking-wide">
+      <div className="flex items-center gap-3 px-3 my-2 py-1.5 rounded-md bg-black/20 text-[10px] text-[color:var(--color-text-tertiary)] uppercase tracking-wide">
         <span className="w-1.5 flex-shrink-0" />
         <span className="w-[88px] flex-shrink-0">Model</span>
         <span className="w-[28px] flex-shrink-0 text-center">Size</span>
@@ -1344,7 +1344,7 @@ function OllamaModels() {
                 />
                 <span className="font-mono text-[11px] text-white/70 w-[88px] flex-shrink-0 truncate">{m.id}</span>
                 {m.params
-                  ? <span className="chip text-[9px] flex-shrink-0 w-[28px] text-center">{m.params}</span>
+                  ? <span className="chip text-[10px] flex-shrink-0 w-[28px] text-center">{m.params}</span>
                   : <span className="w-[28px] flex-shrink-0" />}
                 <span
                   className="text-[11px] tabular-nums font-medium flex-shrink-0 w-[40px] text-right"

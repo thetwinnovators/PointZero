@@ -1,4 +1,4 @@
-﻿// src/views/Alerts.jsx
+// src/views/Alerts.jsx
 import { useEffect, useRef, useState } from 'react'
 import {
   Bell, CheckCheck, Check, Wifi, WifiOff, TestTube2,
@@ -1052,7 +1052,7 @@ export default function Alerts({ defaultTab = null }) {
               {TAB_LABELS[t]}
               {badge > 0 && (
                 <span
-                  className="ml-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full leading-none"
+                  className="ml-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none"
                   style={{ background: 'linear-gradient(135deg,#8b5cf6,#6366f1)', color: '#fff', minWidth: 16, textAlign: 'center' }}
                 >
                   {badge > 99 ? '99+' : badge}

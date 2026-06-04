@@ -1,4 +1,4 @@
-﻿import { useState, useReducer, useEffect, useCallback, useMemo, useRef, memo } from 'react'
+import { useState, useReducer, useEffect, useCallback, useMemo, useRef, memo } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Activity, Plus, Play, Pin, VolumeX, ChevronDown, ChevronUp,
@@ -83,7 +83,7 @@ function DirectionIcon({ direction }) {
 function CategoryChip({ category, small }) {
   const meta = CATEGORY_META[category] ?? { label: category, color: '#94a3b8' }
   return (
-    <span className={`inline-flex items-center rounded font-medium bg-white/5 text-white/45 border border-white/8 ${small ? 'text-[9px] px-1.5 py-0.5' : 'text-[10px] px-2 py-0.5'}`}>
+    <span className={`inline-flex items-center rounded font-medium bg-white/5 text-white/45 border border-white/8 ${small ? 'text-[10px] px-1.5 py-0.5' : 'text-[10px] px-2 py-0.5'}`}>
       {meta.label}
     </span>
   )
@@ -93,7 +93,7 @@ function CategoryChip({ category, small }) {
 
 function SourceChip({ type }) {
   return (
-    <span className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded text-white/30 bg-white/5">
+    <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded text-white/30 bg-white/5">
       {type === 'youtube' ? 'YT' : 'Alert'}
     </span>
   )
@@ -1557,7 +1557,7 @@ function SourceRow({ source, topics, config, onDelete }) {
         {linkedTopics.length > 0 && (
           <div className="flex gap-1 mt-1 ml-3.5">
             {linkedTopics.slice(0, 3).map((t) => (
-              <span key={t.id} className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400/70 border border-purple-500/20">
+              <span key={t.id} className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400/70 border border-purple-500/20">
                 {t.title}
               </span>
             ))}

@@ -9,13 +9,35 @@
  *   1. Call loadConnectionsFromServer() once at app startup (App.jsx).
  *      It fetches /api/connections and populates all config singletons.
  *   2. Each card's save handler calls saveConnectionToServer(provider, creds)
- *      to persist the key to disk.  localStorage is still written too as a
- *      fast read-cache for the same session.
+ *      to persist the key to disk. Secrets are kept in memory only — never
+ *      written to localStorage.
  */
 
 import { setElevenKey } from './voice/elevenLabsConfig.js'
 import { setVtApiKey }         from './virustotal.js'
 import { setBufferKey }        from './bufferConfig.js'
+import { setYoutubeKey }       from './youtubeConfig.js'
+
+// Legacy localStorage keys that used to hold plaintext secrets. Purge on boot so
+// secrets live only in memory + the server file.
+const LEGACY_SECRET_LS_KEYS = [
+  'fm_alpaca_paper_creds',
+  'flowagent.youtube.key',
+  'flowagent.vt.apikey',
+  'flowagent.elevenlabs.key',
+  'flowagent.buffer.key',
+  'flowagent.hf.token',
+]
+function purgeLegacySecrets() {
+  if (typeof localStorage === 'undefined') return
+  for (const k of LEGACY_SECRET_LS_KEYS) {
+    try {
+      localStorage.removeItem(k)
+    } catch {
+      /* ignore */
+    }
+  }
+}
 
 /**
  * Fetch saved connections from the server and hydrate each config module.
@@ -23,6 +45,7 @@ import { setBufferKey }        from './bufferConfig.js'
  * we fall back to whatever is already in localStorage.
  */
 export async function loadConnectionsFromServer() {
+  purgeLegacySecrets()
   try {
     const r = await fetch('/api/connections')
     if (!r.ok) return
@@ -37,7 +60,10 @@ export async function loadConnectionsFromServer() {
     if (data.buffer?.key) {
       setBufferKey(data.buffer.key)
     }
-  } catch { /* silent — local-first fallback is localStorage */ }
+    if (data.youtube?.key) {
+      setYoutubeKey(data.youtube.key)
+    }
+  } catch { /* silent — keys load from server; nothing cached in localStorage */ }
 }
 
 /**

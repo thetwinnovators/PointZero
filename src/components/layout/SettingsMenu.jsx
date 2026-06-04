@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { Download, Upload, Database, Globe, Sparkles, Check, AlertCircle, Sun, Moon, RefreshCw, Volume2, Plug } from 'lucide-react'
@@ -398,7 +398,7 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
                 onChange={(e) => { const v = Number(e.target.value); setSilenceMsState(v); setSilenceMs(v) }}
                 className="w-full h-1 accent-emerald-400 cursor-pointer"
               />
-              <div className="flex justify-between text-[9px] text-white/20 mt-0.5">
+              <div className="flex justify-between text-[10px] text-white/20 mt-0.5">
                 <span>300 ms</span><span>2 s</span>
               </div>
             </div>

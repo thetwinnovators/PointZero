@@ -34,7 +34,7 @@ export default function SmoothFlowChart({ data, anchor }) {
           <XAxis dataKey="label" tick={{ fill: 'rgba(255,255,255,0.30)', fontSize: 10 }} axisLine={false} tickLine={false} />
           <YAxis
             width={45}
-            tick={{ fill: 'rgba(255,255,255,0.25)', fontSize: 9 }}
+            tick={{ fill: 'rgba(255,255,255,0.25)', fontSize: 10 }}
             axisLine={false}
             tickLine={false}
             tickFormatter={(v) => v >= 1000 ? `$${(v / 1000).toFixed(1)}k` : `$${v}`}

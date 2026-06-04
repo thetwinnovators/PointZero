@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
-import { TrendingUp, WifiOff, AlertTriangle, Bot, BarChart2, Copy, Check, RefreshCw, Terminal, List } from 'lucide-react'
+import { TrendingUp, WifiOff, AlertTriangle, BarChart2, Copy, Check, RefreshCw, Terminal, List } from 'lucide-react'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
 import { PageProgressBar } from '../components/ui/PageProgressBar.jsx'
 import { WatchlistPanel } from '../flow-trade/WatchlistPanel.jsx'
 import { SignalFeed } from '../flow-trade/SignalFeed.jsx'
 import { RiskDashboard } from '../flow-trade/RiskDashboard.jsx'
-import { FlowTradeChat } from '../flow-trade/FlowTradeChat.jsx'
 import { flowTradeApi } from '../flow-trade/api.js'
 import { useFlowTradeSSE } from '../flow-trade/useFlowTradeSSE.js'
 import { useDailyStockReport } from '../flow-trade/useDailyStockReport.js'
@@ -165,9 +164,9 @@ export default function FlowTrade() {
   const { status, refresh } = useStatus()
   useDailyStockReport()
   const [isBlocked,        setIsBlocked]        = useState(false)
-  const [rightTab,         setRightTab]         = useState('risk')
   const [refreshTick,      setRefreshTick]      = useState(0)
   const [watchlistSymbols, setWatchlistSymbols] = useState(null)
+  const [rightTab, setRightTab] = useState('risk') // right panel: 'risk' | 'watchlist'
   const handleWatchlistChange = useCallback((wl) => {
     setWatchlistSymbols(new Set(wl.filter((e) => e.active).map((e) => e.symbol)))
   }, [])
@@ -334,47 +333,39 @@ export default function FlowTrade() {
         </OfflineShell>
       ) : (
         <div className="flex flex-1 min-h-0">
-          {/* Watchlist — narrow left column */}
-          <div className="w-[220px] flex-shrink-0 border-r border-white/[0.05] p-3 overflow-y-auto" style={{ background: 'rgba(0,0,0,0.28)' }}>
-            <WatchlistPanel onWatchlistChange={handleWatchlistChange} />
-          </div>
-
           {/* Signal feed — main content */}
           <div className="flex-1 min-w-0 overflow-y-auto p-4">
             <SignalFeed isBlocked={isBlocked} refreshTick={refreshTick} watchlistSymbols={watchlistSymbols} />
           </div>
 
-          {/* Right panel — tabbed Risk / AI Chat */}
-          <div className="w-[260px] flex-shrink-0 border-l border-white/[0.05] flex flex-col" style={{ background: 'rgba(0,0,0,0.28)' }}>
-            <div className="flex border-b border-[color:var(--color-border-subtle)]">
+          {/* Right panel — Risk + Watchlist tabs (Insights-card look) */}
+          <div className="flex w-80 flex-shrink-0 flex-col border-l border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]">
+            <div className="flex shrink-0 border-b border-[rgba(255,255,255,0.08)]" style={{ background: 'rgba(255,255,255,0.03)' }}>
               {[
                 { id: 'risk', label: 'Risk', icon: BarChart2 },
-                { id: 'chat', label: 'Flow.AI Chat', icon: Bot },
+                { id: 'watchlist', label: 'Watchlist', icon: List },
               ].map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   onClick={() => setRightTab(id)}
-                  className={`relative flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors ${
-                    rightTab === id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
+                  className={`flex flex-1 items-center justify-center gap-1.5 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
+                    rightTab === id
+                      ? 'border-[color:var(--color-creator)] text-white'
+                      : 'border-transparent text-[rgba(255,255,255,0.55)] hover:text-white'
                   }`}
                 >
-                  <Icon size={12} />
+                  <Icon size={14} />
                   {label}
-                  {rightTab === id && (
-                    <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
-                      style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }} />
-                  )}
                 </button>
               ))}
             </div>
-            <div className="flex-1 min-h-0 overflow-hidden">
-              {rightTab === 'risk' ? (
-                <div className="h-full overflow-y-auto">
-                  <RiskDashboard refreshTick={refreshTick} />
-                </div>
-              ) : (
-                <FlowTradeChat />
-              )}
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className={rightTab === 'risk' ? '' : 'hidden'}>
+                <RiskDashboard refreshTick={refreshTick} />
+              </div>
+              <div className={rightTab === 'watchlist' ? 'h-full' : 'hidden'}>
+                <WatchlistPanel onWatchlistChange={handleWatchlistChange} />
+              </div>
             </div>
           </div>
         </div>

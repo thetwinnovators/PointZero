@@ -1,18 +1,16 @@
-// Buffer API key — stored in localStorage so the user can set it
-// from the Connections page without needing .env.local or a server restart.
-// API docs: https://developers.buffer.com/guides/getting-started.html
+// Buffer API key. Loaded at startup from the server
+// (~/.flowagent/connections.json) via loadConnectionsFromServer, or from
+// VITE_BUFFER_API_KEY as a fallback. Kept in memory only — never persisted to
+// localStorage (any legacy copy is purged on load).
 
 const KEY_STORAGE = 'flowagent.buffer.key'
-
-function readKey() {
-  try {
-    return localStorage.getItem(KEY_STORAGE) || import.meta.env?.VITE_BUFFER_API_KEY || ''
-  } catch {
-    return import.meta.env?.VITE_BUFFER_API_KEY || ''
-  }
+try {
+  if (typeof localStorage !== 'undefined') localStorage.removeItem(KEY_STORAGE)
+} catch {
+  /* ignore */
 }
 
-export const BUFFER_CONFIG = { key: readKey() }
+export const BUFFER_CONFIG = { key: import.meta.env?.VITE_BUFFER_API_KEY || '' }
 
 const _listeners = new Set()
 
@@ -23,11 +21,5 @@ export function onBufferKeyChange(fn) {
 
 export function setBufferKey(key) {
   BUFFER_CONFIG.key = key || ''
-  try {
-    if (typeof localStorage !== 'undefined') {
-      if (BUFFER_CONFIG.key) localStorage.setItem(KEY_STORAGE, BUFFER_CONFIG.key)
-      else localStorage.removeItem(KEY_STORAGE)
-    }
-  } catch {}
-  _listeners.forEach(fn => fn(BUFFER_CONFIG.key))
+  _listeners.forEach((fn) => fn(BUFFER_CONFIG.key))
 }

@@ -58,7 +58,7 @@ export default function KpiRow({ items }) {
           {it.spark != null ? <SparkArc pct={it.spark} color={it.color} delay={i * 0.07} /> : null}
           <div className="flex items-center justify-between mb-1">
             <span className="text-[11px] text-[color:var(--color-text-tertiary)]">{it.label}</span>
-            {it.live ? <span className="text-[9px] uppercase tracking-wide text-emerald-400 font-medium">live</span> : null}
+            {it.live ? <span className="text-[10px] uppercase tracking-wide text-emerald-400 font-medium">live</span> : null}
           </div>
           <div className="text-[22px] font-bold tracking-tight">{it.value}</div>
           {it.sub ? <p className="text-[11px] text-[color:var(--color-text-tertiary)] mt-0.5">{it.sub}</p> : null}

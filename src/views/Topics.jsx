@@ -1,4 +1,4 @@
-﻿import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSeed } from '../store/useSeed.js'
 import { useStoreSelector, useStoreActions } from '../store/useStore.js'
@@ -515,7 +515,7 @@ export default function Topics() {
                   <div className="flex items-center gap-2 mb-0.5">
                     <span className="text-sm font-semibold text-white/85 truncate">{t.name}</span>
                     {t.isUserAdded && (
-                      <span className="inline-flex items-center gap-1 text-[9px] uppercase tracking-wide font-medium text-[color:var(--color-creator)] px-1.5 py-0.5 rounded bg-[color:var(--color-creator)]/15 shrink-0">
+                      <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide font-medium text-[color:var(--color-creator)] px-1.5 py-0.5 rounded bg-[color:var(--color-creator)]/15 shrink-0">
                         <Sparkles size={9} /> saved
                       </span>
                     )}

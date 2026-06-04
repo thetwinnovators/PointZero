@@ -1,18 +1,18 @@
-// YouTube Data API v3 key — stored in localStorage so the user can set it
-// from the Connections page without needing .env.local or a server restart.
-// Falls back to VITE_YOUTUBE_API_KEY if set in the environment.
+// YouTube Data API v3 key. Loaded at startup from the server
+// (~/.flowagent/connections.json via loadConnectionsFromServer), or from
+// VITE_YOUTUBE_API_KEY as a fallback. The key is NOT persisted to localStorage —
+// secrets stay out of the browser store. Any legacy localStorage copy is purged.
 
-const KEY_STORAGE = 'flowagent.youtube.key'
+const LEGACY_KEY = 'flowagent.youtube.key'
 
-function readKey() {
-  try {
-    return localStorage.getItem(KEY_STORAGE) || import.meta.env?.VITE_YOUTUBE_API_KEY || ''
-  } catch {
-    return import.meta.env?.VITE_YOUTUBE_API_KEY || ''
-  }
+// One-time cleanup of the old localStorage-persisted key.
+try {
+  if (typeof localStorage !== 'undefined') localStorage.removeItem(LEGACY_KEY)
+} catch {
+  /* ignore */
 }
 
-export const YOUTUBE_CONFIG = { key: readKey() }
+export const YOUTUBE_CONFIG = { key: import.meta.env?.VITE_YOUTUBE_API_KEY || '' }
 
 const _listeners = new Set()
 
@@ -21,13 +21,8 @@ export function onYoutubeKeyChange(fn) {
   return () => _listeners.delete(fn)
 }
 
+// In-memory only. Server hydration (connections.json) calls this; no persistence.
 export function setYoutubeKey(key) {
   YOUTUBE_CONFIG.key = key || ''
-  try {
-    if (typeof localStorage !== 'undefined') {
-      if (YOUTUBE_CONFIG.key) localStorage.setItem(KEY_STORAGE, YOUTUBE_CONFIG.key)
-      else localStorage.removeItem(KEY_STORAGE)
-    }
-  } catch {}
-  _listeners.forEach(fn => fn(YOUTUBE_CONFIG.key))
+  _listeners.forEach((fn) => fn(YOUTUBE_CONFIG.key))
 }

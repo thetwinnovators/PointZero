@@ -1,4 +1,4 @@
-﻿import { Loader2, Zap } from 'lucide-react'
+import { Loader2, Zap } from 'lucide-react'
 
 function intensityLabel(avg) {
   if (avg >= 7) return { label: 'HIGH',   cls: 'bg-red-400/10 text-red-400' }
@@ -111,7 +111,7 @@ export default function RadarTopCard({
           const val = cluster[key] ?? 0
           return (
             <div key={key} title={title}>
-              <div className="flex justify-between text-[9px] text-white/30 mb-0.5">
+              <div className="flex justify-between text-[10px] text-white/30 mb-0.5">
                 <span>{label}</span>
                 <span className="text-white/50">{val}</span>
               </div>

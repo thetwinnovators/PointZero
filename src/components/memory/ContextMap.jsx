@@ -159,7 +159,7 @@ function SourceNode({ node, p, onOpen }) {
 
       {/* Sub-label */}
       <div style={{
-        fontSize: 9, lineHeight: 1.45, marginBottom: 7,
+        fontSize: 10, lineHeight: 1.45, marginBottom: 7,
         color: muted ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.38)',
       }}>
         {node.sub}
@@ -167,7 +167,7 @@ function SourceNode({ node, p, onOpen }) {
 
       {/* Badge */}
       <span style={{
-        display: 'inline-block', fontSize: 8, padding: '2px 7px',
+        display: 'inline-block', fontSize: 10, padding: '2px 7px',
         borderRadius: 5, fontWeight: 600,
         background: muted ? 'rgba(255,255,255,0.04)' : `${col}16`,
         color:      muted ? 'rgba(255,255,255,0.22)' : col,
@@ -208,7 +208,7 @@ function CenterSphere({ totalItems }) {
           <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.84)', letterSpacing: '0.01em' }}>
             Flow AI
           </div>
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', marginTop: 2 }}>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', marginTop: 2 }}>
             {totalItems} context items · updates live
           </div>
         </div>
@@ -394,7 +394,7 @@ function HealthTip({ active, label, tip, color, pill }) {
           <div className="text-[12px] font-semibold text-white/62">{label}</div>
           {pill && (
             <span style={{
-              fontSize: 9, padding: '1px 7px', borderRadius: 999,
+              fontSize: 10, padding: '1px 7px', borderRadius: 999,
               background: `${pill.color}10`,
               border: `1px solid ${pill.color}30`,
               color: pill.color,

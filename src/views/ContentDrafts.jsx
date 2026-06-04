@@ -313,14 +313,14 @@ export default function ContentDrafts() {
 
             {selected.hook && (
               <div className="mb-3">
-                <div className="text-[9.5px] uppercase tracking-wider text-[color:var(--color-text-quaternary)] mb-1">Hook</div>
+                <div className="text-[10px] uppercase tracking-wider text-[color:var(--color-text-quaternary)] mb-1">Hook</div>
                 <p className="text-[13px] font-medium text-[color:var(--color-text-primary)] leading-snug">{selected.hook}</p>
               </div>
             )}
 
             <div className="mb-4">
               <div className="flex items-center justify-between mb-1">
-                <div className="text-[9.5px] uppercase tracking-wider text-[color:var(--color-text-quaternary)]">
+                <div className="text-[10px] uppercase tracking-wider text-[color:var(--color-text-quaternary)]">
                   Body {diffMode ? '— diff view' : '(editable)'}
                 </div>
                 {editBody !== selected.body && (

@@ -1,4 +1,4 @@
-﻿// src/components/opportunity/WinningAppsPanel.jsx
+// src/components/opportunity/WinningAppsPanel.jsx
 import { useState } from 'react'
 import { Plus, Edit2, Trash2, X, Check } from 'lucide-react'
 import radarStorage from '../../opportunity-radar/storage/radarStorage.js'
@@ -128,7 +128,7 @@ export default function WinningAppsPanel({ onWinningAppsUpdated }) {
     const c = PRICING_COLORS[model] ?? PRICING_COLORS.free
     return (
       <span style={{
-        fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
+        fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
         padding: '2px 6px', borderRadius: 'var(--radius-sm)',
         background: c.bg, color: c.color, border: `1px solid ${c.border}`,
       }}>
@@ -139,7 +139,7 @@ export default function WinningAppsPanel({ onWinningAppsUpdated }) {
 
   const categoryBadge = (cat) => (
     <span style={{
-      fontSize: 9, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em',
+      fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em',
       padding: '2px 6px', borderRadius: 'var(--radius-sm)',
       background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.45)',
       border: '1px solid var(--color-border-subtle)',

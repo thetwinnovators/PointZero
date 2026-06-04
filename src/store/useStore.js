@@ -191,11 +191,30 @@ export function backfillIdentityPins(memoryEntriesRecord) {
   return result
 }
 
+// Deep-backfill nested object slices so a blob persisted before a sub-field was
+// added doesn't surface `undefined` where code expects an object — e.g.
+// moneyFlowPlan.weeklyTargets (App-Wide Audit I3.1). One level deep is enough
+// for the shapes we persist; maps (default {}) and arrays are left untouched.
+function migrate(loaded) {
+  if (!loaded || typeof loaded !== 'object') return loaded
+  const out = { ...loaded }
+  for (const key of Object.keys(EMPTY)) {
+    const def = EMPTY[key]
+    if (def && typeof def === 'object' && !Array.isArray(def)) {
+      const cur = loaded[key]
+      out[key] = cur && typeof cur === 'object' && !Array.isArray(cur)
+        ? { ...def, ...cur }
+        : def
+    }
+  }
+  return out
+}
+
 function loadState() {
   if (typeof localStorage === 'undefined') return EMPTY
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    const base = raw ? { ...EMPTY, ...JSON.parse(raw) } : EMPTY
+    const base = raw ? migrate({ ...EMPTY, ...JSON.parse(raw) }) : EMPTY
     return { ...base, memoryEntries: backfillIdentityPins(base.memoryEntries) }
   } catch {
     return EMPTY
@@ -226,7 +245,7 @@ function startWorkerHydration() {
     worker.terminate()
     if (_stateHasBeenWritten) return  // persist()/pull/storage-event already won
     if (msg.ok) {
-      const base = { ...EMPTY, ...msg.data }
+      const base = migrate({ ...EMPTY, ...msg.data })
       memoryState = { ...base, memoryEntries: backfillIdentityPins(base.memoryEntries) }
     }
     listeners.forEach((fn) => fn())
@@ -388,6 +407,13 @@ function subscribe(fn) {
 }
 
 function getSnapshot() {
+  return memoryState
+}
+
+// Non-React synchronous read of the live store state. Used by the Flow.AI
+// read-only tool registry (src/lib/flowAI/tools/), which runs outside React and
+// must read deterministically without subscribing.
+export function getState() {
   return memoryState
 }
 
@@ -888,11 +914,6 @@ function useActions() {
       .map((e) => e.item)
   }, [])
 
-  const manualContentByUrl = useCallback((url) => {
-    if (!url) return null
-    return Object.values(memoryState.manualContent || {}).find((e) => e.item?.url === url) || null
-  }, [])
-
   // Documents Phase 1 — local storage only. content.plainText kept inline; will
   // split to a separate column when SQL lands.
   const addDocument = useCallback((data) => {
@@ -1024,14 +1045,6 @@ function useActions() {
     persist({ ...cur, topicSummaries: { ...(cur.topicSummaries || {}), [topicId]: next } })
   }, [])
 
-  const clearTopicSummary = useCallback((topicId) => {
-    if (!topicId) return
-    const cur = memoryState
-    const map = { ...(cur.topicSummaries || {}) }
-    delete map[topicId]
-    persist({ ...cur, topicSummaries: map })
-  }, [])
-
   // Find or create the special "AI Memory" folder used by the topic-summary
   // save flow. Centralized so the modal doesn't need to care whether the
   // folder existed beforehand.
@@ -1078,13 +1091,6 @@ function useActions() {
 
   const documentById = useCallback((id) => memoryState.documents?.[id] || null, [])
   const documentContentById = useCallback((id) => memoryState.documentContents?.[id] || null, [])
-
-  const documentsForTopic = useCallback((topicId) => {
-    if (!topicId) return []
-    return Object.values(memoryState.documents || {})
-      .filter((d) => (d.topics || []).includes(topicId))
-      .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
-  }, [])
 
   // Phase 3 chat: conversations + messages. Append-only message log keeps the
   // history cheap to render and easy to migrate to SQL later (one row per
@@ -1322,15 +1328,6 @@ function useActions() {
     persist({ ...cur, codeLessons: { ...cur.codeLessons, [key]: lesson } })
   }, [])
 
-  const deleteCodeLesson = useCallback((key) => {
-    const cur = memoryState
-    const nextLessons   = { ...cur.codeLessons }
-    const nextProgress  = { ...cur.codeProgress }
-    delete nextLessons[key]
-    delete nextProgress[key]
-    persist({ ...cur, codeLessons: nextLessons, codeProgress: nextProgress })
-  }, [])
-
   const getCodeLesson = useCallback((key) => memoryState.codeLessons?.[key] || null, [])
 
   const saveCodeProgress = useCallback((key, patch) => {
@@ -1345,10 +1342,6 @@ function useActions() {
     }
     persist({ ...cur, codeProgress: { ...cur.codeProgress, [key]: { ...existing, ...patch } } })
   }, [])
-
-  const getCodeProgress = useCallback((key) => memoryState.codeProgress?.[key] || null, [])
-
-  const allCodeProgress = useCallback(() => Object.values(memoryState.codeProgress || {}), [])
 
   const updatePythonProgress = useCallback((id, partial) => {
     const cur = memoryState
@@ -1541,13 +1534,6 @@ function useActions() {
     return next
   }, [])
 
-  const removeInvestAccount = useCallback((id) => {
-    const cur = memoryState
-    const next = { ...cur.investAccounts }
-    delete next[id]
-    persist({ ...cur, investAccounts: next })
-  }, [])
-
   const addInvestHolding = useCallback((data) => {
     const cur = memoryState
     const id = genId('ihold')
@@ -1567,35 +1553,10 @@ function useActions() {
     return holding
   }, [])
 
-  const updateInvestHolding = useCallback((id, patch) => {
-    const cur = memoryState
-    const existing = cur.investHoldings?.[id]
-    if (!existing) return null
-    const next = { ...existing, ...patch, id }
-    persist({ ...cur, investHoldings: { ...cur.investHoldings, [id]: next } })
-    return next
-  }, [])
-
-  const removeInvestHolding = useCallback((id) => {
-    const cur = memoryState
-    const next = { ...cur.investHoldings }
-    delete next[id]
-    persist({ ...cur, investHoldings: next })
-  }, [])
-
   const setInvestTargetAlloc = useCallback((alloc) => {
     const cur = memoryState
     // alloc: { stocks, bonds, cash, alts } — percentages (0-100), should sum to 100
     persist({ ...cur, investTargetAlloc: { ...alloc } })
-  }, [])
-
-  const setInvestContribution = useCallback((accountId, year, amount) => {
-    const cur = memoryState
-    const key = `${accountId}_${year}`
-    persist({
-      ...cur,
-      investContributions: { ...cur.investContributions, [key]: Number(amount) || 0 },
-    })
   }, [])
 
   const setFlow401kProfile = useCallback((profile) => {
@@ -1621,19 +1582,6 @@ function useActions() {
   const setTaxAssumptions = useCallback((patch) => {
     const cur = memoryState
     persist({ ...cur, taxAssumptions: { ...cur.taxAssumptions, ...patch } })
-  }, [])
-
-  const addTaxOpportunity = useCallback((data) => {
-    const cur = memoryState
-    const id = `txopp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-    persist({ ...cur, taxOpportunities: { ...cur.taxOpportunities, [id]: { ...data, id, surfacedAt: Date.now() } } })
-  }, [])
-
-  const dismissTaxOpportunity = useCallback((id) => {
-    const cur = memoryState
-    const existing = cur.taxOpportunities?.[id]
-    if (!existing) return
-    persist({ ...cur, taxOpportunities: { ...cur.taxOpportunities, [id]: { ...existing, dismissedAt: Date.now() } } })
   }, [])
 
   // ── Money Flow Onboarding (M2) ──────────────────────────────────────────────
@@ -1765,27 +1713,6 @@ function useActions() {
     persist({ ...cur, moneyFlowReplans: replans })
   }, [])
 
-  // ── Master Plan — toggle item done/pending (Dashboard v3) ────────────────
-  const toggleAdvisorPlanItem = useCallback((itemId) => {
-    const cur = memoryState
-    const plan = cur.moneyFlowAdvisorPlan
-    if (!plan) return
-    const items = (plan.items ?? []).map((i) =>
-      i.id === itemId ? { ...i, status: i.status === 'done' ? 'pending' : 'done' } : i,
-    )
-    const doneItems = items.filter((i) => i.status === 'done').length
-    const totalItems = items.length
-    const onTrackPercent = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0
-    persist({
-      ...cur,
-      moneyFlowAdvisorPlan: {
-        ...plan,
-        items,
-        progress: { ...plan.progress, doneItems, totalItems, onTrackPercent },
-      },
-    })
-  }, [])
-
   // ── Vision Pipeline — Spend Log (Vision Pipeline V1) ──────────────────────
   const addSpendEntry = useCallback((entry) => {
     const cur = memoryState
@@ -1796,6 +1723,72 @@ function useActions() {
     persist({ ...cur, moneyFlowSpendLog: updated })
   }, [])
 
+  // Reconcile the spend log with the latest Plaid transactions. REPLACES all
+  // prior Plaid-sourced entries with the current set, so: re-syncing never
+  // duplicates, transactions from an unlinked bank drop out, and passing an
+  // empty list clears all imported entries. Only outflows (Plaid: positive =
+  // money out) become spend entries; inflows are income (handled elsewhere).
+  const importPlaidTransactions = useCallback((txns) => {
+    const cur = memoryState
+    const log = cur.moneyFlowSpendLog ?? []
+    const nonPlaid = log.filter((e) => e._source !== 'plaid')
+    const humanize = (c) =>
+      c ? String(c).toLowerCase().split(/[_\s]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : 'Uncategorized'
+    const fresh = []
+    for (const t of txns || []) {
+      if (!t || !t.id) continue
+      const amt = Number(t.amount) || 0
+      if (amt <= 0) continue
+      fresh.push({
+        id: crypto.randomUUID(),
+        createdAt: Date.now(),
+        date: t.date,
+        amount: amt,
+        merchant: t.name || 'Transaction',
+        category: humanize(t.category),
+        _plaidId: t.id,
+        _source: 'plaid',
+      })
+    }
+    persist({ ...cur, moneyFlowSpendLog: [...nonPlaid, ...fresh] })
+    return { count: fresh.length }
+  }, [])
+
+  // ── Settings: planning assumptions + full-data export / import / reset ──────
+  const setPlanAssumptions = useCallback((patch) => {
+    const cur = memoryState
+    persist({ ...cur, planAssumptions: { ...(cur.planAssumptions || {}), ...patch } })
+  }, [])
+
+  // Export everything (store + Plaid cache) as a single JSON backup string.
+  const exportAllData = useCallback(() => {
+    let plaid = null
+    try { plaid = JSON.parse(localStorage.getItem('flowagent_plaid_data') || 'null') } catch { /* ignore */ }
+    return JSON.stringify({ __flowmap_backup: 1, exportedAt: new Date().toISOString(), store: memoryState, plaid }, null, 2)
+  }, [])
+
+  // Replace all data from a backup. persist() updates memoryState so the on-unload
+  // flush writes the imported data (a raw localStorage write would get clobbered).
+  const importAllData = useCallback((raw) => {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+    const incoming = parsed && parsed.store ? parsed.store : parsed
+    if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) throw new Error('Not a valid FlowMap backup file.')
+    if (parsed && 'plaid' in parsed) {
+      try {
+        if (parsed.plaid) localStorage.setItem('flowagent_plaid_data', JSON.stringify(parsed.plaid))
+        else localStorage.removeItem('flowagent_plaid_data')
+      } catch { /* ignore */ }
+    }
+    persist({ ...EMPTY, ...incoming })
+    return true
+  }, [])
+
+  const resetAllData = useCallback(() => {
+    try { localStorage.removeItem('flowagent_plaid_data') } catch { /* ignore */ }
+    persist({ ...EMPTY })
+    return true
+  }, [])
+
   return {
     toggleSave, toggleFollow, dismiss,
     recordView, recordSearch,
@@ -1803,10 +1796,10 @@ function useActions() {
     forgetMemory, restoreMemory,
     notesFor, addNote, removeNote,
     addUserTopic, removeUserTopic, updateUserTopic, userTopicBySlug,
-    addManualContent, removeManualContent, manualContentForTopic, manualContentByUrl, setUrlScan, setShared,
-    addDocument, updateDocument, removeDocument, reprocessDocument, documentById, documentContentById, documentsForTopic, requestSummary,
+    addManualContent, removeManualContent, manualContentForTopic, setUrlScan, setShared,
+    addDocument, updateDocument, removeDocument, reprocessDocument, documentById, documentContentById, requestSummary,
     addFolder, renameFolder, removeFolder, ensureFolderByName,
-    setTopicSummary, clearTopicSummary,
+    setTopicSummary,
     createConversation, updateConversation, deleteConversation, addChatMessage, patchChatMessage,
     conversationById, chatMessagesFor, allConversationsSorted,
     isSaved, isFollowing, isDismissed, viewCount, recentSearches,
@@ -1818,7 +1811,7 @@ function useActions() {
     markBriefRead,
     markAllBriefsRead,
     // Code Academy
-    addCodeLesson, deleteCodeLesson, getCodeLesson, saveCodeProgress, getCodeProgress, allCodeProgress,
+    addCodeLesson, getCodeLesson, saveCodeProgress,
     // Python Curriculum
     updatePythonProgress,
     // Flow Cash
@@ -1828,15 +1821,13 @@ function useActions() {
     addCashSubscription, updateCashSubscription, removeCashSubscription,
     addCashGoal, updateCashGoal, removeCashGoal,
     // Flow Invest
-    addInvestAccount, updateInvestAccount, removeInvestAccount,
-    addInvestHolding, updateInvestHolding, removeInvestHolding,
+    addInvestAccount, updateInvestAccount,
+    addInvestHolding,
     setInvestTargetAlloc,
-    setInvestContribution,
     // Flow 401k
     setFlow401kProfile,
     // Flow Tax
     addTaxYear, updateTaxYear, setTaxAssumptions,
-    addTaxOpportunity, dismissTaxOpportunity,
     // Money Flow Onboarding (M2)
     setMoneyFlowOnboarding,
     resetMoneyFlowOnboarding,
@@ -1845,11 +1836,13 @@ function useActions() {
     // Money Flow Agentic Advisor — Goals / Plan / Check-Ins / Replans
     addMoneyFlowGoal, updateMoneyFlowGoal, deleteMoneyFlowGoal,
     setMoneyFlowAdvisorPlan, updateMoneyFlowPlanItem,
-    toggleAdvisorPlanItem,
     addMoneyFlowCheckIn,
     addMoneyFlowReplan, updateMoneyFlowReplan,
     // Vision Pipeline V1
     addSpendEntry,
+    importPlaidTransactions,
+    // Settings — assumptions + data export/import/reset
+    setPlanAssumptions, exportAllData, importAllData, resetAllData,
   }
 }
 

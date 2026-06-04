@@ -1,4 +1,4 @@
-﻿// src/components/flowtask/TaskEditor.jsx
+// src/components/flowtask/TaskEditor.jsx
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Plus, Trash2, ChevronDown, Check } from 'lucide-react'
@@ -188,7 +188,7 @@ function ToolPlanPicker({ value, onChange }) {
 
           {Object.entries(groups).map(([group, tools]) => (
             <div key={group}>
-              <div className="px-3 py-1.5 text-[9px] font-semibold uppercase tracking-widest"
+              <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest"
                 style={{ color: 'rgba(255,255,255,0.2)' }}>
                 {group}
               </div>

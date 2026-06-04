@@ -1,4 +1,4 @@
-﻿import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
+import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
 import FlowGlobe from '../flow-globe/FlowGlobe.jsx'
 import { GlobeOverlay } from '../flow-globe/GlobeOverlay.jsx'
 import { useGlobeState } from '../flow-globe/useGlobeState.js'
@@ -87,7 +87,7 @@ function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
               style={{ color: 'rgba(52,211,153,0.82)' }}
               title="Estimated cheapest round-trip from your home airport"
             >
-              ~${price} <span className="text-[9px] text-white/25 font-normal">rt</span>
+              ~${price} <span className="text-[10px] text-white/25 font-normal">rt</span>
             </span>
           )}
         </div>
@@ -105,7 +105,7 @@ function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
         }}
       >
         <Plane size={13} />
-        <span className="text-[9px] font-medium whitespace-nowrap">Book a Flight</span>
+        <span className="text-[10px] font-medium whitespace-nowrap">Book a Flight</span>
       </button>
     </div>
   )
@@ -136,6 +136,23 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
         if (local.length > 0) setPlaces(local)
       }
     })
+  }, [])
+
+  // ── Flow.AI "add place" command (§9): a place added from the assistant shows
+  //    here immediately (the daemon write happens in the action). ─────────────
+  useEffect(() => {
+    function onAddPlace(e) {
+      const place = e.detail
+      if (!place?.name) return
+      setPlaces((prev) => {
+        if (prev.some((x) => String(x.id) === String(place.id) || x.name === place.name)) return prev
+        const next = [...prev, place]
+        try { localStorage.setItem(PLACES_KEY, JSON.stringify(next)) } catch { /* ignore */ }
+        return next
+      })
+    }
+    window.addEventListener('globe:add-place', onAddPlace)
+    return () => window.removeEventListener('globe:add-place', onAddPlace)
   }, [])
 
   // ── Load home airport from daemon on mount (with localStorage migration) ──
@@ -427,7 +444,7 @@ export default function GlobeView() {
   // ── Panel width — persisted so the user's resize survives navigation ─────────
   const [panelWidth, setPanelWidth] = useState(() => {
     const saved = parseInt(localStorage.getItem('flowagent_panel_width') ?? '', 10)
-    return isNaN(saved) ? 320 : Math.max(240, Math.min(700, saved))
+    return isNaN(saved) ? 372 : Math.max(372, Math.min(700, saved))
   })
 
   // ── Floating state ──────────────────────────────────────────────────────────
@@ -499,7 +516,7 @@ export default function GlobeView() {
         setFloatH(Math.max(220, r.oh + dy))
       } else if (r.kind === 'resize-panel') {
         // Panel is anchored to the right — dragging LEFT widens it (dx < 0 → width grows)
-        const next = Math.max(240, Math.min(700, r.ow - dx))
+        const next = Math.max(372, Math.min(700, r.ow - dx))
         setPanelWidth(next)
         localStorage.setItem('flowagent_panel_width', String(next))
       }
@@ -796,7 +813,7 @@ export default function GlobeView() {
                   href={`https://www.openstreetmap.org/#map=${latSpanToZoom(mapView.latSpan ?? 20)}/${mapView.lat.toFixed(3)}/${mapView.lng.toFixed(3)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-1 text-[9px] text-teal-400/45 hover:text-teal-400/85 transition-colors flex-shrink-0"
+                  className="flex items-center gap-1 text-[10px] text-teal-400/45 hover:text-teal-400/85 transition-colors flex-shrink-0"
                 >
                   <ExternalLink size={9} />
                   Full map

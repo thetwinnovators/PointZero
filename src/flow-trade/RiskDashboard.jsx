@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { X } from 'lucide-react'
+import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
+import { SignalDetailModal } from './SignalDetailModal.jsx'
 import { flowTradeApi } from './api.js'
 import { useFlowTradeSSE } from './useFlowTradeSSE.js'
 
@@ -12,6 +14,13 @@ function formatMarketTime(hour, min) {
   return `${h12}:${String(min).padStart(2, '0')} ${period} ET`
 }
 
+// Static one-liner for the signal detail modal opened from a position card.
+function recFor(s) {
+  if (!s) return ''
+  const dir = (s.direction ?? 'long').toLowerCase()
+  return `Enter a ${dir} position in ${s.symbol} between $${(s.entry_zone_low ?? 0).toFixed(2)} and $${(s.entry_zone_high ?? 0).toFixed(2)}, with a stop loss at $${(s.stop_level ?? 0).toFixed(2)} and a target at $${(s.target_level ?? 0).toFixed(2)}.`
+}
+
 export function RiskDashboard({ refreshTick = 0 }) {
   const [dailyRisk,       setDailyRisk]       = useState(null)
   const [alpacaPositions, setAlpacaPositions] = useState(null)
@@ -19,19 +28,23 @@ export function RiskDashboard({ refreshTick = 0 }) {
   const [pendingOrders,   setPendingOrders]   = useState([])
   const [cancellingId,    setCancellingId]    = useState(null)
   const [cancelErrorId,   setCancelErrorId]   = useState(null)
+  const [signals,         setSignals]         = useState([])
+  const [modalSignal,     setModalSignal]     = useState(null)
 
   const refresh = useCallback(async () => {
     try {
-      const [risk, apPositions, apAccount, apOrders] = await Promise.allSettled([
+      const [risk, apPositions, apAccount, apOrders, sigs] = await Promise.allSettled([
         flowTradeApi.getDailyRisk(),
         flowTradeApi.getAlpacaPositions(),
         flowTradeApi.getAlpacaAccount(),
         flowTradeApi.getAlpacaOrders(),
+        flowTradeApi.getSignals(),
       ])
       if (risk.status        === 'fulfilled') setDailyRisk(risk.value)
       if (apPositions.status === 'fulfilled') setAlpacaPositions(apPositions.value ?? [])
       if (apAccount.status   === 'fulfilled') setAlpacaAccount(apAccount.value)
       if (apOrders.status    === 'fulfilled') setPendingOrders(apOrders.value ?? [])
+      if (sigs.status        === 'fulfilled') setSignals(sigs.value ?? [])
     } catch { /* daemon offline */ }
   }, [])
 
@@ -92,6 +105,13 @@ export function RiskDashboard({ refreshTick = 0 }) {
 
   return (
     <div className="flex flex-col gap-5 p-4">
+      {modalSignal && (
+        <SignalDetailModal
+          signal={modalSignal}
+          recommendation={recFor(modalSignal)}
+          onClose={() => setModalSignal(null)}
+        />
+      )}
       <div className="text-[11px] font-semibold uppercase tracking-widest text-white/30">
         Risk Dashboard
       </div>
@@ -111,21 +131,40 @@ export function RiskDashboard({ refreshTick = 0 }) {
               const qty     = parseFloat(pos.qty ?? 1)
               const entry   = parseFloat(pos.avg_entry_price ?? 0)
               const current = parseFloat(pos.current_price ?? entry)
+              const cost    = entry * qty
+              const pnlPct  = cost > 0 ? (upl / cost) * 100 : 0
+              const ringVal = Math.min(100, Math.abs(pnlPct) * 10) // a 10% move fills the ring
+              const sig = signals.find((s) => s.symbol === pos.symbol) // matching live signal → opens its detail modal
               return (
-                <div key={pos.asset_id ?? pos.symbol} className="rounded-lg bg-white/[0.02] border border-white/[0.05] px-2.5 py-2 flex flex-col gap-1">
-                  <div className="flex items-center gap-2 text-[13px]">
-                    <span className="text-white/80 font-semibold">{pos.symbol}</span>
-                    <span className={`text-[11px] font-semibold ${pos.side === 'long' ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {(pos.side ?? 'long').toUpperCase()}
-                    </span>
-                    <span className="text-white/30 text-[11px] ml-auto">{+qty.toFixed(4)} share{qty !== 1 ? 's' : ''}</span>
+                <div
+                  key={pos.asset_id ?? pos.symbol}
+                  role={sig ? 'button' : undefined}
+                  tabIndex={sig ? 0 : undefined}
+                  onClick={sig ? () => setModalSignal(sig) : undefined}
+                  onKeyDown={sig ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setModalSignal(sig) } } : undefined}
+                  className={`flex items-center gap-3 rounded-lg bg-white/[0.02] border border-white/[0.05] px-3 py-2.5${sig ? ' cursor-pointer transition-colors hover:bg-white/[0.04]' : ''}`}
+                >
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex items-center gap-2 text-[13px]">
+                      <span className="text-white/80 font-semibold">{pos.symbol}</span>
+                      <span className={`text-[11px] font-semibold ${pos.side === 'long' ? 'text-teal-400' : 'text-red-400'}`}>
+                        {(pos.side ?? 'long').toUpperCase()}
+                      </span>
+                      <span className="text-white/30 text-[11px] ml-auto">{+qty.toFixed(4)} share{qty !== 1 ? 's' : ''}</span>
+                    </div>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="text-white/30 numeric-display">
+                        ${entry.toFixed(2)} → <span className="text-white/50">${current.toFixed(2)}</span>
+                      </span>
+                      <span className={`numeric-display ${upl >= 0 ? 'text-teal-400' : 'text-red-400'}`}>
+                        {upl >= 0 ? '+' : ''}${upl.toFixed(2)}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-white/30 numeric-display">
-                      ${entry.toFixed(2)} → <span className="text-white/50">${current.toFixed(2)}</span>
-                    </span>
-                    <span className={`numeric-display ${upl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {upl >= 0 ? '+' : ''}${upl.toFixed(2)}
+                  <div className="relative grid shrink-0 place-items-center">
+                    <FlowRing value={ringVal} color={upl >= 0 ? 'teal' : 'rose'} size="sm" variant="full" ariaLabel={`${pos.symbol} P and L ${pnlPct.toFixed(1)} percent`} />
+                    <span className={`absolute font-mono text-[10px] ${upl >= 0 ? 'text-teal-400' : 'text-red-400'}`}>
+                      {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(1)}%
                     </span>
                   </div>
                 </div>
@@ -148,7 +187,7 @@ export function RiskDashboard({ refreshTick = 0 }) {
                 style={{ background: 'rgba(20,184,166,0.04)' }}>
                 <div className="flex items-center gap-2 text-[13px]">
                   <span className="text-white/80 font-semibold">{order.symbol}</span>
-                  <span className={`text-[11px] font-semibold ${order.side === 'buy' ? 'text-emerald-400' : 'text-red-400'}`}>
+                  <span className={`text-[11px] font-semibold ${order.side === 'buy' ? 'text-teal-400' : 'text-red-400'}`}>
                     {order.side?.toUpperCase()}
                   </span>
                   <span className="text-white/30 text-[11px] ml-auto">{+parseFloat(order.qty ?? 0).toFixed(4)} sh</span>
@@ -179,14 +218,14 @@ export function RiskDashboard({ refreshTick = 0 }) {
       <div className="space-y-2">
         <div className="flex justify-between text-[13px]">
           <span className="text-white/40">Daily P&L</span>
-          <span className={`numeric-display ${pnl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+          <span className={`numeric-display ${pnl >= 0 ? 'text-teal-400' : 'text-red-400'}`}>
             {pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}{' '}
             <span className="numeric-display text-white/30">({pnl >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%)</span>
           </span>
         </div>
         <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all duration-500 ${pnl >= 0 ? 'bg-emerald-500' : 'bg-red-500'}`}
+            className={`h-full rounded-full transition-all duration-500 ${pnl >= 0 ? 'bg-teal-500' : 'bg-red-500'}`}
             style={{ width: `${barPct}%` }}
           />
         </div>

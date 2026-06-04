@@ -121,11 +121,12 @@ export async function executeDaemonTool(toolId, params, timeoutMs = JOB_TIMEOUT_
   }
 
   // 2. Poll the SSE stream for completion
-  return new Promise(async (resolve) => {
+  return new Promise((resolve) => {
     const timer = setTimeout(() => {
       resolve({ success: false, error: 'Tool execution timed out' })
     }, timeoutMs)
 
+    void (async () => {
     try {
       const info = await getDaemonInfo()
       if (!info) {
@@ -152,7 +153,6 @@ export async function executeDaemonTool(toolId, params, timeoutMs = JOB_TIMEOUT_
         resolve(result)
       }
 
-      // eslint-disable-next-line no-constant-condition
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
@@ -181,5 +181,6 @@ export async function executeDaemonTool(toolId, params, timeoutMs = JOB_TIMEOUT_
       clearTimeout(timer)
       resolve({ success: false, error: err?.message ?? String(err) })
     }
+    })()
   })
 }

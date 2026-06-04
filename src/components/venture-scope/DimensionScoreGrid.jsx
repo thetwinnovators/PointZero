@@ -33,7 +33,7 @@ function DriverPill({ driver }) {
       title={driver.signalSnippet ?? driver.label}
     >
       {driver.type === 'entity' && (
-        <span className="opacity-60 font-mono text-[9px]">{driver.entityType}:</span>
+        <span className="opacity-60 font-mono text-[10px]">{driver.entityType}:</span>
       )}
       <span className={driver.type === 'signal' ? 'truncate max-w-[160px]' : ''}>
         {driver.type === 'signal'

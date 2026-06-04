@@ -1,4 +1,4 @@
-﻿import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { Plane, ArrowLeftRight, ExternalLink, Search, Loader2, Bell, RefreshCw, Bookmark, BookmarkCheck, X, Pencil, Send, MoreHorizontal } from 'lucide-react'
 import { searchAirports } from './airportData.js'
 import { getWatches, addWatch, removeWatch, patchWatch } from './priceWatches.js'
@@ -100,7 +100,7 @@ function AirportInput({ value, onChange, placeholder, required }) {
                 <p className="text-[11px] text-white/75 truncate leading-snug">{a.city}</p>
                 <p className="text-[10px] text-white/30 truncate leading-tight">{a.name}</p>
               </div>
-              <span className="text-[9px] text-white/20 font-mono flex-shrink-0">{a.country}</span>
+              <span className="text-[10px] text-white/20 font-mono flex-shrink-0">{a.country}</span>
             </button>
           ))}
         </div>
@@ -860,7 +860,7 @@ export default function FlightSearch({ prefill }) {
 
         {/* ── Saved routes — always visible ───────────────────────────── */}
         <div className="space-y-1.5">
-          <p className="text-[9px] text-white/25 uppercase tracking-wide font-medium px-0.5">
+          <p className="text-[10px] text-white/25 uppercase tracking-wide font-medium px-0.5">
             Saved routes
           </p>
           {dataLoading ? (
@@ -927,7 +927,7 @@ export default function FlightSearch({ prefill }) {
             {(priceLoading || flightOptions.length > 0 || price != null || priceError) && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between px-0.5">
-                  <p className="text-[9px] text-white/25 uppercase tracking-wide font-medium">
+                  <p className="text-[10px] text-white/25 uppercase tracking-wide font-medium">
                     Google Flights — estimated lowest fare
                   </p>
                   {priceLoading && <Loader2 size={10} className="animate-spin text-white/30" />}
@@ -957,7 +957,7 @@ export default function FlightSearch({ prefill }) {
 
             {/* ── Book on ────────────────────────────────────────────────── */}
             <div className="space-y-1.5">
-              <p className="text-[9px] text-white/25 uppercase tracking-wide font-medium px-0.5">Book on</p>
+              <p className="text-[10px] text-white/25 uppercase tracking-wide font-medium px-0.5">Book on</p>
               {links.map((link) => (
                 <a
                   key={link.name}
@@ -972,7 +972,7 @@ export default function FlightSearch({ prefill }) {
                       style={{ color: link.accent }} />
                     <div>
                       <p className="text-[13px] font-semibold text-white/80 leading-snug">{link.name}</p>
-                      <p className="text-[9px] font-mono" style={{ color: link.accent, opacity: 0.7 }}>{link.hint}</p>
+                      <p className="text-[10px] font-mono" style={{ color: link.accent, opacity: 0.7 }}>{link.hint}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
@@ -998,7 +998,7 @@ export default function FlightSearch({ prefill }) {
                   </span>
                   <button
                     onClick={() => removeWatch(w.id).then(u => { if (u) setWatches(u) })}
-                    className="ml-auto text-[9px] text-white/25 hover:text-rose-400/70 transition-colors"
+                    className="ml-auto text-[10px] text-white/25 hover:text-rose-400/70 transition-colors"
                   >
                     Remove
                   </button>
@@ -1053,7 +1053,7 @@ export default function FlightSearch({ prefill }) {
               )}
             </div>
 
-            <p className="text-[9px] text-white/15 text-center pt-1 leading-relaxed">
+            <p className="text-[10px] text-white/15 text-center pt-1 leading-relaxed">
               Opens booking site with route pre-filled · prices are estimates
             </p>
           </div>
@@ -1111,7 +1111,7 @@ export default function FlightSearch({ prefill }) {
                   onEdit={(updates) => editWatch(w.id, updates)}
                 />
               ))}
-              <p className="text-[9px] text-white/15 text-center leading-relaxed">
+              <p className="text-[10px] text-white/15 text-center leading-relaxed">
                 Checks every 5 min while this tab is open · browser notification on drop
               </p>
             </>

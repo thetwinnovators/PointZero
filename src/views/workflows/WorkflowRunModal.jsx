@@ -1,4 +1,4 @@
-﻿// src/views/workflows/WorkflowRunModal.jsx
+// src/views/workflows/WorkflowRunModal.jsx
 // Executes a workflow step-by-step.
 // isRunnable workflows → real MCP tool calls (Ollama + Telegram + FlowAgent store).
 // Non-runnable workflows → simulation with realistic timing.
@@ -147,12 +147,12 @@ export default function WorkflowRunModal({ workflow, trigger = 'Simulated', onCl
       {/* Workflow name badge row */}
       <div className="flex items-center gap-2 flex-wrap mb-3">
         {isSimulated && (
-          <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400/80 border border-amber-500/20">
+          <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400/80 border border-amber-500/20">
             Simulated
           </span>
         )}
         {!isSimulated && phase === 'running' && (
-          <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-400/80 border border-indigo-500/20">
+          <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-400/80 border border-indigo-500/20">
             Live
           </span>
         )}

@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { MapPin, Search, Loader2, AlertCircle, Navigation } from 'lucide-react'
 
 // ── Nominatim (OpenStreetMap) geocoding — no API key, CORS-safe ───────────────
@@ -128,7 +128,7 @@ export default function LocationSearch({ addPins, flyTo, onResult }) {
               </p>
             </div>
             <div className="flex flex-col items-end gap-1 flex-shrink-0">
-              <span className="text-[9px] text-white/20 border border-white/[0.08] rounded px-1 py-0.5">
+              <span className="text-[10px] text-white/20 border border-white/[0.08] rounded px-1 py-0.5">
                 {r.kind}
               </span>
               <Navigation size={9} className="text-white/15 group-hover:text-teal-400/60 transition-colors" />

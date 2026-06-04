@@ -1,4 +1,4 @@
-﻿// src/components/flowtask/TaskCalendar.jsx
+// src/components/flowtask/TaskCalendar.jsx
 import { useEffect, useState, useCallback } from 'react'
 import { ChevronLeft, ChevronRight, Calendar, Plus, Zap } from 'lucide-react'
 import PillTabs from '../ui/PillTabs.jsx'
@@ -345,7 +345,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
                       </div>
                     ))}
                     {overflow && (
-                      <div className="text-[9px] text-white/25 px-1 mt-0.5">
+                      <div className="text-[10px] text-white/25 px-1 mt-0.5">
                         +{dayTasks.length - maxChips} more
                       </div>
                     )}

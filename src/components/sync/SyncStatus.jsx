@@ -47,7 +47,7 @@ function PeerPill({ peer, now }) {
         : { background: 'rgba(250,204,21,0.08)', color: '#facc15', border: '1px solid rgba(250,204,21,0.18)' }
       }
     >
-      <span style={{ fontSize: 8, lineHeight: 1 }}>{online ? '●' : '◑'}</span>
+      <span style={{ fontSize: 10, lineHeight: 1 }}>{online ? '●' : '◑'}</span>
       <span>
         {name}
         {!online && <span style={{ opacity: 0.6 }}> · {relativeTime(peer.last_seen)}</span>}
@@ -158,7 +158,7 @@ export default function SyncStatus() {
         }}
         title={`Last synced ${new Date(lastOkAt).toLocaleTimeString()}`}
       >
-        <span style={{ fontSize: 8, lineHeight: 1 }}>●</span>
+        <span style={{ fontSize: 10, lineHeight: 1 }}>●</span>
         <span>Synced {relativeTime(lastOkAt)}</span>
       </div>
     )

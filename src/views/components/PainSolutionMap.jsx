@@ -303,7 +303,7 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave }) {
           {addressesPainIds.map((pid) => (
             <span
               key={pid}
-              className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300/80 border border-indigo-500/20"
+              className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300/80 border border-indigo-500/20"
             >
               {pid}
             </span>
@@ -484,7 +484,7 @@ function AddSolutionCard({ onAdd, existingPainIds = [] }) {
                             setPainRefs([...current, pid].join(', '))
                           }
                         }}
-                        className="text-[9px] px-1.5 py-0.5 rounded transition-colors"
+                        className="text-[10px] px-1.5 py-0.5 rounded transition-colors"
                         style={{
                           background: painRefs.includes(pid) ? 'rgba(99,102,241,0.25)' : 'rgba(99,102,241,0.1)',
                           border: `1px solid ${painRefs.includes(pid) ? 'rgba(99,102,241,0.5)' : 'rgba(99,102,241,0.2)'}`,

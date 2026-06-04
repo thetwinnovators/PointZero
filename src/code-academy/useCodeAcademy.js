@@ -175,7 +175,7 @@ export function useCodeAcademy() {
     }
   }, [])
 
-  const useHint = useCallback(() => {
+  const consumeHint = useCallback(() => {
     dispatch({ type: 'USE_HINT' })
   }, [])
 
@@ -218,7 +218,7 @@ export function useCodeAcademy() {
     beginExercises,
     setUserCode,
     runCode,
-    useHint,
+    consumeHint,
     resetCode,
     nextExercise,
     backToHome,
