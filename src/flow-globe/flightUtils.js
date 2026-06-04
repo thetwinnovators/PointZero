@@ -80,6 +80,35 @@ function extractFlightOptions(result, tripType) {
   }).filter((f) => f.price != null)
 }
 
+// ── Distance-based fare estimate ────────────────────────────────────────────────
+// Shown immediately on a place card (and kept when the live flights MCP is offline)
+// so a cheapest-price figure always appears, then upgraded to the live fare when it
+// loads. Great-circle distance → a rough round-trip economy fare.
+
+export function haversineMiles(lat1, lng1, lat2, lng2) {
+  const R = 3958.8 // Earth radius, miles
+  const toRad = (d) => (d * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)))
+}
+
+/**
+ * Rough round-trip economy fare from origin/destination coordinates. Calibrated so
+ * short domestic hops land ~$120–200 and long-haul intercontinental ~$850–1300.
+ * Returns null for same-metro pairs or missing coordinates. Ballpark only — the UI
+ * labels it "est" and replaces it with the live fare when available.
+ */
+export function estimateRoundTrip({ fromLat, fromLng, toLat, toLng }) {
+  if ([fromLat, fromLng, toLat, toLng].some((n) => typeof n !== 'number' || Number.isNaN(n))) return null
+  const miles = haversineMiles(fromLat, fromLng, toLat, toLng)
+  if (miles < 25) return null
+  const fare = 80 + miles * 2 * 0.07 // ~$0.07/mi each way + $80 base
+  return Math.max(60, Math.round(fare / 5) * 5) // tidy to nearest $5
+}
+
 // ── Price fetching ─────────────────────────────────────────────────────────────
 
 export async function fetchCheapestPrice({ origin, dest, departDate, returnDate, tripType }) {

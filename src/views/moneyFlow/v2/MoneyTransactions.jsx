@@ -253,18 +253,7 @@ export default function MoneyTransactions() {
         overline="Transactions"
         title="Every transaction"
         subtitle="Upload a statement, review what FlowAI extracted, or log one yourself."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <AccountActions />
-            <button
-              type="button"
-              onClick={() => setLogOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(168,85,247,0.4)] bg-[rgba(168,85,247,0.15)] px-3 py-1.5 text-sm text-white transition-colors hover:bg-[rgba(168,85,247,0.24)]"
-            >
-              <Plus size={14} /> Quick log
-            </button>
-          </div>
-        }
+        action={<AccountActions />}
       />
 
       {/* Month selector (left) + Import (far right) — one month at a time */}
@@ -301,18 +290,27 @@ export default function MoneyTransactions() {
             </div>
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={() => setImportOpen((v) => !v)}
-          aria-expanded={importOpen}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm transition-colors ${
-            importOpen
-              ? 'btn-magenta'
-              : 'border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.04)] text-white hover:border-[rgba(255,255,255,0.2)]'
-          }`}
-        >
-          <Upload size={14} /> Import statement
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLogOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(168,85,247,0.4)] bg-[rgba(168,85,247,0.15)] px-3 py-2 text-sm text-white transition-colors hover:bg-[rgba(168,85,247,0.24)]"
+          >
+            <Plus size={14} /> Quick log
+          </button>
+          <button
+            type="button"
+            onClick={() => setImportOpen((v) => !v)}
+            aria-expanded={importOpen}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm transition-colors ${
+              importOpen
+                ? 'btn-magenta'
+                : 'border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.04)] text-white hover:border-[rgba(255,255,255,0.2)]'
+            }`}
+          >
+            <Upload size={14} /> Import statement
+          </button>
+        </div>
       </div>
 
       {importOpen ? (

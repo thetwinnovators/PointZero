@@ -10,8 +10,9 @@ import {
 import LiveMap, { latSpanToZoom } from '../flow-globe/LiveMap.jsx'
 import BottomBar from '../flow-globe/BottomBar.jsx'
 import { fetchWeather } from '../flow-globe/weatherService.js'
-import { fetchCheapestPrice } from '../flow-globe/flightUtils.js'
+import { fetchCheapestPrice, estimateRoundTrip } from '../flow-globe/flightUtils.js'
 import { searchAirports } from '../flow-globe/airportData.js'
+import { airportCoords } from '../flow-globe/airportCoords.js'
 import { globeApi } from '../flow-globe/globeApi.js'
 
 const FlightSearch   = lazy(() => import('../flow-globe/FlightSearch.jsx'))
@@ -35,16 +36,26 @@ function daysFromNow(n) {
 }
 
 function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
-  const [price,        setPrice       ] = useState(null)
-  const [priceLoading, setPriceLoading] = useState(false)
+  const [price,           setPrice          ] = useState(null)
+  const [priceIsEstimate, setPriceIsEstimate] = useState(false)
+  const [priceLoading,    setPriceLoading   ] = useState(false)
 
   useEffect(() => {
-    if (!homeAirport) { setPrice(null); return }
+    if (!homeAirport) { setPrice(null); setPriceIsEstimate(false); return }
     const destAirport = searchAirports(place.name, 1)[0]
-    if (!destAirport || destAirport.iata === homeAirport) return
+    if (!destAirport || destAirport.iata === homeAirport) { setPrice(null); setPriceIsEstimate(false); return }
     let cancelled = false
-    setPrice(null)
+
+    // Show a distance-based estimate immediately (when the home airport's coords
+    // are known) so a price is always on the card, then upgrade to the live fare.
+    const home = airportCoords(homeAirport)
+    const est = home
+      ? estimateRoundTrip({ fromLat: home.lat, fromLng: home.lng, toLat: place.lat, toLng: place.lng })
+      : null
+    setPrice(est)
+    setPriceIsEstimate(est != null)
     setPriceLoading(true)
+
     fetchCheapestPrice({
       origin:     homeAirport,
       dest:       destAirport.iata,
@@ -52,10 +63,12 @@ function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
       returnDate: daysFromNow(21),
       tripType:   'roundtrip',
     }).then(({ price: p }) => {
-      if (!cancelled) { setPrice(p); setPriceLoading(false) }
+      if (cancelled) return
+      setPriceLoading(false)
+      if (p != null) { setPrice(p); setPriceIsEstimate(false) } // live fare wins over the estimate
     })
     return () => { cancelled = true }
-  }, [homeAirport, place.name])
+  }, [homeAirport, place.name, place.lat, place.lng])
 
   return (
     <div
@@ -77,18 +90,22 @@ function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
         <div className="text-[10px] text-white/30 font-mono ml-[19px]">
           {place.lat.toFixed(3)}°, {place.lng.toFixed(3)}°
         </div>
-        <div className="ml-[19px] mt-1 h-4 flex items-center">
-          {priceLoading && (
-            <Loader2 size={9} className="animate-spin text-white/25" />
-          )}
-          {!priceLoading && price != null && (
+        <div className="ml-[19px] mt-1 h-4 flex items-center gap-1.5">
+          {price != null && (
             <span
               className="text-[11px] font-mono font-semibold"
               style={{ color: 'rgba(52,211,153,0.82)' }}
-              title="Estimated cheapest round-trip from your home airport"
+              title={priceIsEstimate
+                ? 'Distance-based estimate from your home airport — updates to a live fare when available'
+                : 'Live cheapest round-trip from your home airport'}
             >
-              ~${price} <span className="text-[10px] text-white/25 font-normal">rt</span>
+              {priceIsEstimate ? '~' : ''}${price.toLocaleString()}{' '}
+              <span className="text-[10px] text-white/25 font-normal">{priceIsEstimate ? 'est' : 'rt'}</span>
             </span>
+          )}
+          {priceLoading && <Loader2 size={9} className="animate-spin text-white/25" />}
+          {!priceLoading && price == null && homeAirport && (
+            <span className="text-[10px] text-white/25">price unavailable</span>
           )}
         </div>
       </div>
@@ -405,7 +422,7 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
         style={{ borderColor: 'var(--color-border-subtle)' }}
       >
         {homeAirport
-          ? `Prices shown from ${homeAirport} · round-trip · ~2 weeks out`
+          ? `From ${homeAirport} · round-trip · ~2 weeks out · est = estimate, rt = live fare`
           : 'Set home airport above to see estimated round-trip prices'}
       </div>
     </div>
