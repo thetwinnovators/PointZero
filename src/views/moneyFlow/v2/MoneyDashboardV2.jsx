@@ -21,13 +21,18 @@ import CoachNote from '../../../components/moneyFlow/v2/CoachNote.jsx'
 import { fmtDollarFull } from '../../../lib/money/format.js'
 import { useEntities } from '../../../lib/money/entities.js'
 import { getSpendByCategory, getWeeklySpend } from '../../../lib/flowAI/tools/moneyFlow.js'
-import { isPlaidConfigured, getPlaidCache, getPlaidTransactions, getPlaidNetWorth, getNetWorthMoM, syncPlaid } from '../../../lib/money/plaidClient.js'
+import { isPlaidConfigured, getPlaidCache, getPlaidTransactions, getPlaidNetWorth, getNetWorthMoM, getNetWorthSeries, syncPlaid } from '../../../lib/money/plaidClient.js'
 import { useStore } from '../../../store/useStore.js'
 import ImportModal from '../../../components/moneyFlow/v2/ImportModal.jsx'
 import AccountActions from '../../../components/moneyFlow/v2/AccountActions.jsx'
 import { getUserName } from '../../../lib/money/userName.js'
 
 const NET_TREND = [98000, 101000, 104500, 110000, 112500, 118000, 121000, 124830]
+const TREND_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const fmtTrendDay = (key) => {
+  const [, m, d] = String(key).split('-')
+  return `${TREND_MONTHS[Number(m) - 1] || ''} ${Number(d)}`
+}
 const COLOR = { teal: '#2dd4bf', magenta: '#d946ef', purple: '#a855f7', lavender: '#a78bfa' }
 const COLOR_KEYS = ['teal', 'magenta', 'purple', 'lavender']
 const BREAKDOWN = [
@@ -119,7 +124,20 @@ export default function MoneyDashboardV2() {
   const nw = getPlaidNetWorth()
   const live = nw.linked
   const netWorthVal = live ? nw.netWorth : 124830
-  const nwMoM = live ? getNetWorthMoM() : null
+  // 30-day daily net-worth trend, reconstructed from today's net worth + the
+  // day-by-day income/expense flow (the snapshot history alone is too sparse).
+  const nwSeries = live ? getNetWorthSeries(30) : null
+  const nwTrend = nwSeries && nwSeries.length >= 2 ? nwSeries.map((p) => p.v) : (live ? [nw.netWorth, nw.netWorth] : NET_TREND)
+  const nwXLabels = nwSeries && nwSeries.length >= 2
+    ? [fmtTrendDay(nwSeries[0].d), fmtTrendDay(nwSeries[Math.floor((nwSeries.length - 1) / 2)].d), 'Today']
+    : (live ? undefined : ['Jun', 'Sep', 'Dec', 'Mar', 'now'])
+  // Net-worth change over the window — prefer the reconstructed series (so it
+  // agrees with the graph), falling back to the snapshot-based delta.
+  const nwMoM = live
+    ? (nwSeries && nwSeries.length >= 2 && nwSeries[0].v !== nwSeries[nwSeries.length - 1].v
+        ? { pct: ((nwSeries[nwSeries.length - 1].v - nwSeries[0].v) / Math.abs(nwSeries[0].v || 1)) * 100, days: nwSeries.length - 1 }
+        : getNetWorthMoM())
+    : null
   // Hero leads with the primary checking balance (the daily "what can I spend" number);
   // net worth drops to a secondary line. Falls back to net worth when no checking is linked.
   const primaryChecking = live ? nw.accounts.find((a) => /checking/i.test(a.label)) : null
@@ -199,13 +217,13 @@ export default function MoneyDashboardV2() {
           <div className="mt-4 flex flex-col gap-6 lg:flex-row">
             <div className="min-w-0 flex-1">
               <GradientLineGraph
-                data={live ? (nw.history?.length >= 2 ? nw.history.map((h) => h.v) : [nw.netWorth, nw.netWorth]) : NET_TREND}
+                data={nwTrend}
                 color="teal"
                 width={760}
                 height={150}
                 axis
                 showEndpoints
-                xLabels={live ? undefined : ['Jun', 'Sep', 'Dec', 'Mar', 'now']}
+                xLabels={nwXLabels}
                 className="w-full"
               />
             </div>

@@ -104,6 +104,49 @@ export function getNetWorthMoM() {
   return { pct: ((latest.v - prior.v) / Math.abs(prior.v)) * 100, days }
 }
 
+// Categories that just move money between the user's own accounts or pay down a
+// debt — net-worth-neutral, so they're excluded from the reconstructed trend.
+const NEUTRAL_CAT = /TRANSFER|LOAN_PAYMENT|^PAYMENT$|CREDIT_CARD_PAYMENT/i
+
+/**
+ * Reconstruct a daily net-worth series for the last `days` days. Today's net worth
+ * is known exactly; each earlier day is walked backward by removing that day's net
+ * cash flow (income − expenses), since for a cash/credit profile net worth moves
+ * with cash flow. Transfers between own accounts and debt payments are excluded
+ * (net-worth-neutral). Plaid sign convention: positive = money out, negative = in,
+ * so a day's net flow = −Σ(amount). Returns [{ d:'YYYY-MM-DD', v }] oldest→newest
+ * (newest = today = current net worth), or null when no bank is linked. Gives the
+ * dashboard a real, daily-moving trend instead of waiting for snapshots to build.
+ */
+export function getNetWorthSeries(days = 30) {
+  const nw = getPlaidNetWorth()
+  if (!nw.linked) return null
+  const n = Math.max(2, Math.round(days))
+  const base = new Date()
+  base.setHours(0, 0, 0, 0)
+  const dayKeys = []
+  for (let i = n - 1; i >= 0; i -= 1) {
+    const d = new Date(base)
+    d.setDate(base.getDate() - i)
+    dayKeys.push(d.toISOString().slice(0, 10))
+  }
+  const inWindow = new Set(dayKeys)
+  const flow = {}
+  for (const t of getPlaidTransactions()) {
+    const day = String(t.date || '').slice(0, 10)
+    if (!inWindow.has(day)) continue
+    if (NEUTRAL_CAT.test(String(t.category || ''))) continue
+    flow[day] = (flow[day] || 0) + -(Number(t.amount) || 0)
+  }
+  const out = new Array(n)
+  let running = nw.netWorth
+  for (let i = n - 1; i >= 0; i -= 1) {
+    out[i] = { d: dayKeys[i], v: Math.round(running) }
+    running -= flow[dayKeys[i]] || 0
+  }
+  return out
+}
+
 // ── worker API ────────────────────────────────────────────────────────────────
 export async function checkPlaidHealth() {
   if (!WORKER_URL) return { ok: false, configured: false }
