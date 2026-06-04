@@ -20,11 +20,16 @@ import CoachNote from '../../../components/moneyFlow/v2/CoachNote.jsx'
 import Autocomplete from '../../../components/moneyFlow/v2/Autocomplete.jsx'
 import LinkBankButton from '../../../components/moneyFlow/v2/LinkBankButton.jsx'
 import { BANK_PRESETS } from '../../../lib/money/presets.js'
-import { isPlaidConfigured, getPlaidAccounts, getPlaidCache, getPlaidTransactions, getNetWorthMoM, syncPlaid } from '../../../lib/money/plaidClient.js'
+import { isPlaidConfigured, getPlaidAccounts, getPlaidCache, getPlaidTransactions, getNetWorthMoM, getNetWorthSeries, syncPlaid } from '../../../lib/money/plaidClient.js'
 import { useStore } from '../../../store/useStore.js'
 import AccountDetailModal from '../../../components/moneyFlow/v2/AccountDetailModal.jsx'
 
 const NET_TREND = [98000, 101000, 104500, 110000, 112500, 118000, 121000, 124830]
+const TREND_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const fmtTrendDay = (key) => {
+  const [, m, d] = String(key).split('-')
+  return `${TREND_MONTHS[Number(m) - 1] || ''} ${Number(d)}`
+}
 const COLORS = ['teal', 'magenta', 'purple', 'lavender', 'rose']
 const INIT_ACCOUNTS = [
   { label: 'Bank', value: 47830, color: 'teal', kind: 'liquid', sub: '3 accounts · synced today' },
@@ -130,8 +135,18 @@ export default function MoneyAccounts() {
   }
 
   const syncedAt = lastSync ? new Date(lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null
-  const nwHistory = getPlaidCache().netWorthHistory || []
-  const nwMoM = isLive ? getNetWorthMoM() : null
+  // 30-day daily net-worth trend, reconstructed from today's net worth + the
+  // day-by-day income/expense flow (mirrors the dashboard graph).
+  const nwSeries = isLive ? getNetWorthSeries(30) : null
+  const nwTrend = nwSeries && nwSeries.length >= 2 ? nwSeries.map((p) => p.v) : (isLive ? [netWorth, netWorth] : NET_TREND)
+  const nwXLabels = nwSeries && nwSeries.length >= 2
+    ? [fmtTrendDay(nwSeries[0].d), fmtTrendDay(nwSeries[Math.floor((nwSeries.length - 1) / 2)].d), 'Today']
+    : (isLive ? undefined : ['Jun', 'Sep', 'Dec', 'Mar', 'now'])
+  const nwMoM = isLive
+    ? (nwSeries && nwSeries.length >= 2 && nwSeries[0].v !== nwSeries[nwSeries.length - 1].v
+        ? { pct: ((nwSeries[nwSeries.length - 1].v - nwSeries[0].v) / Math.abs(nwSeries[0].v || 1)) * 100, days: nwSeries.length - 1 }
+        : getNetWorthMoM())
+    : null
 
   return (
     <div className="space-y-6">
@@ -223,21 +238,23 @@ export default function MoneyAccounts() {
           </div>
           <div className="mt-4">
             <GradientLineGraph
-              data={isLive ? (nwHistory.length >= 2 ? nwHistory.map((h) => h.v) : [netWorth, netWorth]) : NET_TREND}
+              data={nwTrend}
               color="teal"
               width={540}
               height={120}
               axis
               showEndpoints
-              xLabels={isLive ? undefined : ['Jun', 'Sep', 'Dec', 'Mar', 'now']}
+              endMarker
+              xLabels={nwXLabels}
+              pointLabels={nwSeries && nwSeries.length >= 2 ? nwSeries.map((p) => fmtTrendDay(p.d)) : undefined}
               className="w-full"
             />
           </div>
           {isLive ? (
             <CoachNote tone="positive" label="Live." className="mt-3">
               {totalDebt > 0
-                ? `Net worth is ${usd(totalAssets)} in assets minus ${usd(totalDebt)} in debts — pulled straight from your linked banks. A trend line will build here as you keep syncing.`
-                : `Pulled live from your linked banks. As you keep syncing, a trend line will build here over time.`}
+                ? `Net worth is ${usd(totalAssets)} in assets minus ${usd(totalDebt)} in debts — pulled straight from your linked banks. The line tracks the last 30 days of income and spending.`
+                : `Pulled live from your linked banks. The line tracks the last 30 days of income and spending.`}
             </CoachNote>
           ) : (
             <CoachNote tone="positive" label="On track." className="mt-3">
