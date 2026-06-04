@@ -8,10 +8,13 @@
 import { useEffect, useState } from 'react'
 import { fmtDollarFull } from '../../../lib/money/format.js'
 
+// Bright, well-separated steps so every segment reads on the dark background. A
+// single-hue ramp that ran too dark made smaller/later segments blend into the
+// background — these stay luminous and shift hue a little for extra separation.
 const RAMPS = {
-  teal: ['#2dd4bf', '#14b8a6', '#0d9488', '#115e59'],
-  purple: ['#e9d5ff', '#c084fc', '#a855f7', '#7c3aed'],
-  magenta: ['#d946ef', '#c026d3', '#a21caf', '#701a75'],
+  teal: ['#2dd4bf', '#5eead4', '#22d3ee', '#a5f3fc'],
+  purple: ['#a855f7', '#c084fc', '#818cf8', '#d8b4fe'],
+  magenta: ['#d946ef', '#f472b6', '#c084fc', '#f0abfc'],
 }
 
 export default function RoundGraph({

@@ -223,6 +223,7 @@ export default function MoneyDashboardV2() {
                 height={150}
                 axis
                 showEndpoints
+                endMarker
                 xLabels={nwXLabels}
                 pointLabels={nwSeries && nwSeries.length >= 2 ? nwSeries.map((p) => fmtTrendDay(p.d)) : undefined}
                 className="w-full"

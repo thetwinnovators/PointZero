@@ -25,6 +25,7 @@ export default function GradientLineGraph({
   axis = false,
   xLabels = [],
   pointLabels = [],
+  endMarker = false,
   className = '',
 }) {
   const stroke = COLOR[color] ?? COLOR.teal
@@ -39,8 +40,11 @@ export default function GradientLineGraph({
   const values = data.map((d) => (typeof d === 'number' ? d : d.value))
   if (values.length < 2) return <svg width={width} height={height} className={className} aria-hidden="true" />
 
+  const endTxt = endMarker ? fmtDollarFull(values[values.length - 1]) : ''
+  const endBw = endTxt ? Math.max(52, endTxt.length * 6.6 + 14) : 0
+
   const padL = axis ? 46 : strokeWidth + 1
-  const padR = strokeWidth + 2
+  const padR = (strokeWidth + 2) + (endTxt ? endBw + 12 : 0)
   const padT = 8
   const padB = axis && xLabels.length ? 18 : strokeWidth + 1
   const innerW = width - padL - padR
@@ -112,6 +116,20 @@ export default function GradientLineGraph({
         }}
       />
       {showEndpoints ? <circle cx={last[0]} cy={last[1]} r={strokeWidth + 1.5} fill={stroke} /> : null}
+      {endTxt ? (() => {
+        const [ex, ey] = last
+        const bh = 22
+        const bx = ex + 10
+        const by = Math.max(2, Math.min(height - bh - 2, ey - bh / 2))
+        return (
+          <g pointerEvents="none">
+            <line x1={ex} y1={ey} x2={bx} y2={by + bh / 2} stroke={stroke} strokeWidth="1" strokeOpacity="0.45" />
+            <circle cx={ex} cy={ey} r={strokeWidth + 3.5} fill="none" stroke={stroke} strokeWidth="1.5" strokeOpacity="0.5" />
+            <rect x={bx} y={by} width={endBw} height={bh} rx="6" fill={stroke} />
+            <text x={bx + endBw / 2} y={by + bh / 2 + 3.5} textAnchor="middle" fontSize="11" className="money" fontWeight="700" fill="#0b0e14">{endTxt}</text>
+          </g>
+        )
+      })() : null}
       {hover != null ? (() => {
         const [hx, hy] = pts[hover]
         const dateTxt = pointLabels[hover] || ''
