@@ -5,7 +5,7 @@
 // passed tick labels. Line draws on mount over 600ms ease-out. No glow.
 
 import { useEffect, useId, useState } from 'react'
-import { fmtDollar } from '../../../lib/money/format.js'
+import { fmtDollar, fmtDollarFull } from '../../../lib/money/format.js'
 
 const COLOR = {
   teal: '#2dd4bf',
@@ -24,6 +24,7 @@ export default function GradientLineGraph({
   showEndpoints = false,
   axis = false,
   xLabels = [],
+  pointLabels = [],
   className = '',
 }) {
   const stroke = COLOR[color] ?? COLOR.teal
@@ -33,6 +34,7 @@ export default function GradientLineGraph({
     const id = requestAnimationFrame(() => setShown(true))
     return () => cancelAnimationFrame(id)
   }, [])
+  const [hoverIdx, setHoverIdx] = useState(null)
 
   const values = data.map((d) => (typeof d === 'number' ? d : d.value))
   if (values.length < 2) return <svg width={width} height={height} className={className} aria-hidden="true" />
@@ -55,14 +57,40 @@ export default function GradientLineGraph({
   const last = pts[pts.length - 1]
   const yRows = axis ? [[max, padT], [(max + min) / 2, padT + innerH / 2], [min, padT + innerH]] : []
 
+  // Hover: map the pointer's x (in CSS pixels) into the viewBox, then snap to the
+  // nearest data point so the user can read the exact value for any day.
+  const onMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    if (!rect.width) return
+    const vbX = (e.clientX - rect.left) * (width / rect.width)
+    const frac = innerW ? (vbX - padL) / innerW : 0
+    setHoverIdx(Math.max(0, Math.min(values.length - 1, Math.round(frac * (values.length - 1)))))
+  }
+  const onLeave = () => setHoverIdx(null)
+  const hover = hoverIdx != null && pts[hoverIdx] ? hoverIdx : null
+
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={className} role="img" aria-label="trend">
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className={className}
+      role="img"
+      aria-label="trend"
+      style={axis ? { cursor: 'crosshair' } : undefined}
+      onMouseMove={onMove}
+      onMouseLeave={onLeave}
+    >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={stroke} stopOpacity="0.26" />
           <stop offset="100%" stopColor={stroke} stopOpacity="0" />
         </linearGradient>
       </defs>
+      <rect x="0" y="0" width={width} height={height} fill="transparent" />
+      {yRows.map(([, y], k) => (
+        <line key={`grid-${k}`} x1={padL} y1={y} x2={padL + innerW} y2={y} stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+      ))}
       {yRows.map(([yv, y], k) => (
         <text key={k} x={padL - 8} y={y + 3} textAnchor="end" fontSize="10" className="money" fill="rgba(255,255,255,0.40)">
           {fmtDollar(yv)}
@@ -84,6 +112,26 @@ export default function GradientLineGraph({
         }}
       />
       {showEndpoints ? <circle cx={last[0]} cy={last[1]} r={strokeWidth + 1.5} fill={stroke} /> : null}
+      {hover != null ? (() => {
+        const [hx, hy] = pts[hover]
+        const dateTxt = pointLabels[hover] || ''
+        const valTxt = fmtDollarFull(values[hover])
+        const longest = Math.max(dateTxt.length, valTxt.length)
+        const tw = Math.min(innerW || width, Math.max(52, longest * 6.4 + 16))
+        const th = dateTxt ? 32 : 20
+        const tx = Math.max(padL, Math.min(padL + innerW - tw, hx - tw / 2))
+        let ty = hy - th - 10
+        if (ty < padT) ty = hy + 12
+        return (
+          <g pointerEvents="none">
+            <line x1={hx} y1={padT} x2={hx} y2={padT + innerH} stroke="rgba(255,255,255,0.22)" strokeWidth="1" strokeDasharray="3 3" />
+            <circle cx={hx} cy={hy} r={strokeWidth + 2} fill={stroke} stroke="#0b0e14" strokeWidth="1.5" />
+            <rect x={tx} y={ty} width={tw} height={th} rx="6" fill="rgba(12,16,22,0.96)" stroke="rgba(255,255,255,0.14)" />
+            {dateTxt ? <text x={tx + tw / 2} y={ty + 13} textAnchor="middle" fontSize="9" fill="rgba(255,255,255,0.55)">{dateTxt}</text> : null}
+            <text x={tx + tw / 2} y={ty + (dateTxt ? 25 : 13)} textAnchor="middle" fontSize="11" className="money" fontWeight="600" fill="#fff">{valTxt}</text>
+          </g>
+        )
+      })() : null}
       {axis && xLabels.length
         ? xLabels.map((xl, k) => (
             <text

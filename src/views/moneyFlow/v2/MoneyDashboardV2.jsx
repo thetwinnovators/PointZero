@@ -71,7 +71,7 @@ function Action({ icon: Icon, label, onClick, primary = false }) {
       className={[
         'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
         primary
-          ? 'bg-[#a855f7] text-white hover:bg-[#9333ea]'
+          ? 'border border-[rgba(168,85,247,0.4)] bg-[rgba(168,85,247,0.15)] text-white hover:bg-[rgba(168,85,247,0.24)]'
           : 'border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.04)] text-white hover:border-[rgba(255,255,255,0.2)]',
       ].join(' ')}
     >
@@ -224,6 +224,7 @@ export default function MoneyDashboardV2() {
                 axis
                 showEndpoints
                 xLabels={nwXLabels}
+                pointLabels={nwSeries && nwSeries.length >= 2 ? nwSeries.map((p) => fmtTrendDay(p.d)) : undefined}
                 className="w-full"
               />
             </div>
