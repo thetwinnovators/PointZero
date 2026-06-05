@@ -534,7 +534,7 @@ export class NotificationService {
     // Compute a stable dedupe key to prevent duplicate Telegram sends
     const dedupeKey = payload.sourceId
       ? `${payload.eventType}:${payload.sourceType ?? 'unknown'}:${payload.sourceId}`
-      : null
+      : `${payload.eventType}:${Math.floor((payload.occurredAt ?? Date.now()) / 60_000)}`
 
     // Insert alert
     this.db.prepare(`
