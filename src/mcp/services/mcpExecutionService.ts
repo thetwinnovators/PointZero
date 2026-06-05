@@ -1,10 +1,11 @@
-import type { MCPExecutionRecord, SourceSurface } from '../types.js'
+import type { MCPExecutionRecord, SourceSurface, MCPToolDefinition } from '../types.js'
 import { localMCPStorage } from '../storage/localMCPStorage.js'
 import { checkPermission } from './mcpPermissionService.js'
 import { getProvider } from './mcpToolRegistry.js'
 import { writeExecutionMemory } from './mcpMemoryService.js'
 import { requestApproval, shouldGate, buildInputSummary } from './approvalBridge.js'
 import { buildApprovalPreview } from './approvalPreview.js'
+import { findApiKeyTool, executeApiKeyTool, API_KEY_INTEGRATION_NAMES } from './apiKeyTools.js'
 
 export interface RunToolParams {
   toolId: string
@@ -29,6 +30,10 @@ export async function runTool(params: RunToolParams): Promise<RunToolResult> {
 
   const tool = localMCPStorage.listTools().find((t) => t.id === toolId)
   if (!tool) {
+    // API-key tools (Buffer, Higgsfield) live outside localMCPStorage — execute
+    // them through their own path (same approval gate + execution record).
+    const apiTool = findApiKeyTool(toolId)
+    if (apiTool) return runApiKeyTool(apiTool, input, sourceSurface)
     return { success: false, executionId: makeId(), error: `Tool ${toolId} not found` }
   }
 
@@ -130,6 +135,59 @@ export async function runTool(params: RunToolParams): Promise<RunToolResult> {
     })
     return { success: false, executionId: id, error: message }
   }
+}
+
+// API-key tools (Buffer, Higgsfield) aren't backed by an MCP integration/provider,
+// so they get their own runner — mirroring runTool's record-keeping + approval gate
+// but dispatching to executeApiKeyTool (real Buffer REST / daemon media client).
+async function runApiKeyTool(
+  tool: MCPToolDefinition,
+  input: Record<string, unknown>,
+  sourceSurface: SourceSurface,
+): Promise<RunToolResult> {
+  const id = makeId()
+  const integrationName = API_KEY_INTEGRATION_NAMES[tool.integrationId] ?? tool.integrationId
+  const record: MCPExecutionRecord = {
+    id,
+    toolId: tool.id,
+    integrationId: tool.integrationId,
+    sourceSurface,
+    status: 'queued',
+    requestedAt: new Date().toISOString(),
+    inputSummary: Object.keys(input).length ? JSON.stringify(input).slice(0, 120) : undefined,
+  }
+  localMCPStorage.saveExecutionRecord(record)
+
+  // Write/publish tools (schedule, publish, delete, generate) prompt for approval;
+  // reads (profiles, queue, job status) run straight through.
+  if (shouldGate(tool) || tool.permissionMode === 'approval_required') {
+    localMCPStorage.updateExecutionRecord(id, { status: 'awaiting_approval' })
+    const approved = await requestApproval({
+      toolName: tool.displayName,
+      integrationName,
+      inputSummary: buildInputSummary(input),
+      riskLevel: tool.riskLevel ?? 'unknown',
+      previewContent: buildApprovalPreview(tool.toolName ?? tool.id ?? '', input),
+    })
+    if (!approved) {
+      localMCPStorage.updateExecutionRecord(id, {
+        status: 'cancelled',
+        completedAt: new Date().toISOString(),
+        errorMessage: 'denied by user',
+      })
+      return { success: false, executionId: id, error: 'denied by user' }
+    }
+  }
+
+  localMCPStorage.updateExecutionRecord(id, { status: 'running' })
+  const result = await executeApiKeyTool(tool, input)
+  localMCPStorage.updateExecutionRecord(id, {
+    status: result.success ? 'success' : 'failed',
+    completedAt: new Date().toISOString(),
+    outputSummary: result.output ? JSON.stringify(result.output).slice(0, 120) : undefined,
+    errorMessage: result.error,
+  })
+  return { success: result.success, executionId: id, output: result.output, error: result.error }
 }
 
 export function getExecutionLog(options?: {

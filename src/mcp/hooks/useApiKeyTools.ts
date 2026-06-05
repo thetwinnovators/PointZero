@@ -7,7 +7,7 @@ import type { MCPToolDefinition } from '../types.js'
 
 // ── Higgsfield tool catalogue ─────────────────────────────────────────────────
 
-const HIGGSFIELD_TOOLS: MCPToolDefinition[] = [
+export const HIGGSFIELD_TOOLS: MCPToolDefinition[] = [
   {
     id: 'hf_generate_image',
     integrationId: 'api:higgsfield',
@@ -56,7 +56,7 @@ const HIGGSFIELD_TOOLS: MCPToolDefinition[] = [
 
 // ── Buffer tool catalogue ─────────────────────────────────────────────────────
 
-const BUFFER_TOOLS: MCPToolDefinition[] = [
+export const BUFFER_TOOLS: MCPToolDefinition[] = [
   {
     id: 'buffer_schedule_post',
     integrationId: 'api:buffer',

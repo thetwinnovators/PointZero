@@ -299,6 +299,51 @@ export default function daemonInfo() {
           proxyReq.end()
         }
       })
+
+      // ── /api/buffer — HTTPS proxy to api.bufferapp.com ────────────────────
+      // Buffer's API doesn't send CORS headers for browser origins, so route
+      // browser calls through this dev middleware (mirrors /api/higgsfield).
+      // The browser supplies the access_token in the query/body; the proxy just
+      // forwards — it never stores or injects the token.
+      server.middlewares.use('/api/buffer', (req, res) => {
+        const targetPath = (req.url ?? '/').replace(/^\/api\/buffer/, '') || '/'
+
+        const forwardHeaders = { ...req.headers }
+        delete forwardHeaders['host']
+        delete forwardHeaders['connection']
+        delete forwardHeaders['transfer-encoding']
+        delete forwardHeaders['upgrade']
+
+        const proxyReq = httpsrequest({
+          hostname: 'api.bufferapp.com',
+          port: 443,
+          path: targetPath,
+          method: req.method,
+          headers: forwardHeaders,
+        }, (proxyRes) => {
+          const outHeaders = { ...proxyRes.headers }
+          delete outHeaders['transfer-encoding']
+          res.writeHead(proxyRes.statusCode || 200, outHeaders)
+          proxyRes.pipe(res)
+          req.on('close', () => { proxyReq.destroy(); proxyRes.destroy() })
+        })
+
+        proxyReq.on('error', (err) => {
+          if (!res.headersSent) {
+            res.statusCode = 502
+            res.setHeader('content-type', 'application/json')
+            res.end(JSON.stringify({ error: `Buffer proxy error: ${err.message}` }))
+          } else {
+            res.destroy()
+          }
+        })
+
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          req.pipe(proxyReq)
+        } else {
+          proxyReq.end()
+        }
+      })
     },
   }
 }
