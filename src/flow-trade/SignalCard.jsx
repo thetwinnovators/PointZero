@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, memo } from 'react'
+import { useEffect, useState, memo } from 'react'
 import { TrendingUp, TrendingDown, Clock } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
 import { SignalDetailModal } from './SignalDetailModal.jsx'
@@ -11,7 +11,7 @@ const SETUP_META = {
 }
 
 const STATUS_COLOR = {
-  active:       'text-emerald-400',
+  active:       'text-teal-400',
   expired:      'text-white/25',
   risk_blocked: 'text-red-400',
 }
@@ -77,10 +77,10 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-semibold text-white">{signal.symbol}</span>
             {isLong
-              ? <TrendingUp  size={13} className="text-emerald-400" />
+              ? <TrendingUp  size={13} className="text-teal-400" />
               : <TrendingDown size={13} className="text-red-400" />
             }
-            <span className={`text-[11px] font-medium ${isLong ? 'text-emerald-400' : 'text-red-400'}`}>
+            <span className={`text-[11px] font-medium ${isLong ? 'text-teal-400' : 'text-red-400'}`}>
               {isLong ? 'LONG' : 'SHORT'}
             </span>
             {inPosition ? (
@@ -113,7 +113,7 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
             </div>
             <div>
               <div className="text-[12px] text-white/30 mb-0.5">Target</div>
-              <div className="text-[14px] text-emerald-400 font-mono">${signal.target_level.toFixed(2)}</div>
+              <div className="text-[14px] text-teal-400 font-mono">${signal.target_level.toFixed(2)}</div>
             </div>
             <div>
               <div className="text-[12px] text-white/30 mb-0.5">R/R</div>
@@ -128,7 +128,7 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
             >
               <div className="rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 flex items-start gap-2 group-hover:shadow-[0_2px_8px_rgba(0,0,0,0.45)] group-hover:bg-white/[0.05] group-hover:border-white/[0.12] transition-all">
                 {isLong
-                  ? <TrendingUp size={11} className="text-emerald-400 mt-0.5 flex-shrink-0" />
+                  ? <TrendingUp size={11} className="text-teal-400 mt-0.5 flex-shrink-0" />
                   : <TrendingDown size={11} className="text-red-400 mt-0.5 flex-shrink-0" />
                 }
                 <p className="text-[11px] text-white/55 leading-relaxed group-hover:text-white/75 transition-colors">

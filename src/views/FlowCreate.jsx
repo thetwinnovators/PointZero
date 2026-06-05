@@ -1,4 +1,4 @@
-﻿// src/views/FlowCreate.jsx
+// src/views/FlowCreate.jsx
 // Cinematic Sora-style full-screen creator — vertical stack, no sidebar.
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
@@ -266,7 +266,7 @@ function ModelPill({ models, value, onChange, accent = 'violet' }) {
       >
         <span>{current.label}</span>
         {current.sublabel && (
-          <span className="text-[9px] opacity-50">· {current.sublabel}</span>
+          <span className="text-[10px] opacity-50">· {current.sublabel}</span>
         )}
         <ChevronDown size={10} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -936,7 +936,7 @@ function VideoPanel() {
                   }}
                 >
                   Text → Clip
-                  <span className="text-[9px] font-bold px-1 py-px rounded" style={{ background: 'rgba(239,68,68,0.18)', color: 'rgba(252,165,165,0.80)' }}>Exp</span>
+                  <span className="text-[10px] font-bold px-1 py-px rounded" style={{ background: 'rgba(239,68,68,0.18)', color: 'rgba(252,165,165,0.80)' }}>Exp</span>
                 </button>
               )}
             </div>
@@ -1193,7 +1193,7 @@ export default function FlowCreate() {
               {label}
               {beta && (
                 <span
-                  className="text-[8px] font-bold px-1.5 py-px rounded-full uppercase tracking-wide"
+                  className="text-[10px] font-bold px-1.5 py-px rounded-full uppercase tracking-wide"
                   style={{ background: 'rgba(245,158,11,0.18)', border: '1px solid rgba(245,158,11,0.28)', color: 'rgba(253,230,138,0.75)' }}
                 >
                   Beta

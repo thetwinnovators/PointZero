@@ -1,16 +1,21 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, PanelRight, Minimize2, Zap, Hash, AudioLines } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, Copy, Bot, PanelRight, Minimize2, Zap, Hash, AudioLines } from 'lucide-react'
 import { renderInlineText } from '../chat/ChatMessage.jsx'
 import { setChatPanelState } from '../../lib/chatPanelState.js'
 import { loadVsConcepts, saveVsConcept } from '../../venture-scope/storage/ventureScopeStorage.js'
 import { parseConceptUpdate } from '../../venture-scope/utils/parseConceptUpdate.js'
-import { useStore, useStoreSelector } from '../../store/useStore.js'
+import { useStore, useStoreSelector, getState as getStoreState } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
+import { mark, measure } from '../../lib/perf.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
 import { getCurrentRouteContext, useRouteContext } from '../../context/RouteContextProvider.jsx'
-import { buildProductKnowledgeBlock } from '../../lib/flowAI/flowAgentKnowledgeBase.js'
+import { getConversation, replaceConversation, getLastMessagePageKey } from '../../lib/flowAI/chatHistoryStore.js'
+import { getAgentProfile, getAgentPersonaBlock } from '../../lib/flowAI/agentProfiles.js'
+import { buildProductKnowledgeBlock, FEATURE_BY_KEY } from '../../lib/flowAI/flowAgentKnowledgeBase.js'
+import { pickJoke } from '../../lib/flowAI/pickJoke.js'
+import { canTellJoke, noteJokeShown } from '../../lib/flowAI/jokeSession.js'
 import { buildMoneyFlowProfileBlock, buildMoneyFlowPlanBlock, isMoneyFlowRoute } from '../../lib/moneyFlow/moneyFlowSystemPrompt.js'
 import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled, setWakeWord } from '../../lib/voice/wakeWordConfig.js'
@@ -18,6 +23,8 @@ import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../../lib/voice/player.js'
 import { useMicTranscription } from '../../lib/voice/useMicTranscription.js'
 import { getActiveMCPTools, buildToolSystemBlock, processToolCalls } from '../../lib/chat/mcpTools.js'
+import { getFlowAIToolDescriptors, getFlowAIToolHandlers, isDataShapedQuestion, planAndRunFlowAITools } from '../../lib/chat/flowAITools.js'
+import { ACTIONS, looksLikeActionCommand, detectActionPlan } from '../../lib/flowAI/actions/index.js'
 import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../../lib/chat/daemonTools.js'
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
@@ -33,9 +40,21 @@ import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
 // panel) lights up here too.
 export default function QuickChatLauncher() {
   const rc = useRouteContext()
-  const [open, setOpen] = useState(false)
+  const profile = getAgentProfile(rc?.pathname)  // page-aware persona (money coach, creative studio, …)
+  const [open, setOpen] = useState(true)   // unified panel launches docked + open on every page
+  // Idle launcher bubble: a greeting joke once per session (shared joke budget,
+  // hybrid spec §5 / universal-jokes §1), otherwise the steady butler line.
+  // pickJoke returns a { context, text } object.
+  const [idleBubble] = useState(() => {
+    const fallback = 'Good day, Sir. I am here to assist you whenever you\'re ready.'
+    if (!canTellJoke()) return fallback
+    const joke = pickJoke({ context: 'greeting' })
+    if (!joke?.text) return fallback
+    noteJokeShown('greeting')
+    return joke.text
+  })
   const [draft, setDraft] = useState('')
-  const [messages, setMessages] = useState([])
+  const [messages, setMessages] = useState(() => getConversation().messages)  // hydrate persisted thread
   const [streaming, setStreaming] = useState('')
   const [busy, setBusy] = useState(false)
   // Conversation mode = mic stays open, every utterance auto-sends on the
@@ -50,14 +69,18 @@ export default function QuickChatLauncher() {
   const [silenceMs,      setSilenceMsState] = useState(VOICE_CONFIG.silenceMs)
   const [minimized, setMinimized] = useState(false)
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false)
-  const [panelMode, setPanelMode] = useState('floating') // 'floating' | 'side'
-  const [sideWidth, setSideWidth] = useState(480)
+  const [panelMode, setPanelMode] = useState('side') // 'floating' | 'side' — defaults docked
+  const [sideWidth, setSideWidth] = useState(() => {
+    const v = Number(localStorage.getItem('flowagent.chat.sideWidth'))
+    return v >= 320 && v <= 900 ? v : 400 // default docked width (persists on resize)
+  })
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
   const [availableModels, setAvailableModels] = useState([])
   const [modelPickerOpen, setModelPickerOpen] = useState(false)
   const modelPickerRef = useRef(null)
   const voiceMenuRef = useRef(null)
   const [conceptTarget, setConceptTarget] = useState(null)  // { conceptId, clusterId, displayName }
+  const [pendingAction, setPendingAction] = useState(null)  // §9 — { type, confidence, params } awaiting approval
   const [applyStatus, setApplyStatus] = useState(null)      // null | 'success' | 'error'
   const [allTools,    setAllTools]    = useState([])
   const [toolQuery,   setToolQuery]   = useState('')
@@ -83,6 +106,7 @@ export default function QuickChatLauncher() {
   const {
     isMemoryDismissed, isFollowing,
     addUserTopic, addMemory,
+    addSpendEntry, addMoneyFlowGoal, updateMoneyFlowGoal, deleteMoneyFlowGoal, addDocument,   // §9 — approval-gated command mutations
   } = useStore()
   const documents        = useStoreSelector(s => s.documents)
   const documentContents = useStoreSelector(s => s.documentContents)
@@ -305,6 +329,64 @@ export default function QuickChatLauncher() {
       return
     }
 
+    // Identity: answer "what's your name / who are you" deterministically as
+    // Flow.AI. Local models confabulate "I'm Claude" regardless of the system
+    // prompt (the casual prompt also overflows the default Ollama context window,
+    // truncating the persona), so this guarantees the right identity.
+    if (/^\s*(?:who are you|what are you|what'?s your name|what is your name|what should i call you|introduce yourself)\s*[?.!]*\s*$|\bare you (?:claude|chatgpt|gpt|gemini|qwen|llama|an ai|a (?:language )?model)\b/i.test(text)) {
+      // Role adapts to the page — Flow.AI is one assistant that changes hats per surface.
+      const p = getCurrentRouteContext()?.pathname || ''
+      const role =
+        /\/money/.test(p) ? 'your money coach'
+        : /\/(create|flow-create)/.test(p) ? 'your creative studio assistant'
+        : /\/(globe|flow-globe)/.test(p) ? 'your travel and markets assistant'
+        : /\/flow-trade/.test(p) ? 'your markets assistant'
+        : 'your assistant inside FlowAgent'
+      const where = getCurrentRouteContext()?.viewName ? ` You're on ${getCurrentRouteContext().viewName} right now, so I'm geared for that.` : ''
+      const reply = `I'm Flow.AI, ${role}.${where} Tell me what you'd like to do.`
+      setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
+      setDraft('')
+      if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
+      return
+    }
+
+    // Page-awareness: answer "what page am I on" deterministically from the live
+    // route context. Small local models (llama3.2:3b) ignore the prompt's page
+    // block, so this guarantees a correct answer regardless of which model loads.
+    if (/\b(?:what|which)\s+(?:page|screen|view|tab|section)\b[^?]*\b(?:am\s+i|are\s+we|is\s+this)\b|\bwhere\s+am\s+i\b/i.test(text)) {
+      const rcNow = getCurrentRouteContext()
+      if (rcNow?.viewName) {
+        const feat = FEATURE_BY_KEY[rcNow.viewKey]
+        const reply = `You're on the **${rcNow.viewName}** page right now.${feat?.purpose ? ` ${feat.purpose}` : ''}`
+        setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
+        setDraft('')
+        if (VOICE_CONFIG.enabled) playTtsForReply(`You're on the ${rcNow.viewName} page right now.`).catch(() => {})
+        return
+      }
+    }
+
+    // §9: approval-gated commands. Detect "log $40 lunch", "start a vacation
+    // goal", etc., propose the action, and only mutate after the user approves.
+    if (looksLikeActionCommand(text)) {
+      const ctrlA = new AbortController()
+      abortRef.current = ctrlA
+      setBusy(true)
+      let plan = null
+      try { plan = await detectActionPlan(text, ctrlA.signal) } catch { /* fall through to normal chat */ }
+      setBusy(false)
+      if (plan && plan.steps.length) {
+        setMessages((m) => [...m, { role: 'user', content: text }])
+        setDraft('')
+        let allowed = []
+        try { allowed = JSON.parse(localStorage.getItem('flowai.always_allow') || '[]') } catch { /* ignore */ }
+        // Run without a prompt only if EVERY step is safe (navigation) or already allowed.
+        const needsApproval = plan.steps.some((s) => s.type !== 'navigate' && !allowed.includes(s.type))
+        if (!needsApproval) runPlan(plan.steps)
+        else setPendingAction(plan)
+        return
+      }
+    }
+
     if (listening) stopMic()
     const sentPinnedTools = [...pinnedTools]
     const nextHistory = [...messages, { role: 'user', content: text }]
@@ -351,6 +433,7 @@ export default function QuickChatLauncher() {
     const baseSystemMessage = buildSystemMessage(retrieved, text, allMemory, allTopics, allNotes, intent, {}, null, allDocs, [], rc, productKnowledge)
     // Append MCP tool descriptions so the model knows what tools it can call.
     const mcpTools = [
+      ...getFlowAIToolDescriptors(),   // §4: read-only Money Flow / profile / connections tools
       ...getActiveMCPTools(),
       ...daemonMCPTools.map(daemonToolToMCPShape),
     ]
@@ -365,17 +448,44 @@ export default function QuickChatLauncher() {
       const toolList = sentPinnedTools.map((t) => `"${t.toolName}"`).join(', ')
       systemMessage = `User has pinned ${toolList} as preferred tool(s). If these tools are available and relevant, prefer invoking them over alternatives.\n\n${systemMessage}`
     }
-
-    const llmMessages = [
-      { role: 'system', content: systemMessage },
-      ...nextHistory.map((m) => ({ role: m.role, content: m.content })),
-    ]
+    // Per-page persona: Flow.AI adopts the page's role (money coach on Money Flow,
+    // creative studio on Flow Create, travel/markets on Globe…). Skipped for the
+    // VS single-contract override so it doesn't get two competing instruction sets.
+    if (!vsSystemOverride) {
+      systemMessage = `${getAgentPersonaBlock(rc?.pathname)}\n\n${systemMessage}`
+    }
 
     const ctrl = new AbortController()
     abortRef.current = ctrl
+
+    // §4: for data-shaped questions, force a tool-planning pass so the reply is
+    // grounded in real numbers from the §3 registry. The model often won't emit
+    // a <tool_call> on its own for "what's my safe-to-spend" etc.
+    if (!vsSystemOverride && isDataShapedQuestion(text)) {
+      try {
+        const grounded = await planAndRunFlowAITools(text, ctrl.signal)
+        if (grounded) {
+          systemMessage += `\n\nGROUNDED TOOL RESULTS — use these real numbers; never invent figures:\n${JSON.stringify(grounded.results, null, 2)}`
+        }
+      } catch { /* planner is best-effort; fall back to an ungrounded reply */ }
+    }
+
+    const llmMessages = [
+      { role: 'system', content: systemMessage },
+      ...nextHistory.filter((m) => m.role).map((m) => ({ role: m.role, content: m.content })),
+    ]
+
     let assistantText = ''
+    // Latency instrumentation — mirrors Chat.jsx so the System page Latency
+    // card captures first-token timing from the launcher too (not just /chat).
+    mark('llm.request_start')
+    let firstToken = true
     try {
       for await (const chunk of streamChat(llmMessages, { signal: ctrl.signal })) {
+        if (firstToken) {
+          measure('llm.first_token', 'llm.request_start')
+          firstToken = false
+        }
         assistantText += chunk
         setStreaming(assistantText)
       }
@@ -397,7 +507,7 @@ export default function QuickChatLauncher() {
     if (mcpTools.length > 0 && !ctrl.signal.aborted && assistantText.includes('<tool_call>')) {
       setStreaming('') // clear while tools run
       try {
-        const { hasToolCalls, processedText, toolResultBlock } = await processToolCalls(assistantText, daemonToolMapRef.current)
+        const { hasToolCalls, processedText, toolResultBlock } = await processToolCalls(assistantText, daemonToolMapRef.current, getFlowAIToolHandlers())
         if (hasToolCalls) {
           const ctrl2 = new AbortController()
           abortRef.current = ctrl2
@@ -516,14 +626,49 @@ export default function QuickChatLauncher() {
   // Make sure the mic is released when the panel closes.
   useEffect(() => { if (!open && listening) cancelMic() }, [open, listening, cancelMic])
 
+  // ── Persistent, page-aware thread ──────────────────────────────────────
+  // Page key of the most recent thread segment (for context dividers).
+  const lastPageKeyRef = useRef(getLastMessagePageKey())
+  // Mirror the working thread into the persistent store on every change so it
+  // survives navigation and reloads — the panel lives at the app shell, so
+  // "conversations will not always reset". New turns are stamped with the page
+  // they were sent from.
+  useEffect(() => {
+    replaceConversation(messages, { key: profile.key, label: profile.label, pathname: rc?.pathname || '' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages])
+  // Drop a "──── Money Flow ────" divider into the thread when the page's agent
+  // role changes between messages, so the context switch is visible.
+  useEffect(() => {
+    setMessages((prev) => {
+      if (!prev.length) { lastPageKeyRef.current = profile.key; return prev }
+      if (lastPageKeyRef.current === profile.key) return prev
+      lastPageKeyRef.current = profile.key
+      const marker = { type: 'page-marker', label: profile.label, pageKey: profile.key }
+      const last = prev[prev.length - 1]
+      // If the user kept navigating without sending, replace the trailing marker
+      // rather than stacking several dividers in a row.
+      return last?.type === 'page-marker' ? [...prev.slice(0, -1), marker] : [...prev, marker]
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile.key])
+
   function reset() {
     if (busy) abortRef.current?.abort()
     cancelMic()
     stopVoice()
-    setMessages([])
     setStreaming('')
     setDraft('')
     setBusy(false)
+  }
+
+  // Explicit "Clear" — wipes the working thread; the mirror effect then persists
+  // the empty thread. (close() deliberately does NOT clear, so the conversation
+  // survives navigation and reloads.)
+  function clearThread() {
+    reset()
+    setMessages([])
+    lastPageKeyRef.current = profile.key
   }
 
   function minimize() {
@@ -542,9 +687,11 @@ export default function QuickChatLauncher() {
     setOpen(false)
   }
 
-  // Broadcast open/mode/width so BackToTop can shift out of the way
+  // Broadcast open/mode/width so the shell reflows + BackToTop shifts. Persist the
+  // width so the user's chosen size becomes their default on the next launch.
   useEffect(() => {
     setChatPanelState({ open, mode: panelMode, sideWidth })
+    try { localStorage.setItem('flowagent.chat.sideWidth', String(sideWidth)) } catch { /* ignore */ }
   }, [open, panelMode, sideWidth])
 
   // Listen for messages injected from other pages (e.g. VentureFlow "Enhance with Flow.AI")
@@ -654,6 +801,67 @@ export default function QuickChatLauncher() {
     }
   }
 
+  // §9 — approval handlers for context-aware commands. "Always allow" persists the
+  // action TYPE so future commands of that kind run without a prompt. A plan is an
+  // ordered list of steps; state is re-read between steps (getGoals) so a later step
+  // can act on what an earlier step created (e.g. add a goal, then fund it).
+  function storeForRun() {
+    return {
+      addSpendEntry, addMoneyFlowGoal, updateMoneyFlowGoal, deleteMoneyFlowGoal, addDocument, addMemory,
+      goals: moneyFlowGoals || [],
+      getGoals: () => getStoreState().moneyFlowGoals || [],
+    }
+  }
+  async function runStep(step) {
+    const act = ACTIONS[step.type]
+    if (!act) return { ok: false, msg: 'Unknown action.' }
+    try {
+      await act.run(step.params, storeForRun())
+      return { ok: true, msg: act.summarize(step.params) }
+    } catch (err) {
+      return { ok: false, msg: err && err.message ? err.message : "Couldn't complete that step." }
+    }
+  }
+  async function runPlan(steps) {
+    const results = []
+    for (const step of steps) {
+      // eslint-disable-next-line no-await-in-loop
+      results.push(await runStep(step))
+    }
+    const ok = results.filter((r) => r.ok).map((r) => r.msg)
+    const bad = results.filter((r) => !r.ok).map((r) => r.msg)
+    let content
+    if (ok.length && !bad.length) {
+      content = ok.length === 1 ? `Done. ${ok[0]}` : `Done:\n${ok.map((m, i) => `${i + 1}. ${m}`).join('\n')}`
+    } else if (ok.length && bad.length) {
+      content = `Did ${ok.length} of ${results.length}:\n${ok.map((m) => `• ${m}`).join('\n')}\nDidn't finish: ${bad.join('; ')}`
+    } else {
+      content = bad.join(' ') || "Couldn't complete that one — try again, or do it manually."
+    }
+    setMessages((m) => [...m, { role: 'assistant', content }])
+  }
+  async function approveAction() {
+    if (!pendingAction) return
+    const p = pendingAction
+    setPendingAction(null)
+    await runPlan(p.steps)
+  }
+  function alwaysAllowAction() {
+    if (!pendingAction) return
+    const p = pendingAction
+    try {
+      const cur = JSON.parse(localStorage.getItem('flowai.always_allow') || '[]')
+      const types = [...new Set([...cur, ...p.steps.map((s) => s.type)])]
+      localStorage.setItem('flowai.always_allow', JSON.stringify(types))
+    } catch { /* ignore */ }
+    setPendingAction(null)
+    runPlan(p.steps)
+  }
+  function cancelAction() {
+    setMessages((m) => [...m, { role: 'assistant', content: 'No worries, cancelled.' }])
+    setPendingAction(null)
+  }
+
   sendRef.current = send
 
   // Rendered inline as an absolute child — the host (network section in
@@ -687,7 +895,7 @@ export default function QuickChatLauncher() {
               }}
             >
               <p className="text-[12.5px] leading-relaxed text-white/80">
-                Good day, Sir. I am here to assist you whenever you&apos;re ready.
+                {idleBubble}
               </p>
               {/* Arrow tail — downward, aligned to button centre (right: 24px) */}
               <span aria-hidden style={{
@@ -800,7 +1008,7 @@ export default function QuickChatLauncher() {
         <span className="ml-auto inline-flex items-center gap-1">
           {messages.length > 0 ? (
             <button
-              onClick={reset}
+              onClick={clearThread}
               className="text-[11px] text-white/50 hover:text-white px-2 py-1 rounded-lg hover:bg-white/[0.06]"
               title="Clear this thread"
             >
@@ -827,7 +1035,7 @@ export default function QuickChatLauncher() {
 
             {voiceMenuOpen && (
               <div
-                className="absolute right-0 bottom-full mb-1.5 z-[10000] w-[264px] rounded-lg border border-white/[0.10] overflow-hidden"
+                className="absolute right-0 top-full mt-1.5 z-[10000] w-[264px] rounded-lg border border-white/[0.10] overflow-hidden"
                 style={{
                   background: 'linear-gradient(160deg, rgba(15,17,30,0.98) 0%, rgba(8,10,20,0.99) 100%)',
                   backdropFilter: 'blur(40px) saturate(180%)',
@@ -908,7 +1116,7 @@ export default function QuickChatLauncher() {
                   <div className="flex-1 min-w-0">
                     <p className="text-[12px] font-medium text-white/90 leading-tight">Hotkey transcription</p>
                     <p className="text-[10px] text-white/35 mt-0.5">
-                      <kbd className="px-1 py-0.5 rounded bg-white/[0.07] text-white/50 font-mono text-[9px]">Ctrl+T</kbd>
+                      <kbd className="px-1 py-0.5 rounded bg-white/[0.07] text-white/50 font-mono text-[10px]">Ctrl+T</kbd>
                       {' '}start · stop
                     </p>
                   </div>
@@ -996,7 +1204,7 @@ export default function QuickChatLauncher() {
                     }}
                     className="w-full h-1 accent-emerald-400 cursor-pointer"
                   />
-                  <div className="flex justify-between text-[9px] text-white/20 mt-0.5">
+                  <div className="flex justify-between text-[10px] text-white/20 mt-0.5">
                     <span>Fast (300ms)</span>
                     <span>Slow (2s)</span>
                   </div>
@@ -1027,7 +1235,7 @@ export default function QuickChatLauncher() {
             onClick={close}
             className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/[0.08]"
             aria-label="Close"
-            title="Close and clear thread"
+            title="Close"
           >
             <X size={14} />
           </button>
@@ -1045,9 +1253,13 @@ export default function QuickChatLauncher() {
             Ask anything about your topics, documents, or memory. Replies use the same retrieval as the main chat — and will speak aloud if Voice responses is on.
           </p>
         ) : null}
-        {messages.map((m, i) => (
-          <Bubble key={i} role={m.role} text={m.content} />
-        ))}
+        {messages.map((m, i) =>
+          m.type === 'page-marker' ? (
+            <PageDivider key={i} label={m.label} />
+          ) : (
+            <Bubble key={i} role={m.role} text={m.content} />
+          ),
+        )}
         {streaming ? <Bubble role="assistant" text={streaming} streaming /> : null}
         {busy && !streaming ? (
           <div className="inline-flex items-center gap-2 text-[12px] text-white/45">
@@ -1091,6 +1303,47 @@ export default function QuickChatLauncher() {
                 aria-label="Dismiss"
               >
                 <X size={11} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* §9 — approval gate for context-aware commands */}
+      {!minimized && pendingAction && (
+        <div className="px-3 pb-1 flex-shrink-0">
+          <div className="rounded-lg border border-[rgba(45,212,191,0.25)] bg-[rgba(45,212,191,0.07)] p-3">
+            <p className="mb-1 text-[11px] uppercase tracking-wide text-white/40">
+              {pendingAction.steps.length > 1 ? `Flow.AI wants to do ${pendingAction.steps.length} things` : 'Flow.AI wants to'}
+            </p>
+            {pendingAction.steps.length > 1 ? (
+              <ol className="mb-2.5 list-decimal space-y-0.5 pl-4 text-[13px] text-white/85">
+                {pendingAction.steps.map((s, i) => (
+                  <li key={i}>{ACTIONS[s.type].summarize(s.params)}</li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mb-2.5 text-[13px] text-white/85">{ACTIONS[pendingAction.steps[0].type].summarize(pendingAction.steps[0].params)}</p>
+            )}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={approveAction}
+                className="rounded-md border border-[rgba(45,212,191,0.4)] bg-[rgba(45,212,191,0.18)] px-3 py-1 text-[12px] font-medium text-[#5eead4] transition-all hover:brightness-110"
+              >
+                {pendingAction.steps.length > 1 ? 'Approve all' : 'Approve'}
+              </button>
+              <button
+                onClick={alwaysAllowAction}
+                title="Run this and skip the prompt for this kind of action from now on"
+                className="rounded-md border border-white/[0.12] px-3 py-1 text-[12px] text-white/70 transition-colors hover:text-white hover:border-white/25"
+              >
+                Always allow
+              </button>
+              <button
+                onClick={cancelAction}
+                className="rounded-md border border-white/[0.12] px-3 py-1 text-[12px] text-white/60 transition-colors hover:text-white/85"
+              >
+                Cancel
               </button>
             </div>
           </div>
@@ -1146,20 +1399,29 @@ export default function QuickChatLauncher() {
           </div>
         )}
 
-        {/* Context-page pill — above the input box */}
-        {rc?.viewName && rc.viewName !== 'FlowAgent' && rc.viewName !== 'Chat (Full)' && (
-          <div>
-            <span
-              className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full"
-              style={{ background: 'rgba(45,212,191,0.12)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.2)' }}
-              title="FlowAI knows you're on this page"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#2dd4bf]" aria-hidden="true" />
-              {rc.viewName}
-              {rc.focus?.label && ` · ${rc.focus.label}`}
-            </span>
-          </div>
-        )}
+        {/* Context-page pill — shows which page + which agent persona is active */}
+        {(() => {
+          const pillLabel =
+            profile.key !== 'general'
+              ? profile.label
+              : rc?.viewName && rc.viewName !== 'FlowAgent' && rc.viewName !== 'Chat (Full)'
+                ? rc.viewName
+                : null
+          if (!pillLabel) return null
+          return (
+            <div>
+              <span
+                className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full"
+                style={{ background: `${profile.accent}1f`, color: profile.accent, border: `1px solid ${profile.accent}3a` }}
+                title="Flow.AI is tuned for this page"
+              >
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: profile.accent }} aria-hidden="true" />
+                {pillLabel}
+                {rc?.focus?.label && ` · ${rc.focus.label}`}
+              </span>
+            </div>
+          )
+        })()}
 
         {/* Input box wrapper — relative so picker can anchor to it */}
         <div className="relative">
@@ -1328,11 +1590,58 @@ function normalizeFlowAgentUrls(text) {
   return text.replace(/https?:\/\/flowagent\.[a-z]+(\.[a-z]+)?(\/[^)\s"']*)?/gi, (_, _tld, path) => path || '/')
 }
 
+// Context divider shown in the thread when the page's agent role changes.
+function PageDivider({ label }) {
+  return (
+    <div className="flex items-center gap-2 py-1 select-none" aria-hidden="true">
+      <span className="h-px flex-1 bg-white/10" />
+      <span className="text-[10px] uppercase text-white/35">{label}</span>
+      <span className="h-px flex-1 bg-white/10" />
+    </div>
+  )
+}
+
+// Small robot avatar shown to the left of Flow AI (assistant) messages.
+function BotAvatar() {
+  return (
+    <div
+      className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[rgba(168,85,247,0.18)] text-[#c4b5fd] ring-1 ring-[rgba(168,85,247,0.3)]"
+      aria-hidden="true"
+    >
+      <Bot size={14} />
+    </div>
+  )
+}
+
+// Hover-revealed copy button for an assistant response.
+function CopyButton({ text }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard?.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch { /* clipboard unavailable — ignore */ }
+  }
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={copied ? 'Copied' : 'Copy response'}
+      title={copied ? 'Copied' : 'Copy'}
+      className="absolute right-1 top-1 rounded p-1 text-white/30 opacity-0 transition-all hover:bg-white/[0.06] hover:text-white/75 focus:opacity-100 group-hover:opacity-100"
+    >
+      {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+    </button>
+  )
+}
+
 function Bubble({ role, text, streaming }) {
   const isUser = role === 'user'
   if (!text) {
     return (
-      <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+      <div className={`flex gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}>
+        {!isUser ? <BotAvatar /> : null}
         <div className={`max-w-[85%] rounded-xl px-3.5 py-2 text-[13px] leading-relaxed ${isUser ? 'bg-[rgba(94,234,212,0.18)] text-white' : 'bg-white/[0.05] text-white/90'}`}>
           {streaming ? <span className="text-white/40 italic">…</span> : null}
         </div>
@@ -1351,19 +1660,22 @@ function Bubble({ role, text, streaming }) {
     )
   }
 
-  // Assistant messages: normalize fake URLs, then render inline markdown
-  // (bold, italic, code, links) preserving line breaks.
+  // Assistant messages: robot avatar on the left, then the bubble. Normalize fake
+  // URLs, render inline markdown (bold, italic, code, links) preserving line
+  // breaks, and offer a hover copy button (hidden while still streaming).
   const normalized = normalizeFlowAgentUrls(text)
   const lines = normalized.split('\n')
   return (
-    <div className="flex justify-start">
-      <div className="max-w-[85%] rounded-xl px-3.5 py-2 text-[13px] leading-relaxed bg-white/[0.05] text-white/90">
+    <div className="group flex justify-start gap-2">
+      <BotAvatar />
+      <div className="relative max-w-[85%] rounded-xl px-3.5 py-2 pr-7 text-[13px] leading-relaxed bg-white/[0.05] text-white/90">
         {lines.map((line, i) => (
           <span key={i}>
             {renderInlineText(line)}
             {i < lines.length - 1 && <br />}
           </span>
         ))}
+        {!streaming ? <CopyButton text={normalized} /> : null}
       </div>
     </div>
   )

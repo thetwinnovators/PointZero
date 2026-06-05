@@ -2,6 +2,7 @@
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Sparkles, Copy, Check } from 'lucide-react'
 import { useMCPTools } from '../hooks/useMCPTools.js'
+import { useApiKeyTools, API_KEY_INTEGRATION_NAMES } from '../hooks/useApiKeyTools.js'
 import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 import { useMCPExecutions } from '../hooks/useMCPExecutions.js'
 import { ExecutionRecordList } from '../components/ExecutionRecordList.js'
@@ -413,16 +414,25 @@ function ExamplePrompts({ tool }: { tool: MCPToolDefinition }) {
 export default function MCPToolDetailPage() {
   const { toolId } = useParams<{ toolId: string }>()
   const navigate = useNavigate()
-  const { tools } = useMCPTools()
+  const { tools: mcpTools } = useMCPTools()
+  const { tools: apiKeyTools, loading: apiKeyLoading } = useApiKeyTools()
   const { integrations } = useMCPIntegrations()
   const { records } = useMCPExecutions()
 
+  // Include API-key tools (Buffer, Higgsfield, …) — the catalog lists them, so the
+  // detail page must resolve them too, or their links dead-end on "Tool not found".
+  const tools = [...mcpTools, ...apiKeyTools]
   const tool = tools.find((t) => t.id === toolId)
   if (!tool) {
+    // API-key tools load async — don't flash "not found" before they resolve.
+    if (apiKeyLoading) {
+      return <div className="p-6 text-white/40 text-sm">Loading tool…</div>
+    }
     return <div className="p-6 text-white/40 text-sm">Tool not found.</div>
   }
 
   const integration = integrations.find((i) => i.id === tool.integrationId)
+  const apiKeyIntegrationName = API_KEY_INTEGRATION_NAMES[tool.integrationId] ?? null
   const riskMeta = tool.riskLevel ? RISK_META[tool.riskLevel] : null
   const toolRecords = records.filter((r) => r.toolId === toolId)
   const lastRecord = toolRecords[0] ?? null
@@ -454,16 +464,20 @@ export default function MCPToolDetailPage() {
       </div>
 
       {/* Integration */}
-      {integration ? (
+      {integration || apiKeyIntegrationName ? (
         <div className="mb-6">
           <p className="text-[10px] uppercase tracking-wide text-white/30 mb-1.5">Integration</p>
-          <Link
-            to={`/connections/${integration.id}`}
-            className="inline-flex items-center gap-1.5 text-[13px] text-white/70 hover:text-white transition-colors"
-          >
-            {integration.name}
-            <ChevronRight size={12} className="text-white/30" />
-          </Link>
+          {integration ? (
+            <Link
+              to={`/connections/${integration.id}`}
+              className="inline-flex items-center gap-1.5 text-[13px] text-white/70 hover:text-white transition-colors"
+            >
+              {integration.name}
+              <ChevronRight size={12} className="text-white/30" />
+            </Link>
+          ) : (
+            <span className="text-[13px] text-white/70">{apiKeyIntegrationName}</span>
+          )}
         </div>
       ) : null}
 

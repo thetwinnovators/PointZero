@@ -1,4 +1,5 @@
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
+import type { MCPToolDefinition } from '../../mcp/types.js'
 
 export interface MemoryContextEntry {
   category: string
@@ -60,18 +61,28 @@ WHAT YOU CAN DO:
 export function buildAgentSystemPrompt(
   memoryContext: MemoryContextEntry[] = [],
   pinnedToolIds: string[] = [],
+  extraTools: MCPToolDefinition[] = [],
 ): string {
   const integrations = localMCPStorage.listIntegrations()
   const connectedIds = new Set(
     integrations.filter((i) => i.status === 'connected').map((i) => i.id),
   )
-  const tools = localMCPStorage.listTools().filter((t) => connectedIds.has(t.integrationId))
+  // API-key tools (Buffer, Higgsfield) arrive via extraTools — they live outside
+  // localMCPStorage but are real, executable capabilities the agent can call.
+  const tools = [
+    ...localMCPStorage.listTools().filter((t) => connectedIds.has(t.integrationId)),
+    ...extraTools,
+  ]
 
-  // Connected integration names for context
-  const connectedIntegrationNames = integrations
-    .filter((i) => i.status === 'connected')
-    .map((i) => i.name)
-    .join(', ')
+  // Connected integration names for context (incl. any API-key integrations in play)
+  const extraNames = [...new Set(extraTools.map((t) =>
+    t.integrationId === 'api:buffer' ? 'Buffer'
+    : t.integrationId === 'api:higgsfield' ? 'Higgsfield AI'
+    : t.integrationId))]
+  const connectedIntegrationNames = [
+    ...integrations.filter((i) => i.status === 'connected').map((i) => i.name),
+    ...extraNames,
+  ].join(', ')
 
   const toolCatalog = tools.length
     ? tools

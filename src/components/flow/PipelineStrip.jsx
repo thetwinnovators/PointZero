@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Compass, Filter, Tags, Brain } from 'lucide-react'
 
 const STAGES = [
@@ -115,7 +115,7 @@ function SignalChart({ color, seed, pct, period }) {
       </div>
       <div className="flex justify-between mt-1">
         {labels.map((l, i) => (
-          <span key={i} className="text-[9px] text-white/20">{l}</span>
+          <span key={i} className="text-[10px] text-white/20">{l}</span>
         ))}
       </div>
     </div>

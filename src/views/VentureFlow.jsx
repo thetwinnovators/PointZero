@@ -9,6 +9,7 @@ import { showToast } from '../notifications/toastStore.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
 import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
+import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Input, Textarea } from '../components/ui/Form.jsx'
 import { wedgeLabel, timeAgo, STATUS_BADGE } from '../venture-flow/ventureFlowShared.js'
@@ -150,44 +151,17 @@ function scoreLabel(n) {
 // ── IsometricDiscScore ────────────────────────────────────────────────────────
 
 function IsometricDiscScore({ score, size = 80 }) {
-  const s   = Math.max(0, Math.min(100, score ?? 0))
-  const col = scoreColor(s)
-  const cx    = size / 2
-  const topY  = size * 0.425
-  const rx    = size * 0.425
-  const ry    = size * 0.155
-  const depth = size * 0.09
-  const startAng = -Math.PI / 2
-  const endAng   = startAng + (s / 100) * 2 * Math.PI
-  const sx = cx + rx * Math.cos(startAng)
-  const sy = topY + ry * Math.sin(startAng)
-  const ex = cx + rx * Math.cos(endAng)
-  const ey = topY + ry * Math.sin(endAng)
-  const largeArc = s > 50 ? 1 : 0
-  let sectorPath = ''
-  if (s >= 100) {
-    sectorPath = `M ${cx - rx} ${topY} A ${rx} ${ry} 0 1 1 ${cx + rx} ${topY} A ${rx} ${ry} 0 1 1 ${cx - rx} ${topY} Z`
-  } else if (s > 0) {
-    sectorPath = `M ${cx} ${topY} L ${sx} ${sy} A ${rx} ${ry} 0 ${largeArc} 1 ${ex} ${ey} Z`
-  }
-  const rimPath = [
-    `M ${cx + rx} ${topY}`,
-    `A ${rx} ${ry} 0 0 1 ${cx - rx} ${topY}`,
-    `L ${cx - rx} ${topY + depth}`,
-    `A ${rx} ${ry} 0 0 0 ${cx + rx} ${topY + depth}`,
-    'Z',
-  ].join(' ')
-  const fSize = Math.round(size * 0.22)
+  // Renders the Flow Ring (full variant) with the score overlaid. Larger sizes
+  // get the large ring (idea card); smaller sizes get the small ring (overview).
+  const s = Math.round(Math.max(0, Math.min(100, score ?? 0)))
+  const ringSize = size >= 130 ? 'lg' : 'sm'
+  const ringColor = s >= 75 ? 'teal' : s >= 60 ? 'lavender' : s >= 45 ? 'magenta' : 'rose'
+  const font = ringSize === 'lg' ? 'text-[34px]' : 'text-xl'
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
-      <path d={rimPath} fill={col} fillOpacity={0.18} />
-      <path d={rimPath} fill="none" stroke={col} strokeOpacity={0.25} strokeWidth={0.75} />
-      <ellipse cx={cx} cy={topY} rx={rx} ry={ry} fill="rgba(255,255,255,0.04)" />
-      {sectorPath && <path d={sectorPath} fill={col} fillOpacity={0.70} />}
-      <ellipse cx={cx} cy={topY} rx={rx} ry={ry} fill="none" stroke={col} strokeOpacity={0.45} strokeWidth={0.75} />
-      <text x={cx} y={topY + fSize * 0.38} textAnchor="middle" dominantBaseline="auto"
-        fontSize={fSize} fontWeight="700" fill="white" fillOpacity={0.92} fontFamily="inherit">{s}</text>
-    </svg>
+    <div className="relative grid place-items-center" style={{ flexShrink: 0 }}>
+      <FlowRing variant="full" value={s} size={ringSize} color={ringColor} ariaLabel={`Score ${s} of 100`} />
+      <span className={`pointer-events-none absolute font-bold text-white/90 ${font}`}>{s}</span>
+    </div>
   )
 }
 
@@ -260,7 +234,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
         <div className="flex items-start gap-5">
           {item.compositeScore != null && (
             <div className="flex flex-col items-center gap-1.5 flex-shrink-0">
-              <span className="text-[9px] uppercase tracking-widest text-white/25 font-semibold">Idea Score</span>
+              <span className="text-[10px] uppercase tracking-widest text-white/25 font-semibold">Idea Score</span>
               <IsometricDiscScore score={item.compositeScore} size={156} />
               <span className="text-[11px] font-semibold" style={{ color: scoreColor(item.compositeScore) }}>
                 {scoreLabel(item.compositeScore)}

@@ -1,4 +1,4 @@
-﻿import { useMemo } from 'react'
+import { useMemo } from 'react'
 import { Hash } from 'lucide-react'
 
 /**
@@ -66,7 +66,7 @@ export default function ToolMentionPicker({ tools, query, activeIdx, onSelect })
                 )}
               </div>
               <span
-                className={`text-[9px] font-medium px-1.5 py-0.5 rounded flex-shrink-0 ${
+                className={`text-[10px] font-medium px-1.5 py-0.5 rounded flex-shrink-0 ${
                   tool.riskLevel === 'write' || tool.riskLevel === 'publish'
                     ? 'text-teal-300 bg-teal-400/10'
                     : 'text-emerald-300 bg-emerald-400/10'

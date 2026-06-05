@@ -254,7 +254,7 @@ export default function FeasibilityTable({ factors, item, onChange }) {
                       {factor.aiReevaluated && (
                         <span
                           title="AI reevaluated"
-                          style={{ color: 'rgba(45,212,191,0.6)', fontSize: 9 }}
+                          style={{ color: 'rgba(45,212,191,0.6)', fontSize: 10 }}
                         >
                           ✦
                         </span>
@@ -272,7 +272,7 @@ export default function FeasibilityTable({ factors, item, onChange }) {
                         <button
                           onClick={() => handleReset(index)}
                           title="Reset to AI score"
-                          className="text-white/20 hover:text-white/60 text-[9px] transition-colors"
+                          className="text-white/20 hover:text-white/60 text-[10px] transition-colors"
                         >
                           ↺
                         </button>

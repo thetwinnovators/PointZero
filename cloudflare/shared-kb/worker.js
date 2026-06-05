@@ -23,12 +23,6 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age':       '86400',
 }
 
-function withCors(response) {
-  const r = new Response(response.body, response)
-  for (const [k, v] of Object.entries(CORS_HEADERS)) r.headers.set(k, v)
-  return r
-}
-
 function corsJson(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -138,7 +132,7 @@ export default {
     // ── POST /heartbeat ──────────────────────────────────────────────────────
     if (url.pathname === '/heartbeat' && req.method === 'POST') {
       let parsed = {}
-      try { parsed = JSON.parse(body) } catch {}
+      try { parsed = JSON.parse(body) } catch { /* non-JSON body — keep parsed = {} */ }
       const now = Date.now()
       try {
         await env.DB.prepare(

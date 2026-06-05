@@ -7,7 +7,7 @@ import type { MCPToolDefinition } from '../types.js'
 
 // ── Higgsfield tool catalogue ─────────────────────────────────────────────────
 
-const HIGGSFIELD_TOOLS: MCPToolDefinition[] = [
+export const HIGGSFIELD_TOOLS: MCPToolDefinition[] = [
   {
     id: 'hf_generate_image',
     integrationId: 'api:higgsfield',
@@ -56,7 +56,7 @@ const HIGGSFIELD_TOOLS: MCPToolDefinition[] = [
 
 // ── Buffer tool catalogue ─────────────────────────────────────────────────────
 
-const BUFFER_TOOLS: MCPToolDefinition[] = [
+export const BUFFER_TOOLS: MCPToolDefinition[] = [
   {
     id: 'buffer_schedule_post',
     integrationId: 'api:buffer',
@@ -125,20 +125,24 @@ export const API_KEY_INTEGRATION_NAMES: Record<string, string> = {
 
 export function useApiKeyTools() {
   const [tools, setTools] = useState<MCPToolDefinition[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let active = true
     function refresh() {
       getProviderStatus().then((status) => {
+        if (!active) return
         const out: MCPToolDefinition[] = []
         if (status.higgsfield) out.push(...HIGGSFIELD_TOOLS)
         if (BUFFER_CONFIG.key) out.push(...BUFFER_TOOLS)
         setTools(out)
+        setLoading(false)
       })
     }
     refresh()
     const unsubBuffer = onBufferKeyChange(refresh)
-    return () => { unsubBuffer() }
+    return () => { active = false; unsubBuffer() }
   }, [])
 
-  return { tools }
+  return { tools, loading }
 }

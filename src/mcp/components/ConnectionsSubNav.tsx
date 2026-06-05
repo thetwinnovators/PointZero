@@ -4,7 +4,7 @@ import { useMCPIntegrations } from '../hooks/useMCPIntegrations.js'
 
 const SUB_NAV = [
   { to: '/connections', label: 'Integrations', Icon: LayoutGrid, end: true, badge: 'connected' as const },
-  { to: '/connections/tools', label: 'Tools', Icon: List },
+  { to: '/connections/tools', label: 'Agent Capabilities', Icon: List },
   { to: '/connections/log', label: 'Log', Icon: Activity },
   { to: '/connections/use-cases', label: 'Use Cases', Icon: Sparkles },
 ]

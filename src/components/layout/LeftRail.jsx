@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useMCPIntegrations } from '../../mcp/hooks/useMCPIntegrations.js'
 import { getUnreadCount } from '../../notifications/notificationsApi.js'
@@ -107,7 +107,7 @@ function NavItem({ to, label, icon: Icon, collapsed, badge, badgeVariant = 'defa
           />
         )}
         {collapsed && !statusDot && badge > 0 && (
-          <span className="absolute -top-[4px] -right-[4px] min-w-[13px] h-[13px] flex items-center justify-center rounded-full text-[8px] font-bold text-white leading-none"
+          <span className="absolute -top-[4px] -right-[4px] min-w-[13px] h-[13px] flex items-center justify-center rounded-full text-[10px] font-bold text-white leading-none"
             style={{ background: bs.overlay, padding: '0 2px' }}>
             {badge}
           </span>
@@ -233,7 +233,7 @@ export default function LeftRail() {
                 FlowAgent
               </div>
               <div className="text-[11px] text-[color:var(--color-text-tertiary)] mt-0.5">
-                topic intelligence
+                Personal Intelligence
               </div>
             </div>
           </div>

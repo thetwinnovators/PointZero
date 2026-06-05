@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import {
   ArrowLeft, Play, RotateCcw, Lightbulb,
   Loader2, PartyPopper, ChevronRight, Code2, Target,
@@ -66,7 +66,7 @@ export default function CodeAcademyPage({ academy }) {
     stage, lesson, currentExercise, exerciseIndex,
     userCode, setUserCode, validationResult, aiFeedback,
     isFetchingFeedback, isRunning, visibleHints, hasMoreHints,
-    runCode, useHint, resetCode, nextExercise, backToHome, beginExercises,
+    runCode, consumeHint, resetCode, nextExercise, backToHome, beginExercises,
   } = academy
 
   const [hintsOpen, setHintsOpen] = useState(false)
@@ -284,7 +284,7 @@ export default function CodeAcademyPage({ academy }) {
           <>
             {hasMoreHints && (
               <button
-                onClick={() => { useHint(); setHintsOpen(true) }}
+                onClick={() => { consumeHint(); setHintsOpen(true) }}
                 disabled={isRunning}
                 className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors disabled:opacity-40"
                 style={{ color: 'rgba(251,191,36,0.8)', background: 'rgba(251,191,36,0.08)' }}
@@ -316,7 +316,7 @@ export default function CodeAcademyPage({ academy }) {
         )}
 
         <span
-          className="ml-1 text-[9px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider"
+          className="ml-1 text-[10px] px-1.5 py-0.5 rounded font-medium uppercase tracking-wider"
           style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.2)' }}
         >
           {lesson.language}

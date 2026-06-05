@@ -1591,6 +1591,11 @@ Be concrete, not generic. Reference the actual feature name.`
       mediaTools.push({ toolName: 'generate_video', description: 'Generate a short video clip from a text prompt using Higgsfield AI. Args: prompt (string, required).' })
     }
 
+    // Local document tools — always available, no external service required.
+    const localGenTools = [
+      { toolName: 'generate_pdf', description: 'Create a downloadable PDF document for the user. Args: title (string, required), sections (array of { heading, body } objects, required). Use whenever the user asks for a PDF, report, brief, or document export.' },
+    ]
+
     // Build custom handlers so processToolCalls can invoke media generation
     const customHandlers = new Map()
     if (higgsfieldOk) {
@@ -1644,10 +1649,42 @@ Be concrete, not generic. Reference the actual feature name.`
       })
     }
 
+    // Local PDF generation — browser-side, mirrors the generate_image/_video
+    // custom handlers. Backed by a dynamically-imported pdf-lib module so the
+    // dependency stays out of the main bundle.
+    customHandlers.set('generate_pdf', async (args) => {
+      try {
+        const title = String(args.title ?? args.name ?? args.heading ?? 'Document').slice(0, 200)
+        let sections = args.sections ?? args.body ?? args.content ?? args.text ?? []
+        if (typeof sections === 'string') {
+          try { const parsed = JSON.parse(sections); sections = Array.isArray(parsed) ? parsed : [{ heading: '', body: sections }] }
+          catch { sections = [{ heading: '', body: sections }] }
+        }
+        if (!Array.isArray(sections)) sections = [{ heading: '', body: String(sections) }]
+        sections = sections.map((s) => (typeof s === 'string'
+          ? { heading: '', body: s }
+          : { heading: s?.heading ?? s?.title ?? '', body: s?.body ?? s?.text ?? s?.content ?? '' }))
+        const { generatePdfBlob } = await import('../lib/pdf/generatePdf.js')
+        const blob = await generatePdfBlob({ title, sections })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `${title.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'document'}.pdf`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+        return { success: true, output: `PDF "${title}" generated and downloaded to the user's device.` }
+      } catch (err) {
+        return { success: false, error: err?.message ?? String(err) }
+      }
+    })
+
     const mcpTools = [
       ...getActiveMCPTools(),
       ...daemonMCPTools.map(daemonToolToMCPShape),
       ...mediaTools,
+      ...localGenTools,
     ]
     const toolBlock = buildToolSystemBlock(mcpTools)
     const llmMessages = [

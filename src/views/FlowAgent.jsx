@@ -5,7 +5,6 @@ import FlowGraph from '../components/flow/FlowGraph.jsx'
 import PipelineStrip from '../components/flow/PipelineStrip.jsx'
 import GlassSidebar from '../components/flow/GlassSidebar.jsx'
 import KpiRow from '../components/flow/KpiRow.jsx'
-import InterestMemoryPanel from '../components/flow/InterestMemoryPanel.jsx'
 import VideoPlayerModal from '../components/content/VideoPlayerModal.jsx'
 import ArticleReader from '../components/content/ArticleReader.jsx'
 import NodeVoicePanel from '../components/flow/NodeVoicePanel.jsx'
@@ -230,8 +229,6 @@ export default function FlowAgent() {
       <PipelineStrip counts={{ discover: followedCount, parse: totalContent, classify: edges.length, retain: retainCount }} />
 
       <KpiRow items={kpis} />
-
-      <InterestMemoryPanel />
 
       <VideoPlayerModal item={openVideo} onClose={() => setOpenVideo(null)} />
       <ArticleReader item={openArticle} onClose={() => setOpenArticle(null)} />

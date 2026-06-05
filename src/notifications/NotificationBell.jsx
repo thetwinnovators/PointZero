@@ -30,7 +30,7 @@ export default function NotificationBell({ onOpenBrief, onViewAllBriefs }) {
         <Bell size={15} />
         {totalUnread > 0 && (
           <span
-            className="absolute flex items-center justify-center text-[9px] font-bold text-white leading-none"
+            className="absolute flex items-center justify-center text-[10px] font-bold text-white leading-none"
             style={{
               top: -4, right: -4,
               minWidth: 16, height: 16, borderRadius: 'var(--radius-md)', padding: '0 3px',

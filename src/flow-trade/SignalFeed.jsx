@@ -203,10 +203,10 @@ const MarketStatusDisplay = memo(function MarketStatusDisplay() {
         }}
       >
         <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-          isOpen ? 'bg-emerald-400 animate-pulse' : isHoliday ? 'bg-amber-400' : 'bg-white/20'
+          isOpen ? 'bg-teal-400 animate-pulse' : isHoliday ? 'bg-amber-400' : 'bg-white/20'
         }`} />
         <span className={`text-[11px] font-medium ${
-          isOpen ? 'text-emerald-400/85' : isHoliday ? 'text-amber-400/85' : 'text-white/35'
+          isOpen ? 'text-teal-400/85' : isHoliday ? 'text-amber-400/85' : 'text-white/35'
         }`}>
           {isOpen ? 'Market open' : isHoliday ? 'Market holiday' : 'Market closed'}
         </span>

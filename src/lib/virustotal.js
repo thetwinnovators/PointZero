@@ -1,10 +1,14 @@
+// API key kept in memory only — loaded at startup from the server
+// (~/.flowagent/connections.json) via loadConnectionsFromServer. Never persisted
+// to localStorage; any legacy copy is purged on load.
 const KEY_STORAGE = 'flowagent.vt.apikey'
-
-function readKey() {
-  try { return localStorage.getItem(KEY_STORAGE) || '' } catch { return '' }
+try {
+  if (typeof localStorage !== 'undefined') localStorage.removeItem(KEY_STORAGE)
+} catch {
+  /* ignore */
 }
 
-export const VT_CONFIG = { apiKey: readKey() }
+export const VT_CONFIG = { apiKey: '' }
 
 const _listeners = new Set()
 
@@ -15,10 +19,6 @@ export function onVtKeyChange(fn) {
 
 export function setVtApiKey(key) {
   VT_CONFIG.apiKey = key || ''
-  try {
-    if (key) localStorage.setItem(KEY_STORAGE, key)
-    else localStorage.removeItem(KEY_STORAGE)
-  } catch { /* in-memory only */ }
   _listeners.forEach(fn => fn(VT_CONFIG.apiKey))
 }
 

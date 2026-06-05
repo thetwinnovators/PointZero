@@ -1,4 +1,4 @@
-﻿// src/views/Sitemap.jsx
+// src/views/Sitemap.jsx
 // Real app sitemap + runtime error log.
 // Tree is derived from PAGE_REGISTRY (wired to the actual router).
 // Errors are captured live via errorStore (console.error, window.onerror, etc.)
@@ -122,7 +122,7 @@ function ErrorBadge({ count, errors = [] }) {
         ref={badgeRef}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={() => setTipPos(null)}
-        className="flex-shrink-0 inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-px rounded-full leading-none cursor-default"
+        className="flex-shrink-0 inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-px rounded-full leading-none cursor-default"
         style={{ background: 'rgba(239,68,68,0.25)', color: '#fca5a5', border: '1px solid rgba(239,68,68,0.35)' }}
       >
         <AlertTriangle size={7} style={{ flexShrink: 0 }} />
@@ -139,7 +139,7 @@ function ErrorBadge({ count, errors = [] }) {
           boxShadow: '0 10px 40px rgba(0,0,0,0.65)',
           pointerEvents: 'none', backdropFilter: 'blur(14px)',
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 9.5, fontWeight: 700, color: '#fca5a5', marginBottom: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 700, color: '#fca5a5', marginBottom: 8 }}>
             <AlertTriangle size={9} />
             {count} error{count !== 1 ? 's' : ''} · click to inspect
           </div>
@@ -149,24 +149,24 @@ function ErrorBadge({ count, errors = [] }) {
               <div key={err.id} style={{ marginTop: i > 0 ? 7 : 0, paddingTop: i > 0 ? 7 : 0, borderTop: i > 0 ? '1px solid var(--color-bg-glass-strong)' : 'none' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
                   <span style={{
-                    fontSize: 8, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em',
+                    fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em',
                     padding: '1px 5px', borderRadius: 3,
                     background: `${SEVERITY_COLOR[g.severity]}22`, color: SEVERITY_COLOR[g.severity],
                   }}>{g.category}</span>
-                  {err.count > 1 && <span style={{ fontSize: 8.5, color: 'rgba(255,255,255,0.25)' }}>×{err.count}</span>}
-                  <span style={{ fontSize: 8.5, color: 'rgba(255,255,255,0.2)', marginLeft: 'auto' }}>{timeAgo(err.lastOccurredAt)}</span>
+                  {err.count > 1 && <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.25)' }}>×{err.count}</span>}
+                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)', marginLeft: 'auto' }}>{timeAgo(err.lastOccurredAt)}</span>
                 </div>
                 <div style={{ fontSize: 10, color: 'rgba(252,165,165,0.65)', lineHeight: 1.4, marginBottom: 3 }}>
                   {err.message.slice(0, 88)}{err.message.length > 88 ? '…' : ''}
                 </div>
-                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.28)', lineHeight: 1.4 }}>
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.28)', lineHeight: 1.4 }}>
                   Fix: {g.suggestion.slice(0, 78)}{g.suggestion.length > 78 ? '…' : ''}
                 </div>
               </div>
             )
           })}
           {count > 2 && (
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)', marginTop: 7 }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)', marginTop: 7 }}>
               +{count - 2} more error{count - 2 !== 1 ? 's' : ''}
             </div>
           )}
@@ -228,7 +228,7 @@ const PageNode = memo(function PageNode({ page, pageErrors = EMPTY, errorsByPage
             </span>
             {(page.navStatus === 'tab' || page.navStatus === 'child') && (
               <span style={{
-                fontSize: 7, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em',
+                fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em',
                 padding: '1px 4px', borderRadius: 3, flexShrink: 0,
                 background: 'rgba(56,189,248,0.1)', color: 'rgba(125,211,252,0.65)',
                 border: '0.5px solid rgba(56,189,248,0.25)',
@@ -238,7 +238,7 @@ const PageNode = memo(function PageNode({ page, pageErrors = EMPTY, errorsByPage
             )}
             <ErrorBadge count={pageErrors.length} errors={pageErrors} />
           </div>
-          <div className="text-[9.5px] text-white/25 mt-0.5 font-mono truncate pl-3">
+          <div className="text-[10px] text-white/25 mt-0.5 font-mono truncate pl-3">
             {page.path}
           </div>
 
@@ -248,7 +248,7 @@ const PageNode = memo(function PageNode({ page, pageErrors = EMPTY, errorsByPage
               {outWidgets.map(w => (
                 <span
                   key={w.id}
-                  className="inline-flex items-center gap-0.5 text-[8.5px] font-medium px-1.5 py-px rounded-full"
+                  className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-px rounded-full"
                   style={{ background: 'transparent', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.2)' }}
                   title={w.description}
                 >
@@ -268,7 +268,7 @@ const PageNode = memo(function PageNode({ page, pageErrors = EMPTY, errorsByPage
               {inWidgets.map(w => (
                 <span
                   key={w.id}
-                  className="inline-flex items-center gap-0.5 text-[8.5px] font-medium px-1.5 py-px rounded-full"
+                  className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-px rounded-full"
                   style={{ background: 'rgba(167,139,250,0.15)', color: '#c4b5fd', border: '1px solid rgba(167,139,250,0.25)' }}
                   title={`Linked from ${w.count} pages via ${w.label}`}
                 >
@@ -294,7 +294,7 @@ const PageNode = memo(function PageNode({ page, pageErrors = EMPTY, errorsByPage
                   return (
                     <span
                       key={dt}
-                      className="text-[7.5px] font-medium px-1.5 py-px rounded-full"
+                      className="text-[10px] font-medium px-1.5 py-px rounded-full"
                       style={{
                         background: 'transparent',
                         border: `0.5px solid ${meta.color}40`,
@@ -332,7 +332,7 @@ const PageNode = memo(function PageNode({ page, pageErrors = EMPTY, errorsByPage
           <div style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.85)', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {page.label}
           </div>
-          <div className="font-mono" style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.28)', marginBottom: 8 }}>
+          <div className="font-mono" style={{ fontSize: 10, color: 'rgba(255,255,255,0.28)', marginBottom: 8 }}>
             {page.path}
           </div>
           {page.description && (
@@ -341,27 +341,27 @@ const PageNode = memo(function PageNode({ page, pageErrors = EMPTY, errorsByPage
             </div>
           )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 9.5, color: statusMeta.color }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10, color: statusMeta.color }}>
               <span style={{ width: 6, height: 6, borderRadius: '50%', background: statusMeta.color, flexShrink: 0 }} />
               {statusMeta.label}
             </span>
             {pageErrors.length > 0 && (
-              <span style={{ fontSize: 9.5, color: 'var(--color-danger)' }}>
+              <span style={{ fontSize: 10, color: 'var(--color-danger)' }}>
                 {pageErrors.length} error{pageErrors.length !== 1 ? 's' : ''}
               </span>
             )}
             {outWidgets.length > 0 && (
-              <span style={{ fontSize: 9.5, color: 'var(--color-info)' }}>
+              <span style={{ fontSize: 10, color: 'var(--color-info)' }}>
                 {outWidgets.length} widget link{outWidgets.length !== 1 ? 's' : ''}
               </span>
             )}
             {inWidgets.length > 0 && (
-              <span style={{ fontSize: 9.5, color: '#c4b5fd' }}>
+              <span style={{ fontSize: 10, color: '#c4b5fd' }}>
                 ← {inWidgets[0].count} pages
               </span>
             )}
           </div>
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.18)', marginTop: 6 }}>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.18)', marginTop: 6 }}>
             Click to open details
           </div>
         </div>,
@@ -437,13 +437,13 @@ function SectionColumn({ section, errorsByPage, selectedId, onSelect }) {
             {section.label}
           </span>
           {totalErrors > 0 && (
-            <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1 py-px rounded" style={{ background: 'rgba(239,68,68,0.2)', color: '#fca5a5' }}>
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1 py-px rounded" style={{ background: 'rgba(239,68,68,0.2)', color: '#fca5a5' }}>
               <AlertTriangle size={7} />
               {totalErrors}
             </span>
           )}
         </div>
-        <div className="text-[9px] text-white/25 mt-0.5">
+        <div className="text-[10px] text-white/25 mt-0.5">
           {allInSection.length} page{allInSection.length !== 1 ? 's' : ''}
           {allInSection.length !== topPages.length && (
             <span style={{ opacity: 0.6 }}> · {topPages.length} top</span>
@@ -507,7 +507,7 @@ function ModalNode({ modal }) {
             {modal.label}
           </span>
           <span
-            className="text-[7px] font-bold uppercase px-1 py-px rounded flex-shrink-0"
+            className="text-[10px] font-bold uppercase px-1 py-px rounded flex-shrink-0"
             style={{
               background: modal.scope === 'global' ? 'rgba(129,140,248,0.12)' : 'rgba(56,189,248,0.1)',
               color:      modal.scope === 'global' ? 'rgba(129,140,248,0.6)'  : 'rgba(56,189,248,0.6)',
@@ -517,13 +517,13 @@ function ModalNode({ modal }) {
             {modal.scope === 'global' ? 'global' : 'page'}
           </span>
         </div>
-        <div className="text-[9px] text-white/20 mt-0.5 truncate pl-3">
+        <div className="text-[10px] text-white/20 mt-0.5 truncate pl-3">
           {modal.trigger}
         </div>
         {triggerPages.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-1.5 pl-3">
             {triggerPages.map(pg => (
-              <span key={pg} className="text-[7.5px] px-1.5 py-px rounded"
+              <span key={pg} className="text-[10px] px-1.5 py-px rounded"
                 style={{ background: 'var(--color-bg-glass)', color: 'rgba(255,255,255,0.25)' }}>
                 {pg}
               </span>
@@ -532,7 +532,7 @@ function ModalNode({ modal }) {
         )}
         {modal.scope === 'global' && !modal.triggerPageIds && (
           <div className="flex gap-1 mt-1.5 pl-3">
-            <span className="text-[7.5px] px-1.5 py-px rounded"
+            <span className="text-[10px] px-1.5 py-px rounded"
               style={{ background: 'rgba(129,140,248,0.07)', color: 'rgba(129,140,248,0.45)' }}>
               All pages
             </span>
@@ -559,10 +559,10 @@ function ModalNode({ modal }) {
               {modal.description}
             </div>
           )}
-          <div className="font-mono" style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)' }}>
+          <div className="font-mono" style={{ fontSize: 10, color: 'rgba(255,255,255,0.2)' }}>
             {modal.sourceFile}
           </div>
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.18)', marginTop: 6 }}>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.18)', marginTop: 6 }}>
             Overlay — not a route
           </div>
         </div>,
@@ -596,7 +596,7 @@ function OverlaysColumn() {
             Overlays
           </span>
         </div>
-        <div className="text-[9px] text-white/25 mt-0.5">
+        <div className="text-[10px] text-white/25 mt-0.5">
           {MODAL_REGISTRY.filter(m => !m.parentPageId).length} modal{MODAL_REGISTRY.filter(m => !m.parentPageId).length !== 1 ? 's' : ''} &amp; dialogs
         </div>
       </div>
@@ -618,9 +618,9 @@ function OverlaysColumn() {
 
 // ── Detail panel (centered modal) ─────────────────────────────────────────────
 function DetailPanel({ page, errors, onClose }) {
+  const navigate    = useNavigate()
   if (!page) return null
   const pageErrors  = errorsForPage(errors, page)
-  const navigate    = useNavigate()
   const statusMeta  = STATUS_META[page.navStatus] ?? STATUS_META.orphaned
   return createPortal(
     /* Backdrop — matches SignalDetailModal exactly */
@@ -776,7 +776,7 @@ function DetailPanel({ page, errors, onClose }) {
                           </button>
                         </div>
                         <p className="text-[10px] text-white/30 leading-relaxed">{widget.description}</p>
-                        <div className="text-[9px] text-white/20 font-mono">{widget.sourceFile}</div>
+                        <div className="text-[10px] text-white/20 font-mono">{widget.sourceFile}</div>
                       </div>
                     )
                   })}
@@ -802,7 +802,7 @@ function DetailPanel({ page, errors, onClose }) {
                   >
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-semibold text-violet-300">{widget.label}</span>
-                      <span className="text-[9px] px-1.5 py-px rounded-full" style={{ background: 'rgba(167,139,250,0.2)', color: '#c4b5fd' }}>
+                      <span className="text-[10px] px-1.5 py-px rounded-full" style={{ background: 'rgba(167,139,250,0.2)', color: '#c4b5fd' }}>
                         {widget.count} source pages
                       </span>
                     </div>
@@ -814,7 +814,7 @@ function DetailPanel({ page, errors, onClose }) {
                         return src ? (
                           <span
                             key={srcId}
-                            className="text-[9px] px-1.5 py-px rounded font-mono"
+                            className="text-[10px] px-1.5 py-px rounded font-mono"
                             style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.4)' }}
                           >
                             {src.path}
@@ -845,7 +845,7 @@ function DetailPanel({ page, errors, onClose }) {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <span
-                          className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                          className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
                           style={{
                             background: `${SEVERITY_COLOR[guidance.severity]}25`,
                             color: SEVERITY_COLOR[guidance.severity],
@@ -869,7 +869,7 @@ function DetailPanel({ page, errors, onClose }) {
                         {guidance.suggestion}
                       </div>
                       {err.stack && (
-                        <details className="text-[9px]">
+                        <details className="text-[10px]">
                           <summary className="text-white/20 cursor-pointer hover:text-white/40">Stack trace</summary>
                           <pre className="mt-1 text-white/25 overflow-x-auto leading-4 whitespace-pre-wrap break-all">
                             {err.stack.slice(0, 800)}
@@ -937,7 +937,7 @@ const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onS
                   style={{ background: SEVERITY_COLOR[guidance.severity] }}
                 />
                 <span
-                  className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded flex-shrink-0"
+                  className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded flex-shrink-0"
                   style={{ background: `${SEVERITY_COLOR[guidance.severity]}20`, color: SEVERITY_COLOR[guidance.severity] }}
                 >
                   {ERROR_TYPE_LABEL[err.type] ?? err.type}
@@ -958,13 +958,13 @@ const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onS
                 </span>
                 <span className="flex-shrink-0 text-[10px] text-white/20">{timeAgo(err.lastOccurredAt)}</span>
                 {err.count > 1 && (
-                  <span className="flex-shrink-0 text-[9px] px-1.5 py-px rounded" style={{ background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.3)' }}>
+                  <span className="flex-shrink-0 text-[10px] px-1.5 py-px rounded" style={{ background: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.3)' }}>
                     ×{err.count}
                   </span>
                 )}
                 {err.fixStatus === 'fixed' && (
                   <span
-                    className="flex-shrink-0 text-[9px] px-1.5 py-px rounded font-medium"
+                    className="flex-shrink-0 text-[10px] px-1.5 py-px rounded font-medium"
                     style={{ background: 'rgba(52,211,153,0.12)', color: 'rgba(110,231,183,0.70)' }}
                   >
                     Fixed
@@ -1027,7 +1027,7 @@ const ErrorRow = memo(function ErrorRow({ err, idx, expandedId, setExpanded, onS
                 )}
                 {/* Stack */}
                 {err.stack && (
-                  <pre className="text-[9px] text-white/20 overflow-x-auto leading-4 whitespace-pre-wrap break-all rounded p-2" style={{ background: 'rgba(0,0,0,0.3)', maxHeight: 160 }}>
+                  <pre className="text-[10px] text-white/20 overflow-x-auto leading-4 whitespace-pre-wrap break-all rounded p-2" style={{ background: 'rgba(0,0,0,0.3)', maxHeight: 160 }}>
                     {err.stack.slice(0, 600)}
                   </pre>
                 )}
@@ -1085,7 +1085,7 @@ function Legend() {
       ))}
       <div className="flex items-center gap-1.5">
         <span
-          className="text-[8.5px] font-medium px-1.5 py-px rounded-full"
+          className="text-[10px] font-medium px-1.5 py-px rounded-full"
           style={{ background: 'rgba(99,102,241,0.2)', color: 'var(--color-info)', border: '1px solid rgba(99,102,241,0.3)' }}
         >
           → Widget
@@ -1094,7 +1094,7 @@ function Legend() {
       </div>
       <div className="flex items-center gap-1.5">
         <span
-          className="text-[8.5px] font-medium px-1.5 py-px rounded-full"
+          className="text-[10px] font-medium px-1.5 py-px rounded-full"
           style={{ background: 'rgba(167,139,250,0.2)', color: '#c4b5fd', border: '1px solid rgba(167,139,250,0.3)' }}
         >
           ← N pages
@@ -1223,7 +1223,7 @@ function DataFlowDiagram({ errors = [] }) {
       </div>
 
       {/* Column labels */}
-      <div className="flex justify-between text-[9px] text-white/20 uppercase tracking-widest mb-2 px-1">
+      <div className="flex justify-between text-[10px] text-white/20 uppercase tracking-widest mb-2 px-1">
         <span>Pages</span>
         <span>Data Systems</span>
       </div>
@@ -1435,7 +1435,7 @@ function DataFlowDiagram({ errors = [] }) {
         </svg>
       </div>
 
-      <div className="text-[9.5px] text-white/18 mt-3">
+      <div className="text-[10px] text-white/18 mt-3">
         {DATA_CONNECTIONS.length} connections · {allPages.length} pages · {allModals.length} overlays · {DATA_SYSTEM_NODES.length} data systems
       </div>
     </div>
@@ -1613,7 +1613,7 @@ export default function Sitemap() {
         ].map(({ label, value }) => (
           <div key={label} className="rounded-lg px-3 py-2 border border-white/[0.07] flex items-center gap-2.5" style={{ background: 'rgba(255,255,255,0.025)' }}>
             <p className="text-[16px] font-semibold tabular-nums leading-none text-white/70">{value}</p>
-            <p className="text-[9px] text-white/25 uppercase tracking-wide leading-tight">{label}</p>
+            <p className="text-[10px] text-white/25 uppercase tracking-wide leading-tight">{label}</p>
           </div>
         ))}
       </div>
@@ -1675,11 +1675,11 @@ export default function Sitemap() {
                     <span className="inline-block w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: '#c084fc', opacity: 0.45 }} />
                     <span className="text-[11px] font-medium text-white/60 whitespace-nowrap">{modal.label}</span>
                     <span
-                      className="text-[7px] font-bold uppercase px-1 py-px rounded flex-shrink-0"
+                      className="text-[10px] font-bold uppercase px-1 py-px rounded flex-shrink-0"
                       style={{ background: 'rgba(129,140,248,0.1)', color: 'rgba(129,140,248,0.55)', border: '0.5px solid rgba(129,140,248,0.2)' }}
                     >global</span>
                   </div>
-                  <div className="text-[9px] text-white/20 mt-0.5 pl-3 truncate max-w-[160px]">{modal.trigger}</div>
+                  <div className="text-[10px] text-white/20 mt-0.5 pl-3 truncate max-w-[160px]">{modal.trigger}</div>
                 </div>
               ))}
             </div>

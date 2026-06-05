@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import type { MCPToolDefinition } from '../types.js'
 
 // ── execution type helpers ────────────────────────────────────────────────────
@@ -138,10 +138,10 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
                         className="px-4 py-1.5 flex items-center gap-2"
                         style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}
                       >
-                        <span className="text-[9.5px] uppercase tracking-wider font-semibold text-white/30">
+                        <span className="text-[10px] uppercase tracking-wider font-semibold text-white/30">
                           {integrationName ? integrationName(integId) : integId}
                         </span>
-                        <span className="text-[9px] text-white/15">{integTools.length}</span>
+                        <span className="text-[10px] text-white/15">{integTools.length}</span>
                       </div>
                     )}
 
@@ -161,16 +161,17 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
                                 borderTop: si > 0 ? '1px solid rgba(255,255,255,0.05)' : undefined,
                               }}
                             >
-                              <span className="text-[9px] uppercase tracking-wider font-semibold text-white/20">
+                              <span className="text-[10px] uppercase tracking-wider font-semibold text-white/20">
                                 {srv}
                               </span>
-                              <span className="text-[9px] text-white/12">{srvTools.length}</span>
+                              <span className="text-[10px] text-white/12">{srvTools.length}</span>
                             </div>
                           )}
 
                           {srvTools.map((tool, idx) => {
                             const isLastRow =
                               isLastInteg && isLastServer && idx === srvTools.length - 1
+                            const descLine = (tool.description || '').split('\n')[0].trim()
 
                             return (
                               <Link
@@ -181,7 +182,7 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
                               >
                                 {/* Badge */}
                                 <span
-                                  className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${meta.badge}`}
+                                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${meta.badge}`}
                                   style={{ minWidth: '46px', textAlign: 'center' }}
                                 >
                                   {meta.label}
@@ -197,20 +198,16 @@ export function ToolCatalogList({ tools, integrationName }: Props) {
                                   {hasServerGroups ? toolLabel(tool.displayName) : tool.displayName}
                                 </span>
 
-                                {/* Description */}
-                                {tool.description ? (
-                                  <span className="flex-1 min-w-0 text-[11px] text-white/35 truncate">
-                                    — {tool.description.split('\n')[0].trim()}
-                                  </span>
-                                ) : (
-                                  <span className="flex-1" />
-                                )}
+                                {/* Description — always shown; falls back so no row is ever blank */}
+                                <span className={`flex-1 min-w-0 text-[11px] truncate ${descLine ? 'text-white/35' : 'italic text-white/20'}`}>
+                                  {descLine ? `— ${descLine}` : '— No description provided'}
+                                </span>
 
                                 {/* Tags */}
                                 {tool.tags && tool.tags.length > 0 && (
                                   <div className="flex items-center gap-1 shrink-0 hidden md:flex">
                                     {tool.tags.slice(0, 3).map((tag) => (
-                                      <span key={tag} className="text-[9px] text-white/25 font-mono">
+                                      <span key={tag} className="text-[10px] text-white/25 font-mono">
                                         #{tag}
                                       </span>
                                     ))}

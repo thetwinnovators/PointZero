@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   Server, Activity, Database, Play, Square, RotateCcw,
   PauseCircle, PlayCircle, Terminal, AlertCircle, Bell,
@@ -10,6 +10,14 @@ import { getMeasures, getAvg, getAllMetricNames } from '../lib/perf.js'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
 import { LoadingSpinner } from '../components/ui/Loading.jsx'
 import { getVoiceMetrics, resetVoiceMetrics } from '../lib/voice/voiceMetrics.js'
+import { VT_CONFIG } from '../lib/virustotal.js'
+import { ELEVEN_CONFIG } from '../lib/voice/elevenLabsConfig.js'
+import { BUFFER_CONFIG } from '../lib/bufferConfig.js'
+import { flowTradeApi } from '../flow-trade/api.js'
+import { useMCPIntegrations } from '../mcp/hooks/useMCPIntegrations.js'
+import { all as allConnectionProviders } from '../lib/connections/registry.js'
+import { useConnections } from '../lib/connections/connectionsStore.js'
+import { startHealthLoop } from '../lib/connections/healthLoop.js'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -197,21 +205,26 @@ function LatencyCard() {
   return (
     <div className="rounded-lg border border-white/10 p-4 bg-white/[0.02]">
       <h3 className="text-xs font-semibold text-white/50 uppercase tracking-wider mb-3">Latency (last 5 samples)</h3>
-      <div className="space-y-2">
+      <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
         {metrics.map(([name, { avg, last, count }]) => {
           const target = LATENCY_TARGETS[name]
           const ok = target ? (avg ?? 0) <= target : true
           return (
-            <div key={name} className="flex items-center justify-between text-xs">
-              <span className="text-white/60 font-mono">{name}</span>
-              <div className="flex items-center gap-3">
-                <span className="text-white/30">{count} samples</span>
-                <span className={`font-mono font-medium ${ok ? 'text-teal-400' : 'text-red-400'}`}>
-                  {avg != null ? `${avg}ms avg` : '—'}
-                </span>
-                {last != null && avg !== last && (
-                  <span className="text-white/40 font-mono">last: {last}ms</span>
-                )}
+            <div key={name} className="rounded-md border border-white/[0.06] bg-white/[0.03] px-2.5 py-2">
+              <div className="truncate font-mono text-[11px] text-white/55" title={name}>{name}</div>
+              <div className="mt-1 flex items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-1.5">
+                  <span className={`font-mono text-sm font-medium ${ok ? 'text-teal-400' : 'text-red-400'}`}>
+                    {avg != null ? `${avg}ms` : '—'}
+                  </span>
+                  <span className="text-[10px] text-white/30">avg</span>
+                </div>
+                <div className="flex items-center gap-2 text-[10px] text-white/30">
+                  <span>{count} sample{count !== 1 ? 's' : ''}</span>
+                  {last != null && avg !== last && (
+                    <span className="font-mono text-white/40">last {last}ms</span>
+                  )}
+                </div>
               </div>
             </div>
           )
@@ -282,6 +295,167 @@ function VoiceUsageCard() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// ── Environment + credentials ───────────────────────────────────────────────────
+
+const ENV_VARS = [
+  { key: 'VITE_SHARE_WORKER_URL', label: 'Share worker URL', secret: false },
+  { key: 'VITE_SHARE_SECRET', label: 'Share secret', secret: true },
+  { key: 'VITE_INSTANCE_ID', label: 'Instance ID', secret: false },
+  { key: 'VITE_PROJECT_ROOT', label: 'Project root', secret: false },
+  { key: 'VITE_YOUTUBE_API_KEY', label: 'YouTube API key', secret: true },
+]
+
+function envDisplay(raw, secret) {
+  if (secret) return '••••••'
+  return raw.length > 40 ? `${raw.slice(0, 38)}…` : raw
+}
+
+function credView(status) {
+  if (status === 'set') return { dot: 'bg-emerald-400', text: 'set', good: true }
+  if (status === 'checking') return { dot: 'bg-white/20 animate-pulse', text: 'checking…', good: false }
+  if (status === 'unknown') return { dot: 'bg-white/20', text: 'unknown', good: false }
+  return { dot: 'bg-white/20', text: 'missing', good: false }
+}
+
+// Map a §1.5 connection status to a dot + label.
+function connView(status) {
+  switch (status) {
+    case 'connected': return { dot: 'bg-emerald-400', text: 'connected', good: true }
+    case 'configured_offline': return { dot: 'bg-amber-400', text: 'offline', good: false }
+    case 'needs_reauth': return { dot: 'bg-purple-400', text: 'needs reconnect', good: false }
+    case 'not_configured': return { dot: 'bg-white/20', text: 'not set up', good: false }
+    case 'error': return { dot: 'bg-rose-400', text: 'error', good: false }
+    default: return { dot: 'bg-white/20 animate-pulse', text: 'checking…', good: false }
+  }
+}
+
+function CredRow({ label, sub, dot, text, good, i = 0 }) {
+  return (
+    <div className={`flex items-center justify-between gap-3 rounded px-2 py-1 text-xs ${i % 2 === 1 ? 'bg-white/[0.04]' : ''}`}>
+      <span className="flex min-w-0 items-center gap-2">
+        <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${dot}`} />
+        <span className="whitespace-nowrap text-white/60">{label}</span>
+        {sub ? <span className="truncate font-mono text-[10px] text-white/25">{sub}</span> : null}
+      </span>
+      <span className={`max-w-[42%] truncate text-right font-mono text-[11px] ${good ? 'text-white/45' : 'text-white/25'}`}>
+        {text}
+      </span>
+    </div>
+  )
+}
+
+function GroupHeading({ children, className = '' }) {
+  return <p className={`text-[10px] uppercase tracking-wide text-white/30 ${className}`}>{children}</p>
+}
+
+function EnvironmentCard() {
+  const env = import.meta.env
+  const [remote, setRemote] = useState(undefined) // undefined = loading, null = unreachable, object = ok
+  const [alpaca, setAlpaca] = useState(undefined) // Alpaca lives daemon-side + localStorage, not /api/connections
+  const [envKeys, setEnvKeys] = useState({}) // server-side .env key presence (/api/env-keys)
+  const conns = useConnections() // §1.5 Flow.AI connection statuses
+  const { integrations } = useMCPIntegrations() // MCP integrations
+
+  useEffect(() => {
+    const stopHealth = startHealthLoop() // keep Flow.AI statuses fresh while this page is open
+    let cancelled = false
+    fetch('/api/connections')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('bad status'))))
+      .then((d) => { if (!cancelled) setRemote(d || {}) })
+      .catch(() => { if (!cancelled) setRemote(null) })
+    flowTradeApi.getCredentials()
+      .then((c) => { if (!cancelled) setAlpaca(Boolean(c?.keyHint)) })
+      .catch(() => { if (!cancelled) setAlpaca(false) })
+    fetch('/api/env-keys')
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((d) => { if (!cancelled) setEnvKeys(d || {}) })
+      .catch(() => {})
+    return () => { cancelled = true; stopHealth() }
+  }, [])
+
+  const remoteStatus = (present) => (remote === undefined ? 'checking' : remote === null ? 'unknown' : present ? 'set' : 'missing')
+
+  const envRows = ENV_VARS.map((e) => {
+    const raw = env[e.key]
+    const set = typeof raw === 'string' && raw.length > 0
+    return { key: e.key, label: e.label, sub: e.key, dot: set ? 'bg-emerald-400' : 'bg-white/20', text: set ? envDisplay(raw, e.secret) : 'missing', good: set, missing: !set }
+  })
+
+  // A credential is "set" if it's in .env (server-side, via /api/env-keys) OR in
+  // the durable Connections store (~/.flowagent) / daemon. .env is the primary path.
+  const keyRows = [
+    { id: 'higgsfield', label: 'Higgsfield AI', status: envKeys.higgsfield ? 'set' : remoteStatus(Boolean(remote?.higgsfield?.keyId && remote?.higgsfield?.keySecret)) },
+    { id: 'elevenlabs', label: 'ElevenLabs', status: (envKeys.elevenlabs || ELEVEN_CONFIG.key) ? 'set' : 'missing' },
+    { id: 'buffer', label: 'Buffer', status: (envKeys.buffer || BUFFER_CONFIG.key) ? 'set' : 'missing' },
+    { id: 'virustotal', label: 'VirusTotal', status: (envKeys.virustotal || VT_CONFIG.apiKey) ? 'set' : 'missing' },
+    { id: 'alpaca', label: 'Alpaca (paper)', status: envKeys.alpaca ? 'set' : (alpaca === undefined ? 'checking' : alpaca ? 'set' : 'missing') },
+    { id: 'gmail_imap', label: 'Gmail (IMAP)', status: (envKeys.gmail_imap || remote?.gmail_imap?.user) ? 'set' : remoteStatus(Boolean(remote?.gmail_imap?.user)) },
+  ].map((k) => ({ ...k, ...credView(k.status), missing: k.status === 'missing' }))
+
+  const flowRows = allConnectionProviders().map((p) => ({ id: p.id, label: p.label, ...connView(conns[p.id]?.status) }))
+
+  const mcpRows = (integrations || []).map((i) =>
+    i.status === 'connected'
+      ? { id: i.id, label: i.name, dot: 'bg-emerald-400', text: 'connected', good: true }
+      : { id: i.id, label: i.name, dot: 'bg-white/20', text: 'not connected', good: false },
+  )
+
+  const missing = [...envRows, ...keyRows].filter((r) => r.missing).length
+  const connRows = [...flowRows, ...mcpRows]
+  const connected = connRows.filter((r) => r.text === 'connected').length
+
+  return (
+    <div className="rounded-lg border border-white/10 p-4 bg-white/[0.02]">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-xs font-semibold text-white/50 uppercase tracking-wider">Environment &amp; connections</h3>
+        <span className="flex items-center gap-2.5">
+          <span className="text-[10px] text-emerald-300/70">{connected}/{connRows.length} connected</span>
+          <span className={`text-[10px] ${missing ? 'text-amber-300/70' : 'text-emerald-300/70'}`}>
+            {missing ? `${missing} missing` : 'all set'}
+          </span>
+        </span>
+      </div>
+
+      <GroupHeading className="mb-2">Build env vars</GroupHeading>
+      <div className="space-y-0.5">
+        {envRows.map((r, i) => (
+          <CredRow key={r.key} i={i} label={r.label} sub={r.sub} dot={r.dot} text={r.text} good={r.good} />
+        ))}
+      </div>
+
+      <GroupHeading className="mb-2 mt-4">API keys &amp; credentials</GroupHeading>
+      <div className="space-y-0.5">
+        {keyRows.map((r, i) => (
+          <CredRow key={r.id} i={i} label={r.label} dot={r.dot} text={r.text} good={r.good} />
+        ))}
+      </div>
+
+      <GroupHeading className="mb-2 mt-4">Flow.AI</GroupHeading>
+      <div className="space-y-0.5">
+        {flowRows.map((r, i) => (
+          <CredRow key={r.id} i={i} label={r.label} dot={r.dot} text={r.text} good={r.good} />
+        ))}
+      </div>
+
+      {mcpRows.length ? (
+        <>
+          <GroupHeading className="mb-2 mt-4">Integrations</GroupHeading>
+          <div className="space-y-0.5">
+            {mcpRows.map((r, i) => (
+              <CredRow key={r.id} i={i} label={r.label} dot={r.dot} text={r.text} good={r.good} />
+            ))}
+          </div>
+        </>
+      ) : null}
+
+      <p className="mt-3 text-[10px] leading-relaxed text-white/25">
+        Env vars load once at dev-server startup (edit .env.local + restart to apply). API keys, Flow.AI, and integrations
+        update live and need no restart.
+      </p>
     </div>
   )
 }
@@ -370,7 +544,7 @@ export default function SystemPanel() {
   }
 
   return (
-    <div className="p-4 sm:p-6 flex flex-col gap-5 max-w-3xl">
+    <div className="p-4 sm:p-6 flex flex-col gap-5 max-w-5xl">
       {/* Header */}
       <div>
         <div className="flex items-center gap-3 flex-wrap">
@@ -399,6 +573,10 @@ export default function SystemPanel() {
         </p>
       </div>
 
+      <div className="grid gap-5 lg:grid-cols-3 lg:items-start">
+      {/* LEFT column (1/3): health, controls, voice, latency */}
+      <div className="flex flex-col gap-5 lg:col-span-1">
+
       {/* Metrics + Subsystem — glass panel matching PipelineStrip */}
       <div
         className="glass-panel overflow-hidden border-white/[0.09]"
@@ -426,7 +604,7 @@ export default function SystemPanel() {
         </div>
 
         {/* Metrics grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 p-3">
+        <div className="grid grid-cols-2 gap-2 p-3">
 
           {/* Uptime — live ticking clock */}
           <div
@@ -438,7 +616,7 @@ export default function SystemPanel() {
               {health && (
                 <span className="flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-[9px] text-emerald-400/55 uppercase tracking-wider">live</span>
+                  <span className="text-[10px] text-emerald-400/55 uppercase tracking-wider">live</span>
                 </span>
               )}
             </div>
@@ -505,7 +683,7 @@ export default function SystemPanel() {
         <div className="mx-4 h-px bg-white/[0.05]" />
 
         {/* Subsystem cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 p-3">
+        <div className="grid grid-cols-2 gap-2 p-3">
           <SubsystemCard
             Icon={Activity}
             label="Scheduler"
@@ -582,13 +760,15 @@ export default function SystemPanel() {
       )}
 
       {/* Controls */}
-      <div className="flex flex-wrap gap-3 items-center">
+      <div className="rounded-lg border border-white/10 p-4 bg-white/[0.02]">
+        <h3 className="text-xs font-semibold text-white/50 uppercase tracking-wider mb-3">Daemon controls</h3>
+        <div className="flex flex-col gap-2">
         {/* Start */}
         {!isUp && state !== 'starting' && state !== 'stopping' && (
           <button
             onClick={() => doAction(start, 'start')}
             disabled={busy === 'start'}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50"
             style={{ background: 'rgba(139,92,246,0.18)', border: '1px solid rgba(139,92,246,0.35)', color: 'rgba(196,181,253,0.9)' }}
           >
             {busy === 'start' ? <LoadingSpinner size="sm" /> : <Play size={13} />}
@@ -608,7 +788,7 @@ export default function SystemPanel() {
             <button
               onClick={handleStop}
               disabled={busy === 'stop'}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-rose-500/30 text-rose-400/70 hover:text-rose-300 hover:bg-rose-500/10"
+              className="flex w-full items-center justify-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-rose-500/30 text-rose-400/70 hover:text-rose-300 hover:bg-rose-500/10"
             >
               {busy === 'stop' ? <LoadingSpinner size="sm" /> : <Square size={13} />}
               Stop daemon
@@ -628,7 +808,7 @@ export default function SystemPanel() {
             <button
               onClick={handleRestart}
               disabled={busy === 'restart'}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
+              className="flex w-full items-center justify-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
             >
               {busy === 'restart' ? <LoadingSpinner size="sm" /> : <RotateCcw size={13} />}
               Restart daemon
@@ -641,7 +821,7 @@ export default function SystemPanel() {
           <button
             onClick={() => isPaused ? doAction(resume, 'resume') : doAction(pause, 'pause')}
             disabled={busy === 'pause' || busy === 'resume'}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
+            className="flex w-full items-center justify-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-all disabled:opacity-50 border border-white/[0.10] text-white/55 hover:text-white/80 hover:bg-white/[0.06]"
           >
             {(busy === 'pause' || busy === 'resume')
               ? <LoadingSpinner size="sm" />
@@ -649,12 +829,25 @@ export default function SystemPanel() {
             {isPaused ? 'Resume' : 'Pause'} scheduler
           </button>
         )}
-
+        </div>
       </div>
+
+      {/* Voice usage counters */}
+      <VoiceUsageCard />
+
+      {/* Latency */}
+      <LatencyCard />
+      </div>
+
+      {/* RIGHT column (2/3): environment + allowed directories */}
+      <div className="flex flex-col gap-5 lg:col-span-2">
+
+      {/* Environment + connections */}
+      <EnvironmentCard />
 
       {/* Allowed Directories (workspace roots) */}
       {isUp && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 rounded-lg border border-white/10 p-4 bg-white/[0.02]">
           <div className="flex items-center gap-2">
             <ShieldCheck size={14} className="text-white/30 flex-shrink-0" />
             <span className="text-[13px] font-medium text-white/60">Allowed Directories</span>
@@ -733,11 +926,8 @@ export default function SystemPanel() {
         </div>
       )}
 
-      {/* Voice usage counters */}
-      <VoiceUsageCard />
-
-      {/* Latency */}
-      <LatencyCard />
+      </div>
+      </div>
     </div>
   )
 }

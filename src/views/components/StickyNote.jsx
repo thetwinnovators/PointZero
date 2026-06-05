@@ -42,6 +42,14 @@ const SEVERITY_BORDER = {
 export default function StickyNote({ painPoint, isHighlighted = false, isDimmed = false, onClick = () => {} }) {
   const [expanded, setExpanded] = useState(false)
 
+  // Close on Escape key — hook must run before any early return (rules-of-hooks)
+  useEffect(() => {
+    if (!expanded) return
+    function onKey(e) { if (e.key === 'Escape') setExpanded(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [expanded])
+
   if (!painPoint) return null
 
   const { id, title, description, severity = 'minor', category, affectedPersona, noteColor } = painPoint
@@ -71,14 +79,6 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
     e.stopPropagation()
     setExpanded(false)
   }
-
-  // Close on Escape key
-  useEffect(() => {
-    if (!expanded) return
-    function onKey(e) { if (e.key === 'Escape') setExpanded(false) }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [expanded])
 
   return (
     <>
@@ -191,7 +191,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
 
             {/* Hint */}
             <div className="text-[10px] text-gray-400 mt-4 text-center">
-              Press <kbd className="px-1 py-0.5 rounded text-[9px] bg-gray-200 text-gray-600">Esc</kbd> or click outside to close
+              Press <kbd className="px-1 py-0.5 rounded text-[10px] bg-gray-200 text-gray-600">Esc</kbd> or click outside to close
             </div>
           </div>
         </div>

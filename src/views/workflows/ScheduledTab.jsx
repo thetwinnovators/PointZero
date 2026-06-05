@@ -1,4 +1,4 @@
-﻿// src/views/workflows/ScheduledTab.jsx
+// src/views/workflows/ScheduledTab.jsx
 // Scheduled tab — list of all scheduled workflows with toggles, schedule strings, and connection status.
 
 import { useState } from 'react'
@@ -54,13 +54,13 @@ export default function ScheduledTab({ onWorkflowSelect }) {
             style={{ borderBottom: '1px solid var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.02)' }}
           >
             <div className="w-8 flex-shrink-0" />
-            <div className="flex-1 text-[9.5px] uppercase tracking-wider text-white/20 font-medium">Workflow</div>
-            <div className="w-36 flex-shrink-0 text-[9.5px] uppercase tracking-wider text-white/20 font-medium">Schedule</div>
-            <div className="w-28 flex-shrink-0 text-[9.5px] uppercase tracking-wider text-white/20 font-medium">Category</div>
-            <div className="w-32 flex-shrink-0 text-[9.5px] uppercase tracking-wider text-white/20 font-medium">Approval</div>
-            <div className="w-24 flex-shrink-0 text-[9.5px] uppercase tracking-wider text-white/20 font-medium">Status</div>
-            <div className="w-16 flex-shrink-0 text-[9.5px] uppercase tracking-wider text-white/20 font-medium text-right">Last run</div>
-            <div className="w-16 flex-shrink-0 text-[9.5px] uppercase tracking-wider text-white/20 font-medium text-right">Next run</div>
+            <div className="flex-1 text-[10px] uppercase tracking-wider text-white/20 font-medium">Workflow</div>
+            <div className="w-36 flex-shrink-0 text-[10px] uppercase tracking-wider text-white/20 font-medium">Schedule</div>
+            <div className="w-28 flex-shrink-0 text-[10px] uppercase tracking-wider text-white/20 font-medium">Category</div>
+            <div className="w-32 flex-shrink-0 text-[10px] uppercase tracking-wider text-white/20 font-medium">Approval</div>
+            <div className="w-24 flex-shrink-0 text-[10px] uppercase tracking-wider text-white/20 font-medium">Status</div>
+            <div className="w-16 flex-shrink-0 text-[10px] uppercase tracking-wider text-white/20 font-medium text-right">Last run</div>
+            <div className="w-16 flex-shrink-0 text-[10px] uppercase tracking-wider text-white/20 font-medium text-right">Next run</div>
           </div>
 
           {/* Rows */}

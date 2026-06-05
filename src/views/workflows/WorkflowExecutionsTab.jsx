@@ -1,4 +1,4 @@
-﻿// src/views/workflows/WorkflowExecutionsTab.jsx
+// src/views/workflows/WorkflowExecutionsTab.jsx
 // Custom executions history tab — shows workflow runs stored in localStorage.
 
 import { useState, useEffect } from 'react'
@@ -132,11 +132,11 @@ export default function WorkflowExecutionsTab() {
             className="flex items-center gap-4 px-4 py-2.5"
             style={{ borderBottom: '1px solid var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.02)' }}
           >
-            <div className="flex-1 text-[9.5px] uppercase tracking-wider text-white/20 font-medium">Workflow</div>
-            <div className="w-20 flex-shrink-0 text-[9.5px] uppercase tracking-wider text-white/20 font-medium">Trigger</div>
-            <div className="w-24 flex-shrink-0 text-[9.5px] uppercase tracking-wider text-white/20 font-medium">Status</div>
-            <div className="w-16 flex-shrink-0 text-[9.5px] uppercase tracking-wider text-white/20 font-medium text-right">Duration</div>
-            <div className="w-20 flex-shrink-0 text-[9.5px] uppercase tracking-wider text-white/20 font-medium text-right">Started</div>
+            <div className="flex-1 text-[10px] uppercase tracking-wider text-white/20 font-medium">Workflow</div>
+            <div className="w-20 flex-shrink-0 text-[10px] uppercase tracking-wider text-white/20 font-medium">Trigger</div>
+            <div className="w-24 flex-shrink-0 text-[10px] uppercase tracking-wider text-white/20 font-medium">Status</div>
+            <div className="w-16 flex-shrink-0 text-[10px] uppercase tracking-wider text-white/20 font-medium text-right">Duration</div>
+            <div className="w-20 flex-shrink-0 text-[10px] uppercase tracking-wider text-white/20 font-medium text-right">Started</div>
           </div>
 
           {/* Rows */}

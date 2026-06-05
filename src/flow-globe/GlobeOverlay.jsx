@@ -1,4 +1,4 @@
-﻿import { X, MapPin, Navigation, ExternalLink, Clock, Ruler, Loader2, BookOpen } from 'lucide-react'
+import { X, MapPin, Navigation, ExternalLink, Clock, Ruler, Loader2, BookOpen } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 
 // ── Local time from longitude (approximate) ───────────────────────────────────
@@ -220,7 +220,7 @@ export function GlobeOverlay({ overlay, onDismiss }) {
             )}
 
             {aiError && !loading && (
-              <p className="text-[9px] text-white/20 italic">
+              <p className="text-[10px] text-white/20 italic">
                 Flow AI unavailable — start Ollama to see facts.
               </p>
             )}
@@ -239,7 +239,7 @@ export function GlobeOverlay({ overlay, onDismiss }) {
                 <div className="flex items-center gap-1.5">
                   <Clock size={9} className="text-teal-400/60 flex-shrink-0" />
                   <div>
-                    <p className="text-[9px] text-white/25 uppercase tracking-wide leading-none mb-0.5">
+                    <p className="text-[10px] text-white/25 uppercase tracking-wide leading-none mb-0.5">
                       Duration
                     </p>
                     <p className="text-[12px] text-white/75 font-semibold leading-none">
@@ -252,7 +252,7 @@ export function GlobeOverlay({ overlay, onDismiss }) {
                 <div className="flex items-center gap-1.5">
                   <Ruler size={9} className="text-teal-400/60 flex-shrink-0" />
                   <div>
-                    <p className="text-[9px] text-white/25 uppercase tracking-wide leading-none mb-0.5">
+                    <p className="text-[10px] text-white/25 uppercase tracking-wide leading-none mb-0.5">
                       Distance
                     </p>
                     <p className="text-[12px] text-white/75 font-semibold leading-none">

@@ -2,6 +2,7 @@ import { chatJson } from '../../lib/llm/ollama.js'
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import { runTool } from '../../mcp/services/mcpExecutionService.js'
 import { discoverTools } from '../../mcp/services/mcpToolRegistry.js'
+import { listAvailableApiKeyTools } from '../../mcp/services/apiKeyTools.js'
 import { writeAgentResult } from '../../mcp/services/mcpMemoryService.js'
 import { buildAgentSystemPrompt } from './agentSystemPrompt.js'
 import { captureError } from '../../diagnostics/errorStore.js'
@@ -99,7 +100,15 @@ export async function runAgentLoop(
   // other Docker tools are always in the catalog without a manual reconnect.
   await refreshDockerMCPTools()
 
-  const systemPrompt = buildAgentSystemPrompt(memoryContext, pinnedToolIds)
+  // API-key tools (Buffer, Higgsfield) live outside localMCPStorage — fetch the
+  // available set so Flow.AI is aware of them and can select + execute them.
+  const apiKeyTools = await listAvailableApiKeyTools()
+  const findTool = (id: string) =>
+    localMCPStorage.listTools().find((t) => t.id === id) ??
+    apiKeyTools.find((t) => t.id === id) ??
+    null
+
+  const systemPrompt = buildAgentSystemPrompt(memoryContext, pinnedToolIds, apiKeyTools)
   const messages: Array<{ role: string; content: string }> = [
     { role: 'user', content: text },
   ]
@@ -139,7 +148,7 @@ export async function runAgentLoop(
   // JSON the agent loop requires; pinned-tool usage must work regardless of
   // model size — the user has already told us which tool to call.
   if (pinnedToolIds.length === 1) {
-    const pinnedTool = localMCPStorage.listTools().find((t) => t.id === pinnedToolIds[0]) ?? null
+    const pinnedTool = findTool(pinnedToolIds[0])
     if (pinnedTool) {
       // Strip common lead-in phrases to isolate the core script/content.
       const coreContent = text
@@ -247,12 +256,12 @@ export async function runAgentLoop(
     const toolId = parsed.toolId ?? ''
     const toolInput = parsed.toolInput ?? {}
 
-    const tool = localMCPStorage.listTools().find((t) => t.id === toolId) ?? null
+    const tool = findTool(toolId)
     if (!tool) {
       // Surface the valid tool IDs back to the model — small models otherwise
       // re-hallucinate the same fake id (or empty id) on every retry. Capped
       // at 30 to keep the feedback message under a sensible size.
-      const allIds = localMCPStorage.listTools().map((t) => t.id)
+      const allIds = [...localMCPStorage.listTools(), ...apiKeyTools].map((t) => t.id)
       const validIds = allIds.slice(0, 30)
       const isEmpty = !toolId || !toolId.trim()
       const msg = isEmpty

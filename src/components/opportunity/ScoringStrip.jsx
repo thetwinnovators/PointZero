@@ -1,4 +1,4 @@
-﻿// src/components/opportunity/ScoringStrip.jsx
+// src/components/opportunity/ScoringStrip.jsx
 
 function truncate(str, maxLen) {
   if (!str) return ''
@@ -94,7 +94,7 @@ export default function ScoringStrip({ clusters = [] }) {
             {/* Tier badge */}
             <div style={{ marginBottom: 10 }}>
               <span style={{
-                fontSize: 9,
+                fontSize: 10,
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 letterSpacing: '0.07em',

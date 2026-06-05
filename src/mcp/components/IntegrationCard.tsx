@@ -159,7 +159,7 @@ function FigmaIcon() {
 
 const TYPE_EMOJI: Record<string, string> = {}
 
-function IntegrationIcon({ type }: { type: IntegrationType }) {
+export function IntegrationIcon({ type }: { type: IntegrationType }) {
   if (type === 'telegram')        return <TelegramIcon />
   if (type === 'figma')           return <FigmaIcon />
   if (type === 'google-drive')    return <GoogleDriveIcon />
@@ -181,9 +181,10 @@ interface Props {
   integration: MCPIntegration
   toolCount?: number
   comingSoon?: boolean
+  onOpen?: () => void
 }
 
-export function IntegrationCard({ integration, toolCount, comingSoon }: Props) {
+export function IntegrationCard({ integration, toolCount, comingSoon, onOpen }: Props) {
   const inner = (
     <>
       <div className="flex items-start justify-between gap-3">
@@ -227,10 +228,22 @@ export function IntegrationCard({ integration, toolCount, comingSoon }: Props) {
     )
   }
 
+  if (onOpen) {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        className="block w-full text-left glass-panel p-4 rounded-lg shadow-none transition-all hover:brightness-110 hover:shadow-[0_8px_40px_rgba(0,0,0,0.45)]"
+      >
+        {inner}
+      </button>
+    )
+  }
+
   return (
     <Link
       to={`/connections/${integration.id}`}
-      className="block glass-panel p-4 rounded-lg hover:brightness-110 transition-all"
+      className="block glass-panel p-4 rounded-lg shadow-none transition-all hover:brightness-110 hover:shadow-[0_8px_40px_rgba(0,0,0,0.45)]"
     >
       {inner}
     </Link>

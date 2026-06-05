@@ -237,40 +237,6 @@ export default function Memory() {
 
       {tab === 'memory' && (
         <div ref={memoryRef} className="space-y-6">
-          {/* ── Identity Memory ──────────────────────────────────────────── */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-[color:var(--color-text-secondary)] flex items-center gap-1.5">
-                <Pin size={13} className="text-[color:var(--color-topic)]" />
-                Identity Memory
-                <span className="text-xs text-white/30 font-normal">({pinnedCount} / 8)</span>
-              </h3>
-              {pinnedCount >= 8 && (
-                <span className="text-[10px] text-amber-400/70">
-                  Soft cap reached — unpin an entry to add more
-                </span>
-              )}
-            </div>
-            {identityMemory.length === 0 ? (
-              <p className="text-xs text-[color:var(--color-text-tertiary)] py-3">
-                No identity memory pinned yet. Pin entries below to always include them in AI context.
-              </p>
-            ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,300px)] gap-3">
-                {identityMemory.map((entry) => (
-                  <MemoryEntryCard
-                    key={entry.id}
-                    entry={entry}
-                    onDelete={askDeleteMemory}
-                    onPin={pinMemoryAsIdentity}
-                    onForget={forgetMemory}
-                    onRestore={restoreMemory}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* ── Working Memory ───────────────────────────────────────────── */}
           <div>
             <div className="flex items-center justify-between gap-4 flex-wrap mb-3">
@@ -311,6 +277,40 @@ export default function Memory() {
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,300px)] gap-3">
                 {filteredWorking.map((entry) => (
+                  <MemoryEntryCard
+                    key={entry.id}
+                    entry={entry}
+                    onDelete={askDeleteMemory}
+                    onPin={pinMemoryAsIdentity}
+                    onForget={forgetMemory}
+                    onRestore={restoreMemory}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* ── Identity Memory ──────────────────────────────────────────── */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold text-[color:var(--color-text-secondary)] flex items-center gap-1.5">
+                <Pin size={13} className="text-[color:var(--color-topic)]" />
+                Identity Memory
+                <span className="text-xs text-white/30 font-normal">({pinnedCount} / 8)</span>
+              </h3>
+              {pinnedCount >= 8 && (
+                <span className="text-[10px] text-amber-400/70">
+                  Soft cap reached — unpin an entry to add more
+                </span>
+              )}
+            </div>
+            {identityMemory.length === 0 ? (
+              <p className="text-xs text-[color:var(--color-text-tertiary)] py-3">
+                No identity memory pinned yet. Pin entries below to always include them in AI context.
+              </p>
+            ) : (
+              <div className="grid grid-cols-[repeat(auto-fill,300px)] gap-3">
+                {identityMemory.map((entry) => (
                   <MemoryEntryCard
                     key={entry.id}
                     entry={entry}

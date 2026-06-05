@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, TrendingUp, TrendingDown, Sparkles, ArrowRight, Zap, Check, Loader, ArrowUpRight, Scale } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
@@ -191,8 +191,8 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
           </span>
           <div className="flex items-center gap-1.5">
             <span className="text-[19px] font-bold text-white/90">{signal.symbol}</span>
-            {isLong ? <TrendingUp size={16} className="text-emerald-400" /> : <TrendingDown size={16} className="text-red-400" />}
-            <span className={`text-[13px] font-semibold ${isLong ? 'text-emerald-400' : 'text-red-400'}`}>
+            {isLong ? <TrendingUp size={16} className="text-teal-400" /> : <TrendingDown size={16} className="text-red-400" />}
+            <span className={`text-[13px] font-semibold ${isLong ? 'text-teal-400' : 'text-red-400'}`}>
               {isLong ? 'LONG' : 'SHORT'}
             </span>
           </div>
@@ -256,10 +256,10 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
               {/* Target */}
               <div className="px-4 pt-3.5 pb-3">
                 <div className="flex items-center gap-1.5 mb-0.5">
-                  <TrendingUp size={11} className="text-emerald-400/55" />
+                  <TrendingUp size={11} className="text-teal-400/55" />
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-white/30">Target</span>
                 </div>
-                <div className="text-[16px] font-mono font-semibold text-emerald-400">
+                <div className="text-[16px] font-mono font-semibold text-teal-400">
                   ${signal.target_level?.toFixed(2)}
                 </div>
                 <div className="text-[10px] text-white/25 mt-0.5">Take profit level</div>
@@ -343,18 +343,18 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
         >
           {/* ── Order placed ── */}
           {orderState === 'success' ? (
-            <div className="rounded-lg border border-emerald-500/25 px-4 py-3 flex items-start gap-2.5"
+            <div className="rounded-lg border border-teal-500/25 px-4 py-3 flex items-start gap-2.5"
               style={{ background: 'rgba(52,211,153,0.07)' }}>
-              <Check size={14} className="text-emerald-400 mt-0.5 flex-shrink-0" />
+              <Check size={14} className="text-teal-400 mt-0.5 flex-shrink-0" />
               <div>
-                <div className="text-[13px] font-semibold text-emerald-300">Bracket order placed</div>
+                <div className="text-[13px] font-semibold text-teal-300">Bracket order placed</div>
                 <div className="text-[11px] text-white/35 mt-1">
                   {orderResult.qty} × {orderResult.symbol} · entry&nbsp;
                   <span className="font-mono text-white/55">${orderResult.entryPrice}</span>
                   &nbsp;· stop&nbsp;
                   <span className="font-mono text-red-400/70">${orderResult.stopLevel?.toFixed(2)}</span>
                   &nbsp;· target&nbsp;
-                  <span className="font-mono text-emerald-400/70">${orderResult.targetLevel?.toFixed(2)}</span>
+                  <span className="font-mono text-teal-400/70">${orderResult.targetLevel?.toFixed(2)}</span>
                 </div>
                 <div className="text-[10px] text-white/20 mt-1 font-mono">{orderResult.orderId}</div>
               </div>
@@ -376,7 +376,7 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
                 <div className="text-white/30">
                   Limit&nbsp;<span className="font-mono text-white/45">${entryMid}</span>
                   &nbsp;·&nbsp;Stop&nbsp;<span className="font-mono text-red-400/50">${signal.stop_level.toFixed(2)}</span>
-                  &nbsp;·&nbsp;Target&nbsp;<span className="font-mono text-emerald-400/50">${signal.target_level.toFixed(2)}</span>
+                  &nbsp;·&nbsp;Target&nbsp;<span className="font-mono text-teal-400/50">${signal.target_level.toFixed(2)}</span>
                 </div>
                 <div className="mt-1.5 text-[11px] text-red-400/70">{orderError}</div>
                 <div className="mt-0.5 text-[10px] text-white/20">Close and reopen this signal to try again</div>
@@ -412,7 +412,7 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
               <div className="flex-1 text-[11px] text-white/30 leading-relaxed">
                 Limit&nbsp;<span className="font-mono text-white/50">${entryMid}</span>
                 &nbsp;·&nbsp;Stop&nbsp;<span className="font-mono text-red-400/70">${signal.stop_level.toFixed(2)}</span>
-                &nbsp;·&nbsp;Target&nbsp;<span className="font-mono text-emerald-400/70">${signal.target_level.toFixed(2)}</span>
+                &nbsp;·&nbsp;Target&nbsp;<span className="font-mono text-teal-400/70">${signal.target_level.toFixed(2)}</span>
               </div>
               <button
                 onClick={handlePlaceOrder}

@@ -1,4 +1,4 @@
-﻿import { useState, Fragment } from 'react'
+import { useState, Fragment } from 'react'
 import { Loader2, ArrowUpDown, Lightbulb, LightbulbOff, ChevronRight, Zap } from 'lucide-react'
 
 const SORT_OPTIONS = [
@@ -59,7 +59,7 @@ function ClusterDetail({ cluster }) {
           { label: 'Build',  val: buildScore, color: 'bg-violet-400/60', title: 'Supply: feasibility + why now + defensibility + GTM' },
         ].map(({ label, val, color, title }) => (
           <div key={label} className="flex-1" title={title}>
-            <div className="flex justify-between text-[9px] text-white/30 mb-0.5">
+            <div className="flex justify-between text-[10px] text-white/30 mb-0.5">
               <span>{label}</span>
               <span className="text-white/50">{val}</span>
             </div>

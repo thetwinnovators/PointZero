@@ -1,12 +1,30 @@
+/* Font imports must precede all rules (incl. Tailwind's, which flatten inline). */
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=Roboto+Serif:ital,wght@0,300;0,400;0,500;1,400&family=Manrope:wght@300;400;500;600;700;800&display=swap");
+/* Money font. Roboto Mono Medium for all $ amounts + percentages. Apply via .money class. */
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&display=swap');
 @import "tailwindcss";
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=Roboto+Serif:ital,wght@0,300;0,400;0,500;1,400&display=swap");
-/* Money font. Space Grotesk for all $ amounts. Apply via .money class. */
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
 .money {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 500;
   font-variant-numeric: tabular-nums slashed-zero;
-  letter-spacing: -0.01em;
+}
+
+/* Standard magenta (Flow AI) button — single source of truth for magenta CTAs.
+   Pair with layout utilities (inline-flex, gap, padding, rounded-lg, text-sm…). */
+.btn-magenta {
+  border: 1px solid rgba(217, 70, 239, 0.5);
+  background-color: rgba(217, 70, 239, 0.14);
+  color: #ffffff;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.btn-magenta:hover:not(:disabled) {
+  background-color: rgba(217, 70, 239, 0.22);
+  border-color: rgba(217, 70, 239, 0.65);
+}
+.btn-magenta:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
 }
 
 @theme {
@@ -65,7 +83,8 @@
   --color-accent-text:    #99f6e4;
 
   /* Font family */
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-chat: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
   --font-lesson: "Roboto Serif", Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", Menlo, monospace;
@@ -185,6 +204,18 @@
   body {
     height: 100%;
     background: transparent;              /* let CanvasBackdrop show through */
+  }
+
+  /* Headers keep the display font (Plus Jakarta Sans); body copy uses Manrope. */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+  }
+
+  /* Letter-spacing forced to 0 app-wide — the UI felt too tight. This overrides
+     Tailwind tracking-* utilities, inline letterSpacing styles, and any component
+     CSS that set negative or positive tracking. */
+  *, ::before, ::after {
+    letter-spacing: 0 !important;
   }
 
   #root {
@@ -609,7 +640,7 @@
     background: var(--color-border-subtle); margin: 0 6px; flex-shrink: 0;
   }
   .site-nav .tab-group-label {
-    display: inline-block; font-size: 9px; letter-spacing: 0.14em;
+    display: inline-block; font-size: 10px; letter-spacing: 0.14em;
     text-transform: uppercase; color: rgba(255,255,255,0.20);
     padding: 0 6px 0 4px; white-space: nowrap;
   }
@@ -1202,7 +1233,7 @@ button.glass-panel:not(:disabled):active {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: 10px;
   color: #c4b5d8;
 }
 .onb-step .num .pip.optional {
@@ -1225,7 +1256,7 @@ button.glass-panel:not(:disabled):active {
   font-weight: 600;
 }
 .onb-eyebrow { display: flex; align-items: center; gap: 8px; }
-.onb-eyebrow .badge { padding: 2px 8px; border-radius: 999px; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+.onb-eyebrow .badge { padding: 2px 8px; border-radius: 999px; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
 .onb-eyebrow .badge.req  { background: rgba(167,139,250,0.10); color: #c4b5d8; border: 1px solid rgba(167,139,250,0.30); }
 .onb-eyebrow .badge.skip { background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.36); border: 1px solid rgba(255,255,255,0.10); }
 .onb-title {

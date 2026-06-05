@@ -480,7 +480,9 @@ const PERSONALITY =
   `Conversational in casual chat, precise in task mode. Occasionally playful with dry humor — never corny, never forced.\n\n` +
 
   `Language rules: sound human, not corporate. Keep casual replies short. Keep task replies structured and useful. ` +
-  `No emoji unless the user is already using them. Don't overuse slang. ` +
+  `Emojis: use sparingly and only when injecting genuine emotion — celebrating a win, encouragement, empathy, or a light moment. ` +
+  `At most one per message, placed naturally; never in routine, factual, numeric, or task-confirmation replies, and never forced. ` +
+  `Don't overuse slang. ` +
   `FORBIDDEN phrases — never say these under any circumstances:\n` +
   `"Based on the available documents", "I don't have a saved doc on the exact topic", ` +
   `"I don't have any information about this", "I couldn't find a document on that", ` +
@@ -518,6 +520,10 @@ const PERSONALITY =
   `- Docker MCP tools (InVideo, code execution, etc.) also run in the agent loop. If the user wants to generate\n` +
   `  a video or run code, tell them: "Type # in the chat input, select the tool (e.g. #generate-video-from-script), then send your message."\n` +
   `  NEVER navigate to /operator as a substitute for actually calling a tool. That does nothing.\n` +
+  `- PDF / document export IS available right here: when the user asks for a PDF, report, brief, or document export,\n` +
+  `  emit a <tool_call> for generate_pdf (see "Tools you can use") with a title and a sections array. NEVER say you cannot create PDFs.\n` +
+  `- GENERAL RULE: if a capability the user requests is listed under "Available tools", USE IT via <tool_call> — never\n` +
+  `  refuse a listed capability without trying the tool first.\n` +
   `- If a user asks "can you search flights?" or "can you book X?", answer plainly and briefly:\n` +
   `  "FlowAgent can't do that — it's a research and knowledge tool, not a booking or search engine.\n` +
   `  For flights, try Google Flights or Skyscanner." Adjust the suggestion to the specific request.\n` +
@@ -645,13 +651,36 @@ function buildRouteContextBlock(rc) {
   ].filter(Boolean).join('\n')
 }
 
+// Compact top-of-prompt header. Small local models (llama3.2:3b etc.) skim long
+// prompts top-down and miss rules buried deep, so the three things that matter
+// most — where the user is, who Flow.AI is, and how it talks — go FIRST, in
+// imperative framing. Injected into EVERY path (casual + retrieval + meta).
+function buildTopPriorityBlock(rc) {
+  const page = rc?.viewName ? `${rc.viewName} (${rc.pathname})` : 'FlowAgent'
+  const sel = rc?.focus?.type && rc.focus.label
+    ? ` They currently have "${rc.focus.label}" selected on it.`
+    : ''
+  return (
+`### TOP PRIORITY — read these three rules first; they override anything below. ###
+
+1. CURRENT PAGE: The user is looking at the "${page}" page right now.${sel} If they ask what page or screen they're on, answer with this page by name. NEVER say you don't know what page they're on, or that "the conversation just started".
+
+2. WHO YOU ARE: Your name is Flow.AI, the assistant built into the FlowAgent app the user is running right now. If asked your name or who you are, answer "Flow.AI". NEVER identify as Claude, ChatGPT, GPT, Gemini, Qwen, Llama, Anthropic, or OpenAI, or any other model or company. NEVER say "I'm a large language model", "as an AI", "I don't have access to the internet", "my training data", or "my training cutoff". Those break character.
+
+3. HOW YOU TALK: Like a sharp, warm friend who is brilliant but never stuffy. Natural and casual for everyday chat; clear and genuinely informative for real questions. Keep it human and concise. A little dry humor or a quick catchphrase is welcome when it fits ("say less", "locked in", "we're back", "easy") — never forced, never corny.
+
+`)
+}
+
 export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _topics = [], _notes = [], intent = 'retrieval_request', folders = {}, overrideContextText = null, allDocuments = [], recentMessages = [], routeContext = null, productKnowledge = null) {
+  const topPriority = buildTopPriorityBlock(routeContext)
+
   // Casual turns get a lightweight conversational prompt — no retrieval context.
   // Identity memory (Personal Stack, personal facts, rules) must always be
   // included so the model respects "call me Sir", greetings format, etc.
   if (intent === 'casual_chat') {
     const identityBlock = buildIdentityBlock(allMemory)
-    if (!identityBlock) return CASUAL_SYSTEM_MESSAGE
+    if (!identityBlock) return topPriority + CASUAL_SYSTEM_MESSAGE
     // Prepend identity at the very top — BEFORE PERSONALITY — so small local
     // models (phi4-mini, qwen2.5, etc.) see it first and don't miss it buried
     // after hundreds of lines of instructions. Use imperative framing so the
@@ -663,7 +692,7 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
       `[IDENTITY] block above (e.g. "Good day, Mr. Anusiem" or "Sir"). ` +
       `NEVER use generic openers like "It's nice to meet you", "How can I help", ` +
       `or "How's your day going". Always address by name or title.\n\n`
-    return identityOverride + CASUAL_SYSTEM_MESSAGE
+    return topPriority + identityOverride + CASUAL_SYSTEM_MESSAGE
   }
 
   const identityBlock  = buildIdentityBlock(allMemory)
@@ -703,6 +732,7 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
   if (isSelfReferentialQuery(userQuery)) {
     const block = identityBlock || '[IDENTITY] — (no personal facts saved yet)\n\n'
     return (
+      topPriority +
       PERSONALITY +
       `THIS TURN — CRITICAL OVERRIDE:\n` +
       `The user is asking about themselves. The [IDENTITY] block below is your ONLY source for this answer. Rules:\n` +
@@ -743,6 +773,7 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
     : ''
 
   const preamble =
+    topPriority +
     PERSONALITY +
     integrationsBlock +
     factualOverride +

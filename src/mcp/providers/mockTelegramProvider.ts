@@ -3,7 +3,7 @@ import type { TelegramCommandMessage } from '../types.js'
 
 export const mockTelegramProvider: TelegramProvider = {
   async sendMessage({ text }) {
-    console.log('[MockTelegram] sendMessage:', text)
+    if (import.meta.env.DEV) console.log('[MockTelegram] sendMessage:', text)
     return { success: true, messageId: `mock_${Date.now()}` }
   },
   async testConnection() {

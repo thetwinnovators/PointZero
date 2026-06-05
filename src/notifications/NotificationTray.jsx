@@ -1,4 +1,4 @@
-﻿// src/notifications/NotificationTray.jsx
+// src/notifications/NotificationTray.jsx
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -396,7 +396,7 @@ export default function NotificationTray({
             >
               {label}
               {count > 0 && (
-                <span className="text-[9px] font-bold px-1 py-0.5 rounded-full"
+                <span className="text-[10px] font-bold px-1 py-0.5 rounded-full"
                   style={{ background: 'linear-gradient(135deg,#0d9488,#6366f1)', color: '#fff', minWidth: 14, textAlign: 'center' }}>
                   {count}
                 </span>

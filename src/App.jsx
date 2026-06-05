@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { getChatPanelState, subscribeChatPanel } from './lib/chatPanelState.js'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { mark } from './lib/perf.js'
 import LeftRail from './components/layout/LeftRail.jsx'
 import TopBar from './components/layout/TopBar.jsx'
@@ -33,6 +34,7 @@ import { initAutoFixWatcher } from './diagnostics/autoFixWatcher.js'
 import useWakeWord from './lib/voice/useWakeWord.js'
 import { WAKE_WORD_CONFIG } from './lib/voice/wakeWordConfig.js'
 import { warmupOllama } from './lib/llm/ollama.js'
+import { initModelSelection } from './lib/flowAI/modelSelector.js'
 
 // ─── Lazy route chunks ────────────────────────────────────────────────────────
 // Each view is fetched on first visit and cached for the session. This splits
@@ -75,19 +77,7 @@ const FlowTask               = lazy(() => import('./views/FlowTask.jsx'))
 const SmartPastePopover      = lazy(() => import('./components/smart-paste/SmartPastePopover.jsx'))
 
 // Money Flow
-const MoneyFlowPlanWeek  = lazy(() => import('./views/moneyFlow/MoneyFlowPlanWeek.jsx'))
-const MoneyTransactionsLanding = lazy(() => import('./views/moneyFlow/MoneyTransactionsLanding.jsx'))
-const Money401kLanding   = lazy(() => import('./views/moneyFlow/Money401kLanding.jsx'))
-const MoneyDebtLanding   = lazy(() => import('./views/moneyFlow/MoneyDebtLanding.jsx'))
-const MoneyFlowSettings  = lazy(() => import('./views/moneyFlow/MoneyFlowSettings.jsx'))
-const MoneyFlowOnboardingV2 = lazy(() => import('./views/moneyFlow/MoneyFlowOnboardingV2.jsx'))
-const MoneyBudgetLanding   = lazy(() => import('./views/moneyFlow/MoneyBudgetLanding.jsx'))
-const MoneyExpensesLanding = lazy(() => import('./views/moneyFlow/MoneyExpensesLanding.jsx'))
-const MoneyCalendarLanding = lazy(() => import('./views/moneyFlow/MoneyCalendarLanding.jsx'))
-const MoneyInvestLanding   = lazy(() => import('./views/moneyFlow/MoneyInvestLanding.jsx'))
-const MoneyPropertyLanding = lazy(() => import('./views/moneyFlow/MoneyPropertyLanding.jsx'))
-const MoneyFlowNotFound    = lazy(() => import('./views/moneyFlow/MoneyFlowNotFound.jsx'))
-const MoneyOverview    = lazy(() => import('./views/money/MoneyOverview.jsx'))
+// Money Flow V1 views removed in the V1→V2 cutover — V2 (src/views/moneyFlow/v2/*) is canonical.
 const FlowCash         = lazy(() => import('./views/money/cash/FlowCash.jsx'))
 const CashTransactions = lazy(() => import('./views/money/cash/CashTransactions.jsx'))
 const CashBudgets      = lazy(() => import('./views/money/cash/CashBudgets.jsx'))
@@ -108,12 +98,6 @@ const K401YearEnd      = lazy(() => import('./views/money/invest/k401/K401YearEn
 const FlowPlan         = lazy(() => import('./views/money/plan/FlowPlan.jsx'))
 const PlanGoals        = lazy(() => import('./views/money/plan/PlanGoals.jsx'))
 const PlanScenarios    = lazy(() => import('./views/money/plan/PlanScenarios.jsx'))
-const MoneyGoalsLanding  = lazy(() => import('./views/moneyFlow/MoneyGoalsLanding.jsx'))
-const MoneyGoalDetail    = lazy(() => import('./views/moneyFlow/MoneyGoalDetail.jsx'))
-const GoalPlannerWizard  = lazy(() => import('./views/moneyFlow/GoalPlannerWizard.jsx'))
-const MasterPlanView     = lazy(() => import('./views/moneyFlow/MasterPlanView.jsx'))
-const PlanHistoryView    = lazy(() => import('./views/moneyFlow/PlanHistoryView.jsx'))
-const MonthlyCheckIn     = lazy(() => import('./views/moneyFlow/MonthlyCheckIn.jsx'))
 const PlanTimeline     = lazy(() => import('./views/money/plan/PlanTimeline.jsx'))
 const PlanFrameworks   = lazy(() => import('./views/money/plan/PlanFrameworks.jsx'))
 const FlowTax          = lazy(() => import('./views/money/tax/FlowTax.jsx'))
@@ -123,6 +107,23 @@ const TaxYearEnd       = lazy(() => import('./views/money/tax/TaxYearEnd.jsx'))
 const TaxHistory       = lazy(() => import('./views/money/tax/TaxHistory.jsx'))
 const TaxConcepts      = lazy(() => import('./views/money/tax/TaxConcepts.jsx'))
 const FlowProperty     = lazy(() => import('./views/money/property/FlowProperty.jsx'))
+const MoneyV2Foundation = lazy(() => import('./views/moneyFlow/v2/FoundationDemo.jsx'))
+const MoneyDashboardV2 = lazy(() => import('./views/moneyFlow/v2/MoneyDashboardV2.jsx'))
+const MoneyShell        = lazy(() => import('./views/moneyFlow/v2/MoneyShell.jsx'))
+const MoneyAccounts     = lazy(() => import('./views/moneyFlow/v2/MoneyAccounts.jsx'))
+const MoneyTransactionsV2 = lazy(() => import('./views/moneyFlow/v2/MoneyTransactions.jsx'))
+const MoneyExpensesV2   = lazy(() => import('./views/moneyFlow/v2/MoneyExpenses.jsx'))
+const MoneyPayrollV2    = lazy(() => import('./views/moneyFlow/v2/MoneyPayroll.jsx'))
+const MoneyGoalsV2      = lazy(() => import('./views/moneyFlow/v2/MoneyGoals.jsx'))
+const MoneyGoalDetailV2 = lazy(() => import('./views/moneyFlow/v2/MoneyGoalDetailV2.jsx'))
+const MoneyFinancePlanV2 = lazy(() => import('./views/moneyFlow/v2/MoneyFinancePlan.jsx'))
+const MoneyInvestmentsV2 = lazy(() => import('./views/moneyFlow/v2/MoneyInvestments.jsx'))
+const Money401kV2        = lazy(() => import('./views/moneyFlow/v2/Money401k.jsx'))
+const MoneyPropertyV2    = lazy(() => import('./views/moneyFlow/v2/MoneyProperty.jsx'))
+const MoneyTaxV2         = lazy(() => import('./views/moneyFlow/v2/MoneyTax.jsx'))
+const MoneyOnboardingV2  = lazy(() => import('./views/moneyFlow/v2/MoneyOnboarding.jsx'))
+const MoneyBusinessOnboardingV2 = lazy(() => import('./views/moneyFlow/v2/MoneyBusinessOnboarding.jsx'))
+const MoneySettingsV2    = lazy(() => import('./views/moneyFlow/v2/MoneySettings.jsx'))
 
 // ─── Scroll restoration ───────────────────────────────────────────────────────
 // Scrolls the main content panel to the top on every route change so the user
@@ -195,29 +196,11 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/alerts"                        element={<Alerts />} />
           <Route path="/flowtask"                      element={<FlowTask />} />
 
-          {/* ── Money Flow ── */}
+          {/* ── Money Flow (V2 is the canonical surface; V1 retired in the cutover) ── */}
           <Route path="/money"                         element={<Navigate to="/money-flow" replace />} />
-          <Route path="/money-flow"                    element={<MoneyOverview />} />
-          <Route path="/money-flow/401k"                    element={<Money401kLanding />} />
-          <Route path="/money-flow/401k/calculators"        element={<K401Calculators />} />
-          <Route path="/money-flow/transactions"         element={<MoneyTransactionsLanding />} />
-          <Route path="/money-flow/debt"               element={<MoneyDebtLanding />} />
-          <Route path="/money-flow/goals"              element={<MoneyGoalsLanding />} />
-          <Route path="/money-flow/goals/new"          element={<GoalPlannerWizard />} />
-          <Route path="/money-flow/goals/:id"          element={<MoneyGoalDetail />} />
-          <Route path="/money-flow/plan/history"       element={<PlanHistoryView />} />
-          <Route path="/money-flow/plan"               element={<MasterPlanView />} />
-          <Route path="/money-flow/checkin"            element={<MonthlyCheckIn />} />
-          <Route path="/money-flow/plan-week"          element={<MoneyFlowPlanWeek />} />
-          <Route path="/money-flow/settings"           element={<MoneyFlowSettings />} />
-          <Route path="/money-flow/onboarding"         element={<MoneyFlowOnboardingV2 />} />
-          <Route path="/money-flow/onboarding/:step"   element={<MoneyFlowOnboardingV2 />} />
-          <Route path="/money-flow/budget"             element={<MoneyBudgetLanding />} />
-          <Route path="/money-flow/expenses"           element={<MoneyExpensesLanding />} />
-          <Route path="/money-flow/calendar"           element={<MoneyCalendarLanding />} />
-          <Route path="/money-flow/invest"             element={<MoneyInvestLanding />} />
-          <Route path="/money-flow/property"           element={<MoneyPropertyLanding />} />
-          <Route path="/money-flow/*"                  element={<MoneyFlowNotFound />} />
+          <Route path="/money-flow-v1"                 element={<Navigate to="/money-flow" replace />} />
+          <Route path="/money-v2"                      element={<Navigate to="/money-flow" replace />} />
+          <Route path="/money-v2/*"                    element={<Navigate to="/money-flow" replace />} />
           <Route path="/money/cash"                    element={<FlowCash />} />
           <Route path="/money/cash/transactions"       element={<CashTransactions />} />
           <Route path="/money/cash/budgets"            element={<CashBudgets />} />
@@ -247,6 +230,24 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/money/tax/history"             element={<TaxHistory />} />
           <Route path="/money/tax/concepts"            element={<TaxConcepts />} />
           <Route path="/money/property"                element={<FlowProperty />} />
+          <Route path="/money-flow/onboarding" element={<MoneyOnboardingV2 />} />
+          <Route path="/money-flow/onboarding/business" element={<MoneyBusinessOnboardingV2 />} />
+          <Route path="/money-flow" element={<MoneyShell />}>
+            <Route index                       element={<MoneyDashboardV2 />} />
+            <Route path="accounts"             element={<MoneyAccounts />} />
+            <Route path="transactions"         element={<MoneyTransactionsV2 />} />
+            <Route path="expenses"             element={<MoneyExpensesV2 />} />
+            <Route path="payroll"              element={<MoneyPayrollV2 />} />
+            <Route path="goals"                element={<MoneyGoalsV2 />} />
+            <Route path="goals/:id"            element={<MoneyGoalDetailV2 />} />
+            <Route path="finance-plan"         element={<MoneyFinancePlanV2 />} />
+            <Route path="investments"          element={<MoneyInvestmentsV2 />} />
+            <Route path="401k"                 element={<Money401kV2 />} />
+            <Route path="property"             element={<MoneyPropertyV2 />} />
+            <Route path="tax"                  element={<MoneyTaxV2 />} />
+            <Route path="settings"             element={<MoneySettingsV2 />} />
+            <Route path="gallery"              element={<MoneyV2Foundation />} />
+          </Route>
         </Routes>
       </PageTransition>
       </RouteErrorBoundary>
@@ -379,8 +380,19 @@ function DeferredWorkers() {
 
 function AppShell() {
   const location = useLocation()
+  const navigate = useNavigate()
   const mainRef = useRef(null)
-  const isWorkspace = WORKSPACE_ROUTES.includes(location.pathname)
+  // Money Flow v2 (shell + onboarding) manages its own full-height layout: fixed
+  // chrome, internally-scrolling content, and a docked Flow.AI rail on the right.
+  // Onboarding is included so its Flow.AI guide rail sits full-height too.
+  const isMoneyWorkspace = location.pathname.startsWith('/money-flow')
+  const isWorkspace = WORKSPACE_ROUTES.includes(location.pathname) || isMoneyWorkspace
+
+  // Reflow the page beside the docked Flow.AI panel so the content and the panel
+  // never overlap ("the page will adjust its width"). Dormant unless the panel is
+  // docked to the side; floating mode leaves the layout untouched.
+  const chatPanel = useSyncExternalStore(subscribeChatPanel, getChatPanelState)
+  const dockPad = chatPanel.open && chatPanel.mode === 'side' ? chatPanel.sideWidth : 0
 
   // Flow Create panel
   const [createOpen, setCreateOpen] = useState(false)
@@ -393,7 +405,9 @@ function AppShell() {
   useEffect(() => {
     loadConnectionsFromServer()
     seedSystemWorkflowsToDaemon().catch(() => {})
-    warmupOllama()  // fire-and-forget: loads model into RAM before first chat
+    // §4: auto-select the most capable installed Ollama model (away from the
+    // 3b fallback), THEN warm the chosen model into RAM before first chat.
+    initModelSelection().finally(() => warmupOllama())
   }, [])
 
   // Resume any interrupted video polling jobs from a previous session
@@ -414,6 +428,16 @@ function AppShell() {
     return () => window.removeEventListener('flow-create:open', onFlowCreateOpen)
   }, [])
 
+  // Flow.AI "navigate" action — open any app route programmatically.
+  useEffect(() => {
+    function onNavigate(e) {
+      const path = e.detail?.path
+      if (typeof path === 'string' && path.startsWith('/')) navigate(path)
+    }
+    window.addEventListener('flowai:navigate', onNavigate)
+    return () => window.removeEventListener('flowai:navigate', onNavigate)
+  }, [navigate])
+
   // Smart Paste — global listener, shows popover for substantive pastes
   useEffect(() => {
     function onPaste(e) {
@@ -432,7 +456,7 @@ function AppShell() {
   return (
     <>
       <CanvasBackdrop />
-      <div className="flex h-full">
+      <div className="flex h-full transition-[padding] duration-200" style={{ paddingRight: dockPad }}>
         <LeftRail />
         <div className="flex flex-col flex-1 min-w-0">
           <TopBar />
@@ -471,7 +495,7 @@ function AppShell() {
               {['Local-first', 'Private by design', 'No cloud required'].map(label => (
                 <span
                   key={label}
-                  className="text-[8px] uppercase tracking-widest px-1.5 py-0.5 rounded-full"
+                  className="text-[10px] uppercase tracking-widest px-1.5 py-0.5 rounded-full"
                   style={{ color: 'rgba(255,255,255,0.45)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}
                 >
                   {label}
@@ -482,7 +506,8 @@ function AppShell() {
         </div>
       </div>
       <BackToTop scrollRef={mainRef} />
-      {!isWorkspace && !location.pathname.startsWith('/chat') && (
+      {/* One unified Flow.AI chat — docked right panel on every page except the full /chat view. */}
+      {!location.pathname.startsWith('/chat') && (
         <Suspense fallback={null}><QuickChatLauncher /></Suspense>
       )}
       {createOpen && (

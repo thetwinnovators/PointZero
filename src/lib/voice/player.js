@@ -8,6 +8,7 @@ import { ELEVEN_CONFIG } from './elevenLabsConfig.js'
 import { playTtsViaWebSpeech, isWebSpeechSupported } from './webSpeechPlayer.js'
 import { recordTtsSuccess } from './voiceMetrics.js'
 import { createSentenceSplitter } from './sentenceSplitter.js'
+import { mark, measure } from '../perf.js'
 
 // unlockAudio — called on every send gesture so browsers that require a user
 // activation before audio can play have a chance to unblock. No-op if audio
@@ -21,6 +22,7 @@ export function unlockAudio() {
 }
 
 let currentAudio = null
+let cancelEpoch = 0 // bumped by stopVoice() so the sentence-chunk loop aborts mid-playback
 let currentUrl = null
 let currentAbort = null
 
@@ -183,8 +185,9 @@ export async function playTtsForReply(text, opts = {}) {
       // (Individual sentence blobs are not useful for replay anyway.)
     }
     let lastAudio = null
+    const myEpoch = cancelEpoch
     for (const chunk of chunks) {
-      if (currentAbort?.signal.aborted) break
+      if (cancelEpoch !== myEpoch || currentAbort?.signal.aborted) break // stopVoice() halts the remaining sentences
       // noReplay prevents sentence blobs from polluting the replay ring buffer
       lastAudio = await playTtsForReply(chunk, { ...opts, noReplay: true })
       if (lastAudio) {
@@ -212,6 +215,11 @@ export async function playTtsForReply(text, opts = {}) {
   const voiceId = opts.voiceId || VOICE_CONFIG.voiceId
   const modelId = opts.modelId || VOICE_CONFIG.modelId
 
+  // Latency: time from synth request to the first audio frame playing. Measured
+  // at audio.play() below. Covers the launcher and conversation mode, since
+  // playTtsAndWait routes through here too. (Long-text path recurses per
+  // sentence, so each chunk records its own request->playback sample.)
+  mark('tts.request_start')
   let res
   try {
     if (ELEVEN_CONFIG.key) {
@@ -292,6 +300,7 @@ export async function playTtsForReply(text, opts = {}) {
   try {
     await audio.play()
     setPlaying(true)
+    measure('tts.playback_start', 'tts.request_start')
     recordTtsSuccess()
   } catch (err) {
     devWarn('play() blocked:', err?.message || err)
@@ -448,6 +457,7 @@ export async function playTtsAndWait(text, opts = {}) {
 
 // Public stop — used by chat when the user clicks "stop voice" or starts a new conversation.
 export function stopVoice() {
+  cancelEpoch++
   cancelCurrent()
 }
 

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { addDocumentDirect } from '../../store/directDocumentStorage.js'
 import { addVentureFlowItemDirect } from '../../venture-flow/directVentureFlowStorage.js'
+import { getChatPanelState, subscribeChatPanel } from '../../lib/chatPanelState.js'
 
 // ── Classification ─────────────────────────────────────────────────────────────
 
@@ -65,6 +66,12 @@ export default function SmartPastePopover({ text, onClose }) {
 
   const { label, Icon, color } = TYPE_META[type]
   const preview = text.length > 80 ? `${text.slice(0, 80)}…` : text
+
+  // Sit just to the LEFT of the chat panel so it never sits on top of it. When the
+  // chat is open we offset by its width; otherwise it rests in the corner.
+  const [chatPanel, setChatPanel] = useState(getChatPanelState())
+  useEffect(() => subscribeChatPanel(setChatPanel), [])
+  const rightOffset = chatPanel.open ? chatPanel.sideWidth + 24 : 24
 
   // Escape closes
   useEffect(() => {
@@ -124,8 +131,10 @@ export default function SmartPastePopover({ text, onClose }) {
 
   return (
     <div
-      className="fixed bottom-6 right-6 z-[9999] w-72 rounded-xl shadow-2xl overflow-hidden"
+      className="fixed bottom-6 z-[9999] w-72 rounded-xl shadow-2xl overflow-hidden"
       style={{
+        right:         rightOffset,
+        transition:    'right 200ms ease',
         background:    'rgba(13,15,26,0.97)',
         border:        '1px solid rgba(255,255,255,0.1)',
         backdropFilter: 'blur(24px)',

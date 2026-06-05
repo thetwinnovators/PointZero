@@ -178,8 +178,8 @@ export function TrendChart({ history = [] }) {
               <stop offset="95%" stopColor="#2dd4bf" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <XAxis dataKey="time" tick={{ fontSize: 9, fill: 'rgba(255,255,255,0.25)' }} tickLine={false} axisLine={false} />
-          <YAxis domain={[0, 100]} tick={{ fontSize: 9, fill: 'rgba(255,255,255,0.25)' }} tickLine={false} axisLine={false} />
+          <XAxis dataKey="time" tick={{ fontSize: 10, fill: 'rgba(255,255,255,0.25)' }} tickLine={false} axisLine={false} />
+          <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: 'rgba(255,255,255,0.25)' }} tickLine={false} axisLine={false} />
           <Tooltip
             contentStyle={{ background: 'rgb(13,13,21)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, fontSize: 11 }}
             labelStyle={{ color: 'rgba(255,255,255,0.5)' }}

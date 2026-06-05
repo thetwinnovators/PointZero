@@ -1,4 +1,4 @@
-﻿// src/components/create/FlowCreatePanel.jsx
+// src/components/create/FlowCreatePanel.jsx
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -51,7 +51,7 @@ function HistoryStrip({ jobs, activeJobId, onSelect, type }) {
 
   return (
     <div className="flex-shrink-0 border-t border-white/[0.06] pt-2 pb-1">
-      <p className="text-[9px] text-white/20 uppercase tracking-wide px-1 mb-1.5">History</p>
+      <p className="text-[10px] text-white/20 uppercase tracking-wide px-1 mb-1.5">History</p>
       <div className="flex gap-1.5 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
         {jobs.map(job => (
           <button
@@ -490,7 +490,7 @@ function VideoTab({ focusJobId, focusNonce }) {
             }`}
           >
             Text → Clip
-            <span className="ml-1.5 text-[8px] font-bold px-1 py-px rounded bg-red-500/15 text-red-300/70 uppercase">Exp</span>
+            <span className="ml-1.5 text-[10px] font-bold px-1 py-px rounded bg-red-500/15 text-red-300/70 uppercase">Exp</span>
           </button>
         )}
       </div>
@@ -556,7 +556,7 @@ function VideoTab({ focusJobId, focusNonce }) {
           <div className="w-3 h-3 rounded-full border-2 border-amber-400/40 border-t-amber-400/90 animate-spin flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-[11px] text-amber-300/80">Generating video… {fmtElapsed(elapsed)}</p>
-            <p className="text-[9px] text-amber-300/40 mt-0.5">Typical wait: 2–10 min</p>
+            <p className="text-[10px] text-amber-300/40 mt-0.5">Typical wait: 2–10 min</p>
           </div>
           <button onClick={handleCancel} className="text-[10px] text-white/30 hover:text-white/60 flex-shrink-0">Cancel</button>
         </div>
@@ -642,7 +642,7 @@ function VideoTab({ focusJobId, focusNonce }) {
       {/* Experimental toggle — tucked at the bottom */}
       <button
         onClick={() => setShowExp(v => !v)}
-        className="text-[9px] text-white/15 hover:text-white/35 transition-colors self-start mt-auto"
+        className="text-[10px] text-white/15 hover:text-white/35 transition-colors self-start mt-auto"
       >
         {showExp ? '▾ Hide experimental modes' : '▸ Show experimental modes'}
       </button>
@@ -737,7 +737,7 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
       >
         <div className="flex items-center gap-2">
           <span className="text-[13px] font-semibold text-white/80 tracking-tight">Flow Create</span>
-          <span className="text-[9px] font-medium px-1.5 py-0.5 rounded-full border border-violet-500/25 text-violet-300/60" style={{ background: 'rgba(139,92,246,0.08)' }}>
+          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full border border-violet-500/25 text-violet-300/60" style={{ background: 'rgba(139,92,246,0.08)' }}>
             Higgsfield
           </span>
         </div>
@@ -766,7 +766,7 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
             <Icon size={12} />
             {label}
             {beta && (
-              <span className="text-[9px] font-bold px-1 py-px rounded bg-amber-500/20 border border-amber-400/30 text-amber-300/80 uppercase tracking-wide">
+              <span className="text-[10px] font-bold px-1 py-px rounded bg-amber-500/20 border border-amber-400/30 text-amber-300/80 uppercase tracking-wide">
                 Beta
               </span>
             )}

@@ -1,4 +1,4 @@
-﻿// src/views/workflows/WorkflowsTab.jsx
+// src/views/workflows/WorkflowsTab.jsx
 import { useState, useEffect, useRef } from 'react'
 
 import { useNavigate } from 'react-router-dom'
@@ -255,7 +255,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
             className="px-5 py-3"
             style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
           >
-            <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-1.5">Why you need this</div>
+            <div className="text-[10px] uppercase tracking-wider text-white/25 mb-1.5">Why you need this</div>
             <p className="text-[11.5px] text-white/55 leading-relaxed">{workflow.whyYouNeedThis}</p>
           </div>
         )}
@@ -288,7 +288,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
           className="px-5 py-3"
           style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
-          <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-1.5">Run status</div>
+          <div className="text-[10px] uppercase tracking-wider text-white/25 mb-1.5">Run status</div>
           <DrawerRow label="Last run">
             {lastExec ? (
               <span className="flex items-center gap-1.5">
@@ -314,7 +314,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
           className="px-5 py-3"
           style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
         >
-          <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-2">Required integrations</div>
+          <div className="text-[10px] uppercase tracking-wider text-white/25 mb-2">Required integrations</div>
           {workflow.requiredIntegrations.map((key) => {
             const type = INTEGRATION_TYPE_MAP[key] ?? key
             const integration = integrations.find((i) => i.type === type)
@@ -341,7 +341,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
             className="px-5 py-3"
             style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}
           >
-            <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-2">Tools used</div>
+            <div className="text-[10px] uppercase tracking-wider text-white/25 mb-2">Tools used</div>
             <div className="flex flex-wrap gap-1.5">
               {workflow.requiredTools.map((tool) => (
                 <span
@@ -358,7 +358,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
 
         {/* Steps */}
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <div className="text-[9.5px] uppercase tracking-wider text-white/25 mb-3">Workflow steps</div>
+          <div className="text-[10px] uppercase tracking-wider text-white/25 mb-3">Workflow steps</div>
           {(workflow.steps ?? []).map((step, i) => {
             const cfg = STEP_CONFIG[step.type] ?? STEP_CONFIG.read
             const { Icon } = cfg
@@ -472,9 +472,9 @@ function FilterSection({ title, options, selected, onToggle, onClear }) {
   return (
     <div className="mb-4">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[9.5px] uppercase tracking-wider text-white/25 font-medium">{title}</span>
+        <span className="text-[10px] uppercase tracking-wider text-white/25 font-medium">{title}</span>
         {selected.length > 0 && (
-          <button onClick={onClear} className="text-[9.5px] text-indigo-400/60 hover:text-indigo-400 transition-colors">
+          <button onClick={onClear} className="text-[10px] text-indigo-400/60 hover:text-indigo-400 transition-colors">
             Clear
           </button>
         )}
@@ -662,7 +662,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
               <SlidersHorizontal size={11} />
               Filter
               {activeCount > 0 && (
-                <span className="w-4 h-4 rounded-full bg-indigo-500/30 text-indigo-200 text-[9px] flex items-center justify-center font-bold">
+                <span className="w-4 h-4 rounded-full bg-indigo-500/30 text-indigo-200 text-[10px] flex items-center justify-center font-bold">
                   {activeCount}
                 </span>
               )}
@@ -679,7 +679,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
           {/* Pinned */}
           {pinnedFiltered.length > 0 && (
             <div className="mb-6">
-              <div className="flex items-center gap-1.5 text-[9.5px] uppercase tracking-wider text-white/25 mb-3">
+              <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-white/25 mb-3">
                 <Pin size={9} /> Pinned
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

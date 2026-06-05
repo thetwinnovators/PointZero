@@ -1,4 +1,4 @@
-﻿import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Navigation, Loader2, AlertCircle, Car, PersonStanding, TrainFront, ExternalLink } from 'lucide-react'
 
 // ── Free routing stack (no API keys required) ─────────────────────────────────
@@ -382,7 +382,7 @@ export default function MapSearch({ addPins, addArcs, flyTo, onResult }) {
                 href={`https://www.google.com/maps/dir/${encodeURIComponent(dirResult.origin)}/${encodeURIComponent(dirResult.dest)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 text-[9px] text-teal-400/50 hover:text-teal-400/90 transition-colors flex-shrink-0"
+                className="flex items-center gap-1 text-[10px] text-teal-400/50 hover:text-teal-400/90 transition-colors flex-shrink-0"
               >
                 <ExternalLink size={9} />
                 Open
@@ -408,7 +408,7 @@ export default function MapSearch({ addPins, addArcs, flyTo, onResult }) {
             </div>
 
             {mode === 'transit' && (
-              <p className="text-[9px] text-white/20 italic px-0.5">
+              <p className="text-[10px] text-white/20 italic px-0.5">
                 Transit routing uses road estimate — real transit times vary.
               </p>
             )}

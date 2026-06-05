@@ -1,4 +1,4 @@
-﻿import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
+import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
 import FlowGlobe from '../flow-globe/FlowGlobe.jsx'
 import { GlobeOverlay } from '../flow-globe/GlobeOverlay.jsx'
 import { useGlobeState } from '../flow-globe/useGlobeState.js'
@@ -10,8 +10,9 @@ import {
 import LiveMap, { latSpanToZoom } from '../flow-globe/LiveMap.jsx'
 import BottomBar from '../flow-globe/BottomBar.jsx'
 import { fetchWeather } from '../flow-globe/weatherService.js'
-import { fetchCheapestPrice } from '../flow-globe/flightUtils.js'
+import { fetchCheapestPrice, estimateRoundTrip } from '../flow-globe/flightUtils.js'
 import { searchAirports } from '../flow-globe/airportData.js'
+import { airportCoords } from '../flow-globe/airportCoords.js'
 import { globeApi } from '../flow-globe/globeApi.js'
 
 const FlightSearch   = lazy(() => import('../flow-globe/FlightSearch.jsx'))
@@ -35,16 +36,26 @@ function daysFromNow(n) {
 }
 
 function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
-  const [price,        setPrice       ] = useState(null)
-  const [priceLoading, setPriceLoading] = useState(false)
+  const [price,           setPrice          ] = useState(null)
+  const [priceIsEstimate, setPriceIsEstimate] = useState(false)
+  const [priceLoading,    setPriceLoading   ] = useState(false)
 
   useEffect(() => {
-    if (!homeAirport) { setPrice(null); return }
+    if (!homeAirport) { setPrice(null); setPriceIsEstimate(false); return }
     const destAirport = searchAirports(place.name, 1)[0]
-    if (!destAirport || destAirport.iata === homeAirport) return
+    if (!destAirport || destAirport.iata === homeAirport) { setPrice(null); setPriceIsEstimate(false); return }
     let cancelled = false
-    setPrice(null)
+
+    // Show a distance-based estimate immediately (when the home airport's coords
+    // are known) so a price is always on the card, then upgrade to the live fare.
+    const home = airportCoords(homeAirport)
+    const est = home
+      ? estimateRoundTrip({ fromLat: home.lat, fromLng: home.lng, toLat: place.lat, toLng: place.lng })
+      : null
+    setPrice(est)
+    setPriceIsEstimate(est != null)
     setPriceLoading(true)
+
     fetchCheapestPrice({
       origin:     homeAirport,
       dest:       destAirport.iata,
@@ -52,10 +63,12 @@ function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
       returnDate: daysFromNow(21),
       tripType:   'roundtrip',
     }).then(({ price: p }) => {
-      if (!cancelled) { setPrice(p); setPriceLoading(false) }
+      if (cancelled) return
+      setPriceLoading(false)
+      if (p != null) { setPrice(p); setPriceIsEstimate(false) } // live fare wins over the estimate
     })
     return () => { cancelled = true }
-  }, [homeAirport, place.name])
+  }, [homeAirport, place.name, place.lat, place.lng])
 
   return (
     <div
@@ -77,18 +90,22 @@ function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
         <div className="text-[10px] text-white/30 font-mono ml-[19px]">
           {place.lat.toFixed(3)}°, {place.lng.toFixed(3)}°
         </div>
-        <div className="ml-[19px] mt-1 h-4 flex items-center">
-          {priceLoading && (
-            <Loader2 size={9} className="animate-spin text-white/25" />
-          )}
-          {!priceLoading && price != null && (
+        <div className="ml-[19px] mt-1 h-4 flex items-center gap-1.5">
+          {price != null && (
             <span
               className="text-[11px] font-mono font-semibold"
               style={{ color: 'rgba(52,211,153,0.82)' }}
-              title="Estimated cheapest round-trip from your home airport"
+              title={priceIsEstimate
+                ? 'Distance-based estimate from your home airport — updates to a live fare when available'
+                : 'Live cheapest round-trip from your home airport'}
             >
-              ~${price} <span className="text-[9px] text-white/25 font-normal">rt</span>
+              {priceIsEstimate ? '~' : ''}${price.toLocaleString()}{' '}
+              <span className="text-[10px] text-white/25 font-normal">{priceIsEstimate ? 'est' : 'rt'}</span>
             </span>
+          )}
+          {priceLoading && <Loader2 size={9} className="animate-spin text-white/25" />}
+          {!priceLoading && price == null && homeAirport && (
+            <span className="text-[10px] text-white/25">price unavailable</span>
           )}
         </div>
       </div>
@@ -105,7 +122,7 @@ function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
         }}
       >
         <Plane size={13} />
-        <span className="text-[9px] font-medium whitespace-nowrap">Book a Flight</span>
+        <span className="text-[10px] font-medium whitespace-nowrap">Book a Flight</span>
       </button>
     </div>
   )
@@ -136,6 +153,23 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
         if (local.length > 0) setPlaces(local)
       }
     })
+  }, [])
+
+  // ── Flow.AI "add place" command (§9): a place added from the assistant shows
+  //    here immediately (the daemon write happens in the action). ─────────────
+  useEffect(() => {
+    function onAddPlace(e) {
+      const place = e.detail
+      if (!place?.name) return
+      setPlaces((prev) => {
+        if (prev.some((x) => String(x.id) === String(place.id) || x.name === place.name)) return prev
+        const next = [...prev, place]
+        try { localStorage.setItem(PLACES_KEY, JSON.stringify(next)) } catch { /* ignore */ }
+        return next
+      })
+    }
+    window.addEventListener('globe:add-place', onAddPlace)
+    return () => window.removeEventListener('globe:add-place', onAddPlace)
   }, [])
 
   // ── Load home airport from daemon on mount (with localStorage migration) ──
@@ -388,7 +422,7 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
         style={{ borderColor: 'var(--color-border-subtle)' }}
       >
         {homeAirport
-          ? `Prices shown from ${homeAirport} · round-trip · ~2 weeks out`
+          ? `From ${homeAirport} · round-trip · ~2 weeks out · est = estimate, rt = live fare`
           : 'Set home airport above to see estimated round-trip prices'}
       </div>
     </div>
@@ -427,7 +461,7 @@ export default function GlobeView() {
   // ── Panel width — persisted so the user's resize survives navigation ─────────
   const [panelWidth, setPanelWidth] = useState(() => {
     const saved = parseInt(localStorage.getItem('flowagent_panel_width') ?? '', 10)
-    return isNaN(saved) ? 320 : Math.max(240, Math.min(700, saved))
+    return isNaN(saved) ? 372 : Math.max(372, Math.min(700, saved))
   })
 
   // ── Floating state ──────────────────────────────────────────────────────────
@@ -499,7 +533,7 @@ export default function GlobeView() {
         setFloatH(Math.max(220, r.oh + dy))
       } else if (r.kind === 'resize-panel') {
         // Panel is anchored to the right — dragging LEFT widens it (dx < 0 → width grows)
-        const next = Math.max(240, Math.min(700, r.ow - dx))
+        const next = Math.max(372, Math.min(700, r.ow - dx))
         setPanelWidth(next)
         localStorage.setItem('flowagent_panel_width', String(next))
       }
@@ -796,7 +830,7 @@ export default function GlobeView() {
                   href={`https://www.openstreetmap.org/#map=${latSpanToZoom(mapView.latSpan ?? 20)}/${mapView.lat.toFixed(3)}/${mapView.lng.toFixed(3)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-1 text-[9px] text-teal-400/45 hover:text-teal-400/85 transition-colors flex-shrink-0"
+                  className="flex items-center gap-1 text-[10px] text-teal-400/45 hover:text-teal-400/85 transition-colors flex-shrink-0"
                 >
                   <ExternalLink size={9} />
                   Full map
