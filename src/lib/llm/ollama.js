@@ -225,8 +225,9 @@ export async function chatJson(messages, opts = {}) {
   if (!OLLAMA_CONFIG.enabled) return null
   if (!Array.isArray(messages) || messages.length === 0) return null
 
+  const model = opts.model ?? OLLAMA_CONFIG.model
   const json = await postJson('/api/chat', {
-    model: OLLAMA_CONFIG.model,
+    model,
     messages,
     stream: false,
     format: 'json',
@@ -235,7 +236,7 @@ export async function chatJson(messages, opts = {}) {
   }, opts.signal)
 
   if (!json?.message?.content) return null
-  addTokenUsage(OLLAMA_CONFIG.model, (json.prompt_eval_count ?? 0) + (json.eval_count ?? 0))
+  addTokenUsage(model, (json.prompt_eval_count ?? 0) + (json.eval_count ?? 0))
   try {
     return JSON.parse(json.message.content)
   } catch {

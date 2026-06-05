@@ -19,7 +19,7 @@
 //   toggle it off in the gear-icon menu, or change `enabled` default below.
 
 const ENABLED_OVERRIDE_KEY = 'flowagent.ollama.enabled'
-const MODEL_OVERRIDE_KEY = 'flowagent.ollama.model'
+const MODEL_OVERRIDE_KEY   = 'flowagent.ollama.model'
 
 function readBoolOverride(key) {
   try {
@@ -48,10 +48,10 @@ export const OLLAMA_CONFIG = {
   // Vite proxy path; not the actual Ollama URL. See vite.config.js for that.
   baseUrl: '/api/ollama',
 
-  // Default model. llama3.2:3b is small (~2GB) and fast — fine for summaries.
-  // For higher-quality chat answers later, qwen2.5:7b or llama3.1:8b are good
-  // upgrades (~5GB each).
-  model: _modelOverride || 'llama3.2:3b',
+  // Default model: prefer qwen2.5:7b-instruct (best tool-calling quality).
+  // modelSelector.initModelSelection() auto-switches to the best installed
+  // model on boot; this is only the compile-time default.
+  model: _modelOverride || 'qwen2.5:7b-instruct',
 
   // Per-request timeout. Raised to 5 min to allow long code-generation
   // responses to stream to completion without the abort timer firing.
@@ -68,13 +68,17 @@ export function setOllamaEnabled(enabled) {
 }
 
 export function setOllamaModel(model) {
-  OLLAMA_CONFIG.model = String(model || 'llama3.2:3b')
+  OLLAMA_CONFIG.model = String(model || 'qwen2.5:7b-instruct')
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(MODEL_OVERRIDE_KEY, OLLAMA_CONFIG.model)
     }
   } catch { /* runtime override still applies for this session */ }
 }
+
+// autoSelectOllamaModel logic lives in src/lib/flowAI/modelSelector.js —
+// it queries /api/tags on boot, applies the cascade, and shows a toast if
+// qwen2.5:7b-instruct is absent. Called from App.jsx via initModelSelection().
 
 // ── Token usage tracking ─────────────────────────────────────────────────────
 // Cumulative totals + per-day history (last 30 days) per model.

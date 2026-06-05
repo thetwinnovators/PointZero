@@ -521,6 +521,21 @@ ANTI-PATTERNS:
  * @param {{ maxLen?: number }} opts
  * @returns {string}
  */
+// ── What's new ─────────────────────────────────────────────────────────────────
+// Keep under ~300 tokens. Update this whenever a significant feature ships.
+
+export const WHATS_NEW = `RECENT FLOWAGENT UPDATES (last 30 days):
+- Money Flow V2 shipped: 17 new views — transactions, accounts, goals, tax, property, payroll, investments
+- Plaid integration (read-only): bank balances + transactions via Cloudflare worker; Alpaca paper trading
+- Flow Trade SMC agent: Smart Money Concepts signals + risk dashboard + 30-day net-worth graph
+- Buffer/Higgsfield execution: Flow.AI can now schedule Buffer posts and generate Higgsfield images/video
+- API-key tool detail pages fixed: Buffer/Higgsfield tools now open correctly from Connections
+- Telegram: video generation request now redirects rather than silently sending an image
+- Finny persona layer: 50 locked catchphrases, opener+closer slots for consistent voice
+- usePublishFocus wired in 5+ views for chat context awareness
+- .money CSS class moved to Roboto Mono (brand compliance)
+- V1 Money Flow surface removed — V2 is canonical at /money-flow`
+
 export function buildProductKnowledgeBlock(routeContext, opts = {}) {
   const maxLen = opts.maxLen ?? 3500
 
@@ -559,6 +574,9 @@ ${otherFeaturesBlock}
 ${PRODUCT_CONSTRAINTS.trim()}
 `
 
+  // Append WHATS_NEW block before capping
+  block += `\n${WHATS_NEW}\n`
+
   // Cap length — drop other-features block first if over budget
   if (block.length > maxLen) {
     block =
@@ -569,6 +587,8 @@ ${PRODUCT_OVERVIEW.trim()}
 ${currentPageBlock}
 
 ${PRODUCT_CONSTRAINTS.trim()}
+
+${WHATS_NEW}
 `
   }
 

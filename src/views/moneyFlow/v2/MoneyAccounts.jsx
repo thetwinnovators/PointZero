@@ -264,33 +264,17 @@ export default function MoneyAccounts() {
         </MoneyCard>
 
         <MoneyCard className="flex flex-col">
-          <p className="meta-text">Liquidity</p>
-          <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-[rgba(255,255,255,0.06)]">
-            <div style={{ width: `${liquidPct}%`, background: '#2dd4bf' }} />
-            <div style={{ width: `${100 - liquidPct}%`, background: '#a855f7' }} />
-          </div>
-          <div className="mt-3 flex items-center justify-between">
-            <div>
-              <p className="meta-text flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#2dd4bf]" /> Liquid
-              </p>
-              <MoneyAmount value={liquid} full size="sm" />
-            </div>
-            <div className="text-right">
-              <p className="meta-text flex items-center justify-end gap-1.5">
-                Locked <span className="h-2 w-2 rounded-full bg-[#a855f7]" />
-              </p>
-              <MoneyAmount value={lockedAssets} full size="sm" />
-            </div>
-          </div>
-          {totalDebt > 0 ? (
-            <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-3">
-              <p className="meta-text flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#9e2a3b]" /> Debts
-              </p>
-              <MoneyAmount value={totalDebt} full size="sm" />
-            </div>
-          ) : null}
+          <p className="meta-text mb-3">Asset mix</p>
+          <RoundGraph
+            hue="teal"
+            size={120}
+            thickness={14}
+            segments={[
+              { label: 'Liquid',  value: liquid },
+              { label: 'Locked',  value: lockedAssets },
+              ...(totalDebt > 0 ? [{ label: 'Debts', value: totalDebt, color: '#9e2a3b' }] : []),
+            ]}
+          />
           <CoachNote className="mt-auto pt-4">
             {liquidPct}% of your assets are reachable within days{totalDebt > 0 ? `, against ${usd(totalDebt)} of debt` : ' — a healthy cushion'}.
           </CoachNote>

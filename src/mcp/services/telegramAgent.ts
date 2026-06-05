@@ -442,7 +442,10 @@ async function dispatchTask(
   // (empty string = "dispatched, no immediate reply needed"). Returning null
   // would be misread by the responder as "agent couldn't classify — fall through."
   if (task === 'generate_image') { await doGenerateImage(slots, output, chatId); return '' }
-  if (task === 'generate_video') { await doGenerateImage(slots, output, chatId); return '' }
+  if (task === 'generate_video') {
+    await sendTelegramText(chatId, "Video generation from Telegram isn't wired yet. I can generate an image instead, or use FlowCreate in the app.")
+    return ''
+  }
   if (task === 'generate_pptx') { await doGeneratePptx(slots, output, chatId); return '' }
   if (task === 'web_search')    return doWebSearch(slots, output, chatId)
   return ''  // unreachable — 'chat' is filtered out before dispatchTask is called

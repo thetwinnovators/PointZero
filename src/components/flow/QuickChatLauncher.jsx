@@ -496,7 +496,7 @@ export default function QuickChatLauncher() {
         const hint = /network|failed to fetch|errno/i.test(String(streamErr))
           ? "Couldn't reach the model — is Ollama running? Check Settings → Models."
           : `Generation failed: ${streamErr?.message ?? streamErr}`
-        assistantText = `⚠️ ${hint}`
+        assistantText = `[error] ${hint}`
         setStreaming(assistantText)
       }
     }

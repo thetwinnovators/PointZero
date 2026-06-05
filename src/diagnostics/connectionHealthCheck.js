@@ -76,48 +76,23 @@ function checkApiKeyProviders(data) {
 const ALPACA_DEFAULT_BASE = 'https://paper-api.alpaca.markets'
 
 async function checkAlpaca() {
+  // Alpaca creds live only in the daemon's alpaca-paper.json — never in localStorage.
+  // (Any legacy localStorage copy is purged by connectionsSync.purgeLegacySecrets on boot.)
+  // Check daemon status only: setupRequired=true means creds are missing.
   try {
-    const stored = localStorage.getItem('fm_alpaca_paper_creds')
-    const parsed = stored ? JSON.parse(stored) : null
-    const key    = parsed?.key?.trim()
-    const secret = parsed?.secret?.trim()
-    const base   = (parsed?.baseUrl ?? ALPACA_DEFAULT_BASE).replace(/\/$/, '')
-
-    if (key && secret) {
-      // Verify the stored credentials are still accepted by Alpaca.
-      const r = await fetch(`${base}/v2/account`, {
-        method:  'GET',
-        headers: {
-          'APCA-API-KEY-ID':     key,
-          'APCA-API-SECRET-KEY': secret,
-        },
-      }).catch(() => null)
-      if (r && (r.status === 401 || r.status === 403)) {
-        captureError({
-          type:      'manual',
-          message:   'Connection health: "Alpaca Paper Trading" credentials are invalid or expired. Re-enter your API keys in Connections.',
-          routePath:  PAGE_ROUTE,
-          pageId:     PAGE_ID,
-        })
-      }
-    } else {
-      // No local credentials — check if the daemon has a credentials file loaded.
-      // Daemon returns { setupRequired: true } when no file exists.
-      // If setupRequired is false the daemon has keys but the browser doesn't — mismatch.
-      fetch('/api/daemon-proxy/flow-trade/status', { method: 'GET' })
-        .then(r => r.ok ? r.json() : null)
-        .then(data => {
-          if (data && data.setupRequired === false) {
-            captureError({
-              type:      'manual',
-              message:   'Connection health: "Alpaca Paper Trading" has credentials on the server but local keys are missing. Re-enter your API keys in Connections.',
-              routePath:  PAGE_ROUTE,
-              pageId:     PAGE_ID,
-            })
-          }
-        })
-        .catch(() => {})
-    }
+    fetch('/api/daemon-proxy/flow-trade/status', { method: 'GET' })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data && data.setupRequired === true) {
+          captureError({
+            type:      'manual',
+            message:   'Connection health: Alpaca Paper Trading credentials are not set. Add your API key + secret in Flow Trade → Credentials.',
+            routePath:  PAGE_ROUTE,
+            pageId:     PAGE_ID,
+          })
+        }
+      })
+      .catch(() => {})
   } catch { /* never throw */ }
 }
 
