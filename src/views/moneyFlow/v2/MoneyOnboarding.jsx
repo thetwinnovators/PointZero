@@ -16,6 +16,7 @@ import PresetChips from '../../../components/moneyFlow/v2/PresetChips.jsx'
 import MoneyDial from '../../../components/moneyFlow/v2/MoneyDial.jsx'
 import MonthYearPicker from '../../../components/moneyFlow/v2/MonthYearPicker.jsx'
 import AddAnotherButton from '../../../components/moneyFlow/v2/AddAnotherButton.jsx'
+import RoundGraph from '../../../components/moneyFlow/v2/RoundGraph.jsx'
 import Autocomplete from '../../../components/moneyFlow/v2/Autocomplete.jsx'
 import CoachNote from '../../../components/moneyFlow/v2/CoachNote.jsx'
 import AdvisorRail from '../../../components/moneyFlow/v2/AdvisorRail.jsx'
@@ -427,24 +428,18 @@ export default function MoneyOnboarding() {
               </MoneyCard>
             </div>
 
-            {/* Allocation bar — where the income goes */}
+            {/* Allocation ring — where the income goes */}
             <div className="mt-4 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] p-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="meta-text uppercase tracking-wide">Where your income goes</p>
-                <p className="text-xs font-medium text-[rgba(255,255,255,0.7)]">{overspending ? '0% left to save' : `${savingsRate}% left to save`}</p>
-              </div>
-              <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-[rgba(255,255,255,0.06)]">
-                <div className="h-full bg-[#9e2a3b] transition-all" style={{ width: `${expPct}%` }} />
-                <div className="h-full bg-[#d946ef] transition-all" style={{ width: `${savePct}%` }} />
-              </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span className="flex items-center gap-1.5 text-xs text-[rgba(255,255,255,0.7)]">
-                  <span className="h-2 w-2 rounded-full bg-[#9e2a3b]" /> Expenses {fmtDollarFull(monthlyExpenses)}
-                </span>
-                <span className="flex items-center gap-1.5 text-xs text-[rgba(255,255,255,0.7)]">
-                  <span className="h-2 w-2 rounded-full bg-[#d946ef]" /> Savings {overspending ? '$0' : fmtDollarFull(leftToSave)}
-                </span>
-              </div>
+              <p className="meta-text uppercase tracking-wide mb-3">Where your income goes</p>
+              <RoundGraph
+                hue="magenta"
+                size={110}
+                thickness={14}
+                segments={[
+                  { label: 'Expenses', value: monthlyExpenses, color: '#9e2a3b' },
+                  { label: 'Savings',  value: Math.max(0, leftToSave) },
+                ]}
+              />
             </div>
 
             {/* Captured detail */}

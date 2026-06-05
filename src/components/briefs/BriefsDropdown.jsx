@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { Newspaper, Brain } from 'lucide-react'
 import { useStoreActions, useStoreSelector, allBriefsSorted, unreadBriefCount } from '../../store/useStore.js'
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -70,7 +71,9 @@ function BriefItem({ brief, onClick }) {
           border: isNews ? '1px solid rgba(99,102,241,0.25)' : '1px solid rgba(45,212,191,0.18)',
         }}
       >
-        {isNews ? '📰' : '🧠'}
+        {isNews
+          ? <Newspaper size={16} style={{ color: isNews ? 'rgb(99,102,241)' : 'rgb(45,212,191)' }} aria-hidden="true" />
+          : <Brain size={16} style={{ color: 'rgb(45,212,191)' }} aria-hidden="true" />}
       </span>
 
       {/* Body */}

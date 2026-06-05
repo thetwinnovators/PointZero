@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Newspaper, Brain } from 'lucide-react'
 import DraggableModal from '../ui/DraggableModal.jsx'
 
 // ── OG image thumbnail ────────────────────────────────────────────────────────
@@ -301,8 +301,10 @@ export default function BriefModal({ brief, onClose, onRefresh, refreshing }) {
     >
       {/* Brief header meta (emoji + title + pills) */}
       <div className="flex items-start gap-3 mb-4">
-        <div className="flex-shrink-0 flex items-center justify-center text-xl rounded-xl" style={{ width: 44, height: 44, background: isNews ? '#ede9fe' : '#ccfbf1', border: isNews ? '1px solid #ddd6fe' : '1px solid #99f6e4' }}>
-          {isNews ? '📰' : '🧠'}
+        <div className="flex-shrink-0 flex items-center justify-center rounded-xl" style={{ width: 44, height: 44, background: isNews ? 'rgba(99,102,241,0.15)' : 'rgba(45,212,191,0.12)', border: isNews ? '1px solid rgba(99,102,241,0.25)' : '1px solid rgba(45,212,191,0.2)' }}>
+          {isNews
+            ? <Newspaper size={20} className="text-indigo-400" aria-hidden="true" />
+            : <Brain size={20} className="text-teal-400" aria-hidden="true" />}
         </div>
         <div>
           <div className="text-[11px] font-semibold uppercase tracking-widest mb-1 text-teal-600">
