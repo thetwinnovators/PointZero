@@ -1,8 +1,10 @@
 import { chatJson } from '../../lib/llm/ollama.js'
+import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import { runTool } from '../../mcp/services/mcpExecutionService.js'
 import { discoverTools } from '../../mcp/services/mcpToolRegistry.js'
 import { listAvailableApiKeyTools } from '../../mcp/services/apiKeyTools.js'
+import { pickBetterOllamaModel } from '../../diagnostics/errorFixer.js'
 import { writeAgentResult } from '../../mcp/services/mcpMemoryService.js'
 import { buildAgentSystemPrompt } from './agentSystemPrompt.js'
 import { captureError } from '../../diagnostics/errorStore.js'
@@ -216,12 +218,28 @@ export async function runAgentLoop(
     }
 
     if (!parsed) {
-      const wantedVideo = DOCKER_ACTION_RE.test(text)
-      finalAnswer = wantedVideo
-        ? 'The model failed to produce valid JSON to call the video tool. Try switching to a 7B+ model in the model picker, or be explicit: "Use generate-video-from-script with script=[your text]".'
-        : "I couldn't produce a valid action for that request — the model returned unexpected output. Try rephrasing."
-      emit({ type: 'done', answer: finalAnswer })
-      break
+      // First step failure: try auto-upgrading to a better model and retry once.
+      if (step === 0) {
+        const betterModel = await pickBetterOllamaModel().catch(() => null)
+        if (betterModel && betterModel !== OLLAMA_CONFIG.model) {
+          const { setOllamaModel } = await import('../../lib/llm/ollamaConfig.js')
+          setOllamaModel(betterModel)
+          // Rebuild system prompt with same params, retry with new model
+          const retryRaw = await chatJson(
+            [{ role: 'system', content: systemPrompt }, ...messages],
+            { signal: ctrl.signal, num_ctx: 16384, model: betterModel },
+          )
+          if (isValidResponse(retryRaw)) { parsed = retryRaw }
+        }
+      }
+      if (!parsed) {
+        const wantedVideo = DOCKER_ACTION_RE.test(text)
+        finalAnswer = wantedVideo
+          ? 'The model failed to produce valid JSON to call the video tool. Try switching to a 7B+ model in the model picker, or be explicit: "Use generate-video-from-script with script=[your text]".'
+          : "I couldn't produce a valid action for that request — the model returned unexpected output. Try rephrasing."
+        emit({ type: 'done', answer: finalAnswer })
+        break
+      }
     }
 
     emit({ type: 'thought', text: parsed.thought, step })
