@@ -16,17 +16,29 @@ const RATE_LIMIT    = 240          // requests per instance per minute
 
 // ─── CORS ──────────────────────────────────────────────────────────────────────
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin':  '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, x-sig, x-ts, x-instance',
-  'Access-Control-Max-Age':       '86400',
+// ─── CORS ──────────────────────────────────────────────────────────────────────
+// APP_ORIGINS Worker secret: comma-separated allowed origins, e.g.
+//   http://localhost:5173,app://flowagent,null
+// Falls back to localhost:5173 dev default when the secret is absent.
+
+function buildCorsHeaders(req, env) {
+  const raw     = env.APP_ORIGINS || 'http://localhost:5173'
+  const allowed = new Set(raw.split(',').map(s => s.trim()).filter(Boolean))
+  const origin  = req.headers.get('Origin') || 'null'
+  const allowedOrigin = allowed.has(origin) ? origin : allowed.values().next().value
+  return {
+    'Access-Control-Allow-Origin':  allowedOrigin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, x-sig, x-ts, x-instance',
+    'Access-Control-Max-Age':       '86400',
+    'Vary':                         'Origin',
+  }
 }
 
-function corsJson(data, status = 200) {
+function corsJson(data, status, corsHeaders) {
   return new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+    status: status ?? 200,
+    headers: { 'Content-Type': 'application/json', ...corsHeaders },
   })
 }
 
@@ -41,13 +53,27 @@ async function hmacHex(secret, msg) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
+function hexToBytes(hex) {
+  const arr = new Uint8Array(hex.length / 2)
+  for (let i = 0; i < arr.length; i++) arr[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16)
+  return arr
+}
+
+function timingSafeEqual(a, b) {
+  const ba = hexToBytes(a), bb = hexToBytes(b)
+  if (ba.length !== bb.length) return false
+  let diff = 0
+  for (let i = 0; i < ba.length; i++) diff |= ba[i] ^ bb[i]
+  return diff === 0
+}
+
 async function verifyRequest(req, body, secret) {
   const sig = req.headers.get('x-sig')
   const ts  = req.headers.get('x-ts')
   if (!sig || !ts) return false
   if (Math.abs(Date.now() - Number(ts)) > 5 * 60_000) return false  // ±5 min replay window
   const expected = await hmacHex(secret, body + ts)
-  return sig === expected
+  return timingSafeEqual(sig, expected)
 }
 
 // ─── Rate limit ────────────────────────────────────────────────────────────────
@@ -72,32 +98,33 @@ async function checkRateLimit(db, instance) {
 
 export default {
   async fetch(req, env) {
-    const url  = new URL(req.url)
-    const body = req.method === 'POST' ? await req.text() : ''
+    const url        = new URL(req.url)
+    const body       = req.method === 'POST' ? await req.text() : ''
+    const corsH      = buildCorsHeaders(req, env)
 
     // Handle CORS preflight
     if (req.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS })
+      return new Response(null, { status: 204, headers: corsH })
     }
 
     // /health — unauthenticated
     if (url.pathname === '/health') {
-      return corsJson({ ok: true, version: '1.0.0', serverTime: Date.now() })
+      return corsJson({ ok: true, version: '1.0.0', serverTime: Date.now() }, 200, corsH)
     }
 
     // Require SHARE_SECRET
     if (!env.SHARE_SECRET) {
-      return new Response('worker misconfigured: SHARE_SECRET not set', { status: 500, headers: CORS_HEADERS })
+      return new Response('worker misconfigured: SHARE_SECRET not set', { status: 500, headers: corsH })
     }
 
     // Verify HMAC signature
     const authed = await verifyRequest(req, body, env.SHARE_SECRET)
-    if (!authed) return new Response('bad auth', { status: 401, headers: CORS_HEADERS })
+    if (!authed) return new Response('bad auth', { status: 401, headers: corsH })
 
     // Rate limit per instance
     const instance = req.headers.get('x-instance') || 'unknown'
     const allowed  = await checkRateLimit(env.DB, instance)
-    if (!allowed) return new Response('rate limit exceeded', { status: 429, headers: CORS_HEADERS })
+    if (!allowed) return new Response('rate limit exceeded', { status: 429, headers: corsH })
 
     // ── GET /pull?since=<ms> ─────────────────────────────────────────────────
     if (url.pathname === '/pull' && req.method === 'GET') {
@@ -126,7 +153,7 @@ export default {
         }
       }
 
-      return corsJson({ records, serverTime: Date.now() })
+      return corsJson({ records, serverTime: Date.now() }, 200, corsH)
     }
 
     // ── POST /heartbeat ──────────────────────────────────────────────────────
@@ -145,7 +172,7 @@ export default {
       } catch {
         // If the presence table doesn't exist yet (migration pending), fail silently
       }
-      return corsJson({ ok: true, serverTime: now })
+      return corsJson({ ok: true, serverTime: now }, 200, corsH)
     }
 
     // ── GET /presence ─────────────────────────────────────────────────────────
@@ -154,10 +181,10 @@ export default {
         const { results } = await env.DB.prepare(
           `SELECT instance, last_seen, label FROM presence ORDER BY last_seen DESC`
         ).all()
-        return corsJson({ peers: results, serverTime: Date.now() })
+        return corsJson({ peers: results, serverTime: Date.now() }, 200, corsH)
       } catch {
         // Presence table not yet migrated — return empty safely
-        return corsJson({ peers: [], serverTime: Date.now() })
+        return corsJson({ peers: [], serverTime: Date.now() }, 200, corsH)
       }
     }
 
@@ -165,7 +192,7 @@ export default {
     if (url.pathname === '/push' && req.method === 'POST') {
       let parsed
       try { parsed = JSON.parse(body) }
-      catch { return new Response('bad json', { status: 400 }) }
+      catch { return new Response('bad json', { status: 400, headers: corsH }) }
 
       const now   = Date.now()
       const stmts = []
@@ -203,9 +230,9 @@ export default {
         await env.DB.batch(stmts.slice(i, i + 100))
       }
 
-      return corsJson({ ok: true, serverTime: now, written: stmts.length })
+      return corsJson({ ok: true, serverTime: now, written: stmts.length }, 200, corsH)
     }
 
-    return new Response('not found', { status: 404, headers: CORS_HEADERS })
+    return new Response('not found', { status: 404, headers: corsH })
   }
 }

@@ -21,14 +21,25 @@
 
 const VERSION = '1.0.0'
 
-const CORS = {
-  'Access-Control-Allow-Origin':  '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, x-sig, x-ts',
-  'Access-Control-Max-Age':       '86400',
+// ─── CORS ────────────────────────────────────────────────────────────────────
+// APP_ORIGINS Worker secret: comma-separated allowed origins, e.g.
+//   http://localhost:5173,app://flowagent,null
+// Falls back to localhost:5173 dev default when the secret is absent.
+function buildCors(req, env) {
+  const raw     = env.APP_ORIGINS || 'http://localhost:5173'
+  const allowed = new Set(raw.split(',').map(s => s.trim()).filter(Boolean))
+  const origin  = req.headers.get('Origin') || 'null'
+  const allowedOrigin = allowed.has(origin) ? origin : allowed.values().next().value
+  return {
+    'Access-Control-Allow-Origin':  allowedOrigin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, x-sig, x-ts',
+    'Access-Control-Max-Age':       '86400',
+    'Vary':                         'Origin',
+  }
 }
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...CORS } })
+const json = (data, status, corsH) =>
+  new Response(JSON.stringify(data), { status: status ?? 200, headers: { 'Content-Type': 'application/json', ...corsH } })
 
 // ─── HMAC auth (same scheme as the shared-kb worker) ────────────────────────────
 async function hmacHex(secret, msg) {
@@ -37,11 +48,25 @@ async function hmacHex(secret, msg) {
   const buf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg))
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')
 }
+
+function hexToBytes(hex) {
+  const arr = new Uint8Array(hex.length / 2)
+  for (let i = 0; i < arr.length; i++) arr[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16)
+  return arr
+}
+function timingSafeEqual(a, b) {
+  const ba = hexToBytes(a), bb = hexToBytes(b)
+  if (ba.length !== bb.length) return false
+  let diff = 0
+  for (let i = 0; i < ba.length; i++) diff |= ba[i] ^ bb[i]
+  return diff === 0
+}
+
 async function verify(req, body, secret) {
   const sig = req.headers.get('x-sig'), ts = req.headers.get('x-ts')
   if (!sig || !ts) return false
   if (Math.abs(Date.now() - Number(ts)) > 5 * 60_000) return false  // ±5 min replay window
-  return sig === await hmacHex(secret, body + ts)
+  return timingSafeEqual(sig, await hmacHex(secret, body + ts))
 }
 
 // ─── Plaid REST helper ──────────────────────────────────────────────────────────
@@ -82,19 +107,20 @@ const mapTxn = (t) => ({
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url)
+    const url  = new URL(req.url)
+    const corsH = buildCors(req, env)
 
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
-    if (url.pathname === '/health') return json({ ok: true, version: VERSION, env: env.PLAID_ENV || 'sandbox' })
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsH })
+    if (url.pathname === '/health') return json({ ok: true, version: VERSION, env: env.PLAID_ENV || 'sandbox' }, 200, corsH)
 
-    if (!env.PLAID_CLIENT_ID || !env.PLAID_SECRET) return json({ error: 'misconfigured: Plaid creds not set' }, 500)
-    if (!env.AUTH_SECRET)                           return json({ error: 'misconfigured: AUTH_SECRET not set' }, 500)
+    if (!env.PLAID_CLIENT_ID || !env.PLAID_SECRET) return json({ error: 'misconfigured: Plaid creds not set' }, 500, corsH)
+    if (!env.AUTH_SECRET)                           return json({ error: 'misconfigured: AUTH_SECRET not set' }, 500, corsH)
 
     const body = req.method === 'POST' ? await req.text() : ''
-    if (!await verify(req, body, env.AUTH_SECRET)) return json({ error: 'bad auth' }, 401)
+    if (!await verify(req, body, env.AUTH_SECRET)) return json({ error: 'bad auth' }, 401, corsH)
 
     let input = {}
-    if (body) { try { input = JSON.parse(body) } catch { return json({ error: 'bad json' }, 400) } }
+    if (body) { try { input = JSON.parse(body) } catch { return json({ error: 'bad json' }, 400, corsH) } }
 
     const countries = input.country_codes || ['US']
 
@@ -108,12 +134,12 @@ export default {
           user:          { client_user_id: input.user_id || 'flowmap-user' },
           products:      ['transactions'],
         })
-        return json({ link_token: r.link_token, expiration: r.expiration })
+        return json({ link_token: r.link_token, expiration: r.expiration }, 200, corsH)
       }
 
       // POST /exchange { public_token } — swap for an access_token, store it server-side
       if (url.pathname === '/exchange' && req.method === 'POST') {
-        if (!input.public_token) return json({ error: 'public_token required' }, 400)
+        if (!input.public_token) return json({ error: 'public_token required' }, 400, corsH)
         const ex = await plaid(env, '/item/public_token/exchange', { public_token: input.public_token })
         const itemId = ex.item_id, accessToken = ex.access_token
 
@@ -129,7 +155,7 @@ export default {
 
         const bal = await plaid(env, '/accounts/balance/get', { access_token: accessToken })
         await env.ITEMS.put(`item:${itemId}`, JSON.stringify({ access_token: accessToken, institution, cursor: null }))
-        return json({ item_id: itemId, institution, accounts: (bal.accounts || []).map(mapAccount) })
+        return json({ item_id: itemId, institution, accounts: (bal.accounts || []).map(mapAccount) }, 200, corsH)
       }
 
       // GET /items — list linked banks (never returns access_tokens)
@@ -140,7 +166,7 @@ export default {
           const rec = JSON.parse(await env.ITEMS.get(k.name) || '{}')
           items.push({ item_id: k.name.slice(5), institution: rec.institution || null })
         }
-        return json({ items })
+        return json({ items }, 200, corsH)
       }
 
       // POST /sync { item_id? } — pull balances + incremental transactions for one/all items
@@ -194,24 +220,24 @@ export default {
             removed:     [],
           })
         }
-        return json({ items: out, serverTime: Date.now() })
+        return json({ items: out, serverTime: Date.now() }, 200, corsH)
       }
 
       // POST /remove { item_id } — unlink a bank
       if (url.pathname === '/remove' && req.method === 'POST') {
-        if (!input.item_id) return json({ error: 'item_id required' }, 400)
+        if (!input.item_id) return json({ error: 'item_id required' }, 400, corsH)
         const rec = JSON.parse(await env.ITEMS.get(`item:${input.item_id}`) || 'null')
         if (rec) {
           try { await plaid(env, '/item/remove', { access_token: rec.access_token }) } catch { /* best effort */ }
           await env.ITEMS.delete(`item:${input.item_id}`)
         }
         await env.ITEMS.delete(`txns:${input.item_id}`)
-        return json({ ok: true })
+        return json({ ok: true }, 200, corsH)
       }
 
-      return json({ error: 'not found' }, 404)
+      return json({ error: 'not found' }, 404, corsH)
     } catch (e) {
-      return json({ error: String(e?.message || e) }, 502)
+      return json({ error: String(e?.message || e) }, 502, corsH)
     }
   },
 }

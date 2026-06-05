@@ -355,7 +355,7 @@ function GroupHeading({ children, className = '' }) {
 function EnvironmentCard() {
   const env = import.meta.env
   const [remote, setRemote] = useState(undefined) // undefined = loading, null = unreachable, object = ok
-  const [alpaca, setAlpaca] = useState(undefined) // Alpaca lives daemon-side + localStorage, not /api/connections
+  const [alpaca, setAlpaca] = useState(undefined) // Alpaca creds live daemon-side only (alpaca-paper.json), never localStorage
   const [envKeys, setEnvKeys] = useState({}) // server-side .env key presence (/api/env-keys)
   const conns = useConnections() // §1.5 Flow.AI connection statuses
   const { integrations } = useMCPIntegrations() // MCP integrations
