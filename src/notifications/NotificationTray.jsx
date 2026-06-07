@@ -385,7 +385,7 @@ export default function NotificationTray({
     }}>
       {/* Header — row 1: tabs + close */}
       <div className="flex items-center gap-1 px-4 pt-3 pb-2" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
-        <div className="flex items-center gap-1 flex-1">
+        <div className="flex items-center gap-2 flex-1">
           {[
             { id: 'alerts', label: 'Alerts', count: unreadAlerts },
             { id: 'briefs', label: 'Briefs', count: unreadBriefs },
@@ -402,8 +402,8 @@ export default function NotificationTray({
               {Icon && <Icon size={11} />}
               {label}
               {count > 0 && (
-                <span className="text-[10px] font-bold px-1 py-0.5 rounded-full"
-                  style={{ background: 'linear-gradient(135deg,#0d9488,#6366f1)', color: '#fff', minWidth: 14, textAlign: 'center' }}>
+                <span className="inline-flex items-center justify-center rounded-full text-[10px] font-bold"
+                  style={{ background: 'linear-gradient(135deg,#0d9488,#6366f1)', color: '#fff', width: 16, height: 16, flexShrink: 0 }}>
                   {count}
                 </span>
               )}
