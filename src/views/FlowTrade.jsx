@@ -416,9 +416,46 @@ export default function FlowTrade() {
                   )}
                 </>
               ) : (
-                <div className="py-16 text-center text-sm text-white/30">
-                  No AI analyses yet — the agent posts trendline reads here as it scans.
-                  {aiSettings.mode === 'off' ? ' Turn on a mode in the AI panel to start.' : ''}
+                <div className="flex flex-col items-center justify-center py-16 text-center gap-5 px-6">
+                  <div
+                    className="flex h-14 w-14 items-center justify-center rounded-2xl"
+                    style={{ background: 'radial-gradient(circle, rgba(139,92,246,0.15) 0%, rgba(139,92,246,0.04) 70%)', border: '1px solid rgba(139,92,246,0.22)' }}
+                  >
+                    <Bot size={22} className="text-violet-400/70" />
+                  </div>
+                  <div className="flex flex-col items-center gap-1.5">
+                    <div className="text-[15px] font-semibold text-white/70">
+                      {aiSettings.mode === 'off' ? 'AI agent is off' : 'Waiting for the first scan…'}
+                    </div>
+                    <div className="text-[12px] text-white/40 max-w-[300px] leading-relaxed">
+                      {aiSettings.mode === 'off'
+                        ? 'Switch to Analyst, Approval-gated, or Autopilot in the AI tab to start receiving trendline reads.'
+                        : 'The agent scans your watchlist on each candle close and posts SMC / trendline analyses here. Results appear within the first scan interval.'}
+                    </div>
+                  </div>
+                  {aiSettings.mode === 'off' ? (
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="text-[10px] font-semibold uppercase tracking-widest text-white/25">Available modes</div>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {[
+                          { label: 'Analyst', desc: 'Read-only ideas' },
+                          { label: 'Approval-gated', desc: 'You approve each trade' },
+                          { label: 'Autopilot', desc: 'Fully autonomous' },
+                        ].map(({ label, desc }) => (
+                          <div key={label} className="flex flex-col items-center gap-0.5 px-3 py-2 rounded-lg border border-white/[0.08] bg-white/[0.03]">
+                            <span className="text-[11px] font-medium text-white/60">{label}</span>
+                            <span className="text-[10px] text-white/30">{desc}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-white/30 mt-1">Open the <span className="text-white/50 font-medium">AI</span> tab in the right panel to activate.</p>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-violet-500/20 bg-violet-500/[0.06]">
+                      <div className="h-1.5 w-1.5 rounded-full bg-violet-400 animate-pulse" />
+                      <span className="text-[11px] text-violet-300/70">Agent active · mode: <span className="font-medium capitalize">{aiSettings.mode}</span></span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
