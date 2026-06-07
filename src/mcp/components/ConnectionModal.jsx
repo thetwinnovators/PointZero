@@ -1,0 +1,203 @@
+// src/mcp/components/ConnectionModal.jsx
+//
+// Opened when any card on the Connections page is clicked. When the tool is NOT
+// connected it shows how to connect it; when connected it shows the tool's
+// "What Flow AI can do" content with copyable / try-able example prompts.
+// Content comes from src/mcp/connectionContent.js, keyed by item.key.
+
+import { useState, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Sparkles, Copy, Check, ArrowRight, ExternalLink, Plug, Terminal } from 'lucide-react'
+import { Modal } from '../../components/ui/Modal.jsx'
+import { getConnectionContent } from '../connectionContent.js'
+
+function CmdBlock({ cmd }) {
+  const [copied, setCopied] = useState(false)
+  const copy = useCallback(() => {
+    navigator.clipboard.writeText(cmd).catch(() => {
+      const el = Object.assign(document.createElement('textarea'), { value: cmd, style: 'position:fixed;opacity:0' })
+      document.body.appendChild(el); el.select(); document.execCommand('copy'); document.body.removeChild(el)
+    })
+    setCopied(true); setTimeout(() => setCopied(false), 2000)
+  }, [cmd])
+  return (
+    <div className="mt-2 flex items-start gap-2 rounded-lg px-3 py-2.5" style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(52,211,153,0.18)', boxShadow: 'inset 0 1px 0 rgba(52,211,153,0.06)' }}>
+      <Terminal size={11} className="text-emerald-500/60 flex-shrink-0 mt-0.5" />
+      <code className="flex-1 text-[11.5px] font-mono text-emerald-300/80 select-all tracking-wide whitespace-pre-wrap break-all leading-relaxed">{cmd}</code>
+      <button onClick={copy} className="flex-shrink-0 p-1 rounded text-white/25 hover:text-emerald-400 transition-colors" title="Copy command">
+        {copied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+      </button>
+    </div>
+  )
+}
+
+function StatusBadge({ connected }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-[12px] font-medium ${connected ? 'text-teal-300' : 'text-white/40'}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-teal-400' : 'bg-white/30'}`} />
+      {connected ? 'Connected' : 'Not connected'}
+    </span>
+  )
+}
+
+function PromptRow({ prompt, onTry, onCopy, copied }) {
+  return (
+    <div
+      className="group flex items-start gap-2.5 rounded-lg px-3 py-2.5"
+      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-bg-glass-strong)' }}
+    >
+      <Sparkles size={13} className="mt-[3px] flex-shrink-0 text-[color:var(--color-creator)]/40" />
+      <p className="min-w-0 flex-1 text-[13px] italic leading-relaxed text-white/65">&ldquo;{prompt}&rdquo;</p>
+      <div className="flex flex-shrink-0 items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
+        <button
+          type="button"
+          onClick={onCopy}
+          title="Copy prompt"
+          className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.06] text-white/40 transition-colors hover:text-white/80"
+        >
+          {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+        </button>
+        <button
+          type="button"
+          onClick={onTry}
+          className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[12px] font-medium text-[#5eead4] transition-colors hover:bg-[rgba(45,212,191,0.12)]"
+        >
+          Try <ArrowRight size={12} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default function ConnectionModal({ item, onClose }) {
+  const navigate = useNavigate()
+  const [copied, setCopied] = useState(null)
+
+  if (!item) return null
+  const content = getConnectionContent(item.key)
+  const connected = item.connected === true
+
+  function tryPrompt(prompt) {
+    window.dispatchEvent(new CustomEvent('fm-chat-inject', { detail: { message: prompt } }))
+    onClose?.()
+  }
+  function copyPrompt(prompt, copyId) {
+    try { navigator.clipboard.writeText(prompt) } catch { /* clipboard unavailable */ }
+    setCopied(copyId)
+    setTimeout(() => setCopied((c) => (c === copyId ? null : c)), 1500)
+  }
+  function openDetail() {
+    if (!item.detailRoute) return
+    onClose?.()
+    navigate(item.detailRoute)
+  }
+
+  const title = (
+    <span className="flex min-w-0 items-center gap-2.5">
+      {item.icon ? (
+        <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-white/[0.06]">
+          {item.icon}
+        </span>
+      ) : null}
+      <span className="truncate">{item.name}</span>
+      <StatusBadge connected={connected} />
+    </span>
+  )
+
+  return (
+    <Modal open onClose={onClose} title={title} size="2xl">
+      {item.description ? (
+        <p className="-mt-1 mb-5 text-[13px] leading-relaxed text-white/55">{item.description}</p>
+      ) : null}
+
+      {/* ── Connected: What Flow AI can do ─────────────────────────────── */}
+      {connected && content ? (
+        <div>
+          <div className="mb-3 flex items-center gap-2">
+            <Sparkles size={15} className="text-[color:var(--color-creator)]" />
+            <h3 className="text-[13px] font-semibold uppercase tracking-wider text-white/60">What Flow AI can do</h3>
+          </div>
+          {content.capabilities.intro ? (
+            <p className="mb-5 text-[13px] leading-relaxed text-white/55">{content.capabilities.intro}</p>
+          ) : null}
+          <div className="space-y-5">
+            {content.capabilities.useCases.map((uc, ui) => (
+              <div key={ui}>
+                <div className="mb-2 text-[13px] font-semibold text-white/85">{uc.title}</div>
+                <div className="space-y-1.5">
+                  {uc.prompts.map((p, pi) => {
+                    const copyId = `${ui}:${pi}`
+                    return (
+                      <PromptRow
+                        key={pi}
+                        prompt={p}
+                        copied={copied === copyId}
+                        onTry={() => tryPrompt(p)}
+                        onCopy={() => copyPrompt(p, copyId)}
+                      />
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* ── Not connected: How to connect ──────────────────────────────── */}
+      {!connected && content ? (
+        <div>
+          <div className="mb-3 flex items-center gap-2">
+            <Plug size={15} className="text-[color:var(--color-creator)]" />
+            <h3 className="text-[13px] font-semibold uppercase tracking-wider text-white/60">How to connect</h3>
+          </div>
+          {content.connect.intro ? (
+            <p className="mb-5 text-[13px] leading-relaxed text-white/55">{content.connect.intro}</p>
+          ) : null}
+          <ol className="space-y-3.5">
+            {content.connect.steps.map((step, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border border-[color:var(--color-creator)]/25 bg-[color:var(--color-creator)]/15 text-[11px] font-bold text-[color:var(--color-creator)]">
+                  {i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-semibold text-white/85">{step.title}</p>
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-white/50">{step.body}</p>
+                  {step.cmd ? <CmdBlock cmd={step.cmd} /> : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+          {content.connect.note ? (
+            <p className="mt-5 rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-[12.5px] leading-relaxed text-white/45">
+              {content.connect.note}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* ── Fallback when no authored content ──────────────────────────── */}
+      {!content ? (
+        <p className="text-[13px] leading-relaxed text-white/55">
+          {connected
+            ? 'This connection is active. Open the detail page to see the tools Flow AI can use.'
+            : 'Open the detail page to set up this connection.'}
+        </p>
+      ) : null}
+
+      {/* ── Footer action: full setup / detail page (MCP integrations) ─── */}
+      {item.detailRoute ? (
+        <div className="mt-6 flex justify-end border-t border-[color:var(--color-border-faint)] pt-4">
+          <button
+            type="button"
+            onClick={openDetail}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] px-3.5 py-2 text-[13px] font-medium text-white/80 transition-colors hover:border-[rgba(45,212,191,0.4)] hover:text-[#5eead4]"
+          >
+            {connected ? 'Open detail page' : 'Open full setup'}
+            <ExternalLink size={13} />
+          </button>
+        </div>
+      ) : null}
+    </Modal>
+  )
+}
