@@ -31,6 +31,9 @@ import { registerGoogleOAuthRoutes } from './adapters/googleOAuthRoutes.js'
 import { GlobeService } from './globe/service.js'
 import { registerGlobeRoutes } from './globe/routes.js'
 import { registerGmailImapRoutes } from './integrations/gmailImapRoutes.js'
+import { LiveSkyService } from './live-sky/service.js'
+import { registerLiveSkyRoutes } from './live-sky/routes.js'
+import { AIRPORT_COORDS } from './live-sky/airportCoords.js'
 
 export interface ServerOptions {
   token: string
@@ -79,6 +82,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const mediaSvc = new MediaService(opts.dbPath, notifSvc)
   const gdriveAdapt = createGoogleDriveAdapter(opts.configDir)
 
+  // Lazy reference — flowTrade is instantiated below; the watchlist facade
+  // captures it by closure so the registry can call it once it's ready.
+  let _flowTrade: import('./flow-trade/index.js').FlowTradeModule | null = null
   const registry: ToolRegistry = buildRegistry({
     getAllowedRoots: () => workspaceRoots.list(),
     commandAllowlist: opts.commandAllowlist,
@@ -88,6 +94,11 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     memoryDbPath: opts.memoryDbPath,
     mcpManager,
     mediaService: mediaSvc,
+    watchlist: {
+      add:    (sym) => _flowTrade!.watchlistAdd(sym),
+      remove: (sym) => _flowTrade!.watchlistRemove(sym),
+      list:   ()    => _flowTrade!.watchlistList(),
+    },
   })
   const queue = new JobQueue({ concurrency: 4 })
   const store = new JobStore(opts.dbPath)
@@ -124,6 +135,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   }
 
   const flowTrade = new FlowTradeModule(join(CONFIG_DIR, 'flow-trade.db'))
+  _flowTrade = flowTrade
   flowTrade.start().catch((err) => {
     console.warn('flow-trade init:', err?.message ?? err)
   })
@@ -174,6 +186,10 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // ── Globe (My Places, Saved Routes, Price Watches) ────────────────────────
   const globeSvc = new GlobeService(opts.dbPath)
   registerGlobeRoutes(app, globeSvc, requireAuth)
+
+  // ── Live Sky Traffic ───────────────────────────────────────────────────────
+  const liveSkyService = new LiveSkyService(opts.dbPath, AIRPORT_COORDS)
+  registerLiveSkyRoutes(app, liveSkyService, globeSvc, requireAuth)
 
   // ── Gmail IMAP / SMTP (App Password) ──────────────────────────────────────
   registerGmailImapRoutes(app, opts.configDir, requireAuth)

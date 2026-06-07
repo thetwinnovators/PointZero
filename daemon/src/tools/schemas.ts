@@ -249,4 +249,8 @@ export const schemas: Record<string, ZodSchema> = {
     limit: z.number().int().positive().max(200).optional(),
     offset: z.number().int().min(0).optional(),
   }).strict(),
+
+  'watchlist.add':    z.object({ symbol: z.string().min(1).max(8) }).strict(),
+  'watchlist.remove': z.object({ symbol: z.string().min(1).max(8) }).strict(),
+  'watchlist.list':   z.object({}).strict(),
 }
