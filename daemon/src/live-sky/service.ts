@@ -334,11 +334,19 @@ export class LiveSkyService {
     radiusKm: number,
     trackedCallsigns: Set<string>,
     callsign: string,
+    homeAirport?: string | null,
   ): { score: number; matchReason: string; matchType: ScoredFlight['matchType'] } | null {
 
     let score = 0
     let matchReason = ''
     let matchType: ScoredFlight['matchType'] = 'route'
+
+    // Home airport arrival — always surfaced even with no saved routes
+    if (homeAirport && destination === homeAirport.toUpperCase()) {
+      score += 30
+      matchReason = `Arriving at your home airport (${homeAirport.toUpperCase()})`
+      matchType = 'place'
+    }
 
     // Exact saved-route destination
     const routeMatch = routes.find(r => r.dest?.toUpperCase() === destination)
@@ -515,26 +523,36 @@ export class LiveSkyService {
       const heading  = Number(ac.track ?? ac.heading ?? 0)
 
       // Only include flights with a resolved destination that matches our targets,
-      // OR manually tracked flights
-      if (!destination && !trackedCallsigns.has(callsign)) continue
-
-      const targetMatch = destination && targetAirports.has(destination)
-      const isTracked   = trackedCallsigns.has(callsign)
-      if (!targetMatch && !isTracked) continue
+      // OR manually tracked flights, OR flights near the home airport (even if
+      // enrichment couldn't resolve their destination yet)
+      const isTracked    = trackedCallsigns.has(callsign)
+      const targetMatch  = destination && targetAirports.has(destination)
+      const nearHomeApproach = homeAirport && !destination && (() => {
+        const coords = this.coordsForIata(homeAirport.toUpperCase())
+        if (!coords) return false
+        return haversineKm(lat, lng, coords.lat, coords.lng) <= 200
+      })()
+      if (!destination && !isTracked && !nearHomeApproach) continue
+      if (!targetMatch && !isTracked && !nearHomeApproach) continue
 
       const scoreResult = this.scoreFlightAgainstData(
         destination ?? '',
         altitude,
         routes, places, watches,
         radiusKm, trackedCallsigns, callsign,
+        homeAirport,
       )
-      if (!scoreResult && !isTracked) continue
+      if (!scoreResult && !isTracked && !nearHomeApproach) continue
 
-      const { score, matchReason, matchType } = scoreResult ?? {
+      const { score, matchReason, matchType } = scoreResult ?? (isTracked ? {
         score: 100,
         matchReason: 'Tracked by you',
         matchType: 'tracked' as const,
-      }
+      } : {
+        score: 20,
+        matchReason: `Near your home airport (${homeAirport?.toUpperCase()})`,
+        matchType: 'place_nearby' as const,
+      })
 
       const tier: ScoredFlight['tier'] =
         score >= 50 ? 'teal' :
