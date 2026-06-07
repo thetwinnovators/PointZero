@@ -84,7 +84,7 @@ function ArticleThumbnail({ url }) {
 // ── Shared section label ──────────────────────────────────────────────────────
 function SectionLabel({ children }) {
   return (
-    <div className="text-[12px] font-bold uppercase tracking-widest mb-3" style={{ color: '#94a3b8' }}>
+    <div className="text-[12px] font-bold uppercase tracking-widest mb-3" style={{ color: '#64748b' }}>
       {children}
     </div>
   )
@@ -299,53 +299,66 @@ export default function BriefModal({ brief, onClose, onRefresh, refreshing }) {
       title={isNews ? 'AI News Digest' : brief.title}
       onClose={onClose}
     >
-      {/* Brief header meta (emoji + title + pills) */}
-      <div className="flex items-start gap-3 mb-4">
-        <div className="flex-shrink-0 flex items-center justify-center rounded-xl" style={{ width: 44, height: 44, background: isNews ? 'rgba(99,102,241,0.15)' : 'rgba(45,212,191,0.12)', border: isNews ? '1px solid rgba(99,102,241,0.25)' : '1px solid rgba(45,212,191,0.2)' }}>
-          {isNews
-            ? <Newspaper size={20} className="text-indigo-400" aria-hidden="true" />
-            : <Brain size={20} className="text-teal-400" aria-hidden="true" />}
-        </div>
-        <div>
-          <div className="text-[11px] font-semibold uppercase tracking-widest mb-1 text-teal-600">
-            {isNews ? 'AI News Digest' : 'Topic Brief'}
+      {/* Light content sheet — matches the Flow Trade modal cards (white surface, slate text) */}
+      <div
+        style={{
+          background: '#ffffff',
+          borderRadius: 'var(--radius-xl)',
+          border: '1px solid rgba(0,0,0,0.08)',
+          boxShadow: '0 2px 12px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9)',
+          overflow: 'hidden',
+        }}
+      >
+        {/* Brief header meta (icon + title + pills) */}
+        <div className="px-7 pt-6">
+          <div className="flex items-start gap-3 mb-4">
+            <div className="flex-shrink-0 flex items-center justify-center rounded-xl" style={{ width: 44, height: 44, background: isNews ? 'rgba(99,102,241,0.12)' : 'rgba(13,115,119,0.1)', border: isNews ? '1px solid rgba(99,102,241,0.2)' : '1px solid rgba(13,115,119,0.18)' }}>
+              {isNews
+                ? <Newspaper size={20} className="text-indigo-500" aria-hidden="true" />
+                : <Brain size={20} className="text-teal-600" aria-hidden="true" />}
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-widest mb-1 text-teal-600">
+                {isNews ? 'AI News Digest' : 'Topic Brief'}
+              </div>
+              <h2 className="text-[20px] font-bold leading-tight" style={{ color: '#0f172a' }}>{brief.title}</h2>
+            </div>
           </div>
-          <h2 className="text-[20px] font-bold leading-tight text-white">{brief.title}</h2>
+
+          {/* Meta pills */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {brief.newItemCount > 0 && (
+              <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-slate-100 text-slate-500">
+                {isNews ? `${brief.newItemCount} stories` : `+${brief.newItemCount} new items`}
+              </span>
+            )}
+            <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-slate-100 text-slate-500">
+              {relativeTime(brief.generatedAt)}
+            </span>
+            {brief.sourceCount > 0 && (
+              <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-slate-100 text-slate-500">
+                {brief.sourceCount} source{brief.sourceCount !== 1 ? 's' : ''}
+              </span>
+            )}
+          </div>
         </div>
-      </div>
 
-      {/* Meta pills */}
-      <div className="flex items-center gap-1.5 mb-4 flex-wrap">
-        {brief.newItemCount > 0 && (
-          <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-white/10 text-white/50">
-            {isNews ? `${brief.newItemCount} stories` : `+${brief.newItemCount} new items`}
-          </span>
+        {/* Sections */}
+        {(brief.sections ?? []).map((section, i) => (
+          <BriefSection key={i} section={section} />
+        ))}
+
+        {/* Footer refresh button */}
+        {(isNews && onRefresh) && (
+          <div className="px-7 pb-6 pt-4 mt-2" style={{ borderTop: '1px solid #e2e8f0' }}>
+            <ActionBtn
+              label={refreshing ? '⏳ Refreshing…' : '🔄 Refresh digest'}
+              variant="secondary"
+              onClick={() => !refreshing && onRefresh(brief.id)}
+            />
+          </div>
         )}
-        <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-white/10 text-white/50">
-          {relativeTime(brief.generatedAt)}
-        </span>
-        {brief.sourceCount > 0 && (
-          <span className="text-[12px] font-medium px-2.5 py-1 rounded-md bg-white/10 text-white/50">
-            {brief.sourceCount} source{brief.sourceCount !== 1 ? 's' : ''}
-          </span>
-        )}
       </div>
-
-      {/* Sections */}
-      {(brief.sections ?? []).map((section, i) => (
-        <BriefSection key={i} section={section} />
-      ))}
-
-      {/* Footer refresh button */}
-      {(isNews && onRefresh) && (
-        <div className="mt-4 pt-4 border-t border-[color:var(--color-border-subtle)]">
-          <ActionBtn
-            label={refreshing ? '⏳ Refreshing…' : '🔄 Refresh digest'}
-            variant="secondary"
-            onClick={() => !refreshing && onRefresh(brief.id)}
-          />
-        </div>
-      )}
     </DraggableModal>
   )
 }
