@@ -6,7 +6,7 @@
 export const PRODUCT_OVERVIEW = `
 FlowAgent is a local-first AI workspace combining a knowledge graph (Flow Graph),
 content saving + retrieval, automated workflows (Workflows + Flow Task), AI-assisted
-creation (Flow Create + Content Drafts), market data exploration (Flow Trade + Globe),
+creation (Flow Create + Flow Drafts), market data exploration (Flow Trade + Globe),
 multi-stage venture validation (Venture Flow), and a long-term memory store. Everything
 runs locally where possible (Ollama for LLM, IndexedDB for storage). Brand voice: dark
 purple + teal accents, glassmorphic, focused, no marketing chrome. Owner: JENO TV.
@@ -109,11 +109,11 @@ export const FEATURES = [
   },
   {
     key: 'content-drafts',
-    name: 'Content Drafts',
+    name: 'Flow Drafts',
     category: 'creation',
     status: 'production',
     purpose: 'Output bin for AI-generated artifacts — written posts, images, videos, audio. Edit, re-roll, export, or share.',
-    location: { route: '/content-drafts', leftRailLabel: 'Content Drafts' },
+    location: { route: '/content-drafts', leftRailLabel: 'Flow Drafts' },
     capabilities: [
       'Stores all Flow Create outputs',
       'Filter by type (text / image / video / audio)',
@@ -141,10 +141,10 @@ export const FEATURES = [
       'Image → Video via Higgsfield',
       'Text → Video via Higgsfield',
       'Voice synthesis via ElevenLabs',
-      'Outputs land in Content Drafts',
+      'Outputs land in Flow Drafts',
     ],
     inputs: ['Prompts', 'Reference images', 'Voice scripts'],
-    outputs: ['Generated media in Content Drafts'],
+    outputs: ['Generated media in Flow Drafts'],
     related: ['content-drafts', 'workflows'],
     limitations: [
       'Requires connected Higgsfield / Fal / ElevenLabs keys',

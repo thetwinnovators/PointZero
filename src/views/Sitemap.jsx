@@ -1111,7 +1111,7 @@ function DataFlowDiagram({ errors = [] }) {
   const [hoveredNode, setHoveredNode] = useState(null) // page id, modal id, or sys id
 
   // F3-S4: static layout — computed once, never re-runs (PAGE/MODAL_REGISTRY are module-level constants)
-  const { allPages, allModals, pageCY, modalCY, sysCY, svgH } = useMemo(() => {
+  const { allPages, allModals, pageCY, modalCY, sysCY, svgH, modalOffset } = useMemo(() => {
     const ORDER = { landing: 0, nav: 1, child: 2, tab: 3, orphaned: 4, redirect: 5 }
     const pages  = [...PAGE_REGISTRY].sort((a, b) => (ORDER[a.navStatus] ?? 9) - (ORDER[b.navStatus] ?? 9))
     const modals = MODAL_REGISTRY
@@ -1129,7 +1129,7 @@ function DataFlowDiagram({ errors = [] }) {
       DATA_SYSTEM_NODES.length * SYS_GAP + PAD_TOP + NODE_H,
     ) + 24
 
-    return { allPages: pages, allModals: modals, pageCY: pCY, modalCY: mCY, sysCY: sCY, svgH: h }
+    return { allPages: pages, allModals: modals, pageCY: pCY, modalCY: mCY, sysCY: sCY, svgH: h, modalOffset }
   }, [])
 
   // F3-S4: error-reactive — only recomputes when the errors array changes

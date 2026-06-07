@@ -1,0 +1,142 @@
+// src/flow-trade/FlowTradeAISettings.jsx
+import { Power, AlertTriangle, XCircle } from 'lucide-react'
+import { useTAStore, setTASettings } from './ai/taStore.js'
+import { stopTAAgent } from './ai/taAgentController.js'
+import { alpacaApi } from './ai/alpacaApi.js'
+import { AIActivityLog } from './AIActivityLog.jsx'
+
+const MODES = [
+  { id: 'off',      label: 'Off' },
+  { id: 'analyst',  label: 'Analyst' },
+  { id: 'approval', label: 'Approval-gated' },
+  { id: 'autopilot',label: 'Autopilot' },
+]
+
+async function flattenAll() {
+  try {
+    const positions = await alpacaApi.getPositions()
+    const orders    = await alpacaApi.getOpenOrders()
+    await Promise.all([
+      ...positions.map(p => alpacaApi.closePosition(p.symbol)),
+      ...(Array.isArray(orders) ? orders : []).map(o => alpacaApi.cancelOrder(o.id)),
+    ])
+  } catch (err) {
+    alert(`Flatten error: ${err.message}`)
+  }
+}
+
+export function FlowTradeAISettings() {
+  const { settings, lastScanAt, nextScanAt } = useTAStore()
+  const { mode } = settings
+  const isActive = mode === 'approval' || mode === 'autopilot'
+
+  function handleFlatten() {
+    if (!confirm('Cancel all AI-placed orders and close all AI positions? This cannot be undone.')) return
+    setTASettings({ mode: 'off' })
+    stopTAAgent()
+    flattenAll()
+  }
+
+  return (
+    <div className="space-y-4 p-3 flex flex-col h-full">
+      {/* Liveness banner */}
+      {isActive && (
+        <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300/80">
+          <AlertTriangle size={12} className="flex-shrink-0 mt-0.5" />
+          <span>
+            Scans run while this tab is active. Bracket orders protect open positions if the tab closes.
+            {lastScanAt && <> · Last scan: {new Date(lastScanAt).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}</>}
+            {nextScanAt && <> · Next: {new Date(nextScanAt).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}</>}
+          </span>
+        </div>
+      )}
+
+      {/* Mode pill */}
+      <div>
+        <p className="text-[10px] uppercase tracking-wide text-white/30 mb-2">AI Mode</p>
+        <div className="flex gap-1 flex-wrap">
+          {MODES.map(m => (
+            <button
+              key={m.id}
+              onClick={() => setTASettings({ mode: m.id })}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                mode === m.id
+                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                  : 'bg-white/[0.04] text-white/50 border border-white/[0.08] hover:text-white/70'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Settings grid */}
+      <div className="grid grid-cols-2 gap-3 text-[11px]">
+        {[
+          { label: 'Score threshold (1–5)', key: 'threshold', min: 1, max: 5, step: 1 },
+          { label: 'Risk % per trade',      key: 'riskPct',   min: 0.001, max: 0.05, step: 0.001, display: v => `${(v*100).toFixed(1)}%` },
+          { label: 'Max positions',         key: 'maxPositions', min: 1, max: 5, step: 1 },
+          { label: 'Daily loss limit %',    key: 'dailyLossPct', min: 0.005, max: 0.10, step: 0.005, display: v => `${(v*100).toFixed(1)}%` },
+        ].map(({ label, key, min, max, step, display }) => (
+          <div key={key}>
+            <p className="text-white/40 mb-1">{label}</p>
+            <div className="flex items-center gap-2">
+              <input
+                type="range" min={min} max={max} step={step}
+                value={settings[key]}
+                onChange={e => setTASettings({ [key]: parseFloat(e.target.value) })}
+                className="flex-1 accent-indigo-400"
+              />
+              <span className="text-white/70 w-12 text-right font-mono">
+                {display ? display(settings[key]) : settings[key]}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Cadence */}
+      <div>
+        <p className="text-[10px] uppercase tracking-wide text-white/30 mb-1.5">Scan cadence</p>
+        <div className="flex gap-2">
+          {[15, 5].map(c => (
+            <button
+              key={c}
+              onClick={() => setTASettings({ cadenceMin: c })}
+              className={`px-3 py-1 rounded text-[11px] border transition-colors ${
+                settings.cadenceMin === c
+                  ? 'bg-white/[0.10] text-white border-white/20'
+                  : 'bg-transparent text-white/40 border-white/[0.08] hover:text-white/60'
+              }`}
+            >
+              {c}m candle
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Kill controls */}
+      <div className="flex gap-2 pt-1 border-t border-white/[0.06]">
+        <button
+          onClick={() => { setTASettings({ mode: 'off' }); stopTAAgent() }}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] bg-white/[0.06] text-white/60 hover:text-white/80 border border-white/[0.08] transition-colors"
+        >
+          <Power size={11} /> Halt scanning
+        </button>
+        <button
+          onClick={handleFlatten}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-colors"
+        >
+          <XCircle size={11} /> Flatten all
+        </button>
+      </div>
+
+      {/* Activity log */}
+      <div className="flex-1 min-h-0 flex flex-col">
+        <p className="text-[10px] uppercase tracking-wide text-white/30 mb-2">Activity log</p>
+        <AIActivityLog />
+      </div>
+    </div>
+  )
+}

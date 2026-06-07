@@ -1,10 +1,10 @@
 // src/views/VentureFlowDetail.jsx
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil, ChevronDown, ChevronRight,
-  FileText, Download, LayoutDashboard, MapPin, Lightbulb, SlidersHorizontal, Gauge, Zap,
-  Users, FileCode2, BookOpen,
+  FileText, Download, LayoutDashboard, Lightbulb, SlidersHorizontal, Gauge, Zap,
+  Users, FileCode2, BookOpen, HelpCircle, MessageSquare,
 } from 'lucide-react'
 import Breadcrumb from '../components/ui/Breadcrumb.jsx'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
@@ -20,23 +20,23 @@ import PainSolutionMap from './components/PainSolutionMap.jsx'
 import FeasibilityTable from './components/FeasibilityTable.jsx'
 import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
 import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
-import { wedgeLabel, timeAgo, STATUS_BADGE } from '../venture-flow/ventureFlowShared.js'
+import { wedgeLabel, timeAgo, STATUS_BADGE, normalizeScoreEntry } from '../venture-flow/ventureFlowShared.js'
 import { debounce } from '../lib/util/debounce.js'
 import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 
 const TABS = [
   { id: 'overview',    label: 'Overview'    },
-  { id: 'pain',        label: 'Pain Map'    },
-  { id: 'solutions',   label: 'Solutions'   },
+  { id: 'solutions',   label: 'Ideation'    },
   { id: 'feasibility', label: 'Feasibility' },
   { id: 'scorecard',   label: 'Scorecard'   },
   { id: 'report',      label: 'Report'      },
 ]
 
 // Map a tab to the stage key whose failure card belongs in that slot.
+// Ideation merges the old Pain Map (stage2) + Solutions (stage3); its slot keys
+// off stage3 (the later stage) but the tab renders both columns.
 const TAB_STAGE = {
-  pain:        { key: 'stage2', n: 2, expected: 'A map of customer pain points (sticky notes).' },
-  solutions:   { key: 'stage3', n: 3, expected: 'Solution concepts addressing the pain points.' },
+  solutions:   { key: 'stage3', n: 3, expected: 'Customer pain points and the solution concepts that address them.' },
   feasibility: { key: 'stage4', n: 4, expected: 'A weighted feasibility matrix.' },
   scorecard:   { key: 'stage5', n: 5, expected: 'A composite idea scorecard with pillar breakdown.' },
   report:      { key: 'stage6', n: 6, expected: 'A concept summary, 30-day plan, and assumptions.' },
@@ -82,6 +82,51 @@ function StageFailureCard({ n, errorStatus, rawPreview, expected, missing, onRer
           <pre className="text-[10px] text-white/30 font-mono bg-white/[0.03] rounded p-2 overflow-x-auto mt-2">{rawPreview}</pre>
         </details>
       )}
+    </div>
+  )
+}
+
+// ── Per-stage pending / loading card ────────────────────────────────────────────
+// 'not-run' means a stage is pending — queued or actively generating — NOT failed.
+// While the sprint runs we show animated progress; when idle we offer a Run CTA so
+// the alarming amber failure card never appears for a stage that simply hasn't run.
+function StageLoadingCard({ n, label, expected, active, progress, onRun }) {
+  return (
+    <div className="rounded-xl p-6" style={{ background: 'rgba(99,102,241,0.05)', border: '1px solid rgba(99,102,241,0.18)' }}>
+      <div className="flex items-center gap-3.5 mb-5">
+        {/* Spinner ring with stage number */}
+        <div className="relative grid place-items-center w-10 h-10 flex-shrink-0">
+          <span className="absolute inset-0 rounded-full border-2 border-indigo-400/15" />
+          {active && <span className="absolute inset-0 rounded-full border-2 border-transparent border-t-indigo-400 animate-spin" />}
+          <span className="text-[11px] font-bold text-indigo-200/90">{n}</span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] font-semibold text-white/85">{label}</div>
+          <div className="text-[11px] text-indigo-300/70 truncate mt-0.5">
+            {active ? (progress || 'Flow AI is generating this stage…') : 'Not generated yet — run the Innovation Sprint to build this stage.'}
+          </div>
+        </div>
+        {!active && onRun && (
+          <button
+            onClick={onRun}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold flex-shrink-0 transition-transform hover:-translate-y-[1px]"
+            style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.9) 0%, rgba(168,85,247,0.9) 100%)', color: '#fff', border: '1px solid rgba(255,255,255,0.18)' }}
+          >
+            <Zap size={12} aria-hidden="true" /> Run Innovation Sprint
+          </button>
+        )}
+      </div>
+      {/* Shimmer placeholders — animated house skeleton while active, static when idle */}
+      <div className="space-y-2.5" aria-hidden="true">
+        {[100, 86, 94, 70].map((w, i) => (
+          <div
+            key={i}
+            className={active ? 'skeleton-bar skeleton-bar--sm' : 'rounded-md bg-white/[0.04] h-3'}
+            style={{ width: `${w}%` }}
+          />
+        ))}
+      </div>
+      {expected && <div className="mt-5 text-[11px] text-white/30">Expected: {expected}</div>}
     </div>
   )
 }
@@ -187,11 +232,17 @@ function buildMarkdownSummary(item) {
     }
     if (Array.isArray(s5.drivers) && s5.drivers.length) {
       lines.push('\n### What\'s driving the score')
-      for (const d of s5.drivers) lines.push(`- ${d}`)
+      for (const d of s5.drivers) {
+        const { label, detail } = normalizeScoreEntry(d)
+        lines.push(detail ? `- **${label}** — ${detail}` : `- ${label}`)
+      }
     }
     if (Array.isArray(s5.detractors) && s5.detractors.length) {
       lines.push('\n### What\'s pulling it down')
-      for (const d of s5.detractors) lines.push(`- ${d}`)
+      for (const d of s5.detractors) {
+        const { label, detail } = normalizeScoreEntry(d)
+        lines.push(detail ? `- **${label}** — ${detail}` : `- ${label}`)
+      }
     }
   }
 
@@ -216,6 +267,45 @@ function buildMarkdownSummary(item) {
   return lines.join('\n')
 }
 
+// ── Problem Discovery AI payloads ────────────────────────────────────────────
+
+function buildFollowUpQuestionsPayload(item) {
+  return {
+    systemOverride: `You are an expert product researcher and problem discovery specialist. Your role is to identify the most important questions that need answering before any solution is designed.
+
+Use chain-of-thought reasoning: work through the problem statement step by step, surfacing hidden assumptions, unstated constraints, and critical unknowns. Then crystallise that thinking into sharp, open-ended research questions.
+
+Think through each of these lenses before writing your questions:
+- WHO: Who exactly is the user? What makes their situation unique vs others who face similar friction?
+- CURRENT STATE: What have they already tried? Why did those approaches fail?
+- COST: What is the full cost of the problem — time, money, morale, downstream effects?
+- IDEAL STATE: What does success look like from their perspective, in concrete terms?
+- CONSTRAINTS: What organisational, technical, budget, or political constraints shape the problem?
+- ASSUMPTIONS: What is the problem statement taking for granted that might not be true?
+- BEHAVIOUR: What do users currently do (workarounds, hacks, avoidance)? Why?
+
+Output ONLY a numbered list of 6–8 sharp, open-ended research questions. No preamble. No explanations. Just the questions.`,
+    message: `Problem Statement:\n${item.problemStatement}`,
+  }
+}
+
+function buildProblemDiscoveryPayload(item) {
+  const questions = item.followUpQuestions ?? ''
+  return {
+    systemOverride: `You are the primary target user described in the following problem statement. You are being interviewed by a product researcher. Answer each question candidly, specifically, and in depth — exactly as someone who lives this problem every day would answer.
+
+Include:
+- Concrete real-world details from your day-to-day experience
+- Honest frustrations, including politically inconvenient truths
+- Specific numbers, frequencies, and costs where you can
+- What you've tried before and why it didn't work
+- What a genuinely good solution would feel like to you
+
+Do not be generic. Speak from lived experience. If you're not sure of a precise number, give a realistic range.`,
+    message: `Problem Statement:\n${item.problemStatement}\n\nResearch Questions:\n${questions}\n\nPlease answer each question in order, clearly marking each answer (e.g. "Q1:" or "Answer 1:").`,
+  }
+}
+
 // ── Isometric disc score chart ────────────────────────────────────────────────
 
 function IsometricDiscScore({ score, size = 80 }) {
@@ -238,6 +328,7 @@ function IsometricDiscScore({ score, size = 80 }) {
 export default function VentureFlowDetail() {
   const { id }   = useParams()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [item, setItem]               = useState(null)
   const [tab, setTab]                 = useState('overview')
@@ -423,6 +514,40 @@ export default function VentureFlowDetail() {
 
   const debouncedSaveReport = useMemo(() => debounce((u) => saveItem(u), 600), []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── Follow Up Questions + Problem Discovery ───────────────────────────────
+  const [followUpQuestions,   setFollowUpQuestions  ] = useState('')
+  const [problemDiscovery,    setProblemDiscovery   ] = useState('')
+
+  useEffect(() => {
+    if (!item) return
+    setFollowUpQuestions(item.followUpQuestions ?? '')
+    setProblemDiscovery(item.problemDiscovery   ?? '')
+  }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Staged-flow autostart: when opened via "Run Venture Flow" (?run=questions),
+  // generate Follow-Up Questions once, then drop the param so a refresh won't
+  // retrigger it. Ref guard survives React StrictMode's double effect invoke.
+  const autoRunRef = useRef(false)
+  useEffect(() => {
+    if (!item || autoRunRef.current) return
+    if (searchParams.get('run') !== 'questions') return
+    autoRunRef.current = true
+    setSearchParams({}, { replace: true })
+    if (!(item.followUpQuestions ?? '').trim()) {
+      generateInto('followUpQuestions', setFollowUpQuestions, buildFollowUpQuestionsPayload(item))
+    }
+  }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const debouncedSaveDiscovery = useMemo(() => debounce((u) => saveItem(u), 600), []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function handleDiscoveryFieldChange(field, setter, text) {
+    if (!item) return
+    setter(text)
+    const updated = { ...item, [field]: text, updatedAt: new Date().toISOString() }
+    setItem(updated)
+    debouncedSaveDiscovery(updated)
+  }
+
   function handleReportFieldChange(field, setter, text) {
     if (!item) return
     setter(text)
@@ -576,6 +701,14 @@ export default function VentureFlowDetail() {
 
   if (!item) return null
 
+  // Problem Discovery gate — other tabs are locked until discovery is complete.
+  const discoveryDone = !!(item.problemDiscovery ?? problemDiscovery)?.trim()
+  // Backward-compat: sprints created before the staged flow already have stage
+  // output and must stay fully accessible even without Problem Discovery.
+  const sprintHasOutput = item.status === 'complete' || item.status === 'partial'
+    || item.stage2 != null || item.stage5 != null
+  const tabsUnlocked = discoveryDone || sprintHasOutput
+
   const badge       = STATUS_BADGE[item.status] ?? STATUS_BADGE.draft
   const stageErrors = item.stageErrors ?? {}
   const stageRaw    = item.stageRaw ?? {}
@@ -583,6 +716,20 @@ export default function VentureFlowDetail() {
   const s6Assumptions = Array.isArray(s6?.assumptions) && s6.assumptions.length
     ? s6.assumptions
     : (item.assumptions || [])
+
+  // Sprint progress context — drives the pending/loading cards on stage tabs.
+  const sprintRunning = running || item.status === 'running'
+  const liveProgress  = progressMsg || (item.runLogs?.length ? item.runLogs[item.runLogs.length - 1] : '')
+
+  // Helper: should this tab slot show a pending/loading card?
+  // 'not-run' = the stage is queued or actively generating, not a failure.
+  function stagePending(tabId) {
+    const meta = TAB_STAGE[tabId]
+    if (!meta) return false
+    if (item[meta.key] != null) return false          // already produced — show content
+    if (sprintRunning) return true                     // actively generating
+    return stageErrors[meta.key] === 'not-run'         // queued, sprint not yet run
+  }
 
   // Helper: should this tab slot show a failure card instead of its content?
   function stageFailedFor(tabId) {
@@ -593,7 +740,8 @@ export default function VentureFlowDetail() {
     const stageVal  = item[meta.key]
 
     // Explicit failure recorded by the runner — definitely show the failure card.
-    if (typeof errStatus === 'string' && errStatus.length) return meta
+    // 'not-run' is pending (handled by stagePending), so it is NOT a failure here.
+    if (typeof errStatus === 'string' && errStatus.length && errStatus !== 'not-run') return meta
 
     // Item claims to be complete but the stage payload is missing.
     // This is the "storage dropped my data" or "rerun half-finished" case.
@@ -676,8 +824,13 @@ export default function VentureFlowDetail() {
         </div>
       </div>
 
-      {/* ── Tab strip ── */}
-      <TabBar tabs={TABS} value={tab} onChange={setTab} className="mb-6" />
+      {/* ── Tab strip — non-overview tabs locked until Problem Discovery is done ── */}
+      <TabBar
+        tabs={TABS.map(t => t.id === 'overview' ? t : { ...t, disabled: !tabsUnlocked })}
+        value={tab}
+        onChange={setTab}
+        className="mb-6"
+      />
 
       {/* ── Tab content ── */}
 
@@ -802,12 +955,18 @@ export default function VentureFlowDetail() {
                           <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25">
                             What's driving it up
                           </div>
-                          {item.stage5.drivers.map((d, i) => (
-                            <div key={i} className="flex items-start gap-2 text-[12px] text-white/65">
-                              <span style={{ color: 'var(--color-success)' }} className="flex-shrink-0 mt-0.5">▲</span>
-                              <span>{d}</span>
-                            </div>
-                          ))}
+                          {item.stage5.drivers.map((d, i) => {
+                            const { label, detail } = normalizeScoreEntry(d)
+                            return (
+                              <div key={i} className="flex items-start gap-2 text-[12px] text-white/65">
+                                <span style={{ color: 'var(--color-success)' }} className="flex-shrink-0 mt-0.5">▲</span>
+                                <div className="min-w-0">
+                                  <span className="text-white/75">{label}</span>
+                                  {detail && <span className="text-white/45"> — {detail}</span>}
+                                </div>
+                              </div>
+                            )
+                          })}
                         </div>
                       )}
                       {item.stage5.detractors?.length > 0 && (
@@ -815,12 +974,18 @@ export default function VentureFlowDetail() {
                           <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25">
                             What's pulling it down
                           </div>
-                          {item.stage5.detractors.map((d, i) => (
-                            <div key={i} className="flex items-start gap-2 text-[12px] text-white/65">
-                              <span style={{ color: 'var(--color-warning)' }} className="flex-shrink-0 mt-0.5">▼</span>
-                              <span>{d}</span>
-                            </div>
-                          ))}
+                          {item.stage5.detractors.map((d, i) => {
+                            const { label, detail } = normalizeScoreEntry(d)
+                            return (
+                              <div key={i} className="flex items-start gap-2 text-[12px] text-white/65">
+                                <span style={{ color: 'var(--color-warning)' }} className="flex-shrink-0 mt-0.5">▼</span>
+                                <div className="min-w-0">
+                                  <span className="text-white/75">{label}</span>
+                                  {detail && <span className="text-white/45"> — {detail}</span>}
+                                </div>
+                              </div>
+                            )
+                          })}
                         </div>
                       )}
                     </div>
@@ -831,6 +996,130 @@ export default function VentureFlowDetail() {
           ) : <div />}
 
           </div>{/* end 2-col grid */}
+
+          {/* ── Follow Up Questions ─────────────────────────────────────────── */}
+          {item.problemStatement ? (
+            <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+              <div className="flex items-center gap-2 mb-3">
+                <HelpCircle size={11} className="text-indigo-400/60 flex-shrink-0" aria-hidden="true" />
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Follow Up Questions</span>
+                {generatingField === 'followUpQuestions' ? (
+                  <div className="ml-auto flex items-center gap-2">
+                    <RefreshCw size={11} className="animate-spin text-indigo-300/60" />
+                    <span className="text-[10px] text-white/35">Thinking…</span>
+                    <button
+                      onClick={() => generateAbortRef.current?.abort()}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold"
+                      style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
+                    >
+                      Stop
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => generateInto('followUpQuestions', setFollowUpQuestions, buildFollowUpQuestionsPayload(item))}
+                    className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(99,102,241,0.85) 0%, rgba(168,85,247,0.85) 100%)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.18)',
+                    }}
+                  >
+                    <Sparkles size={12} aria-hidden="true" />
+                    {followUpQuestions ? 'Regenerate' : 'Generate with Flow.AI'}
+                  </button>
+                )}
+              </div>
+              <textarea
+                value={followUpQuestions}
+                onChange={(e) => handleDiscoveryFieldChange('followUpQuestions', setFollowUpQuestions, e.target.value)}
+                disabled={generatingField === 'followUpQuestions'}
+                rows={followUpQuestions ? 8 : 4}
+                placeholder="Type your own follow-up questions here, or click Generate with Flow.AI above. Anything here unlocks the rest of the sprint flow."
+                className="w-full resize-y rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 text-[13px] leading-relaxed text-white/75 placeholder:text-white/25 outline-none transition-colors focus:border-white/20 disabled:opacity-60"
+              />
+            </div>
+          ) : null}
+
+          {/* ── Problem Discovery — unlocked once questions exist ───────────── */}
+          {followUpQuestions ? (
+            <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+              <div className="flex items-center gap-2 mb-3">
+                <MessageSquare size={11} className="text-teal-400/60 flex-shrink-0" aria-hidden="true" />
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Problem Discovery</span>
+                {generatingField === 'problemDiscovery' ? (
+                  <div className="ml-auto flex items-center gap-2">
+                    <RefreshCw size={11} className="animate-spin text-teal-300/60" />
+                    <span className="text-[10px] text-white/35">Interviewing…</span>
+                    <button
+                      onClick={() => generateAbortRef.current?.abort()}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold"
+                      style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
+                    >
+                      Stop
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => generateInto('problemDiscovery', setProblemDiscovery, buildProblemDiscoveryPayload({ ...item, followUpQuestions }))}
+                    className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(13,148,136,0.9) 0%, rgba(6,182,212,0.9) 100%)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.18)',
+                    }}
+                  >
+                    <MessageSquare size={12} aria-hidden="true" />
+                    {problemDiscovery ? 'Re-interview' : 'Interview the Client with Flow.AI'}
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] text-white/20 mb-3 italic">
+                Flow.AI responds as the target user — answering each question from lived experience.
+                {!problemDiscovery && !discoveryDone && (
+                  <span className="ml-1 not-italic text-amber-400/60">
+                    Completing this unlocks Pain Map, Solutions, Feasibility, Scorecard, and Report.
+                  </span>
+                )}
+              </p>
+              <textarea
+                value={problemDiscovery}
+                onChange={(e) => handleDiscoveryFieldChange('problemDiscovery', setProblemDiscovery, e.target.value)}
+                disabled={generatingField === 'problemDiscovery'}
+                rows={problemDiscovery ? 10 : 4}
+                placeholder="Type your own answers here — speak as the target user — or click Interview the Client with Flow.AI above. Any content here unlocks Pain Map, Solutions, Feasibility, Scorecard, and Report."
+                className="w-full resize-y rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 text-[13px] leading-relaxed text-white/75 placeholder:text-white/25 outline-none transition-colors focus:border-white/20 disabled:opacity-60"
+              />
+              {discoveryDone && (
+                <div className="mt-4 pt-4 border-t border-white/[0.06] flex items-center gap-3 flex-wrap">
+                  <Check size={12} className="text-teal-400 flex-shrink-0" />
+                  <span className="text-[11px] text-teal-400/80 flex-1 min-w-[200px]">
+                    {sprintHasOutput
+                      ? 'Discovery saved. Re-run the sprint to regenerate every stage from these answers, or jump to the results.'
+                      : 'Discovery complete. Run the Innovation Sprint — Flow AI reads your problem statement and these answers to build the Pain Map, Solutions, Feasibility, Scorecard, and Report.'}
+                  </span>
+                  <button
+                    onClick={() => handleRerun()}
+                    disabled={running}
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold transition-transform hover:-translate-y-[1px] disabled:opacity-40"
+                    style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.9) 0%, rgba(168,85,247,0.9) 100%)', color: '#fff', border: '1px solid rgba(255,255,255,0.18)' }}
+                  >
+                    {running ? <RefreshCw size={12} className="animate-spin" /> : <Zap size={12} />}
+                    {running ? 'Running Sprint…' : sprintHasOutput ? 'Re-run Innovation Sprint' : 'Run Innovation Sprint'}
+                  </button>
+                  {sprintHasOutput && (
+                    <button
+                      onClick={() => setTab('solutions')}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors hover:bg-white/[0.08]"
+                      style={{ border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.55)' }}
+                    >
+                      Continue to Ideation →
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : null}
 
           {/* Running state */}
           {(item.status === 'running' || running) && (
@@ -879,38 +1168,38 @@ export default function VentureFlowDetail() {
                   </p>
                 )}
               </div>
-            ) : (
+            ) : !item.problemStatement ? (
               <div className="py-14 text-center">
                 <Telescope size={28} className="mx-auto mb-3 text-white/10" />
                 <p className="text-[13px] text-white/25">This is a saved draft.</p>
-                <p className="text-[12px] text-white/15 mt-1">Click Rerun to generate the full Innovation Sprint.</p>
+                <p className="text-[12px] text-white/15 mt-1">Add a problem statement (✏️ above) to start generating Follow-Up Questions.</p>
               </div>
-            )
+            ) : null
           )}
         </div>
       )}
 
-      {/* Pain Map — pain points only */}
-      {tab === 'pain' && (
-        stageFailedFor('pain')
-          ? <StageFailureCard n={2} errorStatus={stageErrors.stage2} rawPreview={stageRaw.stage2} expected={TAB_STAGE.pain.expected} missing={stageFailedFor('pain')?.missing} onRerun={() => handleRerun()} />
-          : <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
-              <PainSolutionMap stage2={item.stage2} stage3={null} onAddPain={handleAddPain} />
-            </div>
-      )}
-
-      {/* Solutions — full pain + solution map */}
-      {tab === 'solutions' && (
-        stageFailedFor('solutions')
-          ? <StageFailureCard n={3} errorStatus={stageErrors.stage3} rawPreview={stageRaw.stage3} expected={TAB_STAGE.solutions.expected} missing={stageFailedFor('solutions')?.missing} onRerun={() => handleRerun()} />
-          : <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
-              <PainSolutionMap stage2={item.stage2} stage3={item.stage3} onAddPain={handleAddPain} onAddSolution={handleAddSolution} />
-            </div>
-      )}
+      {/* Ideation — merged Pain Points + Solutions map */}
+      {tab === 'solutions' && (() => {
+        // Render the map whenever EITHER stage produced content, so a solutions
+        // (stage3) failure never hides already-generated pain points (stage2).
+        const hasContent = item.stage2 != null || item.stage3 != null
+        if (!hasContent && stagePending('solutions'))
+          return <StageLoadingCard n={3} label="Ideation" expected={TAB_STAGE.solutions.expected} active={sprintRunning} progress={liveProgress} onRun={() => handleRerun()} />
+        if (!hasContent && stageFailedFor('solutions'))
+          return <StageFailureCard n={3} errorStatus={stageErrors.stage3} rawPreview={stageRaw.stage3} expected={TAB_STAGE.solutions.expected} missing={stageFailedFor('solutions')?.missing} onRerun={() => handleRerun()} />
+        return (
+          <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+            <PainSolutionMap stage2={item.stage2} stage3={item.stage3} onAddPain={handleAddPain} onAddSolution={handleAddSolution} />
+          </div>
+        )
+      })()}
 
       {/* Feasibility */}
       {tab === 'feasibility' && (
-        stageFailedFor('feasibility')
+        stagePending('feasibility')
+          ? <StageLoadingCard n={4} label="Feasibility" expected={TAB_STAGE.feasibility.expected} active={sprintRunning} progress={liveProgress} onRun={() => handleRerun()} />
+          : stageFailedFor('feasibility')
           ? <StageFailureCard n={4} errorStatus={stageErrors.stage4} rawPreview={stageRaw.stage4} expected={TAB_STAGE.feasibility.expected} missing={stageFailedFor('feasibility')?.missing} onRerun={() => handleRerun()} />
           : <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
               <FeasibilityTable factors={item.stage4} item={item} onChange={handleFactorsChange} />
@@ -919,7 +1208,9 @@ export default function VentureFlowDetail() {
 
       {/* Scorecard */}
       {tab === 'scorecard' && (
-        stageFailedFor('scorecard')
+        stagePending('scorecard')
+          ? <StageLoadingCard n={5} label="Scorecard" expected={TAB_STAGE.scorecard.expected} active={sprintRunning} progress={liveProgress} onRun={() => handleRerun()} />
+          : stageFailedFor('scorecard')
           ? <StageFailureCard n={5} errorStatus={stageErrors.stage5} rawPreview={stageRaw.stage5} expected={TAB_STAGE.scorecard.expected} missing={stageFailedFor('scorecard')?.missing} onRerun={() => handleRerun()} />
           : (item.stage5
               ? (
@@ -934,7 +1225,9 @@ export default function VentureFlowDetail() {
 
       {/* Report */}
       {tab === 'report' && (
-        stageFailedFor('report')
+        stagePending('report')
+          ? <StageLoadingCard n={6} label="Report" expected={TAB_STAGE.report.expected} active={sprintRunning} progress={liveProgress} onRun={() => handleRerun()} />
+          : stageFailedFor('report')
           ? <StageFailureCard n={6} errorStatus={stageErrors.stage6} rawPreview={stageRaw.stage6} expected={TAB_STAGE.report.expected} missing={stageFailedFor('report')?.missing} onRerun={() => handleRerun()} />
           : (
             <div className="space-y-5">

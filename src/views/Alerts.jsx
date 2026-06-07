@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Bell, CheckCheck, Check, Wifi, WifiOff, TestTube2,
   Info, CheckCircle, AlertTriangle, AlertCircle, Trash2,
-  Newspaper, BookOpen, SlidersHorizontal, Moon,
+  Newspaper, BookOpen, SlidersHorizontal, Moon, Inbox,
   X, ExternalLink, Clock, Tag, MessageSquare, Zap,
 } from 'lucide-react'
 import { useNavigate, Link, useSearchParams } from 'react-router-dom'
@@ -11,22 +11,24 @@ import { useNotifications } from '../notifications/useNotifications.js'
 import { resolveAlertDestination } from '../notifications/resolveAlertDestination.js'
 import * as api from '../notifications/notificationsApi.js'
 import { showToast } from '../notifications/toastStore.js'
-import { useStoreSelector, useStoreActions, allBriefsSorted, unreadBriefCount } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions, allBriefsSorted, unreadBriefCount, pendingShareCount } from '../store/useStore.js'
 import BriefModal from '../components/briefs/BriefModal.jsx'
 import BriefDeliveryPrefsPanel from '../components/briefs/BriefDeliveryPrefsPanel.jsx'
+import SharedInboxTab from '../components/share/SharedInboxTab.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import { Button } from '../components/ui/Button.jsx'
 
 // ── Constants ────────────────────────────────────────────────────────────────
-const CONTENT_TABS = ['alerts', 'briefs', 'delivery-log']
+const CONTENT_TABS = ['alerts', 'briefs', 'shared', 'delivery-log']
 const SETUP_TABS   = ['channels', 'preferences', 'quiet-hours']
 
 const TAB_LABELS = {
-  alerts: 'Alerts', briefs: 'Briefs', 'delivery-log': 'Delivery Log',
+  alerts: 'Alerts', briefs: 'Briefs', shared: 'Shared with me', 'delivery-log': 'Delivery Log',
   channels: 'Channels', preferences: 'Preferences', 'quiet-hours': 'Quiet Hours',
 }
 
 const TAB_ICONS = {
+  shared:        Inbox,
   channels:      Wifi,
   preferences:   SlidersHorizontal,
   'quiet-hours': Moon,
@@ -1022,6 +1024,8 @@ export default function Alerts({ defaultTab = null }) {
 
   const briefs = useStoreSelector(s => s.briefs)
   const unreadBriefs = unreadBriefCount(briefs)
+  const inboxShares = useStoreSelector(s => s.inboxShares)
+  const pendingShares = pendingShareCount(inboxShares)
 
   function selectTab(t) {
     setSearchParams((prev) => {
@@ -1038,7 +1042,7 @@ export default function Alerts({ defaultTab = null }) {
       {/* Unified tab bar — content tabs | setup tabs */}
       <div className="flex items-end mb-6 border-b border-[color:var(--color-border-subtle)] -mx-6 px-6">
         {CONTENT_TABS.map((t) => {
-          const badge = t === 'briefs' ? unreadBriefs : 0
+          const badge = t === 'briefs' ? unreadBriefs : t === 'shared' ? pendingShares : 0
           const Icon  = TAB_ICONS[t]
           return (
             <button
@@ -1091,6 +1095,7 @@ export default function Alerts({ defaultTab = null }) {
       {/* Panel content */}
       {tab === 'alerts'       && <AlertsTab />}
       {tab === 'briefs'       && <BriefsTab />}
+      {tab === 'shared'       && <SharedInboxTab />}
       {tab === 'delivery-log' && <DeliveryLogTab />}
       {tab === 'channels'     && <ChannelsTab />}
       {tab === 'preferences'  && <PreferencesTab />}

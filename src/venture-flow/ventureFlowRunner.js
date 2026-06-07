@@ -8,6 +8,7 @@
 // reliable JSON generation on smaller models (llama3.2:3b etc.).
 
 import { streamChat }          from '../lib/llm/ollama.js'
+import { OLLAMA_CONFIG }        from '../lib/llm/ollamaConfig.js'
 import { saveItem }            from './ventureFlowStorage.js'
 import { buildStageMessages }  from './ventureFlowPrompt.js'
 import { captureError }        from '../diagnostics/errorStore.js'
@@ -60,9 +61,9 @@ async function streamStage(messages, signal) {
   for await (const chunk of streamChat(messages, {
     signal,
     temperature: 0.35,
-    // 8192 is sufficient per-call: system (~200 tok) + context (~400 tok)
-    // + output (~600 tok) fits comfortably without triggering VRAM pressure.
-    num_ctx: 8192,
+    // num_ctx is clamped to OLLAMA_CONFIG.numCtx (GPU-safe ceiling) in the
+    // bridge. Each stage prompt (system + compact prior-stage summary + output)
+    // fits the window; asking for more hung the call on VRAM-overflow reloads.
   })) {
     text += chunk
     if (signal?.aborted) break
@@ -116,7 +117,7 @@ export async function runVentureFlow(item, onProgress, signal) {
       const messages = buildStageMessages(n, item, stageData)
 
       // §3 — warn if the prompt is approaching the context window limit
-      warnIfContextTight(messages, 8192, `stage${n}`)
+      warnIfContextTight(messages, OLLAMA_CONFIG.numCtx, `stage${n}`)
 
       // Stream the response
       const rawText = await streamStage(messages, signal)

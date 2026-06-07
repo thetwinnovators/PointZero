@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { TrendingUp, WifiOff, AlertTriangle, BarChart2, Copy, Check, RefreshCw, Terminal, List } from 'lucide-react'
+import { TrendingUp, WifiOff, AlertTriangle, BarChart2, Copy, Check, RefreshCw, Terminal, List, Bot } from 'lucide-react'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
 import { PageProgressBar } from '../components/ui/PageProgressBar.jsx'
 import { WatchlistPanel } from '../flow-trade/WatchlistPanel.jsx'
@@ -9,6 +9,11 @@ import { flowTradeApi } from '../flow-trade/api.js'
 import { useFlowTradeSSE } from '../flow-trade/useFlowTradeSSE.js'
 import { useDailyStockReport } from '../flow-trade/useDailyStockReport.js'
 import { StockTicker } from '../flow-trade/StockTicker.jsx'
+import { TAIdeaCard } from '../flow-trade/TAIdeaCard.jsx'
+import Pagination from '../components/ui/Pagination.jsx'
+import { FlowTradeAISettings } from '../flow-trade/FlowTradeAISettings.jsx'
+import { startTAAgent, stopTAAgent } from '../flow-trade/ai/taAgentController.js'
+import { useTAStore } from '../flow-trade/ai/taStore.js'
 
 function useStatus() {
   const [status, setStatus] = useState(null)
@@ -166,10 +171,36 @@ export default function FlowTrade() {
   const [isBlocked,        setIsBlocked]        = useState(false)
   const [refreshTick,      setRefreshTick]      = useState(0)
   const [watchlistSymbols, setWatchlistSymbols] = useState(null)
-  const [rightTab, setRightTab] = useState('risk') // right panel: 'risk' | 'watchlist'
+  const [rightTab, setRightTab] = useState('risk') // right panel default: Risk
+  const [mainTab,  setMainTab]  = useState('signals')    // main content: 'signals' | 'trendline'
+  const [trendPage, setTrendPage] = useState(1)          // Trendline Analysis pagination
   const handleWatchlistChange = useCallback((wl) => {
     setWatchlistSymbols(new Set(wl.filter((e) => e.active).map((e) => e.symbol)))
   }, [])
+
+  // AI trendline/SMC agent — reactive settings, generated ideas, approval queue.
+  const { settings: aiSettings, ideas: aiIdeas, approvalQueue: aiApprovalQueue } = useTAStore()
+
+  // Trendline Analysis tab — combined AI cards (approval queue first), paginated.
+  const TREND_PAGE_SIZE = 9
+  const trendlineCards = [
+    ...aiApprovalQueue.map((idea, i) => ({ key: `q-${idea.tradePlan?.clientOrderId ?? i}`, idea, mode: 'approval' })),
+    ...aiIdeas.map((idea, i) => ({ key: idea.tradePlan?.clientOrderId ?? `idea-${i}`, idea, mode: aiSettings.mode })),
+  ]
+  const trendPageCount = Math.max(1, Math.ceil(trendlineCards.length / TREND_PAGE_SIZE))
+  const trendSafePage  = Math.min(trendPage, trendPageCount)
+  const trendPageCards = trendlineCards.slice((trendSafePage - 1) * TREND_PAGE_SIZE, trendSafePage * TREND_PAGE_SIZE)
+
+  // Start/stop the agent with the active watchlist whenever a live mode is selected.
+  useEffect(() => {
+    const symbols = Array.from(watchlistSymbols ?? [])
+    if (symbols.length && aiSettings.mode !== 'off') {
+      startTAAgent(symbols)
+      return () => stopTAAgent()
+    }
+    stopTAAgent()
+    return undefined
+  }, [aiSettings.mode, watchlistSymbols])
 
   const handleRefresh = useCallback(() => {
     window.location.reload()
@@ -333,9 +364,64 @@ export default function FlowTrade() {
         </OfflineShell>
       ) : (
         <div className="flex flex-1 min-h-0">
-          {/* Signal feed — main content */}
+          {/* Main content — tabbed: Signals | Trendline Analysis */}
           <div className="flex-1 min-w-0 overflow-y-auto p-4">
-            <SignalFeed isBlocked={isBlocked} refreshTick={refreshTick} watchlistSymbols={watchlistSymbols} />
+            <div className="flex items-center gap-1 mb-4 border-b border-white/[0.08]">
+              {[
+                { id: 'signals',   label: 'Signals' },
+                { id: 'trendline', label: 'Trendline Analysis', count: aiIdeas.length + aiApprovalQueue.length },
+              ].map(({ id, label, count }) => (
+                <button
+                  key={id}
+                  onClick={() => setMainTab(id)}
+                  className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
+                    mainTab === id ? 'text-white' : 'text-white/50 hover:text-white/80'
+                  }`}
+                >
+                  {label}
+                  {count > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full text-[10px] font-semibold bg-[color:var(--color-creator)]/20 text-[color:var(--color-creator)]">
+                      {count}
+                    </span>
+                  )}
+                  {mainTab === id && (
+                    <span className="absolute bottom-[-1px] left-0 right-0 h-0.5 rounded-t-sm bg-[color:var(--color-creator)]" />
+                  )}
+                </button>
+              ))}
+            </div>
+
+            {/* Signals tab — kept mounted (hidden) so its feed state survives tab switches */}
+            <div className={mainTab === 'signals' ? '' : 'hidden'}>
+              <SignalFeed isBlocked={isBlocked} refreshTick={refreshTick} watchlistSymbols={watchlistSymbols} />
+            </div>
+
+            {/* Trendline Analysis tab — AI idea cards (paginated) */}
+            <div className={mainTab === 'trendline' ? '' : 'hidden'}>
+              {trendlineCards.length > 0 ? (
+                <>
+                  <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+                    {trendPageCards.map(({ key, idea, mode }) => (
+                      <TAIdeaCard key={key} idea={idea} mode={mode} />
+                    ))}
+                  </div>
+                  {trendPageCount > 1 && (
+                    <Pagination
+                      page={trendSafePage}
+                      pageCount={trendPageCount}
+                      total={trendlineCards.length}
+                      pageSize={TREND_PAGE_SIZE}
+                      onChange={setTrendPage}
+                    />
+                  )}
+                </>
+              ) : (
+                <div className="py-16 text-center text-sm text-white/30">
+                  No AI analyses yet — the agent posts trendline reads here as it scans.
+                  {aiSettings.mode === 'off' ? ' Turn on a mode in the AI panel to start.' : ''}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Right panel — Risk + Watchlist tabs (Insights-card look) */}
@@ -343,8 +429,9 @@ export default function FlowTrade() {
             <div className="flex shrink-0 border-b border-[rgba(255,255,255,0.08)]" style={{ background: 'rgba(255,255,255,0.03)' }}>
               {[
                 { id: 'risk', label: 'Risk', icon: BarChart2 },
-                { id: 'watchlist', label: 'Watchlist', icon: List },
-              ].map(({ id, label, icon: Icon }) => (
+                { id: 'watchlist', label: 'Watchlist', icon: List, count: watchlistSymbols?.size ?? 0 },
+                { id: 'ai', label: 'AI', icon: Bot },
+              ].map(({ id, label, icon: Icon, count }) => (
                 <button
                   key={id}
                   onClick={() => setRightTab(id)}
@@ -356,6 +443,11 @@ export default function FlowTrade() {
                 >
                   <Icon size={14} />
                   {label}
+                  {count > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full text-[10px] font-semibold bg-[color:var(--color-creator)]/20 text-[color:var(--color-creator)]">
+                      {count}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -365,6 +457,9 @@ export default function FlowTrade() {
               </div>
               <div className={rightTab === 'watchlist' ? 'h-full' : 'hidden'}>
                 <WatchlistPanel onWatchlistChange={handleWatchlistChange} />
+              </div>
+              <div className={rightTab === 'ai' ? 'h-full' : 'hidden'}>
+                <FlowTradeAISettings />
               </div>
             </div>
           </div>

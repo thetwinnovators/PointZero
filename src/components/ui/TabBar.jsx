@@ -12,14 +12,18 @@
 export default function TabBar({ tabs, value, onChange, className = '' }) {
   return (
     <div className={`flex border-b border-[color:var(--color-border-subtle)] ${className}`}>
-      {tabs.map(({ id, label, count, Icon, badge }) => (
+      {tabs.map(({ id, label, count, Icon, badge, disabled }) => (
         <button
           key={id}
-          onClick={() => onChange(id)}
+          onClick={() => !disabled && onChange(id)}
+          disabled={disabled}
+          title={disabled ? 'Complete Problem Discovery to unlock this section' : undefined}
           className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
-            value === id
-              ? 'text-white'
-              : 'text-[color:var(--color-text-tertiary)] hover:text-white'
+            disabled
+              ? 'cursor-not-allowed opacity-40'
+              : value === id
+                ? 'text-white'
+                : 'text-[color:var(--color-text-tertiary)] hover:text-white'
           }`}
         >
           {Icon && <Icon size={13} />}

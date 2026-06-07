@@ -6,6 +6,7 @@ import { IntegrationCard, IntegrationIcon } from '../components/IntegrationCard.
 import { ConnectionsSubNav } from '../components/ConnectionsSubNav.js'
 import ConnectionModal from '../components/ConnectionModal.jsx'
 import PageShell from '../../components/layout/PageShell.jsx'
+import { AIEngineHealthSection } from '../../components/memory/KnowledgeOverview.jsx'
 import ConnectionCard from '../../components/moneyFlow/v2/ConnectionCard.jsx'
 import { ServiceCard } from '../../components/settings/ApiServiceCards.jsx'
 import { SERVICE_ICONS } from '../../components/settings/serviceIcons.jsx'
@@ -103,27 +104,37 @@ export default function MCPIntegrationsPage() {
 
       <ConnectionsSubNav />
 
-      {connected.length > 0 ? (
-        <section className="mb-8">
-          <h2 className="text-[11px] uppercase tracking-wide text-white/40 mb-3">
-            Connected ({connected.length})
-          </h2>
-          <div className="grid gap-3" style={GRID_STYLE}>
-            {connected.map((i) => i.node)}
-          </div>
-        </section>
-      ) : null}
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        {/* Main column — integrations */}
+        <div className="min-w-0 w-full flex-1">
+          {connected.length > 0 ? (
+            <section className="mb-8">
+              <h2 className="text-[11px] uppercase tracking-wide text-white/40 mb-3">
+                Connected ({connected.length})
+              </h2>
+              <div className="grid gap-3" style={GRID_STYLE}>
+                {connected.map((i) => i.node)}
+              </div>
+            </section>
+          ) : null}
 
-      {notConnected.length > 0 ? (
-        <section>
-          <h2 className="text-[11px] uppercase tracking-wide text-white/40 mb-3">
-            Not connected ({notConnected.length})
-          </h2>
-          <div className="grid gap-3" style={GRID_STYLE}>
-            {notConnected.map((i) => i.node)}
-          </div>
-        </section>
-      ) : null}
+          {notConnected.length > 0 ? (
+            <section>
+              <h2 className="text-[11px] uppercase tracking-wide text-white/40 mb-3">
+                Not connected ({notConnected.length})
+              </h2>
+              <div className="grid gap-3" style={GRID_STYLE}>
+                {notConnected.map((i) => i.node)}
+              </div>
+            </section>
+          ) : null}
+        </div>
+
+        {/* Right sidebar — AI engine + AI context health, stacked */}
+        <aside className="w-full lg:w-[510px] flex-shrink-0">
+          <AIEngineHealthSection />
+        </aside>
+      </div>
 
       {modalItem ? <ConnectionModal item={modalItem} onClose={() => setModalItem(null)} /> : null}
     </PageShell>

@@ -20,6 +20,7 @@
 
 const ENABLED_OVERRIDE_KEY = 'flowagent.ollama.enabled'
 const MODEL_OVERRIDE_KEY   = 'flowagent.ollama.model'
+const NUMCTX_OVERRIDE_KEY  = 'flowagent.ollama.numCtx'
 
 function readBoolOverride(key) {
   try {
@@ -39,6 +40,7 @@ function readStringOverride(key) {
 
 const _enabledOverride = readBoolOverride(ENABLED_OVERRIDE_KEY)
 const _modelOverride = readStringOverride(MODEL_OVERRIDE_KEY)
+const _numCtxOverride = readStringOverride(NUMCTX_OVERRIDE_KEY)
 
 export const OLLAMA_CONFIG = {
   // Default ON — Ollama container is running locally on port 11434.
@@ -56,6 +58,15 @@ export const OLLAMA_CONFIG = {
   // Per-request timeout. Raised to 5 min to allow long code-generation
   // responses to stream to completion without the abort timer firing.
   timeoutMs: 300_000,
+
+  // Context window (tokens) — a HARD CEILING for every LLM call. Callers may
+  // request a smaller window but never a larger one (ollama.js clamps to this).
+  // Kept at 4096 because that's what fits qwen2.5:7b 100% on-GPU here; asking
+  // for 8192+ forces a model reload whose KV cache overflows VRAM and hangs the
+  // request indefinitely — which silently broke every AI feature (TA agent,
+  // Venture Flow, chat). Raise this only if you have the VRAM headroom, via
+  // localStorage key `flowagent.ollama.numCtx`.
+  numCtx: Number(_numCtxOverride) > 0 ? Number(_numCtxOverride) : 4096,
 }
 
 export function setOllamaEnabled(enabled) {
@@ -72,6 +83,16 @@ export function setOllamaModel(model) {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(MODEL_OVERRIDE_KEY, OLLAMA_CONFIG.model)
+    }
+  } catch { /* runtime override still applies for this session */ }
+}
+
+export function setOllamaNumCtx(numCtx) {
+  const n = Number(numCtx)
+  OLLAMA_CONFIG.numCtx = n > 0 ? n : 4096
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(NUMCTX_OVERRIDE_KEY, String(OLLAMA_CONFIG.numCtx))
     }
   } catch { /* runtime override still applies for this session */ }
 }

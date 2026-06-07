@@ -15,7 +15,10 @@
 
 const BASE_SYSTEM = `You are a venture analyst completing one focused analysis step.
 Output ONLY the raw JSON requested — no explanation, no prose, no markdown fences.
-Your JSON must be valid and parseable. Think carefully before writing each value.`
+Your JSON must be valid and parseable. Think carefully before writing each value.
+When a "Problem Discovery" section is provided, treat the target-user's answers as
+primary evidence: derive your output from the concrete specifics, numbers, and
+frustrations they describe — never from generic assumptions that ignore them.`
 
 /** Compact summary of stage1 for use as context in later stages */
 function ctx1(s1) {
@@ -52,6 +55,27 @@ function problemContext(item) {
   return `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}`
 }
 
+/**
+ * Discovery context — the user's follow-up research questions plus the
+ * target-user's lived-experience answers. This is the richest grounding
+ * signal in the whole sprint: every stage should reason from these specifics
+ * rather than generic assumptions.
+ *
+ * `answerCap` truncates the (potentially long) answers for later stages,
+ * where prior-stage summaries already carry the discovery-derived insight and
+ * the context window (num_ctx) is tight. Pass 0 for the full text.
+ */
+function discoveryContext(item, answerCap = 0) {
+  const questions = (item?.followUpQuestions ?? '').trim()
+  let answers     = (item?.problemDiscovery  ?? '').trim()
+  if (!questions && !answers) return ''
+  if (answerCap && answers.length > answerCap) answers = `${answers.slice(0, answerCap)}…`
+  let out = '\n\n--- Problem Discovery (PRIMARY EVIDENCE — ground every judgement in these specifics) ---'
+  if (questions) out += `\nResearch questions:\n${questions}`
+  if (answers)   out += `\nTarget-user answers (lived experience):\n${answers}`
+  return `${out}\n--- end discovery ---`
+}
+
 // ── Stage builders ────────────────────────────────────────────────────────────
 
 function stage1Messages(item) {
@@ -70,7 +94,7 @@ Produce a JSON object with exactly this shape:
   },
   "evidence": [{ "claim": "evidence at scale", "source": "optional community or study" }]
 }` },
-    { role: 'user', content: problemContext(item) },
+    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 1500)}` },
   ]
 }
 
@@ -89,7 +113,7 @@ Produce a JSON array of 6-10 pain point objects. Each object:
 }
 
 Rules: 6-10 items. severity must be exactly one of the three values. category exactly one of the six values. No duplicates.` },
-    { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}` },
+    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 1500)}${ctx1(prior.stage1)}` },
   ]
 }
 
@@ -112,7 +136,7 @@ Produce a JSON array of 3-5 solution concept objects. Each:
 }
 
 Valid pain IDs to reference: ${ppList}` },
-    { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}` },
+    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 1500)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}` },
   ]
 }
 
@@ -134,7 +158,7 @@ Each object:
 }
 
 Weights (must use exactly): Ease of build=15, Cost to build=10, Cost to maintain=10, Integration complexity=10, Compliance burden=10, GTM difficulty=10, Willingness to pay=10, Competitive pressure=10, Problem severity=15` },
-    { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}` },
+    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}` },
   ]
 }
 
@@ -152,8 +176,15 @@ Produce a JSON scorecard object:
     "Responsibility": { "weight": 15, "score": <1-10>, "subFactors": [{"name":"Compliance burden","score":<1-10>},{"name":"Ethical risk","score":<1-10>},{"name":"External harm potential","score":<1-10>}] }
   },
   "compositeScore": <integer 0-88 — output ONLY the final number, never the formula>,
-  "drivers": ["top driver 1","top driver 2","top driver 3"],
-  "detractors": ["main detractor 1","main detractor 2"],
+  "drivers": [
+    { "label": "3-6 word headline", "detail": "1 specific sentence on why this lifts the score" },
+    { "label": "3-6 word headline", "detail": "1 specific sentence" },
+    { "label": "3-6 word headline", "detail": "1 specific sentence" }
+  ],
+  "detractors": [
+    { "label": "3-6 word headline", "detail": "1 specific sentence on why this lowers the score" },
+    { "label": "3-6 word headline", "detail": "1 specific sentence" }
+  ],
   "scoreAudit": {
     "topScore":      { "name": "Pillar.SubFactor", "value": <n>, "reason": "why highest" },
     "lowestScore":   { "name": "Pillar.SubFactor", "value": <n>, "reason": "why lowest" },
@@ -162,7 +193,7 @@ Produce a JSON scorecard object:
 }
 
 Rules: all scores 1-10, varied within each pillar. Compute compositeScore as (D×25 + F×25 + V×20 + Def×15 + R×15) / 100 × 10, cap at 88, output only the integer result. Do not output the formula.` },
-    { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}` },
+    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}` },
   ]
 }
 
@@ -187,7 +218,7 @@ Produce a JSON report object:
 }
 
 next30Days must have exactly 3 concrete measurable actions. wedge must be a single ALL_CAPS tag.` },
-    { role: 'user', content: `${problemContext(item)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}${ctx5(prior.stage5)}` },
+    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}${ctx5(prior.stage5)}` },
   ]
 }
 

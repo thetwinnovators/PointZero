@@ -9,6 +9,7 @@ import {
 } from 'recharts'
 
 import ScoreRing, { scoreColor } from './ScoreRing.jsx'
+import { normalizeScoreEntry } from '../../venture-flow/ventureFlowShared.js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -211,13 +212,19 @@ export default function Scorecard({ scorecard }) {
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
                   What&apos;s driving the score
                 </div>
-                <ul className="space-y-2">
-                  {drivers.map((d, i) => (
-                    <li key={i} className="flex items-start gap-2 text-sm">
-                      <span style={{ color: 'var(--color-success)' }} className="mt-0.5 text-base leading-none">▲</span>
-                      <span className="text-white/75">{d}</span>
-                    </li>
-                  ))}
+                <ul className="space-y-2.5">
+                  {drivers.map((d, i) => {
+                    const { label, detail } = normalizeScoreEntry(d)
+                    return (
+                      <li key={i} className="flex items-start gap-2 text-sm">
+                        <span style={{ color: 'var(--color-success)' }} className="mt-0.5 text-base leading-none flex-shrink-0">▲</span>
+                        <div className="min-w-0">
+                          <div className="text-white/80 font-medium">{label}</div>
+                          {detail && <div className="text-white/50 text-[12px] leading-relaxed mt-0.5">{detail}</div>}
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
               </div>
             )}
@@ -227,13 +234,19 @@ export default function Scorecard({ scorecard }) {
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-3">
                   What&apos;s pulling it down
                 </div>
-                <ul className="space-y-2">
-                  {detractors.map((d, i) => (
-                    <li key={i} className="flex items-start gap-2 text-sm">
-                      <span style={{ color: 'var(--color-warning)' }} className="mt-0.5 text-base leading-none">▼</span>
-                      <span className="text-white/75">{d}</span>
-                    </li>
-                  ))}
+                <ul className="space-y-2.5">
+                  {detractors.map((d, i) => {
+                    const { label, detail } = normalizeScoreEntry(d)
+                    return (
+                      <li key={i} className="flex items-start gap-2 text-sm">
+                        <span style={{ color: 'var(--color-warning)' }} className="mt-0.5 text-base leading-none flex-shrink-0">▼</span>
+                        <div className="min-w-0">
+                          <div className="text-white/80 font-medium">{label}</div>
+                          {detail && <div className="text-white/50 text-[12px] leading-relaxed mt-0.5">{detail}</div>}
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
               </div>
             )}

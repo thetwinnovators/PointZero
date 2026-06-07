@@ -324,34 +324,20 @@ export default function VentureFlow() {
     return () => { cancelled = true }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // New staged flow: "Run Venture Flow" creates the idea and opens it, kicking
+  // off Follow-Up Questions generation (?run=questions). The user then runs
+  // Problem Discovery, and only then the full Innovation Sprint — which reads
+  // the problem statement + discovery answers. (The old behaviour ran all 6
+  // stages immediately, before any discovery existed.)
   async function handleRun(e) {
     e.preventDefault()
     if (!title.trim() || !problem.trim() || running) return
-
-    const ctrl = new AbortController()
-    abortRef.current = ctrl
-    setRunning(true)
 
     const item = { ...createItem(title.trim(), problem.trim()), deepResearchEnabled: deepResearch }
     await saveItem(item)
     setTitle('')
     setProblem('')
-    refresh()
-    setTab('ideas')
-
-    try {
-      await runVentureFlow(
-        item,
-        (msg) => { setProgressMsg(msg); refresh() },
-        ctrl.signal,
-      )
-    } catch { /* errors already persisted on item */ }
-    finally {
-      setRunning(false)
-      abortRef.current = null
-      setProgressMsg('')
-      refresh()
-    }
+    navigate(`/venture-flow/${item.id}?run=questions`)
   }
 
   async function handleSaveDraft(e) {
@@ -481,9 +467,10 @@ export default function VentureFlow() {
           {/* Hero heading */}
           <div className="flex flex-col items-center gap-2 mb-10 text-center">
             <h2 className="text-4xl font-light tracking-tight">What problem are you solving?</h2>
-            <p className="text-sm text-[color:var(--color-text-tertiary)] max-w-[440px]">
-              Describe a market gap in detail. Flow AI runs a 6-stage analysis and returns
-              a scored venture concept, pain map, and product brief.
+            <p className="text-sm text-[color:var(--color-text-tertiary)] max-w-[460px]">
+              Describe a market gap in detail. Flow AI starts by drawing out sharp
+              discovery questions — you answer as the user, then run the full
+              Innovation Sprint grounded in those answers.
             </p>
           </div>
 

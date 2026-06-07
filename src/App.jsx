@@ -7,6 +7,7 @@ import TopBar from './components/layout/TopBar.jsx'
 import ConfirmProvider from './components/ui/ConfirmProvider.jsx'
 import { ApprovalDialogProvider } from './components/ui/ApprovalDialog.jsx'
 import BackToTop from './components/ui/BackToTop.jsx'
+import ShareDialog from './components/share/ShareDialog.jsx'
 // Heavy components — lazy-loaded so they don't add to the main bundle parse cost.
 // QuickChatLauncher pulls in voice/TTS/MCP code; FlowCreatePanel pulls in media libs.
 const QuickChatLauncher = lazy(() => import('./components/flow/QuickChatLauncher.jsx'))
@@ -506,6 +507,7 @@ function AppShell() {
         </div>
       </div>
       <BackToTop scrollRef={mainRef} />
+      <ShareDialog />
       {/* One unified Flow.AI chat — docked right panel on every page except the full /chat view. */}
       {!location.pathname.startsWith('/chat') && (
         <Suspense fallback={null}><QuickChatLauncher /></Suspense>

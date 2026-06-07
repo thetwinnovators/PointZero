@@ -11,7 +11,7 @@ export const VIEW_REGISTRY = [
   { match: /^\/signals$/, key: 'signals', name: 'Latest Signals', purpose: 'Live feed of new items ingested from connected sources.' },
   { match: /^\/flowtask$/, key: 'flowtask', name: 'Flow Task', purpose: 'Calendar + task system. Each cell is a day; tasks land on dates.' },
   { match: /^\/workflows$/, key: 'workflows', name: 'Workflows', purpose: 'Library of automated multi-step flows. Some are auto-run, some manual.' },
-  { match: /^\/content-drafts$/, key: 'content-drafts', name: 'Content Drafts', purpose: 'Output bin for AI-generated articles, posts, images, videos.' },
+  { match: /^\/content-drafts$/, key: 'content-drafts', name: 'Flow Drafts', purpose: 'Output bin for AI-generated articles, posts, images, videos.' },
   { match: /^\/venture-flow$/, key: 'venture-flow', name: 'Venture Flow', purpose: 'Innovation sprint workspace — multi-stage validation of new business ideas.' },
   { match: /^\/venture-flow\/[^/]+\/print\/.*$/, key: 'venture-flow-print', name: 'Venture Flow Print', purpose: 'Print view for venture sprint/user-test/PRD.' },
   { match: /^\/venture-flow\/[^/]+$/, key: 'venture-flow-detail', name: 'Venture Flow Detail', purpose: 'Single venture deep-dive across stages.' },

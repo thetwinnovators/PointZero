@@ -11,6 +11,7 @@ import VideoPlayerModal from '../content/VideoPlayerModal.jsx'
 import ArticleReader from '../content/ArticleReader.jsx'
 import { buildExplainPrompt } from '../../lib/flowAI/buildExplainPrompt.js'
 import { openChatWithMessage } from '../../lib/chatPanelState.js'
+import { openShareDialog } from '../../lib/share/shareDialogState.js'
 
 const TYPE_ORDER  = { video: 0, article: 1, social_post: 2 }
 const TYPE_LABELS = { video: 'Videos', article: 'Articles', social_post: 'Posts' }
@@ -46,7 +47,7 @@ function SavedItemRow({ item, onOpen }) {
             const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${item.title?.replace(/[^a-z0-9]/gi, '-') ?? 'item'}.md` })
             a.click(); URL.revokeObjectURL(a.href)
         }},
-        { label: item.shared ? 'Stop sharing with bro' : 'Share with bro', icon: Share2, onClick: () => setShared('documents', item.id, !item.shared) },
+        { label: 'Share this!', icon: Share2, onClick: () => openShareDialog({ item, slice: 'documents' }) },
         { divider: true },
         { label: isSaved(item.id) ? 'Unsave' : 'Save', icon: BookmarkMinus, onClick: () => toggleSave(item.id, item) },
         { label: 'Dismiss', icon: X, danger: true, onClick: () => dismiss(item.id) },

@@ -171,8 +171,14 @@ function spanToAlt(latSpan, lngSpan) {
 export default function FlowGlobe({
   pins = [], arcs = [], labels = [], viewpoint,
   onGlobeClick, onLabelClick, onFeatureClick, onCameraChange,
+  innerRef,   // optional — lets parent access the react-globe.gl ref for overlay projection
 }) {
   const globeRef        = useRef(null)
+
+  // Expose the react-globe.gl instance to the parent whenever it changes
+  useEffect(() => {
+    if (innerRef) innerRef.current = globeRef.current
+  }) // eslint-disable-line react-hooks/exhaustive-deps
   const idleTimerRef    = useRef(null)
   const sunLightRef     = useRef(null)
   const sunTimerRef     = useRef(null)

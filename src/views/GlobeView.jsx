@@ -5,8 +5,11 @@ import { useGlobeState } from '../flow-globe/useGlobeState.js'
 import {
   MapPin, Plus, X, Plane, Navigation, Map, ExternalLink,
   GripVertical, PictureInPicture2, LayoutPanelLeft,
-  Wind, Droplets, Search, Loader2, Pencil,
+  Wind, Droplets, Search, Loader2, Pencil, Radio,
 } from 'lucide-react'
+import { useLiveSkyStore } from '../flow-globe/liveSky/useLiveSkyStore.js'
+import { LiveSkyLayer } from '../flow-globe/liveSky/LiveSkyLayer.jsx'
+import { LiveSkyPanel } from '../flow-globe/liveSky/LiveSkyPanel.jsx'
 import LiveMap, { latSpanToZoom } from '../flow-globe/LiveMap.jsx'
 import BottomBar from '../flow-globe/BottomBar.jsx'
 import { fetchWeather } from '../flow-globe/weatherService.js'
@@ -439,6 +442,8 @@ const DEFAULT_FLOAT = { x: 60, y: 52, w: 620, h: 440 }
 
 export default function GlobeView() {
   const { pins, arcs, labels, viewpoint, focusLabel, addPins, addArcs, flyTo } = useGlobeState()
+  const liveSky    = useLiveSkyStore()
+  const globeRef   = useRef(null)   // passed to FlowGlobe so LiveSkyLayer can access Three.js scene
   const [activeTab,    setActiveTab   ] = useState('flights')
   const [mapOverlay,   setMapOverlay  ] = useState(null)
   const [mapView,      setMapView     ] = useState({ lat: 20, lng: 0, latSpan: 120, lngSpan: 120, name: '' })
@@ -672,7 +677,19 @@ export default function GlobeView() {
             onLabelClick={handleLabelClick}
             onFeatureClick={handleFeatureClick}
             onCameraChange={handleCameraChange}
+            innerRef={globeRef}
           />
+          {/* ── Live Sky aircraft overlay ───────────────────────────────────── */}
+          {liveSky.enabled && (
+            <LiveSkyLayer
+              globeRef={globeRef}
+              flights={liveSky.flights}
+              expandedId={liveSky.expandedId}
+              onAircraftClick={(callsign) => {
+                liveSky.setExpandedId(liveSky.expandedId === callsign ? null : callsign)
+              }}
+            />
+          )}
         </div>
         <GlobeOverlay overlay={mapOverlay} onDismiss={() => setMapOverlay(null)} />
       </div>
@@ -786,10 +803,42 @@ export default function GlobeView() {
               )}
             </button>
           ))}
+          {/* Live Sky toggle — sits alongside tabs */}
+          <button
+            onClick={liveSky.toggle}
+            title={liveSky.enabled ? 'Disable Live Sky Mode' : 'Enable Live Sky Mode'}
+            className="relative flex items-center justify-center gap-1.5 px-3 py-2.5 text-[11px] font-medium transition-colors flex-shrink-0"
+            style={{
+              color:      liveSky.enabled ? '#2dd4bf' : 'rgba(255,255,255,0.35)',
+              background: liveSky.enabled ? 'rgba(45,212,191,0.08)' : 'transparent',
+              borderLeft: '1px solid rgba(255,255,255,0.07)',
+            }}
+          >
+            <Radio size={11} className={liveSky.enabled ? 'animate-pulse' : ''} />
+            <span className="hidden sm:inline">Live Sky</span>
+            {liveSky.enabled && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                style={{ background: 'linear-gradient(90deg, #2dd4bf, #6366f1)' }} />
+            )}
+          </button>
         </div>
 
-        {/* Panel content */}
-        <div className="flex-1 overflow-hidden min-h-0">
+        {/* Live Sky panel — slides in when enabled, replacing the normal panel content */}
+        {liveSky.enabled && (
+          <LiveSkyPanel
+            store={liveSky}
+            onClose={liveSky.toggle}
+            onOpenDest={(flight) => {
+              if (flight.destination) {
+                const coords = airportCoords(flight.destination)
+                if (coords) flyTo({ lat: coords.lat, lng: coords.lng, altitude: 1.5, label: flight.destCity ?? flight.destination })
+              }
+            }}
+          />
+        )}
+
+        {/* Panel content — hidden when Live Sky panel is showing */}
+        <div className="flex-1 overflow-hidden min-h-0" style={{ display: liveSky.enabled ? 'none' : undefined }}>
           {activeTab === 'places' && (
             <MyPlaces
               selectedLoc={selectedLoc}

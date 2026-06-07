@@ -29,6 +29,13 @@ export async function pushToDisk(payload, signal) {
       body: JSON.stringify(payload),
       signal,
     })
+    if (res.status === 409) {
+      // Overwrite guard rejected a near-empty/destructive write. Surfaced so the
+      // store can warn the user and stop pushing this state (no retry loop).
+      let reason = 'overwrite blocked'
+      try { reason = (await res.json())?.error || reason } catch { /* keep default */ }
+      return { ok: false, guarded: true, error: reason }
+    }
     if (!res.ok) return { error: `HTTP ${res.status}` }
     return await res.json()
   } catch (err) {

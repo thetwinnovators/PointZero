@@ -100,6 +100,11 @@ export function RiskDashboard({ refreshTick = 0 }) {
   const lossLimit = accountBalance * LOSS_LIMIT_PCT
   const barPct   = Math.min(Math.abs(pnlPct) / LOSS_LIMIT_PCT / 100 * 100, 100)
 
+  // Overall P&L — current equity vs the paper account's starting balance.
+  const equityNow  = alpacaAccount ? parseFloat(alpacaAccount.equity) : LOCAL_BALANCE
+  const overallPnl = equityNow - LOCAL_BALANCE
+  const overallPct = LOCAL_BALANCE > 0 ? (overallPnl / LOCAL_BALANCE) * 100 : 0
+
   // Positions: prefer live Alpaca data, fall back to local DB
   const openPositions = alpacaPositions ?? []
 
@@ -238,24 +243,25 @@ export function RiskDashboard({ refreshTick = 0 }) {
         </div>
       )}
 
-      {/* Timers */}
-      <div className="flex flex-col gap-1.5 text-[13px]">
-        <div className="flex justify-between text-white/40">
-          <span>Market closes</span>
-          <span className="font-mono text-white/60">{closeTime}</span>
+      {/* Account — overall performance + balance */}
+      <div className="border-t border-white/[0.06] pt-3 space-y-1.5 text-[13px]">
+        <div className="flex justify-between">
+          <span className="text-white/40">Overall P&amp;L</span>
+          <span className={`numeric-display ${overallPnl >= 0 ? 'text-teal-400' : 'text-red-400'}`}>
+            {overallPnl >= 0 ? '+' : ''}${overallPnl.toFixed(2)}{' '}
+            <span className="numeric-display text-white/30">({overallPnl >= 0 ? '+' : ''}{overallPct.toFixed(2)}%)</span>
+          </span>
         </div>
-        <div className="flex justify-between text-white/40">
-          <span>Trading resets</span>
-          <span className="font-mono text-white/60">{resetTime}</span>
+        <div className="flex justify-between text-white/30">
+          <span>Paper account</span>
+          <span className="text-white/55 numeric-display">${equityNow.toLocaleString('en-US', { maximumFractionDigits: 2 })}</span>
         </div>
       </div>
 
-      {/* Account */}
-      <div className="text-[13px] text-white/30 border-t border-white/[0.06] pt-3">
-        Paper account:{' '}
-        <span className="text-white/55 numeric-display">
-          ${alpacaAccount ? parseFloat(alpacaAccount.equity).toLocaleString('en-US', { maximumFractionDigits: 2 }) : LOCAL_BALANCE.toLocaleString()}
-        </span>
+      {/* Footer — market timers in a single row */}
+      <div className="flex items-center justify-between gap-3 text-[11px] text-white/40 border-t border-white/[0.06] pt-3">
+        <span>Market closes <span className="font-mono text-white/60">{closeTime}</span></span>
+        <span>Trading resets <span className="font-mono text-white/60">{resetTime}</span></span>
       </div>
     </div>
   )

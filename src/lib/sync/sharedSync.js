@@ -1,16 +1,22 @@
 // src/lib/sync/sharedSync.js
-// Shared KB sync client — pushes/pulls records tagged { shared: true } to/from
-// a Cloudflare Worker + D1 database. Requires three env vars in .env.local:
+// Shared KB sync client — pushes/pulls records to/from a Cloudflare Worker + D1
+// database. Requires env vars in .env.local:
 //   VITE_SHARE_WORKER_URL  — e.g. https://flowagent-shared-kb.your-name.workers.dev
 //   VITE_SHARE_SECRET      — shared HMAC secret (same on both instances)
-//   VITE_INSTANCE_ID       — e.g. 'jeno' or 'brother'
+//   VITE_INSTANCE_ID       — legacy default identity; the user-chosen username in
+//                            shareIdentity.js now takes over as the x-instance.
 // If VITE_SHARE_WORKER_URL is not set, all functions are no-ops.
 
 import { emitSyncEvent, SyncEvent, onSyncEvent } from './syncStatus.bus.js'
+import { getUsername } from './shareIdentity.js'
 
 const WORKER_URL = import.meta.env.VITE_SHARE_WORKER_URL
 const SECRET     = import.meta.env.VITE_SHARE_SECRET
-const INSTANCE   = import.meta.env.VITE_INSTANCE_ID || 'local'
+
+/** Current sync identity — the user's chosen username (call-time, so renames take effect). */
+export function getInstance() {
+  return getUsername()
+}
 
 const SLICES = {
   topics:         'userTopics',
@@ -18,6 +24,65 @@ const SLICES = {
   manual_content: 'manualContent',
   memory_entries: 'memoryEntries',
   briefs:         'briefs',
+}
+
+// slice name (store) -> worker table name
+const SLICE_TO_TABLE = {
+  userTopics:    'topics',
+  documents:     'documents',
+  manualContent: 'manual_content',
+  memoryEntries: 'memory_entries',
+  briefs:        'briefs',
+}
+
+/**
+ * Build one explicit-share record for a single item addressed to `recipient`
+ * ('all' or a username). The composite id keeps shares of the same item to
+ * different people from colliding on the (table_name, id) primary key.
+ */
+export function buildShareRecord(item, sliceName, recipient, instance) {
+  const table = SLICE_TO_TABLE[sliceName]
+  if (!table) throw new Error(`unknown slice for sharing: ${sliceName}`)
+  return {
+    table,
+    record: {
+      id:         `${item.id}__${recipient}`,
+      instance,
+      data:       item,
+      updated_at: Date.now(),
+      deleted:    0,
+      recipient,
+    },
+  }
+}
+
+/**
+ * Turn a worker /pull payload into new inbox entries. Pure: returns only the
+ * NEW pending entries (keyed by share-record id). Skips my own shares and any
+ * record already present in the inbox (so accepted/dismissed never reappear).
+ */
+export function routeIncomingToInbox(recordsByTable, { me, existingInbox = {} }) {
+  const out = {}
+  for (const [table, slice] of Object.entries(SLICES)) {
+    for (const row of (recordsByTable[table] || [])) {
+      if (row.deleted) continue
+      if (row.instance === me) continue
+      if (existingInbox[row.id]) continue
+      let parsed
+      try { parsed = typeof row.data === 'string' ? JSON.parse(row.data) : row.data }
+      catch { continue }
+      out[row.id] = {
+        id:         row.id,
+        table:      slice,
+        sender:     row.instance,
+        data:       parsed,
+        realId:     parsed.id,
+        receivedAt: Date.now(),
+        status:     'pending',
+      }
+    }
+  }
+  return out
 }
 
 async function sign(body) {
@@ -37,6 +102,7 @@ async function sign(body) {
 /** Upsert this instance's last-seen timestamp in the worker. */
 export async function heartbeat() {
   if (!WORKER_URL || !SECRET) return
+  const INSTANCE = getInstance()
   const body = JSON.stringify({ label: INSTANCE })
   const headers = {
     'Content-Type': 'application/json',
@@ -53,6 +119,7 @@ export async function heartbeat() {
 /** Fetch peer presence records (excludes this instance). */
 export async function fetchPresence() {
   if (!WORKER_URL || !SECRET) return []
+  const INSTANCE = getInstance()
   const headers = { 'x-instance': INSTANCE, ...(await sign('')) }
   try {
     const res = await fetch(`${WORKER_URL}/presence`, { headers })
@@ -73,6 +140,7 @@ export async function pushShared(state) {
     emitSyncEvent(SyncEvent.SKIPPED)
     return { ok: true, skipped: true }
   }
+  const INSTANCE = getInstance()
   const records = {}
   for (const [table, slice] of Object.entries(SLICES)) {
     const rows = Object.values(state[slice] || {})
@@ -101,6 +169,29 @@ export async function pushShared(state) {
   }
 }
 
+/**
+ * Explicitly share one item with a recipient ('all' or a username).
+ * Independent of the legacy bulk "sweep everything tagged shared" path.
+ * Returns { ok, error? }. On failure the caller surfaces a retry message.
+ */
+export async function shareItem(item, sliceName, recipient) {
+  const wurl = import.meta.env.VITE_SHARE_WORKER_URL
+  const secret = import.meta.env.VITE_SHARE_SECRET
+  if (!wurl || !secret) return { ok: false, error: 'sharing not configured' }
+  const instance = getInstance()
+  const { table, record } = buildShareRecord(item, sliceName, recipient, instance)
+  const body = JSON.stringify({ records: { [table]: [record] } })
+  const headers = { 'Content-Type': 'application/json', 'x-instance': instance, ...(await sign(body)) }
+  try {
+    const res = await fetch(`${wurl}/push`, { method: 'POST', body, headers })
+    if (!res.ok) return { ok: false, error: `worker ${res.status}` }
+    await res.json().catch(() => ({}))
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, error: e?.message || 'network error' }
+  }
+}
+
 export async function pullShared(setState) {
   if (!WORKER_URL) { emitSyncEvent(SyncEvent.SKIPPED); return { ok: true, skipped: true } }
   if (!SECRET) {
@@ -108,6 +199,7 @@ export async function pullShared(setState) {
     emitSyncEvent(SyncEvent.SKIPPED)
     return { ok: true, skipped: true }
   }
+  const INSTANCE = getInstance()
   const lastPullKey = `share_lastPull_${INSTANCE}`
   const lastPullAt = Number(localStorage.getItem(lastPullKey) || 0)
   const headers = { 'x-instance': INSTANCE, ...(await sign('')) }
@@ -119,24 +211,12 @@ export async function pullShared(setState) {
       return { error: `HTTP ${res.status}` }
     }
     const { records, serverTime } = await res.json()
+    // Approval-inbox model: incoming shares route to inboxShares as pending
+    // (not auto-merged into the library). The user accepts/dismisses them.
     setState(prev => {
-      const next = { ...prev }
-      for (const [table, slice] of Object.entries(SLICES)) {
-        const incoming = records[table] || []
-        const merged   = { ...(next[slice] || {}) }
-        for (const row of incoming) {
-          if (row.deleted) { delete merged[row.id]; continue }
-          let parsed
-          try { parsed = typeof row.data === 'string' ? JSON.parse(row.data) : row.data }
-          catch { continue }
-          const existing = merged[row.id]
-          if (!existing || (existing.updatedAt || 0) < row.updated_at) {
-            merged[row.id] = { ...parsed, shared: true, _fromInstance: row.instance }
-          }
-        }
-        next[slice] = merged
-      }
-      return next
+      const newEntries = routeIncomingToInbox(records, { me: INSTANCE, existingInbox: prev.inboxShares || {} })
+      if (!Object.keys(newEntries).length) return prev
+      return { ...prev, inboxShares: { ...(prev.inboxShares || {}), ...newEntries } }
     })
     localStorage.setItem(lastPullKey, String(serverTime))
     emitSyncEvent(SyncEvent.PULL_OK, { serverTime })

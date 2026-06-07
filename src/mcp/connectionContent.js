@@ -30,7 +30,7 @@ export const CONNECTION_CONTENT = {
 
   shareWithBrother: {
     connect: {
-      intro: "Share with Brother syncs the goals, documents, and insights you explicitly mark as shared to a Cloudflare edge worker so both you and your brother see the same knowledge base.",
+      intro: "Share this! syncs the goals, documents, and insights you explicitly mark as shared to a Cloudflare edge worker so both you and your brother see the same knowledge base.",
       steps: [
         { title: "Deploy the Cloudflare Worker", body: "Deploy the worker in cloudflare/shared-kb/ following the setup runbook, and set its SHARE_SECRET via 'wrangler secret put SHARE_SECRET'. Copy the deployed worker URL." },
         { title: "Add the keys to .env.local", body: "In .env.local set VITE_SHARE_WORKER_URL to the worker URL, VITE_SHARE_SECRET to the same secret, and VITE_INSTANCE_ID (for example 'jeno' or 'brother')." },
@@ -40,7 +40,7 @@ export const CONNECTION_CONTENT = {
       note: "Only records you mark as shared are synced; everything else stays on your device.",
     },
     capabilities: {
-      intro: "With Share with Brother connected, Flow AI can reason over the shared topics, documents, memory, and briefs that you and your brother have synced.",
+      intro: "With Share this! connected, Flow AI can reason over the shared topics, documents, memory, and briefs that you and your brother have synced.",
       useCases: [
         { title: "Review what your brother shared", prompts: ["What new documents has my brother shared since last week?", "Summarise the shared topics we are both tracking right now", "What changed in our shared knowledge base recently?"] },
         { title: "Synthesise across the shared library", prompts: ["Find common themes across the documents my brother and I have shared", "What signals show up in both of our shared topics?", "Distil the key takeaways from our shared briefs into a short summary"] },

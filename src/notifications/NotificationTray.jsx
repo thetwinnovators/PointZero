@@ -450,10 +450,13 @@ export default function NotificationTray({
                 No alerts yet
               </div>
             )}
-            {alerts.length > 0 && (
+            {alerts.length > 0 && (() => {
+              // task_completed is toast-only — never shown as a persistent tray item.
+              const trayAlerts = alerts.filter(a => a.eventType !== 'task_completed')
+              return trayAlerts.length === 0 ? null : (
               <VirtualList
-                items={alerts}
-                estimateRowHeight={(index) => alerts[index]?.eventType === 'approval_required' ? 110 : 72}
+                items={trayAlerts}
+                estimateRowHeight={(index) => trayAlerts[index]?.eventType === 'approval_required' ? 110 : 72}
                 style={{ height: '100%', minHeight: 0 }}
                 renderRow={(alert) => (
                   alert.eventType === 'approval_required'
@@ -470,7 +473,8 @@ export default function NotificationTray({
                       />
                 )}
               />
-            )}
+              )
+            })()}
           </>
         ) : (
           <>

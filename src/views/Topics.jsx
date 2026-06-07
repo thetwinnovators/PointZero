@@ -6,6 +6,7 @@ import { Bookmark, BookmarkCheck, Sparkles, Trash2, Plus, BookOpen, ArrowUpDown,
 import { Button } from '../components/ui/Button.jsx'
 import { ContextMenu } from '../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../hooks/useContextMenu.js'
+import { openShareDialog } from '../lib/share/shareDialogState.js'
 import TopicCover from '../components/topic/TopicCover.jsx'
 import NewTopicModal from '../components/topic/NewTopicModal.jsx'
 import { getCached } from '../lib/search/cache.js'
@@ -129,9 +130,9 @@ export default function Topics() {
     items.push({ label: 'Open topic', icon: LogIn, onClick: () => navigate(`/topic/${t.slug}`) })
     items.push({ label: 'Copy name',  icon: Copy,  onClick: () => navigator.clipboard.writeText(t.name) })
     items.push({
-      label: t.shared ? 'Stop sharing with bro' : 'Share with bro',
+      label: 'Share this!',
       icon: Share2,
-      onClick: () => setShared('userTopics', t.id, !t.shared),
+      onClick: () => openShareDialog({ item: t, slice: 'userTopics' }),
     })
     items.push({ divider: true })
     if (t.isUserAdded) {

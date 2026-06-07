@@ -46,13 +46,18 @@ export function useNotifications({ trayOpen = false, pageVisible = false } = {})
         const page = await api.listAlerts({ limit: Math.min(newCount, 5), unreadOnly: true })
         page.alerts.forEach((a) => {
           // Strip generic daemon prefixes ("Task completed: X" → "X") so toasts
-          // match the cleaner title already shown in the notification tray.
+          // are concise — "Buy milk" not "Task completed: Buy milk".
           const stripped = !a.entityTitle && a.title
             ? a.title.replace(/^(?:Task (?:completed|failed|started)|Workflow (?:completed|failed)|Approval needed):\s*/i, '').trim()
             : null
           const title = a.entityTitle ?? (stripped && stripped !== a.title ? stripped : a.title)
-          // Suppress generic bare "Task completed" toasts — they carry no useful info
-          if (/^task completed$/i.test(title?.trim())) return
+          // task_completed is toast-only — show the toast then immediately mark it
+          // read so it never accumulates in the bell count or the tray.
+          if (a.eventType === 'task_completed') {
+            showToast({ severity: 'success', title: title || 'Task completed', body: a.body ?? undefined, durationMs: 4000 })
+            api.markRead(a.id).catch(() => {})
+            return
+          }
           showToast({ severity: a.severity, title, body: a.body ?? undefined })
         })
       }

@@ -1614,6 +1614,37 @@ function StorageDonut() {
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
+// ─── AI engine + context health (relocatable, self-contained section) ────────
+// Derives its own data via the store + seed hook so it can render anywhere
+// (e.g. the Connections page right sidebar). Stacks the two panels vertically.
+export function AIEngineHealthSection() {
+  const follows         = useStoreSelector(s => s.follows)
+  const userTopics      = useStoreSelector(s => s.userTopics)
+  const memoryEntries   = useStoreSelector(s => s.memoryEntries)
+  const memoryDismisses = useStoreSelector(s => s.memoryDismisses)
+  const { seedMemory } = useSeed()
+  const allMemory = useMemo(() => {
+    const visible = (seedMemory || []).filter((m) => !memoryDismisses?.[m.id])
+    return [...visible, ...Object.values(memoryEntries || {})]
+  }, [seedMemory, memoryEntries, memoryDismisses])
+
+  return (
+    <div className="space-y-4 fm-fade-up">
+      <div className="glass-panel p-5">
+        <SectionHead
+          title={<span className="flex items-center gap-1.5"><Cpu size={12} className="text-[color:var(--color-tool)]" />AI engine</span>}
+          sub="Ollama models · context windows"
+        />
+        <OllamaModels />
+      </div>
+      <div className="glass-panel p-5">
+        <SectionHead title="AI context health" sub="how well FlowAI knows you" />
+        <ContextHealth allMemory={allMemory} follows={follows} userTopics={userTopics} />
+      </div>
+    </div>
+  )
+}
+
 export default function KnowledgeOverview() {
   const saves         = useStoreSelector(s => s.saves)
   const follows       = useStoreSelector(s => s.follows)
@@ -1751,19 +1782,7 @@ export default function KnowledgeOverview() {
       </div>
 
       {/* ── AI engine + AI context health (side-by-side) ─────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start fm-fade-up" style={{ '--fm-delay': '280ms' }}>
-        <div className="glass-panel p-5">
-          <SectionHead
-            title={<span className="flex items-center gap-1.5"><Cpu size={12} className="text-[color:var(--color-tool)]" />AI engine</span>}
-            sub="Ollama models · context windows"
-          />
-          <OllamaModels />
-        </div>
-        <div className="glass-panel p-5">
-          <SectionHead title="AI context health" sub="how well FlowAI knows you" />
-          <ContextHealth allMemory={allMemory} follows={follows} userTopics={userTopics} />
-        </div>
-      </div>
+      {/* AI engine + AI context health relocated to the Connections page right sidebar (AIEngineHealthSection) */}
 
     </div>
   )

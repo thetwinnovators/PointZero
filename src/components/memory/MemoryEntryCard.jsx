@@ -14,7 +14,7 @@ const CATEGORY = {
 
 const STATUS_TONE = {
   validated: 'positive',
-  active:    'accent',
+  active:    'teal',
   learning:  'warning',
 }
 

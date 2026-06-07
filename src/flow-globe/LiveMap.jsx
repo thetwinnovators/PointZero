@@ -28,6 +28,7 @@ const MAP_FILTER = 'hue-rotate(8deg) saturate(1.18)'
  *   latSpan ~0.08 (street)      → zoom 15
  */
 export function latSpanToZoom(latSpan) {
+  if (!Number.isFinite(latSpan) || latSpan <= 0) return 6  // guard NaN/0/negative
   const z = Math.round(Math.log2(180 / Math.max(latSpan, 0.05))) + 3
   return Math.max(3, Math.min(17, z))
 }
@@ -35,6 +36,7 @@ export function latSpanToZoom(latSpan) {
 export default function LiveMap({ lat, lng, zoom = 6 }) {
   const containerRef     = useRef(null)
   const mapRef           = useRef(null)
+  const mapReadyRef      = useRef(false)   // true once Leaflet fires 'ready' (container has dimensions)
   const lastRef          = useRef({ lat: null, lng: null, zoom: null })
   // Prevent globe-camera updates from fighting manual map interaction
   const pausedRef        = useRef(false)
@@ -67,6 +69,9 @@ export default function LiveMap({ lat, lng, zoom = 6 }) {
     }
     map.on('dragstart', pauseSync)
     map.on('zoomstart', pauseSync)
+    // Mark the map ready once Leaflet has laid out the container and its CRS is valid.
+    // 'ready' fires after the first frame completes; 'load' is an alias in some versions.
+    map.whenReady(() => { mapReadyRef.current = true })
 
     mapRef.current = map
     lastRef.current = { lat, lng, zoom }
@@ -92,12 +97,20 @@ export default function LiveMap({ lat, lng, zoom = 6 }) {
       prev.zoom === zoom
     ) return
 
+    // Guard: skip if any value is non-finite, or if the map CRS isn't ready yet
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(zoom)) return
+    if (!mapReadyRef.current) return
     lastRef.current = { lat, lng, zoom }
-    map.flyTo([lat, lng], zoom, {
-      animate:       true,
-      duration:      0.7,
-      easeLinearity: 0.35,
-    })
+    try {
+      map.flyTo([lat, lng], zoom, {
+        animate:       true,
+        duration:      0.7,
+        easeLinearity: 0.35,
+      })
+    } catch {
+      // Leaflet can still throw during animation-frame CRS calculations;
+      // catch here so it never propagates into React's error boundary.
+    }
   }, [lat, lng, zoom])
 
   return (

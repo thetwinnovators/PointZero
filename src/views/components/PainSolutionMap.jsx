@@ -1,7 +1,18 @@
 // src/views/components/PainSolutionMap.jsx
 import { useState, useRef, useEffect } from 'react'
-import { Plus, X, Lightbulb } from 'lucide-react'
+import { Plus, X, Lightbulb, MapPin } from 'lucide-react'
 import StickyNote from './StickyNote.jsx'
+
+// ── Column section header (Pain Points / Solutions) ─────────────────────────────
+function SectionHeader({ icon: Icon, label, count, color }) {
+  return (
+    <div className="flex items-center gap-2 mb-3">
+      <Icon size={12} className={color} aria-hidden="true" />
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-white/35">{label}</span>
+      {count > 0 && <span className="text-[10px] text-white/20">{count}</span>}
+    </div>
+  )
+}
 
 // ── Arrow SVG overlay ─────────────────────────────────────────────────────────
 
@@ -604,6 +615,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
         {/* Left column: pain notes grid (40%) */}
         {showPainCol && (
           <div className="md:w-[40%] w-full">
+            <SectionHeader icon={MapPin} label="Pain Points" count={Array.isArray(stage2) ? stage2.length : 0} color="text-rose-400/70" />
             <div className="grid grid-cols-2 gap-3">
               {(Array.isArray(stage2) ? stage2 : []).map((painPoint) => (
                 <StickyNote
@@ -621,6 +633,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
 
         {/* Right column: solution cards (60%) */}
         <div className="md:w-[60%] w-full">
+          <SectionHeader icon={Lightbulb} label="Solutions" count={hasSolutions ? stage3.length : 0} color="text-indigo-400/70" />
           {hasSolutions ? (
             stage3.map((solution) => (
               <SolutionCard

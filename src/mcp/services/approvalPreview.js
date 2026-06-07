@@ -71,7 +71,7 @@ export function buildApprovalPreview(toolName, args) {
     }
   }
 
-  // Content Drafts approval
+  // Flow Drafts approval
   if (toolName === 'contentdrafts.approve' || toolName === 'contentdrafts.publish') {
     return {
       kind: 'markdown',

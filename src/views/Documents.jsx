@@ -567,6 +567,50 @@ export default function Documents() {
         </div>
       ) : null}
 
+      {/* System folders — Shared Documents (always pinned) + AI Memory (if present).
+          Rendered at root regardless of the empty state so the default folders are
+          always visible, even before any document or folder exists. */}
+      {!activeFolderId ? (
+        <div className="mb-5 pb-5 border-b border-white/[0.06]">
+          <p className="text-[11px] uppercase tracking-wide text-[color:var(--color-text-tertiary)] font-medium mb-3">
+            System
+          </p>
+          <div
+            className="grid gap-4"
+            style={{ gridTemplateColumns: 'repeat(auto-fill, 200px)' }}
+          >
+            {systemFolders.map((folder) => (
+              <FolderCard
+                key={folder.id}
+                folder={folder}
+                docCount={docCountFor[folder.id] || 0}
+                lastDocAt={lastDocAtFor[folder.id]}
+                isRenaming={false}
+                onRenameStart={() => {}}
+                onRenameCommit={() => {}}
+                onDelete={() => {}}
+                onClick={() => { setActiveFolderId(folder.id); setPage(1) }}
+                onDragOver={handleDragOver}
+                onDrop={(e) => handleDrop(e, folder.id)}
+              />
+            ))}
+            {/* Shared Documents — static folder for bro's FlowAgent documents */}
+            <FolderCard
+              folder={SHARED_FOLDER}
+              docCount={docCountFor[SHARED_DOCS_ID] || 0}
+              lastDocAt={lastDocAtFor[SHARED_DOCS_ID]}
+              isRenaming={false}
+              onRenameStart={() => {}}
+              onRenameCommit={() => {}}
+              onDelete={() => {}}
+              onClick={() => { setActiveFolderId(SHARED_DOCS_ID); setPage(1) }}
+              onDragOver={handleDragOver}
+              onDrop={(e) => handleDrop(e, SHARED_DOCS_ID)}
+            />
+          </div>
+        </div>
+      ) : null}
+
       {filtered.length === 0 && (activeFolderId ? true : allFolders.length === 0) ? (
         <EmptyState
           icon={Inbox}
@@ -598,48 +642,6 @@ export default function Documents() {
         />
       ) : (
         <>
-        {/* System folders — AI Memory (if present) + Shared Documents (always pinned) */}
-        {!activeFolderId ? (
-          <div className="mb-5 pb-5 border-b border-white/[0.06]">
-            <p className="text-[11px] uppercase tracking-wide text-[color:var(--color-text-tertiary)] font-medium mb-3">
-              System
-            </p>
-            <div
-              className="grid gap-4"
-              style={{ gridTemplateColumns: 'repeat(auto-fill, 200px)' }}
-            >
-              {systemFolders.map((folder) => (
-                <FolderCard
-                  key={folder.id}
-                  folder={folder}
-                  docCount={docCountFor[folder.id] || 0}
-                  lastDocAt={lastDocAtFor[folder.id]}
-                  isRenaming={false}
-                  onRenameStart={() => {}}
-                  onRenameCommit={() => {}}
-                  onDelete={() => {}}
-                  onClick={() => { setActiveFolderId(folder.id); setPage(1) }}
-                  onDragOver={handleDragOver}
-                  onDrop={(e) => handleDrop(e, folder.id)}
-                />
-              ))}
-              {/* Shared Documents — static folder for bro's FlowAgent documents */}
-              <FolderCard
-                folder={SHARED_FOLDER}
-                docCount={docCountFor[SHARED_DOCS_ID] || 0}
-                lastDocAt={lastDocAtFor[SHARED_DOCS_ID]}
-                isRenaming={false}
-                onRenameStart={() => {}}
-                onRenameCommit={() => {}}
-                onDelete={() => {}}
-                onClick={() => { setActiveFolderId(SHARED_DOCS_ID); setPage(1) }}
-                onDragOver={handleDragOver}
-                onDrop={(e) => handleDrop(e, SHARED_DOCS_ID)}
-              />
-            </div>
-          </div>
-        ) : null}
-
         <div
           ref={docsRef}
           className="grid gap-3"

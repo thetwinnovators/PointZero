@@ -199,7 +199,7 @@ function inferOutputDestination(workflow) {
   if (workflow.output?.label) return workflow.output.label
   switch (workflow.output?.kind) {
     case 'health_panel':  return `Health: ${workflow.output.panelName || 'Dashboard'}`
-    case 'content_draft': return 'Content Drafts'
+    case 'content_draft': return 'Flow Drafts'
     case 'venture_idea':  return 'Venture Flow'
     case 'generated_doc': return 'Generated Docs (PDF + Markdown)'
     case 'notification':  return workflow.output.viaTelegram ? 'In-app + Telegram' : 'In-app notification'

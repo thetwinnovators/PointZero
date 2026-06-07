@@ -36,6 +36,19 @@ export function wedgeLabel(wedge) {
     .join(' ')
 }
 
+// ── Scorecard driver/detractor normalization ──────────────────────────────────
+// Backward-compat: older scorecards stored drivers/detractors as plain strings;
+// newer ones store { label, detail }. Normalize either shape to { label, detail }.
+export function normalizeScoreEntry(entry) {
+  if (entry && typeof entry === 'object') {
+    return {
+      label:  entry.label ?? entry.title ?? entry.name ?? '',
+      detail: entry.detail ?? entry.description ?? null,
+    }
+  }
+  return { label: String(entry ?? ''), detail: null }
+}
+
 // ── Time formatting ───────────────────────────────────────────────────────────
 
 export function timeAgo(iso) {

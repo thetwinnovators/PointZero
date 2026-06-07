@@ -27,7 +27,7 @@ const NAV_GROUPS = [
   ],
   [
     { to: '/workflows',      label: 'Workflows',      icon: Zap       },
-    { to: '/content-drafts', label: 'Content Drafts', icon: FileEdit  },
+    { to: '/content-drafts', label: 'Flow Drafts', icon: FileEdit  },
     { to: '/venture-flow',   label: 'Venture Flow',   icon: Telescope },
   ],
   [

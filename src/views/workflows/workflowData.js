@@ -26,7 +26,7 @@ export const WORKFLOWS = [
     isEnabled: true,
     needsUserInput: true,
     whyYouNeedThis: 'Build authority without staring at a blank page. Turn one research signal into a tight, first-person LinkedIn post in your voice — ready to copy, edit, and post in under 90 seconds.',
-    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts' },
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Flow Drafts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Load topic signals',        detail: 'Reads your latest research signals, notes, and saved articles for the topic' },
@@ -55,7 +55,7 @@ export const WORKFLOWS = [
     isEnabled: true,
     needsUserInput: true,
     whyYouNeedThis: 'Generate 3 caption variants (different hooks, same core message) so you can A/B test what lands with your audience instead of guessing.',
-    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts' },
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Flow Drafts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Load topic or signal',      detail: 'Reads the selected topic or most recent high-signal article' },
@@ -82,8 +82,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
-    whyYouNeedThis: 'Stop scrambling Monday morning. Every Sunday at 9am, FlowAgent reviews your week\'s research signals and drops a full content packet (LinkedIn + Instagram + X thread) into Content Drafts — ready to schedule.',
-    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts' },
+    whyYouNeedThis: 'Stop scrambling Monday morning. Every Sunday at 9am, FlowAgent reviews your week\'s research signals and drops a full content packet (LinkedIn + Instagram + X thread) into Flow Drafts — ready to schedule.',
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Flow Drafts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Gather week\'s signals',     detail: 'Reads signals, saves, and notes from the past 7 days' },
@@ -140,7 +140,7 @@ export const WORKFLOWS = [
     isPinned: false,
     isEnabled: true,
     whyYouNeedThis: 'Inbound partnership / press / collab messages need fast, thoughtful replies — but a wrong tone can torch the opportunity. Get 2 response paths (warm-but-firm, exploratory) plus a recommended next step, in 15 seconds.',
-    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts' },
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Flow Drafts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Read inbound message',      detail: 'Takes the message text as input and checks your research context' },
@@ -287,8 +287,8 @@ export const WORKFLOWS = [
     isTemplate: true,
     isPinned: false,
     isEnabled: true,
-    whyYouNeedThis: 'Stop losing ideas. FlowAgent reads your most recent notes, surfaces 5 ideas worth publishing, ranks them by recency + signal strength, and queues them in Content Drafts — pre-tagged for which platform fits each idea best.',
-    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts' },
+    whyYouNeedThis: 'Stop losing ideas. FlowAgent reads your most recent notes, surfaces 5 ideas worth publishing, ranks them by recency + signal strength, and queues them in Flow Drafts — pre-tagged for which platform fits each idea best.',
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Flow Drafts' },
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Scan recent notes',          detail: 'Reads notes and saved articles from the last 14 days' },
@@ -793,13 +793,13 @@ export const WORKFLOWS = [
     isEnabled: true,
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     whyYouNeedThis: 'Caption and matching cover image, generated together. Stop spending 20 minutes hunting for a stock photo that almost fits.',
-    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Content Drafts (caption + image)' },
+    output: { kind: 'content_draft', deepLink: '/content-drafts', label: 'Flow Drafts (caption + image)' },
     steps: [
       { id: 's1', type: 'read',     label: 'Load topic or signal',       detail: 'Reads the selected topic or most recent high-signal article' },
       { id: 's2', type: 'ai',       label: 'Write caption + image prompt', detail: 'Generates a social caption and a detailed image generation prompt matched to it' },
       { id: 's3', type: 'exec',     label: 'Generate cover image',       detail: 'Calls media.generate_image with the prompt; polls until the image job completes' },
       { id: 's4', type: 'approval', label: 'Review caption + image',     detail: 'You approve both the caption and cover image before saving' },
-      { id: 's5', type: 'exec',     label: 'Save to Content Drafts',     detail: 'Saves the caption and image reference as a content draft' },
+      { id: 's5', type: 'exec',     label: 'Save to Flow Drafts',     detail: 'Saves the caption and image reference as a content draft' },
     ],
   },
 

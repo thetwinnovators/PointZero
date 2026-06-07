@@ -18,6 +18,16 @@ function devWarn(message, detail) {
   console.warn('[Ollama]', message, detail ?? '')
 }
 
+// Clamp any requested context window to the configured ceiling. Asking Ollama
+// for a larger num_ctx than the GPU can hold forces a model reload whose KV
+// cache overflows VRAM and hangs the request indefinitely — so OLLAMA_CONFIG.numCtx
+// is a hard cap, never a default callers can exceed.
+function effectiveNumCtx(requested) {
+  const cap = OLLAMA_CONFIG.numCtx || 4096
+  const want = Number(requested) > 0 ? Number(requested) : cap
+  return Math.min(want, cap)
+}
+
 async function postJson(path, body, signal) {
   const url = `${OLLAMA_CONFIG.baseUrl}${path}`
   const ctrl = new AbortController()
@@ -148,11 +158,10 @@ export async function* streamChat(messages, opts = {}) {
         keep_alive: -1,   // keep model resident indefinitely — eviction would add ~10s cold-start per reply
         options: {
           temperature: opts.temperature ?? 0.3,
-          // Context window. 8192 covers the FlowAgent system prompt + a full
-          // conversation without triggering a costly KV-cache reload on small
-          // models (llama3.2:3b default is 4096; 8192 fits in VRAM without drama).
-          // Large-context callers (code gen) can pass opts.num_ctx explicitly.
-          num_ctx: opts.num_ctx ?? 8192,
+          // Context window, clamped to OLLAMA_CONFIG.numCtx (the GPU-safe ceiling).
+          // Requesting more than the GPU can hold forces a reload that overflows
+          // VRAM and hangs the call — so we never exceed the cap.
+          num_ctx: effectiveNumCtx(opts.num_ctx),
           // -1 = no hard output cap; model runs to natural completion (or num_ctx).
           num_predict: opts.num_predict ?? -1,
         },
@@ -232,7 +241,7 @@ export async function chatJson(messages, opts = {}) {
     stream: false,
     format: 'json',
     keep_alive: -1,
-    options: { temperature: opts.temperature ?? 0.1, ...(opts.num_ctx ? { num_ctx: opts.num_ctx } : {}) },
+    options: { temperature: opts.temperature ?? 0.1, num_ctx: effectiveNumCtx(opts.num_ctx) },
   }, opts.signal)
 
   if (!json?.message?.content) return null

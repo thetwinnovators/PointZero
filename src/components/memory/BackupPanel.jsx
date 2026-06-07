@@ -9,9 +9,46 @@ export default function BackupPanel() {
   const [status, setStatus] = useState(null) // { kind: 'ok' | 'error', message: string }
   const [pulling, setPulling] = useState(false)
   const [sync, setSync] = useState(() => ({ ...syncState }))
+  const [backups, setBackups] = useState([])
   const confirm = useConfirm()
 
   useEffect(() => subscribeSyncStatus(() => setSync({ ...syncState })), [])
+
+  const refreshBackups = async () => {
+    try { const r = await fetch('/api/backups'); const j = await r.json(); setBackups(j.backups || []) }
+    catch { setBackups([]) }
+  }
+  useEffect(() => { refreshBackups() }, [])
+
+  async function onBackupNow() {
+    try {
+      const r = await fetch('/api/backups', { method: 'POST' })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j?.error || 'backup failed')
+      setStatus({ kind: 'ok', message: `Backup saved (${j.name}).` })
+      refreshBackups()
+    } catch (err) { setStatus({ kind: 'error', message: err?.message || 'Backup failed.' }) }
+  }
+
+  async function onRestoreBackup(b) {
+    try {
+      const r = await fetch(`/api/backups/${encodeURIComponent(b.name)}`)
+      const parsed = await r.json()
+      const v = validateSnapshot(parsed)
+      if (!v.ok) { setStatus({ kind: 'error', message: v.error }); return }
+      const s = summarizeSnapshot(parsed)
+      const proceed = await confirm({
+        title: `Restore backup from ${new Date(b.time).toLocaleString()}?`,
+        message: `This snapshot has ${s.saves} saves, ${s.userTopics} topics, ${s.manualContent} added URLs, ${s.memoryEntries} memory entries. Your current state is backed up first, then replaced, and the page reloads.`,
+        confirmLabel: 'Restore and reload', danger: true,
+      })
+      if (!proceed) return
+      await fetch('/api/backups', { method: 'POST' }) // snapshot current first → reversible
+      importSnapshotReplace(parsed)
+      setStatus({ kind: 'ok', message: `Restored ${b.name}. Reloading…` })
+      setTimeout(() => window.location.reload(), 600)
+    } catch (err) { setStatus({ kind: 'error', message: err?.message || 'Restore failed.' }) }
+  }
 
   function onExport() {
     try {
@@ -122,6 +159,34 @@ export default function BackupPanel() {
             </span>
           ) : null}
         </div>
+      </div>
+
+      {/* ── Backups (timestamped snapshots) ──────────────────────────────── */}
+      <div className="glass-panel p-6">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2">
+            <Database size={18} className="text-[color:var(--color-creator)]" />
+            <h2 className="text-base font-semibold">Backups</h2>
+          </div>
+          <button onClick={onBackupNow} className="btn text-sm"><Download size={13} /> Back up now</button>
+        </div>
+        <p className="text-sm text-[color:var(--color-text-secondary)] leading-relaxed mb-3">
+          Automatic timestamped snapshots in <code className="text-[11px] font-mono text-white/60 bg-white/5 px-1 py-0.5 rounded">~/.flowagent/backups</code>.
+          The outgoing state is archived before every overwrite, and a near-empty state can&apos;t clobber a full one.
+        </p>
+        {backups.length === 0 ? (
+          <p className="text-[12px] text-[color:var(--color-text-tertiary)]">No backups yet — they appear as you use the app (or click “Back up now”).</p>
+        ) : (
+          <ul className="space-y-1.5 max-h-72 overflow-y-auto">
+            {backups.map((b) => (
+              <li key={b.name} className="flex items-center gap-3 text-[12px] px-2 py-1.5 rounded-lg bg-white/[0.03]">
+                <span className="font-mono text-white/70">{new Date(b.time).toLocaleString()}</span>
+                <span className="text-[color:var(--color-text-tertiary)] ml-auto">{b.sizeKB} KB</span>
+                <button onClick={() => onRestoreBackup(b)} className="btn text-[11px] px-2 py-1"><Upload size={11} /> Restore</button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="glass-panel p-6">

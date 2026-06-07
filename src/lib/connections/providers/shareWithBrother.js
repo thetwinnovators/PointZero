@@ -11,8 +11,8 @@ const SECRET = import.meta.env.VITE_SHARE_SECRET
 
 export default {
   id: 'share_with_brother',
-  label: 'Share with Brother',
-  description: 'Sync goals, transactions, and insights with your brother.',
+  label: 'Share this!',
+  description: 'Share topics and documents with people in your trusted group.',
   category: 'sync',
   Icon: Users,
   backend_label: 'edge sync (Cloudflare)',
@@ -33,7 +33,7 @@ export default {
     }
   },
   setup: {
-    title: 'Set up Share with Brother',
+    title: 'Set up Share this!',
     steps: [
       'Deploy the Cloudflare Worker in cloudflare/shared-kb/ (see §1 runbook).',
       'Set VITE_SHARE_WORKER_URL, VITE_SHARE_SECRET, and VITE_INSTANCE_ID in .env.local.',

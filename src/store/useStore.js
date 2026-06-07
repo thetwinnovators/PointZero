@@ -42,6 +42,8 @@ const EMPTY = {
   codeProgress: {},     // Code Academy — lessonKey -> CodeLessonProgress
   pythonProgress: {},   // Python Curriculum — subLessonId -> SubLessonProgress
   briefs: {},
+  // Targeted sharing — items others addressed to me, awaiting Accept/Dismiss.
+  inboxShares: {},      // shareId -> { id, table, sender, data, realId, receivedAt, status }
   urlScans: {},  // url -> { clean, malicious, suspicious, total, permalink, checkedAt }
 
   // ── Money Flow ────────────────────────────────────────────────────────────────
@@ -263,7 +265,7 @@ function startWorkerHydration() {
 
 // Sync state — exposed so the gear menu can show a status pip.
 export const syncState = {
-  status: 'idle',     // 'idle' | 'pulling' | 'pushing' | 'synced' | 'offline'
+  status: 'idle',     // 'idle' | 'pulling' | 'pushing' | 'synced' | 'offline' | 'guarded'
   lastModified: null, // timestamp from the disk file (server-side mtime)
   error: null,
 }
@@ -290,6 +292,10 @@ function schedulePush(debounce = 800) {
       // version — we just wrote it, there's nothing newer to pull.
       lastPulledModified = res.lastModified
       setSyncStatus({ status: 'synced', lastModified: res.lastModified, error: null })
+    } else if (res?.guarded) {
+      // Guard rejected a near-empty overwrite. Do NOT retry — keep local state,
+      // surface a warning, and stop pushing this (destructive) state.
+      setSyncStatus({ status: 'guarded', error: res.error || 'A near-empty state was blocked from overwriting your saved data.' })
     } else {
       setSyncStatus({ status: 'offline', error: res?.error || 'push failed' })
       // Retry after 30 s — catches transient Vite server restarts or brief
@@ -522,6 +528,10 @@ function initSync() {
 
 export function unreadBriefCount(briefs = {}) {
   return Object.values(briefs).filter((b) => b.readAt == null).length
+}
+
+export function pendingShareCount(inboxShares = {}) {
+  return Object.values(inboxShares).filter((e) => e.status === 'pending').length
 }
 
 export function allBriefsSorted(briefs = {}) {
@@ -897,6 +907,31 @@ function useActions() {
         ...slice,
         [id]: { ...slice[id], shared: value, updatedAt: Date.now() },
       },
+    })
+  }, [])
+
+  // Accept a shared item from the inbox: merge it into the right library slice
+  // and mark the inbox entry accepted. entry.table is the store slice name.
+  const acceptInboxShare = useCallback((shareId) => {
+    const cur = memoryState
+    const entry = (cur.inboxShares || {})[shareId]
+    if (!entry || entry.status !== 'pending') return
+    const slice = cur[entry.table] || {}
+    persist({
+      ...cur,
+      [entry.table]: { ...slice, [entry.realId]: { ...entry.data, updatedAt: Date.now() } },
+      inboxShares: { ...cur.inboxShares, [shareId]: { ...entry, status: 'accepted' } },
+    })
+  }, [])
+
+  // Dismiss a shared item: mark dismissed (kept so the /pull cursor never re-adds it).
+  const dismissInboxShare = useCallback((shareId) => {
+    const cur = memoryState
+    const entry = (cur.inboxShares || {})[shareId]
+    if (!entry) return
+    persist({
+      ...cur,
+      inboxShares: { ...cur.inboxShares, [shareId]: { ...entry, status: 'dismissed' } },
     })
   }, [])
 
@@ -1804,6 +1839,7 @@ function useActions() {
     notesFor, addNote, removeNote,
     addUserTopic, removeUserTopic, updateUserTopic, userTopicBySlug,
     addManualContent, removeManualContent, manualContentForTopic, setUrlScan, setShared,
+    acceptInboxShare, dismissInboxShare,
     addDocument, updateDocument, removeDocument, reprocessDocument, documentById, documentContentById, requestSummary,
     addFolder, renameFolder, removeFolder, updateFolder, ensureFolderByName,
     setTopicSummary,
