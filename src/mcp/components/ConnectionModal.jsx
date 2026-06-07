@@ -5,11 +5,31 @@
 // "What Flow AI can do" content with copyable / try-able example prompts.
 // Content comes from src/mcp/connectionContent.js, keyed by item.key.
 
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Sparkles, Copy, Check, ArrowRight, ExternalLink, Plug } from 'lucide-react'
+import { Sparkles, Copy, Check, ArrowRight, ExternalLink, Plug, Terminal } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal.jsx'
 import { getConnectionContent } from '../connectionContent.js'
+
+function CmdBlock({ cmd }) {
+  const [copied, setCopied] = useState(false)
+  const copy = useCallback(() => {
+    navigator.clipboard.writeText(cmd).catch(() => {
+      const el = Object.assign(document.createElement('textarea'), { value: cmd, style: 'position:fixed;opacity:0' })
+      document.body.appendChild(el); el.select(); document.execCommand('copy'); document.body.removeChild(el)
+    })
+    setCopied(true); setTimeout(() => setCopied(false), 2000)
+  }, [cmd])
+  return (
+    <div className="mt-2 flex items-start gap-2 rounded-lg px-3 py-2.5" style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(52,211,153,0.18)', boxShadow: 'inset 0 1px 0 rgba(52,211,153,0.06)' }}>
+      <Terminal size={11} className="text-emerald-500/60 flex-shrink-0 mt-0.5" />
+      <code className="flex-1 text-[11.5px] font-mono text-emerald-300/80 select-all tracking-wide whitespace-pre-wrap break-all leading-relaxed">{cmd}</code>
+      <button onClick={copy} className="flex-shrink-0 p-1 rounded text-white/25 hover:text-emerald-400 transition-colors" title="Copy command">
+        {copied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+      </button>
+    </div>
+  )
+}
 
 function StatusBadge({ connected }) {
   return (
@@ -140,9 +160,10 @@ export default function ConnectionModal({ item, onClose }) {
                 <span className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border border-[color:var(--color-creator)]/25 bg-[color:var(--color-creator)]/15 text-[11px] font-bold text-[color:var(--color-creator)]">
                   {i + 1}
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-semibold text-white/85">{step.title}</p>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-white/50">{step.body}</p>
+                  {step.cmd ? <CmdBlock cmd={step.cmd} /> : null}
                 </div>
               </li>
             ))}

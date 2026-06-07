@@ -32,7 +32,7 @@ export const CONNECTION_CONTENT = {
     connect: {
       intro: "Share this! syncs the goals, documents, and insights you explicitly mark as shared to a Cloudflare edge worker so both you and your brother see the same knowledge base.",
       steps: [
-        { title: "Deploy the Cloudflare Worker", body: "Deploy the worker in cloudflare/shared-kb/ following the setup runbook, and set its SHARE_SECRET via 'wrangler secret put SHARE_SECRET'. Copy the deployed worker URL." },
+        { title: "Deploy the Cloudflare Worker", body: "Deploy the worker in cloudflare/shared-kb/ following the setup runbook, and set its SHARE_SECRET via 'wrangler secret put SHARE_SECRET'. Copy the deployed worker URL.", cmd: "cd C:\\Users\\JenoU\\Desktop\\FlowMap\\cloudflare\\shared-kb\nnpx wrangler deploy" },
         { title: "Add the keys to .env.local", body: "In .env.local set VITE_SHARE_WORKER_URL to the worker URL, VITE_SHARE_SECRET to the same secret, and VITE_INSTANCE_ID (for example 'jeno' or 'brother')." },
         { title: "Match the secret on both machines", body: "Use the identical VITE_SHARE_SECRET in your brother's .env.local so the HMAC-signed requests verify on both sides. Give each machine a different VITE_INSTANCE_ID." },
         { title: "Restart the dev server", body: "Stop and restart the Vite dev server so the new env vars load. The card turns green once Flow AI can reach the worker's /health endpoint." },
