@@ -48,6 +48,7 @@ export function useLiveSkyStore() {
   const [trackedCallsigns, setTrackedCallsigns] = useState([])
   const [expandedId,        setExpandedId      ] = useState(null)
   const [trackInput,        setTrackInput      ] = useState('')
+  const [focusCallsign,     setFocusCallsign   ] = useState(null)  // single-flight focus (flight-number track)
 
   const pollRef    = useRef(null)
   const refreshRef = useRef(null)  // stable reference for the poll function
@@ -78,6 +79,7 @@ export function useLiveSkyStore() {
       setFlights([])
       setLastUpdated(null)
       setError(null)
+      setFocusCallsign(null)
       return
     }
 
@@ -106,11 +108,15 @@ export function useLiveSkyStore() {
 
   const trackFlight = useCallback(async (callsign, label) => {
     if (!callsign.trim()) return
-    await api.addTracked(callsign.trim().toUpperCase(), label)
-    setTrackedCallsigns(prev => [...prev.filter(t => t.callsign !== callsign.toUpperCase()),
-      { callsign: callsign.toUpperCase(), addedAt: new Date().toISOString(), label: label ?? null }])
+    const cs = callsign.trim().toUpperCase()
+    await api.addTracked(cs, label)
+    setTrackedCallsigns(prev => [...prev.filter(t => t.callsign !== cs),
+      { callsign: cs, addedAt: new Date().toISOString(), label: label ?? null }])
+    setFocusCallsign(cs)   // entering a flight number focuses the panel + map on just that flight
     refreshRef.current()
   }, [])
+
+  const clearFocus = useCallback(() => setFocusCallsign(null), [])
 
   const untrackFlight = useCallback(async (callsign) => {
     await api.removeTracked(callsign)
@@ -128,23 +134,45 @@ export function useLiveSkyStore() {
     return true
   })
 
-  // ── Group by match type for the panel ───────────────────────────────────────
+  // ── Caps — the daemon returns flights pre-scored by relevance, so slicing the
+  //    head keeps the top matches. Every group is capped so no single match type
+  //    (e.g. hundreds of route matches over a busy corridor) floods the panel or
+  //    the globe. ────────────────────────────────────────────────────────────────
+  const PLACE_CAP  = 25   // "arriving"         — inbound to a saved place's airport
+  const NEARBY_CAP = 15   // "nearby arrivals"  — passing near a saved place
+  const ROUTE_CAP  = 15   // "matching routes"  — flights along a saved route
+  const ALERT_CAP  = 10   // "fare-alert match" — flights matching a price alert
+
+  // Single-flight focus: the live record for the tracked flight number, if present.
+  const focusFlight = focusCallsign
+    ? (flights.find(f => (f.callsign || '').toUpperCase() === focusCallsign) ?? null)
+    : null
+
+  // ── Group by match type for the panel (each capped to its limit) ─────────────
   const grouped = {
-    tracked:     filteredFlights.filter(f => f.matchType === 'tracked'),
-    places:      filteredFlights.filter(f => f.matchType === 'place' || f.matchType === 'place_nearby'),
-    routes:      filteredFlights.filter(f => f.matchType === 'route'),
-    alerts:      filteredFlights.filter(f => f.matchType === 'alert'),
+    tracked: filteredFlights.filter(f => f.matchType === 'tracked'),
+    places:  filteredFlights.filter(f => f.matchType === 'place').slice(0, PLACE_CAP),
+    nearby:  filteredFlights.filter(f => f.matchType === 'place_nearby').slice(0, NEARBY_CAP),
+    routes:  filteredFlights.filter(f => f.matchType === 'route').slice(0, ROUTE_CAP),
+    alerts:  filteredFlights.filter(f => f.matchType === 'alert').slice(0, ALERT_CAP),
   }
+
+  // Flights actually shown — drives the "relevant now" count AND the globe markers.
+  // In focus mode that's just the one tracked flight; otherwise the capped union.
+  const visibleFlights = focusCallsign
+    ? (focusFlight ? [focusFlight] : [])
+    : [...grouped.tracked, ...grouped.places, ...grouped.nearby, ...grouped.routes, ...grouped.alerts]
 
   return {
     enabled, toggle,
-    flights: filteredFlights,
+    flights: visibleFlights,
     grouped,
     loading, error,
     lastUpdated,
     filters, toggleFilter,
     trackedCallsigns,
     trackFlight, untrackFlight,
+    focusCallsign, focusFlight, clearFocus,
     expandedId, setExpandedId,
     trackInput,  setTrackInput,
     refresh: () => refreshRef.current(),

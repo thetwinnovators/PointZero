@@ -21,6 +21,7 @@ export function LiveSkyPanel({ store, onClose, onOpenDest, airportCoords }) {
     flights, grouped, loading, error, lastUpdated,
     filters, toggleFilter,
     trackInput, setTrackInput, trackFlight,
+    focusCallsign, focusFlight, clearFocus,
     expandedId, setExpandedId,
     refresh,
   } = store
@@ -155,92 +156,139 @@ export function LiveSkyPanel({ store, onClose, onOpenDest, airportCoords }) {
           </div>
         )}
 
-        {/* Empty state */}
-        {!loading && !error && flights.length === 0 && (
-          <div className="py-8 px-2 text-center">
-            <Plane size={28} className="mx-auto mb-3 text-white/20" />
-            <p className="text-[12px] text-white/50 font-medium mb-1">No relevant flights yet</p>
-            <p className="text-[11px] text-white/30 leading-relaxed mb-5">
-              Live Sky surfaces flights arriving near your saved data. To see flights:
-            </p>
-            <div className="text-left space-y-2.5 mb-5">
-              {[
-                [Home,       'Set a home airport in the Flights tab'],
-                [Route,      'Save a route in Flights → Saved Routes'],
-                [MapPin,     'Add a place in the My Places tab'],
-                [ScanSearch, 'Or track any flight number above'],
-              ].map(([Icon, text]) => (
-                <div key={text} className="flex items-center gap-2 text-[11px] text-white/35">
-                  <Icon size={12} className="flex-shrink-0 text-white/25" />
-                  <span>{text}</span>
-                </div>
-              ))}
-            </div>
+        {/* ── FOCUS MODE: one tracked flight number, departure → arrival ──── */}
+        {focusCallsign ? (
+          <div className="mt-1">
             <button
-              onClick={refresh}
-              className="px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
-              style={{ border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.45)' }}
+              onClick={clearFocus}
+              className="flex items-center gap-1.5 text-[11px] text-white/45 hover:text-white/85 mb-3 transition-colors"
             >
-              Refresh now
+              ← Back to all flights
             </button>
+            <SectionHeader icon={Radio} label={`Tracking ${focusCallsign}`} count={focusFlight ? 1 : 0} />
+            {focusFlight ? (
+              <LiveSkyCard
+                flight={focusFlight}
+                expanded={expandedId === focusFlight.callsign}
+                onToggle={() => setExpandedId(expandedId === focusFlight.callsign ? null : focusFlight.callsign)}
+                onSave={handleSaveFlight}
+                onWatchRoute={handleWatchRoute}
+                onOpenDest={onOpenDest}
+              />
+            ) : (
+              <div className="rounded-xl px-3 py-5 text-center" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                <Plane size={24} className="mx-auto mb-2 text-white/25" />
+                <p className="text-[12px] text-white/55 font-medium">Tracking {focusCallsign}</p>
+                <p className="text-[11px] text-white/30 mt-1 leading-relaxed">
+                  Waiting for a live position — its departure → arrival progress appears once it's airborne and in range.
+                </p>
+              </div>
+            )}
           </div>
+        ) : (
+          <>
+            {/* Empty state */}
+            {!loading && !error && flights.length === 0 && (
+              <div className="py-8 px-2 text-center">
+                <Plane size={28} className="mx-auto mb-3 text-white/20" />
+                <p className="text-[12px] text-white/50 font-medium mb-1">No relevant flights yet</p>
+                <p className="text-[11px] text-white/30 leading-relaxed mb-5">
+                  Live Sky surfaces flights arriving near your saved data. To see flights:
+                </p>
+                <div className="text-left space-y-2.5 mb-5">
+                  {[
+                    [Home,       'Set a home airport in the Flights tab'],
+                    [Route,      'Save a route in Flights → Saved Routes'],
+                    [MapPin,     'Add a place in the My Places tab'],
+                    [ScanSearch, 'Or track any flight number above'],
+                  ].map(([Icon, text]) => (
+                    <div key={text} className="flex items-center gap-2 text-[11px] text-white/35">
+                      <Icon size={12} className="flex-shrink-0 text-white/25" />
+                      <span>{text}</span>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  onClick={refresh}
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
+                  style={{ border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.45)' }}
+                >
+                  Refresh now
+                </button>
+              </div>
+            )}
+
+            {/* Tracked by you */}
+            <SectionHeader icon={Radio} label="Tracked by you" count={grouped.tracked.length} />
+            {grouped.tracked.map(f => (
+              <LiveSkyCard
+                key={f.callsign}
+                flight={f}
+                expanded={expandedId === f.callsign}
+                onToggle={() => setExpandedId(expandedId === f.callsign ? null : f.callsign)}
+                onSave={handleSaveFlight}
+                onWatchRoute={handleWatchRoute}
+                onOpenDest={onOpenDest}
+              />
+            ))}
+
+            {/* Arriving near your places (top 25) */}
+            <SectionHeader icon={MapPin} label="Arriving near your places now" count={grouped.places.length} />
+            {grouped.places.map(f => (
+              <LiveSkyCard
+                key={f.callsign}
+                flight={f}
+                expanded={expandedId === f.callsign}
+                onToggle={() => setExpandedId(expandedId === f.callsign ? null : f.callsign)}
+                onSave={handleSaveFlight}
+                onWatchRoute={handleWatchRoute}
+                onOpenDest={onOpenDest}
+              />
+            ))}
+
+            {/* Nearby arrivals (top 15) */}
+            <SectionHeader icon={Plane} label="Nearby arrivals" count={grouped.nearby.length} />
+            {grouped.nearby.map(f => (
+              <LiveSkyCard
+                key={f.callsign}
+                flight={f}
+                expanded={expandedId === f.callsign}
+                onToggle={() => setExpandedId(expandedId === f.callsign ? null : f.callsign)}
+                onSave={handleSaveFlight}
+                onWatchRoute={handleWatchRoute}
+                onOpenDest={onOpenDest}
+              />
+            ))}
+
+            {/* Matching saved routes */}
+            <SectionHeader icon={Navigation} label="Matching saved routes" count={grouped.routes.length} />
+            {grouped.routes.map(f => (
+              <LiveSkyCard
+                key={f.callsign}
+                flight={f}
+                expanded={expandedId === f.callsign}
+                onToggle={() => setExpandedId(expandedId === f.callsign ? null : f.callsign)}
+                onSave={handleSaveFlight}
+                onWatchRoute={handleWatchRoute}
+                onOpenDest={onOpenDest}
+              />
+            ))}
+
+            {/* Fare-alert matches */}
+            <SectionHeader icon={DollarSign} label="Nearby fare-alert match" count={grouped.alerts.length} />
+            {grouped.alerts.map(f => (
+              <LiveSkyCard
+                key={f.callsign}
+                flight={f}
+                expanded={expandedId === f.callsign}
+                onToggle={() => setExpandedId(expandedId === f.callsign ? null : f.callsign)}
+                onSave={handleSaveFlight}
+                onWatchRoute={handleWatchRoute}
+                onOpenDest={onOpenDest}
+              />
+            ))}
+          </>
         )}
-
-        {/* Tracked by you */}
-        <SectionHeader icon={Radio} label="Tracked by you" count={grouped.tracked.length} />
-        {grouped.tracked.map(f => (
-          <LiveSkyCard
-            key={f.callsign}
-            flight={f}
-            expanded={expandedId === f.callsign}
-            onToggle={() => setExpandedId(expandedId === f.callsign ? null : f.callsign)}
-            onSave={handleSaveFlight}
-            onWatchRoute={handleWatchRoute}
-            onOpenDest={onOpenDest}
-          />
-        ))}
-
-        {/* Arriving near your places */}
-        <SectionHeader icon={MapPin} label="Arriving near your places now" count={grouped.places.length} />
-        {grouped.places.map(f => (
-          <LiveSkyCard
-            key={f.callsign}
-            flight={f}
-            expanded={expandedId === f.callsign}
-            onToggle={() => setExpandedId(expandedId === f.callsign ? null : f.callsign)}
-            onSave={handleSaveFlight}
-            onWatchRoute={handleWatchRoute}
-            onOpenDest={onOpenDest}
-          />
-        ))}
-
-        {/* Matching saved routes */}
-        <SectionHeader icon={Navigation} label="Matching saved routes" count={grouped.routes.length} />
-        {grouped.routes.map(f => (
-          <LiveSkyCard
-            key={f.callsign}
-            flight={f}
-            expanded={expandedId === f.callsign}
-            onToggle={() => setExpandedId(expandedId === f.callsign ? null : f.callsign)}
-            onSave={handleSaveFlight}
-            onWatchRoute={handleWatchRoute}
-            onOpenDest={onOpenDest}
-          />
-        ))}
-
-        {/* Fare-alert matches */}
-        <SectionHeader icon={DollarSign} label="Nearby fare-alert match" count={grouped.alerts.length} />
-        {grouped.alerts.map(f => (
-          <LiveSkyCard
-            key={f.callsign}
-            flight={f}
-            expanded={expandedId === f.callsign}
-            onToggle={() => setExpandedId(expandedId === f.callsign ? null : f.callsign)}
-            onSave={handleSaveFlight}
-            onWatchRoute={handleWatchRoute}
-            onOpenDest={onOpenDest}
-          />
-        ))}
 
         {/* Last updated */}
         {lastUpdated && (
