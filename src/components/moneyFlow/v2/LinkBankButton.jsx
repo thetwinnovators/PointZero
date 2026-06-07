@@ -2,10 +2,10 @@
 //
 // Opens Plaid Link (their hosted, secure pop-up) to connect a bank. On success
 // it exchanges the public_token through our worker and triggers a sync, then
-// calls onLinked(). Renders nothing if Plaid isn't configured.
+// calls onLinked(). Always visible — shows a setup tooltip when not configured.
 
 import { useState, useCallback } from 'react'
-import { Landmark, Loader2 } from 'lucide-react'
+import { Landmark, Loader2, Info } from 'lucide-react'
 import { createLinkToken, exchangePublicToken, isPlaidConfigured } from '../../../lib/money/plaidClient.js'
 
 const PLAID_SCRIPT = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js'
@@ -69,7 +69,34 @@ export default function LinkBankButton({ onLinked, countryCodes = ['US'], label 
     }
   }, [countryCodes, onLinked])
 
-  if (!isPlaidConfigured()) return null
+  if (!isPlaidConfigured()) {
+    return (
+      <div className="relative inline-flex flex-col items-end gap-1 group">
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(45,212,191,0.25)] bg-[rgba(45,212,191,0.07)] px-3 py-1.5 text-sm font-medium text-white/50 cursor-default"
+          tabIndex={-1}
+        >
+          <Landmark size={15} />
+          {label}
+        </button>
+        <div className="absolute top-full right-0 mt-1.5 hidden group-hover:flex z-50 w-64 flex-col gap-1.5 rounded-lg border border-white/[0.10] bg-[#1a1a2e] p-3 shadow-xl text-left">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-teal-400/80">
+            <Info size={11} /> Plaid not configured
+          </div>
+          <p className="text-[12px] text-white/55 leading-relaxed">
+            To link a real bank account, add your Plaid credentials to{' '}
+            <code className="font-mono text-white/70">~/.flowagent/plaid.json</code>:
+          </p>
+          <pre className="text-[11px] font-mono text-white/40 bg-black/30 rounded px-2 py-1.5 leading-relaxed">{`{
+  "clientId": "...",
+  "secret": "...",
+  "env": "sandbox"
+}`}</pre>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="inline-flex flex-col items-end gap-1">
