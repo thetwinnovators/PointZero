@@ -30,8 +30,8 @@ export default function SharedInboxTab() {
       {pending.length === 0 ? (
         <div className="py-16 flex flex-col items-center gap-3 text-center">
           <Inbox size={28} className="text-white/15" />
-          <div className="text-body">Nothing shared with you yet</div>
-          <div className="text-caption max-w-sm">When someone uses “Share this!” to send you a topic or document, it shows up here for you to accept.</div>
+          <div className={'text-[13px] font-medium text-white/50'}>Nothing shared with you yet</div>
+          <div className={'text-[11px] text-white/30 max-w-sm leading-relaxed'}>{'When someone uses “Share this!” to send you a topic or document, it shows up here for you to accept.'}</div>
         </div>
       ) : (
         <div className="space-y-2">
