@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { Plane, ArrowLeftRight, ExternalLink, Search, Loader2, Bell, RefreshCw, Bookmark, BookmarkCheck, X, Pencil, Send, MoreHorizontal } from 'lucide-react'
 import { searchAirports } from './airportData.js'
-import { getWatches, addWatch, removeWatch, patchWatch } from './priceWatches.js'
-import { getSavedRoutes, addRoute as saveRoute, removeRoute as deleteSavedRoute } from './savedRoutes.js'
+import { addWatch, removeWatch, patchWatch } from './priceWatches.js'
+import { addRoute as saveRoute, removeRoute as deleteSavedRoute } from './savedRoutes.js'
 import { dateOffset, shortDate, timeAgo, fetchCheapestPrice, buildLinks } from './flightUtils.js'
+import { useStoreSelector, migrateGlobeLegacyData } from '../store/useStore.js'
 
 // ── Notification helpers ───────────────────────────────────────────────────────
 
@@ -569,9 +570,10 @@ export default function FlightSearch({ prefill }) {
   const [priceLoading,  setPriceLoading ] = useState(false)
   const [priceError,    setPriceError   ] = useState(null)
 
-  // ── Saved routes + price watches ──────────────────────────────────────────
-  const [savedRoutes, setSavedRoutes] = useState([])
-  const [watches,     setWatches    ] = useState([])
+  // ── Saved routes + price watches — reactive reads from the synced store ────
+  // Living in the store means they persist reliably and sync across browsers.
+  const savedRoutes = useStoreSelector((s) => s.globeSavedRoutes)
+  const watches     = useStoreSelector((s) => s.globePriceWatches)
   const [dataLoading, setDataLoading] = useState(true)
 
   // ── Prefill from My Places "Book a Flight" ────────────────────────────────
@@ -581,34 +583,13 @@ export default function FlightSearch({ prefill }) {
     if (prefill.origin) setOrigin(prefill.origin)
   }, [prefill])
 
-  // ── Load saved routes + watches from daemon on mount (with LS migration) ──
+  // ── One-time migration of legacy localStorage data into the synced store ──
+  // Routes + watches now read reactively from the store (above), so there's no
+  // local state to populate — we only need to fold any pre-existing standalone
+  // data into the store on first mount. Runs after hydration, never clobbers.
   useEffect(() => {
-    const routesP = getSavedRoutes().then(async (data) => {
-      if (data && data.length > 0) {
-        setSavedRoutes(data)
-      } else {
-        // Migrate from localStorage if daemon returned nothing
-        const local = JSON.parse(localStorage.getItem('flowagent_saved_routes') ?? '[]')
-        for (const r of local) {
-          await saveRoute(r)
-        }
-        if (local.length > 0) setSavedRoutes(local)
-      }
-    })
-    const watchesP = getWatches().then(async (data) => {
-      if (data && data.length > 0) {
-        setWatches(data)
-      } else {
-        // Migrate from localStorage if daemon returned nothing
-        const local = JSON.parse(localStorage.getItem('flowagent_price_watches') ?? '[]')
-        for (const w of local) {
-          await addWatch(w)
-        }
-        if (local.length > 0) setWatches(local)
-      }
-    })
-    Promise.all([routesP, watchesP]).finally(() => setDataLoading(false))
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    migrateGlobeLegacyData()
+    setDataLoading(false)
   }, [])
 
   const isSaved = links
@@ -625,14 +606,12 @@ export default function FlightSearch({ prefill }) {
       dest:     dest.trim().toUpperCase(),
       tripType,
     }
-    const updated = await saveRoute(route)
-    if (updated) setSavedRoutes(updated)
+    await saveRoute(route)
   }
 
   async function handleUnsaveRoute() {
     if (!isSaved) return
-    const updated = await deleteSavedRoute(isSaved.id)
-    if (updated) setSavedRoutes(updated)
+    await deleteSavedRoute(isSaved.id)
   }
 
   function applyRoute(r) {
@@ -672,8 +651,7 @@ export default function FlightSearch({ prefill }) {
         // Live API unavailable — re-evaluate any manually-logged price so that
         // "Check now" can still fire a notification the user is waiting for.
         if (w.currentPrice != null && w.currentPrice <= w.targetPrice && !w.triggered) {
-          const updated = await patchWatch(w.id, { triggered: true })
-          if (updated) setWatches([...updated])
+          await patchWatch(w.id, { triggered: true })
           sendNotification(w, w.currentPrice)
         }
         setCheckingIds((ids) => { const n = new Set(ids); n.delete(w.id); return n })
@@ -687,8 +665,7 @@ export default function FlightSearch({ prefill }) {
         lastChecked:  new Date().toISOString(),
         triggered:    nowTriggered,
       }
-      const updated = await patchWatch(w.id, updates)
-      if (updated) setWatches([...updated])
+      await patchWatch(w.id, updates)
 
       // Notify if this is the first time hitting the target
       if (nowTriggered && !w.triggered) {
@@ -703,8 +680,7 @@ export default function FlightSearch({ prefill }) {
 
   // ── Edit watch fields ─────────────────────────────────────────────────────
   async function editWatch(watchId, updates) {
-    const updated = await patchWatch(watchId, updates)
-    if (updated) setWatches([...updated])
+    await patchWatch(watchId, updates)
   }
 
   // ── Manual price log (used when live API is unavailable) ─────────────────
@@ -712,13 +688,12 @@ export default function FlightSearch({ prefill }) {
     const w = watches.find((ww) => ww.id === watchId)
     if (!w) return
     const nowTriggered = price <= w.targetPrice
-    const updated = await patchWatch(watchId, {
+    await patchWatch(watchId, {
       currentPrice: price,
       lowestSeen:   w.lowestSeen != null ? Math.min(w.lowestSeen, price) : price,
       lastChecked:  new Date().toISOString(),
       triggered:    nowTriggered,
     })
-    if (updated) setWatches([...updated])
     if (nowTriggered && !w.triggered) sendNotification(w, price)
   }
 
@@ -773,7 +748,7 @@ export default function FlightSearch({ prefill }) {
       lastChecked:  price != null ? new Date().toISOString() : null,
       triggered:    price != null && price <= target,
     }
-    addWatch(watch).then(updated => { if (updated) setWatches(updated) })
+    addWatch(watch)
     // Show spinner immediately on the new card — checkAllWatches will
     // fire via the stale-check effect, but add the ID now to prevent
     // the "—" flash on the first render.
@@ -889,7 +864,7 @@ export default function FlightSearch({ prefill }) {
                     {r.origin} → {r.dest}
                   </button>
                   <button
-                    onClick={() => deleteSavedRoute(r.id).then(u => { if (u) setSavedRoutes(u) })}
+                    onClick={() => deleteSavedRoute(r.id)}
                     className="px-1.5 py-1.5 text-white/20 hover:text-rose-400/70 transition-colors"
                     title="Remove"
                   >
@@ -997,7 +972,7 @@ export default function FlightSearch({ prefill }) {
                     Alert below ${w.targetPrice}
                   </span>
                   <button
-                    onClick={() => removeWatch(w.id).then(u => { if (u) setWatches(u) })}
+                    onClick={() => removeWatch(w.id)}
                     className="ml-auto text-[10px] text-white/25 hover:text-rose-400/70 transition-colors"
                   >
                     Remove
@@ -1106,7 +1081,7 @@ export default function FlightSearch({ prefill }) {
                   key={w.id}
                   watch={w}
                   checking={checkingIds.has(w.id)}
-                  onRemove={() => removeWatch(w.id).then(u => { if (u) setWatches(u) })}
+                  onRemove={() => removeWatch(w.id)}
                   onLogPrice={(price) => logManualPrice(w.id, price)}
                   onEdit={(updates) => editWatch(w.id, updates)}
                 />

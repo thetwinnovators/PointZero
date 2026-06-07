@@ -1,50 +1,36 @@
 // src/flow-globe/priceWatches.js
-// Thin async wrapper — canonical state in daemon SQLite.
+// Flight price alerts ("watches"). Canonical state now lives in the synced store
+// (globePriceWatches) so alerts persist reliably and sync across browsers on the
+// same machine. The daemon is mirrored best-effort for any server-side use.
+// These async wrappers keep their original signatures (returning the full list)
+// so FlightSearch keeps working unchanged.
 
 import { globeApi } from './globeApi.js'
-
-const LS_KEY = 'flowagent_price_watches'
+import {
+  getState,
+  addGlobePriceWatch,
+  patchGlobePriceWatch,
+  removeGlobePriceWatch,
+} from '../store/useStore.js'
 
 export async function getWatches() {
-  const data = await globeApi.getWatches()
-  if (data != null) {
-    localStorage.setItem(LS_KEY, JSON.stringify(data))
-    return data
-  }
-  try { return JSON.parse(localStorage.getItem(LS_KEY) ?? '[]') } catch { return [] }
+  return getState().globePriceWatches || []
 }
 
 export async function addWatch(watch) {
-  const data = await globeApi.addWatch(watch)
-  if (data != null) {
-    localStorage.setItem(LS_KEY, JSON.stringify(data))
-    return data
-  }
-  const existing = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]')
-  const next = [watch, ...existing]
-  localStorage.setItem(LS_KEY, JSON.stringify(next))
-  return next
+  addGlobePriceWatch(watch)
+  globeApi.addWatch(watch)        // best-effort daemon mirror (offline-safe)
+  return getState().globePriceWatches || []
 }
 
 export async function removeWatch(id) {
-  const data = await globeApi.deleteWatch(id)
-  if (data != null) {
-    localStorage.setItem(LS_KEY, JSON.stringify(data))
-    return data
-  }
-  const next = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]').filter(x => x.id !== id)
-  localStorage.setItem(LS_KEY, JSON.stringify(next))
-  return next
+  removeGlobePriceWatch(id)
+  globeApi.deleteWatch(id)        // best-effort daemon mirror
+  return getState().globePriceWatches || []
 }
 
 export async function patchWatch(id, updates) {
-  const data = await globeApi.patchWatch(id, updates)
-  if (data != null) {
-    localStorage.setItem(LS_KEY, JSON.stringify(data))
-    return data
-  }
-  const next = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]')
-    .map(x => x.id === id ? { ...x, ...updates } : x)
-  localStorage.setItem(LS_KEY, JSON.stringify(next))
-  return next
+  patchGlobePriceWatch(id, updates)
+  globeApi.patchWatch(id, updates) // best-effort daemon mirror
+  return getState().globePriceWatches || []
 }

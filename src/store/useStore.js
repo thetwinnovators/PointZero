@@ -46,6 +46,17 @@ const EMPTY = {
   inboxShares: {},      // shareId -> { id, table, sender, data, realId, receivedAt, status }
   urlScans: {},  // url -> { clean, malicious, suspicious, total, permalink, checkedAt }
 
+  // ── Flow Globe — synced across browsers (home airport, places, saved routes, price alerts) ──
+  // Previously these lived in standalone localStorage keys (flowagent_my_places,
+  // flowagent_home_airport, flowagent_saved_routes, flowagent_price_watches) +
+  // the daemon. Moving them into the synced store makes them persist reliably and
+  // sync across browsers on the same machine. The daemon is mirrored best-effort
+  // by callers so server-side features (e.g. Live Sky place matching) stay in sync.
+  globeHomeAirport:  '',   // IATA code, e.g. 'LHR'
+  globePlaces:       [],   // [{ id, name, lat, lng }]
+  globeSavedRoutes:  [],   // [{ id, origin, dest, tripType }]
+  globePriceWatches: [],   // [{ id, origin, dest, departDate, returnDate, tripType, targetPrice, currentPrice, lowestSeen, lastChecked, triggered, tgRemind }]
+
   // ── Money Flow ────────────────────────────────────────────────────────────────
   cashAccounts:       {},   // id -> { id, name, type, institution, balance, updatedAt }
   cashTransactions:   {},   // id -> { id, accountId, date, amount, merchant, category, tags, notes, isSplit, splits }
@@ -421,6 +432,96 @@ function getSnapshot() {
 // must read deterministically without subscribing.
 export function getState() {
   return memoryState
+}
+
+// ─── Flow Globe — synced persistence mutators ────────────────────────────────
+// Plain (non-hook) functions so they can be called from both React components
+// (alongside useStoreSelector for reactive reads) and module code (the Flow.AI
+// actions + the savedRoutes/priceWatches wrappers). Each goes through persist(),
+// which writes localStorage (debounced) and pushes to the cross-browser sync
+// file — and is protected by the store's near-empty overwrite guards.
+export function setGlobeHomeAirport(code) {
+  const v = String(code || '').trim().toUpperCase().slice(0, 4)
+  if (v === (memoryState.globeHomeAirport || '')) return
+  persist({ ...memoryState, globeHomeAirport: v })
+}
+export function setGlobePlaces(list) {
+  persist({ ...memoryState, globePlaces: Array.isArray(list) ? list : [] })
+}
+export function addGlobePlace(place) {
+  if (!place || place.id == null) return
+  const cur = memoryState.globePlaces || []
+  const dup = cur.some((p) =>
+    String(p.id) === String(place.id) ||
+    (typeof p.lat === 'number' && typeof place.lat === 'number' &&
+     Math.abs(p.lat - place.lat) < 1e-6 && Math.abs(p.lng - place.lng) < 1e-6))
+  if (dup) return
+  persist({ ...memoryState, globePlaces: [...cur, place] })
+}
+export function removeGlobePlace(id) {
+  const cur = memoryState.globePlaces || []
+  persist({ ...memoryState, globePlaces: cur.filter((p) => String(p.id) !== String(id)) })
+}
+export function setGlobeSavedRoutes(list) {
+  persist({ ...memoryState, globeSavedRoutes: Array.isArray(list) ? list : [] })
+}
+export function addGlobeSavedRoute(route) {
+  if (!route || route.id == null) return
+  const cur = memoryState.globeSavedRoutes || []
+  // One saved route per origin/dest pair — newest replaces any existing match.
+  const rest = cur.filter((r) => !(r.origin === route.origin && r.dest === route.dest))
+  persist({ ...memoryState, globeSavedRoutes: [route, ...rest] })
+}
+export function removeGlobeSavedRoute(id) {
+  const cur = memoryState.globeSavedRoutes || []
+  persist({ ...memoryState, globeSavedRoutes: cur.filter((r) => String(r.id) !== String(id)) })
+}
+export function setGlobePriceWatches(list) {
+  persist({ ...memoryState, globePriceWatches: Array.isArray(list) ? list : [] })
+}
+export function addGlobePriceWatch(watch) {
+  if (!watch || watch.id == null) return
+  const cur = memoryState.globePriceWatches || []
+  persist({ ...memoryState, globePriceWatches: [watch, ...cur.filter((w) => String(w.id) !== String(watch.id))] })
+}
+export function patchGlobePriceWatch(id, updates) {
+  const cur = memoryState.globePriceWatches || []
+  persist({ ...memoryState, globePriceWatches: cur.map((w) => String(w.id) === String(id) ? { ...w, ...updates } : w) })
+}
+export function removeGlobePriceWatch(id) {
+  const cur = memoryState.globePriceWatches || []
+  persist({ ...memoryState, globePriceWatches: cur.filter((w) => String(w.id) !== String(id)) })
+}
+
+// One-time migration of the legacy standalone localStorage keys into the synced
+// store. Safe to call from component mount effects: it runs AFTER hydration (so
+// it never races the worker that loads your real state), only fills slices that
+// are still empty (never clobbers), leaves the legacy keys intact as a backup,
+// and persists once so the data reaches the cross-browser sync file.
+let _globeMigrated = false
+export function migrateGlobeLegacyData() {
+  if (_globeMigrated) return
+  _globeMigrated = true
+  if (typeof localStorage === 'undefined') return
+  const cur = memoryState
+  const patch = {}
+  try {
+    const v = localStorage.getItem('flowagent_home_airport')
+    if (v && !cur.globeHomeAirport) patch.globeHomeAirport = v
+  } catch { /* ignore */ }
+  try {
+    const a = JSON.parse(localStorage.getItem('flowagent_my_places') || '[]')
+    if (Array.isArray(a) && a.length && !(cur.globePlaces || []).length) patch.globePlaces = a
+  } catch { /* ignore */ }
+  try {
+    const a = JSON.parse(localStorage.getItem('flowagent_saved_routes') || '[]')
+    if (Array.isArray(a) && a.length && !(cur.globeSavedRoutes || []).length) patch.globeSavedRoutes = a
+  } catch { /* ignore */ }
+  try {
+    const a = JSON.parse(localStorage.getItem('flowagent_price_watches') || '[]')
+    if (Array.isArray(a) && a.length && !(cur.globePriceWatches || []).length) patch.globePriceWatches = a
+  } catch { /* ignore */ }
+  if (Object.keys(patch).length) persist({ ...memoryState, ...patch })
 }
 
 // Kick off the worker as soon as this module is imported — well before React

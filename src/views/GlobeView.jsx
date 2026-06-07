@@ -17,6 +17,13 @@ import { fetchCheapestPrice, estimateRoundTrip } from '../flow-globe/flightUtils
 import { searchAirports } from '../flow-globe/airportData.js'
 import { airportCoords } from '../flow-globe/airportCoords.js'
 import { globeApi } from '../flow-globe/globeApi.js'
+import {
+  useStoreSelector,
+  setGlobeHomeAirport,
+  addGlobePlace,
+  removeGlobePlace,
+  migrateGlobeLegacyData,
+} from '../store/useStore.js'
 
 const FlightSearch   = lazy(() => import('../flow-globe/FlightSearch.jsx'))
 const MapSearch      = lazy(() => import('../flow-globe/MapSearch.jsx'))
@@ -29,8 +36,9 @@ const TABS = [
 ]
 
 // ── My Places ─────────────────────────────────────────────────────────────────
-const PLACES_KEY = 'flowagent_my_places'
-const HOME_KEY   = 'flowagent_home_airport'
+// Places + home airport are persisted in the synced store (globePlaces /
+// globeHomeAirport) so they survive reloads and sync across browsers. Legacy
+// standalone keys are migrated once via migrateGlobeLegacyData().
 
 function daysFromNow(n) {
   const d = new Date()
@@ -132,8 +140,8 @@ function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
 }
 
 function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
-  const [places, setPlaces] = useState([])
-  const [homeAirport, setHomeAirport] = useState('')
+  const places      = useStoreSelector((s) => s.globePlaces)
+  const homeAirport = useStoreSelector((s) => s.globeHomeAirport)
   const [editingHome, setEditingHome] = useState(false)
   const [homeInput,   setHomeInput  ] = useState('')
   const [searchQuery,   setSearchQuery  ] = useState('')
@@ -141,77 +149,35 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
   const [searchLoading, setSearchLoading] = useState(false)
   const searchTimer = useRef(null)
 
-  // ── Load places from daemon on mount (with localStorage migration) ────────
+  // ── One-time migration of legacy localStorage data into the synced store ──
+  // Places + home airport read reactively from the store (above). This only
+  // folds any pre-existing standalone data in on first mount — after hydration,
+  // never clobbering — so it persists and syncs across browsers.
   useEffect(() => {
-    globeApi.getPlaces().then(async (data) => {
-      if (data && Array.isArray(data) && data.length > 0) {
-        setPlaces(data)
-        localStorage.setItem(PLACES_KEY, JSON.stringify(data))
-      } else {
-        // Migrate from localStorage if daemon returned nothing
-        const local = JSON.parse(localStorage.getItem(PLACES_KEY) || '[]')
-        for (const p of local) {
-          await globeApi.addPlace({ id: String(p.id), name: p.name, lat: p.lat, lng: p.lng })
-        }
-        if (local.length > 0) setPlaces(local)
-      }
-    })
+    migrateGlobeLegacyData()
   }, [])
 
-  // ── Flow.AI "add place" command (§9): a place added from the assistant shows
-  //    here immediately (the daemon write happens in the action). ─────────────
+  // ── Flow.AI "add place" command (§9): a place added from the assistant lands
+  //    in the synced store, so it appears here immediately. ───────────────────
   useEffect(() => {
     function onAddPlace(e) {
       const place = e.detail
       if (!place?.name) return
-      setPlaces((prev) => {
-        if (prev.some((x) => String(x.id) === String(place.id) || x.name === place.name)) return prev
-        const next = [...prev, place]
-        try { localStorage.setItem(PLACES_KEY, JSON.stringify(next)) } catch { /* ignore */ }
-        return next
-      })
+      addGlobePlace(place)
     }
     window.addEventListener('globe:add-place', onAddPlace)
     return () => window.removeEventListener('globe:add-place', onAddPlace)
   }, [])
 
-  // ── Load home airport from daemon on mount (with localStorage migration) ──
-  useEffect(() => {
-    globeApi.getHomeSetting().then(data => {
-      if (data?.value) {
-        setHomeAirport(data.value)
-        localStorage.setItem(HOME_KEY, data.value)
-      } else {
-        // Seed from localStorage if daemon has nothing
-        const local = localStorage.getItem(HOME_KEY) || ''
-        if (local) {
-          setHomeAirport(local)
-          globeApi.setHomeSetting(local) // migrate to daemon
-        }
-      }
-    })
-  }, [])
-
-  function save(list) {
-    setPlaces(list)
-    localStorage.setItem(PLACES_KEY, JSON.stringify(list))
-  }
-
   function remove(id) {
-    save(places.filter(p => p.id !== id))
-    globeApi.deletePlace(String(id)) // fire-and-forget
+    removeGlobePlace(id)
+    globeApi.deletePlace(String(id)) // best-effort daemon mirror
   }
 
   function saveHome(val) {
     const v = val.trim().toUpperCase().slice(0, 4)
-    setHomeAirport(v)
-    if (v) {
-      localStorage.setItem(HOME_KEY, v)
-      globeApi.setHomeSetting(v)
-    } else {
-      localStorage.removeItem(HOME_KEY)
-      globeApi.setHomeSetting('')
-    }
+    setGlobeHomeAirport(v)
+    globeApi.setHomeSetting(v)       // best-effort daemon mirror ('' clears it)
     setEditingHome(false)
   }
 
@@ -222,8 +188,8 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
   function addCurrent() {
     if (!selectedLoc || alreadySaved) return
     const newPlace = { ...selectedLoc, id: Date.now() }
-    save([...places, newPlace])
-    globeApi.addPlace({ id: String(newPlace.id), name: newPlace.name, lat: newPlace.lat, lng: newPlace.lng }) // fire-and-forget
+    addGlobePlace(newPlace)
+    globeApi.addPlace({ id: String(newPlace.id), name: newPlace.name, lat: newPlace.lat, lng: newPlace.lng }) // best-effort daemon mirror
   }
 
   function handleSearchChange(val) {
@@ -260,8 +226,8 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
       Math.abs(p.lng - result.lng) < 0.01
     )) return
     const newPlace = { id: Date.now(), name: result.name, lat: result.lat, lng: result.lng }
-    save([...places, newPlace])
-    globeApi.addPlace({ id: String(newPlace.id), name: newPlace.name, lat: newPlace.lat, lng: newPlace.lng }) // fire-and-forget
+    addGlobePlace(newPlace)
+    globeApi.addPlace({ id: String(newPlace.id), name: newPlace.name, lat: newPlace.lat, lng: newPlace.lng }) // best-effort daemon mirror
     setSearchQuery('')
     setSearchResults([])
     flyTo({ lat: result.lat, lng: result.lng, altitude: 1.8, label: result.name })

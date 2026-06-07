@@ -13,6 +13,7 @@ import { chatJson } from '../../llm/ollama.js'
 import { globeApi } from '../../../flow-globe/globeApi.js'
 import { flowTradeApi } from '../../../flow-trade/api.js'
 import { addRoute } from '../../../flow-globe/savedRoutes.js'
+import { addGlobePlace } from '../../../store/useStore.js'
 
 // Geocode a free-text place name to coordinates via OpenStreetMap Nominatim
 // (same provider Flow Globe's MapSearch uses).
@@ -151,7 +152,9 @@ export const ACTIONS = {
     run: async (p) => {
       const geo = await geocodePlace(p.name)
       const place = { id: Date.now(), name: p.name, lat: geo.lat, lng: geo.lng }
-      // Persist to the daemon (matches the globe's own add pattern)…
+      // Persist to the synced store (canonical — survives reloads + syncs across browsers)…
+      addGlobePlace(place)
+      // …mirror to the daemon best-effort (server-side place features)…
       globeApi.addPlace({ id: String(place.id), name: place.name, lat: place.lat, lng: place.lng })
       // …and tell a mounted My Places panel to show it immediately.
       if (typeof window !== 'undefined') {
