@@ -59,6 +59,15 @@ const TOOL_META: Record<string, { displayName: string; description: string; risk
   'memory.get':    { displayName: 'Memory Get',    description: 'Retrieve a value from agent memory. Params: key',                           risk: 'read',  group: 'memory' },
   'memory.delete': { displayName: 'Memory Delete', description: 'Delete a key from agent memory. Params: key',                               risk: 'write', group: 'memory' },
   'memory.list':   { displayName: 'Memory List',   description: 'List agent memory entries. Params: namespace?, tag?, limit?, offset?',       risk: 'read',  group: 'memory' },
+  'watchlist.add':    { displayName: 'Add to watchlist',      description: 'Add a stock ticker to the Flow Trade watchlist (reactivates if previously removed). Params: symbol (e.g. "AAPL")', risk: 'write', group: 'flowtrade' },
+  'watchlist.remove': { displayName: 'Remove from watchlist', description: 'Remove a stock ticker from the Flow Trade watchlist. Params: symbol',                                              risk: 'write', group: 'flowtrade' },
+  'watchlist.list':   { displayName: 'List watchlist',        description: 'List all active tickers in the Flow Trade watchlist',                                                              risk: 'read',  group: 'flowtrade' },
+}
+
+export interface WatchlistFacade {
+  add(symbol: string): { symbol: string }
+  remove(symbol: string): void
+  list(): Array<{ symbol: string; active: number; pinned: number }>
 }
 
 export interface RegistryOptions {
@@ -70,6 +79,7 @@ export interface RegistryOptions {
   memoryDbPath: string
   mcpManager?: ServerManager
   mediaService?: MediaService
+  watchlist?: WatchlistFacade
 }
 
 export interface ToolRegistry {
@@ -142,6 +152,19 @@ export function buildRegistry(opts: RegistryOptions): ToolRegistry {
     'memory.get':    async (p) => memAdapt.get(p as any),
     'memory.delete': async (p) => memAdapt.delete(p as any),
     'memory.list':   async (p) => memAdapt.list(p as any),
+    'watchlist.add':    async (p) => {
+      if (!opts.watchlist) throw new Error('adapter_failure: Flow Trade not running')
+      return opts.watchlist.add((p as any).symbol)
+    },
+    'watchlist.remove': async (p) => {
+      if (!opts.watchlist) throw new Error('adapter_failure: Flow Trade not running')
+      opts.watchlist.remove((p as any).symbol)
+      return { ok: true }
+    },
+    'watchlist.list':   async () => {
+      if (!opts.watchlist) throw new Error('adapter_failure: Flow Trade not running')
+      return opts.watchlist.list().filter((e) => e.active)
+    },
   }
 
   return {

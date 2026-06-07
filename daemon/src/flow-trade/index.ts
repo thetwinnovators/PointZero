@@ -76,6 +76,24 @@ export class FlowTradeModule {
     return { connected: true }
   }
 
+  // ─── Public watchlist API (used by tool registry) ────────────────────────
+
+  watchlistList(): Array<{ symbol: string; active: number; pinned: number }> {
+    return this.db.prepare('SELECT symbol, active, pinned FROM watchlist ORDER BY pinned DESC, symbol ASC').all() as any
+  }
+
+  watchlistAdd(symbol: string): { symbol: string } {
+    const sym = symbol.toUpperCase().trim()
+    this.db.prepare('INSERT INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 0, 1, ?) ON CONFLICT(symbol) DO UPDATE SET active = 1').run(sym, new Date().toISOString())
+    this.bridge?.updateSymbols(this.activeSymbols())
+    return { symbol: sym }
+  }
+
+  watchlistRemove(symbol: string): void {
+    this.db.prepare('UPDATE watchlist SET active = 0 WHERE symbol = ?').run(symbol.toUpperCase().trim())
+    this.bridge?.updateSymbols(this.activeSymbols())
+  }
+
   // ─── Internal ────────────────────────────────────────────────────────────
 
   private activeSymbols(): string[] {
