@@ -383,9 +383,8 @@ export default function NotificationTray({
       boxShadow: '0 24px 60px rgba(0,0,0,0.7)',
       overflow: 'hidden',
     }}>
-      {/* Header */}
-      <div className="flex items-center gap-1 px-4 py-3 border-b" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
-        {/* Tabs */}
+      {/* Header — row 1: tabs + close */}
+      <div className="flex items-center gap-1 px-4 pt-3 pb-2" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
         <div className="flex items-center gap-1 flex-1">
           {[
             { id: 'alerts', label: 'Alerts', count: unreadAlerts },
@@ -411,31 +410,6 @@ export default function NotificationTray({
             </button>
           ))}
         </div>
-
-        {/* Mark all read — hidden on shared tab */}
-        {tab !== 'shared' && (
-          <button
-            onClick={tab === 'alerts' ? onMarkAllRead : onMarkAllBriefsRead}
-            className="text-[11px] font-medium transition-opacity hover:opacity-100"
-            style={{ color: 'rgba(45,212,191,0.7)' }}
-          >
-            Mark all read
-          </button>
-        )}
-
-        {/* Clear all — alerts tab only */}
-        {tab === 'alerts' && alerts.length > 0 && (
-          <button
-            onClick={onClearAllAlerts}
-            className="text-[11px] font-medium transition-opacity hover:opacity-100 mr-2"
-            style={{ color: 'rgba(248,113,113,0.6)' }}
-            title="Delete all alerts"
-          >
-            Clear all
-          </button>
-        )}
-
-        {/* Close */}
         <button
           onClick={onClose}
           className="p-1 rounded-md hover:bg-white/[0.06] transition-colors"
@@ -445,6 +419,30 @@ export default function NotificationTray({
           <X size={13} />
         </button>
       </div>
+
+      {/* Header — row 2: contextual actions */}
+      {(tab !== 'shared') && (
+        <div className="flex items-center gap-3 px-4 pb-2.5 border-b" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+          <button
+            onClick={tab === 'alerts' ? onMarkAllRead : onMarkAllBriefsRead}
+            className="text-[11px] font-medium transition-opacity hover:opacity-100"
+            style={{ color: 'rgba(45,212,191,0.7)' }}
+          >
+            Mark all read
+          </button>
+          {tab === 'alerts' && alerts.length > 0 && (
+            <button
+              onClick={onClearAllAlerts}
+              className="text-[11px] font-medium transition-opacity hover:opacity-100"
+              style={{ color: 'rgba(248,113,113,0.6)' }}
+              title="Delete all alerts"
+            >
+              Clear all
+            </button>
+          )}
+        </div>
+      )}
+      {tab === 'shared' && <div className="border-b" style={{ borderColor: 'var(--color-bg-glass-strong)' }} />}
 
       {/* Content */}
       <div style={{ height: 380, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
