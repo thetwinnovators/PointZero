@@ -1,11 +1,13 @@
-﻿// src/notifications/NotificationTray.jsx
+// src/notifications/NotificationTray.jsx
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { Bell, X, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2, ChevronRight, Check } from 'lucide-react'
+import { Bell, X, Info, CheckCircle, AlertTriangle, AlertCircle, Trash2, ChevronRight, Check, Users } from 'lucide-react'
 import { resolveAlertDestination } from './resolveAlertDestination.js'
 import VirtualList from '../components/ui/VirtualList.jsx'
 import { pendingApprovalsStore } from './pendingApprovalsStore.js'
+import SharedInboxTab from '../components/share/SharedInboxTab.jsx'
+import { useStoreSelector, pendingShareCount } from '../store/useStore.js'
 
 // ── Severity tokens ───────────────────────────────────────────────────────────
 const SEV = {
@@ -337,6 +339,9 @@ export default function NotificationTray({
   const trayRef = useRef(null)
   const navigate = useNavigate()
 
+  const inboxShares = useStoreSelector((s) => s.inboxShares)
+  const pendingShared = pendingShareCount(inboxShares)
+
   // Default to "alerts" tab; auto-switch to "briefs" only if alerts is empty and briefs has unread
   const defaultTab = alerts.length === 0 && unreadBriefs > 0 ? 'briefs' : 'alerts'
   const [tab, setTab] = useState(defaultTab)
@@ -385,7 +390,8 @@ export default function NotificationTray({
           {[
             { id: 'alerts', label: 'Alerts', count: unreadAlerts },
             { id: 'briefs', label: 'Briefs', count: unreadBriefs },
-          ].map(({ id, label, count }) => (
+            { id: 'shared', label: 'Shared', count: pendingShared, icon: Users },
+          ].map(({ id, label, count, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setTab(id)}
@@ -394,9 +400,10 @@ export default function NotificationTray({
                 ? { background: 'var(--color-border-subtle)', color: 'rgba(255,255,255,0.9)' }
                 : { color: 'rgba(255,255,255,0.35)' }}
             >
+              {Icon && <Icon size={11} />}
               {label}
               {count > 0 && (
-                <span className="text-[9px] font-bold px-1 py-0.5 rounded-full"
+                <span className="text-[10px] font-bold px-1 py-0.5 rounded-full"
                   style={{ background: 'linear-gradient(135deg,#0d9488,#6366f1)', color: '#fff', minWidth: 14, textAlign: 'center' }}>
                   {count}
                 </span>
@@ -405,14 +412,16 @@ export default function NotificationTray({
           ))}
         </div>
 
-        {/* Mark all read */}
-        <button
-          onClick={tab === 'alerts' ? onMarkAllRead : onMarkAllBriefsRead}
-          className="text-[11px] font-medium transition-opacity hover:opacity-100"
-          style={{ color: 'rgba(45,212,191,0.7)' }}
-        >
-          Mark all read
-        </button>
+        {/* Mark all read — hidden on shared tab */}
+        {tab !== 'shared' && (
+          <button
+            onClick={tab === 'alerts' ? onMarkAllRead : onMarkAllBriefsRead}
+            className="text-[11px] font-medium transition-opacity hover:opacity-100"
+            style={{ color: 'rgba(45,212,191,0.7)' }}
+          >
+            Mark all read
+          </button>
+        )}
 
         {/* Clear all — alerts tab only */}
         {tab === 'alerts' && alerts.length > 0 && (
@@ -450,10 +459,13 @@ export default function NotificationTray({
                 No alerts yet
               </div>
             )}
-            {alerts.length > 0 && (
+            {alerts.length > 0 && (() => {
+              // task_completed is toast-only — never shown as a persistent tray item.
+              const trayAlerts = alerts.filter(a => a.eventType !== 'task_completed')
+              return trayAlerts.length === 0 ? null : (
               <VirtualList
-                items={alerts}
-                estimateRowHeight={(index) => alerts[index]?.eventType === 'approval_required' ? 110 : 72}
+                items={trayAlerts}
+                estimateRowHeight={(index) => trayAlerts[index]?.eventType === 'approval_required' ? 110 : 72}
                 style={{ height: '100%', minHeight: 0 }}
                 renderRow={(alert) => (
                   alert.eventType === 'approval_required'
@@ -470,9 +482,10 @@ export default function NotificationTray({
                       />
                 )}
               />
-            )}
+              )
+            })()}
           </>
-        ) : (
+        ) : tab === 'briefs' ? (
           <>
             {briefs.length === 0 && (
               <div className="px-4 py-6 text-center text-[12px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
@@ -487,17 +500,25 @@ export default function NotificationTray({
               />
             ))}
           </>
+        ) : (
+          <div className="flex-1 overflow-y-auto">
+            <SharedInboxTab />
+          </div>
         )}
       </div>
 
       {/* Footer */}
       <button
-        onClick={() => { tab === 'alerts' ? (navigate('/alerts'), onClose()) : onViewAllBriefs?.() }}
+        onClick={() => {
+          if (tab === 'alerts') { navigate('/alerts'); onClose() }
+          else if (tab === 'briefs') { onViewAllBriefs?.() }
+          else { navigate('/alerts?tab=shared-with-me'); onClose() }
+        }}
         className="w-full px-4 py-2.5 text-center border-t transition-colors hover:bg-white/[0.03]"
         style={{ borderColor: 'var(--color-bg-glass-strong)' }}
       >
         <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
-          {tab === 'alerts' ? 'View all alerts →' : 'View all briefs →'}
+          {tab === 'alerts' ? 'View all alerts →' : tab === 'briefs' ? 'View all briefs →' : 'Open Shared with me →'}
         </span>
       </button>
     </div>,
