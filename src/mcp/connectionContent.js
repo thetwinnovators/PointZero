@@ -28,7 +28,7 @@ export const CONNECTION_CONTENT = {
     },
   },
 
-  shareWithBrother: {
+  share_with_brother: {
     connect: {
       intro: "Share this! syncs the goals, documents, and insights you explicitly mark as shared to a Cloudflare edge worker so both you and your brother see the same knowledge base.",
       steps: [
