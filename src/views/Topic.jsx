@@ -17,6 +17,7 @@ import SummaryCard from '../components/topic/SummaryCard.jsx'
 import SummaryModal from '../components/topic/SummaryModal.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import { fetchAll, groupByCategory, isRecent } from '../lib/search/aggregate.js'
+import { pickCover } from '../lib/topics/topicCover.js'
 import { buildTopicContext } from '../lib/search/topicContext.js'
 import { getOgImage } from '../lib/search/ogImage.js'
 import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
@@ -273,8 +274,8 @@ export default function Topic() {
     if (!topic) return
     setBannerUrl(null)
     const candidates = isUser ? live.items.slice(0, 10) : contentByTopic(topic.id).slice(0, 10)
-    const withThumb = candidates.find(i => i.thumbnail)
-    if (withThumb) { setBannerUrl(withThumb.thumbnail); return }
+    const thumb = pickCover(candidates)
+    if (thumb) { setBannerUrl(thumb); return }
     const firstArticle = candidates.find(i => i.url && (i.type === 'article' || i.type === 'web'))
     if (!firstArticle) return
     let cancelled = false

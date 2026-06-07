@@ -10,7 +10,7 @@ import { openShareDialog } from '../lib/share/shareDialogState.js'
 import TopicCover from '../components/topic/TopicCover.jsx'
 import NewTopicModal from '../components/topic/NewTopicModal.jsx'
 import { getCached } from '../lib/search/cache.js'
-import { getMeta } from '../lib/search/ogImage.js'
+import { pickCover, resolveTopicCover } from '../lib/topics/topicCover.js'
 import { useInViewCards } from '../hooks/useInViewCards.js'
 import Pagination from '../components/ui/Pagination.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
@@ -46,35 +46,8 @@ function coverGradient(slug, name) {
   return `linear-gradient(${angle}deg, ${c1} 0%, ${c2} 100%)`
 }
 
-// Cached Reddit thumbnails come back with literal "&amp;" sequences instead of
-// "&", which breaks the signed `s=` query parameter and 403s on load. Decode
-// before passing to the <img>.
-function decodeAmp(url) {
-  return url ? url.replace(/&amp;/g, '&') : url
-}
-
-// 70x70 b.thumbs.redditmedia.com avatars render poorly at 16:7. Reddit
-// preview.redd.it URLs are referer-locked at the small-thumbnail size — they
-// fail to load from outside Reddit. Treat both as "bad cover" candidates.
-function isUnusableThumb(url) {
-  if (!url) return false
-  if (url.includes('b.thumbs.redditmedia.com')) return true
-  if (/preview\.redd\.it/.test(url) || /external-preview\.redd\.it/.test(url)) return true
-  return false
-}
-
-function pickCover(items, used) {
-  // Videos first — YouTube maxresdefault is reliably 1280x720.
-  for (const it of items) {
-    if (it?.type === 'video' && it.thumbnail && !used.has(it.thumbnail)) return decodeAmp(it.thumbnail)
-  }
-  // Then any thumbnail that won't visibly fail (skips referer-locked Reddit previews
-  // and tiny avatar thumbnails).
-  for (const it of items) {
-    if (it?.thumbnail && !used.has(it.thumbnail) && !isUnusableThumb(it.thumbnail)) return decodeAmp(it.thumbnail)
-  }
-  return null
-}
+// pickCover + its thumbnail helpers now live in src/lib/topics/topicCover.js so
+// the grid and the topic detail banner share the same cover-selection logic.
 
 // Pull a cover thumbnail from a user topic's cached search results. Bypasses
 // the normal 30-min TTL — a stale thumbnail is still fine for card art, and
@@ -250,42 +223,30 @@ export default function Topics() {
 
   const coversById = buildTopicCovers(merged, contentByTopic)
 
-  // Async-fetch OG cover images for topics that have no thumbnail from their
-  // cached search results. Tries getMeta on the first few article URLs in the
-  // search cache — these have proper og:image / twitter:image tags that render
-  // well at card size. Falls back cleanly to the procedural gradient; never
-  // touches Wikipedia so we can't get the favicon back.
+  // Resolve real cover images by pulling a card image from each topic's OWN
+  // content — the same source its detail page shows — fetching fresh when the
+  // topic has nothing cached. Lazy + concurrency-limited; cards fill in as
+  // images resolve, and resolved covers are cached 7 days (see topicCover.js).
+  // Topics whose content has no usable image keep the procedural gradient.
   useEffect(() => {
-    let cancelled = false
     const missing = merged.filter(t => !coversById[t.id])
     if (missing.length === 0) return
-    async function load() {
-      const results = await Promise.allSettled(
-        missing.map(async (t) => {
-          const query = t.query || t.name
-          const key   = 'all:' + String(query).trim().toLowerCase()
-          const hit   = getCached(key, Number.MAX_SAFE_INTEGER)
-          const urls  = (hit?.items || [])
-            .filter(it => it?.url && it.url.startsWith('http'))
-            .slice(0, 3)
-            .map(it => it.url)
-
-          for (const url of urls) {
-            const meta = await getMeta(url)
-            if (meta?.image) return [t.id, meta.image]
-          }
-          return [t.id, null]
-        })
-      )
-      if (cancelled) return
-      const patch = {}
-      for (const r of results) {
-        if (r.status === 'fulfilled' && r.value[1]) patch[r.value[0]] = r.value[1]
+    const ctrl = new AbortController()
+    let cancelled = false
+    const CONCURRENCY = 4
+    let cursor = 0
+    async function worker() {
+      while (cursor < missing.length && !cancelled) {
+        const t = missing[cursor++]
+        let cover = null
+        try { cover = await resolveTopicCover(t, { contentByTopic, signal: ctrl.signal }) } catch { cover = null }
+        if (cover && !cancelled) {
+          setOgCovers(prev => (prev[t.id] ? prev : { ...prev, [t.id]: cover }))
+        }
       }
-      if (Object.keys(patch).length > 0) setOgCovers(prev => ({ ...prev, ...patch }))
     }
-    load()
-    return () => { cancelled = true }
+    Promise.all(Array.from({ length: Math.min(CONCURRENCY, missing.length) }, worker)).catch(() => {})
+    return () => { cancelled = true; ctrl.abort() }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [merged.map(t => t.id).join(',')])
 
