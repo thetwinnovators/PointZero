@@ -6,17 +6,25 @@ import { SignalCard } from './SignalCard.jsx'
 import { PageProgressBar } from '../components/ui/PageProgressBar.jsx'
 
 // ── Watching card — muted placeholder for symbols with no signal yet ──────────
-function WatchingCard({ symbol }) {
+function WatchingCard({ symbol, inPosition = false }) {
   return (
     <article className="rounded-lg border border-white/[0.04] p-4 bg-white/[0.008]">
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[15px] font-bold text-white/30 font-mono tracking-wide">{symbol}</span>
-          <span className="text-[9px] font-semibold text-white/20 border border-white/[0.07] px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0">
-            Watching
-          </span>
+          {inPosition ? (
+            <span className="text-[9px] font-semibold text-amber-400/50 border border-amber-400/20 px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0">
+              In Position
+            </span>
+          ) : (
+            <span className="text-[9px] font-semibold text-white/20 border border-white/[0.07] px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0">
+              Watching
+            </span>
+          )}
         </div>
-        <p className="text-[11px] text-white/[0.18] leading-relaxed">No pattern has triggered yet today.</p>
+        <p className="text-[11px] text-white/[0.18] leading-relaxed">
+          {inPosition ? 'Position open — no new pattern today.' : 'No pattern has triggered yet today.'}
+        </p>
         <div className="flex flex-wrap gap-1 mt-0.5">
           {['Momentum', 'VWAP Reclaim', 'ORB'].map((s) => (
             <span key={s} className="text-[9px] text-white/[0.15] border border-white/[0.05] bg-white/[0.015] px-1.5 py-0.5 rounded-full">
@@ -325,17 +333,24 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
       return acc
     }, new Map())
     const all = Array.from(deduped.values()).sort((a, b) => b.fired_at.localeCompare(a.fired_at))
-    // When watchlist is loaded, only show signals for the user's active symbols.
-    // Signals for removed/non-watchlisted symbols are hidden here but still in the DB.
-    return watchlistSymbols ? all.filter((s) => watchlistSymbols.has(s.symbol)) : all
-  }, [signals, watchlistSymbols])
+    // Show signals for watchlist symbols + any open position symbols
+    // (positions may fire signals even if not on watchlist, e.g. QQQ, SPY).
+    return (watchlistSymbols || positionSymbols.size > 0)
+      ? all.filter((s) => watchlistSymbols?.has(s.symbol) || positionSymbols.has(s.symbol))
+      : all
+  }, [signals, watchlistSymbols, positionSymbols])
 
-  // Watchlist symbols that are being monitored but haven't triggered a signal yet today.
+  // Watchlist symbols (and open-position symbols) that haven't triggered a signal yet today.
   const watchlistNoSignal = useMemo(() => {
-    if (!watchlistSymbols || watchlistSymbols.size === 0) return []
     const withSignal = new Set(visibleSignals.map((s) => s.symbol))
-    return [...watchlistSymbols].filter((sym) => !withSignal.has(sym)).sort()
-  }, [visibleSignals, watchlistSymbols])
+    // Watchlist symbols without a signal
+    const wlNoSig = watchlistSymbols ? [...watchlistSymbols].filter((sym) => !withSignal.has(sym)) : []
+    // Open-position symbols not already covered by the watchlist or a signal
+    const posNoSig = [...positionSymbols].filter(
+      (sym) => !withSignal.has(sym) && !(watchlistSymbols?.has(sym))
+    )
+    return [...wlNoSig, ...posNoSig].sort()
+  }, [visibleSignals, watchlistSymbols, positionSymbols])
 
   return (
     <div className="relative h-full flex flex-col">
@@ -416,7 +431,11 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
               </div>
               <div className="grid gap-3 content-start" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
                 {watchlistNoSignal.map((sym) => (
-                  <WatchingCard key={sym} symbol={sym} />
+                  <WatchingCard
+                    key={sym}
+                    symbol={sym}
+                    inPosition={positionSymbols.has(sym) && !(watchlistSymbols?.has(sym))}
+                  />
                 ))}
               </div>
             </div>
