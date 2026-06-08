@@ -300,6 +300,65 @@ export default function daemonInfo() {
         }
       })
 
+      // ── /api/alpaca/* — Alpaca Markets HTTPS proxies ─────────────────────
+      // Credentials come from .env (ALPACA_API_KEY / ALPACA_API_SECRET) with a
+      // fallback to ~/.flowagent/alpaca-paper.json (written by the Credentials UI).
+      // Two separate mounts because data.alpaca.markets ≠ paper-api.alpaca.markets.
+      function getAlpacaCreds() {
+        if (env.ALPACA_API_KEY && env.ALPACA_API_SECRET)
+          return { key: env.ALPACA_API_KEY, secret: env.ALPACA_API_SECRET }
+        try {
+          const f = join(homedir(), '.flowagent', 'alpaca-paper.json')
+          if (existsSync(f)) {
+            const c = JSON.parse(readFileSync(f, 'utf8'))
+            if (c.key && c.secret) return c
+          }
+        } catch { /* ignore */ }
+        return null
+      }
+
+      function makeAlpacaProxy(mountPrefix, alpacaHost) {
+        server.middlewares.use(mountPrefix, (req, res) => {
+          const creds = getAlpacaCreds()
+          if (!creds) {
+            res.statusCode = 401
+            res.setHeader('content-type', 'application/json')
+            res.end(JSON.stringify({ error: 'Alpaca credentials not configured — add ALPACA_API_KEY / ALPACA_API_SECRET to .env' }))
+            return
+          }
+          // Connect strips mountPrefix from req.url before calling this handler.
+          const targetPath = req.url || '/'
+          const fwd = { ...req.headers }
+          delete fwd['host']; delete fwd['connection']
+          delete fwd['transfer-encoding']; delete fwd['upgrade']
+          fwd['APCA-API-KEY-ID']     = creds.key
+          fwd['APCA-API-SECRET-KEY'] = creds.secret
+
+          const pr = httpsrequest(
+            { hostname: alpacaHost, port: 443, path: targetPath, method: req.method, headers: fwd },
+            (proxyRes) => {
+              const outH = { ...proxyRes.headers }
+              delete outH['transfer-encoding']
+              res.writeHead(proxyRes.statusCode || 200, outH)
+              proxyRes.pipe(res)
+              req.on('close', () => { pr.destroy(); proxyRes.destroy() })
+            },
+          )
+          pr.on('error', (err) => {
+            if (!res.headersSent) {
+              res.statusCode = 502
+              res.setHeader('content-type', 'application/json')
+              res.end(JSON.stringify({ error: `Alpaca proxy error: ${err.message}` }))
+            } else { res.destroy() }
+          })
+          if (req.method !== 'GET' && req.method !== 'HEAD') req.pipe(pr)
+          else pr.end()
+        })
+      }
+
+      makeAlpacaProxy('/api/alpaca/data',  'data.alpaca.markets')
+      makeAlpacaProxy('/api/alpaca/paper', 'paper-api.alpaca.markets')
+
       // ── /api/buffer — HTTPS proxy to api.bufferapp.com ────────────────────
       // Buffer's API doesn't send CORS headers for browser origins, so route
       // browser calls through this dev middleware (mirrors /api/higgsfield).
