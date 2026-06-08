@@ -772,8 +772,23 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
       `Answer the question directly in plain text.\n`
     : ''
 
+  // When Personal Stack / identity entries exist, prepend an addressing block
+  // BEFORE PERSONALITY so small local models (phi4-mini, qwen2.5, llama3.2)
+  // see it first — they attention-drift past long context and miss rules buried
+  // after 500 tokens of persona scaffolding. This mirrors what casual_chat
+  // already does (MANDATORY IDENTITY RULES) but for all non-casual intents.
+  const addressRule = identityBlock
+    ? `ADDRESSING RULE — apply on every reply in this session:\n` +
+      identityBlock +
+      `You MUST use the user's preferred name/title from [IDENTITY] above when addressing them. ` +
+      `Follow all greet/address instructions literally. Never use generic openers like ` +
+      `"How can I help", "Sure thing", "Of course", or "Happy to help". ` +
+      `If they want to be greeted at the start of each reply, do that — every reply.\n\n`
+    : ''
+
   const preamble =
     topPriority +
+    addressRule +
     PERSONALITY +
     integrationsBlock +
     factualOverride +
@@ -788,7 +803,6 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
   if ((!retrieved || retrieved.length === 0) && !overrideContextText) {
     return (
       preamble +
-      identityBlock +
       (routeBlock ? routeBlock + '\n\n' : '') +
       (productBlock ? productBlock + '\n\n' : '') +
       taskStateBlock +
@@ -808,7 +822,6 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
   if (overrideContextText) {
     return (
       preamble +
-      identityBlock +
       (routeBlock ? routeBlock + '\n\n' : '') +
       (productBlock ? productBlock + '\n\n' : '') +
       taskStateBlock +
@@ -852,7 +865,6 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
 
   return (
     preamble +
-    identityBlock +
     (routeBlock ? routeBlock + '\n\n' : '') +
     (productBlock ? productBlock + '\n\n' : '') +
     taskStateBlock +
