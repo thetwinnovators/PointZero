@@ -49,6 +49,10 @@ export function useLiveSkyStore() {
   const [expandedId,        setExpandedId      ] = useState(null)
   const [trackInput,        setTrackInput      ] = useState('')
   const [focusCallsign,     setFocusCallsign   ] = useState(null)  // single-flight focus (flight-number track)
+  const [displayLimit,      setDisplayLimitRaw ] = useState(() => {
+    try { return Math.max(1, parseInt(localStorage.getItem('liveSky.displayLimit') ?? '25') || 25) }
+    catch { return 25 }
+  })
 
   const pollRef    = useRef(null)
   const refreshRef = useRef(null)  // stable reference for the poll function
@@ -118,6 +122,12 @@ export function useLiveSkyStore() {
 
   const clearFocus = useCallback(() => setFocusCallsign(null), [])
 
+  const setDisplayLimit = useCallback((n) => {
+    const clamped = Math.max(1, Math.min(500, n))
+    try { localStorage.setItem('liveSky.displayLimit', String(clamped)) } catch { /* ignore */ }
+    setDisplayLimitRaw(clamped)
+  }, [])
+
   const untrackFlight = useCallback(async (callsign) => {
     await api.removeTracked(callsign)
     setTrackedCallsigns(prev => prev.filter(t => t.callsign !== callsign))
@@ -135,26 +145,22 @@ export function useLiveSkyStore() {
   })
 
   // ── Caps — the daemon returns flights pre-scored by relevance, so slicing the
-  //    head keeps the top matches. Every group is capped so no single match type
-  //    (e.g. hundreds of route matches over a busy corridor) floods the panel or
-  //    the globe. ────────────────────────────────────────────────────────────────
-  const PLACE_CAP  = 25   // "arriving"         — inbound to a saved place's airport
-  const NEARBY_CAP = 15   // "nearby arrivals"  — passing near a saved place
-  const ROUTE_CAP  = 15   // "matching routes"  — flights along a saved route
-  const ALERT_CAP  = 10   // "fare-alert match" — flights matching a price alert
+  //    head keeps the top matches. displayLimit is user-configurable (persisted);
+  //    every group is capped to it so no single match type floods the panel. ─────
+  const cap = displayLimit
 
   // Single-flight focus: the live record for the tracked flight number, if present.
   const focusFlight = focusCallsign
     ? (flights.find(f => (f.callsign || '').toUpperCase() === focusCallsign) ?? null)
     : null
 
-  // ── Group by match type for the panel (each capped to its limit) ─────────────
+  // ── Group by match type for the panel (each capped to displayLimit) ──────────
   const grouped = {
     tracked: filteredFlights.filter(f => f.matchType === 'tracked'),
-    places:  filteredFlights.filter(f => f.matchType === 'place').slice(0, PLACE_CAP),
-    nearby:  filteredFlights.filter(f => f.matchType === 'place_nearby').slice(0, NEARBY_CAP),
-    routes:  filteredFlights.filter(f => f.matchType === 'route').slice(0, ROUTE_CAP),
-    alerts:  filteredFlights.filter(f => f.matchType === 'alert').slice(0, ALERT_CAP),
+    places:  filteredFlights.filter(f => f.matchType === 'place').slice(0, cap),
+    nearby:  filteredFlights.filter(f => f.matchType === 'place_nearby').slice(0, cap),
+    routes:  filteredFlights.filter(f => f.matchType === 'route').slice(0, cap),
+    alerts:  filteredFlights.filter(f => f.matchType === 'alert').slice(0, cap),
   }
 
   // Flights actually shown — drives the "relevant now" count AND the globe markers.
@@ -175,6 +181,7 @@ export function useLiveSkyStore() {
     focusCallsign, focusFlight, clearFocus,
     expandedId, setExpandedId,
     trackInput,  setTrackInput,
+    displayLimit, setDisplayLimit,
     refresh: () => refreshRef.current(),
   }
 }
