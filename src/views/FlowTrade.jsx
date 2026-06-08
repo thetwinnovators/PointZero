@@ -182,10 +182,18 @@ export default function FlowTrade() {
   const { settings: aiSettings, ideas: aiIdeas, approvalQueue: aiApprovalQueue } = useTAStore()
 
   // Trendline Analysis tab — combined AI cards (approval queue first), paginated.
+  // Deduplicate ideas by symbol — ideas are stored newest-first so the first Map
+  // insertion wins, giving us only the latest analysis per symbol.
   const TREND_PAGE_SIZE = 9
+  const latestIdeas = Array.from(
+    aiIdeas.reduce((m, idea) => {
+      if (idea.symbol && !m.has(idea.symbol)) m.set(idea.symbol, idea)
+      return m
+    }, new Map()).values()
+  )
   const trendlineCards = [
     ...aiApprovalQueue.map((idea, i) => ({ key: `q-${idea.tradePlan?.clientOrderId ?? i}`, idea, mode: 'approval' })),
-    ...aiIdeas.map((idea, i) => ({ key: idea.tradePlan?.clientOrderId ?? `idea-${i}`, idea, mode: aiSettings.mode })),
+    ...latestIdeas.map((idea, i) => ({ key: idea.clientOrderId ?? `idea-${i}`, idea, mode: aiSettings.mode })),
   ]
   const trendPageCount = Math.max(1, Math.ceil(trendlineCards.length / TREND_PAGE_SIZE))
   const trendSafePage  = Math.min(trendPage, trendPageCount)
@@ -369,7 +377,7 @@ export default function FlowTrade() {
             <div className="flex items-center gap-1 mb-4 border-b border-white/[0.08]">
               {[
                 { id: 'signals',   label: 'Signals' },
-                { id: 'trendline', label: 'Trendline Analysis', count: aiIdeas.length + aiApprovalQueue.length },
+                { id: 'trendline', label: 'Trendline Analysis', count: latestIdeas.length + aiApprovalQueue.length },
               ].map(({ id, label, count }) => (
                 <button
                   key={id}
