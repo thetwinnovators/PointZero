@@ -36,11 +36,9 @@ import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
 // identity rules from the Personal Stack are applied without relying on the LLM
 // to read a system prompt — local models override that for 1-word greetings.
 function getPreferredAddressFrom(memoryEntries) {
-  // Priority 0: explicit user setting in the voice/identity panel — always wins
-  const stored = (typeof localStorage !== 'undefined' && localStorage.getItem('flowai.preferredAddress') || '').trim()
-  if (stored) return stored
-
-  // Priority 1: formal title + surname from Personal Stack (Mr. Anusiem, Dr. Smith…)
+  // Reads the user's preferred address form from their Personal Stack memory
+  // entries — the correct per-user store for a multi-user app.
+  // Priority 1: formal title + surname (Mr. Anusiem, Dr. Smith…)
   const stack = (memoryEntries || []).filter(m =>
     m.category === 'personal_stack' &&
     (m.status || 'active') === 'active' &&
@@ -100,13 +98,10 @@ export default function QuickChatLauncher() {
   const [conversationMode, setConversationMode] = useState(false)
   const [voicePlaying, setVoicePlaying] = useState(false)
   const [voiceOn, setVoiceOn] = useState(VOICE_CONFIG.enabled)
-  const [wakeWordOn,        setWakeWordOn]        = useState(WAKE_WORD_CONFIG.enabled)
-  const [wakeWordPhrase,    setWakeWordPhrase]    = useState(WAKE_WORD_CONFIG.word)
-  const [voicePresetId,     setVoicePresetId]     = useState(VOICE_CONFIG.voiceId)
-  const [silenceMs,         setSilenceMsState]    = useState(VOICE_CONFIG.silenceMs)
-  const [preferredAddress,  setPreferredAddress]  = useState(
-    () => localStorage.getItem('flowai.preferredAddress') || ''
-  )
+  const [wakeWordOn,     setWakeWordOn]     = useState(WAKE_WORD_CONFIG.enabled)
+  const [wakeWordPhrase, setWakeWordPhrase] = useState(WAKE_WORD_CONFIG.word)
+  const [voicePresetId,  setVoicePresetId]  = useState(VOICE_CONFIG.voiceId)
+  const [silenceMs,      setSilenceMsState] = useState(VOICE_CONFIG.silenceMs)
   const [minimized, setMinimized] = useState(false)
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false)
   const [panelMode, setPanelMode] = useState('side') // 'floating' | 'side' — defaults docked
@@ -1164,30 +1159,6 @@ export default function QuickChatLauncher() {
                   boxShadow: '0 16px 48px rgba(0,0,0,0.60), inset 0 1px 0 var(--color-bg-glass-strong)',
                 }}
               >
-                {/* ── AI Identity ─────────────────────────────────────── */}
-                <p className="px-3 pt-2.5 pb-1 text-[10px] font-semibold tracking-widest text-white/25 uppercase">AI Identity</p>
-                <div className="px-3 pb-2.5 pt-0.5">
-                  <label className="block text-[10px] text-white/30 mb-1">Preferred address</label>
-                  <input
-                    type="text"
-                    value={preferredAddress}
-                    onChange={(e) => setPreferredAddress(e.target.value)}
-                    onBlur={(e) => {
-                      const val = e.target.value.trim()
-                      setPreferredAddress(val)
-                      if (val) localStorage.setItem('flowai.preferredAddress', val)
-                      else localStorage.removeItem('flowai.preferredAddress')
-                    }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur() }}
-                    spellCheck={false}
-                    placeholder="e.g. Mr. Anusiem, Sir, Dr. Smith"
-                    className="w-full rounded-md px-2 py-1 text-[12px] text-white/80 bg-white/[0.06] border border-white/[0.10] focus:outline-none focus:border-violet-500/50 focus:bg-white/[0.09] transition-colors"
-                  />
-                  <p className="text-[10px] text-white/20 mt-1 leading-snug">How Flow.AI addresses you. Overrides memory parsing.</p>
-                </div>
-
-                <div className="mx-3 h-px bg-white/[0.05]" />
-
                 {/* ── Voice Modes ──────────────────────────────────────── */}
                 <p className="px-3 pt-2.5 pb-1 text-[10px] font-semibold tracking-widest text-white/25 uppercase">Voice Modes</p>
 
