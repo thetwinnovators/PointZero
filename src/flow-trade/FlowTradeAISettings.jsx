@@ -4,36 +4,7 @@ import { useTAStore, setTASettings } from './ai/taStore.js'
 import { stopTAAgent } from './ai/taAgentController.js'
 import { alpacaApi } from './ai/alpacaApi.js'
 import { AIActivityLog } from './AIActivityLog.jsx'
-
-// ── Tooltip ───────────────────────────────────────────────────────────────────
-// Lightweight hover tooltip — pure CSS, no state, no portal.
-// pos: 'top' | 'bottom' | 'left' | 'right'
-function Tip({ text, children, pos = 'top', className = '' }) {
-  const placement = {
-    top:    { bottom: 'calc(100% + 6px)', left: '50%', transform: 'translateX(-50%)' },
-    bottom: { top:    'calc(100% + 6px)', left: '50%', transform: 'translateX(-50%)' },
-    right:  { left:   'calc(100% + 6px)', top:  '50%', transform: 'translateY(-50%)' },
-    left:   { right:  'calc(100% + 6px)', top:  '50%', transform: 'translateY(-50%)' },
-  }[pos]
-
-  return (
-    <span className={`relative group/tip inline-flex ${className}`}>
-      {children}
-      <span
-        className="pointer-events-none absolute z-50 max-w-[180px] text-center whitespace-normal leading-snug rounded-md px-2 py-1 text-[10px] opacity-0 group-hover/tip:opacity-100 transition-opacity duration-150"
-        style={{
-          ...placement,
-          background:  'rgba(10,14,26,0.96)',
-          color:       'rgba(255,255,255,0.72)',
-          border:      '1px solid rgba(255,255,255,0.10)',
-          boxShadow:   '0 4px 14px rgba(0,0,0,0.5)',
-        }}
-      >
-        {text}
-      </span>
-    </span>
-  )
-}
+import { Tip } from '../components/ui/Tip.jsx'
 
 const MODES = [
   { id: 'off',       label: 'Off',            tip: 'Disable AI — no scanning or orders placed' },

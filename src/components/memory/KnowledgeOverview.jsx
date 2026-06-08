@@ -14,6 +14,7 @@ import { useSeed } from '../../store/useSeed.js'
 import { Link } from 'react-router-dom'
 import { loadSignals, loadClusters } from '../../opportunity-radar/storage/radarStorage.js'
 import { OLLAMA_CONFIG, setOllamaModel, setOllamaEnabled, getTokenUsage, getTokenHistory, get7DayUsage } from '../../lib/llm/ollamaConfig.js'
+import { Tip } from '../ui/Tip.jsx'
 
 // ─── design tokens (mirror index.css) ────────────────────────────────────────
 
@@ -1128,6 +1129,7 @@ const KNOWN_MODELS = [
     sizeMb:  2100,
     note:    'Default · fast summaries',
     color:   '#6366f1',
+    tip:     'Best for speed. Great at quick summaries, classification, and short Q&A. Runs on CPU — no GPU required.',
   },
   {
     id:      'qwen2.5:7b',
@@ -1137,6 +1139,7 @@ const KNOWN_MODELS = [
     sizeMb:  4700,
     note:    'Balanced · code-aware',
     color:   '#a855f7',
+    tip:     'Strong at code generation, debugging, and structured output (JSON, SQL, Python). Good all-round model with a bias toward technical tasks.',
   },
   {
     id:      'llama3.1:8b',
@@ -1146,6 +1149,7 @@ const KNOWN_MODELS = [
     sizeMb:  4700,
     note:    'Balanced · stronger reasoning',
     color:   '#8b5cf6',
+    tip:     'Meta\'s 8B flagship. Better multi-step reasoning and instruction-following than 3B. Good for analysis, long-form writing, and complex Q&A.',
   },
   {
     id:      'phi4-mini',
@@ -1155,6 +1159,7 @@ const KNOWN_MODELS = [
     sizeMb:  2300,
     note:    'Fast · chain-of-thought',
     color:   '#14b8a6',
+    tip:     'Microsoft\'s compact reasoning model. Punches above its weight on logic and math. Low latency — ideal for step-by-step tasks that need speed.',
   },
   {
     id:      'gemma3:9b',
@@ -1164,6 +1169,7 @@ const KNOWN_MODELS = [
     sizeMb:  5800,
     note:    'Balanced · multilingual',
     color:   '#f59e0b',
+    tip:     'Google\'s 9B model with strong multilingual support across 35+ languages. Best choice for translation, cross-language summaries, and global content tasks.',
   },
   {
     id:      'llama3.3:70b',
@@ -1173,6 +1179,7 @@ const KNOWN_MODELS = [
     sizeMb:  43_000,
     note:    'High quality · needs GPU RAM',
     color:   '#f43f5e',
+    tip:     'Highest local quality available. Requires ~40 GB VRAM (A100/H100 class). Use when accuracy matters more than speed — research, synthesis, long-doc analysis.',
   },
 ]
 
@@ -1329,9 +1336,10 @@ function OllamaModels() {
           {displayModels.map((m) => {
             const isActive = activeModel === m.resolvedId || activeModel === m.id
             const used     = tokenUsage[m.id] ?? tokenUsage[m.resolvedId] ?? 0
+            const rowTip   = m.tip || m.note || null
             return (
+              <Tip key={m.id} text={rowTip} pos="top" block>
               <div
-                key={m.id}
                 className={`flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors ${
                   isActive
                     ? 'border-white/10 bg-white/[0.05]'
@@ -1381,6 +1389,7 @@ function OllamaModels() {
                       >use</button>
                 )}
               </div>
+              </Tip>
             )
           })}
         </div>
