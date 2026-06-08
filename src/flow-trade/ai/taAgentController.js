@@ -151,7 +151,15 @@ async function scanSymbol(symbol, settings) {
     }
 
     try {
-      await alpacaApi.placeBracketOrder(idea.plan)
+      await alpacaApi.placeBracketOrder({
+        symbol,
+        side:          idea.direction === 'LONG' ? 'buy' : 'sell',
+        qty:           idea.plan.shares,
+        entry:         idea.plan.entry,
+        stop:          idea.plan.stop,
+        target:        idea.plan.target,
+        clientOrderId: coid,
+      })
       setCooldown(symbol)
       setIdeaExecution(coid, { status: 'placed', reason: null, at: new Date().toISOString() })
       addTALogEntry({ ...logEntry, outcome: 'placed', reason: '—' })
@@ -176,8 +184,17 @@ export async function approveTrade(idea) {
   })
   if (!gate.allowed) return { placed: false, reason: gate.reason }
   try {
-    await alpacaApi.placeBracketOrder(idea.plan)
+    await alpacaApi.placeBracketOrder({
+      symbol:        idea.symbol,
+      side:          idea.direction === 'LONG' ? 'buy' : 'sell',
+      qty:           idea.plan.shares,
+      entry:         idea.plan.entry,
+      stop:          idea.plan.stop,
+      target:        idea.plan.target,
+      clientOrderId: idea.clientOrderId,
+    })
     setCooldown(idea.symbol)
+    setIdeaExecution(idea.clientOrderId, { status: 'placed', reason: null, at: new Date().toISOString() })
     addTALogEntry({
       ts: new Date().toISOString(), symbol: idea.symbol,
       score: idea.score, protocol: idea.protocol,
@@ -186,6 +203,7 @@ export async function approveTrade(idea) {
     })
     return { placed: true }
   } catch (err) {
+    setIdeaExecution(idea.clientOrderId, { status: 'error', reason: err.message, at: new Date().toISOString() })
     return { placed: false, reason: err.message }
   }
 }
