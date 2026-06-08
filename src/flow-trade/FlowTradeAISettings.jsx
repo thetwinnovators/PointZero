@@ -5,11 +5,41 @@ import { stopTAAgent } from './ai/taAgentController.js'
 import { alpacaApi } from './ai/alpacaApi.js'
 import { AIActivityLog } from './AIActivityLog.jsx'
 
+// ── Tooltip ───────────────────────────────────────────────────────────────────
+// Lightweight hover tooltip — pure CSS, no state, no portal.
+// pos: 'top' | 'bottom' | 'left' | 'right'
+function Tip({ text, children, pos = 'top', className = '' }) {
+  const placement = {
+    top:    { bottom: 'calc(100% + 6px)', left: '50%', transform: 'translateX(-50%)' },
+    bottom: { top:    'calc(100% + 6px)', left: '50%', transform: 'translateX(-50%)' },
+    right:  { left:   'calc(100% + 6px)', top:  '50%', transform: 'translateY(-50%)' },
+    left:   { right:  'calc(100% + 6px)', top:  '50%', transform: 'translateY(-50%)' },
+  }[pos]
+
+  return (
+    <span className={`relative group/tip inline-flex ${className}`}>
+      {children}
+      <span
+        className="pointer-events-none absolute z-50 max-w-[180px] text-center whitespace-normal leading-snug rounded-md px-2 py-1 text-[10px] opacity-0 group-hover/tip:opacity-100 transition-opacity duration-150"
+        style={{
+          ...placement,
+          background:  'rgba(10,14,26,0.96)',
+          color:       'rgba(255,255,255,0.72)',
+          border:      '1px solid rgba(255,255,255,0.10)',
+          boxShadow:   '0 4px 14px rgba(0,0,0,0.5)',
+        }}
+      >
+        {text}
+      </span>
+    </span>
+  )
+}
+
 const MODES = [
-  { id: 'off',      label: 'Off' },
-  { id: 'analyst',  label: 'Analyst' },
-  { id: 'approval', label: 'Approval-gated' },
-  { id: 'autopilot',label: 'Autopilot' },
+  { id: 'off',       label: 'Off',            tip: 'Disable AI — no scanning or orders placed' },
+  { id: 'analyst',   label: 'Analyst',        tip: 'Scores setups only; never places or cancels orders' },
+  { id: 'approval',  label: 'Approval-gated', tip: 'AI surfaces entries for your approval before trading' },
+  { id: 'autopilot', label: 'Autopilot',      tip: 'Places bracket orders automatically within your risk limits' },
 ]
 
 async function flattenAll() {
@@ -56,17 +86,18 @@ export function FlowTradeAISettings() {
         <p className="text-[10px] uppercase tracking-wide text-white/30 mb-2">AI Mode</p>
         <div className="flex gap-1 flex-wrap">
           {MODES.map(m => (
-            <button
-              key={m.id}
-              onClick={() => setTASettings({ mode: m.id })}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
-                mode === m.id
-                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                  : 'bg-white/[0.04] text-white/50 border border-white/[0.08] hover:text-white/70'
-              }`}
-            >
-              {m.label}
-            </button>
+            <Tip key={m.id} text={m.tip} pos="bottom">
+              <button
+                onClick={() => setTASettings({ mode: m.id })}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                  mode === m.id
+                    ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                    : 'bg-white/[0.04] text-white/50 border border-white/[0.08] hover:text-white/70'
+                }`}
+              >
+                {m.label}
+              </button>
+            </Tip>
           ))}
         </div>
       </div>
@@ -74,13 +105,18 @@ export function FlowTradeAISettings() {
       {/* Settings grid */}
       <div className="grid grid-cols-2 gap-3 text-[11px]">
         {[
-          { label: 'Score threshold (1–5)', key: 'threshold', min: 1, max: 5, step: 1 },
-          { label: 'Risk % per trade',      key: 'riskPct',   min: 0.001, max: 0.05, step: 0.001, display: v => `${(v*100).toFixed(1)}%` },
-          { label: 'Max positions',         key: 'maxPositions', min: 1, max: 5, step: 1 },
-          { label: 'Daily loss limit %',    key: 'dailyLossPct', min: 0.005, max: 0.10, step: 0.005, display: v => `${(v*100).toFixed(1)}%` },
-        ].map(({ label, key, min, max, step, display }) => (
+          { label: 'Score threshold (1–5)', key: 'threshold',    min: 1,     max: 5,    step: 1,     tip: 'Only act on setups scoring ≥ this value (1 = any, 5 = best only)' },
+          { label: 'Risk % per trade',      key: 'riskPct',      min: 0.001, max: 0.05, step: 0.001, display: v => `${(v*100).toFixed(1)}%`, tip: 'Max equity risked per trade, sized by stop-to-entry distance' },
+          { label: 'Max positions',         key: 'maxPositions', min: 1,     max: 5,    step: 1,     tip: 'Halt new entries once this many AI positions are open' },
+          { label: 'Daily loss limit %',    key: 'dailyLossPct', min: 0.005, max: 0.10, step: 0.005, display: v => `${(v*100).toFixed(1)}%`, tip: "AI pauses if today's P&L drops below this % of account equity" },
+        ].map(({ label, key, min, max, step, display, tip }) => (
           <div key={key}>
-            <p className="text-white/40 mb-1">{label}</p>
+            <p className="text-white/40 mb-1 flex items-center gap-1">
+              {label}
+              <Tip text={tip} pos="top">
+                <span className="text-white/20 cursor-default select-none text-[9px] leading-none">ⓘ</span>
+              </Tip>
+            </p>
             <div className="flex items-center gap-2">
               <input
                 type="range" min={min} max={max} step={step}
@@ -100,36 +136,44 @@ export function FlowTradeAISettings() {
       <div>
         <p className="text-[10px] uppercase tracking-wide text-white/30 mb-1.5">Scan cadence</p>
         <div className="flex gap-2">
-          {[15, 5].map(c => (
-            <button
-              key={c}
-              onClick={() => setTASettings({ cadenceMin: c })}
-              className={`px-3 py-1 rounded text-[11px] border transition-colors ${
-                settings.cadenceMin === c
-                  ? 'bg-white/[0.10] text-white border-white/20'
-                  : 'bg-transparent text-white/40 border-white/[0.08] hover:text-white/60'
-              }`}
-            >
-              {c}m candle
-            </button>
+          {[
+            { c: 15, tip: 'Scan at each 15-minute candle close' },
+            { c: 5,  tip: 'Scan at each 5-minute candle close' },
+          ].map(({ c, tip }) => (
+            <Tip key={c} text={tip} pos="top">
+              <button
+                onClick={() => setTASettings({ cadenceMin: c })}
+                className={`px-3 py-1 rounded text-[11px] border transition-colors ${
+                  settings.cadenceMin === c
+                    ? 'bg-white/[0.10] text-white border-white/20'
+                    : 'bg-transparent text-white/40 border-white/[0.08] hover:text-white/60'
+                }`}
+              >
+                {c}m candle
+              </button>
+            </Tip>
           ))}
         </div>
       </div>
 
       {/* Kill controls */}
       <div className="flex gap-2 pt-1 border-t border-white/[0.06]">
-        <button
-          onClick={() => { setTASettings({ mode: 'off' }); stopTAAgent() }}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] bg-white/[0.06] text-white/60 hover:text-white/80 border border-white/[0.08] transition-colors"
-        >
-          <Power size={11} /> Halt scanning
-        </button>
-        <button
-          onClick={handleFlatten}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-colors"
-        >
-          <XCircle size={11} /> Flatten all
-        </button>
+        <Tip text="Stop the AI agent; open positions remain intact" pos="top">
+          <button
+            onClick={() => { setTASettings({ mode: 'off' }); stopTAAgent() }}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] bg-white/[0.06] text-white/60 hover:text-white/80 border border-white/[0.08] transition-colors"
+          >
+            <Power size={11} /> Halt scanning
+          </button>
+        </Tip>
+        <Tip text="Cancel all AI orders and close every open position immediately" pos="top">
+          <button
+            onClick={handleFlatten}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-colors"
+          >
+            <XCircle size={11} /> Flatten all
+          </button>
+        </Tip>
       </div>
 
       {/* Activity log */}
