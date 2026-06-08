@@ -45,9 +45,30 @@ let _lastProactiveMsg = ''
 let _lastProactiveAt  = 0
 function warmChimeCtx() {
   try {
-    if (!_chimeCtx) _chimeCtx = new (window.AudioContext || window.webkitAudioContext)()
+    if (!_chimeCtx || _chimeCtx.state === 'closed') {
+      _chimeCtx = new (window.AudioContext || window.webkitAudioContext)()
+    }
     if (_chimeCtx.state === 'suspended') _chimeCtx.resume()
   } catch { /* unsupported — ignore */ }
+}
+
+// Schedule the two chime notes on an already-running AudioContext.
+function _scheduleChimeNotes(ctx) {
+  const t = ctx.currentTime + 0.02  // 20ms lookahead so scheduling is never in the past
+  for (const [i, freq] of [[0, 1047], [1, 1319]]) {
+    const osc  = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.type = 'sine'
+    osc.frequency.value = freq
+    const s = t + i * 0.09           // stagger: note 1 at +20ms, note 2 at +110ms
+    gain.gain.setValueAtTime(0.001, s)                    // avoid ramp-from-zero quirks
+    gain.gain.exponentialRampToValueAtTime(0.3, s + 0.02) // quick attack
+    gain.gain.exponentialRampToValueAtTime(0.001, s + 0.6) // natural decay
+    osc.start(s)
+    osc.stop(s + 0.61)
+  }
 }
 
 // Gentle two-note ascending chime (C6 → E6) played when Flow.AI delivers a
@@ -56,23 +77,16 @@ function warmChimeCtx() {
 function playResponseChime() {
   if (VOICE_CONFIG.enabled) return
   try {
+    // Create context lazily if warmChimeCtx() wasn't called first (e.g. proactive path)
+    if (!_chimeCtx || _chimeCtx.state === 'closed') {
+      _chimeCtx = new (window.AudioContext || window.webkitAudioContext)()
+    }
     const ctx = _chimeCtx
-    if (!ctx || ctx.state === 'closed') return
-    if (ctx.state === 'suspended') ctx.resume()
-    const notes = [{ freq: 1047, delay: 0 }, { freq: 1319, delay: 0.08 }]
-    for (const { freq, delay } of notes) {
-      const osc  = ctx.createOscillator()
-      const gain = ctx.createGain()
-      osc.connect(gain)
-      gain.connect(ctx.destination)
-      osc.type = 'sine'
-      osc.frequency.value = freq
-      const t = ctx.currentTime + delay
-      gain.gain.setValueAtTime(0, t)
-      gain.gain.linearRampToValueAtTime(0.25, t + 0.015)
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6)
-      osc.start(t)
-      osc.stop(t + 0.61)
+    if (ctx.state === 'suspended') {
+      // resume() is async — schedule notes AFTER the context is actually running
+      ctx.resume().then(() => _scheduleChimeNotes(ctx)).catch(() => {})
+    } else {
+      _scheduleChimeNotes(ctx)
     }
   } catch { /* AudioContext unavailable or blocked — ignore */ }
 }
