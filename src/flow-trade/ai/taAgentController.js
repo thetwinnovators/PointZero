@@ -12,6 +12,7 @@ import {
 } from './taStore.js'
 
 let _stopHandle = null
+let _lastClosedLogDate = null   // YYYY-MM-DD; prevents spamming "mkt_closed" every 5 min
 
 // ── Timing ─────────────────────────────────────────────────────────────────
 
@@ -26,6 +27,26 @@ function msToNextCandle(cadenceMin) {
   target.setHours(nextH, nextM, 0, 0)
   if (target <= now) target.setDate(target.getDate() + 1)
   return target.getTime() - now.getTime()
+}
+
+// ── Market-hours guard ─────────────────────────────────────────────────────
+
+/**
+ * Returns true if NYSE regular session is currently open (9:30–16:00 ET, Mon–Fri).
+ * Does not account for early-close days or US holidays — good enough for paper trading.
+ */
+function isMarketOpen() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: false,
+    }).formatToParts(new Date())
+    const get = (type) => parts.find(p => p.type === type)?.value ?? ''
+    const day  = get('weekday')               // 'Mon' … 'Sun'
+    const mins = parseInt(get('hour'),   10) * 60 + parseInt(get('minute'), 10)
+    if (day === 'Sat' || day === 'Sun') return false
+    return mins >= 9 * 60 + 30 && mins < 16 * 60   // 9:30 – 16:00
+  } catch { return true /* fail open */ }
 }
 
 // ── Reconciliation ─────────────────────────────────────────────────────────
@@ -54,7 +75,12 @@ async function scanSymbol(symbol, settings) {
     return
   }
 
-  if (!bars1d.length || !bars1h.length || !bars15m.length) return
+  if (!bars1d.length || !bars1h.length || !bars15m.length) {
+    const missing = [!bars1d.length && '1D', !bars1h.length && '1H', !bars15m.length && '15m']
+      .filter(Boolean).join(', ')
+    addTALogEntry({ ts: new Date().toISOString(), symbol, score: 0, protocol: null, outcome: 'no_idea', reason: `no bars (${missing})` })
+    return
+  }
 
   const { tokens, features } = extractFeatures(bars1d, bars1h, bars15m)
 
@@ -169,6 +195,18 @@ export function startTAAgent(watchlist) {
     const nextMs  = msToNextCandle(state.settings.cadenceMin)
     const nextIso = new Date(Date.now() + nextMs).toISOString()
     setScanTimestamps(now, nextIso)
+
+    // Skip scanning outside NYSE hours — log once per calendar day so the
+    // activity log doesn't fill up with "market closed" every 5 minutes.
+    if (!isMarketOpen()) {
+      const today = now.slice(0, 10)
+      if (_lastClosedLogDate !== today) {
+        _lastClosedLogDate = today
+        addTALogEntry({ ts: now, symbol: '—', score: 0, protocol: null, outcome: 'mkt_closed', reason: 'market closed — scans resume at 9:30 AM ET' })
+      }
+      scheduleNext()
+      return
+    }
 
     for (const symbol of watchlist) {
       if (cancelled) return

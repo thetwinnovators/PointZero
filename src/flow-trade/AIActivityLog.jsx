@@ -2,12 +2,13 @@
 import { useTAStore } from './ai/taStore.js'
 
 const OUTCOME_STYLE = {
-  placed:   'text-emerald-400 bg-emerald-500/10',
-  vetoed:   'text-rose-400 bg-rose-500/10',
-  queued:   'text-amber-400 bg-amber-500/10',
-  analyst:  'text-indigo-400 bg-indigo-500/10',
-  no_idea:  'text-white/30 bg-white/[0.04]',
-  error:    'text-rose-300 bg-rose-500/10',
+  placed:     'text-emerald-400 bg-emerald-500/10',
+  vetoed:     'text-rose-400 bg-rose-500/10',
+  queued:     'text-amber-400 bg-amber-500/10',
+  analyst:    'text-indigo-400 bg-indigo-500/10',
+  no_idea:    'text-white/30 bg-white/[0.04]',
+  error:      'text-rose-300 bg-rose-500/10',
+  mkt_closed: 'text-white/20 bg-white/[0.03]',
 }
 
 function fmtTime(iso) {
