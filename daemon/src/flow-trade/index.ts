@@ -291,6 +291,31 @@ export class FlowTradeModule {
       return reply.code(204).send()
     })
 
+    // ── Enrich missing names via Alpaca (called on panel mount) ─────────────
+    // Only patches rows that have name = NULL so it's cheap / idempotent.
+    app.post('/flow-trade/watchlist/enrich-names', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (!this.bridge?.getCredentials()) return reply.code(204).send()   // no creds — nothing to do
+
+      const rows = this.db.prepare(
+        'SELECT symbol FROM watchlist WHERE active = 1 AND (name IS NULL OR name = "")',
+      ).all() as { symbol: string }[]
+
+      let enriched = 0
+      for (const { symbol } of rows) {
+        try {
+          const asset = await this.alpacaFetch(`/v2/assets/${symbol}`)  // eslint-disable-line no-await-in-loop
+          const name = (asset?.name as string) ?? null
+          if (name) {
+            this.db.prepare('UPDATE watchlist SET name = ? WHERE symbol = ?').run(name, symbol)
+            enriched++
+          }
+        } catch { /* not found or network — skip */ }
+      }
+
+      return reply.code(200).send({ enriched })
+    })
+
     app.patch('/flow-trade/watchlist/:symbol/pin', (req, reply) => {
       if (!requireAuth(req, reply)) return
       const { symbol } = req.params as { symbol: string }
