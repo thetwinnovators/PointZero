@@ -42,8 +42,8 @@ export function AIActivityLog() {
             {entry.score > 0 && (
               <span className="text-white/40 flex-shrink-0">{entry.score}/5</span>
             )}
-            {entry.protocol && (
-              <span className="text-white/30 flex-shrink-0">P{entry.protocol}</span>
+            {entry.protocol && !['NONE','none',null].includes(entry.protocol) && (
+              <span className="text-white/30 flex-shrink-0">Protocol {entry.protocol}</span>
             )}
             <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase flex-shrink-0 ${style}`}>
               {entry.outcome}
