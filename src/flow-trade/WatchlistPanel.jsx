@@ -73,7 +73,7 @@ export function WatchlistPanel({ onWatchlistChange } = {}) {
         {sorted.map((entry) => (
           <div
             key={entry.symbol}
-            className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/[0.04]"
+            className="group flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/[0.04]"
             data-fm-entity="trade-ticker"
             data-fm-entity-id={entry.symbol}
             data-fm-entity-label={entry.name || entry.symbol}
@@ -81,7 +81,12 @@ export function WatchlistPanel({ onWatchlistChange } = {}) {
             {entry.pinned === 1 && (
               <Pin size={9} className="text-fuchsia-400 flex-shrink-0" />
             )}
-            <span className="flex-1 text-[13px] font-medium text-white/80">{entry.symbol}</span>
+            <div className="flex-1 min-w-0">
+              <div className="text-[13px] font-medium text-white/80">{entry.symbol}</div>
+              <div className="text-[10px] text-white/40 truncate leading-tight opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                {entry.name || ' '}
+              </div>
+            </div>
             <div className="flex items-center gap-1 ml-auto">
               <button
                 onClick={() => pinSymbol(entry.symbol)}
