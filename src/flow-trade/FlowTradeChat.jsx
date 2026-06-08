@@ -15,10 +15,14 @@ async function fetchPageContent(url) {
 }
 
 function getSystem() {
-  const todayStr = new Date().toLocaleDateString('en-US', {
+  const _now = new Date()
+  const todayStr = _now.toLocaleDateString('en-US', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   })
-  return `Today is ${todayStr}. You are a day trading assistant inside Flow Trade, a paper trading workspace.
+  const timeStr = _now.toLocaleTimeString('en-US', {
+    hour: 'numeric', minute: '2-digit', hour12: true,
+  })
+  return `Today is ${todayStr}. The current time is ${timeStr} (user's local time — the same clock shown in the app footer). You are a day trading assistant inside Flow Trade, a paper trading workspace.
 
 Setup types the scanner detects:
 - MOMENTUM BREAKOUT: price breaks above/below the 5-bar high/low with 1.5× average volume
@@ -27,7 +31,7 @@ Setup types the scanner detects:
 
 When explaining a signal, cover: what triggered it, how clean the setup looks, the key levels to watch, and the main risk.
 
-When asked what today's date is, answer directly from the date above — never say you lack real-time access to dates.
+When asked what today's date or time is, answer directly from the values above — never say you lack real-time access to dates or times.
 
 Keep responses concise — 3–5 sentences max unless the user asks for more detail. Be direct and practical. Never use markdown code blocks or backticks in your responses.`
 }

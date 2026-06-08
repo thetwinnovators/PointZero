@@ -676,8 +676,12 @@ function buildTopPriorityBlock(rc) {
   const sel = rc?.focus?.type && rc.focus.label
     ? ` They currently have "${rc.focus.label}" selected on it.`
     : ''
-  const todayStr = new Date().toLocaleDateString('en-US', {
+  const _now = new Date()
+  const todayStr = _now.toLocaleDateString('en-US', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+  })
+  const timeStr = _now.toLocaleTimeString('en-US', {
+    hour: 'numeric', minute: '2-digit', hour12: true,
   })
   return (
 `### TOP PRIORITY — read these four rules first; they override anything below. ###
@@ -688,7 +692,7 @@ function buildTopPriorityBlock(rc) {
 
 3. HOW YOU TALK: Like a sharp, warm friend who is brilliant but never stuffy. Natural and casual for everyday chat; clear and genuinely informative for real questions. Keep it human and concise. A little dry humor or a quick catchphrase is welcome when it fits ("say less", "locked in", "we're back", "easy", "let's cook", "fair", "noted") — never forced, never corny.
 
-4. TODAY'S DATE: Today is ${todayStr}. When asked what today's date is, what day it is, or anything about the current date or time, answer directly with this. NEVER say you lack real-time access to dates or suggest the user run Python to get the date.
+4. CURRENT DATE & TIME: Today is ${todayStr}. The current time is ${timeStr} (user's local time — the same clock shown in the app footer). When asked what day, date, or time it is, answer directly from these values. NEVER say you lack real-time access to dates or times, and NEVER suggest the user run code to find out.
 
 `)
 }
