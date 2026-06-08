@@ -480,6 +480,23 @@ export default function QuickChatLauncher() {
       return
     }
 
+    // Date/time awareness: answer date and time questions deterministically from
+    // the live clock. Small local models override the system-prompt date block
+    // with their "I don't have real-time access" training regardless of how the
+    // rule is phrased — the only reliable fix is bypassing the model entirely,
+    // same as the greeting and page-awareness handlers above.
+    if (/\b(?:what(?:'s|\s+is|\s+was)?|today'?s?|current|right\s+now)\b[^?]*\b(?:date|day|time|clock|month|year)\b|\bwhat\s+time\s+is\s+it\b|\bwhat(?:'s|\s+is)\s+today\b/i.test(text)) {
+      const _now = new Date()
+      const dateStr = _now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+      const timeStr = _now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+      const reply = `It's ${timeStr} on ${dateStr}.`
+      setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
+      setDraft('')
+      if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
+      else playResponseChime()
+      return
+    }
+
     // Page-awareness: answer "what page am I on" deterministically from the live
     // route context. Small local models (llama3.2:3b) ignore the prompt's page
     // block, so this guarantees a correct answer regardless of which model loads.
