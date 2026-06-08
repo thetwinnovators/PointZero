@@ -257,6 +257,8 @@ export class FlowTradeModule {
       if (!requireAuth(req, reply)) return
       const { symbol } = req.params as { symbol: string }
       this.db.prepare('UPDATE watchlist SET active = 0 WHERE symbol = ?').run(symbol.toUpperCase())
+      // Update the bridge immediately so the Alpaca stream stops sending ticks for this symbol.
+      this.bridge?.updateSymbols(this.activeSymbols())
       return reply.code(204).send()
     })
 

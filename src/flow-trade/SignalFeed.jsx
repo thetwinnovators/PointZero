@@ -228,7 +228,7 @@ const MarketStatusDisplay = memo(function MarketStatusDisplay() {
   )
 })
 
-export function SignalFeed({ isBlocked, refreshTick = 0 }) {
+export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null }) {
   const [signals,         setSignals]         = useState([])
   const [positionSymbols, setPositionSymbols] = useState(new Set())
   const [pendingSymbols,  setPendingSymbols]  = useState(new Set())
@@ -300,13 +300,18 @@ export function SignalFeed({ isBlocked, refreshTick = 0 }) {
       if (!existing || s.fired_at > existing.fired_at) acc.set(key, s)
       return acc
     }, new Map())
-    // Show ALL backend signals — the daemon scanner has its own symbol universe
-    // (SPY, QQQ, NVDA, META, MSFT, etc.) separate from the user's watchlist.
-    // Watchlist membership is used for Trendline Analysis / AI scanning, not for
-    // filtering which trade signals are visible.
-    return Array.from(deduped.values())
-      .sort((a, b) => b.fired_at.localeCompare(a.fired_at))
-  }, [signals])
+    const all = Array.from(deduped.values()).sort((a, b) => b.fired_at.localeCompare(a.fired_at))
+    // When watchlist is loaded, only show signals for the user's active symbols.
+    // Signals for removed/non-watchlisted symbols are hidden here but still in the DB.
+    return watchlistSymbols ? all.filter((s) => watchlistSymbols.has(s.symbol)) : all
+  }, [signals, watchlistSymbols])
+
+  // Watchlist symbols that are being monitored but haven't triggered a signal yet today.
+  const watchlistNoSignal = useMemo(() => {
+    if (!watchlistSymbols || watchlistSymbols.size === 0) return []
+    const withSignal = new Set(visibleSignals.map((s) => s.symbol))
+    return [...watchlistSymbols].filter((sym) => !withSignal.has(sym)).sort()
+  }, [visibleSignals, watchlistSymbols])
 
   return (
     <div className="relative h-full flex flex-col">
@@ -322,66 +327,83 @@ export function SignalFeed({ isBlocked, refreshTick = 0 }) {
         <div className="grid gap-3 content-start" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
           {Array.from({ length: 6 }).map((_, i) => <SignalCardSkeleton key={i} />)}
         </div>
-      ) : signals.length === 0 ? (
-        <div className="flex flex-col items-center justify-center flex-1 py-16 text-center gap-5">
-          <div
-            className="flex h-14 w-14 items-center justify-center rounded-2xl"
-            style={{ background: 'radial-gradient(circle, rgba(99,102,241,0.15) 0%, rgba(99,102,241,0.05) 70%)', border: '1px solid rgba(99,102,241,0.20)' }}
-          >
-            <Zap size={22} className="text-indigo-400/70" />
-          </div>
-          <div className="flex flex-col items-center gap-1.5">
-            <div className="text-[15px] font-semibold text-white/70">No signals fired yet today</div>
-            <div className="text-[12px] text-white/40 max-w-[280px] leading-relaxed">
-              The scanner runs every candle close and posts here when a pattern triggers.
-            </div>
-          </div>
-          <MarketStatusDisplay />
-          <div className="flex flex-col items-center gap-2 mt-1">
-            <div className="text-[10px] font-semibold uppercase tracking-widest text-white/25">Strategies active</div>
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {['Momentum Breakout', 'VWAP Reclaim', 'ORB'].map((s) => (
-                <span key={s} className="px-2 py-0.5 rounded-full text-[10px] text-white/40 border border-white/[0.08] bg-white/[0.03]">{s}</span>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : visibleSignals.length === 0 ? (
-        <div className="flex flex-col items-center justify-center flex-1 py-16 text-center gap-5">
-          <div
-            className="flex h-14 w-14 items-center justify-center rounded-2xl"
-            style={{ background: 'radial-gradient(circle, rgba(52,211,153,0.12) 0%, rgba(52,211,153,0.04) 70%)', border: '1px solid rgba(52,211,153,0.18)' }}
-          >
-            <ListChecks size={22} className="text-emerald-400/70" />
-          </div>
-          <div className="flex flex-col items-center gap-1.5">
-            <div className="text-[15px] font-semibold text-white/70">Signals exist — none match your watchlist</div>
-            <div className="text-[12px] text-white/40 max-w-[300px] leading-relaxed">
-              {signals.length} signal{signals.length !== 1 ? 's' : ''} fired today, but for symbols not on your watchlist.
-              Add tickers in the <span className="text-white/60 font-medium">Watchlist</span> tab to see their signals here.
-            </div>
-          </div>
-          <div className="flex flex-col items-center gap-2 mt-1">
-            <div className="text-[10px] font-semibold uppercase tracking-widest text-white/25">Signals available for</div>
-            <div className="flex flex-wrap justify-center gap-1.5 max-w-[320px]">
-              {[...new Set(signals.slice(0, 8).map(s => s.symbol))].map((sym) => (
-                <span key={sym} className="px-2 py-0.5 rounded-full text-[10px] text-white/50 border border-white/[0.10] bg-white/[0.04] font-mono">{sym}</span>
-              ))}
-              {signals.length > 8 && <span className="px-2 py-0.5 text-[10px] text-white/30">+{signals.length - 8} more</span>}
-            </div>
-          </div>
-        </div>
       ) : (
-        <div className="grid gap-3 content-start" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
-          {visibleSignals.map((s) => (
-            <SignalCard
-              key={s.id}
-              signal={s}
-              inPosition={positionSymbols.has(s.symbol)}
-              hasPendingOrder={!positionSymbols.has(s.symbol) && pendingSymbols.has(s.symbol)}
-            />
-          ))}
-        </div>
+        <>
+          {/* ── Main signal cards ───────────────────────────────────────── */}
+          {signals.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center gap-5">
+              <div
+                className="flex h-14 w-14 items-center justify-center rounded-2xl"
+                style={{ background: 'radial-gradient(circle, rgba(99,102,241,0.15) 0%, rgba(99,102,241,0.05) 70%)', border: '1px solid rgba(99,102,241,0.20)' }}
+              >
+                <Zap size={22} className="text-indigo-400/70" />
+              </div>
+              <div className="flex flex-col items-center gap-1.5">
+                <div className="text-[15px] font-semibold text-white/70">No signals fired yet today</div>
+                <div className="text-[12px] text-white/40 max-w-[280px] leading-relaxed">
+                  The scanner runs every candle close and posts here when a pattern triggers.
+                </div>
+              </div>
+              <MarketStatusDisplay />
+              <div className="flex flex-col items-center gap-2 mt-1">
+                <div className="text-[10px] font-semibold uppercase tracking-widest text-white/25">Strategies active</div>
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {['Momentum Breakout', 'VWAP Reclaim', 'ORB'].map((s) => (
+                    <span key={s} className="px-2 py-0.5 rounded-full text-[10px] text-white/40 border border-white/[0.08] bg-white/[0.03]">{s}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : visibleSignals.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center gap-5">
+              <div
+                className="flex h-14 w-14 items-center justify-center rounded-2xl"
+                style={{ background: 'radial-gradient(circle, rgba(52,211,153,0.12) 0%, rgba(52,211,153,0.04) 70%)', border: '1px solid rgba(52,211,153,0.18)' }}
+              >
+                <ListChecks size={22} className="text-emerald-400/70" />
+              </div>
+              <div className="flex flex-col items-center gap-1.5">
+                <div className="text-[15px] font-semibold text-white/70">Watching your symbols</div>
+                <div className="text-[12px] text-white/40 max-w-[300px] leading-relaxed">
+                  No patterns have triggered yet for your watchlist symbols today.
+                  The scanner checks every candle close.
+                </div>
+              </div>
+              <MarketStatusDisplay />
+            </div>
+          ) : (
+            <div className="grid gap-3 content-start" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+              {visibleSignals.map((s) => (
+                <SignalCard
+                  key={s.id}
+                  signal={s}
+                  inPosition={positionSymbols.has(s.symbol)}
+                  hasPendingOrder={!positionSymbols.has(s.symbol) && pendingSymbols.has(s.symbol)}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* ── Watching: watchlist symbols with no signal yet ──────────── */}
+          {watchlistNoSignal.length > 0 && (
+            <div className="mt-2 pt-4 border-t border-white/[0.05]">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-white/20 mb-2.5 px-0.5">
+                Watching · no signal today
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {watchlistNoSignal.map((sym) => (
+                  <div
+                    key={sym}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/[0.06] bg-white/[0.02]"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/15 flex-shrink-0" />
+                    <span className="text-[12px] font-medium text-white/35 font-mono">{sym}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
     </div>
