@@ -5,6 +5,30 @@ import { useFlowTradeSSE } from './useFlowTradeSSE.js'
 import { SignalCard } from './SignalCard.jsx'
 import { PageProgressBar } from '../components/ui/PageProgressBar.jsx'
 
+// ── Watching card — muted placeholder for symbols with no signal yet ──────────
+function WatchingCard({ symbol }) {
+  return (
+    <article className="rounded-lg border border-white/[0.04] p-4 bg-white/[0.008]">
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[15px] font-bold text-white/30 font-mono tracking-wide">{symbol}</span>
+          <span className="text-[9px] font-semibold text-white/20 border border-white/[0.07] px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0">
+            Watching
+          </span>
+        </div>
+        <p className="text-[11px] text-white/[0.18] leading-relaxed">No pattern has triggered yet today.</p>
+        <div className="flex flex-wrap gap-1 mt-0.5">
+          {['Momentum', 'VWAP Reclaim', 'ORB'].map((s) => (
+            <span key={s} className="text-[9px] text-white/[0.15] border border-white/[0.05] bg-white/[0.015] px-1.5 py-0.5 rounded-full">
+              {s}
+            </span>
+          ))}
+        </div>
+      </div>
+    </article>
+  )
+}
+
 // ── Signal card skeleton — mirrors SignalCard layout exactly ──────────────────
 function SignalCardSkeleton() {
   return (
@@ -387,18 +411,12 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
           {/* ── Watching: watchlist symbols with no signal yet ──────────── */}
           {watchlistNoSignal.length > 0 && (
             <div className="mt-2 pt-4 border-t border-white/[0.05]">
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-white/20 mb-2.5 px-0.5">
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-white/20 mb-3 px-0.5">
                 Watching · no signal today
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid gap-3 content-start" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
                 {watchlistNoSignal.map((sym) => (
-                  <div
-                    key={sym}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/[0.06] bg-white/[0.02]"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-white/15 flex-shrink-0" />
-                    <span className="text-[12px] font-medium text-white/35 font-mono">{sym}</span>
-                  </div>
+                  <WatchingCard key={sym} symbol={sym} />
                 ))}
               </div>
             </div>
