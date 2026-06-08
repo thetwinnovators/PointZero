@@ -31,6 +31,31 @@ import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../.
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
 
+// Gentle two-note ascending chime (C6 → E6) played when Flow.AI delivers a
+// response. Synthesised via Web Audio API — no asset file required.
+// Skipped when TTS voice response is active (voice playback IS the notification).
+function playResponseChime() {
+  if (VOICE_CONFIG.enabled) return
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)()
+    const notes = [{ freq: 1047, delay: 0 }, { freq: 1319, delay: 0.07 }]
+    for (const { freq, delay } of notes) {
+      const osc  = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.type = 'sine'
+      osc.frequency.value = freq
+      const t = ctx.currentTime + delay
+      gain.gain.setValueAtTime(0, t)
+      gain.gain.linearRampToValueAtTime(0.15, t + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45)
+      osc.start(t)
+      osc.stop(t + 0.46)
+    }
+  } catch { /* AudioContext unavailable or blocked — ignore */ }
+}
+
 // Parse the user's Personal Stack memory entries for their preferred address form
 // (e.g. "Mr. Anusiem", "Sir"). Used by the deterministic greeting handler so the
 // identity rules from the Personal Stack are applied without relying on the LLM
@@ -391,6 +416,7 @@ export default function QuickChatLauncher() {
       setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
       setDraft('')
       if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
+      else playResponseChime()
       return
     }
 
@@ -414,6 +440,7 @@ export default function QuickChatLauncher() {
       setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
       setDraft('')
       if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
+      else playResponseChime()
       return
     }
 
@@ -428,6 +455,7 @@ export default function QuickChatLauncher() {
         setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
         setDraft('')
         if (VOICE_CONFIG.enabled) playTtsForReply(`You're on the ${rcNow.viewName} page right now.`).catch(() => {})
+        else playResponseChime()
         return
       }
     }
@@ -468,6 +496,7 @@ export default function QuickChatLauncher() {
       setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: laughReply }])
       setDraft('')
       if (VOICE_CONFIG.enabled) playTtsForReply(laughReply).catch(() => {})
+      else playResponseChime()
       return
     }
     // Non-laugh turn: reset the volley so the next joke can start fresh.
@@ -672,6 +701,8 @@ export default function QuickChatLauncher() {
       setMessages((m) => [...m, { role: 'assistant', content: displayText }])
       if (VOICE_CONFIG.enabled) {
         playTtsForReply(displayText).catch(() => {})
+      } else {
+        playResponseChime()
       }
     } else if (assistantText.trim()) {
       // Strip removed everything and no actions ran. Only show the raw text
