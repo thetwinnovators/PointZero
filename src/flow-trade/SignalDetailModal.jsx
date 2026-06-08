@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X, TrendingUp, TrendingDown, Sparkles, ArrowRight, Zap, Check, Loader, ArrowUpRight, Scale } from 'lucide-react'
+import { X, TrendingUp, TrendingDown, Sparkles, ArrowRight, Zap, Check, Loader, ArrowUpRight, Scale, Clock } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
 import { StockChart } from './StockChart.jsx'
 import { flowTradeApi } from './api.js'
@@ -146,6 +146,16 @@ function StepsRenderer({ text }) {
   )
 }
 
+function fmtScanned(iso) {
+  try {
+    const d     = new Date(iso)
+    const today = new Date()
+    const time  = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+    if (d.toDateString() === today.toDateString()) return time
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + time
+  } catch { return iso }
+}
+
 export function SignalDetailModal({ signal, recommendation, onClose }) {
   const meta   = SETUP_META[signal.setup_type] ?? SETUP_META.momentum_breakout
   const isLong = signal.direction === 'long'
@@ -196,9 +206,19 @@ export function SignalDetailModal({ signal, recommendation, onClose }) {
               {isLong ? 'LONG' : 'SHORT'}
             </span>
           </div>
-          <button onClick={onClose} className="ml-auto p-1.5 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] transition-colors">
-            <X size={15} />
-          </button>
+          <div className="ml-auto flex items-center gap-3">
+            {signal.fired_at && (
+              <div className="flex items-center gap-1.5">
+                <Clock size={11} className="text-white/25" />
+                <span className="text-[11px] text-white/30">
+                  Last scanned {fmtScanned(signal.fired_at)}
+                </span>
+              </div>
+            )}
+            <button onClick={onClose} className="p-1.5 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] transition-colors">
+              <X size={15} />
+            </button>
+          </div>
         </div>
 
         {/* ── Chart — pinned below header, never scrolls ── */}
