@@ -32,13 +32,38 @@ D — Liquidity Hunt: sweep of equal highs/lows + FVG tap entry after sweep
 Return ONLY valid JSON, no prose:
 {"direction":"SHORT","protocol":"D","structure":"one-line summary","trendline":{"type":"DESCENDING","basis":"WICKS","anchors":2,"touches":3},"confluence":{"sr_level":null,"fvg":{"range":[100.0,101.5],"mitigated":true,"timeframe":"LTF"},"liquidity_sweep":true,"fib_alignment":null},"entry_candle":"bearish engulfing at supply zone"}`
 
-// ── Gate 2: direction must match LTF structure ─────────────────────────────
+// ── Gate 2: direction vs protocol conflict (protocol-aware) ───────────────
 
-function gateDirectionConflict(direction, ltfStructure) {
-  const dir = direction?.toUpperCase()
-  if (dir === 'LONG'  && ltfStructure === 'BEARISH') return 'LONG proposed against BEARISH LTF structure'
-  if (dir === 'SHORT' && ltfStructure === 'BULLISH') return 'SHORT proposed against BULLISH LTF structure'
+function gateDirectionConflict(direction, protocol, ltfStructure) {
+  const dir   = direction?.toUpperCase()
+  const proto = protocol?.toUpperCase()
+  // Only Protocol C (Continuation) must follow the trend.
+  // Protocols A/B/D are explicitly counter-trend or post-sweep — no conflict.
+  if (proto === 'C') {
+    if (dir === 'LONG'  && ltfStructure === 'BEARISH')
+      return 'Protocol C LONG proposed against BEARISH LTF structure'
+    if (dir === 'SHORT' && ltfStructure === 'BULLISH')
+      return 'Protocol C SHORT proposed against BULLISH LTF structure'
+  }
   return null
+}
+
+// ── Helper: build a rejected idea object ─────────────────────────────────
+
+function reject(base, code, detail, gate) {
+  return {
+    ...base,
+    verdict_type:     code,
+    protocol:         'NONE',
+    direction:        'NONE',
+    score:            0,
+    score_breakdown:  [],
+    failed_gate:      gate,
+    rejection_reason: code,
+    rejection_detail: detail,
+    plan:             null,
+    clientOrderId:    null,
+  }
 }
 
 // ── Price anchoring from JS features ──────────────────────────────────────
@@ -115,60 +140,89 @@ export async function analyzeSymbol(symbol, tokens, features, settings) {
 
   let raw = null
   try { raw = await chatJson(messages) } catch { return null }
-  if (!raw || typeof raw.direction !== 'string') return null
 
-  // ── JS-computed score (deterministic) ─────────────────────────────────────
-  // Never trust the model to count conditions — it defaults to 0 reliably
-  // whether or not it met any conditions. We compute from the feature object.
-  const { score } = computeScore(features)
+  // SCHEMA_ERROR — model returned nothing or missing required direction field
+  if (!raw || typeof raw.direction !== 'string') {
+    return {
+      symbol, timestamp_utc: new Date().toISOString(),
+      verdict_type: 'SCHEMA_ERROR', protocol: 'NONE', direction: 'NONE',
+      score: 0, score_breakdown: [],
+      structure: '', trendline: null, confluence: null, entry_candle: '',
+      failed_gate: 'SCHEMA_ERROR',
+      rejection_reason: 'SCHEMA_ERROR',
+      rejection_detail: 'Model returned missing or malformed output',
+      plan: null, clientOrderId: null, execution: null,
+    }
+  }
 
-  const now = new Date().toISOString()
-  const direction = raw.direction?.toUpperCase() ?? 'NONE'
+  const now       = new Date().toISOString()
+  const direction = (raw.direction ?? '').toUpperCase()
   const protocol  = raw.protocol  ?? 'NONE'
 
-  const baseIdea = {
+  // Base idea — analysis text always preserved for UI display
+  const base = {
     symbol,
-    timestamp_utc: now,
-    verdict_type:   'NO_SETUP',   // overridden below if TRADE gates pass
+    timestamp_utc:    now,
+    verdict_type:     'NO_IDEA',
     protocol,
     direction,
-    score,                         // from JS, not model
-    structure:    raw.structure   ?? '',
-    trendline:    raw.trendline   ?? { type: 'NONE', basis: 'NONE', anchors: 0, touches: 0 },
-    confluence:   raw.confluence  ?? { sr_level: null, fvg: null, liquidity_sweep: false, fib_alignment: null },
-    entry_candle: raw.entry_candle ?? '',
+    score:            0,
+    score_breakdown:  [],
+    structure:        raw.structure    ?? '',
+    trendline:        raw.trendline    ?? { type: 'NONE', basis: 'NONE', anchors: 0, touches: 0 },
+    confluence:       raw.confluence   ?? { sr_level: null, fvg: null, liquidity_sweep: false, fib_alignment: null },
+    entry_candle:     raw.entry_candle ?? '',
+    failed_gate:      null,
     rejection_reason: null,
-    plan:           null,
-    clientOrderId:  null,
-    execution:      null,
+    rejection_detail: null,
+    plan:             null,
+    clientOrderId:    null,
+    execution:        null,
   }
 
-  // Gate INDECISIVE: model refused to commit to a direction
-  if (direction === 'NONE') {
-    return { ...baseIdea, verdict_type: 'INDECISIVE', rejection_reason: 'model returned direction NONE' }
+  // Gate 3 — Indecisive
+  if (!direction || direction === 'NONE') {
+    return reject(base, 'INDECISIVE', 'Model could not commit to LONG or SHORT direction', 'GATE_3')
   }
 
-  // Score gate (JS computed)
-  if (score < SCORE_THRESHOLD) {
-    return { ...baseIdea, rejection_reason: `score ${score} < threshold ${SCORE_THRESHOLD}` }
-  }
-
-  // Gate 2: direction conflict with LTF structure
-  const dirConflict = gateDirectionConflict(direction, features.ltf?.structure)
+  // Gate 2 — Direction vs Protocol conflict
+  const dirConflict = gateDirectionConflict(direction, protocol, features.ltf?.structure)
   if (dirConflict) {
-    return { ...baseIdea, verdict_type: 'DIRECTION_CONFLICT', rejection_reason: dirConflict }
+    return reject(base, 'DIRECTION_CONFLICT', dirConflict, 'GATE_2')
   }
 
-  // Compute plan + Gates 4, 5, 6
-  const planResult = computePlan(direction, features, features.currentPrice, settings.equity ?? 50000, settings.riskPct ?? 0.01)
+  // Gates 4, 5, 6 — Levels, RR, Size (computed from JS price anchors)
+  const planResult = computePlan(
+    direction, features, features.currentPrice,
+    settings.equity ?? 50000, settings.riskPct ?? 0.01,
+  )
   if (planResult.verdict_type !== 'TRADE') {
-    return { ...baseIdea, verdict_type: planResult.verdict_type, rejection_reason: planResult.reason }
+    const gate = planResult.verdict_type === 'LEVELS_INVALID' ? 'GATE_4'
+               : planResult.verdict_type === 'RR_TOO_LOW'     ? 'GATE_5'
+               :                                                 'GATE_6'
+    return reject(base, planResult.verdict_type, planResult.reason, gate)
+  }
+
+  // All hard gates passed — now compute score
+  const { score, score_breakdown } = computeScore(features)
+
+  if (score < SCORE_THRESHOLD) {
+    return {
+      ...base,
+      verdict_type:     'NO_IDEA',
+      score,
+      score_breakdown,
+      rejection_reason: 'NO_IDEA',
+      rejection_detail: `Score ${score} < threshold ${SCORE_THRESHOLD}. Conditions met: ${score_breakdown.join(', ') || 'none'}`,
+    }
   }
 
   return {
-    ...baseIdea,
-    verdict_type:   'TRADE',
-    plan:           planResult.plan,
-    clientOrderId:  `smc-${symbol}-${protocol}-${Date.now()}`,
+    ...base,
+    verdict_type:    'TRADE',
+    score,
+    score_breakdown,
+    plan:            planResult.plan,
+    clientOrderId:   `smc-${symbol}-${protocol}-${Date.now()}`,
   }
 }

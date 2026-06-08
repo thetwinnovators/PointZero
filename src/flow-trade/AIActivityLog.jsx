@@ -32,7 +32,11 @@ export function AIActivityLog() {
       {log.map((entry, i) => {
         const style = OUTCOME_STYLE[entry.outcome] ?? 'text-white/40 bg-white/[0.03]'
         // Detect hard-rejection codes in reason (for no_idea entries)
-        const REJECTION_CODES = ['DIRECTION_CONFLICT','LEVELS_INVALID','RR_TOO_LOW','SIZE_ZERO','INDUCEMENT','NO_DATA']
+        const REJECTION_CODES = [
+          'NO_DATA','NO_IDEA','INDECISIVE','DIRECTION_CONFLICT',
+          'LEVELS_INVALID','RR_TOO_LOW','SIZE_ZERO','INDUCEMENT',
+          'ALREADY_IN_POSITION','DUPLICATE_SYMBOL','SCHEMA_ERROR',
+        ]
         const isRejectionCode = entry.outcome === 'no_idea' && entry.reason &&
           REJECTION_CODES.some(c => entry.reason.includes(c))
         return (

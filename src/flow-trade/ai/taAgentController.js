@@ -62,7 +62,7 @@ async function reconcile() {
 
 // ── Per-symbol scan ─────────────────────────────────────────────────────────
 
-async function scanSymbol(symbol, settings) {
+async function scanSymbol(symbol, settings, positions = []) {
   let bars1d, bars1h, bars15m
   try {
     [bars1d, bars1h, bars15m] = await Promise.all([
@@ -72,6 +72,13 @@ async function scanSymbol(symbol, settings) {
     ])
   } catch (err) {
     addTALogEntry({ ts: new Date().toISOString(), symbol, score: 0, protocol: null, outcome: 'error', reason: err.message })
+    return
+  }
+
+  // Gate 1b: already in position
+  const inPosition = positions.some(p => p.symbol?.toUpperCase() === symbol.toUpperCase())
+  if (inPosition) {
+    addTALogEntry({ ts: new Date().toISOString(), symbol, score: 0, protocol: null, outcome: 'no_idea', reason: 'ALREADY_IN_POSITION' })
     return
   }
 
@@ -104,7 +111,7 @@ async function scanSymbol(symbol, settings) {
 
   // Non-trade outcomes: log and bail
   if (idea.verdict_type !== 'TRADE') {
-    addTALogEntry({ ts: new Date().toISOString(), symbol, score: idea.score, protocol: idea.protocol, outcome: 'no_idea', reason: idea.rejection_reason ?? idea.verdict_type })
+    addTALogEntry({ ts: new Date().toISOString(), symbol, score: idea.score, protocol: idea.protocol, outcome: 'no_idea', reason: idea.rejection_detail ?? idea.rejection_reason ?? idea.verdict_type })
     return
   }
 
@@ -237,11 +244,14 @@ export function startTAAgent(watchlist) {
       return
     }
 
+    let currentPositions = []
+    try { currentPositions = await alpacaApi.getPositions() } catch {}
+
     for (const symbol of watchlist) {
       if (cancelled) return
       // Gate 1: skip symbol already in approvalQueue (one card per symbol per scan)
       if (state.approvalQueue.some(q => q.symbol === symbol)) continue
-      await scanSymbol(symbol, state.settings)
+      await scanSymbol(symbol, state.settings, currentPositions)
     }
     scheduleNext()
   }

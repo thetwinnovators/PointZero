@@ -477,7 +477,15 @@ export function computeScore(features) {
   // C5: BOS present AND at least one engulfing candle confirmed
   const c5 = !!(ltf.bos && ltf.engulfings.length > 0)
 
+  const score_breakdown = [
+    c1 && 'Valid trendline geometry',
+    c2 && 'HTF alignment',
+    c3 && 'Liquidity sweep',
+    c4 && 'FVG mitigated',
+    c5 && 'LTF BOS + engulfing',
+  ].filter(Boolean)
+
   const conditions = { 1: c1, 2: c2, 3: c3, 4: c4, 5: c5 }
-  const score = [c1, c2, c3, c4, c5].filter(Boolean).length
-  return { score, conditions }
+  const score = score_breakdown.length
+  return { score, conditions, score_breakdown }
 }

@@ -74,7 +74,9 @@ export function TAIdeaCard({ idea, mode }) {
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className={`text-[11px] font-bold ${scoreColor}`}>{idea.score}/5</span>
+              <span className={`text-[11px] font-bold ${scoreColor}`}>
+                {idea.verdict_type === 'TRADE' || idea.score > 0 ? `${idea.score}/5` : '—'}
+              </span>
               <span className="text-[10px] text-white/30">·</span>
               <span className="text-[10px] text-white/50">Protocol {idea.protocol}</span>
               {idea.protocol && idea.protocol !== 'NONE' && idea.protocol !== 'none' && (
@@ -98,13 +100,22 @@ export function TAIdeaCard({ idea, mode }) {
             ))}
           </div>
 
-          {/* Rejection reason — shown when not a TRADE card */}
+          {/* Rejection — shown when not a TRADE card */}
           {idea.verdict_type !== 'TRADE' && (
-            <div className="rounded-md border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
-              <span className="text-[9px] font-semibold uppercase tracking-wider text-white/30">Rejected</span>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-rose-400/80">
-                {idea.verdict_type}{idea.rejection_reason ? ` — ${idea.rejection_reason}` : ''}
-              </p>
+            <div className="rounded-md border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[9px] font-semibold uppercase tracking-wider text-white/30">
+                  {idea.failed_gate ? `${idea.failed_gate} ·` : ''} {idea.verdict_type}
+                </span>
+              </div>
+              {idea.rejection_detail && (
+                <p className="text-[11px] leading-relaxed text-rose-400/80">{idea.rejection_detail}</p>
+              )}
+              {idea.score_breakdown?.length > 0 && (
+                <p className="text-[10px] text-white/30">
+                  Conditions met: {idea.score_breakdown.join(' · ')}
+                </p>
+              )}
             </div>
           )}
 
