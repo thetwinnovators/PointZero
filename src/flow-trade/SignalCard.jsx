@@ -131,9 +131,9 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
                   ? <TrendingUp size={11} className="text-teal-400 mt-0.5 flex-shrink-0" />
                   : <TrendingDown size={11} className="text-red-400 mt-0.5 flex-shrink-0" />
                 }
-                <p className="text-[11px] text-white/55 leading-relaxed group-hover:text-white/75 transition-colors">
+                <div className="text-[11px] text-white/55 leading-relaxed group-hover:text-white/75 transition-colors">
                   {rec || (inView ? <span className="text-white/20 italic">Analysing…</span> : <div className="h-[16px]" />)}
-                </p>
+                </div>
               </div>
             </button>
           )}
