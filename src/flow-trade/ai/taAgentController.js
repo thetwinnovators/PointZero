@@ -222,9 +222,9 @@ export function startTAAgent(watchlist) {
     _stopHandle = setTimeout(loop, ms)
   }
 
-  // Kick off immediately then align to candle boundary
-  const ms = msToNextCandle(getTAState().settings.cadenceMin)
-  _stopHandle = setTimeout(loop, ms)
+  // First scan fires after a 3 s startup grace period (lets React finish mounting).
+  // Subsequent scans align to 5-minute candle boundaries via scheduleNext().
+  _stopHandle = setTimeout(loop, 3000)
 
   // Allow the loop's internal cancellation flag to be flipped by stopTAAgent.
   _cancel = () => { cancelled = true }

@@ -228,7 +228,7 @@ const MarketStatusDisplay = memo(function MarketStatusDisplay() {
   )
 })
 
-export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null }) {
+export function SignalFeed({ isBlocked, refreshTick = 0 }) {
   const [signals,         setSignals]         = useState([])
   const [positionSymbols, setPositionSymbols] = useState(new Set())
   const [pendingSymbols,  setPendingSymbols]  = useState(new Set())
@@ -300,10 +300,13 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
       if (!existing || s.fired_at > existing.fired_at) acc.set(key, s)
       return acc
     }, new Map())
+    // Show ALL backend signals — the daemon scanner has its own symbol universe
+    // (SPY, QQQ, NVDA, META, MSFT, etc.) separate from the user's watchlist.
+    // Watchlist membership is used for Trendline Analysis / AI scanning, not for
+    // filtering which trade signals are visible.
     return Array.from(deduped.values())
-      .filter((s) => !watchlistSymbols || watchlistSymbols.has(s.symbol))
       .sort((a, b) => b.fired_at.localeCompare(a.fired_at))
-  }, [signals, watchlistSymbols])
+  }, [signals])
 
   return (
     <div className="relative h-full flex flex-col">
