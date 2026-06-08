@@ -13,8 +13,9 @@ import { alpacaApi } from '../alpacaApi.js'
 import { checkTradeAllowed } from '../tradeRiskGate.js'
 
 const GOOD_IDEA = {
-  symbol: 'NVDA', confluenceScore: 4, protocolMatched: 'B',
-  tradePlan: { side: 'long', entry: 152.45, stop: 151.80, target: 154.90, qty: 125, clientOrderId: 'smc-NVDA-B-1' },
+  symbol: 'NVDA', score: 4, protocol: 'B',
+  plan: { entry: 152.45, stop: 151.80, target: 154.90, shares: 125, dollar_risk: 500, exposure_pct: 38.1, rr: 2.21 },
+  clientOrderId: 'smc-NVDA-B-1',
 }
 const GOOD_ACCOUNT  = { equity: '50000', buying_power: '100000' }
 const GOOD_SETTINGS = {

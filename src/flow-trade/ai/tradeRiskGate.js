@@ -22,7 +22,7 @@ function veto(reason) { return { allowed: false, reason } }
  * @returns {Promise<{ allowed: boolean, reason?: string }>}
  */
 export async function checkTradeAllowed(idea, settings) {
-  const { symbol, confluenceScore, protocolMatched, tradePlan } = idea
+  const { symbol, score, protocol, plan } = idea
 
   // Check 1: mode
   if (settings.mode !== 'approval' && settings.mode !== 'autopilot') {
@@ -41,10 +41,10 @@ export async function checkTradeAllowed(idea, settings) {
     return veto('past 15:30 ET entry cutoff')
   }
 
-  // Check 4: tradePlan non-null, score ≥ threshold, protocol ≠ none
-  if (!tradePlan) return veto('tradePlan is null')
-  if (confluenceScore < settings.threshold) return veto(`score ${confluenceScore} < threshold ${settings.threshold}`)
-  if (!protocolMatched || protocolMatched === 'none') return veto('no protocol matched')
+  // Check 4: plan non-null, score ≥ threshold, protocol ≠ none
+  if (!plan) return veto('plan is null')
+  if (score < settings.threshold) return veto(`score ${score} < threshold ${settings.threshold}`)
+  if (!protocol || protocol === 'NONE' || protocol === 'none') return veto('no protocol matched')
 
   // Fetch live Alpaca state for checks 5–9
   const [account, positions, openOrders] = await Promise.all([
@@ -82,7 +82,7 @@ export async function checkTradeAllowed(idea, settings) {
 
   // Check 9: buying power
   const buyingPower = parseFloat(account.buying_power) || 0
-  const required    = tradePlan.qty * tradePlan.entry * 1.05
+  const required    = plan.shares * plan.entry * 1.05
   if (buyingPower < required) {
     return veto(`insufficient buying power ($${buyingPower.toFixed(0)} < $${required.toFixed(0)})`)
   }

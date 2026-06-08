@@ -31,6 +31,10 @@ export function AIActivityLog() {
     <div className="space-y-1 flex-1 min-h-0 overflow-y-auto pr-1">
       {log.map((entry, i) => {
         const style = OUTCOME_STYLE[entry.outcome] ?? 'text-white/40 bg-white/[0.03]'
+        // Detect hard-rejection codes in reason (for no_idea entries)
+        const REJECTION_CODES = ['DIRECTION_CONFLICT','LEVELS_INVALID','RR_TOO_LOW','SIZE_ZERO','INDUCEMENT','NO_DATA']
+        const isRejectionCode = entry.outcome === 'no_idea' && entry.reason &&
+          REJECTION_CODES.some(c => entry.reason.includes(c))
         return (
           <div key={i} className="flex items-center gap-2 text-[10px] font-mono">
             <span className="text-white/25 flex-shrink-0 w-20">{fmtTime(entry.ts)}</span>
@@ -45,7 +49,9 @@ export function AIActivityLog() {
               {entry.outcome}
             </span>
             {entry.reason && entry.reason !== '—' && (
-              <span className="text-white/30 truncate">{entry.reason}</span>
+              <span className={`truncate ${isRejectionCode ? 'text-amber-400/70' : 'text-white/30'}`}>
+                {entry.reason}
+              </span>
             )}
             {entry.qty && (
               <span className="text-white/25 ml-auto flex-shrink-0">{entry.qty}sh {entry.exposure}</span>

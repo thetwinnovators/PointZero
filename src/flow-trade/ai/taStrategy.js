@@ -1,76 +1,115 @@
 // src/flow-trade/ai/taStrategy.js
-// Orchestrates the LLM call, validates JSON, enforces the force-null rule,
-// and snaps all execution prices to JS-computed structural levels.
+// Orchestrates the LLM call, enforces hard rejection gates, and computes
+// execution plan (entry/stop/target) from JS-computed structural levels.
 import { chatJson } from '../../lib/llm/ollama.js'
+import { TA_CONSTANTS } from './taFeatures.js'
 
-// ── Strategy system prompt ─────────────────────────────────────────────────
-// Full §1–§4 persona from docs/flow-trade/trendline-smc-strategy.md
+const { MIN_RR, SCORE_THRESHOLD } = TA_CONSTANTS
 
-const STRATEGY_SYSTEM = `You are an expert technical analysis AI agent specializing in price action and smart money concepts. Your primary role is to evaluate chart data, identify valid trendlines, and isolate high-probability setups while avoiding common traps like fakeouts. You analyze market structure meticulously and require multiple layers of confluence before validating any trade setup.
+// ── Strategy system prompt (~500 tokens for small local models) ────────────
 
-Adhere strictly to the following parameters derived from institutional trendline trading mechanics.
+const STRATEGY_SYSTEM = `You are a technical analysis agent for paper day-trading. Evaluate structured OHLCV tokens.
+Reject more than you accept. Zero tradable setups is a correct and common outcome.
+Prices in your output must come only from the data provided — never invent levels.
 
-CORE TRENDLINE DRAWING RULES:
-- Minimum two significant anchor points on swing highs/lows with energetic move away.
-- Remain consistent: draw via wicks OR bodies — never switch on the same line.
-- Trendline touch alone is NOT a trade signal. Structural confirmation required.
+HARD REJECTION GATES (apply in order):
+GATE 3 — INDECISIVE: verdict must name ONE direction. "continuation or fakeout" → INDECISIVE.
+GATE 4 — DIRECTION: direction must follow structure. Bearish structure + continuation → SHORT. Bullish + continuation → LONG. Fakeout reversal → direction of confirmed reversal candle.
 
-PROTOCOL A (True Breakouts): Energetic candle through trendline → Second BOS → FVG or level retest entry → invalidate below new structural level.
-PROTOCOL B (Fakeouts): Unenergetic break of trendline sweeping liquidity → sharp reversal → enter FVG from reversal → SL beyond fakeout wick.
-PROTOCOL C (Continuation): Trendline as diagonal support → rejection + engulfing → new HH/LL confirmed → retest entry.
-PROTOCOL D (Trendline Liquidity): Retail trendline as engineered liquidity → wait for purge into FVG/OB → execute after liquidity hunt.
+QUANTIFIED DEFINITIONS:
+- Energetic candle: range ≥ 1.5×ATR(14)
+- Weak break: range < 0.8×ATR(14)
+- Valid BOS: close beyond prior pivot ≥ 0.10×ATR (wick alone is not BOS)
+- Equal highs/lows: within 0.05×ATR
+- FVG mitigated: price has entered the FVG range since formation (not necessarily filled)
+- FVG unmitigated: price has not yet touched the FVG
+- Significant anchor: fractal pivot ≥2 bars each side, move ≥1.0×ATR
 
-ADVANCED MARKET MATRIX (§4):
-- Always evaluate HTF and LTF. NEVER validate LTF breakout into opposing HTF Order Block.
-- Label trendline violation failing to close past last swing pivot as Inducement Trap.
-- Grade setups 1–5: 5 = valid trendline geometry + HTF alignment + liquidity sweep + FVG mitigation + LTF engulfing/BOS.
+PROTOCOLS:
+A — True Breakout: Energetic close through line → confirmed 2nd BOS → FVG/retest entry
+B — Fakeout Reversal: Weak break sweeping equal highs/lows → sharp opposing engulfing + BOS → reversal FVG entry; stop beyond fakeout wick
+C — Continuation Retest: Line as diagonal support; rejection + engulfing; new HH/LL confirmed; retest entry; direction = existing trend
+D — Liquidity Hunt: Retail line as institutional trap; wait for sweep + FVG/OB tap; enter AFTER liquidity hunt only. Pre-sweep entries → INDUCEMENT
 
-OUTPUT: Respond with ONLY valid JSON matching this exact schema:
-{
-  "marketStructure": "string",
-  "trendlineValidity": "string",
-  "confluenceMatrix": { "supportResistance": "string", "fvgPresence": "string", "fibAlignment": "string" },
-  "candleBehavior": "string",
-  "verdict": "string",
-  "confluenceScore": <integer 1-5>,
-  "protocolMatched": "A" | "B" | "C" | "D" | "none",
-  "tradePlan": { "side": "long"|"short", "entryRationale": "string", "stopRationale": "string", "targetRationale": "string", "invalidation": "string" } | null
+SCORING (additive 0–5, count ONLY met conditions):
+1 = Valid trendline geometry (≥2 significant anchors, consistent wicks/bodies, ≥1 confirming touch)
+2 = HTF trend alignment (LTF direction agrees with HTF structure in tokens)
+3 = Liquidity sweep present (equal highs/lows taken before entry)
+4 = FVG MITIGATED in entry zone (MITIGATED=1pt, UNMITIGATED=0pt)
+5 = LTF confirmation: engulfing candle AND valid BOS (both required)
+Score = exact count. Trade requires score ≥ 4.
+
+SELF-CONSISTENCY before output:
+- direction agrees with structure and protocol
+- entry_candle description matches direction (bearish engulfing cannot justify LONG)
+- verdict names one direction
+- score = exact count (not an estimate)
+
+Return ONLY valid JSON, one object, no prose, no markdown:
+{"verdict_type":"TRADE|NO_SETUP|NO_DATA|INDECISIVE|DIRECTION_CONFLICT|LEVELS_INVALID|RR_TOO_LOW|SIZE_ZERO|INDUCEMENT","protocol":"A|B|C|D|NONE","direction":"LONG|SHORT|NONE","score":0,"structure":"one-line from data","trendline":{"type":"ASCENDING|DESCENDING|NONE","basis":"WICKS|BODIES|NONE","anchors":2,"touches":4},"confluence":{"sr_level":null,"fvg":{"range":[0,0],"mitigated":false,"timeframe":"LTF"},"liquidity_sweep":false,"fib_alignment":null},"entry_candle":"description matching direction","rejection_reason":null}`
+
+// ── Gate 2: direction must match LTF structure ─────────────────────────────
+
+function gateDirectionConflict(direction, ltfStructure) {
+  const dir = direction?.toUpperCase()
+  if (dir === 'LONG'  && ltfStructure === 'BEARISH') return 'LONG proposed against BEARISH LTF structure'
+  if (dir === 'SHORT' && ltfStructure === 'BULLISH') return 'SHORT proposed against BULLISH LTF structure'
+  return null
 }
-No preamble. No markdown. JSON only.`
 
-// ── Price anchoring ────────────────────────────────────────────────────────
+// ── Price anchoring from JS features ──────────────────────────────────────
 
-function snapToJSLevels(side, features) {
+function snapToJSLevels(direction, features) {
   const ltf = features.ltf
-  if (side === 'long') {
+  const isLong = direction === 'LONG'
+  if (isLong) {
     const fvgs = ltf.fvgs.filter(f => f.type === 'bullish')
-    const entry = fvgs.length
-      ? (fvgs[fvgs.length - 1].low + fvgs[fvgs.length - 1].high) / 2
-      : ltf.bos?.level ?? null
-
+    const entry = fvgs.length ? (fvgs[fvgs.length-1].low + fvgs[fvgs.length-1].high)/2 : ltf.bos?.level ?? null
     const pivotLows = ltf.pivots.filter(p => p.type === 'low')
-    const stop = pivotLows.length ? pivotLows[pivotLows.length - 1].price : null
-
-    const target = ltf.liquidityZones
-      .filter(z => z.type === 'equal_highs' && !z.swept && z.price > (entry ?? 0))
-      .sort((a, b) => a.price - b.price)[0]?.price ?? null
-
+    const stop = pivotLows.length ? pivotLows[pivotLows.length-1].price : null
+    const target = ltf.liquidityZones.filter(z => z.type==='equal_highs' && !z.swept && z.price > (entry??0)).sort((a,b)=>a.price-b.price)[0]?.price ?? null
     return { entry, stop, target }
   }
-  // short
   const fvgs = ltf.fvgs.filter(f => f.type === 'bearish')
-  const entry = fvgs.length
-    ? (fvgs[fvgs.length - 1].low + fvgs[fvgs.length - 1].high) / 2
-    : ltf.bos?.level ?? null
-
+  const entry = fvgs.length ? (fvgs[fvgs.length-1].low + fvgs[fvgs.length-1].high)/2 : ltf.bos?.level ?? null
   const pivotHighs = ltf.pivots.filter(p => p.type === 'high')
-  const stop = pivotHighs.length ? pivotHighs[pivotHighs.length - 1].price : null
-
-  const target = ltf.liquidityZones
-    .filter(z => z.type === 'equal_lows' && !z.swept && z.price < (entry ?? Infinity))
-    .sort((a, b) => b.price - a.price)[0]?.price ?? null
-
+  const stop = pivotHighs.length ? pivotHighs[pivotHighs.length-1].price : null
+  const target = ltf.liquidityZones.filter(z => z.type==='equal_lows' && !z.swept && z.price < (entry??Infinity)).sort((a,b)=>b.price-a.price)[0]?.price ?? null
   return { entry, stop, target }
+}
+
+// ── Plan computation + Gates 4, 5, 6 ─────────────────────────────────────
+
+function computePlan(direction, features, currentPrice, equity, riskPct) {
+  const { entry, stop, target } = snapToJSLevels(direction, features)
+  if (entry == null || stop == null || target == null) return { verdict_type: 'LEVELS_INVALID', reason: 'JS price anchor returned null for entry/stop/target' }
+
+  const isLong = direction === 'LONG'
+  // Gate 4: level coherence
+  if (isLong) {
+    if (!(stop < entry && entry < target)) return { verdict_type: 'LEVELS_INVALID', reason: `LONG needs stop(${stop?.toFixed(2)}) < entry(${entry?.toFixed(2)}) < target(${target?.toFixed(2)})` }
+    if (currentPrice >= target) return { verdict_type: 'LEVELS_INVALID', reason: `current price ${currentPrice.toFixed(2)} already past target ${target.toFixed(2)}` }
+  } else {
+    if (!(target < entry && entry < stop)) return { verdict_type: 'LEVELS_INVALID', reason: `SHORT needs target(${target?.toFixed(2)}) < entry(${entry?.toFixed(2)}) < stop(${stop?.toFixed(2)})` }
+    if (currentPrice <= target) return { verdict_type: 'LEVELS_INVALID', reason: `current price ${currentPrice.toFixed(2)} already past target ${target.toFixed(2)}` }
+  }
+
+  // Gate 5: RR floor
+  const risk   = Math.abs(entry - stop)
+  const reward = Math.abs(target - entry)
+  const rr     = risk > 0 ? reward / risk : 0
+  if (rr < MIN_RR) return { verdict_type: 'RR_TOO_LOW', reason: `RR ${rr.toFixed(2)} < minimum ${MIN_RR}` }
+
+  // Gate 6: size from risk budget
+  const dollar_risk = equity * riskPct   // riskPct is fractional (0.01 = 1%)
+  const shares = Math.floor(dollar_risk / risk)
+  if (shares < 1) return { verdict_type: 'SIZE_ZERO', reason: `floor(${dollar_risk.toFixed(0)} / ${risk.toFixed(2)}) = 0 shares` }
+
+  const exposure_pct = (shares * entry / equity) * 100
+  return {
+    verdict_type: 'TRADE',
+    plan: { entry, stop, target, rr: +rr.toFixed(2), shares, dollar_risk: +dollar_risk.toFixed(2), exposure_pct: +exposure_pct.toFixed(2) },
+  }
 }
 
 // ── Main export ────────────────────────────────────────────────────────────
@@ -80,7 +119,7 @@ function snapToJSLevels(side, features) {
  * @param {string} symbol
  * @param {string} tokens      — semantic token block from extractFeatures()
  * @param {object} features    — raw FeatureSet for price anchoring
- * @param {{ threshold:number, equity:number, riskPct:number }} settings
+ * @param {{ equity:number, riskPct:number }} settings
  * @returns {Promise<TradeIdea|null>}
  */
 export async function analyzeSymbol(symbol, tokens, features, settings) {
@@ -91,46 +130,50 @@ export async function analyzeSymbol(symbol, tokens, features, settings) {
   ]
 
   let raw = null
-  try {
-    // num_ctx is capped by OLLAMA_CONFIG.numCtx in the bridge — the prompt
-    // (system + compact token block) fits the GPU-safe window.
-    raw = await chatJson(messages)
-  } catch { return null }
-  if (!raw || typeof raw.confluenceScore !== 'number' || !raw.protocolMatched) return null
+  try { raw = await chatJson(messages) } catch { return null }
+  if (!raw || typeof raw.verdict_type !== 'string') return null
 
-  // Force-null rule (deterministic, not the LLM's discretion)
-  if (raw.confluenceScore < settings.threshold || raw.protocolMatched === 'none') {
-    raw.tradePlan = null
+  const now = new Date().toISOString()
+  const baseIdea = {
+    symbol,
+    timestamp_utc: now,
+    verdict_type:   raw.verdict_type,
+    protocol:       raw.protocol  ?? 'NONE',
+    direction:      raw.direction ?? 'NONE',
+    score:          typeof raw.score === 'number' ? raw.score : 0,
+    structure:      raw.structure  ?? '',
+    trendline:      raw.trendline  ?? { type: 'NONE', basis: 'NONE', anchors: 0, touches: 0 },
+    confluence:     raw.confluence ?? { sr_level: null, fvg: null, liquidity_sweep: false, fib_alignment: null },
+    entry_candle:   raw.entry_candle ?? '',
+    rejection_reason: raw.rejection_reason ?? null,
+    plan:           null,
+    clientOrderId:  null,
+    execution:      null,
   }
 
-  if (!raw.tradePlan) {
-    return { ...raw, symbol, tradePlan: null }
+  // Non-trade verdicts: pass through (model already decided)
+  if (raw.verdict_type !== 'TRADE') return baseIdea
+
+  // Score gate: ensure score meets threshold (deterministic override)
+  if (baseIdea.score < SCORE_THRESHOLD) {
+    return { ...baseIdea, verdict_type: 'NO_SETUP', rejection_reason: `score ${baseIdea.score} < threshold ${SCORE_THRESHOLD}` }
   }
 
-  // Snap prices to JS-computed levels — discard any LLM price numbers
-  const { entry, stop, target } = snapToJSLevels(raw.tradePlan.side, features)
-  if (entry == null || stop == null || target == null) {
-    return { ...raw, symbol, tradePlan: null }
+  // Gate 2: direction conflict (code enforces)
+  const dirConflict = gateDirectionConflict(baseIdea.direction, features.ltf?.structure)
+  if (dirConflict) {
+    return { ...baseIdea, verdict_type: 'DIRECTION_CONFLICT', score: 0, rejection_reason: dirConflict }
   }
 
-  // Risk-based position sizing
-  const riskAmt  = settings.equity * settings.riskPct
-  const stopDist = Math.abs(entry - stop)
-  if (stopDist === 0) return { ...raw, symbol, tradePlan: null }
-  const qty     = Math.max(1, Math.floor(riskAmt / stopDist))
-  const maxQty  = Math.floor((settings.equity * 0.10) / entry)
-  const finalQty = Math.min(qty, maxQty)
-  const exposure = ((finalQty * entry / settings.equity) * 100).toFixed(2)
+  // Compute plan + Gates 4, 5, 6
+  const planResult = computePlan(baseIdea.direction, features, features.currentPrice, settings.equity ?? 50000, settings.riskPct ?? 0.01)
+  if (planResult.verdict_type !== 'TRADE') {
+    return { ...baseIdea, verdict_type: planResult.verdict_type, score: 0, rejection_reason: planResult.reason }
+  }
 
   return {
-    ...raw,
-    symbol,
-    tradePlan: {
-      ...raw.tradePlan,
-      entry, stop, target,
-      qty: finalQty,
-      exposure: `${exposure}%`,
-      clientOrderId: `smc-${symbol}-${raw.protocolMatched}-${Date.now()}`,
-    },
+    ...baseIdea,
+    plan: planResult.plan,
+    clientOrderId: `smc-${symbol}-${baseIdea.protocol}-${Date.now()}`,
   }
 }

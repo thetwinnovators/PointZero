@@ -3,7 +3,7 @@
 // Call start() in a useEffect, stop() on cleanup.
 
 import { alpacaApi }        from './alpacaApi.js'
-import { extractFeatures }  from './taFeatures.js'
+import { extractFeatures, TA_CONSTANTS }  from './taFeatures.js'
 import { analyzeSymbol }    from './taStrategy.js'
 import { checkTradeAllowed } from './tradeRiskGate.js'
 import {
@@ -75,14 +75,19 @@ async function scanSymbol(symbol, settings) {
     return
   }
 
-  if (!bars1d.length || !bars1h.length || !bars15m.length) {
-    const missing = [!bars1d.length && '1D', !bars1h.length && '1H', !bars15m.length && '15m']
+  if (bars1d.length < TA_CONSTANTS.MIN_BARS || bars15m.length < TA_CONSTANTS.MIN_BARS) {
+    const missing = [bars1d.length < TA_CONSTANTS.MIN_BARS && `1D(${bars1d.length})`, bars15m.length < TA_CONSTANTS.MIN_BARS && `15m(${bars15m.length})`]
       .filter(Boolean).join(', ')
-    addTALogEntry({ ts: new Date().toISOString(), symbol, score: 0, protocol: null, outcome: 'no_idea', reason: `no bars (${missing})` })
+    addTALogEntry({ ts: new Date().toISOString(), symbol, score: 0, protocol: null, outcome: 'no_idea', reason: `NO_DATA: insufficient bars (${missing})` })
     return
   }
 
-  const { tokens, features } = extractFeatures(bars1d, bars1h, bars15m)
+  const result = extractFeatures(bars1d, bars1h, bars15m)
+  if (!result) {
+    addTALogEntry({ ts: new Date().toISOString(), symbol, score: 0, protocol: null, outcome: 'no_idea', reason: 'NO_DATA: extractFeatures returned null' })
+    return
+  }
+  const { tokens, features } = result
 
   // Account equity for sizing
   let equity = 50000
@@ -97,20 +102,26 @@ async function scanSymbol(symbol, settings) {
 
   addTAIdea(idea)
 
+  // Non-trade outcomes: log and bail
+  if (idea.verdict_type !== 'TRADE') {
+    addTALogEntry({ ts: new Date().toISOString(), symbol, score: idea.score, protocol: idea.protocol, outcome: 'no_idea', reason: idea.rejection_reason ?? idea.verdict_type })
+    return
+  }
+
   const state = getTAState()
   const { mode } = state.settings
 
   const logEntry = {
     ts:       new Date().toISOString(),
     symbol,
-    score:    idea.confluenceScore,
-    protocol: idea.protocolMatched,
-    qty:      idea.tradePlan?.qty ?? null,
-    exposure: idea.tradePlan?.exposure ?? null,
+    score:    idea.score,
+    protocol: idea.protocol,
+    qty:      idea.plan?.shares ?? null,
+    exposure: idea.plan?.exposure_pct != null ? `${idea.plan.exposure_pct}%` : null,
   }
 
-  if (mode === 'analyst' || !idea.tradePlan) {
-    addTALogEntry({ ...logEntry, outcome: 'analyst', reason: idea.tradePlan ? '—' : 'no plan' })
+  if (mode === 'analyst' || !idea.plan) {
+    addTALogEntry({ ...logEntry, outcome: 'analyst', reason: idea.plan ? '—' : 'no plan' })
     return
   }
 
@@ -131,7 +142,7 @@ async function scanSymbol(symbol, settings) {
       realizedPnl: state.realizedPnl,
     })
 
-    const coid = idea.tradePlan.clientOrderId
+    const coid = idea.clientOrderId
 
     if (!gate.allowed) {
       setIdeaExecution(coid, { status: 'vetoed', reason: gate.reason, at: new Date().toISOString() })
@@ -140,7 +151,7 @@ async function scanSymbol(symbol, settings) {
     }
 
     try {
-      await alpacaApi.placeBracketOrder(idea.tradePlan)
+      await alpacaApi.placeBracketOrder(idea.plan)
       setCooldown(symbol)
       setIdeaExecution(coid, { status: 'placed', reason: null, at: new Date().toISOString() })
       addTALogEntry({ ...logEntry, outcome: 'placed', reason: '—' })
@@ -165,12 +176,12 @@ export async function approveTrade(idea) {
   })
   if (!gate.allowed) return { placed: false, reason: gate.reason }
   try {
-    await alpacaApi.placeBracketOrder(idea.tradePlan)
+    await alpacaApi.placeBracketOrder(idea.plan)
     setCooldown(idea.symbol)
     addTALogEntry({
       ts: new Date().toISOString(), symbol: idea.symbol,
-      score: idea.confluenceScore, protocol: idea.protocolMatched,
-      qty: idea.tradePlan.qty, exposure: idea.tradePlan.exposure,
+      score: idea.score, protocol: idea.protocol,
+      qty: idea.plan.shares, exposure: `${idea.plan.exposure_pct}%`,
       outcome: 'placed', reason: '—',
     })
     return { placed: true }
@@ -210,6 +221,8 @@ export function startTAAgent(watchlist) {
 
     for (const symbol of watchlist) {
       if (cancelled) return
+      // Gate 1: skip symbol already in approvalQueue (one card per symbol per scan)
+      if (state.approvalQueue.some(q => q.symbol === symbol)) continue
       await scanSymbol(symbol, state.settings)
     }
     scheduleNext()

@@ -235,9 +235,9 @@ describe('extractFeatures', () => {
         open: baseClose + i * 0.1, high: baseClose + i * 0.1 + 1,
         low: baseClose + i * 0.1 - 1, close: baseClose + i * 0.1 + 0.05,
       }))
-    const htfDaily = mkBars(30, 148)
+    const htfDaily = mkBars(60, 148)  // ≥ MIN_BARS(50) required
     const htf1h    = mkBars(48, 149)
-    const ltf      = mkBars(60, 150)
+    const ltf      = mkBars(60, 150)  // ≥ MIN_BARS(50) required
     const { tokens, features } = extractFeatures(htfDaily, htf1h, ltf)
     expect(typeof tokens).toBe('string')
     expect(tokens).toContain('HTF(1D)')
