@@ -112,3 +112,36 @@ describe('Flow Globe — legacy localStorage migration (no data loss)', () => {
     expect(s.getState().globePlaces).toEqual([])
   })
 })
+
+describe('Flow Globe — disk pull never wipes local-only slices', () => {
+  // Regression: a stale ~/.flowagent/state.json (written before the globe slices
+  // existed, or while pushes were failing the old 10 MB body cap) was pulled on
+  // mount and REPLACED memoryState via `{ ...EMPTY, ...disk }`, resetting the
+  // globe places/home airport to their empty defaults. The pull must merge over
+  // the CURRENT state so keys the disk lacks keep their local value.
+  it('keeps globe slices when the pulled disk snapshot lacks them', async () => {
+    vi.doMock('../../lib/sync/fileSync.js', () => ({
+      pullFromDisk: vi.fn().mockResolvedValue({
+        exists: true,
+        lastModified: 999999,
+        data: { saves: { s1: { id: 's1' } }, userTopics: { t1: { id: 't1' } }, documents: {} },
+      }),
+      pushToDisk: vi.fn().mockResolvedValue({ ok: true, lastModified: 999999 }),
+    }))
+    try {
+      const s = await load()
+      s.setGlobeHomeAirport('ATL')
+      s.setGlobePlaces([{ id: 1, name: 'Tampa', lat: 27.9, lng: -82.4 }])
+
+      await s.pullSyncedState() // disk is "newer" by mtime → triggers the replace path
+
+      // local-only globe slices survive (the bug reset these to '' and []) …
+      expect(s.getState().globeHomeAirport).toBe('ATL')
+      expect(s.getState().globePlaces.map((p) => p.name)).toEqual(['Tampa'])
+      // … and keys the disk DOES carry are still adopted (merge, not ignore)
+      expect(s.getState().saves).toHaveProperty('s1')
+    } finally {
+      vi.doUnmock('../../lib/sync/fileSync.js')
+    }
+  })
+})

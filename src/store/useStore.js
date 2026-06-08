@@ -386,8 +386,14 @@ export async function pullSyncedState(force = false) {
       if (force || (localIsEmpty && diskHasContent) || res.lastModified > lastPulledModified) {
         lastPulledModified = res.lastModified
         _stateHasBeenWritten = true
-        memoryState = { ...EMPTY, ...res.data }
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryState)) } catch {}
+        // Merge over our CURRENT state, not EMPTY: keys the disk file doesn't
+        // carry yet (e.g. a slice added after the file was last written, like the
+        // globe places/home airport) must keep their local value instead of being
+        // reset to defaults. Using EMPTY here silently wiped local-only data
+        // whenever a stale disk snapshot was pulled. Disk still wins for every key
+        // it DOES contain, so cross-browser edits and deletions still propagate.
+        memoryState = { ...memoryState, ...res.data }
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryState)) } catch { /* LS unavailable/full — disk + memory still hold the state */ }
         notifyWrite(STORAGE_KEY)
         listeners.forEach((fn) => fn())
       }

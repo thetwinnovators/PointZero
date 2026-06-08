@@ -13,7 +13,11 @@ import { dirname, join } from 'node:path'
 
 const FILE_DIR = join(homedir(), '.flowagent')
 const FILE_PATH = join(FILE_DIR, 'state.json')
-const MAX_BODY_BYTES = 10 * 1024 * 1024 // 10 MB cap — way above any realistic personal-tool snapshot
+// 64 MB cap. The state envelope is dominated by documentContents (full text of
+// every saved document), which realistically grows past 10 MB — the old cap
+// silently rejected those PUTs (req.destroy → client "Failed to fetch"), so the
+// disk snapshot froze and cross-browser sync stopped persisting new data.
+const MAX_BODY_BYTES = 64 * 1024 * 1024
 
 // Memory-index output paths (project root, not ~/.flowagent)
 const MEM_JSON_PATH = join(process.cwd(), 'memory-index.json')
