@@ -90,6 +90,7 @@ export default function QuickChatLauncher() {
   const abortRef = useRef(null)
   const daemonToolMapRef = useRef(new Map())
   const pendingInjectRef = useRef(null)   // message injected from another page (VS "Enhance with Flow.AI")
+  const pendingProactiveRef = useRef(null) // AI-side proactive message — no user turn, no AI call
   const systemOverrideRef = useRef(null) // VS system prompt — replaces FlowAgent retrieval pipeline when set
   const sendRef = useRef(null)            // mirror of send() so effects can call it without stale closure
   const inputRef = useRef(null)
@@ -713,6 +714,24 @@ export default function QuickChatLauncher() {
     return () => window.removeEventListener('fm-chat-inject', handleInject)
   }, [])
 
+  // Proactive AI messages — pages fire `fm-chat-proactive` to open the panel and
+  // seed it with an assistant bubble without fabricating a user turn or calling
+  // the AI. Used by onboarding pages to greet the user on arrival.
+  useEffect(() => {
+    function handleProactive(e) {
+      const msg = (e.detail?.message ?? '').trim()
+      if (!msg) return
+      if (openRef.current) {
+        setMessages((m) => [...m, { role: 'assistant', content: msg }])
+      } else {
+        pendingProactiveRef.current = msg
+        setOpen(true)
+      }
+    }
+    window.addEventListener('fm-chat-proactive', handleProactive)
+    return () => window.removeEventListener('fm-chat-proactive', handleProactive)
+  }, [])
+
   // Listen for wake-word events fired by useWakeWord (desktop shell only; no-op in browser).
   // Mirrors the Ctrl+T path: set pendingMicRef so the open-transition effect
   // calls startMic() automatically once the panel renders.
@@ -749,6 +768,18 @@ export default function QuickChatLauncher() {
     const text = pendingInjectRef.current
     pendingInjectRef.current = null
     const timer = setTimeout(() => sendRef.current?.(text), 200)
+    return () => clearTimeout(timer)
+  }, [open])
+
+  // When the panel opens, flush any pending proactive message as a direct
+  // assistant bubble — no user turn, no AI pipeline call.
+  useEffect(() => {
+    if (!open || !pendingProactiveRef.current) return
+    const text = pendingProactiveRef.current
+    pendingProactiveRef.current = null
+    const timer = setTimeout(() => {
+      setMessages((m) => [...m, { role: 'assistant', content: text }])
+    }, 200)
     return () => clearTimeout(timer)
   }, [open])
 

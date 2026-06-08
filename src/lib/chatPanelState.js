@@ -31,3 +31,10 @@ export function subscribeChatPanel(fn) {
 export function openChatWithMessage(text, conceptTarget = null, systemOverride = null) {
   window.dispatchEvent(new CustomEvent('fm-chat-inject', { detail: { message: text, conceptTarget, systemOverride } }))
 }
+
+// Open the chat panel and inject an AI-side greeting bubble directly —
+// no user turn is created, no AI call is made. Use when a page wants to
+// welcome the user on arrival without fabricating a user query.
+export function openChatProactive(text) {
+  window.dispatchEvent(new CustomEvent('fm-chat-proactive', { detail: { message: text } }))
+}

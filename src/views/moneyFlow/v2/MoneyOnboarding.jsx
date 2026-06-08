@@ -6,7 +6,7 @@
 // the dashboard. Captured to local state for now; wired to the store with the
 // data layer.
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Bot, Pencil, Upload, X, Check } from 'lucide-react'
 import MoneyCard from '../../../components/moneyFlow/v2/MoneyCard.jsx'
@@ -19,7 +19,7 @@ import AddAnotherButton from '../../../components/moneyFlow/v2/AddAnotherButton.
 import RoundGraph from '../../../components/moneyFlow/v2/RoundGraph.jsx'
 import Autocomplete from '../../../components/moneyFlow/v2/Autocomplete.jsx'
 import CoachNote from '../../../components/moneyFlow/v2/CoachNote.jsx'
-import AdvisorRail from '../../../components/moneyFlow/v2/AdvisorRail.jsx'
+import { openChatProactive } from '../../../lib/chatPanelState.js'
 import { getUserName } from '../../../lib/money/userName.js'
 import { BILL_PRESETS, SUBSCRIPTION_PRESETS, GOAL_PRESETS } from '../../../lib/money/presets.js'
 import { OPTIONAL_SECTIONS, useEnabledSections, setSectionEnabled } from '../../../lib/money/sections.js'
@@ -69,22 +69,11 @@ const SUB_EST = {
 const estBills = (list) => list.reduce((a, b) => a + (BILL_EST[b] ?? 75), 0)
 const estSubs = (list) => list.reduce((a, s) => a + (SUB_EST[s] ?? 12), 0)
 
-// Per-step Flow.AI guidance, shown persistently so Flow.AI welcomes and narrates
-// the whole setup (one entry per STEPS key).
-const GUIDE = {
-  income: "Welcome. Let's start with what you bring home after taxes. Set the amount and how often you're paid, and add any other income.",
-  bills: 'Tap the bills you pay each month. Rough is fine, we add exact amounts later.',
-  import: 'Optional, but a statement lets me auto-fill amounts. Skip it and you can import anytime from Transactions.',
-  subs: "Pick the subscriptions you're signed up for. I'll watch for price hikes and ones you stop using.",
-  goal: "Choose one goal to aim at, and I'll plan the rest of your money around reaching it.",
-  review: 'Here is your snapshot. Tap any step above to fix something, or continue when it looks right.',
-  others: 'Turn on any extra sections you want to track. You can change these anytime in Settings.',
-  done: "You're set. I'll surface what matters and stay out of the way. Welcome aboard.",
-}
-
-// Quick questions offered in the onboarding Flow AI chat (kept on-topic so the
-// pivot guard treats them as money questions, not off-topic).
-const CHAT_SUGGESTIONS = ['What counts as income?', 'How do I pick a goal?', 'Why list my monthly bills?', 'How much should I save?']
+// Opening message the real Flow AI chat shows when the user arrives at onboarding.
+// Friendly, contextual, and action-oriented — leads straight into Step 1.
+const ONBOARDING_WELCOME = (name) =>
+  `Hi${name ? ` ${name}` : ''}! I'm here to help you set up your money. ` +
+  `Let's start with what you bring home after taxes — set the amount and how often you're paid, then add any other income sources.`
 
 function Toggle({ on, onChange }) {
   return (
@@ -231,7 +220,12 @@ export default function MoneyOnboarding() {
   const freqLabel = (FREQ.find((f) => f.value === freq) || FREQ[3]).label
   const step = STEPS[stepIdx]
   const isLast = step.key === 'done'
-  const welcome = `Hi ${getUserName() || 'there'}! I'm here to help track, optimize, and grow your money so you get the absolute most out of your finances.`
+
+  // On arrival, open the real Flow AI chat and greet the user proactively —
+  // no user turn needed, just an AI-side welcome that kicks off the conversation.
+  useEffect(() => {
+    openChatProactive(ONBOARDING_WELCOME(getUserName()))
+  }, [])
 
   const next = () => setStepIdx((i) => Math.min(i + 1, STEPS.length - 1))
   const back = () => setStepIdx((i) => Math.max(i - 1, 0))
@@ -246,9 +240,8 @@ export default function MoneyOnboarding() {
   }
 
   return (
-    <div className="flex h-full" style={{ fontFamily: 'var(--font-sans)' }}>
-      <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl px-6 py-10 text-white">
+    <main className="h-full overflow-y-auto" style={{ fontFamily: 'var(--font-sans)' }}>
+      <div className="mx-auto max-w-4xl px-6 py-10 text-white">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="meta-text mb-1 flex items-center gap-1.5 uppercase tracking-wide">
@@ -528,9 +521,7 @@ export default function MoneyOnboarding() {
           <ArrowRight size={15} />
         </button>
       </div>
-        </div>
-      </main>
-      <AdvisorRail greeting={GUIDE[step.key]} observations={[]} chatOnly suggestions={CHAT_SUGGESTIONS} welcome={welcome} />
-    </div>
+      </div>
+    </main>
   )
 }
