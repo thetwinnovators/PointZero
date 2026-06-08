@@ -459,20 +459,15 @@ export default function QuickChatLauncher() {
     // Deterministic greeting handler — bypass the LLM entirely for pure
     // greetings. Local models override any system prompt for single-word greetings;
     // their RLHF training always fires "Hello! How can I assist you today?"
-    // We parse the user's Personal Stack for their preferred address form and pick
-    // one of their own greeting templates, so the identity rules are guaranteed.
+    // Greeting is assembled from live data (time-of-day + name from memory) so
+    // it works correctly for any user without hardcoded phrasing.
     if (PURE_GREETING_RE.test(text)) {
       const addr = getPreferredAddressFrom(allMemory)
-      const options = addr ? [
-        `Good day, ${addr}. What are we working on?`,
-        `How is your day, ${addr}? What are we looking at today?`,
-        `${addr} — good to see you. What's the move?`,
-      ] : [
-        `Good to see you. What's the move?`,
-        `Hey — let's get into it. What are we working on?`,
-        `Good day. What are we looking at?`,
-      ]
-      const reply = options[Math.floor(Math.random() * options.length)]
+      const hour = new Date().getHours()
+      const salutation = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+      const openers  = ['What are we working on?', "What are we looking at today?", "What's the move?", 'Ready when you are.', 'How can I help?']
+      const followUp = openers[Math.floor(Math.random() * openers.length)]
+      const reply = addr ? `${salutation}, ${addr}. ${followUp}` : `${salutation}. ${followUp}`
       setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
       setDraft('')
       if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
