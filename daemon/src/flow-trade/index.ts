@@ -84,7 +84,10 @@ export class FlowTradeModule {
 
   watchlistAdd(symbol: string): { symbol: string } {
     const sym = symbol.toUpperCase().trim()
-    this.db.prepare('INSERT INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 0, 1, ?) ON CONFLICT(symbol) DO UPDATE SET active = 1').run(sym, new Date().toISOString())
+    this.db.prepare(
+      'INSERT INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 0, 1, ?) ' +
+      'ON CONFLICT(symbol) DO UPDATE SET active = 1',
+    ).run(sym, new Date().toISOString())
     this.bridge?.updateSymbols(this.activeSymbols())
     return { symbol: sym }
   }
@@ -243,14 +246,40 @@ export class FlowTradeModule {
       return this.db.prepare('SELECT * FROM watchlist ORDER BY pinned DESC, symbol ASC').all()
     })
 
-    app.post('/flow-trade/watchlist', (req, reply) => {
+    app.post('/flow-trade/watchlist', async (req, reply) => {
       if (!requireAuth(req, reply)) return
       const { symbol } = req.body as { symbol?: string }
       if (!symbol) return reply.code(400).send({ error: 'symbol required' })
       const sym = symbol.toUpperCase().trim()
-      this.db.prepare('INSERT INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 0, 1, ?) ON CONFLICT(symbol) DO UPDATE SET active = 1').run(sym, new Date().toISOString())
+
+      // ── Validate ticker via Alpaca (when credentials are available) ────────
+      // GET /v2/assets/{symbol} returns the asset record if valid, 4xx if not.
+      // This catches wrong tickers the AI model may have hallucinated.
+      let assetName: string | null = null
+      if (this.bridge?.getCredentials()) {
+        try {
+          const asset = await this.alpacaFetch(`/v2/assets/${sym}`)
+          assetName = (asset?.name as string) ?? null
+        } catch (e: any) {
+          // Any 4xx from Alpaca means the symbol is not a real tradable asset.
+          const statusMatch = String(e?.message ?? '').match(/Alpaca API (\d+):/)
+          const httpStatus  = statusMatch?.[1] ? parseInt(statusMatch[1], 10) : 0
+          if (httpStatus >= 400 && httpStatus < 500) {
+            return reply.code(400).send({
+              error: `"${sym}" is not a recognised exchange ticker. ` +
+                     `Check the exact symbol — e.g. "RKLB" for Rocket Lab, "NKE" for Nike.`,
+            })
+          }
+          // Network / 5xx — don't block the user, fall through without a name
+        }
+      }
+
+      this.db.prepare(
+        'INSERT INTO watchlist (symbol, name, pinned, active, added_at) VALUES (?, ?, 0, 1, ?) ' +
+        'ON CONFLICT(symbol) DO UPDATE SET active = 1, name = COALESCE(EXCLUDED.name, name)',
+      ).run(sym, assetName, new Date().toISOString())
       this.bridge?.updateSymbols(this.activeSymbols())
-      return reply.code(201).send({ symbol: sym })
+      return reply.code(201).send({ symbol: sym, name: assetName })
     })
 
     app.delete('/flow-trade/watchlist/:symbol', (req, reply) => {
