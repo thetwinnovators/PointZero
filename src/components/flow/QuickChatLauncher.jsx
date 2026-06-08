@@ -36,6 +36,13 @@ import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
 // an async LLM call — browsers suspend contexts created outside user gestures.
 // warmChimeCtx() is called at the top of send() to lock in audio permission.
 let _chimeCtx = null
+
+// Dedup guard for proactive messages.
+// React StrictMode double-invokes effects in dev (mount → cleanup → remount),
+// which fires fm-chat-proactive twice. Track the last message + timestamp and
+// suppress duplicates within a 2-second window.
+let _lastProactiveMsg = ''
+let _lastProactiveAt  = 0
 function warmChimeCtx() {
   try {
     if (!_chimeCtx) _chimeCtx = new (window.AudioContext || window.webkitAudioContext)()
@@ -852,12 +859,18 @@ export default function QuickChatLauncher() {
     function handleProactive(e) {
       const msg = (e.detail?.message ?? '').trim()
       if (!msg) return
+      // Deduplicate: React StrictMode fires effects twice per mount in dev.
+      const now = Date.now()
+      if (msg === _lastProactiveMsg && now - _lastProactiveAt < 2000) return
+      _lastProactiveMsg = msg
+      _lastProactiveAt  = now
       if (openRef.current) {
         setMessages((m) => [...m, { role: 'assistant', content: msg }])
       } else {
         pendingProactiveRef.current = msg
         setOpen(true)
       }
+      playResponseChime()
     }
     window.addEventListener('fm-chat-proactive', handleProactive)
     return () => window.removeEventListener('fm-chat-proactive', handleProactive)
