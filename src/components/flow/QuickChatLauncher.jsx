@@ -31,6 +31,37 @@ import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../.
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
 
+// Parse the user's Personal Stack memory entries for their preferred address form
+// (e.g. "Mr. Anusiem", "Sir"). Used by the deterministic greeting handler so the
+// identity rules from the Personal Stack are applied without relying on the LLM
+// to read a system prompt — local models override that for 1-word greetings.
+function getPreferredAddressFrom(memoryEntries) {
+  const stack = (memoryEntries || []).filter(m =>
+    m.category === 'personal_stack' &&
+    (m.status || 'active') === 'active' &&
+    m.forgotten !== true &&
+    m.content
+  )
+  // Priority 1: formal title + surname (Mr. Anusiem, Dr. Smith, etc.)
+  for (const m of stack) {
+    const mr = String(m.content).match(/\b(Mr\.?|Mrs\.?|Ms\.?|Dr\.?|Prof\.?)\s+([A-Za-z]+)/i)
+    if (mr) return `${mr[1].endsWith('.') ? mr[1] : mr[1] + '.'} ${mr[2]}`
+  }
+  // Priority 2: standalone honorific (Sir, Ma'am)
+  for (const m of stack) {
+    if (/\bSir\b/.test(m.content)) return 'Sir'
+    if (/\bMa'am\b/i.test(m.content)) return "Ma'am"
+  }
+  // Priority 3: "call me X" / "my name is X" / "address me as X" — capital names only
+  for (const m of stack) {
+    const nameMatch = String(m.content).match(
+      /(?:call me|my name is|name's|i(?:'m| am)|address me as)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/
+    )
+    if (nameMatch) return nameMatch[1]
+  }
+  return null
+}
+
 // "Talk to FlowAgent" launcher — a fixed pill at the bottom-center of the
 // FlowAgent page that expands into an inline chat panel. Ephemeral by design
 // (no sidebar conversation entry) so quick "what is this node?" / "tell me
@@ -316,6 +347,14 @@ export default function QuickChatLauncher() {
   // redirect so the model never gets a chance to hallucinate a navigate action.
   const DOCKER_MCP_PHRASES = /\b(generate|create|make|produce)\s+(?:a\s+)?(?:short\s+)?video\b|\brun\s+(?:this\s+)?(?:python|script|code)\b|\bexecute\s+(?:this\s+)?(?:code|script)\b/i
 
+  // Pure greeting ("hi", "hey", "hello", "yo", "sup", "good morning/evening/day").
+  // Local models ignore any system prompt for 1-word greetings — their RLHF
+  // training fires the generic "Hello! How can I assist you?" regardless of
+  // instruction length or positioning. This regex matches ONLY standalone greetings
+  // with no trailing question or task so longer messages ("hey, can you find…")
+  // still reach the normal pipeline.
+  const PURE_GREETING_RE = /^(hi+|hey+|hello+|yo+|sup|hiya|howdy|good\s+(?:morning|afternoon|evening|day))\b[.!?\s]*$/i
+
   async function send(overrideText) {
     const text = String(overrideText ?? draft).trim()
     if (!text || busy) return
@@ -347,6 +386,29 @@ export default function QuickChatLauncher() {
         : 'your assistant inside FlowAgent'
       const where = getCurrentRouteContext()?.viewName ? ` You're on ${getCurrentRouteContext().viewName} right now, so I'm geared for that.` : ''
       const reply = `I'm Flow.AI, ${role}.${where} Tell me what you'd like to do.`
+      setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
+      setDraft('')
+      if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
+      return
+    }
+
+    // Deterministic greeting handler — bypass the LLM entirely for pure
+    // greetings. Local models override any system prompt for single-word greetings;
+    // their RLHF training always fires "Hello! How can I assist you today?"
+    // We parse the user's Personal Stack for their preferred address form and pick
+    // one of their own greeting templates, so the identity rules are guaranteed.
+    if (PURE_GREETING_RE.test(text)) {
+      const addr = getPreferredAddressFrom(allMemory)
+      const options = addr ? [
+        `Good day, ${addr}. What are we working on?`,
+        `How is your day, ${addr}? What are we looking at today?`,
+        `${addr} — good to see you. What's the move?`,
+      ] : [
+        `Good to see you. What's the move?`,
+        `Hey — let's get into it. What are we working on?`,
+        `Good day. What are we looking at?`,
+      ]
+      const reply = options[Math.floor(Math.random() * options.length)]
       setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
       setDraft('')
       if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
@@ -1701,12 +1763,13 @@ function Bubble({ role, text, streaming }) {
     )
   }
 
-  // User messages: plain text, no markdown parsing needed
+  // User messages: plain text, copy button on hover (matches assistant bubble UX)
   if (isUser) {
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-xl px-3.5 py-2 text-[13px] leading-relaxed whitespace-pre-wrap bg-[rgba(94,234,212,0.18)] text-white">
+      <div className="flex justify-end group">
+        <div className="relative max-w-[85%] rounded-xl px-3.5 py-2 pr-7 text-[13px] leading-relaxed whitespace-pre-wrap bg-[rgba(94,234,212,0.18)] text-white">
           {text}
+          <CopyButton text={text} />
         </div>
       </div>
     )
