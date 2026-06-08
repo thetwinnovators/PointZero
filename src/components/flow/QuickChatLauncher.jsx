@@ -31,14 +31,28 @@ import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../.
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
 
+// Persistent AudioContext for chime playback.
+// MUST be created inside a user-gesture frame (the send() click), not after
+// an async LLM call — browsers suspend contexts created outside user gestures.
+// warmChimeCtx() is called at the top of send() to lock in audio permission.
+let _chimeCtx = null
+function warmChimeCtx() {
+  try {
+    if (!_chimeCtx) _chimeCtx = new (window.AudioContext || window.webkitAudioContext)()
+    if (_chimeCtx.state === 'suspended') _chimeCtx.resume()
+  } catch { /* unsupported — ignore */ }
+}
+
 // Gentle two-note ascending chime (C6 → E6) played when Flow.AI delivers a
 // response. Synthesised via Web Audio API — no asset file required.
 // Skipped when TTS voice response is active (voice playback IS the notification).
 function playResponseChime() {
   if (VOICE_CONFIG.enabled) return
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)()
-    const notes = [{ freq: 1047, delay: 0 }, { freq: 1319, delay: 0.07 }]
+    const ctx = _chimeCtx
+    if (!ctx || ctx.state === 'closed') return
+    if (ctx.state === 'suspended') ctx.resume()
+    const notes = [{ freq: 1047, delay: 0 }, { freq: 1319, delay: 0.08 }]
     for (const { freq, delay } of notes) {
       const osc  = ctx.createOscillator()
       const gain = ctx.createGain()
@@ -48,10 +62,10 @@ function playResponseChime() {
       osc.frequency.value = freq
       const t = ctx.currentTime + delay
       gain.gain.setValueAtTime(0, t)
-      gain.gain.linearRampToValueAtTime(0.15, t + 0.012)
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45)
+      gain.gain.linearRampToValueAtTime(0.25, t + 0.015)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6)
       osc.start(t)
-      osc.stop(t + 0.46)
+      osc.stop(t + 0.61)
     }
   } catch { /* AudioContext unavailable or blocked — ignore */ }
 }
@@ -385,9 +399,10 @@ export default function QuickChatLauncher() {
   async function send(overrideText) {
     const text = String(overrideText ?? draft).trim()
     if (!text || busy) return
-    // Unlock Web Audio Context NOW while we're still in a user-gesture frame,
+    // Unlock Web Audio contexts NOW while we're still in a user-gesture frame,
     // before the async AI+TTS round-trip that can take several seconds.
     unlockAudio()
+    warmChimeCtx()
 
     if (DOCKER_MCP_PHRASES.test(text)) {
       setMessages((m) => [...m,
