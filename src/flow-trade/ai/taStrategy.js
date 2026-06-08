@@ -1,48 +1,36 @@
 // src/flow-trade/ai/taStrategy.js
 // Orchestrates the LLM call, enforces hard rejection gates, and computes
 // execution plan (entry/stop/target) from JS-computed structural levels.
+// Score is computed deterministically by JS (computeScore in taFeatures.js) —
+// we only ask the model for direction and protocol classification.
 import { chatJson } from '../../lib/llm/ollama.js'
-import { TA_CONSTANTS } from './taFeatures.js'
+import { TA_CONSTANTS, computeScore } from './taFeatures.js'
 
 const { MIN_RR, SCORE_THRESHOLD } = TA_CONSTANTS
 
-// ── Strategy system prompt (~500 tokens for small local models) ────────────
+// ── Minimal model prompt — direction + protocol only ──────────────────────
+// Scoring is now done in JS. The model only needs to:
+//   1. Commit to a direction (LONG or SHORT) based on structure and trendline.
+//   2. Classify the setup protocol (A/B/C/D) or NONE if no setup is forming.
+//   3. Describe the entry candle and structure in one line each.
+// Keeping this short (<200 tokens) so small Ollama models follow it reliably.
 
-const STRATEGY_SYSTEM = `You are a technical analysis agent for paper day-trading. Evaluate structured OHLCV tokens.
-Reject more than you accept. Zero tradable setups is a correct and common outcome.
-Prices in your output must come only from the data provided — never invent levels.
+const STRATEGY_SYSTEM = `You are a technical analysis classifier for day-trading. Read OHLCV feature tokens and output JSON.
 
-STEP 1 — DIRECTION: Commit to LONG or SHORT based on the dominant trendline and structure.
-Use NONE only when there is literally no trendline and no structure in the data.
-Descending trendline + potential break → LONG. Descending trendline + continuation → SHORT. Ascending + break → SHORT. Ascending + continuation → LONG.
+DIRECTION (required — always LONG or SHORT, never NONE unless there is zero trendline in the data):
+- Descending trendline with confirmed bullish break/BOS → LONG
+- Descending trendline with continuation or no break → SHORT
+- Ascending trendline with confirmed bearish break/BOS → SHORT
+- Ascending trendline with continuation or no break → LONG
 
-STEP 2 — SCORE each condition independently (additive, 0–5):
-Count each condition that is clearly present. Report the exact count even when verdict is NO_SETUP.
-score=0 only when NONE of the 5 conditions are met.
-1 = Valid trendline geometry (≥2 significant anchors, consistent wicks/bodies, ≥1 confirming touch)
-2 = HTF trend alignment (LTF direction agrees with HTF structure in tokens)
-3 = Liquidity sweep present (equal highs/lows swept before entry)
-4 = FVG MITIGATED in entry zone (entered but not filled = 1pt; unmitigated or filled = 0pt)
-5 = LTF confirmation: engulfing candle AND valid BOS both present (both required for 1pt)
-Trade requires score ≥ 4. Score 1–3 → NO_SETUP (report actual count, not 0).
+PROTOCOL (pick the best match or NONE):
+A — True Breakout: energetic close through trendline + 2nd BOS confirmed
+B — Fakeout Reversal: weak break sweeping equal highs/lows + opposing engulfing
+C — Continuation Retest: trendline as support/resistance + engulfing + new HH/LL
+D — Liquidity Hunt: sweep of equal highs/lows + FVG tap entry after sweep
 
-STEP 3 — PROTOCOL: match to A/B/C/D or NONE if no setup is forming.
-A — True Breakout: Energetic close through line → confirmed 2nd BOS → FVG/retest entry
-B — Fakeout Reversal: Weak break sweeping equal highs/lows → sharp opposing engulfing + BOS
-C — Continuation Retest: Line as diagonal support; rejection + engulfing; new HH/LL confirmed
-D — Liquidity Hunt: Sweep + FVG tap; enter AFTER sweep only. Pre-sweep entries → INDUCEMENT
-
-STEP 4 — HARD GATES (override verdict if triggered):
-GATE 3: Cannot commit to one direction → INDECISIVE
-GATE 4: Direction conflicts with structure → DIRECTION_CONFLICT
-
-QUANTIFIED DEFINITIONS:
-- Energetic candle: range ≥ 1.5×ATR(14); Weak break: range < 0.8×ATR(14)
-- Valid BOS: close beyond prior pivot ≥ 0.10×ATR (wick alone is not BOS)
-- Equal highs/lows: within 0.05×ATR; Significant anchor: fractal pivot ≥2 bars each side
-
-Return ONLY valid JSON, one object, no prose, no markdown:
-{"verdict_type":"NO_SETUP","protocol":"D","direction":"SHORT","score":2,"structure":"one-line from data","trendline":{"type":"DESCENDING","basis":"WICKS","anchors":2,"touches":3},"confluence":{"sr_level":null,"fvg":{"range":[100.0,101.5],"mitigated":true,"timeframe":"LTF"},"liquidity_sweep":true,"fib_alignment":null},"entry_candle":"bearish engulfing at resistance","rejection_reason":"score 2 < threshold 4"}`
+Return ONLY valid JSON, no prose:
+{"direction":"SHORT","protocol":"D","structure":"one-line summary","trendline":{"type":"DESCENDING","basis":"WICKS","anchors":2,"touches":3},"confluence":{"sr_level":null,"fvg":{"range":[100.0,101.5],"mitigated":true,"timeframe":"LTF"},"liquidity_sweep":true,"fib_alignment":null},"entry_candle":"bearish engulfing at supply zone"}`
 
 // ── Gate 2: direction must match LTF structure ─────────────────────────────
 
@@ -119,7 +107,7 @@ function computePlan(direction, features, currentPrice, equity, riskPct) {
  * @returns {Promise<TradeIdea|null>}
  */
 export async function analyzeSymbol(symbol, tokens, features, settings) {
-  const userMsg = `Analyze ${symbol}. Current price: $${features.currentPrice.toFixed(2)}\n\n${tokens}`
+  const userMsg = `Classify ${symbol}. Current price: $${features.currentPrice.toFixed(2)}\n\n${tokens}`
   const messages = [
     { role: 'system', content: STRATEGY_SYSTEM },
     { role: 'user',   content: userMsg },
@@ -127,49 +115,60 @@ export async function analyzeSymbol(symbol, tokens, features, settings) {
 
   let raw = null
   try { raw = await chatJson(messages) } catch { return null }
-  if (!raw || typeof raw.verdict_type !== 'string') return null
+  if (!raw || typeof raw.direction !== 'string') return null
+
+  // ── JS-computed score (deterministic) ─────────────────────────────────────
+  // Never trust the model to count conditions — it defaults to 0 reliably
+  // whether or not it met any conditions. We compute from the feature object.
+  const { score } = computeScore(features)
 
   const now = new Date().toISOString()
+  const direction = raw.direction?.toUpperCase() ?? 'NONE'
+  const protocol  = raw.protocol  ?? 'NONE'
+
   const baseIdea = {
     symbol,
     timestamp_utc: now,
-    verdict_type:   raw.verdict_type,
-    protocol:       raw.protocol  ?? 'NONE',
-    direction:      raw.direction ?? 'NONE',
-    score:          typeof raw.score === 'number' ? raw.score : 0,
-    structure:      raw.structure  ?? '',
-    trendline:      raw.trendline  ?? { type: 'NONE', basis: 'NONE', anchors: 0, touches: 0 },
-    confluence:     raw.confluence ?? { sr_level: null, fvg: null, liquidity_sweep: false, fib_alignment: null },
-    entry_candle:   raw.entry_candle ?? '',
-    rejection_reason: raw.rejection_reason ?? null,
+    verdict_type:   'NO_SETUP',   // overridden below if TRADE gates pass
+    protocol,
+    direction,
+    score,                         // from JS, not model
+    structure:    raw.structure   ?? '',
+    trendline:    raw.trendline   ?? { type: 'NONE', basis: 'NONE', anchors: 0, touches: 0 },
+    confluence:   raw.confluence  ?? { sr_level: null, fvg: null, liquidity_sweep: false, fib_alignment: null },
+    entry_candle: raw.entry_candle ?? '',
+    rejection_reason: null,
     plan:           null,
     clientOrderId:  null,
     execution:      null,
   }
 
-  // Non-trade verdicts: pass through (model already decided)
-  if (raw.verdict_type !== 'TRADE') return baseIdea
-
-  // Score gate: ensure score meets threshold (deterministic override)
-  if (baseIdea.score < SCORE_THRESHOLD) {
-    return { ...baseIdea, verdict_type: 'NO_SETUP', rejection_reason: `score ${baseIdea.score} < threshold ${SCORE_THRESHOLD}` }
+  // Gate INDECISIVE: model refused to commit to a direction
+  if (direction === 'NONE') {
+    return { ...baseIdea, verdict_type: 'INDECISIVE', rejection_reason: 'model returned direction NONE' }
   }
 
-  // Gate 2: direction conflict (code enforces)
-  const dirConflict = gateDirectionConflict(baseIdea.direction, features.ltf?.structure)
+  // Score gate (JS computed)
+  if (score < SCORE_THRESHOLD) {
+    return { ...baseIdea, rejection_reason: `score ${score} < threshold ${SCORE_THRESHOLD}` }
+  }
+
+  // Gate 2: direction conflict with LTF structure
+  const dirConflict = gateDirectionConflict(direction, features.ltf?.structure)
   if (dirConflict) {
-    return { ...baseIdea, verdict_type: 'DIRECTION_CONFLICT', score: 0, rejection_reason: dirConflict }
+    return { ...baseIdea, verdict_type: 'DIRECTION_CONFLICT', rejection_reason: dirConflict }
   }
 
   // Compute plan + Gates 4, 5, 6
-  const planResult = computePlan(baseIdea.direction, features, features.currentPrice, settings.equity ?? 50000, settings.riskPct ?? 0.01)
+  const planResult = computePlan(direction, features, features.currentPrice, settings.equity ?? 50000, settings.riskPct ?? 0.01)
   if (planResult.verdict_type !== 'TRADE') {
-    return { ...baseIdea, verdict_type: planResult.verdict_type, score: 0, rejection_reason: planResult.reason }
+    return { ...baseIdea, verdict_type: planResult.verdict_type, rejection_reason: planResult.reason }
   }
 
   return {
     ...baseIdea,
-    plan: planResult.plan,
-    clientOrderId: `smc-${symbol}-${baseIdea.protocol}-${Date.now()}`,
+    verdict_type:   'TRADE',
+    plan:           planResult.plan,
+    clientOrderId:  `smc-${symbol}-${protocol}-${Date.now()}`,
   }
 }

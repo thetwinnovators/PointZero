@@ -437,3 +437,47 @@ export function extractFeatures(htfDaily, htf1h, ltf) {
   const tokens = buildTokens(features)
   return { tokens, features }
 }
+
+// ── JS-computed score ──────────────────────────────────────────────────────
+
+/**
+ * Compute the additive 0–5 score deterministically from the features object.
+ * The LLM is unreliable at counting conditions, so we compute it here.
+ *
+ * Conditions (one point each):
+ *  1 — Valid trendline geometry: best line has ≥2 anchors + ≥1 extra touch (touches ≥ 3)
+ *  2 — HTF trend alignment: daily structure matches the dominant LTF direction
+ *  3 — Liquidity sweep present: any swept equal-high/low zone
+ *  4 — FVG mitigated in LTF: any mitigated (entered but not filled) FVG
+ *  5 — LTF confirmation: BOS present AND at least one engulfing candle in the last 10 bars
+ *
+ * @param {object} features — return value from extractFeatures()
+ * @returns {{ score: number, conditions: Record<number,boolean> }}
+ */
+export function computeScore(features) {
+  const ltf   = features.ltf
+  const daily = features.htfDaily
+
+  // C1: best trendline has at least 3 touches (2 anchors already counted by construction)
+  const bestLine = ltf.trendlines.length
+    ? [...ltf.trendlines].sort((a, b) => b.touches - a.touches)[0]
+    : null
+  const c1 = !!(bestLine && bestLine.touches >= 3)
+
+  // C2: HTF daily structure aligns with LTF structure
+  const c2 = !!(daily.structure !== 'MIXED' && ltf.structure !== 'MIXED' &&
+    daily.structure === ltf.structure)
+
+  // C3: any swept liquidity zone
+  const c3 = ltf.liquidityZones.some(z => z.swept)
+
+  // C4: any mitigated FVG (entered but not filled)
+  const c4 = ltf.fvgs.some(f => f.mitigated)
+
+  // C5: BOS present AND at least one engulfing candle confirmed
+  const c5 = !!(ltf.bos && ltf.engulfings.length > 0)
+
+  const conditions = { 1: c1, 2: c2, 3: c3, 4: c4, 5: c5 }
+  const score = [c1, c2, c3, c4, c5].filter(Boolean).length
+  return { score, conditions }
+}
