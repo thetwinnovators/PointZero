@@ -15,7 +15,9 @@ import { getConversation, replaceConversation, getLastMessagePageKey } from '../
 import { getAgentProfile, getAgentPersonaBlock } from '../../lib/flowAI/agentProfiles.js'
 import { buildProductKnowledgeBlock, FEATURE_BY_KEY } from '../../lib/flowAI/flowAgentKnowledgeBase.js'
 import { pickJoke } from '../../lib/flowAI/pickJoke.js'
-import { canTellJoke, noteJokeShown } from '../../lib/flowAI/jokeSession.js'
+import { canTellJoke, noteJokeShown, getLastJokeContext, getLastJokeAt, getVolleyDepth, registerLaughVolley, resetVolley, VOLLEY_CAP } from '../../lib/flowAI/jokeSession.js'
+import { reactToLaugh } from '../../lib/flowAI/reactToLaugh.js'
+import { shouldSuppressLaughReaction } from '../../lib/flowAI/laughGuards.js'
 import { buildMoneyFlowProfileBlock, buildMoneyFlowPlanBlock, isMoneyFlowRoute } from '../../lib/moneyFlow/moneyFlowSystemPrompt.js'
 import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled, setWakeWord } from '../../lib/voice/wakeWordConfig.js'
@@ -387,6 +389,25 @@ export default function QuickChatLauncher() {
         return
       }
     }
+
+    // Universal-jokes spec §3 — laugh reaction. Fires before the retrieval
+    // pipeline so pure "haha" / "lol" messages never hit document search.
+    // Guards: volley cap (2 back-to-backs max), stale joke (>2 min), sarcasm,
+    // real question alongside the laugh, error state.
+    const laughReply = reactToLaugh(text, getLastJokeContext())
+    if (
+      laughReply &&
+      getVolleyDepth() < VOLLEY_CAP &&
+      !shouldSuppressLaughReaction({ userMessage: text, lastJokeAt: getLastJokeAt(), hasErrorState: false })
+    ) {
+      registerLaughVolley()
+      setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: laughReply }])
+      setDraft('')
+      if (VOICE_CONFIG.enabled) playTtsForReply(laughReply).catch(() => {})
+      return
+    }
+    // Non-laugh turn: reset the volley so the next joke can start fresh.
+    resetVolley()
 
     if (listening) stopMic()
     const sentPinnedTools = [...pinnedTools]
