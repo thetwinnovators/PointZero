@@ -377,6 +377,34 @@ function DeferredWorkers() {
   )
 }
 
+// ─── Footer clock (ticks every minute) ───────────────────────────────────────
+
+function FooterClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    // Align first tick to the next whole minute so the display stays in sync
+    const msToNext = (60 - new Date().getSeconds()) * 1000 - new Date().getMilliseconds()
+    const firstTick = setTimeout(() => {
+      setNow(new Date())
+      const interval = setInterval(() => setNow(new Date()), 60_000)
+      return () => clearInterval(interval)
+    }, msToNext)
+    return () => clearTimeout(firstTick)
+  }, [])
+
+  const dateStr = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+  const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+
+  return (
+    <span
+      className="text-[10px] font-mono tabular-nums ml-auto"
+      style={{ color: 'rgba(255,255,255,0.35)' }}
+    >
+      {dateStr} · {timeStr}
+    </span>
+  )
+}
+
 // ─── App root ─────────────────────────────────────────────────────────────────
 
 function AppShell() {
@@ -491,7 +519,7 @@ function AppShell() {
               <span className="flex-shrink-0 w-px h-3.5" style={{ background: 'rgba(255,255,255,0.15)' }} />
               <span className="text-[11px] font-light italic hidden md:block flex-shrink-0" style={{ color: 'rgba(255,255,255,0.80)' }}>"Think deeper. Move faster. Stay ahead."</span>
             </div>
-            {/* Bottom row: privacy pills */}
+            {/* Bottom row: privacy pills + live clock */}
             <div className="flex items-center gap-1.5">
               {['Local-first', 'Private by design', 'No cloud required'].map(label => (
                 <span
@@ -502,6 +530,7 @@ function AppShell() {
                   {label}
                 </span>
               ))}
+              <FooterClock />
             </div>
           </footer>
         </div>

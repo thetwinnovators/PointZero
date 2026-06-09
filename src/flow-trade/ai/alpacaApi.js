@@ -48,18 +48,7 @@ export const alpacaApi = {
    * @returns {Promise<Bar[]>} sorted oldest → newest
    */
   async getBars(symbol, timeframe, limit = 100) {
-    // Alpaca returns only the most recent bar when no start date is given.
-    // Calculate a lookback window generous enough to cover `limit` trading bars:
-    //   1Day  → 1.5× limit in calendar days  (accounts for weekends + holidays)
-    //   1Hour → limit ÷ 6.5 × 7 calendar days
-    //   other → 4 calendar days per 26 intraday bars
-    const msDays = (d) => d * 24 * 60 * 60 * 1000
-    let lookbackMs
-    if (timeframe === '1Day')       lookbackMs = msDays(Math.ceil(limit * 1.5))
-    else if (timeframe === '1Hour') lookbackMs = msDays(Math.ceil((limit / 6.5) * 7))
-    else                            lookbackMs = msDays(Math.ceil((limit / 26) * 7))
-    const start = new Date(Date.now() - lookbackMs).toISOString().slice(0, 10)
-    const q = new URLSearchParams({ timeframe, limit: String(limit), start, sort: 'asc' })
+    const q = new URLSearchParams({ timeframe, limit: String(limit), sort: 'asc' })
     const data = await dataGet(`/v2/stocks/${encodeURIComponent(symbol)}/bars?${q}`)
     return (data.bars ?? []).map(b => ({
       time: b.t, open: b.o, high: b.h, low: b.l, close: b.c, volume: b.v,

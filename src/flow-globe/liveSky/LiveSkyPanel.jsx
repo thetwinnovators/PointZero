@@ -23,6 +23,7 @@ export function LiveSkyPanel({ store, onClose, onOpenDest, airportCoords }) {
     trackInput, setTrackInput, trackFlight,
     focusCallsign, focusFlight, clearFocus,
     expandedId, setExpandedId,
+    displayLimit, setDisplayLimit,
     refresh,
   } = store
 
@@ -142,6 +143,23 @@ export function LiveSkyPanel({ store, onClose, onOpenDest, airportCoords }) {
             {label}
           </button>
         ))}
+      </div>
+
+      {/* ── Per-section flight limit ────────────────────────────────────────── */}
+      <div className="flex items-center gap-2 px-3 pb-2 flex-shrink-0">
+        <span className="text-[10px] text-white/25">Show up to</span>
+        <input
+          type="number"
+          min="1"
+          max="500"
+          value={displayLimit}
+          onChange={e => setDisplayLimit(parseInt(e.target.value) || 1)}
+          className="w-14 rounded px-1.5 py-0.5 text-[11px] text-white/70 text-center font-mono outline-none transition-colors"
+          style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
+          onFocus={e => { e.target.style.borderColor = 'rgba(45,212,191,0.45)'; e.target.style.background = 'rgba(45,212,191,0.05)' }}
+          onBlur={e =>  { e.target.style.borderColor = 'rgba(255,255,255,0.1)';  e.target.style.background = 'rgba(255,255,255,0.05)' }}
+        />
+        <span className="text-[10px] text-white/25">flights per section</span>
       </div>
 
       {/* ── Flight cards ────────────────────────────────────────────────────── */}

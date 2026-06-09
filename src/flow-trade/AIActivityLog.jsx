@@ -31,6 +31,14 @@ export function AIActivityLog() {
     <div className="space-y-1 flex-1 min-h-0 overflow-y-auto pr-1">
       {log.map((entry, i) => {
         const style = OUTCOME_STYLE[entry.outcome] ?? 'text-white/40 bg-white/[0.03]'
+        // Detect hard-rejection codes in reason (for no_idea entries)
+        const REJECTION_CODES = [
+          'NO_DATA','NO_IDEA','INDECISIVE','DIRECTION_CONFLICT',
+          'LEVELS_INVALID','RR_TOO_LOW','SIZE_ZERO','INDUCEMENT',
+          'ALREADY_IN_POSITION','DUPLICATE_SYMBOL','SCHEMA_ERROR',
+        ]
+        const isRejectionCode = entry.outcome === 'no_idea' && entry.reason &&
+          REJECTION_CODES.some(c => entry.reason.includes(c))
         return (
           <div key={i} className="flex items-center gap-2 text-[10px] font-mono">
             <span className="text-white/25 flex-shrink-0 w-20">{fmtTime(entry.ts)}</span>
@@ -38,14 +46,16 @@ export function AIActivityLog() {
             {entry.score > 0 && (
               <span className="text-white/40 flex-shrink-0">{entry.score}/5</span>
             )}
-            {entry.protocol && (
-              <span className="text-white/30 flex-shrink-0">P{entry.protocol}</span>
+            {entry.protocol && !['NONE','none',null].includes(entry.protocol) && (
+              <span className="text-white/30 flex-shrink-0">Protocol {entry.protocol}</span>
             )}
             <span className={`px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase flex-shrink-0 ${style}`}>
               {entry.outcome}
             </span>
             {entry.reason && entry.reason !== '—' && (
-              <span className="text-white/30 truncate">{entry.reason}</span>
+              <span className={`truncate ${isRejectionCode ? 'text-amber-400/70' : 'text-white/30'}`}>
+                {entry.reason}
+              </span>
             )}
             {entry.qty && (
               <span className="text-white/25 ml-auto flex-shrink-0">{entry.qty}sh {entry.exposure}</span>

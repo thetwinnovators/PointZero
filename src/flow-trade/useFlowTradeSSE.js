@@ -69,9 +69,11 @@ export function useFlowTradeSSE(onEvent) {
             onEventRef.current({ type: 'batch', events: pending })
           }
         }
-        // Stream ended cleanly — reconnect with a short pause
+        // Stream ended cleanly — wait 2s before reconnecting to avoid a tight
+        // loop when the daemon is slow (e.g. heavy CPU load) and keeps dropping
+        // the SSE connection immediately after it opens.
         attempt = 0
-        connect()
+        setTimeout(connect, 2_000)
       } catch {
         if (!ctrl.signal.aborted) {
           attempt++

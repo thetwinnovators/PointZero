@@ -7,9 +7,26 @@ export function getActiveMCPTools() {
   try { return localMCPStorage.listTools() } catch { return [] }
 }
 
+// Hard budget: ~2 000 chars ≈ 500 tokens. Keeps the combined system message well
+// under the 4 096-token num_ctx ceiling even when many MCP servers are connected.
+// Without this cap, 90+ Docker MCP tools produce a ~66 k-char block (~16 k tokens)
+// that overflows the context window and causes Ollama to return an empty response.
+const TOOL_BLOCK_CHAR_BUDGET = 2_000
+
 export function buildToolSystemBlock(tools) {
   if (!tools || tools.length === 0) return ''
-  const list = tools // no arbitrary cap — show all available tools
+
+  // Trim the list to fit within the char budget so we never overflow num_ctx.
+  const lines = []
+  let chars = 0
+  for (const t of tools) {
+    const line = `- **${t.toolName}**: ${t.description ?? 'No description'}`
+    if (chars + line.length + 1 > TOOL_BLOCK_CHAR_BUDGET) break
+    lines.push(line)
+    chars += line.length + 1
+  }
+  if (lines.length === 0) return ''
+
   return [
     '',
     '## Tools you can use',
@@ -21,7 +38,7 @@ export function buildToolSystemBlock(tools) {
     'Wait for the result before continuing. Only use names from the list below.',
     '',
     'Available tools:',
-    ...list.map((t) => `- **${t.toolName}**: ${t.description ?? 'No description'}`),
+    ...lines,
   ].join('\n')
 }
 

@@ -15,13 +15,13 @@ function execTime(at) {
 export function TAIdeaCard({ idea, mode }) {
   const [status, setStatus] = useState(null) // null | 'approving' | 'placed' | 'vetoed'
   const [vetoReason, setVetoReason] = useState('')
-  const { tradePlan: tp } = idea
+  const tp = idea.plan
 
   async function handleApprove() {
     setStatus('approving')
     const result = await approveTrade(idea)
     if (result.placed) {
-      removeFromApprovalQueue(tp.clientOrderId)
+      removeFromApprovalQueue(idea.clientOrderId)
       setStatus('placed')
     } else {
       setVetoReason(result.reason)
@@ -30,14 +30,26 @@ export function TAIdeaCard({ idea, mode }) {
   }
 
   function handleDismiss() {
-    removeFromApprovalQueue(tp?.clientOrderId)
+    removeFromApprovalQueue(idea.clientOrderId)
   }
 
-  const scoreColor = SCORE_COLOR[idea.confluenceScore] ?? 'text-white/50'
-  const isLong = tp?.side === 'long'
+  const scoreColor = SCORE_COLOR[idea.score] ?? 'text-white/50'
+  const isLong = idea.direction?.toUpperCase() === 'LONG'
   // Money-card accent: teal = long, magenta = short, indigo = analysis-only (no plan).
   const accent = !tp ? '#6366f1' : isLong ? '#2dd4bf' : '#d946ef'
   const exec = idea.execution
+
+  // Trendline summary string
+  const tl = idea.trendline
+  const trendlineStr = tl
+    ? `${tl.type} · ${tl.basis} · ${tl.anchors}anc · ${tl.touches}tch`
+    : '—'
+
+  // Confluence summary string
+  const cf = idea.confluence
+  const sweepStr = cf?.liquidity_sweep ? 'sweep ✓' : 'no sweep'
+  const fvgMit = cf?.fvg != null ? (cf.fvg.mitigated ? 'FVG mitigated' : 'FVG unmitigated') : 'FVG none'
+  const confluenceStr = `${sweepStr} · ${fvgMit}`
 
   return (
     <div
@@ -58,15 +70,17 @@ export function TAIdeaCard({ idea, mode }) {
                 ? <TrendingUp size={13} className="text-teal-400" />
                 : <TrendingDown size={13} className="text-rose-400" />}
               <span className={`text-[10px] font-semibold uppercase ${isLong ? 'text-teal-400' : 'text-rose-400'}`}>
-                {tp?.side ?? '—'}
+                {idea.direction?.toLowerCase() ?? '—'}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className={`text-[11px] font-bold ${scoreColor}`}>{idea.confluenceScore}/5</span>
+              <span className={`text-[11px] font-bold ${scoreColor}`}>
+                {idea.verdict_type === 'TRADE' || idea.score > 0 ? `${idea.score}/5` : '—'}
+              </span>
               <span className="text-[10px] text-white/30">·</span>
-              <span className="text-[10px] text-white/50">Protocol {idea.protocolMatched}</span>
-              {idea.protocolMatched !== 'none' && (
-                <span className="text-[9px] text-white/30">({PROTOCOL_LABEL[idea.protocolMatched]})</span>
+              <span className="text-[10px] text-white/50">Protocol {idea.protocol}</span>
+              {idea.protocol && idea.protocol !== 'NONE' && idea.protocol !== 'none' && (
+                <span className="text-[9px] text-white/30">({PROTOCOL_LABEL[idea.protocol]})</span>
               )}
             </div>
           </div>
@@ -74,10 +88,10 @@ export function TAIdeaCard({ idea, mode }) {
           {/* Analysis — aligned label/value rows for scannability */}
           <div className="space-y-1.5 text-[11px] leading-relaxed">
             {[
-              ['Structure',  idea.marketStructure],
-              ['Trendline',  idea.trendlineValidity],
-              ['Confluence', `S/R ${idea.confluenceMatrix?.supportResistance ?? '—'} · FVG ${idea.confluenceMatrix?.fvgPresence ?? '—'} · Fib ${idea.confluenceMatrix?.fibAlignment ?? '—'}`],
-              ['Candle',     idea.candleBehavior],
+              ['Structure',  idea.structure],
+              ['Trendline',  trendlineStr],
+              ['Confluence', confluenceStr],
+              ['Candle',     idea.entry_candle],
             ].map(([label, value]) => (
               <div key={label} className="flex gap-2">
                 <span className="w-[64px] shrink-0 text-[9px] font-semibold uppercase tracking-wider text-white/30 pt-px">{label}</span>
@@ -86,11 +100,24 @@ export function TAIdeaCard({ idea, mode }) {
             ))}
           </div>
 
-          {/* Verdict — the takeaway, highlighted */}
-          <div className="rounded-md border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-white/30">Verdict</span>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-white/80">{idea.verdict}</p>
-          </div>
+          {/* Rejection — shown when not a TRADE card */}
+          {idea.verdict_type !== 'TRADE' && (
+            <div className="rounded-md border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[9px] font-semibold uppercase tracking-wider text-white/30">
+                  {idea.failed_gate ? `${idea.failed_gate} ·` : ''} {idea.verdict_type}
+                </span>
+              </div>
+              {idea.rejection_detail && (
+                <p className="text-[11px] leading-relaxed text-rose-400/80">{idea.rejection_detail}</p>
+              )}
+              {idea.score_breakdown?.length > 0 && (
+                <p className="text-[10px] text-white/30">
+                  Conditions met: {idea.score_breakdown.join(' · ')}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Trade plan — Entry / Stop / Target as labeled columns */}
           {tp && (
@@ -110,9 +137,9 @@ export function TAIdeaCard({ idea, mode }) {
                 </div>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-white/40">
-                <span>Shares <span className="text-white/60">{tp.qty}</span></span>
-                <span>Exposure <span className="text-white/60">{tp.exposure}</span></span>
-                <span className="text-white/30">Invalidation: {tp.invalidation}</span>
+                <span>Shares <span className="text-white/60">{tp.shares}</span></span>
+                <span>Exposure <span className="text-white/60">{tp.exposure_pct}%</span></span>
+                <span>RR <span className="text-white/60">{tp.rr}×</span></span>
               </div>
             </div>
           )}

@@ -10,16 +10,23 @@
 import { proxyActivities, log } from '@temporalio/workflow'
 import type { ResearchActivities } from '../activities/researchActivities.js'
 
-const acts = proxyActivities<ResearchActivities>({
-  // Each step has its own generous timeout; retries are limited so a bad URL
-  // doesn't stall the whole workflow indefinitely.
-  startToCloseTimeout: '2 minutes',
+// Fast activities: search + fetch + emit. 45 s is plenty; 2 retries for transient errors.
+const acts = proxyActivities<Pick<ResearchActivities, 'searchSearXNG' | 'fetchArticleContent' | 'emitResearchEvent'>>({
+  startToCloseTimeout: '45 seconds',
   retry: {
     maximumAttempts: 2,
     initialInterval: '3 seconds',
     backoffCoefficient: 2,
     nonRetryableErrorTypes: [],
   },
+})
+
+// Ollama summarisation can be slow on CPU (1200 tokens @ 5-10 t/s = 2-4 min).
+// Give it 8 minutes and only 1 attempt — retrying a slow model twice just
+// doubles the wait without improving the result.
+const actsLLM = proxyActivities<Pick<ResearchActivities, 'summariseWithOllama'>>({
+  startToCloseTimeout: '8 minutes',
+  retry: { maximumAttempts: 1 },
 })
 
 export interface ResearchTopicParams {
@@ -71,7 +78,7 @@ export async function researchTopic(params: ResearchTopicParams): Promise<string
   }
 
   // ── Step 3: summarise ───────────────────────────────────────────────────────
-  const summary = await acts.summariseWithOllama(query, articles)
+  const summary = await actsLLM.summariseWithOllama(query, articles)
   log.info('Summary generated', { chars: summary.length })
 
   // ── Step 4: emit result ─────────────────────────────────────────────────────

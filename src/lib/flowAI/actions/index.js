@@ -164,11 +164,20 @@ export const ACTIONS = {
   },
   add_watchlist: {
     label: 'Add to watchlist',
-    summarize: (p) => `Add ${String(p.symbol || '').toUpperCase()} to your Flow Trade watchlist.`,
+    summarize: (p) => {
+      const sym = String(p.symbol || '').toUpperCase()
+      return sym ? `Add ${sym} to your Flow Trade watchlist.` : 'Add a symbol to your Flow Trade watchlist.'
+    },
     run: async (p) => {
       const sym = String(p.symbol || '').toUpperCase().trim()
       if (!sym) throw new Error('No ticker given.')
-      await flowTradeApi.addSymbol(sym)
+      try {
+        await flowTradeApi.addSymbol(sym)
+      } catch (err) {
+        // Surface clear error if the daemon rejects the ticker (e.g. invalid symbol)
+        const msg = err?.message ?? String(err)
+        throw new Error(msg || `Could not add ${sym} — check the ticker symbol.`)
+      }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('flowtrade:watchlist-changed', { detail: { symbol: sym } }))
       }
@@ -230,7 +239,12 @@ const INTENT_PROMPT =
   'contribute_goal params: {"name": <existing goal name>, "amount": <number>}. Adds savings TO an existing goal. Example step: {"type":"contribute_goal","params":{"name":"vacation","amount":500}}.\n' +
   'update_goal params: {"name": <current goal name>, "newName": <string or null>, "target": <number or null>, "targetDate": <"YYYY-MM-DD" or null>}. Renames a goal, changes its target, or its date. Example step: {"type":"update_goal","params":{"name":"vacation","target":8000}}.\n' +
   'delete_goal params: {"name": <goal name>}. Example step: {"type":"delete_goal","params":{"name":"vacation"}}.\n' +
-  'add_watchlist params: {"symbol": <ticker>}. Adds a stock ticker to the Flow Trade watchlist. Example step: {"type":"add_watchlist","params":{"symbol":"AAPL"}}.\n' +
+  'add_watchlist params: {"symbol": <exact exchange ticker>}. ' +
+  'CRITICAL: symbol must be the actual NASDAQ/NYSE ticker, NOT the company name. ' +
+  'Examples: "Rocket Lab" -> RKLB (NOT ROK), "Nvidia" -> NVDA, "Apple" -> AAPL, "Nike" -> NKE, "Tesla" -> TSLA, "Palantir" -> PLTR, "Rivian" -> RIVN. ' +
+  'ROK = Rockwell Automation (industrial), NOT Rocket Lab. RKLB = Rocket Lab USA (aerospace). ' +
+  'When in doubt about the ticker, set confidence below 0.85 so the user can confirm. ' +
+  'Example step: {"type":"add_watchlist","params":{"symbol":"RKLB"}}.\n' +
   'save_route params: {"origin": <airport/city>, "dest": <airport/city>}. Saves a flight route in Flow Globe. Example step: {"type":"save_route","params":{"origin":"JFK","dest":"London"}}.\n' +
   'add_document params: {"title": <string or null>, "content": <string>}. Creates a document/note in Documents. Example step: {"type":"add_document","params":{"title":"Call the accountant","content":"Call the accountant Friday"}}.\n' +
   'add_memory params: {"content": <string>}. Saves a fact for Flow.AI to remember about the user. Example step: {"type":"add_memory","params":{"content":"Prefers index funds"}}.\n' +
