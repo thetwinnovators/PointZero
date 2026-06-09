@@ -297,6 +297,7 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
   const [positionSymbols, setPositionSymbols] = useState(new Set())
   const [pendingSymbols,  setPendingSymbols]  = useState(new Set())
   const [loading,         setLoading]         = useState(true)
+  const [positionsReady,  setPositionsReady]  = useState(false)  // true once first fetch lands
   const [quotes,          setQuotes]          = useState({})   // { ASTS: { price, changePct }, ... }
   const firstLoad = useRef(true)
 
@@ -319,6 +320,7 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
     ]).then(([pos, orders]) => {
       if (pos.status    === 'fulfilled') setPositionSymbols(new Set((pos.value    ?? []).map((p) => p.symbol)))
       if (orders.status === 'fulfilled') setPendingSymbols( new Set((orders.value ?? []).map((o) => o.symbol)))
+      setPositionsReady(true)  // guard: auto-buy won't fire until this is true
     })
   }, [])
 
@@ -407,12 +409,26 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
 
   // ── Auto-buy ──────────────────────────────────────────────────────────────────
   // When the starred signal changes (new best R/R fires) AND a position slot is
-  // free AND we haven't already dismissed this signal this session, show the
-  // confirmation modal. The user still has the final say — we never place silently.
+  // free AND we haven't already dismissed this signal, show the confirmation modal.
+  // The user still has the final say — we never place silently.
+  //
+  // Two guards prevent false triggers:
+  //  1. positionsReady — don't fire until the first Alpaca fetch lands, so
+  //     positionSymbols is populated and "already in position" checks are accurate.
+  //  2. dismissedIds (sessionStorage) — survives page refreshes so a skipped signal
+  //     doesn't re-appear every time the user navigates back to this page.
   const [autoBuySignal, setAutoBuySignal] = useState(null)
-  const dismissedIds = useRef(new Set())   // session-only; ref avoids extra renders
+  const DISMISSED_KEY = 'ft:autoBuyDismissed'
+  const dismissedIds  = useRef(
+    new Set(JSON.parse(sessionStorage.getItem(DISMISSED_KEY) ?? '[]'))
+  )
+  const dismissSignal = useCallback((id) => {
+    dismissedIds.current.add(id)
+    sessionStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissedIds.current]))
+  }, [])
 
   useEffect(() => {
+    if (!positionsReady) return              // wait until positions are actually loaded
     if (!bestSignalId) return
     if (isBlocked) return
     if (dismissedIds.current.has(bestSignalId)) return
@@ -424,7 +440,7 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
     if (pendingSymbols.has(signal.symbol)) return    // order already pending
 
     setAutoBuySignal(signal)
-  }, [bestSignalId, isBlocked, positionSymbols, pendingSymbols, visibleSignals])
+  }, [bestSignalId, isBlocked, positionSymbols, pendingSymbols, visibleSignals, positionsReady])
 
   // Watchlist symbols (and open-position symbols) that haven't triggered a signal yet today.
   const watchlistNoSignal = useMemo(() => {
@@ -452,12 +468,12 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
         <AutoBuyModal
           signal={autoBuySignal}
           onConfirm={() => {
+            dismissSignal(autoBuySignal.id)
             setAutoBuySignal(null)
-            dismissedIds.current.add(autoBuySignal.id)
             refreshPositions()
           }}
           onSkip={() => {
-            dismissedIds.current.add(autoBuySignal.id)
+            dismissSignal(autoBuySignal.id)
             setAutoBuySignal(null)
           }}
         />
