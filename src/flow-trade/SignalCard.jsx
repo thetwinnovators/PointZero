@@ -1,6 +1,6 @@
-import { useEffect, useState, memo } from 'react'
+﻿import { useEffect, useState, memo } from 'react'
 import { TrendingUp, TrendingDown, Clock } from 'lucide-react'
-import { streamChat } from '../lib/llm/ollama.js'
+import { streamChat, chatJson } from '../lib/llm/ollama.js'
 import { SignalDetailModal } from './SignalDetailModal.jsx'
 import { useInView } from '../hooks/useInView.js'
 
@@ -11,7 +11,7 @@ const SETUP_META = {
 }
 
 const STATUS_COLOR = {
-  active:       'text-teal-400',
+  active:       'text-emerald-400',
   expired:      'text-white/25',
   risk_blocked: 'text-red-400',
 }
@@ -41,6 +41,63 @@ function useRecommendation(signal, enabled) {
   return rec
 }
 
+// ── Analyst rating (buy / hold / sell %) via Ollama ──────────────────────────
+function useAnalystRating(signal, enabled) {
+  const [rating, setRating] = useState(null)
+  useEffect(() => {
+    if (!enabled || signal.status !== 'active') return
+    const ctrl = new AbortController()
+    const setup = (signal.setup_type ?? '').replace(/_/g, ' ').toUpperCase()
+    chatJson(
+      [
+        {
+          role: 'system',
+          content:
+            'You are a sell-side analyst consensus model. Return ONLY valid JSON with no explanation: ' +
+            '{"buy":N,"hold":N,"sell":N} where N are integers that sum to exactly 100. ' +
+            'Higher R/R and clear momentum → more buy conviction. Low R/R or ambiguous setup → more hold/sell.',
+        },
+        {
+          role: 'user',
+          content:
+            `${signal.symbol} ${setup} ${signal.direction?.toUpperCase()} — ` +
+            `entry $${signal.entry_zone_low?.toFixed(2)}–$${signal.entry_zone_high?.toFixed(2)}, ` +
+            `stop $${signal.stop_level?.toFixed(2)}, target $${signal.target_level?.toFixed(2)}, ` +
+            `R/R ${signal.risk_reward}:1. ${signal.rationale}`,
+        },
+      ],
+      { signal: ctrl.signal, temperature: 0.15, num_ctx: 2048 },
+    )
+      .then((r) => {
+        if (r && typeof r.buy === 'number' && typeof r.hold === 'number' && typeof r.sell === 'number') {
+          // Clamp to 100 total in case the model drifts slightly
+          const total = r.buy + r.hold + r.sell || 100
+          setRating({
+            buy:  Math.round((r.buy  / total) * 100),
+            hold: Math.round((r.hold / total) * 100),
+            sell: Math.round((r.sell / total) * 100),
+          })
+        }
+      })
+      .catch(() => {})
+    return () => ctrl.abort()
+  }, [signal.id, signal.status, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
+  return rating
+}
+
+// ── Single analyst rating bar row ─────────────────────────────────────────────
+function AnalystBar({ label, pct, barClass }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-[10px] text-white/35 w-6 flex-shrink-0">{label}</span>
+      <span className="text-[10px] font-mono text-white/45 w-7 text-right flex-shrink-0">{pct}%</span>
+      <div className="flex-1 h-[3px] rounded-full bg-white/[0.06]">
+        <div className={`h-full rounded-full transition-all duration-700 ${barClass}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  )
+}
+
 // F2-F2: memo prevents re-render on every SignalFeed clock tick
 export const SignalCard = memo(function SignalCard({ signal, inPosition = false, hasPendingOrder = false }) {
   const meta     = SETUP_META[signal.setup_type] ?? SETUP_META.momentum_breakout
@@ -48,7 +105,8 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
   const isLong   = signal.direction === 'long'
   const [modalOpen, setModalOpen] = useState(false)
   const [cardRef, inView] = useInView({ rootMargin: '300px 0px' })
-  const rec      = useRecommendation(signal, inView)
+  const rec    = useRecommendation(signal, inView)
+  const rating = useAnalystRating(signal, inView)
 
   return (
     <>
@@ -77,10 +135,10 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-semibold text-white">{signal.symbol}</span>
             {isLong
-              ? <TrendingUp  size={13} className="text-teal-400" />
+              ? <TrendingUp  size={13} className="text-emerald-400" />
               : <TrendingDown size={13} className="text-red-400" />
             }
-            <span className={`text-[11px] font-medium ${isLong ? 'text-teal-400' : 'text-red-400'}`}>
+            <span className={`text-[11px] font-medium ${isLong ? 'text-emerald-400' : 'text-red-400'}`}>
               {isLong ? 'LONG' : 'SHORT'}
             </span>
             {inPosition ? (
@@ -113,7 +171,7 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
             </div>
             <div>
               <div className="text-[12px] text-white/30 mb-0.5">Target</div>
-              <div className="text-[14px] text-teal-400 font-mono">${signal.target_level.toFixed(2)}</div>
+              <div className="text-[14px] text-emerald-400 font-mono">${signal.target_level.toFixed(2)}</div>
             </div>
             <div>
               <div className="text-[12px] text-white/30 mb-0.5">R/R</div>
@@ -126,14 +184,29 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
               onClick={() => setModalOpen(true)}
               className="w-full mt-3 text-left group cursor-pointer"
             >
-              <div className="rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 flex items-start gap-2 group-hover:shadow-[0_2px_8px_rgba(0,0,0,0.45)] group-hover:bg-white/[0.05] group-hover:border-white/[0.12] transition-all">
-                {isLong
-                  ? <TrendingUp size={11} className="text-teal-400 mt-0.5 flex-shrink-0" />
-                  : <TrendingDown size={11} className="text-red-400 mt-0.5 flex-shrink-0" />
-                }
-                <div className="text-[11px] text-white/55 leading-relaxed group-hover:text-white/75 transition-colors">
-                  {rec || (inView ? <span className="text-white/20 italic">Analysing…</span> : <div className="h-[16px]" />)}
-                </div>
+              <div className="rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-3 group-hover:shadow-[0_2px_8px_rgba(0,0,0,0.45)] group-hover:bg-white/[0.05] group-hover:border-white/[0.12] transition-all">
+                {rating ? (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="text-[9px] font-semibold uppercase tracking-widest text-white/20 mb-0.5">
+                      Analyst Rating
+                    </div>
+                    <AnalystBar label="Buy"  pct={rating.buy}  barClass="bg-teal-400" />
+                    <AnalystBar label="Hold" pct={rating.hold} barClass="bg-white/30" />
+                    <AnalystBar label="Sell" pct={rating.sell} barClass="bg-red-400/70" />
+                  </div>
+                ) : inView ? (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="text-[9px] font-semibold uppercase tracking-widest text-white/20 mb-0.5">Analyst Rating</div>
+                    {['Buy', 'Hold', 'Sell'].map((l) => (
+                      <div key={l} className="flex items-center gap-2">
+                        <span className="text-[10px] text-white/35 w-6">{l}</span>
+                        <div className="flex-1 h-[3px] rounded-full bg-white/[0.06] fm-skeleton" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="h-[52px]" />
+                )}
               </div>
             </button>
           )}

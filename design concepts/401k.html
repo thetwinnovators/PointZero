@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Money Flow v4 · 401k Advisor concept</title>
+  <link rel="stylesheet" href="foundation.css">
+  <style>
+    /* Two large empty-state hero cards */
+    .empty-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 28px; }
+    .empty-card { padding: 24px; cursor: pointer; transition: all 160ms ease; position: relative; overflow: hidden; }
+    .empty-card:hover { transform: translateY(-2px); }
+    .empty-card .badge { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal); font-weight: 600; margin-bottom: 12px; }
+    .empty-card .badge.violet { color: var(--violet); }
+    .empty-card .ec-title { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 8px; line-height: 1.3; }
+    .empty-card .ec-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.55; margin-bottom: 18px; }
+    .empty-card .ec-foot { display: flex; align-items: center; justify-content: space-between; }
+    .empty-card .ec-foot-meta { font-size: 11px; color: var(--text-tertiary); }
+
+    /* Wizard option cards */
+    .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .opt-card { padding: 16px; border-radius: var(--r-md); border: 1.5px solid var(--card-border); background: var(--card); cursor: pointer; transition: all 160ms ease; }
+    .opt-card:hover { border-color: rgba(45,212,191,0.30); }
+    .opt-card.selected { border-color: var(--teal); background: rgba(45,212,191,0.06); }
+    .opt-card-eyebrow { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-tertiary); font-weight: 600; margin-bottom: 6px; }
+    .opt-card-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .opt-card-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+    .opt-card.selected .opt-card-eyebrow { color: var(--teal); }
+
+    /* Section heading inside main column */
+    .section-eyebrow { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-tertiary); font-weight: 600; margin-bottom: 8px; }
+    .section-title { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 6px; }
+    .section-sub { font-size: 13px; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.55; }
+
+    /* Field-row layout: two columns, form left + explainer right */
+    .field-row { display: grid; grid-template-columns: 1fr 280px; gap: 24px; padding: 18px 0; border-bottom: 1px solid var(--card-border); position: relative; }
+    .field-row:last-of-type { border-bottom: none; }
+    .field-row .field-explainer {
+      position: static; opacity: 1; transform: none;
+      padding: 14px; background: rgba(45,212,191,0.05);
+      border: 1px solid rgba(45,212,191,0.18); border-radius: var(--r-md);
+      align-self: start;
+    }
+    .field-row:not(.focused) .field-explainer {
+      background: var(--glass);
+      border-color: var(--card-border);
+    }
+    .field-row:not(.focused) .field-explainer-title { color: var(--text-tertiary); }
+
+    /* Match two-slider compound field */
+    .match-stack { display: flex; flex-direction: column; gap: 22px; }
+
+    /* Recommendation triplet inside rail */
+    .rec-card { padding: 18px; }
+    .rec-headline { font-size: 14px; font-weight: 600; margin-bottom: 12px; line-height: 1.4; }
+
+    /* Allocation preview bar */
+    .alloc-bar { display: flex; height: 10px; border-radius: 0; overflow: hidden; gap: 2px; margin: 12px 0 10px; }
+    .alloc-seg { height: 100%; }
+    .alloc-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; font-size: 11px; }
+    .alloc-legend .leg { display: flex; align-items: center; gap: 6px; }
+    .alloc-legend .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    /* Tax preview mini-grid */
+    .tax-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--card-border); border-radius: var(--r-sm); overflow: hidden; margin-top: 10px; }
+    .tax-cell { padding: 12px; background: var(--card); }
+    .tax-cell .label { font-size: 10px; color: var(--text-tertiary); letter-spacing: 0.10em; text-transform: uppercase; margin-bottom: 4px; }
+    .tax-cell .val { font-size: 16px; font-weight: 600; }
+    .tax-cell.win .val { color: var(--teal); }
+  </style>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="brand"><span class="brand-dot"></span>Money Flow v4 · Design Concepts</div>
+
+  <!-- Vertical sidebar nav. Core (teal) on top. Optional (plum) below the divider. -->
+  <div class="tabs">
+    <span class="tab-group-label">Core</span>
+    <a class="tab" href="dashboard.html">Dashboard</a>
+    <a class="tab" href="transactions.html">Transactions</a>
+    <div class="tab">Goals</div>
+    <div class="tab">Master Plan</div>
+    <div class="tab">Budget</div>
+    <div class="tab">Expenses</div>
+    <div class="tab">Calendar</div>
+    <span class="tab-divider"></span>
+    <span class="tab-group-label">Optional</span>
+    <a class="tab optional active" href="401k.html">401k Advisor</a>
+    <div class="tab optional">Invest</div>
+    <div class="tab optional">Property</div>
+  </div>
+</nav>
+
+<div class="page">
+
+  <!-- Page header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">
+        <svg class="page-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M5 9l7-7 7 7M5 15l7 7 7-7"/></svg>
+        401k &amp; Retirement Advisor
+      </h1>
+      <p class="page-subtitle">You don't need to know the jargon. We'll walk you through it like a parent or tax preparer would.</p>
+    </div>
+    <div class="page-utility">
+      <span class="page-meta">Private. On your device.</span>
+      <button class="icon-btn" title="Money Flow settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Tabs moved into the left sidebar (.site-nav). -->
+
+  <div class="shell">
+
+    <!-- ── Main column ─────────────────────────────────────────────── -->
+    <div>
+
+      <!-- =========================================================
+           SECTION 1. Empty state. Two big choices.
+           ========================================================= -->
+      <div class="section-eyebrow">Where you are</div>
+      <div class="section-title">You haven't set up retirement yet</div>
+      <div class="section-sub">Pick whichever applies. Both paths are guided. You can stop and come back any time.</div>
+
+      <div class="empty-hero">
+        <div class="card card-gradient empty-card">
+          <div class="badge">Step by step wizard</div>
+          <div class="ec-title">Open my first IRA</div>
+          <div class="ec-desc">For ages 16 and up. We'll explain Roth vs Traditional, pick a contribution amount, and recommend a broker. About 6 short steps.</div>
+          <div class="ec-foot">
+            <span class="ec-foot-meta">~5 minutes</span>
+            <button class="btn btn-primary">Start wizard →</button>
+          </div>
+        </div>
+        <div class="card empty-card">
+          <div class="badge violet">Highlight &amp; explain</div>
+          <div class="ec-title">Add my existing 401k</div>
+          <div class="ec-desc">Already have a workplace 401k? Plug in the numbers from your last statement. Every field has a tooltip and an explainer panel.</div>
+          <div class="ec-foot">
+            <span class="ec-foot-meta">~3 minutes</span>
+            <button class="btn">Add manually</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           SECTION 2. Wizard (live, step 3 of 6)
+           ========================================================= -->
+      <div class="card card-flat mb-6" style="padding: 28px">
+        <div class="wizard">
+          <div class="wizard-header">
+            <div class="wizard-progress">
+              <span class="wizard-progress-dot done"></span>
+              <span class="wizard-progress-dot done"></span>
+              <span class="wizard-progress-dot active"></span>
+              <span class="wizard-progress-dot"></span>
+              <span class="wizard-progress-dot"></span>
+              <span class="wizard-progress-dot"></span>
+            </div>
+            <div class="wizard-step">Step 3 of 6 · Open my first IRA</div>
+            <div class="wizard-question">How much can you put in each month?</div>
+            <div class="wizard-because">
+              Don't sweat it. Even <span class="money">$50</span>/mo started at age 25 turns into about <span class="money">$120,000</span> by 65 at a 7% return.
+              The 2026 IRA limit is <span class="money">$7,000</span>/yr, which is <span class="money">$583</span>/mo.
+              <span class="info-wrap">
+                <button class="info-trigger" tabindex="0">i</button>
+                <span class="info-tip">An IRA is a personal retirement account. The IRS sets a yearly contribution cap. In 2026 it's $7,000 if you're under 50, $8,000 if you're 50 or older. You don't have to hit the cap. Anything you contribute grows tax advantaged.</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="wizard-body">
+            <div class="slider">
+              <div class="slider-header">
+                <div class="slider-label">Monthly contribution</div>
+                <div class="slider-value money">$250<span class="text-tertiary" style="font-weight: 400; font-size: 13px"> /mo</span></div>
+              </div>
+              <div class="slider-track-wrap">
+                <div class="slider-track">
+                  <div class="slider-fill" style="width: 42%"></div>
+                </div>
+                <div class="slider-thumb" style="left: 42%"></div>
+                <span class="slider-history-tick" style="left: 17%"></span>
+              </div>
+              <div class="slider-ticks">
+                <span class="slider-tick snap">$0</span>
+                <span class="slider-tick">$100</span>
+                <span class="slider-tick snap">$250</span>
+                <span class="slider-tick">$400</span>
+                <span class="slider-tick snap">$583</span>
+                <span class="slider-tick">$700</span>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="row-between mb-2">
+              <div class="uppercase-eyebrow">Or pick a preset</div>
+              <span class="text-xs text-tertiary">Hold Shift while dragging to snap</span>
+            </div>
+            <div class="chips">
+              <span class="chip">$50 · starter</span>
+              <span class="chip active">$250 · solid</span>
+              <span class="chip">$583 · max it out</span>
+              <span class="chip chip-custom">Custom...</span>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="uppercase-eyebrow mb-2">What that looks like at 65</div>
+            <div class="tax-grid">
+              <div class="tax-cell">
+                <div class="label">If you stop today</div>
+                <div class="val money">$0</div>
+              </div>
+              <div class="tax-cell win">
+                <div class="label">If you keep $250/mo for 40 yrs</div>
+                <div class="val money">~$655,000</div>
+              </div>
+            </div>
+            <div class="text-xs text-tertiary mt-3">Estimated at 7% average annual return. Not a guarantee. Markets fluctuate.</div>
+          </div>
+
+          <div class="wizard-footer">
+            <span class="wizard-skip">Skip and come back later</span>
+            <div class="row">
+              <button class="btn">← Back</button>
+              <button class="btn btn-primary">Continue →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           SECTION 3. Highlight + explain editing pattern
+           ========================================================= -->
+      <div class="section-eyebrow">Editing pattern</div>
+      <div class="section-title">Add my existing 401k</div>
+      <div class="section-sub">
+        Tap any field. The explainer on the right updates with what it means and why it matters.
+        Every term has an
+        <span class="info-wrap">(i) icon<button class="info-trigger" tabindex="0">i</button><span class="info-tip">Tap an (i) anywhere in Money Flow to get a plain-English explanation. No financial jargon. You don't have to read it. It's there if you want it.</span></span>
+        if you want a quick definition.
+      </div>
+
+      <div class="card" style="padding: 6px 22px">
+
+        <!-- FIELD: Employer -->
+        <div class="field-row focused">
+          <div>
+            <div class="field-label">
+              Where do you work?
+              <span class="info-wrap"><button class="info-trigger" tabindex="0">i</button><span class="info-tip">We use this to look up your employer's typical 401k plan. We never contact your employer. Stored on your device only.</span></span>
+            </div>
+            <div class="field-hint">Start typing. We'll match it from a list. If yours isn't there, just type it in.</div>
+            <div class="combo">
+              <input class="combo-input" value="Lockheed Mar" placeholder="Type your employer">
+              <div class="combo-dropdown" style="display: block">
+                <div class="combo-option"><span class="combo-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2M10 21v-3h4v3"/></svg></span> Lockheed Martin <span class="combo-option-meta">Defense</span></div>
+                <div class="combo-option"><span class="combo-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2M10 21v-3h4v3"/></svg></span> Lockheed Martin Aero <span class="combo-option-meta">Defense</span></div>
+                <div class="combo-option"><span class="combo-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2M10 21v-3h4v3"/></svg></span> Lockheed Martin Space <span class="combo-option-meta">Defense</span></div>
+                <div class="combo-option custom"><span>+</span> Use "Lockheed Mar" as a custom employer</div>
+              </div>
+            </div>
+          </div>
+          <div class="field-explainer">
+            <div class="field-explainer-title">Why we ask</div>
+            <div class="text-sm text-secondary" style="line-height: 1.55">
+              Different employers offer different 401k plans. Some match more, some have lower fees, some offer a Roth option.
+              Knowing your employer lets us guess the right defaults so you have less to look up.
+            </div>
+          </div>
+        </div>
+
+        <!-- FIELD: Contribution % -->
+        <div class="field-row">
+          <div>
+            <div class="field-label">
+              How much of your paycheck goes in?
+              <span class="info-wrap"><button class="info-trigger" tabindex="0">i</button><span class="info-tip">This is the percent of your gross pay you tell HR to put into your 401k each paycheck. You can change it any time through your employer's benefits portal.</span></span>
+            </div>
+            <div class="field-hint">Pre-tax, from your paycheck. You'd change this on your employer's benefits portal.</div>
+            <div class="slider">
+              <div class="slider-header">
+                <div class="slider-label">Contribution rate</div>
+                <div class="slider-value">6<span class="text-tertiary" style="font-weight: 400; font-size: 13px">%</span></div>
+              </div>
+              <div class="slider-track-wrap">
+                <div class="slider-track"><div class="slider-fill" style="width: 30%"></div></div>
+                <div class="slider-thumb" style="left: 30%"></div>
+              </div>
+              <div class="slider-ticks">
+                <span class="slider-tick snap">0%</span>
+                <span class="slider-tick">3%</span>
+                <span class="slider-tick snap">6%</span>
+                <span class="slider-tick">10%</span>
+                <span class="slider-tick snap">15%</span>
+                <span class="slider-tick">20%</span>
+              </div>
+            </div>
+          </div>
+          <div class="field-explainer">
+            <div class="field-explainer-title">What that means</div>
+            <div class="text-sm text-secondary" style="line-height: 1.55">
+              At 6% on a <span class="money">$70,000</span> salary, you'd put in <span class="money">$4,200</span>/yr. That's about <span class="money">$162</span> per paycheck if you're paid twice a month.
+            </div>
+          </div>
+        </div>
+
+        <!-- FIELD: Employer match -->
+        <div class="field-row">
+          <div>
+            <div class="field-label">
+              Does your employer match?
+              <span class="info-wrap"><button class="info-trigger" tabindex="0">i</button><span class="info-tip">An employer match is free money. Your company puts in extra dollars when you put in your own. Most match a percent of your salary, capped at a certain percent contribution.</span></span>
+            </div>
+            <div class="field-hint">If you're not sure, check your benefits summary. Most plans say something like "100% match up to 4% of salary."</div>
+            <div class="match-stack">
+              <div class="slider">
+                <div class="slider-header">
+                  <div class="slider-label">They match up to</div>
+                  <div class="slider-value">4<span class="text-tertiary" style="font-weight: 400; font-size: 13px">% of salary</span></div>
+                </div>
+                <div class="slider-track-wrap">
+                  <div class="slider-track"><div class="slider-fill" style="width: 27%"></div></div>
+                  <div class="slider-thumb" style="left: 27%"></div>
+                </div>
+              </div>
+              <div class="slider">
+                <div class="slider-header">
+                  <div class="slider-label">For every dollar you put in, they add</div>
+                  <div class="slider-value">$1.00</div>
+                </div>
+                <div class="slider-track-wrap">
+                  <div class="slider-track"><div class="slider-fill" style="width: 100%"></div></div>
+                  <div class="slider-thumb" style="left: 100%"></div>
+                </div>
+                <div class="slider-ticks">
+                  <span class="slider-tick snap">$0.25</span>
+                  <span class="slider-tick">$0.50</span>
+                  <span class="slider-tick snap">$0.75</span>
+                  <span class="slider-tick">$1.00</span>
+                  <span class="slider-tick snap">$1.50</span>
+                </div>
+              </div>
+            </div>
+            <div class="callout priority-info mt-4" style="grid-template-columns: 1fr; padding: 14px">
+              <div>
+                <div class="text-sm text-secondary" style="line-height: 1.55">
+                  At 6% on <span class="money">$70k</span>, you put in <span class="money">$4,200</span>. Your employer adds another <span class="money">$2,800</span> (100% of the first 4%). That's free money you'd lose by contributing less than 4%.
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="field-explainer">
+            <div class="field-explainer-title">Why this matters most</div>
+            <div class="text-sm text-secondary" style="line-height: 1.55">
+              The match is the single highest return you'll ever get on your money.
+              A 100% match means your money doubles before it earns a cent in the market.
+              Rule of thumb. Always contribute at least enough to get the full match.
+            </div>
+          </div>
+        </div>
+
+        <!-- FIELD: Vesting -->
+        <div class="field-row">
+          <div>
+            <div class="field-label">
+              How long until the match is yours?
+              <span class="info-wrap"><button class="info-trigger" tabindex="0">i</button><span class="info-tip">Vesting means how long you have to stay at the job before the employer match dollars belong to you. If you leave before you're vested, you forfeit some or all of the match.</span></span>
+            </div>
+            <div class="field-hint">Pick what your benefits summary says. If you don't know, "3 year cliff" is the most common.</div>
+            <div class="segmented">
+              <div class="segmented-option">Immediate</div>
+              <div class="segmented-option">2 yr cliff</div>
+              <div class="segmented-option active">3 yr cliff</div>
+              <div class="segmented-option">Graded 5 yr</div>
+              <div class="segmented-option">Graded 6 yr</div>
+            </div>
+          </div>
+          <div class="field-explainer">
+            <div class="field-explainer-title">Plain English</div>
+            <div class="text-sm text-secondary" style="line-height: 1.55">
+              "3 year cliff" means if you leave before 3 years, you keep your own money but the employer match goes back to them.
+              On year 3 day 1, the match becomes 100% yours.
+              "Graded" means you earn a chunk each year (e.g. 20% per year on a 5 year schedule).
+            </div>
+          </div>
+        </div>
+
+        <!-- FIELD: Tax type / Roth vs Traditional -->
+        <div class="field-row">
+          <div>
+            <div class="field-label">
+              Roth, Traditional, or Mix?
+              <span class="info-wrap"><button class="info-trigger" tabindex="0">i</button><span class="info-tip">Traditional means you don't pay taxes on the money now but pay later when you withdraw in retirement. Roth means you pay taxes now and never pay taxes again on that money or its growth.</span></span>
+            </div>
+            <div class="field-hint">Most people under 35 are better off with Roth. We'll suggest a split below.</div>
+            <div class="segmented">
+              <div class="segmented-option">All Traditional</div>
+              <div class="segmented-option">Mix 50/50</div>
+              <div class="segmented-option active">All Roth</div>
+            </div>
+            <div class="tax-grid">
+              <div class="tax-cell">
+                <div class="label">Traditional · taxes later</div>
+                <div class="val money">$655k</div>
+                <div class="text-xs text-tertiary mt-2">Owe ~22% on withdrawals</div>
+              </div>
+              <div class="tax-cell win">
+                <div class="label">Roth · taxes already paid</div>
+                <div class="val money">$655k</div>
+                <div class="text-xs text-tertiary mt-2">Yours free and clear</div>
+              </div>
+            </div>
+          </div>
+          <div class="field-explainer">
+            <div class="field-explainer-title">How we think about it</div>
+            <div class="text-sm text-secondary" style="line-height: 1.55">
+              If you'll be in a higher tax bracket later, Roth wins.
+              If you'll be in a lower one, Traditional wins.
+              At your income now <span class="money">($70k)</span>, you're in the 22% bracket. We lean Roth so future withdrawals are 100% yours.
+            </div>
+          </div>
+        </div>
+
+        <!-- FIELD: Target retirement age -->
+        <div class="field-row">
+          <div>
+            <div class="field-label">
+              When do you want to stop working?
+              <span class="info-wrap"><button class="info-trigger" tabindex="0">i</button><span class="info-tip">Your target retirement age tells us how long your money has to grow. Earlier means you need to save more each month. Later gives compound growth more time.</span></span>
+            </div>
+            <div class="field-hint">Drag to see how it changes the picture. You can change this any time.</div>
+            <div class="slider">
+              <div class="slider-header">
+                <div class="slider-label">Retire at age</div>
+                <div class="slider-value">65</div>
+              </div>
+              <div class="slider-track-wrap">
+                <div class="slider-track"><div class="slider-fill" style="width: 75%"></div></div>
+                <div class="slider-thumb" style="left: 75%"></div>
+              </div>
+              <div class="slider-ticks">
+                <span class="slider-tick snap">50</span>
+                <span class="slider-tick">55</span>
+                <span class="slider-tick snap">60</span>
+                <span class="slider-tick snap">65</span>
+                <span class="slider-tick">70</span>
+              </div>
+            </div>
+          </div>
+          <div class="field-explainer">
+            <div class="field-explainer-title">Trade off</div>
+            <div class="text-sm text-secondary" style="line-height: 1.55">
+              Retire at 55 instead of 65 and you need <span class="money">~$615</span>/mo more in savings, starting now, to reach the same goal. Retire at 70 and <span class="money">$180</span>/mo could be enough.
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ── Right rail ──────────────────────────────────────────────── -->
+    <div class="rail">
+
+      <!-- Recommendation card with full triplet -->
+      <div class="card rail-card rec-card">
+        <span class="callout-badge priority">Recommendation</span>
+        <div class="rec-headline mt-3">A Roth IRA for 2026 looks like the right starting move.</div>
+        <div class="triplet">
+          <div class="triplet-row">
+            <div class="triplet-dot"></div>
+            <div class="triplet-content">
+              <div class="triplet-label">What's happening</div>
+              <div class="triplet-text muted">You're 28, single, earning <span class="money">$70k</span>. That puts you in the 22% federal bracket.</div>
+            </div>
+          </div>
+          <div class="triplet-row">
+            <div class="triplet-dot"></div>
+            <div class="triplet-content">
+              <div class="triplet-label">What it means</div>
+              <div class="triplet-text muted">Your tax rate is likely lower now than it will be at 50+. So paying tax now (Roth) is the cheaper time to pay it.</div>
+            </div>
+          </div>
+          <div class="triplet-row active">
+            <div class="triplet-dot"></div>
+            <div class="triplet-content">
+              <div class="triplet-label">What to do</div>
+              <div class="triplet-text">Start at <span class="money">$250</span>/mo into a Roth IRA. Pick the wizard above. It opens an account at Fidelity or Schwab (no fees). Takes about 5 minutes.</div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-4 row">
+          <button class="btn btn-primary" style="flex: 1">Use this plan</button>
+          <button class="btn btn-ghost">Why not 401k?</button>
+        </div>
+      </div>
+
+      <!-- Suggested allocation card -->
+      <div class="card rail-card">
+        <div class="uppercase-eyebrow mb-2">Suggested allocation</div>
+        <div class="card-title">Lazy 3 fund portfolio</div>
+        <div class="text-xs text-secondary mt-2" style="line-height: 1.5">Boring on purpose. Beats most active managers over 30 yrs.</div>
+        <div class="alloc-bar">
+          <div class="alloc-seg" style="background: var(--teal-400); width: 70%"></div>
+          <div class="alloc-seg" style="background: var(--magenta); width: 20%"></div>
+          <div class="alloc-seg" style="background: var(--teal-700); width: 10%"></div>
+        </div>
+        <div class="alloc-legend">
+          <div class="leg"><span class="dot" style="background: var(--teal-400)"></span>US Total Market 70%</div>
+          <div class="leg"><span class="dot" style="background: var(--magenta)"></span>Intl Total 20%</div>
+          <div class="leg"><span class="dot" style="background: var(--teal-700)"></span>Bonds 10%</div>
+        </div>
+        <div class="divider"></div>
+        <div class="row-between text-xs">
+          <span class="text-tertiary">
+            <span class="info-wrap">Avg expense ratio<button class="info-trigger" tabindex="0">i</button><span class="info-tip">Expense ratio is the yearly fee a fund charges, as a percent of your investment. 0.04% on $10,000 is $4 per year. Lower is better. The funds we suggest are at the low end.</span></span>
+          </span>
+          <span class="text-teal" style="font-weight: 600">0.04%</span>
+        </div>
+      </div>
+
+      <!-- Quick glossary card -->
+      <div class="card rail-card">
+        <div class="uppercase-eyebrow mb-2">Quick glossary</div>
+        <div class="card-title">Words you'll see on this page</div>
+        <div class="check-list mt-3">
+          <div class="check-item">
+            <div class="check-content">
+              <div class="check-eyebrow goals">Vesting</div>
+              <div class="check-desc">How long until the employer match becomes yours to keep.</div>
+            </div>
+          </div>
+          <div class="check-item">
+            <div class="check-content">
+              <div class="check-eyebrow goals">Rollover</div>
+              <div class="check-desc">Moving an old 401k from a previous job into your current account.</div>
+            </div>
+          </div>
+          <div class="check-item">
+            <div class="check-content">
+              <div class="check-eyebrow goals">Expense ratio</div>
+              <div class="check-desc">Yearly fee a fund charges. Lower is better. Under 0.20% is great.</div>
+            </div>
+          </div>
+          <div class="check-item">
+            <div class="check-content">
+              <div class="check-eyebrow goals">Target date fund</div>
+              <div class="check-desc">A fund that auto-shifts from stocks to bonds as you age. Set it and forget it.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ask FlowAI -->
+      <div class="card rail-card" style="background: rgba(167,139,250,0.06); border-color: rgba(167,139,250,0.25)">
+        <div class="uppercase-eyebrow text-violet">Ask FlowAI</div>
+        <div class="card-title mt-2">Not sure about something?</div>
+        <div class="text-xs text-secondary mt-2" style="line-height: 1.5">"Should I do 401k or IRA first?" "What's a 401k rollover?" "What if I leave my job?"</div>
+        <button class="btn mt-3" style="width: 100%">Ask a question</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  // Make field-rows light up when clicked
+  document.querySelectorAll('.field-row').forEach(function (row) {
+    row.addEventListener('click', function () {
+      document.querySelectorAll('.field-row.focused').forEach(function (r) { r.classList.remove('focused'); });
+      row.classList.add('focused');
+    });
+  });
+</script>
+
+<script data-pplx-inline-edit>
+(function () {
+  if (window === window.top) return;
+
+  const allowedParentOrigins = ["https://www.perplexity.ai","https://perplexity.ai","https://testing.perplexity.ai","https://staging.perplexity.ai","https://*.preview.i.perplexity.ai","http://localhost:3000","http://127.0.0.1:3000","http://localhost:5173","http://127.0.0.1:5173"];
+  const MAX_FONT_BYTES = 500 * 1024;
+  const MAX_TOTAL_FONT_BYTES = 2 * 1024 * 1024;
+  let scrollForwarding = false;
+  let scrollRaf = 0;
+  let trustedTopOrigin = null;
+
+  // Allow entries like "https://*.preview.i.perplexity.ai" — the wildcard
+  // matches a single DNS label (no dots), so "https://*.foo" cannot stretch
+  // across multiple labels.
+  function matchesAllowedOrigin(origin) {
+    if (!origin) return false;
+    for (const entry of allowedParentOrigins) {
+      if (!entry.includes("*")) {
+        if (entry === origin) return true;
+        continue;
+      }
+      const pattern = new RegExp(
+        "^" +
+          entry.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^.]+") +
+          "$",
+      );
+      if (pattern.test(origin)) return true;
+    }
+    return false;
+  }
+
+  // Trust decision: when the sender is same-origin-visible (event.origin is a
+  // real origin like https://www.perplexity.ai) we trust event.origin directly.
+  // When event.origin is "null" (opaque broker srcdoc), we fall back to the
+  // broker's stamped `parentOrigin` to identify the top window. The fallback
+  // is claim-only — we rely on the browser's native `targetOrigin` enforcement
+  // on the response path (see postToTrustedTop) to ensure replies can't be
+  // delivered to anyone but the actual top window of that claimed origin.
+  function getTrustedParentOrigin(event) {
+    const forwardedParentOrigin =
+      typeof event.data.parentOrigin === "string" ? event.data.parentOrigin : null;
+    const parentOrigin = event.origin === "null" ? forwardedParentOrigin : event.origin;
+    return matchesAllowedOrigin(parentOrigin) ? parentOrigin : null;
+  }
+
+  // All responses go to window.top with targetOrigin = the allowlisted origin.
+  // An attacker that iframes us inside their own null-origin broker can claim
+  // any parentOrigin they like, but the browser will drop the reply whenever
+  // the real top's origin doesn't match — so the screenshot never leaves.
+  function postToTrustedTop(message) {
+    if (!trustedTopOrigin) return;
+    try {
+      window.top.postMessage(message, trustedTopOrigin);
+    } catch (_error) {}
+  }
+
+  function inlineAll(original, clone) {
+    if (original.nodeType !== 1 || clone.nodeType !== 1) return;
+
+    try {
+      const computedStyle = getComputedStyle(original);
+      // cssText on a computed style is the serialized declaration in modern
+      // Chromium/Safari — a single read beats enumerating ~400 longhand
+      // properties. Firefox returns "" here, so we fall back on empty.
+      const serialized = computedStyle.cssText;
+      if (serialized) {
+        clone.style.cssText = serialized;
+      } else {
+        const parts = new Array(computedStyle.length);
+        for (let index = 0; index < computedStyle.length; index += 1) {
+          const property = computedStyle[index];
+          parts[index] = `${property}:${computedStyle.getPropertyValue(property)};`;
+        }
+        clone.style.cssText = parts.join("");
+      }
+    } catch (_error) {}
+
+    const originalChildren = original.children;
+    const clonedChildren = clone.children;
+    for (
+      let index = 0;
+      index < originalChildren.length && index < clonedChildren.length;
+      index += 1
+    ) {
+      inlineAll(originalChildren[index], clonedChildren[index]);
+    }
+  }
+
+  function extractFontUrl(srcValue) {
+    const matches = [
+      ...srcValue.matchAll(
+        /url\(["']?([^"')]+)["']?\)(?:\s*format\(["']?([^"')]+)["']?\))?/gi,
+      ),
+    ];
+    if (matches.length === 0) return null;
+    const woff2 = matches.find((m) => m[2] && m[2].toLowerCase().includes("woff2"));
+    if (woff2) return woff2[1];
+    const woff = matches.find((m) => m[2] && m[2].toLowerCase().includes("woff"));
+    if (woff) return woff[1];
+    return matches[0][1];
+  }
+
+  // Cache resolved font URL -> data URI across captures. Fonts on a page
+  // essentially never change, and a batch run emits multiple captures back to
+  // back — without this we'd refetch + re-base64 every time.
+  const fontDataUriCache = new Map();
+  const SRC_DECLARATION_RE = /src\s*:\s*[^;}]+/i;
+
+  async function fetchAsDataUri(url) {
+    if (fontDataUriCache.has(url)) return fontDataUriCache.get(url);
+    let dataUri = null;
+    try {
+      const response = await fetch(url, { mode: "cors", credentials: "omit" });
+      if (response.ok) {
+        const blob = await response.blob();
+        if (blob.size <= MAX_FONT_BYTES) {
+          dataUri = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () =>
+              resolve(typeof reader.result === "string" ? reader.result : null);
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(blob);
+          });
+        }
+      }
+    } catch (_error) {
+      dataUri = null;
+    }
+    fontDataUriCache.set(url, dataUri);
+    return dataUri;
+  }
+
+  function collectFontFaceRuleTexts() {
+    const rules = [];
+    for (const sheet of document.styleSheets) {
+      let cssRules;
+      try {
+        cssRules = sheet.cssRules;
+      } catch (_error) {
+        continue;
+      }
+      if (!cssRules) continue;
+      for (const rule of cssRules) {
+        const cssText = rule.cssText || "";
+        if (cssText.startsWith("@font-face")) rules.push(cssText);
+      }
+    }
+    return rules;
+  }
+
+  async function buildInlinedFontCss() {
+    const ruleTexts = collectFontFaceRuleTexts();
+    if (ruleTexts.length === 0) return null;
+
+    const resolved = ruleTexts.map((cssText) => {
+      if (!SRC_DECLARATION_RE.test(cssText)) return null;
+      const srcMatch = cssText.match(/src\s*:\s*([^;}]+)[;}]/i);
+      if (!srcMatch) return null;
+      const url = extractFontUrl(srcMatch[1]);
+      if (!url) return null;
+      try {
+        return { cssText, url: new URL(url, document.baseURI).href };
+      } catch (_error) {
+        return null;
+      }
+    });
+
+    const dataUris = await Promise.all(
+      resolved.map((entry) => (entry ? fetchAsDataUri(entry.url) : Promise.resolve(null))),
+    );
+
+    const inlined = [];
+    let totalBytes = 0;
+    for (let index = 0; index < resolved.length; index += 1) {
+      const entry = resolved[index];
+      const dataUri = dataUris[index];
+      if (!entry || !dataUri) continue;
+      const approxBytes = dataUri.length * 0.75;
+      if (totalBytes + approxBytes > MAX_TOTAL_FONT_BYTES) break;
+      totalBytes += approxBytes;
+      inlined.push(entry.cssText.replace(SRC_DECLARATION_RE, `src: url("${dataUri}")`));
+    }
+    return inlined.length > 0 ? inlined.join("\n") : null;
+  }
+
+  function stripExternal(clone) {
+    const images = clone.querySelectorAll("img");
+    for (let index = 0; index < images.length; index += 1) {
+      const src = images[index].getAttribute("src");
+      if (src && !src.startsWith("data:")) images[index].removeAttribute("src");
+    }
+
+    const elements = clone.querySelectorAll("*");
+    for (let index = 0; index < elements.length; index += 1) {
+      const style = elements[index].style.cssText;
+      if (style && style.includes("url(")) {
+        elements[index].style.cssText = style.replace(
+          /url\(["']?(?!data:)[^)"']*["']?\)/gi,
+          "none",
+        );
+      }
+    }
+  }
+
+  function emitScroll() {
+    scrollRaf = 0;
+    if (!scrollForwarding) return;
+    postToTrustedTop({
+      type: "INLINE_EDIT_SCROLL",
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+    });
+  }
+
+  window.addEventListener(
+    "scroll",
+    function () {
+      if (!scrollForwarding || scrollRaf) return;
+      scrollRaf = requestAnimationFrame(emitScroll);
+    },
+    { passive: true, capture: true },
+  );
+
+  async function handleCaptureRequest(event) {
+    const requestId = event.data.requestId;
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    function postResult(dataUrl) {
+      postToTrustedTop({
+        type: "INLINE_EDIT_SCREENSHOT_RESULT",
+        requestId,
+        dataUrl,
+        scrollX,
+        scrollY,
+      });
+    }
+
+    try {
+      // Wait for any pending web fonts to resolve so both inline metrics and
+      // the @font-face inlining below see the same loaded faces.
+      if (document.fonts && document.fonts.ready) {
+        try {
+          await document.fonts.ready;
+        } catch (_error) {}
+      }
+
+      const clone = document.documentElement.cloneNode(true);
+      inlineAll(document.documentElement, clone);
+
+      const removedNodes = clone.querySelectorAll("script,link[rel=\"stylesheet\"],style");
+      for (let index = 0; index < removedNodes.length; index += 1) {
+        removedNodes[index].remove();
+      }
+
+      stripExternal(clone);
+
+      // Re-embed web fonts as data-URI @font-face rules so the SVG rasterizer
+      // can resolve them — external font URLs aren't fetched during
+      // foreignObject rendering, which would otherwise force a fallback face
+      // and change text metrics.
+      const inlinedFontCss = await buildInlinedFontCss();
+      if (inlinedFontCss) {
+        const styleEl = document.createElement("style");
+        styleEl.textContent = inlinedFontCss;
+        const head = clone.querySelector("head");
+        if (head) head.appendChild(styleEl);
+        else clone.insertBefore(styleEl, clone.firstChild);
+      }
+
+      const html = new XMLSerializer().serializeToString(clone);
+      const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+        '<foreignObject width="100%" height="100%">' +
+        `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;overflow:hidden">` +
+        `<div style="position:relative;left:-${scrollX}px;top:-${scrollY}px">` +
+        html +
+        "</div></div></foreignObject></svg>";
+      const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      const image = new Image();
+      image.onload = function () {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+        postResult(canvas.toDataURL("image/png"));
+      };
+      image.onerror = function () {
+        postResult(null);
+      };
+      image.src = svgUrl;
+    } catch (_error) {
+      postResult(null);
+    }
+  }
+
+  window.addEventListener("message", function (event) {
+    if (!event.data) return;
+    // Only accept messages from the direct parent frame. Blocks sibling /
+    // unrelated-window postMessage senders that could otherwise reach us.
+    if (event.source !== window.parent) return;
+
+    const trustedParentOrigin = getTrustedParentOrigin(event);
+    if (!trustedParentOrigin) return;
+    trustedTopOrigin = trustedParentOrigin;
+
+    if (event.data.type === "INLINE_EDIT_SCROLL_START") {
+      scrollForwarding = true;
+      emitScroll();
+      return;
+    }
+
+    if (event.data.type === "INLINE_EDIT_SCROLL_STOP") {
+      scrollForwarding = false;
+      if (scrollRaf) cancelAnimationFrame(scrollRaf);
+      scrollRaf = 0;
+      return;
+    }
+
+    if (event.data.type !== "INLINE_EDIT_CAPTURE_REQUEST") return;
+
+    handleCaptureRequest(event);
+  });
+})();
+
+
+</script></body>
+</html>

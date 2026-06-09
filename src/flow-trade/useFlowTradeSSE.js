@@ -6,20 +6,32 @@ export function useFlowTradeSSE(onEvent) {
 
   useEffect(() => {
     const ctrl = new AbortController()
+    let attempt = 0   // tracks consecutive failures for backoff
 
     async function connect() {
+      if (ctrl.signal.aborted) return
+
+      // Exponential backoff: 3 s → 6 s → 12 s → 24 s → 30 s (cap)
+      const delay = attempt === 0 ? 0 : Math.min(3_000 * 2 ** (attempt - 1), 30_000)
+      if (delay > 0) await new Promise((r) => setTimeout(r, delay))
+      if (ctrl.signal.aborted) return
+
       // Always fetch fresh port + token from the Vite proxy so a daemon
       // restart doesn't leave us stuck with a stale token or wrong port.
       let info = null
       try {
-        const r = await fetch('/api/daemon/info')
+        const r = await fetch('/api/daemon/info', { signal: ctrl.signal })
         if (r.ok) info = await r.json()
-      } catch { /* daemon not running yet */ }
+      } catch { /* aborted or daemon not running */ }
 
       if (!info) {
-        if (!ctrl.signal.aborted) setTimeout(connect, 3_000)
+        attempt++
+        connect()
         return
       }
+
+      // Daemon is alive — reset the backoff counter
+      attempt = 0
 
       try {
         // Route through Vite proxy to avoid cross-origin issues
@@ -28,7 +40,8 @@ export function useFlowTradeSSE(onEvent) {
           signal: ctrl.signal,
         })
         if (!res.ok || !res.body) {
-          if (!ctrl.signal.aborted) setTimeout(connect, 3_000)
+          attempt++
+          connect()
           return
         }
         const reader  = res.body.getReader()
@@ -56,9 +69,14 @@ export function useFlowTradeSSE(onEvent) {
             onEventRef.current({ type: 'batch', events: pending })
           }
         }
-        if (!ctrl.signal.aborted) setTimeout(connect, 2_000)
+        // Stream ended cleanly — reconnect with a short pause
+        attempt = 0
+        connect()
       } catch {
-        if (!ctrl.signal.aborted) setTimeout(connect, 3_000)
+        if (!ctrl.signal.aborted) {
+          attempt++
+          connect()
+        }
       }
     }
 

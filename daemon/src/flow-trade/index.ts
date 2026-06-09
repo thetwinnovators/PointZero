@@ -9,6 +9,8 @@ import { Scanner } from './scanner.js'
 import { RiskEngine } from './riskEngine.js'
 import { getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen } from './marketTime.js'
 import type { RawSignal, Signal, Position } from './types.js'
+import type { PositionMonitor } from '../temporal/client.js'
+import type { MonitorDeps } from '../temporal/activities/positionActivities.js'
 
 export class FlowTradeModule {
   private readonly db:          Database.Database
@@ -17,6 +19,7 @@ export class FlowTradeModule {
   private readonly scanner:     Scanner
   private readonly riskEngine:  RiskEngine
   private bridge:               AlpacaBridge | null = null
+  private monitor:              PositionMonitor | null = null
   private setupRequired = false
   private accountBalance = 100_000
   private _paused = false
@@ -27,6 +30,23 @@ export class FlowTradeModule {
     this.scheduler  = new Scheduler()
     this.scanner    = new Scanner()
     this.riskEngine = new RiskEngine(this.db)
+  }
+
+  /** Attach the Temporal position monitor.  Called from server.ts after the
+   *  worker is ready.  Safe to omit — the daemon works without Temporal. */
+  setMonitor(monitor: PositionMonitor): void {
+    this.monitor = monitor
+  }
+
+  /** Return the dependency bundle needed by Temporal activities.  The closure
+   *  captures `this` so credentials are always read from the live bridge. */
+  getMonitorDeps(): MonitorDeps {
+    return {
+      fetchAlpaca:        (path, opts) => this.alpacaFetch(path, opts),
+      db:                 this.db,
+      emitEvent:          (ev) => this.hub.emit(ev as any),
+      decrementPositions: () => this.riskEngine.decrementPositions(),
+    }
   }
 
   async start(): Promise<void> {
@@ -84,7 +104,10 @@ export class FlowTradeModule {
 
   watchlistAdd(symbol: string): { symbol: string } {
     const sym = symbol.toUpperCase().trim()
-    this.db.prepare('INSERT INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 0, 1, ?) ON CONFLICT(symbol) DO UPDATE SET active = 1').run(sym, new Date().toISOString())
+    this.db.prepare(
+      'INSERT INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 0, 1, ?) ' +
+      'ON CONFLICT(symbol) DO UPDATE SET active = 1',
+    ).run(sym, new Date().toISOString())
     this.bridge?.updateSymbols(this.activeSymbols())
     return { symbol: sym }
   }
@@ -102,12 +125,68 @@ export class FlowTradeModule {
   }
 
   private handleTick(tick: any): void {
+    const sym = (tick.symbol as string).toUpperCase()
+
+    // ── 1. Check for an open local-DB position on this symbol ─────────────
+    const openPos = this.db.prepare(
+      "SELECT * FROM positions WHERE symbol = ? AND status = 'open'",
+    ).get(sym) as Position | undefined
+
+    // ── 2. Stop / target monitoring — close local position if price crossed ─
+    if (openPos) {
+      const price   = tick.price as number
+      const isLong  = openPos.direction === 'long'
+      const stopHit   = isLong ? price <= openPos.stop_level   : price >= openPos.stop_level
+      const targetHit = isLong ? price >= openPos.target_level : price <= openPos.target_level
+
+      if (stopHit || targetHit) {
+        const reason = stopHit ? 'stop_hit' : 'target_hit'
+        const now    = new Date().toISOString()
+        const pnl    = isLong
+          ? (price - openPos.entry_price) * openPos.quantity
+          : (openPos.entry_price - price) * openPos.quantity
+        this.db.prepare(
+          'UPDATE positions SET status = ?, close_price = ?, pnl = ?, closed_at = ? WHERE id = ?',
+        ).run(reason, price, Math.round(pnl * 100) / 100, now, openPos.id)
+        this.riskEngine.decrementPositions()
+        this.hub.emit({
+          type: 'position_closed',
+          data: { positionId: openPos.id, symbol: sym, reason, price, pnl: Math.round(pnl * 100) / 100 },
+        })
+
+        // Fire-and-forget: place a market close order on Alpaca.
+        // If Alpaca's bracket already closed it (422), the error is swallowed.
+        this.closePositionOnAlpaca(sym).catch(() => {})
+      }
+
+      // Position is (or was just) open — do not generate fresh signals for this symbol
+      return
+    }
+
+    // ── 3. No open position — run the scanner and emit any new signals ─────
     const signals = this.scanner.onTick(tick)
     for (const raw of signals) {
-      const check = this.riskEngine.canOpenSignal(this.accountBalance)
+      const check  = this.riskEngine.canOpenSignal(this.accountBalance)
       const status = check.allowed ? 'active' : 'risk_blocked'
       this.writeSignal(raw, status)
       this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status } })
+    }
+  }
+
+  /** Close an Alpaca position via a market order.  Safe to call even if the
+   *  position was already closed by a bracket order — Alpaca returns 404/422
+   *  in that case and we swallow it.  Never throws. */
+  private async closePositionOnAlpaca(symbol: string): Promise<void> {
+    if (!this.bridge?.getCredentials()) return
+    try {
+      await this.alpacaFetch(`/v2/positions/${symbol}`, { method: 'DELETE' })
+    } catch (e: any) {
+      // 404 / 422 = position already gone — expected when bracket order fired first.
+      // Any other error (network, 5xx) is transient; log and continue.
+      const msg = String(e?.message ?? '')
+      if (!/Alpaca API 4\d\d/.test(msg)) {
+        console.warn(`[flow-trade] closePositionOnAlpaca(${symbol}) failed:`, msg)
+      }
     }
   }
 
@@ -243,21 +322,74 @@ export class FlowTradeModule {
       return this.db.prepare('SELECT * FROM watchlist ORDER BY pinned DESC, symbol ASC').all()
     })
 
-    app.post('/flow-trade/watchlist', (req, reply) => {
+    app.post('/flow-trade/watchlist', async (req, reply) => {
       if (!requireAuth(req, reply)) return
       const { symbol } = req.body as { symbol?: string }
       if (!symbol) return reply.code(400).send({ error: 'symbol required' })
       const sym = symbol.toUpperCase().trim()
-      this.db.prepare('INSERT INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 0, 1, ?) ON CONFLICT(symbol) DO UPDATE SET active = 1').run(sym, new Date().toISOString())
+
+      // ── Validate ticker via Alpaca (when credentials are available) ────────
+      // GET /v2/assets/{symbol} returns the asset record if valid, 4xx if not.
+      // This catches wrong tickers the AI model may have hallucinated.
+      let assetName: string | null = null
+      if (this.bridge?.getCredentials()) {
+        try {
+          const asset = await this.alpacaFetch(`/v2/assets/${sym}`)
+          assetName = (asset?.name as string) ?? null
+        } catch (e: any) {
+          // Any 4xx from Alpaca means the symbol is not a real tradable asset.
+          const statusMatch = String(e?.message ?? '').match(/Alpaca API (\d+):/)
+          const httpStatus  = statusMatch?.[1] ? parseInt(statusMatch[1], 10) : 0
+          if (httpStatus >= 400 && httpStatus < 500) {
+            return reply.code(400).send({
+              error: `"${sym}" is not a recognised exchange ticker. ` +
+                     `Check the exact symbol — e.g. "RKLB" for Rocket Lab, "NKE" for Nike.`,
+            })
+          }
+          // Network / 5xx — don't block the user, fall through without a name
+        }
+      }
+
+      this.db.prepare(
+        'INSERT INTO watchlist (symbol, name, pinned, active, added_at) VALUES (?, ?, 0, 1, ?) ' +
+        'ON CONFLICT(symbol) DO UPDATE SET active = 1, name = COALESCE(EXCLUDED.name, name)',
+      ).run(sym, assetName, new Date().toISOString())
       this.bridge?.updateSymbols(this.activeSymbols())
-      return reply.code(201).send({ symbol: sym })
+      return reply.code(201).send({ symbol: sym, name: assetName })
     })
 
     app.delete('/flow-trade/watchlist/:symbol', (req, reply) => {
       if (!requireAuth(req, reply)) return
       const { symbol } = req.params as { symbol: string }
       this.db.prepare('UPDATE watchlist SET active = 0 WHERE symbol = ?').run(symbol.toUpperCase())
+      // Update the bridge immediately so the Alpaca stream stops sending ticks for this symbol.
+      this.bridge?.updateSymbols(this.activeSymbols())
       return reply.code(204).send()
+    })
+
+    // ── Enrich missing names via Alpaca (called on panel mount) ─────────────
+    // Only patches rows that have name = NULL so it's cheap / idempotent.
+    app.post('/flow-trade/watchlist/enrich-names', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (!this.bridge?.getCredentials()) return reply.code(204).send()   // no creds — nothing to do
+
+      const rows = this.db.prepare(
+        'SELECT symbol FROM watchlist WHERE active = 1 AND (name IS NULL OR name = "")',
+      ).all() as { symbol: string }[]
+
+      let enriched = 0
+      for (const { symbol } of rows) {
+        try {
+          const asset = await this.alpacaFetch(`/v2/assets/${symbol}`)  // eslint-disable-line no-await-in-loop
+          const name = (asset?.name as string) ?? null
+          if (name) {
+            this.db.prepare('UPDATE watchlist SET name = ? WHERE symbol = ?').run(name, symbol)
+            enriched++
+          }
+        } catch { /* not found or network — skip */ }
+      }
+
+      return reply.code(200).send({ enriched })
     })
 
     app.patch('/flow-trade/watchlist/:symbol/pin', (req, reply) => {
@@ -412,6 +544,17 @@ export class FlowTradeModule {
         this.riskEngine.incrementPositions()
         this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares } })
 
+        // Start durable Temporal monitor (non-blocking — no-op if Temporal is down)
+        this.monitor?.startMonitor({
+          positionId:  posId,
+          symbol:      signal.symbol,
+          direction:   signal.direction as 'long' | 'short',
+          entryPrice:  parseFloat(entryPrice),
+          stopLevel:   signal.stop_level,
+          targetLevel: signal.target_level,
+          quantity:    shares,
+        }).catch(() => {})
+
         return reply.code(201).send({
           orderId:     order.id,
           positionId:  posId,
@@ -420,6 +563,88 @@ export class FlowTradeModule {
           entryPrice:  parseFloat(entryPrice),
           stopLevel:   signal.stop_level,
           targetLevel: signal.target_level,
+        })
+      } catch (e: any) {
+        return reply.code(502).send({ error: e.message })
+      }
+    })
+
+    // ── Manual bracket order (no signal required) ────────────────────────────
+    app.post('/flow-trade/manual-order', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
+
+      const { symbol, direction, qty = 1, stopPct = 1.5, targetPct = 3.0 } =
+        (req.body ?? {}) as { symbol?: string; direction?: string; qty?: number; stopPct?: number; targetPct?: number }
+
+      if (!symbol)    return reply.code(400).send({ error: 'symbol required' })
+      if (!direction || !['long', 'short'].includes(direction))
+        return reply.code(400).send({ error: 'direction must be "long" or "short"' })
+
+      const check = this.riskEngine.canOpenSignal(this.accountBalance)
+      if (!check.allowed) return reply.code(400).send({ error: check.reason })
+
+      const sym = symbol.toUpperCase()
+      const shares = Math.max(1, Math.floor(Number(qty) || 1))
+      const isLong = direction === 'long'
+
+      try {
+        // Get current price from Alpaca snapshot
+        const snaps = await this.alpacaFetch(
+          `/v2/stocks/snapshots?symbols=${sym}&feed=iex`,
+          { base: 'https://data.alpaca.markets' },
+        )
+        const snap  = snaps?.[sym]
+        const price = snap?.latestTrade?.p ?? snap?.minuteBar?.c ?? snap?.dailyBar?.c
+        if (!price) return reply.code(502).send({ error: `No price available for ${sym}` })
+
+        const sp  = Number(stopPct)   || 1.5
+        const tp  = Number(targetPct) || 3.0
+        const stop_level   = isLong ? +(price * (1 - sp  / 100)).toFixed(2) : +(price * (1 + sp  / 100)).toFixed(2)
+        const target_level = isLong ? +(price * (1 + tp  / 100)).toFixed(2) : +(price * (1 - tp  / 100)).toFixed(2)
+
+        const orderBody = {
+          symbol:        sym,
+          qty:           String(shares),
+          side:          isLong ? 'buy' : 'sell',
+          type:          'market',
+          time_in_force: 'day',
+          order_class:   'bracket',
+          stop_loss:     { stop_price:  stop_level.toFixed(2) },
+          take_profit:   { limit_price: target_level.toFixed(2) },
+        }
+
+        const order = await this.alpacaFetch('/v2/orders', { method: 'POST', body: orderBody })
+
+        const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+        this.db.prepare(`
+          INSERT INTO positions
+            (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
+          VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 'open', ?)
+        `).run(posId, sym, direction, price, stop_level, target_level, shares, new Date().toISOString())
+
+        this.riskEngine.incrementPositions()
+        this.hub.emit({ type: 'position_opened', data: { symbol: sym, direction, qty: shares } })
+
+        // Start durable Temporal monitor (non-blocking — no-op if Temporal is down)
+        this.monitor?.startMonitor({
+          positionId:  posId,
+          symbol:      sym,
+          direction:   direction as 'long' | 'short',
+          entryPrice:  price,
+          stopLevel:   stop_level,
+          targetLevel: target_level,
+          quantity:    shares,
+        }).catch(() => {})
+
+        return reply.code(201).send({
+          orderId:     order.id,
+          positionId:  posId,
+          symbol:      sym,
+          qty:         shares,
+          entryPrice:  price,
+          stopLevel:   stop_level,
+          targetLevel: target_level,
         })
       } catch (e: any) {
         return reply.code(502).send({ error: e.message })
