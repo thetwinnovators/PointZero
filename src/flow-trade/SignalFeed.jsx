@@ -3,37 +3,66 @@ import { Clock, TrendingUp, ListChecks, Zap } from 'lucide-react'
 import { flowTradeApi } from './api.js'
 import { useFlowTradeSSE } from './useFlowTradeSSE.js'
 import { SignalCard } from './SignalCard.jsx'
+import { ManualTradeModal } from './ManualTradeModal.jsx'
 import { PageProgressBar } from '../components/ui/PageProgressBar.jsx'
 
-// ── Watching card — muted placeholder for symbols with no signal yet ──────────
-function WatchingCard({ symbol, inPosition = false }) {
+// ── Watching card — live price + click-to-trade ───────────────────────────────
+function WatchingCard({ symbol, inPosition = false, quote = null }) {
+  const [modalOpen, setModalOpen] = useState(false)
+  const hasPrice = quote?.price != null
+  const pctColor = quote?.changePct >= 0 ? 'text-emerald-400/70' : 'text-red-400/70'
+
   return (
-    <article className="rounded-lg border border-white/[0.04] p-4 bg-white/[0.008]">
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[15px] font-bold text-white/30 font-mono tracking-wide">{symbol}</span>
-          {inPosition ? (
-            <span className="text-[9px] font-semibold text-amber-400/50 border border-amber-400/20 px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0">
-              In Position
-            </span>
-          ) : (
-            <span className="text-[9px] font-semibold text-white/20 border border-white/[0.07] px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0">
-              Watching
-            </span>
-          )}
+    <>
+      {modalOpen && (
+        <ManualTradeModal
+          symbol={symbol}
+          quote={quote}
+          onClose={() => setModalOpen(false)}
+        />
+      )}
+      <article
+        onClick={() => setModalOpen(true)}
+        className="rounded-lg border border-white/[0.04] p-4 bg-white/[0.008] cursor-pointer hover:bg-white/[0.025] hover:border-white/[0.10] transition-all duration-150"
+      >
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[15px] font-bold text-white/30 font-mono tracking-wide">{symbol}</span>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {hasPrice && (
+                <>
+                  <span className="text-[13px] font-mono text-white/55">${quote.price.toFixed(2)}</span>
+                  {quote.changePct != null && (
+                    <span className={`text-[11px] font-semibold ${pctColor}`}>
+                      {quote.changePct >= 0 ? '+' : ''}{quote.changePct.toFixed(2)}%
+                    </span>
+                  )}
+                </>
+              )}
+              {inPosition ? (
+                <span className="text-[9px] font-semibold text-amber-400/50 border border-amber-400/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                  In Position
+                </span>
+              ) : (
+                <span className="text-[9px] font-semibold text-white/20 border border-white/[0.07] px-2 py-0.5 rounded-full uppercase tracking-wider">
+                  Watching
+                </span>
+              )}
+            </div>
+          </div>
+          <p className="text-[11px] text-white/[0.18] leading-relaxed">
+            {inPosition ? 'Position open — no new pattern today.' : 'No pattern has triggered yet today. Click to trade manually.'}
+          </p>
+          <div className="flex flex-wrap gap-1 mt-0.5">
+            {['Momentum', 'VWAP Reclaim', 'ORB'].map((s) => (
+              <span key={s} className="text-[9px] text-white/[0.15] border border-white/[0.05] bg-white/[0.015] px-1.5 py-0.5 rounded-full">
+                {s}
+              </span>
+            ))}
+          </div>
         </div>
-        <p className="text-[11px] text-white/[0.18] leading-relaxed">
-          {inPosition ? 'Position open — no new pattern today.' : 'No pattern has triggered yet today.'}
-        </p>
-        <div className="flex flex-wrap gap-1 mt-0.5">
-          {['Momentum', 'VWAP Reclaim', 'ORB'].map((s) => (
-            <span key={s} className="text-[9px] text-white/[0.15] border border-white/[0.05] bg-white/[0.015] px-1.5 py-0.5 rounded-full">
-              {s}
-            </span>
-          ))}
-        </div>
-      </div>
-    </article>
+      </article>
+    </>
   )
 }
 
@@ -265,6 +294,7 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
   const [positionSymbols, setPositionSymbols] = useState(new Set())
   const [pendingSymbols,  setPendingSymbols]  = useState(new Set())
   const [loading,         setLoading]         = useState(true)
+  const [quotes,          setQuotes]          = useState({})   // { ASTS: { price, changePct }, ... }
   const firstLoad = useRef(true)
 
   useEffect(() => {
@@ -294,6 +324,26 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
     const id = setInterval(refreshPositions, 30_000)
     return () => clearInterval(id)
   }, [refreshPositions, refreshTick])
+
+  // ── Live quotes for watching-card symbols (refreshed every 15 s) ──────────
+  const refreshQuotes = useCallback((symbols) => {
+    const syms = [...symbols]
+    if (!syms.length) return
+    flowTradeApi.getQuoteSnapshots(syms).then((data) => {
+      if (data && typeof data === 'object') setQuotes((prev) => ({ ...prev, ...data }))
+    }).catch(() => {})
+  }, [])
+
+  // Keep a ref to the latest watchlistNoSignal so the interval can see it
+  const watchlistNoSignalRef = useRef([])
+  useEffect(() => {
+    // Refresh immediately when the symbol list changes, then every 15 s
+    if (watchlistNoSignalRef.current.length) refreshQuotes(watchlistNoSignalRef.current)
+    const id = setInterval(() => {
+      if (watchlistNoSignalRef.current.length) refreshQuotes(watchlistNoSignalRef.current)
+    }, 15_000)
+    return () => clearInterval(id)
+  }, [refreshQuotes])
 
   const handleSSE = useCallback((event) => {
     // F2-F3: handle batched events from the coalesced SSE reader
@@ -349,8 +399,16 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
     const posNoSig = [...positionSymbols].filter(
       (sym) => !withSignal.has(sym) && !(watchlistSymbols?.has(sym))
     )
-    return [...wlNoSig, ...posNoSig].sort()
+    const result = [...wlNoSig, ...posNoSig].sort()
+    // Keep the ref in sync so the quote-refresh interval can see the latest list
+    watchlistNoSignalRef.current = result
+    return result
   }, [visibleSignals, watchlistSymbols, positionSymbols])
+
+  // Trigger a quote fetch whenever the symbol list changes
+  useEffect(() => {
+    if (watchlistNoSignal.length) refreshQuotes(watchlistNoSignal)
+  }, [watchlistNoSignal, refreshQuotes])
 
   return (
     <div className="relative h-full flex flex-col">
@@ -434,6 +492,7 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
                   <WatchingCard
                     key={sym}
                     symbol={sym}
+                    quote={quotes[sym] ?? null}
                     inPosition={positionSymbols.has(sym) && !(watchlistSymbols?.has(sym))}
                   />
                 ))}

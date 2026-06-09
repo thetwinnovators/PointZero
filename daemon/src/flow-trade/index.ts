@@ -538,6 +538,77 @@ export class FlowTradeModule {
       }
     })
 
+    // ── Manual bracket order (no signal required) ────────────────────────────
+    app.post('/flow-trade/manual-order', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
+
+      const { symbol, direction, qty = 1, stopPct = 1.5, targetPct = 3.0 } =
+        (req.body ?? {}) as { symbol?: string; direction?: string; qty?: number; stopPct?: number; targetPct?: number }
+
+      if (!symbol)    return reply.code(400).send({ error: 'symbol required' })
+      if (!direction || !['long', 'short'].includes(direction))
+        return reply.code(400).send({ error: 'direction must be "long" or "short"' })
+
+      const check = this.riskEngine.canOpenSignal(this.accountBalance)
+      if (!check.allowed) return reply.code(400).send({ error: check.reason })
+
+      const sym = symbol.toUpperCase()
+      const shares = Math.max(1, Math.floor(Number(qty) || 1))
+      const isLong = direction === 'long'
+
+      try {
+        // Get current price from Alpaca snapshot
+        const snaps = await this.alpacaFetch(
+          `/v2/stocks/snapshots?symbols=${sym}&feed=iex`,
+          { base: 'https://data.alpaca.markets' },
+        )
+        const snap  = snaps?.[sym]
+        const price = snap?.latestTrade?.p ?? snap?.minuteBar?.c ?? snap?.dailyBar?.c
+        if (!price) return reply.code(502).send({ error: `No price available for ${sym}` })
+
+        const sp  = Number(stopPct)   || 1.5
+        const tp  = Number(targetPct) || 3.0
+        const stop_level   = isLong ? +(price * (1 - sp  / 100)).toFixed(2) : +(price * (1 + sp  / 100)).toFixed(2)
+        const target_level = isLong ? +(price * (1 + tp  / 100)).toFixed(2) : +(price * (1 - tp  / 100)).toFixed(2)
+
+        const orderBody = {
+          symbol:        sym,
+          qty:           String(shares),
+          side:          isLong ? 'buy' : 'sell',
+          type:          'market',
+          time_in_force: 'day',
+          order_class:   'bracket',
+          stop_loss:     { stop_price:  stop_level.toFixed(2) },
+          take_profit:   { limit_price: target_level.toFixed(2) },
+        }
+
+        const order = await this.alpacaFetch('/v2/orders', { method: 'POST', body: orderBody })
+
+        const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+        this.db.prepare(`
+          INSERT INTO positions
+            (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
+          VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 'open', ?)
+        `).run(posId, sym, direction, price, stop_level, target_level, shares, new Date().toISOString())
+
+        this.riskEngine.incrementPositions()
+        this.hub.emit({ type: 'position_opened', data: { symbol: sym, direction, qty: shares } })
+
+        return reply.code(201).send({
+          orderId:     order.id,
+          positionId:  posId,
+          symbol:      sym,
+          qty:         shares,
+          entryPrice:  price,
+          stopLevel:   stop_level,
+          targetLevel: target_level,
+        })
+      } catch (e: any) {
+        return reply.code(502).send({ error: e.message })
+      }
+    })
+
     app.get('/flow-trade/daily-risk', (req, reply) => {
       if (!requireAuth(req, reply)) return
       return this.riskEngine.getDailyRisk()
