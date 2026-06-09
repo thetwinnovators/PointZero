@@ -4,7 +4,8 @@ import { renderInlineText } from '../chat/ChatMessage.jsx'
 import { setChatPanelState } from '../../lib/chatPanelState.js'
 import { loadVsConcepts, saveVsConcept } from '../../venture-scope/storage/ventureScopeStorage.js'
 import { parseConceptUpdate } from '../../venture-scope/utils/parseConceptUpdate.js'
-import { useStore, useStoreSelector } from '../../store/useStore.js'
+import { useStore, useStoreSelector, getState as getStoreState } from '../../store/useStore.js'
+import { ACTIONS, looksLikeActionCommand, detectActionPlan } from '../../lib/flowAI/actions/index.js'
 import { useSeed } from '../../store/useSeed.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
@@ -58,6 +59,7 @@ export default function QuickChatLauncher() {
   const modelPickerRef = useRef(null)
   const voiceMenuRef = useRef(null)
   const [conceptTarget, setConceptTarget] = useState(null)  // { conceptId, clusterId, displayName }
+  const [pendingAction, setPendingAction] = useState(null)  // §9 — { steps, confidence } awaiting approval
   const [applyStatus, setApplyStatus] = useState(null)      // null | 'success' | 'error'
   const [allTools,    setAllTools]    = useState([])
   const [toolQuery,   setToolQuery]   = useState('')
@@ -83,6 +85,7 @@ export default function QuickChatLauncher() {
   const {
     isMemoryDismissed, isFollowing,
     addUserTopic, addMemory,
+    addSpendEntry, addMoneyFlowGoal, updateMoneyFlowGoal, deleteMoneyFlowGoal, addDocument,
   } = useStore()
   const documents        = useStoreSelector(s => s.documents)
   const documentContents = useStoreSelector(s => s.documentContents)
@@ -303,6 +306,27 @@ export default function QuickChatLauncher() {
       ])
       setDraft('')
       return
+    }
+
+    // §9: approval-gated commands. Detect "add RKLB to watchlist", "log $40 lunch",
+    // "start a vacation goal", etc., propose the action, mutate only after approval.
+    if (looksLikeActionCommand(text)) {
+      const ctrlA = new AbortController()
+      abortRef.current = ctrlA
+      setBusy(true)
+      let plan = null
+      try { plan = await detectActionPlan(text, ctrlA.signal) } catch { /* fall through to normal chat */ }
+      setBusy(false)
+      if (plan && plan.steps.length) {
+        setMessages((m) => [...m, { role: 'user', content: text }])
+        setDraft('')
+        let allowed = []
+        try { allowed = JSON.parse(localStorage.getItem('flowai.always_allow') || '[]') } catch { /* ignore */ }
+        const needsApproval = plan.steps.some((s) => s.type !== 'navigate' && !allowed.includes(s.type))
+        if (!needsApproval) runPlan(plan.steps)
+        else setPendingAction(plan)
+        return
+      }
     }
 
     if (listening) stopMic()
@@ -652,6 +676,64 @@ export default function QuickChatLauncher() {
       setApplyStatus('error')
       setTimeout(() => setApplyStatus(null), 2000)
     }
+  }
+
+  // §9 — approval handlers
+  function storeForRun() {
+    return {
+      addSpendEntry, addMoneyFlowGoal, updateMoneyFlowGoal, deleteMoneyFlowGoal, addDocument, addMemory,
+      goals: [],
+      getGoals: () => getStoreState().moneyFlowGoals || [],
+    }
+  }
+  async function runStep(step) {
+    const act = ACTIONS[step.type]
+    if (!act) return { ok: false, msg: 'Unknown action.' }
+    try {
+      await act.run(step.params, storeForRun())
+      return { ok: true, msg: act.summarize(step.params) }
+    } catch (err) {
+      return { ok: false, msg: err?.message || "Couldn't complete that step." }
+    }
+  }
+  async function runPlan(steps) {
+    const results = []
+    for (const step of steps) {
+      // eslint-disable-next-line no-await-in-loop
+      results.push(await runStep(step))
+    }
+    const ok = results.filter((r) => r.ok).map((r) => r.msg)
+    const bad = results.filter((r) => !r.ok).map((r) => r.msg)
+    let content
+    if (ok.length && !bad.length) {
+      content = ok.length === 1 ? `Done. ${ok[0]}` : `Done:\n${ok.map((m, i) => `${i + 1}. ${m}`).join('\n')}`
+    } else if (ok.length && bad.length) {
+      content = `Did ${ok.length} of ${results.length}:\n${ok.map((m) => `• ${m}`).join('\n')}\nDidn't finish: ${bad.join('; ')}`
+    } else {
+      content = bad.join(' ') || "Couldn't complete that one — try again, or do it manually."
+    }
+    setMessages((m) => [...m, { role: 'assistant', content }])
+  }
+  async function approveAction() {
+    if (!pendingAction) return
+    const p = pendingAction
+    setPendingAction(null)
+    await runPlan(p.steps)
+  }
+  function alwaysAllowAction() {
+    if (!pendingAction) return
+    const p = pendingAction
+    try {
+      const cur = JSON.parse(localStorage.getItem('flowai.always_allow') || '[]')
+      const types = [...new Set([...cur, ...p.steps.map((s) => s.type)])]
+      localStorage.setItem('flowai.always_allow', JSON.stringify(types))
+    } catch { /* ignore */ }
+    setPendingAction(null)
+    runPlan(p.steps)
+  }
+  function cancelAction() {
+    setMessages((m) => [...m, { role: 'assistant', content: 'No worries, cancelled.' }])
+    setPendingAction(null)
   }
 
   sendRef.current = send
@@ -1091,6 +1173,47 @@ export default function QuickChatLauncher() {
                 aria-label="Dismiss"
               >
                 <X size={11} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* §9 — approval gate for context-aware commands */}
+      {!minimized && pendingAction && (
+        <div className="px-3 pb-1 flex-shrink-0">
+          <div className="rounded-lg border border-[rgba(45,212,191,0.25)] bg-[rgba(45,212,191,0.07)] p-3">
+            <p className="mb-1 text-[11px] uppercase tracking-wide text-white/40">
+              {pendingAction.steps.length > 1 ? `Flow.AI wants to do ${pendingAction.steps.length} things` : 'Flow.AI wants to'}
+            </p>
+            {pendingAction.steps.length > 1 ? (
+              <ol className="mb-2.5 list-decimal space-y-0.5 pl-4 text-[13px] text-white/85">
+                {pendingAction.steps.map((s, i) => (
+                  <li key={i}>{ACTIONS[s.type].summarize(s.params)}</li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mb-2.5 text-[13px] text-white/85">{ACTIONS[pendingAction.steps[0].type].summarize(pendingAction.steps[0].params)}</p>
+            )}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={approveAction}
+                className="rounded-md border border-[rgba(45,212,191,0.4)] bg-[rgba(45,212,191,0.18)] px-3 py-1 text-[12px] font-medium text-[#5eead4] transition-all hover:brightness-110"
+              >
+                {pendingAction.steps.length > 1 ? 'Approve all' : 'Approve'}
+              </button>
+              <button
+                onClick={alwaysAllowAction}
+                title="Run this and skip the prompt for this kind of action from now on"
+                className="rounded-md border border-white/[0.12] px-3 py-1 text-[12px] text-white/70 transition-colors hover:text-white hover:border-white/25"
+              >
+                Always allow
+              </button>
+              <button
+                onClick={cancelAction}
+                className="rounded-md border border-white/[0.12] px-3 py-1 text-[12px] text-white/60 transition-colors hover:text-white/85"
+              >
+                Cancel
               </button>
             </div>
           </div>
