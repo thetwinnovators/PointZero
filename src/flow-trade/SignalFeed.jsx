@@ -470,10 +470,11 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
             </div>
           ) : (
             <div className="grid gap-3 content-start" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
-              {visibleSignals.map((s) => (
+              {visibleSignals.map((s, i) => (
                 <SignalCard
                   key={s.id}
                   signal={s}
+                  index={i}
                   inPosition={positionSymbols.has(s.symbol)}
                   hasPendingOrder={!positionSymbols.has(s.symbol) && pendingSymbols.has(s.symbol)}
                 />
