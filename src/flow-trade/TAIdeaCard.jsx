@@ -15,13 +15,45 @@ function execTime(at) {
 export function TAIdeaCard({ idea, mode }) {
   const [status, setStatus] = useState(null) // null | 'approving' | 'placed' | 'vetoed'
   const [vetoReason, setVetoReason] = useState('')
-  const tp = idea.plan
+
+  // ── Normalize field names ───────────────────────────────────────────────────
+  // analyzeSymbol() returns LLM field names; TAIdeaCard was built against a
+  // different display schema. Handle both shapes with fallbacks.
+  const tp          = idea.plan ?? idea.tradePlan
+  const direction   = idea.direction ?? idea.tradePlan?.side ?? null
+  const score       = idea.score ?? idea.confluenceScore ?? 0
+  const protocol    = idea.protocol ?? idea.protocolMatched
+  const verdictType = idea.verdict_type ?? (tp ? 'TRADE' : 'WATCH')
+  const structure   = idea.structure ?? idea.marketStructure
+  const candleText  = idea.entry_candle ?? idea.candleBehavior
+  const rejDetail   = idea.rejection_detail ?? idea.verdict
+
+  // Trendline summary — handle both legacy object shape and LLM string
+  const tl = idea.trendline
+  const trendlineStr = tl && typeof tl === 'object'
+    ? `${tl.type} · ${tl.basis} · ${tl.anchors}anc · ${tl.touches}tch`
+    : (idea.trendlineValidity ?? '—')
+
+  // Confluence summary — handle legacy boolean shape and LLM matrix
+  const cf = idea.confluence
+  const cm = idea.confluenceMatrix
+  let confluenceStr
+  if (cf) {
+    const sweepStr = cf.liquidity_sweep ? 'sweep ✓' : 'no sweep'
+    const fvgMit   = cf.fvg != null ? (cf.fvg.mitigated ? 'FVG mitigated' : 'FVG unmitigated') : 'FVG none'
+    confluenceStr  = `${sweepStr} · ${fvgMit}`
+  } else if (cm) {
+    const parts   = [cm.supportResistance, cm.fvgPresence].filter(Boolean)
+    confluenceStr = parts.length ? parts.join(' · ') : 'no sweep · FVG none'
+  } else {
+    confluenceStr = 'no sweep · FVG none'
+  }
 
   async function handleApprove() {
     setStatus('approving')
     const result = await approveTrade(idea)
     if (result.placed) {
-      removeFromApprovalQueue(idea.clientOrderId)
+      removeFromApprovalQueue(idea.tradePlan?.clientOrderId ?? idea.clientOrderId)
       setStatus('placed')
     } else {
       setVetoReason(result.reason)
@@ -30,26 +62,14 @@ export function TAIdeaCard({ idea, mode }) {
   }
 
   function handleDismiss() {
-    removeFromApprovalQueue(idea.clientOrderId)
+    removeFromApprovalQueue(idea.tradePlan?.clientOrderId ?? idea.clientOrderId)
   }
 
-  const scoreColor = SCORE_COLOR[idea.score] ?? 'text-white/50'
-  const isLong = idea.direction?.toUpperCase() === 'LONG'
+  const scoreColor = SCORE_COLOR[score] ?? 'text-white/50'
+  const isLong = direction?.toUpperCase() === 'LONG'
   // Money-card accent: teal = long, magenta = short, indigo = analysis-only (no plan).
   const accent = !tp ? '#6366f1' : isLong ? '#2dd4bf' : '#d946ef'
   const exec = idea.execution
-
-  // Trendline summary string
-  const tl = idea.trendline
-  const trendlineStr = tl
-    ? `${tl.type} · ${tl.basis} · ${tl.anchors}anc · ${tl.touches}tch`
-    : '—'
-
-  // Confluence summary string
-  const cf = idea.confluence
-  const sweepStr = cf?.liquidity_sweep ? 'sweep ✓' : 'no sweep'
-  const fvgMit = cf?.fvg != null ? (cf.fvg.mitigated ? 'FVG mitigated' : 'FVG unmitigated') : 'FVG none'
-  const confluenceStr = `${sweepStr} · ${fvgMit}`
 
   return (
     <div
@@ -66,21 +86,23 @@ export function TAIdeaCard({ idea, mode }) {
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-bold uppercase tracking-widest text-white/40">AI Trendline</span>
               <span className="text-[12px] font-semibold text-white">{idea.symbol}</span>
-              {isLong
-                ? <TrendingUp size={13} className="text-teal-400" />
-                : <TrendingDown size={13} className="text-rose-400" />}
+              {direction
+                ? isLong
+                  ? <TrendingUp size={13} className="text-teal-400" />
+                  : <TrendingDown size={13} className="text-rose-400" />
+                : null}
               <span className={`text-[10px] font-semibold uppercase ${isLong ? 'text-teal-400' : 'text-rose-400'}`}>
-                {idea.direction?.toLowerCase() ?? '—'}
+                {direction?.toLowerCase() ?? '—'}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className={`text-[11px] font-bold ${scoreColor}`}>
-                {idea.verdict_type === 'TRADE' || idea.score > 0 ? `${idea.score}/5` : '—'}
+                {verdictType === 'TRADE' || score > 0 ? `${score}/5` : '—'}
               </span>
               <span className="text-[10px] text-white/30">·</span>
-              <span className="text-[10px] text-white/50">Protocol {idea.protocol}</span>
-              {idea.protocol && idea.protocol !== 'NONE' && idea.protocol !== 'none' && (
-                <span className="text-[9px] text-white/30">({PROTOCOL_LABEL[idea.protocol]})</span>
+              <span className="text-[10px] text-white/50">Protocol {protocol}</span>
+              {protocol && protocol !== 'NONE' && protocol !== 'none' && (
+                <span className="text-[9px] text-white/30">({PROTOCOL_LABEL[protocol]})</span>
               )}
             </div>
           </div>
@@ -88,10 +110,10 @@ export function TAIdeaCard({ idea, mode }) {
           {/* Analysis — aligned label/value rows for scannability */}
           <div className="space-y-1.5 text-[11px] leading-relaxed">
             {[
-              ['Structure',  idea.structure],
+              ['Structure',  structure],
               ['Trendline',  trendlineStr],
               ['Confluence', confluenceStr],
-              ['Candle',     idea.entry_candle],
+              ['Candle',     candleText],
             ].map(([label, value]) => (
               <div key={label} className="flex gap-2">
                 <span className="w-[64px] shrink-0 text-[9px] font-semibold uppercase tracking-wider text-white/30 pt-px">{label}</span>
@@ -101,15 +123,15 @@ export function TAIdeaCard({ idea, mode }) {
           </div>
 
           {/* Rejection — shown when not a TRADE card */}
-          {idea.verdict_type !== 'TRADE' && (
+          {verdictType !== 'TRADE' && (
             <div className="rounded-md border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5 space-y-1">
               <div className="flex items-center gap-2">
                 <span className="text-[9px] font-semibold uppercase tracking-wider text-white/30">
-                  {idea.failed_gate ? `${idea.failed_gate} ·` : ''} {idea.verdict_type}
+                  {idea.failed_gate ? `${idea.failed_gate} ·` : ''} {verdictType}
                 </span>
               </div>
-              {idea.rejection_detail && (
-                <p className="text-[11px] leading-relaxed text-rose-400/80">{idea.rejection_detail}</p>
+              {rejDetail && (
+                <p className="text-[11px] leading-relaxed text-rose-400/80">{rejDetail}</p>
               )}
               {idea.score_breakdown?.length > 0 && (
                 <p className="text-[10px] text-white/30">
