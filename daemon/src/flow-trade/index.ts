@@ -9,6 +9,8 @@ import { Scanner } from './scanner.js'
 import { RiskEngine } from './riskEngine.js'
 import { getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen } from './marketTime.js'
 import type { RawSignal, Signal, Position } from './types.js'
+import type { PositionMonitor } from '../temporal/client.js'
+import type { MonitorDeps } from '../temporal/activities/positionActivities.js'
 
 export class FlowTradeModule {
   private readonly db:          Database.Database
@@ -17,6 +19,7 @@ export class FlowTradeModule {
   private readonly scanner:     Scanner
   private readonly riskEngine:  RiskEngine
   private bridge:               AlpacaBridge | null = null
+  private monitor:              PositionMonitor | null = null
   private setupRequired = false
   private accountBalance = 100_000
   private _paused = false
@@ -27,6 +30,23 @@ export class FlowTradeModule {
     this.scheduler  = new Scheduler()
     this.scanner    = new Scanner()
     this.riskEngine = new RiskEngine(this.db)
+  }
+
+  /** Attach the Temporal position monitor.  Called from server.ts after the
+   *  worker is ready.  Safe to omit — the daemon works without Temporal. */
+  setMonitor(monitor: PositionMonitor): void {
+    this.monitor = monitor
+  }
+
+  /** Return the dependency bundle needed by Temporal activities.  The closure
+   *  captures `this` so credentials are always read from the live bridge. */
+  getMonitorDeps(): MonitorDeps {
+    return {
+      fetchAlpaca:        (path, opts) => this.alpacaFetch(path, opts),
+      db:                 this.db,
+      emitEvent:          (ev) => this.hub.emit(ev as any),
+      decrementPositions: () => this.riskEngine.decrementPositions(),
+    }
   }
 
   async start(): Promise<void> {
@@ -524,6 +544,17 @@ export class FlowTradeModule {
         this.riskEngine.incrementPositions()
         this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares } })
 
+        // Start durable Temporal monitor (non-blocking — no-op if Temporal is down)
+        this.monitor?.startMonitor({
+          positionId:  posId,
+          symbol:      signal.symbol,
+          direction:   signal.direction as 'long' | 'short',
+          entryPrice:  parseFloat(entryPrice),
+          stopLevel:   signal.stop_level,
+          targetLevel: signal.target_level,
+          quantity:    shares,
+        }).catch(() => {})
+
         return reply.code(201).send({
           orderId:     order.id,
           positionId:  posId,
@@ -594,6 +625,17 @@ export class FlowTradeModule {
 
         this.riskEngine.incrementPositions()
         this.hub.emit({ type: 'position_opened', data: { symbol: sym, direction, qty: shares } })
+
+        // Start durable Temporal monitor (non-blocking — no-op if Temporal is down)
+        this.monitor?.startMonitor({
+          positionId:  posId,
+          symbol:      sym,
+          direction:   direction as 'long' | 'short',
+          entryPrice:  price,
+          stopLevel:   stop_level,
+          targetLevel: target_level,
+          quantity:    shares,
+        }).catch(() => {})
 
         return reply.code(201).send({
           orderId:     order.id,

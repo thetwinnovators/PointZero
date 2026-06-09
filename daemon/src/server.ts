@@ -5,6 +5,8 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { loadOrCreateConfig, saveActualPort, CONFIG_DIR } from './config.js'
 import { FlowTradeModule } from './flow-trade/index.js'
+import { PositionMonitor } from './temporal/client.js'
+import { startTemporalWorker } from './temporal/worker.js'
 import { verifyAuthHeader } from './auth.js'
 import { buildRegistry, ToolRegistry } from './tools/registry.js'
 import { JobQueue } from './queue/jobQueue.js'
@@ -138,6 +140,16 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   _flowTrade = flowTrade
   flowTrade.start().catch((err) => {
     console.warn('flow-trade init:', err?.message ?? err)
+  })
+
+  // ── Temporal position monitor (optional — daemon works without it) ──────────
+  const positionMonitor = new PositionMonitor()
+  positionMonitor.connect().then(async () => {
+    if (!positionMonitor.isReady) return
+    flowTrade.setMonitor(positionMonitor)
+    await startTemporalWorker(flowTrade.getMonitorDeps())
+  }).catch((err) => {
+    console.warn('[temporal] Setup failed:', err?.message ?? err)
   })
 
   function requireAuth(req: any, reply: any): boolean {
