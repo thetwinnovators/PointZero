@@ -127,7 +127,7 @@ export function createResearchActivities(deps: ResearchDeps): ResearchActivities
           stream: false,
           options: { temperature: 0.3, num_ctx: 8192, num_predict: 1200 },
         }),
-        signal: AbortSignal.timeout(120_000),
+        signal: AbortSignal.timeout(7 * 60_000),   // 7 min — 1 min headroom vs 8 min Temporal timeout
       })
 
       if (!resp.ok) {
