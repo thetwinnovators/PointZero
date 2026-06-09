@@ -9,7 +9,7 @@ export interface Tick {
 export type SetupType = 'momentum_breakout' | 'vwap_reclaim' | 'orb'
 export type Direction = 'long' | 'short'
 export type SignalStatus = 'active' | 'expired' | 'risk_blocked'
-export type PositionStatus = 'open' | 'closed' | 'force_closed'
+export type PositionStatus = 'open' | 'closed' | 'force_closed' | 'stop_hit' | 'target_hit'
 
 export interface RawSignal {
   id: string

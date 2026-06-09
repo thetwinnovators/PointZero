@@ -105,9 +105,44 @@ export class FlowTradeModule {
   }
 
   private handleTick(tick: any): void {
+    const sym = (tick.symbol as string).toUpperCase()
+
+    // ── 1. Check for an open local-DB position on this symbol ─────────────
+    const openPos = this.db.prepare(
+      "SELECT * FROM positions WHERE symbol = ? AND status = 'open'",
+    ).get(sym) as Position | undefined
+
+    // ── 2. Stop / target monitoring — close local position if price crossed ─
+    if (openPos) {
+      const price   = tick.price as number
+      const isLong  = openPos.direction === 'long'
+      const stopHit   = isLong ? price <= openPos.stop_level   : price >= openPos.stop_level
+      const targetHit = isLong ? price >= openPos.target_level : price <= openPos.target_level
+
+      if (stopHit || targetHit) {
+        const reason = stopHit ? 'stop_hit' : 'target_hit'
+        const now    = new Date().toISOString()
+        const pnl    = isLong
+          ? (price - openPos.entry_price) * openPos.quantity
+          : (openPos.entry_price - price) * openPos.quantity
+        this.db.prepare(
+          'UPDATE positions SET status = ?, close_price = ?, pnl = ?, closed_at = ? WHERE id = ?',
+        ).run(reason, price, Math.round(pnl * 100) / 100, now, openPos.id)
+        this.riskEngine.decrementPositions()
+        this.hub.emit({
+          type: 'position_closed',
+          data: { positionId: openPos.id, symbol: sym, reason, price, pnl: Math.round(pnl * 100) / 100 },
+        })
+      }
+
+      // Position is (or was just) open — do not generate fresh signals for this symbol
+      return
+    }
+
+    // ── 3. No open position — run the scanner and emit any new signals ─────
     const signals = this.scanner.onTick(tick)
     for (const raw of signals) {
-      const check = this.riskEngine.canOpenSignal(this.accountBalance)
+      const check  = this.riskEngine.canOpenSignal(this.accountBalance)
       const status = check.allowed ? 'active' : 'risk_blocked'
       this.writeSignal(raw, status)
       this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status } })
