@@ -5,6 +5,7 @@ const DEFAULT_SYMBOLS = ['SPY', 'QQQ', 'AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMD', 'A
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS watchlist (
     symbol   TEXT PRIMARY KEY,
+    name     TEXT,
     pinned   INTEGER DEFAULT 0,
     active   INTEGER DEFAULT 1,
     added_at TEXT NOT NULL
@@ -61,6 +62,9 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   const db = new Database(dbPath)
   db.pragma('journal_mode = WAL')
   for (const stmt of SCHEMA) db.prepare(stmt).run()
+
+  // Idempotent migration — add name column to existing watchlist tables that predate it
+  try { db.prepare('ALTER TABLE watchlist ADD COLUMN name TEXT').run() } catch { /* already present */ }
 
   const { c } = db.prepare('SELECT COUNT(*) as c FROM watchlist').get() as { c: number }
   if (c === 0) {

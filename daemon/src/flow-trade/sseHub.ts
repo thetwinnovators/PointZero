@@ -5,6 +5,7 @@ export type SseEventType =
   | 'risk_blocked' | 'risk_unblocked'
   | 'feed_stale' | 'feed_reconnecting' | 'feed_connected'
   | 'connected'
+  | 'research_started' | 'research_complete'
 
 export interface SseEvent { type: SseEventType; data?: unknown }
 
