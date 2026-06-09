@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState, memo } from 'react'
 import { TrendingUp, TrendingDown, Clock } from 'lucide-react'
-import { streamChat, chatJson } from '../lib/llm/ollama.js'
+import { streamChat } from '../lib/llm/ollama.js'
 import { SignalDetailModal } from './SignalDetailModal.jsx'
 import { useInView } from '../hooks/useInView.js'
 
@@ -41,61 +41,18 @@ function useRecommendation(signal, enabled) {
   return rec
 }
 
-// ── Analyst rating (buy / hold / sell %) via Ollama ──────────────────────────
-function useAnalystRating(signal, enabled) {
-  const [rating, setRating] = useState(null)
-  useEffect(() => {
-    if (!enabled || signal.status !== 'active') return
-    const ctrl = new AbortController()
-    const setup = (signal.setup_type ?? '').replace(/_/g, ' ').toUpperCase()
-    chatJson(
-      [
-        {
-          role: 'system',
-          content:
-            'You are a sell-side analyst consensus model. Return ONLY valid JSON with no explanation: ' +
-            '{"buy":N,"hold":N,"sell":N} where N are integers that sum to exactly 100. ' +
-            'Higher R/R and clear momentum → more buy conviction. Low R/R or ambiguous setup → more hold/sell.',
-        },
-        {
-          role: 'user',
-          content:
-            `${signal.symbol} ${setup} ${signal.direction?.toUpperCase()} — ` +
-            `entry $${signal.entry_zone_low?.toFixed(2)}–$${signal.entry_zone_high?.toFixed(2)}, ` +
-            `stop $${signal.stop_level?.toFixed(2)}, target $${signal.target_level?.toFixed(2)}, ` +
-            `R/R ${signal.risk_reward}:1. ${signal.rationale}`,
-        },
-      ],
-      { signal: ctrl.signal, temperature: 0.15, num_ctx: 2048 },
-    )
-      .then((r) => {
-        if (r && typeof r.buy === 'number' && typeof r.hold === 'number' && typeof r.sell === 'number') {
-          // Clamp to 100 total in case the model drifts slightly
-          const total = r.buy + r.hold + r.sell || 100
-          setRating({
-            buy:  Math.round((r.buy  / total) * 100),
-            hold: Math.round((r.hold / total) * 100),
-            sell: Math.round((r.sell / total) * 100),
-          })
-        }
-      })
-      .catch(() => {})
-    return () => ctrl.abort()
-  }, [signal.id, signal.status, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
-  return rating
+// ── Derive a BUY / HOLD / SELL verdict from the streaming recommendation text ──
+const VERDICT_STYLES = {
+  BUY:  'text-emerald-400 bg-emerald-400/10 border-emerald-400/25',
+  HOLD: 'text-amber-400  bg-amber-400/10  border-amber-400/25',
+  SELL: 'text-red-400    bg-red-400/10    border-red-400/25',
 }
-
-// ── Single analyst rating bar row ─────────────────────────────────────────────
-function AnalystBar({ label, pct, barClass }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-[10px] text-white/35 w-6 flex-shrink-0">{label}</span>
-      <span className="text-[10px] font-mono text-white/45 w-7 text-right flex-shrink-0">{pct}%</span>
-      <div className="flex-1 h-[3px] rounded-full bg-white/[0.06]">
-        <div className={`h-full rounded-full transition-all duration-700 ${barClass}`} style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  )
+function parseVerdict(text) {
+  if (!text || text.length < 4) return null
+  const t = text.toLowerCase()
+  if (/\b(buy|long|enter|go long|take the trade|initiate|add|accumulate)\b/.test(t)) return 'BUY'
+  if (/\b(sell|short|exit|avoid|skip|pass|stay out|bearish|do not|don't|too risky)\b/.test(t)) return 'SELL'
+  return 'HOLD'
 }
 
 // F2-F2: memo prevents re-render on every SignalFeed clock tick
@@ -105,8 +62,8 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
   const isLong   = signal.direction === 'long'
   const [modalOpen, setModalOpen] = useState(false)
   const [cardRef, inView] = useInView({ rootMargin: '300px 0px' })
-  const rec    = useRecommendation(signal, inView)
-  const rating = useAnalystRating(signal, inView)
+  const rec     = useRecommendation(signal, inView)
+  const verdict = parseVerdict(rec)
 
   return (
     <>
@@ -185,27 +142,21 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
               className="w-full mt-3 text-left group cursor-pointer"
             >
               <div className="rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-3 group-hover:shadow-[0_2px_8px_rgba(0,0,0,0.45)] group-hover:bg-white/[0.05] group-hover:border-white/[0.12] transition-all">
-                {rating ? (
-                  <div className="flex flex-col gap-1.5">
-                    <div className="text-[9px] font-semibold uppercase tracking-widest text-white/20 mb-0.5">
-                      Analyst Rating
-                    </div>
-                    <AnalystBar label="Buy"  pct={rating.buy}  barClass="bg-teal-400" />
-                    <AnalystBar label="Hold" pct={rating.hold} barClass="bg-white/30" />
-                    <AnalystBar label="Sell" pct={rating.sell} barClass="bg-red-400/70" />
+                {verdict ? (
+                  <div className="flex items-start gap-2.5">
+                    <span className={`flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded border ${VERDICT_STYLES[verdict]}`}>
+                      {verdict}
+                    </span>
+                    <p className="text-[11px] text-white/50 leading-relaxed line-clamp-2">{rec}</p>
                   </div>
                 ) : inView ? (
                   <div className="flex flex-col gap-1.5">
-                    <div className="text-[9px] font-semibold uppercase tracking-widest text-white/20 mb-0.5">Analyst Rating</div>
-                    {['Buy', 'Hold', 'Sell'].map((l) => (
-                      <div key={l} className="flex items-center gap-2">
-                        <span className="text-[10px] text-white/35 w-6">{l}</span>
-                        <div className="flex-1 h-[3px] rounded-full bg-white/[0.06] fm-skeleton" />
-                      </div>
-                    ))}
+                    <div className="h-[8px] w-10 rounded bg-white/[0.06] fm-skeleton" />
+                    <div className="h-[3px] rounded-full bg-white/[0.06] fm-skeleton w-full" />
+                    <div className="h-[3px] rounded-full bg-white/[0.06] fm-skeleton w-4/5" />
                   </div>
                 ) : (
-                  <div className="h-[52px]" />
+                  <div className="h-[44px]" />
                 )}
               </div>
             </button>
