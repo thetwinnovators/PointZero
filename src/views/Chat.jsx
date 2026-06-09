@@ -1686,7 +1686,11 @@ Be concrete, not generic. Reference the actual feature name.`
       ...mediaTools,
       ...localGenTools,
     ]
-    const toolBlock = buildToolSystemBlock(mcpTools)
+    // Skip the tool block entirely for casual chat — greeting turns never need
+    // tools, and injecting 90+ MCP tool descriptions overflows the 4 096-token
+    // context window causing Ollama to return an empty response. buildToolSystemBlock
+    // also has its own char budget cap for all other intents.
+    const toolBlock = resolvedIntent !== 'casual_chat' ? buildToolSystemBlock(mcpTools) : ''
     const llmMessages = [
       { role: 'system', content: toolBlock ? `${systemMessage}\n\n${toolBlock}` : systemMessage },
       ...recent.map((m) => ({ role: m.role, content: m.content })),
