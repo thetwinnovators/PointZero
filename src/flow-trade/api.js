@@ -54,9 +54,18 @@ export const flowTradeApi = {
   getAlpacaAccount:    ()            => req('GET',    '/flow-trade/alpaca/account'),
   getAlpacaOrders:     ()            => req('GET',    '/flow-trade/alpaca/orders'),
   getAlpacaBars:       (symbol)      => req('GET',    `/flow-trade/alpaca/bars/${symbol}`),
+  getQuoteSnapshots:   (symbols)     => req('GET',    `/flow-trade/quotes/snapshots?symbols=${symbols.join(',')}`),
   placeOrder:          (signalId, qty) => req('POST', '/flow-trade/orders', { signalId, qty }),
+  manualOrder:         (symbol, direction, qty, stopPct, targetPct) =>
+    req('POST', '/flow-trade/manual-order', { symbol, direction, qty, stopPct, targetPct }),
   cancelAlpacaOrder:   (orderId)     => req('DELETE', `/flow-trade/alpaca/orders/${orderId}`),
   reconnect:           ()            => req('POST',   '/flow-trade/reconnect'),
   getCredentials:      ()            => req('GET',    '/flow-trade/credentials'),
   saveCredentials:     (key, secret) => req('POST',   '/flow-trade/credentials', { key, secret }),
+
+  // ── Temporal research workflows ──────────────────────────────────────────
+  /** Start a multi-source research workflow. Returns { workflowId, query }. */
+  startResearch:       (query)        => req('POST',   '/temporal/research', { query }),
+  /** Poll status. Returns { status: 'running'|'complete'|'failed', summary? }. */
+  getResearchStatus:   (workflowId)   => req('GET',    `/temporal/research/${workflowId}`),
 }

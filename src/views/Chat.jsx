@@ -1686,7 +1686,11 @@ Be concrete, not generic. Reference the actual feature name.`
       ...mediaTools,
       ...localGenTools,
     ]
-    const toolBlock = buildToolSystemBlock(mcpTools)
+    // Skip the tool block entirely for casual chat — greeting turns never need
+    // tools, and injecting 90+ MCP tool descriptions overflows the 4 096-token
+    // context window causing Ollama to return an empty response. buildToolSystemBlock
+    // also has its own char budget cap for all other intents.
+    const toolBlock = resolvedIntent !== 'casual_chat' ? buildToolSystemBlock(mcpTools) : ''
     const llmMessages = [
       { role: 'system', content: toolBlock ? `${systemMessage}\n\n${toolBlock}` : systemMessage },
       ...recent.map((m) => ({ role: m.role, content: m.content })),
@@ -1883,8 +1887,6 @@ Be concrete, not generic. Reference the actual feature name.`
     // sit exactly at the bottom of the visible content area; flex-col below
     // pins it there while the messages list scrolls.
     <div className="flex" style={{ height: 'calc(100vh - 100px)' }}>
-      <Sidebar activeId={id} onNew={newConversation} />
-
       <main className="flex-1 flex flex-col min-w-0">
         <header className="border-b border-[color:var(--color-border-subtle)] px-6 py-3 flex items-center gap-3">
           <Sparkles size={16} className="text-[color:var(--color-text-tertiary)]" />

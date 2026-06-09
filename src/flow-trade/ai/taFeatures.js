@@ -2,12 +2,6 @@
 // Pure, synchronous JS. No async, no LLM. Fully unit-testable.
 // Bar shape: { time?, open, high, low, close, volume? }
 
-export const TA_CONSTANTS = {
-  MIN_BARS: 50, ATR_LEN: 14, ENERGETIC_MULT: 1.5, WEAK_MULT: 0.8,
-  BOS_BUFFER: 0.10, EQ_TOL: 0.05, MIN_RR: 2.0, RISK_PCT: 1.0,
-  MAX_POSITIONS: 3, DAILY_LOSS_PCT: 2.0, SCORE_THRESHOLD: 4,
-}
-
 // ── Core math ──────────────────────────────────────────────────────────────
 
 /** Wilder's ATR. Returns the final smoothed value. */
@@ -94,22 +88,19 @@ export function marketStructure(pivots) {
 
 /**
  * Returns the most recent BOS if the last closed bar clears a swing pivot.
- * Requires close beyond pivot by BOS_BUFFER * atrVal (if atrVal > 0).
- * @param {number} [atrVal=0] — ATR value; when 0 falls back to strict close-past behaviour
  * @returns {{ type: string, level: number, price: number } | null}
  */
-export function detectBOS(pivots, bars, atrVal = 0) {
+export function detectBOS(pivots, bars) {
   if (!bars.length || !pivots.length) return null
   const last   = bars[bars.length - 1]
   const highs  = pivots.filter(p => p.type === 'high')
   const lows   = pivots.filter(p => p.type === 'low')
   const lastH  = highs[highs.length - 1]
   const lastL  = lows[lows.length - 1]
-  const buffer = atrVal > 0 ? TA_CONSTANTS.BOS_BUFFER * atrVal : 0
-  if (lastH && last.close > lastH.price + buffer) {
+  if (lastH && last.close > lastH.price) {
     return { type: 'bullish_BOS', level: lastH.price, price: last.close }
   }
-  if (lastL && last.close < lastL.price - buffer) {
+  if (lastL && last.close < lastL.price) {
     return { type: 'bearish_BOS', level: lastL.price, price: last.close }
   }
   return null
@@ -119,13 +110,13 @@ export function detectBOS(pivots, bars, atrVal = 0) {
 
 /**
  * Build trendlines from swing pivot pairs. Requires ≥2 anchors.
- * Tolerance for additional touches: ATR-based absolute price tolerance.
+ * Tolerance for additional touches: 0.5% of price.
  * @returns {Array<{type:'descending'|'ascending', anchors, slope, touches, anchorType:'wick'}>}
  */
 export function detectTrendlines(pivots, bars) {
   const results = []
   const groups = { high: pivots.filter(p => p.type === 'high'), low: pivots.filter(p => p.type === 'low') }
-  const tol = Math.max(TA_CONSTANTS.EQ_TOL * atr(bars), 0.001)
+  const TOLERANCE = 0.005
 
   for (const [side, pts] of Object.entries(groups)) {
     const lineType = side === 'high' ? 'descending' : 'ascending'
@@ -138,7 +129,7 @@ export function detectTrendlines(pivots, bars) {
         for (let k = 0; k < pts.length; k++) {
           if (k === i || k === j) continue
           const expected = p1.price + slope * (pts[k].index - p1.index)
-          if (Math.abs(pts[k].price - expected) <= tol) touches++
+          if (Math.abs(pts[k].price - expected) / pts[k].price < TOLERANCE) touches++
         }
         results.push({ type: lineType, anchors: [p1, p2], slope, touches, anchorType: 'wick' })
       }
@@ -176,36 +167,26 @@ export function energeticBreak(bars, trendline, atrVal) {
 // ── Fair Value Gaps ────────────────────────────────────────────────────────
 
 /**
- * 3-candle imbalances with mitigated/filled status.
- * - filled: price went through (closed past) the FVG range
- * - mitigated: price entered the FVG range since formation but did not fill through
- * Returns all FVGs (filled and unmitigated and mitigated).
- * @returns {Array<{type:'bullish'|'bearish', high:number, low:number, index:number, filled:boolean, mitigated:boolean}>}
+ * Unmitigated 3-candle imbalances.
+ * @returns {Array<{type:'bullish'|'bearish', high:number, low:number, index:number, filled:boolean}>}
  */
 export function detectFVGs(bars) {
   const fvgs = []
   for (let i = 2; i < bars.length; i++) {
     if (bars[i - 2].high < bars[i].low) {
-      fvgs.push({ type: 'bullish', low: bars[i - 2].high, high: bars[i].low, index: i, filled: false, mitigated: false })
+      fvgs.push({ type: 'bullish', low: bars[i - 2].high, high: bars[i].low, index: i, filled: false })
     }
     if (bars[i - 2].low > bars[i].high) {
-      fvgs.push({ type: 'bearish', high: bars[i - 2].low, low: bars[i].high, index: i, filled: false, mitigated: false })
+      fvgs.push({ type: 'bearish', high: bars[i - 2].low, low: bars[i].high, index: i, filled: false })
     }
   }
-  // Mark filled and mitigated based on later bars
+  // Mark filled if a later bar's price overlaps
   return fvgs.map(f => {
     const later = bars.slice(f.index + 1)
-    // filled = price went THROUGH the range (close beyond far edge)
     const filled = f.type === 'bullish'
       ? later.some(b => b.low <= f.low)
       : later.some(b => b.high >= f.high)
-    // entered = price entered (touched) the FVG range at any point
-    const entered = f.type === 'bullish'
-      ? later.some(b => b.low <= f.high)
-      : later.some(b => b.high >= f.low)
-    // mitigated = entered but not filled
-    const mitigated = entered && !filled
-    return { ...f, filled, mitigated }
+    return { ...f, filled }
   }).filter(f => !f.filled)
 }
 
@@ -243,21 +224,19 @@ export function detectOrderBlock(bars) {
 // ── Liquidity zones ────────────────────────────────────────────────────────
 
 /**
- * Equal highs / equal lows within ATR-based absolute tolerance.
+ * Equal highs / equal lows within tolerance (0.1% by default).
  * Marks whether the zone has been swept (wick through, close back inside).
  */
-export function detectLiquidityZones(bars) {
-  const atrVal = atr(bars)
-  const tolerance = Math.max(TA_CONSTANTS.EQ_TOL * atrVal, 0.001)
+export function detectLiquidityZones(bars, tolerance = 0.001) {
   const zones = []
   for (let i = 0; i < bars.length - 2; i++) {
     for (let j = i + 2; j < bars.length; j++) {
-      if (Math.abs(bars[i].high - bars[j].high) <= tolerance) {
+      if (Math.abs(bars[i].high - bars[j].high) / bars[i].high < tolerance) {
         const price = (bars[i].high + bars[j].high) / 2
         const swept = bars.slice(j + 1).some(b => b.high > price && b.close < price)
         zones.push({ type: 'equal_highs', price, swept })
       }
-      if (Math.abs(bars[i].low - bars[j].low) <= tolerance) {
+      if (Math.abs(bars[i].low - bars[j].low) / bars[i].low < tolerance) {
         const price = (bars[i].low + bars[j].low) / 2
         const swept = bars.slice(j + 1).some(b => b.low < price && b.close > price)
         zones.push({ type: 'equal_lows', price, swept })
@@ -310,23 +289,18 @@ export function fibRetracement(swingHigh, swingLow) {
 
 function fmt(n) { return n != null ? `$${Number(n).toFixed(2)}` : 'none' }
 
-function fvgStatus(fvg) {
-  if (fvg.mitigated) return 'mitigated'
-  return 'unmitigated'
-}
-
 function buildTokens(features) {
   const lines = []
 
   // HTF daily
   const d = features.htfDaily
   const dOB   = d.orderBlock ? `OB=${fmt(d.orderBlock.low)}–${fmt(d.orderBlock.high)}(${d.orderBlock.type})` : 'OB=none'
-  const dFVG  = d.fvgs.length ? `FVG=${fmt(d.fvgs[0].low)}–${fmt(d.fvgs[0].high)}(${fvgStatus(d.fvgs[0])})` : 'FVG=none'
+  const dFVG  = d.fvgs.length ? `FVG=${fmt(d.fvgs[0].low)}–${fmt(d.fvgs[0].high)}(unmitigated)` : 'FVG=none'
   lines.push(`HTF(1D): trend=${d.structure} structure=${d.bos?.type ?? 'intact'} ${dOB} ${dFVG}`)
 
   // HTF 1h
   const h = features.htf1h
-  const hFVG = h.fvgs.length ? `FVG=${fmt(h.fvgs[0].low)}–${fmt(h.fvgs[0].high)}(${fvgStatus(h.fvgs[0])})` : 'FVG=none'
+  const hFVG = h.fvgs.length ? `FVG=${fmt(h.fvgs[0].low)}–${fmt(h.fvgs[0].high)}(unmitigated)` : 'FVG=none'
   lines.push(`HTF(1H): trend=${h.structure} structure=${h.bos?.type ?? 'intact'} ${hFVG}`)
 
   // LTF
@@ -338,7 +312,7 @@ function buildTokens(features) {
       ? `break=${bk.energy}(body ${bk.relBody}×avg ${bk.relATR}×ATR)`
       : 'break=none'
     const bosStr = l.bos ? `BOS=${l.bos.type.toUpperCase().replace('_BOS','')}@${fmt(l.bos.level)}` : 'BOS=none'
-    const fvgStr = l.fvgs.length ? `FVG=${fmt(l.fvgs[0].low)}–${fmt(l.fvgs[0].high)}(${fvgStatus(l.fvgs[0])})` : 'FVG=none'
+    const fvgStr = l.fvgs.length ? `FVG=${fmt(l.fvgs[0].low)}–${fmt(l.fvgs[0].high)}(unmitigated)` : 'FVG=none'
     const sweepZone = l.liquidityZones.find(z => z.swept)
     const sweepStr  = sweepZone ? `sweep=${sweepZone.type.replace('_',' ').toUpperCase()}@${fmt(sweepZone.price)}` : 'sweep=none'
     const engulf = l.engulfings.slice(-1)[0]
@@ -367,12 +341,10 @@ function buildTokens(features) {
  * @returns {{ tokens: string, features: object }}
  */
 export function extractFeatures(htfDaily, htf1h, ltf) {
-  if (htfDaily.length < TA_CONSTANTS.MIN_BARS || ltf.length < TA_CONSTANTS.MIN_BARS) return null
-
   const computeSet = (bars) => {
     const atrVal   = atr(bars)
     const pivots   = swingPivots(bars)
-    const bos      = detectBOS(pivots, bars, atrVal)
+    const bos      = detectBOS(pivots, bars)
     const fvgs     = detectFVGs(bars)
     const struct   = marketStructure(pivots)
     return { atrVal, pivots, bos, fvgs, structure: struct }
@@ -383,7 +355,7 @@ export function extractFeatures(htfDaily, htf1h, ltf) {
 
   const ltfAtr      = atr(ltf)
   const ltfPivots   = swingPivots(ltf)
-  const ltfBos      = detectBOS(ltfPivots, ltf, ltfAtr)
+  const ltfBos      = detectBOS(ltfPivots, ltf)
   const ltfFvgs     = detectFVGs(ltf)
   const ltfStruct   = marketStructure(ltfPivots)
   const ltfLines    = detectTrendlines(ltfPivots, ltf)
@@ -436,56 +408,4 @@ export function extractFeatures(htfDaily, htf1h, ltf) {
 
   const tokens = buildTokens(features)
   return { tokens, features }
-}
-
-// ── JS-computed score ──────────────────────────────────────────────────────
-
-/**
- * Compute the additive 0–5 score deterministically from the features object.
- * The LLM is unreliable at counting conditions, so we compute it here.
- *
- * Conditions (one point each):
- *  1 — Valid trendline geometry: best line has ≥2 anchors + ≥1 extra touch (touches ≥ 3)
- *  2 — HTF trend alignment: daily structure matches the dominant LTF direction
- *  3 — Liquidity sweep present: any swept equal-high/low zone
- *  4 — FVG mitigated in LTF: any mitigated (entered but not filled) FVG
- *  5 — LTF confirmation: BOS present AND at least one engulfing candle in the last 10 bars
- *
- * @param {object} features — return value from extractFeatures()
- * @returns {{ score: number, conditions: Record<number,boolean> }}
- */
-export function computeScore(features) {
-  const ltf   = features.ltf
-  const daily = features.htfDaily
-
-  // C1: best trendline has at least 3 touches (2 anchors already counted by construction)
-  const bestLine = ltf.trendlines.length
-    ? [...ltf.trendlines].sort((a, b) => b.touches - a.touches)[0]
-    : null
-  const c1 = !!(bestLine && bestLine.touches >= 3)
-
-  // C2: HTF daily structure aligns with LTF structure
-  const c2 = !!(daily.structure !== 'MIXED' && ltf.structure !== 'MIXED' &&
-    daily.structure === ltf.structure)
-
-  // C3: any swept liquidity zone
-  const c3 = ltf.liquidityZones.some(z => z.swept)
-
-  // C4: any mitigated FVG (entered but not filled)
-  const c4 = ltf.fvgs.some(f => f.mitigated)
-
-  // C5: BOS present AND at least one engulfing candle confirmed
-  const c5 = !!(ltf.bos && ltf.engulfings.length > 0)
-
-  const score_breakdown = [
-    c1 && 'Valid trendline geometry',
-    c2 && 'HTF alignment',
-    c3 && 'Liquidity sweep',
-    c4 && 'FVG mitigated',
-    c5 && 'LTF BOS + engulfing',
-  ].filter(Boolean)
-
-  const conditions = { 1: c1, 2: c2, 3: c3, 4: c4, 5: c5 }
-  const score = score_breakdown.length
-  return { score, conditions, score_breakdown }
 }

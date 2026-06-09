@@ -1,7 +1,7 @@
 ﻿import { useState, useEffect, useRef, useCallback } from 'react'
 import { Send, Bot, Loader2, Globe } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
-import { useFlowTradeSSE } from './useFlowTradeSSE.js'
+import { useFlowTradeEvent } from './FlowTradeSSEContext.jsx'
 
 const URL_REGEX = /https?:\/\/[^\s]+/g
 
@@ -14,15 +14,7 @@ async function fetchPageContent(url) {
   return text.slice(0, 8000) // cap to keep context window sane
 }
 
-function getSystem() {
-  const _now = new Date()
-  const todayStr = _now.toLocaleDateString('en-US', {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
-  })
-  const timeStr = _now.toLocaleTimeString('en-US', {
-    hour: 'numeric', minute: '2-digit', hour12: true,
-  })
-  return `Today is ${todayStr}. The current time is ${timeStr} (user's local time — the same clock shown in the app footer). You are a day trading assistant inside Flow Trade, a paper trading workspace.
+const SYSTEM = `You are a day trading assistant inside Flow Trade, a paper trading workspace.
 
 Setup types the scanner detects:
 - MOMENTUM BREAKOUT: price breaks above/below the 5-bar high/low with 1.5× average volume
@@ -31,10 +23,7 @@ Setup types the scanner detects:
 
 When explaining a signal, cover: what triggered it, how clean the setup looks, the key levels to watch, and the main risk.
 
-When asked what today's date or time is, answer directly from the values above — never say you lack real-time access to dates or times.
-
 Keep responses concise — 3–5 sentences max unless the user asks for more detail. Be direct and practical. Never use markdown code blocks or backticks in your responses.`
-}
 
 // Strip markdown syntax so raw code/formatting never appears during streaming
 function sanitize(raw) {
@@ -130,7 +119,7 @@ export function FlowTradeChat() {
     sendMessage(`Briefly explain this signal: ${notice}`, true)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useFlowTradeSSE(handleSSE)
+  useFlowTradeEvent(handleSSE)
 
   async function sendMessage(text, auto = false) {
     const content = (text ?? input).trim()
@@ -166,7 +155,7 @@ export function FlowTradeChat() {
 
     const history = messages.filter((m) => m.role === 'user' || m.role === 'assistant')
     const chatMessages = [
-      { role: 'system', content: getSystem() },
+      { role: 'system', content: SYSTEM },
       ...history,
       userMsg,  // enriched (with page text) goes to LLM
     ]

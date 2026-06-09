@@ -6,7 +6,7 @@ import { WatchlistPanel } from '../flow-trade/WatchlistPanel.jsx'
 import { SignalFeed } from '../flow-trade/SignalFeed.jsx'
 import { RiskDashboard } from '../flow-trade/RiskDashboard.jsx'
 import { flowTradeApi } from '../flow-trade/api.js'
-import { useFlowTradeSSE } from '../flow-trade/useFlowTradeSSE.js'
+import { FlowTradeSSEProvider, useFlowTradeEvent } from '../flow-trade/FlowTradeSSEContext.jsx'
 import { useDailyStockReport } from '../flow-trade/useDailyStockReport.js'
 import { StockTicker } from '../flow-trade/StockTicker.jsx'
 import { TAIdeaCard } from '../flow-trade/TAIdeaCard.jsx'
@@ -40,7 +40,7 @@ function useStatus() {
     if (event.type === 'status_change') check()
   }, [check])
 
-  useFlowTradeSSE(handleSSE)
+  useFlowTradeEvent(handleSSE)
 
   return { status, refresh: check }
 }
@@ -165,7 +165,7 @@ function OfflineShell({ message, icon: Icon, children }) {
   )
 }
 
-export default function FlowTrade() {
+function FlowTrade() {
   const { status, refresh } = useStatus()
   useDailyStockReport()
   const [isBlocked,        setIsBlocked]        = useState(false)
@@ -185,7 +185,7 @@ export default function FlowTrade() {
   const TREND_PAGE_SIZE = 9
   const trendlineCards = [
     ...aiApprovalQueue.map((idea, i) => ({ key: `q-${idea.tradePlan?.clientOrderId ?? i}`, idea, mode: 'approval' })),
-    ...aiIdeas.map((idea, i) => ({ key: idea.clientOrderId ?? `idea-${i}`, idea, mode: aiSettings.mode })),
+    ...aiIdeas.map((idea, i) => ({ key: idea.tradePlan?.clientOrderId ?? `idea-${i}`, idea, mode: aiSettings.mode })),
   ]
   const trendPageCount = Math.max(1, Math.ceil(trendlineCards.length / TREND_PAGE_SIZE))
   const trendSafePage  = Math.min(trendPage, trendPageCount)
@@ -224,7 +224,7 @@ export default function FlowTrade() {
     if (event.type === 'positions_reset') setIsBlocked(false)
   }, [])
 
-  useFlowTradeSSE(handleSSE)
+  useFlowTradeEvent(handleSSE)
 
   return (
     <div className="flex flex-col h-full relative">
@@ -503,5 +503,15 @@ export default function FlowTrade() {
         </div>
       )}
     </div>
+  )
+}
+
+// Wrap with the SSE provider so the entire page shares one connection.
+const _FlowTradeInner = FlowTrade
+export default function FlowTradeWithSSE(props) {
+  return (
+    <FlowTradeSSEProvider>
+      <_FlowTradeInner {...props} />
+    </FlowTradeSSEProvider>
   )
 }

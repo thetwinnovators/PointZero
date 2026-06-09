@@ -75,7 +75,7 @@ export function setIdeaExecution(clientOrderId, execution) {
   state = {
     ...state,
     ideas: state.ideas.map(idea =>
-      idea.clientOrderId === clientOrderId ? { ...idea, execution } : idea
+      idea.tradePlan?.clientOrderId === clientOrderId ? { ...idea, execution } : idea
     ),
   }
   notify()
@@ -87,7 +87,7 @@ export function addToApprovalQueue(idea) {
 }
 
 export function removeFromApprovalQueue(clientOrderId) {
-  state = { ...state, approvalQueue: state.approvalQueue.filter(i => i.clientOrderId !== clientOrderId) }
+  state = { ...state, approvalQueue: state.approvalQueue.filter(i => i.tradePlan?.clientOrderId !== clientOrderId) }
   notify()
 }
 

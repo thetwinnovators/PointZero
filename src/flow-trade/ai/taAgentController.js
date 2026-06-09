@@ -3,7 +3,7 @@
 // Call start() in a useEffect, stop() on cleanup.
 
 import { alpacaApi }        from './alpacaApi.js'
-import { extractFeatures, TA_CONSTANTS }  from './taFeatures.js'
+import { extractFeatures }  from './taFeatures.js'
 import { analyzeSymbol }    from './taStrategy.js'
 import { checkTradeAllowed } from './tradeRiskGate.js'
 import {
@@ -12,7 +12,6 @@ import {
 } from './taStore.js'
 
 let _stopHandle = null
-let _lastClosedLogDate = null   // YYYY-MM-DD; prevents spamming "mkt_closed" every 5 min
 
 // ── Timing ─────────────────────────────────────────────────────────────────
 
@@ -29,26 +28,6 @@ function msToNextCandle(cadenceMin) {
   return target.getTime() - now.getTime()
 }
 
-// ── Market-hours guard ─────────────────────────────────────────────────────
-
-/**
- * Returns true if NYSE regular session is currently open (9:30–16:00 ET, Mon–Fri).
- * Does not account for early-close days or US holidays — good enough for paper trading.
- */
-function isMarketOpen() {
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York',
-      weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: false,
-    }).formatToParts(new Date())
-    const get = (type) => parts.find(p => p.type === type)?.value ?? ''
-    const day  = get('weekday')               // 'Mon' … 'Sun'
-    const mins = parseInt(get('hour'),   10) * 60 + parseInt(get('minute'), 10)
-    if (day === 'Sat' || day === 'Sun') return false
-    return mins >= 9 * 60 + 30 && mins < 16 * 60   // 9:30 – 16:00
-  } catch { return true /* fail open */ }
-}
-
 // ── Reconciliation ─────────────────────────────────────────────────────────
 
 /** On mount: read open positions to update realizedPnl baseline. */
@@ -62,7 +41,7 @@ async function reconcile() {
 
 // ── Per-symbol scan ─────────────────────────────────────────────────────────
 
-async function scanSymbol(symbol, settings, positions = []) {
+async function scanSymbol(symbol, settings) {
   let bars1d, bars1h, bars15m
   try {
     [bars1d, bars1h, bars15m] = await Promise.all([
@@ -75,26 +54,9 @@ async function scanSymbol(symbol, settings, positions = []) {
     return
   }
 
-  // Gate 1b: already in position
-  const inPosition = positions.some(p => p.symbol?.toUpperCase() === symbol.toUpperCase())
-  if (inPosition) {
-    addTALogEntry({ ts: new Date().toISOString(), symbol, score: 0, protocol: null, outcome: 'no_idea', reason: 'ALREADY_IN_POSITION' })
-    return
-  }
+  if (!bars1d.length || !bars1h.length || !bars15m.length) return
 
-  if (bars1d.length < TA_CONSTANTS.MIN_BARS || bars15m.length < TA_CONSTANTS.MIN_BARS) {
-    const missing = [bars1d.length < TA_CONSTANTS.MIN_BARS && `1D(${bars1d.length})`, bars15m.length < TA_CONSTANTS.MIN_BARS && `15m(${bars15m.length})`]
-      .filter(Boolean).join(', ')
-    addTALogEntry({ ts: new Date().toISOString(), symbol, score: 0, protocol: null, outcome: 'no_idea', reason: `NO_DATA: insufficient bars (${missing})` })
-    return
-  }
-
-  const result = extractFeatures(bars1d, bars1h, bars15m)
-  if (!result) {
-    addTALogEntry({ ts: new Date().toISOString(), symbol, score: 0, protocol: null, outcome: 'no_idea', reason: 'NO_DATA: extractFeatures returned null' })
-    return
-  }
-  const { tokens, features } = result
+  const { tokens, features } = extractFeatures(bars1d, bars1h, bars15m)
 
   // Account equity for sizing
   let equity = 50000
@@ -109,26 +71,20 @@ async function scanSymbol(symbol, settings, positions = []) {
 
   addTAIdea(idea)
 
-  // Non-trade outcomes: log and bail
-  if (idea.verdict_type !== 'TRADE') {
-    addTALogEntry({ ts: new Date().toISOString(), symbol, score: idea.score, protocol: idea.protocol, outcome: 'no_idea', reason: idea.rejection_detail ?? idea.rejection_reason ?? idea.verdict_type })
-    return
-  }
-
   const state = getTAState()
   const { mode } = state.settings
 
   const logEntry = {
     ts:       new Date().toISOString(),
     symbol,
-    score:    idea.score,
-    protocol: idea.protocol,
-    qty:      idea.plan?.shares ?? null,
-    exposure: idea.plan?.exposure_pct != null ? `${idea.plan.exposure_pct}%` : null,
+    score:    idea.confluenceScore,
+    protocol: idea.protocolMatched,
+    qty:      idea.tradePlan?.qty ?? null,
+    exposure: idea.tradePlan?.exposure ?? null,
   }
 
-  if (mode === 'analyst' || !idea.plan) {
-    addTALogEntry({ ...logEntry, outcome: 'analyst', reason: idea.plan ? '—' : 'no plan' })
+  if (mode === 'analyst' || !idea.tradePlan) {
+    addTALogEntry({ ...logEntry, outcome: 'analyst', reason: idea.tradePlan ? '—' : 'no plan' })
     return
   }
 
@@ -149,7 +105,7 @@ async function scanSymbol(symbol, settings, positions = []) {
       realizedPnl: state.realizedPnl,
     })
 
-    const coid = idea.clientOrderId
+    const coid = idea.tradePlan.clientOrderId
 
     if (!gate.allowed) {
       setIdeaExecution(coid, { status: 'vetoed', reason: gate.reason, at: new Date().toISOString() })
@@ -158,15 +114,7 @@ async function scanSymbol(symbol, settings, positions = []) {
     }
 
     try {
-      await alpacaApi.placeBracketOrder({
-        symbol,
-        side:          idea.direction === 'LONG' ? 'buy' : 'sell',
-        qty:           idea.plan.shares,
-        entry:         idea.plan.entry,
-        stop:          idea.plan.stop,
-        target:        idea.plan.target,
-        clientOrderId: coid,
-      })
+      await alpacaApi.placeBracketOrder(idea.tradePlan)
       setCooldown(symbol)
       setIdeaExecution(coid, { status: 'placed', reason: null, at: new Date().toISOString() })
       addTALogEntry({ ...logEntry, outcome: 'placed', reason: '—' })
@@ -191,26 +139,16 @@ export async function approveTrade(idea) {
   })
   if (!gate.allowed) return { placed: false, reason: gate.reason }
   try {
-    await alpacaApi.placeBracketOrder({
-      symbol:        idea.symbol,
-      side:          idea.direction === 'LONG' ? 'buy' : 'sell',
-      qty:           idea.plan.shares,
-      entry:         idea.plan.entry,
-      stop:          idea.plan.stop,
-      target:        idea.plan.target,
-      clientOrderId: idea.clientOrderId,
-    })
+    await alpacaApi.placeBracketOrder(idea.tradePlan)
     setCooldown(idea.symbol)
-    setIdeaExecution(idea.clientOrderId, { status: 'placed', reason: null, at: new Date().toISOString() })
     addTALogEntry({
       ts: new Date().toISOString(), symbol: idea.symbol,
-      score: idea.score, protocol: idea.protocol,
-      qty: idea.plan.shares, exposure: `${idea.plan.exposure_pct}%`,
+      score: idea.confluenceScore, protocol: idea.protocolMatched,
+      qty: idea.tradePlan.qty, exposure: idea.tradePlan.exposure,
       outcome: 'placed', reason: '—',
     })
     return { placed: true }
   } catch (err) {
-    setIdeaExecution(idea.clientOrderId, { status: 'error', reason: err.message, at: new Date().toISOString() })
     return { placed: false, reason: err.message }
   }
 }
@@ -232,26 +170,9 @@ export function startTAAgent(watchlist) {
     const nextIso = new Date(Date.now() + nextMs).toISOString()
     setScanTimestamps(now, nextIso)
 
-    // Skip scanning outside NYSE hours — log once per calendar day so the
-    // activity log doesn't fill up with "market closed" every 5 minutes.
-    if (!isMarketOpen()) {
-      const today = now.slice(0, 10)
-      if (_lastClosedLogDate !== today) {
-        _lastClosedLogDate = today
-        addTALogEntry({ ts: now, symbol: '—', score: 0, protocol: null, outcome: 'mkt_closed', reason: 'market closed — scans resume at 9:30 AM ET' })
-      }
-      scheduleNext()
-      return
-    }
-
-    let currentPositions = []
-    try { currentPositions = await alpacaApi.getPositions() } catch {}
-
     for (const symbol of watchlist) {
       if (cancelled) return
-      // Gate 1: skip symbol already in approvalQueue (one card per symbol per scan)
-      if (state.approvalQueue.some(q => q.symbol === symbol)) continue
-      await scanSymbol(symbol, state.settings, currentPositions)
+      await scanSymbol(symbol, state.settings)
     }
     scheduleNext()
   }
@@ -263,9 +184,9 @@ export function startTAAgent(watchlist) {
     _stopHandle = setTimeout(loop, ms)
   }
 
-  // First scan fires after a 3 s startup grace period (lets React finish mounting).
-  // Subsequent scans align to 5-minute candle boundaries via scheduleNext().
-  _stopHandle = setTimeout(loop, 3000)
+  // Kick off immediately then align to candle boundary
+  const ms = msToNextCandle(getTAState().settings.cadenceMin)
+  _stopHandle = setTimeout(loop, ms)
 
   // Allow the loop's internal cancellation flag to be flipped by stopTAAgent.
   _cancel = () => { cancelled = true }
