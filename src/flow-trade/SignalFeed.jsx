@@ -3,8 +3,11 @@ import { Clock, TrendingUp, ListChecks, Zap } from 'lucide-react'
 import { flowTradeApi } from './api.js'
 import { useFlowTradeEvent } from './FlowTradeSSEContext.jsx'
 import { SignalCard } from './SignalCard.jsx'
+import { AutoBuyModal } from './AutoBuyModal.jsx'
 import { ManualTradeModal } from './ManualTradeModal.jsx'
 import { PageProgressBar } from '../components/ui/PageProgressBar.jsx'
+
+const MAX_POSITIONS = 3
 
 // ── Watching card — live price + click-to-trade ───────────────────────────────
 function WatchingCard({ symbol, inPosition = false, quote = null }) {
@@ -402,6 +405,27 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
     ).id
   }, [visibleSignals])
 
+  // ── Auto-buy ──────────────────────────────────────────────────────────────────
+  // When the starred signal changes (new best R/R fires) AND a position slot is
+  // free AND we haven't already dismissed this signal this session, show the
+  // confirmation modal. The user still has the final say — we never place silently.
+  const [autoBuySignal, setAutoBuySignal] = useState(null)
+  const dismissedIds = useRef(new Set())   // session-only; ref avoids extra renders
+
+  useEffect(() => {
+    if (!bestSignalId) return
+    if (isBlocked) return
+    if (dismissedIds.current.has(bestSignalId)) return
+    if (positionSymbols.size >= MAX_POSITIONS) return
+
+    const signal = visibleSignals.find((s) => s.id === bestSignalId)
+    if (!signal || signal.status !== 'active') return
+    if (positionSymbols.has(signal.symbol)) return   // already in position
+    if (pendingSymbols.has(signal.symbol)) return    // order already pending
+
+    setAutoBuySignal(signal)
+  }, [bestSignalId, isBlocked, positionSymbols, pendingSymbols, visibleSignals])
+
   // Watchlist symbols (and open-position symbols) that haven't triggered a signal yet today.
   const watchlistNoSignal = useMemo(() => {
     const withSignal = new Set(visibleSignals.map((s) => s.symbol))
@@ -424,6 +448,20 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
 
   return (
     <div className="relative h-full flex flex-col">
+      {autoBuySignal && (
+        <AutoBuyModal
+          signal={autoBuySignal}
+          onConfirm={() => {
+            setAutoBuySignal(null)
+            dismissedIds.current.add(autoBuySignal.id)
+            refreshPositions()
+          }}
+          onSkip={() => {
+            dismissedIds.current.add(autoBuySignal.id)
+            setAutoBuySignal(null)
+          }}
+        />
+      )}
       <PageProgressBar loading={loading} />
     <div className="flex flex-col gap-3 flex-1 overflow-y-auto">
       {isBlocked && (
