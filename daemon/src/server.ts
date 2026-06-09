@@ -161,6 +161,50 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   }
 
   flowTrade.registerRoutes(app, requireAuth)
+
+  // ── Temporal research routes ───────────────────────────────────────────────
+  // POST /temporal/research   → starts a researchTopic workflow, returns { workflowId }
+  // GET  /temporal/research/:id → polls status, returns { status, summary? }
+
+  app.post('/temporal/research', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { query } = (req.body as Record<string, unknown>) ?? {}
+    if (!query || typeof query !== 'string' || !query.trim()) {
+      return reply.code(400).send({ error: 'query (string) is required' })
+    }
+    if (!positionMonitor.isReady) {
+      return reply.code(503).send({
+        error: 'Temporal is not connected — check that the Temporal Docker container is running.',
+      })
+    }
+    // Unique ID: prefix + timestamp + short random suffix
+    const { randomBytes } = await import('node:crypto')
+    const suffix = randomBytes(4).toString('hex')
+    const workflowId = `research-${Date.now()}-${suffix}`
+    try {
+      await positionMonitor.startResearch(workflowId, { query: query.trim() })
+      return reply.send({ workflowId, query: query.trim() })
+    } catch (err: any) {
+      reply.code(500)
+      return { error: err?.message ?? 'Failed to start research workflow' }
+    }
+  })
+
+  app.get('/temporal/research/:workflowId', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { workflowId } = req.params as { workflowId: string }
+    if (!positionMonitor.isReady) {
+      return reply.code(503).send({ error: 'Temporal not connected' })
+    }
+    try {
+      const result = await positionMonitor.getResearchResult(workflowId)
+      return reply.send(result)
+    } catch (err: any) {
+      reply.code(500)
+      return { error: err?.message ?? 'Failed to get research status' }
+    }
+  })
+
   registerNotificationRoutes(app, notifSvc, requireAuth)
 
   // ── FlowTask ──────────────────────────────────────────────────────────────

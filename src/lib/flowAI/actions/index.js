@@ -181,6 +181,73 @@ export const ACTIONS = {
       store.addDocument({ plainText: content, title: p.title || undefined, sourceType: 'pasted' })
     },
   },
+
+  research_topic: {
+    label: 'Research a topic',
+    summarize: (p) => {
+      const q = String(p.query || p.topic || '').trim()
+      return q
+        ? `Research "${q}" — search the web, extract key insights, and save a summary to Documents.`
+        : 'Research a topic and save results to Documents.'
+    },
+    run: async (p, store) => {
+      const query = String(p.query || p.topic || '').trim()
+      if (!query) throw new Error('No topic provided — please specify what to research.')
+
+      let workflowId
+      try {
+        const resp = await flowTradeApi.startResearch(query)
+        workflowId = resp?.workflowId
+      } catch (err) {
+        const msg = String(err?.message ?? err)
+        if (msg.includes('503') || msg.includes('Temporal')) {
+          throw new Error(
+            'Research requires Temporal to be running. ' +
+            'Start the Temporal Docker container and restart the daemon, then try again.'
+          )
+        }
+        throw new Error(`Could not start research: ${msg}`)
+      }
+
+      if (!workflowId) throw new Error('Daemon did not return a workflow ID.')
+
+      // ── Background poller — saves document when the workflow completes ──
+      // The action resolves immediately ("Research started"); the document
+      // appears in Documents once Ollama finishes (typically 30–90 s).
+      ;(async () => {
+        const MAX_POLLS = 40        // 40 × 5 s = ~3 min 20 s ceiling
+        for (let i = 0; i < MAX_POLLS; i++) {
+          await new Promise((r) => setTimeout(r, 5_000))
+          try {
+            const status = await flowTradeApi.getResearchStatus(workflowId)
+            if (status?.status === 'complete' && status.summary) {
+              store.addDocument({
+                plainText:  status.summary,
+                title:      `Research: ${query}`,
+                sourceType: 'pasted',
+              })
+              // Notify any interested listeners (e.g. chat, toast banners)
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                  new CustomEvent('flowai:research-complete', {
+                    detail: { query, workflowId },
+                  }),
+                )
+              }
+              return
+            }
+            if (status?.status === 'failed') {
+              console.warn('[research] Workflow failed:', workflowId)
+              return
+            }
+          } catch {
+            // Transient network error — keep polling
+          }
+        }
+        console.warn('[research] Research timed out without a result:', workflowId)
+      })()
+    },
+  },
   add_memory: {
     label: 'Remember this',
     summarize: (p) => `Remember that: ${p.content || ''}`.trim(),
@@ -203,7 +270,7 @@ export const ACTIONS = {
 }
 
 // Cheap pre-filter so we only spend an LLM intent call on plausible commands.
-const ACTION_HINT = /\b(log|add|create|set|start|save|track|rename|update|change|delete|remove|open|show|navigate|view|go\s+to|take\s+me|contribute|put|allocate|move|remember|watch|note|document)\b/i
+const ACTION_HINT = /\b(log|add|create|set|start|save|track|rename|update|change|delete|remove|open|show|navigate|view|go\s+to|take\s+me|contribute|put|allocate|move|remember|watch|note|document|research|investigate|find\s+out\s+about|look\s+into|deep\s+dive|summarise|summarize)\b/i
 
 export function looksLikeActionCommand(msg) {
   return ACTION_HINT.test(String(msg || ''))
@@ -212,7 +279,7 @@ export function looksLikeActionCommand(msg) {
 const INTENT_PROMPT =
   'You decide whether the user is COMMANDING the app to take one or more actions right now, and return them as an ordered plan. ' +
   'Return ONLY JSON: {"steps":[{"type":<action>,"params":{}}],"confidence":0.0-1.0}. ' +
-  'Valid action types: log_expense, add_goal, contribute_goal, update_goal, delete_goal, add_watchlist, save_route, add_document, add_memory, add_place, navigate. ' +
+  'Valid action types: log_expense, add_goal, contribute_goal, update_goal, delete_goal, add_watchlist, save_route, add_document, add_memory, add_place, navigate, research_topic. ' +
   'If the user is NOT commanding an action (e.g. asking a question), return {"steps":[],"confidence":0.0}. ' +
   'Put steps in the order they must run — e.g. create a goal BEFORE contributing to it.\n' +
   'log_expense params: {"amount": <number>, "category": <string>, "label": <string>}. Example step: {"type":"log_expense","params":{"amount":40,"category":"Food","label":"lunch"}}.\n' +
@@ -231,6 +298,10 @@ const INTENT_PROMPT =
   'add_memory params: {"content": <string>}. Example step: {"type":"add_memory","params":{"content":"Prefers index funds"}}.\n' +
   'add_place params: {"name": <string>}. Example step: {"type":"add_place","params":{"name":"Dubai"}}.\n' +
   `navigate params: {"view": <one of: ${VIEW_KEYS.join(', ')}>}. Opens a screen. Example step: {"type":"navigate","params":{"view":"flow trade"}}.\n` +
+  'research_topic params: {"query": <search query string>}. ' +
+  'Use ONLY when the user explicitly wants deep, multi-source research saved as a document — e.g. "research Rocket Lab", "find out about SpaceX", "investigate AI chip stocks", "deep dive on NVDA". ' +
+  'Do NOT use for simple questions or quick lookups. ' +
+  'Example step: {"type":"research_topic","params":{"query":"Rocket Lab upcoming launches and financials"}}.\n' +
   'Single-action example: "log $40 lunch" -> {"steps":[{"type":"log_expense","params":{"amount":40,"category":"Food","label":"lunch"}}],"confidence":0.95}.\n' +
   'Chained example: "add a $5,000 vacation goal and put $500 in it" -> {"steps":[{"type":"add_goal","params":{"name":"Vacation","target":5000}},{"type":"contribute_goal","params":{"name":"Vacation","amount":500}}],"confidence":0.95}.\n' +
   'Rules: questions (e.g. "how much did I spend") return empty steps. Amounts are plain numbers (no $ or commas). If vague or unsure, use confidence below 0.85.'
