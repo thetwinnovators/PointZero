@@ -221,9 +221,14 @@ export default function MoneyOnboarding() {
   const step = STEPS[stepIdx]
   const isLast = step.key === 'done'
 
-  // On arrival, open the real Flow AI chat and greet the user proactively —
-  // no user turn needed, just an AI-side welcome that kicks off the conversation.
+  // On arrival, open the real Flow AI chat and greet the user proactively.
+  // hasFiredRef prevents double-firing from two sources:
+  //   1. React StrictMode cleanup-remount cycle (ref persists across it)
+  //   2. The MoneyShell <Navigate> redirect causing a brief pre-redirect mount
+  const hasFiredRef = useRef(false)
   useEffect(() => {
+    if (hasFiredRef.current) return
+    hasFiredRef.current = true
     openChatProactive(ONBOARDING_WELCOME(getUserName()))
   }, [])
 

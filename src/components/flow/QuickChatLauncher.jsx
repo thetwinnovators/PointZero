@@ -15,7 +15,9 @@ import { getConversation, replaceConversation, getLastMessagePageKey } from '../
 import { getAgentProfile, getAgentPersonaBlock } from '../../lib/flowAI/agentProfiles.js'
 import { buildProductKnowledgeBlock, FEATURE_BY_KEY } from '../../lib/flowAI/flowAgentKnowledgeBase.js'
 import { pickJoke } from '../../lib/flowAI/pickJoke.js'
-import { canTellJoke, noteJokeShown } from '../../lib/flowAI/jokeSession.js'
+import { canTellJoke, noteJokeShown, getLastJokeContext, getLastJokeAt, getVolleyDepth, registerLaughVolley, resetVolley, VOLLEY_CAP } from '../../lib/flowAI/jokeSession.js'
+import { reactToLaugh } from '../../lib/flowAI/reactToLaugh.js'
+import { shouldSuppressLaughReaction } from '../../lib/flowAI/laughGuards.js'
 import { buildMoneyFlowProfileBlock, buildMoneyFlowPlanBlock, isMoneyFlowRoute } from '../../lib/moneyFlow/moneyFlowSystemPrompt.js'
 import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled, setWakeWord } from '../../lib/voice/wakeWordConfig.js'
@@ -28,6 +30,99 @@ import { ACTIONS, looksLikeActionCommand, detectActionPlan } from '../../lib/flo
 import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../../lib/chat/daemonTools.js'
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
+
+// Persistent AudioContext for chime playback.
+// MUST be created inside a user-gesture frame (the send() click), not after
+// an async LLM call — browsers suspend contexts created outside user gestures.
+// warmChimeCtx() is called at the top of send() to lock in audio permission.
+let _chimeCtx = null
+
+// Dedup guard for proactive messages.
+// React StrictMode double-invokes effects in dev (mount → cleanup → remount),
+// which fires fm-chat-proactive twice. Track the last message + timestamp and
+// suppress duplicates within a 2-second window.
+let _lastProactiveMsg = ''
+let _lastProactiveAt  = 0
+function warmChimeCtx() {
+  try {
+    if (!_chimeCtx || _chimeCtx.state === 'closed') {
+      _chimeCtx = new (window.AudioContext || window.webkitAudioContext)()
+    }
+    if (_chimeCtx.state === 'suspended') _chimeCtx.resume()
+  } catch { /* unsupported — ignore */ }
+}
+
+// Schedule the two chime notes on an already-running AudioContext.
+function _scheduleChimeNotes(ctx) {
+  const t = ctx.currentTime + 0.02  // 20ms lookahead so scheduling is never in the past
+  for (const [i, freq] of [[0, 1047], [1, 1319]]) {
+    const osc  = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.type = 'sine'
+    osc.frequency.value = freq
+    const s = t + i * 0.09           // stagger: note 1 at +20ms, note 2 at +110ms
+    gain.gain.setValueAtTime(0.001, s)                    // avoid ramp-from-zero quirks
+    gain.gain.exponentialRampToValueAtTime(0.3, s + 0.02) // quick attack
+    gain.gain.exponentialRampToValueAtTime(0.001, s + 0.6) // natural decay
+    osc.start(s)
+    osc.stop(s + 0.61)
+  }
+}
+
+// Gentle two-note ascending chime (C6 → E6) played when Flow.AI delivers a
+// response. Synthesised via Web Audio API — no asset file required.
+// Skipped when TTS voice response is active (voice playback IS the notification).
+function playResponseChime() {
+  if (VOICE_CONFIG.enabled) return
+  try {
+    // Create context lazily if warmChimeCtx() wasn't called first (e.g. proactive path)
+    if (!_chimeCtx || _chimeCtx.state === 'closed') {
+      _chimeCtx = new (window.AudioContext || window.webkitAudioContext)()
+    }
+    const ctx = _chimeCtx
+    if (ctx.state === 'suspended') {
+      // resume() is async — schedule notes AFTER the context is actually running
+      ctx.resume().then(() => _scheduleChimeNotes(ctx)).catch(() => {})
+    } else {
+      _scheduleChimeNotes(ctx)
+    }
+  } catch { /* AudioContext unavailable or blocked — ignore */ }
+}
+
+// Parse the user's Personal Stack memory entries for their preferred address form
+// (e.g. "Mr. Anusiem", "Sir"). Used by the deterministic greeting handler so the
+// identity rules from the Personal Stack are applied without relying on the LLM
+// to read a system prompt — local models override that for 1-word greetings.
+function getPreferredAddressFrom(memoryEntries) {
+  // Reads the user's preferred address form from their Personal Stack memory
+  // entries — the correct per-user store for a multi-user app.
+  // Priority 1: formal title + surname (Mr. Anusiem, Dr. Smith…)
+  const stack = (memoryEntries || []).filter(m =>
+    m.category === 'personal_stack' &&
+    (m.status || 'active') === 'active' &&
+    m.forgotten !== true &&
+    m.content
+  )
+  for (const m of stack) {
+    const mr = String(m.content).match(/\b(Mr\.?|Mrs\.?|Ms\.?|Dr\.?|Prof\.?)\s+([A-Za-z]+)/i)
+    if (mr) return `${mr[1].endsWith('.') ? mr[1] : mr[1] + '.'} ${mr[2]}`
+  }
+  // Priority 2: standalone honorific (Sir, Ma'am)
+  for (const m of stack) {
+    if (/\bSir\b/.test(m.content)) return 'Sir'
+    if (/\bMa'am\b/i.test(m.content)) return "Ma'am"
+  }
+  // Priority 3: "call me X" / "my name is X" / "address me as X" — capital names only
+  for (const m of stack) {
+    const nameMatch = String(m.content).match(
+      /(?:call me|my name is|name's|i(?:'m| am)|address me as)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/
+    )
+    if (nameMatch) return nameMatch[1]
+  }
+  return null
+}
 
 // "Talk to FlowAgent" launcher — a fixed pill at the bottom-center of the
 // FlowAgent page that expands into an inline chat panel. Ephemeral by design
@@ -331,12 +426,21 @@ export default function QuickChatLauncher() {
   // redirect so the model never gets a chance to hallucinate a navigate action.
   const DOCKER_MCP_PHRASES = /\b(generate|create|make|produce)\s+(?:a\s+)?(?:short\s+)?video\b|\brun\s+(?:this\s+)?(?:python|script|code)\b|\bexecute\s+(?:this\s+)?(?:code|script)\b/i
 
+  // Pure greeting ("hi", "hey", "hello", "yo", "sup", "good morning/evening/day").
+  // Local models ignore any system prompt for 1-word greetings — their RLHF
+  // training fires the generic "Hello! How can I assist you?" regardless of
+  // instruction length or positioning. This regex matches ONLY standalone greetings
+  // with no trailing question or task so longer messages ("hey, can you find…")
+  // still reach the normal pipeline.
+  const PURE_GREETING_RE = /^(hi+|hey+|hello+|yo+|sup|hiya|howdy|good\s+(?:morning|afternoon|evening|day))\b[.!?\s]*$/i
+
   async function send(overrideText) {
     const text = String(overrideText ?? draft).trim()
     if (!text || busy) return
-    // Unlock Web Audio Context NOW while we're still in a user-gesture frame,
+    // Unlock Web Audio contexts NOW while we're still in a user-gesture frame,
     // before the async AI+TTS round-trip that can take several seconds.
     unlockAudio()
+    warmChimeCtx()
 
     if (DOCKER_MCP_PHRASES.test(text)) {
       setMessages((m) => [...m,
@@ -365,6 +469,31 @@ export default function QuickChatLauncher() {
       setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
       setDraft('')
       if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
+      else playResponseChime()
+      return
+    }
+
+    // Deterministic greeting handler — bypass the LLM entirely for pure
+    // greetings. Local models override any system prompt for single-word greetings;
+    // their RLHF training always fires "Hello! How can I assist you today?"
+    // We parse the user's Personal Stack for their preferred address form and pick
+    // one of their own greeting templates, so the identity rules are guaranteed.
+    if (PURE_GREETING_RE.test(text)) {
+      const addr = getPreferredAddressFrom(allMemory)
+      const options = addr ? [
+        `Good day, ${addr}. What are we working on?`,
+        `How is your day, ${addr}? What are we looking at today?`,
+        `${addr} — good to see you. What's the move?`,
+      ] : [
+        `Good to see you. What's the move?`,
+        `Hey — let's get into it. What are we working on?`,
+        `Good day. What are we looking at?`,
+      ]
+      const reply = options[Math.floor(Math.random() * options.length)]
+      setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
+      setDraft('')
+      if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
+      else playResponseChime()
       return
     }
 
@@ -379,6 +508,7 @@ export default function QuickChatLauncher() {
         setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
         setDraft('')
         if (VOICE_CONFIG.enabled) playTtsForReply(`You're on the ${rcNow.viewName} page right now.`).catch(() => {})
+        else playResponseChime()
         return
       }
     }
@@ -404,6 +534,26 @@ export default function QuickChatLauncher() {
         return
       }
     }
+
+    // Universal-jokes spec §3 — laugh reaction. Fires before the retrieval
+    // pipeline so pure "haha" / "lol" messages never hit document search.
+    // Guards: volley cap (2 back-to-backs max), stale joke (>2 min), sarcasm,
+    // real question alongside the laugh, error state.
+    const laughReply = reactToLaugh(text, getLastJokeContext())
+    if (
+      laughReply &&
+      getVolleyDepth() < VOLLEY_CAP &&
+      !shouldSuppressLaughReaction({ userMessage: text, lastJokeAt: getLastJokeAt(), hasErrorState: false })
+    ) {
+      registerLaughVolley()
+      setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: laughReply }])
+      setDraft('')
+      if (VOICE_CONFIG.enabled) playTtsForReply(laughReply).catch(() => {})
+      else playResponseChime()
+      return
+    }
+    // Non-laugh turn: reset the volley so the next joke can start fresh.
+    resetVolley()
 
     if (listening) stopMic()
     const sentPinnedTools = [...pinnedTools]
@@ -604,6 +754,8 @@ export default function QuickChatLauncher() {
       setMessages((m) => [...m, { role: 'assistant', content: displayText }])
       if (VOICE_CONFIG.enabled) {
         playTtsForReply(displayText).catch(() => {})
+      } else {
+        playResponseChime()
       }
     } else if (assistantText.trim()) {
       // Strip removed everything and no actions ran. Only show the raw text
@@ -738,12 +890,18 @@ export default function QuickChatLauncher() {
     function handleProactive(e) {
       const msg = (e.detail?.message ?? '').trim()
       if (!msg) return
+      // Deduplicate: React StrictMode fires effects twice per mount in dev.
+      const now = Date.now()
+      if (msg === _lastProactiveMsg && now - _lastProactiveAt < 2000) return
+      _lastProactiveMsg = msg
+      _lastProactiveAt  = now
       if (openRef.current) {
         setMessages((m) => [...m, { role: 'assistant', content: msg }])
       } else {
         pendingProactiveRef.current = msg
         setOpen(true)
       }
+      playResponseChime()
     }
     window.addEventListener('fm-chat-proactive', handleProactive)
     return () => window.removeEventListener('fm-chat-proactive', handleProactive)
@@ -1091,6 +1249,7 @@ export default function QuickChatLauncher() {
                   boxShadow: '0 16px 48px rgba(0,0,0,0.60), inset 0 1px 0 var(--color-bg-glass-strong)',
                 }}
               >
+                {/* ── Voice Modes ──────────────────────────────────────── */}
                 <p className="px-3 pt-2.5 pb-1 text-[10px] font-semibold tracking-widest text-white/25 uppercase">Voice Modes</p>
 
                 {/* Row 1: Voice-activated conversational flow */}
@@ -1697,12 +1856,13 @@ function Bubble({ role, text, streaming }) {
     )
   }
 
-  // User messages: plain text, no markdown parsing needed
+  // User messages: plain text, copy button on hover (matches assistant bubble UX)
   if (isUser) {
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-xl px-3.5 py-2 text-[13px] leading-relaxed whitespace-pre-wrap bg-[rgba(94,234,212,0.18)] text-white">
+      <div className="flex justify-end group">
+        <div className="relative max-w-[85%] rounded-xl px-3.5 py-2 pr-7 text-[13px] leading-relaxed whitespace-pre-wrap bg-[rgba(94,234,212,0.18)] text-white">
           {text}
+          <CopyButton text={text} />
         </div>
       </div>
     )
