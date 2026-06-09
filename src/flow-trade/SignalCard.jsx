@@ -1,6 +1,6 @@
-﻿import { useEffect, useState, memo } from 'react'
-import { TrendingUp, TrendingDown, Clock } from 'lucide-react'
-import { streamChat, chatJson } from '../lib/llm/ollama.js'
+import { useEffect, useState, memo } from 'react'
+import { TrendingUp, TrendingDown, Clock, Star } from 'lucide-react'
+import { streamChat } from '../lib/llm/ollama.js'
 import { SignalDetailModal } from './SignalDetailModal.jsx'
 import { useInView } from '../hooks/useInView.js'
 
@@ -25,8 +25,11 @@ const MAX_STAGGER_MS = 20_000
 
 function useRecommendation(signal, enabled, index = 0) {
   const [rec, setRec] = useState('')
+  const [done, setDone] = useState(false)
 
   useEffect(() => {
+    setRec('')
+    setDone(false)
     if (!enabled) return
     if (signal.status !== 'active') return
     const ctrl  = new AbortController()
@@ -45,84 +48,46 @@ function useRecommendation(signal, enabled, index = 0) {
         text += token
         setRec(text)
       }
+      if (!ctrl.signal.aborted) setDone(true)
     })()
     return () => { clearTimeout(timer); ctrl.abort() }
   }, [signal.id, signal.status, enabled, index]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return rec
+  return [rec, done]
 }
 
-// ── Analyst rating (buy / hold / sell %) via Ollama ──────────────────────────
-function useAnalystRating(signal, enabled, index = 0) {
-  const [rating, setRating] = useState(null)
-  useEffect(() => {
-    if (!enabled || signal.status !== 'active') return
-    const ctrl  = new AbortController()
-    // Offset analyst rating by half a stagger period relative to recommendation
-    // so the two calls from the same card don't fire simultaneously either.
-    const delay = Math.min(index * STAGGER_MS + STAGGER_MS / 2, MAX_STAGGER_MS)
-    const setup = (signal.setup_type ?? '').replace(/_/g, ' ').toUpperCase()
-    let timer
-    ;(async () => {
-      await new Promise((res) => { timer = setTimeout(res, delay) })
-      if (ctrl.signal.aborted) return
-      const r = await chatJson(
-        [
-          {
-            role: 'system',
-            content:
-              'You are a sell-side analyst consensus model. Return ONLY valid JSON with no explanation: ' +
-              '{"buy":N,"hold":N,"sell":N} where N are integers that sum to exactly 100. ' +
-              'Higher R/R and clear momentum → more buy conviction. Low R/R or ambiguous setup → more hold/sell.',
-          },
-          {
-            role: 'user',
-            content:
-              `${signal.symbol} ${setup} ${signal.direction?.toUpperCase()} — ` +
-              `entry $${signal.entry_zone_low?.toFixed(2)}–$${signal.entry_zone_high?.toFixed(2)}, ` +
-              `stop $${signal.stop_level?.toFixed(2)}, target $${signal.target_level?.toFixed(2)}, ` +
-              `R/R ${signal.risk_reward}:1. ${signal.rationale}`,
-          },
-        ],
-        { signal: ctrl.signal, temperature: 0.15, num_ctx: 2048 },
-      )
-      if (r && typeof r.buy === 'number' && typeof r.hold === 'number' && typeof r.sell === 'number') {
-        // Clamp to 100 total in case the model drifts slightly
-        const total = r.buy + r.hold + r.sell || 100
-        setRating({
-          buy:  Math.round((r.buy  / total) * 100),
-          hold: Math.round((r.hold / total) * 100),
-          sell: Math.round((r.sell / total) * 100),
-        })
-      }
-    })().catch(() => {})
-    return () => { clearTimeout(timer); ctrl.abort() }
-  }, [signal.id, signal.status, enabled, index]) // eslint-disable-line react-hooks/exhaustive-deps
-  return rating
+// ── Derive a BUY / HOLD / SELL verdict from the streaming recommendation text ──
+const VERDICT_STYLES = {
+  BUY:  'text-emerald-400 bg-emerald-400/10 border-emerald-400/25',
+  HOLD: 'text-amber-400  bg-amber-400/10  border-amber-400/25',
+  SELL: 'text-red-400    bg-red-400/10    border-red-400/25',
 }
-
-// ── Single analyst rating bar row ─────────────────────────────────────────────
-function AnalystBar({ label, pct, barClass }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-[10px] text-white/35 w-6 flex-shrink-0">{label}</span>
-      <span className="text-[10px] font-mono text-white/45 w-7 text-right flex-shrink-0">{pct}%</span>
-      <div className="flex-1 h-[3px] rounded-full bg-white/[0.06]">
-        <div className={`h-full rounded-full transition-all duration-700 ${barClass}`} style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  )
+// direction-aware: a SHORT signal's action is SELL, a LONG signal's is BUY.
+// "enter" alone is ambiguous ("enter a short position") so we gate on direction
+// first and only fall back to keyword scanning for the HOLD case.
+function parseVerdict(text, direction) {
+  if (!text || text.length < 4) return null
+  const t = text.toLowerCase()
+  // If the AI explicitly says to pass regardless of direction → HOLD
+  if (/\b(avoid|skip|pass|stay out|do not|don't|too risky|wait|hold off)\b/.test(t)) return 'HOLD'
+  if (direction === 'short') {
+    // For short signals, acting = SELL; only HOLD if AI recommends caution
+    return /\b(sell|short|enter|place|initiate|take)\b/.test(t) ? 'SELL' : 'HOLD'
+  } else {
+    // For long signals, acting = BUY
+    return /\b(buy|long|enter|place|initiate|take|add|accumulate)\b/.test(t) ? 'BUY' : 'HOLD'
+  }
 }
 
 // F2-F2: memo prevents re-render on every SignalFeed clock tick
-export const SignalCard = memo(function SignalCard({ signal, inPosition = false, hasPendingOrder = false, index = 0 }) {
+export const SignalCard = memo(function SignalCard({ signal, inPosition = false, hasPendingOrder = false, index = 0, isBestRR = false }) {
   const meta     = SETUP_META[signal.setup_type] ?? SETUP_META.momentum_breakout
   const isActive = signal.status === 'active'
   const isLong   = signal.direction === 'long'
   const [modalOpen, setModalOpen] = useState(false)
   const [cardRef, inView] = useInView({ rootMargin: '300px 0px' })
-  const rec    = useRecommendation(signal, inView, index)
-  const rating = useAnalystRating(signal, inView, index)
+  const [rec, recDone] = useRecommendation(signal, inView, index)
+  const verdict = parseVerdict(rec, signal.direction)
 
   return (
     <>
@@ -150,6 +115,9 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-semibold text-white">{signal.symbol}</span>
+            {isBestRR && (
+              <Star size={10} className="text-amber-400 fill-amber-400 flex-shrink-0" title="Highest R/R ratio" />
+            )}
             {isLong
               ? <TrendingUp  size={13} className="text-emerald-400" />
               : <TrendingDown size={13} className="text-red-400" />
@@ -201,27 +169,21 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
               className="w-full mt-3 text-left group cursor-pointer"
             >
               <div className="rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-3 group-hover:shadow-[0_2px_8px_rgba(0,0,0,0.45)] group-hover:bg-white/[0.05] group-hover:border-white/[0.12] transition-all">
-                {rating ? (
-                  <div className="flex flex-col gap-1.5">
-                    <div className="text-[9px] font-semibold uppercase tracking-widest text-white/20 mb-0.5">
-                      Analyst Rating
-                    </div>
-                    <AnalystBar label="Buy"  pct={rating.buy}  barClass="bg-teal-400" />
-                    <AnalystBar label="Hold" pct={rating.hold} barClass="bg-white/30" />
-                    <AnalystBar label="Sell" pct={rating.sell} barClass="bg-red-400/70" />
+                {verdict ? (
+                  <div className="flex items-start gap-2.5">
+                    <span className={`flex-shrink-0 text-[10px] font-bold px-2 py-0.5 rounded border ${VERDICT_STYLES[verdict]}`}>
+                      {verdict}
+                    </span>
+                    <p className="text-[11px] text-white/50 leading-relaxed line-clamp-2">{rec}</p>
                   </div>
-                ) : inView ? (
+                ) : inView && !recDone ? (
                   <div className="flex flex-col gap-1.5">
-                    <div className="text-[9px] font-semibold uppercase tracking-widest text-white/20 mb-0.5">Analyst Rating</div>
-                    {['Buy', 'Hold', 'Sell'].map((l) => (
-                      <div key={l} className="flex items-center gap-2">
-                        <span className="text-[10px] text-white/35 w-6">{l}</span>
-                        <div className="flex-1 h-[3px] rounded-full bg-white/[0.06] fm-skeleton" />
-                      </div>
-                    ))}
+                    <div className="h-[8px] w-10 rounded bg-white/[0.06] fm-skeleton" />
+                    <div className="h-[3px] rounded-full bg-white/[0.06] fm-skeleton w-full" />
+                    <div className="h-[3px] rounded-full bg-white/[0.06] fm-skeleton w-4/5" />
                   </div>
                 ) : (
-                  <div className="h-[52px]" />
+                  <div className="h-[44px]" />
                 )}
               </div>
             </button>

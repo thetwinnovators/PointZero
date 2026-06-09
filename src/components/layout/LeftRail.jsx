@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useMCPIntegrations } from '../../mcp/hooks/useMCPIntegrations.js'
+import { useConnections } from '../../lib/connections/connectionsStore.js'
+import { all as allProviders } from '../../lib/connections/registry.js'
+import { useApiServices } from '../settings/useApiServices.jsx'
 import { getUnreadCount } from '../../notifications/notificationsApi.js'
 import { getErrors, onErrorsChange, offErrorsChange } from '../../diagnostics/errorStore.js'
 import {
@@ -186,10 +189,15 @@ export default function LeftRail() {
     return () => offErrorsChange(onErrors)
   }, [])
 
-  // Connection count — same source as the Connections page (MCP integrations)
-  // Also reload on storage changes + after a short delay (covers same-tab writes)
+  // Connection count — mirrors the Connections page: providers + API services + MCP integrations
   const { integrations, reload: reloadIntegrations } = useMCPIntegrations()
-  const connCount = integrations.filter((i) => i.status === 'connected').length
+  const connections = useConnections()
+  const apiServices = useApiServices()
+  const connCount = (
+    allProviders().filter((p) => connections[p.id]?.status === 'connected').length +
+    apiServices.filter((s) => s.connected === true).length +
+    integrations.filter((i) => i.status === 'connected').length
+  )
   useEffect(() => {
     const t1 = setTimeout(reloadIntegrations, 2_000)
     const t2 = setTimeout(reloadIntegrations, 5_000)
