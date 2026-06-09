@@ -192,7 +192,6 @@ export default function QuickChatLauncher() {
   const scrollRef = useRef(null)
   const atBottomRef = useRef(true) // true while the scroll container is near the bottom
   const conversationModeRef = useRef(false)   // mirror for use inside SR callbacks
-  const pendingSendRef = useRef('')           // utterance to flush on `onend`
   const pendingMicRef = useRef(false)         // set when Ctrl+T opens the panel from closed state
   const openRef = useRef(false)               // mirrors `open` state for use in [] effects
   const openedByWakeWordRef = useRef(false)   // true when panel opened via wake word trigger
@@ -675,7 +674,7 @@ export default function QuickChatLauncher() {
       setStreaming('') // clear while tools run
       try {
         const { hasToolCalls, processedText, toolResultBlock } = await processToolCalls(assistantText, daemonToolMapRef.current, getFlowAIToolHandlers())
-        if (hasToolCalls) {
+        if (hasToolCalls && !ctrl.signal.aborted) {
           const ctrl2 = new AbortController()
           abortRef.current = ctrl2
           const followUp = [
@@ -714,7 +713,7 @@ export default function QuickChatLauncher() {
           addUserTopic({ name, summary, source: 'chat-ai', query: name })
           executedActions.push(`Added topic "${name}"`)
         } else if (action.type === 'save_memory' && action.content) {
-          addMemory({ category: action.category || 'research_note', content: String(action.content).trim(), source: 'chat-ai' })
+          addMemory({ category: action.category || 'research_focus', content: String(action.content).trim(), source: 'chat-ai' })
           executedActions.push('Saved to memory')
         }
       } catch { /* malformed JSON in action block — skip */ }
@@ -745,7 +744,7 @@ export default function QuickChatLauncher() {
 
     // Build final display text: prefer cleaned prose; fall back to action
     // confirmation when the whole response was action blocks + strip targets.
-    const displayText = cleaned || (executedActions.length > 0
+    const displayText = (cleaned && cleaned.length > 1) ? cleaned : (executedActions.length > 0
       ? `✓ ${executedActions.join(' · ')}`
       : null)
 
