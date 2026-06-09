@@ -40,17 +40,19 @@ async function resolveOllamaModel(): Promise<string> {
     const resp = await fetch('http://127.0.0.1:11434/api/tags', {
       signal: AbortSignal.timeout(5_000),
     })
-    if (!resp.ok) return PREFERRED_MODELS[0]
+    if (!resp.ok) return PREFERRED_MODELS[0] ?? 'llama3.2:3b'
     const data = await resp.json() as { models?: { name: string }[] }
     const names = (data.models ?? []).map((m) => m.name)
     for (const pref of PREFERRED_MODELS) {
-      const found = names.find((n) => n === pref || n.startsWith(pref.split(':')[0]))
+      const prefix = pref.split(':')[0] ?? pref
+      const found = names.find((n) => n === pref || n.startsWith(prefix))
       if (found) { _cachedModel = found; return found }
     }
     // Fall back to whatever is installed first
-    if (names.length) { _cachedModel = names[0]; return names[0] }
+    const first = names[0]
+    if (first) { _cachedModel = first; return first }
   } catch { /* Ollama unreachable — try with default */ }
-  return PREFERRED_MODELS[0]
+  return PREFERRED_MODELS[0] ?? 'llama3.2:3b'
 }
 
 // ── Factory ───────────────────────────────────────────────────────────────────

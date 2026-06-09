@@ -80,10 +80,10 @@ export class PositionMonitor {
     const name   = desc.status.name   // 'RUNNING' | 'COMPLETED' | 'FAILED' | …
 
     if (name === 'COMPLETED') {
-      const summary = await handle.result<string>()
+      const summary = (await handle.result()) as string
       return { status: 'complete', summary }
     }
-    if (name === 'FAILED' || name === 'TERMINATED' || name === 'TIMED_OUT' || name === 'CANCELED') {
+    if (name === 'FAILED' || name === 'TERMINATED' || name === 'TIMED_OUT' || name === 'CANCELLED') {
       return { status: 'failed' }
     }
     return { status: 'running' }
