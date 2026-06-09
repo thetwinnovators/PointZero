@@ -617,7 +617,11 @@ export default function QuickChatLauncher() {
       ...getActiveMCPTools(),
       ...daemonMCPTools.map(daemonToolToMCPShape),
     ]
-    const toolBlock = buildToolSystemBlock(mcpTools)
+    // Skip the tool block for casual chat — same reason as Chat.jsx:
+    // injecting 90+ MCP tool descriptions into a "how are you doing" message
+    // makes qwen2.5 try to call financial tools instead of answering naturally,
+    // which either produces an empty follow-up response or hangs indefinitely.
+    const toolBlock = intent !== 'casual_chat' ? buildToolSystemBlock(mcpTools) : ''
     // VS Flow.AI override: skip the FlowAgent retrieval system prompt entirely so
     // the model doesn't receive two competing instruction sets (FlowAgent context
     // vs FLOW.AI synthesis contract). Consume the override — it's single-use.
