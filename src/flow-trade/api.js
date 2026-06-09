@@ -62,10 +62,4 @@ export const flowTradeApi = {
   reconnect:           ()            => req('POST',   '/flow-trade/reconnect'),
   getCredentials:      ()            => req('GET',    '/flow-trade/credentials'),
   saveCredentials:     (key, secret) => req('POST',   '/flow-trade/credentials', { key, secret }),
-
-  // ── Temporal research workflows ──────────────────────────────────────────
-  /** Start a multi-source research workflow. Returns { workflowId, query }. */
-  startResearch:       (query)        => req('POST',   '/temporal/research', { query }),
-  /** Poll status. Returns { status: 'running'|'complete'|'failed', summary? }. */
-  getResearchStatus:   (workflowId)   => req('GET',    `/temporal/research/${workflowId}`),
 }

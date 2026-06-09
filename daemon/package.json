@@ -13,10 +13,6 @@
   "dependencies": {
     "@fastify/cors": "^10.0.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "@temporalio/activity": "^1.18.0",
-    "@temporalio/client": "^1.18.0",
-    "@temporalio/worker": "^1.18.0",
-    "@temporalio/workflow": "^1.18.0",
     "@types/mailparser": "^3.4.6",
     "better-sqlite3": "^11.0.0",
     "croner": "^10.0.1",
