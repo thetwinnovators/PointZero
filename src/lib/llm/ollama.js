@@ -230,24 +230,95 @@ export function warmupOllama() {
 // Uses /api/chat with format:'json' so the model is forced to return valid JSON.
 // Returns the parsed JSON object, or null on any failure (Ollama off, network
 // error, model returns non-JSON). Caller should validate the shape it receives.
+//
+// NOTE: uses stream:true internally even though the caller receives a single
+// resolved value. This is intentional — stream:false requests are NOT cancelled
+// by Ollama when the HTTP connection closes (e.g. component unmount / navigation),
+// so they accumulate as zombie jobs in Ollama's internal queue and block every
+// subsequent caller. stream:true lets Ollama monitor the connection and abort
+// immediately when the client disappears.
 export async function chatJson(messages, opts = {}) {
   if (!OLLAMA_CONFIG.enabled) return null
   if (!Array.isArray(messages) || messages.length === 0) return null
 
   const model = opts.model ?? OLLAMA_CONFIG.model
-  const json = await postJson('/api/chat', {
-    model,
-    messages,
-    stream: false,
-    format: 'json',
-    keep_alive: -1,
-    options: { temperature: opts.temperature ?? 0.1, num_ctx: effectiveNumCtx(opts.num_ctx) },
-  }, opts.signal)
+  const url   = `${OLLAMA_CONFIG.baseUrl}/api/chat`
+  const ctrl  = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), OLLAMA_CONFIG.timeoutMs)
+  const onCallerAbort = () => ctrl.abort()
+  opts.signal?.addEventListener('abort', onCallerAbort)
 
-  if (!json?.message?.content) return null
-  addTokenUsage(model, (json.prompt_eval_count ?? 0) + (json.eval_count ?? 0))
+  let res
   try {
-    return JSON.parse(json.message.content)
+    res = await fetch(url, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/x-ndjson' },
+      body: JSON.stringify({
+        model,
+        messages,
+        stream:     true,   // ← stream so Ollama stops when connection drops
+        format:     'json',
+        keep_alive: -1,
+        options: { temperature: opts.temperature ?? 0.1, num_ctx: effectiveNumCtx(opts.num_ctx) },
+      }),
+      signal: ctrl.signal,
+    })
+  } catch (err) {
+    clearTimeout(timer)
+    opts.signal?.removeEventListener('abort', onCallerAbort)
+    if (opts.signal?.aborted || err?.name === 'AbortError') return null
+    devWarn('Network error reaching Ollama for chatJson.', err?.message)
+    return null
+  }
+
+  if (!res.ok) {
+    clearTimeout(timer)
+    opts.signal?.removeEventListener('abort', onCallerAbort)
+    devWarn(`Ollama chatJson returned HTTP ${res.status}.`, url)
+    return null
+  }
+
+  const reader = res.body?.getReader()
+  if (!reader) {
+    clearTimeout(timer)
+    opts.signal?.removeEventListener('abort', onCallerAbort)
+    return null
+  }
+
+  const decoder = new TextDecoder()
+  let buffer = '', content = '', promptEval = 0, evalCount = 0
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let nl
+      while ((nl = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, nl).trim()
+        buffer = buffer.slice(nl + 1)
+        if (!line) continue
+        try {
+          const chunk = JSON.parse(line)
+          content += chunk?.message?.content ?? ''
+          if (chunk?.done) {
+            promptEval = chunk.prompt_eval_count ?? 0
+            evalCount  = chunk.eval_count ?? 0
+          }
+        } catch { /* malformed NDJSON chunk — skip */ }
+      }
+    }
+  } catch (err) {
+    if (opts.signal?.aborted || err?.name === 'AbortError') return null
+    return null
+  } finally {
+    clearTimeout(timer)
+    opts.signal?.removeEventListener('abort', onCallerAbort)
+  }
+
+  if (!content) return null
+  addTokenUsage(model, promptEval + evalCount)
+  try {
+    return JSON.parse(content)
   } catch {
     return null
   }

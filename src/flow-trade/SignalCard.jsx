@@ -16,72 +16,88 @@ const STATUS_COLOR = {
   risk_blocked: 'text-red-400',
 }
 
-function useRecommendation(signal, enabled) {
+// Stagger delay per card index: 0s, 4s, 8s, 12s … so all visible cards don't
+// hammer Ollama simultaneously on page load. 4 s is enough for one response to
+// finish on GPU before the next card fires. Capped at 20 s so late-position
+// cards still appear within a reasonable window.
+const STAGGER_MS = 4_000
+const MAX_STAGGER_MS = 20_000
+
+function useRecommendation(signal, enabled, index = 0) {
   const [rec, setRec] = useState('')
 
   useEffect(() => {
     if (!enabled) return
     if (signal.status !== 'active') return
-    const ctrl = new AbortController()
+    const ctrl  = new AbortController()
+    const delay = Math.min(index * STAGGER_MS, MAX_STAGGER_MS)
     const setup = (signal.setup_type ?? '').replace(/_/g, ' ').toUpperCase()
     const messages = [
       { role: 'system', content: 'You are a concise day trading assistant. Give a single direct actionable recommendation in 1-2 sentences. No disclaimers. No "I" statements.' },
       { role: 'user', content: `Signal: ${signal.symbol} ${setup} ${signal.direction?.toUpperCase()} — entry $${signal.entry_zone_low?.toFixed(2)}–$${signal.entry_zone_high?.toFixed(2)}, stop $${signal.stop_level?.toFixed(2)}, target $${signal.target_level?.toFixed(2)}, R/R ${signal.risk_reward}:1. ${signal.rationale}. What should the trader do right now?` },
     ]
+    let timer
     ;(async () => {
+      await new Promise((res) => { timer = setTimeout(res, delay) })
+      if (ctrl.signal.aborted) return
       let text = ''
       for await (const token of streamChat(messages, { signal: ctrl.signal, temperature: 0.4, num_ctx: 4096, num_predict: 80 })) {
         text += token
         setRec(text)
       }
     })()
-    return () => ctrl.abort()
-  }, [signal.id, signal.status, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { clearTimeout(timer); ctrl.abort() }
+  }, [signal.id, signal.status, enabled, index]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return rec
 }
 
 // ── Analyst rating (buy / hold / sell %) via Ollama ──────────────────────────
-function useAnalystRating(signal, enabled) {
+function useAnalystRating(signal, enabled, index = 0) {
   const [rating, setRating] = useState(null)
   useEffect(() => {
     if (!enabled || signal.status !== 'active') return
-    const ctrl = new AbortController()
+    const ctrl  = new AbortController()
+    // Offset analyst rating by half a stagger period relative to recommendation
+    // so the two calls from the same card don't fire simultaneously either.
+    const delay = Math.min(index * STAGGER_MS + STAGGER_MS / 2, MAX_STAGGER_MS)
     const setup = (signal.setup_type ?? '').replace(/_/g, ' ').toUpperCase()
-    chatJson(
-      [
-        {
-          role: 'system',
-          content:
-            'You are a sell-side analyst consensus model. Return ONLY valid JSON with no explanation: ' +
-            '{"buy":N,"hold":N,"sell":N} where N are integers that sum to exactly 100. ' +
-            'Higher R/R and clear momentum → more buy conviction. Low R/R or ambiguous setup → more hold/sell.',
-        },
-        {
-          role: 'user',
-          content:
-            `${signal.symbol} ${setup} ${signal.direction?.toUpperCase()} — ` +
-            `entry $${signal.entry_zone_low?.toFixed(2)}–$${signal.entry_zone_high?.toFixed(2)}, ` +
-            `stop $${signal.stop_level?.toFixed(2)}, target $${signal.target_level?.toFixed(2)}, ` +
-            `R/R ${signal.risk_reward}:1. ${signal.rationale}`,
-        },
-      ],
-      { signal: ctrl.signal, temperature: 0.15, num_ctx: 2048 },
-    )
-      .then((r) => {
-        if (r && typeof r.buy === 'number' && typeof r.hold === 'number' && typeof r.sell === 'number') {
-          // Clamp to 100 total in case the model drifts slightly
-          const total = r.buy + r.hold + r.sell || 100
-          setRating({
-            buy:  Math.round((r.buy  / total) * 100),
-            hold: Math.round((r.hold / total) * 100),
-            sell: Math.round((r.sell / total) * 100),
-          })
-        }
-      })
-      .catch(() => {})
-    return () => ctrl.abort()
-  }, [signal.id, signal.status, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
+    let timer
+    ;(async () => {
+      await new Promise((res) => { timer = setTimeout(res, delay) })
+      if (ctrl.signal.aborted) return
+      const r = await chatJson(
+        [
+          {
+            role: 'system',
+            content:
+              'You are a sell-side analyst consensus model. Return ONLY valid JSON with no explanation: ' +
+              '{"buy":N,"hold":N,"sell":N} where N are integers that sum to exactly 100. ' +
+              'Higher R/R and clear momentum → more buy conviction. Low R/R or ambiguous setup → more hold/sell.',
+          },
+          {
+            role: 'user',
+            content:
+              `${signal.symbol} ${setup} ${signal.direction?.toUpperCase()} — ` +
+              `entry $${signal.entry_zone_low?.toFixed(2)}–$${signal.entry_zone_high?.toFixed(2)}, ` +
+              `stop $${signal.stop_level?.toFixed(2)}, target $${signal.target_level?.toFixed(2)}, ` +
+              `R/R ${signal.risk_reward}:1. ${signal.rationale}`,
+          },
+        ],
+        { signal: ctrl.signal, temperature: 0.15, num_ctx: 2048 },
+      )
+      if (r && typeof r.buy === 'number' && typeof r.hold === 'number' && typeof r.sell === 'number') {
+        // Clamp to 100 total in case the model drifts slightly
+        const total = r.buy + r.hold + r.sell || 100
+        setRating({
+          buy:  Math.round((r.buy  / total) * 100),
+          hold: Math.round((r.hold / total) * 100),
+          sell: Math.round((r.sell / total) * 100),
+        })
+      }
+    })().catch(() => {})
+    return () => { clearTimeout(timer); ctrl.abort() }
+  }, [signal.id, signal.status, enabled, index]) // eslint-disable-line react-hooks/exhaustive-deps
   return rating
 }
 
@@ -99,14 +115,14 @@ function AnalystBar({ label, pct, barClass }) {
 }
 
 // F2-F2: memo prevents re-render on every SignalFeed clock tick
-export const SignalCard = memo(function SignalCard({ signal, inPosition = false, hasPendingOrder = false }) {
+export const SignalCard = memo(function SignalCard({ signal, inPosition = false, hasPendingOrder = false, index = 0 }) {
   const meta     = SETUP_META[signal.setup_type] ?? SETUP_META.momentum_breakout
   const isActive = signal.status === 'active'
   const isLong   = signal.direction === 'long'
   const [modalOpen, setModalOpen] = useState(false)
   const [cardRef, inView] = useInView({ rootMargin: '300px 0px' })
-  const rec    = useRecommendation(signal, inView)
-  const rating = useAnalystRating(signal, inView)
+  const rec    = useRecommendation(signal, inView, index)
+  const rating = useAnalystRating(signal, inView, index)
 
   return (
     <>
