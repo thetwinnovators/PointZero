@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, memo, useRef } from 'react'
 import { Clock, TrendingUp, ListChecks, Zap } from 'lucide-react'
 import { flowTradeApi } from './api.js'
-import { useFlowTradeSSE } from './useFlowTradeSSE.js'
+import { useFlowTradeEvent } from './FlowTradeSSEContext.jsx'
 import { SignalCard } from './SignalCard.jsx'
 import { ManualTradeModal } from './ManualTradeModal.jsx'
 import { PageProgressBar } from '../components/ui/PageProgressBar.jsx'
@@ -368,7 +368,7 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
     }
   }, [])
 
-  useFlowTradeSSE(handleSSE)
+  useFlowTradeEvent(handleSSE)
 
   // F2-F1: dedup + sort are now only recomputed when signals/watchlist change,
   // NOT every second (useMarketClock was removed from SignalFeed).
