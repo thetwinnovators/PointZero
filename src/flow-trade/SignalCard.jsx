@@ -51,12 +51,21 @@ const VERDICT_STYLES = {
   HOLD: 'text-amber-400  bg-amber-400/10  border-amber-400/25',
   SELL: 'text-red-400    bg-red-400/10    border-red-400/25',
 }
-function parseVerdict(text) {
+// direction-aware: a SHORT signal's action is SELL, a LONG signal's is BUY.
+// "enter" alone is ambiguous ("enter a short position") so we gate on direction
+// first and only fall back to keyword scanning for the HOLD case.
+function parseVerdict(text, direction) {
   if (!text || text.length < 4) return null
   const t = text.toLowerCase()
-  if (/\b(buy|long|enter|go long|take the trade|initiate|add|accumulate)\b/.test(t)) return 'BUY'
-  if (/\b(sell|short|exit|avoid|skip|pass|stay out|bearish|do not|don't|too risky)\b/.test(t)) return 'SELL'
-  return 'HOLD'
+  // If the AI explicitly says to pass regardless of direction → HOLD
+  if (/\b(avoid|skip|pass|stay out|do not|don't|too risky|wait|hold off)\b/.test(t)) return 'HOLD'
+  if (direction === 'short') {
+    // For short signals, acting = SELL; only HOLD if AI recommends caution
+    return /\b(sell|short|enter|place|initiate|take)\b/.test(t) ? 'SELL' : 'HOLD'
+  } else {
+    // For long signals, acting = BUY
+    return /\b(buy|long|enter|place|initiate|take|add|accumulate)\b/.test(t) ? 'BUY' : 'HOLD'
+  }
 }
 
 // F2-F2: memo prevents re-render on every SignalFeed clock tick
@@ -67,7 +76,7 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
   const [modalOpen, setModalOpen] = useState(false)
   const [cardRef, inView] = useInView({ rootMargin: '300px 0px' })
   const [rec, recDone] = useRecommendation(signal, inView)
-  const verdict = parseVerdict(rec)
+  const verdict = parseVerdict(rec, signal.direction)
 
   return (
     <>
