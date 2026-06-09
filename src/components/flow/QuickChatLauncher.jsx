@@ -252,23 +252,6 @@ export default function QuickChatLauncher() {
   // activity (e.g. a finished stream that's still being read aloud).
   useEffect(() => subscribeVoicePlaying(setVoicePlaying), [])
 
-  // When a background research workflow finishes, surface a message so the
-  // user knows the document is ready — even if the action card was dismissed.
-  useEffect(() => {
-    function onResearchDone(e) {
-      const { query } = e.detail ?? {}
-      setMessages((m) => [
-        ...m,
-        {
-          role: 'assistant',
-          content: `✅ Research complete for **"${query}"** — the summary has been saved to your Documents.`,
-        },
-      ])
-    }
-    window.addEventListener('flowai:research-complete', onResearchDone)
-    return () => window.removeEventListener('flowai:research-complete', onResearchDone)
-  }, [])
-
   // Stay in sync with SettingsMenu (and any other component) that calls
   // setVoiceEnabled() — the setter fires fm-voice-enabled-change so both
   // controls always agree without needing a shared context or store.
