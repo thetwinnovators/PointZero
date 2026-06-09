@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState, memo } from 'react'
-import { TrendingUp, TrendingDown, Clock } from 'lucide-react'
+import { TrendingUp, TrendingDown, Clock, Star } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
 import { SignalDetailModal } from './SignalDetailModal.jsx'
 import { useInView } from '../hooks/useInView.js'
@@ -69,7 +69,7 @@ function parseVerdict(text, direction) {
 }
 
 // F2-F2: memo prevents re-render on every SignalFeed clock tick
-export const SignalCard = memo(function SignalCard({ signal, inPosition = false, hasPendingOrder = false }) {
+export const SignalCard = memo(function SignalCard({ signal, inPosition = false, hasPendingOrder = false, isBestRR = false }) {
   const meta     = SETUP_META[signal.setup_type] ?? SETUP_META.momentum_breakout
   const isActive = signal.status === 'active'
   const isLong   = signal.direction === 'long'
@@ -104,6 +104,9 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-semibold text-white">{signal.symbol}</span>
+            {isBestRR && (
+              <Star size={10} className="text-amber-400 fill-amber-400 flex-shrink-0" title="Highest R/R ratio" />
+            )}
             {isLong
               ? <TrendingUp  size={13} className="text-emerald-400" />
               : <TrendingDown size={13} className="text-red-400" />
