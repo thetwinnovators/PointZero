@@ -18,6 +18,11 @@ const TICKER_NAMES = {
   SOFI: 'SoFi Technologies',    HOOD: 'Robinhood Markets',     UPST:  'Upstart Holdings',
   LCID: 'Lucid Group',          NIO:  'NIO Inc.',              XPEV:  'XPeng Inc.',
   JOBY: 'Joby Aviation',        ACHR: 'Archer Aviation',       ROK:   'Rockwell Automation',
+  IRDM: 'Iridium Communications', CRWV: 'CoreWeave Inc.',       DOGE:  'Dogecoin (DOGE)',
+  HIMS: 'Hims & Hers Health',   RXRX: 'Recursion Pharma',      SOUN:  'SoundHound AI',
+  BBAI: 'BigBear.ai',           OKLO: 'Oklo Inc.',             SMR:   'NuScale Power',
+  VST:  'Vistra Corp.',         CEG:  'Constellation Energy',  KULR:  'KULR Technology',
+  MANU: 'Manchester United',    PENN: 'PENN Entertainment',    DKNG:  'DraftKings',
 }
 
 export function WatchlistPanel({ onWatchlistChange } = {}) {
