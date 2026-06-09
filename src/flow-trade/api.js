@@ -43,6 +43,7 @@ async function req(method, path, body) {
 export const flowTradeApi = {
   getStatus:           ()            => req('GET',    '/flow-trade/status'),
   getWatchlist:        ()            => req('GET',    '/flow-trade/watchlist'),
+  enrichWatchlistNames:()            => req('POST',   '/flow-trade/watchlist/enrich-names', {}),
   addSymbol:           (symbol)      => req('POST',   '/flow-trade/watchlist', { symbol }),
   removeSymbol:        (symbol)      => req('DELETE', `/flow-trade/watchlist/${symbol}`),
   pinSymbol:           (symbol)      => req('PATCH',  `/flow-trade/watchlist/${symbol}/pin`),
