@@ -370,6 +370,9 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
 
   useFlowTradeEvent(handleSSE)
 
+  // Signal with the highest R/R among active visible signals → gets the star badge.
+  // Recomputed only when visibleSignals changes (inside the same memo below).
+
   // F2-F1: dedup + sort are now only recomputed when signals/watchlist change,
   // NOT every second (useMarketClock was removed from SignalFeed).
   const visibleSignals = useMemo(() => {
@@ -389,6 +392,15 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
       ? all.filter((s) => watchlistSymbols?.has(s.symbol) || positionSymbols.has(s.symbol))
       : all
   }, [signals, watchlistSymbols, positionSymbols])
+
+  // Best-potential signal: highest R/R among active signals only
+  const bestSignalId = useMemo(() => {
+    const active = visibleSignals.filter((s) => s.status === 'active')
+    if (!active.length) return null
+    return active.reduce((best, s) =>
+      (s.risk_reward ?? 0) > (best.risk_reward ?? 0) ? s : best
+    ).id
+  }, [visibleSignals])
 
   // Watchlist symbols (and open-position symbols) that haven't triggered a signal yet today.
   const watchlistNoSignal = useMemo(() => {
@@ -477,6 +489,7 @@ export function SignalFeed({ isBlocked, refreshTick = 0, watchlistSymbols = null
                   index={i}
                   inPosition={positionSymbols.has(s.symbol)}
                   hasPendingOrder={!positionSymbols.has(s.symbol) && pendingSymbols.has(s.symbol)}
+                  isBestRR={s.id === bestSignalId}
                 />
               ))}
             </div>
