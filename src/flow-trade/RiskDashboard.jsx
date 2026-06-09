@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { X } from 'lucide-react'
+import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
 import { flowTradeApi } from './api.js'
 import { useFlowTradeEvent } from './FlowTradeSSEContext.jsx'
 
@@ -111,21 +112,32 @@ export function RiskDashboard({ refreshTick = 0 }) {
               const qty     = parseFloat(pos.qty ?? 1)
               const entry   = parseFloat(pos.avg_entry_price ?? 0)
               const current = parseFloat(pos.current_price ?? entry)
+              const cost    = entry * Math.abs(qty)
+              const pnlPct  = cost > 0 ? (upl / cost) * 100 : 0
+              const ringVal = Math.min(100, Math.abs(pnlPct) * 10) // 10% move fills the ring
               return (
-                <div key={pos.asset_id ?? pos.symbol} className="rounded-lg bg-white/[0.02] border border-white/[0.05] px-2.5 py-2 flex flex-col gap-1">
-                  <div className="flex items-center gap-2 text-[13px]">
-                    <span className="text-white/80 font-semibold">{pos.symbol}</span>
-                    <span className={`text-[11px] font-semibold ${pos.side === 'long' ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {(pos.side ?? 'long').toUpperCase()}
-                    </span>
-                    <span className="text-white/30 text-[11px] ml-auto">{+qty.toFixed(4)} share{qty !== 1 ? 's' : ''}</span>
+                <div key={pos.asset_id ?? pos.symbol} className="flex items-center gap-3 rounded-lg bg-white/[0.02] border border-white/[0.05] px-3 py-2.5">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex items-center gap-2 text-[13px]">
+                      <span className="text-white/80 font-semibold">{pos.symbol}</span>
+                      <span className={`text-[11px] font-semibold ${pos.side === 'long' ? 'text-teal-400' : 'text-red-400'}`}>
+                        {(pos.side ?? 'long').toUpperCase()}
+                      </span>
+                      <span className="text-white/30 text-[11px] ml-auto">{+qty.toFixed(4)} share{qty !== 1 ? 's' : ''}</span>
+                    </div>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="text-white/30 numeric-display">
+                        ${entry.toFixed(2)} → <span className="text-white/50">${current.toFixed(2)}</span>
+                      </span>
+                      <span className={`numeric-display ${upl >= 0 ? 'text-teal-400' : 'text-red-400'}`}>
+                        {upl >= 0 ? '+' : ''}${upl.toFixed(2)}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between text-[11px]">
-                    <span className="text-white/30 numeric-display">
-                      ${entry.toFixed(2)} → <span className="text-white/50">${current.toFixed(2)}</span>
-                    </span>
-                    <span className={`numeric-display ${upl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {upl >= 0 ? '+' : ''}${upl.toFixed(2)}
+                  <div className="relative grid shrink-0 place-items-center">
+                    <FlowRing value={ringVal} color={upl >= 0 ? 'teal' : 'rose'} size="sm" variant="full" ariaLabel={`${pos.symbol} P&L ${pnlPct.toFixed(1)}%`} />
+                    <span className={`absolute font-mono text-[10px] ${upl >= 0 ? 'text-teal-400' : 'text-red-400'}`}>
+                      {pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(1)}%
                     </span>
                   </div>
                 </div>
