@@ -1,7 +1,7 @@
 ﻿import { useState, useEffect, useRef, useCallback } from 'react'
 import { Send, Bot, Loader2, Globe } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
-import { useFlowTradeSSE } from './useFlowTradeSSE.js'
+import { useFlowTradeEvent } from './FlowTradeSSEContext.jsx'
 
 const URL_REGEX = /https?:\/\/[^\s]+/g
 
@@ -119,7 +119,7 @@ export function FlowTradeChat() {
     sendMessage(`Briefly explain this signal: ${notice}`, true)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useFlowTradeSSE(handleSSE)
+  useFlowTradeEvent(handleSSE)
 
   async function sendMessage(text, auto = false) {
     const content = (text ?? input).trim()

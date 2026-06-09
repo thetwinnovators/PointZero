@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
 import { SignalDetailModal } from './SignalDetailModal.jsx'
 import { flowTradeApi } from './api.js'
-import { useFlowTradeSSE } from './useFlowTradeSSE.js'
+import { useFlowTradeEvent } from './FlowTradeSSEContext.jsx'
 
 const LOCAL_BALANCE  = 100_000
 const LOSS_LIMIT_PCT = 0.02
@@ -71,7 +71,7 @@ export function RiskDashboard({ refreshTick = 0 }) {
     if (refreshEvents.includes(event.type)) refresh()
   }, [refresh])
 
-  useFlowTradeSSE(handleSSE)
+  useFlowTradeEvent(handleSSE)
 
   const handleCancelOrder = useCallback(async (orderId) => {
     setCancellingId(orderId)

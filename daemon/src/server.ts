@@ -5,8 +5,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { loadOrCreateConfig, saveActualPort, CONFIG_DIR } from './config.js'
 import { FlowTradeModule } from './flow-trade/index.js'
-import { PositionMonitor } from './temporal/client.js'
-import { startTemporalWorker } from './temporal/worker.js'
+import { createResearchActivities } from './temporal/activities/researchActivities.js'
 import { verifyAuthHeader } from './auth.js'
 import { buildRegistry, ToolRegistry } from './tools/registry.js'
 import { JobQueue } from './queue/jobQueue.js'
@@ -142,15 +141,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     console.warn('flow-trade init:', err?.message ?? err)
   })
 
-  // ── Temporal position monitor (optional — daemon works without it) ──────────
-  const positionMonitor = new PositionMonitor()
-  positionMonitor.connect().then(async () => {
-    if (!positionMonitor.isReady) return
-    flowTrade.setMonitor(positionMonitor)
-    await startTemporalWorker(flowTrade.getMonitorDeps())
-  }).catch((err) => {
-    console.warn('[temporal] Setup failed:', err?.message ?? err)
-  })
+  // (Temporal position monitor removed — caused browser freeze via webpack/Rust
+  //  NAPI CPU spike. Research now runs as a plain async background task.)
 
   function requireAuth(req: any, reply: any): boolean {
     if (!verifyAuthHeader(req.headers.authorization, opts.token)) {
@@ -162,9 +154,37 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   flowTrade.registerRoutes(app, requireAuth)
 
-  // ── Temporal research routes ───────────────────────────────────────────────
-  // POST /temporal/research   → starts a researchTopic workflow, returns { workflowId }
+  // ── Research routes (simple in-process queue — no Temporal needed) ─────────
+  // POST /temporal/research   → starts a background job, returns { workflowId }
   // GET  /temporal/research/:id → polls status, returns { status, summary? }
+
+  const _researchJobs = new Map<string, { status: 'running' | 'complete' | 'failed'; summary?: string }>()
+
+  async function _runResearch(workflowId: string, query: string): Promise<void> {
+    const emitFn = (ev: { type: string; data?: unknown }) =>
+      flowTrade.getMonitorDeps().emitEvent(ev as any)
+    const acts = createResearchActivities({ emitEvent: emitFn })
+    try {
+      // Step 1: Search SearXNG
+      await emitFn({ type: 'research_progress', data: { workflowId, query, step: 'searching' } })
+      const results = await acts.searchSearXNG(query)
+      // Step 2: Fetch top-3 articles in parallel
+      await emitFn({ type: 'research_progress', data: { workflowId, query, step: 'fetching' } })
+      const settled = await Promise.allSettled(results.slice(0, 3).map((r) => acts.fetchArticleContent(r.url)))
+      const articles: Array<{ url: string; text: string }> = []
+      for (const r of settled) {
+        if (r.status === 'fulfilled' && r.value !== null) articles.push(r.value)
+      }
+      // Step 3: Summarise with Ollama (~2–8 min on CPU)
+      await emitFn({ type: 'research_progress', data: { workflowId, query, step: 'summarising' } })
+      const summary = await acts.summariseWithOllama(query, articles)
+      _researchJobs.set(workflowId, { status: 'complete', summary })
+      emitFn({ type: 'research_complete', data: { workflowId, query, summary } })
+    } catch (err: any) {
+      _researchJobs.set(workflowId, { status: 'failed' })
+      emitFn({ type: 'research_failed', data: { workflowId, query, error: err?.message ?? 'Research failed' } })
+    }
+  }
 
   app.post('/temporal/research', async (req, reply) => {
     if (!requireAuth(req, reply)) return
@@ -172,37 +192,21 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     if (!query || typeof query !== 'string' || !query.trim()) {
       return reply.code(400).send({ error: 'query (string) is required' })
     }
-    if (!positionMonitor.isReady) {
-      return reply.code(503).send({
-        error: 'Temporal is not connected — check that the Temporal Docker container is running.',
-      })
-    }
-    // Unique ID: prefix + timestamp + short random suffix
-    const { randomBytes } = await import('node:crypto')
-    const suffix = randomBytes(4).toString('hex')
+    const suffix    = randomBytes(4).toString('hex')
     const workflowId = `research-${Date.now()}-${suffix}`
-    try {
-      await positionMonitor.startResearch(workflowId, { query: query.trim() })
-      return reply.send({ workflowId, query: query.trim() })
-    } catch (err: any) {
-      reply.code(500)
-      return { error: err?.message ?? 'Failed to start research workflow' }
-    }
+    _researchJobs.set(workflowId, { status: 'running' })
+    _runResearch(workflowId, query.trim()).catch((err) => {
+      console.error(`[research] ${workflowId} failed:`, err?.message ?? err)
+    })
+    return reply.send({ workflowId, query: query.trim() })
   })
 
   app.get('/temporal/research/:workflowId', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const { workflowId } = req.params as { workflowId: string }
-    if (!positionMonitor.isReady) {
-      return reply.code(503).send({ error: 'Temporal not connected' })
-    }
-    try {
-      const result = await positionMonitor.getResearchResult(workflowId)
-      return reply.send(result)
-    } catch (err: any) {
-      reply.code(500)
-      return { error: err?.message ?? 'Failed to get research status' }
-    }
+    const job = _researchJobs.get(workflowId)
+    if (!job) return reply.code(404).send({ error: 'Research job not found' })
+    return reply.send(job)
   })
 
   registerNotificationRoutes(app, notifSvc, requireAuth)
