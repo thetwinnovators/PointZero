@@ -133,6 +133,10 @@ export class FlowTradeModule {
           type: 'position_closed',
           data: { positionId: openPos.id, symbol: sym, reason, price, pnl: Math.round(pnl * 100) / 100 },
         })
+
+        // Fire-and-forget: place a market close order on Alpaca.
+        // If Alpaca's bracket already closed it (422), the error is swallowed.
+        this.closePositionOnAlpaca(sym).catch(() => {})
       }
 
       // Position is (or was just) open — do not generate fresh signals for this symbol
@@ -146,6 +150,23 @@ export class FlowTradeModule {
       const status = check.allowed ? 'active' : 'risk_blocked'
       this.writeSignal(raw, status)
       this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status } })
+    }
+  }
+
+  /** Close an Alpaca position via a market order.  Safe to call even if the
+   *  position was already closed by a bracket order — Alpaca returns 404/422
+   *  in that case and we swallow it.  Never throws. */
+  private async closePositionOnAlpaca(symbol: string): Promise<void> {
+    if (!this.bridge?.getCredentials()) return
+    try {
+      await this.alpacaFetch(`/v2/positions/${symbol}`, { method: 'DELETE' })
+    } catch (e: any) {
+      // 404 / 422 = position already gone — expected when bracket order fired first.
+      // Any other error (network, 5xx) is transient; log and continue.
+      const msg = String(e?.message ?? '')
+      if (!/Alpaca API 4\d\d/.test(msg)) {
+        console.warn(`[flow-trade] closePositionOnAlpaca(${symbol}) failed:`, msg)
+      }
     }
   }
 
