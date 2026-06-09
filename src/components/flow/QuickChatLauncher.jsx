@@ -667,6 +667,14 @@ export default function QuickChatLauncher() {
       }
     }
 
+    // streamChat can return zero tokens without throwing (Ollama unreachable,
+    // disabled, or HTTP error). Without this guard the chat goes silent — no
+    // error, no response — and the user has no idea what happened.
+    if (!assistantText && !ctrl.signal.aborted) {
+      assistantText = "[error] Couldn't reach the model — is Ollama running? Check Settings → Models."
+      setStreaming(assistantText)
+    }
+
     // ── Tool call execution round ──────────────────────────────────────────
     // If the model emitted any <tool_call> blocks, run them and do one
     // follow-up stream so the final reply incorporates the results.

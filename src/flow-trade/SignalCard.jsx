@@ -18,8 +18,11 @@ const STATUS_COLOR = {
 
 function useRecommendation(signal, enabled) {
   const [rec, setRec] = useState('')
+  const [done, setDone] = useState(false)
 
   useEffect(() => {
+    setRec('')
+    setDone(false)
     if (!enabled) return
     if (signal.status !== 'active') return
     const ctrl = new AbortController()
@@ -34,11 +37,12 @@ function useRecommendation(signal, enabled) {
         text += token
         setRec(text)
       }
+      if (!ctrl.signal.aborted) setDone(true)
     })()
     return () => ctrl.abort()
   }, [signal.id, signal.status, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return rec
+  return [rec, done]
 }
 
 // ── Derive a BUY / HOLD / SELL verdict from the streaming recommendation text ──
@@ -62,7 +66,7 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
   const isLong   = signal.direction === 'long'
   const [modalOpen, setModalOpen] = useState(false)
   const [cardRef, inView] = useInView({ rootMargin: '300px 0px' })
-  const rec     = useRecommendation(signal, inView)
+  const [rec, recDone] = useRecommendation(signal, inView)
   const verdict = parseVerdict(rec)
 
   return (
@@ -149,7 +153,7 @@ export const SignalCard = memo(function SignalCard({ signal, inPosition = false,
                     </span>
                     <p className="text-[11px] text-white/50 leading-relaxed line-clamp-2">{rec}</p>
                   </div>
-                ) : inView ? (
+                ) : inView && !recDone ? (
                   <div className="flex flex-col gap-1.5">
                     <div className="h-[8px] w-10 rounded bg-white/[0.06] fm-skeleton" />
                     <div className="h-[3px] rounded-full bg-white/[0.06] fm-skeleton w-full" />
