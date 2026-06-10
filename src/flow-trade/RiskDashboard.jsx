@@ -1,11 +1,16 @@
-import { useState, useEffect, useCallback } from 'react'
-import { X } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { X, LogOut } from 'lucide-react'
 import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
 import { flowTradeApi } from './api.js'
 import { useFlowTradeEvent } from './FlowTradeSSEContext.jsx'
+import { AutoCloseModal } from './AutoCloseModal.jsx'
 
-const LOCAL_BALANCE  = 100_000
-const LOSS_LIMIT_PCT = 0.02
+const LOCAL_BALANCE       = 100_000
+const LOSS_LIMIT_PCT      = 0.02
+// Auto-close threshold: suggest closing when a position drops more than this %
+// from entry. Fires before the hard bracket stop, giving the user an early exit.
+const AUTO_CLOSE_THRESHOLD_PCT = -0.8
+const DISMISSED_CLOSE_KEY = 'ft:autoCloseDismissed'
 
 function formatMarketTime(hour, min) {
   const period = hour >= 12 ? 'PM' : 'AM'
@@ -74,6 +79,49 @@ export function RiskDashboard({ refreshTick = 0 }) {
     setCancellingId(null)
   }, [])
 
+  // ── Close-position state ──────────────────────────────────────────────────────
+  const [closeCandidate,  setCloseCandidate]  = useState(null) // { position, reason, pnlPct }
+  const [closingSymbol,   setClosingSymbol]   = useState(null) // button loading state
+  const [closeErrorSym,   setCloseErrorSym]   = useState(null)
+  const dismissedClose = useRef(
+    new Set(JSON.parse(sessionStorage.getItem(DISMISSED_CLOSE_KEY) ?? '[]'))
+  )
+  const dismissClose = useCallback((symbol) => {
+    dismissedClose.current.add(symbol)
+    sessionStorage.setItem(DISMISSED_CLOSE_KEY, JSON.stringify([...dismissedClose.current]))
+  }, [])
+
+  const handleClosePosition = useCallback(async (symbol) => {
+    setClosingSymbol(symbol)
+    setCloseErrorSym(null)
+    try {
+      await flowTradeApi.closeAlpacaPosition(symbol)
+      setCloseCandidate(null)
+      refresh()
+    } catch {
+      setCloseErrorSym(symbol)
+      setTimeout(() => setCloseErrorSym(null), 3000)
+    }
+    setClosingSymbol(null)
+  }, [refresh])
+
+  // Auto-close monitor: fires every time positions refresh.
+  // If any active position drops past AUTO_CLOSE_THRESHOLD_PCT and hasn't been
+  // dismissed this session, show the confirmation modal for that position.
+  useEffect(() => {
+    if (!alpacaPositions) return
+    for (const pos of alpacaPositions) {
+      if (dismissedClose.current.has(pos.symbol)) continue
+      const upl  = parseFloat(pos.unrealized_pl ?? 0)
+      const cost = parseFloat(pos.avg_entry_price ?? 0) * Math.abs(parseFloat(pos.qty ?? 1))
+      const pct  = cost > 0 ? (upl / cost) * 100 : 0
+      if (pct <= AUTO_CLOSE_THRESHOLD_PCT) {
+        setCloseCandidate({ position: pos, reason: 'threshold', pnlPct: pct })
+        break  // one modal at a time
+      }
+    }
+  }, [alpacaPositions])
+
   const closeTime = formatMarketTime(16, 0)   // 4:00 PM
   const resetTime = formatMarketTime(9, 30)   // 9:30 AM
 
@@ -98,6 +146,23 @@ export function RiskDashboard({ refreshTick = 0 }) {
 
   return (
     <div className="flex flex-col gap-5 p-4">
+      {closeCandidate && (
+        <AutoCloseModal
+          position={closeCandidate.position}
+          reason={closeCandidate.reason}
+          pnlPct={closeCandidate.pnlPct ?? 0}
+          onConfirm={() => {
+            dismissClose(closeCandidate.position.symbol)
+            setCloseCandidate(null)
+            refresh()
+          }}
+          onSkip={() => {
+            dismissClose(closeCandidate.position.symbol)
+            setCloseCandidate(null)
+          }}
+        />
+      )}
+
       <div className="text-[11px] font-semibold uppercase tracking-widest text-white/30">
         Risk Dashboard
       </div>
@@ -129,6 +194,18 @@ export function RiskDashboard({ refreshTick = 0 }) {
                         {(pos.side ?? 'long').toUpperCase()}
                       </span>
                       <span className="text-white/30 text-[11px] ml-auto">{+qty.toFixed(4)} share{qty !== 1 ? 's' : ''}</span>
+                      <button
+                        onClick={() => setCloseCandidate({ position: pos, reason: 'manual', pnlPct })}
+                        disabled={closingSymbol === pos.symbol}
+                        title={closeErrorSym === pos.symbol ? 'Close failed — restart daemon?' : 'Close position'}
+                        className={`ml-1 transition-colors disabled:opacity-40 ${
+                          closeErrorSym === pos.symbol
+                            ? 'text-red-400 animate-pulse'
+                            : 'text-white/20 hover:text-red-400'
+                        }`}
+                      >
+                        <LogOut size={11} />
+                      </button>
                     </div>
                     <div className="flex justify-between text-[11px]">
                       <span className="text-white/30 numeric-display">
