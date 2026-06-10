@@ -51,7 +51,22 @@ export function AutoBuyModal({ signal, onConfirm, onSkip }) {
       await flowTradeApi.placeOrder(signal.id, 1)
       onConfirm()
     } catch (err) {
-      setError(err.message ?? 'Order failed — check daemon logs')
+      const raw = err.message ?? 'Order failed — check daemon logs'
+      // Unwrap nested Alpaca JSON so the user sees a clean sentence, not raw JSON.
+      // e.g. 'Alpaca API 422: {"code":42210000,"message":"asset \"X\" cannot be sold short"}'
+      let friendly = raw
+      try {
+        const m = raw.match(/Alpaca API \d+:\s*(\{[\s\S]*\})/)
+        if (m) {
+          const body = JSON.parse(m[1])
+          if (body.code === 42210000) {
+            friendly = `${signal.symbol} cannot be sold short on Alpaca. Skip this signal.`
+          } else if (body.message) {
+            friendly = body.message
+          }
+        }
+      } catch { /* keep raw */ }
+      setError(friendly)
       setPlacing(false)
     }
   }

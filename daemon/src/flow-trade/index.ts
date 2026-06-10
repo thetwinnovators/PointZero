@@ -577,7 +577,21 @@ export class FlowTradeModule {
           targetLevel: signal.target_level,
         })
       } catch (e: any) {
-        return reply.code(502).send({ error: e.message })
+        // Parse nested Alpaca JSON to give a readable error instead of raw text.
+        const raw = String(e?.message ?? '')
+        const bodyMatch = raw.match(/Alpaca API \d+:\s*(\{[\s\S]*\})/)
+        if (bodyMatch) {
+          try {
+            const body = JSON.parse(bodyMatch[1])
+            if (body.code === 42210000) {
+              return reply.code(400).send({
+                error: `${signal.symbol} cannot be sold short on Alpaca paper trading. Skip this signal or wait for a long setup.`,
+              })
+            }
+            if (body.message) return reply.code(400).send({ error: body.message })
+          } catch { /* fall through to raw */ }
+        }
+        return reply.code(502).send({ error: raw || 'Order failed' })
       }
     })
 
