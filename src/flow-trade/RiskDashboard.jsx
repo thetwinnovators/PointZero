@@ -81,12 +81,17 @@ export function RiskDashboard({ refreshTick = 0 }) {
 
   // P&L: prefer live Alpaca account data, fall back to local realized_pnl
   const accountBalance = alpacaAccount ? parseFloat(alpacaAccount.last_equity) : LOCAL_BALANCE
+  const currentEquity  = alpacaAccount ? parseFloat(alpacaAccount.equity)       : accountBalance
   const pnl = alpacaAccount
-    ? parseFloat(alpacaAccount.equity) - parseFloat(alpacaAccount.last_equity)
+    ? currentEquity - accountBalance
     : (dailyRisk?.realized_pnl ?? 0)
-  const pnlPct   = accountBalance > 0 ? (pnl / accountBalance) * 100 : 0
+  const pnlPct    = accountBalance > 0 ? (pnl / accountBalance) * 100 : 0
   const lossLimit = accountBalance * LOSS_LIMIT_PCT
-  const barPct   = Math.min(Math.abs(pnlPct) / LOSS_LIMIT_PCT / 100 * 100, 100)
+  const barPct    = Math.min(Math.abs(pnlPct) / LOSS_LIMIT_PCT / 100 * 100, 100)
+
+  // Overall P&L since paper account inception (started at LOCAL_BALANCE = $100k)
+  const overallPnl    = currentEquity - LOCAL_BALANCE
+  const overallPnlPct = (overallPnl / LOCAL_BALANCE) * 100
 
   // Positions: prefer live Alpaca data, fall back to local DB
   const openPositions = alpacaPositions ?? []
@@ -205,30 +210,34 @@ export function RiskDashboard({ refreshTick = 0 }) {
         <div className="text-[11px] text-white/20 numeric-display">Limit: −${lossLimit.toFixed(0)} (−2%)</div>
       </div>
 
+      {/* Overall P&L since inception */}
+      <div className="flex justify-between text-[13px] border-t border-white/[0.06] pt-3">
+        <span className="text-white/40">Overall P&L</span>
+        <span className={`numeric-display font-medium ${overallPnl >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+          {overallPnl >= 0 ? '+' : ''}${overallPnl.toFixed(2)}{' '}
+          <span className="numeric-display text-white/30">({overallPnlPct >= 0 ? '+' : ''}{overallPnlPct.toFixed(2)}%)</span>
+        </span>
+      </div>
+
       {isBlocked && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-300">
           Daily loss limit hit — trading blocked
         </div>
       )}
 
-      {/* Timers */}
-      <div className="flex flex-col gap-1.5 text-[13px]">
-        <div className="flex justify-between text-white/40">
-          <span>Market closes</span>
-          <span className="font-mono text-white/60">{closeTime}</span>
-        </div>
-        <div className="flex justify-between text-white/40">
-          <span>Trading resets</span>
-          <span className="font-mono text-white/60">{resetTime}</span>
-        </div>
-      </div>
-
       {/* Account */}
       <div className="text-[13px] text-white/30 border-t border-white/[0.06] pt-3">
         Paper account:{' '}
         <span className="text-white/55 numeric-display">
-          ${alpacaAccount ? parseFloat(alpacaAccount.equity).toLocaleString('en-US', { maximumFractionDigits: 2 }) : LOCAL_BALANCE.toLocaleString()}
+          ${currentEquity.toLocaleString('en-US', { maximumFractionDigits: 2 })}
         </span>
+      </div>
+
+      {/* Timers — single row at bottom */}
+      <div className="flex items-center justify-between text-[11px] text-white/25 border-t border-white/[0.04] pt-2">
+        <span>Closes <span className="font-mono text-white/40">{closeTime}</span></span>
+        <span className="text-white/15 px-1">·</span>
+        <span>Resets <span className="font-mono text-white/40">{resetTime}</span></span>
       </div>
     </div>
   )
