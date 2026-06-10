@@ -10,6 +10,7 @@ import {
   getTAState, addTAIdea, addTALogEntry, setIdeaExecution,
   addToApprovalQueue, setCooldown, setScanTimestamps, setRealizedPnl,
 } from './taStore.js'
+import { checkDataIntegrity, getMassiveApiKey } from '../massiveDataLayer.js'
 
 let _stopHandle = null
 
@@ -110,6 +111,19 @@ async function scanSymbol(symbol, settings) {
     if (!gate.allowed) {
       setIdeaExecution(coid, { status: 'vetoed', reason: gate.reason, at: new Date().toISOString() })
       addTALogEntry({ ...logEntry, outcome: 'vetoed', reason: gate.reason })
+      return
+    }
+
+    // ── §6 Data-integrity gate (Massive cross-check) ──────────────────────────
+    // Runs after risk gate passes. bars15m are the most-recently fetched candles.
+    // Fail-open: COMPARISON_UNAVAILABLE → allow_entry = true → proceeds normally.
+    // Only blocks when status === 'DISAGREEMENT' (prices diverge beyond PRICE_TOL).
+    const massiveKey   = getMassiveApiKey()
+    const dataIntegrity = await checkDataIntegrity(symbol, massiveKey, bars15m)
+    if (!dataIntegrity.allow_entry) {
+      const reason = `data_integrity_disagreement: ${dataIntegrity.reasons.join(', ')}`
+      setIdeaExecution(coid, { status: 'vetoed', reason, at: new Date().toISOString() })
+      addTALogEntry({ ...logEntry, outcome: 'vetoed', reason })
       return
     }
 
