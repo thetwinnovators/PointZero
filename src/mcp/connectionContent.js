@@ -160,6 +160,26 @@ export const CONNECTION_CONTENT = {
     },
   },
 
+  massive: {
+    connect: {
+      intro: "Massive (Polygon.io) cross-checks Alpaca bar data before any new trade entry. Paste your free Polygon API key below — it saves instantly, no restart needed.",
+      steps: [
+        { title: "Create a free Polygon.io account", body: "Go to polygon.io and sign up for a free account. The free tier gives you end-of-day and delayed data, which is sufficient for the bar cross-check." },
+        { title: "Copy your API key", body: "In your Polygon dashboard, open Keys and copy the API key string (starts with a long alphanumeric token). Do not share this key." },
+        { title: "Paste the key below and save", body: "Enter the key in the field below and click Save. It is stored in your browser's localStorage (never sent to any server) and activates the data-integrity gate immediately." },
+      ],
+      note: "Free tier rate-limits: 5 calls/min. With a 12–17 symbol watchlist on every 5-min candle the limit can be reached. If checks frequently show COMPARISON_UNAVAILABLE, upgrade to the Starter plan or widen the cadence.",
+    },
+    capabilities: {
+      intro: "With Massive connected, every auto-buy and autopilot entry is cross-checked against Polygon.io bars before it is placed, catching stale or bad Alpaca data before it reaches the market.",
+      useCases: [
+        { title: "Understand the integrity gate", prompts: ["What does the data integrity gate actually check before a trade?", "Explain how the Massive cross-check protects against bad Alpaca bars", "When would the gate block a trade versus let it through?"] },
+        { title: "Interpret badge states", prompts: ["What does the green Data verified badge in the AutoBuy modal mean?", "The AutoBuy modal shows a red Data disagreement badge — why is the buy blocked?", "What does COMPARISON_UNAVAILABLE mean and is it safe to still trade?"] },
+        { title: "Understand volume confirmation", prompts: ["What is the volume_token and where does it come from?", "Why does Flow Trade use Polygon volume instead of Alpaca volume?", "What does a 38× volume multiple on the Massive feed mean for the signal?"] },
+      ],
+    },
+  },
+
   alpaca: {
     connect: {
       intro: "Connect your Alpaca paper-trading account to power the Flow Trade workspace with a live market feed, signals, and a risk dashboard.",
