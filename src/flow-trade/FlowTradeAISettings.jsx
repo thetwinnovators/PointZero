@@ -1,10 +1,12 @@
 // src/flow-trade/FlowTradeAISettings.jsx
-import { Power, AlertTriangle, XCircle } from 'lucide-react'
+import { useState } from 'react'
+import { Power, AlertTriangle, XCircle, ShieldCheck } from 'lucide-react'
 import { useTAStore, setTASettings } from './ai/taStore.js'
 import { stopTAAgent } from './ai/taAgentController.js'
 import { alpacaApi } from './ai/alpacaApi.js'
 import { AIActivityLog } from './AIActivityLog.jsx'
 import { Tip } from '../components/ui/Tip.jsx'
+import { getMassiveApiKey, setMassiveApiKey } from './massiveDataLayer.js'
 
 const MODES = [
   { id: 'off',       label: 'Off',            tip: 'Disable AI — no scanning or orders placed' },
@@ -30,6 +32,15 @@ export function FlowTradeAISettings() {
   const { settings, lastScanAt, nextScanAt } = useTAStore()
   const { mode } = settings
   const isActive = mode === 'approval' || mode === 'autopilot'
+
+  // Massive API key state — persisted in localStorage
+  const [massiveKey,      setMassiveKeyState] = useState(() => getMassiveApiKey())
+  const [massiveKeySaved, setMassiveKeySaved] = useState(false)
+  function saveMassiveKey() {
+    setMassiveApiKey(massiveKey.trim())
+    setMassiveKeySaved(true)
+    setTimeout(() => setMassiveKeySaved(false), 2000)
+  }
 
   function handleFlatten() {
     if (!confirm('Cancel all AI-placed orders and close all AI positions? This cannot be undone.')) return
@@ -125,6 +136,36 @@ export function FlowTradeAISettings() {
             </Tip>
           ))}
         </div>
+      </div>
+
+      {/* Data integrity — Massive API key */}
+      <div className="pt-1 border-t border-white/[0.06]">
+        <p className="text-[10px] uppercase tracking-wide text-white/30 mb-1.5 flex items-center gap-1">
+          <ShieldCheck size={9} className="text-white/25" />
+          Data integrity (Massive)
+        </p>
+        <div className="flex gap-2 items-center">
+          <input
+            type="password"
+            value={massiveKey}
+            onChange={e => setMassiveKeyState(e.target.value)}
+            placeholder="Polygon / Massive API key"
+            className="flex-1 rounded-lg border border-white/[0.09] bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-white/65 placeholder-white/20 outline-none focus:border-white/20 transition-colors font-mono"
+          />
+          <button
+            onClick={saveMassiveKey}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-medium border transition-all ${
+              massiveKeySaved
+                ? 'bg-teal-500/15 border-teal-500/30 text-teal-300'
+                : 'bg-white/[0.05] border-white/[0.09] text-white/50 hover:text-white/70'
+            }`}
+          >
+            {massiveKeySaved ? 'Saved ✓' : 'Save'}
+          </button>
+        </div>
+        <p className="mt-1 text-[10px] text-white/20 leading-relaxed">
+          Cross-checks Alpaca bars against Massive (polygon.io) before new entries. Leave empty to skip.
+        </p>
       </div>
 
       {/* Kill controls */}
