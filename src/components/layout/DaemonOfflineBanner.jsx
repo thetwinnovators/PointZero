@@ -39,13 +39,13 @@ export default function DaemonOfflineBanner() {
     <div
       className="flex items-center gap-3 px-4 py-2 text-[12px] flex-shrink-0"
       style={{
-        background: 'rgba(245,158,11,0.13)',
-        borderBottom: '1px solid rgba(245,158,11,0.32)',
-        borderTop: '1px solid rgba(245,158,11,0.18)',
+        background: 'rgba(245,158,11,0.18)',
+        borderTop: '2px solid rgba(245,158,11,0.75)',
+        borderBottom: '1px solid rgba(245,158,11,0.35)',
       }}
     >
       <AlertTriangle size={13} className="text-amber-400 flex-shrink-0" />
-      <span className="text-amber-200/90 flex-1 min-w-0 truncate">
+      <span className="text-amber-100 flex-1 min-w-0 truncate">
         FlowAI daemon is offline. Start it to enable scheduled tasks, notifications, and operator tools.
       </span>
       <button
