@@ -155,9 +155,10 @@ export function TargetHitModal({ position, signal, onClose, onExit }) {
   const pnlPct   = cost > 0 ? (upl / cost) * 100 : 0
 
   // Analysis state
-  const [analysis,  setAnalysis]  = useState('')
-  const [analysing, setAnalysing] = useState(true)
-  const [aiDone,    setAiDone]    = useState(false)
+  const [analysis,          setAnalysis]          = useState('')
+  const [analysing,         setAnalysing]         = useState(true)
+  const [aiDone,            setAiDone]            = useState(false)
+  const [analysisAvailable, setAnalysisAvailable] = useState(false)  // true only when model returned real text
 
   // Action state
   const [mode,       setMode]       = useState('idle')   // 'idle' | 'ai_deciding' | 'closing' | 'done'
@@ -171,9 +172,10 @@ export function TargetHitModal({ position, signal, onClose, onExit }) {
   // ── Stream AI analysis on mount ──────────────────────────────────────────
   useEffect(() => {
     if (!OLLAMA_CONFIG.enabled) {
-      setAnalysis('Ollama is not running — enable it in Settings → Models to get an analysis.')
+      setAnalysis('Ollama is not enabled — turn it on in Settings → Models to get an analysis.')
       setAnalysing(false)
       setAiDone(true)
+      // analysisAvailable stays false — "Let AI decide" remains disabled
       return
     }
     let cancelled = false
@@ -194,7 +196,12 @@ export function TargetHitModal({ position, signal, onClose, onExit }) {
         }
       } catch { /* model offline or busy — handled below */ }
       if (!cancelled) {
-        if (!text) setAnalysis('Analysis unavailable — check that Ollama is running.')
+        if (!text) {
+          setAnalysis('Analysis unavailable — check that Ollama is running.')
+          // analysisAvailable stays false — disable "Let AI decide" when no real text came back
+        } else {
+          setAnalysisAvailable(true)
+        }
         setAnalysing(false)
         setAiDone(true)
       }
@@ -295,7 +302,7 @@ export function TargetHitModal({ position, signal, onClose, onExit }) {
           </button>
           {/* Headline */}
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 z-10">
-            <div className="text-[22px]">🎯</div>
+            <Target size={22} className="text-amber-400" />
             <p className="text-[14px] font-bold tracking-tight text-amber-300">
               Target hit!
             </p>
@@ -405,8 +412,12 @@ export function TargetHitModal({ position, signal, onClose, onExit }) {
             {/* Let AI decide */}
             <button
               onClick={handleAiDecide}
-              disabled={!aiDone || closing || mode === 'ai_deciding'}
-              title={!aiDone ? 'Waiting for analysis to complete…' : 'Let the AI act on its recommendation'}
+              disabled={!aiDone || !analysisAvailable || closing || mode === 'ai_deciding'}
+              title={
+                !aiDone           ? 'Waiting for analysis to complete…' :
+                !analysisAvailable ? 'Analysis unavailable — start Ollama for AI recommendations' :
+                                     'Let the AI act on its recommendation'
+              }
               className="w-full rounded-lg border border-violet-500/30 bg-violet-500/10 px-4 py-2.5 text-[13px] font-medium text-violet-300 hover:bg-violet-500/20 hover:border-violet-500/45 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
             >
               <Sparkles size={13} />
