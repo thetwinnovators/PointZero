@@ -659,11 +659,21 @@ export default function QuickChatLauncher() {
       // Surface the failure as an assistant error bubble so the user knows
       // something went wrong and isn't left staring at a frozen spinner.
       if (!ctrl.signal.aborted) {
-        const hint = /network|failed to fetch|errno/i.test(String(streamErr))
-          ? "Couldn't reach the model — is Ollama running? Check Settings → Models."
-          : `Generation failed: ${streamErr?.message ?? streamErr}`
+        const msg = String(streamErr?.message ?? streamErr)
+        const hint = msg === 'ollama_busy'
+          ? "Model is busy with another request — your message will be retried automatically."
+          : /network|failed to fetch|errno/i.test(msg)
+            ? "Couldn't reach the model — is Ollama running? Check Settings → Models."
+            : `Generation failed: ${msg}`
         assistantText = `[error] ${hint}`
         setStreaming(assistantText)
+
+        // Auto-retry once after a short pause when the model was just busy
+        if (msg === 'ollama_busy' && !ctrl.signal.aborted) {
+          await new Promise(r => setTimeout(r, 2500))
+          if (!ctrl.signal.aborted) sendRef.current?.()
+          return
+        }
       }
     }
 

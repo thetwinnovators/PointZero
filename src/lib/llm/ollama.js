@@ -18,6 +18,32 @@ function devWarn(message, detail) {
   console.warn('[Ollama]', message, detail ?? '')
 }
 
+// ── Request semaphore ─────────────────────────────────────────────────────────
+// Limits concurrent Ollama requests to MAX_CONCURRENT. When the TA agent scans
+// a full watchlist AND signal cards all stagger-request recommendations at the
+// same time, Ollama receives more simultaneous calls than it can queue and
+// returns 503 "server busy". This semaphore makes callers wait their turn
+// instead of failing — chat, scanner, and signal cards all share the same pool.
+const MAX_CONCURRENT = 2   // safe ceiling for local single-GPU Ollama instances
+let _active  = 0
+const _queue = []
+
+function acquire() {
+  return new Promise(resolve => {
+    if (_active < MAX_CONCURRENT) { _active++; resolve(); return }
+    _queue.push(resolve)
+  })
+}
+
+function release() {
+  if (_queue.length > 0) {
+    const next = _queue.shift()
+    next()   // passes the slot to the next waiter without decrementing _active
+  } else {
+    _active--
+  }
+}
+
 // Clamp any requested context window to the configured ceiling. Asking Ollama
 // for a larger num_ctx than the GPU can hold forces a model reload whose KV
 // cache overflows VRAM and hangs the request indefinitely — so OLLAMA_CONFIG.numCtx
@@ -134,11 +160,16 @@ export async function probeOllama() {
 }
 
 // Phase 3 chat: streaming chat completion. Yields content chunks as they
-// arrive so the UI can paint the answer progressively. Returns silently on
-// any failure (caller checks emitted text — empty means it failed).
+// arrive so the UI can paint the answer progressively.
+// Throws on Ollama-busy (503) so the caller can show a specific message.
+// Returns silently on other failures (caller checks emitted text — empty = failed).
 export async function* streamChat(messages, opts = {}) {
   if (!OLLAMA_CONFIG.enabled) return
   if (!Array.isArray(messages) || messages.length === 0) return
+
+  // Wait for a semaphore slot — prevents 503 "server busy" when TA scanner
+  // and signal cards all hammer Ollama simultaneously.
+  await acquire()
 
   const url = `${OLLAMA_CONFIG.baseUrl}/api/chat`
   const ctrl = new AbortController()
@@ -171,6 +202,7 @@ export async function* streamChat(messages, opts = {}) {
   } catch (err) {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onCallerAbort)
+    release()
     if (opts.signal?.aborted || err?.name === 'AbortError') return
     devWarn('Network error reaching Ollama for chat. Is the container running?', err?.message)
     return
@@ -179,6 +211,12 @@ export async function* streamChat(messages, opts = {}) {
   if (!res.ok) {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onCallerAbort)
+    release()
+    if (res.status === 503) {
+      // Throw so QuickChatLauncher can show a specific "busy" message rather
+      // than the misleading "is Ollama running?" hint.
+      throw new Error('ollama_busy')
+    }
     devWarn(`Ollama chat returned HTTP ${res.status}.`, url)
     return
   }
@@ -186,7 +224,7 @@ export async function* streamChat(messages, opts = {}) {
   // Ollama streams NDJSON — one JSON object per line. Each chunk has
   // `message: { role, content }` and a final chunk with `done: true`.
   const reader = res.body?.getReader()
-  if (!reader) { clearTimeout(timer); opts.signal?.removeEventListener('abort', onCallerAbort); return }
+  if (!reader) { clearTimeout(timer); opts.signal?.removeEventListener('abort', onCallerAbort); release(); return }
   const decoder = new TextDecoder()
   let buffer = ''
   try {
@@ -210,6 +248,7 @@ export async function* streamChat(messages, opts = {}) {
   } finally {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onCallerAbort)
+    release()   // always free the semaphore slot when streaming ends or errors
   }
 }
 
@@ -241,6 +280,9 @@ export async function chatJson(messages, opts = {}) {
   if (!OLLAMA_CONFIG.enabled) return null
   if (!Array.isArray(messages) || messages.length === 0) return null
 
+  // Semaphore — same pool as streamChat, so the scanner and chat don't race.
+  await acquire()
+
   const model = opts.model ?? OLLAMA_CONFIG.model
   const url   = `${OLLAMA_CONFIG.baseUrl}/api/chat`
   const ctrl  = new AbortController()
@@ -266,6 +308,7 @@ export async function chatJson(messages, opts = {}) {
   } catch (err) {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onCallerAbort)
+    release()
     if (opts.signal?.aborted || err?.name === 'AbortError') return null
     devWarn('Network error reaching Ollama for chatJson.', err?.message)
     return null
@@ -274,6 +317,7 @@ export async function chatJson(messages, opts = {}) {
   if (!res.ok) {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onCallerAbort)
+    release()
     devWarn(`Ollama chatJson returned HTTP ${res.status}.`, url)
     return null
   }
@@ -313,6 +357,7 @@ export async function chatJson(messages, opts = {}) {
   } finally {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onCallerAbort)
+    release()   // always free the semaphore slot
   }
 
   if (!content) return null
