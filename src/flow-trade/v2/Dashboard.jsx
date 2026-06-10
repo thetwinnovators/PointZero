@@ -211,11 +211,11 @@ export function Dashboard({ onSelectSymbol }) {
   const filtered   = visible.filter(s => s.status === 'filtered')
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col">
       <StatusStrip />
       <FilterBar filter={filter} setFilter={setFilter} />
 
-      <div className="flex-1 overflow-y-auto">
+      <div>
         {/* Actionable now */}
         {(filter === 'all' || filter === 'actionable') && (
           <>

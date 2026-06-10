@@ -114,7 +114,7 @@ export function Risk() {
   const plLimitUsed = Math.abs(r.dailyPL) / r.dailyLossLimit
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto p-5 gap-5">
+    <div className="flex flex-col p-5 gap-5">
       {/* Header */}
       <div>
         <h2 style={{ fontSize: 18, fontWeight: 500, color: T.fgPrimary, marginBottom: 2 }}>Risk</h2>

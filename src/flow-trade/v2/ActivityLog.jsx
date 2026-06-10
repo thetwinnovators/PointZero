@@ -62,14 +62,14 @@ export function ActivityLog() {
 
   if (MOCK_ACTIVITY.length === 0) {
     return (
-      <div className="flex flex-col h-full overflow-y-auto p-5">
+      <div className="flex flex-col p-5">
         <EmptyState icon={ScrollText} title="No scans yet" body="Every candle-close decision will appear here — what was found, what was skipped, and why." />
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col">
       {/* Header */}
       <div className="flex items-center gap-4 px-5 py-4 flex-shrink-0 flex-wrap" style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}>
         <div>
@@ -106,7 +106,7 @@ export function ActivityLog() {
       </div>
 
       {/* Entries */}
-      <div className="flex-1 overflow-y-auto">
+      <div>
         {visible.length > 0
           ? visible.map(e => <ActivityEntry key={e.id} entry={e} />)
           : (

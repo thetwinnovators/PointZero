@@ -101,7 +101,7 @@ export function Settings() {
   const impliedMax = lossLimit > 0 ? Math.floor(lossLimit / riskPct) : '—'
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto p-5 gap-6">
+    <div className="flex flex-col p-5 gap-6">
       {/* Header */}
       <div>
         <h2 style={{ fontSize: 18, fontWeight: 500, color: T.fgPrimary, marginBottom: 2 }}>Settings</h2>

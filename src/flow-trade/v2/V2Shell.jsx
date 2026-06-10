@@ -35,11 +35,18 @@ function LeftRail({ current, onNav, collapsed, onToggle }) {
 
   return (
     <aside
-      className="flex flex-col flex-shrink-0 h-full transition-[width] duration-200 overflow-hidden"
+      className="flex flex-col flex-shrink-0 transition-[width] duration-200"
       style={{
         width: collapsed ? 52 : 210,
         borderRight: `0.5px solid ${T.borderDefault}`,
         background: 'rgba(255,255,255,0.015)',
+        // Sticky: stays visible as the page scrolls (independent of parent-chain height)
+        position: 'sticky',
+        top: 0,
+        height: '100vh',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        flexShrink: 0,
       }}
     >
       {/* Wordmark */}
@@ -160,9 +167,12 @@ export function V2Shell() {
     setScreen('dashboard')
   }
 
+  // Outer: minHeight 100vh ensures this renders regardless of parent-chain height.
+  // h-full + overflow-hidden collapses to 0 when parent has min-h-full (no explicit
+  // height). Viewport units break the dependency — no parent chain needed.
   return (
-    <div className="flex h-full overflow-hidden">
-      {/* Left nav rail */}
+    <div style={{ display: 'flex', minHeight: '100vh' }}>
+      {/* Left nav rail — sticky, independent 100vh height */}
       <LeftRail
         current={screen}
         onNav={navTo}
@@ -170,11 +180,11 @@ export function V2Shell() {
         onToggle={() => setRailCollapsed(v => !v)}
       />
 
-      {/* Content area */}
-      <div className="flex flex-col flex-1 min-w-0 h-full overflow-hidden">
+      {/* Content area — natural height, grows with screen content */}
+      <div className="flex flex-col flex-1 min-w-0">
         <BreadcrumbStrip screen={screen} selectedTicker={selectedTicker} />
 
-        <div className="flex-1 min-h-0 overflow-hidden">
+        <div>
           {screen === 'dashboard' && (
             <Dashboard onSelectSymbol={handleSelectSymbol} />
           )}

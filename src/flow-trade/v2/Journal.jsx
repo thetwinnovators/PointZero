@@ -144,7 +144,7 @@ export function Journal() {
 
   if (MOCK_JOURNAL.length === 0) {
     return (
-      <div className="flex flex-col h-full overflow-y-auto p-5">
+      <div className="flex flex-col p-5">
         <EmptyState
           icon={BookOpen}
           title="No closed trades yet"
@@ -155,7 +155,7 @@ export function Journal() {
   }
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto p-5 gap-5">
+    <div className="flex flex-col p-5 gap-5">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>

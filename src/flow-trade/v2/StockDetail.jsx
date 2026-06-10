@@ -159,7 +159,7 @@ export function StockDetail({ ticker = 'NVDA', onBack }) {
   const dirColor = isLong ? T.long : T.short
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col">
       {/* Header */}
       <div
         className="flex items-start gap-4 px-5 py-4 flex-shrink-0 flex-wrap"
