@@ -8,6 +8,23 @@
 import { AudioWaveform, Share2, ShieldCheck, TrendingUp, Mail } from 'lucide-react'
 
 export const SERVICE_ICONS = {
+  massive: (
+    <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="mv-svc" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#0ea5e9" />
+          <stop offset="100%" stopColor="#6366f1" />
+        </linearGradient>
+      </defs>
+      <rect width="24" height="24" rx="6" fill="url(#mv-svc)" />
+      {/* bar chart mark */}
+      <rect x="4" y="13" width="4" height="7" rx="1" fill="#fff" opacity=".9" />
+      <rect x="10" y="9"  width="4" height="11" rx="1" fill="#fff" />
+      <rect x="16" y="5"  width="4" height="15" rx="1" fill="#fff" opacity=".9" />
+      {/* tick line at top of tallest bar */}
+      <line x1="14" y1="7" x2="22" y2="7" stroke="#fff" strokeWidth="1.5" opacity=".45" strokeLinecap="round" />
+    </svg>
+  ),
   higgsfield: (
     <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
       <defs>
