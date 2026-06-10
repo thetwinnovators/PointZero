@@ -7,9 +7,10 @@
 
 import { useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Sparkles, Copy, Check, ArrowRight, ExternalLink, Plug, Terminal } from 'lucide-react'
+import { Sparkles, Copy, Check, ArrowRight, ExternalLink, Plug, Terminal, Key } from 'lucide-react'
 import { Modal } from '../../components/ui/Modal.jsx'
 import { getConnectionContent } from '../connectionContent.js'
+import { getMassiveApiKey, setMassiveApiKey } from '../../flow-trade/massiveDataLayer.js'
 
 function CmdBlock({ cmd }) {
   const [copied, setCopied] = useState(false)
@@ -65,6 +66,66 @@ function PromptRow({ prompt, onTry, onCopy, copied }) {
           Try <ArrowRight size={12} />
         </button>
       </div>
+    </div>
+  )
+}
+
+// ── Inline key input for Massive (localStorage, no restart needed) ─────────────
+function MassiveKeyInput({ onSaved }) {
+  const [key,   setKey]   = useState(() => getMassiveApiKey())
+  const [saved, setSaved] = useState(false)
+  const [show,  setShow]  = useState(false)
+
+  function save() {
+    setMassiveApiKey(key.trim())
+    setSaved(true)
+    setTimeout(() => { setSaved(false); onSaved?.() }, 1500)
+  }
+
+  const hasKey = Boolean(getMassiveApiKey())
+  return (
+    <div
+      className="mt-4 rounded-lg border px-4 py-4 space-y-3"
+      style={{ background: 'rgba(14,165,233,0.06)', borderColor: 'rgba(14,165,233,0.20)' }}
+    >
+      <div className="flex items-center gap-2">
+        <Key size={12} className="text-sky-400 flex-shrink-0" />
+        <span className="text-[12px] font-semibold text-sky-300">
+          {hasKey ? 'API key saved — update below' : 'Paste your Polygon API key'}
+        </span>
+      </div>
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <input
+            type={show ? 'text' : 'password'}
+            value={key}
+            onChange={e => setKey(e.target.value)}
+            placeholder="Polygon API key…"
+            className="w-full rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-2 pr-10 text-[12px] font-mono text-white/75 placeholder-white/20 outline-none focus:border-sky-500/40 transition-colors"
+          />
+          <button
+            type="button"
+            onClick={() => setShow(s => !s)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-white/25 hover:text-white/55 transition-colors"
+          >
+            {show ? 'hide' : 'show'}
+          </button>
+        </div>
+        <button
+          onClick={save}
+          disabled={!key.trim() || saved}
+          className={`flex-shrink-0 rounded-lg border px-4 py-2 text-[12px] font-semibold transition-all disabled:opacity-50 ${
+            saved
+              ? 'border-teal-500/40 bg-teal-500/15 text-teal-300'
+              : 'border-sky-500/30 bg-sky-500/12 text-sky-300 hover:bg-sky-500/20'
+          }`}
+        >
+          {saved ? 'Saved ✓' : 'Save'}
+        </button>
+      </div>
+      <p className="text-[11px] text-white/30 leading-relaxed">
+        Stored in your browser only — never sent to any server.
+      </p>
     </div>
   )
 }
@@ -168,6 +229,11 @@ export default function ConnectionModal({ item, onClose }) {
               </li>
             ))}
           </ol>
+          {/* Inline key input for Massive — saves to localStorage, no restart */}
+          {item.key === 'massive' ? (
+            <MassiveKeyInput onSaved={onClose} />
+          ) : null}
+
           {content.connect.note ? (
             <p className="mt-5 rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-[12.5px] leading-relaxed text-white/45">
               {content.connect.note}
