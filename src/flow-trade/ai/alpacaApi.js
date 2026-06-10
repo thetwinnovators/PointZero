@@ -63,6 +63,26 @@ export const alpacaApi = {
     return paperGet('/v2/positions')
   },
 
+  /**
+   * Returns whether the asset is shortable on Alpaca.
+   * Uses the data (not paper) endpoint — no credentials required.
+   * Caches results for the session to avoid repeated API calls.
+   */
+  async isShortable(symbol) {
+    if (!alpacaApi._shortableCache) alpacaApi._shortableCache = {}
+    const key = symbol.toUpperCase()
+    if (key in alpacaApi._shortableCache) return alpacaApi._shortableCache[key]
+    try {
+      const asset = await dataGet(`/v2/assets/${encodeURIComponent(key)}`)
+      const result = Boolean(asset?.shortable && asset?.easy_to_borrow)
+      alpacaApi._shortableCache[key] = result
+      return result
+    } catch {
+      // If the check fails, optimistically allow and let Alpaca return the real error
+      return true
+    }
+  },
+
   /** Get open orders (optionally for one symbol — includes all OCO legs). */
   async getOpenOrders(symbol) {
     const q = new URLSearchParams({ status: 'open', limit: '500' })
@@ -75,10 +95,12 @@ export const alpacaApi = {
    * @param {{ symbol, side, qty, entry, stop, target, clientOrderId }} params
    */
   async placeBracketOrder({ symbol, side, qty, entry, stop, target, clientOrderId }) {
+    // Strategy uses 'long'/'short'; Alpaca orders API requires 'buy'/'sell'.
+    const alpacaSide = side === 'long' ? 'buy' : side === 'short' ? 'sell' : side
     return paperPost('/v2/orders', {
       symbol,
       qty:             String(qty),
-      side,                               // 'buy' | 'sell'
+      side:            alpacaSide,        // 'buy' | 'sell'
       type:            'limit',
       time_in_force:   'day',
       limit_price:     entry.toFixed(2),

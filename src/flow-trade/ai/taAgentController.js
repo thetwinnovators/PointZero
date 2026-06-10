@@ -89,6 +89,16 @@ async function scanSymbol(symbol, settings) {
     return
   }
 
+  // Pre-flight: reject short ideas for non-shortable assets before queuing or
+  // placing — avoids Alpaca 422 "cannot be sold short" errors downstream.
+  if (idea.tradePlan.side === 'short') {
+    const shortable = await alpacaApi.isShortable(symbol)
+    if (!shortable) {
+      addTALogEntry({ ...logEntry, outcome: 'vetoed', reason: `${symbol} is not shortable on Alpaca — long setups only` })
+      return
+    }
+  }
+
   if (mode === 'approval') {
     addToApprovalQueue(idea)
     addTALogEntry({ ...logEntry, outcome: 'queued', reason: 'awaiting approval' })
