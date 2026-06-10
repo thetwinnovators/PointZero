@@ -1,0 +1,229 @@
+// src/flow-trade/v2/Journal.jsx
+// §6.6 — Trade Journal — frozen theses, outcomes, hit-rate analytics
+import { useState } from 'react'
+import { BookOpen, TrendingUp, TrendingDown } from 'lucide-react'
+import { T, ConvictionMeter, OutcomeChip, EmptyState, SectionLabel } from './ui.jsx'
+import { MOCK_JOURNAL } from './mock.js'
+
+const PROTOCOL_LABEL = { A: 'True Breakout', B: 'Fakeout Reversal', C: 'Continuation', D: 'Liquidity Hunt' }
+
+// ── Analytics: hit-rate by protocol / by score ────────────────────────────────
+function Analytics({ trades }) {
+  // By protocol
+  const byProtocol = {}
+  trades.forEach(t => {
+    if (!byProtocol[t.protocol]) byProtocol[t.protocol] = { total: 0, hits: 0, sumR: 0 }
+    byProtocol[t.protocol].total++
+    if (t.outcome === 'target_hit') { byProtocol[t.protocol].hits++; byProtocol[t.protocol].sumR += t.realR }
+    if (t.outcome === 'stopped')     byProtocol[t.protocol].sumR += t.realR
+  })
+
+  // By score
+  const byScore = {}
+  trades.forEach(t => {
+    if (!byScore[t.score]) byScore[t.score] = { total: 0, hits: 0 }
+    byScore[t.score].total++
+    if (t.outcome === 'target_hit') byScore[t.score].hits++
+  })
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {/* By protocol */}
+      <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+        <SectionLabel>Hit rate by protocol</SectionLabel>
+        <div className="space-y-2">
+          {Object.entries(byProtocol).sort(([a],[b]) => a.localeCompare(b)).map(([proto, stats]) => {
+            const rate = stats.total > 0 ? stats.hits / stats.total : 0
+            const exp  = stats.total > 0 ? (stats.sumR / stats.total).toFixed(1) : '—'
+            return (
+              <div key={proto} className="flex items-center gap-2">
+                <span style={{ fontSize: 11, fontWeight: 500, color: T.fgSecondary, width: 64, flexShrink: 0 }}>
+                  {proto} · {PROTOCOL_LABEL[proto]?.split(' ')[0]}
+                </span>
+                <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
+                  <div className="h-full rounded-full" style={{ width: `${rate * 100}%`, background: rate >= 0.6 ? T.success : rate >= 0.4 ? T.warning : T.danger }} />
+                </div>
+                <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary, width: 38, textAlign: 'right', flexShrink: 0 }}>
+                  {stats.hits}/{stats.total}
+                </span>
+                <span style={{ fontSize: 10, color: T.fgTertiary, width: 40, textAlign: 'right', flexShrink: 0 }}>
+                  {(rate * 100).toFixed(0)}%
+                </span>
+                <span style={{ fontSize: 10, color: parseFloat(exp) > 0 ? T.success : T.danger, width: 36, textAlign: 'right', flexShrink: 0 }}>
+                  {parseFloat(exp) > 0 ? '+' : ''}{exp}R
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* By conviction score */}
+      <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+        <SectionLabel>Hit rate by conviction score</SectionLabel>
+        <div className="space-y-2">
+          {[5,4,3,2,1].map(score => {
+            const s = byScore[score]
+            if (!s) return null
+            const rate = s.hits / s.total
+            return (
+              <div key={score} className="flex items-center gap-2">
+                <div style={{ flexShrink: 0, width: 72 }}>
+                  <ConvictionMeter value={score} size="sm" />
+                </div>
+                <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
+                  <div className="h-full rounded-full" style={{ width: `${rate * 100}%`, background: rate >= 0.6 ? T.success : rate >= 0.4 ? T.warning : T.danger }} />
+                </div>
+                <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary, width: 38, textAlign: 'right', flexShrink: 0 }}>
+                  {s.hits}/{s.total}
+                </span>
+                <span style={{ fontSize: 10, color: T.fgTertiary, width: 40, textAlign: 'right', flexShrink: 0 }}>
+                  {(rate * 100).toFixed(0)}%
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Journal row in the trade table ────────────────────────────────────────────
+function JournalRow({ trade }) {
+  const isLong     = trade.dir === 'long'
+  const dirColor   = isLong ? T.long : T.short
+  const Icon       = isLong ? TrendingUp : TrendingDown
+  const plPositive = trade.pl >= 0
+  const openDate   = new Date(trade.openedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return (
+    <tr style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}>
+      <td className="py-2.5 px-4">
+        <div className="flex items-center gap-1.5">
+          <span style={{ fontSize: 13, fontWeight: 500, fontFamily: 'monospace', color: T.fgPrimary }}>{trade.symbol}</span>
+          <Icon size={10} style={{ color: dirColor, flexShrink: 0 }} />
+        </div>
+      </td>
+      <td className="py-2.5 px-4">
+        <span style={{ fontSize: 11, color: T.fgTertiary }}>Protocol {trade.protocol}</span>
+      </td>
+      <td className="py-2.5 px-4">
+        <ConvictionMeter value={trade.score} />
+      </td>
+      <td className="py-2.5 px-4">
+        <OutcomeChip outcome={trade.outcome} />
+      </td>
+      <td className="py-2.5 px-4">
+        <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 500, color: trade.realR >= 0 ? T.success : T.danger }}>
+          {trade.realR >= 0 ? '+' : ''}{trade.realR}R
+        </span>
+      </td>
+      <td className="py-2.5 px-4">
+        <span style={{ fontSize: 12, fontFamily: 'monospace', color: plPositive ? T.success : T.danger }}>
+          {plPositive ? '+' : ''}${trade.pl.toFixed(2)}
+        </span>
+      </td>
+      <td className="py-2.5 px-4">
+        <span style={{ fontSize: 11, color: T.fgTertiary }}>{openDate}</span>
+      </td>
+    </tr>
+  )
+}
+
+// ── Journal ───────────────────────────────────────────────────────────────────
+export function Journal() {
+  const [outcomeFilter, setOutcomeFilter] = useState('all')
+  const [protoFilter,   setProtoFilter]   = useState('all')
+
+  const filtered = MOCK_JOURNAL
+    .filter(t => outcomeFilter === 'all' || t.outcome === outcomeFilter)
+    .filter(t => protoFilter   === 'all' || t.protocol === protoFilter)
+
+  const totalPL    = filtered.reduce((sum, t) => sum + t.pl, 0)
+  const plPositive = totalPL >= 0
+
+  if (MOCK_JOURNAL.length === 0) {
+    return (
+      <div className="flex flex-col h-full overflow-y-auto p-5">
+        <EmptyState
+          icon={BookOpen}
+          title="No closed trades yet"
+          body="Your record builds as setups resolve. Every closed trade is frozen here with the original thesis and the real outcome."
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col h-full overflow-y-auto p-5 gap-5">
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h2 style={{ fontSize: 18, fontWeight: 500, color: T.fgPrimary, marginBottom: 2 }}>Trade journal</h2>
+          <p style={{ fontSize: 12, color: T.fgTertiary }}>
+            {MOCK_JOURNAL.length} closed trades · total P&L{' '}
+            <span style={{ fontFamily: 'monospace', fontWeight: 500, color: plPositive ? T.success : T.danger }}>
+              {plPositive ? '+' : ''}${totalPL.toFixed(2)}
+            </span>
+          </p>
+        </div>
+        {/* Filters */}
+        <div className="flex gap-2 flex-wrap">
+          <select
+            value={outcomeFilter}
+            onChange={e => setOutcomeFilter(e.target.value)}
+            className="rounded-lg px-3 py-1.5 outline-none"
+            style={{ fontSize: 11, color: T.fgSecondary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
+          >
+            <option value="all">All outcomes</option>
+            <option value="target_hit">Target hit</option>
+            <option value="stopped">Stopped</option>
+            <option value="manual">Manual close</option>
+          </select>
+          <select
+            value={protoFilter}
+            onChange={e => setProtoFilter(e.target.value)}
+            className="rounded-lg px-3 py-1.5 outline-none"
+            style={{ fontSize: 11, color: T.fgSecondary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
+          >
+            <option value="all">All protocols</option>
+            {['A','B','C','D'].map(p => <option key={p} value={p}>Protocol {p}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {/* Analytics */}
+      <Analytics trades={MOCK_JOURNAL} />
+
+      {/* Trade table */}
+      <div>
+        <SectionLabel>Trade log</SectionLabel>
+        <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
+          <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ background: T.bgTertiary }}>
+                {['Symbol', 'Protocol', 'Conviction', 'Outcome', 'Real R', 'P&L', 'Date'].map(h => (
+                  <th key={h} className="py-2 px-4 text-left" style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length > 0
+                ? filtered.map(t => <JournalRow key={t.id} trade={t} />)
+                : (
+                  <tr>
+                    <td colSpan={7} className="py-6 text-center" style={{ fontSize: 13, color: T.fgTertiary }}>
+                      No trades match the selected filters.
+                    </td>
+                  </tr>
+                )
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}

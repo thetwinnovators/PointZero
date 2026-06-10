@@ -67,6 +67,7 @@ const ContentDrafts          = lazy(() => import('./views/ContentDrafts.jsx'))
 const OperatorWorkspace      = lazy(() => import('./views/OperatorWorkspace.jsx'))
 const OperatorShell          = lazy(() => import('./views/OperatorShell.jsx'))
 const FlowTrade              = lazy(() => import('./views/FlowTrade.jsx'))
+const FlowTradeV2            = lazy(() => import('./views/FlowTradeV2.jsx'))
 const GlobeView              = lazy(() => import('./views/GlobeView.jsx'))
 const TerminalControlView    = lazy(() => import('./views/TerminalControlView.jsx'))
 const OperatorSettings       = lazy(() => import('./views/OperatorSettings.jsx'))
@@ -142,7 +143,7 @@ function ScrollToTop() {
 // Suspense wraps the route tree so the loading bar shows whenever a lazy chunk
 // is being fetched (first visit to any page). The shell (LeftRail, TopBar)
 // renders immediately — only the content area shows the fallback.
-const WORKSPACE_ROUTES    = ['/flow-trade', '/globe']
+const WORKSPACE_ROUTES    = ['/flow-trade', '/flow-trade-v2', '/globe']
 // Pages that manage their own render loop — skip the fade transition entirely.
 const NO_TRANSITION_ROUTES = ['/', '/flow']
 
@@ -183,6 +184,7 @@ function AnimatedRoutes({ isWorkspace }) {
             <Route path="settings" element={<OperatorSettings />} />
           </Route>
           <Route path="/flow-trade"                    element={<FlowTrade />} />
+          <Route path="/flow-trade-v2"                 element={<FlowTradeV2 />} />
           <Route path="/globe"                         element={<GlobeView />} />
           <Route path="/memory"                        element={<Memory />} />
           <Route path="/connections"                   element={<MCPIntegrationsPage />} />
