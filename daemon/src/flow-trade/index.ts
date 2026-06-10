@@ -401,6 +401,50 @@ export class FlowTradeModule {
       catch (e: any) { return reply.code(502).send({ error: e.message }) }
     })
 
+    // User-initiated close from the TargetHitModal or RiskDashboard.
+    // Closes the position on Alpaca and updates the local DB.
+    app.delete('/flow-trade/alpaca/positions/:symbol', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
+      const { symbol } = req.params as { symbol: string }
+      const sym = symbol.toUpperCase()
+
+      // Best-effort: get current price from Alpaca before sending the close order
+      let closePrice: number | null = null
+      try {
+        const alpacaPos = await this.alpacaFetch(`/v2/positions/${sym}`)
+        closePrice = parseFloat(alpacaPos?.current_price ?? '') || null
+      } catch { /* position may not be in Alpaca (e.g. bracket already closed it) */ }
+
+      // Close on Alpaca — safe, swallows 404/422
+      await this.closePositionOnAlpaca(sym)
+
+      // Update local DB if we have an open position record
+      const openPos = this.db.prepare(
+        "SELECT * FROM positions WHERE symbol = ? AND status = 'open'",
+      ).get(sym) as Position | undefined
+
+      if (openPos) {
+        const now = new Date().toISOString()
+        const pnl = closePrice !== null
+          ? (openPos.direction === 'long'
+              ? (closePrice - openPos.entry_price) * openPos.quantity
+              : (openPos.entry_price - closePrice) * openPos.quantity)
+          : null
+        const roundedPnl = pnl !== null ? Math.round(pnl * 100) / 100 : null
+        this.db.prepare(
+          'UPDATE positions SET status = ?, close_price = ?, pnl = ?, closed_at = ? WHERE id = ?',
+        ).run('user_closed', closePrice, roundedPnl, now, openPos.id)
+        this.riskEngine.decrementPositions()
+        this.hub.emit({
+          type: 'position_closed',
+          data: { positionId: openPos.id, symbol: sym, reason: 'user_closed', price: closePrice, pnl: roundedPnl },
+        })
+      }
+
+      return reply.code(204).send()
+    })
+
     app.get('/flow-trade/alpaca/account', async (req, reply) => {
       if (!requireAuth(req, reply)) return
       if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
