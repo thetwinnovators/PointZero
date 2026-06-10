@@ -115,20 +115,20 @@ export function AutoCloseModal({ position, reason, pnlPct = 0, onConfirm, onSkip
         </div>
 
         {/* ── Actions ── */}
-        <div className="flex gap-2.5 px-5 pb-5">
-          <button
-            onClick={onSkip}
-            disabled={closing}
-            className="flex-1 rounded-lg border border-white/[0.07] bg-white/[0.03] px-4 py-2.5 text-[13px] font-medium text-white/45 hover:text-white/65 hover:border-white/[0.13] transition-all disabled:opacity-40"
-          >
-            Keep open
-          </button>
+        <div className="flex flex-col gap-2 px-5 pb-5">
           <button
             onClick={handleClose}
             disabled={closing}
-            className="flex-1 rounded-lg border border-red-500/35 bg-red-500/12 px-4 py-2.5 text-[13px] font-semibold text-red-300 hover:bg-red-500/20 hover:border-red-500/50 transition-all disabled:opacity-60"
+            className="w-full rounded-lg border border-red-500/35 bg-red-500/12 px-4 py-2.5 text-[13px] font-semibold text-red-300 hover:bg-red-500/20 hover:border-red-500/50 transition-all disabled:opacity-60"
           >
-            {closing ? 'Closing…' : `Close ${symbol}`}
+            {closing ? 'Closing…' : 'Yes, Close Position'}
+          </button>
+          <button
+            onClick={onSkip}
+            disabled={closing}
+            className="w-full rounded-lg border border-white/[0.07] bg-white/[0.03] px-4 py-2.5 text-[13px] font-medium text-white/45 hover:text-white/65 hover:border-white/[0.13] transition-all disabled:opacity-40"
+          >
+            No, Keep Position Open
           </button>
         </div>
       </div>
