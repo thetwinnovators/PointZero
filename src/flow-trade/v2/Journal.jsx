@@ -1,15 +1,14 @@
 // src/flow-trade/v2/Journal.jsx
 // §6.6 — Trade Journal — frozen theses, outcomes, hit-rate analytics
 import { useState } from 'react'
-import { BookOpen, TrendingUp, TrendingDown } from 'lucide-react'
+import { BookOpen, TrendingUp, TrendingDown, CalendarDays, List } from 'lucide-react'
 import { T, ConvictionMeter, OutcomeChip, EmptyState, SectionLabel } from './ui.jsx'
 import { MOCK_JOURNAL } from './mock.js'
 
 const PROTOCOL_LABEL = { A: 'True Breakout', B: 'Fakeout Reversal', C: 'Continuation', D: 'Liquidity Hunt' }
 
-// ── Analytics: hit-rate by protocol / by score ────────────────────────────────
+// ── Analytics: hit-rate by protocol / by score — stacked vertically ───────────
 function Analytics({ trades }) {
-  // By protocol
   const byProtocol = {}
   trades.forEach(t => {
     if (!byProtocol[t.protocol]) byProtocol[t.protocol] = { total: 0, hits: 0, sumR: 0 }
@@ -18,7 +17,6 @@ function Analytics({ trades }) {
     if (t.outcome === 'stopped')     byProtocol[t.protocol].sumR += t.realR
   })
 
-  // By score
   const byScore = {}
   trades.forEach(t => {
     if (!byScore[t.score]) byScore[t.score] = { total: 0, hits: 0 }
@@ -27,7 +25,7 @@ function Analytics({ trades }) {
   })
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="flex flex-col gap-4">
       {/* By protocol */}
       <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
         <SectionLabel>Hit rate by protocol</SectionLabel>
@@ -37,19 +35,19 @@ function Analytics({ trades }) {
             const exp  = stats.total > 0 ? (stats.sumR / stats.total).toFixed(1) : '—'
             return (
               <div key={proto} className="flex items-center gap-2">
-                <span style={{ fontSize: 11, fontWeight: 500, color: T.fgSecondary, width: 64, flexShrink: 0 }}>
+                <span style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary, width: 72, flexShrink: 0 }}>
                   {proto} · {PROTOCOL_LABEL[proto]?.split(' ')[0]}
                 </span>
                 <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
                   <div className="h-full rounded-full" style={{ width: `${rate * 100}%`, background: rate >= 0.6 ? T.success : rate >= 0.4 ? T.warning : T.danger }} />
                 </div>
-                <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary, width: 38, textAlign: 'right', flexShrink: 0 }}>
+                <span style={{ fontSize: 12, fontFamily: 'monospace', color: T.fgSecondary, width: 38, textAlign: 'right', flexShrink: 0 }}>
                   {stats.hits}/{stats.total}
                 </span>
-                <span style={{ fontSize: 10, color: T.fgTertiary, width: 40, textAlign: 'right', flexShrink: 0 }}>
+                <span style={{ fontSize: 11, color: T.fgSecondary, width: 40, textAlign: 'right', flexShrink: 0 }}>
                   {(rate * 100).toFixed(0)}%
                 </span>
-                <span style={{ fontSize: 10, color: parseFloat(exp) > 0 ? T.success : T.danger, width: 36, textAlign: 'right', flexShrink: 0 }}>
+                <span style={{ fontSize: 11, color: parseFloat(exp) > 0 ? T.success : T.danger, width: 36, textAlign: 'right', flexShrink: 0 }}>
                   {parseFloat(exp) > 0 ? '+' : ''}{exp}R
                 </span>
               </div>
@@ -74,15 +72,168 @@ function Analytics({ trades }) {
                 <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
                   <div className="h-full rounded-full" style={{ width: `${rate * 100}%`, background: rate >= 0.6 ? T.success : rate >= 0.4 ? T.warning : T.danger }} />
                 </div>
-                <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary, width: 38, textAlign: 'right', flexShrink: 0 }}>
+                <span style={{ fontSize: 12, fontFamily: 'monospace', color: T.fgSecondary, width: 38, textAlign: 'right', flexShrink: 0 }}>
                   {s.hits}/{s.total}
                 </span>
-                <span style={{ fontSize: 10, color: T.fgTertiary, width: 40, textAlign: 'right', flexShrink: 0 }}>
+                <span style={{ fontSize: 11, color: T.fgSecondary, width: 40, textAlign: 'right', flexShrink: 0 }}>
                   {(rate * 100).toFixed(0)}%
                 </span>
               </div>
             )
           })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Monthly calendar view ─────────────────────────────────────────────────────
+const CAL_MONTHS = [
+  { year: 2026, month: 5, label: 'June 2026' },
+  { year: 2026, month: 4, label: 'May 2026' },
+  { year: 2026, month: 3, label: 'April 2026' },
+  { year: 2026, month: 2, label: 'March 2026' },
+  { year: 2026, month: 1, label: 'February 2026' },
+  { year: 2026, month: 0, label: 'January 2026' },
+]
+
+function CalendarView({ trades }) {
+  const [viewYear,  setViewYear]  = useState(2026)
+  const [viewMonth, setViewMonth] = useState(5) // June = 5, 0-indexed
+
+  const firstDay    = new Date(viewYear, viewMonth, 1).getDay()
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
+
+  // Build per-day aggregation + monthly totals
+  const dayMap = {}
+  let monthTotalPL    = 0
+  let monthTradeCount = 0
+  trades.forEach(t => {
+    const d = new Date(t.openedAt)
+    if (d.getFullYear() === viewYear && d.getMonth() === viewMonth) {
+      const key = d.getDate()
+      if (!dayMap[key]) dayMap[key] = { pl: 0, count: 0, wins: 0 }
+      dayMap[key].pl    += t.pl
+      dayMap[key].count++
+      if (t.outcome === 'target_hit') dayMap[key].wins++
+      monthTotalPL    += t.pl
+      monthTradeCount++
+    }
+  })
+
+  const plPos       = monthTotalPL >= 0
+  const monthLabel  = CAL_MONTHS.find(m => m.year === viewYear && m.month === viewMonth)?.label
+    ?? new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+
+  const WEEKDAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+
+  // Build grid cells: blank leading cells + month days
+  const cells = []
+  for (let i = 0; i < firstDay; i++) cells.push(null)
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d)
+  while (cells.length % 7 !== 0) cells.push(null)
+
+  return (
+    <div>
+      {/* Month header */}
+      <div className="flex items-center justify-between mb-4">
+        {/* Left: month name + total P&L */}
+        <div className="flex items-center gap-3">
+          <span style={{ fontSize: 14, fontWeight: 500, color: T.fgPrimary }}>{monthLabel}</span>
+          {monthTradeCount > 0 && (
+            <span style={{ fontSize: 14, fontFamily: 'monospace', fontWeight: 600, color: plPos ? T.success : T.danger }}>
+              {plPos ? '+' : ''}${monthTotalPL.toFixed(2)}
+            </span>
+          )}
+        </div>
+        {/* Right: trade count + month dropdown */}
+        <div className="flex items-center gap-3">
+          <span style={{ fontSize: 11, color: T.fgTertiary }}>
+            {monthTradeCount} trade{monthTradeCount !== 1 ? 's' : ''}
+          </span>
+          <select
+            value={`${viewYear}-${viewMonth}`}
+            onChange={e => {
+              const [y, m] = e.target.value.split('-').map(Number)
+              setViewYear(y); setViewMonth(m)
+            }}
+            style={{
+              fontSize: 11, color: T.fgSecondary,
+              background: T.bgTertiary,
+              border: `0.5px solid ${T.borderDefault}`,
+              borderRadius: 6, padding: '4px 8px',
+              cursor: 'pointer', outline: 'none',
+            }}
+          >
+            {CAL_MONTHS.map(opt => (
+              <option key={`${opt.year}-${opt.month}`} value={`${opt.year}-${opt.month}`}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Weekday labels */}
+      <div className="grid grid-cols-7 gap-1.5 mb-1.5">
+        {WEEKDAYS.map(d => (
+          <div key={d} className="text-center" style={{ fontSize: 11, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '3px 0' }}>
+            {d}
+          </div>
+        ))}
+      </div>
+
+      {/* Day grid */}
+      <div className="grid grid-cols-7 gap-1.5">
+        {cells.map((day, i) => {
+          if (!day) {
+            return <div key={`blank-${i}`} style={{ minHeight: 72 }} />
+          }
+          const data = dayMap[day]
+          const isToday = day === 10 && viewYear === 2026 && viewMonth === 5 // June 10, 2026
+          const plPos   = data && data.pl >= 0
+
+          return (
+            <div
+              key={day}
+              className="rounded-lg flex flex-col p-2"
+              style={{
+                minHeight: 72,
+                background: isToday ? 'rgba(99,102,241,0.08)' : data ? (plPos ? 'rgba(45,212,191,0.05)' : 'rgba(248,113,113,0.05)') : T.bgSecondary,
+                border: `0.5px solid ${isToday ? 'rgba(99,102,241,0.35)' : data ? (plPos ? 'rgba(45,212,191,0.22)' : 'rgba(248,113,113,0.22)') : T.borderDefault}`,
+              }}
+            >
+              <span style={{ fontSize: 12, fontWeight: isToday ? 600 : 400, color: isToday ? '#818cf8' : T.fgSecondary }}>
+                {day}
+              </span>
+              {data && (
+                <>
+                  <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 600, color: plPos ? T.success : T.danger, marginTop: 4 }}>
+                    {plPos ? '+' : ''}${Math.abs(data.pl).toFixed(0)}
+                  </span>
+                  <span style={{ fontSize: 11, color: T.fgTertiary, marginTop: 2 }}>
+                    {data.count} trade{data.count !== 1 ? 's' : ''}
+                  </span>
+                </>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Legend */}
+      <div className="flex items-center gap-4 mt-3">
+        <div className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-sm" style={{ background: 'rgba(45,212,191,0.22)' }} />
+          <span style={{ fontSize: 11, color: T.fgTertiary }}>Profitable day</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-sm" style={{ background: 'rgba(248,113,113,0.22)' }} />
+          <span style={{ fontSize: 11, color: T.fgTertiary }}>Loss day</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-2 h-2 rounded-sm" style={{ background: 'rgba(99,102,241,0.20)', border: '0.5px solid rgba(99,102,241,0.35)' }} />
+          <span style={{ fontSize: 11, color: T.fgTertiary }}>Today</span>
         </div>
       </div>
     </div>
@@ -98,33 +249,33 @@ function JournalRow({ trade }) {
   const openDate   = new Date(trade.openedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   return (
     <tr style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}>
-      <td className="py-2.5 px-4">
+      <td className="py-3 px-4">
         <div className="flex items-center gap-1.5">
-          <span style={{ fontSize: 13, fontWeight: 500, fontFamily: 'monospace', color: T.fgPrimary }}>{trade.symbol}</span>
-          <Icon size={10} style={{ color: dirColor, flexShrink: 0 }} />
+          <span style={{ fontSize: 14, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary }}>{trade.symbol}</span>
+          <Icon size={11} style={{ color: dirColor, flexShrink: 0 }} />
         </div>
       </td>
-      <td className="py-2.5 px-4">
-        <span style={{ fontSize: 11, color: T.fgTertiary }}>Protocol {trade.protocol}</span>
+      <td className="py-3 px-4">
+        <span style={{ fontSize: 13, color: T.fgSecondary }}>Protocol {trade.protocol}</span>
       </td>
-      <td className="py-2.5 px-4">
+      <td className="py-3 px-4">
         <ConvictionMeter value={trade.score} />
       </td>
-      <td className="py-2.5 px-4">
+      <td className="py-3 px-4">
         <OutcomeChip outcome={trade.outcome} />
       </td>
-      <td className="py-2.5 px-4">
-        <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 500, color: trade.realR >= 0 ? T.success : T.danger }}>
+      <td className="py-3 px-4">
+        <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 500, color: trade.realR >= 0 ? T.success : T.danger }}>
           {trade.realR >= 0 ? '+' : ''}{trade.realR}R
         </span>
       </td>
-      <td className="py-2.5 px-4">
-        <span style={{ fontSize: 12, fontFamily: 'monospace', color: plPositive ? T.success : T.danger }}>
+      <td className="py-3 px-4">
+        <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 500, color: plPositive ? T.success : T.danger }}>
           {plPositive ? '+' : ''}${trade.pl.toFixed(2)}
         </span>
       </td>
-      <td className="py-2.5 px-4">
-        <span style={{ fontSize: 11, color: T.fgTertiary }}>{openDate}</span>
+      <td className="py-3 px-4">
+        <span style={{ fontSize: 12, color: T.fgSecondary }}>{openDate}</span>
       </td>
     </tr>
   )
@@ -134,6 +285,7 @@ function JournalRow({ trade }) {
 export function Journal() {
   const [outcomeFilter, setOutcomeFilter] = useState('all')
   const [protoFilter,   setProtoFilter]   = useState('all')
+  const [viewMode,      setViewMode]      = useState('table') // 'table' | 'calendar'
 
   const filtered = MOCK_JOURNAL
     .filter(t => outcomeFilter === 'all' || t.outcome === outcomeFilter)
@@ -167,8 +319,26 @@ export function Journal() {
             </span>
           </p>
         </div>
-        {/* Filters */}
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* View toggle */}
+          <div className="flex rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
+            <button
+              onClick={() => setViewMode('table')}
+              className="flex items-center gap-1.5 px-3 py-1.5 transition-colors duration-120"
+              style={{ fontSize: 11, color: viewMode === 'table' ? T.fgPrimary : T.fgTertiary, background: viewMode === 'table' ? 'rgba(255,255,255,0.07)' : 'transparent' }}
+            >
+              <List size={11} /> Table
+            </button>
+            <button
+              onClick={() => setViewMode('calendar')}
+              className="flex items-center gap-1.5 px-3 py-1.5 transition-colors duration-120"
+              style={{ fontSize: 11, color: viewMode === 'calendar' ? T.fgPrimary : T.fgTertiary, background: viewMode === 'calendar' ? 'rgba(255,255,255,0.07)' : 'transparent' }}
+            >
+              <CalendarDays size={11} /> Calendar
+            </button>
+          </div>
+
+          {/* Filters */}
           <select
             value={outcomeFilter}
             onChange={e => setOutcomeFilter(e.target.value)}
@@ -192,36 +362,51 @@ export function Journal() {
         </div>
       </div>
 
-      {/* Analytics */}
-      <Analytics trades={MOCK_JOURNAL} />
+      {/* Main body: Trade log / Calendar (left) + Analytics sidebar (right) */}
+      <div className="flex gap-5 items-start">
 
-      {/* Trade table */}
-      <div>
-        <SectionLabel>Trade log</SectionLabel>
-        <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
-          <table className="w-full" style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: T.bgTertiary }}>
-                {['Symbol', 'Protocol', 'Conviction', 'Outcome', 'Real R', 'P&L', 'Date'].map(h => (
-                  <th key={h} className="py-2 px-4 text-left" style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length > 0
-                ? filtered.map(t => <JournalRow key={t.id} trade={t} />)
-                : (
-                  <tr>
-                    <td colSpan={7} className="py-6 text-center" style={{ fontSize: 13, color: T.fgTertiary }}>
-                      No trades match the selected filters.
-                    </td>
-                  </tr>
-                )
-              }
-            </tbody>
-          </table>
+        {/* Left — table or calendar */}
+        <div className="flex-1 min-w-0">
+          {viewMode === 'table' ? (
+            <div>
+              <SectionLabel>Trade log</SectionLabel>
+              <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
+                <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ background: T.bgTertiary }}>
+                      {['Symbol', 'Protocol', 'Conviction', 'Outcome', 'Real R', 'P&L', 'Date'].map(h => (
+                        <th key={h} className="py-2 px-4 text-left" style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.length > 0
+                      ? filtered.map(t => <JournalRow key={t.id} trade={t} />)
+                      : (
+                        <tr>
+                          <td colSpan={7} className="py-6 text-center" style={{ fontSize: 13, color: T.fgTertiary }}>
+                            No trades match the selected filters.
+                          </td>
+                        </tr>
+                      )
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+              <CalendarView trades={MOCK_JOURNAL} />
+            </div>
+          )}
+        </div>
+
+        {/* Right — Analytics sidebar (stacked vertically, ~280px wide) */}
+        <div style={{ width: 280, flexShrink: 0 }}>
+          <SectionLabel>Analytics</SectionLabel>
+          <Analytics trades={MOCK_JOURNAL} />
         </div>
       </div>
     </div>

@@ -3,6 +3,15 @@
 import { AlertTriangle, CheckCircle2, TrendingUp, TrendingDown } from 'lucide-react'
 import { T, MetricCard, SectionLabel } from './ui.jsx'
 import { MOCK_POSITIONS, MOCK_RISK } from './mock.js'
+import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
+
+// MoneyCard-style surfaces (mirrors AddSymbols.jsx / MoneyCard.jsx)
+const SURFACE_SHEEN = 'linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 62%)'
+const TONE_WASH = {
+  teal:  'radial-gradient(90% 72% at 0% 0%, rgba(45,212,191,0.12), rgba(45,212,191,0) 55%)',
+  coral: 'radial-gradient(90% 72% at 0% 0%, rgba(248,113,113,0.10), rgba(248,113,113,0) 55%)',
+}
+const TONE_ACCENT = { teal: '#2dd4bf', coral: '#fb7185' }
 
 // ── Position row in the DataTable ─────────────────────────────────────────────
 function PositionRow({ pos }) {
@@ -103,6 +112,149 @@ function RiskModel() {
             <div style={{ fontSize: 10, color: T.fgTertiary }}>{sub}</div>
           </div>
         ))}
+      </div>
+    </div>
+  )
+}
+
+// ── Risk sidebar — condensed panel for Dashboard right column ────────────────
+export function RiskSidebar() {
+  const r = MOCK_RISK
+  const plLimitUsed = Math.abs(r.dailyPL) / r.dailyLossLimit
+  const dayPos = r.dailyPL >= 0
+
+  return (
+    <div className="flex flex-col gap-4 p-4" style={{ borderLeft: `0.5px solid ${T.borderDefault}` }}>
+      {/* Header */}
+      <div style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.10em' }}>
+        Risk
+      </div>
+
+      {/* Daily P&L — MoneyCard glass treatment */}
+      <div
+        className="glass-panel relative overflow-hidden p-4"
+        style={{ backgroundImage: `${dayPos ? TONE_WASH.teal : TONE_WASH.coral}, ${SURFACE_SHEEN}` }}
+      >
+        <div className="flex gap-3">
+          <span className="w-0.5 shrink-0 self-stretch rounded-full" style={{ background: dayPos ? TONE_ACCENT.teal : TONE_ACCENT.coral }} />
+          <div className="flex-1 min-w-0">
+            <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 5 }}>
+              Today's P&amp;L
+            </div>
+            <div style={{ fontSize: 22, fontWeight: 600, fontFamily: 'monospace', color: dayPos ? T.success : T.danger, lineHeight: 1.1 }}>
+              {dayPos ? '+' : ''}${r.dailyPL.toFixed(2)}
+            </div>
+            <div style={{ fontSize: 11, color: T.fgTertiary, marginTop: 4 }}>
+              {dayPos ? '+' : ''}{r.dailyPLPct.toFixed(2)}% · {(plLimitUsed * 100).toFixed(0)}% of limit used
+            </div>
+            <div className="mt-3 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
+              <div className="h-full rounded-full" style={{
+                width: `${Math.min(100, plLimitUsed * 100).toFixed(1)}%`,
+                background: plLimitUsed > 0.8 ? T.danger : plLimitUsed > 0.5 ? T.warning : T.success,
+              }} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Stats grid */}
+      <div className="grid grid-cols-2 gap-1.5">
+        {[
+          { label: 'Equity',    value: `$${(r.equity / 1000).toFixed(1)}k` },
+          { label: 'Exposure',  value: `${r.totalExposure.toFixed(1)}%` },
+          { label: 'Positions', value: `${r.openPositions}/${r.maxPositions}` },
+          { label: 'Free slot', value: `${r.maxPositions - r.openPositions}` },
+        ].map(({ label, value }) => (
+          <div key={label} className="rounded p-2" style={{ background: T.bgTertiary, border: `0.5px solid ${T.borderDefault}` }}>
+            <div style={{ fontSize: 8, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 2 }}>
+              {label}
+            </div>
+            <div style={{ fontSize: 14, fontWeight: 500, fontFamily: 'monospace', color: T.fgPrimary }}>{value}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Circuit breaker */}
+      <div
+        className="flex items-center gap-2 rounded-lg px-3 py-2"
+        style={{
+          background: r.circuitBreakerTripped ? 'rgba(248,113,113,0.08)' : 'rgba(45,212,191,0.05)',
+          border: `0.5px solid ${r.circuitBreakerTripped ? 'rgba(248,113,113,0.25)' : 'rgba(45,212,191,0.18)'}`,
+        }}
+      >
+        <span className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+          style={{ background: r.circuitBreakerTripped ? T.danger : T.success }} />
+        <span style={{ fontSize: 10, color: r.circuitBreakerTripped ? T.danger : T.success, fontWeight: 500 }}>
+          {r.circuitBreakerTripped ? 'Breaker tripped' : 'Circuit armed'}
+        </span>
+      </div>
+
+      {/* Divider */}
+      <div style={{ height: '0.5px', background: T.borderDefault, marginLeft: -16, marginRight: -16 }} />
+
+      {/* Open positions */}
+      <div>
+        <div style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+          Open positions
+        </div>
+        <div className="flex flex-col gap-2">
+          {MOCK_POSITIONS.map((pos) => {
+            const isLong   = pos.direction === 'long'
+            const plPos    = pos.pl >= 0
+            const tone     = isLong ? 'teal' : 'coral'
+            const accent   = TONE_ACCENT[tone]
+            const distStop = Math.abs(pos.current - pos.stopLevel).toFixed(2)
+            // Ring size = visual momentum: 50% baseline ± plPct × 8
+            const ringValue = Math.min(95, Math.max(10, 55 + pos.plPct * 8))
+            return (
+              <div
+                key={pos.symbol}
+                className="glass-panel relative overflow-hidden p-3 flex flex-col gap-2"
+                style={{ backgroundImage: `${TONE_WASH[tone]}, ${SURFACE_SHEEN}` }}
+              >
+                {/* Corner FlowRing */}
+                <FlowRing
+                  value={ringValue}
+                  color={isLong ? 'teal' : '#fb7185'}
+                  variant="corner"
+                  size="sm"
+                  corner="br"
+                />
+                {/* Accent bar + content */}
+                <div className="flex gap-2.5">
+                  <span className="w-0.5 shrink-0 self-stretch rounded-full" style={{ background: accent }} />
+                  <div className="flex-1 min-w-0">
+                    {/* Symbol + direction chip + P&L */}
+                    <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <span style={{ fontSize: 13, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary }}>{pos.symbol}</span>
+                        <span style={{
+                          fontSize: 9, fontWeight: 600,
+                          color: isLong ? T.long : T.short,
+                          background: isLong ? 'rgba(45,212,191,0.1)' : 'rgba(251,113,133,0.1)',
+                          borderRadius: 3, padding: '1px 5px',
+                          border: `0.5px solid ${isLong ? 'rgba(45,212,191,0.25)' : 'rgba(251,113,133,0.25)'}`,
+                        }}>
+                          {isLong ? '↑ LONG' : '↓ SHORT'}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 600, color: plPos ? T.success : T.danger }}>
+                        {plPos ? '+' : ''}${pos.pl.toFixed(2)}
+                      </span>
+                    </div>
+                    {/* Entry → current + stop distance */}
+                    <div className="flex items-center justify-between">
+                      <span style={{ fontSize: 10, color: T.fgTertiary }}>
+                        ${pos.entry.toFixed(2)} → ${pos.current.toFixed(2)}
+                      </span>
+                      <span style={{ fontSize: 9, color: T.fgTertiary }}>stop ${distStop} away</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
       </div>
     </div>
   )
