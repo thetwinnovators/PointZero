@@ -11,6 +11,7 @@ import { VT_CONFIG } from '../../lib/virustotal.js'
 import { ELEVEN_CONFIG } from '../../lib/voice/elevenLabsConfig.js'
 import { BUFFER_CONFIG } from '../../lib/bufferConfig.js'
 import { flowTradeApi } from '../../flow-trade/api.js'
+import { getMassiveApiKey } from '../../flow-trade/massiveDataLayer.js'
 
 export function useApiServices() {
   const [remote, setRemote] = useState(undefined) // /api/connections result
@@ -36,6 +37,7 @@ export function useApiServices() {
     { id: 'buffer', name: 'Buffer', desc: 'Schedule and publish social posts from any workflow.', env: 'BUFFER_ACCESS_TOKEN', iconKey: 'buffer', connected: Boolean(BUFFER_CONFIG.key) },
     { id: 'virustotal', name: 'VirusTotal', desc: 'URL and file threat intelligence scanning.', env: 'VIRUSTOTAL_API_KEY', iconKey: 'virustotal', connected: Boolean(VT_CONFIG.apiKey) },
     { id: 'alpaca', name: 'Alpaca Paper Trading', desc: 'Simulated stock trading for the Flow Trade workspace.', env: 'ALPACA_API_KEY', iconKey: 'alpaca', connected: alpaca === undefined ? null : alpaca },
+    { id: 'massive', name: 'Massive (Polygon.io)', desc: 'Data-integrity cross-check — validates Alpaca bars before new entries.', env: 'MASSIVE_API_KEY', iconKey: 'massive', connected: Boolean(getMassiveApiKey()) },
     { id: 'gmail_imap', name: 'Gmail (IMAP)', desc: 'Read inbox and create drafts via an App Password.', env: 'GMAIL_IMAP_USER', iconKey: 'gmail_imap', connected: remoteConnected(Boolean(remote?.gmail_imap?.user)) },
   ]
 }
