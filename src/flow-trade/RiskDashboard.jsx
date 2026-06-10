@@ -186,7 +186,21 @@ export function RiskDashboard({ refreshTick = 0 }) {
               const pnlPct  = cost > 0 ? (upl / cost) * 100 : 0
               const ringVal = Math.min(100, Math.abs(pnlPct) * 10) // 10% move fills the ring
               return (
-                <div key={pos.asset_id ?? pos.symbol} className="flex items-center gap-3 rounded-lg bg-white/[0.02] border border-white/[0.05] px-3 py-2.5">
+                <div key={pos.asset_id ?? pos.symbol} className="relative flex items-center gap-3 rounded-lg bg-white/[0.02] border border-white/[0.05] px-3 py-2.5 pr-8">
+                  {/* Close position — top-right corner */}
+                  <button
+                    onClick={() => setCloseCandidate({ position: pos, reason: 'manual', pnlPct })}
+                    disabled={closingSymbol === pos.symbol}
+                    title={closeErrorSym === pos.symbol ? 'Close failed — restart daemon?' : 'Close position'}
+                    className={`absolute top-2 right-2 transition-colors disabled:opacity-40 ${
+                      closeErrorSym === pos.symbol
+                        ? 'text-red-400 animate-pulse'
+                        : 'text-white/15 hover:text-red-400'
+                    }`}
+                  >
+                    <LogOut size={11} />
+                  </button>
+
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex items-center gap-2 text-[13px]">
                       <span className="text-white/80 font-semibold">{pos.symbol}</span>
@@ -194,18 +208,6 @@ export function RiskDashboard({ refreshTick = 0 }) {
                         {(pos.side ?? 'long').toUpperCase()}
                       </span>
                       <span className="text-white/30 text-[11px] ml-auto">{+qty.toFixed(4)} share{qty !== 1 ? 's' : ''}</span>
-                      <button
-                        onClick={() => setCloseCandidate({ position: pos, reason: 'manual', pnlPct })}
-                        disabled={closingSymbol === pos.symbol}
-                        title={closeErrorSym === pos.symbol ? 'Close failed — restart daemon?' : 'Close position'}
-                        className={`ml-1 transition-colors disabled:opacity-40 ${
-                          closeErrorSym === pos.symbol
-                            ? 'text-red-400 animate-pulse'
-                            : 'text-white/20 hover:text-red-400'
-                        }`}
-                      >
-                        <LogOut size={11} />
-                      </button>
                     </div>
                     <div className="flex justify-between text-[11px]">
                       <span className="text-white/30 numeric-display">
