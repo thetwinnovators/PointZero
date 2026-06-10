@@ -4,6 +4,9 @@ import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
 import { flowTradeApi } from './api.js'
 import { useFlowTradeEvent } from './FlowTradeSSEContext.jsx'
 import { AutoCloseModal } from './AutoCloseModal.jsx'
+import { TargetHitModal, hasHitTarget } from './TargetHitModal.jsx'
+
+const DISMISSED_TARGET_KEY = 'ft:targetHitDismissed'
 
 const LOCAL_BALANCE       = 100_000
 const LOSS_LIMIT_PCT      = 0.02
@@ -25,19 +28,28 @@ export function RiskDashboard({ refreshTick = 0 }) {
   const [pendingOrders,   setPendingOrders]   = useState([])
   const [cancellingId,    setCancellingId]    = useState(null)
   const [cancelErrorId,   setCancelErrorId]   = useState(null)
+  const [signals,         setSignals]         = useState([])
+
+  // Target-hit modal state
+  const [targetHit, setTargetHit] = useState(null)  // { position, signal }
+  const dismissedTargets = useRef(
+    new Set(JSON.parse(sessionStorage.getItem(DISMISSED_TARGET_KEY) ?? '[]'))
+  )
 
   const refresh = useCallback(async () => {
     try {
-      const [risk, apPositions, apAccount, apOrders] = await Promise.allSettled([
+      const [risk, apPositions, apAccount, apOrders, sigs] = await Promise.allSettled([
         flowTradeApi.getDailyRisk(),
         flowTradeApi.getAlpacaPositions(),
         flowTradeApi.getAlpacaAccount(),
         flowTradeApi.getAlpacaOrders(),
+        flowTradeApi.getSignals(),
       ])
       if (risk.status        === 'fulfilled') setDailyRisk(risk.value)
       if (apPositions.status === 'fulfilled') setAlpacaPositions(apPositions.value ?? [])
       if (apAccount.status   === 'fulfilled') setAlpacaAccount(apAccount.value)
       if (apOrders.status    === 'fulfilled') setPendingOrders(apOrders.value ?? [])
+      if (sigs.status        === 'fulfilled') setSignals(sigs.value ?? [])
     } catch { /* daemon offline */ }
   }, [])
 
@@ -122,6 +134,27 @@ export function RiskDashboard({ refreshTick = 0 }) {
     }
   }, [alpacaPositions])
 
+  // Target-hit monitor: fires every time positions or signals refresh.
+  // When a position's current_price crosses the signal's target_level and the
+  // symbol hasn't been acknowledged this session, show the celebration modal.
+  useEffect(() => {
+    if (!alpacaPositions?.length || !signals.length) return
+    if (targetHit) return  // already showing one — don't stack
+
+    const sigBySymbol = Object.fromEntries(signals.map(s => [s.symbol, s]))
+    const dismissed   = new Set(JSON.parse(sessionStorage.getItem(DISMISSED_TARGET_KEY) ?? '[]'))
+
+    for (const pos of alpacaPositions) {
+      if (dismissed.has(pos.symbol)) continue
+      const sig = sigBySymbol[pos.symbol]
+      if (!sig) continue
+      if (hasHitTarget(pos, sig)) {
+        setTargetHit({ position: pos, signal: sig })
+        break  // one at a time
+      }
+    }
+  }, [alpacaPositions, signals, targetHit])
+
   const closeTime = formatMarketTime(16, 0)   // 4:00 PM
   const resetTime = formatMarketTime(9, 30)   // 9:30 AM
 
@@ -146,6 +179,25 @@ export function RiskDashboard({ refreshTick = 0 }) {
 
   return (
     <div className="flex flex-col gap-5 p-4">
+      {/* Target-hit celebration modal */}
+      {targetHit && (
+        <TargetHitModal
+          position={targetHit.position}
+          signal={targetHit.signal}
+          onClose={() => {
+            // Mark dismissed so the modal doesn't re-fire this session
+            const dismissed = new Set(JSON.parse(sessionStorage.getItem(DISMISSED_TARGET_KEY) ?? '[]'))
+            dismissed.add(targetHit.position.symbol)
+            sessionStorage.setItem(DISMISSED_TARGET_KEY, JSON.stringify([...dismissed]))
+            setTargetHit(null)
+          }}
+          onExit={() => {
+            setTargetHit(null)
+            refresh()
+          }}
+        />
+      )}
+
       {closeCandidate && (
         <AutoCloseModal
           position={closeCandidate.position}
