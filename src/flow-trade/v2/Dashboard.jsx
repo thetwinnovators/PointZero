@@ -2,11 +2,12 @@
 // §6.1 — Dashboard / AI analysis — multi-symbol triage board (card grid layout)
 import { useState, useCallback } from 'react'
 import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle } from 'lucide-react'
-import { T, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip } from './ui.jsx'
+import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
 // ── Combined status + filter bar ─────────────────────────────────────────────
 function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3, filter, setFilter }) {
+  const T = useT()
   const opts = [
     { id: 'all',        label: 'All',        count: watchlist.length },
     { id: 'actionable', label: 'Actionable', count: watchlist.filter(s => s.status === 'actionable').length },
@@ -82,6 +83,7 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 
 // ── Triage card (grid layout — area chart + analysis + CTA) ──────────────────
 function TriageCard({ sym, onSelect, isTopPick = false, placeOrder }) {
+  const T = useT()
   const isLong  = sym.direction === 'long'
   const priceUp = sym.changePct != null ? sym.changePct >= 0 : isLong
   // 'idle' | 'confirm' | 'placing' | 'done'
@@ -263,6 +265,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder }) {
 
 // ── Section header ────────────────────────────────────────────────────────────
 function SectionHead({ label, count, dotColor, collapsible, collapsed, onToggle }) {
+  const T = useT()
   return (
     <div
       className={`flex items-center gap-2 mb-3 ${collapsible ? 'cursor-pointer select-none' : ''}`}
@@ -287,6 +290,7 @@ function SectionHead({ label, count, dotColor, collapsible, collapsed, onToggle 
 
 // ── Approval queue panel ──────────────────────────────────────────────────────
 function ApprovalQueue({ items, onApprove, onReject }) {
+  const T = useT()
   return (
     <div
       className="mx-4 mt-4 rounded-lg overflow-hidden flex-shrink-0"
@@ -369,6 +373,7 @@ function ApprovalQueue({ items, onApprove, onReject }) {
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 export function Dashboard({ onSelectSymbol }) {
+  const T = useT()
   const { watchlist, risk, placeOrder, approvalQueue = [], approveQueueItem, rejectQueueItem } = useV2()
   const [filter, setFilter]         = useState('all')
   const [filteredCollapsed, setFC]  = useState(false)

@@ -2,13 +2,14 @@
 // §6.6 — Trade Journal — frozen theses, outcomes, hit-rate analytics
 import { useState } from 'react'
 import { BookOpen, TrendingUp, TrendingDown, CalendarDays, List } from 'lucide-react'
-import { T, ConvictionMeter, OutcomeChip, EmptyState, SectionLabel } from './ui.jsx'
+import { T, useT, ConvictionMeter, OutcomeChip, EmptyState, SectionLabel } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
 const PROTOCOL_LABEL = { A: 'True Breakout', B: 'Fakeout Reversal', C: 'Continuation', D: 'Liquidity Hunt' }
 
 // ── Analytics: hit-rate by protocol / by score — stacked vertically ───────────
 function Analytics({ trades }) {
+  const T = useT()
   const byProtocol = {}
   trades.forEach(t => {
     if (!t.protocol) return
@@ -100,6 +101,7 @@ const CAL_MONTHS = [
 ]
 
 function CalendarView({ trades }) {
+  const T = useT()
   const [viewYear,  setViewYear]  = useState(2026)
   const [viewMonth, setViewMonth] = useState(5) // June = 5, 0-indexed
 
@@ -244,6 +246,7 @@ function CalendarView({ trades }) {
 
 // ── Journal row in the trade table ────────────────────────────────────────────
 function JournalRow({ trade }) {
+  const T = useT()
   const isLong     = trade.dir === 'long'
   const dirColor   = isLong ? T.long : T.short
   const Icon       = isLong ? TrendingUp : TrendingDown
@@ -285,6 +288,7 @@ function JournalRow({ trade }) {
 
 // ── Journal ───────────────────────────────────────────────────────────────────
 export function Journal() {
+  const T = useT()
   const { journal } = useV2()
   const [outcomeFilter, setOutcomeFilter] = useState('all')
   const [protoFilter,   setProtoFilter]   = useState('all')

@@ -1,7 +1,7 @@
 // src/flow-trade/v2/Risk.jsx
 // §6.3 — Risk — account-level exposure, limits, open positions, P&L
 import { AlertTriangle, CheckCircle2, TrendingUp, TrendingDown } from 'lucide-react'
-import { T, MetricCard, SectionLabel } from './ui.jsx'
+import { T, useT, MetricCard, SectionLabel } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
 
@@ -15,6 +15,7 @@ const TONE_ACCENT = { teal: '#2dd4bf', coral: '#fb7185' }
 
 // ── Position row in the DataTable ─────────────────────────────────────────────
 function PositionRow({ pos }) {
+  const T = useT()
   const isLong      = pos.direction === 'long'
   const dirColor    = isLong ? T.long : T.short
   const Icon        = isLong ? TrendingUp : TrendingDown
@@ -88,6 +89,7 @@ function PositionRow({ pos }) {
 
 // ── Per-trade risk model ──────────────────────────────────────────────────────
 function RiskModel() {
+  const T = useT()
   return (
     <div
       className="rounded-lg p-4 space-y-2"
@@ -119,6 +121,7 @@ function RiskModel() {
 
 // ── Risk sidebar — condensed panel for Dashboard right column ────────────────
 export function RiskSidebar() {
+  const T = useT()
   const { risk: r, positions: MOCK_POSITIONS, orders } = useV2()
   if (!r) return <div className="flex flex-col gap-4 p-4" style={{ borderLeft: `0.5px solid ${T.borderDefault}` }} />
   const plLimitUsed = r.dailyLossLimit ? Math.abs(r.dailyPL) / r.dailyLossLimit : 0
@@ -308,6 +311,7 @@ export function RiskSidebar() {
 
 // ── Risk screen ───────────────────────────────────────────────────────────────
 export function Risk() {
+  const T = useT()
   const { risk: r, positions: MOCK_POSITIONS } = useV2()
   if (!r) return null
   const plLimitUsed = r.dailyLossLimit ? Math.abs(r.dailyPL) / r.dailyLossLimit : 0

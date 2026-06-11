@@ -2,7 +2,7 @@
 // §6.5 — Settings — AI mode, thresholds, data feeds, appearance, account
 import { useState } from 'react'
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react'
-import { T, SectionLabel, Card } from './ui.jsx'
+import { T, useT, SectionLabel, Card } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
 // ── AI Mode selector ──────────────────────────────────────────────────────────
@@ -14,6 +14,7 @@ const AI_MODES = [
 ]
 
 function ModeCard({ mode, active, onSelect, isLast }) {
+  const T = useT()
   return (
     <button
       onClick={() => onSelect(mode.id)}
@@ -47,6 +48,7 @@ function ModeCard({ mode, active, onSelect, isLast }) {
 
 // ── Numeric setting row ───────────────────────────────────────────────────────
 function NumericRow({ label, value, unit, helper, min, max, step, onChange }) {
+  const T = useT()
   return (
     <div className="flex items-center gap-3">
       <div className="flex-1 min-w-0">
@@ -74,6 +76,7 @@ function NumericRow({ label, value, unit, helper, min, max, step, onChange }) {
 
 // ── Toggle row ────────────────────────────────────────────────────────────────
 function ToggleRow({ label, helper, enabled, onChange }) {
+  const T = useT()
   return (
     <div className="flex items-center gap-3">
       <div className="flex-1 min-w-0">
@@ -96,6 +99,7 @@ function ToggleRow({ label, helper, enabled, onChange }) {
 
 // ── Settings ──────────────────────────────────────────────────────────────────
 export function Settings() {
+  const T = useT()
   const { aiMode: mode, setAiMode } = useV2()
   const setMode = id => setAiMode(id)
   const [threshold,   setThreshold]   = useState(4)

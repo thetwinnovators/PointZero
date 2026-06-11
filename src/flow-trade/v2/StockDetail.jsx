@@ -2,7 +2,7 @@
 // §6.2 — Stock detail — real data wired from useV2()
 import { useState } from 'react'
 import { ArrowLeft, CheckCircle2, Bell } from 'lucide-react'
-import { T, ConvictionMeter, FeedHealthBadge, DirectionChip, ScoreBreakdown } from './ui.jsx'
+import { T, useT, ConvictionMeter, FeedHealthBadge, DirectionChip, ScoreBreakdown } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -14,6 +14,7 @@ function fmtScanned(iso) {
 
 // ── Annotated chart — real OHLC bars from Alpaca ─────────────────────────────
 function AnnotatedChart({ candles = [], entry, stop, target, findings = [], hovered, onHover }) {
+  const T = useT()
   const W = 560, H = 220
 
   if (!candles.length) {
@@ -174,6 +175,7 @@ function AnnotatedChart({ candles = [], entry, stop, target, findings = [], hove
 
 // ── Finding item ──────────────────────────────────────────────────────────────
 function FindingItem({ finding, hovered, onHover }) {
+  const T = useT()
   const active = hovered === finding.id
   return (
     <div
@@ -207,6 +209,7 @@ function FindingItem({ finding, hovered, onHover }) {
 
 // ── StockDetail ───────────────────────────────────────────────────────────────
 export function StockDetail({ ticker = 'AAPL', onBack }) {
+  const T = useT()
   const { watchlist, placeOrder } = useV2()
   const sym = watchlist.find(s => s.ticker === ticker)
 

@@ -2,11 +2,11 @@
 // §6.7 — Activity log — chronological audit trail of every scan decision
 import { useState } from 'react'
 import { ScrollText } from 'lucide-react'
-import { T, EmptyState } from './ui.jsx'
+import { T, useT, EmptyState } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
 // Maps outcome string → color + icon dot
-function OutcomeStyle(outcome) {
+function OutcomeStyle(outcome, T) {
   if (outcome.startsWith('auto-placed'))   return { color: T.success,   dot: T.success }
   if (outcome.startsWith('queued'))        return { color: T.warning,   dot: T.warning }
   if (outcome.startsWith('vetoed'))        return { color: T.danger,    dot: T.danger  }
@@ -16,7 +16,8 @@ function OutcomeStyle(outcome) {
 }
 
 function ActivityEntry({ entry }) {
-  const style = OutcomeStyle(entry.outcome)
+  const T = useT()
+  const style = OutcomeStyle(entry.outcome, T)
   return (
     <div
       className="flex items-start gap-3 px-5 py-3"
@@ -54,6 +55,7 @@ function ActivityEntry({ entry }) {
 }
 
 export function ActivityLog() {
+  const T = useT()
   const { activity } = useV2()
   const [symbolFilter, setSymbolFilter] = useState('')
 

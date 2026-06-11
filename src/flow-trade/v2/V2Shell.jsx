@@ -5,9 +5,9 @@
 import { useState, useCallback } from 'react'
 import {
   LayoutGrid, BookOpen, ScrollText, PlusCircle, Settings as SettingsIcon,
-  TrendingUp, RefreshCw, HelpCircle, AlertTriangle,
+  TrendingUp, RefreshCw, HelpCircle, AlertTriangle, Sun, Moon,
 } from 'lucide-react'
-import { T } from './ui.jsx'
+import { T, useT, useTheme } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { Dashboard }   from './Dashboard.jsx'
 import { StockDetail } from './StockDetail.jsx'
@@ -36,6 +36,8 @@ const MODE_META = {
 
 // ── V2 Shell ──────────────────────────────────────────────────────────────────
 export function V2Shell() {
+  const T = useT()
+  const { theme, toggleTheme } = useTheme()
   const { refresh, loading, offline, aiMode } = useV2()
   const [screen, setScreen]               = useState('dashboard')
   const [selectedTicker, setSelectedTicker] = useState(null)
@@ -63,7 +65,7 @@ export function V2Shell() {
   return (
     // height: 100% fills the glass-panel (workspace route — h-full is given by parent).
     // overflow-hidden keeps the root bounded; the content div below handles scrolling.
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: T.bgPrimary, color: T.fgPrimary, transition: 'background 0.18s, color 0.18s' }}>
 
       {/* ── Header — compact single row ────────────────────────────────── */}
       <header
@@ -132,15 +134,27 @@ export function V2Shell() {
             </span>
           </div>
 
+          {/* Theme toggle */}
+          <button
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={toggleTheme}
+            className="rounded-lg transition-colors flex-shrink-0"
+            style={{ padding: 6, color: T.fgTertiary, background: 'transparent', border: 'none', cursor: 'pointer' }}
+            onMouseEnter={e => e.currentTarget.style.color = T.fgSecondary}
+            onMouseLeave={e => e.currentTarget.style.color = T.fgTertiary}
+          >
+            {theme === 'dark' ? <Sun size={13} aria-hidden="true" /> : <Moon size={13} aria-hidden="true" />}
+          </button>
+
           {/* Refresh */}
           <button
             title="Refresh data"
             onClick={handleRefresh}
             disabled={refreshing}
             className="rounded-lg transition-colors flex-shrink-0"
-            style={{ padding: 6, color: refreshing ? T.long : 'rgba(255,255,255,0.25)', background: 'transparent', border: 'none', cursor: refreshing ? 'default' : 'pointer' }}
-            onMouseEnter={e => { if (!refreshing) e.currentTarget.style.color = 'rgba(255,255,255,0.60)' }}
-            onMouseLeave={e => { if (!refreshing) e.currentTarget.style.color = 'rgba(255,255,255,0.25)' }}
+            style={{ padding: 6, color: refreshing ? T.long : T.fgTertiary, background: 'transparent', border: 'none', cursor: refreshing ? 'default' : 'pointer' }}
+            onMouseEnter={e => { if (!refreshing) e.currentTarget.style.color = T.fgSecondary }}
+            onMouseLeave={e => { if (!refreshing) e.currentTarget.style.color = T.fgTertiary }}
           >
             <RefreshCw
               size={13}

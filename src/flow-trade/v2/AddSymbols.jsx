@@ -2,7 +2,7 @@
 // §6.4 — Add symbols — watchlist management and discovery
 import { useState } from 'react'
 import { Plus, X, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
-import { T, SectionLabel, MiniLineChart } from './ui.jsx'
+import { T, useT, SectionLabel, MiniLineChart } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
 // MoneyCard-style surfaces (mirrors src/components/moneyFlow/v2/MoneyCard.jsx)
@@ -18,6 +18,7 @@ const TONE_ACCENT = {
 
 // Flow Ring card for each watchlist symbol
 function SymbolCard({ ticker, name, price, changePct, candles, onRemove }) {
+  const T = useT()
   const [active, setActive] = useState(true)
 
   const priceUp = changePct != null ? changePct >= 0 : true
@@ -117,6 +118,7 @@ function SymbolCard({ ticker, name, price, changePct, candles, onRemove }) {
 }
 
 export function AddSymbols() {
+  const T = useT()
   const { rawWatchlist, watchlist: enriched, addSymbol, removeSymbol, signals = [] } = useV2()
   const [input,    setInput]    = useState('')
   const [feedback, setFeedback] = useState(null) // null | 'added' | 'invalid' | 'duplicate' | 'full'

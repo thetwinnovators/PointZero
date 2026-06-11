@@ -1,11 +1,13 @@
 // src/flow-trade/v2/ui.jsx
 // Shared design-system components for the Flow Trade V2 preview.
 // All values reference the V2 token set from §4 of the design spec.
+// Theme-aware: call useT() inside any component to get the current token set.
 
+import { createContext, useContext, useState } from 'react'
 import { TrendingUp, TrendingDown, CheckCircle2, XCircle, Minus } from 'lucide-react'
 
-// ── Color tokens (§4.1 / §4.2) ──────────────────────────────────────────────
-export const T = {
+// ── Color tokens — dark (§4.1 / §4.2) ───────────────────────────────────────
+export const DARK_T = {
   // Backgrounds
   bgPrimary:    '#090a0d',
   bgSecondary:  'rgba(255,255,255,0.035)',
@@ -25,12 +27,66 @@ export const T = {
   info:         '#60a5fa',
   // Domain — trading
   long:         '#2dd4bf',
-  short:        '#fb7185',    // coral-ish
+  short:        '#fb7185',
   neutral:      'rgba(255,255,255,0.42)',
   conviction:   '#e879f9',
   trendline:    '#c084fc',
   liquidity:    '#fbbf24',
   fvg:          'rgba(45,212,191,0.22)',
+}
+
+// ── Color tokens — light ─────────────────────────────────────────────────────
+export const LIGHT_T = {
+  // Backgrounds
+  bgPrimary:    '#f5f6f8',
+  bgSecondary:  'rgba(0,0,0,0.045)',
+  bgTertiary:   'rgba(0,0,0,0.022)',
+  // Foreground
+  fgPrimary:    'rgba(0,0,0,0.87)',
+  fgSecondary:  'rgba(0,0,0,0.60)',
+  fgTertiary:   'rgba(0,0,0,0.38)',
+  // Borders
+  borderDefault:'rgba(0,0,0,0.10)',
+  borderStrong: 'rgba(0,0,0,0.18)',
+  borderFocus:  'rgba(99,102,241,0.75)',
+  // Feedback
+  success:      '#0d9488',
+  danger:       '#dc2626',
+  warning:      '#b45309',
+  info:         '#2563eb',
+  // Domain — trading
+  long:         '#0d9488',
+  short:        '#e11d48',
+  neutral:      'rgba(0,0,0,0.45)',
+  conviction:   '#9333ea',
+  trendline:    '#7c3aed',
+  liquidity:    '#b45309',
+  fvg:          'rgba(13,148,136,0.14)',
+}
+
+// Backward-compat static export (dark mode). Used by components that haven't
+// migrated to useT() yet; also safe to import for non-React contexts.
+export const T = DARK_T
+
+// ── Theme context ─────────────────────────────────────────────────────────────
+export const ThemeCtx = createContext({ theme: 'dark', toggleTheme: () => {} })
+export const useTheme = () => useContext(ThemeCtx)
+export const useT     = () => useContext(ThemeCtx).theme === 'light' ? LIGHT_T : DARK_T
+
+export function ThemeProvider({ children }) {
+  const [theme, setTheme] = useState(
+    () => (typeof window !== 'undefined' ? (localStorage.getItem('ft-theme') ?? 'dark') : 'dark')
+  )
+  const toggleTheme = () => setTheme(t => {
+    const next = t === 'dark' ? 'light' : 'dark'
+    localStorage.setItem('ft-theme', next)
+    return next
+  })
+  return (
+    <ThemeCtx.Provider value={{ theme, toggleTheme }}>
+      {children}
+    </ThemeCtx.Provider>
+  )
 }
 
 // ── Conviction color ramp — dark teal → light teal (5 steps) ─────────────────
@@ -44,6 +100,7 @@ const CONVICTION_RAMP = [
 
 // ── ConvictionMeter (§5) ─────────────────────────────────────────────────────
 export function ConvictionMeter({ value = 0, max = 5, size = 'sm' }) {
+  const T   = useT()
   const dim = size === 'lg' ? 10 : 8
   return (
     <div className="flex items-center gap-0.5">
@@ -55,7 +112,7 @@ export function ConvictionMeter({ value = 0, max = 5, size = 'sm' }) {
             width: dim, height: dim,
             background: i < value
               ? (CONVICTION_RAMP[i] ?? T.long)
-              : 'rgba(255,255,255,0.12)',
+              : T.borderStrong,
           }}
         />
       ))}
@@ -118,6 +175,7 @@ const SYNTHETIC_CANDLES = {
 
 // ── MiniStructure — OHLC candlestick sparkline (§5) ───────────────────────────
 // Real data when available; falls back to direction-matched synthetic candles.
+// Uses hardcoded chart colors — intentionally not theme-sensitive.
 export function MiniStructure({ candles, direction = 'up' }) {
   const W = 100, H = 52, PAD = 2
 
@@ -157,6 +215,7 @@ export function MiniStructure({ candles, direction = 'up' }) {
 
 // ── MiniLineChart — smooth area-chart sparkline (§5) ─────────────────────────
 // Uses candle close prices; falls back to synthetic direction-matched data.
+// Uses hardcoded chart colors — intentionally not theme-sensitive.
 export function MiniLineChart({ candles, direction = 'up', id = 'chart', height = 64 }) {
   const W = 200, H = 64, PAD = 4
 
@@ -216,13 +275,13 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
       {/* Dashed reference baseline at first close price */}
       <line
         x1={0} y1={refY} x2={W} y2={refY}
-        stroke="rgba(255,255,255,0.09)"
+        stroke="rgba(128,128,128,0.20)"
         strokeWidth={1}
         strokeDasharray="5 5"
       />
       {/* Gradient area fill */}
       <path d={areaPath} fill={`url(#${gradId})`} />
-      {/* Smooth line — vectorEffect keeps stroke width constant after SVG stretch */}
+      {/* Smooth line */}
       <path
         d={linePath}
         stroke={color}
@@ -238,11 +297,12 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
 
 // ── FeedHealthBadge (§5) ─────────────────────────────────────────────────────
 export function FeedHealthBadge({ status = 'agree' }) {
+  const T   = useT()
   const cfg = {
-    agree:       { label: 'Feeds agree',        dot: T.success, fg: T.success, bg: 'rgba(45,212,191,0.10)',  bd: 'rgba(45,212,191,0.22)' },
-    disagree:    { label: 'Feeds disagree',      dot: T.danger,  fg: T.danger,  bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
-    unavailable: { label: 'Cross-check n/a',     dot: T.fgTertiary, fg: T.fgTertiary, bg: 'rgba(255,255,255,0.04)', bd: 'rgba(255,255,255,0.10)' },
-  }[status] ?? { label: status, dot: T.fgTertiary, fg: T.fgTertiary, bg: 'rgba(255,255,255,0.04)', bd: 'rgba(255,255,255,0.10)' }
+    agree:       { label: 'Feeds agree',    dot: T.success,     fg: T.success,     bg: 'rgba(45,212,191,0.10)',   bd: 'rgba(45,212,191,0.22)' },
+    disagree:    { label: 'Feeds disagree', dot: T.danger,      fg: T.danger,      bg: 'rgba(248,113,113,0.10)',  bd: 'rgba(248,113,113,0.22)' },
+    unavailable: { label: 'Cross-check n/a',dot: T.fgTertiary,  fg: T.fgTertiary,  bg: T.bgTertiary,             bd: T.borderDefault },
+  }[status] ?? { label: status, dot: T.fgTertiary, fg: T.fgTertiary, bg: T.bgTertiary, bd: T.borderDefault }
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full flex-shrink-0"
@@ -255,21 +315,21 @@ export function FeedHealthBadge({ status = 'agree' }) {
 }
 
 // ── RejectionBadge (§5) ──────────────────────────────────────────────────────
-const REJ_CFG = {
-  inducement:        { label: 'Inducement trap',    fg: T.danger,   bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
-  rr_too_low:        { label: 'R/R too low',         fg: T.warning,  bg: 'rgba(251,191,36,0.10)',  bd: 'rgba(251,191,36,0.22)' },
-  no_data:           { label: 'No data',             fg: 'rgba(255,255,255,0.38)', bg: 'rgba(255,255,255,0.05)', bd: 'rgba(255,255,255,0.10)' },
-  no_setup:          { label: 'No setup',            fg: 'rgba(255,255,255,0.38)', bg: 'rgba(255,255,255,0.05)', bd: 'rgba(255,255,255,0.10)' },
-  indecisive:        { label: 'Indecisive',          fg: T.warning,  bg: 'rgba(251,191,36,0.10)',  bd: 'rgba(251,191,36,0.22)' },
-  direction_conflict:{ label: 'Direction conflict',  fg: T.danger,   bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
-  in_position:       { label: 'In position',         fg: T.success,  bg: 'rgba(45,212,191,0.10)',  bd: 'rgba(45,212,191,0.22)' },
-  feed_disagreement: { label: 'Feed disagreement',   fg: T.info,     bg: 'rgba(96,165,250,0.10)',  bd: 'rgba(96,165,250,0.22)' },
-  below_threshold:   { label: 'Below threshold',     fg: T.warning,  bg: 'rgba(251,191,36,0.10)',  bd: 'rgba(251,191,36,0.22)' },
-  levels_invalid:    { label: 'Invalid levels',      fg: T.danger,   bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
-}
-
 export function RejectionBadge({ code }) {
-  const cfg = REJ_CFG[code] ?? { label: code, fg: T.fgTertiary, bg: 'rgba(255,255,255,0.04)', bd: 'rgba(255,255,255,0.10)' }
+  const T      = useT()
+  const REJ_CFG = {
+    inducement:        { label: 'Inducement trap',    fg: T.danger,      bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
+    rr_too_low:        { label: 'R/R too low',         fg: T.warning,     bg: 'rgba(251,191,36,0.10)',  bd: 'rgba(251,191,36,0.22)'  },
+    no_data:           { label: 'No data',             fg: T.fgTertiary,  bg: T.bgTertiary,             bd: T.borderDefault          },
+    no_setup:          { label: 'No setup',            fg: T.fgTertiary,  bg: T.bgTertiary,             bd: T.borderDefault          },
+    indecisive:        { label: 'Indecisive',          fg: T.warning,     bg: 'rgba(251,191,36,0.10)',  bd: 'rgba(251,191,36,0.22)'  },
+    direction_conflict:{ label: 'Direction conflict',  fg: T.danger,      bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
+    in_position:       { label: 'In position',         fg: T.success,     bg: 'rgba(45,212,191,0.10)',  bd: 'rgba(45,212,191,0.22)'  },
+    feed_disagreement: { label: 'Feed disagreement',   fg: T.info,        bg: 'rgba(96,165,250,0.10)',  bd: 'rgba(96,165,250,0.22)'  },
+    below_threshold:   { label: 'Below threshold',     fg: T.warning,     bg: 'rgba(251,191,36,0.10)',  bd: 'rgba(251,191,36,0.22)'  },
+    levels_invalid:    { label: 'Invalid levels',      fg: T.danger,      bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
+  }
+  const cfg = REJ_CFG[code] ?? { label: code, fg: T.fgTertiary, bg: T.bgTertiary, bd: T.borderDefault }
   return (
     <span
       className="inline-flex items-center rounded-full flex-shrink-0"
@@ -282,6 +342,7 @@ export function RejectionBadge({ code }) {
 
 // ── DirectionChip ─────────────────────────────────────────────────────────────
 export function DirectionChip({ direction, size = 'sm' }) {
+  const T     = useT()
   if (!direction) return <span style={{ color: T.fgTertiary, fontSize: 11 }}>—</span>
   const isLong = direction === 'long'
   const color  = isLong ? T.long : T.short
@@ -296,6 +357,7 @@ export function DirectionChip({ direction, size = 'sm' }) {
 
 // ── LevelChips (§5) — entry / stop / target / R:R row ────────────────────────
 export function LevelChips({ entry, stop, target, rr }) {
+  const T     = useT()
   const chips = [
     { label: 'Entry',  value: entry  ? `$${entry.toFixed(2)}`  : '—', color: T.fgSecondary },
     { label: 'Stop',   value: stop   ? `$${stop.toFixed(2)}`   : '—', color: T.danger },
@@ -320,7 +382,8 @@ export function LevelChips({ entry, stop, target, rr }) {
 
 // ── ScoreBreakdown (§5) ──────────────────────────────────────────────────────
 export function ScoreBreakdown({ conditions }) {
-  const met   = conditions.filter(c => c.met).length
+  const T   = useT()
+  const met = conditions.filter(c => c.met).length
   return (
     <div className="space-y-1.5">
       <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -332,7 +395,7 @@ export function ScoreBreakdown({ conditions }) {
             ? <CheckCircle2 size={12} style={{ color: T.success, flexShrink: 0 }} />
             : <XCircle      size={12} style={{ color: T.danger,  flexShrink: 0 }} />
           }
-          <span style={{ fontSize: 12, color: c.met ? T.fgSecondary : 'rgba(255,255,255,0.30)' }}>{c.label}</span>
+          <span style={{ fontSize: 12, color: c.met ? T.fgSecondary : T.fgTertiary }}>{c.label}</span>
         </div>
       ))}
     </div>
@@ -341,9 +404,10 @@ export function ScoreBreakdown({ conditions }) {
 
 // ── Generic Card shell ────────────────────────────────────────────────────────
 export function Card({ children, interactive = false, className = '' }) {
+  const T = useT()
   return (
     <div
-      className={`rounded-lg ${interactive ? 'cursor-pointer hover:bg-white/[0.04] transition-colors duration-150' : ''} ${className}`}
+      className={`rounded-lg ${interactive ? 'cursor-pointer transition-colors duration-150' : ''} ${className}`}
       style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}`, padding: 16 }}
     >
       {children}
@@ -353,6 +417,7 @@ export function Card({ children, interactive = false, className = '' }) {
 
 // ── Section header ────────────────────────────────────────────────────────────
 export function SectionLabel({ children }) {
+  const T = useT()
   return (
     <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
       {children}
@@ -362,6 +427,7 @@ export function SectionLabel({ children }) {
 
 // ── Metric card ───────────────────────────────────────────────────────────────
 export function MetricCard({ label, value, sub, valueColor, progress }) {
+  const T = useT()
   return (
     <div
       className="rounded-lg p-4 flex-1 min-w-[120px]"
@@ -371,7 +437,7 @@ export function MetricCard({ label, value, sub, valueColor, progress }) {
       <div style={{ fontSize: 20, fontWeight: 500, fontFamily: 'monospace', color: valueColor ?? T.fgPrimary, lineHeight: 1.2 }}>{value}</div>
       {sub && <div style={{ fontSize: 11, color: T.fgTertiary, marginTop: 3 }}>{sub}</div>}
       {progress != null && (
-        <div className="mt-2 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
+        <div className="mt-2 h-1 rounded-full overflow-hidden" style={{ background: T.borderDefault }}>
           <div className="h-full rounded-full" style={{ width: `${Math.min(100, progress * 100)}%`, background: progress > 0.7 ? T.danger : T.warning }} />
         </div>
       )}
@@ -381,12 +447,13 @@ export function MetricCard({ label, value, sub, valueColor, progress }) {
 
 // ── Outcome chip for journal entries ─────────────────────────────────────────
 export function OutcomeChip({ outcome }) {
+  const T   = useT()
   const cfg = {
-    target_hit: { label: 'Target hit',  color: T.success, bg: 'rgba(45,212,191,0.10)',  bd: 'rgba(45,212,191,0.22)' },
-    stopped:    { label: 'Stopped out', color: T.danger,  bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
-    manual:     { label: 'Manual close',color: T.warning, bg: 'rgba(251,191,36,0.10)',  bd: 'rgba(251,191,36,0.22)' },
-    expired:    { label: 'Expired',     color: T.fgTertiary, bg: 'rgba(255,255,255,0.05)', bd: 'rgba(255,255,255,0.10)' },
-  }[outcome] ?? { label: outcome, color: T.fgTertiary, bg: 'rgba(255,255,255,0.05)', bd: 'rgba(255,255,255,0.10)' }
+    target_hit: { label: 'Target hit',   color: T.success,    bg: 'rgba(45,212,191,0.10)',  bd: 'rgba(45,212,191,0.22)'  },
+    stopped:    { label: 'Stopped out',  color: T.danger,     bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
+    manual:     { label: 'Manual close', color: T.warning,    bg: 'rgba(251,191,36,0.10)',  bd: 'rgba(251,191,36,0.22)'  },
+    expired:    { label: 'Expired',      color: T.fgTertiary, bg: T.bgTertiary,             bd: T.borderDefault          },
+  }[outcome] ?? { label: outcome, color: T.fgTertiary, bg: T.bgTertiary, bd: T.borderDefault }
   return (
     <span
       className="inline-flex items-center rounded-full flex-shrink-0"
@@ -399,10 +466,11 @@ export function OutcomeChip({ outcome }) {
 
 // ── Empty state ───────────────────────────────────────────────────────────────
 export function EmptyState({ icon: Icon, title, body, action }) {
+  const T = useT()
   return (
     <div className="flex flex-col items-center justify-center gap-4 text-center py-16 px-8">
       {Icon && (
-        <div className="rounded-2xl p-4" style={{ background: 'rgba(255,255,255,0.04)', border: `0.5px solid ${T.borderDefault}` }}>
+        <div className="rounded-2xl p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
           <Icon size={24} style={{ color: T.fgTertiary }} />
         </div>
       )}
