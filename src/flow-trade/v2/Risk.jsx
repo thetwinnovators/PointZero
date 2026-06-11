@@ -232,7 +232,7 @@ export function RiskSidebar() {
                     </span>
                   </div>
                 </div>
-                {/* Inline FlowRing — variant="full" renders the SVG inline, not absolutely positioned */}
+                {/* Inline FlowRing with centered % label */}
                 <div className="relative grid shrink-0 place-items-center">
                   <FlowRing
                     value={ringValue}
@@ -241,6 +241,12 @@ export function RiskSidebar() {
                     variant="full"
                     ariaLabel={`${pos.symbol} P&L ${pos.plPct.toFixed(1)}%`}
                   />
+                  <span
+                    className="absolute font-mono text-[10px]"
+                    style={{ color: plPos ? T.success : T.danger }}
+                  >
+                    {pos.plPct >= 0 ? '+' : ''}{pos.plPct.toFixed(1)}%
+                  </span>
                 </div>
               </div>
             )
