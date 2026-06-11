@@ -150,7 +150,7 @@ export function V2Shell() {
                 {active && (
                   <span
                     className="absolute bottom-0 left-0 right-0 pointer-events-none rounded-t-sm"
-                    style={{ height: 1.5, background: `linear-gradient(90deg, ${T.long}, #6366f1)` }}
+                    style={{ height: 3, background: 'linear-gradient(90deg, #f0abfc, #d946ef)' }}
                   />
                 )}
               </button>
