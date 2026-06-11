@@ -13,65 +13,8 @@ const OUTCOME_COLOR = {
   filtered:   T.fgTertiary,
 }
 
-// ── Status strip (sticky, always visible) ────────────────────────────────────
-function StatusStrip({
-  onSymbolCount = 7, posCount = 2, maxPos = 3,
-  dailyPL = +74, dailyPLPct = +0.26,
-  overallPL = +2842, overallPLPct = +11.10,
-}) {
-  const dayPos = dailyPL >= 0
-  const allPos = overallPL >= 0
-  return (
-    <div
-      className="flex items-center gap-4 flex-wrap px-5 py-2.5 flex-shrink-0"
-      style={{ background: 'rgba(255,255,255,0.025)', borderBottom: `0.5px solid ${T.borderDefault}` }}
-    >
-      {/* Liveness */}
-      <div className="flex items-center gap-1.5">
-        <Zap size={10} style={{ color: T.success }} />
-        <span style={{ fontSize: 12, color: T.success, fontWeight: 500 }}>Scanning</span>
-        <span style={{ fontSize: 11, color: T.fgTertiary }}>· next in 4:22</span>
-      </div>
-
-      <span style={{ color: T.borderDefault, fontSize: 14 }}>|</span>
-
-      {/* Positions */}
-      <span style={{ fontSize: 12, color: T.fgSecondary }}>
-        Positions <span style={{ fontFamily: 'monospace', fontWeight: 500, color: T.fgPrimary }}>{posCount}/{maxPos}</span>
-      </span>
-
-      <span style={{ color: T.borderDefault, fontSize: 14 }}>|</span>
-
-      {/* Feed health */}
-      <FeedHealthBadge status="agree" />
-
-      <span style={{ color: T.borderDefault, fontSize: 14 }}>|</span>
-
-      {/* Symbol count */}
-      <span style={{ fontSize: 12, color: T.fgSecondary }}>{onSymbolCount} symbols</span>
-
-      {/* P&L — pushed to far right */}
-      <div className="ml-auto flex items-center gap-4 flex-shrink-0">
-        <span style={{ fontSize: 12, color: T.fgSecondary }}>
-          Today&nbsp;
-          <span style={{ fontFamily: 'monospace', fontWeight: 500, color: dayPos ? T.success : T.danger }}>
-            {dayPos ? '+' : ''}{dailyPL.toFixed(2)}&nbsp;({dayPos ? '+' : ''}{dailyPLPct.toFixed(2)}%)
-          </span>
-        </span>
-        <span style={{ color: T.borderDefault, fontSize: 14 }}>|</span>
-        <span style={{ fontSize: 12, color: T.fgSecondary }}>
-          Overall&nbsp;
-          <span style={{ fontFamily: 'monospace', fontWeight: 500, color: allPos ? T.success : T.danger }}>
-            {allPos ? '+' : ''}{overallPL.toFixed(2)}&nbsp;({allPos ? '+' : ''}{overallPLPct.toFixed(2)}%)
-          </span>
-        </span>
-      </div>
-    </div>
-  )
-}
-
-// ── Filter bar ────────────────────────────────────────────────────────────────
-function FilterBar({ filter, setFilter }) {
+// ── Combined status + filter bar ─────────────────────────────────────────────
+function StatusBar({ onSymbolCount = 7, posCount = 2, maxPos = 3, filter, setFilter }) {
   const opts = [
     { id: 'all',        label: 'All',        count: MOCK_WATCHLIST.length },
     { id: 'actionable', label: 'Actionable', count: MOCK_WATCHLIST.filter(s => s.status === 'actionable').length },
@@ -79,38 +22,68 @@ function FilterBar({ filter, setFilter }) {
     { id: 'filtered',   label: 'Filtered',   count: MOCK_WATCHLIST.filter(s => s.status === 'filtered').length },
   ]
   return (
-    <div className="flex items-center gap-1 px-5 py-2" style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}>
-      {opts.map(({ id, label, count }) => {
-        const active = filter === id
-        return (
-          <button
-            key={id}
-            onClick={() => setFilter(id)}
-            className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors duration-120"
-            style={{
-              fontSize: 13,
-              fontWeight: active ? 500 : 400,
-              color: active ? T.fgPrimary : T.fgTertiary,
-              background: active ? 'rgba(255,255,255,0.07)' : 'transparent',
-              border: active ? `0.5px solid ${T.borderStrong}` : '0.5px solid transparent',
-            }}
-          >
-            {label}
-            {count > 0 && (
-              <span
-                className="rounded-full"
-                style={{
-                  fontSize: 9, fontWeight: 500, padding: '1px 5px',
-                  color: active ? T.fgPrimary : T.fgTertiary,
-                  background: active ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)',
-                }}
-              >
-                {count}
-              </span>
-            )}
-          </button>
-        )
-      })}
+    <div
+      className="flex items-center gap-3 px-5 flex-shrink-0"
+      style={{ background: 'rgba(255,255,255,0.018)', borderBottom: `0.5px solid ${T.borderDefault}`, minHeight: 38 }}
+    >
+      {/* Liveness */}
+      <div className="flex items-center gap-1.5 flex-shrink-0">
+        <Zap size={10} style={{ color: T.success }} />
+        <span style={{ fontSize: 12, color: T.success, fontWeight: 500 }}>Scanning</span>
+        <span style={{ fontSize: 11, color: T.fgTertiary }}>· next in 4:22</span>
+      </div>
+
+      <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
+
+      {/* Positions */}
+      <span style={{ fontSize: 12, color: T.fgSecondary, flexShrink: 0 }}>
+        Positions <span style={{ fontFamily: 'monospace', fontWeight: 500, color: T.fgPrimary }}>{posCount}/{maxPos}</span>
+      </span>
+
+      <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
+
+      {/* Feed health */}
+      <FeedHealthBadge status="agree" />
+
+      <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
+
+      {/* Symbol count */}
+      <span style={{ fontSize: 12, color: T.fgSecondary, flexShrink: 0 }}>{onSymbolCount} symbols</span>
+
+      {/* Filter pills — pushed to right */}
+      <div className="ml-auto flex items-center gap-0.5 flex-shrink-0">
+        {opts.map(({ id, label, count }) => {
+          const active = filter === id
+          return (
+            <button
+              key={id}
+              onClick={() => setFilter(id)}
+              className="flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors duration-120"
+              style={{
+                fontSize: 12,
+                fontWeight: active ? 500 : 400,
+                color: active ? T.fgPrimary : T.fgTertiary,
+                background: active ? 'rgba(255,255,255,0.07)' : 'transparent',
+                border: active ? `0.5px solid ${T.borderStrong}` : '0.5px solid transparent',
+              }}
+            >
+              {label}
+              {count > 0 && (
+                <span
+                  className="rounded-full"
+                  style={{
+                    fontSize: 9, fontWeight: 500, padding: '1px 5px',
+                    color: active ? T.fgPrimary : T.fgTertiary,
+                    background: active ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)',
+                  }}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -250,16 +223,13 @@ export function Dashboard({ onSelectSymbol }) {
 
   return (
     <div className="flex flex-col flex-1 min-w-0">
-        <StatusStrip
+        <StatusBar
           posCount={MOCK_RISK.openPositions}
           maxPos={MOCK_RISK.maxPositions}
-          dailyPL={MOCK_RISK.dailyPL}
-          dailyPLPct={MOCK_RISK.dailyPLPct}
-          overallPL={MOCK_RISK.overallPL}
-          overallPLPct={MOCK_RISK.overallPLPct}
           onSymbolCount={MOCK_WATCHLIST.length}
+          filter={filter}
+          setFilter={setFilter}
         />
-        <FilterBar filter={filter} setFilter={setFilter} />
 
         {/* Column guide — pinned table header */}
         <div
