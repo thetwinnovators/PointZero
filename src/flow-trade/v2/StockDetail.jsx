@@ -20,9 +20,11 @@ function AnnotatedChart({ candles = [], entry, stop, target }) {
     )
   }
 
-  const lo  = Math.min(...candles.map(c => c.l))
-  const hi  = Math.max(...candles.map(c => c.h))
-  const pad = (hi - lo) * 0.12
+  // Include entry/stop/target in range so level lines never clip outside the chart
+  const levels = [entry, stop, target].filter(v => v != null)
+  const lo  = Math.min(...candles.map(c => c.l), ...levels)
+  const hi  = Math.max(...candles.map(c => c.h), ...levels)
+  const pad = (hi - lo) * 0.15   // slightly more padding when levels extend the range
   const priceMin = lo - pad
   const priceMax = hi + pad
   const range    = priceMax - priceMin || 1
