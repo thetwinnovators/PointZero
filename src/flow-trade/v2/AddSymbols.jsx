@@ -203,7 +203,7 @@ export function AddSymbols() {
             <p style={{ fontSize: 13, color: T.fgTertiary }}>Your watchlist is empty. Add a few liquid symbols to start scanning.</p>
           </div>
         ) : (
-          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))' }}>
+          <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {watchlist.map(ticker => <SymbolCard key={ticker} ticker={ticker} onRemove={handleRemove} />)}
           </div>
         )}
