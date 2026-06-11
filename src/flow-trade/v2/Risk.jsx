@@ -232,12 +232,14 @@ export function RiskSidebar() {
                     </span>
                   </div>
                 </div>
-                {/* Inline FlowRing */}
+                {/* Inline FlowRing — variant="full" renders the SVG inline, not absolutely positioned */}
                 <div className="relative grid shrink-0 place-items-center">
                   <FlowRing
                     value={ringValue}
                     color={isLong ? 'teal' : '#fb7185'}
                     size="sm"
+                    variant="full"
+                    ariaLabel={`${pos.symbol} P&L ${pos.plPct.toFixed(1)}%`}
                   />
                 </div>
               </div>
