@@ -38,11 +38,21 @@ function buildPositions(alpacaPos = [], localPos = []) {
   })
 }
 
-function buildRisk(account = {}, dailyRisk = {}, positions = []) {
+const CLOSED_STATUSES = ['stop_hit', 'target_hit', 'user_closed', 'force_closed', 'closed']
+
+function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = []) {
   const equity     = parseFloat(account.equity      ?? 0)
   const lastEquity = parseFloat(account.last_equity ?? equity)
   const unrealized = positions.reduce((s, p) => s + (p.pl ?? 0), 0)
-  const realized   = parseFloat(dailyRisk.realized_pnl ?? 0)
+
+  // Derive today's realized P&L directly from the local positions table —
+  // same source the calendar uses. US market trades always have UTC timestamps
+  // between 13:30–20:00 UTC so UTC-date slicing is safe.
+  const todayUTC = new Date().toISOString().slice(0, 10)
+  const realized = localPos
+    .filter(p => CLOSED_STATUSES.includes(p.status) && (p.closed_at ?? '').slice(0, 10) === todayUTC)
+    .reduce((s, p) => s + (p.pnl ?? 0), 0)
+
   const dailyPL    = realized + unrealized
   const overallPL  = equity - lastEquity
   const lossLimit  = equity * 0.02
@@ -61,6 +71,8 @@ function buildRisk(account = {}, dailyRisk = {}, positions = []) {
     maxPositions:         3,
     totalExposure:        exposure,
     circuitBreakerTripped: !!(dailyRisk.blocked),
+    realizedPL:           realized,
+    unrealizedPL:         unrealized,
   }
 }
 
@@ -219,7 +231,7 @@ function DataLayer({ children }) {
       ])
 
       const positions = buildPositions(alpacaPos, localPos)
-      const risk      = buildRisk(account, dailyRisk, positions)
+      const risk      = buildRisk(account, dailyRisk, positions, localPos)
       const journal   = buildJournal(localPos)
       const activity  = buildActivity(signals, localPos)
 
@@ -316,7 +328,7 @@ function DataLayer({ children }) {
 
   // SSE → immediate refresh
   useFlowTradeEvent(useCallback(ev => {
-    const triggers = ['position_opened', 'position_closed', 'signal', 'risk_blocked', 'risk_unblocked', 'status_change', 'pending_approval']
+    const triggers = ['position_opened', 'position_closed', 'position_eod_flat', 'position_scaled', 'position_stop_moved', 'signal', 'risk_blocked', 'risk_unblocked', 'status_change', 'pending_approval']
     if (triggers.includes(ev?.type)) refresh()
   }, [refresh]))
 

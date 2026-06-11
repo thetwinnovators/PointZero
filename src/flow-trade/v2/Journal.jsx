@@ -102,8 +102,9 @@ const CAL_MONTHS = [
 
 function CalendarView({ trades }) {
   const T = useT()
-  const [viewYear,  setViewYear]  = useState(2026)
-  const [viewMonth, setViewMonth] = useState(5) // June = 5, 0-indexed
+  const now = new Date()
+  const [viewYear,  setViewYear]  = useState(now.getFullYear())
+  const [viewMonth, setViewMonth] = useState(now.getMonth())
 
   const firstDay    = new Date(viewYear, viewMonth, 1).getDay()
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
@@ -113,7 +114,8 @@ function CalendarView({ trades }) {
   let monthTotalPL    = 0
   let monthTradeCount = 0
   trades.forEach(t => {
-    const d = new Date(t.openedAt)
+    // Group by close date (when P&L was realised); fall back to open date
+    const d = new Date(t.closedAt ?? t.openedAt)
     if (d.getFullYear() === viewYear && d.getMonth() === viewMonth) {
       const key = d.getDate()
       if (!dayMap[key]) dayMap[key] = { pl: 0, count: 0, wins: 0 }
@@ -194,7 +196,7 @@ function CalendarView({ trades }) {
             return <div key={`blank-${i}`} style={{ minHeight: 72 }} />
           }
           const data = dayMap[day]
-          const isToday = day === 10 && viewYear === 2026 && viewMonth === 5 // June 10, 2026
+          const isToday = day === now.getDate() && viewYear === now.getFullYear() && viewMonth === now.getMonth()
           const plPos   = data && data.pl >= 0
 
           return (
