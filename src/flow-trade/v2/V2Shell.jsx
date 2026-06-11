@@ -5,27 +5,25 @@
 import { useState, useCallback } from 'react'
 import {
   LayoutGrid, BookOpen, ScrollText, PlusCircle, Settings as SettingsIcon,
-  TrendingUp, RefreshCw, HelpCircle, AlertTriangle, Sun, Moon, Activity,
+  TrendingUp, RefreshCw, HelpCircle, AlertTriangle, Sun, Moon,
 } from 'lucide-react'
 import { T, useT, useTheme } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
-import { Dashboard }          from './Dashboard.jsx'
-import { StockDetail }         from './StockDetail.jsx'
-import { Journal }             from './Journal.jsx'
-import { ActivityLog }         from './ActivityLog.jsx'
-import { AddSymbols }          from './AddSymbols.jsx'
-import { Settings }            from './Settings.jsx'
-import { RiskSidebar }         from './Risk.jsx'
-import { TrendlineAnalysis }   from './TrendlineAnalysis.jsx'
+import { Dashboard }    from './Dashboard.jsx'
+import { StockDetail }  from './StockDetail.jsx'
+import { Journal }      from './Journal.jsx'
+import { ActivityLog }  from './ActivityLog.jsx'
+import { AddSymbols }   from './AddSymbols.jsx'
+import { Settings }     from './Settings.jsx'
+import { RiskSidebar }  from './Risk.jsx'
 
 // ── Nav items ─────────────────────────────────────────────────────────────────
 const NAV = [
-  { id: 'dashboard',   label: 'Dashboard',          icon: LayoutGrid   },
-  { id: 'trendline',   label: 'Trendline analysis', icon: Activity     },
-  { id: 'journal',     label: 'Trade journal',      icon: BookOpen     },
-  { id: 'activity',    label: 'Activity log',       icon: ScrollText   },
-  { id: 'add-symbols', label: 'Add symbols',        icon: PlusCircle   },
-  { id: 'settings',    label: 'Settings',           icon: SettingsIcon },
+  { id: 'dashboard',   label: 'Dashboard',    icon: LayoutGrid   },
+  { id: 'journal',     label: 'Trade journal',icon: BookOpen     },
+  { id: 'activity',    label: 'Activity log', icon: ScrollText   },
+  { id: 'add-symbols', label: 'Add symbols',  icon: PlusCircle   },
+  { id: 'settings',    label: 'Settings',     icon: SettingsIcon },
 ]
 
 // ── AI mode indicator metadata ────────────────────────────────────────────────
@@ -188,7 +186,6 @@ export function V2Shell() {
         <div className={`flex flex-col flex-1 min-w-0 ${screen.startsWith('detail-') ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           {screen === 'dashboard'        && <Dashboard onSelectSymbol={handleSelectSymbol} />}
           {screen.startsWith('detail-') && <StockDetail ticker={selectedTicker} onBack={handleBack} />}
-          {screen === 'trendline'        && <TrendlineAnalysis />}
           {screen === 'journal'          && <Journal />}
           {screen === 'activity'         && <ActivityLog />}
           {screen === 'add-symbols'      && <AddSymbols />}

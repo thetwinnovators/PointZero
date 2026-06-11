@@ -1,9 +1,10 @@
 // src/flow-trade/v2/StockDetail.jsx
 // §6.2 — Stock detail — real data wired from useV2()
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { ArrowLeft, CheckCircle2, Bell } from 'lucide-react'
 import { T, useT, ConvictionMeter, FeedHealthBadge, DirectionChip, ScoreBreakdown } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
+import { detectTrendline, detectCandlePattern, buildConfluence } from './TrendlineAnalysis.jsx'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function fmtScanned(iso) {
@@ -202,6 +203,52 @@ function FindingItem({ finding, hovered, onHover }) {
       <div className="min-w-0">
         <div style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary, marginBottom: 2 }}>{finding.label}</div>
         <div style={{ fontSize: 12, color: T.fgTertiary, lineHeight: 1.55 }}>{finding.detail}</div>
+      </div>
+    </div>
+  )
+}
+
+// ── Compact trendline analysis panel (sidebar) ────────────────────────────────
+function TrendlinePanel({ sym }) {
+  const T          = useT()
+  const trendline  = useMemo(() => detectTrendline(sym.candles),     [sym.candles])
+  const candle     = useMemo(() => detectCandlePattern(sym.candles), [sym.candles])
+  const confluence = useMemo(() => buildConfluence(sym),             [sym])
+
+  const tlLine = trendline.dir === 'NONE'
+    ? 'None detected'
+    : `${trendline.dir} · ${trendline.type} · ${trendline.anchors}anc · ${trendline.touches}tch`
+
+  const rows = [
+    { label: 'Trendline',  value: tlLine },
+    { label: 'Confluence', value: confluence },
+    { label: 'Candle',     value: candle },
+  ]
+
+  return (
+    <div>
+      <div
+        style={{
+          fontSize: 10, fontWeight: 600, color: T.fgTertiary,
+          textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10,
+        }}
+      >
+        Trendline Analysis
+      </div>
+      {sym.structure && (
+        <p style={{ fontSize: 12, color: T.fgSecondary, lineHeight: 1.45, marginBottom: 10 }}>
+          {sym.structure}
+        </p>
+      )}
+      <div className="flex flex-col gap-2.5">
+        {rows.map(({ label, value }) => (
+          <div key={label} className="flex flex-col gap-0.5">
+            <span style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+              {label}
+            </span>
+            <span style={{ fontSize: 12, color: T.fgSecondary, lineHeight: 1.4 }}>{value}</span>
+          </div>
+        ))}
       </div>
     </div>
   )
@@ -532,11 +579,14 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
 
         </div>
 
-        {/* Right — score breakdown (sticky) */}
+        {/* Right — trendline analysis + score breakdown (sticky) */}
         <div
-          className="flex-shrink-0"
+          className="flex-shrink-0 flex flex-col gap-3"
           style={{ width: 240, position: 'sticky', top: 0, alignSelf: 'flex-start' }}
         >
+          <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+            <TrendlinePanel sym={sym} />
+          </div>
           <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
             <ScoreBreakdown conditions={conditions} />
           </div>

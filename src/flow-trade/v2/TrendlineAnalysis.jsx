@@ -9,7 +9,7 @@ import { useT, DirectionChip } from './ui.jsx'
 // ── Analysis helpers ──────────────────────────────────────────────────────────
 
 /** Detect swing pivot direction and count from 12 candles (wick-based). */
-function detectTrendline(candles) {
+export function detectTrendline(candles) {
   if (!candles || candles.length < 4) {
     return { dir: 'NONE', type: 'WICKS', anchors: 0, touches: 0 }
   }
@@ -34,7 +34,7 @@ function detectTrendline(candles) {
 }
 
 /** Classify the last 1-2 candles into a descriptive pattern string. */
-function detectCandlePattern(candles) {
+export function detectCandlePattern(candles) {
   if (!candles || candles.length < 2) return '—'
   const c = candles[candles.length - 1]
   const p = candles[candles.length - 2]
@@ -57,7 +57,7 @@ function detectCandlePattern(candles) {
 }
 
 /** Build confluence description from signal data. */
-function buildConfluence(sym) {
+export function buildConfluence(sym) {
   const parts = []
   if (!sym.structure) return 'confluence unavailable'
 
