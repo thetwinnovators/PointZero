@@ -12,22 +12,34 @@ const AI_MODES = [
   { id: 'autopilot', label: 'Autopilot',       consequence: 'AI places trades automatically. No confirmation required.' },
 ]
 
-function ModeCard({ mode, active, onSelect }) {
-  const isAutopilot = mode.id === 'autopilot'
+function ModeCard({ mode, active, onSelect, isLast }) {
   return (
     <button
       onClick={() => onSelect(mode.id)}
-      className="text-left rounded-lg p-3 transition-all duration-150 w-full"
+      className="text-left w-full transition-all duration-150 flex gap-0"
       style={{
-        background: active ? (isAutopilot ? 'rgba(248,113,113,0.08)' : 'rgba(255,255,255,0.06)') : T.bgSecondary,
-        border: `0.5px solid ${active ? (isAutopilot ? 'rgba(248,113,113,0.30)' : T.borderStrong) : T.borderDefault}`,
+        background: active ? 'rgba(45,212,191,0.08)' : 'transparent',
+        borderBottom: isLast ? 'none' : `0.5px solid ${T.borderDefault}`,
+        padding: 0,
+        border: 'none',
+        borderBottom: isLast ? 'none' : `0.5px solid ${T.borderDefault}`,
+        cursor: 'pointer',
       }}
     >
-      <div className="flex items-center justify-between mb-1">
-        <span style={{ fontSize: 12, fontWeight: 500, color: T.fgPrimary }}>{mode.label}</span>
-        {active && <CheckCircle2 size={11} style={{ color: isAutopilot ? T.danger : T.success }} />}
+      {/* Teal left accent bar */}
+      <span
+        className="self-stretch flex-shrink-0 transition-colors duration-150"
+        style={{ width: 2, background: active ? '#2dd4bf' : 'transparent' }}
+      />
+      <div className="flex-1 px-3 py-2.5">
+        <div className="flex items-center justify-between mb-0.5">
+          <span style={{ fontSize: 12, fontWeight: 500, color: active ? '#2dd4bf' : T.fgSecondary }}>
+            {mode.label}
+          </span>
+          {active && <CheckCircle2 size={11} style={{ color: '#2dd4bf' }} />}
+        </div>
+        <span style={{ fontSize: 10, color: T.fgTertiary, lineHeight: 1.4 }}>{mode.consequence}</span>
       </div>
-      <span style={{ fontSize: 10, color: T.fgTertiary, lineHeight: 1.4 }}>{mode.consequence}</span>
     </button>
   )
 }
@@ -112,9 +124,9 @@ export function Settings({ aiMode: aiModeProp, onAiModeChange }) {
         {/* ── Column 1: AI Mode ── */}
         <div className="flex flex-col gap-3">
           <SectionLabel>AI mode</SectionLabel>
-          <div className="flex flex-col gap-2">
-            {AI_MODES.map(m => (
-              <ModeCard key={m.id} mode={m} active={mode === m.id} onSelect={setMode} />
+          <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
+            {AI_MODES.map((m, i) => (
+              <ModeCard key={m.id} mode={m} active={mode === m.id} onSelect={setMode} isLast={i === AI_MODES.length - 1} />
             ))}
           </div>
           {mode === 'autopilot' && (
