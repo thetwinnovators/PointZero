@@ -310,14 +310,13 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
     },
   ] : []
 
-  // Derive score conditions from available signal fields
+  // Score conditions — must match the 5-point conviction formula in FlowTradeV2Context
   const conditions = [
-    { label: 'Active signal',                                                              met: !!sym.signalId },
-    { label: `R/R threshold ≥ 2.0  (${sym.rr != null ? sym.rr.toFixed(1) : '—'})`,       met: (sym.rr ?? 0) >= 2.0 },
-    { label: 'Entry level defined',                                                        met: sym.entry  != null },
-    { label: 'Stop level defined',                                                         met: sym.stop   != null },
-    { label: 'Target level defined',                                                       met: sym.target != null },
-    { label: 'Feed agreement',                                                             met: sym.feedAgreement === 'agree' },
+    { label: 'Active signal',                                                                       met: !!sym.signalId },
+    { label: 'Direction identified',                                                                met: !!sym.direction },
+    { label: 'All levels defined  (entry / stop / target)',                                         met: sym.entry != null && sym.stop != null && sym.target != null },
+    { label: `R/R ≥ 2:1  (actual: ${sym.rr != null ? sym.rr.toFixed(1) : '—'})`,                  met: (sym.rr ?? 0) >= 2.0 },
+    { label: `Exceptional R/R ≥ 3:1  (actual: ${sym.rr != null ? sym.rr.toFixed(1) : '—'})`,      met: (sym.rr ?? 0) >= 3.0 },
   ]
 
   async function handleApprove() {
@@ -345,9 +344,9 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
         <button
           onClick={onBack}
           className="flex items-center gap-1 transition-colors duration-120 flex-shrink-0"
-          style={{ fontSize: 12, color: T.fgTertiary, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-          onMouseEnter={e => e.currentTarget.style.color = T.fgSecondary}
-          onMouseLeave={e => e.currentTarget.style.color = T.fgTertiary}
+          style={{ fontSize: 12, color: T.fgSecondary, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+          onMouseEnter={e => e.currentTarget.style.color = T.fgPrimary}
+          onMouseLeave={e => e.currentTarget.style.color = T.fgSecondary}
         >
           <ArrowLeft size={13} /> Back
         </button>
