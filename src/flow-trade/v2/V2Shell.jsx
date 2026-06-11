@@ -173,7 +173,7 @@ export function V2Shell() {
         </div>
 
         {/* Right: Risk sidebar — persists across all screens */}
-        <div style={{ width: '25%', minWidth: 200, maxWidth: 280, flexShrink: 0, overflowY: 'auto' }}>
+        <div style={{ width: 320, flexShrink: 0, overflowY: 'auto' }}>
           <RiskSidebar />
         </div>
 
