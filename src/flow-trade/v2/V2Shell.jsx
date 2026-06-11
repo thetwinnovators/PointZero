@@ -14,6 +14,7 @@ import { Journal }     from './Journal.jsx'
 import { ActivityLog } from './ActivityLog.jsx'
 import { AddSymbols }  from './AddSymbols.jsx'
 import { Settings }    from './Settings.jsx'
+import { RiskSidebar } from './Risk.jsx'
 
 // ── Nav items ─────────────────────────────────────────────────────────────────
 const NAV = [
@@ -158,14 +159,24 @@ export function V2Shell() {
         </nav>
       </header>
 
-      {/* ── Screen content (scrollable within bounded workspace height) ──── */}
-      <div className="flex flex-col flex-1 min-w-0 overflow-y-auto">
-        {screen === 'dashboard'        && <Dashboard onSelectSymbol={handleSelectSymbol} />}
-        {screen.startsWith('detail-') && <StockDetail ticker={selectedTicker} onBack={handleBack} />}
-        {screen === 'journal'          && <Journal />}
-        {screen === 'activity'         && <ActivityLog />}
-        {screen === 'add-symbols'      && <AddSymbols />}
-        {screen === 'settings'         && <Settings aiMode={aiMode} onAiModeChange={setAiMode} />}
+      {/* ── Screen content + persistent Risk sidebar ────────────────────── */}
+      <div className="flex flex-1 min-w-0 min-h-0 overflow-hidden">
+
+        {/* Left: scrollable screen area */}
+        <div className="flex flex-col flex-1 min-w-0 overflow-y-auto">
+          {screen === 'dashboard'        && <Dashboard onSelectSymbol={handleSelectSymbol} />}
+          {screen.startsWith('detail-') && <StockDetail ticker={selectedTicker} onBack={handleBack} />}
+          {screen === 'journal'          && <Journal />}
+          {screen === 'activity'         && <ActivityLog />}
+          {screen === 'add-symbols'      && <AddSymbols />}
+          {screen === 'settings'         && <Settings aiMode={aiMode} onAiModeChange={setAiMode} />}
+        </div>
+
+        {/* Right: Risk sidebar — persists across all screens */}
+        <div style={{ width: '25%', minWidth: 200, maxWidth: 280, flexShrink: 0, overflowY: 'auto' }}>
+          <RiskSidebar />
+        </div>
+
       </div>
     </div>
   )

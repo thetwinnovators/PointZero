@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { ChevronRight, ChevronDown, ChevronUp, Zap } from 'lucide-react'
 import { T, ConvictionMeter, MiniStructure, FeedHealthBadge, RejectionBadge, DirectionChip } from './ui.jsx'
 import { MOCK_WATCHLIST, MOCK_RISK } from './mock.js'
-import { RiskSidebar } from './Risk.jsx'
 
 const PROTOCOL_LABEL = { A: 'True Breakout', B: 'Fakeout Reversal', C: 'Continuation', D: 'Liquidity Hunt' }
 
@@ -250,10 +249,7 @@ export function Dashboard({ onSelectSymbol }) {
   const filtered   = visible.filter(s => s.status === 'filtered')
 
   return (
-    <div className="flex">
-
-      {/* ── Left: triage list ──────────────────────────────────────────── */}
-      <div className="flex flex-col flex-1 min-w-0">
+    <div className="flex flex-col flex-1 min-w-0">
         <StatusStrip
           posCount={MOCK_RISK.openPositions}
           maxPos={MOCK_RISK.maxPositions}
@@ -327,12 +323,6 @@ export function Dashboard({ onSelectSymbol }) {
           )}
         </div>
       </div>
-
-      {/* ── Right: risk sidebar ─────────────────────────────────────────── */}
-      <div style={{ width: '25%', minWidth: 200, flexShrink: 0 }}>
-        <RiskSidebar />
-      </div>
-
     </div>
   )
 }
