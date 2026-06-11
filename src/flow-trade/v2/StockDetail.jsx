@@ -6,7 +6,7 @@ import { T, ConvictionMeter, FeedHealthBadge, DirectionChip, ScoreBreakdown } fr
 import { useV2 } from './FlowTradeV2Context.jsx'
 
 // ── Annotated chart — real OHLC bars from Alpaca ─────────────────────────────
-function AnnotatedChart({ candles = [], entry, stop, target }) {
+function AnnotatedChart({ candles = [], entry, stop, target, findings = [], hovered, onHover }) {
   const W = 560, H = 220
 
   if (!candles.length) {
@@ -61,21 +61,57 @@ function AnnotatedChart({ candles = [], entry, stop, target }) {
           </g>
         ))}
 
-        {/* Level lines + labels */}
+        {/* Level lines + labels + optional finding badges */}
         {levelLines.map(({ price, label, color, dash }) => {
           const y = py(price)
           const labelW = label.length * 6 + 10
           const labelX = W - 6
+          const finding = findings.find(f => f.priceLabel === label.toLowerCase())
+          const isHov   = finding && hovered === finding.id
+          // Badge sits between the dashed line and the label pill
+          const BADGE_X = labelX - labelW - 18
           return (
             <g key={label}>
-              <line x1={22} y1={y} x2={labelX - labelW - 4} y2={y} stroke={color} strokeWidth="0.75" strokeDasharray={dash} opacity={0.7} />
+              {/* Dashed level line — ends before badge (if present) */}
+              <line
+                x1={22} y1={y}
+                x2={finding ? BADGE_X - 13 : labelX - labelW - 4} y2={y}
+                stroke={color}
+                strokeWidth={isHov ? 1.2 : 0.75}
+                strokeDasharray={dash}
+                opacity={isHov ? 1 : 0.7}
+              />
+
+              {/* Numbered badge — shown when a finding maps to this level */}
+              {finding && (
+                <g
+                  style={{ cursor: 'default' }}
+                  onMouseEnter={() => onHover?.(finding.id)}
+                  onMouseLeave={() => onHover?.(null)}
+                >
+                  <circle
+                    cx={BADGE_X} cy={y} r={9}
+                    fill={isHov ? T.conviction : 'rgba(251,191,36,0.18)'}
+                    stroke={T.conviction}
+                    strokeWidth={isHov ? 1 : 0.75}
+                  />
+                  <text
+                    x={BADGE_X} y={y + 3.5}
+                    fontSize="9" fontWeight="700"
+                    fill={isHov ? '#000' : T.conviction}
+                    textAnchor="middle"
+                    style={{ pointerEvents: 'none' }}
+                  >{finding.id}</text>
+                </g>
+              )}
+
               {/* Label pill with opaque background so candles don't bleed through */}
               <rect
                 x={labelX - labelW} y={y - 8}
                 width={labelW} height={13}
                 rx={3}
                 fill="rgba(9,10,13,0.82)"
-                stroke={color} strokeWidth="0.5" strokeOpacity={0.55}
+                stroke={color} strokeWidth="0.5" strokeOpacity={isHov ? 1 : 0.55}
               />
               <text
                 x={labelX - labelW / 2} y={y + 3.5}
@@ -189,10 +225,36 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
 
   const isLong = sym.direction === 'long'
 
-  // Derive findings from signal rationale (single item for now)
-  const findings = sym.structure
-    ? [{ id: 1, label: sym.protocolLabel || 'Signal rationale', detail: sym.structure }]
-    : []
+  // Derive findings from signal data — up to 3 items, each mapped to a chart level
+  const findings = [
+    sym.structure && {
+      id: 1,
+      label: sym.protocolLabel || 'Setup trigger',
+      detail: sym.structure,
+      priceLabel: 'entry',
+    },
+    sym.stop != null && {
+      id: 2,
+      label: 'Risk level',
+      detail: [
+        `Stop at $${sym.stop.toFixed(2)} — thesis is invalidated if price closes below this.`,
+        sym.entry != null ? ` Risk: $${(sym.entry - sym.stop).toFixed(2)}/share.` : '',
+      ].join(''),
+      priceLabel: 'stop',
+    },
+    sym.target != null && {
+      id: 3,
+      label: 'Profit target',
+      detail: [
+        `Target $${sym.target.toFixed(2)}`,
+        sym.rr != null ? ` · ${sym.rr}:1 R/R` : '',
+        sym.entry != null && sym.stop != null
+          ? ` · $${(sym.target - sym.entry).toFixed(2)} reward vs $${(sym.entry - sym.stop).toFixed(2)} risk.`
+          : '.',
+      ].join(''),
+      priceLabel: 'target',
+    },
+  ].filter(Boolean)
 
   // Derive score conditions from available signal fields
   const conditions = [
@@ -298,6 +360,9 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
             entry={sym.entry}
             stop={sym.stop}
             target={sym.target}
+            findings={findings}
+            hovered={hovered}
+            onHover={setHovered}
           />
 
           {/* Findings derived from signal */}
