@@ -9,6 +9,8 @@ import { Scanner } from './scanner.js'
 import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
 import { getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen } from './marketTime.js'
+import { scoreSignal } from './convictionScore.js'
+import { getHTFBias } from './htfBias.js'
 import type { RawSignal, Signal, Position } from './types.js'
 export class FlowTradeModule {
   private readonly db:          Database.Database
@@ -221,19 +223,27 @@ export class FlowTradeModule {
   }
 
   private writeSignal(raw: RawSignal, status: string): void {
+    const convScore = scoreSignal({
+      closeConfirmed:     true,                   // scanner is bar-close gated
+      volumeOk:           true,                   // rules already gate on volume threshold
+      htfBias:            getHTFBias(raw.symbol), // 'neutral' until 1H/Daily bars integrated
+      direction:          raw.direction,
+      riskReward:         raw.risk_reward,
+      noOpposingHTFLevel: false,                  // conservative — score 5 requires this + rr≥3
+    })
     this.db.prepare(`
       INSERT OR IGNORE INTO signals
         (id, symbol, setup_type, direction, trigger_price, trigger_volume,
          entry_zone_low, entry_zone_high, stop_level, target_level,
-         risk_reward, rationale, status, fired_at, expires_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         risk_reward, rationale, status, fired_at, expires_at, conviction_score)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(
       raw.id, raw.symbol, raw.setup_type, raw.direction,
       raw.trigger_price, raw.trigger_volume,
       raw.entry_zone_low, raw.entry_zone_high,
       raw.stop_level, raw.target_level,
       raw.risk_reward, raw.rationale,
-      status, raw.fired_at, raw.expires_at,
+      status, raw.fired_at, raw.expires_at, convScore,
     )
   }
 
@@ -686,10 +696,12 @@ export class FlowTradeModule {
 
       const entryMid   = (signal.entry_zone_low + signal.entry_zone_high) / 2
       const entryPrice = entryMid.toFixed(2)
-      // Risk-based sizing (1% equity per trade) when user hasn't specified a qty.
+      // Conviction-based sizing (5–20 shares) when AI places automatically.
+      // User-supplied qty overrides (e.g. from the approval-queue slider).
+      const convScore  = signal.conviction_score ?? 4
       const shares = (qty != null && qty >= 1)
         ? Math.max(1, Math.floor(Number(qty)))
-        : this.riskEngine.riskBasedShares(this.accountBalance, entryMid, signal.stop_level)
+        : this.riskEngine.convictionShares(convScore, signal.risk_reward)
       const isLong     = signal.direction === 'long'
 
       const orderBody = {

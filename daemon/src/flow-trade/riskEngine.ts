@@ -109,4 +109,26 @@ export class RiskEngine {
     const riskDollars = accountBalance * 0.01
     return Math.max(1, Math.floor(riskDollars / stopDist))
   }
+
+  /**
+   * Conviction-based position sizing: 5–20 shares scaled by conviction score + R/R.
+   *
+   * | Score | R/R band | Shares |
+   * |-------|----------|--------|
+   * | 4     | 2.0      | 5      |
+   * | 4     | 4.0+     | 10     |
+   * | 5     | 2.0      | 10     |
+   * | 5     | 4.0+     | 20     |
+   *
+   * R/R factor linearly interpolates within each band (2.0 → 4.0).
+   * Score 5 requires R/R ≥ 3.0 AND no opposing HTF level (see convictionScore.ts).
+   */
+  convictionShares(convictionScore: number, riskReward: number): number {
+    // R/R factor: 0 at rr=2.0, 1 at rr=4.0+
+    const rrFactor = Math.min(1, Math.max(0, (riskReward - 2.0) / 2.0))
+    if (convictionScore >= 5) {
+      return Math.round(10 + rrFactor * 10)   // 10–20 shares
+    }
+    return Math.round(5 + rrFactor * 5)       // 5–10 shares (score 4)
+  }
 }

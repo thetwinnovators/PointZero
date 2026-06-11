@@ -40,9 +40,12 @@ function buildPositions(alpacaPos = [], localPos = []) {
 
 const CLOSED_STATUSES = ['stop_hit', 'target_hit', 'user_closed', 'force_closed', 'closed']
 
+// Alpaca paper accounts are provisioned with $100,000. There is no "initial_equity"
+// field in the API, so we use this constant as the all-time P&L baseline.
+const PAPER_INITIAL_BALANCE = 100_000
+
 function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = []) {
   const equity     = parseFloat(account.equity      ?? 0)
-  const lastEquity = parseFloat(account.last_equity ?? equity)
   const unrealized = positions.reduce((s, p) => s + (p.pl ?? 0), 0)
 
   // Derive today's realized P&L directly from the local positions table —
@@ -54,7 +57,9 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = []) 
     .reduce((s, p) => s + (p.pnl ?? 0), 0)
 
   const dailyPL    = realized + unrealized
-  const overallPL  = equity - lastEquity
+  // All-time P&L: equity vs. the $100k starting balance Alpaca provisions paper accounts with.
+  // (equity − last_equity would only show "since yesterday's close", not the true running total.)
+  const overallPL  = equity - PAPER_INITIAL_BALANCE
   const lossLimit  = equity * 0.02
   const exposure   = positions.reduce(
     (s, p) => s + Math.abs((p.current ?? 0) * (p.qty ?? 0)), 0
@@ -65,7 +70,7 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = []) 
     dailyPL,
     dailyPLPct:           equity ? dailyPL / equity * 100 : 0,
     overallPL,
-    overallPLPct:         lastEquity ? overallPL / lastEquity * 100 : 0,
+    overallPLPct:         PAPER_INITIAL_BALANCE ? overallPL / PAPER_INITIAL_BALANCE * 100 : 0,
     dailyLossLimit:       lossLimit,
     openPositions:        positions.length,
     maxPositions:         3,
@@ -158,7 +163,7 @@ function buildJournal(localPos = []) {
 function fmt(iso) {
   if (!iso) return '—'
   try {
-    return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
+    return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
   } catch { return '—' }
 }
 

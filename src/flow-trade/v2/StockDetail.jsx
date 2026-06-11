@@ -1,6 +1,6 @@
 // src/flow-trade/v2/StockDetail.jsx
 // §6.2 — Stock detail — real data wired from useV2()
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { ArrowLeft, CheckCircle2, Bell } from 'lucide-react'
 import { T, useT, ConvictionMeter, FeedHealthBadge, DirectionChip, ScoreBreakdown } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
@@ -174,6 +174,64 @@ function AnnotatedChart({ candles = [], entry, stop, target, findings = [], hove
   )
 }
 
+// ── TradingView live chart ────────────────────────────────────────────────────
+function TradingViewChart({ symbol }) {
+  const containerRef = useRef(null)
+  const idRef = useRef(`tv_${symbol}_${Math.random().toString(36).slice(2, 6)}`)
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    while (container.firstChild) container.removeChild(container.firstChild)
+    const el = document.createElement('div')
+    el.id = idRef.current
+    container.appendChild(el)
+
+    function createWidget() {
+      if (typeof window.TradingView === 'undefined') return
+      new window.TradingView.widget({
+        container_id: el.id,
+        symbol:        symbol,
+        interval:      '5',
+        timezone:      'America/New_York',
+        theme:         'dark',
+        style:         '1',
+        locale:        'en',
+        width:         '100%',
+        height:        380,
+        allow_symbol_change: false,
+        save_image:    false,
+        hide_top_toolbar: false,
+      })
+    }
+
+    if (typeof window.TradingView !== 'undefined') {
+      createWidget()
+    } else {
+      // Load tv.js once; subsequent calls reuse the cached global.
+      const existing = document.querySelector('script[src*="tradingview"]')
+      if (existing) {
+        existing.addEventListener('load', createWidget)
+      } else {
+        const s = document.createElement('script')
+        s.src = 'https://s3.tradingview.com/tv.js'
+        s.onload = createWidget
+        document.head.appendChild(s)
+      }
+    }
+
+    return () => { container.innerHTML = '' }
+  }, [symbol])
+
+  return (
+    <div
+      ref={containerRef}
+      className="rounded-lg overflow-hidden"
+      style={{ height: 380, background: '#0d0f14', border: '0.5px solid rgba(255,255,255,0.07)' }}
+    />
+  )
+}
+
 // ── Finding item ──────────────────────────────────────────────────────────────
 function FindingItem({ finding, hovered, onHover }) {
   const T = useT()
@@ -261,6 +319,7 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
   const sym = watchlist.find(s => s.ticker === ticker)
 
   const [expert,     setExpert]     = useState(false)
+  const [chartView,  setChartView]  = useState('signal') // 'signal' | 'live'
   const [hovered,    setHovered]    = useState(null)
   const [orderState, setOrderState] = useState('idle')  // idle | placing | done
   const [dismissed,  setDismissed]  = useState(false)
@@ -461,16 +520,43 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
         {/* Left — chart + findings + info + actions */}
         <div className="flex-1 min-w-0 space-y-5">
 
-          {/* Real candle chart */}
-          <AnnotatedChart
-            candles={sym.candles ?? []}
-            entry={sym.entry}
-            stop={sym.stop}
-            target={sym.target}
-            findings={findings}
-            hovered={hovered}
-            onHover={setHovered}
-          />
+          {/* Chart — toggle between annotated signal view and live TradingView */}
+          <div>
+            {/* Toggle pill */}
+            <div className="flex items-center justify-end mb-2">
+              <div className="flex rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
+                {[{ id: 'signal', label: 'Signal' }, { id: 'live', label: 'Live' }].map(({ id, label }) => {
+                  const active = chartView === id
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => setChartView(id)}
+                      style={{
+                        fontSize: 11, fontWeight: active ? 500 : 400, padding: '4px 12px',
+                        color: active ? T.fgPrimary : T.fgTertiary,
+                        background: active ? 'rgba(255,255,255,0.07)' : 'transparent',
+                        border: 'none', cursor: 'pointer',
+                      }}
+                    >{label}</button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {chartView === 'signal' ? (
+              <AnnotatedChart
+                candles={sym.candles ?? []}
+                entry={sym.entry}
+                stop={sym.stop}
+                target={sym.target}
+                findings={findings}
+                hovered={hovered}
+                onHover={setHovered}
+              />
+            ) : (
+              <TradingViewChart symbol={sym.ticker} />
+            )}
+          </div>
 
           {/* ── Execution Levels — horizontal 4-box bar ── */}
           {(sym.entry != null || sym.stop != null || sym.target != null) && (
@@ -536,17 +622,6 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
             </div>
           )}
 
-          {/* ── Findings — hover to highlight on chart ── */}
-          {findings.length > 0 && (
-            <div>
-              <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-                {expert ? 'Signal rationale' : 'What the AI found — hover to highlight on chart'}
-              </div>
-              {findings.map(f => (
-                <FindingItem key={f.id} finding={f} hovered={hovered} onHover={setHovered} />
-              ))}
-            </div>
-          )}
 
           {/* ── Next Steps ── */}
           {nextSteps.length > 0 && (
@@ -579,11 +654,23 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
 
         </div>
 
-        {/* Right — trendline analysis + score breakdown (sticky) */}
+        {/* Right — findings + trendline analysis + score breakdown (sticky) */}
         <div
           className="flex-shrink-0 flex flex-col gap-3"
           style={{ width: 240, position: 'sticky', top: 0, alignSelf: 'flex-start' }}
         >
+          {/* ── Findings — hover to highlight on chart ── */}
+          {findings.length > 0 && (
+            <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+              <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                {expert ? 'Signal rationale' : 'What the AI found'}
+              </div>
+              {findings.map(f => (
+                <FindingItem key={f.id} finding={f} hovered={hovered} onHover={setHovered} />
+              ))}
+            </div>
+          )}
+
           <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
             <TrendlinePanel sym={sym} />
           </div>

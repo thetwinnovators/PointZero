@@ -26,6 +26,8 @@ export interface RawSignal {
   rationale: string
   fired_at: string
   expires_at: string
+  /** 0–5 additive conviction score (see convictionScore.ts). Defaults to 4 for legacy rows. */
+  conviction_score?: number
 }
 
 export interface Signal extends RawSignal {

@@ -1,8 +1,10 @@
 // src/flow-trade/v2/Risk.jsx
 // §6.3 — Risk — account-level exposure, limits, open positions, P&L
+import { useState } from 'react'
 import { AlertTriangle, CheckCircle2, TrendingUp, TrendingDown } from 'lucide-react'
 import { T, useT, MetricCard, SectionLabel } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
+import { flowTradeApi } from '../api.js'
 import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
 
 // MoneyCard-style surfaces (mirrors AddSymbols.jsx / MoneyCard.jsx)
@@ -122,7 +124,22 @@ function RiskModel() {
 // ── Risk sidebar — condensed panel for Dashboard right column ────────────────
 export function RiskSidebar() {
   const T = useT()
-  const { risk: r, positions: MOCK_POSITIONS, orders } = useV2()
+  const { risk: r, positions: MOCK_POSITIONS, orders, refresh } = useV2()
+  const [closing, setClosing] = useState(null) // symbol currently being exited
+
+  const handleExit = async (symbol) => {
+    if (closing) return
+    setClosing(symbol)
+    try {
+      await flowTradeApi.closeAlpacaPosition(symbol)
+      refresh()
+    } catch (e) {
+      console.error('[FlowTrade] Exit failed:', e.message)
+    } finally {
+      setClosing(null)
+    }
+  }
+
   if (!r) return <div className="flex flex-col gap-4 p-4" style={{ borderLeft: `0.5px solid ${T.borderDefault}` }} />
   const plLimitUsed = r.dailyLossLimit ? Math.abs(r.dailyPL) / r.dailyLossLimit : 0
   const dayPos = r.dailyPL >= 0
@@ -132,6 +149,16 @@ export function RiskSidebar() {
       {/* Header */}
       <div style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.10em' }}>
         Risk
+      </div>
+
+      {/* Paper Balance */}
+      <div className="flex items-baseline justify-between">
+        <span style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.10em' }}>
+          Paper Balance
+        </span>
+        <span style={{ fontSize: 20, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary, letterSpacing: '-0.02em' }}>
+          ${r.equity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
       </div>
 
       {/* Daily P&L — MoneyCard glass treatment */}
@@ -160,7 +187,7 @@ export function RiskSidebar() {
             {/* Overall P&L divider + row */}
             <div style={{ height: '0.5px', background: 'rgba(255,255,255,0.08)', margin: '10px 0 8px' }} />
             <div className="flex items-center justify-between">
-              <span style={{ fontSize: 10, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 500 }}>Overall</span>
+              <span style={{ fontSize: 10, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 500 }}>All-time</span>
               <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary }}>
                 {r.overallPL >= 0 ? '+' : ''}${r.overallPL.toFixed(2)}&nbsp;
                 <span style={{ fontSize: 10, fontWeight: 400, color: T.fgSecondary }}>({r.overallPL >= 0 ? '+' : ''}{r.overallPLPct.toFixed(2)}%)</span>
@@ -173,7 +200,7 @@ export function RiskSidebar() {
       {/* Stats grid */}
       <div className="grid grid-cols-2 gap-1.5">
         {[
-          { label: 'Equity',    value: `$${(r.equity / 1000).toFixed(1)}k` },
+          { label: 'Max Loss',  value: `-$${r.dailyLossLimit.toFixed(0)}` },
           { label: 'Exposure',  value: `${r.totalExposure.toFixed(1)}%` },
           { label: 'Positions', value: `${r.openPositions}/${r.maxPositions}` },
           { label: 'Free slot', value: `${r.maxPositions - r.openPositions}` },
@@ -282,6 +309,26 @@ export function RiskSidebar() {
                     <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: plPos ? T.success : T.danger }}>
                       {plPos ? '+' : ''}${pos.pl.toFixed(2)}
                     </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary }}>
+                      {pos.qty != null ? `${pos.qty} sh` : ''}
+                    </span>
+                    <button
+                      onClick={() => handleExit(pos.symbol)}
+                      disabled={!!closing}
+                      style={{
+                        fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 4,
+                        background: closing === pos.symbol ? 'rgba(248,113,113,0.06)' : 'rgba(248,113,113,0.10)',
+                        border: `0.5px solid rgba(248,113,113,${closing === pos.symbol ? '0.2' : '0.35'})`,
+                        color: T.danger,
+                        cursor: closing ? 'default' : 'pointer',
+                        opacity: closing && closing !== pos.symbol ? 0.4 : 1,
+                        transition: 'opacity 150ms',
+                      }}
+                    >
+                      {closing === pos.symbol ? 'Closing…' : 'Exit'}
+                    </button>
                   </div>
                 </div>
                 {/* Inline FlowRing with centered % label */}

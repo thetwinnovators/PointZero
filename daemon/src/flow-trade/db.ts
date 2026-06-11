@@ -72,6 +72,7 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   try { db.prepare('ALTER TABLE positions  ADD COLUMN scaled          INTEGER DEFAULT 0').run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE positions  ADD COLUMN trail_stop      REAL').run()    } catch { /* already present */ }
   try { db.prepare('ALTER TABLE daily_risk ADD COLUMN consecutive_losses INTEGER DEFAULT 0').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals    ADD COLUMN conviction_score  INTEGER DEFAULT 4').run()  } catch { /* already present */ }
 
   const { c } = db.prepare('SELECT COUNT(*) as c FROM watchlist').get() as { c: number }
   if (c === 0) {
