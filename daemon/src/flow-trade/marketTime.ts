@@ -89,10 +89,25 @@ export function isMarketOpen(now = new Date()): boolean {
   return !getHolidays(parseInt(nyDate.slice(0, 4), 10)).has(nyDate)
 }
 
+/** Opening range window: 9:30–10:00 ET (30 minutes per v3 spec). */
 export function isOrbWindow(now = new Date()): boolean {
   const parts = nyParts(now)
   const totalMin = get(parts, 'hour') * 60 + get(parts, 'minute')
-  return totalMin >= 9 * 60 + 30 && totalMin < 9 * 60 + 45
+  return totalMin >= 9 * 60 + 30 && totalMin < 10 * 60
+}
+
+/** Returns true once the first 15 minutes after open have passed (≥ 9:45 ET). */
+export function isPostOpen(now = new Date()): boolean {
+  const parts = nyParts(now)
+  const totalMin = get(parts, 'hour') * 60 + get(parts, 'minute')
+  return totalMin >= 9 * 60 + 45
+}
+
+/** Returns true when we are within 15 minutes of the 4:00 pm close (≥ 15:45 ET). */
+export function isEodFlattenWindow(now = new Date()): boolean {
+  const parts = nyParts(now)
+  const totalMin = get(parts, 'hour') * 60 + get(parts, 'minute')
+  return totalMin >= 15 * 60 + 45
 }
 
 export function getTradeDateNY(now = new Date()): string {

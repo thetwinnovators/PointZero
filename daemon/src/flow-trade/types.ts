@@ -46,6 +46,10 @@ export interface Position {
   pnl: number | null
   opened_at: string
   closed_at: string | null
+  /** 0 = full size, 1 = already scaled 50% off at 1R */
+  scaled?: number
+  /** Active chandelier trailing stop price (null until 1R scale-out). */
+  trail_stop?: number | null
 }
 
 export interface DailyRisk {
@@ -55,6 +59,8 @@ export interface DailyRisk {
   blocked: number
   reset_at: string | null
   force_closed_at: string | null
+  /** Count of consecutive losing trades today — resets to 0 on any win. */
+  consecutive_losses?: number
 }
 
 export interface AccountSnapshot {

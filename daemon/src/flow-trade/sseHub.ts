@@ -1,6 +1,7 @@
 export type SseEventType =
   | 'signal' | 'signal_expired' | 'signal_blocked'
   | 'position_opened' | 'position_closed'
+  | 'position_eod_flat' | 'position_scaled' | 'position_stop_moved'
   | 'positions_reset' | 'market_close_sweep'
   | 'risk_blocked' | 'risk_unblocked'
   | 'feed_stale' | 'feed_reconnecting' | 'feed_connected'

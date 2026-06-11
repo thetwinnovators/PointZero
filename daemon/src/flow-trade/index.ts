@@ -7,6 +7,7 @@ import { Scheduler } from './scheduler.js'
 import { AlpacaBridge, saveAlpacaCredentials } from './alpacaBridge.js'
 import { Scanner } from './scanner.js'
 import { RiskEngine } from './riskEngine.js'
+import { checkPositionExit } from './exitManager.js'
 import { getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen } from './marketTime.js'
 import type { RawSignal, Signal, Position } from './types.js'
 export class FlowTradeModule {
@@ -115,7 +116,9 @@ export class FlowTradeModule {
     if (openPos) {
       const price   = tick.price as number
       const isLong  = openPos.direction === 'long'
-      const stopHit   = isLong ? price <= openPos.stop_level   : price >= openPos.stop_level
+      const stopHit   = isLong
+        ? price <= (openPos.trail_stop ?? openPos.stop_level)
+        : price >= (openPos.trail_stop ?? openPos.stop_level)
       const targetHit = isLong ? price >= openPos.target_level : price <= openPos.target_level
 
       if (stopHit || targetHit) {
@@ -124,18 +127,66 @@ export class FlowTradeModule {
         const pnl    = isLong
           ? (price - openPos.entry_price) * openPos.quantity
           : (openPos.entry_price - price) * openPos.quantity
+        const roundedPnl = Math.round(pnl * 100) / 100
         this.db.prepare(
           'UPDATE positions SET status = ?, close_price = ?, pnl = ?, closed_at = ? WHERE id = ?',
-        ).run(reason, price, Math.round(pnl * 100) / 100, now, openPos.id)
+        ).run(reason, price, roundedPnl, now, openPos.id)
         this.riskEngine.decrementPositions()
+        this.riskEngine.recordPnl(roundedPnl)
+        if (roundedPnl >= 0) this.riskEngine.recordWin()
+        else                  this.riskEngine.recordLoss()
         this.hub.emit({
           type: 'position_closed',
-          data: { positionId: openPos.id, symbol: sym, reason, price, pnl: Math.round(pnl * 100) / 100 },
+          data: { positionId: openPos.id, symbol: sym, reason, price, pnl: roundedPnl },
         })
 
         // Fire-and-forget: place a market close order on Alpaca.
         // If Alpaca's bracket already closed it (422), the error is swallowed.
         this.closePositionOnAlpaca(sym).catch(() => {})
+        return  // position handled — skip exit manager and scanner
+      }
+
+      // ── 2b. Exit manager: break-even, partial scale, chandelier trail, EOD ──
+      const bars  = this.scanner.getBars(sym)
+      const exitAction = checkPositionExit(openPos, price, bars)
+
+      switch (exitAction.action) {
+        case 'flatten':
+          // EOD flatten: close on Alpaca and mark locally
+          this.closePositionOnAlpaca(sym).catch(() => {})
+          this.db.prepare(
+            "UPDATE positions SET status = 'force_closed', closed_at = ? WHERE id = ?",
+          ).run(new Date().toISOString(), openPos.id)
+          this.riskEngine.decrementPositions()
+          this.hub.emit({ type: 'position_eod_flat', data: { symbol: sym, reason: exitAction.reason } })
+          break
+
+        case 'partial_scale':
+          // Mark scaled, move stop to break-even in local DB
+          // Alpaca stop amendment requires order-ID tracking (deferred).
+          this.db.prepare(
+            'UPDATE positions SET scaled = 1, trail_stop = ? WHERE id = ?',
+          ).run(exitAction.newStop, openPos.id)
+          this.hub.emit({
+            type: 'position_scaled',
+            data: { symbol: sym, newStop: exitAction.newStop, reason: exitAction.reason },
+          })
+          break
+
+        case 'move_stop':
+          // Advance trailing stop in local DB
+          this.db.prepare(
+            'UPDATE positions SET trail_stop = ? WHERE id = ?',
+          ).run(exitAction.newStop, openPos.id)
+          this.hub.emit({
+            type: 'position_stop_moved',
+            data: { symbol: sym, newStop: exitAction.newStop, reason: exitAction.reason },
+          })
+          break
+
+        case 'hold':
+          // Nothing to do
+          break
       }
 
       // Position is (or was just) open — do not generate fresh signals for this symbol
@@ -615,7 +666,7 @@ export class FlowTradeModule {
       if (!requireAuth(req, reply)) return
       if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
 
-      const { signalId, qty = 1 } = (req.body ?? {}) as { signalId?: string; qty?: number }
+      const { signalId, qty } = (req.body ?? {}) as { signalId?: string; qty?: number }
       if (!signalId) return reply.code(400).send({ error: 'signalId required' })
 
       const signal = this.db.prepare('SELECT * FROM signals WHERE id = ?').get(signalId) as Signal | undefined
@@ -633,8 +684,12 @@ export class FlowTradeModule {
       const check = this.riskEngine.canOpenSignal(this.accountBalance)
       if (!check.allowed) return reply.code(400).send({ error: check.reason })
 
-      const shares    = Math.max(1, Math.floor(Number(qty) || 1))
-      const entryPrice = ((signal.entry_zone_low + signal.entry_zone_high) / 2).toFixed(2)
+      const entryMid   = (signal.entry_zone_low + signal.entry_zone_high) / 2
+      const entryPrice = entryMid.toFixed(2)
+      // Risk-based sizing (1% equity per trade) when user hasn't specified a qty.
+      const shares = (qty != null && qty >= 1)
+        ? Math.max(1, Math.floor(Number(qty)))
+        : this.riskEngine.riskBasedShares(this.accountBalance, entryMid, signal.stop_level)
       const isLong     = signal.direction === 'long'
 
       const orderBody = {
@@ -681,7 +736,7 @@ export class FlowTradeModule {
         const bodyMatch = raw.match(/Alpaca API \d+:\s*(\{[\s\S]*\})/)
         if (bodyMatch) {
           try {
-            const body = JSON.parse(bodyMatch[1])
+            const body = JSON.parse(bodyMatch[1]!)
             if (body.code === 42210000) {
               return reply.code(400).send({
                 error: `${signal.symbol} cannot be sold short on Alpaca paper trading. Skip this signal or wait for a long setup.`,

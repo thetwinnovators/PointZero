@@ -1,73 +1,118 @@
 import { randomUUID } from 'node:crypto'
-import type { Tick, RawSignal } from '../types.js'
+import type { RawSignal } from '../types.js'
 import type { Bar } from '../indicators.js'
-import { buildRationale } from '../rationaleBuilder.js'
+import { atr } from '../indicators.js'
 import { isOrbWindow } from '../marketTime.js'
 
-const COOLDOWN_MS = 60 * 60 * 1000
-const VOL_FACTOR  = 1.5
-const EXPIRY_MS   = 60 * 60 * 1000
+// ── Constants ─────────────────────────────────────────────────────────────────
+const COOLDOWN_MS     = 60 * 60 * 1000   // once per morning
+const VOL_FACTOR      = 1.5              // ≥ 1.5× 20-bar avg
+const EXPIRY_MS       = 60 * 60 * 1000
+const SWEEP_BODY_MULT = 0.8              // body ≥ 0.8 × ATR
 
 interface OrbRange { high: number; low: number; locked: boolean }
 
+/**
+ * Strategy 3 — Opening Range Breakout (v3)
+ *
+ * Builds the ORB range (first 30 min, 9:30–10:00 ET) from completed bars.
+ * Fires when a bar closes outside the locked range on volume ≥ 1.5× avg.
+ * Target = measured move (ORB height projected from break).  R/R < 2.0 rejected.
+ *
+ * Evaluate is called once per completed bar close (not per tick).
+ */
 export class OrbDetectorRule {
   private ranges    = new Map<string, OrbRange>()
   private cooldowns = new Map<string, number>()
 
-  evaluate(tick: Tick, bars: Bar[]): RawSignal | null {
-    if ((this.cooldowns.get(tick.symbol) ?? 0) + COOLDOWN_MS > tick.timestamp) return null
+  evaluate(bars: Bar[], _vwap: number, nowMs: number): RawSignal | null {
+    if (bars.length === 0) return null
 
-    const inOrb = isOrbWindow()
-    let range = this.ranges.get(tick.symbol)
+    const lastBar = bars.at(-1)!
+    const sym     = lastBar.symbol
+
+    // ── Cooldown ──────────────────────────────────────────────────────────────
+    if ((this.cooldowns.get(sym) ?? 0) + COOLDOWN_MS > nowMs) return null
+
+    const inOrb = isOrbWindow(new Date(nowMs))
+    let range   = this.ranges.get(sym)
 
     if (inOrb) {
+      // ── Building phase: track each completed bar's high/low ────────────────
       if (!range) {
-        this.ranges.set(tick.symbol, { high: tick.price, low: tick.price, locked: false })
+        this.ranges.set(sym, { high: lastBar.high, low: lastBar.low, locked: false })
       } else if (!range.locked) {
-        range.high = Math.max(range.high, tick.price)
-        range.low  = Math.min(range.low,  tick.price)
+        range.high = Math.max(range.high, lastBar.high)
+        range.low  = Math.min(range.low,  lastBar.low)
       }
       return null
     }
 
+    // ── Outside ORB window — range must exist ─────────────────────────────────
     if (!range) return null
     range.locked = true
 
-    const recent = bars.slice(-20)
-    if (recent.length === 0) return null
-    const avgVol = recent.reduce((s, b) => s + b.volume, 0) / recent.length
+    // ── Volume confirmation (20-bar avg) ──────────────────────────────────────
+    const recent  = bars.slice(-20)
+    const avgVol  = recent.reduce((s, b) => s + b.volume, 0) / recent.length
     if (avgVol === 0) return null
-    const volMult = tick.volume / avgVol
+    const volMult = lastBar.volume / avgVol
     if (volMult < VOL_FACTOR) return null
 
+    // ── Close-confirmed breakout of ORB range ─────────────────────────────────
     let direction: 'long' | 'short' | null = null
-    if      (tick.price > range.high) direction = 'long'
-    else if (tick.price < range.low)  direction = 'short'
+    if      (lastBar.close > range.high) direction = 'long'
+    else if (lastBar.close < range.low)  direction = 'short'
     if (!direction) return null
 
-    this.cooldowns.set(tick.symbol, tick.timestamp)
+    // ── Sweep / body filter ───────────────────────────────────────────────────
+    const atrVal = atr(bars)
+    const body   = Math.abs(lastBar.close - lastBar.open)
+    if (body < SWEEP_BODY_MULT * atrVal) return null
 
-    const stop   = direction === 'long'  ? range.high * 0.995 : range.low * 1.005
-    const target = direction === 'long'
-      ? tick.price + (tick.price - stop) * 2
-      : tick.price - (stop - tick.price) * 2
-    const rr = Math.abs(target - tick.price) / Math.abs(tick.price - stop)
+    // ── Stop: just inside the range ───────────────────────────────────────────
+    const stopLevel = direction === 'long'
+      ? range.high * 0.995   // just below ORB high
+      : range.low  * 1.005   // just above ORB low
+
+    // ── Target: measured move (ORB height projected from close) ───────────────
+    const rangeSize   = range.high - range.low
+    const targetLevel = direction === 'long'
+      ? lastBar.close + rangeSize
+      : lastBar.close - rangeSize
+
+    // ── R/R gate ──────────────────────────────────────────────────────────────
+    const risk   = Math.abs(lastBar.close - stopLevel)
+    if (risk <= 0) return null
+    const reward = Math.abs(targetLevel - lastBar.close)
+    const rr     = reward / risk
+    if (rr < 2.0) return null
+
+    this.cooldowns.set(sym, lastBar.timestamp)
+
+    const levelLabel = direction === 'long'
+      ? `ORB high $${range.high.toFixed(2)}`
+      : `ORB low $${range.low.toFixed(2)}`
+    const rationale =
+      `${sym} bar-closed ${direction === 'long' ? 'above' : 'below'} ${levelLabel} ` +
+      `at $${lastBar.close.toFixed(2)} — vol ${volMult.toFixed(1)}× avg; ` +
+      `stop $${stopLevel.toFixed(2)}; measured-move target $${targetLevel.toFixed(2)} → R/R ${rr.toFixed(1)}`
 
     return {
-      id: randomUUID(),
-      symbol: tick.symbol,
-      setup_type: 'orb',
+      id:              randomUUID(),
+      symbol:          sym,
+      setup_type:      'orb',
       direction,
-      trigger_price:   tick.price,
-      trigger_volume:  tick.volume,
-      entry_zone_low:  direction === 'long'  ? tick.price         : tick.price * 0.995,
-      entry_zone_high: direction === 'long'  ? tick.price * 1.005 : tick.price,
-      stop_level:      stop,
-      target_level:    target,
+      trigger_price:   lastBar.close,
+      trigger_volume:  lastBar.volume,
+      entry_zone_low:  direction === 'long'  ? lastBar.close         : lastBar.close * 0.995,
+      entry_zone_high: direction === 'long'  ? lastBar.close * 1.005 : lastBar.close,
+      stop_level:      stopLevel,
+      target_level:    targetLevel,
       risk_reward:     Math.round(rr * 10) / 10,
-      rationale: buildRationale({ type: 'orb', symbol: tick.symbol, direction, triggerPrice: tick.price, orbHigh: range.high, orbLow: range.low, volumeMultiple: volMult }),
-      fired_at:   new Date(tick.timestamp).toISOString(),
-      expires_at: new Date(tick.timestamp + EXPIRY_MS).toISOString(),
+      rationale,
+      fired_at:        new Date(lastBar.timestamp).toISOString(),
+      expires_at:      new Date(lastBar.timestamp + EXPIRY_MS).toISOString(),
     }
   }
 
