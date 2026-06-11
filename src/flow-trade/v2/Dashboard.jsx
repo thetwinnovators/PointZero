@@ -322,7 +322,6 @@ export function Dashboard({ onSelectSymbol }) {
             </div>
           )}
         </div>
-      </div>
     </div>
   )
 }
