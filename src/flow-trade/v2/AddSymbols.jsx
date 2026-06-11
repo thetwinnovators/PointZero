@@ -117,7 +117,7 @@ function SymbolCard({ ticker, name, price, changePct, candles, onRemove }) {
 }
 
 export function AddSymbols() {
-  const { rawWatchlist, watchlist: enriched, addSymbol, removeSymbol } = useV2()
+  const { rawWatchlist, watchlist: enriched, addSymbol, removeSymbol, signals = [] } = useV2()
   const [input,    setInput]    = useState('')
   const [feedback, setFeedback] = useState(null) // null | 'added' | 'invalid' | 'duplicate' | 'full'
 
@@ -127,6 +127,14 @@ export function AddSymbols() {
   const trimmed = input.trim().toUpperCase()
   const valid   = trimmed.length >= 1 && trimmed.length <= 10 && /^[A-Z]+$/.test(trimmed)
   const dup     = symbols.includes(trimmed)
+
+  // Signal-based suggestions: active signals not yet in watchlist, sorted by R/R
+  const suggested = [...new Set(
+    signals
+      .filter(s => s.status === 'active' && !symbols.includes(s.symbol))
+      .sort((a, b) => (b.risk_reward ?? 0) - (a.risk_reward ?? 0))
+      .map(s => s.symbol)
+  )].slice(0, 8)
 
   async function handleAdd() {
     if (!trimmed) return
@@ -250,31 +258,30 @@ export function AddSymbols() {
         )}
       </div>
 
-      {/* Suggested liquid symbols */}
-      <div>
-        <SectionLabel>Suggested — liquid & broad-data available</SectionLabel>
-        <div className="flex flex-wrap gap-2">
-          {['MSFT','AMZN','GOOG','NFLX','COIN','QQQ'].map(ticker => {
-            const inList = symbols.includes(ticker)
-            return (
+      {/* Signal-based suggestions — active signals not yet in watchlist */}
+      {suggested.length > 0 && (
+        <div>
+          <SectionLabel>Suggested — active signals, not yet scanning</SectionLabel>
+          <div className="flex flex-wrap gap-2">
+            {suggested.map(ticker => (
               <button
                 key={ticker}
-                disabled={inList || symbols.length >= 10}
-                onClick={() => { if (!inList && symbols.length < 10) addSymbol(ticker).catch(() => {}) }}
+                disabled={symbols.length >= 10}
+                onClick={() => { if (symbols.length < 10) addSymbol(ticker).catch(() => {}) }}
                 className="rounded-lg px-3 py-1.5 transition-all duration-120 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{
                   fontSize: 12, fontWeight: 500, fontFamily: 'monospace',
-                  color: inList ? T.success : T.fgSecondary,
-                  background: inList ? 'rgba(45,212,191,0.08)' : T.bgSecondary,
-                  border: `0.5px solid ${inList ? 'rgba(45,212,191,0.25)' : T.borderDefault}`,
+                  color: T.fgSecondary,
+                  background: T.bgSecondary,
+                  border: `0.5px solid ${T.borderDefault}`,
                 }}
               >
-                {inList && <CheckCircle2 size={10} className="inline mr-1" />}{ticker}
+                {ticker}
               </button>
-            )
-          })}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

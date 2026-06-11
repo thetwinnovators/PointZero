@@ -36,7 +36,7 @@ function ModeCard({ mode, active, onSelect, isLast }) {
           <span style={{ fontSize: 12, fontWeight: 500, color: active ? '#2dd4bf' : T.fgSecondary }}>
             {mode.label}
           </span>
-          {active && <CheckCircle2 size={11} style={{ color: '#2dd4bf' }} />}
+          {active && <CheckCircle2 size={24} style={{ color: '#2dd4bf' }} />}
         </div>
         <span style={{ fontSize: 10, color: T.fgTertiary, lineHeight: 1.4 }}>{mode.consequence}</span>
       </div>
@@ -103,9 +103,6 @@ export function Settings({ aiMode: aiModeProp, onAiModeChange }) {
   const [maxPos,      setMaxPos]      = useState(3)
   const [lossLimit,   setLossLimit]   = useState(2.0)
   const [scanCadence, setScanCadence] = useState(15)
-  const [reducedMotion, setReducedMotion] = useState(false)
-  const [density,     setDensity]     = useState('comfortable')
-  const [expertDefault, setExpertDefault] = useState(false)
 
   const misconfig  = riskPct >= lossLimit
   const impliedMax = lossLimit > 0 ? Math.floor(lossLimit / riskPct) : '—'
@@ -118,11 +115,11 @@ export function Settings({ aiMode: aiModeProp, onAiModeChange }) {
         <p style={{ fontSize: 12, color: T.fgTertiary }}>Changes apply on the next scan unless noted. Consequential changes require confirmation.</p>
       </div>
 
-      {/* ── 3-column grid ── */}
-      <div className="grid gap-5" style={{ gridTemplateColumns: '1fr 1fr 1fr', alignItems: 'start' }}>
+      {/* ── 2-column layout: AI Mode (fixed left) + everything else (right) ── */}
+      <div className="flex gap-5 items-start">
 
-        {/* ── Column 1: AI Mode ── */}
-        <div className="flex flex-col gap-3">
+        {/* ── Left: AI Mode (fixed width) ── */}
+        <div className="flex flex-col gap-3" style={{ width: 260, flexShrink: 0 }}>
           <SectionLabel>AI mode</SectionLabel>
           <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
             {AI_MODES.map((m, i) => (
@@ -139,57 +136,82 @@ export function Settings({ aiMode: aiModeProp, onAiModeChange }) {
           )}
         </div>
 
-        {/* ── Column 2: Thresholds & Risk ── */}
-        <div className="flex flex-col gap-3">
-          <SectionLabel>Thresholds &amp; risk</SectionLabel>
-          <Card>
-            <div className="space-y-4">
-              <NumericRow
-                label="Conviction threshold" unit="/5"
-                helper="Setups scoring below this are rejected at gate 5 and shown as 'below threshold'"
-                value={threshold} min={1} max={5} step={1} onChange={setThreshold}
-              />
-              <NumericRow
-                label="Risk per trade" unit="%"
-                helper="Percent of equity risked on each position; determines share size from stop-distance"
-                value={riskPct} min={0.1} max={5} step={0.1} onChange={setRiskPct}
-              />
-              <NumericRow
-                label="Max open positions" unit=""
-                helper="Gate 1 rejects new setups once this limit is reached"
-                value={maxPos} min={1} max={10} step={1} onChange={setMaxPos}
-              />
-              <NumericRow
-                label="Daily loss limit" unit="%"
-                helper="Circuit breaker halts trading when this % of equity is lost today"
-                value={lossLimit} min={0.1} max={10} step={0.1} onChange={setLossLimit}
-              />
-              <NumericRow
-                label="Scan cadence" unit="min"
-                helper="Minutes between candle-close scans; shorter = more CPU + API load"
-                value={scanCadence} min={1} max={60} step={1} onChange={setScanCadence}
-              />
-              <div
-                className="rounded-lg px-3 py-2.5 flex items-start gap-2"
-                style={{ background: misconfig ? 'rgba(248,113,113,0.08)' : 'rgba(255,255,255,0.025)', border: `0.5px solid ${misconfig ? 'rgba(248,113,113,0.25)' : T.borderDefault}` }}
-              >
-                {misconfig
-                  ? <AlertTriangle size={12} style={{ color: T.danger, marginTop: 1, flexShrink: 0 }} />
-                  : <Info size={12} style={{ color: T.info, marginTop: 1, flexShrink: 0 }} />
-                }
-                <span style={{ fontSize: 11, color: misconfig ? T.danger : T.fgTertiary, lineHeight: 1.55 }}>
-                  {misconfig
-                    ? `Risk per trade (${riskPct}%) ≥ daily loss limit (${lossLimit}%) — the circuit breaker is useless: one losing trade trips it.`
-                    : `≈ daily-limit ÷ per-trade-risk = ${impliedMax} losing trades before circuit breaker trips.`
-                  }
-                </span>
-              </div>
-            </div>
-          </Card>
-        </div>
+        {/* ── Right: Thresholds → Account → Data feeds ── */}
+        <div className="flex flex-col gap-5 flex-1 min-w-0">
 
-        {/* ── Column 3: Data Feeds + Appearance + Account ── */}
-        <div className="flex flex-col gap-5">
+          {/* Thresholds & Risk */}
+          <div className="flex flex-col gap-3">
+            <SectionLabel>Thresholds &amp; risk</SectionLabel>
+            <Card>
+              <div className="space-y-4">
+                <NumericRow
+                  label="Conviction threshold" unit="/5"
+                  helper="Setups scoring below this are rejected at gate 5 and shown as 'below threshold'"
+                  value={threshold} min={1} max={5} step={1} onChange={setThreshold}
+                />
+                <NumericRow
+                  label="Risk per trade" unit="%"
+                  helper="Percent of equity risked on each position; determines share size from stop-distance"
+                  value={riskPct} min={0.1} max={5} step={0.1} onChange={setRiskPct}
+                />
+                <NumericRow
+                  label="Max open positions" unit=""
+                  helper="Gate 1 rejects new setups once this limit is reached"
+                  value={maxPos} min={1} max={10} step={1} onChange={setMaxPos}
+                />
+                <NumericRow
+                  label="Daily loss limit" unit="%"
+                  helper="Circuit breaker halts trading when this % of equity is lost today"
+                  value={lossLimit} min={0.1} max={10} step={0.1} onChange={setLossLimit}
+                />
+                <NumericRow
+                  label="Scan cadence" unit="min"
+                  helper="Minutes between candle-close scans; shorter = more CPU + API load"
+                  value={scanCadence} min={1} max={60} step={1} onChange={setScanCadence}
+                />
+                <div
+                  className="rounded-lg px-3 py-2.5 flex items-start gap-2"
+                  style={{ background: misconfig ? 'rgba(248,113,113,0.08)' : 'rgba(255,255,255,0.025)', border: `0.5px solid ${misconfig ? 'rgba(248,113,113,0.25)' : T.borderDefault}` }}
+                >
+                  {misconfig
+                    ? <AlertTriangle size={12} style={{ color: T.danger, marginTop: 1, flexShrink: 0 }} />
+                    : <Info size={12} style={{ color: T.info, marginTop: 1, flexShrink: 0 }} />
+                  }
+                  <span style={{ fontSize: 11, color: misconfig ? T.danger : T.fgTertiary, lineHeight: 1.55 }}>
+                    {misconfig
+                      ? `Risk per trade (${riskPct}%) ≥ daily loss limit (${lossLimit}%) — the circuit breaker is useless: one losing trade trips it.`
+                      : `≈ daily-limit ÷ per-trade-risk = ${impliedMax} losing trades before circuit breaker trips.`
+                    }
+                  </span>
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* Account & broker */}
+          <div className="flex flex-col gap-3">
+            <SectionLabel>Account &amp; broker</SectionLabel>
+            <Card>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary }}>Alpaca paper account</div>
+                    <div style={{ fontSize: 11, color: T.fgTertiary }}>Paper trading — no real capital at risk</div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <CheckCircle2 size={12} style={{ color: T.success }} />
+                    <span style={{ fontSize: 11, color: T.success }}>Authenticated</span>
+                  </div>
+                </div>
+                <div style={{ borderTop: `0.5px solid ${T.borderDefault}`, paddingTop: 12 }}>
+                  <div style={{ fontSize: 11, color: T.fgTertiary }}>
+                    Credentials stored at <code style={{ fontFamily: 'monospace', color: T.fgSecondary }}>~/.flowagent/alpaca-paper.json</code>.
+                    Rotate via the System panel → Credentials.
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </div>
 
           {/* Data feeds */}
           <div className="flex flex-col gap-3">
@@ -218,60 +240,6 @@ export function Settings({ aiMode: aiModeProp, onAiModeChange }) {
                 </div>
                 <div style={{ fontSize: 10, color: T.fgTertiary, padding: '8px 0 0', borderTop: `0.5px solid ${T.borderDefault}`, lineHeight: 1.55 }}>
                   Feed disagreement pauses the trade leaf (gate 7). A down comparison feed shows &ldquo;cross-check unavailable&rdquo; and does not halt scanning (fail-open).
-                </div>
-              </div>
-            </Card>
-          </div>
-
-          {/* Appearance & accessibility */}
-          <div className="flex flex-col gap-3">
-            <SectionLabel>Appearance &amp; accessibility</SectionLabel>
-            <Card>
-              <div className="space-y-4">
-                <ToggleRow label="Reduce motion" helper="Disables slide/fade animations; respects prefers-reduced-motion" enabled={reducedMotion} onChange={setReducedMotion} />
-                <ToggleRow label="Expert mode by default" helper="Opens Stock details in ICT-fluent register instead of plain English" enabled={expertDefault} onChange={setExpertDefault} />
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary }}>Density</div>
-                    <div style={{ fontSize: 10, color: T.fgTertiary }}>Compact reduces row height on Dashboard and journal</div>
-                  </div>
-                  <div className="flex gap-1 rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
-                    {['comfortable', 'compact'].map(d => (
-                      <button
-                        key={d}
-                        onClick={() => setDensity(d)}
-                        className="px-3 py-1.5 transition-colors duration-120 capitalize"
-                        style={{ fontSize: 11, color: density === d ? T.fgPrimary : T.fgTertiary, background: density === d ? 'rgba(255,255,255,0.07)' : 'transparent' }}
-                      >
-                        {d}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </Card>
-          </div>
-
-          {/* Account & broker */}
-          <div className="flex flex-col gap-3">
-            <SectionLabel>Account &amp; broker</SectionLabel>
-            <Card>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary }}>Alpaca paper account</div>
-                    <div style={{ fontSize: 11, color: T.fgTertiary }}>Paper trading — no real capital at risk</div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle2 size={12} style={{ color: T.success }} />
-                    <span style={{ fontSize: 11, color: T.success }}>Authenticated</span>
-                  </div>
-                </div>
-                <div style={{ borderTop: `0.5px solid ${T.borderDefault}`, paddingTop: 12 }}>
-                  <div style={{ fontSize: 11, color: T.fgTertiary }}>
-                    Credentials stored at <code style={{ fontFamily: 'monospace', color: T.fgSecondary }}>~/.flowagent/alpaca-paper.json</code>.
-                    Rotate via the System panel → Credentials.
-                  </div>
                 </div>
               </div>
             </Card>

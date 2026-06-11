@@ -186,6 +186,7 @@ const DEFAULT_STATE = {
   risk:         null,
   journal:      [],
   activity:     [],
+  signals:      [],
   loading:      true,
   offline:      false,
 }
@@ -264,7 +265,7 @@ function DataLayer({ children }) {
       }
 
       const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap, feedAgreementMap, namesMap)
-      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, loading: false, offline: false })
+      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, loading: false, offline: false })
     } catch (err) {
       console.warn('[FlowTradeV2] fetch failed:', err.message)
       setState(s => ({ ...s, loading: false, offline: true }))

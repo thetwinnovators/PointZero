@@ -5,7 +5,7 @@
 import { useState, useCallback } from 'react'
 import {
   LayoutGrid, BookOpen, ScrollText, PlusCircle, Settings as SettingsIcon,
-  TrendingUp, RefreshCw, HelpCircle,
+  TrendingUp, RefreshCw, HelpCircle, AlertTriangle,
 } from 'lucide-react'
 import { T } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
@@ -36,7 +36,7 @@ const MODE_META = {
 
 // ── V2 Shell ──────────────────────────────────────────────────────────────────
 export function V2Shell() {
-  const { refresh } = useV2()
+  const { refresh, loading, offline } = useV2()
   const [screen, setScreen]               = useState('dashboard')
   const [selectedTicker, setSelectedTicker] = useState(null)
   const [aiMode, setAiMode]               = useState('analyst')
@@ -122,10 +122,15 @@ export function V2Shell() {
             <span style={{ color: meta.color, fontWeight: 500 }}>{meta.label}</span>
           </div>
 
-          {/* Feed status */}
+          {/* Feed status — live / syncing / offline */}
           <div className="flex items-center gap-1.5 flex-shrink-0" style={{ fontSize: 11 }}>
-            <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: '#34d399' }} />
-            <span style={{ color: 'rgba(52,211,153,0.80)' }}>live</span>
+            <span
+              className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+              style={{ background: offline ? '#f87171' : loading ? '#fbbf24' : '#34d399' }}
+            />
+            <span style={{ color: offline ? 'rgba(248,113,113,0.80)' : loading ? 'rgba(251,191,36,0.80)' : 'rgba(52,211,153,0.80)' }}>
+              {offline ? 'offline' : loading ? 'syncing' : 'live'}
+            </span>
           </div>
 
           {/* Refresh */}
@@ -147,6 +152,19 @@ export function V2Shell() {
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       </header>
+
+      {/* ── Offline banner ─────────────────────────────────────────────── */}
+      {offline && (
+        <div
+          className="flex items-center gap-2 px-5 py-2 flex-shrink-0"
+          style={{ background: 'rgba(251,191,36,0.08)', borderBottom: '0.5px solid rgba(251,191,36,0.20)' }}
+        >
+          <AlertTriangle size={13} style={{ color: '#fbbf24', flexShrink: 0 }} />
+          <span style={{ fontSize: 12, color: '#fbbf24' }}>
+            Daemon offline — data is stale. Restart the daemon to resume live trading.
+          </span>
+        </div>
+      )}
 
       {/* ── Screen content + persistent Risk sidebar ────────────────────── */}
       <div className="flex flex-1 min-w-0 min-h-0 overflow-hidden">
