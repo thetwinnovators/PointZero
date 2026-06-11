@@ -65,7 +65,7 @@ function AnnotatedChart({ candles = [], entry, stop, target, findings = [], hove
         {gridPrices.map(p => (
           <g key={p}>
             <line x1={22} y1={py(p)} x2={W - 6} y2={py(p)} stroke="rgba(255,255,255,0.05)" strokeWidth="0.5" />
-            <text x={18} y={py(p) + 3} fontSize="8.5" fill="rgba(255,255,255,0.30)" textAnchor="end">{p}</text>
+            <text x={18} y={py(p) + 3} fontSize="8.5" fill={T.fgPrimary} textAnchor="end">{p}</text>
           </g>
         ))}
 
