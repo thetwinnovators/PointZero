@@ -388,10 +388,11 @@ export class FlowTradeModule {
 
     app.get('/flow-trade/positions', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      const today = getTradeDateNY()
+      // Return all positions — open ones for active tracking, closed ones for journal.
+      // Previous day filter was dropping all historical closed trades from the journal.
       return this.db.prepare(
-        "SELECT * FROM positions WHERE status = 'open' OR DATE(opened_at) = ? ORDER BY opened_at DESC",
-      ).all(today)
+        'SELECT * FROM positions ORDER BY opened_at DESC LIMIT 500',
+      ).all()
     })
 
     app.get('/flow-trade/alpaca/positions', async (req, reply) => {

@@ -250,7 +250,8 @@ export function RiskSidebar() {
             const isLong   = pos.direction === 'long'
             const plPos    = pos.pl >= 0
             const distStop = Math.abs(pos.current - pos.stopLevel).toFixed(2)
-            const ringValue = Math.min(95, Math.max(10, 55 + pos.plPct * 8))
+            // Scale: 10% P&L = full ring, so 1.6% shows ~16% fill
+            const ringValue = Math.min(95, Math.max(2, Math.abs(pos.plPct) * 10))
             return (
               <div
                 key={pos.symbol}
