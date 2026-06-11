@@ -25,7 +25,6 @@ const NAV_GROUPS = [
   [
     { to: '/money-flow',  label: 'Money Flow',  icon: Wallet     },
     { to: '/flow-trade',    label: 'Flow Trade',    icon: TrendingUp },
-    { to: '/flow-trade-v2', label: 'Flow Trade V2', icon: TrendingUp },
     { to: '/globe',       label: 'Flow Globe',  icon: Globe      },
     { to: '/create',      label: 'Flow Create', icon: Wand2      },
   ],
