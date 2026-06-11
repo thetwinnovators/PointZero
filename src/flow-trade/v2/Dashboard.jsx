@@ -138,9 +138,16 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder }) {
       <div className="flex items-start justify-between gap-2 px-3 pt-3 pb-1">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span style={{ fontSize: 15, fontWeight: 700, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>
-              {sym.ticker}
-            </span>
+            <div className="flex flex-col gap-0.5">
+              <span style={{ fontSize: 15, fontWeight: 700, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>
+                {sym.ticker}
+              </span>
+              {sym.name && (
+                <span style={{ fontSize: 10, color: T.fgTertiary, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 110 }}>
+                  {sym.name}
+                </span>
+              )}
+            </div>
             <DirectionChip direction={sym.direction} />
             {isTopPick && (
               <span
