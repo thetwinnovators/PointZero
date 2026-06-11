@@ -153,6 +153,15 @@ export function RiskSidebar() {
                 background: plLimitUsed > 0.8 ? T.danger : plLimitUsed > 0.5 ? T.warning : T.success,
               }} />
             </div>
+            {/* Overall P&L divider + row */}
+            <div style={{ height: '0.5px', background: 'rgba(255,255,255,0.08)', margin: '10px 0 8px' }} />
+            <div className="flex items-center justify-between">
+              <span style={{ fontSize: 10, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 500 }}>Overall</span>
+              <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: r.overallPL >= 0 ? T.success : T.danger }}>
+                {r.overallPL >= 0 ? '+' : ''}${r.overallPL.toFixed(2)}&nbsp;
+                <span style={{ fontSize: 10, fontWeight: 400 }}>({r.overallPL >= 0 ? '+' : ''}{r.overallPLPct.toFixed(2)}%)</span>
+              </span>
+            </div>
           </div>
         </div>
       </div>
