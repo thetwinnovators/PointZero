@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { ChevronRight, ChevronDown, ChevronUp, Zap } from 'lucide-react'
 import { T, ConvictionMeter, MiniStructure, FeedHealthBadge, RejectionBadge, DirectionChip } from './ui.jsx'
-import { MOCK_WATCHLIST } from './mock.js'
+import { MOCK_WATCHLIST, MOCK_RISK } from './mock.js'
+import { RiskSidebar } from './Risk.jsx'
 
 const PROTOCOL_LABEL = { A: 'True Breakout', B: 'Fakeout Reversal', C: 'Continuation', D: 'Liquidity Hunt' }
 
@@ -14,8 +15,13 @@ const OUTCOME_COLOR = {
 }
 
 // ── Status strip (sticky, always visible) ────────────────────────────────────
-function StatusStrip({ onSymbolCount = 7, posCount = 2, maxPos = 3, dailyPL = +74, dailyPLPct = +0.26 }) {
-  const plPositive = dailyPL >= 0
+function StatusStrip({
+  onSymbolCount = 7, posCount = 2, maxPos = 3,
+  dailyPL = +74, dailyPLPct = +0.26,
+  overallPL = +2842, overallPLPct = +11.10,
+}) {
+  const dayPos = dailyPL >= 0
+  const allPos = overallPL >= 0
   return (
     <div
       className="flex items-center gap-4 flex-wrap px-5 py-2.5 flex-shrink-0"
@@ -24,25 +30,15 @@ function StatusStrip({ onSymbolCount = 7, posCount = 2, maxPos = 3, dailyPL = +7
       {/* Liveness */}
       <div className="flex items-center gap-1.5">
         <Zap size={10} style={{ color: T.success }} />
-        <span style={{ fontSize: 11, color: T.success, fontWeight: 500 }}>Scanning</span>
-        <span style={{ fontSize: 10, color: T.fgTertiary }}>· next in 4:22</span>
+        <span style={{ fontSize: 12, color: T.success, fontWeight: 500 }}>Scanning</span>
+        <span style={{ fontSize: 11, color: T.fgTertiary }}>· next in 4:22</span>
       </div>
 
       <span style={{ color: T.borderDefault, fontSize: 14 }}>|</span>
 
       {/* Positions */}
-      <span style={{ fontSize: 11, color: T.fgSecondary }}>
+      <span style={{ fontSize: 12, color: T.fgSecondary }}>
         Positions <span style={{ fontFamily: 'monospace', fontWeight: 500, color: T.fgPrimary }}>{posCount}/{maxPos}</span>
-      </span>
-
-      <span style={{ color: T.borderDefault, fontSize: 14 }}>|</span>
-
-      {/* Daily P&L */}
-      <span style={{ fontSize: 11, color: T.fgSecondary }}>
-        Today&nbsp;
-        <span style={{ fontFamily: 'monospace', fontWeight: 500, color: plPositive ? T.success : T.danger }}>
-          {plPositive ? '+' : ''}{dailyPL.toFixed(2)}&nbsp;({plPositive ? '+' : ''}{dailyPLPct.toFixed(2)}%)
-        </span>
       </span>
 
       <span style={{ color: T.borderDefault, fontSize: 14 }}>|</span>
@@ -53,7 +49,24 @@ function StatusStrip({ onSymbolCount = 7, posCount = 2, maxPos = 3, dailyPL = +7
       <span style={{ color: T.borderDefault, fontSize: 14 }}>|</span>
 
       {/* Symbol count */}
-      <span style={{ fontSize: 11, color: T.fgTertiary }}>{onSymbolCount} symbols</span>
+      <span style={{ fontSize: 12, color: T.fgSecondary }}>{onSymbolCount} symbols</span>
+
+      {/* P&L — pushed to far right */}
+      <div className="ml-auto flex items-center gap-4 flex-shrink-0">
+        <span style={{ fontSize: 12, color: T.fgSecondary }}>
+          Today&nbsp;
+          <span style={{ fontFamily: 'monospace', fontWeight: 500, color: dayPos ? T.success : T.danger }}>
+            {dayPos ? '+' : ''}{dailyPL.toFixed(2)}&nbsp;({dayPos ? '+' : ''}{dailyPLPct.toFixed(2)}%)
+          </span>
+        </span>
+        <span style={{ color: T.borderDefault, fontSize: 14 }}>|</span>
+        <span style={{ fontSize: 12, color: T.fgSecondary }}>
+          Overall&nbsp;
+          <span style={{ fontFamily: 'monospace', fontWeight: 500, color: allPos ? T.success : T.danger }}>
+            {allPos ? '+' : ''}{overallPL.toFixed(2)}&nbsp;({allPos ? '+' : ''}{overallPLPct.toFixed(2)}%)
+          </span>
+        </span>
+      </div>
     </div>
   )
 }
@@ -76,7 +89,7 @@ function FilterBar({ filter, setFilter }) {
             onClick={() => setFilter(id)}
             className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors duration-120"
             style={{
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: active ? 500 : 400,
               color: active ? T.fgPrimary : T.fgTertiary,
               background: active ? 'rgba(255,255,255,0.07)' : 'transparent',
@@ -114,9 +127,17 @@ function TriageRow({ sym, onSelect }) {
       onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
       onClick={() => onSelect && onSelect(sym.ticker)}
     >
-      {/* Mini sparkline */}
-      <div className="flex-shrink-0">
-        <MiniStructure direction={isLong ? 'up' : 'down'} />
+      {/* Mini candlestick sparkline */}
+      <div
+        className="flex-shrink-0 rounded"
+        style={{
+          background: 'rgba(255,255,255,0.025)',
+          border: `0.5px solid ${T.borderDefault}`,
+          padding: '4px 6px',
+          display: 'flex', alignItems: 'center',
+        }}
+      >
+        <MiniStructure candles={sym.candles} direction={isLong ? 'up' : 'down'} />
       </div>
 
       {/* Ticker */}
@@ -129,7 +150,7 @@ function TriageRow({ sym, onSelect }) {
 
       {/* Protocol */}
       <div className="flex-1 min-w-0 hidden md:block">
-        <span style={{ fontSize: 11, color: T.fgTertiary }}>
+        <span style={{ fontSize: 12, color: T.fgSecondary }}>
           {sym.protocol ? `Protocol ${sym.protocol} · ${PROTOCOL_LABEL[sym.protocol]}` : '—'}
         </span>
       </div>
@@ -181,7 +202,7 @@ function GroupHeader({ label, count, dotColor, collapsible = false, collapsed, o
       onClick={collapsible ? onToggle : undefined}
     >
       <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: dotColor }} />
-      <span style={{ fontSize: 11, fontWeight: 500, color: T.fgSecondary }}>{label}</span>
+      <span style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary }}>{label}</span>
       <span
         className="rounded-full px-1.5"
         style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, background: 'rgba(255,255,255,0.06)' }}
@@ -211,70 +232,88 @@ export function Dashboard({ onSelectSymbol }) {
   const filtered   = visible.filter(s => s.status === 'filtered')
 
   return (
-    <div className="flex flex-col">
-      <StatusStrip />
-      <FilterBar filter={filter} setFilter={setFilter} />
+    <div className="flex">
 
-      <div>
-        {/* Actionable now */}
-        {(filter === 'all' || filter === 'actionable') && (
-          <>
-            <GroupHeader label="Actionable now" count={actionable.length} dotColor={T.success} />
-            {actionable.length === 0 ? (
-              <div className="px-5 py-4" style={{ fontSize: 12, color: T.fgTertiary }}>
-                No setups cleared threshold at last scan — next scan in 4:22.
-              </div>
-            ) : (
-              actionable.map(sym => (
+      {/* ── Left: triage list ──────────────────────────────────────────── */}
+      <div className="flex flex-col flex-1 min-w-0">
+        <StatusStrip
+          posCount={MOCK_RISK.openPositions}
+          maxPos={MOCK_RISK.maxPositions}
+          dailyPL={MOCK_RISK.dailyPL}
+          dailyPLPct={MOCK_RISK.dailyPLPct}
+          overallPL={MOCK_RISK.overallPL}
+          overallPLPct={MOCK_RISK.overallPLPct}
+          onSymbolCount={MOCK_WATCHLIST.length}
+        />
+        <FilterBar filter={filter} setFilter={setFilter} />
+
+        {/* Column guide — pinned table header */}
+        <div
+          className="flex items-center gap-3 px-5 py-1.5 flex-shrink-0"
+          style={{ borderBottom: `0.5px solid ${T.borderDefault}`, background: T.bgTertiary }}
+        >
+          <span style={{ width: 112, flexShrink: 0 }} />
+          <span className="w-12 flex-shrink-0" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Symbol</span>
+          <span className="w-16 flex-shrink-0" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Dir.</span>
+          <span className="flex-1 hidden md:block" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Protocol</span>
+          <span className="w-28 flex-shrink-0" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Conviction</span>
+          <span className="w-12 text-right flex-shrink-0" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>R/R</span>
+          <span className="flex-shrink-0 hidden lg:block" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Feed</span>
+          <span className="w-[14px] flex-shrink-0" />
+        </div>
+
+        {/* Table body — own scrollable container */}
+        <div className="flex-1 overflow-y-auto min-h-0">
+          {/* Actionable now */}
+          {(filter === 'all' || filter === 'actionable') && (
+            <>
+              <GroupHeader label="Actionable now" count={actionable.length} dotColor={T.success} />
+              {actionable.length === 0 ? (
+                <div className="px-5 py-4" style={{ fontSize: 12, color: T.fgTertiary }}>
+                  No setups cleared threshold at last scan — next scan in 4:22.
+                </div>
+              ) : (
+                actionable.map(sym => (
+                  <TriageRow key={sym.ticker} sym={sym} onSelect={onSelectSymbol} />
+                ))
+              )}
+            </>
+          )}
+
+          {/* Forming / watching */}
+          {(filter === 'all' || filter === 'forming') && (
+            <>
+              <GroupHeader label="Forming / watching" count={forming.length} dotColor={T.warning} />
+              {forming.map(sym => (
                 <TriageRow key={sym.ticker} sym={sym} onSelect={onSelectSymbol} />
-              ))
-            )}
-          </>
-        )}
+              ))}
+            </>
+          )}
 
-        {/* Forming / watching */}
-        {(filter === 'all' || filter === 'forming') && (
-          <>
-            <GroupHeader label="Forming / watching" count={forming.length} dotColor={T.warning} />
-            {forming.map(sym => (
-              <TriageRow key={sym.ticker} sym={sym} onSelect={onSelectSymbol} />
-            ))}
-          </>
-        )}
-
-        {/* Filtered out — collapsed thin rows */}
-        {(filter === 'all' || filter === 'filtered') && (
-          <>
-            <GroupHeader
-              label="Filtered out"
-              count={filtered.length}
-              dotColor={T.fgTertiary}
-              collapsible
-              collapsed={filteredCollapsed}
-              onToggle={() => setFC(v => !v)}
-            />
-            {!filteredCollapsed && filtered.map(sym => (
-              <FilteredRow key={sym.ticker} sym={sym} />
-            ))}
-          </>
-        )}
+          {/* Filtered out — collapsed thin rows */}
+          {(filter === 'all' || filter === 'filtered') && (
+            <>
+              <GroupHeader
+                label="Filtered out"
+                count={filtered.length}
+                dotColor={T.fgTertiary}
+                collapsible
+                collapsed={filteredCollapsed}
+                onToggle={() => setFC(v => !v)}
+              />
+              {!filteredCollapsed && filtered.map(sym => (
+                <FilteredRow key={sym.ticker} sym={sym} />
+              ))}
+            </>
+          )}
+        </div>
       </div>
 
-      {/* Column header — sticky at top of list (mimics a table header) */}
-      {/* Note: shown here as a guide row; in production this would be sticky-positioned above groups */}
-      <div
-        className="flex items-center gap-3 px-5 py-1.5 flex-shrink-0"
-        style={{ borderTop: `0.5px solid ${T.borderDefault}`, background: T.bgTertiary }}
-      >
-        <span className="w-[26px] flex-shrink-0" />
-        <span className="w-12 flex-shrink-0" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Symbol</span>
-        <span className="w-16 flex-shrink-0" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Dir.</span>
-        <span className="flex-1 hidden md:block" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Protocol</span>
-        <span className="w-28 flex-shrink-0" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Conviction</span>
-        <span className="w-12 text-right flex-shrink-0" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>R/R</span>
-        <span className="flex-shrink-0 hidden lg:block" style={{ fontSize: 9, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Feed</span>
-        <span className="w-[14px] flex-shrink-0" />
+      {/* ── Right: risk sidebar ─────────────────────────────────────────── */}
+      <div style={{ width: '25%', minWidth: 200, flexShrink: 0 }}>
+        <RiskSidebar />
       </div>
+
     </div>
   )
 }

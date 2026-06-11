@@ -2,6 +2,10 @@
 // Static preview data for the Flow Trade V2 preview page.
 // No real API calls — everything here is representative mock data
 // so the UI can be evaluated without a live daemon / market session.
+//
+// candles: 12 OHLC data points per symbol using abstract normalised values.
+// The MiniStructure renderer auto-normalises lo/hi so absolute values don't matter —
+// only the shape of the price action. Each pattern matches the symbol's ICT setup.
 
 export const MOCK_WATCHLIST = [
   {
@@ -11,6 +15,16 @@ export const MOCK_WATCHLIST = [
     protocolLabel: 'Fakeout Reversal',
     entry: 875.40, stop: 862.10, target: 918.20,
     price: 876.80, changePct: +0.88,
+    // Protocol B: downtrend → equal-lows sweep (wick) → strong BOS reversal → trend up
+    candles: [
+      {o:7.2,h:7.4,l:7.0,c:7.1},{o:7.1,h:7.2,l:6.8,c:6.9},
+      {o:6.9,h:7.0,l:6.5,c:6.6},{o:6.6,h:6.8,l:6.2,c:6.3},
+      {o:6.3,h:6.5,l:5.9,c:6.0},{o:6.0,h:6.1,l:4.8,c:5.2},
+      {o:5.2,h:6.4,l:5.1,c:6.3},
+      {o:6.3,h:6.6,l:6.2,c:6.5},{o:6.5,h:6.9,l:6.4,c:6.8},
+      {o:6.8,h:7.2,l:6.7,c:7.1},{o:7.1,h:7.5,l:7.0,c:7.4},
+      {o:7.4,h:7.9,l:7.3,c:7.7},
+    ],
   },
   {
     ticker: 'TSLA', direction: 'long', protocol: 'C', conviction: 4, rr: 2.8,
@@ -19,6 +33,16 @@ export const MOCK_WATCHLIST = [
     protocolLabel: 'Continuation',
     entry: 248.60, stop: 241.00, target: 269.90,
     price: 248.80, changePct: +0.24,
+    // Protocol C: established uptrend → healthy pullback to OB/FVG → resumption
+    candles: [
+      {o:3.5,h:3.8,l:3.4,c:3.7},{o:3.7,h:4.0,l:3.6,c:3.9},
+      {o:3.9,h:4.2,l:3.8,c:4.1},{o:4.1,h:4.4,l:4.0,c:4.3},
+      {o:4.3,h:4.4,l:3.8,c:3.9},{o:3.9,h:4.0,l:3.5,c:3.6},
+      {o:3.6,h:4.7,l:3.5,c:4.6},
+      {o:4.6,h:5.0,l:4.5,c:4.9},{o:4.9,h:5.3,l:4.8,c:5.2},
+      {o:5.2,h:5.5,l:5.1,c:5.4},{o:5.4,h:5.7,l:5.3,c:5.6},
+      {o:5.6,h:6.0,l:5.5,c:5.9},
+    ],
   },
   {
     ticker: 'AAPL', direction: 'long', protocol: 'A', conviction: 3, rr: 1.9,
@@ -27,6 +51,15 @@ export const MOCK_WATCHLIST = [
     protocolLabel: 'True Breakout',
     entry: 198.80, stop: 195.10, target: 206.00,
     price: 197.60, changePct: -0.18,
+    // Protocol A: consolidation range → recent breakout attempt forming (not confirmed)
+    candles: [
+      {o:5.0,h:5.3,l:4.8,c:5.1},{o:5.1,h:5.4,l:4.9,c:5.0},
+      {o:5.0,h:5.3,l:4.7,c:5.2},{o:5.2,h:5.5,l:4.9,c:5.1},
+      {o:5.1,h:5.4,l:4.8,c:5.0},{o:5.0,h:5.3,l:4.8,c:5.1},
+      {o:5.1,h:5.5,l:5.0,c:5.3},{o:5.3,h:5.7,l:5.2,c:5.5},
+      {o:5.5,h:5.9,l:5.4,c:5.7},{o:5.7,h:6.0,l:5.5,c:5.8},
+      {o:5.8,h:6.2,l:5.7,c:5.9},{o:5.9,h:6.1,l:5.6,c:5.8},
+    ],
   },
   {
     ticker: 'SPY', direction: 'short', protocol: 'D', conviction: 4, rr: 2.5,
@@ -35,6 +68,16 @@ export const MOCK_WATCHLIST = [
     protocolLabel: 'Liquidity Hunt',
     entry: 540.20, stop: 545.80, target: 526.10,
     price: 541.40, changePct: +0.06,
+    // Protocol D: rally → equal-highs sweep (long upper wick) → bearish rejection forming
+    candles: [
+      {o:3.0,h:3.3,l:2.9,c:3.2},{o:3.2,h:3.6,l:3.1,c:3.5},
+      {o:3.5,h:3.9,l:3.4,c:3.8},{o:3.8,h:4.2,l:3.7,c:4.1},
+      {o:4.1,h:4.5,l:4.0,c:4.4},{o:4.4,h:5.4,l:4.3,c:4.5},
+      {o:4.5,h:4.6,l:3.8,c:3.9},
+      {o:3.9,h:4.0,l:3.5,c:3.6},{o:3.6,h:3.9,l:3.5,c:3.8},
+      {o:3.8,h:3.9,l:3.4,c:3.5},{o:3.5,h:3.7,l:3.2,c:3.3},
+      {o:3.3,h:3.5,l:3.1,c:3.2},
+    ],
   },
   {
     ticker: 'IRDM', direction: 'long', protocol: 'B', conviction: 2, rr: 1.3,
@@ -42,6 +85,15 @@ export const MOCK_WATCHLIST = [
     structure: '', protocolLabel: 'Fakeout Reversal',
     entry: null, stop: null, target: null, price: 12.44, changePct: +0.32,
     rejection: 'rr_too_low',
+    // Protocol B pattern but target too close to entry — R/R 1.3 below floor
+    candles: [
+      {o:5.5,h:5.8,l:5.3,c:5.4},{o:5.4,h:5.5,l:5.0,c:5.1},
+      {o:5.1,h:5.2,l:4.7,c:4.8},{o:4.8,h:5.7,l:4.7,c:5.6},
+      {o:5.6,h:5.8,l:5.4,c:5.5},{o:5.5,h:5.7,l:5.3,c:5.6},
+      {o:5.6,h:5.7,l:5.3,c:5.4},{o:5.4,h:5.6,l:5.2,c:5.5},
+      {o:5.5,h:5.7,l:5.3,c:5.4},{o:5.4,h:5.6,l:5.2,c:5.3},
+      {o:5.3,h:5.5,l:5.1,c:5.4},{o:5.4,h:5.5,l:5.2,c:5.3},
+    ],
   },
   {
     ticker: 'AMD', direction: null, protocol: null, conviction: 0, rr: null,
@@ -49,6 +101,15 @@ export const MOCK_WATCHLIST = [
     structure: '', protocolLabel: null,
     entry: null, stop: null, target: null, price: 162.30, changePct: -1.08,
     rejection: 'no_setup',
+    // Choppy price action — no valid trendline or protocol structure
+    candles: [
+      {o:5.0,h:5.5,l:4.6,c:4.8},{o:4.8,h:5.3,l:4.7,c:5.2},
+      {o:5.2,h:5.6,l:4.8,c:4.9},{o:4.9,h:5.3,l:4.5,c:5.0},
+      {o:5.0,h:5.5,l:4.7,c:4.8},{o:4.8,h:5.2,l:4.4,c:5.0},
+      {o:5.0,h:5.4,l:4.6,c:4.7},{o:4.7,h:5.1,l:4.4,c:4.9},
+      {o:4.9,h:5.3,l:4.5,c:4.6},{o:4.6,h:5.0,l:4.3,c:4.8},
+      {o:4.8,h:5.2,l:4.5,c:4.6},{o:4.6,h:4.9,l:4.3,c:4.7},
+    ],
   },
   {
     ticker: 'META', direction: null, protocol: null, conviction: 0, rr: null,
@@ -56,6 +117,11 @@ export const MOCK_WATCHLIST = [
     structure: '', protocolLabel: null,
     entry: null, stop: null, target: null, price: 618.90, changePct: +0.42,
     rejection: 'no_data',
+    // Only 4 bars available — insufficient HTF data
+    candles: [
+      {o:5.0,h:5.2,l:4.9,c:5.0},{o:5.0,h:5.1,l:4.8,c:4.9},
+      {o:4.9,h:5.0,l:4.8,c:4.9},{o:4.9,h:5.1,l:4.8,c:5.0},
+    ],
   },
 ]
 
@@ -80,6 +146,8 @@ export const MOCK_RISK = {
   equity: 28_420.00,
   dailyPL: +74.00,
   dailyPLPct: +0.26,
+  overallPL: +2_842.00,
+  overallPLPct: +11.10,
   dailyLossLimit: 568.40,       // 2% of equity
   openPositions: 2,
   maxPositions: 3,

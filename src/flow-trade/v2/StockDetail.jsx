@@ -216,94 +216,124 @@ export function StockDetail({ ticker = 'NVDA', onBack }) {
         </div>
       </div>
 
-      {/* Body — scrollable */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-5">
+      {/* Body — two-column layout: left scrolls with page, right is sticky */}
+      <div className="flex flex-1 min-h-0 p-5 gap-5 overflow-y-auto">
 
-        {/* Annotated chart */}
-        <AnnotatedChart hoveredFinding={hovered} onHoverMarker={setHovered} />
+        {/* Left — chart + findings + track record + actions */}
+        <div className="flex-1 min-w-0 space-y-5">
+          {/* Annotated chart */}
+          <AnnotatedChart hoveredFinding={hovered} onHoverMarker={setHovered} />
 
-        {/* Findings list */}
-        <div>
+          {/* Findings list */}
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+              {expert ? 'Confluence analysis — hover a marker to highlight on chart' : 'What the AI found — hover an item to see it on the chart'}
+            </div>
+            {NVDA_FINDINGS.map(f => (
+              <FindingItem key={f.id} finding={f} hovered={hovered} onHover={setHovered} />
+            ))}
+          </div>
+
+          {/* Track record */}
+          <div
+            className="rounded-lg p-4"
+            style={{ background: 'rgba(251,191,36,0.06)', border: `0.5px solid rgba(251,191,36,0.18)` }}
+          >
+            <div style={{ fontSize: 11, color: 'rgba(251,191,36,0.8)', lineHeight: 1.55 }}>
+              <span style={{ fontWeight: 500 }}>Protocol B at 5/5</span> has hit target in{' '}
+              <span style={{ fontFamily: 'monospace', fontWeight: 500 }}>2/3</span>{' '}
+              historical trades (67%). Expectancy +1.4R.
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {!approved && !dismissed ? (
+              <>
+                <button
+                  onClick={() => setApproved(true)}
+                  className="flex items-center gap-1.5 rounded-lg px-4 py-2.5 transition-all duration-120"
+                  style={{
+                    fontSize: 13, fontWeight: 500,
+                    color: T.long, background: 'rgba(45,212,191,0.12)',
+                    border: `0.5px solid rgba(45,212,191,0.30)`,
+                    boxShadow: '0 0 12px rgba(45,212,191,0.10)',
+                  }}
+                >
+                  <CheckCircle2 size={14} /> Approve →
+                </button>
+                <button
+                  onClick={() => setDismissed(true)}
+                  className="rounded-lg px-4 py-2.5 transition-all duration-120"
+                  style={{ fontSize: 13, fontWeight: 400, color: T.fgTertiary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
+                >
+                  Dismiss
+                </button>
+                <button
+                  className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 transition-all duration-120"
+                  style={{ fontSize: 13, fontWeight: 400, color: T.fgTertiary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
+                >
+                  <Bell size={13} /> Set alert
+                </button>
+                <button
+                  className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 transition-all duration-120 ml-auto"
+                  style={{ fontSize: 13, fontWeight: 400, color: T.fgTertiary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
+                >
+                  <ExternalLink size={13} /> Open in Risk
+                </button>
+              </>
+            ) : approved ? (
+              <div className="flex items-center gap-2 rounded-lg px-4 py-2.5" style={{ background: 'rgba(45,212,191,0.08)', border: `0.5px solid rgba(45,212,191,0.22)` }}>
+                <CheckCircle2 size={14} style={{ color: T.success }} />
+                <span style={{ fontSize: 13, color: T.success }}>Approved — order will be placed at next scan</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 rounded-lg px-4 py-2.5" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+                <span style={{ fontSize: 13, color: T.fgTertiary }}>Dismissed</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right panel — execution levels (money cards) + score breakdown */}
+        <div
+          className="flex-shrink-0"
+          style={{
+            width: 260,
+            position: 'sticky',
+            top: 0,
+            alignSelf: 'flex-start',
+          }}
+        >
+          {/* Execution levels — 2×2 money card grid */}
           <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-            {expert ? 'Confluence analysis — hover a marker to highlight on chart' : 'What the AI found — hover an item to see it on the chart'}
+            Execution levels
           </div>
-          {NVDA_FINDINGS.map(f => (
-            <FindingItem key={f.id} finding={f} hovered={hovered} onHover={setHovered} />
-          ))}
-        </div>
-
-        {/* Level chips */}
-        <div>
-          <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Execution levels</div>
-          <LevelChips entry={sym.entry} stop={sym.stop} target={sym.target} rr={sym.rr} />
-        </div>
-
-        {/* Score breakdown */}
-        <div
-          className="rounded-lg p-4"
-          style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
-        >
-          <ScoreBreakdown conditions={NVDA_SCORE_BREAKDOWN} />
-        </div>
-
-        {/* Track record inline */}
-        <div
-          className="rounded-lg p-4 flex items-center gap-3"
-          style={{ background: 'rgba(251,191,36,0.06)', border: `0.5px solid rgba(251,191,36,0.18)` }}
-        >
-          <div style={{ fontSize: 11, color: 'rgba(251,191,36,0.8)', lineHeight: 1.55 }}>
-            <span style={{ fontWeight: 500 }}>Protocol B at 5/5</span> has hit target in{' '}
-            <span style={{ fontFamily: 'monospace', fontWeight: 500 }}>2/3</span>{' '}
-            historical trades (67%). Expectancy +1.4R.
+          <div className="grid grid-cols-2 gap-2 mb-4">
+            {[
+              { label: 'Entry',  value: sym.entry  ? `$${sym.entry.toFixed(2)}`  : '—', color: T.fgPrimary },
+              { label: 'Stop',   value: sym.stop   ? `$${sym.stop.toFixed(2)}`   : '—', color: T.danger },
+              { label: 'Target', value: sym.target ? `$${sym.target.toFixed(2)}` : '—', color: T.success },
+              { label: 'R/R',    value: sym.rr     ? `${sym.rr}:1`               : '—', color: T.conviction },
+            ].map(({ label, value, color }) => (
+              <div
+                key={label}
+                className="rounded-lg p-3 flex flex-col gap-1.5"
+                style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
+              >
+                <span style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</span>
+                <span style={{ fontSize: 18, fontWeight: 500, fontFamily: 'monospace', color }}>{value}</span>
+              </div>
+            ))}
           </div>
-        </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {!approved && !dismissed ? (
-            <>
-              <button
-                onClick={() => setApproved(true)}
-                className="flex items-center gap-1.5 rounded-lg px-4 py-2.5 transition-all duration-120"
-                style={{
-                  fontSize: 13, fontWeight: 500,
-                  color: T.long, background: 'rgba(45,212,191,0.12)',
-                  border: `0.5px solid rgba(45,212,191,0.30)`,
-                  boxShadow: '0 0 12px rgba(45,212,191,0.10)',
-                }}
-              >
-                <CheckCircle2 size={14} /> Approve →
-              </button>
-              <button
-                onClick={() => setDismissed(true)}
-                className="rounded-lg px-4 py-2.5 transition-all duration-120"
-                style={{ fontSize: 13, fontWeight: 400, color: T.fgTertiary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
-              >
-                Dismiss
-              </button>
-              <button
-                className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 transition-all duration-120"
-                style={{ fontSize: 13, fontWeight: 400, color: T.fgTertiary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
-              >
-                <Bell size={13} /> Set alert
-              </button>
-              <button
-                className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 transition-all duration-120 ml-auto"
-                style={{ fontSize: 13, fontWeight: 400, color: T.fgTertiary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
-              >
-                <ExternalLink size={13} /> Open in Risk
-              </button>
-            </>
-          ) : approved ? (
-            <div className="flex items-center gap-2 rounded-lg px-4 py-2.5" style={{ background: 'rgba(45,212,191,0.08)', border: `0.5px solid rgba(45,212,191,0.22)` }}>
-              <CheckCircle2 size={14} style={{ color: T.success }} />
-              <span style={{ fontSize: 13, color: T.success }}>Approved — order will be placed at next scan</span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 rounded-lg px-4 py-2.5" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-              <span style={{ fontSize: 13, color: T.fgTertiary }}>Dismissed</span>
-            </div>
-          )}
+          {/* Score breakdown */}
+          <div
+            className="rounded-lg p-4"
+            style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
+          >
+            <ScoreBreakdown conditions={NVDA_SCORE_BREAKDOWN} />
+          </div>
         </div>
       </div>
     </div>

@@ -4,49 +4,97 @@ import { useState } from 'react'
 import { Plus, X, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
 import { T, SectionLabel } from './ui.jsx'
 import { MOCK_WATCHLIST } from './mock.js'
+import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
 
 // Simulated type-ahead validator
 const VALID_TICKERS = new Set(['NVDA','TSLA','AAPL','SPY','IRDM','AMD','META','MSFT','AMZN','GOOG','NFLX','COIN','QQQ'])
 const ON_WATCHLIST  = new Set(MOCK_WATCHLIST.map(s => s.ticker))
 
-function SymbolRow({ ticker, onRemove }) {
-  const sym = MOCK_WATCHLIST.find(s => s.ticker === ticker)
+// MoneyCard-style surfaces (mirrors src/components/moneyFlow/v2/MoneyCard.jsx)
+const SURFACE_SHEEN = 'linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 62%)'
+const TONE_WASH = {
+  positive: 'radial-gradient(90% 72% at 0% 0%, rgba(45,212,191,0.12), rgba(45,212,191,0) 55%)',
+  negative: 'radial-gradient(90% 72% at 0% 0%, rgba(248,113,113,0.10), rgba(248,113,113,0) 55%)',
+}
+const TONE_ACCENT = {
+  positive: '#2dd4bf',
+  negative: '#fb7185',
+}
+
+// Flow Ring card for each watchlist symbol
+function SymbolCard({ ticker, onRemove }) {
+  const sym     = MOCK_WATCHLIST.find(s => s.ticker === ticker)
+  const priceUp = sym?.changePct != null ? sym.changePct >= 0 : true
+  const tone    = priceUp ? 'positive' : 'negative'
+  const accent  = TONE_ACCENT[tone]
+
+  // Ring value: visual representation of momentum (50% baseline ± change)
+  const ringValue = sym?.changePct != null
+    ? Math.min(95, Math.max(10, 55 + sym.changePct * 12))
+    : 50
+
   return (
     <div
-      className="flex items-center gap-3 px-4 py-2.5"
-      style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}
+      className="glass-panel relative overflow-hidden p-4 flex flex-col gap-3 cursor-default transition-[border-color] duration-200 hover:border-[rgba(255,255,255,0.16)]"
+      style={{ backgroundImage: `${TONE_WASH[tone]}, ${SURFACE_SHEEN}` }}
     >
-      <span style={{ fontSize: 14, fontWeight: 500, fontFamily: 'monospace', color: T.fgPrimary, width: 52, flexShrink: 0 }}>{ticker}</span>
-      <div className="flex-1 min-w-0">
-        {sym?.price != null && (
-          <span style={{ fontSize: 12, fontFamily: 'monospace', color: T.fgTertiary }}>
-            ${sym.price.toFixed(2)}{' '}
-            <span style={{ color: sym.changePct >= 0 ? T.success : T.danger }}>
-              {sym.changePct >= 0 ? '+' : ''}{sym.changePct?.toFixed(2)}%
-            </span>
-          </span>
-        )}
-      </div>
-      {/* Scan toggle placeholder */}
-      <label className="flex items-center gap-1.5 cursor-pointer select-none">
-        <span style={{ fontSize: 10, color: T.fgTertiary }}>In scan</span>
-        <div
-          className="w-7 h-4 rounded-full relative"
-          style={{ background: 'rgba(45,212,191,0.4)', border: `0.5px solid rgba(45,212,191,0.5)` }}
-        >
-          <span className="absolute right-0.5 top-0.5 w-3 h-3 rounded-full bg-white" />
-        </div>
-      </label>
+      {/* Corner FlowRing — clipped by overflow-hidden */}
+      <FlowRing
+        value={ringValue}
+        color={priceUp ? 'teal' : '#fb7185'}
+        variant="corner"
+        size="md"
+        corner="br"
+      />
+
+      {/* Remove button */}
       <button
         onClick={() => onRemove?.(ticker)}
-        className="p-1 rounded transition-colors duration-120 flex-shrink-0"
-        style={{ color: T.fgTertiary }}
-        onMouseEnter={e => { e.currentTarget.style.color = T.danger; e.currentTarget.style.background = 'rgba(248,113,113,0.08)' }}
+        className="absolute top-2 right-2 p-1 rounded transition-colors duration-120"
+        style={{ color: T.fgTertiary, background: 'transparent', border: 'none', cursor: 'pointer', zIndex: 1 }}
+        onMouseEnter={e => { e.currentTarget.style.color = T.danger; e.currentTarget.style.background = 'rgba(248,113,113,0.10)' }}
         onMouseLeave={e => { e.currentTarget.style.color = T.fgTertiary; e.currentTarget.style.background = 'transparent' }}
         title={`Remove ${ticker}`}
       >
-        <X size={13} />
+        <X size={12} />
       </button>
+
+      {/* Accent bar + content */}
+      <div className="flex gap-3 flex-1">
+        <span className="w-0.5 shrink-0 self-stretch rounded-full" style={{ background: accent }} />
+        <div className="min-w-0 flex-1 flex flex-col gap-2.5">
+
+          {/* Ticker */}
+          <div style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>
+            {ticker}
+          </div>
+
+          {/* Price + change */}
+          {sym?.price != null ? (
+            <div className="flex items-baseline gap-2">
+              <span style={{ fontSize: 14, fontFamily: 'monospace', fontWeight: 500, color: T.fgPrimary }}>
+                ${sym.price.toFixed(2)}
+              </span>
+              <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 500, color: priceUp ? T.success : T.danger }}>
+                {priceUp ? '+' : ''}{sym.changePct?.toFixed(2)}%
+              </span>
+            </div>
+          ) : (
+            <span style={{ fontSize: 11, color: T.fgTertiary }}>No price data</span>
+          )}
+
+          {/* Scan toggle */}
+          <div className="flex items-center justify-between mt-auto">
+            <span style={{ fontSize: 10, color: T.fgTertiary }}>In scan</span>
+            <div
+              className="w-7 h-4 rounded-full relative cursor-pointer"
+              style={{ background: 'rgba(45,212,191,0.4)', border: `0.5px solid rgba(45,212,191,0.5)` }}
+            >
+              <span className="absolute right-0.5 top-0.5 w-3 h-3 rounded-full bg-white" />
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -155,13 +203,8 @@ export function AddSymbols() {
             <p style={{ fontSize: 13, color: T.fgTertiary }}>Your watchlist is empty. Add a few liquid symbols to start scanning.</p>
           </div>
         ) : (
-          <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
-            <div className="flex items-center gap-3 px-4 py-1.5" style={{ background: T.bgTertiary }}>
-              {['Symbol', 'Price', 'Scan include', ''].map(h => (
-                <span key={h} style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', flex: h === 'Price' ? 1 : 'none' }}>{h}</span>
-              ))}
-            </div>
-            {watchlist.map(ticker => <SymbolRow key={ticker} ticker={ticker} onRemove={handleRemove} />)}
+          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))' }}>
+            {watchlist.map(ticker => <SymbolCard key={ticker} ticker={ticker} onRemove={handleRemove} />)}
           </div>
         )}
       </div>

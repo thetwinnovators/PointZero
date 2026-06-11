@@ -27,11 +27,20 @@ export const T = {
   long:         '#2dd4bf',
   short:        '#fb7185',    // coral-ish
   neutral:      'rgba(255,255,255,0.42)',
-  conviction:   '#fbbf24',
+  conviction:   '#e879f9',
   trendline:    '#c084fc',
   liquidity:    '#fbbf24',
   fvg:          'rgba(45,212,191,0.22)',
 }
+
+// ── Conviction color ramp — dark teal → light teal (5 steps) ─────────────────
+const CONVICTION_RAMP = [
+  '#115e59',  // 1 — deep dark teal
+  '#0f766e',  // 2 — dark teal
+  '#14b8a6',  // 3 — mid teal
+  '#2dd4bf',  // 4 — bright teal
+  '#5eead4',  // 5 — light teal
+]
 
 // ── ConvictionMeter (§5) ─────────────────────────────────────────────────────
 export function ConvictionMeter({ value = 0, max = 5, size = 'sm' }) {
@@ -44,13 +53,15 @@ export function ConvictionMeter({ value = 0, max = 5, size = 'sm' }) {
           className="flex-shrink-0 rounded-full"
           style={{
             width: dim, height: dim,
-            background: i < value ? T.conviction : 'rgba(255,255,255,0.12)',
+            background: i < value
+              ? (CONVICTION_RAMP[i] ?? T.long)
+              : 'rgba(255,255,255,0.12)',
           }}
         />
       ))}
       <span
         className="ml-1.5 font-mono font-medium"
-        style={{ fontSize: 10, color: T.conviction }}
+        style={{ fontSize: 10, color: T.long }}
       >
         {value}/{max}
       </span>
@@ -58,26 +69,62 @@ export function ConvictionMeter({ value = 0, max = 5, size = 'sm' }) {
   )
 }
 
-// ── MiniStructure — tiny candle sparkline (§5) ───────────────────────────────
-export function MiniStructure({ direction = 'up' }) {
+// ── MiniStructure — real OHLC mini candlestick sparkline (§5) ────────────────
+// Accepts `candles` — array of {o,h,l,c} objects (nulls = gap in data).
+// Auto-normalises lo/hi so absolute price values don't matter.
+// Falls back to old bar-chart style when candles is absent.
+export function MiniStructure({ candles, direction = 'up' }) {
+  const W = 100, H = 52, PAD = 2
+
+  // ── Real OHLC path ───────────────────────────────────────────────────────
+  if (candles && candles.length > 0) {
+    const valid = candles.filter(Boolean)
+    if (valid.length > 0) {
+      const lo    = Math.min(...valid.map(d => d.l))
+      const hi    = Math.max(...valid.map(d => d.h))
+      const range = hi - lo || 1
+      const py    = p => H - PAD - ((p - lo) / range) * (H - PAD * 2)
+      const n     = candles.length
+      const step  = n > 1 ? (W - PAD * 2) / (n - 1) : (W - PAD * 2) / 2
+      const bw    = Math.max(1.2, step * 0.52)
+
+      return (
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} fill="none">
+          {candles.map((d, i) => {
+            if (!d) return null
+            const x       = PAD + i * step
+            const bullish = d.c >= d.o
+            const col     = bullish ? T.long : T.short
+            const bTop    = py(Math.max(d.o, d.c))
+            const bBot    = py(Math.min(d.o, d.c))
+            const bH      = Math.max(0.8, bBot - bTop)
+            return (
+              <g key={i}>
+                <line x1={x} y1={py(d.h)} x2={x} y2={py(d.l)}
+                  stroke={col} strokeWidth={0.65} strokeOpacity={0.65} />
+                <rect x={x - bw / 2} y={bTop} width={bw} height={bH}
+                  fill={col} fillOpacity={bullish ? 0.8 : 0.85} rx={0.4} />
+              </g>
+            )
+          })}
+        </svg>
+      )
+    }
+  }
+
+  // ── Fallback: bar-chart style ─────────────────────────────────────────────
   const c = direction === 'up' ? T.long : direction === 'down' ? T.short : T.neutral
   const bars = direction === 'up'
-    ? [{ x: 0, y: 14, h: 5 }, { x: 5, y: 11, h: 6 }, { x: 10, y: 8, h: 7 }, { x: 15, y: 5, h: 8 }, { x: 20, y: 2, h: 9 }]
+    ? [{ x: 2, y: 14, h: 5 }, { x: 11, y: 11, h: 6 }, { x: 20, y: 8, h: 7 }, { x: 29, y: 5, h: 8 }, { x: 38, y: 2, h: 9 }]
     : direction === 'down'
-    ? [{ x: 0, y: 1, h: 9 }, { x: 5, y: 4, h: 8 }, { x: 10, y: 7, h: 7 }, { x: 15, y: 10, h: 6 }, { x: 20, y: 13, h: 5 }]
-    : [{ x: 0, y: 6, h: 6 }, { x: 5, y: 4, h: 10 }, { x: 10, y: 7, h: 5 }, { x: 15, y: 5, h: 9 }, { x: 20, y: 6, h: 6 }]
+    ? [{ x: 2, y: 1, h: 9 }, { x: 11, y: 4, h: 8 }, { x: 20, y: 7, h: 7 }, { x: 29, y: 10, h: 6 }, { x: 38, y: 13, h: 5 }]
+    : [{ x: 2, y: 6, h: 6 }, { x: 11, y: 4, h: 10 }, { x: 20, y: 7, h: 5 }, { x: 29, y: 5, h: 9 }, { x: 38, y: 6, h: 6 }]
   return (
-    <svg width="26" height="20" viewBox="0 0 26 20" fill="none">
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} fill="none">
       {bars.map((b, i) => (
-        <rect
-          key={i}
-          x={b.x} y={b.y} width="3" height={b.h} rx="0.5"
-          fill={c}
-          fillOpacity={0.35 + i * 0.13}
-          stroke={c}
-          strokeWidth="0.4"
-          strokeOpacity={0.6 + i * 0.08}
-        />
+        <rect key={i} x={b.x} y={b.y} width="5" height={b.h} rx="0.5"
+          fill={c} fillOpacity={0.35 + i * 0.13}
+          stroke={c} strokeWidth="0.4" strokeOpacity={0.6 + i * 0.08} />
       ))}
     </svg>
   )
