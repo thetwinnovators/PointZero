@@ -64,7 +64,7 @@ function buildRisk(account = {}, dailyRisk = {}, positions = []) {
   }
 }
 
-function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, feedAgreementMap = {}) {
+function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, feedAgreementMap = {}, namesMap = {}) {
   return rawList
     .filter(w => w.active !== false)
     .map(w => {
@@ -104,6 +104,7 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, f
         entry:         signal?.entry_zone_low ?? null,
         stop:          signal?.stop_level     ?? null,
         target:        signal?.target_level   ?? null,
+        name:          namesMap[sym]   ?? null,
         price:         quote.price     ?? null,
         changePct:     quote.changePct ?? null,
         rejection,
@@ -228,15 +229,18 @@ function DataLayer({ children }) {
       const symbols = rawWatchlist.filter(w => w.active !== false).map(w => w.symbol)
       let quotes = {}
       let yahooPrices = {}
+      let namesMap = {}
       const barsMap = {}
 
       if (symbols.length > 0) {
-        const [alpacaResult, yahooResult] = await Promise.allSettled([
+        const [alpacaResult, yahooResult, namesResult] = await Promise.allSettled([
           flowTradeApi.getQuoteSnapshots(symbols),
           flowTradeApi.getYahooPrices(symbols),
+          flowTradeApi.getAssetNames(symbols),
         ])
         if (alpacaResult.status === 'fulfilled') quotes      = alpacaResult.value  ?? {}
         if (yahooResult.status  === 'fulfilled') yahooPrices = yahooResult.value   ?? {}
+        if (namesResult.status  === 'fulfilled') namesMap    = namesResult.value   ?? {}
 
         await Promise.allSettled(
           symbols.map(sym =>
@@ -259,7 +263,7 @@ function DataLayer({ children }) {
         }
       }
 
-      const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap, feedAgreementMap)
+      const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap, feedAgreementMap, namesMap)
       setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, loading: false, offline: false })
     } catch (err) {
       console.warn('[FlowTradeV2] fetch failed:', err.message)

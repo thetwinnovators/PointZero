@@ -460,6 +460,34 @@ export class FlowTradeModule {
       catch (e: any) { return reply.code(502).send({ error: e.message }) }
     })
 
+    // ── Asset names — batch fetch from Alpaca assets endpoint ────────────
+    const assetNameCache = new Map<string, string>()
+    app.get('/flow-trade/asset-names', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
+      const { symbols } = req.query as { symbols?: string }
+      if (!symbols) return reply.code(400).send({ error: 'symbols required' })
+      const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 50)
+      if (cleaned.length === 0) return reply.send({})
+
+      const out: Record<string, string> = {}
+      const missing = cleaned.filter(s => !assetNameCache.has(s))
+
+      await Promise.allSettled(
+        missing.map(sym =>
+          this.alpacaFetch(`/v2/assets/${sym}`)
+            .then((a: any) => { if (a?.name) assetNameCache.set(sym, a.name) })
+            .catch(() => {})
+        )
+      )
+
+      for (const sym of cleaned) {
+        const name = assetNameCache.get(sym)
+        if (name) out[sym] = name
+      }
+      return reply.send(out)
+    })
+
     app.delete('/flow-trade/alpaca/orders/:orderId', async (req, reply) => {
       if (!requireAuth(req, reply)) return
       if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })

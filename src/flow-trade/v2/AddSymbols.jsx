@@ -18,7 +18,7 @@ const TONE_ACCENT = {
 }
 
 // Flow Ring card for each watchlist symbol
-function SymbolCard({ ticker, price, changePct, onRemove }) {
+function SymbolCard({ ticker, name, price, changePct, onRemove }) {
   const [active, setActive] = useState(true)
 
   const priceUp   = changePct != null ? changePct >= 0 : true
@@ -69,9 +69,16 @@ function SymbolCard({ ticker, price, changePct, onRemove }) {
 
           {/* Ticker + scan toggle inline */}
           <div className="flex items-center gap-2">
-            <span style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>
-              {ticker}
-            </span>
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <span style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>
+                {ticker}
+              </span>
+              {name && (
+                <span style={{ fontSize: 10, color: T.fgTertiary, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>
+                  {name}
+                </span>
+              )}
+            </div>
 
             {/* Functional scan toggle */}
             <div
@@ -232,13 +239,14 @@ export function AddSymbols() {
             <p style={{ fontSize: 13, color: T.fgTertiary }}>Your watchlist is empty. Add a few liquid symbols to start scanning.</p>
           </div>
         ) : (
-          <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid gap-3 grid-cols-4">
             {symbols.map(ticker => {
               const e = getEnriched(ticker)
               return (
                 <SymbolCard
                   key={ticker}
                   ticker={ticker}
+                  name={e.name ?? null}
                   price={e.price ?? null}
                   changePct={e.changePct ?? null}
                   onRemove={handleRemove}
