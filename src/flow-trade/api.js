@@ -65,4 +65,11 @@ export const flowTradeApi = {
   reconnect:           ()            => req('POST',   '/flow-trade/reconnect'),
   getCredentials:      ()            => req('GET',    '/flow-trade/credentials'),
   saveCredentials:     (key, secret) => req('POST',   '/flow-trade/credentials', { key, secret }),
+  // AI mode settings
+  getSettings:         ()            => req('GET',    '/flow-trade/settings'),
+  saveSettings:        (settings)    => req('POST',   '/flow-trade/settings', settings),
+  // Approval queue
+  getApprovalQueue:    ()            => req('GET',    '/flow-trade/approval-queue'),
+  approveQueueItem:    (id, qty)     => req('POST',   `/flow-trade/approval-queue/${id}/approve`, { qty }),
+  rejectQueueItem:     (id)          => req('POST',   `/flow-trade/approval-queue/${id}/reject`),
 }

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import { T, SectionLabel, Card } from './ui.jsx'
+import { useV2 } from './FlowTradeV2Context.jsx'
 
 // ── AI Mode selector ──────────────────────────────────────────────────────────
 const AI_MODES = [
@@ -94,10 +95,9 @@ function ToggleRow({ label, helper, enabled, onChange }) {
 }
 
 // ── Settings ──────────────────────────────────────────────────────────────────
-export function Settings({ aiMode: aiModeProp, onAiModeChange }) {
-  const [modeLocal, setModeLocal] = useState('analyst')
-  const mode    = aiModeProp !== undefined ? aiModeProp : modeLocal
-  const setMode = id => { setModeLocal(id); onAiModeChange?.(id) }
+export function Settings() {
+  const { aiMode: mode, setAiMode } = useV2()
+  const setMode = id => setAiMode(id)
   const [threshold,   setThreshold]   = useState(4)
   const [riskPct,     setRiskPct]     = useState(1.0)
   const [maxPos,      setMaxPos]      = useState(3)

@@ -179,16 +179,18 @@ function buildActivity(signals = [], localPos = []) {
 // ── Data layer ─────────────────────────────────────────────────────────────────
 
 const DEFAULT_STATE = {
-  watchlist:    [],
-  rawWatchlist: [],
-  positions:    [],
-  orders:       [],
-  risk:         null,
-  journal:      [],
-  activity:     [],
-  signals:      [],
-  loading:      true,
-  offline:      false,
+  watchlist:     [],
+  rawWatchlist:  [],
+  positions:     [],
+  orders:        [],
+  risk:          null,
+  journal:       [],
+  activity:      [],
+  signals:       [],
+  aiMode:        'analyst',
+  approvalQueue: [],
+  loading:       true,
+  offline:       false,
 }
 
 function DataLayer({ children }) {
@@ -196,7 +198,7 @@ function DataLayer({ children }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [rawWatchlist, signals, localPos, alpacaPos, alpacaOrders, account, dailyRisk] = await Promise.all([
+      const [rawWatchlist, signals, localPos, alpacaPos, alpacaOrders, account, dailyRisk, settings, approvalQueue] = await Promise.all([
         flowTradeApi.getWatchlist().catch(() => []),
         flowTradeApi.getSignals().catch(() => []),
         flowTradeApi.getPositions().catch(() => []),
@@ -204,6 +206,8 @@ function DataLayer({ children }) {
         flowTradeApi.getAlpacaOrders().catch(() => []),
         flowTradeApi.getAlpacaAccount().catch(() => ({})),
         flowTradeApi.getDailyRisk().catch(() => ({})),
+        flowTradeApi.getSettings().catch(() => ({ ai_mode: 'analyst' })),
+        flowTradeApi.getApprovalQueue().catch(() => []),
       ])
 
       const positions = buildPositions(alpacaPos, localPos)
@@ -265,7 +269,7 @@ function DataLayer({ children }) {
       }
 
       const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap, feedAgreementMap, namesMap)
-      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, loading: false, offline: false })
+      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], loading: false, offline: false })
     } catch (err) {
       console.warn('[FlowTradeV2] fetch failed:', err.message)
       setState(s => ({ ...s, loading: false, offline: true }))
@@ -282,7 +286,7 @@ function DataLayer({ children }) {
 
   // SSE → immediate refresh
   useFlowTradeEvent(useCallback(ev => {
-    const triggers = ['position_opened', 'position_closed', 'signal', 'risk_blocked', 'risk_unblocked', 'status_change']
+    const triggers = ['position_opened', 'position_closed', 'signal', 'risk_blocked', 'risk_unblocked', 'status_change', 'pending_approval']
     if (triggers.includes(ev?.type)) refresh()
   }, [refresh]))
 
@@ -302,8 +306,23 @@ function DataLayer({ children }) {
     refresh()
   }, [refresh])
 
+  const setAiMode = useCallback(async (mode) => {
+    await flowTradeApi.saveSettings({ ai_mode: mode })
+    setState(s => ({ ...s, aiMode: mode }))
+  }, [])
+
+  const approveQueueItem = useCallback(async (id, qty = 1) => {
+    await flowTradeApi.approveQueueItem(id, qty)
+    refresh()
+  }, [refresh])
+
+  const rejectQueueItem = useCallback(async (id) => {
+    await flowTradeApi.rejectQueueItem(id)
+    refresh()
+  }, [refresh])
+
   return (
-    <V2Ctx.Provider value={{ ...state, refresh, addSymbol, removeSymbol, placeOrder }}>
+    <V2Ctx.Provider value={{ ...state, refresh, addSymbol, removeSymbol, placeOrder, setAiMode, approveQueueItem, rejectQueueItem }}>
       {children}
     </V2Ctx.Provider>
   )

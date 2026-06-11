@@ -1,7 +1,7 @@
 // src/flow-trade/v2/Dashboard.jsx
 // §6.1 — Dashboard / AI analysis — multi-symbol triage board (card grid layout)
 import { useState, useCallback } from 'react'
-import { ChevronDown, ChevronUp, Zap } from 'lucide-react'
+import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle } from 'lucide-react'
 import { T, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
@@ -285,9 +285,91 @@ function SectionHead({ label, count, dotColor, collapsible, collapsed, onToggle 
   )
 }
 
+// ── Approval queue panel ──────────────────────────────────────────────────────
+function ApprovalQueue({ items, onApprove, onReject }) {
+  return (
+    <div
+      className="mx-4 mt-4 rounded-lg overflow-hidden flex-shrink-0"
+      style={{ border: '0.5px solid rgba(167,139,250,0.35)', background: 'rgba(167,139,250,0.06)' }}
+    >
+      {/* Header */}
+      <div
+        className="flex items-center gap-2 px-4 py-2.5"
+        style={{ borderBottom: '0.5px solid rgba(167,139,250,0.20)', background: 'rgba(167,139,250,0.06)' }}
+      >
+        <span className="w-1.5 h-1.5 rounded-full animate-pulse flex-shrink-0" style={{ background: '#a78bfa' }} />
+        <span style={{ fontSize: 12, fontWeight: 500, color: '#a78bfa' }}>
+          Awaiting your approval — {items.length} signal{items.length !== 1 ? 's' : ''}
+        </span>
+      </div>
+
+      {/* Items */}
+      <div className="flex flex-col divide-y" style={{ borderColor: 'rgba(167,139,250,0.12)' }}>
+        {items.map(item => {
+          const isLong = item.direction === 'long'
+          const dirColor = isLong ? T.long : T.short
+          return (
+            <div key={item.id} className="flex items-center gap-4 px-4 py-3 flex-wrap">
+              {/* Symbol + direction */}
+              <div className="flex items-center gap-2 min-w-0">
+                <span style={{ fontSize: 14, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary }}>{item.symbol}</span>
+                <span
+                  className="rounded-full px-2 py-0.5"
+                  style={{ fontSize: 10, fontWeight: 500, color: dirColor, background: isLong ? 'rgba(45,212,191,0.10)' : 'rgba(251,113,133,0.10)', border: `0.5px solid ${dirColor}44` }}
+                >
+                  {isLong ? '↑ LONG' : '↓ SHORT'}
+                </span>
+                <span style={{ fontSize: 11, color: T.fgTertiary, fontFamily: 'monospace' }}>
+                  R/R {(item.risk_reward ?? 0).toFixed(1)}
+                </span>
+              </div>
+
+              {/* Levels */}
+              <div className="flex items-center gap-3 flex-wrap">
+                {[
+                  { label: 'Entry', value: ((item.entry_zone_low + item.entry_zone_high) / 2).toFixed(2) },
+                  { label: 'Stop',  value: item.stop_level?.toFixed(2) },
+                  { label: 'Target', value: item.target_level?.toFixed(2) },
+                ].map(({ label, value }) => (
+                  <span key={label} style={{ fontSize: 11, color: T.fgTertiary }}>
+                    <span style={{ color: T.fgTertiary }}>{label} </span>
+                    <span style={{ fontFamily: 'monospace', color: T.fgSecondary }}>${value}</span>
+                  </span>
+                ))}
+              </div>
+
+              {/* CTA buttons */}
+              <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+                <button
+                  onClick={() => onReject(item.id)}
+                  className="flex items-center gap-1 rounded-lg px-3 py-1.5 transition-all duration-120"
+                  style={{ fontSize: 12, fontWeight: 500, color: T.fgTertiary, background: 'rgba(255,255,255,0.05)', border: `0.5px solid ${T.borderDefault}` }}
+                  onMouseEnter={e => { e.currentTarget.style.color = T.danger; e.currentTarget.style.borderColor = 'rgba(248,113,113,0.40)' }}
+                  onMouseLeave={e => { e.currentTarget.style.color = T.fgTertiary; e.currentTarget.style.borderColor = T.borderDefault }}
+                >
+                  <XCircle size={12} /> Skip
+                </button>
+                <button
+                  onClick={() => onApprove(item.id, 1)}
+                  className="flex items-center gap-1 rounded-lg px-3 py-1.5 transition-all duration-120"
+                  style={{ fontSize: 12, fontWeight: 500, color: dirColor, background: isLong ? 'rgba(45,212,191,0.10)' : 'rgba(251,113,133,0.10)', border: `0.5px solid ${dirColor}55` }}
+                  onMouseEnter={e => { e.currentTarget.style.opacity = '0.8' }}
+                  onMouseLeave={e => { e.currentTarget.style.opacity = '1' }}
+                >
+                  <CheckCircle2 size={12} /> {isLong ? 'Buy' : 'Sell'}
+                </button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 export function Dashboard({ onSelectSymbol }) {
-  const { watchlist, risk, placeOrder } = useV2()
+  const { watchlist, risk, placeOrder, approvalQueue = [], approveQueueItem, rejectQueueItem } = useV2()
   const [filter, setFilter]         = useState('all')
   const [filteredCollapsed, setFC]  = useState(false)
 
@@ -317,6 +399,11 @@ export function Dashboard({ onSelectSymbol }) {
         filter={filter}
         setFilter={setFilter}
       />
+
+      {/* Approval queue — only visible in approval-gated mode when items are pending */}
+      {approvalQueue.length > 0 && (
+        <ApprovalQueue items={approvalQueue} onApprove={approveQueueItem} onReject={rejectQueueItem} />
+      )}
 
       {/* Card grid — scrollable */}
       <div className="flex-1 overflow-y-auto min-h-0 p-4 flex flex-col gap-6">

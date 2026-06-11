@@ -36,10 +36,9 @@ const MODE_META = {
 
 // ── V2 Shell ──────────────────────────────────────────────────────────────────
 export function V2Shell() {
-  const { refresh, loading, offline } = useV2()
+  const { refresh, loading, offline, aiMode } = useV2()
   const [screen, setScreen]               = useState('dashboard')
   const [selectedTicker, setSelectedTicker] = useState(null)
-  const [aiMode, setAiMode]               = useState('analyst')
   const [refreshing, setRefreshing]       = useState(false)
 
   const handleRefresh = useCallback(async () => {
@@ -176,7 +175,7 @@ export function V2Shell() {
           {screen === 'journal'          && <Journal />}
           {screen === 'activity'         && <ActivityLog />}
           {screen === 'add-symbols'      && <AddSymbols />}
-          {screen === 'settings'         && <Settings aiMode={aiMode} onAiModeChange={setAiMode} />}
+          {screen === 'settings'         && <Settings />}
         </div>
 
         {/* Right: Risk sidebar — persists across all screens */}
