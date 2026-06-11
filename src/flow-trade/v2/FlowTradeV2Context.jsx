@@ -64,7 +64,7 @@ function buildRisk(account = {}, dailyRisk = {}, positions = []) {
   }
 }
 
-function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}) {
+function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, feedAgreementMap = {}) {
   return rawList
     .filter(w => w.active !== false)
     .map(w => {
@@ -97,7 +97,7 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}) {
         conviction:    null,
         rr:            signal?.risk_reward ?? null,
         status,
-        feedAgreement: 'agree',
+        feedAgreement: feedAgreementMap[sym] ?? 'unavailable',
         consistent:    true,
         structure:     signal?.rationale   ?? '',
         protocolLabel: signal?.setup_type?.replace(/_/g, ' ') ?? null,
@@ -207,13 +207,20 @@ function DataLayer({ children }) {
       const journal   = buildJournal(localPos)
       const activity  = buildActivity(signals, localPos)
 
-      // Quotes + bars for active watchlist symbols
+      // Quotes + bars + Yahoo comparison for active watchlist symbols
       const symbols = rawWatchlist.filter(w => w.active !== false).map(w => w.symbol)
       let quotes = {}
+      let yahooPrices = {}
       const barsMap = {}
 
       if (symbols.length > 0) {
-        try { quotes = await flowTradeApi.getQuoteSnapshots(symbols) } catch {}
+        const [alpacaResult, yahooResult] = await Promise.allSettled([
+          flowTradeApi.getQuoteSnapshots(symbols),
+          flowTradeApi.getYahooPrices(symbols),
+        ])
+        if (alpacaResult.status === 'fulfilled') quotes      = alpacaResult.value  ?? {}
+        if (yahooResult.status  === 'fulfilled') yahooPrices = yahooResult.value   ?? {}
+
         await Promise.allSettled(
           symbols.map(sym =>
             flowTradeApi.getAlpacaBars(sym)
@@ -223,7 +230,19 @@ function DataLayer({ children }) {
         )
       }
 
-      const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap)
+      // Compute feed agreement: Alpaca vs Yahoo Finance (within 0.5% = agree)
+      const feedAgreementMap = {}
+      for (const sym of symbols) {
+        const ap = quotes[sym]?.price
+        const yp = yahooPrices[sym]?.price
+        if (ap != null && yp != null) {
+          feedAgreementMap[sym] = Math.abs(ap - yp) / ap < 0.005 ? 'agree' : 'disagree'
+        } else {
+          feedAgreementMap[sym] = 'unavailable'
+        }
+      }
+
+      const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap, feedAgreementMap)
       setState({ watchlist, rawWatchlist, positions, risk, journal, activity, loading: false, offline: false })
     } catch (err) {
       console.warn('[FlowTradeV2] fetch failed:', err.message)

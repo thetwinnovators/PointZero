@@ -519,6 +519,33 @@ export class FlowTradeModule {
       } catch (e: any) { return reply.code(502).send({ error: e.message }) }
     })
 
+    // ── Yahoo Finance comparison prices (server-side to avoid CORS) ───────
+    app.get('/flow-trade/quotes/yahoo', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      try {
+        const { symbols } = req.query as { symbols?: string }
+        if (!symbols) return reply.code(400).send({ error: 'symbols required (comma-separated)' })
+        const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 30)
+        if (cleaned.length === 0) return reply.send({})
+
+        const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${cleaned.join(',')}`
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+          signal: AbortSignal.timeout(5_000),
+        })
+        if (!res.ok) return reply.code(502).send({ error: `Yahoo Finance returned ${res.status}` })
+        const data = await res.json() as any
+
+        const out: Record<string, { price: number }> = {}
+        for (const q of data?.quoteResponse?.result ?? []) {
+          if (q.symbol && q.regularMarketPrice != null) {
+            out[q.symbol] = { price: q.regularMarketPrice }
+          }
+        }
+        return reply.send(out)
+      } catch (e: any) { return reply.code(502).send({ error: e.message }) }
+    })
+
     // ── Place a bracket order from a signal ───────────────────────────────
     app.post('/flow-trade/orders', async (req, reply) => {
       if (!requireAuth(req, reply)) return
@@ -530,6 +557,14 @@ export class FlowTradeModule {
       const signal = this.db.prepare('SELECT * FROM signals WHERE id = ?').get(signalId) as Signal | undefined
       if (!signal) return reply.code(404).send({ error: 'Signal not found' })
       if (signal.status !== 'active') return reply.code(400).send({ error: 'Signal is no longer active' })
+
+      // Reconcile cached position count with live Alpaca before the risk gate.
+      // Bracket auto-closes can miss the daemon's tick handler, leaving the counter
+      // stale (too high) and falsely blocking new entries.
+      try {
+        const livePositions = await this.alpacaFetch('/v2/positions')
+        if (Array.isArray(livePositions)) this.riskEngine.syncPositionCount(livePositions.length)
+      } catch { /* fail-open: use cached count if Alpaca unreachable */ }
 
       const check = this.riskEngine.canOpenSignal(this.accountBalance)
       if (!check.allowed) return reply.code(400).send({ error: check.reason })
@@ -606,6 +641,12 @@ export class FlowTradeModule {
       if (!symbol)    return reply.code(400).send({ error: 'symbol required' })
       if (!direction || !['long', 'short'].includes(direction))
         return reply.code(400).send({ error: 'direction must be "long" or "short"' })
+
+      // Same reconciliation as the signal-based route — sync live count first.
+      try {
+        const livePositions = await this.alpacaFetch('/v2/positions')
+        if (Array.isArray(livePositions)) this.riskEngine.syncPositionCount(livePositions.length)
+      } catch { /* fail-open */ }
 
       const check = this.riskEngine.canOpenSignal(this.accountBalance)
       if (!check.allowed) return reply.code(400).send({ error: check.reason })
