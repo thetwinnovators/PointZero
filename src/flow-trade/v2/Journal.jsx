@@ -285,7 +285,7 @@ function JournalRow({ trade }) {
 export function Journal() {
   const [outcomeFilter, setOutcomeFilter] = useState('all')
   const [protoFilter,   setProtoFilter]   = useState('all')
-  const [viewMode,      setViewMode]      = useState('table') // 'table' | 'calendar'
+  const [viewMode,      setViewMode]      = useState('calendar') // 'table' | 'calendar'
 
   const filtered = MOCK_JOURNAL
     .filter(t => outcomeFilter === 'all' || t.outcome === outcomeFilter)
