@@ -86,26 +86,36 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder }) {
   const T = useT()
   const isLong  = sym.direction === 'long'
   const priceUp = sym.changePct != null ? sym.changePct >= 0 : isLong
-  // 'idle' | 'confirm' | 'placing' | 'done'
+  // 'idle' | 'qty' | 'placing' | 'done'
   const [orderState, setOrderState] = useState('idle')
+  const [qty, setQty] = useState(1)
 
-  const handleOrder = useCallback(async e => {
+  const handleBuyClick = useCallback(e => {
     e.stopPropagation()
     if (!sym.signalId || !placeOrder) return
     if (orderState === 'idle') {
-      setOrderState('confirm')
-      setTimeout(() => setOrderState(s => s === 'confirm' ? 'idle' : s), 3000)
-    } else if (orderState === 'confirm') {
-      setOrderState('placing')
-      try {
-        await placeOrder(sym.signalId, 1)
-        setOrderState('done')
-        setTimeout(() => setOrderState('idle'), 2500)
-      } catch {
-        setOrderState('idle')
-      }
+      setOrderState('qty')
+      setTimeout(() => setOrderState(s => s === 'qty' ? 'idle' : s), 10_000)
     }
   }, [orderState, placeOrder, sym.signalId])
+
+  const handleConfirm = useCallback(async e => {
+    e.stopPropagation()
+    setOrderState('placing')
+    try {
+      await placeOrder(sym.signalId, qty)
+      setOrderState('done')
+      setTimeout(() => { setOrderState('idle'); setQty(1) }, 2500)
+    } catch {
+      setOrderState('idle')
+    }
+  }, [placeOrder, sym.signalId, qty])
+
+  const handleCancel = useCallback(e => {
+    e.stopPropagation()
+    setOrderState('idle')
+    setQty(1)
+  }, [])
 
   const baseBorder = isTopPick ? '0.5px solid rgba(251,191,36,0.40)' : '0.5px solid rgba(255,255,255,0.11)'
   const baseBg     = isTopPick
@@ -224,40 +234,92 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder }) {
         </div>
       )}
 
-      {/* ── Footer: conviction / feed badge  +  CTA button ── */}
+      {/* ── Footer: conviction / feed badge  +  CTA ── */}
       <div className="flex items-center justify-between gap-2 px-3 pb-3 pt-2.5">
-        <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-          <ConvictionMeter value={sym.conviction} />
-          <FeedHealthBadge status={sym.feedAgreement} />
-        </div>
-        {(() => {
-          const noSignal = !sym.signalId || !placeOrder
-          const btnColor = isLong ? T.long : T.short
-          const cfg = {
-            idle:    { label: isLong ? '↑ BUY' : '↓ SELL', bg: isLong ? 'rgba(45,212,191,0.12)' : 'rgba(251,113,133,0.12)', border: isLong ? 'rgba(45,212,191,0.38)' : 'rgba(251,113,133,0.38)' },
-            confirm: { label: 'Confirm?',                    bg: isLong ? 'rgba(45,212,191,0.28)' : 'rgba(251,113,133,0.28)', border: isLong ? 'rgba(45,212,191,0.65)' : 'rgba(251,113,133,0.65)' },
-            placing: { label: '…',                           bg: 'rgba(255,255,255,0.06)', border: 'rgba(255,255,255,0.14)' },
-            done:    { label: '✓ Placed',                    bg: 'rgba(45,212,191,0.18)', border: 'rgba(45,212,191,0.50)' },
-          }[orderState]
-          return (
+        {orderState === 'qty' ? (
+          /* ── Qty picker row (replaces badges while choosing) ── */
+          <div className="flex items-center gap-1.5 w-full" onClick={e => e.stopPropagation()}>
+            {/* Cancel */}
             <button
-              className="flex-shrink-0 rounded transition-all duration-150"
-              onClick={handleOrder}
-              disabled={noSignal || orderState === 'placing' || orderState === 'done'}
-              title={noSignal ? 'No active signal' : undefined}
+              onClick={handleCancel}
+              style={{ fontSize: 14, lineHeight: 1, padding: '3px 6px', color: T.fgTertiary, background: 'transparent', border: 'none', cursor: 'pointer', flexShrink: 0 }}
+            >
+              ×
+            </button>
+            {/* Stepper */}
+            <div
+              className="flex items-center rounded overflow-hidden flex-shrink-0"
+              style={{ border: `0.5px solid ${T.borderDefault}` }}
+            >
+              <button
+                onClick={e => { e.stopPropagation(); setQty(q => Math.max(1, q - 1)) }}
+                style={{ width: 24, height: 26, fontSize: 14, lineHeight: 1, color: T.fgSecondary, background: T.bgTertiary, border: 'none', cursor: 'pointer', borderRight: `0.5px solid ${T.borderDefault}` }}
+              >−</button>
+              <input
+                type="number"
+                value={qty}
+                min={1}
+                max={9999}
+                onClick={e => e.stopPropagation()}
+                onChange={e => setQty(Math.max(1, parseInt(e.target.value) || 1))}
+                style={{ width: 42, height: 26, textAlign: 'center', fontSize: 13, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary, background: T.bgSecondary, border: 'none', outline: 'none' }}
+              />
+              <button
+                onClick={e => { e.stopPropagation(); setQty(q => q + 1) }}
+                style={{ width: 24, height: 26, fontSize: 14, lineHeight: 1, color: T.fgSecondary, background: T.bgTertiary, border: 'none', cursor: 'pointer', borderLeft: `0.5px solid ${T.borderDefault}` }}
+              >+</button>
+            </div>
+            {/* Confirm */}
+            <button
+              onClick={handleConfirm}
+              className="flex-1 rounded"
               style={{
-                fontSize: 12, fontWeight: 700, fontFamily: 'monospace',
-                padding: '5px 14px', cursor: noSignal ? 'not-allowed' : 'pointer',
-                color: orderState === 'done' ? T.success : orderState === 'placing' ? T.fgTertiary : btnColor,
-                background: cfg.bg,
-                border: `0.5px solid ${cfg.border}`,
-                opacity: noSignal ? 0.4 : 1,
+                fontSize: 12, fontWeight: 700, fontFamily: 'monospace', padding: '5px 10px',
+                color: isLong ? T.long : T.short,
+                background: isLong ? 'rgba(45,212,191,0.20)' : 'rgba(251,113,133,0.20)',
+                border: `0.5px solid ${isLong ? 'rgba(45,212,191,0.55)' : 'rgba(251,113,133,0.55)'}`,
+                cursor: 'pointer',
               }}
             >
-              {cfg.label}
+              ✓ {qty} share{qty !== 1 ? 's' : ''}
             </button>
-          )
-        })()}
+          </div>
+        ) : (
+          /* ── Normal footer ── */
+          <>
+            <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+              <ConvictionMeter value={sym.conviction} />
+              <FeedHealthBadge status={sym.feedAgreement} />
+            </div>
+            {(() => {
+              const noSignal = !sym.signalId || !placeOrder
+              const btnColor = isLong ? T.long : T.short
+              const cfg = {
+                idle:    { label: isLong ? '↑ BUY' : '↓ SELL', bg: isLong ? 'rgba(45,212,191,0.12)' : 'rgba(251,113,133,0.12)', border: isLong ? 'rgba(45,212,191,0.38)' : 'rgba(251,113,133,0.38)' },
+                placing: { label: '…',                           bg: 'rgba(255,255,255,0.06)',          border: 'rgba(255,255,255,0.14)'                                                                  },
+                done:    { label: '✓ Placed',                    bg: 'rgba(45,212,191,0.18)',           border: 'rgba(45,212,191,0.50)'                                                                   },
+              }[orderState] ?? { label: '↑', bg: 'transparent', border: 'transparent' }
+              return (
+                <button
+                  className="flex-shrink-0 rounded transition-all duration-150"
+                  onClick={handleBuyClick}
+                  disabled={noSignal || orderState === 'placing' || orderState === 'done'}
+                  title={noSignal ? 'No active signal' : undefined}
+                  style={{
+                    fontSize: 12, fontWeight: 700, fontFamily: 'monospace',
+                    padding: '5px 14px', cursor: noSignal ? 'not-allowed' : 'pointer',
+                    color: orderState === 'done' ? T.success : orderState === 'placing' ? T.fgTertiary : btnColor,
+                    background: cfg.bg,
+                    border: `0.5px solid ${cfg.border}`,
+                    opacity: noSignal ? 0.4 : 1,
+                  }}
+                >
+                  {cfg.label}
+                </button>
+              )
+            })()}
+          </>
+        )}
       </div>
     </div>
   )
