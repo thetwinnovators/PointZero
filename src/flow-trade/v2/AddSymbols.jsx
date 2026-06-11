@@ -64,9 +64,17 @@ function SymbolCard({ ticker, onRemove }) {
         <span className="w-0.5 shrink-0 self-stretch rounded-full" style={{ background: accent }} />
         <div className="min-w-0 flex-1 flex flex-col gap-2.5">
 
-          {/* Ticker */}
-          <div style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>
-            {ticker}
+          {/* Ticker + scan toggle inline */}
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>
+              {ticker}
+            </span>
+            <div
+              className="w-7 h-4 rounded-full relative cursor-pointer flex-shrink-0"
+              style={{ background: 'rgba(45,212,191,0.4)', border: `0.5px solid rgba(45,212,191,0.5)` }}
+            >
+              <span className="absolute right-0.5 top-0.5 w-3 h-3 rounded-full bg-white" />
+            </div>
           </div>
 
           {/* Price + change */}
@@ -83,16 +91,8 @@ function SymbolCard({ ticker, onRemove }) {
             <span style={{ fontSize: 11, color: T.fgTertiary }}>No price data</span>
           )}
 
-          {/* Scan toggle */}
-          <div className="flex items-center justify-between mt-auto">
-            <span style={{ fontSize: 10, color: T.fgTertiary }}>In scan</span>
-            <div
-              className="w-7 h-4 rounded-full relative cursor-pointer"
-              style={{ background: 'rgba(45,212,191,0.4)', border: `0.5px solid rgba(45,212,191,0.5)` }}
-            >
-              <span className="absolute right-0.5 top-0.5 w-3 h-3 rounded-full bg-white" />
-            </div>
-          </div>
+          {/* Scan label */}
+          <span style={{ fontSize: 10, color: T.fgTertiary }}>In scan</span>
         </div>
       </div>
     </div>
