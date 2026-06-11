@@ -201,55 +201,44 @@ export function RiskSidebar() {
           {MOCK_POSITIONS.map((pos) => {
             const isLong   = pos.direction === 'long'
             const plPos    = pos.pl >= 0
-            const tone     = isLong ? 'teal' : 'coral'
-            const accent   = TONE_ACCENT[tone]
             const distStop = Math.abs(pos.current - pos.stopLevel).toFixed(2)
-            // Ring size = visual momentum: 50% baseline ± plPct × 8
             const ringValue = Math.min(95, Math.max(10, 55 + pos.plPct * 8))
             return (
               <div
                 key={pos.symbol}
-                className="glass-panel relative overflow-hidden p-3 flex flex-col gap-2"
-                style={{ backgroundImage: `${TONE_WASH[tone]}, ${SURFACE_SHEEN}` }}
+                className="flex items-center gap-3 rounded-lg px-3 py-2.5"
+                style={{ background: 'rgba(255,255,255,0.02)', border: `0.5px solid rgba(255,255,255,0.07)` }}
               >
-                {/* Corner FlowRing */}
-                <FlowRing
-                  value={ringValue}
-                  color={isLong ? 'teal' : '#fb7185'}
-                  variant="corner"
-                  size="sm"
-                  corner="br"
-                />
-                {/* Accent bar + content */}
-                <div className="flex gap-2.5">
-                  <span className="w-0.5 shrink-0 self-stretch rounded-full" style={{ background: accent }} />
-                  <div className="flex-1 min-w-0">
-                    {/* Symbol + direction chip + P&L */}
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <span style={{ fontSize: 13, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary }}>{pos.symbol}</span>
-                        <span style={{
-                          fontSize: 9, fontWeight: 600,
-                          color: isLong ? T.long : T.short,
-                          background: isLong ? 'rgba(45,212,191,0.1)' : 'rgba(251,113,133,0.1)',
-                          borderRadius: 3, padding: '1px 5px',
-                          border: `0.5px solid ${isLong ? 'rgba(45,212,191,0.25)' : 'rgba(251,113,133,0.25)'}`,
-                        }}>
-                          {isLong ? '↑ LONG' : '↓ SHORT'}
-                        </span>
-                      </div>
-                      <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 600, color: plPos ? T.success : T.danger }}>
-                        {plPos ? '+' : ''}${pos.pl.toFixed(2)}
-                      </span>
-                    </div>
-                    {/* Entry → current + stop distance */}
-                    <div className="flex items-center justify-between">
-                      <span style={{ fontSize: 10, color: T.fgTertiary }}>
-                        ${pos.entry.toFixed(2)} → ${pos.current.toFixed(2)}
-                      </span>
-                      <span style={{ fontSize: 9, color: T.fgTertiary }}>stop ${distStop} away</span>
-                    </div>
+                {/* Text content */}
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex items-center gap-2">
+                    <span style={{ fontSize: 13, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary }}>{pos.symbol}</span>
+                    <span style={{
+                      fontSize: 10, fontWeight: 600,
+                      color: isLong ? T.long : T.short,
+                    }}>
+                      {isLong ? 'LONG' : 'SHORT'}
+                    </span>
+                    <span style={{ fontSize: 11, color: T.fgTertiary, marginLeft: 'auto' }}>
+                      stop ${distStop} away
+                    </span>
                   </div>
+                  <div className="flex justify-between">
+                    <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary }}>
+                      ${pos.entry.toFixed(2)} → <span style={{ color: T.fgSecondary }}>${pos.current.toFixed(2)}</span>
+                    </span>
+                    <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: plPos ? T.success : T.danger }}>
+                      {plPos ? '+' : ''}${pos.pl.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+                {/* Inline FlowRing */}
+                <div className="relative grid shrink-0 place-items-center">
+                  <FlowRing
+                    value={ringValue}
+                    color={isLong ? 'teal' : '#fb7185'}
+                    size="sm"
+                  />
                 </div>
               </div>
             )

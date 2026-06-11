@@ -124,14 +124,14 @@ export function V2Shell() {
         </div>
 
         {/* Tab strip — same style as FlowMap Memory/Academy tab nav */}
-        <nav className="flex gap-0 px-3">
+        <nav className="flex gap-0 px-3" style={{ height: 80, alignItems: 'stretch' }}>
           {NAV.map(({ id, label, icon: Icon }) => {
             const active = activeNav === id
             return (
               <button
                 key={id}
                 onClick={() => navTo(id)}
-                className="relative flex items-center gap-1.5 px-3 py-2 transition-colors"
+                className="relative flex items-center gap-1.5 px-3 transition-colors"
                 style={{
                   fontSize: 13,
                   fontWeight: 500,

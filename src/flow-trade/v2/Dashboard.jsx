@@ -131,7 +131,7 @@ function TriageRow({ sym, onSelect }) {
       <div
         className="flex-shrink-0 rounded"
         style={{
-          background: 'rgba(255,255,255,0.025)',
+          background: '#000',
           border: `0.5px solid ${T.borderDefault}`,
           padding: '4px 6px',
           display: 'flex', alignItems: 'center',
@@ -171,6 +171,24 @@ function TriageRow({ sym, onSelect }) {
       <div className="flex-shrink-0 hidden lg:block">
         <FeedHealthBadge status={sym.feedAgreement} />
       </div>
+
+      {/* Buy / Sell action button */}
+      <button
+        className="flex-shrink-0 rounded"
+        onClick={e => e.stopPropagation()}
+        style={{
+          fontSize: 11, fontWeight: 600, fontFamily: 'monospace',
+          padding: '3px 10px',
+          color: isLong ? T.long : T.short,
+          background: isLong ? 'rgba(45,212,191,0.08)' : 'rgba(251,113,133,0.08)',
+          border: `0.5px solid ${isLong ? 'rgba(45,212,191,0.28)' : 'rgba(251,113,133,0.28)'}`,
+          cursor: 'pointer',
+        }}
+        onMouseEnter={e => { e.currentTarget.style.background = isLong ? 'rgba(45,212,191,0.16)' : 'rgba(251,113,133,0.16)' }}
+        onMouseLeave={e => { e.currentTarget.style.background = isLong ? 'rgba(45,212,191,0.08)' : 'rgba(251,113,133,0.08)' }}
+      >
+        {isLong ? '↑ BUY' : '↓ SELL'}
+      </button>
 
       {/* Chevron */}
       <ChevronRight size={14} className="flex-shrink-0 transition-opacity duration-120"
@@ -263,10 +281,11 @@ export function Dashboard({ onSelectSymbol }) {
         </div>
 
         {/* Table body — own scrollable container */}
-        <div className="flex-1 overflow-y-auto min-h-0">
+        <div className="flex-1 overflow-y-auto min-h-0 p-3 flex flex-col gap-3">
+
           {/* Actionable now */}
           {(filter === 'all' || filter === 'actionable') && (
-            <>
+            <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
               <GroupHeader label="Actionable now" count={actionable.length} dotColor={T.success} />
               {actionable.length === 0 ? (
                 <div className="px-5 py-4" style={{ fontSize: 12, color: T.fgTertiary }}>
@@ -277,22 +296,22 @@ export function Dashboard({ onSelectSymbol }) {
                   <TriageRow key={sym.ticker} sym={sym} onSelect={onSelectSymbol} />
                 ))
               )}
-            </>
+            </div>
           )}
 
           {/* Forming / watching */}
           {(filter === 'all' || filter === 'forming') && (
-            <>
+            <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
               <GroupHeader label="Forming / watching" count={forming.length} dotColor={T.warning} />
               {forming.map(sym => (
                 <TriageRow key={sym.ticker} sym={sym} onSelect={onSelectSymbol} />
               ))}
-            </>
+            </div>
           )}
 
-          {/* Filtered out — collapsed thin rows */}
+          {/* Filtered out */}
           {(filter === 'all' || filter === 'filtered') && (
-            <>
+            <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
               <GroupHeader
                 label="Filtered out"
                 count={filtered.length}
@@ -304,7 +323,7 @@ export function Dashboard({ onSelectSymbol }) {
               {!filteredCollapsed && filtered.map(sym => (
                 <FilteredRow key={sym.ticker} sym={sym} />
               ))}
-            </>
+            </div>
           )}
         </div>
       </div>
