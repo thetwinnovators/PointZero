@@ -2,9 +2,8 @@
 // §6.4 — Add symbols — watchlist management and discovery
 import { useState } from 'react'
 import { Plus, X, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
-import { T, SectionLabel } from './ui.jsx'
+import { T, SectionLabel, MiniLineChart } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
-import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
 
 // MoneyCard-style surfaces (mirrors src/components/moneyFlow/v2/MoneyCard.jsx)
 const SURFACE_SHEEN = 'linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 62%)'
@@ -18,15 +17,12 @@ const TONE_ACCENT = {
 }
 
 // Flow Ring card for each watchlist symbol
-function SymbolCard({ ticker, name, price, changePct, onRemove }) {
+function SymbolCard({ ticker, name, price, changePct, candles, onRemove }) {
   const [active, setActive] = useState(true)
 
-  const priceUp   = changePct != null ? changePct >= 0 : true
-  const tone      = active ? (priceUp ? 'positive' : 'negative') : 'positive'
-  const accent    = active ? TONE_ACCENT[priceUp ? 'positive' : 'negative'] : 'rgba(255,255,255,0.12)'
-  const ringValue = changePct != null
-    ? Math.min(95, Math.max(10, 55 + changePct * 12))
-    : 50
+  const priceUp = changePct != null ? changePct >= 0 : true
+  const accent  = active ? TONE_ACCENT[priceUp ? 'positive' : 'negative'] : 'rgba(255,255,255,0.12)'
+  const direction = priceUp ? 'up' : 'down'
 
   return (
     <div
@@ -36,15 +32,11 @@ function SymbolCard({ ticker, name, price, changePct, onRemove }) {
         opacity: active ? 1 : 0.55,
       }}
     >
-      {/* Corner FlowRing — clipped by overflow-hidden */}
+      {/* Corner mini chart — clipped by overflow-hidden */}
       {active && (
-        <FlowRing
-          value={ringValue}
-          color={priceUp ? 'teal' : '#fb7185'}
-          variant="corner"
-          size="md"
-          corner="br"
-        />
+        <div style={{ position: 'absolute', right: 0, bottom: 0, width: 80, height: 44, pointerEvents: 'none', opacity: 0.55 }}>
+          <MiniLineChart candles={candles} direction={direction} id={`sc-${ticker}`} height={44} />
+        </div>
       )}
 
       {/* Remove button */}
@@ -249,6 +241,7 @@ export function AddSymbols() {
                   name={e.name ?? null}
                   price={e.price ?? null}
                   changePct={e.changePct ?? null}
+                  candles={e.candles ?? []}
                   onRemove={handleRemove}
                 />
               )

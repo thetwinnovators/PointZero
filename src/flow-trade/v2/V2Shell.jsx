@@ -96,11 +96,11 @@ export function V2Shell() {
                 className="flex items-center gap-1.5 justify-center transition-colors duration-120"
                 style={{
                   padding: '7px 11px',
-                  background: active ? 'rgba(217,70,239,0.12)' : 'transparent',
+                  background: active ? 'rgba(255,255,255,0.08)' : 'transparent',
                   borderTop: 'none', borderBottom: 'none', borderLeft: 'none',
                   borderRight: isLast ? 'none' : `0.5px solid ${T.borderDefault}`,
                   cursor: 'pointer',
-                  color: active ? '#d946ef' : T.fgTertiary,
+                  color: active ? '#ffffff' : T.fgTertiary,
                 }}
                 onMouseEnter={e => { if (!active) e.currentTarget.style.color = T.fgSecondary }}
                 onMouseLeave={e => { if (!active) e.currentTarget.style.color = T.fgTertiary }}
