@@ -141,7 +141,7 @@ export function RiskSidebar() {
             <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 5 }}>
               Today's P&amp;L
             </div>
-            <div style={{ fontSize: 22, fontWeight: 600, fontFamily: 'monospace', color: dayPos ? T.success : T.danger, lineHeight: 1.1 }}>
+            <div style={{ fontSize: 22, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1.1 }}>
               {dayPos ? '+' : ''}${r.dailyPL.toFixed(2)}
             </div>
             <div style={{ fontSize: 11, color: T.fgTertiary, marginTop: 4 }}>
@@ -157,9 +157,9 @@ export function RiskSidebar() {
             <div style={{ height: '0.5px', background: 'rgba(255,255,255,0.08)', margin: '10px 0 8px' }} />
             <div className="flex items-center justify-between">
               <span style={{ fontSize: 10, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 500 }}>Overall</span>
-              <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: r.overallPL >= 0 ? T.success : T.danger }}>
+              <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary }}>
                 {r.overallPL >= 0 ? '+' : ''}${r.overallPL.toFixed(2)}&nbsp;
-                <span style={{ fontSize: 10, fontWeight: 400 }}>({r.overallPL >= 0 ? '+' : ''}{r.overallPLPct.toFixed(2)}%)</span>
+                <span style={{ fontSize: 10, fontWeight: 400, color: T.fgSecondary }}>({r.overallPL >= 0 ? '+' : ''}{r.overallPLPct.toFixed(2)}%)</span>
               </span>
             </div>
           </div>
