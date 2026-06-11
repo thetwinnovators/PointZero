@@ -55,17 +55,36 @@ function AnnotatedChart({ candles = [], entry, stop, target }) {
         {gridPrices.map(p => (
           <g key={p}>
             <line x1={22} y1={py(p)} x2={W - 6} y2={py(p)} stroke="rgba(255,255,255,0.05)" strokeWidth="0.5" />
-            <text x={18} y={py(p) + 3} fontSize="7" fill="rgba(255,255,255,0.25)" textAnchor="end">{p}</text>
+            <text x={18} y={py(p) + 3} fontSize="8.5" fill="rgba(255,255,255,0.30)" textAnchor="end">{p}</text>
           </g>
         ))}
 
-        {/* Level lines */}
-        {levelLines.map(({ price, label, color, dash }) => (
-          <g key={label}>
-            <line x1={22} y1={py(price)} x2={W - 6} y2={py(price)} stroke={color} strokeWidth="0.75" strokeDasharray={dash} opacity={0.8} />
-            <text x={W - 4} y={py(price) + 3} fontSize="7.5" fill={color} opacity={0.85} textAnchor="end">{label}</text>
-          </g>
-        ))}
+        {/* Level lines + labels */}
+        {levelLines.map(({ price, label, color, dash }) => {
+          const y = py(price)
+          const labelW = label.length * 6 + 10
+          const labelX = W - 6
+          return (
+            <g key={label}>
+              <line x1={22} y1={y} x2={labelX - labelW - 4} y2={y} stroke={color} strokeWidth="0.75" strokeDasharray={dash} opacity={0.7} />
+              {/* Label pill with opaque background so candles don't bleed through */}
+              <rect
+                x={labelX - labelW} y={y - 8}
+                width={labelW} height={13}
+                rx={3}
+                fill="rgba(9,10,13,0.82)"
+                stroke={color} strokeWidth="0.5" strokeOpacity={0.55}
+              />
+              <text
+                x={labelX - labelW / 2} y={y + 3.5}
+                fontSize="9" fontWeight="500"
+                fill={color}
+                textAnchor="middle"
+                style={{ letterSpacing: '0.02em' }}
+              >{label}</text>
+            </g>
+          )
+        })}
 
         {/* Candles */}
         {candles.map((c, i) => {
