@@ -119,7 +119,7 @@ function RiskModel() {
 
 // ── Risk sidebar — condensed panel for Dashboard right column ────────────────
 export function RiskSidebar() {
-  const { risk: r, positions: MOCK_POSITIONS } = useV2()
+  const { risk: r, positions: MOCK_POSITIONS, orders } = useV2()
   if (!r) return <div className="flex flex-col gap-4 p-4" style={{ borderLeft: `0.5px solid ${T.borderDefault}` }} />
   const plLimitUsed = r.dailyLossLimit ? Math.abs(r.dailyPL) / r.dailyLossLimit : 0
   const dayPos = r.dailyPL >= 0
@@ -201,6 +201,44 @@ export function RiskSidebar() {
 
       {/* Divider */}
       <div style={{ height: '0.5px', background: T.borderDefault, marginLeft: -16, marginRight: -16 }} />
+
+      {/* Pending orders — limit orders awaiting fill */}
+      {orders && orders.length > 0 && (
+        <div>
+          <div style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+            Pending orders
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {orders.map(ord => (
+              <div
+                key={ord.id}
+                className="flex items-center justify-between rounded-lg px-3 py-2"
+                style={{ background: 'rgba(251,191,36,0.04)', border: '0.5px solid rgba(251,191,36,0.18)' }}
+              >
+                <div className="flex items-center gap-2">
+                  {/* Pulsing amber dot */}
+                  <span
+                    className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                    style={{ background: '#fbbf24', animation: 'pulse 2s ease-in-out infinite' }}
+                  />
+                  <span style={{ fontSize: 13, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary }}>{ord.symbol}</span>
+                  <span style={{ fontSize: 10, fontWeight: 600, color: ord.side === 'buy' ? T.long : T.short }}>
+                    {ord.side === 'buy' ? 'BUY' : 'SELL'}
+                  </span>
+                </div>
+                <div className="text-right">
+                  {ord.limitPrice != null && (
+                    <div style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgSecondary }}>
+                      lmt ${ord.limitPrice.toFixed(2)}
+                    </div>
+                  )}
+                  <div style={{ fontSize: 10, color: T.fgTertiary }}>{ord.qty} sh · bracket</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Open positions */}
       <div>

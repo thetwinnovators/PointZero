@@ -357,7 +357,7 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
                 style={{ background: 'rgba(45,212,191,0.08)', border: '0.5px solid rgba(45,212,191,0.22)' }}
               >
                 <CheckCircle2 size={14} style={{ color: T.success }} />
-                <span style={{ fontSize: 13, color: T.success }}>Order placed — 1 share at market</span>
+                <span style={{ fontSize: 13, color: T.success }}>Limit bracket order submitted — awaiting fill</span>
               </div>
             ) : (
               <div
