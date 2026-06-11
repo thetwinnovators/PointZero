@@ -575,6 +575,41 @@ export class FlowTradeModule {
       } catch (e: any) { return reply.code(502).send({ error: e.message }) }
     })
 
+    // ── Massive (Polygon.io) API key ──────────────────────────────────────
+    app.post('/flow-trade/settings/massive-key', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const { key } = (req.body ?? {}) as { key?: string }
+      if (!key || typeof key !== 'string' || key.trim().length < 4)
+        return reply.code(400).send({ error: 'key is required' })
+      this.db.prepare(
+        "INSERT INTO settings (key, value) VALUES ('massive_api_key', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      ).run(key.trim())
+      return { ok: true }
+    })
+
+    // ── Polygon.io price quotes (fallback for Yahoo Finance) ─────────────
+    app.get('/flow-trade/quotes/polygon', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const { symbols } = req.query as { symbols?: string }
+      if (!symbols) return reply.code(400).send({ error: 'symbols required (comma-separated)' })
+      const keyRow = this.db.prepare("SELECT value FROM settings WHERE key = 'massive_api_key'").get() as { value: string } | undefined
+      if (!keyRow?.value) return reply.code(503).send({ error: 'Massive (Polygon.io) API key not configured' })
+      const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 30)
+      if (cleaned.length === 0) return reply.send({})
+      try {
+        const url = `https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${cleaned.join(',')}&apiKey=${keyRow.value}`
+        const res = await fetch(url, { signal: AbortSignal.timeout(5_000) })
+        if (!res.ok) return reply.code(502).send({ error: `Polygon API returned ${res.status}` })
+        const data = await res.json() as any
+        const out: Record<string, { price: number; source: string }> = {}
+        for (const t of data?.tickers ?? []) {
+          const price = t.lastTrade?.p ?? t.day?.c ?? t.prevDay?.c
+          if (t.ticker && price != null) out[t.ticker] = { price, source: 'polygon' }
+        }
+        return reply.send(out)
+      } catch (e: any) { return reply.code(502).send({ error: e.message }) }
+    })
+
     // ── Place a bracket order from a signal ───────────────────────────────
     app.post('/flow-trade/orders', async (req, reply) => {
       if (!requireAuth(req, reply)) return

@@ -299,9 +299,11 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
 export function FeedHealthBadge({ status = 'agree' }) {
   const T   = useT()
   const cfg = {
-    agree:       { label: 'Feeds agree',    dot: T.success,     fg: T.success,     bg: 'rgba(45,212,191,0.10)',   bd: 'rgba(45,212,191,0.22)' },
-    disagree:    { label: 'Feeds disagree', dot: T.danger,      fg: T.danger,      bg: 'rgba(248,113,113,0.10)',  bd: 'rgba(248,113,113,0.22)' },
-    unavailable: { label: 'Single feed',    dot: T.fgTertiary,  fg: T.fgTertiary,  bg: T.bgTertiary,             bd: T.borderDefault },
+    agree:            { label: 'Feeds agree',       dot: T.success,    fg: T.success,    bg: 'rgba(45,212,191,0.10)',   bd: 'rgba(45,212,191,0.22)'  },
+    disagree:         { label: 'Feeds disagree',    dot: T.danger,     fg: T.danger,     bg: 'rgba(248,113,113,0.10)',  bd: 'rgba(248,113,113,0.22)' },
+    agree_polygon:    { label: 'Polygon verified',  dot: '#2dd4bf',    fg: '#2dd4bf',    bg: 'rgba(45,212,191,0.10)',   bd: 'rgba(45,212,191,0.22)'  },
+    disagree_polygon: { label: 'Polygon disagree',  dot: '#f87171',    fg: '#f87171',    bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
+    unavailable:      { label: 'Single feed',       dot: T.fgTertiary, fg: T.fgTertiary, bg: T.bgTertiary,             bd: T.borderDefault          },
   }[status] ?? { label: status, dot: T.fgTertiary, fg: T.fgTertiary, bg: T.bgTertiary, bd: T.borderDefault }
   return (
     <span

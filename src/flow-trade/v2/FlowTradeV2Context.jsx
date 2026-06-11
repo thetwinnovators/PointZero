@@ -265,7 +265,9 @@ function DataLayer({ children }) {
       }
 
       // Compute feed agreement: Alpaca vs Yahoo Finance (within 0.5% = agree)
+      // For symbols where Yahoo is unavailable, fall back to Polygon.io (Massive)
       const feedAgreementMap = {}
+      const polygonNeeded = []
       for (const sym of symbols) {
         const ap = quotes[sym]?.price
         const yp = yahooPrices[sym]?.price
@@ -273,7 +275,21 @@ function DataLayer({ children }) {
           feedAgreementMap[sym] = Math.abs(ap - yp) / ap < 0.005 ? 'agree' : 'disagree'
         } else {
           feedAgreementMap[sym] = 'unavailable'
+          if (ap != null) polygonNeeded.push(sym) // Alpaca OK, Yahoo failed → try Polygon
         }
+      }
+      // Polygon.io fallback (fail-open: leaves 'unavailable' if Polygon also fails)
+      if (polygonNeeded.length > 0) {
+        try {
+          const polygonPrices = await flowTradeApi.getPolygonPrices(polygonNeeded)
+          for (const sym of polygonNeeded) {
+            const ap = quotes[sym]?.price
+            const pp = polygonPrices[sym]?.price
+            if (ap != null && pp != null) {
+              feedAgreementMap[sym] = Math.abs(ap - pp) / ap < 0.005 ? 'agree_polygon' : 'disagree_polygon'
+            }
+          }
+        } catch { /* Polygon also unavailable — leave as 'unavailable' */ }
       }
 
       const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap, feedAgreementMap, namesMap)
@@ -285,6 +301,12 @@ function DataLayer({ children }) {
   }, [])
 
   useEffect(() => { refresh() }, [refresh])
+
+  // One-time: sync Massive (Polygon.io) API key from localStorage → daemon settings
+  useEffect(() => {
+    const key = localStorage.getItem('ft:massiveApiKey')
+    if (key) flowTradeApi.saveMassiveKey(key).catch(() => {})
+  }, [])
 
   // 30 s poll
   useEffect(() => {

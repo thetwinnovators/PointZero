@@ -102,6 +102,7 @@ export function Settings() {
   const T = useT()
   const { aiMode: mode, setAiMode } = useV2()
   const setMode = id => setAiMode(id)
+  const massiveKeySet = !!localStorage.getItem('ft:massiveApiKey')
   const [threshold,   setThreshold]   = useState(4)
   const [riskPct,     setRiskPct]     = useState(1.0)
   const [maxPos,      setMaxPos]      = useState(3)
@@ -242,8 +243,20 @@ export function Settings() {
                     <span style={{ fontSize: 11, color: T.success }}>Available</span>
                   </div>
                 </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary }}>Fallback feed</div>
+                    <div style={{ fontSize: 11, color: T.fgTertiary }}>Massive (Polygon.io) — used automatically when Yahoo is unavailable</div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: massiveKeySet ? '#2dd4bf' : T.fgTertiary }} />
+                    <span style={{ fontSize: 11, color: massiveKeySet ? '#2dd4bf' : T.fgTertiary }}>
+                      {massiveKeySet ? 'Connected' : 'No key found'}
+                    </span>
+                  </div>
+                </div>
                 <div style={{ fontSize: 10, color: T.fgTertiary, padding: '8px 0 0', borderTop: `0.5px solid ${T.borderDefault}`, lineHeight: 1.55 }}>
-                  Feed disagreement pauses the trade leaf (gate 7). A down comparison feed shows &ldquo;cross-check unavailable&rdquo; and does not halt scanning (fail-open).
+                  Feed disagreement pauses the trade leaf (gate 7). When Yahoo is unavailable, Polygon.io is tried automatically — confirmed prices show &ldquo;Polygon verified&rdquo;. If both feeds are down the badge shows &ldquo;Single feed&rdquo; and scanning continues (fail-open).
                 </div>
               </div>
             </Card>

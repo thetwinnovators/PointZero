@@ -68,6 +68,9 @@ export const flowTradeApi = {
   // AI mode settings
   getSettings:         ()            => req('GET',    '/flow-trade/settings'),
   saveSettings:        (settings)    => req('POST',   '/flow-trade/settings', settings),
+  // Massive (Polygon.io) — API key sync + price fallback
+  saveMassiveKey:      (key)         => req('POST',   '/flow-trade/settings/massive-key', { key }),
+  getPolygonPrices:    (symbols)     => req('GET',    `/flow-trade/quotes/polygon?symbols=${symbols.join(',')}`),
   // Approval queue
   getApprovalQueue:    ()            => req('GET',    '/flow-trade/approval-queue'),
   approveQueueItem:    (id, qty)     => req('POST',   `/flow-trade/approval-queue/${id}/approve`, { qty }),
