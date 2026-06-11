@@ -2,12 +2,13 @@
 // The outer application shell for Flow Trade V2.
 // Implements §3 (IA / navigation) and §5 AppShell from the design spec.
 // All screens are read-only mock data — this is the approval preview.
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import {
   LayoutGrid, BookOpen, ScrollText, PlusCircle, Settings as SettingsIcon,
   TrendingUp, RefreshCw, HelpCircle,
 } from 'lucide-react'
 import { T } from './ui.jsx'
+import { useV2 } from './FlowTradeV2Context.jsx'
 import { Dashboard }   from './Dashboard.jsx'
 import { StockDetail } from './StockDetail.jsx'
 import { Journal }     from './Journal.jsx'
@@ -35,9 +36,17 @@ const MODE_META = {
 
 // ── V2 Shell ──────────────────────────────────────────────────────────────────
 export function V2Shell() {
+  const { refresh } = useV2()
   const [screen, setScreen]               = useState('dashboard')
   const [selectedTicker, setSelectedTicker] = useState(null)
   const [aiMode, setAiMode]               = useState('analyst')
+  const [refreshing, setRefreshing]       = useState(false)
+
+  const handleRefresh = useCallback(async () => {
+    if (refreshing) return
+    setRefreshing(true)
+    try { await refresh() } finally { setRefreshing(false) }
+  }, [refresh, refreshing])
 
   function navTo(id) { setScreen(id) }
 
@@ -57,106 +66,86 @@ export function V2Shell() {
     // overflow-hidden keeps the root bounded; the content div below handles scrolling.
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
 
-      {/* ── Header — V1-style title row + horizontal tab strip ─────────── */}
+      {/* ── Header — compact single row ────────────────────────────────── */}
       <header
-        className="flex-shrink-0"
-        style={{ borderBottom: `0.5px solid ${T.borderDefault}`, background: 'rgba(255,255,255,0.015)' }}
+        className="flex-shrink-0 flex items-center gap-3 px-5"
+        style={{ height: 52, borderBottom: `0.5px solid ${T.borderDefault}`, background: 'rgba(255,255,255,0.015)' }}
       >
-        {/* Title row — verbatim V1 FlowTrade header style */}
-        <div className="flex items-center gap-3 flex-wrap px-5 pt-4 pb-2">
-          <div>
-            <h1
-              className="inline-flex items-center gap-2.5"
-              style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', color: T.fgPrimary, lineHeight: 1 }}
-            >
-              <TrendingUp size={20} style={{ color: T.long, flexShrink: 0 }} aria-hidden="true" />
-              Flow Trade
-            </h1>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>
-              paper day-trading workspace
-            </div>
-          </div>
+        {/* Title */}
+        <h1
+          className="inline-flex items-center gap-2 flex-shrink-0"
+          style={{ fontSize: 17, fontWeight: 600, letterSpacing: '-0.02em', color: T.fgPrimary, lineHeight: 1 }}
+        >
+          <TrendingUp size={16} style={{ color: T.long, flexShrink: 0 }} aria-hidden="true" />
+          Flow Trade
+        </h1>
 
-          <div className="ml-auto flex items-center gap-3">
-            {/* AI mode indicator */}
-            <div
-              className="flex items-center gap-1.5 rounded-full"
-              style={{ padding: '3px 10px', fontSize: 11, background: meta.bg, border: `0.5px solid ${meta.color}44` }}
-            >
-              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: meta.color }} />
-              <span style={{ color: meta.color, fontWeight: 500 }}>{meta.label}</span>
-            </div>
-
-            {/* Feed status */}
-            <div className="flex items-center gap-1.5" style={{ fontSize: 11 }}>
-              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: '#34d399' }} />
-              <span style={{ color: 'rgba(52,211,153,0.80)' }}>feed connected</span>
-            </div>
-
-            {/* Refresh */}
-            <button
-              title="Refresh page"
-              className="rounded-lg transition-colors"
-              style={{ padding: 6, color: 'rgba(255,255,255,0.25)', background: 'transparent', border: 'none', cursor: 'pointer' }}
-              onMouseEnter={e => e.currentTarget.style.color = 'rgba(255,255,255,0.60)'}
-              onMouseLeave={e => e.currentTarget.style.color = 'rgba(255,255,255,0.25)'}
-            >
-              <RefreshCw size={13} aria-hidden="true" />
-            </button>
-
-            {/* How it works */}
-            <button
-              aria-label="How it works"
-              className="inline-flex items-center gap-1.5 rounded-lg transition-all"
-              style={{
-                padding: '6px 10px', fontSize: 12, fontWeight: 500,
-                color: 'rgba(255,255,255,0.38)',
-                background: 'rgba(255,255,255,0.05)',
-                border: '0.5px solid rgba(255,255,255,0.10)',
-                cursor: 'pointer',
-              }}
-              onMouseEnter={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.65)'; e.currentTarget.style.background = 'rgba(255,255,255,0.08)' }}
-              onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.38)'; e.currentTarget.style.background = 'rgba(255,255,255,0.05)' }}
-            >
-              <HelpCircle size={13} aria-hidden="true" />
-              How it works
-            </button>
-          </div>
-        </div>
-
-        {/* Tab strip — same style as FlowMap Memory/Academy tab nav */}
-        <nav className="flex gap-0 px-3" style={{ height: 80, alignItems: 'stretch' }}>
-          {NAV.map(({ id, label, icon: Icon }) => {
+        {/* Nav icon group */}
+        <div
+          className="flex items-center rounded-lg overflow-hidden flex-shrink-0"
+          style={{ border: `0.5px solid ${T.borderDefault}`, marginLeft: 4 }}
+        >
+          {NAV.map(({ id, label, icon: Icon }, idx) => {
             const active = activeNav === id
+            const isLast = idx === NAV.length - 1
             return (
               <button
                 key={id}
                 onClick={() => navTo(id)}
-                className="relative flex items-center gap-1.5 px-3 transition-colors"
+                title={label}
+                className="flex items-center gap-1.5 justify-center transition-colors duration-120"
                 style={{
-                  fontSize: 13,
-                  fontWeight: 500,
-                  color: active ? T.fgPrimary : T.fgTertiary,
-                  background: 'transparent',
-                  border: 'none',
+                  padding: '7px 11px',
+                  background: active ? 'rgba(217,70,239,0.12)' : 'transparent',
+                  borderTop: 'none', borderBottom: 'none', borderLeft: 'none',
+                  borderRight: isLast ? 'none' : `0.5px solid ${T.borderDefault}`,
                   cursor: 'pointer',
-                  whiteSpace: 'nowrap',
+                  color: active ? '#d946ef' : T.fgTertiary,
                 }}
                 onMouseEnter={e => { if (!active) e.currentTarget.style.color = T.fgSecondary }}
                 onMouseLeave={e => { if (!active) e.currentTarget.style.color = T.fgTertiary }}
               >
-                <Icon size={13} style={{ flexShrink: 0 }} aria-hidden="true" />
-                {label}
-                {active && (
-                  <span
-                    className="absolute bottom-0 left-0 right-0 pointer-events-none rounded-t-sm"
-                    style={{ height: 3, background: 'linear-gradient(90deg, #f0abfc, #d946ef)' }}
-                  />
-                )}
+                <Icon size={13} aria-hidden="true" />
+                <span style={{ fontSize: 12, fontWeight: active ? 500 : 400, letterSpacing: '-0.01em' }}>{label}</span>
               </button>
             )
           })}
-        </nav>
+        </div>
+
+        <div className="ml-auto flex items-center gap-3">
+          {/* AI mode indicator */}
+          <div
+            className="flex items-center gap-1.5 rounded-full flex-shrink-0"
+            style={{ padding: '3px 10px', fontSize: 11, background: meta.bg, border: `0.5px solid ${meta.color}44` }}
+          >
+            <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: meta.color }} />
+            <span style={{ color: meta.color, fontWeight: 500 }}>{meta.label}</span>
+          </div>
+
+          {/* Feed status */}
+          <div className="flex items-center gap-1.5 flex-shrink-0" style={{ fontSize: 11 }}>
+            <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: '#34d399' }} />
+            <span style={{ color: 'rgba(52,211,153,0.80)' }}>live</span>
+          </div>
+
+          {/* Refresh */}
+          <button
+            title="Refresh data"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="rounded-lg transition-colors flex-shrink-0"
+            style={{ padding: 6, color: refreshing ? T.long : 'rgba(255,255,255,0.25)', background: 'transparent', border: 'none', cursor: refreshing ? 'default' : 'pointer' }}
+            onMouseEnter={e => { if (!refreshing) e.currentTarget.style.color = 'rgba(255,255,255,0.60)' }}
+            onMouseLeave={e => { if (!refreshing) e.currentTarget.style.color = 'rgba(255,255,255,0.25)' }}
+          >
+            <RefreshCw
+              size={13}
+              aria-hidden="true"
+              style={refreshing ? { animation: 'spin 0.7s linear infinite' } : undefined}
+            />
+          </button>
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+        </div>
       </header>
 
       {/* ── Screen content + persistent Risk sidebar ────────────────────── */}

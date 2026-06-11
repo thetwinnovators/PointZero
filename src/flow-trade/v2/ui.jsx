@@ -2,7 +2,7 @@
 // Shared design-system components for the Flow Trade V2 preview.
 // All values reference the V2 token set from §4 of the design spec.
 
-import { ArrowUpRight, ArrowDownRight, CheckCircle2, XCircle, Minus } from 'lucide-react'
+import { TrendingUp, TrendingDown, CheckCircle2, XCircle, Minus } from 'lucide-react'
 
 // ── Color tokens (§4.1 / §4.2) ──────────────────────────────────────────────
 export const T = {
@@ -61,7 +61,7 @@ export function ConvictionMeter({ value = 0, max = 5, size = 'sm' }) {
       ))}
       <span
         className="ml-1.5 font-mono font-medium"
-        style={{ fontSize: 10, color: T.long }}
+        style={{ fontSize: 12, color: T.long }}
       >
         {value}/{max}
       </span>
@@ -69,63 +69,169 @@ export function ConvictionMeter({ value = 0, max = 5, size = 'sm' }) {
   )
 }
 
-// ── MiniStructure — real OHLC mini candlestick sparkline (§5) ────────────────
-// Accepts `candles` — array of {o,h,l,c} objects (nulls = gap in data).
-// Auto-normalises lo/hi so absolute price values don't matter.
-// Falls back to old bar-chart style when candles is absent.
+// ── Synthetic OHLC fallback candles (deterministic, direction-aware) ──────────
+// Used when no live bars are available so the sparkline always looks real.
+const SYNTHETIC_CANDLES = {
+  up: [
+    { o:98.5,  h:99.8,  l:97.8,  c:99.2  },
+    { o:99.2,  h:100.6, l:98.5,  c:100.0 },
+    { o:100.0, h:100.9, l:99.2,  c:99.5  },
+    { o:99.5,  h:101.4, l:99.0,  c:101.1 },
+    { o:101.1, h:102.2, l:100.4, c:101.8 },
+    { o:101.8, h:102.6, l:101.0, c:101.3 },
+    { o:101.3, h:103.6, l:101.0, c:103.2 },
+    { o:103.2, h:104.2, l:102.5, c:102.9 },
+    { o:102.9, h:104.8, l:102.5, c:104.4 },
+    { o:104.4, h:105.6, l:103.8, c:105.0 },
+    { o:105.0, h:106.5, l:104.6, c:106.0 },
+    { o:106.0, h:107.2, l:105.4, c:106.8 },
+  ],
+  down: [
+    { o:107.0, h:107.9, l:105.4, c:105.7 },
+    { o:105.7, h:106.5, l:104.0, c:104.4 },
+    { o:104.4, h:105.2, l:103.5, c:104.8 },
+    { o:104.8, h:105.1, l:102.3, c:102.7 },
+    { o:102.7, h:103.4, l:101.4, c:101.9 },
+    { o:101.9, h:102.8, l:100.3, c:100.7 },
+    { o:100.7, h:101.5, l:99.8,  c:101.1 },
+    { o:101.1, h:101.9, l:99.2,  c:99.5  },
+    { o:99.5,  h:100.4, l:98.2,  c:98.6  },
+    { o:98.6,  h:99.4,  l:97.3,  c:97.8  },
+    { o:97.8,  h:98.6,  l:96.5,  c:96.8  },
+    { o:96.8,  h:97.4,  l:95.2,  c:95.6  },
+  ],
+  neutral: [
+    { o:100.5, h:101.6, l:99.4,  c:101.1 },
+    { o:101.1, h:102.1, l:100.1, c:100.2 },
+    { o:100.2, h:101.3, l:99.4,  c:100.9 },
+    { o:100.9, h:102.6, l:99.8,  c:101.6 },
+    { o:101.6, h:102.1, l:100.4, c:100.4 },
+    { o:100.4, h:101.6, l:99.4,  c:101.3 },
+    { o:101.3, h:102.6, l:100.7, c:101.0 },
+    { o:101.0, h:101.9, l:99.7,  c:100.5 },
+    { o:100.5, h:101.6, l:99.5,  c:101.4 },
+    { o:101.4, h:102.1, l:100.1, c:100.7 },
+    { o:100.7, h:101.9, l:99.8,  c:101.6 },
+    { o:101.6, h:102.3, l:100.7, c:101.0 },
+  ],
+}
+
+// ── MiniStructure — OHLC candlestick sparkline (§5) ───────────────────────────
+// Real data when available; falls back to direction-matched synthetic candles.
 export function MiniStructure({ candles, direction = 'up' }) {
   const W = 100, H = 52, PAD = 2
 
-  // ── Real OHLC path ───────────────────────────────────────────────────────
-  if (candles && candles.length > 0) {
-    const valid = candles.filter(Boolean)
-    if (valid.length > 0) {
-      const lo    = Math.min(...valid.map(d => d.l))
-      const hi    = Math.max(...valid.map(d => d.h))
-      const range = hi - lo || 1
-      const py    = p => H - PAD - ((p - lo) / range) * (H - PAD * 2)
-      const n     = candles.length
-      const step  = n > 1 ? (W - PAD * 2) / (n - 1) : (W - PAD * 2) / 2
-      const bw    = Math.max(1.2, step * 0.52)
+  const raw  = (candles && candles.length > 0) ? candles : (SYNTHETIC_CANDLES[direction] ?? SYNTHETIC_CANDLES.neutral)
+  const data = raw.filter(Boolean)
+  if (data.length === 0) return null
 
-      return (
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} fill="none">
-          {candles.map((d, i) => {
-            if (!d) return null
-            const x       = PAD + i * step
-            const bullish = d.c >= d.o
-            const col     = bullish ? T.long : T.short
-            const bTop    = py(Math.max(d.o, d.c))
-            const bBot    = py(Math.min(d.o, d.c))
-            const bH      = Math.max(0.8, bBot - bTop)
-            return (
-              <g key={i}>
-                <line x1={x} y1={py(d.h)} x2={x} y2={py(d.l)}
-                  stroke={col} strokeWidth={0.65} strokeOpacity={0.65} />
-                <rect x={x - bw / 2} y={bTop} width={bw} height={bH}
-                  fill={col} fillOpacity={bullish ? 0.8 : 0.85} rx={0.4} />
-              </g>
-            )
-          })}
-        </svg>
-      )
-    }
-  }
+  const lo    = Math.min(...data.map(d => d.l))
+  const hi    = Math.max(...data.map(d => d.h))
+  const range = hi - lo || 1
+  const py    = p => H - PAD - ((p - lo) / range) * (H - PAD * 2)
+  const n     = data.length
+  const step  = n > 1 ? (W - PAD * 2) / (n - 1) : W / 2
+  const bw    = Math.max(1.5, step * 0.55)
 
-  // ── Fallback: bar-chart style ─────────────────────────────────────────────
-  const c = direction === 'up' ? T.long : direction === 'down' ? T.short : T.neutral
-  const bars = direction === 'up'
-    ? [{ x: 2, y: 14, h: 5 }, { x: 11, y: 11, h: 6 }, { x: 20, y: 8, h: 7 }, { x: 29, y: 5, h: 8 }, { x: 38, y: 2, h: 9 }]
-    : direction === 'down'
-    ? [{ x: 2, y: 1, h: 9 }, { x: 11, y: 4, h: 8 }, { x: 20, y: 7, h: 7 }, { x: 29, y: 10, h: 6 }, { x: 38, y: 13, h: 5 }]
-    : [{ x: 2, y: 6, h: 6 }, { x: 11, y: 4, h: 10 }, { x: 20, y: 7, h: 5 }, { x: 29, y: 5, h: 9 }, { x: 38, y: 6, h: 6 }]
   return (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} fill="none">
-      {bars.map((b, i) => (
-        <rect key={i} x={b.x} y={b.y} width="5" height={b.h} rx="0.5"
-          fill={c} fillOpacity={0.35 + i * 0.13}
-          stroke={c} strokeWidth="0.4" strokeOpacity={0.6 + i * 0.08} />
-      ))}
+      {data.map((d, i) => {
+        const x       = PAD + i * step
+        const bullish = d.c >= d.o
+        const col     = bullish ? '#26a69a' : '#ef5350'
+        const bTop    = py(Math.max(d.o, d.c))
+        const bBot    = py(Math.min(d.o, d.c))
+        const bH      = Math.max(1, bBot - bTop)
+        return (
+          <g key={i}>
+            {/* Wick */}
+            <line x1={x} y1={py(d.h)} x2={x} y2={py(d.l)} stroke={col} strokeWidth={0.9} />
+            {/* Body */}
+            <rect x={x - bw / 2} y={bTop} width={bw} height={bH} fill={col} rx={0.3} />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+// ── MiniLineChart — smooth area-chart sparkline (§5) ─────────────────────────
+// Uses candle close prices; falls back to synthetic direction-matched data.
+export function MiniLineChart({ candles, direction = 'up', id = 'chart', height = 64 }) {
+  const W = 200, H = 64, PAD = 4
+
+  const rawCloses = (candles && candles.length >= 2)
+    ? candles.map(c => c.c).filter(v => v != null)
+    : (SYNTHETIC_CANDLES[direction] ?? SYNTHETIC_CANDLES.neutral).map(c => c.c)
+
+  const closes = rawCloses.length >= 2 ? rawCloses : [100, 101]
+
+  const lo    = Math.min(...closes)
+  const hi    = Math.max(...closes)
+  const range = hi - lo || 1
+  const n     = closes.length
+  const xStep = W / (n - 1)
+  const py    = v => H - PAD - ((v - lo) / range) * (H - PAD * 2)
+  const pts   = closes.map((c, i) => [i * xStep, py(c)])
+
+  // Catmull-Rom → cubic bezier for smooth line
+  function buildPath(points) {
+    if (points.length < 2) return `M 0 ${H}`
+    let d = `M ${points[0][0].toFixed(1)} ${points[0][1].toFixed(1)}`
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[Math.max(0, i - 1)]
+      const p1 = points[i]
+      const p2 = points[i + 1]
+      const p3 = points[Math.min(points.length - 1, i + 2)]
+      const cp1x = p1[0] + (p2[0] - p0[0]) * 0.2
+      const cp1y = p1[1] + (p2[1] - p0[1]) * 0.2
+      const cp2x = p2[0] - (p3[0] - p1[0]) * 0.2
+      const cp2y = p2[1] - (p3[1] - p1[1]) * 0.2
+      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)} ${cp2x.toFixed(1)} ${cp2y.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`
+    }
+    return d
+  }
+
+  const isLong   = direction !== 'down'
+  const color    = isLong ? '#2dd4bf' : '#fb7185'
+  const gradId   = `mlc-${id}`
+  const linePath = buildPath(pts)
+  const areaPath = `${linePath} L ${W} ${H} L 0 ${H} Z`
+  const refY     = py(closes[0]).toFixed(1)
+
+  return (
+    <svg
+      width="100%"
+      height={height}
+      viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="none"
+      fill="none"
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%"   stopColor={color} stopOpacity={0.32} />
+          <stop offset="100%" stopColor={color} stopOpacity={0}    />
+        </linearGradient>
+      </defs>
+      {/* Dashed reference baseline at first close price */}
+      <line
+        x1={0} y1={refY} x2={W} y2={refY}
+        stroke="rgba(255,255,255,0.09)"
+        strokeWidth={1}
+        strokeDasharray="5 5"
+      />
+      {/* Gradient area fill */}
+      <path d={areaPath} fill={`url(#${gradId})`} />
+      {/* Smooth line — vectorEffect keeps stroke width constant after SVG stretch */}
+      <path
+        d={linePath}
+        stroke={color}
+        strokeWidth={1.8}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
     </svg>
   )
 }
@@ -140,7 +246,7 @@ export function FeedHealthBadge({ status = 'agree' }) {
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full flex-shrink-0"
-      style={{ fontSize: 9, fontWeight: 500, color: cfg.fg, background: cfg.bg, border: `0.5px solid ${cfg.bd}`, padding: '2px 7px 2px 5px' }}
+      style={{ fontSize: 12, fontWeight: 500, color: cfg.fg, background: cfg.bg, border: `0.5px solid ${cfg.bd}`, padding: '2px 7px 2px 5px' }}
     >
       <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: cfg.dot }} />
       {cfg.label}
@@ -179,9 +285,9 @@ export function DirectionChip({ direction, size = 'sm' }) {
   if (!direction) return <span style={{ color: T.fgTertiary, fontSize: 11 }}>—</span>
   const isLong = direction === 'long'
   const color  = isLong ? T.long : T.short
-  const Icon   = isLong ? ArrowUpRight : ArrowDownRight
+  const Icon   = isLong ? TrendingUp : TrendingDown
   return (
-    <span className="inline-flex items-center gap-0.5" style={{ color, fontSize: size === 'lg' ? 13 : 11, fontWeight: 500 }}>
+    <span className="inline-flex items-center gap-0.5" style={{ color, fontSize: size === 'lg' ? 13 : 12, fontWeight: 500 }}>
       <Icon size={size === 'lg' ? 14 : 11} />
       {direction}
     </span>

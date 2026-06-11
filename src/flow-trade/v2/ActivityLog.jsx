@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { ScrollText } from 'lucide-react'
 import { T, EmptyState } from './ui.jsx'
-import { MOCK_ACTIVITY } from './mock.js'
+import { useV2 } from './FlowTradeV2Context.jsx'
 
 // Maps outcome string → color + icon dot
 function OutcomeStyle(outcome) {
@@ -54,13 +54,14 @@ function ActivityEntry({ entry }) {
 }
 
 export function ActivityLog() {
+  const { activity } = useV2()
   const [symbolFilter, setSymbolFilter] = useState('')
 
   const visible = symbolFilter.trim()
-    ? MOCK_ACTIVITY.filter(e => e.symbol.toUpperCase().includes(symbolFilter.trim().toUpperCase()))
-    : MOCK_ACTIVITY
+    ? activity.filter(e => e.symbol.toUpperCase().includes(symbolFilter.trim().toUpperCase()))
+    : activity
 
-  if (MOCK_ACTIVITY.length === 0) {
+  if (activity.length === 0) {
     return (
       <div className="flex flex-col p-5">
         <EmptyState icon={ScrollText} title="No scans yet" body="Every candle-close decision will appear here — what was found, what was skipped, and why." />

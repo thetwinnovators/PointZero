@@ -2,7 +2,7 @@
 // §6.3 — Risk — account-level exposure, limits, open positions, P&L
 import { AlertTriangle, CheckCircle2, TrendingUp, TrendingDown } from 'lucide-react'
 import { T, MetricCard, SectionLabel } from './ui.jsx'
-import { MOCK_POSITIONS, MOCK_RISK } from './mock.js'
+import { useV2 } from './FlowTradeV2Context.jsx'
 import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
 
 // MoneyCard-style surfaces (mirrors AddSymbols.jsx / MoneyCard.jsx)
@@ -119,8 +119,9 @@ function RiskModel() {
 
 // ── Risk sidebar — condensed panel for Dashboard right column ────────────────
 export function RiskSidebar() {
-  const r = MOCK_RISK
-  const plLimitUsed = Math.abs(r.dailyPL) / r.dailyLossLimit
+  const { risk: r, positions: MOCK_POSITIONS } = useV2()
+  if (!r) return <div className="flex flex-col gap-4 p-4" style={{ borderLeft: `0.5px solid ${T.borderDefault}` }} />
+  const plLimitUsed = r.dailyLossLimit ? Math.abs(r.dailyPL) / r.dailyLossLimit : 0
   const dayPos = r.dailyPL >= 0
 
   return (
@@ -268,8 +269,9 @@ export function RiskSidebar() {
 
 // ── Risk screen ───────────────────────────────────────────────────────────────
 export function Risk() {
-  const r = MOCK_RISK
-  const plLimitUsed = Math.abs(r.dailyPL) / r.dailyLossLimit
+  const { risk: r, positions: MOCK_POSITIONS } = useV2()
+  if (!r) return null
+  const plLimitUsed = r.dailyLossLimit ? Math.abs(r.dailyPL) / r.dailyLossLimit : 0
 
   return (
     <div className="flex flex-col p-5 gap-5">

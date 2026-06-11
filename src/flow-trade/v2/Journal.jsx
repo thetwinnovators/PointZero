@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { BookOpen, TrendingUp, TrendingDown, CalendarDays, List } from 'lucide-react'
 import { T, ConvictionMeter, OutcomeChip, EmptyState, SectionLabel } from './ui.jsx'
-import { MOCK_JOURNAL } from './mock.js'
+import { useV2 } from './FlowTradeV2Context.jsx'
 
 const PROTOCOL_LABEL = { A: 'True Breakout', B: 'Fakeout Reversal', C: 'Continuation', D: 'Liquidity Hunt' }
 
@@ -11,14 +11,16 @@ const PROTOCOL_LABEL = { A: 'True Breakout', B: 'Fakeout Reversal', C: 'Continua
 function Analytics({ trades }) {
   const byProtocol = {}
   trades.forEach(t => {
+    if (!t.protocol) return
     if (!byProtocol[t.protocol]) byProtocol[t.protocol] = { total: 0, hits: 0, sumR: 0 }
     byProtocol[t.protocol].total++
-    if (t.outcome === 'target_hit') { byProtocol[t.protocol].hits++; byProtocol[t.protocol].sumR += t.realR }
-    if (t.outcome === 'stopped')     byProtocol[t.protocol].sumR += t.realR
+    if (t.outcome === 'target_hit') { byProtocol[t.protocol].hits++; byProtocol[t.protocol].sumR += (t.realR ?? 0) }
+    if (t.outcome === 'stopped')     byProtocol[t.protocol].sumR += (t.realR ?? 0)
   })
 
   const byScore = {}
   trades.forEach(t => {
+    if (t.score == null) return
     if (!byScore[t.score]) byScore[t.score] = { total: 0, hits: 0 }
     byScore[t.score].total++
     if (t.outcome === 'target_hit') byScore[t.score].hits++
@@ -256,7 +258,7 @@ function JournalRow({ trade }) {
         </div>
       </td>
       <td className="py-3 px-4">
-        <span style={{ fontSize: 13, color: T.fgSecondary }}>Protocol {trade.protocol}</span>
+        <span style={{ fontSize: 13, color: T.fgSecondary }}>{trade.protocol ? `Protocol ${trade.protocol}` : '—'}</span>
       </td>
       <td className="py-3 px-4">
         <ConvictionMeter value={trade.score} />
@@ -265,8 +267,8 @@ function JournalRow({ trade }) {
         <OutcomeChip outcome={trade.outcome} />
       </td>
       <td className="py-3 px-4">
-        <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 500, color: trade.realR >= 0 ? T.success : T.danger }}>
-          {trade.realR >= 0 ? '+' : ''}{trade.realR}R
+        <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 500, color: trade.realR != null ? (trade.realR >= 0 ? T.success : T.danger) : T.fgTertiary }}>
+          {trade.realR != null ? `${trade.realR >= 0 ? '+' : ''}${trade.realR}R` : '—'}
         </span>
       </td>
       <td className="py-3 px-4">
@@ -283,18 +285,19 @@ function JournalRow({ trade }) {
 
 // ── Journal ───────────────────────────────────────────────────────────────────
 export function Journal() {
+  const { journal } = useV2()
   const [outcomeFilter, setOutcomeFilter] = useState('all')
   const [protoFilter,   setProtoFilter]   = useState('all')
   const [viewMode,      setViewMode]      = useState('calendar') // 'table' | 'calendar'
 
-  const filtered = MOCK_JOURNAL
+  const filtered = journal
     .filter(t => outcomeFilter === 'all' || t.outcome === outcomeFilter)
     .filter(t => protoFilter   === 'all' || t.protocol === protoFilter)
 
   const totalPL    = filtered.reduce((sum, t) => sum + t.pl, 0)
   const plPositive = totalPL >= 0
 
-  if (MOCK_JOURNAL.length === 0) {
+  if (journal.length === 0) {
     return (
       <div className="flex flex-col p-5">
         <EmptyState
@@ -313,7 +316,7 @@ export function Journal() {
         <div>
           <h2 style={{ fontSize: 18, fontWeight: 500, color: T.fgPrimary, marginBottom: 2 }}>Trade journal</h2>
           <p style={{ fontSize: 12, color: T.fgTertiary }}>
-            {MOCK_JOURNAL.length} closed trades · total P&L{' '}
+            {journal.length} closed trades · total P&L{' '}
             <span style={{ fontFamily: 'monospace', fontWeight: 500, color: plPositive ? T.success : T.danger }}>
               {plPositive ? '+' : ''}${totalPL.toFixed(2)}
             </span>
@@ -398,7 +401,7 @@ export function Journal() {
             </div>
           ) : (
             <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-              <CalendarView trades={MOCK_JOURNAL} />
+              <CalendarView trades={journal} />
             </div>
           )}
         </div>
@@ -406,7 +409,7 @@ export function Journal() {
         {/* Right — Analytics sidebar (stacked vertically, ~280px wide) */}
         <div style={{ width: 280, flexShrink: 0 }}>
           <SectionLabel>Analytics</SectionLabel>
-          <Analytics trades={MOCK_JOURNAL} />
+          <Analytics trades={journal} />
         </div>
       </div>
     </div>

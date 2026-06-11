@@ -1,0 +1,287 @@
+/**
+ * FlowTradeV2Context — single data layer for all V2 screens.
+ *
+ * Wraps FlowTradeSSEProvider (one SSE connection) and fetches:
+ *   watchlist + signals + quotes + bars → enriched watchlist
+ *   alpaca positions + local positions → positions
+ *   alpaca account + daily-risk        → risk
+ *   closed local positions             → journal
+ *   signals + position events          → activity log
+ *
+ * Poll interval: 30 s.  SSE events trigger an immediate refresh.
+ */
+import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { flowTradeApi } from '../api.js'
+import { FlowTradeSSEProvider, useFlowTradeEvent } from '../FlowTradeSSEContext.jsx'
+
+const V2Ctx = createContext(null)
+
+// ── Data transformers ──────────────────────────────────────────────────────────
+
+function buildPositions(alpacaPos = [], localPos = []) {
+  return alpacaPos.map(ap => {
+    const loc = localPos.find(p => p.symbol === ap.symbol && p.status === 'open')
+    return {
+      symbol:      ap.symbol,
+      direction:   loc?.direction ?? (parseFloat(ap.qty) >= 0 ? 'long' : 'short'),
+      entry:       loc?.entry_price  ?? parseFloat(ap.avg_entry_price),
+      current:     parseFloat(ap.current_price),
+      qty:         Math.abs(parseInt(ap.qty, 10)),
+      stopLevel:   loc?.stop_level   ?? null,
+      targetLevel: loc?.target_level ?? null,
+      entryOrder:  'filled',
+      stopOrder:   loc?.stop_level   ? 'working' : 'none',
+      targetOrder: loc?.target_level ? 'working' : 'none',
+      pl:          parseFloat(ap.unrealized_pl),
+      plPct:       parseFloat(ap.unrealized_plpc) * 100,
+    }
+  })
+}
+
+function buildRisk(account = {}, dailyRisk = {}, positions = []) {
+  const equity     = parseFloat(account.equity      ?? 0)
+  const lastEquity = parseFloat(account.last_equity ?? equity)
+  const unrealized = positions.reduce((s, p) => s + (p.pl ?? 0), 0)
+  const realized   = parseFloat(dailyRisk.realized_pnl ?? 0)
+  const dailyPL    = realized + unrealized
+  const overallPL  = equity - lastEquity
+  const lossLimit  = equity * 0.02
+  const exposure   = positions.reduce(
+    (s, p) => s + Math.abs((p.current ?? 0) * (p.qty ?? 0)), 0
+  ) / (equity || 1) * 100
+
+  return {
+    equity,
+    dailyPL,
+    dailyPLPct:           equity ? dailyPL / equity * 100 : 0,
+    overallPL,
+    overallPLPct:         lastEquity ? overallPL / lastEquity * 100 : 0,
+    dailyLossLimit:       lossLimit,
+    openPositions:        positions.length,
+    maxPositions:         3,
+    totalExposure:        exposure,
+    circuitBreakerTripped: !!(dailyRisk.blocked),
+  }
+}
+
+function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}) {
+  return rawList
+    .filter(w => w.active !== false)
+    .map(w => {
+      const sym    = w.symbol
+      const signal = signals
+        .filter(s => s.symbol === sym && s.status === 'active')
+        .sort((a, b) => new Date(b.fired_at) - new Date(a.fired_at))[0]
+      const quote  = quotes[sym] ?? {}
+      const rawBars = barsMap[sym] ?? []
+
+      let status    = 'filtered'
+      let rejection = 'no_setup'
+      if (signal) {
+        if ((signal.risk_reward ?? 0) >= 2.0) { status = 'actionable'; rejection = null }
+        else                                  { status = 'forming';    rejection = 'rr_too_low' }
+      }
+
+      const bars = rawBars.slice(-12).map(b => ({
+        o: b.o ?? b.open,
+        h: b.h ?? b.high,
+        l: b.l ?? b.low,
+        c: b.c ?? b.close,
+      }))
+
+      return {
+        ticker:        sym,
+        signalId:      signal?.id          ?? null,
+        direction:     signal?.direction   ?? null,
+        protocol:      null,
+        conviction:    null,
+        rr:            signal?.risk_reward ?? null,
+        status,
+        feedAgreement: 'agree',
+        consistent:    true,
+        structure:     signal?.rationale   ?? '',
+        protocolLabel: signal?.setup_type?.replace(/_/g, ' ') ?? null,
+        entry:         signal?.entry_zone_low ?? null,
+        stop:          signal?.stop_level     ?? null,
+        target:        signal?.target_level   ?? null,
+        price:         quote.price     ?? null,
+        changePct:     quote.changePct ?? null,
+        rejection,
+        candles: bars,
+      }
+    })
+}
+
+function buildJournal(localPos = []) {
+  const CLOSED = ['stop_hit', 'target_hit', 'user_closed', 'force_closed', 'closed']
+  return localPos
+    .filter(p => CLOSED.includes(p.status))
+    .sort((a, b) => new Date(b.closed_at ?? b.opened_at) - new Date(a.closed_at ?? a.opened_at))
+    .map(p => ({
+      id:       p.id,
+      symbol:   p.symbol,
+      dir:      p.direction,
+      protocol: null,
+      score:    null,
+      entry:    p.entry_price,
+      stop:     p.stop_level,
+      target:   p.target_level,
+      outcome:  p.status === 'target_hit' ? 'target_hit' : 'stopped',
+      realR:    null,
+      pl:       p.pnl ?? 0,
+      openedAt: p.opened_at,
+      closedAt: p.closed_at,
+    }))
+}
+
+function fmt(iso) {
+  if (!iso) return '—'
+  try {
+    return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
+  } catch { return '—' }
+}
+
+function buildActivity(signals = [], localPos = []) {
+  const entries = []
+
+  // Signals → scan decisions
+  signals.slice(0, 50).forEach(s => {
+    let outcome, detail
+    if (s.status === 'risk_blocked')       { outcome = 'vetoed: risk_blocked'; detail = 'Blocked by risk engine' }
+    else if (s.status === 'expired')       { outcome = 'expired';              detail = 'Signal expired without fill' }
+    else if ((s.risk_reward ?? 0) < 2.0)  { outcome = 'vetoed: rr_too_low';   detail = `R/R ${(s.risk_reward ?? 0).toFixed(1)} below floor of 2.0` }
+    else                                  { outcome = 'actionable';            detail = s.rationale ?? '' }
+    entries.push({ id: `sig-${s.id}`, at: fmt(s.fired_at), symbol: s.symbol, mode: 'analyst', outcome, detail })
+  })
+
+  // Local positions → execution events
+  localPos.forEach(p => {
+    const outcome =
+      p.status === 'open'         ? 'auto-placed' :
+      p.status === 'stop_hit'     ? 'stopped' :
+      p.status === 'target_hit'   ? 'target hit' :
+      p.status === 'force_closed' ? 'force-closed' :
+                                    p.status
+    entries.push({
+      id: `pos-${p.id}`,
+      at: fmt(p.opened_at),
+      symbol: p.symbol,
+      mode: 'autopilot',
+      outcome,
+      detail: `${p.direction} position · P&L $${(p.pnl ?? 0).toFixed(2)}`,
+    })
+  })
+
+  return entries.sort((a, b) => (b.at < a.at ? -1 : 1))
+}
+
+// ── Data layer ─────────────────────────────────────────────────────────────────
+
+const DEFAULT_STATE = {
+  watchlist:    [],
+  rawWatchlist: [],
+  positions:    [],
+  risk:         null,
+  journal:      [],
+  activity:     [],
+  loading:      true,
+  offline:      false,
+}
+
+function DataLayer({ children }) {
+  const [state, setState] = useState(DEFAULT_STATE)
+
+  const refresh = useCallback(async () => {
+    try {
+      const [rawWatchlist, signals, localPos, alpacaPos, account, dailyRisk] = await Promise.all([
+        flowTradeApi.getWatchlist().catch(() => []),
+        flowTradeApi.getSignals().catch(() => []),
+        flowTradeApi.getPositions().catch(() => []),
+        flowTradeApi.getAlpacaPositions().catch(() => []),
+        flowTradeApi.getAlpacaAccount().catch(() => ({})),
+        flowTradeApi.getDailyRisk().catch(() => ({})),
+      ])
+
+      const positions = buildPositions(alpacaPos, localPos)
+      const risk      = buildRisk(account, dailyRisk, positions)
+      const journal   = buildJournal(localPos)
+      const activity  = buildActivity(signals, localPos)
+
+      // Quotes + bars for active watchlist symbols
+      const symbols = rawWatchlist.filter(w => w.active !== false).map(w => w.symbol)
+      let quotes = {}
+      const barsMap = {}
+
+      if (symbols.length > 0) {
+        try { quotes = await flowTradeApi.getQuoteSnapshots(symbols) } catch {}
+        await Promise.allSettled(
+          symbols.map(sym =>
+            flowTradeApi.getAlpacaBars(sym)
+              .then(b => { barsMap[sym] = Array.isArray(b) ? b : (b?.bars ?? []) })
+              .catch(() => {})
+          )
+        )
+      }
+
+      const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap)
+      setState({ watchlist, rawWatchlist, positions, risk, journal, activity, loading: false, offline: false })
+    } catch (err) {
+      console.warn('[FlowTradeV2] fetch failed:', err.message)
+      setState(s => ({ ...s, loading: false, offline: true }))
+    }
+  }, [])
+
+  useEffect(() => { refresh() }, [refresh])
+
+  // 30 s poll
+  useEffect(() => {
+    const id = setInterval(refresh, 30_000)
+    return () => clearInterval(id)
+  }, [refresh])
+
+  // SSE → immediate refresh
+  useFlowTradeEvent(useCallback(ev => {
+    const triggers = ['position_opened', 'position_closed', 'signal', 'risk_blocked', 'risk_unblocked', 'status_change']
+    if (triggers.includes(ev?.type)) refresh()
+  }, [refresh]))
+
+  // Mutations
+  const addSymbol = useCallback(async symbol => {
+    await flowTradeApi.addSymbol(symbol.toUpperCase())
+    refresh()
+  }, [refresh])
+
+  const removeSymbol = useCallback(async symbol => {
+    await flowTradeApi.removeSymbol(symbol)
+    refresh()
+  }, [refresh])
+
+  const placeOrder = useCallback(async (signalId, qty) => {
+    await flowTradeApi.placeOrder(signalId, qty)
+    refresh()
+  }, [refresh])
+
+  return (
+    <V2Ctx.Provider value={{ ...state, refresh, addSymbol, removeSymbol, placeOrder }}>
+      {children}
+    </V2Ctx.Provider>
+  )
+}
+
+// ── Public exports ─────────────────────────────────────────────────────────────
+
+export function FlowTradeV2Provider({ children }) {
+  return (
+    <FlowTradeSSEProvider>
+      <DataLayer>
+        {children}
+      </DataLayer>
+    </FlowTradeSSEProvider>
+  )
+}
+
+export function useV2() {
+  const ctx = useContext(V2Ctx)
+  if (!ctx) throw new Error('useV2 must be used inside FlowTradeV2Provider')
+  return ctx
+}

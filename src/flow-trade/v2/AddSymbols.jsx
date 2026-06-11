@@ -3,12 +3,8 @@
 import { useState } from 'react'
 import { Plus, X, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
 import { T, SectionLabel } from './ui.jsx'
-import { MOCK_WATCHLIST } from './mock.js'
+import { useV2 } from './FlowTradeV2Context.jsx'
 import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
-
-// Simulated type-ahead validator
-const VALID_TICKERS = new Set(['NVDA','TSLA','AAPL','SPY','IRDM','AMD','META','MSFT','AMZN','GOOG','NFLX','COIN','QQQ'])
-const ON_WATCHLIST  = new Set(MOCK_WATCHLIST.map(s => s.ticker))
 
 // MoneyCard-style surfaces (mirrors src/components/moneyFlow/v2/MoneyCard.jsx)
 const SURFACE_SHEEN = 'linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 62%)'
@@ -22,30 +18,34 @@ const TONE_ACCENT = {
 }
 
 // Flow Ring card for each watchlist symbol
-function SymbolCard({ ticker, onRemove }) {
-  const sym     = MOCK_WATCHLIST.find(s => s.ticker === ticker)
-  const priceUp = sym?.changePct != null ? sym.changePct >= 0 : true
-  const tone    = priceUp ? 'positive' : 'negative'
-  const accent  = TONE_ACCENT[tone]
+function SymbolCard({ ticker, price, changePct, onRemove }) {
+  const [active, setActive] = useState(true)
 
-  // Ring value: visual representation of momentum (50% baseline ± change)
-  const ringValue = sym?.changePct != null
-    ? Math.min(95, Math.max(10, 55 + sym.changePct * 12))
+  const priceUp   = changePct != null ? changePct >= 0 : true
+  const tone      = active ? (priceUp ? 'positive' : 'negative') : 'positive'
+  const accent    = active ? TONE_ACCENT[priceUp ? 'positive' : 'negative'] : 'rgba(255,255,255,0.12)'
+  const ringValue = changePct != null
+    ? Math.min(95, Math.max(10, 55 + changePct * 12))
     : 50
 
   return (
     <div
-      className="glass-panel relative overflow-hidden p-4 flex flex-col gap-3 cursor-default transition-[border-color] duration-200 hover:border-[rgba(255,255,255,0.16)]"
-      style={{ backgroundImage: `${TONE_WASH[tone]}, ${SURFACE_SHEEN}` }}
+      className="glass-panel relative overflow-hidden p-4 flex flex-col gap-3 cursor-default transition-[border-color,opacity] duration-200 hover:border-[rgba(255,255,255,0.16)]"
+      style={{
+        backgroundImage: active ? `${TONE_WASH[priceUp ? 'positive' : 'negative']}, ${SURFACE_SHEEN}` : SURFACE_SHEEN,
+        opacity: active ? 1 : 0.55,
+      }}
     >
       {/* Corner FlowRing — clipped by overflow-hidden */}
-      <FlowRing
-        value={ringValue}
-        color={priceUp ? 'teal' : '#fb7185'}
-        variant="corner"
-        size="md"
-        corner="br"
-      />
+      {active && (
+        <FlowRing
+          value={ringValue}
+          color={priceUp ? 'teal' : '#fb7185'}
+          variant="corner"
+          size="md"
+          corner="br"
+        />
+      )}
 
       {/* Remove button */}
       <button
@@ -61,7 +61,10 @@ function SymbolCard({ ticker, onRemove }) {
 
       {/* Accent bar + content */}
       <div className="flex gap-3 flex-1">
-        <span className="w-0.5 shrink-0 self-stretch rounded-full" style={{ background: accent }} />
+        <span
+          className="w-0.5 shrink-0 self-stretch rounded-full transition-colors duration-200"
+          style={{ background: accent }}
+        />
         <div className="min-w-0 flex-1 flex flex-col gap-2.5">
 
           {/* Ticker + scan toggle inline */}
@@ -69,30 +72,45 @@ function SymbolCard({ ticker, onRemove }) {
             <span style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>
               {ticker}
             </span>
+
+            {/* Functional scan toggle */}
             <div
               className="w-7 h-4 rounded-full relative cursor-pointer flex-shrink-0"
-              style={{ background: 'rgba(45,212,191,0.4)', border: `0.5px solid rgba(45,212,191,0.5)`, marginLeft: 'auto', marginRight: 32 }}
+              onClick={() => setActive(v => !v)}
+              title={active ? 'Pause scan' : 'Resume scan'}
+              style={{
+                marginLeft: 'auto',
+                marginRight: 32,
+                transition: 'background 0.2s, border-color 0.2s',
+                background: active ? 'rgba(45,212,191,0.45)' : 'rgba(255,255,255,0.12)',
+                border: `0.5px solid ${active ? 'rgba(45,212,191,0.55)' : 'rgba(255,255,255,0.18)'}`,
+              }}
             >
-              <span className="absolute right-0.5 top-0.5 w-3 h-3 rounded-full bg-white" />
+              <span
+                className="absolute top-0.5 w-3 h-3 rounded-full bg-white"
+                style={{ left: active ? 14 : 2, transition: 'left 0.18s ease' }}
+              />
             </div>
           </div>
 
           {/* Price + change */}
-          {sym?.price != null ? (
+          {price != null ? (
             <div className="flex items-baseline gap-2">
               <span style={{ fontSize: 14, fontFamily: 'monospace', fontWeight: 500, color: T.fgPrimary }}>
-                ${sym.price.toFixed(2)}
+                ${price.toFixed(2)}
               </span>
               <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 500, color: priceUp ? T.success : T.danger }}>
-                {priceUp ? '+' : ''}{sym.changePct?.toFixed(2)}%
+                {priceUp ? '+' : ''}{changePct?.toFixed(2)}%
               </span>
             </div>
           ) : (
             <span style={{ fontSize: 11, color: T.fgTertiary }}>No price data</span>
           )}
 
-          {/* Scan label */}
-          <span style={{ fontSize: 10, color: T.fgTertiary }}>In scan</span>
+          {/* Status label */}
+          <span style={{ fontSize: 10, color: active ? T.fgTertiary : 'rgba(255,255,255,0.25)', transition: 'color 0.2s' }}>
+            {active ? 'In scan' : 'Paused'}
+          </span>
         </div>
       </div>
     </div>
@@ -100,34 +118,45 @@ function SymbolCard({ ticker, onRemove }) {
 }
 
 export function AddSymbols() {
-  const [input,     setInput]     = useState('')
-  const [watchlist, setWatchlist] = useState(MOCK_WATCHLIST.map(s => s.ticker))
-  const [feedback,  setFeedback]  = useState(null) // null | 'added' | 'invalid' | 'duplicate' | 'full'
+  const { rawWatchlist, watchlist: enriched, addSymbol, removeSymbol } = useV2()
+  const [input,    setInput]    = useState('')
+  const [feedback, setFeedback] = useState(null) // null | 'added' | 'invalid' | 'duplicate' | 'full'
+
+  // Active symbols from API
+  const symbols = rawWatchlist.filter(w => w.active !== false).map(w => w.symbol)
 
   const trimmed = input.trim().toUpperCase()
-  const valid   = VALID_TICKERS.has(trimmed)
-  const dup     = watchlist.includes(trimmed)
+  const valid   = trimmed.length >= 1 && trimmed.length <= 10 && /^[A-Z]+$/.test(trimmed)
+  const dup     = symbols.includes(trimmed)
 
-  function handleAdd() {
+  async function handleAdd() {
     if (!trimmed) return
-    if (watchlist.length >= 10) { setFeedback('full'); return }
-    if (dup)                    { setFeedback('duplicate'); return }
-    if (!valid)                 { setFeedback('invalid'); return }
-    setWatchlist(w => [...w, trimmed])
-    setInput('')
-    setFeedback('added')
-    setTimeout(() => setFeedback(null), 2000)
+    if (symbols.length >= 10) { setFeedback('full');      return }
+    if (dup)                  { setFeedback('duplicate'); return }
+    if (!valid)               { setFeedback('invalid');   return }
+    try {
+      await addSymbol(trimmed)
+      setInput('')
+      setFeedback('added')
+      setTimeout(() => setFeedback(null), 2000)
+    } catch {
+      setFeedback('invalid')
+    }
   }
 
   function handleRemove(ticker) {
-    setWatchlist(w => w.filter(t => t !== ticker))
+    removeSymbol(ticker).catch(() => {})
+  }
+
+  function getEnriched(ticker) {
+    return enriched.find(e => e.ticker === ticker) ?? {}
   }
 
   const FEEDBACK_MSG = {
-    added:     { text: `${trimmed || 'Symbol'} added to watchlist`,     color: T.success },
-    invalid:   { text: `"${trimmed}" not found or not tradable`,         color: T.danger  },
-    duplicate: { text: `${trimmed} is already in your watchlist`,        color: T.warning },
-    full:      { text: 'Watchlist at capacity (10). Remove a symbol first.', color: T.warning },
+    added:     { text: `${trimmed || 'Symbol'} added to watchlist`,          color: T.success },
+    invalid:   { text: `"${trimmed}" not found or rejected by broker`,        color: T.danger  },
+    duplicate: { text: `${trimmed} is already in your watchlist`,             color: T.warning },
+    full:      { text: 'Watchlist at capacity (10). Remove a symbol first.',  color: T.warning },
   }
 
   return (
@@ -157,7 +186,7 @@ export function AddSymbols() {
                 border: `0.5px solid ${trimmed && !valid ? T.danger : dup ? T.warning : T.borderDefault}`,
               }}
               onFocus={e  => !trimmed && (e.target.style.borderColor = T.borderStrong)}
-              onBlur={e   => !trimmed && !dup && valid && (e.target.style.borderColor = T.borderDefault)}
+              onBlur={e   => !trimmed && !dup && (e.target.style.borderColor = T.borderDefault)}
             />
           </div>
           <button
@@ -179,7 +208,7 @@ export function AddSymbols() {
             {valid && !dup && <CheckCircle2 size={11} style={{ color: T.success }} />}
             {((!valid) || dup) && <AlertTriangle size={11} style={{ color: dup ? T.warning : T.danger }} />}
             <span style={{ fontSize: 11, color: valid && !dup ? T.success : dup ? T.warning : T.danger }}>
-              {dup ? 'Already in watchlist' : valid ? `${trimmed} · tradable on broker · data available` : 'Symbol not found or not tradable'}
+              {dup ? 'Already in watchlist' : valid ? `${trimmed} · press Enter to add` : 'Invalid ticker — letters only'}
             </span>
           </div>
         )}
@@ -197,14 +226,25 @@ export function AddSymbols() {
 
       {/* Watchlist manager */}
       <div>
-        <SectionLabel>Watchlist — {watchlist.length}/10 symbols</SectionLabel>
-        {watchlist.length === 0 ? (
+        <SectionLabel>Watchlist — {symbols.length}/10 symbols</SectionLabel>
+        {symbols.length === 0 ? (
           <div className="rounded-lg p-6 text-center" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
             <p style={{ fontSize: 13, color: T.fgTertiary }}>Your watchlist is empty. Add a few liquid symbols to start scanning.</p>
           </div>
         ) : (
           <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {watchlist.map(ticker => <SymbolCard key={ticker} ticker={ticker} onRemove={handleRemove} />)}
+            {symbols.map(ticker => {
+              const e = getEnriched(ticker)
+              return (
+                <SymbolCard
+                  key={ticker}
+                  ticker={ticker}
+                  price={e.price ?? null}
+                  changePct={e.changePct ?? null}
+                  onRemove={handleRemove}
+                />
+              )
+            })}
           </div>
         )}
       </div>
@@ -214,14 +254,12 @@ export function AddSymbols() {
         <SectionLabel>Suggested — liquid & broad-data available</SectionLabel>
         <div className="flex flex-wrap gap-2">
           {['MSFT','AMZN','GOOG','NFLX','COIN','QQQ'].map(ticker => {
-            const inList = watchlist.includes(ticker)
+            const inList = symbols.includes(ticker)
             return (
               <button
                 key={ticker}
-                disabled={inList || watchlist.length >= 10}
-                onClick={() => {
-                  if (!inList && watchlist.length < 10) setWatchlist(w => [...w, ticker])
-                }}
+                disabled={inList || symbols.length >= 10}
+                onClick={() => { if (!inList && symbols.length < 10) addSymbol(ticker).catch(() => {}) }}
                 className="rounded-lg px-3 py-1.5 transition-all duration-120 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{
                   fontSize: 12, fontWeight: 500, fontFamily: 'monospace',
