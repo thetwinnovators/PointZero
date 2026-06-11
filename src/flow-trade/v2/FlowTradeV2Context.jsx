@@ -94,7 +94,7 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, f
         signalId:      signal?.id          ?? null,
         direction:     signal?.direction   ?? null,
         protocol:      null,
-        conviction:    null,
+        conviction:    [!!signal, (signal?.risk_reward ?? 0) >= 2, signal?.entry_zone_low != null, signal?.stop_level != null, signal?.target_level != null].filter(Boolean).length,
         rr:            signal?.risk_reward ?? null,
         status,
         feedAgreement: feedAgreementMap[sym] ?? 'unavailable',

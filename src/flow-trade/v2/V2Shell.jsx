@@ -182,8 +182,8 @@ export function V2Shell() {
       {/* ── Screen content + persistent Risk sidebar ────────────────────── */}
       <div className="flex flex-1 min-w-0 min-h-0 overflow-hidden">
 
-        {/* Left: scrollable screen area */}
-        <div className="flex flex-col flex-1 min-w-0 overflow-y-auto">
+        {/* Left: scrollable screen area — clipped when StockDetail owns its own scroll */}
+        <div className={`flex flex-col flex-1 min-w-0 ${screen.startsWith('detail-') ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           {screen === 'dashboard'        && <Dashboard onSelectSymbol={handleSelectSymbol} />}
           {screen.startsWith('detail-') && <StockDetail ticker={selectedTicker} onBack={handleBack} />}
           {screen === 'journal'          && <Journal />}

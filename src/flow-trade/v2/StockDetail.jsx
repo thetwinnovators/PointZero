@@ -335,7 +335,7 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
   const canApprove = !!sym.signalId && !approved && !dismissed && orderState === 'idle'
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col flex-1 min-h-0">
 
       {/* ── Header — single 52px row ── */}
       <div
@@ -531,77 +531,6 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {!approved && !dismissed ? (
-              <>
-                {/* Qty stepper */}
-                <div
-                  className="flex items-center rounded-lg overflow-hidden flex-shrink-0"
-                  style={{ border: `0.5px solid ${T.borderDefault}`, background: T.bgSecondary }}
-                >
-                  <button
-                    onClick={() => setQty(q => Math.max(1, q - 1))}
-                    disabled={qty <= 1}
-                    className="flex items-center justify-center transition-colors duration-120"
-                    style={{ width: 30, height: 36, fontSize: 16, fontWeight: 400, color: qty <= 1 ? T.fgTertiary : T.fgSecondary, background: 'transparent', border: 'none', cursor: qty <= 1 ? 'default' : 'pointer' }}
-                  >−</button>
-                  <span style={{ minWidth: 36, textAlign: 'center', fontSize: 13, fontFamily: 'monospace', color: T.fgPrimary, fontWeight: 500 }}>{qty}</span>
-                  <button
-                    onClick={() => setQty(q => q + 1)}
-                    className="flex items-center justify-center transition-colors duration-120"
-                    style={{ width: 30, height: 36, fontSize: 16, fontWeight: 400, color: T.fgSecondary, background: 'transparent', border: 'none', cursor: 'pointer' }}
-                  >+</button>
-                </div>
-                <span style={{ fontSize: 11, color: T.fgTertiary }}>shares</span>
-
-                <button
-                  onClick={handleApprove}
-                  disabled={!canApprove}
-                  className="flex items-center gap-1.5 rounded-lg px-4 py-2.5 transition-all duration-120"
-                  style={{
-                    fontSize: 13, fontWeight: 500, cursor: canApprove ? 'pointer' : 'not-allowed',
-                    color: T.long,
-                    background: 'rgba(45,212,191,0.12)',
-                    border: '0.5px solid rgba(45,212,191,0.30)',
-                    boxShadow: '0 0 12px rgba(45,212,191,0.10)',
-                    opacity: canApprove ? 1 : 0.45,
-                  }}
-                >
-                  <CheckCircle2 size={14} />
-                  {orderState === 'placing' ? 'Placing…' : `${sym.direction === 'short' ? 'Sell' : 'Buy'} ${qty} →`}
-                </button>
-                <button
-                  onClick={() => setDismissed(true)}
-                  className="rounded-lg px-4 py-2.5 transition-all duration-120"
-                  style={{ fontSize: 13, fontWeight: 400, color: T.fgTertiary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}`, cursor: 'pointer' }}
-                >
-                  Dismiss
-                </button>
-                <button
-                  className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 transition-all duration-120"
-                  style={{ fontSize: 13, fontWeight: 400, color: T.fgTertiary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}`, cursor: 'pointer' }}
-                >
-                  <Bell size={13} /> Set alert
-                </button>
-              </>
-            ) : approved ? (
-              <div
-                className="flex items-center gap-2 rounded-lg px-4 py-2.5"
-                style={{ background: 'rgba(45,212,191,0.08)', border: '0.5px solid rgba(45,212,191,0.22)' }}
-              >
-                <CheckCircle2 size={14} style={{ color: T.success }} />
-                <span style={{ fontSize: 13, color: T.success }}>Limit bracket order submitted — awaiting fill</span>
-              </div>
-            ) : (
-              <div
-                className="flex items-center gap-2 rounded-lg px-4 py-2.5"
-                style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
-              >
-                <span style={{ fontSize: 13, color: T.fgTertiary }}>Dismissed</span>
-              </div>
-            )}
-          </div>
         </div>
 
         {/* Right — score breakdown (sticky) */}
@@ -613,6 +542,81 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
             <ScoreBreakdown conditions={conditions} />
           </div>
         </div>
+      </div>
+
+      {/* ── Pinned actions footer ── */}
+      <div
+        className="flex items-center gap-2 flex-wrap px-5 py-3 flex-shrink-0"
+        style={{ borderTop: `0.5px solid ${T.borderDefault}`, background: T.bgPrimary }}
+      >
+        {!approved && !dismissed ? (
+          <>
+            {/* Qty stepper */}
+            <div
+              className="flex items-center rounded-lg overflow-hidden flex-shrink-0"
+              style={{ border: `0.5px solid ${T.borderDefault}`, background: T.bgSecondary }}
+            >
+              <button
+                onClick={() => setQty(q => Math.max(1, q - 1))}
+                disabled={qty <= 1}
+                className="flex items-center justify-center transition-colors duration-120"
+                style={{ width: 30, height: 36, fontSize: 16, fontWeight: 400, color: qty <= 1 ? T.fgTertiary : T.fgSecondary, background: 'transparent', border: 'none', cursor: qty <= 1 ? 'default' : 'pointer' }}
+              >−</button>
+              <span style={{ minWidth: 36, textAlign: 'center', fontSize: 13, fontFamily: 'monospace', color: T.fgPrimary, fontWeight: 500 }}>{qty}</span>
+              <button
+                onClick={() => setQty(q => q + 1)}
+                className="flex items-center justify-center transition-colors duration-120"
+                style={{ width: 30, height: 36, fontSize: 16, fontWeight: 400, color: T.fgSecondary, background: 'transparent', border: 'none', cursor: 'pointer' }}
+              >+</button>
+            </div>
+            <span style={{ fontSize: 11, color: T.fgTertiary }}>shares</span>
+
+            <button
+              onClick={handleApprove}
+              disabled={!canApprove}
+              className="flex items-center gap-1.5 rounded-lg px-4 py-2.5 transition-all duration-120"
+              style={{
+                fontSize: 13, fontWeight: 500, cursor: canApprove ? 'pointer' : 'not-allowed',
+                color: T.long,
+                background: 'rgba(45,212,191,0.12)',
+                border: '0.5px solid rgba(45,212,191,0.30)',
+                boxShadow: '0 0 12px rgba(45,212,191,0.10)',
+                opacity: canApprove ? 1 : 0.45,
+              }}
+            >
+              <CheckCircle2 size={14} />
+              {orderState === 'placing' ? 'Placing…' : `${sym.direction === 'short' ? 'Sell' : 'Buy'} ${qty} →`}
+            </button>
+            <button
+              onClick={() => setDismissed(true)}
+              className="rounded-lg px-4 py-2.5 transition-all duration-120"
+              style={{ fontSize: 13, fontWeight: 400, color: T.fgTertiary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}`, cursor: 'pointer' }}
+            >
+              Dismiss
+            </button>
+            <button
+              className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 transition-all duration-120"
+              style={{ fontSize: 13, fontWeight: 400, color: T.fgTertiary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}`, cursor: 'pointer' }}
+            >
+              <Bell size={13} /> Set alert
+            </button>
+          </>
+        ) : approved ? (
+          <div
+            className="flex items-center gap-2 rounded-lg px-4 py-2.5"
+            style={{ background: 'rgba(45,212,191,0.08)', border: '0.5px solid rgba(45,212,191,0.22)' }}
+          >
+            <CheckCircle2 size={14} style={{ color: T.success }} />
+            <span style={{ fontSize: 13, color: T.success }}>Limit bracket order submitted — awaiting fill</span>
+          </div>
+        ) : (
+          <div
+            className="flex items-center gap-2 rounded-lg px-4 py-2.5"
+            style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
+          >
+            <span style={{ fontSize: 13, color: T.fgTertiary }}>Dismissed</span>
+          </div>
+        )}
       </div>
     </div>
   )
