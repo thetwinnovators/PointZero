@@ -5,6 +5,13 @@ import { ArrowLeft, CheckCircle2, Bell } from 'lucide-react'
 import { T, ConvictionMeter, FeedHealthBadge, DirectionChip, ScoreBreakdown } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function fmtScanned(iso) {
+  if (!iso) return null
+  const d = new Date(iso)
+  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
+}
+
 // ── Annotated chart — real OHLC bars from Alpaca ─────────────────────────────
 function AnnotatedChart({ candles = [], entry, stop, target, findings = [], hovered, onHover }) {
   const W = 560, H = 220
@@ -207,6 +214,7 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
   const [hovered,    setHovered]    = useState(null)
   const [orderState, setOrderState] = useState('idle')  // idle | placing | done
   const [dismissed,  setDismissed]  = useState(false)
+  const [qty,        setQty]        = useState(1)
 
   // Not yet in context — loading state
   if (!sym) {
@@ -256,6 +264,49 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
     },
   ].filter(Boolean)
 
+  // AI recommendation sentence (displayed as a banner)
+  const aiRec = sym.entry != null && sym.stop != null && sym.target != null
+    ? [
+        `Enter a ${sym.direction || 'long'} position`,
+        sym.entryZoneHigh && sym.entryZoneHigh !== sym.entry
+          ? ` with entry between $${sym.entry.toFixed(2)} and $${sym.entryZoneHigh.toFixed(2)}`
+          : ` at $${sym.entry.toFixed(2)}`,
+        `, setting a stop at $${sym.stop.toFixed(2)} and a target at $${sym.target.toFixed(2)}.`,
+      ].join('')
+    : null
+
+  // Next Steps — generated from signal data
+  const nextSteps = sym.entry != null ? [
+    {
+      n: 1, title: 'Confirm the Entry',
+      body: `Place a ${sym.direction === 'short' ? 'short sell' : 'market or limit'} order to ${sym.direction === 'short' ? 'sell' : 'buy'} ${sym.ticker}${
+        sym.entryZoneHigh && sym.entryZoneHigh !== sym.entry
+          ? ` between $${sym.entry.toFixed(2)} and $${sym.entryZoneHigh.toFixed(2)}`
+          : ` at $${sym.entry.toFixed(2)}`
+      }.`,
+    },
+    {
+      n: 2, title: 'Set Stop Loss',
+      body: sym.stop != null
+        ? `Immediately set a stop loss at $${sym.stop.toFixed(2)} to protect your capital if price ${sym.direction === 'short' ? 'rises above' : 'falls below'} this level.`
+        : 'Set a stop loss below the nearest support level.',
+    },
+    {
+      n: 3, title: 'Determine Take Profit',
+      body: sym.target != null
+        ? `Set a take-profit order at $${sym.target.toFixed(2)} to lock in gains if price reaches this level.`
+        : 'Set a take-profit at the next resistance level.',
+    },
+    {
+      n: 4, title: 'Monitor Volume and Price Action',
+      body: 'Keep an eye on volume and price action around these levels to confirm trend continuation or reversal.',
+    },
+    {
+      n: 5, title: 'Risk Management',
+      body: 'Ensure risk per trade is no more than 1–2% of total trading capital, based on the stop distance from entry.',
+    },
+  ] : []
+
   // Derive score conditions from available signal fields
   const conditions = [
     { label: 'Active signal',                                                              met: !!sym.signalId },
@@ -270,7 +321,7 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
     if (!sym.signalId || !placeOrder || orderState !== 'idle') return
     setOrderState('placing')
     try {
-      await placeOrder(sym.signalId, 1)
+      await placeOrder(sym.signalId, qty)
       setOrderState('done')
     } catch {
       setOrderState('idle')
@@ -325,6 +376,13 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
           {sym.consistent ? 'Consistent' : 'Inconsistent'}
         </span>
 
+        {/* Last scanned timestamp */}
+        {sym.firedAt && (
+          <span style={{ fontSize: 11, color: T.fgTertiary, marginLeft: 4, flexShrink: 0 }}>
+            Last scanned {fmtScanned(sym.firedAt)}
+          </span>
+        )}
+
         {/* Plain ↔ Expert toggle */}
         <div className="ml-auto flex items-center gap-0 rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
           {['Plain', 'Expert'].map(mode => {
@@ -365,7 +423,71 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
             onHover={setHovered}
           />
 
-          {/* Findings derived from signal */}
+          {/* ── Execution Levels — horizontal 4-box bar ── */}
+          {(sym.entry != null || sym.stop != null || sym.target != null) && (
+            <div className="grid grid-cols-4 gap-2">
+              {[
+                {
+                  label: 'Entry Zone',
+                  value: sym.entry != null ? `$${sym.entry.toFixed(2)}` : '—',
+                  sub:   sym.entryZoneHigh && sym.entryZoneHigh !== sym.entry
+                           ? `– $${sym.entryZoneHigh.toFixed(2)}`
+                           : null,
+                  color: T.fgPrimary,
+                },
+                {
+                  label: 'Stop Loss',
+                  value: sym.stop   != null ? `$${sym.stop.toFixed(2)}`   : '—',
+                  sub:   sym.entry  != null && sym.stop != null
+                           ? `Max risk / share`
+                           : null,
+                  color: T.danger,
+                },
+                {
+                  label: 'Target',
+                  value: sym.target != null ? `$${sym.target.toFixed(2)}` : '—',
+                  sub:   'Take profit level',
+                  color: T.success,
+                },
+                {
+                  label: 'R/R Ratio',
+                  value: sym.rr != null ? `${sym.rr}:1` : '—',
+                  sub:   'Reward vs risk',
+                  color: T.conviction,
+                },
+              ].map(({ label, value, sub, color }) => (
+                <div
+                  key={label}
+                  className="rounded-lg p-3 flex flex-col gap-1"
+                  style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
+                >
+                  <span style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</span>
+                  <span style={{ fontSize: 20, fontWeight: 600, fontFamily: 'monospace', color, lineHeight: 1.2 }}>{value}</span>
+                  {sub && <span style={{ fontSize: 10, color: T.fgTertiary }}>{sub}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── AI rationale — plain text line ── */}
+          {sym.structure && (
+            <p style={{ fontSize: 13, color: T.fgSecondary, lineHeight: 1.55, margin: 0 }}>
+              {sym.structure}
+            </p>
+          )}
+
+          {/* ── AI recommendation banner ── */}
+          {aiRec && (
+            <div
+              className="flex items-start gap-2.5 rounded-lg p-4"
+              style={{ background: 'rgba(167,139,250,0.07)', border: '0.5px solid rgba(167,139,250,0.22)' }}
+            >
+              <span style={{ fontSize: 14, flexShrink: 0, marginTop: 1 }}>✦</span>
+              <span style={{ fontSize: 13, color: 'rgba(167,139,250,0.95)', lineHeight: 1.6 }}>{aiRec}</span>
+            </div>
+          )}
+
+          {/* ── Findings — hover to highlight on chart ── */}
           {findings.length > 0 && (
             <div>
               <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
@@ -377,28 +499,31 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
             </div>
           )}
 
-          {/* Setup context */}
-          {(sym.protocolLabel || sym.rr != null) && (
+          {/* ── Next Steps ── */}
+          {nextSteps.length > 0 && (
             <div
-              className="rounded-lg p-4"
-              style={{ background: 'rgba(251,191,36,0.06)', border: '0.5px solid rgba(251,191,36,0.18)' }}
+              className="rounded-lg"
+              style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
             >
-              <div style={{ fontSize: 12, color: 'rgba(251,191,36,0.85)', lineHeight: 1.55 }}>
-                {sym.protocolLabel && (
-                  <span style={{ fontWeight: 600 }}>{sym.protocolLabel} </span>
-                )}
-                {sym.rr != null && (
-                  <>· R/R <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>{sym.rr}:1</span> </>
-                )}
-                {sym.entry != null && (
-                  <>· entry <span style={{ fontFamily: 'monospace' }}>${sym.entry.toFixed(2)}</span></>
-                )}
-                {sym.stop != null && (
-                  <>, stop <span style={{ fontFamily: 'monospace', color: T.danger }}>${sym.stop.toFixed(2)}</span></>
-                )}
-                {sym.target != null && (
-                  <>, target <span style={{ fontFamily: 'monospace', color: T.success }}>${sym.target.toFixed(2)}</span></>
-                )}
+              <div
+                className="px-4 py-2.5 flex items-center gap-2"
+                style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}
+              >
+                <span style={{ fontSize: 10, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.08em' }}>→ Next Steps</span>
+              </div>
+              <div className="px-4 py-3 space-y-3">
+                {nextSteps.map(step => (
+                  <div key={step.n} className="flex gap-3">
+                    <span
+                      className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center"
+                      style={{ fontSize: 10, fontWeight: 600, background: 'rgba(255,255,255,0.07)', color: T.fgTertiary, marginTop: 1 }}
+                    >{step.n}</span>
+                    <div className="min-w-0">
+                      <span style={{ fontSize: 13, fontWeight: 600, color: T.fgSecondary }}>{step.title}</span>
+                      <span style={{ fontSize: 13, color: T.fgTertiary }}>: {step.body}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -407,6 +532,26 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
           <div className="flex items-center gap-2 flex-wrap">
             {!approved && !dismissed ? (
               <>
+                {/* Qty stepper */}
+                <div
+                  className="flex items-center rounded-lg overflow-hidden flex-shrink-0"
+                  style={{ border: `0.5px solid ${T.borderDefault}`, background: T.bgSecondary }}
+                >
+                  <button
+                    onClick={() => setQty(q => Math.max(1, q - 1))}
+                    disabled={qty <= 1}
+                    className="flex items-center justify-center transition-colors duration-120"
+                    style={{ width: 30, height: 36, fontSize: 16, fontWeight: 400, color: qty <= 1 ? T.fgTertiary : T.fgSecondary, background: 'transparent', border: 'none', cursor: qty <= 1 ? 'default' : 'pointer' }}
+                  >−</button>
+                  <span style={{ minWidth: 36, textAlign: 'center', fontSize: 13, fontFamily: 'monospace', color: T.fgPrimary, fontWeight: 500 }}>{qty}</span>
+                  <button
+                    onClick={() => setQty(q => q + 1)}
+                    className="flex items-center justify-center transition-colors duration-120"
+                    style={{ width: 30, height: 36, fontSize: 16, fontWeight: 400, color: T.fgSecondary, background: 'transparent', border: 'none', cursor: 'pointer' }}
+                  >+</button>
+                </div>
+                <span style={{ fontSize: 11, color: T.fgTertiary }}>shares</span>
+
                 <button
                   onClick={handleApprove}
                   disabled={!canApprove}
@@ -421,7 +566,7 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
                   }}
                 >
                   <CheckCircle2 size={14} />
-                  {orderState === 'placing' ? 'Placing…' : 'Approve →'}
+                  {orderState === 'placing' ? 'Placing…' : `${sym.direction === 'short' ? 'Sell' : 'Buy'} ${qty} →`}
                 </button>
                 <button
                   onClick={() => setDismissed(true)}
@@ -456,34 +601,11 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
           </div>
         </div>
 
-        {/* Right — execution levels + score */}
+        {/* Right — score breakdown (sticky) */}
         <div
-          className="flex-shrink-0 space-y-4"
-          style={{ width: 260, position: 'sticky', top: 0, alignSelf: 'flex-start' }}
+          className="flex-shrink-0"
+          style={{ width: 240, position: 'sticky', top: 0, alignSelf: 'flex-start' }}
         >
-          <div>
-            <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-              Execution levels
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { label: 'Entry',  value: sym.entry  != null ? `$${sym.entry.toFixed(2)}`  : '—', color: T.fgPrimary  },
-                { label: 'Stop',   value: sym.stop   != null ? `$${sym.stop.toFixed(2)}`   : '—', color: T.danger     },
-                { label: 'Target', value: sym.target != null ? `$${sym.target.toFixed(2)}` : '—', color: T.success    },
-                { label: 'R/R',    value: sym.rr     != null ? `${sym.rr}:1`               : '—', color: T.conviction },
-              ].map(({ label, value, color }) => (
-                <div
-                  key={label}
-                  className="rounded-lg p-3 flex flex-col gap-1.5"
-                  style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
-                >
-                  <span style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</span>
-                  <span style={{ fontSize: 18, fontWeight: 500, fontFamily: 'monospace', color }}>{value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
           <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
             <ScoreBreakdown conditions={conditions} />
           </div>
