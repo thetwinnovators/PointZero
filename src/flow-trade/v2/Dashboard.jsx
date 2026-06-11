@@ -131,7 +131,7 @@ function TriageRow({ sym, onSelect }) {
       <div
         className="flex-shrink-0 rounded"
         style={{
-          background: '#000',
+          background: 'rgba(0,0,0,0.5)',
           border: `0.5px solid ${T.borderDefault}`,
           padding: '4px 6px',
           display: 'flex', alignItems: 'center',
