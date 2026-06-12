@@ -3,7 +3,7 @@
 // All values reference the V2 token set from §4 of the design spec.
 // Theme-aware: call useT() inside any component to get the current token set.
 
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext } from 'react'
 import { TrendingUp, TrendingDown, CheckCircle2, XCircle, Minus } from 'lucide-react'
 
 // ── Color tokens — dark (§4.1 / §4.2) ───────────────────────────────────────
@@ -74,16 +74,9 @@ export const useTheme = () => useContext(ThemeCtx)
 export const useT     = () => useContext(ThemeCtx).theme === 'light' ? LIGHT_T : DARK_T
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(
-    () => (typeof window !== 'undefined' ? (localStorage.getItem('ft-theme') ?? 'dark') : 'dark')
-  )
-  const toggleTheme = () => setTheme(t => {
-    const next = t === 'dark' ? 'light' : 'dark'
-    localStorage.setItem('ft-theme', next)
-    return next
-  })
+  // Dark-only: light mode removed. ThemeCtx value is stable (no toggleTheme side-effects).
   return (
-    <ThemeCtx.Provider value={{ theme, toggleTheme }}>
+    <ThemeCtx.Provider value={{ theme: 'dark', toggleTheme: () => {} }}>
       {children}
     </ThemeCtx.Provider>
   )

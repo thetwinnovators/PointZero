@@ -125,16 +125,24 @@ function RiskModel() {
 export function RiskSidebar() {
   const T = useT()
   const { risk: r, positions: MOCK_POSITIONS, orders, refresh } = useV2()
-  const [closing, setClosing] = useState(null) // symbol currently being exited
+  const [closing, setClosing] = useState(null)           // symbol being exited
+  const [exitError, setExitError] = useState(null)       // symbol that failed
+  const [optimisticClosed, setOptimisticClosed] = useState(new Set()) // hide immediately after exit
 
   const handleExit = async (symbol) => {
     if (closing) return
     setClosing(symbol)
+    setExitError(null)
     try {
       await flowTradeApi.closeAlpacaPosition(symbol)
-      refresh()
+      // Optimistically hide the card right away so the UI feels instant.
+      // refresh() re-confirms once Alpaca processes the market order (~1 s).
+      setOptimisticClosed(prev => new Set([...prev, symbol]))
+      setTimeout(() => refresh(), 900)
     } catch (e) {
       console.error('[FlowTrade] Exit failed:', e.message)
+      setExitError(symbol)
+      setTimeout(() => setExitError(null), 3_000)
     } finally {
       setClosing(null)
     }
@@ -276,7 +284,7 @@ export function RiskSidebar() {
           Open positions
         </div>
         <div className="flex flex-col gap-2">
-          {MOCK_POSITIONS.map((pos) => {
+          {MOCK_POSITIONS.filter(pos => !optimisticClosed.has(pos.symbol)).map((pos) => {
             const isLong   = pos.direction === 'long'
             const plPos    = pos.pl >= 0
             const distStop = Math.abs(pos.current - pos.stopLevel).toFixed(2)
@@ -319,15 +327,21 @@ export function RiskSidebar() {
                       disabled={!!closing}
                       style={{
                         fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 4,
-                        background: closing === pos.symbol ? 'rgba(248,113,113,0.06)' : 'rgba(248,113,113,0.10)',
-                        border: `0.5px solid rgba(248,113,113,${closing === pos.symbol ? '0.2' : '0.35'})`,
+                        background: exitError === pos.symbol
+                          ? 'rgba(248,113,113,0.20)'
+                          : closing === pos.symbol
+                            ? 'rgba(248,113,113,0.06)'
+                            : 'rgba(248,113,113,0.10)',
+                        border: `0.5px solid rgba(248,113,113,${
+                          exitError === pos.symbol ? '0.5' : closing === pos.symbol ? '0.2' : '0.35'
+                        })`,
                         color: T.danger,
                         cursor: closing ? 'default' : 'pointer',
                         opacity: closing && closing !== pos.symbol ? 0.4 : 1,
-                        transition: 'opacity 150ms',
+                        transition: 'all 150ms',
                       }}
                     >
-                      {closing === pos.symbol ? 'Closing…' : 'Exit'}
+                      {closing === pos.symbol ? 'Closing…' : exitError === pos.symbol ? 'Failed ✕' : 'Exit'}
                     </button>
                   </div>
                 </div>

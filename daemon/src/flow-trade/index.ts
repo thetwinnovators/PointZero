@@ -207,11 +207,15 @@ export class FlowTradeModule {
 
   /** Close an Alpaca position via a market order.  Safe to call even if the
    *  position was already closed by a bracket order — Alpaca returns 404/422
-   *  in that case and we swallow it.  Never throws. */
+   *  in that case and we swallow it.  Never throws.
+   *
+   *  cancel_orders=true: tells Alpaca to cancel any bracket / stop-loss orders
+   *  that are holding the position (qty_available = 0) before liquidating.
+   *  Without this flag, Alpaca returns 422 and the position silently stays open. */
   private async closePositionOnAlpaca(symbol: string): Promise<void> {
     if (!this.bridge?.getCredentials()) return
     try {
-      await this.alpacaFetch(`/v2/positions/${symbol}`, { method: 'DELETE' })
+      await this.alpacaFetch(`/v2/positions/${symbol}?cancel_orders=true`, { method: 'DELETE' })
     } catch (e: any) {
       // 404 / 422 = position already gone — expected when bracket order fired first.
       // Any other error (network, 5xx) is transient; log and continue.
