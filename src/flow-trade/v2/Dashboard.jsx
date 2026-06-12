@@ -1,7 +1,7 @@
 // src/flow-trade/v2/Dashboard.jsx
 // §6.1 — Dashboard / AI analysis — multi-symbol triage board (card grid layout)
 import { useState, useCallback } from 'react'
-import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle } from 'lucide-react'
+import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X } from 'lucide-react'
 import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
@@ -485,7 +485,7 @@ function ApprovalQueue({ items, onApprove, onReject }) {
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 export function Dashboard({ onSelectSymbol }) {
   const T = useT()
-  const { watchlist, positions = [], risk, placeOrder, approvalQueue = [], approveQueueItem, rejectQueueItem } = useV2()
+  const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem } = useV2()
   const [filter, setFilter]         = useState('all')
   const [filteredCollapsed, setFC]  = useState(false)
 
@@ -570,10 +570,27 @@ export function Dashboard({ onSelectSymbol }) {
                 {filtered.map(sym => (
                   <div
                     key={sym.ticker}
-                    className="rounded-lg px-3 py-2"
-                    style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}`, opacity: 0.7, minWidth: 130 }}
+                    className="group relative rounded-lg px-3 py-2"
+                    style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}`, opacity: 0.7, minWidth: 130, cursor: 'pointer' }}
                     onClick={() => onSelectSymbol?.(sym.ticker)}
                   >
+                    {/* Remove button — visible on hover */}
+                    {removeSymbol && (
+                      <button
+                        onClick={e => { e.stopPropagation(); removeSymbol(sym.ticker) }}
+                        className="absolute opacity-0 group-hover:opacity-100 transition-opacity"
+                        style={{
+                          top: 3, right: 3,
+                          background: 'transparent', border: 'none', padding: 2, lineHeight: 0,
+                          color: 'rgba(248,113,113,0.45)', cursor: 'pointer',
+                        }}
+                        onMouseEnter={e => { e.currentTarget.style.color = 'rgba(248,113,113,0.9)' }}
+                        onMouseLeave={e => { e.currentTarget.style.color = 'rgba(248,113,113,0.45)' }}
+                        title={`Remove ${sym.ticker}`}
+                      >
+                        <X size={10} />
+                      </button>
+                    )}
                     {/* Top: ticker + rejection reason */}
                     <div className="flex items-center justify-between gap-2">
                       <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: T.fgSecondary }}>{sym.ticker}</span>
