@@ -81,7 +81,7 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
   )
 }
 
-// ── Triage card (grid layout — area chart + analysis + CTA) ──────────────────
+// ── Triage card (8-row structured layout) ────────────────────────────────────
 function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false }) {
   const T = useT()
   const isLong  = sym.direction === 'long'
@@ -117,14 +117,38 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
     setQty(1)
   }, [])
 
-  const baseBorder = isTopPick ? '0.5px solid rgba(251,191,36,0.40)' : '0.5px solid rgba(255,255,255,0.11)'
-  const baseBg     = isTopPick
+  const baseBorder  = isTopPick ? '0.5px solid rgba(251,191,36,0.40)' : '0.5px solid rgba(255,255,255,0.11)'
+  const baseBg      = isTopPick
     ? 'linear-gradient(135deg, rgba(251,191,36,0.07) 0%, rgba(9,10,13,0.78) 100%)'
     : 'linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(9,10,13,0.70) 100%)'
   const hoverBorder = isTopPick ? '0.5px solid rgba(251,191,36,0.65)' : '0.5px solid rgba(255,255,255,0.20)'
   const hoverBg     = isTopPick
     ? 'linear-gradient(135deg, rgba(251,191,36,0.11) 0%, rgba(9,10,13,0.84) 100%)'
     : 'linear-gradient(135deg, rgba(255,255,255,0.13) 0%, rgba(9,10,13,0.78) 100%)'
+
+  // Setup type badge config — extend as new setup types are added
+  const SETUP_BADGES = {
+    momentum_breakout: { label: '⚡ Momentum',    color: '#fb923c', bg: 'rgba(251,146,60,0.12)',  border: 'rgba(251,146,60,0.35)'  },
+    vwap_reclaim:      { label: '↑ VWAP reclaim', color: '#38bdf8', bg: 'rgba(56,189,248,0.12)',  border: 'rgba(56,189,248,0.35)'  },
+  }
+  const setupBadge = sym.setupType
+    ? (SETUP_BADGES[sym.setupType] ?? {
+        label:  sym.protocolLabel ?? sym.setupType.replace(/_/g, ' '),
+        color:  T.fgSecondary,
+        bg:     'rgba(255,255,255,0.06)',
+        border: 'rgba(255,255,255,0.14)',
+      })
+    : null
+
+  // Relative time helper
+  function timeAgo(iso) {
+    if (!iso) return null
+    const diff = (Date.now() - new Date(iso).getTime()) / 1000
+    if (diff < 60)    return `${Math.floor(diff)}s ago`
+    if (diff < 3600)  return `${Math.floor(diff / 60)}m ago`
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
+    return `${Math.floor(diff / 86400)}d ago`
+  }
 
   return (
     <div
@@ -146,85 +170,70 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         e.currentTarget.style.background = baseBg
       }}
     >
-      {/* ── Header: ticker / direction  +  price / % ── */}
-      <div className="flex items-start justify-between gap-2 px-3 pt-3 pb-1">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <div className="flex flex-col gap-0.5">
-              <span style={{ fontSize: 15, fontWeight: 700, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>
-                {sym.ticker}
-              </span>
-              {sym.name && (
-                <span style={{ fontSize: 10, color: T.fgTertiary, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 110 }}>
-                  {sym.name}
-                </span>
-              )}
-            </div>
-            <DirectionChip direction={sym.direction} />
-            {isTopPick && (
-              <span
-                className="inline-flex items-center gap-0.5 rounded flex-shrink-0"
-                style={{
-                  fontSize: 10, fontWeight: 700, padding: '1px 5px',
-                  color: '#fbbf24',
-                  background: 'rgba(251,191,36,0.12)',
-                  border: '0.5px solid rgba(251,191,36,0.35)',
-                }}
-              >
-                ★ Top pick
-              </span>
-            )}
-            {sym.setupType?.includes('momentum') && (
-              <span
-                className="inline-flex items-center gap-0.5 rounded flex-shrink-0"
-                style={{
-                  fontSize: 10, fontWeight: 600, padding: '1px 5px',
-                  color: '#fb923c',
-                  background: 'rgba(251,146,60,0.12)',
-                  border: '0.5px solid rgba(251,146,60,0.35)',
-                }}
-              >
-                ⚡ Momentum
-              </span>
-            )}
-            {inPosition && (
-              <span
-                className="inline-flex items-center gap-0.5 rounded flex-shrink-0"
-                style={{
-                  fontSize: 10, fontWeight: 600, padding: '1px 5px',
-                  color: '#a78bfa',
-                  background: 'rgba(167,139,250,0.12)',
-                  border: '0.5px solid rgba(167,139,250,0.35)',
-                }}
-              >
-                ● In position
-              </span>
-            )}
-          </div>
-          {sym.protocolLabel && (
-            <span style={{ fontSize: 12, color: T.fgTertiary, display: 'block', marginTop: 2 }}>
-              {sym.protocolLabel}
-            </span>
-          )}
+      {/* ── Row 1: Setup type badge (left) / Top pick (right) ── */}
+      <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
+        {setupBadge ? (
+          <span
+            className="inline-flex items-center rounded flex-shrink-0"
+            style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: setupBadge.color, background: setupBadge.bg, border: `0.5px solid ${setupBadge.border}` }}
+          >
+            {setupBadge.label}
+          </span>
+        ) : <span />}
+        {isTopPick && (
+          <span
+            className="inline-flex items-center rounded flex-shrink-0"
+            style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', color: '#fbbf24', background: 'rgba(251,191,36,0.12)', border: '0.5px solid rgba(251,191,36,0.35)' }}
+          >
+            ★ Top pick
+          </span>
+        )}
+      </div>
+
+      {/* ── Row 2: Ticker + direction (left) / Price & % (right) ── */}
+      <div className="flex items-center justify-between gap-2 px-3 pb-1.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <span style={{ fontSize: 20, fontWeight: 700, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>
+            {sym.ticker}
+          </span>
+          <DirectionChip direction={sym.direction} />
         </div>
         {sym.price != null && (
           <div className="text-right flex-shrink-0">
-            <div style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary, lineHeight: 1.2 }}>
+            <div style={{ fontSize: 14, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary, lineHeight: 1.2 }}>
               ${sym.price.toFixed(2)}
             </div>
-            <div style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 500, lineHeight: 1.5, color: priceUp ? T.success : T.danger }}>
+            <div style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 500, lineHeight: 1.4, color: priceUp ? T.success : T.danger }}>
               {priceUp ? '+' : ''}{sym.changePct?.toFixed(2)}%
             </div>
           </div>
         )}
       </div>
 
-      {/* ── Rationale (2-line clamp) ── */}
+      {/* ── Row 3: Company name (left) / In position (right) ── */}
+      <div className="flex items-center justify-between gap-2 px-3 pb-2.5">
+        <span style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+          {sym.name ?? ''}
+        </span>
+        {inPosition && (
+          <span
+            className="inline-flex items-center rounded flex-shrink-0"
+            style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: '#a78bfa', background: 'rgba(167,139,250,0.12)', border: '0.5px solid rgba(167,139,250,0.35)' }}
+          >
+            ● In position
+          </span>
+        )}
+      </div>
+
+      {/* ── Row 4: AI Analysis ── */}
       {sym.structure && (
-        <div className="px-3 pb-1.5">
+        <div
+          className="px-3 pb-2.5 pt-2"
+          style={{ borderTop: `0.5px solid ${T.borderDefault}` }}
+        >
           <span
             style={{
-              fontSize: 12, color: T.fgSecondary, lineHeight: 1.45,
+              fontSize: 12, color: T.fgSecondary, lineHeight: 1.5,
               display: '-webkit-box', overflow: 'hidden',
               WebkitBoxOrient: 'vertical', WebkitLineClamp: 2,
             }}
@@ -234,14 +243,17 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         </div>
       )}
 
-      {/* ── Area chart — bleeds full width, no side padding ── */}
+      {/* ── Row 5: Chart ── */}
       <div style={{ lineHeight: 0, borderTop: `0.5px solid ${T.borderDefault}`, borderBottom: `0.5px solid ${T.borderDefault}` }}>
         <MiniLineChart candles={sym.candles} direction={isLong ? 'up' : 'down'} id={sym.ticker} height={68} />
       </div>
 
-      {/* ── Trade levels ── */}
+      {/* ── Row 6: E / SL / TP / R:R ── */}
       {(sym.entry != null || sym.stop != null || sym.target != null) && (
-        <div className="flex items-center gap-3 px-3 pt-2.5">
+        <div
+          className="flex items-center gap-3 px-3 py-2.5 flex-wrap"
+          style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}
+        >
           {sym.entry  != null && (
             <span style={{ fontSize: 12, color: T.fgTertiary }}>
               E <span style={{ fontFamily: 'monospace', fontWeight: 500, color: T.fgSecondary }}>{sym.entry.toFixed(2)}</span>
@@ -257,22 +269,34 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
               TP <span style={{ fontFamily: 'monospace', fontWeight: 500, color: T.success }}>{sym.target.toFixed(2)}</span>
             </span>
           )}
+          {sym.rr     != null && (
+            <span style={{ fontSize: 12, color: T.fgTertiary }}>
+              R/R <span style={{ fontFamily: 'monospace', fontWeight: 500, color: T.fgPrimary }}>{sym.rr.toFixed(1)}×</span>
+            </span>
+          )}
         </div>
       )}
 
-      {/* ── Footer: conviction / feed badge  +  CTA ── */}
-      <div className="flex items-center justify-between gap-2 px-3 pb-3 pt-2.5">
+      {/* ── Row 7: Conviction dots + feed badge ── */}
+      <div
+        className="flex items-center gap-2 px-3 py-2"
+        style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}
+      >
+        <ConvictionMeter value={sym.conviction} />
+        <FeedHealthBadge status={sym.feedAgreement} />
+      </div>
+
+      {/* ── Row 8: Last scanned / BUY or SELL (qty picker when active) ── */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5">
         {orderState === 'qty' ? (
-          /* ── Qty picker row (replaces badges while choosing) ── */
+          /* ── Qty picker ── */
           <div className="flex items-center gap-1.5 w-full" onClick={e => e.stopPropagation()}>
-            {/* Cancel */}
             <button
               onClick={handleCancel}
               style={{ fontSize: 14, lineHeight: 1, padding: '3px 6px', color: T.fgTertiary, background: 'transparent', border: 'none', cursor: 'pointer', flexShrink: 0 }}
             >
               ×
             </button>
-            {/* Stepper */}
             <div
               className="flex items-center rounded overflow-hidden flex-shrink-0"
               style={{ border: `0.5px solid ${T.borderDefault}` }}
@@ -295,7 +319,6 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
                 style={{ width: 24, height: 26, fontSize: 14, lineHeight: 1, color: T.fgSecondary, background: T.bgTertiary, border: 'none', cursor: 'pointer', borderLeft: `0.5px solid ${T.borderDefault}` }}
               >+</button>
             </div>
-            {/* Confirm */}
             <button
               onClick={handleConfirm}
               className="flex-1 rounded"
@@ -311,19 +334,18 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
             </button>
           </div>
         ) : (
-          /* ── Normal footer ── */
+          /* ── Normal: last scanned timestamp + action button ── */
           <>
-            <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-              <ConvictionMeter value={sym.conviction} />
-              <FeedHealthBadge status={sym.feedAgreement} />
-            </div>
+            <span style={{ fontSize: 11, color: T.fgTertiary }}>
+              {timeAgo(sym.firedAt) ? `Scanned ${timeAgo(sym.firedAt)}` : ''}
+            </span>
             {(() => {
               const noSignal = !sym.signalId || !placeOrder
               const btnColor = isLong ? T.long : T.short
               const cfg = {
                 idle:    { label: isLong ? '↑ BUY' : '↓ SELL', bg: isLong ? 'rgba(45,212,191,0.12)' : 'rgba(251,113,133,0.12)', border: isLong ? 'rgba(45,212,191,0.38)' : 'rgba(251,113,133,0.38)' },
-                placing: { label: '…',                           bg: 'rgba(255,255,255,0.06)',          border: 'rgba(255,255,255,0.14)'                                                                  },
-                done:    { label: '✓ Placed',                    bg: 'rgba(45,212,191,0.18)',           border: 'rgba(45,212,191,0.50)'                                                                   },
+                placing: { label: '…',        bg: 'rgba(255,255,255,0.06)', border: 'rgba(255,255,255,0.14)' },
+                done:    { label: '✓ Placed', bg: 'rgba(45,212,191,0.18)', border: 'rgba(45,212,191,0.50)' },
               }[orderState] ?? { label: '↑', bg: 'transparent', border: 'transparent' }
               return (
                 <button
