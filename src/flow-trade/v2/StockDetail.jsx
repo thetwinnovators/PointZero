@@ -293,6 +293,11 @@ function TrendlinePanel({ sym }) {
       >
         Trendline Analysis
       </div>
+      {sym.structure && (
+        <p style={{ fontSize: 12, color: T.fgSecondary, lineHeight: 1.45, marginBottom: 10 }}>
+          {sym.structure}
+        </p>
+      )}
       <div className="flex flex-col gap-2.5">
         {rows.map(({ label, value }) => (
           <div key={label} className="flex flex-col gap-0.5">
