@@ -73,6 +73,8 @@ export const flowTradeApi = {
   getPolygonPrices:    (symbols)     => req('GET',    `/flow-trade/quotes/polygon?symbols=${symbols.join(',')}`),
   // Day audit — chronological fill ledger for one trading day
   getDayAudit:         (date)        => req('GET',    `/flow-trade/day-audit${date ? `?date=${date}` : ''}`),
+  // Month audit — per-day realized P&L from the same fill ledger
+  getMonthAudit:       (month)       => req('GET',    `/flow-trade/month-audit${month ? `?month=${month}` : ''}`),
   // Approval queue
   getApprovalQueue:    ()            => req('GET',    '/flow-trade/approval-queue'),
   approveQueueItem:    (id, qty)     => req('POST',   `/flow-trade/approval-queue/${id}/approve`, { qty }),

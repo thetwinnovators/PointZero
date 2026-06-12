@@ -338,6 +338,72 @@ export class FlowTradeModule {
     }
   }
 
+  /** ET calendar date (YYYY-MM-DD) for an ISO timestamp. */
+  private etDate(iso: string): string {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date(iso))
+  }
+
+  /** Fetch the account's full fill history (ascending) up to `untilIso` and
+   *  annotate every fill via a FIFO lot engine: buys cover short lots first
+   *  (remainder opens long), sells close long lots first (remainder opens
+   *  short). Closing fills carry realized P&L against their true entry lots. */
+  private async annotatedFills(untilIso: string): Promise<Array<{
+    time: string; symbol: string; action: string; qty: number; price: number; realized: number | null
+  }>> {
+    const fills: any[] = []
+    let pageToken: string | null = null
+    for (let i = 0; i < 50; i++) {
+      const qs = `activity_types=FILL&after=${encodeURIComponent('2025-01-01T00:00:00Z')}` +
+                 `&until=${encodeURIComponent(untilIso)}&direction=asc&page_size=100` +
+                 (pageToken ? `&page_token=${pageToken}` : '')
+      const page = await this.alpacaFetch(`/v2/account/activities?${qs}`)
+      if (!Array.isArray(page) || page.length === 0) break
+      fills.push(...page)
+      if (page.length < 100) break
+      pageToken = page.at(-1).id
+    }
+
+    const longs:  Record<string, { qty: number; price: number }[]> = {}
+    const shorts: Record<string, { qty: number; price: number }[]> = {}
+    const out: Array<{ time: string; symbol: string; action: string; qty: number; price: number; realized: number | null }> = []
+
+    for (const f of fills) {
+      const sym   = f.symbol as string
+      const qty   = parseFloat(f.qty)
+      const price = parseFloat(f.price)
+      if (!sym || !qty || !price) continue
+
+      const isBuy     = f.side === 'buy'
+      const closeBook = isBuy ? (shorts[sym] ??= []) : (longs[sym] ??= [])
+      const openBook  = isBuy ? (longs[sym]  ??= []) : (shorts[sym] ??= [])
+
+      let remaining = qty
+      let realized  = 0
+      let closedQty = 0
+      while (remaining > 1e-9 && closeBook.length > 0) {
+        const lot  = closeBook[0]!
+        const take = Math.min(lot.qty, remaining)
+        realized  += (isBuy ? lot.price - price : price - lot.price) * take
+        lot.qty   -= take
+        remaining -= take
+        closedQty += take
+        if (lot.qty <= 1e-9) closeBook.shift()
+      }
+      if (remaining > 1e-9) openBook.push({ qty: remaining, price })
+
+      const action = isBuy
+        ? (closedQty > 0 ? 'COVER SHORT' : 'BUY LONG')
+        : (closedQty > 0 ? 'SELL LONG' : 'SELL SHORT')
+      out.push({
+        time: f.transaction_time, symbol: sym, action, qty, price,
+        realized: closedQty > 0 ? Math.round(realized * 100) / 100 : null,
+      })
+    }
+    return out
+  }
+
   /** Map an order failure to an HTTP status + readable message.
    *  Parses nested Alpaca JSON instead of leaking raw response text. */
   private shapeOrderError(e: any, symbol: string): { code: number; error: string } {
@@ -916,83 +982,55 @@ export class FlowTradeModule {
     })
 
     // ── Day audit — chronological fill ledger straight from Alpaca's books ──
-    // Reconstructs the day's receipt: every fill, paired FIFO against its
-    // true entry lots (window reaches back 14 days so overnight positions
-    // resolve to their real entry prices), realized P&L per closing fill.
+    // Every fill on the requested day, FIFO-paired against its true entry
+    // lots (full account history), realized P&L per closing fill.
     app.get('/flow-trade/day-audit', async (req, reply) => {
       if (!requireAuth(req, reply)) return
       if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
 
       const { date } = req.query as { date?: string }
       const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : getTradeDateNY()
+      const until = new Date(new Date(`${day}T00:00:00-04:00`).getTime() + 30 * 3_600_000).toISOString()
 
-      const dayStart = new Date(`${day}T00:00:00-04:00`)
-      // Walk the FULL fill history: a bounded lookback misreads sells that
-      // close lots opened before the window as fresh short opens (no P&L).
-      const after = '2025-01-01T00:00:00Z'
-      const until = new Date(dayStart.getTime() + 30 * 3_600_000).toISOString()
-
-      const fills: any[] = []
-      let pageToken: string | null = null
       try {
-        for (let i = 0; i < 50; i++) {
-          const qs = `activity_types=FILL&after=${encodeURIComponent(after)}&until=${encodeURIComponent(until)}` +
-                     `&direction=asc&page_size=100${pageToken ? `&page_token=${pageToken}` : ''}`
-          const page = await this.alpacaFetch(`/v2/account/activities?${qs}`)
-          if (!Array.isArray(page) || page.length === 0) break
-          fills.push(...page)
-          if (page.length < 100) break
-          pageToken = page.at(-1).id
-        }
+        const all  = await this.annotatedFills(until)
+        const rows = all.filter(r => this.etDate(r.time) === day)
+        const totalRealized = Math.round(rows.reduce((s, r) => s + (r.realized ?? 0), 0) * 100) / 100
+        return { date: day, rows, totalRealized }
       } catch (e: any) {
         return reply.code(502).send({ error: e.message })
       }
+    })
 
-      // FIFO lot engine — a buy covers short lots first (remainder opens long);
-      // a sell closes long lots first (remainder opens short).
-      const longs:  Record<string, { qty: number; price: number }[]> = {}
-      const shorts: Record<string, { qty: number; price: number }[]> = {}
-      const etDate = (iso: string) => new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-      }).format(new Date(iso))
+    // ── Month audit — per-day realized P&L from the same fill ledger ─────
+    // Drives the journal calendar so its cells match the day receipts
+    // by construction (one source of truth: Alpaca fills).
+    app.get('/flow-trade/month-audit', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
 
-      const rows: any[] = []
-      let totalRealized = 0
-      for (const f of fills) {
-        const sym = f.symbol as string
-        const qty = parseFloat(f.qty)
-        const price = parseFloat(f.price)
-        if (!sym || !qty || !price) continue
+      const { month } = req.query as { month?: string }
+      const m = month && /^\d{4}-\d{2}$/.test(month) ? month : getTradeDateNY().slice(0, 7)
+      const [y, mo] = m.split('-').map(Number)
+      const until = new Date(Date.UTC(y!, mo!, 2)).toISOString()
 
-        const isBuy     = f.side === 'buy'
-        const closeBook = isBuy ? (shorts[sym] ??= []) : (longs[sym] ??= [])
-        const openBook  = isBuy ? (longs[sym]  ??= []) : (shorts[sym] ??= [])
-
-        let remaining = qty
-        let realized  = 0
-        let closedQty = 0
-        while (remaining > 0 && closeBook.length > 0) {
-          const lot  = closeBook[0]!
-          const take = Math.min(lot.qty, remaining)
-          realized  += (isBuy ? lot.price - price : price - lot.price) * take
-          lot.qty   -= take
-          remaining -= take
-          closedQty += take
-          if (lot.qty <= 0) closeBook.shift()
+      try {
+        const all = await this.annotatedFills(until)
+        const days: Record<string, { realized: number; fills: number; closes: number }> = {}
+        for (const r of all) {
+          const d = this.etDate(r.time)
+          if (!d.startsWith(m)) continue
+          const e = (days[d] ??= { realized: 0, fills: 0, closes: 0 })
+          e.fills++
+          if (r.realized != null) {
+            e.realized = Math.round((e.realized + r.realized) * 100) / 100
+            e.closes++
+          }
         }
-        if (remaining > 0) openBook.push({ qty: remaining, price })
-
-        if (etDate(f.transaction_time) === day) {
-          const action = isBuy
-            ? (closedQty > 0 ? 'COVER SHORT' : 'BUY LONG')
-            : (closedQty > 0 ? 'SELL LONG' : 'SELL SHORT')
-          const r = closedQty > 0 ? Math.round(realized * 100) / 100 : null
-          if (r != null) totalRealized += r
-          rows.push({ time: f.transaction_time, symbol: sym, action, qty, price, realized: r })
-        }
+        return { month: m, days }
+      } catch (e: any) {
+        return reply.code(502).send({ error: e.message })
       }
-
-      return { date: day, rows, totalRealized: Math.round(totalRealized * 100) / 100 }
     })
 
     // ── Polygon.io price quotes (fallback for Yahoo Finance) ─────────────

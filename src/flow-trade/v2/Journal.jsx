@@ -225,26 +225,54 @@ function CalendarView({ trades, onSelectDay }) {
   const [viewYear,  setViewYear]  = useState(now.getFullYear())
   const [viewMonth, setViewMonth] = useState(now.getMonth())
 
+  // Fill-based per-day P&L from Alpaca — same source as the day receipt, so
+  // calendar cells and receipts match by construction. Falls back to the
+  // local journal while loading or if the daemon is unreachable.
+  const [fillDays, setFillDays] = useState(null)
+  useEffect(() => {
+    let alive = true
+    setFillDays(null)
+    flowTradeApi.getMonthAudit(`${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`)
+      .then(r => { if (alive) setFillDays(r?.days ?? {}) })
+      .catch(() => { if (alive) setFillDays(null) })
+    return () => { alive = false }
+  }, [viewYear, viewMonth])
+
   const firstDay    = new Date(viewYear, viewMonth, 1).getDay()
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
 
-  // Build per-day aggregation + monthly totals
+  // Local-journal fallback aggregation
   const dayMap = {}
-  let monthTotalPL    = 0
-  let monthTradeCount = 0
+  let localTotalPL    = 0
+  let localTradeCount = 0
   trades.forEach(t => {
     // Group by close date (when P&L was realised); fall back to open date
     const d = new Date(t.closedAt ?? t.openedAt)
     if (d.getFullYear() === viewYear && d.getMonth() === viewMonth) {
       const key = d.getDate()
-      if (!dayMap[key]) dayMap[key] = { pl: 0, count: 0, wins: 0 }
+      if (!dayMap[key]) dayMap[key] = { pl: 0, count: 0 }
       dayMap[key].pl    += t.pl
       dayMap[key].count++
-      if (t.outcome === 'target_hit') dayMap[key].wins++
-      monthTotalPL    += t.pl
-      monthTradeCount++
+      localTotalPL    += t.pl
+      localTradeCount++
     }
   })
+
+  // Prefer fill truth when loaded
+  const usingFills = fillDays != null
+  const monthTotalPL = usingFills
+    ? Object.values(fillDays).reduce((s, d) => s + d.realized, 0)
+    : localTotalPL
+  const monthTradeCount = usingFills
+    ? Object.values(fillDays).reduce((s, d) => s + d.closes, 0)
+    : localTradeCount
+  const dataForDay = (day) => {
+    if (usingFills) {
+      const fd = fillDays[`${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`]
+      return fd && fd.closes > 0 ? { pl: fd.realized, count: fd.closes } : null
+    }
+    return dayMap[day] ?? null
+  }
 
   const plPos       = monthTotalPL >= 0
   const monthLabel  = CAL_MONTHS.find(m => m.year === viewYear && m.month === viewMonth)?.label
@@ -274,7 +302,7 @@ function CalendarView({ trades, onSelectDay }) {
         {/* Right: trade count + month dropdown */}
         <div className="flex items-center gap-3">
           <span style={{ fontSize: 11, color: T.fgTertiary }}>
-            {monthTradeCount} trade{monthTradeCount !== 1 ? 's' : ''}
+            {monthTradeCount} close{monthTradeCount !== 1 ? 's' : ''}{usingFills ? '' : ' (local)'}
           </span>
           <select
             value={`${viewYear}-${viewMonth}`}
@@ -314,7 +342,7 @@ function CalendarView({ trades, onSelectDay }) {
           if (!day) {
             return <div key={`blank-${i}`} style={{ minHeight: 72 }} />
           }
-          const data = dayMap[day]
+          const data = dataForDay(day)
           const isToday = day === now.getDate() && viewYear === now.getFullYear() && viewMonth === now.getMonth()
           const plPos   = data && data.pl >= 0
 
@@ -337,10 +365,10 @@ function CalendarView({ trades, onSelectDay }) {
               {data && (
                 <>
                   <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 600, color: plPos ? T.success : T.danger, marginTop: 4 }}>
-                    {plPos ? '+' : ''}${Math.abs(data.pl).toFixed(0)}
+                    {plPos ? '+' : '-'}${Math.abs(data.pl).toFixed(0)}
                   </span>
                   <span style={{ fontSize: 11, color: T.fgTertiary, marginTop: 2 }}>
-                    {data.count} trade{data.count !== 1 ? 's' : ''}
+                    {data.count} close{data.count !== 1 ? 's' : ''}
                   </span>
                 </>
               )}
