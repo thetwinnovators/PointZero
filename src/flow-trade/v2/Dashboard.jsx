@@ -16,6 +16,19 @@ function timeAgo(iso) {
 }
 
 // ── Combined status + filter bar ─────────────────────────────────────────────
+// The daemon only generates signals 9:45 AM–3:45 PM ET (post-open buffer +
+// EOD flatten window, see preTradeFilters.ts). Outside that window the
+// Actionable section can never fill — say so instead of "scanning".
+function scanWindowOpen() {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', hour12: false, hour: '2-digit', minute: '2-digit', weekday: 'short',
+  }).formatToParts(new Date())
+  const get = t => parts.find(p => p.type === t)?.value
+  const wd = get('weekday')
+  const hm = `${get('hour')}:${get('minute')}`
+  return wd !== 'Sat' && wd !== 'Sun' && hm >= '09:45' && hm < '15:45'
+}
+
 // Aggregate feed health across the watchlist: any disagreement wins (it
 // pauses trades), then full agreement, then Polygon fallback, else single feed.
 function aggregateFeedStatus(watchlist) {
@@ -29,6 +42,7 @@ function aggregateFeedStatus(watchlist) {
 function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3, filter, setFilter }) {
   const T = useT()
   const aggFeedStatus = aggregateFeedStatus(watchlist)
+  const scanning = scanWindowOpen()
   const opts = [
     { id: 'all',        label: 'All',        count: watchlist.length },
     { id: 'actionable', label: 'Actionable', count: watchlist.filter(s => s.status === 'actionable').length },
@@ -41,11 +55,15 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
       className="flex items-center gap-3 px-5 flex-shrink-0"
       style={{ background: 'rgba(255,255,255,0.018)', borderBottom: `0.5px solid ${T.borderDefault}`, minHeight: 38 }}
     >
-      {/* Liveness */}
+      {/* Liveness — reflects the daemon's 9:45–15:45 ET signal window */}
       <div className="flex items-center gap-1.5 flex-shrink-0">
-        <Zap size={10} style={{ color: T.success }} />
-        <span style={{ fontSize: 12, color: T.success, fontWeight: 500 }}>Scanning</span>
-        <span style={{ fontSize: 11, color: T.fgTertiary }}>· checks every minute</span>
+        <Zap size={10} style={{ color: scanning ? T.success : T.fgTertiary }} />
+        <span style={{ fontSize: 12, color: scanning ? T.success : T.fgTertiary, fontWeight: 500 }}>
+          {scanning ? 'Scanning' : 'Signal window closed'}
+        </span>
+        <span style={{ fontSize: 11, color: T.fgTertiary }}>
+          {scanning ? '· checks every minute' : '· signals fire 9:45 AM – 3:45 PM ET'}
+        </span>
       </div>
 
       <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
@@ -515,7 +533,7 @@ function ApprovalQueue({ items, onApprove, onReject }) {
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 export function Dashboard({ onSelectSymbol }) {
   const T = useT()
-  const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem } = useV2()
+  const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem, aiMode } = useV2()
   const [filter, setFilter]         = useState('all')
   const [filteredCollapsed, setFC]  = useState(false)
 
@@ -558,14 +576,17 @@ export function Dashboard({ onSelectSymbol }) {
       {/* Card grid — scrollable */}
       <div className="flex-1 overflow-y-auto min-h-0 p-4 flex flex-col gap-6">
 
-        {/* Actionable now */}
-        {(filter === 'all' || filter === 'actionable') && (
+        {/* Actionable now — in autopilot the AI consumes signals within seconds,
+            so an empty section is permanent noise; hide it until something is live */}
+        {(filter === 'actionable' || (filter === 'all' && (aiMode !== 'autopilot' || actionable.length > 0))) && (
           <div>
             <SectionHead label="Actionable now" count={actionable.length} dotColor={T.success} />
             {actionable.length === 0 ? (
               <div className="rounded-lg p-4 text-center" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
                 <span style={{ fontSize: 12, color: T.fgTertiary }}>
-                  No live setups right now — scanning {watchlist.length} symbols every minute. New signals appear here the moment one triggers.
+                  {scanWindowOpen()
+                    ? `No live setups right now — scanning ${watchlist.length} symbols every minute. New signals appear here the moment one triggers.`
+                    : 'The signal window (9:45 AM – 3:45 PM ET) is closed — scanning resumes at the next market open.'}
                 </span>
               </div>
             ) : (
