@@ -34,7 +34,7 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
       <div className="flex items-center gap-1.5 flex-shrink-0">
         <Zap size={10} style={{ color: T.success }} />
         <span style={{ fontSize: 12, color: T.success, fontWeight: 500 }}>Scanning</span>
-        <span style={{ fontSize: 11, color: T.fgTertiary }}>· next in 4:22</span>
+        <span style={{ fontSize: 11, color: T.fgTertiary }}>· checks every minute</span>
       </div>
 
       <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
@@ -534,7 +534,9 @@ export function Dashboard({ onSelectSymbol }) {
             <SectionHead label="Actionable now" count={actionable.length} dotColor={T.success} />
             {actionable.length === 0 ? (
               <div className="rounded-lg p-4 text-center" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-                <span style={{ fontSize: 12, color: T.fgTertiary }}>No setups cleared threshold at last scan — next scan in 4:22.</span>
+                <span style={{ fontSize: 12, color: T.fgTertiary }}>
+                  No live setups right now — scanning {watchlist.length} symbols every minute. New signals appear here the moment one triggers.
+                </span>
               </div>
             ) : (
               <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
