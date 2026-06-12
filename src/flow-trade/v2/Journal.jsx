@@ -102,9 +102,10 @@ const CAL_MONTHS = [
 ]
 
 // ── Day receipt — chronological fill ledger from Alpaca's books ───────────────
+// Compact two-line rows: designed for the 280px analytics sidebar.
 function DayReceipt({ date, onClose }) {
   const T = useT()
-  const { risk } = useV2()
+  const { risk, journal = [] } = useV2()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
 
@@ -117,80 +118,96 @@ function DayReceipt({ date, onClose }) {
     return () => { alive = false }
   }, [date])
 
-  const isToday = date === new Date().toLocaleDateString('en-CA')
-  const fmtTime = iso => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })
-  const dayLabel = new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+  const isToday  = date === new Date().toLocaleDateString('en-CA')
+  const fmtTime  = iso => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+  const fmtQty   = q => Number.isInteger(q) ? q : parseFloat(q.toFixed(4))
+  const dayLabel = new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
   const totalPos = (data?.totalRealized ?? 0) >= 0
+
+  // Local-journal total for the same day — surfaced when it disagrees so
+  // recording gaps are visible instead of silently confusing.
+  const localTrades = journal.filter(t => new Date(t.closedAt ?? t.openedAt).toLocaleDateString('en-CA') === date)
+  const localDayPL  = localTrades.length > 0 ? localTrades.reduce((s, t) => s + (t.pl ?? 0), 0) : null
 
   return (
     <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}`, background: T.bgSecondary }}>
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2.5" style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}>
-        <div className="flex items-center gap-2">
-          <Receipt size={13} style={{ color: T.fgTertiary }} />
-          <span style={{ fontSize: 12, fontWeight: 600, color: T.fgSecondary }}>Day receipt — {dayLabel}</span>
-          <span style={{ fontSize: 10, color: T.fgTertiary }}>from Alpaca fill records</span>
+      <div className="flex items-center justify-between px-3 py-2.5" style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Receipt size={12} style={{ color: T.fgTertiary, flexShrink: 0 }} />
+          <span style={{ fontSize: 11, fontWeight: 600, color: T.fgSecondary, whiteSpace: 'nowrap' }}>Day receipt — {dayLabel}</span>
         </div>
         <button
           onClick={onClose}
-          style={{ background: 'transparent', border: 'none', padding: 2, lineHeight: 0, color: T.fgTertiary, cursor: 'pointer' }}
+          style={{ background: 'transparent', border: 'none', padding: 2, lineHeight: 0, color: T.fgTertiary, cursor: 'pointer', flexShrink: 0 }}
         >
-          <X size={13} />
+          <X size={12} />
         </button>
+      </div>
+      <div className="px-3 py-1" style={{ fontSize: 9, color: T.fgTertiary, borderBottom: `0.5px solid ${T.borderDefault}` }}>
+        From Alpaca fill records — each close priced against its true entry
       </div>
 
       {/* Body */}
       {error && (
-        <div className="px-4 py-4" style={{ fontSize: 12, color: T.danger }}>Could not load fills: {error}</div>
+        <div className="px-3 py-3" style={{ fontSize: 11, color: T.danger }}>Could not load fills: {error}</div>
       )}
       {!error && !data && (
-        <div className="px-4 py-4" style={{ fontSize: 12, color: T.fgTertiary }}>Loading fills…</div>
+        <div className="px-3 py-3" style={{ fontSize: 11, color: T.fgTertiary }}>Loading fills…</div>
       )}
       {data && data.rows.length === 0 && (
-        <div className="px-4 py-4" style={{ fontSize: 12, color: T.fgTertiary }}>No fills on this day.</div>
+        <div className="px-3 py-3" style={{ fontSize: 11, color: T.fgTertiary }}>No fills on this day.</div>
       )}
       {data && data.rows.length > 0 && (
         <>
-          {/* Column headers */}
-          <div className="grid px-4 py-1.5" style={{ gridTemplateColumns: '90px 1fr 110px 130px 90px', borderBottom: `0.5px solid ${T.borderDefault}` }}>
-            {['Time', 'Action', 'Symbol', 'Fill', 'P&L'].map(h => (
-              <span key={h} style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{h}</span>
-            ))}
+          {/* Ledger rows — time/action/P&L over symbol/fill */}
+          <div style={{ maxHeight: 340, overflowY: 'auto' }}>
+            {data.rows.map((r, i) => {
+              const opening = r.realized == null
+              const buySide = r.action.startsWith('BUY') || r.action.startsWith('COVER')
+              return (
+                <div
+                  key={i}
+                  className="px-3 py-2"
+                  style={{ borderBottom: i < data.rows.length - 1 ? `0.5px solid ${T.borderDefault}` : 'none' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span style={{ fontSize: 10, fontFamily: 'monospace', color: T.fgTertiary, flexShrink: 0 }}>{fmtTime(r.time)}</span>
+                      <span style={{ fontSize: 10, fontWeight: 700, color: buySide ? T.long : T.short, whiteSpace: 'nowrap' }}>{r.action}</span>
+                    </span>
+                    <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 600, flexShrink: 0, color: opening ? T.fgTertiary : r.realized >= 0 ? T.success : T.danger }}>
+                      {opening ? '—' : `${r.realized >= 0 ? '+' : ''}$${r.realized.toFixed(2)}`}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mt-0.5">
+                    <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary }}>{r.symbol}</span>
+                    <span style={{ fontSize: 10, fontFamily: 'monospace', color: T.fgTertiary }}>{fmtQty(r.qty)} sh @ ${r.price.toFixed(2)}</span>
+                  </div>
+                </div>
+              )
+            })}
           </div>
-          {/* Ledger rows */}
-          {data.rows.map((r, i) => {
-            const opening = r.realized == null
-            const buySide = r.action.startsWith('BUY') || r.action.startsWith('COVER')
-            return (
-              <div
-                key={i}
-                className="grid px-4 py-2 items-center"
-                style={{ gridTemplateColumns: '90px 1fr 110px 130px 90px', borderBottom: i < data.rows.length - 1 ? `0.5px solid ${T.borderDefault}` : 'none' }}
-              >
-                <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary }}>{fmtTime(r.time)}</span>
-                <span style={{ fontSize: 11, fontWeight: 600, color: buySide ? T.long : T.short }}>{r.action}</span>
-                <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary }}>{r.symbol}</span>
-                <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgSecondary }}>{r.qty} sh @ ${r.price.toFixed(2)}</span>
-                <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: opening ? T.fgTertiary : r.realized >= 0 ? T.success : T.danger }}>
-                  {opening ? '—' : `${r.realized >= 0 ? '+' : ''}$${r.realized.toFixed(2)}`}
-                </span>
-              </div>
-            )
-          })}
           {/* Totals */}
-          <div className="px-4 py-3" style={{ borderTop: `0.5px solid ${T.borderDefault}`, background: T.bgTertiary }}>
-            <div className="flex items-center justify-between">
-              <span style={{ fontSize: 11, fontWeight: 600, color: T.fgSecondary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Realized from trades</span>
-              <span style={{ fontSize: 14, fontFamily: 'monospace', fontWeight: 700, color: totalPos ? T.success : T.danger }}>
+          <div className="px-3 py-2.5" style={{ borderTop: `0.5px solid ${T.borderDefault}`, background: T.bgTertiary }}>
+            <div className="flex items-center justify-between gap-2">
+              <span style={{ fontSize: 10, fontWeight: 600, color: T.fgSecondary, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Realized from trades</span>
+              <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 700, color: totalPos ? T.success : T.danger }}>
                 {totalPos ? '+' : ''}${data.totalRealized.toFixed(2)}
               </span>
             </div>
-            {isToday && risk && (
-              <div className="flex items-center justify-between mt-1.5">
-                <span style={{ fontSize: 10, color: T.fgTertiary }}>
-                  Account day move (incl. overnight drift &amp; open positions)
+            {localDayPL != null && Math.abs(localDayPL - data.totalRealized) > 0.01 && (
+              <div className="flex items-center justify-between gap-2 mt-1.5">
+                <span style={{ fontSize: 9, color: T.fgTertiary }}>Local journal (can have recording gaps)</span>
+                <span style={{ fontSize: 10, fontFamily: 'monospace', fontWeight: 600, color: localDayPL >= 0 ? T.success : T.danger }}>
+                  {localDayPL >= 0 ? '+' : ''}${localDayPL.toFixed(2)}
                 </span>
-                <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 600, color: risk.dailyPL >= 0 ? T.success : T.danger }}>
+              </div>
+            )}
+            {isToday && risk && (
+              <div className="flex items-center justify-between gap-2 mt-1.5">
+                <span style={{ fontSize: 9, color: T.fgTertiary }}>Account day move (incl. overnight drift)</span>
+                <span style={{ fontSize: 10, fontFamily: 'monospace', fontWeight: 600, color: risk.dailyPL >= 0 ? T.success : T.danger }}>
                   {risk.dailyPL >= 0 ? '+' : ''}${risk.dailyPL.toFixed(2)}
                 </span>
               </div>
@@ -514,18 +531,20 @@ export function Journal() {
             </div>
           ) : (
             <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-              <div className="flex flex-col gap-4">
-                {auditDate && <DayReceipt date={auditDate} onClose={() => setAuditDate(null)} />}
-                <CalendarView trades={journal} onSelectDay={setAuditDate} />
-              </div>
+              <CalendarView trades={journal} onSelectDay={setAuditDate} />
             </div>
           )}
         </div>
 
-        {/* Right — Analytics sidebar (stacked vertically, ~280px wide) */}
-        <div style={{ width: 280, flexShrink: 0 }}>
-          <SectionLabel>Analytics</SectionLabel>
-          <Analytics trades={journal} />
+        {/* Right — Day receipt + Analytics sidebar (stacked, ~280px wide) */}
+        <div className="flex flex-col gap-4" style={{ width: 280, flexShrink: 0 }}>
+          {viewMode === 'calendar' && auditDate && (
+            <DayReceipt date={auditDate} onClose={() => setAuditDate(null)} />
+          )}
+          <div>
+            <SectionLabel>Analytics</SectionLabel>
+            <Analytics trades={journal} />
+          </div>
         </div>
       </div>
     </div>

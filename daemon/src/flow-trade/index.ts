@@ -927,13 +927,15 @@ export class FlowTradeModule {
       const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : getTradeDateNY()
 
       const dayStart = new Date(`${day}T00:00:00-04:00`)
-      const after = new Date(dayStart.getTime() - 14 * 86_400_000).toISOString()
+      // Walk the FULL fill history: a bounded lookback misreads sells that
+      // close lots opened before the window as fresh short opens (no P&L).
+      const after = '2025-01-01T00:00:00Z'
       const until = new Date(dayStart.getTime() + 30 * 3_600_000).toISOString()
 
       const fills: any[] = []
       let pageToken: string | null = null
       try {
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 50; i++) {
           const qs = `activity_types=FILL&after=${encodeURIComponent(after)}&until=${encodeURIComponent(until)}` +
                      `&direction=asc&page_size=100${pageToken ? `&page_token=${pageToken}` : ''}`
           const page = await this.alpacaFetch(`/v2/account/activities?${qs}`)
