@@ -48,12 +48,19 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = []) 
   const equity     = parseFloat(account.equity      ?? 0)
   const unrealized = positions.reduce((s, p) => s + (p.pl ?? 0), 0)
 
-  // Derive today's realized P&L directly from the local positions table —
-  // same source the calendar uses. US market trades always have UTC timestamps
-  // between 13:30–20:00 UTC so UTC-date slicing is safe.
-  const todayUTC = new Date().toISOString().slice(0, 10)
+  // Derive today's realized P&L using LOCAL calendar date — same logic the
+  // journal calendar uses (new Date().getDate() etc.). UTC string slicing was
+  // wrong for non-UTC timezones: once UTC rolls past midnight the UTC date
+  // advances but the user's local day hasn't changed, giving zero realized P&L
+  // even though trades closed today are visible in the calendar.
+  const _now = new Date()
+  const _y = _now.getFullYear(), _m = _now.getMonth(), _d = _now.getDate()
   const realized = localPos
-    .filter(p => CLOSED_STATUSES.includes(p.status) && (p.closed_at ?? '').slice(0, 10) === todayUTC)
+    .filter(p => {
+      if (!CLOSED_STATUSES.includes(p.status)) return false
+      const cd = new Date(p.closed_at ?? p.opened_at)
+      return cd.getFullYear() === _y && cd.getMonth() === _m && cd.getDate() === _d
+    })
     .reduce((s, p) => s + (p.pnl ?? 0), 0)
 
   const dailyPL    = realized + unrealized
