@@ -292,19 +292,45 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
 export function FeedHealthBadge({ status = 'agree' }) {
   const T   = useT()
   const cfg = {
-    agree:            { label: 'Feeds agree',       dot: T.success,    fg: T.success,    bg: 'rgba(45,212,191,0.10)',   bd: 'rgba(45,212,191,0.22)'  },
-    disagree:         { label: 'Feeds disagree',    dot: T.danger,     fg: T.danger,     bg: 'rgba(248,113,113,0.10)',  bd: 'rgba(248,113,113,0.22)' },
-    agree_polygon:    { label: 'Polygon verified',  dot: '#2dd4bf',    fg: '#2dd4bf',    bg: 'rgba(45,212,191,0.10)',   bd: 'rgba(45,212,191,0.22)'  },
-    disagree_polygon: { label: 'Polygon disagree',  dot: '#f87171',    fg: '#f87171',    bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)' },
-    unavailable:      { label: 'Single feed',       dot: T.fgTertiary, fg: T.fgTertiary, bg: T.bgTertiary,             bd: T.borderDefault          },
-  }[status] ?? { label: status, dot: T.fgTertiary, fg: T.fgTertiary, bg: T.bgTertiary, bd: T.borderDefault }
+    agree:            { label: 'Feeds agree',       dot: T.success,    fg: T.success,    bg: 'rgba(45,212,191,0.10)',   bd: 'rgba(45,212,191,0.22)',
+                        feeds: 'Alpaca  ·  Yahoo Finance',   note: 'Both feeds agree within 0.5% — price is verified'              },
+    disagree:         { label: 'Feeds disagree',    dot: T.danger,     fg: T.danger,     bg: 'rgba(248,113,113,0.10)',  bd: 'rgba(248,113,113,0.22)',
+                        feeds: 'Alpaca  ·  Yahoo Finance',   note: 'Prices diverge >0.5% — entry leaf paused until feeds agree'    },
+    agree_polygon:    { label: 'Polygon verified',  dot: '#2dd4bf',    fg: '#2dd4bf',    bg: 'rgba(45,212,191,0.10)',   bd: 'rgba(45,212,191,0.22)',
+                        feeds: 'Alpaca  ·  Polygon.io',      note: 'Yahoo Finance unavailable — Polygon fallback agrees within 0.5%' },
+    disagree_polygon: { label: 'Polygon disagree',  dot: '#f87171',    fg: '#f87171',    bg: 'rgba(248,113,113,0.10)', bd: 'rgba(248,113,113,0.22)',
+                        feeds: 'Alpaca  ·  Polygon.io',      note: 'Yahoo Finance unavailable — Polygon fallback diverges >0.5%, entry paused' },
+    unavailable:      { label: 'Single feed',       dot: T.fgTertiary, fg: T.fgTertiary, bg: T.bgTertiary,             bd: T.borderDefault,
+                        feeds: 'Alpaca only',                note: 'Yahoo Finance & Polygon.io both unavailable — price unverified' },
+  }[status] ?? { label: status, dot: T.fgTertiary, fg: T.fgTertiary, bg: T.bgTertiary, bd: T.borderDefault, feeds: null, note: null }
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full flex-shrink-0"
+      className="group relative inline-flex items-center gap-1 rounded-full flex-shrink-0"
       style={{ fontSize: 12, fontWeight: 500, color: cfg.fg, background: cfg.bg, border: `0.5px solid ${cfg.bd}`, padding: '2px 7px 2px 5px' }}
     >
       <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: cfg.dot }} />
       {cfg.label}
+      {/* Tooltip — appears above badge on hover */}
+      {cfg.feeds && (
+        <div
+          className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50"
+          style={{
+            background: 'rgba(12,12,18,0.97)',
+            border: '0.5px solid rgba(255,255,255,0.12)',
+            borderRadius: 7,
+            padding: '8px 11px',
+            minWidth: 220,
+            boxShadow: '0 6px 20px rgba(0,0,0,0.5)',
+          }}
+        >
+          <div style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.88)', marginBottom: 3, whiteSpace: 'nowrap' }}>
+            {cfg.feeds}
+          </div>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', lineHeight: 1.5 }}>
+            {cfg.note}
+          </div>
+        </div>
+      )}
     </span>
   )
 }
