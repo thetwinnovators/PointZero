@@ -197,12 +197,155 @@ export class FlowTradeModule {
 
     // ── 3. No open position — run the scanner and emit any new signals ─────
     const signals = this.scanner.onTick(tick)
+    if (signals.length === 0) return
+
+    // §6.5 AI mode gates what happens to a fresh signal:
+    //   off       → discard (bars keep accumulating so a later resume isn't cold)
+    //   analyst   → record only
+    //   approval  → record + queue for user approval
+    //   autopilot → record + place bracket order immediately
+    const mode = this.getAiMode()
+    if (mode === 'off') return
+
     for (const raw of signals) {
       const check  = this.riskEngine.canOpenSignal(this.accountBalance)
       const status = check.allowed ? 'active' : 'risk_blocked'
       this.writeSignal(raw, status)
       this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status } })
+      if (check.allowed) this.actOnSignal(raw, mode)
     }
+  }
+
+  private getAiMode(): string {
+    const row = this.db.prepare("SELECT value FROM settings WHERE key = 'ai_mode'").get() as { value: string } | undefined
+    return row?.value ?? 'analyst'
+  }
+
+  /** Approval / autopilot acting on a fresh signal. Only actionable signals
+   *  (R/R ≥ 2.0 — same floor the UI uses) ever reach an order or the queue. */
+  private actOnSignal(raw: RawSignal, mode: string): void {
+    if (mode !== 'approval' && mode !== 'autopilot') return
+    if ((raw.risk_reward ?? 0) < 2.0) return
+
+    const signal = this.db.prepare('SELECT * FROM signals WHERE id = ?').get(raw.id) as Signal | undefined
+    if (!signal || signal.status !== 'active') return
+
+    if (mode === 'approval') {
+      // One pending item per symbol — a re-fire on the next bar must not stack.
+      const existing = this.db.prepare(
+        "SELECT q.id FROM approval_queue q JOIN signals s ON s.id = q.signal_id WHERE q.status = 'pending' AND s.symbol = ?",
+      ).get(signal.symbol)
+      if (existing) return
+      const qid = `apq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      this.db.prepare(
+        "INSERT INTO approval_queue (id, signal_id, status, created_at) VALUES (?, ?, 'pending', ?)",
+      ).run(qid, signal.id, new Date().toISOString())
+      this.hub.emit({ type: 'pending_approval', data: { queueId: qid, symbol: signal.symbol, direction: signal.direction } })
+      return
+    }
+
+    // Autopilot — place the bracket now; failures are logged + emitted, never thrown.
+    this.placeSignalBracket(signal)
+      .then((r) => console.log(`[flow-trade] autopilot: placed ${r.qty} sh ${signal.direction} ${signal.symbol}`))
+      .catch((e: any) => {
+        console.warn(`[flow-trade] autopilot order for ${signal.symbol} failed:`, e?.message)
+        this.hub.emit({ type: 'autopilot_blocked', data: { symbol: signal.symbol, reason: String(e?.message ?? 'order failed') } })
+      })
+  }
+
+  /** Shared execution core: live-count sync → risk gate → bracket order →
+   *  local position insert. Used by the orders route, approval-queue approve,
+   *  and autopilot. Throws on failure (err.riskBlocked = true for gate vetoes). */
+  private async placeSignalBracket(signal: Signal, qty?: number | null): Promise<{
+    orderId: string
+    positionId: string
+    symbol: string
+    qty: number
+    entryPrice: number
+    stopLevel: number
+    targetLevel: number
+  }> {
+    // Reconcile cached position count with live Alpaca before the risk gate.
+    // Bracket auto-closes can miss the daemon's tick handler, leaving the counter
+    // stale (too high) and falsely blocking new entries.
+    try {
+      const livePositions = await this.alpacaFetch('/v2/positions')
+      if (Array.isArray(livePositions)) this.riskEngine.syncPositionCount(livePositions.length)
+    } catch { /* fail-open: use cached count if Alpaca unreachable */ }
+
+    const check = this.riskEngine.canOpenSignal(this.accountBalance)
+    if (!check.allowed) {
+      const err = new Error(check.reason) as Error & { riskBlocked?: boolean }
+      err.riskBlocked = true
+      throw err
+    }
+
+    const entryMid   = (signal.entry_zone_low + signal.entry_zone_high) / 2
+    const entryPrice = entryMid.toFixed(2)
+    // Conviction-based sizing (5–20 shares) when the AI places automatically.
+    // User-supplied qty overrides (e.g. from the approval-queue picker).
+    const convScore  = signal.conviction_score ?? 4
+    const shares = (qty != null && qty >= 1)
+      ? Math.max(1, Math.floor(Number(qty)))
+      : this.riskEngine.convictionShares(convScore, signal.risk_reward)
+    const isLong = signal.direction === 'long'
+
+    const order = await this.alpacaFetch('/v2/orders', {
+      method: 'POST',
+      body: {
+        symbol:        signal.symbol,
+        qty:           String(shares),
+        side:          isLong ? 'buy' : 'sell',
+        type:          'limit',
+        time_in_force: 'day',
+        limit_price:   entryPrice,
+        order_class:   'bracket',
+        stop_loss:     { stop_price:  signal.stop_level.toFixed(2) },
+        take_profit:   { limit_price: signal.target_level.toFixed(2) },
+      },
+    })
+
+    const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    this.db.prepare(`
+      INSERT INTO positions
+        (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)
+    `).run(
+      posId, signal.id, signal.symbol, signal.direction,
+      parseFloat(entryPrice), signal.stop_level, signal.target_level,
+      shares, new Date().toISOString(),
+    )
+
+    this.riskEngine.incrementPositions()
+    this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares } })
+
+    return {
+      orderId:     order.id,
+      positionId:  posId,
+      symbol:      signal.symbol,
+      qty:         shares,
+      entryPrice:  parseFloat(entryPrice),
+      stopLevel:   signal.stop_level,
+      targetLevel: signal.target_level,
+    }
+  }
+
+  /** Map an order failure to an HTTP status + readable message.
+   *  Parses nested Alpaca JSON instead of leaking raw response text. */
+  private shapeOrderError(e: any, symbol: string): { code: number; error: string } {
+    const raw = String(e?.message ?? '')
+    if (e?.riskBlocked) return { code: 400, error: raw }
+    const bodyMatch = raw.match(/Alpaca API \d+:\s*(\{[\s\S]*\})/)
+    if (bodyMatch) {
+      try {
+        const body = JSON.parse(bodyMatch[1]!)
+        if (body.code === 42210000) {
+          return { code: 400, error: `${symbol} cannot be sold short on Alpaca paper trading. Skip this signal or wait for a long setup.` }
+        }
+        if (body.message) return { code: 400, error: body.message }
+      } catch { /* fall through to raw */ }
+    }
+    return { code: 502, error: raw || 'Order failed' }
   }
 
   /** Close an Alpaca position via a market order.  Safe to call even if the
@@ -652,6 +795,86 @@ export class FlowTradeModule {
       return { ok: true }
     })
 
+    // ── AI mode settings (off / analyst / approval / autopilot) ───────────
+    app.get('/flow-trade/settings', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      return { ai_mode: this.getAiMode() }
+    })
+
+    app.post('/flow-trade/settings', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const VALID_MODES = ['off', 'analyst', 'approval', 'autopilot']
+      const { ai_mode } = (req.body ?? {}) as { ai_mode?: string }
+      if (!ai_mode || !VALID_MODES.includes(ai_mode))
+        return reply.code(400).send({ error: `ai_mode must be one of: ${VALID_MODES.join(', ')}` })
+      this.db.prepare(
+        "INSERT INTO settings (key, value) VALUES ('ai_mode', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      ).run(ai_mode)
+      this.hub.emit({ type: 'status_change', data: { ai_mode } })
+      return { ok: true, ai_mode }
+    })
+
+    // ── Approval queue (approval-gated mode) ──────────────────────────────
+    app.get('/flow-trade/approval-queue', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const now = new Date().toISOString()
+      // Expire pending items whose signal window has passed before listing.
+      this.db.prepare(`
+        UPDATE approval_queue SET status = 'expired', resolved_at = ?
+        WHERE status = 'pending'
+          AND signal_id IN (SELECT id FROM signals WHERE expires_at < ?)
+      `).run(now, now)
+      return this.db.prepare(`
+        SELECT q.id, q.signal_id, q.created_at,
+               s.symbol, s.direction, s.setup_type, s.entry_zone_low, s.entry_zone_high,
+               s.stop_level, s.target_level, s.risk_reward, s.rationale, s.expires_at, s.conviction_score
+        FROM approval_queue q JOIN signals s ON s.id = q.signal_id
+        WHERE q.status = 'pending'
+        ORDER BY q.created_at DESC
+      `).all()
+    })
+
+    app.post('/flow-trade/approval-queue/:id/approve', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
+
+      const { id }  = req.params as { id: string }
+      const { qty } = (req.body ?? {}) as { qty?: number }
+      const item = this.db.prepare(
+        "SELECT * FROM approval_queue WHERE id = ? AND status = 'pending'",
+      ).get(id) as { signal_id: string } | undefined
+      if (!item) return reply.code(404).send({ error: 'Queue item not found or already resolved' })
+
+      const signal = this.db.prepare('SELECT * FROM signals WHERE id = ?').get(item.signal_id) as Signal | undefined
+      if (!signal) return reply.code(404).send({ error: 'Signal not found' })
+
+      const now = new Date().toISOString()
+      if (signal.status !== 'active' || signal.expires_at < now) {
+        this.db.prepare("UPDATE approval_queue SET status = 'expired', resolved_at = ? WHERE id = ?").run(now, id)
+        return reply.code(400).send({ error: 'Signal expired before approval' })
+      }
+
+      try {
+        const result = await this.placeSignalBracket(signal, qty)
+        this.db.prepare("UPDATE approval_queue SET status = 'approved', resolved_at = ? WHERE id = ?")
+          .run(new Date().toISOString(), id)
+        return reply.code(201).send(result)
+      } catch (e: any) {
+        const { code, error } = this.shapeOrderError(e, signal.symbol)
+        return reply.code(code).send({ error })
+      }
+    })
+
+    app.post('/flow-trade/approval-queue/:id/reject', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const { id } = req.params as { id: string }
+      const res = this.db.prepare(
+        "UPDATE approval_queue SET status = 'rejected', resolved_at = ? WHERE id = ? AND status = 'pending'",
+      ).run(new Date().toISOString(), id)
+      if (res.changes === 0) return reply.code(404).send({ error: 'Queue item not found or already resolved' })
+      return { ok: true }
+    })
+
     // ── Polygon.io price quotes (fallback for Yahoo Finance) ─────────────
     app.get('/flow-trade/quotes/polygon', async (req, reply) => {
       if (!requireAuth(req, reply)) return
@@ -687,81 +910,12 @@ export class FlowTradeModule {
       if (!signal) return reply.code(404).send({ error: 'Signal not found' })
       if (signal.status !== 'active') return reply.code(400).send({ error: 'Signal is no longer active' })
 
-      // Reconcile cached position count with live Alpaca before the risk gate.
-      // Bracket auto-closes can miss the daemon's tick handler, leaving the counter
-      // stale (too high) and falsely blocking new entries.
       try {
-        const livePositions = await this.alpacaFetch('/v2/positions')
-        if (Array.isArray(livePositions)) this.riskEngine.syncPositionCount(livePositions.length)
-      } catch { /* fail-open: use cached count if Alpaca unreachable */ }
-
-      const check = this.riskEngine.canOpenSignal(this.accountBalance)
-      if (!check.allowed) return reply.code(400).send({ error: check.reason })
-
-      const entryMid   = (signal.entry_zone_low + signal.entry_zone_high) / 2
-      const entryPrice = entryMid.toFixed(2)
-      // Conviction-based sizing (5–20 shares) when AI places automatically.
-      // User-supplied qty overrides (e.g. from the approval-queue slider).
-      const convScore  = signal.conviction_score ?? 4
-      const shares = (qty != null && qty >= 1)
-        ? Math.max(1, Math.floor(Number(qty)))
-        : this.riskEngine.convictionShares(convScore, signal.risk_reward)
-      const isLong     = signal.direction === 'long'
-
-      const orderBody = {
-        symbol:         signal.symbol,
-        qty:            String(shares),
-        side:           isLong ? 'buy' : 'sell',
-        type:           'limit',
-        time_in_force:  'day',
-        limit_price:    entryPrice,
-        order_class:    'bracket',
-        stop_loss:      { stop_price:   signal.stop_level.toFixed(2) },
-        take_profit:    { limit_price:  signal.target_level.toFixed(2) },
-      }
-
-      try {
-        const order = await this.alpacaFetch('/v2/orders', { method: 'POST', body: orderBody })
-
-        const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-        this.db.prepare(`
-          INSERT INTO positions
-            (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)
-        `).run(
-          posId, signalId, signal.symbol, signal.direction,
-          parseFloat(entryPrice), signal.stop_level, signal.target_level,
-          shares, new Date().toISOString(),
-        )
-
-        this.riskEngine.incrementPositions()
-        this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares } })
-
-        return reply.code(201).send({
-          orderId:     order.id,
-          positionId:  posId,
-          symbol:      signal.symbol,
-          qty:         shares,
-          entryPrice:  parseFloat(entryPrice),
-          stopLevel:   signal.stop_level,
-          targetLevel: signal.target_level,
-        })
+        const result = await this.placeSignalBracket(signal, qty)
+        return reply.code(201).send(result)
       } catch (e: any) {
-        // Parse nested Alpaca JSON to give a readable error instead of raw text.
-        const raw = String(e?.message ?? '')
-        const bodyMatch = raw.match(/Alpaca API \d+:\s*(\{[\s\S]*\})/)
-        if (bodyMatch) {
-          try {
-            const body = JSON.parse(bodyMatch[1]!)
-            if (body.code === 42210000) {
-              return reply.code(400).send({
-                error: `${signal.symbol} cannot be sold short on Alpaca paper trading. Skip this signal or wait for a long setup.`,
-              })
-            }
-            if (body.message) return reply.code(400).send({ error: body.message })
-          } catch { /* fall through to raw */ }
-        }
-        return reply.code(502).send({ error: raw || 'Order failed' })
+        const { code, error } = this.shapeOrderError(e, signal.symbol)
+        return reply.code(code).send({ error })
       }
     })
 

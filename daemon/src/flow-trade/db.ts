@@ -60,6 +60,13 @@ const SCHEMA = [
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS approval_queue (
+    id          TEXT PRIMARY KEY,
+    signal_id   TEXT NOT NULL REFERENCES signals(id),
+    status      TEXT NOT NULL DEFAULT 'pending',
+    created_at  TEXT NOT NULL,
+    resolved_at TEXT
+  )`,
 ]
 
 export function openFlowTradeDb(dbPath: string): Database.Database {
