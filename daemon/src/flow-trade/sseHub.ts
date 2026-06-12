@@ -5,6 +5,7 @@ export type SseEventType =
   | 'positions_reset' | 'market_close_sweep'
   | 'risk_blocked' | 'risk_unblocked'
   | 'feed_stale' | 'feed_reconnecting' | 'feed_connected'
+  | 'pending_approval' | 'autopilot_blocked' | 'status_change'
   | 'connected'
 
 export interface SseEvent { type: SseEventType; data?: unknown }
