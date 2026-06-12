@@ -1,7 +1,7 @@
 // src/flow-trade/v2/Risk.jsx
 // §6.3 — Risk — account-level exposure, limits, open positions, P&L
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, TrendingUp, TrendingDown } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, TrendingUp, TrendingDown, X } from 'lucide-react'
 import { T, useT, MetricCard, SectionLabel } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { flowTradeApi } from '../api.js'
@@ -293,23 +293,42 @@ export function RiskSidebar() {
             return (
               <div
                 key={pos.symbol}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5"
+                className="relative flex items-center gap-3 rounded-lg px-3 py-2.5"
                 style={{ background: 'rgba(255,255,255,0.02)', border: `0.5px solid rgba(255,255,255,0.07)` }}
               >
+                {/* Exit icon — top-right corner */}
+                <button
+                  onClick={() => handleExit(pos.symbol)}
+                  disabled={!!closing}
+                  title={closing === pos.symbol ? 'Closing…' : exitError === pos.symbol ? 'Failed' : 'Exit position'}
+                  className="absolute"
+                  style={{
+                    top: 6, right: 6,
+                    background: 'transparent', border: 'none', padding: 2, lineHeight: 0,
+                    color: exitError === pos.symbol ? T.danger : 'rgba(248,113,113,0.30)',
+                    cursor: closing ? 'default' : 'pointer',
+                    opacity: closing && closing !== pos.symbol ? 0.2 : 1,
+                    transition: 'color 120ms',
+                  }}
+                  onMouseEnter={e => { if (!closing) e.currentTarget.style.color = T.danger }}
+                  onMouseLeave={e => { if (!closing) e.currentTarget.style.color = exitError === pos.symbol ? T.danger : 'rgba(248,113,113,0.30)' }}
+                >
+                  {closing === pos.symbol
+                    ? <span style={{ fontSize: 9, color: T.fgTertiary }}>…</span>
+                    : <X size={12} />
+                  }
+                </button>
+
                 {/* Text content */}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  {/* Row 1: Symbol + direction */}
                   <div className="flex items-center gap-2">
                     <span style={{ fontSize: 13, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary }}>{pos.symbol}</span>
-                    <span style={{
-                      fontSize: 10, fontWeight: 600,
-                      color: isLong ? T.long : T.short,
-                    }}>
+                    <span style={{ fontSize: 10, fontWeight: 600, color: isLong ? T.long : T.short }}>
                       {isLong ? 'LONG' : 'SHORT'}
                     </span>
-                    <span style={{ fontSize: 11, color: T.fgTertiary, marginLeft: 'auto' }}>
-                      stop ${distStop} away
-                    </span>
                   </div>
+                  {/* Row 2: Entry → Current + P&L */}
                   <div className="flex justify-between">
                     <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary }}>
                       ${pos.entry.toFixed(2)} → <span style={{ color: T.fgSecondary }}>${pos.current.toFixed(2)}</span>
@@ -318,31 +337,12 @@ export function RiskSidebar() {
                       {plPos ? '+' : ''}${pos.pl.toFixed(2)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary }}>
-                      {pos.qty != null ? `${pos.qty} sh` : ''}
-                    </span>
-                    <button
-                      onClick={() => handleExit(pos.symbol)}
-                      disabled={!!closing}
-                      style={{
-                        fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 4,
-                        background: exitError === pos.symbol
-                          ? 'rgba(248,113,113,0.20)'
-                          : closing === pos.symbol
-                            ? 'rgba(248,113,113,0.06)'
-                            : 'rgba(248,113,113,0.10)',
-                        border: `0.5px solid rgba(248,113,113,${
-                          exitError === pos.symbol ? '0.5' : closing === pos.symbol ? '0.2' : '0.35'
-                        })`,
-                        color: T.danger,
-                        cursor: closing ? 'default' : 'pointer',
-                        opacity: closing && closing !== pos.symbol ? 0.4 : 1,
-                        transition: 'all 150ms',
-                      }}
-                    >
-                      {closing === pos.symbol ? 'Closing…' : exitError === pos.symbol ? 'Failed ✕' : 'Exit'}
-                    </button>
+                  {/* Row 3: Qty + stop distance */}
+                  <div className="flex items-center gap-2">
+                    {pos.qty != null && (
+                      <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary }}>{pos.qty} sh</span>
+                    )}
+                    <span style={{ fontSize: 11, color: T.fgTertiary }}>· stop ${distStop} away</span>
                   </div>
                 </div>
                 {/* Inline FlowRing with centered % label */}
