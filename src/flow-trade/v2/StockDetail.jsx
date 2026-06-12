@@ -293,11 +293,6 @@ function TrendlinePanel({ sym }) {
       >
         Trendline Analysis
       </div>
-      {sym.structure && (
-        <p style={{ fontSize: 12, color: T.fgSecondary, lineHeight: 1.45, marginBottom: 10 }}>
-          {sym.structure}
-        </p>
-      )}
       <div className="flex flex-col gap-2.5">
         {rows.map(({ label, value }) => (
           <div key={label} className="flex flex-col gap-0.5">
@@ -383,6 +378,44 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
         `, setting a stop at $${sym.stop.toFixed(2)} and a target at $${sym.target.toFixed(2)}.`,
       ].join('')
     : null
+
+  // "Why you should buy/sell" — plain-language reasoning derived from signal data
+  const whyPoints = (() => {
+    if (!sym.direction || sym.entry == null) return []
+    const pts = []
+    // 1. The setup, in plain words
+    if (sym.setupType === 'vwap_reclaim') {
+      pts.push(isLong
+        ? `${sym.ticker} spent several bars below VWAP — the day's average price weighted by volume — then pushed back above it. That flip is a classic sign buyers have taken back control.`
+        : `${sym.ticker} lost VWAP — the day's volume-weighted average price — and held below it, a sign sellers are in control of the session.`)
+    } else if (sym.setupType === 'momentum_breakout') {
+      pts.push(isLong
+        ? `${sym.ticker} broke above its recent trading range. Momentum traders pile into these breaks, which can fuel the move further.`
+        : `${sym.ticker} broke below its recent trading range. When a floor like that snaps, momentum sellers tend to push the price lower.`)
+    } else if (sym.setupType === 'orb') {
+      pts.push(`${sym.ticker} broke out of its opening range — the first hour's high and low often set the direction for the rest of the day.`)
+    } else if (sym.structure) {
+      pts.push(sym.structure)
+    }
+    // 2. Volume conviction (parsed from the rationale when present)
+    const volMatch = (sym.structure || '').match(/volume ([\d.]+)×/)
+    if (volMatch) {
+      pts.push(`The move came on ${volMatch[1]}× normal volume — real participation behind it, not a quiet drift that fades.`)
+    }
+    // 3. The risk math
+    if (sym.stop != null && sym.target != null) {
+      const risk   = Math.abs(sym.entry - sym.stop)
+      const reward = Math.abs(sym.target - sym.entry)
+      if (risk > 0) {
+        pts.push(`The risk is defined before entry: lose $${risk.toFixed(2)}/share if the stop is hit, make $${reward.toFixed(2)}/share at the target — risking $1 to make $${(reward / risk).toFixed(2)}.`)
+      }
+    }
+    // 4. Scoring context
+    if (sym.conviction >= 4) {
+      pts.push(`The setup met ${sym.conviction} of 5 scoring conditions, clearing the threshold the AI requires before recommending a trade.`)
+    }
+    return pts
+  })()
 
   // Next Steps — generated from signal data
   const nextSteps = sym.entry != null ? [
@@ -604,13 +637,6 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
             </div>
           )}
 
-          {/* ── AI rationale — plain text line ── */}
-          {sym.structure && (
-            <p style={{ fontSize: 13, color: T.fgSecondary, lineHeight: 1.55, margin: 0 }}>
-              {sym.structure}
-            </p>
-          )}
-
           {/* ── AI recommendation banner ── */}
           {aiRec && (
             <div
@@ -619,6 +645,34 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
             >
               <span style={{ fontSize: 14, flexShrink: 0, marginTop: 1 }}>✦</span>
               <span style={{ fontSize: 13, color: 'rgba(167,139,250,0.95)', lineHeight: 1.6 }}>{aiRec}</span>
+            </div>
+          )}
+
+          {/* ── Why you should buy / sell ── */}
+          {whyPoints.length > 0 && (
+            <div
+              className="rounded-lg"
+              style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
+            >
+              <div
+                className="px-4 py-2.5 flex items-center gap-2"
+                style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}
+              >
+                <span style={{ fontSize: 10, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                  Why you should {isLong ? 'buy' : 'sell'}
+                </span>
+              </div>
+              <div className="px-4 py-3 space-y-2.5">
+                {whyPoints.map((pt, i) => (
+                  <div key={i} className="flex gap-2.5">
+                    <span
+                      className="w-1 h-1 rounded-full flex-shrink-0"
+                      style={{ background: isLong ? T.long : T.short, marginTop: 7 }}
+                    />
+                    <span style={{ fontSize: 13, color: T.fgSecondary, lineHeight: 1.55 }}>{pt}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
