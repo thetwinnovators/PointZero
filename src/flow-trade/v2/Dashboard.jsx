@@ -370,6 +370,21 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
                 </button>
               )
             })()}
+            {/* No live window — show the AI's stance as a label, not an order button */}
+            {!signalLive && sym.direction && (
+              <span
+                className="flex-shrink-0 rounded"
+                title="The last signal's recommendation — a fresh signal re-opens the trade button"
+                style={{
+                  fontSize: 11, fontWeight: 700, fontFamily: 'monospace',
+                  padding: '3px 10px',
+                  color: isLong ? T.long : T.short,
+                  background: isLong ? 'rgba(45,212,191,0.08)' : 'rgba(251,113,133,0.08)',
+                }}
+              >
+                AI: {isLong ? '↑ BUY' : '↓ SELL'}
+              </span>
+            )}
           </>
         )}
       </div>
