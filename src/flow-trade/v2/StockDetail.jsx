@@ -319,7 +319,7 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
   const sym = watchlist.find(s => s.ticker === ticker)
 
   const [expert,     setExpert]     = useState(false)
-  const [chartView,  setChartView]  = useState('signal') // 'signal' | 'live'
+  const [chartView,  setChartView]  = useState('live') // 'signal' | 'live'
   const [hovered,    setHovered]    = useState(null)
   const [orderState, setOrderState] = useState('idle')  // idle | placing | done
   const [dismissed,  setDismissed]  = useState(false)
