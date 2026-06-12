@@ -287,7 +287,9 @@ export function RiskSidebar() {
           {MOCK_POSITIONS.filter(pos => !optimisticClosed.has(pos.symbol)).map((pos) => {
             const isLong   = pos.direction === 'long'
             const plPos    = pos.pl >= 0
-            const distStop = Math.abs(pos.current - pos.stopLevel).toFixed(2)
+            const distStop = pos.stopLevel != null
+              ? Math.abs(pos.current - pos.stopLevel).toFixed(2)
+              : null
             // Scale: 10% P&L = full ring, so 1.6% shows ~16% fill
             const ringValue = Math.min(95, Math.max(2, Math.abs(pos.plPct) * 10))
             return (
@@ -342,7 +344,10 @@ export function RiskSidebar() {
                     {pos.qty != null && (
                       <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary }}>{pos.qty} sh</span>
                     )}
-                    <span style={{ fontSize: 11, color: T.fgTertiary }}>· stop ${distStop} away</span>
+                    {distStop != null
+                      ? <span style={{ fontSize: 11, color: T.fgTertiary }}>· stop ${distStop} away</span>
+                      : <span style={{ fontSize: 11, color: 'rgba(251,191,36,0.6)' }}>· stop not recorded</span>
+                    }
                   </div>
                 </div>
                 {/* Inline FlowRing with centered % label */}

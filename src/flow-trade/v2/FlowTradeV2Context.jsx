@@ -362,9 +362,16 @@ function DataLayer({ children }) {
     refresh()
   }, [refresh])
 
-  const setAiMode = useCallback(async (mode) => {
-    await flowTradeApi.saveSettings({ ai_mode: mode })
-    setState(s => ({ ...s, aiMode: mode }))
+  const setAiMode = useCallback(async (newMode) => {
+    // Optimistic update — mode switches immediately; revert on API failure.
+    let prevMode = 'analyst'
+    setState(s => { prevMode = s.aiMode; return { ...s, aiMode: newMode } })
+    try {
+      await flowTradeApi.saveSettings({ ai_mode: newMode })
+    } catch (e) {
+      console.error('[FlowTrade] Failed to save AI mode:', e.message)
+      setState(s => ({ ...s, aiMode: prevMode }))
+    }
   }, [])
 
   const approveQueueItem = useCallback(async (id, qty = 1) => {
