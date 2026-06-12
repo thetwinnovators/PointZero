@@ -22,7 +22,7 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
     { id: 'all',        label: 'All',        count: watchlist.length },
     { id: 'actionable', label: 'Actionable', count: watchlist.filter(s => s.status === 'actionable').length },
     { id: 'forming',    label: 'Forming',    count: watchlist.filter(s => s.status === 'forming').length },
-    { id: 'expired',    label: 'Expired',    count: watchlist.filter(s => s.status === 'expired').length },
+    { id: 'expired',    label: 'Past',       count: watchlist.filter(s => s.status === 'expired').length },
     { id: 'filtered',   label: 'Filtered',   count: watchlist.filter(s => s.status === 'filtered').length },
   ]
   return (
@@ -341,7 +341,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
           <>
             <span style={{ fontSize: 11, color: T.fgTertiary }}>
               {timeAgo(sym.firedAt)
-                ? `Signal fired ${timeAgo(sym.firedAt)}${signalLive ? '' : ' · expired'}`
+                ? `Signal fired ${timeAgo(sym.firedAt)}${signalLive ? '' : ' · window closed'}`
                 : ''}
             </span>
             {signalLive && placeOrder && (() => {
@@ -559,7 +559,7 @@ export function Dashboard({ onSelectSymbol }) {
         {/* Recent — expired signals kept for research; never actionable, never Top pick */}
         {(filter === 'all' || filter === 'expired') && expired.length > 0 && (
           <div>
-            <SectionHead label="Recent — expired" count={expired.length} dotColor={T.fgTertiary} />
+            <SectionHead label="Past setups — entry window closed" count={expired.length} dotColor={T.fgTertiary} />
             <div className="grid gap-6 grid-cols-2 lg:grid-cols-3" style={{ opacity: 0.6 }}>
               {expired.map(sym => (
                 <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} />
