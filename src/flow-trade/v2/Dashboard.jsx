@@ -175,7 +175,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         {setupBadge ? (
           <span
             className="inline-flex items-center rounded flex-shrink-0"
-            style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: setupBadge.color, background: setupBadge.bg, border: `0.5px solid ${setupBadge.border}` }}
+            style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: setupBadge.color, background: setupBadge.bg }}
           >
             {setupBadge.label}
           </span>
@@ -183,7 +183,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         {isTopPick && (
           <span
             className="inline-flex items-center rounded flex-shrink-0"
-            style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', color: '#fbbf24', background: 'rgba(251,191,36,0.12)', border: '0.5px solid rgba(251,191,36,0.35)' }}
+            style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', color: '#fbbf24', background: 'rgba(251,191,36,0.12)' }}
           >
             ★ Top pick
           </span>
@@ -218,7 +218,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         {inPosition && (
           <span
             className="inline-flex items-center rounded flex-shrink-0"
-            style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: '#a78bfa', background: 'rgba(167,139,250,0.12)', border: '0.5px solid rgba(167,139,250,0.35)' }}
+            style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: '#a78bfa', background: 'rgba(167,139,250,0.12)' }}
           >
             ● In position
           </span>
