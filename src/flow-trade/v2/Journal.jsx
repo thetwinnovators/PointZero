@@ -1,9 +1,10 @@
 // src/flow-trade/v2/Journal.jsx
 // §6.6 — Trade Journal — frozen theses, outcomes, hit-rate analytics
-import { useState } from 'react'
-import { BookOpen, TrendingUp, TrendingDown, CalendarDays, List } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { BookOpen, TrendingUp, TrendingDown, CalendarDays, List, X, Receipt } from 'lucide-react'
 import { T, useT, ConvictionMeter, OutcomeChip, EmptyState, SectionLabel } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
+import { flowTradeApi } from '../api.js'
 
 const PROTOCOL_LABEL = { A: 'True Breakout', B: 'Fakeout Reversal', C: 'Continuation', D: 'Liquidity Hunt' }
 
@@ -100,7 +101,108 @@ const CAL_MONTHS = [
   { year: 2026, month: 0, label: 'January 2026' },
 ]
 
-function CalendarView({ trades }) {
+// ── Day receipt — chronological fill ledger from Alpaca's books ───────────────
+function DayReceipt({ date, onClose }) {
+  const T = useT()
+  const { risk } = useV2()
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let alive = true
+    setData(null); setError(null)
+    flowTradeApi.getDayAudit(date)
+      .then(d => { if (alive) setData(d) })
+      .catch(e => { if (alive) setError(e.message) })
+    return () => { alive = false }
+  }, [date])
+
+  const isToday = date === new Date().toLocaleDateString('en-CA')
+  const fmtTime = iso => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })
+  const dayLabel = new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+  const totalPos = (data?.totalRealized ?? 0) >= 0
+
+  return (
+    <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}`, background: T.bgSecondary }}>
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-2.5" style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}>
+        <div className="flex items-center gap-2">
+          <Receipt size={13} style={{ color: T.fgTertiary }} />
+          <span style={{ fontSize: 12, fontWeight: 600, color: T.fgSecondary }}>Day receipt — {dayLabel}</span>
+          <span style={{ fontSize: 10, color: T.fgTertiary }}>from Alpaca fill records</span>
+        </div>
+        <button
+          onClick={onClose}
+          style={{ background: 'transparent', border: 'none', padding: 2, lineHeight: 0, color: T.fgTertiary, cursor: 'pointer' }}
+        >
+          <X size={13} />
+        </button>
+      </div>
+
+      {/* Body */}
+      {error && (
+        <div className="px-4 py-4" style={{ fontSize: 12, color: T.danger }}>Could not load fills: {error}</div>
+      )}
+      {!error && !data && (
+        <div className="px-4 py-4" style={{ fontSize: 12, color: T.fgTertiary }}>Loading fills…</div>
+      )}
+      {data && data.rows.length === 0 && (
+        <div className="px-4 py-4" style={{ fontSize: 12, color: T.fgTertiary }}>No fills on this day.</div>
+      )}
+      {data && data.rows.length > 0 && (
+        <>
+          {/* Column headers */}
+          <div className="grid px-4 py-1.5" style={{ gridTemplateColumns: '90px 1fr 110px 130px 90px', borderBottom: `0.5px solid ${T.borderDefault}` }}>
+            {['Time', 'Action', 'Symbol', 'Fill', 'P&L'].map(h => (
+              <span key={h} style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{h}</span>
+            ))}
+          </div>
+          {/* Ledger rows */}
+          {data.rows.map((r, i) => {
+            const opening = r.realized == null
+            const buySide = r.action.startsWith('BUY') || r.action.startsWith('COVER')
+            return (
+              <div
+                key={i}
+                className="grid px-4 py-2 items-center"
+                style={{ gridTemplateColumns: '90px 1fr 110px 130px 90px', borderBottom: i < data.rows.length - 1 ? `0.5px solid ${T.borderDefault}` : 'none' }}
+              >
+                <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary }}>{fmtTime(r.time)}</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: buySide ? T.long : T.short }}>{r.action}</span>
+                <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary }}>{r.symbol}</span>
+                <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgSecondary }}>{r.qty} sh @ ${r.price.toFixed(2)}</span>
+                <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: opening ? T.fgTertiary : r.realized >= 0 ? T.success : T.danger }}>
+                  {opening ? '—' : `${r.realized >= 0 ? '+' : ''}$${r.realized.toFixed(2)}`}
+                </span>
+              </div>
+            )
+          })}
+          {/* Totals */}
+          <div className="px-4 py-3" style={{ borderTop: `0.5px solid ${T.borderDefault}`, background: T.bgTertiary }}>
+            <div className="flex items-center justify-between">
+              <span style={{ fontSize: 11, fontWeight: 600, color: T.fgSecondary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Realized from trades</span>
+              <span style={{ fontSize: 14, fontFamily: 'monospace', fontWeight: 700, color: totalPos ? T.success : T.danger }}>
+                {totalPos ? '+' : ''}${data.totalRealized.toFixed(2)}
+              </span>
+            </div>
+            {isToday && risk && (
+              <div className="flex items-center justify-between mt-1.5">
+                <span style={{ fontSize: 10, color: T.fgTertiary }}>
+                  Account day move (incl. overnight drift &amp; open positions)
+                </span>
+                <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 600, color: risk.dailyPL >= 0 ? T.success : T.danger }}>
+                  {risk.dailyPL >= 0 ? '+' : ''}${risk.dailyPL.toFixed(2)}
+                </span>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function CalendarView({ trades, onSelectDay }) {
   const T = useT()
   const now = new Date()
   const [viewYear,  setViewYear]  = useState(now.getFullYear())
@@ -203,8 +305,11 @@ function CalendarView({ trades }) {
             <div
               key={day}
               className="rounded-lg flex flex-col p-2"
+              onClick={() => onSelectDay?.(`${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`)}
+              title="Open day receipt"
               style={{
                 minHeight: 72,
+                cursor: 'pointer',
                 background: isToday ? 'rgba(99,102,241,0.08)' : data ? (plPos ? 'rgba(45,212,191,0.05)' : 'rgba(248,113,113,0.05)') : T.bgSecondary,
                 border: `0.5px solid ${isToday ? 'rgba(99,102,241,0.35)' : data ? (plPos ? 'rgba(45,212,191,0.22)' : 'rgba(248,113,113,0.22)') : T.borderDefault}`,
               }}
@@ -295,6 +400,8 @@ export function Journal() {
   const [outcomeFilter, setOutcomeFilter] = useState('all')
   const [protoFilter,   setProtoFilter]   = useState('all')
   const [viewMode,      setViewMode]      = useState('calendar') // 'table' | 'calendar'
+  // Day receipt — defaults to today so the day's math is one glance away
+  const [auditDate,     setAuditDate]     = useState(() => new Date().toLocaleDateString('en-CA'))
 
   const filtered = journal
     .filter(t => outcomeFilter === 'all' || t.outcome === outcomeFilter)
@@ -407,7 +514,10 @@ export function Journal() {
             </div>
           ) : (
             <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-              <CalendarView trades={journal} />
+              <div className="flex flex-col gap-4">
+                {auditDate && <DayReceipt date={auditDate} onClose={() => setAuditDate(null)} />}
+                <CalendarView trades={journal} onSelectDay={setAuditDate} />
+              </div>
             </div>
           )}
         </div>

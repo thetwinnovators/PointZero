@@ -71,6 +71,8 @@ export const flowTradeApi = {
   // Massive (Polygon.io) — API key sync + price fallback
   saveMassiveKey:      (key)         => req('POST',   '/flow-trade/settings/massive-key', { key }),
   getPolygonPrices:    (symbols)     => req('GET',    `/flow-trade/quotes/polygon?symbols=${symbols.join(',')}`),
+  // Day audit — chronological fill ledger for one trading day
+  getDayAudit:         (date)        => req('GET',    `/flow-trade/day-audit${date ? `?date=${date}` : ''}`),
   // Approval queue
   getApprovalQueue:    ()            => req('GET',    '/flow-trade/approval-queue'),
   approveQueueItem:    (id, qty)     => req('POST',   `/flow-trade/approval-queue/${id}/approve`, { qty }),
