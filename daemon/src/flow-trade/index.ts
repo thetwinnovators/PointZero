@@ -731,7 +731,7 @@ export class FlowTradeModule {
       try {
         const { symbols } = req.query as { symbols?: string }
         if (!symbols) return reply.code(400).send({ error: 'symbols required (comma-separated)' })
-        const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 30)
+        const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 40)
         if (cleaned.length === 0) return reply.send({})
 
         const cacheKey = cleaned.sort().join(',')
@@ -762,7 +762,7 @@ export class FlowTradeModule {
       try {
         const { symbols } = req.query as { symbols?: string }
         if (!symbols) return reply.code(400).send({ error: 'symbols required (comma-separated)' })
-        const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 30)
+        const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 40)
         if (cleaned.length === 0) return reply.send({})
 
         const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${cleaned.join(',')}`
@@ -882,7 +882,7 @@ export class FlowTradeModule {
       if (!symbols) return reply.code(400).send({ error: 'symbols required (comma-separated)' })
       const keyRow = this.db.prepare("SELECT value FROM settings WHERE key = 'massive_api_key'").get() as { value: string } | undefined
       if (!keyRow?.value) return reply.code(503).send({ error: 'Massive (Polygon.io) API key not configured' })
-      const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 30)
+      const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 40)
       if (cleaned.length === 0) return reply.send({})
       try {
         const url = `https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${cleaned.join(',')}&apiKey=${keyRow.value}`
