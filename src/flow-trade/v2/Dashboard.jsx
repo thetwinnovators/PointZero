@@ -341,7 +341,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
           <>
             <span style={{ fontSize: 11, color: T.fgTertiary }}>
               {timeAgo(sym.firedAt)
-                ? `Scanned ${timeAgo(sym.firedAt)}${signalLive ? '' : ' · expired'}`
+                ? `Signal fired ${timeAgo(sym.firedAt)}${signalLive ? '' : ' · expired'}`
                 : ''}
             </span>
             {signalLive && placeOrder && (() => {
