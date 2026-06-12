@@ -102,11 +102,15 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, f
       const quote  = quotes[sym] ?? {}
       const rawBars = barsMap[sym] ?? []
 
+      // Signals past expires_at are research context, not opportunities —
+      // they get their own group and can never be actionable or Top pick.
       let status    = 'filtered'
       let rejection = 'no_setup'
       if (signal) {
-        if ((signal.risk_reward ?? 0) >= 2.0) { status = 'actionable'; rejection = null }
-        else                                  { status = 'forming';    rejection = 'rr_too_low' }
+        const live = new Date(signal.expires_at).getTime() > Date.now()
+        if (!live)                                 { status = 'expired';    rejection = null }
+        else if ((signal.risk_reward ?? 0) >= 2.0) { status = 'actionable'; rejection = null }
+        else                                       { status = 'forming';    rejection = 'rr_too_low' }
       }
 
       const bars = rawBars.slice(-12).map(b => ({

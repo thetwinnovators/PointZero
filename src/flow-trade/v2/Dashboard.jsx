@@ -22,6 +22,7 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
     { id: 'all',        label: 'All',        count: watchlist.length },
     { id: 'actionable', label: 'Actionable', count: watchlist.filter(s => s.status === 'actionable').length },
     { id: 'forming',    label: 'Forming',    count: watchlist.filter(s => s.status === 'forming').length },
+    { id: 'expired',    label: 'Expired',    count: watchlist.filter(s => s.status === 'expired').length },
     { id: 'filtered',   label: 'Filtered',   count: watchlist.filter(s => s.status === 'filtered').length },
   ]
   return (
@@ -495,6 +496,7 @@ export function Dashboard({ onSelectSymbol }) {
 
   const actionable = visible.filter(s => s.status === 'actionable')
   const forming    = visible.filter(s => s.status === 'forming')
+  const expired    = visible.filter(s => s.status === 'expired')
   const filtered   = visible.filter(s => s.status === 'filtered')
 
   // Top pick — highest conviction × R/R among actionable
@@ -549,6 +551,18 @@ export function Dashboard({ onSelectSymbol }) {
             <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
               {forming.map(sym => (
                 <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Recent — expired signals kept for research; never actionable, never Top pick */}
+        {(filter === 'all' || filter === 'expired') && expired.length > 0 && (
+          <div>
+            <SectionHead label="Recent — expired" count={expired.length} dotColor={T.fgTertiary} />
+            <div className="grid gap-6 grid-cols-2 lg:grid-cols-3" style={{ opacity: 0.6 }}>
+              {expired.map(sym => (
+                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} />
               ))}
             </div>
           </div>
