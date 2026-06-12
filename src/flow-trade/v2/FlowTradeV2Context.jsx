@@ -63,7 +63,11 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = []) 
     })
     .reduce((s, p) => s + (p.pnl ?? 0), 0)
 
-  const dailyPL    = realized + unrealized
+  // Broker-grade daily P&L: equity vs yesterday's close (Alpaca last_equity).
+  // The local realized+unrealized reconstruction goes blind when positions are
+  // closed without a recorded pnl (EOD flattens, server-side bracket fills).
+  const lastEquity = parseFloat(account.last_equity ?? 0)
+  const dailyPL    = lastEquity > 0 ? equity - lastEquity : realized + unrealized
   // All-time P&L: equity vs. the $100k starting balance Alpaca provisions paper accounts with.
   // (equity − last_equity would only show "since yesterday's close", not the true running total.)
   const overallPL  = equity - PAPER_INITIAL_BALANCE

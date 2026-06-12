@@ -153,15 +153,23 @@ export class FlowTradeModule {
       const exitAction = checkPositionExit(openPos, price, bars)
 
       switch (exitAction.action) {
-        case 'flatten':
-          // EOD flatten: close on Alpaca and mark locally
+        case 'flatten': {
+          // EOD flatten: close on Alpaca and mark locally — recording the
+          // realized P&L at the flatten price so the journal/daily-risk see it.
           this.closePositionOnAlpaca(sym).catch(() => {})
+          const flatPnl = Math.round(
+            (isLong ? price - openPos.entry_price : openPos.entry_price - price) * openPos.quantity * 100,
+          ) / 100
           this.db.prepare(
-            "UPDATE positions SET status = 'force_closed', closed_at = ? WHERE id = ?",
-          ).run(new Date().toISOString(), openPos.id)
+            "UPDATE positions SET status = 'force_closed', close_price = ?, pnl = ?, closed_at = ? WHERE id = ?",
+          ).run(price, flatPnl, new Date().toISOString(), openPos.id)
           this.riskEngine.decrementPositions()
-          this.hub.emit({ type: 'position_eod_flat', data: { symbol: sym, reason: exitAction.reason } })
+          this.riskEngine.recordPnl(flatPnl)
+          if (flatPnl >= 0) this.riskEngine.recordWin()
+          else              this.riskEngine.recordLoss()
+          this.hub.emit({ type: 'position_eod_flat', data: { symbol: sym, reason: exitAction.reason, pnl: flatPnl } })
           break
+        }
 
         case 'partial_scale':
           // Mark scaled, move stop to break-even in local DB
@@ -399,7 +407,9 @@ export class FlowTradeModule {
   }
 
   private scheduleSweep(): void {
-    this.scheduler.scheduleSweep(getNextSweepMs(), () => this.eodSweep())
+    this.scheduler.scheduleSweep(getNextSweepMs(), () => {
+      this.eodSweep().catch((e: any) => console.warn('[flow-trade] eodSweep failed:', e?.message))
+    })
   }
 
   private dailyReset(): void {
@@ -419,14 +429,44 @@ export class FlowTradeModule {
     this.scheduleSweep()
   }
 
-  private eodSweep(): void {
+  private async eodSweep(): Promise<void> {
     const now  = new Date().toISOString()
     const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
+    if (open.length === 0) return
+
+    // Price the closes so realized P&L lands in the journal and daily-risk.
+    // One batched snapshot call; positions without a price still close (pnl null).
+    const prices: Record<string, number> = {}
+    try {
+      const syms  = [...new Set(open.map((p) => p.symbol))].join(',')
+      const snaps = await this.alpacaFetch(
+        `/v2/stocks/snapshots?symbols=${syms}&feed=iex`,
+        { base: 'https://data.alpaca.markets' },
+      )
+      for (const p of open) {
+        const s  = snaps?.[p.symbol]
+        const px = s?.latestTrade?.p ?? s?.minuteBar?.c ?? s?.dailyBar?.c
+        if (px != null) prices[p.symbol] = px
+      }
+    } catch { /* close unpriced rather than not at all */ }
+
     for (const pos of open) {
-      this.db.prepare("UPDATE positions SET status = 'force_closed', closed_at = ? WHERE id = ?").run(now, pos.id)
+      const px     = prices[pos.symbol]
+      const isLong = pos.direction === 'long'
+      const pnl    = px != null
+        ? Math.round((isLong ? px - pos.entry_price : pos.entry_price - px) * pos.quantity * 100) / 100
+        : null
+      this.db.prepare(
+        "UPDATE positions SET status = 'force_closed', close_price = ?, pnl = ?, closed_at = ? WHERE id = ?",
+      ).run(px ?? null, pnl, now, pos.id)
       this.riskEngine.decrementPositions()
+      if (pnl != null) {
+        this.riskEngine.recordPnl(pnl)
+        if (pnl >= 0) this.riskEngine.recordWin()
+        else          this.riskEngine.recordLoss()
+      }
     }
-    if (open.length > 0) this.hub.emit({ type: 'market_close_sweep', data: { count: open.length } })
+    this.hub.emit({ type: 'market_close_sweep', data: { count: open.length } })
   }
 
   // ─── Alpaca REST ─────────────────────────────────────────────────────────
