@@ -235,7 +235,7 @@ export function AddSymbols() {
 
       {/* Watchlist manager */}
       <div>
-        <SectionLabel>Watchlist — {symbols.length}/10 symbols</SectionLabel>
+        <SectionLabel>Watchlist — {symbols.length}/40 symbols</SectionLabel>
         {symbols.length === 0 ? (
           <div className="rounded-lg p-6 text-center" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
             <p style={{ fontSize: 13, color: T.fgTertiary }}>Your watchlist is empty. Add a few liquid symbols to start scanning.</p>
