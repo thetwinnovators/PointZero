@@ -18,6 +18,14 @@ function timeAgo(iso) {
 // ── Combined status + filter bar ─────────────────────────────────────────────
 function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3, filter, setFilter }) {
   const T = useT()
+  // Aggregate feed health across the watchlist: any disagreement wins (it
+  // pauses trades), then full agreement, then Polygon fallback, else single feed.
+  const feedStatuses = watchlist.map(s => s.feedAgreement)
+  const aggFeedStatus =
+    feedStatuses.some(s => s === 'disagree' || s === 'disagree_polygon') ? 'disagree' :
+    feedStatuses.some(s => s === 'agree')                                ? 'agree' :
+    feedStatuses.some(s => s === 'agree_polygon')                        ? 'agree_polygon' :
+    'unavailable'
   const opts = [
     { id: 'all',        label: 'All',        count: watchlist.length },
     { id: 'actionable', label: 'Actionable', count: watchlist.filter(s => s.status === 'actionable').length },
@@ -46,8 +54,8 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 
       <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
 
-      {/* Feed health */}
-      <FeedHealthBadge status="agree" />
+      {/* Feed health — aggregated across all watchlist symbols */}
+      <FeedHealthBadge status={aggFeedStatus} />
 
       <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
 

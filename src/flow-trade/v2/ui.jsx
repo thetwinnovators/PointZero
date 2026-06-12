@@ -3,7 +3,7 @@
 // All values reference the V2 token set from §4 of the design spec.
 // Theme-aware: call useT() inside any component to get the current token set.
 
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useState, useRef } from 'react'
 import { TrendingUp, TrendingDown, CheckCircle2, XCircle, Minus } from 'lucide-react'
 
 // ── Color tokens — dark (§4.1 / §4.2) ───────────────────────────────────────
@@ -303,18 +303,34 @@ export function FeedHealthBadge({ status = 'agree' }) {
     unavailable:      { label: 'Single feed',       dot: T.fgTertiary, fg: T.fgTertiary, bg: T.bgTertiary,             bd: T.borderDefault,
                         feeds: 'Alpaca only',                note: 'Yahoo Finance & Polygon.io both unavailable — price unverified' },
   }[status] ?? { label: status, dot: T.fgTertiary, fg: T.fgTertiary, bg: T.bgTertiary, bd: T.borderDefault, feeds: null, note: null }
+  // JS-driven tooltip with position:fixed — CSS hover tooltips get clipped by
+  // overflow ancestors (status strip, card grid), fixed positioning never does.
+  const ref = useRef(null)
+  const [tip, setTip] = useState(null)
+  const showTip = () => {
+    const r = ref.current?.getBoundingClientRect()
+    if (r) setTip({ x: r.left + r.width / 2, y: r.top - 6 })
+  }
+
   return (
     <span
-      className="group relative inline-flex items-center gap-1 rounded-full flex-shrink-0"
+      ref={ref}
+      onMouseEnter={showTip}
+      onMouseLeave={() => setTip(null)}
+      className="inline-flex items-center gap-1 rounded-full flex-shrink-0"
       style={{ fontSize: 12, fontWeight: 500, color: cfg.fg, background: cfg.bg, border: `0.5px solid ${cfg.bd}`, padding: '2px 7px 2px 5px' }}
     >
       <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: cfg.dot }} />
       {cfg.label}
-      {/* Tooltip — appears above badge on hover */}
-      {cfg.feeds && (
+      {tip && cfg.feeds && (
         <div
-          className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50"
           style={{
+            position: 'fixed',
+            left: tip.x,
+            top: tip.y,
+            transform: 'translate(-50%, -100%)',
+            zIndex: 1000,
+            pointerEvents: 'none',
             background: 'rgba(12,12,18,0.97)',
             border: '0.5px solid rgba(255,255,255,0.12)',
             borderRadius: 7,
