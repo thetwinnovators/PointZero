@@ -16,16 +16,19 @@ function timeAgo(iso) {
 }
 
 // ── Combined status + filter bar ─────────────────────────────────────────────
+// Aggregate feed health across the watchlist: any disagreement wins (it
+// pauses trades), then full agreement, then Polygon fallback, else single feed.
+function aggregateFeedStatus(watchlist) {
+  const s = watchlist.map(w => w.feedAgreement)
+  return s.some(x => x === 'disagree' || x === 'disagree_polygon') ? 'disagree' :
+         s.some(x => x === 'agree')                                ? 'agree' :
+         s.some(x => x === 'agree_polygon')                        ? 'agree_polygon' :
+         'unavailable'
+}
+
 function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3, filter, setFilter }) {
   const T = useT()
-  // Aggregate feed health across the watchlist: any disagreement wins (it
-  // pauses trades), then full agreement, then Polygon fallback, else single feed.
-  const feedStatuses = watchlist.map(s => s.feedAgreement)
-  const aggFeedStatus =
-    feedStatuses.some(s => s === 'disagree' || s === 'disagree_polygon') ? 'disagree' :
-    feedStatuses.some(s => s === 'agree')                                ? 'agree' :
-    feedStatuses.some(s => s === 'agree_polygon')                        ? 'agree_polygon' :
-    'unavailable'
+  const aggFeedStatus = aggregateFeedStatus(watchlist)
   const opts = [
     { id: 'all',        label: 'All',        count: watchlist.length },
     { id: 'actionable', label: 'Actionable', count: watchlist.filter(s => s.status === 'actionable').length },
@@ -101,7 +104,7 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 }
 
 // ── Triage card (8-row structured layout) ────────────────────────────────────
-function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false }) {
+function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false, feedBaseline = null }) {
   const T = useT()
   const isLong     = sym.direction === 'long'
   const priceUp    = sym.changePct != null ? sym.changePct >= 0 : isLong
@@ -294,7 +297,8 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}
       >
         <ConvictionMeter value={sym.conviction} />
-        <FeedHealthBadge status={sym.feedAgreement} />
+        {/* Per-symbol feed badge only when it deviates from the status-strip aggregate */}
+        {sym.feedAgreement !== feedBaseline && <FeedHealthBadge status={sym.feedAgreement} />}
       </div>
 
       {/* ── Row 8: Last scanned / BUY or SELL (qty picker when active) ── */}
@@ -524,6 +528,9 @@ export function Dashboard({ onSelectSymbol }) {
   const expired    = visible.filter(s => s.status === 'expired')
   const filtered   = visible.filter(s => s.status === 'filtered')
 
+  // Cards suppress their feed badge when it matches this strip-level aggregate
+  const feedBaseline = aggregateFeedStatus(watchlist)
+
   // Top pick — highest conviction × R/R among actionable
   const topPick = actionable.length > 0
     ? actionable.reduce((best, sym) => {
@@ -564,7 +571,7 @@ export function Dashboard({ onSelectSymbol }) {
             ) : (
               <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
                 {actionable.map(sym => (
-                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} />
+                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} />
                 ))}
               </div>
             )}
@@ -577,7 +584,7 @@ export function Dashboard({ onSelectSymbol }) {
             <SectionHead label="Forming / watching" count={forming.length} dotColor={T.warning} />
             <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
               {forming.map(sym => (
-                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} />
+                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} />
               ))}
             </div>
           </div>
@@ -589,7 +596,7 @@ export function Dashboard({ onSelectSymbol }) {
             <SectionHead label="Waiting for new signal" count={expired.length} dotColor={T.fgTertiary} />
             <div className="grid gap-6 grid-cols-2 lg:grid-cols-3" style={{ opacity: 0.6 }}>
               {expired.map(sym => (
-                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} />
+                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} />
               ))}
             </div>
           </div>
