@@ -154,9 +154,24 @@ export function RiskSidebar() {
 
   return (
     <div className="flex flex-col gap-4 p-4" style={{ borderLeft: `0.5px solid ${T.borderDefault}` }}>
-      {/* Header */}
-      <div style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.10em' }}>
-        Risk
+      {/* Header — RISK label left, circuit breaker status right */}
+      <div className="flex items-center justify-between">
+        <div style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.10em' }}>
+          Risk
+        </div>
+        <div className="flex items-center gap-1">
+          {r.circuitBreakerTripped
+            ? <AlertTriangle size={10} style={{ color: T.danger, flexShrink: 0 }} />
+            : <CheckCircle2  size={10} style={{ color: 'rgba(45,212,191,0.55)', flexShrink: 0 }} />
+          }
+          <span style={{
+            fontSize: 10,
+            fontWeight: 500,
+            color: r.circuitBreakerTripped ? T.danger : 'rgba(45,212,191,0.55)',
+          }}>
+            {r.circuitBreakerTripped ? 'Breaker tripped' : 'Circuit armed'}
+          </span>
+        </div>
       </div>
 
       {/* Paper Balance */}
@@ -220,21 +235,6 @@ export function RiskSidebar() {
             <div style={{ fontSize: 14, fontWeight: 500, fontFamily: 'monospace', color: T.fgPrimary }}>{value}</div>
           </div>
         ))}
-      </div>
-
-      {/* Circuit breaker */}
-      <div
-        className="flex items-center gap-2 rounded-lg px-3 py-2"
-        style={{
-          background: r.circuitBreakerTripped ? 'rgba(248,113,113,0.08)' : 'rgba(45,212,191,0.05)',
-          border: `0.5px solid ${r.circuitBreakerTripped ? 'rgba(248,113,113,0.25)' : 'rgba(45,212,191,0.18)'}`,
-        }}
-      >
-        <span className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-          style={{ background: r.circuitBreakerTripped ? T.danger : T.success }} />
-        <span style={{ fontSize: 10, color: r.circuitBreakerTripped ? T.danger : T.success, fontWeight: 500 }}>
-          {r.circuitBreakerTripped ? 'Breaker tripped' : 'Circuit armed'}
-        </span>
       </div>
 
       {/* Divider */}
