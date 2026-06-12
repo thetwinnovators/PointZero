@@ -5,6 +5,16 @@ import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle } from 'lucide-react
 import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
+// ── Relative time helper (shared across card + filtered chips) ────────────────
+function timeAgo(iso) {
+  if (!iso) return null
+  const diff = (Date.now() - new Date(iso).getTime()) / 1000
+  if (diff < 60)    return `${Math.floor(diff)}s ago`
+  if (diff < 3600)  return `${Math.floor(diff / 60)}m ago`
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
+  return `${Math.floor(diff / 86400)}d ago`
+}
+
 // ── Combined status + filter bar ─────────────────────────────────────────────
 function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3, filter, setFilter }) {
   const T = useT()
@@ -139,16 +149,6 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         border: 'rgba(255,255,255,0.14)',
       })
     : null
-
-  // Relative time helper
-  function timeAgo(iso) {
-    if (!iso) return null
-    const diff = (Date.now() - new Date(iso).getTime()) / 1000
-    if (diff < 60)    return `${Math.floor(diff)}s ago`
-    if (diff < 3600)  return `${Math.floor(diff / 60)}m ago`
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
-    return `${Math.floor(diff / 86400)}d ago`
-  }
 
   return (
     <div
@@ -569,11 +569,26 @@ export function Dashboard({ onSelectSymbol }) {
                 {filtered.map(sym => (
                   <div
                     key={sym.ticker}
-                    className="flex items-center gap-1.5 rounded-full px-2.5 py-1"
-                    style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}`, opacity: 0.6 }}
+                    className="rounded-lg px-3 py-2"
+                    style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}`, opacity: 0.7, minWidth: 130 }}
+                    onClick={() => onSelectSymbol?.(sym.ticker)}
                   >
-                    <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgSecondary }}>{sym.ticker}</span>
-                    <RejectionBadge code={sym.rejection} />
+                    {/* Top: ticker + rejection reason */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: T.fgSecondary }}>{sym.ticker}</span>
+                      <RejectionBadge code={sym.rejection} />
+                    </div>
+                    {/* Bottom: company name + last scanned */}
+                    <div className="flex items-center justify-between gap-2 mt-0.5">
+                      <span style={{ fontSize: 10, color: T.fgTertiary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 80 }}>
+                        {sym.name ?? ''}
+                      </span>
+                      {timeAgo(sym.firedAt) && (
+                        <span style={{ fontSize: 10, color: T.fgTertiary, flexShrink: 0 }}>
+                          {timeAgo(sym.firedAt)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
