@@ -66,53 +66,18 @@ export function V2Shell() {
     // overflow-hidden keeps the root bounded; the content div below handles scrolling.
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: T.bgPrimary, color: T.fgPrimary, transition: 'background 0.18s, color 0.18s' }}>
 
-      {/* ── Header — compact single row ────────────────────────────────── */}
-      <header
-        className="flex-shrink-0 flex items-center gap-3 px-5"
-        style={{ height: 52, borderBottom: `0.5px solid ${T.borderDefault}`, background: 'rgba(255,255,255,0.015)' }}
-      >
+      {/* ── Header — Flow Academy page style ───────────────────────────── */}
+      <header className="px-6 pt-6 pb-1 flex-shrink-0 flex items-center justify-between gap-3">
         {/* Title */}
         <h1
-          className="inline-flex items-center gap-2 flex-shrink-0"
-          style={{ fontSize: 17, fontWeight: 600, letterSpacing: '-0.02em', color: T.fgPrimary, lineHeight: 1 }}
+          className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5"
+          style={{ color: T.fgPrimary }}
         >
-          <TrendingUp size={16} style={{ color: T.long, flexShrink: 0 }} aria-hidden="true" />
+          <TrendingUp size={20} className="text-teal-400" aria-hidden="true" />
           Flow Trade
         </h1>
 
-        {/* Nav icon group */}
-        <div
-          className="flex items-center rounded-lg overflow-hidden flex-shrink-0"
-          style={{ border: `0.5px solid ${T.borderDefault}`, marginLeft: 4 }}
-        >
-          {NAV.map(({ id, label, icon: Icon }, idx) => {
-            const active = activeNav === id
-            const isLast = idx === NAV.length - 1
-            return (
-              <button
-                key={id}
-                onClick={() => navTo(id)}
-                title={label}
-                className="flex items-center gap-1.5 justify-center transition-colors duration-120"
-                style={{
-                  padding: '7px 11px',
-                  background: active ? 'rgba(255,255,255,0.08)' : 'transparent',
-                  borderTop: 'none', borderBottom: 'none', borderLeft: 'none',
-                  borderRight: isLast ? 'none' : `0.5px solid ${T.borderDefault}`,
-                  cursor: 'pointer',
-                  color: active ? '#ffffff' : T.fgTertiary,
-                }}
-                onMouseEnter={e => { if (!active) e.currentTarget.style.color = T.fgSecondary }}
-                onMouseLeave={e => { if (!active) e.currentTarget.style.color = T.fgTertiary }}
-              >
-                <Icon size={13} aria-hidden="true" />
-                <span style={{ fontSize: 12, fontWeight: active ? 500 : 400, letterSpacing: '-0.01em' }}>{label}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="ml-auto flex items-center gap-3">
+        <div className="flex items-center gap-3">
           {/* AI mode indicator */}
           <div
             className="flex items-center gap-1.5 rounded-full flex-shrink-0"
@@ -152,6 +117,31 @@ export function V2Shell() {
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       </header>
+
+      {/* ── Tabs bar — full-bleed underline style (matches Flow Academy) ── */}
+      <div className="flex gap-0 px-6 pt-2 border-b border-[color:var(--color-border-subtle)] flex-shrink-0">
+        {NAV.map(({ id, label }) => {
+          const active = activeNav === id
+          return (
+            <button
+              key={id}
+              onClick={() => navTo(id)}
+              className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
+                active ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
+              }`}
+              style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+            >
+              {label}
+              {active && (
+                <span
+                  className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm pointer-events-none"
+                  style={{ background: 'linear-gradient(90deg, var(--color-topic), #6366f1)' }}
+                />
+              )}
+            </button>
+          )
+        })}
+      </div>
 
       {/* ── Offline banner ─────────────────────────────────────────────── */}
       {offline && (
