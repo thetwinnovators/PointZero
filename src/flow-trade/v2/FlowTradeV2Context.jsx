@@ -88,9 +88,12 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = []) 
   }
 }
 
+// SQLite returns active as 0/1, not booleans — `!== false` alone lets 0 through.
+export const isActive = w => w.active !== false && w.active !== 0
+
 function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, feedAgreementMap = {}, namesMap = {}) {
   return rawList
-    .filter(w => w.active !== false)
+    .filter(isActive)
     .map(w => {
       const sym    = w.symbol
       const signal = signals
@@ -265,7 +268,7 @@ function DataLayer({ children }) {
         }))
 
       // Quotes + bars + Yahoo comparison for active watchlist symbols
-      const symbols = rawWatchlist.filter(w => w.active !== false).map(w => w.symbol)
+      const symbols = rawWatchlist.filter(isActive).map(w => w.symbol)
       let quotes = {}
       let yahooPrices = {}
       let namesMap = {}

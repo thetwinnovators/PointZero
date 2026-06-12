@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Plus, X, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
 import { T, useT, SectionLabel, MiniLineChart } from './ui.jsx'
-import { useV2 } from './FlowTradeV2Context.jsx'
+import { useV2, isActive } from './FlowTradeV2Context.jsx'
 
 // MoneyCard-style surfaces (mirrors src/components/moneyFlow/v2/MoneyCard.jsx)
 const SURFACE_SHEEN = 'linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 62%)'
@@ -124,7 +124,7 @@ export function AddSymbols() {
   const [feedback, setFeedback] = useState(null) // null | 'added' | 'invalid' | 'duplicate' | 'full'
 
   // Active symbols from API
-  const symbols = rawWatchlist.filter(w => w.active !== false).map(w => w.symbol)
+  const symbols = rawWatchlist.filter(isActive).map(w => w.symbol)
 
   const trimmed = input.trim().toUpperCase()
   const valid   = trimmed.length >= 1 && trimmed.length <= 10 && /^[A-Z]+$/.test(trimmed)
