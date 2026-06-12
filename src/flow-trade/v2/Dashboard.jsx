@@ -94,15 +94,17 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 // ── Triage card (8-row structured layout) ────────────────────────────────────
 function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false }) {
   const T = useT()
-  const isLong  = sym.direction === 'long'
-  const priceUp = sym.changePct != null ? sym.changePct >= 0 : isLong
+  const isLong     = sym.direction === 'long'
+  const priceUp    = sym.changePct != null ? sym.changePct >= 0 : isLong
+  // Signal is only live if it exists and hasn't passed its 30-min expiry window
+  const signalLive = !!(sym.signalId && sym.expiresAt && new Date(sym.expiresAt).getTime() > Date.now())
   // 'idle' | 'qty' | 'placing' | 'done'
   const [orderState, setOrderState] = useState('idle')
   const [qty, setQty] = useState(1)
 
   const handleBuyClick = useCallback(e => {
     e.stopPropagation()
-    if (!sym.signalId || !placeOrder) return
+    if (!sym.signalId || !placeOrder || !signalLive) return
     if (orderState === 'idle') {
       setOrderState('qty')
       setTimeout(() => setOrderState(s => s === 'qty' ? 'idle' : s), 10_000)
@@ -334,13 +336,14 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
             </button>
           </div>
         ) : (
-          /* ── Normal: last scanned timestamp + action button ── */
+          /* ── Normal: last scanned timestamp + action button (only when signal is live) ── */
           <>
             <span style={{ fontSize: 11, color: T.fgTertiary }}>
-              {timeAgo(sym.firedAt) ? `Scanned ${timeAgo(sym.firedAt)}` : ''}
+              {timeAgo(sym.firedAt)
+                ? `Scanned ${timeAgo(sym.firedAt)}${signalLive ? '' : ' · expired'}`
+                : ''}
             </span>
-            {(() => {
-              const noSignal = !sym.signalId || !placeOrder
+            {signalLive && placeOrder && (() => {
               const btnColor = isLong ? T.long : T.short
               const cfg = {
                 idle:    { label: isLong ? '↑ BUY' : '↓ SELL', bg: isLong ? 'rgba(45,212,191,0.12)' : 'rgba(251,113,133,0.12)', border: isLong ? 'rgba(45,212,191,0.38)' : 'rgba(251,113,133,0.38)' },
@@ -351,15 +354,13 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
                 <button
                   className="flex-shrink-0 rounded transition-all duration-150"
                   onClick={handleBuyClick}
-                  disabled={noSignal || orderState === 'placing' || orderState === 'done'}
-                  title={noSignal ? 'No active signal' : undefined}
+                  disabled={orderState === 'placing' || orderState === 'done'}
                   style={{
                     fontSize: 12, fontWeight: 700, fontFamily: 'monospace',
-                    padding: '5px 14px', cursor: noSignal ? 'not-allowed' : 'pointer',
+                    padding: '5px 14px', cursor: orderState === 'placing' || orderState === 'done' ? 'default' : 'pointer',
                     color: orderState === 'done' ? T.success : orderState === 'placing' ? T.fgTertiary : btnColor,
                     background: cfg.bg,
                     border: `0.5px solid ${cfg.border}`,
-                    opacity: noSignal ? 0.4 : 1,
                   }}
                 >
                   {cfg.label}
