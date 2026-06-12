@@ -131,6 +131,7 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, f
         consistent:    true,
         structure:     signal?.rationale   ?? '',
         protocolLabel: signal?.setup_type?.replace(/_/g, ' ') ?? null,
+        setupType:     signal?.setup_type ?? null,
         entry:         signal?.entry_zone_low  ?? null,
         entryZoneHigh: signal?.entry_zone_high ?? null,
         stop:          signal?.stop_level      ?? null,

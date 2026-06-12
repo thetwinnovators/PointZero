@@ -82,7 +82,7 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 }
 
 // ── Triage card (grid layout — area chart + analysis + CTA) ──────────────────
-function TriageCard({ sym, onSelect, isTopPick = false, placeOrder }) {
+function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false }) {
   const T = useT()
   const isLong  = sym.direction === 'long'
   const priceUp = sym.changePct != null ? sym.changePct >= 0 : isLong
@@ -172,6 +172,32 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder }) {
                 }}
               >
                 ★ Top pick
+              </span>
+            )}
+            {sym.setupType?.includes('momentum') && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded flex-shrink-0"
+                style={{
+                  fontSize: 10, fontWeight: 600, padding: '1px 5px',
+                  color: '#fb923c',
+                  background: 'rgba(251,146,60,0.12)',
+                  border: '0.5px solid rgba(251,146,60,0.35)',
+                }}
+              >
+                ⚡ Momentum
+              </span>
+            )}
+            {inPosition && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded flex-shrink-0"
+                style={{
+                  fontSize: 10, fontWeight: 600, padding: '1px 5px',
+                  color: '#a78bfa',
+                  background: 'rgba(167,139,250,0.12)',
+                  border: '0.5px solid rgba(167,139,250,0.35)',
+                }}
+              >
+                ● In position
               </span>
             )}
           </div>
@@ -436,7 +462,7 @@ function ApprovalQueue({ items, onApprove, onReject }) {
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 export function Dashboard({ onSelectSymbol }) {
   const T = useT()
-  const { watchlist, risk, placeOrder, approvalQueue = [], approveQueueItem, rejectQueueItem } = useV2()
+  const { watchlist, positions = [], risk, placeOrder, approvalQueue = [], approveQueueItem, rejectQueueItem } = useV2()
   const [filter, setFilter]         = useState('all')
   const [filteredCollapsed, setFC]  = useState(false)
 
@@ -481,12 +507,12 @@ export function Dashboard({ onSelectSymbol }) {
             <SectionHead label="Actionable now" count={actionable.length} dotColor={T.success} />
             {actionable.length === 0 ? (
               <div className="rounded-lg p-4 text-center" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-                <span style={{ fontSize: 12, color: T.fgTertiary }}>No setups cleared threshold at last scan — next in 4:22.</span>
+                <span style={{ fontSize: 12, color: T.fgTertiary }}>No setups cleared threshold at last scan — next scan in 4:22.</span>
               </div>
             ) : (
               <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
                 {actionable.map(sym => (
-                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} />
+                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} />
                 ))}
               </div>
             )}
@@ -499,7 +525,7 @@ export function Dashboard({ onSelectSymbol }) {
             <SectionHead label="Forming / watching" count={forming.length} dotColor={T.warning} />
             <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
               {forming.map(sym => (
-                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} />
+                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} />
               ))}
             </div>
           </div>
