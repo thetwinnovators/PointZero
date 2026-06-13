@@ -85,6 +85,13 @@ export default defineConfig({
         target: 'http://127.0.0.1:11434',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/ollama/, ''),
+        // Idle timeouts. Without these, a stalled Ollama (model loading, busy
+        // box) holds requests open forever; the browser's ~6-connections-per-
+        // origin cap then queues EVERY other /api call behind them and the
+        // whole app appears frozen. 60s of idle kills true stalls without
+        // touching active token streams.
+        proxyTimeout: 60_000,
+        timeout: 65_000,
       },
       // Whisper speech-to-text — two separate containers so Fast vs Accurate
       // actually uses different models at runtime (V2-VT1).
