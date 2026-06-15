@@ -19,3 +19,4 @@ daemon/dist
 daemon/data
 
 .superpowers/
+env.json

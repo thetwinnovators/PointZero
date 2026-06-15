@@ -329,6 +329,7 @@ function ImagePanel({ imageModels = IMAGE_MODELS }) {
   const [generating,  setGenerating ] = useState(false)
   const [historyJobs, setHistoryJobs] = useState([])
   const [histVer,     setHistVer    ] = useState(0)
+  const [imgLoadErr,  setImgLoadErr ] = useState(false)
   const textareaRef = useRef(null)
 
   // Restore state on mount
@@ -411,6 +412,9 @@ function ImagePanel({ imageModels = IMAGE_MODELS }) {
     }, ctrl.signal).then((c) => { cleanup = c })
     return () => { ctrl.abort(); cleanup() }
   }, [isActive, activeJobId])
+
+  // Reset image load error when job changes
+  useEffect(() => { setImgLoadErr(false) }, [job?.id])
 
   // Generate and cache thumbnail locally when image completes
   useEffect(() => {
@@ -580,9 +584,14 @@ function ImagePanel({ imageModels = IMAGE_MODELS }) {
         >
           {isActive && <Shimmer />}
 
-          {job?.status === 'done' && job.resultUrl && !isActive && (
+          {job?.status === 'done' && job.resultUrl && !isActive && !imgLoadErr && (
             <>
-              <img src={job.resultUrl} alt={job.prompt} className="w-full h-full object-contain rounded-xl" />
+              <img
+                src={job.resultUrl}
+                alt={job.prompt}
+                className="w-full h-full object-contain rounded-xl"
+                onError={() => setImgLoadErr(true)}
+              />
               <div className="absolute bottom-4 right-4 flex gap-2">
                 <button
                   onClick={handleDownload}
@@ -603,9 +612,11 @@ function ImagePanel({ imageModels = IMAGE_MODELS }) {
             </>
           )}
 
-          {job?.status === 'done' && !job.resultUrl && !isActive && (
+          {job?.status === 'done' && (!job.resultUrl || imgLoadErr) && !isActive && (
             <div className="flex flex-col items-center gap-4 text-center p-8">
-              <p className="text-[13px] text-white/30">Image expired after reload</p>
+              <p className="text-[13px] text-white/30">
+                {imgLoadErr ? "Couldn't load image — the CDN link may have expired" : 'Image expired after reload'}
+              </p>
               <button
                 onClick={handleGenerate}
                 disabled={busy}

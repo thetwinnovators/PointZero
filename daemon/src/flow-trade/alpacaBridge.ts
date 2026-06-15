@@ -3,8 +3,10 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import type { Tick } from './types.js'
 import type { SseHub } from './sseHub.js'
+import { loadEnvConfig, ENV_JSON_PATH, invalidateEnvCache } from '../envConfig.js'
 
-const CREDS_PATH    = join(homedir(), '.flowagent', 'alpaca-paper.json')
+// Legacy per-service file — kept as fallback for credentials saved before env.json existed
+const LEGACY_CREDS_PATH = join(homedir(), '.flowagent', 'alpaca-paper.json')
 const WS_URL        = 'wss://stream.data.alpaca.markets/v2/iex'
 const STALE_TIMEOUT = 15_000
 const MAX_BACKOFF   = 30_000
@@ -12,9 +14,20 @@ const MAX_BACKOFF   = 30_000
 interface Creds { key: string; secret: string }
 
 export async function saveAlpacaCredentials(key: string, secret: string): Promise<void> {
-  const dir = join(homedir(), '.flowagent')
-  await mkdir(dir, { recursive: true })
-  await writeFile(CREDS_PATH, JSON.stringify({ key, secret }, null, 2), 'utf-8')
+  // Write to env.json (primary source)
+  try {
+    const raw     = await readFile(ENV_JSON_PATH, 'utf-8').catch(() => '{}')
+    const current = JSON.parse(raw)
+    current.ALPACA_API_KEY    = key
+    current.ALPACA_API_SECRET = secret
+    await writeFile(ENV_JSON_PATH, JSON.stringify(current, null, 2), 'utf-8')
+    invalidateEnvCache()
+  } catch {
+    // Fall back to legacy path if env.json is unwritable
+    const dir = join(homedir(), '.flowagent')
+    await mkdir(dir, { recursive: true })
+    await writeFile(LEGACY_CREDS_PATH, JSON.stringify({ key, secret }, null, 2), 'utf-8')
+  }
 }
 
 export class AlpacaBridge {
@@ -33,8 +46,18 @@ export class AlpacaBridge {
   getCredentials(): Creds | null { return this.creds }
 
   async loadCredentials(): Promise<boolean> {
+    // 1. Primary: env.json at project root
     try {
-      const raw  = (await readFile(CREDS_PATH, 'utf-8')).replace(/^﻿/, '')
+      const env = await loadEnvConfig()
+      if (env.ALPACA_API_KEY && env.ALPACA_API_SECRET) {
+        this.creds = { key: env.ALPACA_API_KEY, secret: env.ALPACA_API_SECRET }
+        return true
+      }
+    } catch { /* fall through */ }
+
+    // 2. Legacy fallback: ~/.flowagent/alpaca-paper.json (saved via UI Connections panel)
+    try {
+      const raw  = (await readFile(LEGACY_CREDS_PATH, 'utf-8')).replace(/^﻿/, '')
       const json = JSON.parse(raw)
       if (!json.key || !json.secret) return false
       this.creds = json as Creds
