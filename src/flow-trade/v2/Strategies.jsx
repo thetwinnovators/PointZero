@@ -335,24 +335,26 @@ export function Strategies() {
 
       {/* ── Active filters ────────────────────────────────────────────────── */}
       <Section title="Active filters — all must pass">
-        <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginBottom:10 }}>
-          <Pill ok={trending} label="ADX Regime"     value={adx != null ? `${adx}` : 'warming…'} />
-          <Pill ok={true}     label="SIP Volume"     value="Alpaca SIP tape" />
-          <Pill ok={true}     label="R/R ≥ 2.0"      />
-          <Pill ok={true}     label="Signal window"  value="9:45 AM – 3:45 PM ET" />
-          <Pill ok={true}     label="Max positions"  value="3" />
-          <Pill ok={true}     label="Daily loss gate" value="2% equity" />
-          <Pill ok={true}     label="3 consec. losses" value="auto-halt" />
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(240px, 1fr))', gap:8 }}>
+          {[
+            { ok:trending, label:'ADX Regime', value:adx != null ? `SPY ADX ${Math.round(adx)}` : 'warming…', desc:'14-period Wilder\'s ADX on 5-min SPY bars. ≥ 20 = trending market, signals fire. Below 20 = choppy — all three strategies pause to avoid whipsaw losses.' },
+            { ok:true, label:'SIP Volume', value:'Alpaca consolidated tape', desc:'Volume is read from the Securities Information Processor feed — the consolidated tape across all exchanges. Eliminates venue-specific noise and dark pool distortion.' },
+            { ok:true, label:'R/R ≥ 2.0', value:'min risk/reward ratio', desc:'Every trade must offer at least 2× reward for 1× of risk. If stop and target don\'t produce this ratio, the setup is skipped regardless of signal quality.' },
+            { ok:true, label:'Signal window', value:'9:45 AM – 3:45 PM ET', desc:'First 15 min excluded so the ORB range can form and opening volatility settles. Last 15 min forces all positions flat — no overnight gap exposure.' },
+            { ok:true, label:'Max positions', value:'3 open at once', desc:'Never more than 3 positions open simultaneously. Caps total portfolio exposure and prevents a single bad regime from compounding across too many trades.' },
+            { ok:true, label:'Daily loss gate', value:'−2% equity halts trading', desc:'If cumulative P&L for the session hits −2% of account equity, trading halts for the rest of the day. Prevents revenge-trading after a rough morning.' },
+            { ok:true, label:'3 consec. losses', value:'auto-halt session', desc:'Three consecutive losses triggers a session pause. A losing streak is often a signal that the market regime has shifted before the ADX catches up.' },
+          ].map(({ ok, label, value, desc }) => (
+            <div key={label} style={{ padding:'12px 14px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
+              <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:6 }}>
+                <span style={{ width:7, height:7, borderRadius:'50%', flexShrink:0, background: ok ? '#2dd4bf' : '#fbbf24' }} />
+                <span style={{ fontSize:12, fontWeight:700, color: ok ? '#2dd4bf' : '#fbbf24' }}>{label}</span>
+              </div>
+              <div style={{ fontSize:11, fontFamily:'monospace', color:T.fgTertiary, marginBottom:6 }}>{value}</div>
+              <div style={{ fontSize:11, color:T.fgSecondary, lineHeight:1.55 }}>{desc}</div>
+            </div>
+          ))}
         </div>
-        <p style={{ fontSize:11, color:T.fgTertiary, lineHeight:1.55, margin:0 }}>
-          ADX is computed on 5-minute SPY bars (14-period Wilder's). Below 20 = choppy — all strategies pause.{' '}
-          {!trending
-            ? <span style={{ color:'#fbbf24' }}>⚡ Currently suppressed — SPY ADX {adx ?? '…'} is below 20.</span>
-            : adx != null
-              ? <span style={{ color:'#2dd4bf' }}>Market is trending (SPY ADX {adx}). Signals are enabled.</span>
-              : <span>ADX warms up after the first ~70 minutes of market data.</span>
-          }
-        </p>
       </Section>
 
       {/* ── Strategy comparison table ──────────────────────────────────────── */}
