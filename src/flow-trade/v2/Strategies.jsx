@@ -334,7 +334,7 @@ export function Strategies() {
 
       {/* ── Strategy cards ─────────────────────────────────────────────────── */}
       <Section title="The three strategies">
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(268px, 1fr))', gap:14 }}>
+        <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
 
           <StratCard
             name="Momentum Breakout"
