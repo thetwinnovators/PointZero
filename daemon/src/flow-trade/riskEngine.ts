@@ -2,13 +2,29 @@ import type Database from 'better-sqlite3'
 import type { DailyRisk } from './types.js'
 import { getTradeDateNY } from './marketTime.js'
 
-const MAX_POSITIONS     = 3
 const MAX_POS_PCT       = 0.10
-const DAILY_LOSS_PCT    = 0.02
-const CONSEC_LOSS_LIMIT = 3     // halt after 3 consecutive losses
+const CONSEC_LOSS_LIMIT = 3
+
+interface RiskConfig {
+  maxPositions:    number  // hard cap on concurrent open positions
+  dailyLossPct:    number  // fraction of equity (0.02 = 2%)
+  riskPerTradePct: number  // fraction of equity risked per trade (0.01 = 1%)
+}
+
+const DEFAULT_CONFIG: RiskConfig = {
+  maxPositions:    3,
+  dailyLossPct:    0.02,
+  riskPerTradePct: 0.01,
+}
 
 export class RiskEngine {
+  private config: RiskConfig = { ...DEFAULT_CONFIG }
+
   constructor(private readonly db: Database.Database) {}
+
+  updateConfig(patch: Partial<RiskConfig>): void {
+    this.config = { ...this.config, ...patch }
+  }
 
   private ensureToday(): DailyRisk {
     const date = getTradeDateNY()
@@ -25,8 +41,8 @@ export class RiskEngine {
   canOpenSignal(accountBalance: number): { allowed: boolean; reason?: string } {
     const today = this.ensureToday()
     if (today.blocked) return { allowed: false, reason: 'Daily loss limit reached' }
-    if (today.open_position_count >= MAX_POSITIONS) return { allowed: false, reason: 'Max positions reached' }
-    if (today.realized_pnl <= -(accountBalance * DAILY_LOSS_PCT)) {
+    if (today.open_position_count >= this.config.maxPositions) return { allowed: false, reason: 'Max positions reached' }
+    if (today.realized_pnl <= -(accountBalance * this.config.dailyLossPct)) {
       this.setBlocked(true)
       return { allowed: false, reason: 'Daily loss limit reached' }
     }
@@ -106,7 +122,7 @@ export class RiskEngine {
   riskBasedShares(accountBalance: number, entry: number, stop: number): number {
     const stopDist = Math.abs(entry - stop)
     if (stopDist <= 0) return 1
-    const riskDollars = accountBalance * 0.01
+    const riskDollars = accountBalance * this.config.riskPerTradePct
     return Math.max(1, Math.floor(riskDollars / stopDist))
   }
 

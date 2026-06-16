@@ -45,6 +45,7 @@ export class FlowTradeModule {
     const ok     = await bridge.loadCredentials()
     if (!ok) { this.setupRequired = true; return }
 
+    this.loadSettings()
     this.bridge = bridge
     bridge.start(this.activeSymbols())
     this.scheduleReset()
@@ -248,13 +249,46 @@ export class FlowTradeModule {
     const mode = this.getAiMode()
     if (mode === 'off') return
 
+    const minConv = this.getConvictionThreshold()
     for (const raw of signals) {
+      const convScore = scoreSignal({
+        closeConfirmed:     true,
+        volumeOk:           true,
+        htfBias:            getHTFBias(raw.symbol),
+        direction:          raw.direction,
+        riskReward:         raw.risk_reward,
+        noOpposingHTFLevel: false,
+      })
+
+      if (convScore < minConv) {
+        this.writeSignal(raw, 'below_threshold', convScore)
+        this.hub.emit({ type: 'signal_below_threshold', data: { ...raw, status: 'below_threshold', conviction_score: convScore } })
+        continue
+      }
+
       const check  = this.riskEngine.canOpenSignal(this.accountBalance)
       const status = check.allowed ? 'active' : 'risk_blocked'
-      this.writeSignal(raw, status)
-      this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status } })
+      this.writeSignal(raw, status, convScore)
+      this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status, conviction_score: convScore } })
       if (check.allowed) this.actOnSignal(raw, mode)
     }
+  }
+
+  private getSetting(key: string, def: string): string {
+    const row = this.db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined
+    return row?.value ?? def
+  }
+
+  private loadSettings(): void {
+    this.riskEngine.updateConfig({
+      maxPositions:    parseInt(this.getSetting('max_open_positions',   '3'),  10),
+      dailyLossPct:    parseFloat(this.getSetting('daily_loss_limit_pct', '2')) / 100,
+      riskPerTradePct: parseFloat(this.getSetting('risk_per_trade_pct',   '1')) / 100,
+    })
+  }
+
+  private getConvictionThreshold(): number {
+    return parseInt(this.getSetting('conviction_threshold', '4'), 10)
   }
 
   private getAiMode(): string {
@@ -500,14 +534,14 @@ export class FlowTradeModule {
     }
   }
 
-  private writeSignal(raw: RawSignal, status: string): void {
-    const convScore = scoreSignal({
-      closeConfirmed:     true,                   // scanner is bar-close gated
-      volumeOk:           true,                   // rules already gate on volume threshold
-      htfBias:            getHTFBias(raw.symbol), // 'neutral' until 1H/Daily bars integrated
+  private writeSignal(raw: RawSignal, status: string, score?: number): void {
+    const convScore = score ?? scoreSignal({
+      closeConfirmed:     true,
+      volumeOk:           true,
+      htfBias:            getHTFBias(raw.symbol),
       direction:          raw.direction,
       riskReward:         raw.risk_reward,
-      noOpposingHTFLevel: false,                  // conservative — score 5 requires this + rr≥3
+      noOpposingHTFLevel: false,
     })
     this.db.prepare(`
       INSERT OR IGNORE INTO signals
@@ -1055,23 +1089,53 @@ export class FlowTradeModule {
       return { ok: true }
     })
 
-    // ── AI mode settings (off / analyst / approval / autopilot) ───────────
+    // ── Settings (AI mode + numeric thresholds) ───────────────────────────
     app.get('/flow-trade/settings', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      return { ai_mode: this.getAiMode() }
+      return {
+        ai_mode:              this.getAiMode(),
+        conviction_threshold: parseInt(this.getSetting('conviction_threshold',  '4'),  10),
+        risk_per_trade_pct:   parseFloat(this.getSetting('risk_per_trade_pct',  '1')),
+        max_open_positions:   parseInt(this.getSetting('max_open_positions',    '3'),  10),
+        daily_loss_limit_pct: parseFloat(this.getSetting('daily_loss_limit_pct','2')),
+        scan_cadence_min:     parseInt(this.getSetting('scan_cadence_min',      '5'),  10),
+      }
     })
 
     app.post('/flow-trade/settings', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      const VALID_MODES = ['off', 'analyst', 'approval', 'autopilot']
-      const { ai_mode } = (req.body ?? {}) as { ai_mode?: string }
-      if (!ai_mode || !VALID_MODES.includes(ai_mode))
-        return reply.code(400).send({ error: `ai_mode must be one of: ${VALID_MODES.join(', ')}` })
-      this.db.prepare(
-        "INSERT INTO settings (key, value) VALUES ('ai_mode', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-      ).run(ai_mode)
-      this.hub.emit({ type: 'status_change', data: { ai_mode } })
-      return { ok: true, ai_mode }
+      const body = (req.body ?? {}) as Record<string, unknown>
+
+      if ('ai_mode' in body) {
+        const VALID_MODES = ['off', 'analyst', 'approval', 'autopilot']
+        const ai_mode = body.ai_mode as string
+        if (!VALID_MODES.includes(ai_mode))
+          return reply.code(400).send({ error: `ai_mode must be one of: ${VALID_MODES.join(', ')}` })
+        this.db.prepare(
+          "INSERT INTO settings (key, value) VALUES ('ai_mode', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        ).run(ai_mode)
+        this.hub.emit({ type: 'status_change', data: { ai_mode } })
+      }
+
+      const numericBounds: Record<string, [number, number]> = {
+        conviction_threshold:  [1,   5 ],
+        risk_per_trade_pct:    [0.1, 5 ],
+        max_open_positions:    [1,   10],
+        daily_loss_limit_pct:  [0.1, 10],
+        scan_cadence_min:      [1,   60],
+      }
+      for (const [key, [lo, hi]] of Object.entries(numericBounds)) {
+        if (!(key in body)) continue
+        const val = Number(body[key])
+        if (!isFinite(val) || val < lo || val > hi)
+          return reply.code(400).send({ error: `${key} must be between ${lo} and ${hi}` })
+        this.db.prepare(
+          'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        ).run(key, String(val))
+      }
+
+      this.loadSettings()
+      return { ok: true }
     })
 
     // ── Approval queue (approval-gated mode) ──────────────────────────────

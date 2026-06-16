@@ -1,6 +1,6 @@
 // src/flow-trade/v2/Settings.jsx
 // §6.5 — Settings — AI mode, thresholds, data feeds, appearance, account
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import { T, useT, SectionLabel, Card } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
@@ -47,8 +47,19 @@ function ModeCard({ mode, active, onSelect, isLast }) {
 }
 
 // ── Numeric setting row ───────────────────────────────────────────────────────
+// Keeps local display state so the user can type freely.
+// Calls onChange only on blur or Enter — avoids an API call per keystroke.
 function NumericRow({ label, value, unit, helper, min, max, step, onChange }) {
   const T = useT()
+  const [local, setLocal] = useState(value)
+  useEffect(() => { setLocal(value) }, [value])
+
+  const commit = () => {
+    const parsed = parseFloat(local)
+    if (isFinite(parsed) && parsed >= min && parsed <= max) onChange(parsed)
+    else setLocal(value)
+  }
+
   return (
     <div className="flex items-center gap-3">
       <div className="flex-1 min-w-0">
@@ -58,15 +69,16 @@ function NumericRow({ label, value, unit, helper, min, max, step, onChange }) {
       <div className="flex items-center gap-1.5 flex-shrink-0">
         <input
           type="number"
-          value={value}
+          value={local}
           min={min}
           max={max}
           step={step}
-          onChange={e => onChange(parseFloat(e.target.value) || value)}
+          onChange={e => setLocal(e.target.value)}
+          onBlur={commit}
+          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
           className="rounded-lg text-right outline-none"
           style={{ width: 72, padding: '6px 10px', fontSize: 13, fontFamily: 'monospace', color: T.fgPrimary, background: T.bgTertiary, border: `0.5px solid ${T.borderDefault}` }}
-          onFocus={e  => e.target.style.borderColor = T.borderStrong}
-          onBlur={e   => e.target.style.borderColor = T.borderDefault}
+          onFocus={e => e.target.style.borderColor = T.borderStrong}
         />
         {unit && <span style={{ fontSize: 11, color: T.fgTertiary, flexShrink: 0, width: 24 }}>{unit}</span>}
       </div>
@@ -100,17 +112,13 @@ function ToggleRow({ label, helper, enabled, onChange }) {
 // ── Settings ──────────────────────────────────────────────────────────────────
 export function Settings() {
   const T = useT()
-  const { aiMode: mode, setAiMode } = useV2()
-  const setMode = id => setAiMode(id)
+  const { aiMode: mode, setAiMode, ftSettings, saveFtSettings } = useV2()
   const massiveKeySet = !!localStorage.getItem('ft:massiveApiKey')
-  const [threshold,   setThreshold]   = useState(4)
-  const [riskPct,     setRiskPct]     = useState(1.0)
-  const [maxPos,      setMaxPos]      = useState(3)
-  const [lossLimit,   setLossLimit]   = useState(2.0)
-  const [scanCadence, setScanCadence] = useState(15)
 
-  const misconfig  = riskPct >= lossLimit
-  const impliedMax = lossLimit > 0 ? Math.floor(lossLimit / riskPct) : '—'
+  const { convictionThreshold, riskPerTradePct, maxOpenPositions, dailyLossLimitPct, scanCadenceMin } = ftSettings
+
+  const misconfig  = riskPerTradePct >= dailyLossLimitPct
+  const impliedMax = dailyLossLimitPct > 0 ? Math.floor(dailyLossLimitPct / riskPerTradePct) : '—'
 
   return (
     <div className="p-5">
@@ -128,7 +136,7 @@ export function Settings() {
           <SectionLabel>AI mode</SectionLabel>
           <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
             {AI_MODES.map((m, i) => (
-              <ModeCard key={m.id} mode={m} active={mode === m.id} onSelect={setMode} isLast={i === AI_MODES.length - 1} />
+              <ModeCard key={m.id} mode={m} active={mode === m.id} onSelect={id => setAiMode(id)} isLast={i === AI_MODES.length - 1} />
             ))}
           </div>
           {mode === 'autopilot' && (
@@ -152,27 +160,32 @@ export function Settings() {
                 <NumericRow
                   label="Conviction threshold" unit="/5"
                   helper="Setups scoring below this are rejected at gate 5 and shown as 'below threshold'"
-                  value={threshold} min={1} max={5} step={1} onChange={setThreshold}
+                  value={convictionThreshold} min={1} max={5} step={1}
+                  onChange={v => saveFtSettings({ conviction_threshold: v })}
                 />
                 <NumericRow
                   label="Risk per trade" unit="%"
                   helper="Percent of equity risked on each position; determines share size from stop-distance"
-                  value={riskPct} min={0.1} max={5} step={0.1} onChange={setRiskPct}
+                  value={riskPerTradePct} min={0.1} max={5} step={0.1}
+                  onChange={v => saveFtSettings({ risk_per_trade_pct: v })}
                 />
                 <NumericRow
                   label="Max open positions" unit=""
                   helper="Gate 1 rejects new setups once this limit is reached"
-                  value={maxPos} min={1} max={10} step={1} onChange={setMaxPos}
+                  value={maxOpenPositions} min={1} max={10} step={1}
+                  onChange={v => saveFtSettings({ max_open_positions: v })}
                 />
                 <NumericRow
                   label="Daily loss limit" unit="%"
                   helper="Circuit breaker halts trading when this % of equity is lost today"
-                  value={lossLimit} min={0.1} max={10} step={0.1} onChange={setLossLimit}
+                  value={dailyLossLimitPct} min={0.1} max={10} step={0.1}
+                  onChange={v => saveFtSettings({ daily_loss_limit_pct: v })}
                 />
                 <NumericRow
                   label="Scan cadence" unit="min"
                   helper="Minutes between candle-close scans; shorter = more CPU + API load"
-                  value={scanCadence} min={1} max={60} step={1} onChange={setScanCadence}
+                  value={scanCadenceMin} min={1} max={60} step={1}
+                  onChange={v => saveFtSettings({ scan_cadence_min: v })}
                 />
                 <div
                   className="rounded-lg px-3 py-2.5 flex items-start gap-2"
@@ -184,7 +197,7 @@ export function Settings() {
                   }
                   <span style={{ fontSize: 11, color: misconfig ? T.danger : T.fgTertiary, lineHeight: 1.55 }}>
                     {misconfig
-                      ? `Risk per trade (${riskPct}%) ≥ daily loss limit (${lossLimit}%) — the circuit breaker is useless: one losing trade trips it.`
+                      ? `Risk per trade (${riskPerTradePct}%) ≥ daily loss limit (${dailyLossLimitPct}%) — the circuit breaker is useless: one losing trade trips it.`
                       : `≈ daily-limit ÷ per-trade-risk = ${impliedMax} losing trades before circuit breaker trips.`
                     }
                   </span>

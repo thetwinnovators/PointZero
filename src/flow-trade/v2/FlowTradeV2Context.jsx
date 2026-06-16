@@ -223,6 +223,14 @@ function buildActivity(signals = [], localPos = []) {
 
 // ── Data layer ─────────────────────────────────────────────────────────────────
 
+const DEFAULT_FT_SETTINGS = {
+  convictionThreshold: 4,
+  riskPerTradePct:     1.0,
+  maxOpenPositions:    3,
+  dailyLossLimitPct:   2.0,
+  scanCadenceMin:      5,
+}
+
 const DEFAULT_STATE = {
   watchlist:     [],
   rawWatchlist:  [],
@@ -233,6 +241,7 @@ const DEFAULT_STATE = {
   activity:      [],
   signals:       [],
   aiMode:        'analyst',
+  ftSettings:    DEFAULT_FT_SETTINGS,
   approvalQueue: [],
   loading:       true,
   offline:       false,
@@ -251,7 +260,7 @@ function DataLayer({ children }) {
         flowTradeApi.getAlpacaOrders().catch(() => []),
         flowTradeApi.getAlpacaAccount().catch(() => ({})),
         flowTradeApi.getDailyRisk().catch(() => ({})),
-        flowTradeApi.getSettings().catch(() => ({ ai_mode: 'analyst' })),
+        flowTradeApi.getSettings().catch(() => ({})),
         flowTradeApi.getApprovalQueue().catch(() => []),
       ])
 
@@ -330,7 +339,14 @@ function DataLayer({ children }) {
       }
 
       const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap, feedAgreementMap, namesMap)
-      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], loading: false, offline: false })
+      const ftSettings = {
+        convictionThreshold: settings?.conviction_threshold  ?? DEFAULT_FT_SETTINGS.convictionThreshold,
+        riskPerTradePct:     settings?.risk_per_trade_pct    ?? DEFAULT_FT_SETTINGS.riskPerTradePct,
+        maxOpenPositions:    settings?.max_open_positions     ?? DEFAULT_FT_SETTINGS.maxOpenPositions,
+        dailyLossLimitPct:   settings?.daily_loss_limit_pct  ?? DEFAULT_FT_SETTINGS.dailyLossLimitPct,
+        scanCadenceMin:      settings?.scan_cadence_min       ?? DEFAULT_FT_SETTINGS.scanCadenceMin,
+      }
+      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', ftSettings, approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], loading: false, offline: false })
     } catch (err) {
       console.warn('[FlowTradeV2] fetch failed:', err.message)
       setState(s => ({ ...s, loading: false, offline: true }))
@@ -385,6 +401,26 @@ function DataLayer({ children }) {
     }
   }, [])
 
+  const saveFtSettings = useCallback(async (patch) => {
+    // Map camelCase UI keys to snake_case API keys if needed (values are passed through as-is)
+    const apiPatch = {}
+    if ('convictionThreshold' in patch) apiPatch.conviction_threshold  = patch.convictionThreshold
+    if ('riskPerTradePct'     in patch) apiPatch.risk_per_trade_pct    = patch.riskPerTradePct
+    if ('maxOpenPositions'    in patch) apiPatch.max_open_positions     = patch.maxOpenPositions
+    if ('dailyLossLimitPct'   in patch) apiPatch.daily_loss_limit_pct  = patch.dailyLossLimitPct
+    if ('scanCadenceMin'      in patch) apiPatch.scan_cadence_min       = patch.scanCadenceMin
+    // Also accept snake_case keys directly (e.g. from Settings onChange handlers)
+    for (const k of ['conviction_threshold','risk_per_trade_pct','max_open_positions','daily_loss_limit_pct','scan_cadence_min']) {
+      if (k in patch) apiPatch[k] = patch[k]
+    }
+    try {
+      await flowTradeApi.saveSettings(apiPatch)
+      refresh()
+    } catch (e) {
+      console.error('[FlowTrade] Failed to save settings:', e.message)
+    }
+  }, [refresh])
+
   const approveQueueItem = useCallback(async (id, qty = 1) => {
     await flowTradeApi.approveQueueItem(id, qty)
     refresh()
@@ -396,7 +432,7 @@ function DataLayer({ children }) {
   }, [refresh])
 
   return (
-    <V2Ctx.Provider value={{ ...state, refresh, addSymbol, removeSymbol, placeOrder, setAiMode, approveQueueItem, rejectQueueItem }}>
+    <V2Ctx.Provider value={{ ...state, refresh, addSymbol, removeSymbol, placeOrder, setAiMode, saveFtSettings, approveQueueItem, rejectQueueItem }}>
       {children}
     </V2Ctx.Provider>
   )
