@@ -146,11 +146,11 @@ function Pill({ ok, label, value }) {
 function Cond({ label, value, sub }) {
   const T = useT()
   return (
-    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', padding:'5px 0', borderBottom:`0.5px solid ${T.borderDefault}` }}>
-      <span style={{ fontSize:11, color:T.fgSecondary }}>{label}</span>
-      <div style={{ textAlign:'right', maxWidth:'55%' }}>
-        <div style={{ fontSize:11, color:T.fgPrimary, fontWeight:500 }}>{value}</div>
-        {sub && <div style={{ fontSize:10, color:T.fgTertiary, marginTop:1 }}>{sub}</div>}
+    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', padding:'8px 0', borderBottom:`0.5px solid ${T.borderDefault}` }}>
+      <span style={{ fontSize:12, color:T.fgSecondary }}>{label}</span>
+      <div style={{ textAlign:'right', maxWidth:'58%' }}>
+        <div style={{ fontSize:12, color:T.fgPrimary, fontWeight:600 }}>{value}</div>
+        {sub && <div style={{ fontSize:11, color:T.fgTertiary, marginTop:2 }}>{sub}</div>}
       </div>
     </div>
   )
@@ -164,22 +164,22 @@ function StratCard({ name, badge, badgeColor, chart, conditions, edge, winRate }
       <div style={{ padding:'12px 12px 6px', borderBottom:`0.5px solid ${T.borderDefault}` }}>
         {chart}
       </div>
-      <div style={{ padding:'10px 14px 4px', display:'flex', alignItems:'center', gap:8 }}>
-        <span style={{ padding:'2px 8px', borderRadius:4, fontSize:10, fontWeight:600, letterSpacing:'0.04em', background:`${badgeColor}1a`, color:badgeColor }}>{badge}</span>
-        <span style={{ fontSize:14, fontWeight:600, color:T.fgPrimary }}>{name}</span>
+      <div style={{ padding:'12px 14px 6px', display:'flex', alignItems:'center', gap:8 }}>
+        <span style={{ padding:'2px 8px', borderRadius:4, fontSize:10, fontWeight:700, letterSpacing:'0.05em', background:`${badgeColor}1a`, color:badgeColor }}>{badge}</span>
+        <span style={{ fontSize:15, fontWeight:700, color:T.fgPrimary }}>{name}</span>
       </div>
-      <div style={{ padding:'0 14px 10px' }}>
+      <div style={{ padding:'0 14px 12px' }}>
         {conditions.map((c, i) => <Cond key={i} {...c} />)}
       </div>
-      <div style={{ margin:'0 14px 14px', padding:'8px 10px', borderRadius:6, background:'rgba(255,255,255,0.022)', display:'flex', alignItems:'center', gap:10 }}>
-        <Activity size={13} style={{ color:'#a78bfa', flexShrink:0 }} />
+      <div style={{ margin:'0 14px 16px', padding:'10px 12px', borderRadius:6, background:'rgba(255,255,255,0.028)', border:`0.5px solid ${T.borderDefault}`, display:'flex', alignItems:'flex-start', gap:10 }}>
+        <Activity size={14} style={{ color:'#a78bfa', flexShrink:0, marginTop:1 }} />
         <div style={{ flex:1 }}>
-          <div style={{ fontSize:10, color:T.fgTertiary, marginBottom:2 }}>Research edge</div>
-          <div style={{ fontSize:11, color:T.fgSecondary }}>{edge}</div>
+          <div style={{ fontSize:10, fontWeight:600, color:'#a78bfa', letterSpacing:'0.05em', textTransform:'uppercase', marginBottom:4 }}>Research edge</div>
+          <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.55 }}>{edge}</div>
         </div>
         <div style={{ textAlign:'right', flexShrink:0 }}>
-          <div style={{ fontSize:18, fontWeight:700, color:'#2dd4bf', fontFamily:'monospace' }}>{winRate}</div>
-          <div style={{ fontSize:9, color:T.fgTertiary, marginTop:1 }}>est. win rate</div>
+          <div style={{ fontSize:22, fontWeight:700, color:'#2dd4bf', fontFamily:'monospace', lineHeight:1 }}>{winRate}</div>
+          <div style={{ fontSize:10, color:T.fgTertiary, marginTop:3 }}>est. win rate</div>
         </div>
       </div>
     </div>
@@ -257,12 +257,12 @@ function Anatomy() {
       <div style={{ flex:1, minWidth:200, display:'flex', flexDirection:'column', gap:14, paddingTop:4 }}>
         {parts.map((p) => (
           <div key={p.n} style={{ display:'flex', gap:12, alignItems:'flex-start' }}>
-            <div style={{ width:22, height:22, borderRadius:'50%', background:`${p.col}18`, border:`0.5px solid ${p.col}55`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize:11, fontWeight:700, color:p.col }}>
+            <div style={{ width:24, height:24, borderRadius:'50%', background:`${p.col}18`, border:`0.5px solid ${p.col}55`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize:12, fontWeight:700, color:p.col }}>
               {p.n}
             </div>
             <div>
-              <div style={{ fontSize:12, fontWeight:600, color:T.fgPrimary, marginBottom:3 }}>{p.label}</div>
-              <div style={{ fontSize:11, color:T.fgSecondary, lineHeight:1.5 }}>{p.desc}</div>
+              <div style={{ fontSize:13, fontWeight:700, color:T.fgPrimary, marginBottom:4 }}>{p.label}</div>
+              <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.55 }}>{p.desc}</div>
             </div>
           </div>
         ))}
@@ -286,20 +286,23 @@ export function Strategies() {
 
   function Section({ title, children }) {
     return (
-      <section style={{ marginBottom:36 }}>
-        <h2 style={{ fontSize:11, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.08em', textTransform:'uppercase', marginBottom:14 }}>{title}</h2>
+      <section style={{ marginBottom:48 }}>
+        <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:20, paddingBottom:14, borderBottom:`1px solid ${T.borderDefault}` }}>
+          <span style={{ width:3, height:18, borderRadius:2, background:'#2dd4bf', flexShrink:0 }} />
+          <h2 style={{ fontSize:15, fontWeight:700, color:T.fgPrimary, margin:0 }}>{title}</h2>
+        </div>
         {children}
       </section>
     )
   }
 
   return (
-    <div style={{ padding:'24px 24px 56px', maxWidth:960, margin:'0 auto' }}>
+    <div style={{ padding:'32px 28px 64px', maxWidth:980, margin:'0 auto' }}>
 
       {/* Header */}
-      <div style={{ marginBottom:28 }}>
-        <h1 style={{ fontSize:20, fontWeight:700, color:T.fgPrimary, marginBottom:6 }}>How Flow Trade selects signals</h1>
-        <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.6, maxWidth:620, margin:0 }}>
+      <div style={{ marginBottom:40, paddingBottom:24, borderBottom:`1px solid ${T.borderDefault}` }}>
+        <h1 style={{ fontSize:26, fontWeight:700, color:T.fgPrimary, marginBottom:10, letterSpacing:'-0.01em' }}>How Flow Trade selects signals</h1>
+        <p style={{ fontSize:14, color:T.fgSecondary, lineHeight:1.7, maxWidth:640, margin:0 }}>
           Three proven intraday strategies — all running simultaneously. A signal only reaches your dashboard (or triggers an autopilot order) when every filter below passes.
         </p>
       </div>
@@ -388,12 +391,12 @@ export function Strategies() {
             { icon:StopCircle,   color:'#f87171', label:'Hard stop (Alpaca)', desc:'Stop-loss bracket leg lives on Alpaca and fires independently of the daemon — the loss cap is always honoured.' },
             { icon:Clock,        color:'#fbbf24', label:'EOD flatten 3:45 PM', desc:'All positions forcibly closed at 3:45 PM ET. No overnight holds — avoids earnings gaps and after-hours exposure.' },
           ].map(({ icon: Icon, color, label, desc }) => (
-            <div key={label} style={{ padding:'12px 14px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
-              <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:7 }}>
-                <Icon size={14} style={{ color, flexShrink:0 }} />
-                <span style={{ fontSize:12, fontWeight:600, color:T.fgPrimary }}>{label}</span>
+            <div key={label} style={{ padding:'14px 16px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
+              <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
+                <Icon size={15} style={{ color, flexShrink:0 }} />
+                <span style={{ fontSize:13, fontWeight:700, color:T.fgPrimary }}>{label}</span>
               </div>
-              <p style={{ fontSize:11, color:T.fgSecondary, lineHeight:1.55, margin:0 }}>{desc}</p>
+              <p style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6, margin:0 }}>{desc}</p>
             </div>
           ))}
         </div>
@@ -414,18 +417,18 @@ export function Strategies() {
             { pts:'+1', label:'Strong body ≥ 1 × ATR',  desc:'Candle body equals or exceeds full ATR — decisive institutional bar.' },
             { pts:'+1', label:'Feed agreement',         desc:'Alpaca + Yahoo Finance prices within 0.5% — confirms no data error.' },
           ].map(({ pts, label, desc }) => (
-            <div key={label} style={{ padding:'10px 12px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, display:'flex', gap:10 }}>
-              <div style={{ width:26, height:26, borderRadius:6, background:'rgba(232,121,249,0.12)', border:'0.5px solid rgba(232,121,249,0.30)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize:12, fontWeight:700, color:'#e879f9' }}>
+            <div key={label} style={{ padding:'12px 14px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, display:'flex', gap:12 }}>
+              <div style={{ width:30, height:30, borderRadius:7, background:'rgba(232,121,249,0.12)', border:'0.5px solid rgba(232,121,249,0.30)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize:13, fontWeight:700, color:'#e879f9' }}>
                 {pts}
               </div>
               <div>
-                <div style={{ fontSize:12, fontWeight:600, color:T.fgPrimary, marginBottom:3 }}>{label}</div>
-                <div style={{ fontSize:11, color:T.fgSecondary, lineHeight:1.45 }}>{desc}</div>
+                <div style={{ fontSize:13, fontWeight:700, color:T.fgPrimary, marginBottom:4 }}>{label}</div>
+                <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.55 }}>{desc}</div>
               </div>
             </div>
           ))}
         </div>
-        <p style={{ fontSize:11, color:T.fgTertiary, lineHeight:1.5, margin:0 }}>
+        <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:0 }}>
           Score drives position size: <span style={{ color:T.fgSecondary }}>5 = 20 shares (max)</span> · <span style={{ color:T.fgSecondary }}>0 = 5 shares (min)</span>.
           In Autopilot mode, all actionable signals are placed — conviction score controls sizing, not gating.
         </p>
