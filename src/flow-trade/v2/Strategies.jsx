@@ -286,26 +286,20 @@ export function Strategies() {
 
   function Section({ title, children }) {
     return (
-      <section style={{
-        marginBottom:12,
-        padding:'18px 20px 20px',
-        borderRadius:12,
-        background:'rgba(255,255,255,0.025)',
-        border:`0.5px solid ${T.borderDefault}`,
-      }}>
-        <h2 style={{ fontSize:10, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.09em', textTransform:'uppercase', marginBottom:14 }}>{title}</h2>
+      <section style={{ marginBottom:36 }}>
+        <h2 style={{ fontSize:11, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.08em', textTransform:'uppercase', marginBottom:14 }}>{title}</h2>
         {children}
       </section>
     )
   }
 
   return (
-    <div style={{ padding:'20px 20px 48px', maxWidth:960, margin:'0 auto' }}>
+    <div style={{ padding:'24px 24px 56px', maxWidth:960, margin:'0 auto' }}>
 
       {/* Header */}
-      <div style={{ marginBottom:16, padding:'16px 20px 18px', borderRadius:12, background:'rgba(255,255,255,0.025)', border:`0.5px solid ${T.borderDefault}` }}>
-        <h1 style={{ fontSize:18, fontWeight:700, color:T.fgPrimary, marginBottom:5 }}>How Flow Trade selects signals</h1>
-        <p style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6, maxWidth:620, margin:0 }}>
+      <div style={{ marginBottom:28 }}>
+        <h1 style={{ fontSize:20, fontWeight:700, color:T.fgPrimary, marginBottom:6 }}>How Flow Trade selects signals</h1>
+        <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.6, maxWidth:620, margin:0 }}>
           Three proven intraday strategies — all running simultaneously. A signal only reaches your dashboard (or triggers an autopilot order) when every filter below passes.
         </p>
       </div>
