@@ -37,6 +37,7 @@ export class AlpacaBridge {
   private backoff = 1_000
   private running = false
   private staleTimer: ReturnType<typeof setTimeout> | null = null
+  private lastTradeTickAt = 0
 
   constructor(
     private readonly hub: SseHub,
@@ -44,6 +45,7 @@ export class AlpacaBridge {
   ) {}
 
   getCredentials(): Creds | null { return this.creds }
+  getLastTradeTickAt(): number   { return this.lastTradeTickAt }
 
   async loadCredentials(): Promise<boolean> {
     // 1. Primary: env.json at project root
@@ -120,6 +122,7 @@ export class AlpacaBridge {
       this.ws!.send(JSON.stringify({ action: 'subscribe', trades: syms, quotes: syms }))
       this.hub.emit({ type: 'feed_connected' })
     } else if (msg.T === 't') {
+      this.lastTradeTickAt = Date.now()
       this.onTick({
         symbol:    String(msg.S ?? ''),
         price:     Number(msg.p ?? 0),
@@ -127,13 +130,18 @@ export class AlpacaBridge {
         timestamp: new Date(String(msg.t ?? Date.now())).getTime(),
         vwap:      Number(msg.vw ?? 0),
       })
+    } else if (msg.T === 'error') {
+      console.warn('[flow-trade] Alpaca WS error:', msg.msg, '(code', msg.code, ')')
     }
   }
 
   private resetStaleTimer(): void {
     if (this.staleTimer) clearTimeout(this.staleTimer)
     this.staleTimer = setTimeout(() => {
+      // No WebSocket message for STALE_TIMEOUT ms — connection is zombie.
+      // Closing forces the 'close' handler to fire, which triggers auto-reconnect.
       this.hub.emit({ type: 'feed_stale' })
+      this.ws?.close()
     }, STALE_TIMEOUT)
   }
 }

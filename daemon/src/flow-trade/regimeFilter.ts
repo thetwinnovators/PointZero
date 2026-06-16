@@ -76,7 +76,8 @@ export class RegimeFilter {
     return this.lastAdx === null || this.lastAdx >= ADX_THRESHOLD
   }
 
-  getAdx(): number | null { return this.lastAdx }
+  getAdx(): number | null    { return this.lastAdx }
+  getSpyBarCount(): number   { return this.spyBars.getBars('SPY').length }
 
   reset(): void {
     this.spyBars.reset()

@@ -26,7 +26,9 @@ export class FlowTradeModule {
   private setupRequired = false
   private accountBalance = 100_000
   private _paused = false
-  private sipRefreshTimer: ReturnType<typeof setInterval> | null = null
+  private sipRefreshTimer:        ReturnType<typeof setInterval> | null = null
+  private livenessTimer:          ReturnType<typeof setInterval> | null = null
+  private lastLivenessReconnectAt = 0
 
   constructor(dbPath: string) {
     this.db         = openFlowTradeDb(dbPath)
@@ -50,12 +52,15 @@ export class FlowTradeModule {
     // Seed SIP volumes immediately, then refresh every 60 s during market hours
     this.refreshSipVolumes().catch(() => {})
     this.sipRefreshTimer = setInterval(() => { this.refreshSipVolumes().catch(() => {}) }, 60_000)
+    // Liveness guard: reconnect if trade ticks go silent for > 90 s during market hours
+    this.livenessTimer = setInterval(() => { this.checkFeedLiveness() }, 60_000)
   }
 
   stop(): void {
     this.bridge?.stop()
     this.scheduler.clear()
     if (this.sipRefreshTimer) { clearInterval(this.sipRefreshTimer); this.sipRefreshTimer = null }
+    if (this.livenessTimer)   { clearInterval(this.livenessTimer);   this.livenessTimer   = null }
   }
 
   pause(): void {
@@ -520,6 +525,21 @@ export class FlowTradeModule {
     )
   }
 
+  /** Reconnect the feed if no trade ticks have arrived for 90 s during market hours.
+   *  Prevents the zombie-socket scenario where feedConnected=true but no data flows. */
+  private checkFeedLiveness(): void {
+    if (!isMarketOpen() || !this.bridge) return
+    // Don't hammer reconnect — wait at least 2 min between liveness reconnects
+    if (Date.now() - this.lastLivenessReconnectAt < 120_000) return
+    const lastTick = this.bridge.getLastTradeTickAt()
+    const silentMs = Date.now() - lastTick
+    if (lastTick === 0 || silentMs > 90_000) {
+      console.warn(`[flow-trade] Feed silent for ${Math.round(silentMs / 1000)}s — reconnecting`)
+      this.lastLivenessReconnectAt = Date.now()
+      this.reconnect().catch((e: any) => console.warn('[flow-trade] Liveness reconnect failed:', e?.message))
+    }
+  }
+
   private scheduleReset(): void {
     this.scheduler.scheduleReset(getNextResetMs(), () => this.dailyReset())
   }
@@ -638,15 +658,39 @@ export class FlowTradeModule {
 
     app.get('/flow-trade/status', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      const adx = this.regimeFilter.getAdx()
+      const adx         = this.regimeFilter.getAdx()
+      const lastTickAt  = this.bridge?.getLastTradeTickAt() ?? 0
+      // feedConnected is only true during market hours if ticks arrived in the last 2 min.
+      // Pre/post market: socket existence is sufficient (no ticks expected outside RTH).
+      const tickRecent  = lastTickAt > 0 && (Date.now() - lastTickAt) < 120_000
+      const feedConnected = !!this.bridge && !this.setupRequired && (!isMarketOpen() || tickRecent)
       return {
         setupRequired:    this.setupRequired,
-        feedConnected:    !!this.bridge && !this.setupRequired,
+        feedConnected,
+        lastTradeTickAt:  lastTickAt || null,
         marketOpen:       isMarketOpen(),
         riskBlocked:      this.riskEngine.getDailyRisk().blocked === 1,
         tradeDate:        getTradeDateNY(),
         regimeTrending:   this.regimeFilter.isTrending(),
         regimeAdx:        adx !== null ? Math.round(adx * 10) / 10 : null,
+        spyBarCount:      this.regimeFilter.getSpyBarCount(),
+      }
+    })
+
+    // Diagnostic: bar counts per symbol — confirms trade ticks are flowing and building bars.
+    // If all counts are 0 or very low during market hours, the feed is connected but silent.
+    app.get('/flow-trade/ticker-stats', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const lastTickAt = this.bridge?.getLastTradeTickAt() ?? 0
+      const symbols    = this.activeSymbols()
+      return {
+        lastTradeTickAt: lastTickAt || null,
+        spyBarCount:     this.regimeFilter.getSpyBarCount(),
+        regimeAdx:       this.regimeFilter.getAdx(),
+        symbols: symbols.map(sym => ({
+          symbol: sym,
+          bars:   this.scanner.getBars(sym).length,
+        })),
       }
     })
 
