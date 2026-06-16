@@ -440,7 +440,7 @@ export function Strategies() {
             { icon:StopCircle,   color:'#f87171', label:'Hard stop (Alpaca)', desc:'Stop-loss bracket leg lives on Alpaca and fires independently of the daemon — the loss cap is always honoured.' },
             { icon:Clock,        color:'#fbbf24', label:'EOD flatten 3:45 PM', desc:'All positions forcibly closed at 3:45 PM ET. No overnight holds — avoids earnings gaps and after-hours exposure.' },
           ].map(({ icon: Icon, color, label, desc }) => (
-            <div key={label} style={{ padding:'14px 16px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
+            <div key={label} style={{ padding:'14px 16px', borderRadius:8 }}>
               <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
                 <Icon size={15} style={{ color, flexShrink:0 }} />
                 <span style={{ fontSize:13, fontWeight:700, color:T.fgPrimary }}>{label}</span>
