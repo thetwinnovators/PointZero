@@ -926,7 +926,12 @@ export default function Signals() {
       .filter((s) => new Date(s.lastDetectedAt).getTime() >= cutoff)
       .filter((s) => !categoryFilter || s.category === categoryFilter)
       .filter((s) => topicFilter === null || topicFilter.has(s.primaryTopicId))
-      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+      .sort((a, b) => {
+        const scoreDiff = (b.score ?? 0) - (a.score ?? 0)
+        if (scoreDiff !== 0) return scoreDiff
+        // Within same score: most recently detected first
+        return new Date(b.lastDetectedAt).getTime() - new Date(a.lastDetectedAt).getTime()
+      })
   }, [signals, cutoff, categoryFilter, topicFilter])
 
   // F1-S1: single-pass over signals for all four stat counters + pinned/latest split.
