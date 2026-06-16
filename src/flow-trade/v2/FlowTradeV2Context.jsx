@@ -402,8 +402,8 @@ function DataLayer({ children }) {
   }, [])
 
   const saveFtSettings = useCallback(async (patch) => {
-    // Map camelCase UI keys to snake_case API keys if needed (values are passed through as-is)
-    const apiPatch = {}
+    // Always include ai_mode so older daemon builds (which validate it unconditionally) don't reject the request
+    const apiPatch = { ai_mode: state.aiMode }
     if ('convictionThreshold' in patch) apiPatch.conviction_threshold  = patch.convictionThreshold
     if ('riskPerTradePct'     in patch) apiPatch.risk_per_trade_pct    = patch.riskPerTradePct
     if ('maxOpenPositions'    in patch) apiPatch.max_open_positions     = patch.maxOpenPositions
@@ -419,7 +419,7 @@ function DataLayer({ children }) {
     } catch (e) {
       console.error('[FlowTrade] Failed to save settings:', e.message)
     }
-  }, [refresh])
+  }, [refresh, state.aiMode])
 
   const approveQueueItem = useCallback(async (id, qty = 1) => {
     await flowTradeApi.approveQueueItem(id, qty)
