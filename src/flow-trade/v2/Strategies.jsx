@@ -286,8 +286,8 @@ export function Strategies() {
 
   function Section({ title, children }) {
     return (
-      <section style={{ marginBottom:48 }}>
-        <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:20, paddingBottom:14, borderBottom:`1px solid ${T.borderDefault}` }}>
+      <section style={{ marginBottom:48, borderTop:`1px solid ${T.borderDefault}`, paddingTop:20 }}>
+        <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:20 }}>
           <span style={{ width:3, height:18, borderRadius:2, background:'#2dd4bf', flexShrink:0 }} />
           <h2 style={{ fontSize:15, fontWeight:700, color:T.fgPrimary, margin:0 }}>{title}</h2>
         </div>
