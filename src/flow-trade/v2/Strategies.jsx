@@ -171,7 +171,7 @@ function StratCard({ name, badge, badgeColor, chart, conditions, edge, winRate }
       <div style={{ padding:'0 14px 10px' }}>
         {conditions.map((c, i) => <Cond key={i} {...c} />)}
       </div>
-      <div style={{ margin:'0 14px 14px', padding:'8px 10px', borderRadius:6, background:'rgba(255,255,255,0.022)', border:`0.5px solid ${T.borderDefault}`, display:'flex', alignItems:'center', gap:10 }}>
+      <div style={{ margin:'0 14px 14px', padding:'8px 10px', borderRadius:6, background:'rgba(255,255,255,0.022)', display:'flex', alignItems:'center', gap:10 }}>
         <Activity size={13} style={{ color:'#a78bfa', flexShrink:0 }} />
         <div style={{ flex:1 }}>
           <div style={{ fontSize:10, color:T.fgTertiary, marginBottom:2 }}>Research edge</div>
