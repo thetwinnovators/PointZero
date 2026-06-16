@@ -45,5 +45,3 @@ export function scoreSignal(input: ConvictionInput): number {
   return Math.min(score, 5)
 }
 
-/** Signal is actionable (conviction ≥ 4) — eligible for autopilot or approval queue. */
-export function isActionable(score: number): boolean { return score >= 4 }

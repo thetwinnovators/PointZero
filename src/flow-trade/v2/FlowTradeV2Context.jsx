@@ -44,7 +44,7 @@ const CLOSED_STATUSES = ['stop_hit', 'target_hit', 'user_closed', 'force_closed'
 // field in the API, so we use this constant as the all-time P&L baseline.
 const PAPER_INITIAL_BALANCE = 100_000
 
-function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = []) {
+function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = [], maxPositions = 3) {
   const equity     = parseFloat(account.equity      ?? 0)
   const unrealized = positions.reduce((s, p) => s + (p.pl ?? 0), 0)
 
@@ -84,7 +84,7 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = []) 
     overallPLPct:         PAPER_INITIAL_BALANCE ? overallPL / PAPER_INITIAL_BALANCE * 100 : 0,
     dailyLossLimit:       lossLimit,
     openPositions:        positions.length,
-    maxPositions:         3,
+    maxPositions,
     totalExposure:        exposure,
     circuitBreakerTripped: !!(dailyRisk.blocked),
     realizedPL:           realized,
@@ -265,7 +265,7 @@ function DataLayer({ children }) {
       ])
 
       const positions = buildPositions(alpacaPos, localPos)
-      const risk      = buildRisk(account, dailyRisk, positions, localPos)
+      const risk      = buildRisk(account, dailyRisk, positions, localPos, settings?.max_open_positions ?? DEFAULT_FT_SETTINGS.maxOpenPositions)
       const journal   = buildJournal(localPos)
       const activity  = buildActivity(signals, localPos)
 
@@ -369,7 +369,7 @@ function DataLayer({ children }) {
 
   // SSE → immediate refresh
   useFlowTradeEvent(useCallback(ev => {
-    const triggers = ['position_opened', 'position_closed', 'position_eod_flat', 'position_scaled', 'position_stop_moved', 'signal', 'risk_blocked', 'risk_unblocked', 'status_change', 'pending_approval']
+    const triggers = ['position_opened', 'position_closed', 'position_eod_flat', 'position_scaled', 'position_stop_moved', 'signal', 'risk_blocked', 'risk_unblocked', 'status_change', 'pending_approval', 'batch', 'positions_reset', 'market_close_sweep']
     if (triggers.includes(ev?.type)) refresh()
   }, [refresh]))
 

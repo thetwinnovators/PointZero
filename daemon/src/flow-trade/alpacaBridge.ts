@@ -81,7 +81,7 @@ export class AlpacaBridge {
 
   updateSymbols(symbols: string[]): void {
     this.symbols = new Set(symbols)
-    if (this.ws?.readyState === WebSocket.OPEN) {
+    if (this.ws?.readyState === 1) {
       const syms = [...this.symbols]
       this.ws.send(JSON.stringify({ action: 'subscribe', trades: syms, quotes: syms }))
     }

@@ -22,8 +22,8 @@ function PositionRow({ pos }) {
   const dirColor    = isLong ? T.long : T.short
   const Icon        = isLong ? TrendingUp : TrendingDown
   const plPositive  = pos.pl >= 0
-  const distToStop  = Math.abs(pos.current - pos.stopLevel).toFixed(2)
-  const pastStop    = isLong ? pos.current < pos.stopLevel : pos.current > pos.stopLevel
+  const distToStop  = pos.stopLevel != null ? Math.abs(pos.current - pos.stopLevel).toFixed(2) : null
+  const pastStop    = pos.stopLevel != null && (isLong ? pos.current < pos.stopLevel : pos.current > pos.stopLevel)
   return (
     <tr
       style={{
@@ -61,7 +61,7 @@ function PositionRow({ pos }) {
       {/* Distance to stop */}
       <td className="py-3 px-4">
         <span style={{ fontSize: 12, fontFamily: 'monospace', color: pastStop ? T.danger : T.fgSecondary }}>
-          ${distToStop}
+          {distToStop != null ? `$${distToStop}` : '—'}
         </span>
         {pastStop && (
           <span style={{ fontSize: 9, color: T.danger, marginLeft: 5, fontWeight: 600, textTransform: 'uppercase' }}>PAST STOP</span>
@@ -77,11 +77,11 @@ function PositionRow({ pos }) {
           </div>
           <div className="flex items-center gap-1">
             <span className="w-1 h-1 rounded-full" style={{ background: T.warning, flexShrink: 0 }} />
-            <span style={{ fontSize: 10, color: T.fgTertiary }}>Stop @ ${pos.stopLevel.toFixed(2)}</span>
+            <span style={{ fontSize: 10, color: T.fgTertiary }}>{pos.stopLevel != null ? `Stop @ $${pos.stopLevel.toFixed(2)}` : 'Stop not set'}</span>
           </div>
           <div className="flex items-center gap-1">
             <span className="w-1 h-1 rounded-full" style={{ background: T.warning, flexShrink: 0 }} />
-            <span style={{ fontSize: 10, color: T.fgTertiary }}>Target @ ${pos.targetLevel.toFixed(2)}</span>
+            <span style={{ fontSize: 10, color: T.fgTertiary }}>{pos.targetLevel != null ? `Target @ $${pos.targetLevel.toFixed(2)}` : 'Target not set'}</span>
           </div>
         </div>
       </td>

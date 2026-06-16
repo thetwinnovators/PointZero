@@ -25,6 +25,7 @@ export class FlowTradeModule {
   private bridge:               AlpacaBridge | null = null
   private setupRequired = false
   private accountBalance = 100_000
+  private aiModeCache:          string | null = null
   private _paused = false
   private sipRefreshTimer:        ReturnType<typeof setInterval> | null = null
   private livenessTimer:          ReturnType<typeof setInterval> | null = null
@@ -48,6 +49,7 @@ export class FlowTradeModule {
     this.loadSettings()
     this.bridge = bridge
     bridge.start(this.activeSymbols())
+    this.refreshAccountBalance().catch(() => {})
     this.scheduleReset()
     this.scheduleSweep()
     // Seed SIP volumes immediately, then refresh every 60 s during market hours
@@ -62,6 +64,14 @@ export class FlowTradeModule {
     this.scheduler.clear()
     if (this.sipRefreshTimer) { clearInterval(this.sipRefreshTimer); this.sipRefreshTimer = null }
     if (this.livenessTimer)   { clearInterval(this.livenessTimer);   this.livenessTimer   = null }
+  }
+
+  private async refreshAccountBalance(): Promise<void> {
+    try {
+      const account = await this.alpacaFetch('/v2/account')
+      const equity  = parseFloat(account?.equity ?? '0')
+      if (equity > 0) this.accountBalance = equity
+    } catch { /* keep prior value on network failure */ }
   }
 
   pause(): void {
@@ -119,12 +129,15 @@ export class FlowTradeModule {
   // ─── Internal ────────────────────────────────────────────────────────────
 
   private activeSymbols(): string[] {
-    return (this.db.prepare('SELECT symbol FROM watchlist WHERE active = 1').all() as { symbol: string }[])
+    const syms = (this.db.prepare('SELECT symbol FROM watchlist WHERE active = 1').all() as { symbol: string }[])
       .map((r) => r.symbol)
+    if (!syms.includes('SPY')) syms.push('SPY')
+    return syms
   }
 
   private handleTick(tick: any): void {
     const sym = (tick.symbol as string).toUpperCase()
+    if (!tick.price || tick.price <= 0) return
 
     // ── 1. Check for an open local-DB position on this symbol ─────────────
     const openPos = this.db.prepare(
@@ -190,6 +203,9 @@ export class FlowTradeModule {
 
         case 'partial_scale': {
           const scaleQty = Math.max(1, Math.floor(openPos.quantity / 2))
+          this.db.prepare(
+            'UPDATE positions SET scaled = 1, trail_stop = ?, quantity = MAX(1, quantity - ?) WHERE id = ?',
+          ).run(exitAction.newStop, scaleQty, openPos.id)
           if (this.bridge?.getCredentials()) {
             this.alpacaFetch('/v2/orders', {
               method: 'POST',
@@ -204,9 +220,6 @@ export class FlowTradeModule {
               .then(() => this.amendPositionStop(openPos, exitAction.newStop))
               .catch((e: any) => console.warn(`[flow-trade] partial scale failed for ${sym}:`, e?.message))
           }
-          this.db.prepare(
-            'UPDATE positions SET scaled = 1, trail_stop = ? WHERE id = ?',
-          ).run(exitAction.newStop, openPos.id)
           this.hub.emit({
             type: 'position_scaled',
             data: { symbol: sym, newStop: exitAction.newStop, reason: exitAction.reason },
@@ -292,8 +305,10 @@ export class FlowTradeModule {
   }
 
   private getAiMode(): string {
+    if (this.aiModeCache !== null) return this.aiModeCache
     const row = this.db.prepare("SELECT value FROM settings WHERE key = 'ai_mode'").get() as { value: string } | undefined
-    return row?.value ?? 'analyst'
+    this.aiModeCache = row?.value ?? 'analyst'
+    return this.aiModeCache
   }
 
   /** Approval / autopilot acting on a fresh signal. Only actionable signals
@@ -446,7 +461,7 @@ export class FlowTradeModule {
     const fills: any[] = []
     let pageToken: string | null = null
     for (let i = 0; i < 50; i++) {
-      const qs = `activity_types=FILL&after=${encodeURIComponent('2025-01-01T00:00:00Z')}` +
+      const qs = `activity_types=FILL&after=${encodeURIComponent('2020-01-01T00:00:00Z')}` +
                  `&until=${encodeURIComponent(untilIso)}&direction=asc&page_size=100` +
                  (pageToken ? `&page_token=${pageToken}` : '')
       const page = await this.alpacaFetch(`/v2/account/activities?${qs}`)
@@ -587,6 +602,7 @@ export class FlowTradeModule {
   }
 
   private async dailyReset(): Promise<void> {
+    await this.refreshAccountBalance().catch(() => {})
     const now  = new Date().toISOString()
     const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
 
@@ -1114,6 +1130,7 @@ export class FlowTradeModule {
         this.db.prepare(
           "INSERT INTO settings (key, value) VALUES ('ai_mode', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         ).run(ai_mode)
+        this.aiModeCache = null
         this.hub.emit({ type: 'status_change', data: { ai_mode } })
       }
 

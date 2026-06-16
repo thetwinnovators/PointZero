@@ -92,14 +92,16 @@ function Analytics({ trades }) {
 }
 
 // ── Monthly calendar view ─────────────────────────────────────────────────────
-const CAL_MONTHS = [
-  { year: 2026, month: 5, label: 'June 2026' },
-  { year: 2026, month: 4, label: 'May 2026' },
-  { year: 2026, month: 3, label: 'April 2026' },
-  { year: 2026, month: 2, label: 'March 2026' },
-  { year: 2026, month: 1, label: 'February 2026' },
-  { year: 2026, month: 0, label: 'January 2026' },
-]
+const CAL_MONTHS = Array.from({ length: 6 }, (_, i) => {
+  const d = new Date()
+  d.setDate(1)
+  d.setMonth(d.getMonth() - i)
+  return {
+    year:  d.getFullYear(),
+    month: d.getMonth(),
+    label: d.toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+  }
+})
 
 // ── Day receipt — chronological fill ledger from Alpaca's books ───────────────
 // Compact two-line rows: designed for the 280px analytics sidebar.

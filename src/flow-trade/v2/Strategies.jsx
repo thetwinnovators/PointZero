@@ -1,7 +1,7 @@
 // src/flow-trade/v2/Strategies.jsx
 import { useState, useEffect } from 'react'
 import {
-  Zap, Waves, Sunrise, CheckCircle2, Circle, Clock,
+  Zap, CheckCircle2, Circle, Clock,
   ShieldCheck, AlertTriangle, Target, StopCircle, ArrowUpRight,
   Activity, TrendingUp,
 } from 'lucide-react'
@@ -151,36 +151,6 @@ function Cond({ label, value, sub }) {
       <div style={{ textAlign:'right', maxWidth:'58%' }}>
         <div style={{ fontSize:12, color:T.fgPrimary, fontWeight:600 }}>{value}</div>
         {sub && <div style={{ fontSize:11, color:T.fgTertiary, marginTop:2 }}>{sub}</div>}
-      </div>
-    </div>
-  )
-}
-
-// ── Strategy card ───────────────────────────────────────────────────────────────
-function StratCard({ name, badge, badgeColor, chart, conditions, edge, winRate }) {
-  const T = useT()
-  return (
-    <div style={{ borderRadius:10, overflow:'hidden', display:'flex', flexDirection:'column' }}>
-      <div style={{ padding:'12px 14px 8px', display:'flex', alignItems:'center', gap:8, borderBottom:`0.5px solid ${T.borderDefault}` }}>
-        <span style={{ padding:'2px 8px', borderRadius:4, fontSize:10, fontWeight:700, letterSpacing:'0.05em', background:`${badgeColor}1a`, color:badgeColor }}>{badge}</span>
-        <span style={{ fontSize:15, fontWeight:700, color:T.fgPrimary }}>{name}</span>
-      </div>
-      <div style={{ padding:'12px 12px 6px', borderBottom:`0.5px solid ${T.borderDefault}` }}>
-        {chart}
-      </div>
-      <div style={{ padding:'0 14px 12px' }}>
-        {conditions.map((c, i) => <Cond key={i} {...c} />)}
-      </div>
-      <div style={{ margin:'0 14px 16px', padding:'10px 12px', borderRadius:6, background:'rgba(255,255,255,0.028)', border:`0.5px solid ${T.borderDefault}`, display:'flex', alignItems:'flex-start', gap:10 }}>
-        <Activity size={14} style={{ color:'#a78bfa', flexShrink:0, marginTop:1 }} />
-        <div style={{ flex:1 }}>
-          <div style={{ fontSize:10, fontWeight:600, color:'#a78bfa', letterSpacing:'0.05em', textTransform:'uppercase', marginBottom:4 }}>Research edge</div>
-          <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.55 }}>{edge}</div>
-        </div>
-        <div style={{ textAlign:'right', flexShrink:0 }}>
-          <div style={{ fontSize:22, fontWeight:700, color:'#2dd4bf', fontFamily:'monospace', lineHeight:1 }}>{winRate}</div>
-          <div style={{ fontSize:10, color:T.fgTertiary, marginTop:3 }}>est. win rate</div>
-        </div>
       </div>
     </div>
   )

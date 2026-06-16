@@ -5,7 +5,7 @@
 import { useState, useCallback } from 'react'
 import {
   LayoutGrid, BookOpen, ScrollText, PlusCircle, Settings as SettingsIcon,
-  TrendingUp, RefreshCw, HelpCircle, AlertTriangle, BookMarked,
+  TrendingUp, RefreshCw, AlertTriangle, BookMarked,
 } from 'lucide-react'
 import { T, useT } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'

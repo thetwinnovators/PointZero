@@ -48,7 +48,8 @@ const SCHEMA = [
     open_position_count INTEGER DEFAULT 0,
     blocked             INTEGER DEFAULT 0,
     reset_at            TEXT,
-    force_closed_at     TEXT
+    force_closed_at     TEXT,
+    consecutive_losses  INTEGER DEFAULT 0
   )`,
   `CREATE TABLE IF NOT EXISTS account_snapshots (
     id             TEXT PRIMARY KEY,
