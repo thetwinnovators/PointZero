@@ -329,61 +329,110 @@ export function Strategies() {
         </p>
       </Section>
 
-      {/* ── Strategy cards ─────────────────────────────────────────────────── */}
+      {/* ── Strategy comparison table ──────────────────────────────────────── */}
       <Section title="The three strategies">
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:14 }}>
+        {(() => {
+          const cols = [
+            { badge:'BREAKOUT', badgeColor:'#fb923c', name:'Momentum Breakout',    chart:<MiniChart candles={MB_CANDLES}  resistanceY={57} />,                              edge:'Volume ≥ 1.5× eliminates 60–70% of false breaks. Performs best in trending markets — now gated by ADX ≥ 20.',    winRate:'~42%' },
+            { badge:'VWAP',     badgeColor:'#38bdf8', name:'VWAP Reclaim',         chart:<MiniChart candles={VR_CANDLES}  vwapY={63} />,                                    edge:'VWAP is the institutional fair-value anchor. Reclaim after 3+ bars below has ~60% hit rate in momentum markets.', winRate:'~58%' },
+            { badge:'ORB',      badgeColor:'#a78bfa', name:'Opening Range Breakout',chart:<MiniChart candles={ORB_CANDLES} orbHiY={65} orbLoY={53} orbBars={4} />,           edge:'Tom Hougaard / Toby Crabel research. Best documented intraday setup. Strongest on gap-and-go days with high pre-market volume.', winRate:'~53%' },
+          ]
+          const rows = [
+            { label:'Setup / Range',  values:[
+              { value:'5-bar high/low range',       sub:'breakout above prior resistance' },
+              { value:'3+ bars below VWAP',         sub:'pulled away from fair value' },
+              { value:'9:30 – 10:00 AM ET',         sub:'first 30 min builds the range' },
+            ]},
+            { label:'Trigger',        values:[
+              { value:'Close above 5-bar high',     sub:'or below low for short' },
+              { value:'Close back above VWAP',      sub:'long-only — mean reversion' },
+              { value:'Close outside range',        sub:'above high (long) or below low' },
+            ]},
+            { label:'Volume gate',    values:[
+              { value:'≥ 1.5× 20-bar SIP avg',     sub:'filters ghost breakouts' },
+              { value:'≥ 1.3× prior bar volume',    sub:'confirms institutional bid' },
+              { value:'≥ 1.5× 20-bar SIP avg',     sub:'high-conviction only' },
+            ]},
+            { label:'Body filter',    values:[
+              { value:'Body ≥ 0.8 × ATR',           sub:'removes doji & sweeps' },
+              { value:'Body ≥ 0.8 × ATR',           sub:'genuine reclaim, not a wick' },
+              { value:'—',                          sub:'' },
+            ]},
+            { label:'Stop',           values:[
+              { value:'30 min cooldown',            sub:'re-entry block per symbol' },
+              { value:'Below reclaim low',          sub:'or VWAP − 0.1 × ATR' },
+              { value:'Just inside range (0.5%)',   sub:'tight vs measured-move target' },
+            ]},
+            { label:'Direction',      values:[
+              { value:'Long & short',               sub:'whichever side breaks first' },
+              { value:'Long only',                  sub:'mean-reversion bias' },
+              { value:'ORB height projected',       sub:'measured-move target' },
+            ]},
+          ]
 
-          <StratCard
-            name="Momentum Breakout"
-            badge="BREAKOUT"  badgeColor="#fb923c"
-            chart={<MiniChart candles={MB_CANDLES} resistanceY={57} />}
-            conditions={[
-              { label:'Trigger',       value:'Close above 5-bar high',      sub:'or below 5-bar low for short' },
-              { label:'Volume gate',   value:'≥ 1.5× 20-bar SIP average',   sub:'filters ghost breakouts on thin tape' },
-              { label:'Body filter',   value:'Body ≥ 0.8 × ATR',            sub:'removes doji & sweep candles' },
-              { label:'Cooldown',      value:'30 min per symbol',            sub:'prevents re-entry on the same move' },
-              { label:'Direction',     value:'Long & short',                 sub:'whichever side breaks first' },
-            ]}
-            edge="Volume ≥ 1.5× eliminates 60–70% of false breaks. Performs best in trending markets — now gated by ADX ≥ 20."
-            winRate="~42%"
-          />
+          const rowBg = (i) => i % 2 === 0 ? 'rgba(255,255,255,0.015)' : 'transparent'
+          const cellPad = { padding:'10px 14px' }
+          const borderR = { borderRight:`0.5px solid ${T.borderDefault}` }
+          const borderB = { borderBottom:`0.5px solid ${T.borderDefault}` }
 
-          <StratCard
-            name="VWAP Reclaim"
-            badge="VWAP"  badgeColor="#38bdf8"
-            chart={<MiniChart candles={VR_CANDLES} vwapY={63} />}
-            conditions={[
-              { label:'Setup',         value:'3+ bars closed below VWAP',   sub:'price pulled away from fair value' },
-              { label:'Trigger',       value:'Bar closes back above VWAP',  sub:'long-only — mean reversion bias' },
-              { label:'Volume gate',   value:'≥ 1.3× prior bar volume',     sub:'confirms institutional participation' },
-              { label:'Body filter',   value:'Body ≥ 0.8 × ATR',            sub:'genuine reclaim, not a wick' },
-              { label:'Stop',          value:'Below reclaim low or VWAP − 0.1×ATR' },
-            ]}
-            edge="VWAP is the institutional fair-value anchor. Reclaim after 3+ bars below has ~60% hit rate in momentum markets."
-            winRate="~58%"
-          />
+          return (
+            <div style={{ overflowX:'auto' }}>
+              <table style={{ width:'100%', borderCollapse:'collapse', tableLayout:'fixed' }}>
+                {/* ── Header: charts ── */}
+                <thead>
+                  <tr style={{ borderBottom:`1px solid ${T.borderDefault}` }}>
+                    <th style={{ width:110, ...cellPad, ...borderR, textAlign:'left', fontWeight:400, color:T.fgTertiary, fontSize:11, verticalAlign:'bottom', paddingBottom:14 }}>Condition</th>
+                    {cols.map((c) => (
+                      <th key={c.badge} style={{ ...cellPad, ...(c !== cols[cols.length-1] ? borderR : {}), verticalAlign:'top', textAlign:'left' }}>
+                        <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:10 }}>
+                          <span style={{ padding:'2px 7px', borderRadius:4, fontSize:10, fontWeight:700, letterSpacing:'0.05em', background:`${c.badgeColor}1a`, color:c.badgeColor }}>{c.badge}</span>
+                          <span style={{ fontSize:14, fontWeight:700, color:T.fgPrimary }}>{c.name}</span>
+                        </div>
+                        {c.chart}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
 
-          <StratCard
-            name="Opening Range Breakout"
-            badge="ORB"  badgeColor="#a78bfa"
-            chart={<MiniChart candles={ORB_CANDLES} orbHiY={65} orbLoY={53} orbBars={4} />}
-            conditions={[
-              { label:'Range window',  value:'9:30 – 10:00 AM ET',          sub:'first 30 min builds the range' },
-              { label:'Trigger',       value:'Close outside range',          sub:'above high (long) or below low (short)' },
-              { label:'Volume gate',   value:'≥ 1.5× 20-bar SIP average',   sub:'high-conviction breakout only' },
-              { label:'Stop',          value:'Just inside range (0.5%)',     sub:'tight stop vs measured-move target' },
-              { label:'Target',        value:'ORB height projected from close', sub:'measured move' },
-            ]}
-            edge="Tom Hougaard / Toby Crabel research. Best documented intraday setup. Strongest on gap-and-go days with high pre-market volume."
-            winRate="~53%"
-          />
+                {/* ── Condition rows ── */}
+                <tbody>
+                  {rows.map((row, ri) => (
+                    <tr key={row.label} style={{ background:rowBg(ri), borderBottom:`0.5px solid ${T.borderDefault}` }}>
+                      <td style={{ ...cellPad, ...borderR, fontSize:11, color:T.fgTertiary, fontWeight:500, verticalAlign:'top', paddingTop:12 }}>{row.label}</td>
+                      {row.values.map((v, ci) => (
+                        <td key={ci} style={{ ...cellPad, ...(ci < 2 ? borderR : {}), verticalAlign:'top' }}>
+                          <div style={{ fontSize:13, fontWeight:600, color:v.value === '—' ? T.fgTertiary : T.fgPrimary }}>{v.value}</div>
+                          {v.sub && <div style={{ fontSize:11, color:T.fgTertiary, marginTop:2, lineHeight:1.45 }}>{v.sub}</div>}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
 
-        </div>
+                {/* ── Research edge + win rate ── */}
+                <tfoot>
+                  <tr style={{ borderTop:`1px solid ${T.borderDefault}` }}>
+                    <td style={{ ...cellPad, ...borderR, fontSize:10, fontWeight:600, color:'#a78bfa', letterSpacing:'0.05em', textTransform:'uppercase', verticalAlign:'top', paddingTop:14 }}>Research edge</td>
+                    {cols.map((c, i) => (
+                      <td key={c.badge} style={{ ...cellPad, ...(i < 2 ? borderR : {}), verticalAlign:'top' }}>
+                        <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.55, marginBottom:8 }}>{c.edge}</div>
+                        <div style={{ display:'flex', alignItems:'baseline', gap:4 }}>
+                          <span style={{ fontSize:22, fontWeight:700, color:'#2dd4bf', fontFamily:'monospace', lineHeight:1 }}>{c.winRate}</span>
+                          <span style={{ fontSize:10, color:T.fgTertiary }}>est. win rate</span>
+                        </div>
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )
+        })()}
       </Section>
 
       {/* ── Exit management ─────────────────────────────────────────────────── */}
       <Section title="How every position is managed after entry">
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(210px, 1fr))', gap:10 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:10 }}>
           {[
             { icon:ArrowUpRight, color:'#2dd4bf', label:'Entry',              desc:'Limit order at midpoint of entry zone. Bracket order (stop-loss + take-profit legs) placed on Alpaca simultaneously.' },
             { icon:ShieldCheck,  color:'#2dd4bf', label:'Break-even at 1R',   desc:'When price reaches 1× risk in profit: sell 50% of shares at market, move stop to entry. Zero risk on remaining half.' },
