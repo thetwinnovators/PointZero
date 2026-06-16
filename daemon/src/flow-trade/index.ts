@@ -11,17 +11,22 @@ import { checkPositionExit } from './exitManager.js'
 import { getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen } from './marketTime.js'
 import { scoreSignal } from './convictionScore.js'
 import { getHTFBias } from './htfBias.js'
+import { SipVolumeCache } from './sipVolumeCache.js'
+import { RegimeFilter } from './regimeFilter.js'
 import type { RawSignal, Signal, Position } from './types.js'
 export class FlowTradeModule {
-  private readonly db:          Database.Database
-  private readonly hub:         SseHub
-  private readonly scheduler:   Scheduler
-  private readonly scanner:     Scanner
-  private readonly riskEngine:  RiskEngine
+  private readonly db:              Database.Database
+  private readonly hub:             SseHub
+  private readonly scheduler:       Scheduler
+  private readonly scanner:         Scanner
+  private readonly riskEngine:      RiskEngine
+  private readonly sipVolumeCache = new SipVolumeCache()
+  private readonly regimeFilter   = new RegimeFilter()
   private bridge:               AlpacaBridge | null = null
   private setupRequired = false
   private accountBalance = 100_000
   private _paused = false
+  private sipRefreshTimer: ReturnType<typeof setInterval> | null = null
 
   constructor(dbPath: string) {
     this.db         = openFlowTradeDb(dbPath)
@@ -29,6 +34,8 @@ export class FlowTradeModule {
     this.scheduler  = new Scheduler()
     this.scanner    = new Scanner()
     this.riskEngine = new RiskEngine(this.db)
+    this.scanner.setSipVolumeCache(this.sipVolumeCache)
+    this.scanner.setRegimeFilter(this.regimeFilter)
   }
 
   async start(): Promise<void> {
@@ -40,11 +47,15 @@ export class FlowTradeModule {
     bridge.start(this.activeSymbols())
     this.scheduleReset()
     this.scheduleSweep()
+    // Seed SIP volumes immediately, then refresh every 60 s during market hours
+    this.refreshSipVolumes().catch(() => {})
+    this.sipRefreshTimer = setInterval(() => { this.refreshSipVolumes().catch(() => {}) }, 60_000)
   }
 
   stop(): void {
     this.bridge?.stop()
     this.scheduler.clear()
+    if (this.sipRefreshTimer) { clearInterval(this.sipRefreshTimer); this.sipRefreshTimer = null }
   }
 
   pause(): void {
@@ -576,6 +587,24 @@ export class FlowTradeModule {
     this.hub.emit({ type: 'market_close_sweep', data: { count: open.length } })
   }
 
+  // ─── SIP Volume Refresh ──────────────────────────────────────────────────
+
+  private async refreshSipVolumes(): Promise<void> {
+    if (!isMarketOpen()) return
+    const symbols = this.activeSymbols()
+    if (!symbols.length) return
+    try {
+      const qs  = `symbols=${symbols.join(',')}&timeframe=1Min&feed=sip&limit=30`
+      const res = await this.alpacaFetch(`/v2/stocks/bars?${qs}`, { base: 'https://data.alpaca.markets' })
+      const barsObj = (res?.bars ?? {}) as Record<string, Array<{ t: string; v: number }>>
+      for (const [sym, bars] of Object.entries(barsObj)) {
+        this.sipVolumeCache.ingest(sym, bars)
+      }
+    } catch (e: any) {
+      console.warn('[flow-trade] SIP volume refresh failed:', e?.message)
+    }
+  }
+
   // ─── Alpaca REST ─────────────────────────────────────────────────────────
 
   private async alpacaFetch(
@@ -609,12 +638,15 @@ export class FlowTradeModule {
 
     app.get('/flow-trade/status', (req, reply) => {
       if (!requireAuth(req, reply)) return
+      const adx = this.regimeFilter.getAdx()
       return {
-        setupRequired:  this.setupRequired,
-        feedConnected:  !!this.bridge && !this.setupRequired,
-        marketOpen:     isMarketOpen(),
-        riskBlocked:    this.riskEngine.getDailyRisk().blocked === 1,
-        tradeDate:      getTradeDateNY(),
+        setupRequired:    this.setupRequired,
+        feedConnected:    !!this.bridge && !this.setupRequired,
+        marketOpen:       isMarketOpen(),
+        riskBlocked:      this.riskEngine.getDailyRisk().blocked === 1,
+        tradeDate:        getTradeDateNY(),
+        regimeTrending:   this.regimeFilter.isTrending(),
+        regimeAdx:        adx !== null ? Math.round(adx * 10) / 10 : null,
       }
     })
 

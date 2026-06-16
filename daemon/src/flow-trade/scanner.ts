@@ -6,6 +6,8 @@ import { VwapReclaimRule } from './rules/vwapReclaim.js'
 import { OrbDetectorRule } from './rules/orbDetector.js'
 import { passesPreTradeFilters } from './preTradeFilters.js'
 import { isMarketOpen } from './marketTime.js'
+import type { SipVolumeCache } from './sipVolumeCache.js'
+import type { RegimeFilter } from './regimeFilter.js'
 
 export class Scanner {
   private readonly bars     = new BarAggregator()
@@ -17,13 +19,21 @@ export class Scanner {
   /** Last completed-bar timestamp per symbol — used for bar-close detection. */
   private readonly prevLastBarTs = new Map<string, number>()
 
-  private paused = false
+  private paused       = false
+  private sipCache:    SipVolumeCache | null = null
+  private regimeFilter: RegimeFilter  | null = null
+
+  setSipVolumeCache(cache: SipVolumeCache): void  { this.sipCache     = cache  }
+  setRegimeFilter(filter: RegimeFilter):    void  { this.regimeFilter = filter }
 
   onTick(tick: Tick): RawSignal[] {
     if (!isMarketOpen() || this.paused) return []
 
     // ── 1. Accumulate the tick into the bar aggregator ─────────────────────
     this.bars.tick(tick.symbol, tick.price, tick.volume, tick.timestamp)
+
+    // ── 1b. Feed the regime filter (SPY ticks build the ADX state) ────────
+    if (this.regimeFilter) this.regimeFilter.onTick(tick)
 
     // ── 2. Update rolling VWAP ────────────────────────────────────────────
     let vc = this.vwapMap.get(tick.symbol)
@@ -45,17 +55,24 @@ export class Scanner {
     const filter = passesPreTradeFilters(completedBars)
     if (!filter.pass) return []
 
+    // ── 4b. Market regime gate — suppress all signals in choppy conditions ─
+    if (this.regimeFilter && !this.regimeFilter.isTrending()) return []
+
     // ── 5. Evaluate all three rules on the just-completed bar ──────────────
-    const nowMs = tick.timestamp
+    // Overlay real SIP volume on IEX-derived bars so volume filters use full tape.
+    const nowMs   = tick.timestamp
+    const evalBars = this.sipCache
+      ? this.sipCache.overlay(tick.symbol, completedBars)
+      : completedBars
     const candidates: RawSignal[] = []
 
-    const m = this.momentum.evaluate(completedBars, vwap, nowMs)
+    const m = this.momentum.evaluate(evalBars, vwap, nowMs)
     if (m) candidates.push(m)
 
-    const v = this.vwap.evaluate(completedBars, vwap, nowMs)
+    const v = this.vwap.evaluate(evalBars, vwap, nowMs)
     if (v) candidates.push(v)
 
-    const o = this.orb.evaluate(completedBars, vwap, nowMs)
+    const o = this.orb.evaluate(evalBars, vwap, nowMs)
     if (o) candidates.push(o)
 
     // ── 6. Intra-scanner dedup: one signal per symbol (highest R/R wins) ───
@@ -87,6 +104,7 @@ export class Scanner {
     this.momentum.resetCooldowns()
     this.vwap.resetCooldowns()
     this.orb.resetCooldowns()
+    this.regimeFilter?.reset()
     this.paused = false
   }
 }

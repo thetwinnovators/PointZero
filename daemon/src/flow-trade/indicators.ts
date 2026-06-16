@@ -29,12 +29,18 @@ export interface Bar {
 }
 
 export class BarAggregator {
-  private readonly maxBars = 25
+  private readonly maxBars: number
+  private readonly barSizeMs: number
   private completed = new Map<string, Bar[]>()
   private current = new Map<string, Bar>()
 
+  constructor(maxBars = 25, barSizeMs = 60_000) {
+    this.maxBars = maxBars
+    this.barSizeMs = barSizeMs
+  }
+
   tick(symbol: string, price: number, volume: number, ts: number): void {
-    const barTs = Math.floor(ts / 60_000) * 60_000
+    const barTs = Math.floor(ts / this.barSizeMs) * this.barSizeMs
     const cur = this.current.get(symbol)
 
     if (!cur || cur.timestamp !== barTs) {
