@@ -171,9 +171,22 @@ export class FlowTradeModule {
           break
         }
 
-        case 'partial_scale':
-          // Mark scaled, move stop to break-even in local DB
-          // Alpaca stop amendment requires order-ID tracking (deferred).
+        case 'partial_scale': {
+          const scaleQty = Math.max(1, Math.floor(openPos.quantity / 2))
+          if (this.bridge?.getCredentials()) {
+            this.alpacaFetch('/v2/orders', {
+              method: 'POST',
+              body: {
+                symbol:        sym,
+                qty:           String(scaleQty),
+                side:          openPos.direction === 'long' ? 'sell' : 'buy',
+                type:          'market',
+                time_in_force: 'day',
+              },
+            })
+              .then(() => this.amendPositionStop(openPos, exitAction.newStop))
+              .catch((e: any) => console.warn(`[flow-trade] partial scale failed for ${sym}:`, e?.message))
+          }
           this.db.prepare(
             'UPDATE positions SET scaled = 1, trail_stop = ? WHERE id = ?',
           ).run(exitAction.newStop, openPos.id)
@@ -182,9 +195,13 @@ export class FlowTradeModule {
             data: { symbol: sym, newStop: exitAction.newStop, reason: exitAction.reason },
           })
           break
+        }
 
         case 'move_stop':
-          // Advance trailing stop in local DB
+          if (this.bridge?.getCredentials()) {
+            this.amendPositionStop(openPos, exitAction.newStop)
+              .catch((e: any) => console.warn(`[flow-trade] stop amendment failed for ${sym}:`, e?.message))
+          }
           this.db.prepare(
             'UPDATE positions SET trail_stop = ? WHERE id = ?',
           ).run(exitAction.newStop, openPos.id)
@@ -316,12 +333,12 @@ export class FlowTradeModule {
     const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     this.db.prepare(`
       INSERT INTO positions
-        (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)
+        (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at, alpaca_order_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
     `).run(
       posId, signal.id, signal.symbol, signal.direction,
       parseFloat(entryPrice), signal.stop_level, signal.target_level,
-      shares, new Date().toISOString(),
+      shares, new Date().toISOString(), order.id ?? null,
     )
 
     this.riskEngine.incrementPositions()
@@ -335,6 +352,30 @@ export class FlowTradeModule {
       entryPrice:  parseFloat(entryPrice),
       stopLevel:   signal.stop_level,
       targetLevel: signal.target_level,
+    }
+  }
+
+  /** Locate the stop-loss leg of a bracket order and amend its stop price.
+   *  No-op if the order ID is missing, the leg can't be found, or the leg
+   *  is already filled / cancelled. */
+  private async amendPositionStop(position: Position, newStop: number): Promise<void> {
+    if (!position.alpaca_order_id) return
+    let parentOrder: any
+    try {
+      parentOrder = await this.alpacaFetch(`/v2/orders/${position.alpaca_order_id}`)
+    } catch {
+      return
+    }
+    const legs: any[] = Array.isArray(parentOrder?.legs) ? parentOrder.legs : []
+    const stopLeg = legs.find((l: any) => l.type === 'stop' || l.type === 'stop_limit')
+    if (!stopLeg?.id) return
+    try {
+      await this.alpacaFetch(`/v2/orders/${stopLeg.id}`, {
+        method: 'PATCH',
+        body: { stop_price: newStop.toFixed(2) },
+      })
+    } catch (e: any) {
+      console.warn(`[flow-trade] stop leg PATCH failed (${stopLeg.id}):`, e?.message)
     }
   }
 

@@ -52,6 +52,8 @@ export interface Position {
   scaled?: number
   /** Active chandelier trailing stop price (null until 1R scale-out). */
   trail_stop?: number | null
+  /** Alpaca parent bracket order ID — used to locate and amend the stop leg. */
+  alpaca_order_id?: string | null
 }
 
 export interface DailyRisk {
