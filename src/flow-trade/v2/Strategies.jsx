@@ -1,0 +1,436 @@
+// src/flow-trade/v2/Strategies.jsx
+import { useState, useEffect } from 'react'
+import {
+  Zap, Waves, Sunrise, CheckCircle2, Circle, Clock,
+  ShieldCheck, AlertTriangle, Target, StopCircle, ArrowUpRight,
+  Activity, TrendingUp,
+} from 'lucide-react'
+import { useT } from './ui.jsx'
+import { flowTradeApi } from '../api.js'
+import { useV2 } from './FlowTradeV2Context.jsx'
+
+// ── Candle data (normalised 0-100 price scale) ─────────────────────────────────
+
+const MB_CANDLES = [
+  { o:52, h:57, l:50, c:54, vol:30 },
+  { o:53, h:58, l:51, c:52, vol:28 },
+  { o:51, h:56, l:49, c:53, vol:25 },
+  { o:52, h:57, l:50, c:51, vol:22 },
+  { o:50, h:55, l:48, c:52, vol:27 },
+  { o:53, h:72, l:52, c:70, vol:82, trigger: true },
+]
+
+const VR_CANDLES = [
+  { o:63, h:67, l:60, c:61, vol:30 },
+  { o:60, h:64, l:57, c:58, vol:28 },
+  { o:57, h:61, l:55, c:56, vol:25 },
+  { o:55, h:72, l:54, c:70, vol:75, trigger: true },
+  { o:69, h:74, l:67, c:72, vol:55 },
+]
+
+const ORB_CANDLES = [
+  { o:55, h:63, l:53, c:58, vol:38, orb: true },
+  { o:57, h:64, l:54, c:56, vol:35, orb: true },
+  { o:55, h:63, l:53, c:60, vol:32, orb: true },
+  { o:59, h:65, l:57, c:63, vol:30, orb: true },
+  { o:63, h:82, l:62, c:80, vol:88, trigger: true },
+  { o:79, h:84, l:77, c:82, vol:60 },
+]
+
+// ── Mini candlestick chart (SVG) ────────────────────────────────────────────────
+function MiniChart({ candles, resistanceY, vwapY, orbHiY, orbLoY, orbBars = 4 }) {
+  const W = 210, H = 104
+  const padL = 4, padR = 16, padT = 12, padB = 24
+  const chartH = H - padT - padB
+  const chartW = W - padL - padR
+
+  const allP = candles.flatMap(c => [c.h, c.l])
+  const minP = Math.min(...allP) - 2
+  const maxP = Math.max(...allP) + 5
+  const span = maxP - minP
+
+  const n = candles.length
+  const cW = chartW / n
+  const gap = cW * 0.18
+  const bW = cW - gap * 2
+
+  const py = p => padT + chartH * (1 - (p - minP) / span)
+  const volMax = Math.max(...candles.map(c => c.vol))
+  const pv = v => (padB - 6) * (v / volMax)
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 104, display: 'block' }}>
+      {/* ORB range shading */}
+      {orbHiY != null && (
+        <>
+          <rect
+            x={padL} y={py(orbHiY)}
+            width={chartW * (orbBars / n)}
+            height={py(orbLoY) - py(orbHiY)}
+            fill="rgba(251,191,36,0.09)" stroke="rgba(251,191,36,0.30)"
+            strokeWidth={0.75} strokeDasharray="3,2"
+          />
+          <text x={padL + 3} y={py(orbHiY) - 3} fontSize={6.5} fill="rgba(251,191,36,0.7)" fontFamily="monospace">ORB range</text>
+          <line x1={padL + chartW * (orbBars / n)} y1={py(orbHiY)} x2={W - padR} y2={py(orbHiY)} stroke="rgba(251,191,36,0.35)" strokeWidth={0.5} strokeDasharray="3,2" />
+          <line x1={padL + chartW * (orbBars / n)} y1={py(orbLoY)} x2={W - padR} y2={py(orbLoY)} stroke="rgba(251,191,36,0.35)" strokeWidth={0.5} strokeDasharray="3,2" />
+        </>
+      )}
+
+      {/* Resistance level */}
+      {resistanceY != null && (
+        <>
+          <line x1={padL} y1={py(resistanceY)} x2={W - padR} y2={py(resistanceY)} stroke="rgba(248,113,113,0.5)" strokeWidth={0.75} strokeDasharray="3,2" />
+          <text x={W - padR + 2} y={py(resistanceY) + 3.5} fontSize={6.5} fill="rgba(248,113,113,0.75)" fontFamily="monospace">HI</text>
+        </>
+      )}
+
+      {/* VWAP line */}
+      {vwapY != null && (
+        <>
+          <line x1={padL} y1={py(vwapY)} x2={W - padR} y2={py(vwapY)} stroke="rgba(167,139,250,0.75)" strokeWidth={1} strokeDasharray="4,2" />
+          <text x={W - padR + 2} y={py(vwapY) + 3.5} fontSize={6.5} fill="#a78bfa" fontFamily="monospace">V</text>
+        </>
+      )}
+
+      {/* Volume bars (bottom) */}
+      {candles.map((c, i) => {
+        const x = padL + i * cW + gap
+        const bull = c.c >= c.o
+        const col = c.trigger ? '#2dd4bf' : bull ? 'rgba(45,212,191,0.55)' : 'rgba(248,113,113,0.55)'
+        const vh = pv(c.vol)
+        return (
+          <rect key={`v${i}`} x={x} y={H - vh} width={bW} height={vh}
+            fill={col} opacity={c.trigger ? 0.75 : 0.30} rx={0.5} />
+        )
+      })}
+
+      {/* Candles */}
+      {candles.map((c, i) => {
+        const x = padL + i * cW + gap
+        const mx = x + bW / 2
+        const bull = c.c >= c.o
+        const col = c.trigger ? '#2dd4bf' : bull ? 'rgba(45,212,191,0.70)' : 'rgba(248,113,113,0.70)'
+        const bTop = py(Math.max(c.o, c.c))
+        const bBot = py(Math.min(c.o, c.c))
+        const bH = Math.max(1.5, bBot - bTop)
+        return (
+          <g key={i}>
+            {c.trigger && (
+              <rect x={x - 2} y={bTop - 3} width={bW + 4} height={bH + 6}
+                rx={2} fill="rgba(45,212,191,0.10)" stroke="rgba(45,212,191,0.45)" strokeWidth={0.75} />
+            )}
+            <line x1={mx} y1={py(c.h)} x2={mx} y2={py(c.l)} stroke={col} strokeWidth={0.9} />
+            <rect x={x} y={bTop} width={bW} height={bH} fill={col} rx={0.75} />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+// ── Filter pill ─────────────────────────────────────────────────────────────────
+function Pill({ ok, label, value }) {
+  const T = useT()
+  const col = ok === null ? T.fgTertiary : ok ? '#2dd4bf' : '#fbbf24'
+  const bg  = ok === null ? 'rgba(255,255,255,0.04)' : ok ? 'rgba(45,212,191,0.08)' : 'rgba(251,191,36,0.08)'
+  return (
+    <div style={{ display:'flex', alignItems:'center', gap:6, padding:'5px 10px', borderRadius:6, background:bg, border:`0.5px solid ${col}33`, fontSize:11, color:col }}>
+      {ok === null ? <Circle size={9} /> : ok ? <CheckCircle2 size={9} /> : <AlertTriangle size={9} />}
+      <span style={{ fontWeight:500 }}>{label}</span>
+      {value != null && <span style={{ opacity:0.65, fontFamily:'monospace', marginLeft:2 }}>{value}</span>}
+    </div>
+  )
+}
+
+// ── Condition row ───────────────────────────────────────────────────────────────
+function Cond({ label, value, sub }) {
+  const T = useT()
+  return (
+    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', padding:'5px 0', borderBottom:`0.5px solid ${T.borderDefault}` }}>
+      <span style={{ fontSize:11, color:T.fgSecondary }}>{label}</span>
+      <div style={{ textAlign:'right', maxWidth:'55%' }}>
+        <div style={{ fontSize:11, color:T.fgPrimary, fontWeight:500 }}>{value}</div>
+        {sub && <div style={{ fontSize:10, color:T.fgTertiary, marginTop:1 }}>{sub}</div>}
+      </div>
+    </div>
+  )
+}
+
+// ── Strategy card ───────────────────────────────────────────────────────────────
+function StratCard({ name, badge, badgeColor, chart, conditions, edge, winRate }) {
+  const T = useT()
+  return (
+    <div style={{ background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderRadius:10, overflow:'hidden', display:'flex', flexDirection:'column' }}>
+      <div style={{ padding:'12px 12px 6px', borderBottom:`0.5px solid ${T.borderDefault}` }}>
+        {chart}
+      </div>
+      <div style={{ padding:'10px 14px 4px', display:'flex', alignItems:'center', gap:8 }}>
+        <span style={{ padding:'2px 8px', borderRadius:4, fontSize:10, fontWeight:600, letterSpacing:'0.04em', background:`${badgeColor}1a`, color:badgeColor }}>{badge}</span>
+        <span style={{ fontSize:14, fontWeight:600, color:T.fgPrimary }}>{name}</span>
+      </div>
+      <div style={{ padding:'0 14px 10px' }}>
+        {conditions.map((c, i) => <Cond key={i} {...c} />)}
+      </div>
+      <div style={{ margin:'0 14px 14px', padding:'8px 10px', borderRadius:6, background:'rgba(255,255,255,0.022)', border:`0.5px solid ${T.borderDefault}`, display:'flex', alignItems:'center', gap:10 }}>
+        <Activity size={13} style={{ color:'#a78bfa', flexShrink:0 }} />
+        <div style={{ flex:1 }}>
+          <div style={{ fontSize:10, color:T.fgTertiary, marginBottom:2 }}>Research edge</div>
+          <div style={{ fontSize:11, color:T.fgSecondary }}>{edge}</div>
+        </div>
+        <div style={{ textAlign:'right', flexShrink:0 }}>
+          <div style={{ fontSize:18, fontWeight:700, color:'#2dd4bf', fontFamily:'monospace' }}>{winRate}</div>
+          <div style={{ fontSize:9, color:T.fgTertiary, marginTop:1 }}>est. win rate</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Signal card anatomy ─────────────────────────────────────────────────────────
+function Anatomy() {
+  const T = useT()
+  const parts = [
+    { n:'1', label:'Setup badge',          col:'#e879f9', desc:'Strategy name colour-coded by type. Orange = Breakout, Sky = VWAP, Purple = ORB. "TOP PICK" badge appears when conviction ≥ 4.' },
+    { n:'2', label:'Ticker + direction',   col:'#e879f9', desc:'Symbol, LONG / SHORT chip (teal / coral), live price, and % change from open.' },
+    { n:'3', label:'AI Analysis',          col:'#e879f9', desc:'Plain-English reason the setup fired — volume multiple, key level broken, candle quality.' },
+    { n:'4', label:'E / SL / TP / R:R',   col:'#e879f9', desc:'Entry zone midpoint · Stop-loss · Take-profit target · Risk:reward ratio. SL is red, TP is teal, R:R is magenta.' },
+    { n:'5', label:'Conviction dots',      col:'#e879f9', desc:'0 – 5 filled dots (magenta). Drives position size: 5 dots = max shares. Feed badge confirms price data is consistent across sources.' },
+    { n:'6', label:'Action',               col:'#2dd4bf', desc:'Autopilot: fires automatically. Approval mode: tap to confirm before the bracket order reaches Alpaca.' },
+  ]
+  return (
+    <div style={{ display:'flex', gap:28, alignItems:'flex-start', flexWrap:'wrap' }}>
+      {/* Mock card */}
+      <div style={{ width:214, flexShrink:0, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderRadius:10, overflow:'hidden' }}>
+        {/* Row 1 */}
+        <div style={{ padding:'9px 12px 0', display:'flex', justifyContent:'space-between' }}>
+          <span style={{ padding:'2px 7px', borderRadius:4, fontSize:10, fontWeight:600, background:'rgba(251,146,60,0.15)', color:'#fb923c' }}>BREAKOUT</span>
+          <span style={{ padding:'2px 6px', borderRadius:4, fontSize:10, fontWeight:600, background:'rgba(217,70,239,0.12)', color:'#e879f9' }}>TOP PICK ★</span>
+        </div>
+        {/* Row 2 */}
+        <div style={{ padding:'6px 12px 0', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:6 }}>
+            <span style={{ fontSize:16, fontWeight:700, color:T.fgPrimary, fontFamily:'monospace' }}>NVDA</span>
+            <span style={{ padding:'2px 6px', borderRadius:4, fontSize:10, fontWeight:600, background:'rgba(45,212,191,0.15)', color:'#2dd4bf' }}>LONG</span>
+          </div>
+          <div style={{ textAlign:'right' }}>
+            <div style={{ fontSize:13, fontWeight:600, color:T.fgPrimary, fontFamily:'monospace' }}>$875.40</div>
+            <div style={{ fontSize:10, color:'#2dd4bf' }}>+1.8%</div>
+          </div>
+        </div>
+        {/* Row 3 — name */}
+        <div style={{ padding:'3px 12px 6px' }}>
+          <span style={{ fontSize:10, color:T.fgTertiary }}>NVIDIA Corporation</span>
+        </div>
+        {/* Row 4 — AI analysis */}
+        <div style={{ padding:'6px 12px', fontSize:11, color:T.fgSecondary, lineHeight:1.45, borderTop:`0.5px solid ${T.borderDefault}`, borderBottom:`0.5px solid ${T.borderDefault}` }}>
+          Bar closed above 5-bar high $871.20 on 2.1× avg volume. Clean body, no sweep.
+        </div>
+        {/* Row 5 — mini chart */}
+        <div style={{ padding:'4px 12px', borderBottom:`0.5px solid ${T.borderDefault}` }}>
+          <svg viewBox="0 0 190 32" style={{ width:'100%', height:32 }}>
+            {[3.5,3,4,3.5,3,7.5].map((h,i)=>(
+              <rect key={i} x={i*32+1} y={32-h*4} width={28} height={h*4-1} fill={i===5?'#2dd4bf':'rgba(45,212,191,0.38)'} rx={1} />
+            ))}
+          </svg>
+        </div>
+        {/* Row 6 — levels */}
+        <div style={{ display:'flex', borderBottom:`0.5px solid ${T.borderDefault}` }}>
+          {[['E','$875',T.fgPrimary],['SL','$862','#f87171'],['TP','$910','#2dd4bf'],['R:R','2.5×','#e879f9']].map(([k,v,c])=>(
+            <div key={k} style={{ flex:1, padding:'6px 4px', textAlign:'center' }}>
+              <div style={{ fontSize:9, color:T.fgTertiary, marginBottom:2 }}>{k}</div>
+              <div style={{ fontSize:11, fontWeight:600, color:c, fontFamily:'monospace' }}>{v}</div>
+            </div>
+          ))}
+        </div>
+        {/* Row 7 — conviction + feed */}
+        <div style={{ padding:'7px 12px 9px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+          <div style={{ display:'flex', gap:4 }}>
+            {[1,2,3,4,5].map(d=>(
+              <div key={d} style={{ width:8, height:8, borderRadius:'50%', background: d<=4 ? '#e879f9' : T.borderDefault }} />
+            ))}
+          </div>
+          <span style={{ fontSize:10, padding:'2px 7px', borderRadius:4, background:'rgba(45,212,191,0.10)', color:'#2dd4bf', fontWeight:500 }}>Feed ✓</span>
+        </div>
+      </div>
+
+      {/* Labels */}
+      <div style={{ flex:1, minWidth:200, display:'flex', flexDirection:'column', gap:14, paddingTop:4 }}>
+        {parts.map((p) => (
+          <div key={p.n} style={{ display:'flex', gap:12, alignItems:'flex-start' }}>
+            <div style={{ width:22, height:22, borderRadius:'50%', background:`${p.col}18`, border:`0.5px solid ${p.col}55`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize:11, fontWeight:700, color:p.col }}>
+              {p.n}
+            </div>
+            <div>
+              <div style={{ fontSize:12, fontWeight:600, color:T.fgPrimary, marginBottom:3 }}>{p.label}</div>
+              <div style={{ fontSize:11, color:T.fgSecondary, lineHeight:1.5 }}>{p.desc}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ── Page ────────────────────────────────────────────────────────────────────────
+export function Strategies() {
+  const T = useT()
+  const { aiMode } = useV2()
+  const [status, setStatus] = useState(null)
+
+  useEffect(() => {
+    flowTradeApi.getStatus().then(setStatus).catch(() => {})
+  }, [])
+
+  const adx      = status?.regimeAdx
+  const trending = status?.regimeTrending ?? true
+
+  function Section({ title, children }) {
+    return (
+      <section style={{ marginBottom:36 }}>
+        <h2 style={{ fontSize:11, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.08em', textTransform:'uppercase', marginBottom:14 }}>{title}</h2>
+        {children}
+      </section>
+    )
+  }
+
+  return (
+    <div style={{ padding:'24px 24px 56px', maxWidth:960, margin:'0 auto' }}>
+
+      {/* Header */}
+      <div style={{ marginBottom:28 }}>
+        <h1 style={{ fontSize:20, fontWeight:700, color:T.fgPrimary, marginBottom:6 }}>How Flow Trade selects signals</h1>
+        <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.6, maxWidth:620, margin:0 }}>
+          Three proven intraday strategies — all running simultaneously. A signal only reaches your dashboard (or triggers an autopilot order) when every filter below passes.
+        </p>
+      </div>
+
+      {/* ── Active filters ────────────────────────────────────────────────── */}
+      <Section title="Active filters — all must pass">
+        <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginBottom:10 }}>
+          <Pill ok={trending} label="ADX Regime"     value={adx != null ? `${adx}` : 'warming…'} />
+          <Pill ok={true}     label="SIP Volume"     value="Alpaca SIP tape" />
+          <Pill ok={true}     label="R/R ≥ 2.0"      />
+          <Pill ok={true}     label="Signal window"  value="9:45 AM – 3:45 PM ET" />
+          <Pill ok={true}     label="Max positions"  value="3" />
+          <Pill ok={true}     label="Daily loss gate" value="2% equity" />
+          <Pill ok={true}     label="3 consec. losses" value="auto-halt" />
+        </div>
+        <p style={{ fontSize:11, color:T.fgTertiary, lineHeight:1.55, margin:0 }}>
+          ADX is computed on 5-minute SPY bars (14-period Wilder's). Below 20 = choppy — all strategies pause.{' '}
+          {!trending
+            ? <span style={{ color:'#fbbf24' }}>⚡ Currently suppressed — SPY ADX {adx ?? '…'} is below 20.</span>
+            : adx != null
+              ? <span style={{ color:'#2dd4bf' }}>Market is trending (SPY ADX {adx}). Signals are enabled.</span>
+              : <span>ADX warms up after the first ~70 minutes of market data.</span>
+          }
+        </p>
+      </Section>
+
+      {/* ── Strategy cards ─────────────────────────────────────────────────── */}
+      <Section title="The three strategies">
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(268px, 1fr))', gap:14 }}>
+
+          <StratCard
+            name="Momentum Breakout"
+            badge="BREAKOUT"  badgeColor="#fb923c"
+            chart={<MiniChart candles={MB_CANDLES} resistanceY={57} />}
+            conditions={[
+              { label:'Trigger',       value:'Close above 5-bar high',      sub:'or below 5-bar low for short' },
+              { label:'Volume gate',   value:'≥ 1.5× 20-bar SIP average',   sub:'filters ghost breakouts on thin tape' },
+              { label:'Body filter',   value:'Body ≥ 0.8 × ATR',            sub:'removes doji & sweep candles' },
+              { label:'Cooldown',      value:'30 min per symbol',            sub:'prevents re-entry on the same move' },
+              { label:'Direction',     value:'Long & short',                 sub:'whichever side breaks first' },
+            ]}
+            edge="Volume ≥ 1.5× eliminates 60–70% of false breaks. Performs best in trending markets — now gated by ADX ≥ 20."
+            winRate="~42%"
+          />
+
+          <StratCard
+            name="VWAP Reclaim"
+            badge="VWAP"  badgeColor="#38bdf8"
+            chart={<MiniChart candles={VR_CANDLES} vwapY={63} />}
+            conditions={[
+              { label:'Setup',         value:'3+ bars closed below VWAP',   sub:'price pulled away from fair value' },
+              { label:'Trigger',       value:'Bar closes back above VWAP',  sub:'long-only — mean reversion bias' },
+              { label:'Volume gate',   value:'≥ 1.3× prior bar volume',     sub:'confirms institutional participation' },
+              { label:'Body filter',   value:'Body ≥ 0.8 × ATR',            sub:'genuine reclaim, not a wick' },
+              { label:'Stop',          value:'Below reclaim low or VWAP − 0.1×ATR' },
+            ]}
+            edge="VWAP is the institutional fair-value anchor. Reclaim after 3+ bars below has ~60% hit rate in momentum markets."
+            winRate="~58%"
+          />
+
+          <StratCard
+            name="Opening Range Breakout"
+            badge="ORB"  badgeColor="#a78bfa"
+            chart={<MiniChart candles={ORB_CANDLES} orbHiY={65} orbLoY={53} orbBars={4} />}
+            conditions={[
+              { label:'Range window',  value:'9:30 – 10:00 AM ET',          sub:'first 30 min builds the range' },
+              { label:'Trigger',       value:'Close outside range',          sub:'above high (long) or below low (short)' },
+              { label:'Volume gate',   value:'≥ 1.5× 20-bar SIP average',   sub:'high-conviction breakout only' },
+              { label:'Stop',          value:'Just inside range (0.5%)',     sub:'tight stop vs measured-move target' },
+              { label:'Target',        value:'ORB height projected from close', sub:'measured move' },
+            ]}
+            edge="Tom Hougaard / Toby Crabel research. Best documented intraday setup. Strongest on gap-and-go days with high pre-market volume."
+            winRate="~53%"
+          />
+
+        </div>
+      </Section>
+
+      {/* ── Exit management ─────────────────────────────────────────────────── */}
+      <Section title="How every position is managed after entry">
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(210px, 1fr))', gap:10 }}>
+          {[
+            { icon:ArrowUpRight, color:'#2dd4bf', label:'Entry',              desc:'Limit order at midpoint of entry zone. Bracket order (stop-loss + take-profit legs) placed on Alpaca simultaneously.' },
+            { icon:ShieldCheck,  color:'#2dd4bf', label:'Break-even at 1R',   desc:'When price reaches 1× risk in profit: sell 50% of shares at market, move stop to entry. Zero risk on remaining half.' },
+            { icon:TrendingUp,   color:'#a78bfa', label:'Chandelier trail',   desc:'Remaining 50% trails a chandelier stop (highest close − 2 × ATR). Locks in gains while letting winners run.' },
+            { icon:StopCircle,   color:'#f87171', label:'Hard stop (Alpaca)', desc:'Stop-loss bracket leg lives on Alpaca and fires independently of the daemon — the loss cap is always honoured.' },
+            { icon:Clock,        color:'#fbbf24', label:'EOD flatten 3:45 PM', desc:'All positions forcibly closed at 3:45 PM ET. No overnight holds — avoids earnings gaps and after-hours exposure.' },
+          ].map(({ icon: Icon, color, label, desc }) => (
+            <div key={label} style={{ padding:'12px 14px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
+              <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:7 }}>
+                <Icon size={14} style={{ color, flexShrink:0 }} />
+                <span style={{ fontSize:12, fontWeight:600, color:T.fgPrimary }}>{label}</span>
+              </div>
+              <p style={{ fontSize:11, color:T.fgSecondary, lineHeight:1.55, margin:0 }}>{desc}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* ── Signal card anatomy ─────────────────────────────────────────────── */}
+      <Section title="Signal card anatomy">
+        <Anatomy />
+      </Section>
+
+      {/* ── Conviction scoring ──────────────────────────────────────────────── */}
+      <Section title="Conviction scoring  (0 – 5 points)">
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(230px, 1fr))', gap:10, marginBottom:10 }}>
+          {[
+            { pts:'+1', label:'HTF trend aligned',      desc:'Daily / 1-hour chart trend matches signal direction.' },
+            { pts:'+1', label:'Volume surge ≥ 2×',      desc:'Volume more than double the 20-bar average — extra confidence.' },
+            { pts:'+1', label:'R/R ≥ 3.0',              desc:'Risk/reward ratio above 3.0 — structurally superior setup.' },
+            { pts:'+1', label:'Strong body ≥ 1 × ATR',  desc:'Candle body equals or exceeds full ATR — decisive institutional bar.' },
+            { pts:'+1', label:'Feed agreement',         desc:'Alpaca + Yahoo Finance prices within 0.5% — confirms no data error.' },
+          ].map(({ pts, label, desc }) => (
+            <div key={label} style={{ padding:'10px 12px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, display:'flex', gap:10 }}>
+              <div style={{ width:26, height:26, borderRadius:6, background:'rgba(232,121,249,0.12)', border:'0.5px solid rgba(232,121,249,0.30)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, fontSize:12, fontWeight:700, color:'#e879f9' }}>
+                {pts}
+              </div>
+              <div>
+                <div style={{ fontSize:12, fontWeight:600, color:T.fgPrimary, marginBottom:3 }}>{label}</div>
+                <div style={{ fontSize:11, color:T.fgSecondary, lineHeight:1.45 }}>{desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p style={{ fontSize:11, color:T.fgTertiary, lineHeight:1.5, margin:0 }}>
+          Score drives position size: <span style={{ color:T.fgSecondary }}>5 = 20 shares (max)</span> · <span style={{ color:T.fgSecondary }}>0 = 5 shares (min)</span>.
+          In Autopilot mode, all actionable signals are placed — conviction score controls sizing, not gating.
+        </p>
+      </Section>
+
+    </div>
+  )
+}
