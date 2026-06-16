@@ -541,7 +541,9 @@ export class FlowTradeModule {
   }
 
   private scheduleReset(): void {
-    this.scheduler.scheduleReset(getNextResetMs(), () => this.dailyReset())
+    this.scheduler.scheduleReset(getNextResetMs(), () => {
+      this.dailyReset().catch((e: any) => console.warn('[flow-trade] dailyReset failed:', e?.message))
+    })
   }
 
   private scheduleSweep(): void {
@@ -550,12 +552,45 @@ export class FlowTradeModule {
     })
   }
 
-  private dailyReset(): void {
-    const now = new Date().toISOString()
+  private async dailyReset(): Promise<void> {
+    const now  = new Date().toISOString()
     const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
+
+    // Attempt to price lingering positions using previous day's close (prevDailyBar.c).
+    // Market is about to open at reset time, so latestTrade / minuteBar may not exist yet.
+    const prices: Record<string, number> = {}
+    if (open.length > 0) {
+      try {
+        const syms  = [...new Set(open.map((p) => p.symbol))].join(',')
+        const snaps = await this.alpacaFetch(
+          `/v2/stocks/snapshots?symbols=${syms}`,
+          { base: 'https://data.alpaca.markets' },
+        )
+        for (const pos of open) {
+          const s  = snaps?.[pos.symbol]
+          const px = s?.prevDailyBar?.c ?? s?.dailyBar?.c ?? s?.latestTrade?.p
+          if (px != null) prices[pos.symbol] = px
+        }
+      } catch (e: any) {
+        console.warn('[flow-trade] dailyReset snapshot failed:', e?.message)
+      }
+    }
+
     for (const pos of open) {
-      this.db.prepare("UPDATE positions SET status = 'force_closed', closed_at = ? WHERE id = ?").run(now, pos.id)
+      const px     = prices[pos.symbol] ?? null
+      const isLong = pos.direction === 'long'
+      const pnl    = px != null
+        ? Math.round((isLong ? px - pos.entry_price : pos.entry_price - px) * pos.quantity * 100) / 100
+        : null
+      this.db.prepare(
+        "UPDATE positions SET status = 'force_closed', close_price = ?, pnl = ?, closed_at = ? WHERE id = ?",
+      ).run(px ?? null, pnl, now, pos.id)
       this.riskEngine.decrementPositions()
+      if (pnl != null) {
+        this.riskEngine.recordPnl(pnl)
+        if (pnl >= 0) this.riskEngine.recordWin()
+        else          this.riskEngine.recordLoss()
+      }
     }
     if (open.length > 0) this.hub.emit({ type: 'positions_reset', data: { count: open.length } })
 
@@ -578,15 +613,17 @@ export class FlowTradeModule {
     try {
       const syms  = [...new Set(open.map((p) => p.symbol))].join(',')
       const snaps = await this.alpacaFetch(
-        `/v2/stocks/snapshots?symbols=${syms}&feed=iex`,
+        `/v2/stocks/snapshots?symbols=${syms}`,
         { base: 'https://data.alpaca.markets' },
       )
       for (const p of open) {
         const s  = snaps?.[p.symbol]
-        const px = s?.latestTrade?.p ?? s?.minuteBar?.c ?? s?.dailyBar?.c
+        const px = s?.latestTrade?.p ?? s?.latestQuote?.ap ?? s?.minuteBar?.c ?? s?.dailyBar?.c ?? s?.prevDailyBar?.c
         if (px != null) prices[p.symbol] = px
       }
-    } catch { /* close unpriced rather than not at all */ }
+    } catch (e: any) {
+      console.warn('[flow-trade] eodSweep snapshot failed:', e?.message)
+    }
 
     for (const pos of open) {
       const px     = prices[pos.symbol]
