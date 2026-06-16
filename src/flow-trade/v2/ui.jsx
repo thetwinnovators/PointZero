@@ -218,14 +218,18 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
 
   const closes = rawCloses.length >= 2 ? rawCloses : [100, 101]
 
-  // Expand range to include entry/stop/target so their lines always appear within the chart
-  const levels = [entry, stop, target].filter(v => v != null && v > 0)
-  const lo    = Math.min(...closes, ...levels)
-  const hi    = Math.max(...closes, ...levels)
-  const range = hi - lo || 1
-  const n     = closes.length
-  const xStep = W / (n - 1)
-  const py    = v => H - PAD - ((v - lo) / range) * (H - PAD * 2)
+  // Scale y-range to close prices only — keeps price action dynamic.
+  // Level lines (stop/target/entry) are drawn at their computed y; SVG viewBox clips any
+  // that fall outside [0, H]. HTML labels are clamped so they stay on-screen.
+  const loRaw  = Math.min(...closes)
+  const hiRaw  = Math.max(...closes)
+  const pad    = (hiRaw - loRaw || 1) * 0.15
+  const lo     = loRaw - pad
+  const hi     = hiRaw + pad
+  const range  = hi - lo
+  const n      = closes.length
+  const xStep  = W / (n - 1)
+  const py     = v => H - PAD - ((v - lo) / range) * (H - PAD * 2)
   const pts   = closes.map((c, i) => [i * xStep, py(c)])
 
   // Catmull-Rom → cubic bezier for smooth line
@@ -254,8 +258,8 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
   const refY     = py(closes[0]).toFixed(1)
 
   // Convert SVG Y coordinate → CSS top% for HTML overlay labels.
-  // Works because preserveAspectRatio="none" maps SVG Y linearly to rendered height.
-  const labelTop = svgY => `${(svgY / H * 100).toFixed(1)}%`
+  // Clamped to [2%, 96%] so labels for out-of-range levels stay on-screen.
+  const labelTop = svgY => `${Math.max(2, Math.min(96, svgY / H * 100)).toFixed(1)}%`
   const labelStyle = (clr) => ({
     position: 'absolute', right: 3,
     transform: 'translateY(-50%)',
