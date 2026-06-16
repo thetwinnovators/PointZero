@@ -161,12 +161,12 @@ function StratCard({ name, badge, badgeColor, chart, conditions, edge, winRate }
   const T = useT()
   return (
     <div style={{ background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderRadius:10, overflow:'hidden', display:'flex', flexDirection:'column' }}>
-      <div style={{ padding:'12px 12px 6px', borderBottom:`0.5px solid ${T.borderDefault}` }}>
-        {chart}
-      </div>
-      <div style={{ padding:'12px 14px 6px', display:'flex', alignItems:'center', gap:8 }}>
+      <div style={{ padding:'12px 14px 8px', display:'flex', alignItems:'center', gap:8, borderBottom:`0.5px solid ${T.borderDefault}` }}>
         <span style={{ padding:'2px 8px', borderRadius:4, fontSize:10, fontWeight:700, letterSpacing:'0.05em', background:`${badgeColor}1a`, color:badgeColor }}>{badge}</span>
         <span style={{ fontSize:15, fontWeight:700, color:T.fgPrimary }}>{name}</span>
+      </div>
+      <div style={{ padding:'12px 12px 6px', borderBottom:`0.5px solid ${T.borderDefault}` }}>
+        {chart}
       </div>
       <div style={{ padding:'0 14px 12px' }}>
         {conditions.map((c, i) => <Cond key={i} {...c} />)}
