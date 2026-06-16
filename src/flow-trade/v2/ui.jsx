@@ -253,53 +253,81 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
   const areaPath = `${linePath} L ${W} ${H} L 0 ${H} Z`
   const refY     = py(closes[0]).toFixed(1)
 
+  // Convert SVG Y coordinate → CSS top% for HTML overlay labels.
+  // Works because preserveAspectRatio="none" maps SVG Y linearly to rendered height.
+  const labelTop = svgY => `${(svgY / H * 100).toFixed(1)}%`
+  const labelStyle = (clr) => ({
+    position: 'absolute', right: 3,
+    transform: 'translateY(-50%)',
+    fontSize: 9, fontFamily: 'monospace', lineHeight: 1,
+    color: clr, pointerEvents: 'none', whiteSpace: 'nowrap',
+  })
+  const currentClose = closes[closes.length - 1]
+
   return (
-    <svg
-      width="100%"
-      height={height}
-      viewBox={`0 0 ${W} ${H}`}
-      preserveAspectRatio="none"
-      fill="none"
-    >
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%"   stopColor={color} stopOpacity={0.32} />
-          <stop offset="100%" stopColor={color} stopOpacity={0}    />
-        </linearGradient>
-      </defs>
-      {/* Dashed reference baseline at first close price */}
-      <line
-        x1={0} y1={refY} x2={W} y2={refY}
-        stroke="rgba(128,128,128,0.20)"
-        strokeWidth={1}
-        strokeDasharray="5 5"
-      />
-      {/* Stop loss — red dashed */}
-      {stop   != null && <line x1={0} y1={py(stop).toFixed(1)}   x2={W} y2={py(stop).toFixed(1)}   stroke="rgba(251,113,133,0.70)" strokeWidth={1} strokeDasharray="4 3" />}
-      {/* Take profit — muted teal dashed */}
-      {target != null && <line x1={0} y1={py(target).toFixed(1)} x2={W} y2={py(target).toFixed(1)} stroke="rgba(45,212,191,0.45)"  strokeWidth={1} strokeDasharray="4 3" />}
-      {/* Entry — white dashed */}
-      {entry  != null && <line x1={0} y1={py(entry).toFixed(1)}  x2={W} y2={py(entry).toFixed(1)}  stroke="rgba(255,255,255,0.40)" strokeWidth={1} strokeDasharray="3 4" />}
-      {/* Gradient area fill */}
-      <path d={areaPath} fill={`url(#${gradId})`} />
-      {/* Smooth line */}
-      <path
-        d={linePath}
-        stroke={color}
-        strokeWidth={1.8}
+    <div style={{ position: 'relative', lineHeight: 0 }}>
+      <svg
+        width="100%"
+        height={height}
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
         fill="none"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-      {/* Current price dot */}
-      <circle
-        cx={pts[pts.length - 1][0].toFixed(1)}
-        cy={pts[pts.length - 1][1].toFixed(1)}
-        r={2.5}
-        fill={color}
-      />
-    </svg>
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%"   stopColor={color} stopOpacity={0.32} />
+            <stop offset="100%" stopColor={color} stopOpacity={0}    />
+          </linearGradient>
+        </defs>
+        {/* Dashed reference baseline at first close price */}
+        <line
+          x1={0} y1={refY} x2={W} y2={refY}
+          stroke="rgba(128,128,128,0.20)"
+          strokeWidth={1}
+          strokeDasharray="5 5"
+        />
+        {/* Stop loss — red dashed */}
+        {stop   != null && <line x1={0} y1={py(stop).toFixed(1)}   x2={W} y2={py(stop).toFixed(1)}   stroke="rgba(251,113,133,0.70)" strokeWidth={1} strokeDasharray="4 3" />}
+        {/* Take profit — muted teal dashed */}
+        {target != null && <line x1={0} y1={py(target).toFixed(1)} x2={W} y2={py(target).toFixed(1)} stroke="rgba(45,212,191,0.45)"  strokeWidth={1} strokeDasharray="4 3" />}
+        {/* Entry — white dashed */}
+        {entry  != null && <line x1={0} y1={py(entry).toFixed(1)}  x2={W} y2={py(entry).toFixed(1)}  stroke="rgba(255,255,255,0.40)" strokeWidth={1} strokeDasharray="3 4" />}
+        {/* Gradient area fill */}
+        <path d={areaPath} fill={`url(#${gradId})`} />
+        {/* Smooth line */}
+        <path
+          d={linePath}
+          stroke={color}
+          strokeWidth={1.8}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* Current price dot */}
+        <circle
+          cx={pts[pts.length - 1][0].toFixed(1)}
+          cy={pts[pts.length - 1][1].toFixed(1)}
+          r={2.5}
+          fill={color}
+        />
+      </svg>
+
+      {/* ── Price labels overlaid on reference lines ─────────────────────── */}
+      {stop   != null && <span style={{ ...labelStyle('rgba(251,113,133,0.90)'), top: labelTop(py(stop))   }}>{stop.toFixed(2)}</span>}
+      {target != null && <span style={{ ...labelStyle('rgba(45,212,191,0.80)'),  top: labelTop(py(target)) }}>{target.toFixed(2)}</span>}
+      {entry  != null && <span style={{ ...labelStyle('rgba(255,255,255,0.55)'), top: labelTop(py(entry))  }}>{entry.toFixed(2)}</span>}
+      {/* Current price at the dot — left side so it doesn't collide with level labels */}
+      <span style={{
+        position: 'absolute', left: 3,
+        top: labelTop(pts[pts.length - 1][1]),
+        transform: 'translateY(-50%)',
+        fontSize: 9, fontFamily: 'monospace', lineHeight: 1,
+        color, fontWeight: 600, pointerEvents: 'none',
+      }}>
+        {currentClose.toFixed(2)}
+      </span>
+    </div>
   )
 }
 
