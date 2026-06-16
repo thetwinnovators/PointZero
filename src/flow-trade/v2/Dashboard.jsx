@@ -277,7 +277,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
 
       {/* ── Row 5: Chart ── */}
       <div style={{ lineHeight: 0, borderTop: `0.5px solid ${T.borderDefault}`, borderBottom: `0.5px solid ${T.borderDefault}` }}>
-        <MiniLineChart candles={sym.candles} direction={isLong ? 'up' : 'down'} id={sym.ticker} height={68} />
+        <MiniLineChart candles={sym.candles} direction={isLong ? 'up' : 'down'} id={sym.ticker} height={68} entry={sym.entry} stop={sym.stop} target={sym.target} />
       </div>
 
       {/* ── Row 6: E / SL / TP / R:R ── */}

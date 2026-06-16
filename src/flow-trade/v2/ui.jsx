@@ -209,7 +209,7 @@ export function MiniStructure({ candles, direction = 'up' }) {
 // ── MiniLineChart — smooth area-chart sparkline (§5) ─────────────────────────
 // Uses candle close prices; falls back to synthetic direction-matched data.
 // Uses hardcoded chart colors — intentionally not theme-sensitive.
-export function MiniLineChart({ candles, direction = 'up', id = 'chart', height = 64 }) {
+export function MiniLineChart({ candles, direction = 'up', id = 'chart', height = 64, entry, stop, target }) {
   const W = 200, H = 64, PAD = 4
 
   const rawCloses = (candles && candles.length >= 2)
@@ -218,8 +218,10 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
 
   const closes = rawCloses.length >= 2 ? rawCloses : [100, 101]
 
-  const lo    = Math.min(...closes)
-  const hi    = Math.max(...closes)
+  // Expand range to include entry/stop/target so their lines always appear within the chart
+  const levels = [entry, stop, target].filter(v => v != null && v > 0)
+  const lo    = Math.min(...closes, ...levels)
+  const hi    = Math.max(...closes, ...levels)
   const range = hi - lo || 1
   const n     = closes.length
   const xStep = W / (n - 1)
@@ -272,6 +274,12 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
         strokeWidth={1}
         strokeDasharray="5 5"
       />
+      {/* Stop loss — red dashed */}
+      {stop   != null && <line x1={0} y1={py(stop).toFixed(1)}   x2={W} y2={py(stop).toFixed(1)}   stroke="rgba(251,113,133,0.70)" strokeWidth={1} strokeDasharray="4 3" />}
+      {/* Take profit — muted teal dashed */}
+      {target != null && <line x1={0} y1={py(target).toFixed(1)} x2={W} y2={py(target).toFixed(1)} stroke="rgba(45,212,191,0.45)"  strokeWidth={1} strokeDasharray="4 3" />}
+      {/* Entry — white dashed */}
+      {entry  != null && <line x1={0} y1={py(entry).toFixed(1)}  x2={W} y2={py(entry).toFixed(1)}  stroke="rgba(255,255,255,0.40)" strokeWidth={1} strokeDasharray="3 4" />}
       {/* Gradient area fill */}
       <path d={areaPath} fill={`url(#${gradId})`} />
       {/* Smooth line */}
@@ -283,6 +291,13 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
         strokeLinecap="round"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
+      />
+      {/* Current price dot */}
+      <circle
+        cx={pts[pts.length - 1][0].toFixed(1)}
+        cy={pts[pts.length - 1][1].toFixed(1)}
+        r={2.5}
+        fill={color}
       />
     </svg>
   )
