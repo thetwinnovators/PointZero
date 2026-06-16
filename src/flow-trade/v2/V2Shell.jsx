@@ -66,7 +66,7 @@ export function V2Shell() {
   return (
     // height: 100% fills the glass-panel (workspace route — h-full is given by parent).
     // overflow-hidden keeps the root bounded; the content div below handles scrolling.
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: T.bgPrimary, color: T.fgPrimary, transition: 'background 0.18s, color 0.18s' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--color-bg-glass)', color: T.fgPrimary, transition: 'background 0.18s, color 0.18s' }}>
 
       {/* ── Header — Flow Academy page style ───────────────────────────── */}
       <header className="px-6 pt-6 pb-1 flex-shrink-0 flex items-center justify-between gap-3">
