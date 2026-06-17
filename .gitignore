@@ -6,6 +6,7 @@ dist
 *.log
 .env
 .env.local
+env.json
 .dev.vars
 **/.wrangler/
 coverage
@@ -19,4 +20,3 @@ daemon/dist
 daemon/data
 
 .superpowers/
-env.json

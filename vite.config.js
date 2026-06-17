@@ -2,9 +2,26 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
 import flowagentSync from './vite-plugin-flowagent-sync.js'
 import elevenlabs from './vite-plugin-elevenlabs.js'
 import daemonInfo from './vite-plugin-daemon-info.js'
+
+// ── env.json: single source of truth for all API keys/secrets ────────────────
+// Load it into process.env at startup so BOTH the dev middleware (loadEnv, which
+// merges process.env) and the client bundle (Vite exposes VITE_*-prefixed
+// process.env vars via import.meta.env) resolve every key from env.json.
+// Per Vite's precedence rules, existing process.env wins over .env files, so
+// env.json is authoritative; .env.local remains a fallback for any key not set
+// here. A missing env.json (CI/Docker) is fine — real env vars are used instead.
+try {
+  const envJson = JSON.parse(readFileSync(new URL('./env.json', import.meta.url), 'utf-8'))
+  for (const [key, value] of Object.entries(envJson)) {
+    if (key.startsWith('_')) continue           // skip _comment keys
+    if (value == null || value === '') continue // don't clobber with blanks
+    process.env[key] = String(value)            // env.json wins
+  }
+} catch { /* env.json optional — fall back to .env files / real env vars */ }
 
 // v2
 export default defineConfig({
