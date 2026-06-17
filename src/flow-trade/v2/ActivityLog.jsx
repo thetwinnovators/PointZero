@@ -23,8 +23,11 @@ function ActivityEntry({ entry }) {
       className="flex items-start gap-3 px-5 py-3"
       style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}
     >
-      {/* Timestamp */}
-      <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary, flexShrink: 0, width: 36, marginTop: 1 }}>{entry.at}</span>
+      {/* Date */}
+      <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary, flexShrink: 0, width: 48, marginTop: 1 }}>{entry.date}</span>
+
+      {/* Time */}
+      <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary, flexShrink: 0, width: 52, marginTop: 1 }}>{entry.at}</span>
 
       {/* Dot */}
       <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1.5" style={{ background: style.dot }} />
@@ -96,12 +99,12 @@ export function ActivityLog() {
         className="flex items-center gap-3 px-5 py-1.5 flex-shrink-0"
         style={{ background: T.bgTertiary, borderBottom: `0.5px solid ${T.borderDefault}` }}
       >
-        {['Time', '', 'Symbol', 'Mode', 'Outcome', 'Detail'].map(h => (
+        {['Date', 'Time', '', 'Symbol', 'Mode', 'Outcome', 'Detail'].map(h => (
           <span
             key={h}
             style={{
               fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em',
-              width: h === 'Time' ? 36 : h === '' ? 6 : h === 'Symbol' ? 36 : h === 'Mode' ? 68 : undefined,
+              width: h === 'Date' ? 48 : h === 'Time' ? 52 : h === '' ? 6 : h === 'Symbol' ? 36 : h === 'Mode' ? 68 : undefined,
               flexShrink: 0,
             }}
           >{h}</span>

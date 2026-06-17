@@ -187,6 +187,13 @@ function fmt(iso) {
   } catch { return '—' }
 }
 
+function fmtDate(iso) {
+  if (!iso) return '—'
+  try {
+    return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  } catch { return '—' }
+}
+
 function buildActivity(signals = [], localPos = []) {
   const entries = []
 
@@ -197,7 +204,7 @@ function buildActivity(signals = [], localPos = []) {
     else if (s.status === 'expired')       { outcome = 'expired';              detail = 'Signal expired without fill' }
     else if ((s.risk_reward ?? 0) < 2.0)  { outcome = 'vetoed: rr_too_low';   detail = `R/R ${(s.risk_reward ?? 0).toFixed(1)} below floor of 2.0` }
     else                                  { outcome = 'actionable';            detail = s.rationale ?? '' }
-    entries.push({ id: `sig-${s.id}`, at: fmt(s.fired_at), symbol: s.symbol, mode: 'analyst', outcome, detail })
+    entries.push({ id: `sig-${s.id}`, rawAt: s.fired_at ?? '', at: fmt(s.fired_at), date: fmtDate(s.fired_at), symbol: s.symbol, mode: 'analyst', outcome, detail })
   })
 
   // Local positions → execution events
@@ -210,7 +217,9 @@ function buildActivity(signals = [], localPos = []) {
                                     p.status
     entries.push({
       id: `pos-${p.id}`,
+      rawAt: p.opened_at ?? '',
       at: fmt(p.opened_at),
+      date: fmtDate(p.opened_at),
       symbol: p.symbol,
       mode: 'autopilot',
       outcome,
@@ -218,7 +227,7 @@ function buildActivity(signals = [], localPos = []) {
     })
   })
 
-  return entries.sort((a, b) => (b.at < a.at ? -1 : 1))
+  return entries.sort((a, b) => (b.rawAt < a.rawAt ? -1 : 1))
 }
 
 // ── Data layer ─────────────────────────────────────────────────────────────────
