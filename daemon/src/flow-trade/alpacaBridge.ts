@@ -10,6 +10,10 @@ const LEGACY_CREDS_PATH = join(homedir(), '.flowagent', 'alpaca-paper.json')
 const WS_URL        = 'wss://stream.data.alpaca.markets/v2/iex'
 const STALE_TIMEOUT = 15_000
 const MAX_BACKOFF   = 30_000
+// Alpaca's free IEX feed rejects subscriptions beyond 30 symbols with
+// "405 symbol limit exceeded", which silently kills the whole stream (no ticks
+// for ANY symbol). Cap the subscribe list to stay under the limit.
+const MAX_STREAM_SYMBOLS = 30
 
 interface Creds { key: string; secret: string }
 
@@ -82,9 +86,21 @@ export class AlpacaBridge {
   updateSymbols(symbols: string[]): void {
     this.symbols = new Set(symbols)
     if (this.ws?.readyState === 1) {
-      const syms = [...this.symbols]
-      this.ws.send(JSON.stringify({ action: 'subscribe', trades: syms, quotes: syms }))
+      const syms = this.subscribeSymbols()
+      this.ws.send(JSON.stringify({ action: 'subscribe', trades: syms}))
     }
+  }
+
+  /** Symbols to actually subscribe to, capped at the free-feed limit.
+   *  SPY is always kept (the regime filter needs it); the rest fill the
+   *  remaining slots in order. Exceeding the cap returns a 405 that kills the
+   *  entire stream, so this guard is what keeps any ticks flowing at all. */
+  private subscribeSymbols(): string[] {
+    const all = [...this.symbols]
+    if (all.length <= MAX_STREAM_SYMBOLS) return all
+    const hasSpy = all.includes('SPY')
+    const others = all.filter((s) => s !== 'SPY')
+    return (hasSpy ? ['SPY', ...others] : others).slice(0, MAX_STREAM_SYMBOLS)
   }
 
   private connect(): void {
@@ -118,8 +134,8 @@ export class AlpacaBridge {
 
   private handleMsg(msg: Record<string, unknown>): void {
     if (msg.T === 'success' && msg.msg === 'authenticated') {
-      const syms = [...this.symbols]
-      this.ws!.send(JSON.stringify({ action: 'subscribe', trades: syms, quotes: syms }))
+      const syms = this.subscribeSymbols()
+      this.ws!.send(JSON.stringify({ action: 'subscribe', trades: syms}))
       this.hub.emit({ type: 'feed_connected' })
     } else if (msg.T === 't') {
       this.lastTradeTickAt = Date.now()
@@ -132,6 +148,11 @@ export class AlpacaBridge {
       })
     } else if (msg.T === 'error') {
       console.warn('[flow-trade] Alpaca WS error:', msg.msg, '(code', msg.code, ')')
+      // 406 = "connection limit exceeded": the prior socket's slot has not been
+      // released yet (Alpaca's free feed allows one connection per account).
+      // Reconnecting after the usual 1 s just races the release and loops on 406,
+      // so force a longer delay to let the slot free before the next attempt.
+      if (msg.code === 406) this.backoff = Math.max(this.backoff, 5_000)
     }
   }
 

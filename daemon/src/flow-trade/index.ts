@@ -92,6 +92,12 @@ export class FlowTradeModule {
     this.bridge?.stop()
     this.bridge = null
 
+    // Alpaca's free feed allows one WebSocket per account. Closing a socket does
+    // not release its slot instantly, so opening a new connection immediately
+    // races the release and fails with "406 connection limit exceeded". Wait a
+    // few seconds for the prior slot to free before reconnecting.
+    await new Promise((r) => setTimeout(r, 3_000))
+
     const bridge = new AlpacaBridge(this.hub, (tick) => this.handleTick(tick))
     const ok     = await bridge.loadCredentials()
     if (!ok) {
