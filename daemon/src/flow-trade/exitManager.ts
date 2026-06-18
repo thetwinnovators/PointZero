@@ -22,8 +22,7 @@ const CHANDELIER_MULT = 2.5
  *   3. Trailing stop   — chandelier trail after scale-out
  *   4. Hold            — nothing to do this tick
  *
- * Alpaca stop amendment is NOT handled here — caller logs the action and updates
- * the local DB. Full stop-amendment integration requires order-ID tracking (deferred).
+ * Stop movement is applied locally — caller updates the DB trail_stop column.
  */
 export function checkPositionExit(
   position: Position,

@@ -1,16 +1,16 @@
 import type { Bar } from './indicators.js'
 
-interface AlpacaBarRaw { t: string; v: number }
+interface BarRaw { t: string; v: number }
 
-/** Caches real SIP volume from Alpaca's data API and overlays it onto
- *  IEX-derived bars before they reach the strategy rules. */
+/** Caches SIP volume from the Massive aggs endpoint and overlays it onto
+ *  scanner bars before they reach the strategy rules. */
 export class SipVolumeCache {
   // symbol → barTimestampMs → sipVolume
   private readonly volumes = new Map<string, Map<number, number>>()
 
-  ingest(symbol: string, alpacaBars: AlpacaBarRaw[]): void {
+  ingest(symbol: string, bars: BarRaw[]): void {
     const m = new Map<number, number>()
-    for (const b of alpacaBars) {
+    for (const b of bars) {
       m.set(new Date(b.t).getTime(), b.v)
     }
     this.volumes.set(symbol.toUpperCase(), m)

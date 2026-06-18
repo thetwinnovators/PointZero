@@ -4,7 +4,7 @@ import type Database from 'better-sqlite3'
 import { openFlowTradeDb } from './db.js'
 import { SseHub } from './sseHub.js'
 import { Scheduler } from './scheduler.js'
-import { AlpacaBridge, saveAlpacaCredentials } from './alpacaBridge.js'
+import { MassiveBridge, saveMassiveApiKey } from './massiveBridge.js'
 import { Scanner } from './scanner.js'
 import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
@@ -25,7 +25,7 @@ export class FlowTradeModule {
   private readonly sipVolumeCache    = new SipVolumeCache()
   private readonly regimeClassifier  = new RegimeClassifier()
   private readonly scorecard:        ValidationScorecard
-  private bridge:               AlpacaBridge | null = null
+  private bridge:               MassiveBridge | null = null
   private setupRequired = false
   private accountBalance = 100_000
   private aiModeCache:          string | null = null
@@ -46,7 +46,7 @@ export class FlowTradeModule {
   }
 
   async start(): Promise<void> {
-    const bridge = new AlpacaBridge(this.hub, (tick) => this.handleTick(tick))
+    const bridge = new MassiveBridge(this.hub, (tick) => this.handleTick(tick))
     const ok     = await bridge.loadCredentials()
     if (!ok) { this.setupRequired = true; return }
 
@@ -71,11 +71,7 @@ export class FlowTradeModule {
   }
 
   private async refreshAccountBalance(): Promise<void> {
-    try {
-      const account = await this.alpacaFetch('/v2/account')
-      const equity  = parseFloat(account?.equity ?? '0')
-      if (equity > 0) this.accountBalance = equity
-    } catch { /* keep prior value on network failure */ }
+    // Simulated paper balance — no external call needed.
   }
 
   pause(): void {
@@ -96,17 +92,11 @@ export class FlowTradeModule {
     this.bridge?.stop()
     this.bridge = null
 
-    // Alpaca's free feed allows one WebSocket per account. Closing a socket does
-    // not release its slot instantly, so opening a new connection immediately
-    // races the release and fails with "406 connection limit exceeded". Wait a
-    // few seconds for the prior slot to free before reconnecting.
-    await new Promise((r) => setTimeout(r, 3_000))
-
-    const bridge = new AlpacaBridge(this.hub, (tick) => this.handleTick(tick))
+    const bridge = new MassiveBridge(this.hub, (tick) => this.handleTick(tick))
     const ok     = await bridge.loadCredentials()
     if (!ok) {
       this.setupRequired = true
-      return { connected: false, error: 'Credentials not found — add ALPACA_API_KEY and ALPACA_API_SECRET to env.json at the project root, or enter them in the Connections panel.' }
+      return { connected: false, error: 'Massive API key not found — add MASSIVE_API_KEY to env.json at the project root, or enter it in the Connections panel.' }
     }
 
     this.setupRequired = false
@@ -197,9 +187,6 @@ export class FlowTradeModule {
           }
         }
 
-        // Fire-and-forget: place a market close order on Alpaca.
-        // If Alpaca's bracket already closed it (422), the error is swallowed.
-        this.closePositionOnAlpaca(sym).catch(() => {})
         return  // position handled — skip exit manager and scanner
       }
 
@@ -209,9 +196,6 @@ export class FlowTradeModule {
 
       switch (exitAction.action) {
         case 'flatten': {
-          // EOD flatten: close on Alpaca and mark locally — recording the
-          // realized P&L at the flatten price so the journal/daily-risk see it.
-          this.closePositionOnAlpaca(sym).catch(() => {})
           const flatPnl = Math.round(
             (isLong ? price - openPos.entry_price : openPos.entry_price - price) * openPos.quantity * 100,
           ) / 100
@@ -245,20 +229,6 @@ export class FlowTradeModule {
           this.db.prepare(
             'UPDATE positions SET scaled = 1, trail_stop = ?, quantity = MAX(1, quantity - ?) WHERE id = ?',
           ).run(exitAction.newStop, scaleQty, openPos.id)
-          if (this.bridge?.getCredentials()) {
-            this.alpacaFetch('/v2/orders', {
-              method: 'POST',
-              body: {
-                symbol:        sym,
-                qty:           String(scaleQty),
-                side:          openPos.direction === 'long' ? 'sell' : 'buy',
-                type:          'market',
-                time_in_force: 'day',
-              },
-            })
-              .then(() => this.amendPositionStop(openPos, exitAction.newStop))
-              .catch((e: any) => console.warn(`[flow-trade] partial scale failed for ${sym}:`, e?.message))
-          }
           this.hub.emit({
             type: 'position_scaled',
             data: { symbol: sym, newStop: exitAction.newStop, reason: exitAction.reason },
@@ -267,10 +237,6 @@ export class FlowTradeModule {
         }
 
         case 'move_stop':
-          if (this.bridge?.getCredentials()) {
-            this.amendPositionStop(openPos, exitAction.newStop)
-              .catch((e: any) => console.warn(`[flow-trade] stop amendment failed for ${sym}:`, e?.message))
-          }
           this.db.prepare(
             'UPDATE positions SET trail_stop = ? WHERE id = ?',
           ).run(exitAction.newStop, openPos.id)
@@ -395,34 +361,25 @@ export class FlowTradeModule {
       const convScore = signal.conviction_score ?? 4
       autopilotQty    = Math.max(1, Math.floor(this.riskEngine.convictionShares(convScore, signal.risk_reward) * elig.sizeMultiplier))
     }
-    this.placeSignalBracket(signal, autopilotQty)
-      .then((r) => console.log(`[flow-trade] autopilot ${elig.tier}: placed ${r.qty} sh ${signal.direction} ${signal.symbol}`))
-      .catch((e: any) => {
-        console.warn(`[flow-trade] autopilot order for ${signal.symbol} failed:`, e?.message)
-        this.hub.emit({ type: 'autopilot_blocked', data: { symbol: signal.symbol, reason: String(e?.message ?? 'order failed') } })
-      })
+    try {
+      const r = this.simulatePaperFill(signal, autopilotQty)
+      console.log(`[flow-trade] autopilot ${elig.tier}: paper-filled ${r.qty} sh ${signal.direction} ${signal.symbol} @ $${r.entryPrice}`)
+    } catch (e: any) {
+      console.warn(`[flow-trade] autopilot paper fill for ${signal.symbol} failed:`, e?.message)
+      this.hub.emit({ type: 'autopilot_blocked', data: { symbol: signal.symbol, reason: String(e?.message ?? 'fill failed') } })
+    }
   }
 
-  /** Shared execution core: live-count sync → risk gate → bracket order →
-   *  local position insert. Used by the orders route, approval-queue approve,
-   *  and autopilot. Throws on failure (err.riskBlocked = true for gate vetoes). */
-  private async placeSignalBracket(signal: Signal, qty?: number | null): Promise<{
-    orderId: string
+  /** Paper-fill a signal: risk gate → instant fill at entry midpoint → DB insert.
+   *  Synchronous. Used by autopilot, approval-queue, and the orders route. */
+  private simulatePaperFill(signal: Signal, qty?: number | null): {
     positionId: string
-    symbol: string
-    qty: number
+    symbol:     string
+    qty:        number
     entryPrice: number
-    stopLevel: number
+    stopLevel:  number
     targetLevel: number
-  }> {
-    // Reconcile cached position count with live Alpaca before the risk gate.
-    // Bracket auto-closes can miss the daemon's tick handler, leaving the counter
-    // stale (too high) and falsely blocking new entries.
-    try {
-      const livePositions = await this.alpacaFetch('/v2/positions')
-      if (Array.isArray(livePositions)) this.riskEngine.syncPositionCount(livePositions.length)
-    } catch { /* fail-open: use cached count if Alpaca unreachable */ }
-
+  } {
     const check = this.riskEngine.canOpenSignal(this.accountBalance)
     if (!check.allowed) {
       const err = new Error(check.reason) as Error & { riskBlocked?: boolean }
@@ -431,77 +388,27 @@ export class FlowTradeModule {
     }
 
     const entryMid   = (signal.entry_zone_low + signal.entry_zone_high) / 2
-    const entryPrice = entryMid.toFixed(2)
-    // Conviction-based sizing (5–20 shares) when the AI places automatically.
-    // User-supplied qty overrides (e.g. from the approval-queue picker).
+    const entryPrice = Math.round(entryMid * 100) / 100
     const convScore  = signal.conviction_score ?? 4
     const shares = (qty != null && qty >= 1)
       ? Math.max(1, Math.floor(Number(qty)))
       : this.riskEngine.convictionShares(convScore, signal.risk_reward)
-    const isLong = signal.direction === 'long'
-
-    const order = await this.alpacaFetch('/v2/orders', {
-      method: 'POST',
-      body: {
-        symbol:        signal.symbol,
-        qty:           String(shares),
-        side:          isLong ? 'buy' : 'sell',
-        type:          'limit',
-        time_in_force: 'day',
-        limit_price:   entryPrice,
-        order_class:   'bracket',
-        stop_loss:     { stop_price:  signal.stop_level.toFixed(2) },
-        take_profit:   { limit_price: signal.target_level.toFixed(2) },
-      },
-    })
 
     const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     this.db.prepare(`
       INSERT INTO positions
-        (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at, alpaca_order_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
+        (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)
     `).run(
       posId, signal.id, signal.symbol, signal.direction,
-      parseFloat(entryPrice), signal.stop_level, signal.target_level,
-      shares, new Date().toISOString(), order.id ?? null,
+      entryPrice, signal.stop_level, signal.target_level,
+      shares, new Date().toISOString(),
     )
 
     this.riskEngine.incrementPositions()
     this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares } })
 
-    return {
-      orderId:     order.id,
-      positionId:  posId,
-      symbol:      signal.symbol,
-      qty:         shares,
-      entryPrice:  parseFloat(entryPrice),
-      stopLevel:   signal.stop_level,
-      targetLevel: signal.target_level,
-    }
-  }
-
-  /** Locate the stop-loss leg of a bracket order and amend its stop price.
-   *  No-op if the order ID is missing, the leg can't be found, or the leg
-   *  is already filled / cancelled. */
-  private async amendPositionStop(position: Position, newStop: number): Promise<void> {
-    if (!position.alpaca_order_id) return
-    let parentOrder: any
-    try {
-      parentOrder = await this.alpacaFetch(`/v2/orders/${position.alpaca_order_id}`)
-    } catch {
-      return
-    }
-    const legs: any[] = Array.isArray(parentOrder?.legs) ? parentOrder.legs : []
-    const stopLeg = legs.find((l: any) => l.type === 'stop' || l.type === 'stop_limit')
-    if (!stopLeg?.id) return
-    try {
-      await this.alpacaFetch(`/v2/orders/${stopLeg.id}`, {
-        method: 'PATCH',
-        body: { stop_price: newStop.toFixed(2) },
-      })
-    } catch (e: any) {
-      console.warn(`[flow-trade] stop leg PATCH failed (${stopLeg.id}):`, e?.message)
-    }
+    return { positionId: posId, symbol: signal.symbol, qty: shares, entryPrice, stopLevel: signal.stop_level, targetLevel: signal.target_level }
   }
 
   /** ET calendar date (YYYY-MM-DD) for an ISO timestamp. */
@@ -511,102 +418,36 @@ export class FlowTradeModule {
     }).format(new Date(iso))
   }
 
-  /** Fetch the account's full fill history (ascending) up to `untilIso` and
-   *  annotate every fill via a FIFO lot engine: buys cover short lots first
-   *  (remainder opens long), sells close long lots first (remainder opens
-   *  short). Closing fills carry realized P&L against their true entry lots. */
-  private async annotatedFills(untilIso: string): Promise<Array<{
+  /** Build a chronological trade log from the local positions DB up to `untilIso`. */
+  private localTradeFills(untilIso: string): Array<{
     time: string; symbol: string; action: string; qty: number; price: number; realized: number | null
-  }>> {
-    const fills: any[] = []
-    let pageToken: string | null = null
-    for (let i = 0; i < 50; i++) {
-      const qs = `activity_types=FILL&after=${encodeURIComponent('2020-01-01T00:00:00Z')}` +
-                 `&until=${encodeURIComponent(untilIso)}&direction=asc&page_size=100` +
-                 (pageToken ? `&page_token=${pageToken}` : '')
-      const page = await this.alpacaFetch(`/v2/account/activities?${qs}`)
-      if (!Array.isArray(page) || page.length === 0) break
-      fills.push(...page)
-      if (page.length < 100) break
-      pageToken = page.at(-1).id
-    }
+  }> {
+    const rows = this.db.prepare(
+      `SELECT * FROM positions WHERE status != 'open' AND closed_at <= ? ORDER BY closed_at ASC`,
+    ).all(untilIso) as Array<{
+      symbol: string; direction: string; quantity: number;
+      entry_price: number; close_price: number | null; pnl: number | null;
+      opened_at: string; closed_at: string;
+    }>
 
-    const longs:  Record<string, { qty: number; price: number }[]> = {}
-    const shorts: Record<string, { qty: number; price: number }[]> = {}
-    const out: Array<{ time: string; symbol: string; action: string; qty: number; price: number; realized: number | null }> = []
-
-    for (const f of fills) {
-      const sym   = f.symbol as string
-      const qty   = parseFloat(f.qty)
-      const price = parseFloat(f.price)
-      if (!sym || !qty || !price) continue
-
-      const isBuy     = f.side === 'buy'
-      const closeBook = isBuy ? (shorts[sym] ??= []) : (longs[sym] ??= [])
-      const openBook  = isBuy ? (longs[sym]  ??= []) : (shorts[sym] ??= [])
-
-      let remaining = qty
-      let realized  = 0
-      let closedQty = 0
-      while (remaining > 1e-9 && closeBook.length > 0) {
-        const lot  = closeBook[0]!
-        const take = Math.min(lot.qty, remaining)
-        realized  += (isBuy ? lot.price - price : price - lot.price) * take
-        lot.qty   -= take
-        remaining -= take
-        closedQty += take
-        if (lot.qty <= 1e-9) closeBook.shift()
+    return rows.map((r) => {
+      const isLong  = r.direction === 'long'
+      const action  = isLong ? 'SELL LONG' : 'COVER SHORT'
+      return {
+        time:     r.closed_at,
+        symbol:   r.symbol,
+        action,
+        qty:      r.quantity,
+        price:    r.close_price ?? r.entry_price,
+        realized: r.pnl != null ? Math.round(r.pnl * 100) / 100 : null,
       }
-      if (remaining > 1e-9) openBook.push({ qty: remaining, price })
-
-      const action = isBuy
-        ? (closedQty > 0 ? 'COVER SHORT' : 'BUY LONG')
-        : (closedQty > 0 ? 'SELL LONG' : 'SELL SHORT')
-      out.push({
-        time: f.transaction_time, symbol: sym, action, qty, price,
-        realized: closedQty > 0 ? Math.round(realized * 100) / 100 : null,
-      })
-    }
-    return out
+    })
   }
 
-  /** Map an order failure to an HTTP status + readable message.
-   *  Parses nested Alpaca JSON instead of leaking raw response text. */
-  private shapeOrderError(e: any, symbol: string): { code: number; error: string } {
+  private shapeOrderError(e: any, _symbol: string): { code: number; error: string } {
     const raw = String(e?.message ?? '')
     if (e?.riskBlocked) return { code: 400, error: raw }
-    const bodyMatch = raw.match(/Alpaca API \d+:\s*(\{[\s\S]*\})/)
-    if (bodyMatch) {
-      try {
-        const body = JSON.parse(bodyMatch[1]!)
-        if (body.code === 42210000) {
-          return { code: 400, error: `${symbol} cannot be sold short on Alpaca paper trading. Skip this signal or wait for a long setup.` }
-        }
-        if (body.message) return { code: 400, error: body.message }
-      } catch { /* fall through to raw */ }
-    }
-    return { code: 502, error: raw || 'Order failed' }
-  }
-
-  /** Close an Alpaca position via a market order.  Safe to call even if the
-   *  position was already closed by a bracket order — Alpaca returns 404/422
-   *  in that case and we swallow it.  Never throws.
-   *
-   *  cancel_orders=true: tells Alpaca to cancel any bracket / stop-loss orders
-   *  that are holding the position (qty_available = 0) before liquidating.
-   *  Without this flag, Alpaca returns 422 and the position silently stays open. */
-  private async closePositionOnAlpaca(symbol: string): Promise<void> {
-    if (!this.bridge?.getCredentials()) return
-    try {
-      await this.alpacaFetch(`/v2/positions/${symbol}?cancel_orders=true`, { method: 'DELETE' })
-    } catch (e: any) {
-      // 404 / 422 = position already gone — expected when bracket order fired first.
-      // Any other error (network, 5xx) is transient; log and continue.
-      const msg = String(e?.message ?? '')
-      if (!/Alpaca API 4\d\d/.test(msg)) {
-        console.warn(`[flow-trade] closePositionOnAlpaca(${symbol}) failed:`, msg)
-      }
-    }
+    return { code: 400, error: raw || 'Order failed' }
   }
 
   private writeSignal(raw: RawSignal, status: string, score?: number): void {
@@ -634,8 +475,7 @@ export class FlowTradeModule {
     )
   }
 
-  /** Reconnect the feed if no trade ticks have arrived for 90 s during market hours.
-   *  Prevents the zombie-socket scenario where feedConnected=true but no data flows. */
+  /** Reconnect the feed if no trade ticks have arrived for 90 s during market hours. */
   private checkFeedLiveness(): void {
     if (!isMarketOpen() || !this.bridge) return
     // Don't hammer reconnect — wait at least 2 min between liveness reconnects
@@ -666,20 +506,17 @@ export class FlowTradeModule {
     const now  = new Date().toISOString()
     const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
 
-    // Attempt to price lingering positions using previous day's close (prevDailyBar.c).
-    // Market is about to open at reset time, so latestTrade / minuteBar may not exist yet.
+    // Price lingering positions using Massive snapshot (prevDay.c or day.c).
     const prices: Record<string, number> = {}
     if (open.length > 0) {
       try {
         const syms  = [...new Set(open.map((p) => p.symbol))].join(',')
-        const snaps = await this.alpacaFetch(
-          `/v2/stocks/snapshots?symbols=${syms}`,
-          { base: 'https://data.alpaca.markets' },
+        const data  = await this.massiveFetch(
+          `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${syms}`,
         )
-        for (const pos of open) {
-          const s  = snaps?.[pos.symbol]
-          const px = s?.prevDailyBar?.c ?? s?.dailyBar?.c ?? s?.latestTrade?.p
-          if (px != null) prices[pos.symbol] = px
+        for (const t of data?.tickers ?? []) {
+          const px = t.prevDay?.c ?? t.day?.c ?? t.lastTrade?.p
+          if (t.ticker && px != null) prices[t.ticker] = px
         }
       } catch (e: any) {
         console.warn('[flow-trade] dailyReset snapshot failed:', e?.message)
@@ -717,19 +554,16 @@ export class FlowTradeModule {
     const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
     if (open.length === 0) return
 
-    // Price the closes so realized P&L lands in the journal and daily-risk.
-    // One batched snapshot call; positions without a price still close (pnl null).
+    // Price the closes from Massive snapshot; positions without a price still close (pnl null).
     const prices: Record<string, number> = {}
     try {
-      const syms  = [...new Set(open.map((p) => p.symbol))].join(',')
-      const snaps = await this.alpacaFetch(
-        `/v2/stocks/snapshots?symbols=${syms}`,
-        { base: 'https://data.alpaca.markets' },
+      const syms = [...new Set(open.map((p) => p.symbol))].join(',')
+      const data  = await this.massiveFetch(
+        `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${syms}`,
       )
-      for (const p of open) {
-        const s  = snaps?.[p.symbol]
-        const px = s?.latestTrade?.p ?? s?.latestQuote?.ap ?? s?.minuteBar?.c ?? s?.dailyBar?.c ?? s?.prevDailyBar?.c
-        if (px != null) prices[p.symbol] = px
+      for (const t of data?.tickers ?? []) {
+        const px = t.lastTrade?.p ?? t.day?.c ?? t.prevDay?.c
+        if (t.ticker && px != null) prices[t.ticker] = px
       }
     } catch (e: any) {
       console.warn('[flow-trade] eodSweep snapshot failed:', e?.message)
@@ -757,46 +591,35 @@ export class FlowTradeModule {
   // ─── SIP Volume Refresh ──────────────────────────────────────────────────
 
   private async refreshSipVolumes(): Promise<void> {
-    if (!isMarketOpen()) return
+    if (!isMarketOpen() || !this.bridge) return
     const symbols = this.activeSymbols()
     if (!symbols.length) return
-    try {
-      const qs  = `symbols=${symbols.join(',')}&timeframe=1Min&feed=sip&limit=30`
-      const res = await this.alpacaFetch(`/v2/stocks/bars?${qs}`, { base: 'https://data.alpaca.markets' })
-      const barsObj = (res?.bars ?? {}) as Record<string, Array<{ t: string; v: number }>>
-      for (const [sym, bars] of Object.entries(barsObj)) {
-        this.sipVolumeCache.ingest(sym, bars)
-      }
-    } catch (e: any) {
-      console.warn('[flow-trade] SIP volume refresh failed:', e?.message)
-    }
+
+    const nyDate = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+    const from   = `${nyDate}`
+    const to     = `${nyDate}`
+
+    await Promise.allSettled(
+      symbols.map(async (sym) => {
+        try {
+          const res  = await this.massiveFetch(
+            `/v2/aggs/ticker/${sym}/range/1/minute/${from}/${to}?adjusted=true&sort=asc&limit=30`,
+          )
+          const bars = (res?.results ?? []).map((b: any) => ({
+            t: new Date(b.t).toISOString(),
+            v: Number(b.v ?? 0),
+          }))
+          if (bars.length > 0) this.sipVolumeCache.ingest(sym, bars)
+        } catch { /* skip on error — stale cache is better than a crash */ }
+      }),
+    )
   }
 
-  // ─── Alpaca REST ─────────────────────────────────────────────────────────
+  // ─── Massive REST ────────────────────────────────────────────────────────
 
-  private async alpacaFetch(
-    path: string,
-    options: { method?: string; body?: unknown; base?: string } = {},
-  ): Promise<any> {
-    const creds = this.bridge?.getCredentials()
-    if (!creds) throw new Error('Alpaca credentials not configured')
-    const { method = 'GET', body, base = 'https://paper-api.alpaca.markets' } = options
-    const headers: Record<string, string> = {
-      'APCA-API-KEY-ID':     creds.key,
-      'APCA-API-SECRET-KEY': creds.secret,
-    }
-    if (body) headers['Content-Type'] = 'application/json'
-    const res = await fetch(`${base}${path}`, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined,
-    })
-    if (!res.ok) {
-      const text = await res.text().catch(() => '')
-      throw new Error(`Alpaca API ${res.status}: ${text}`)
-    }
-    if (res.status === 204) return null
-    return res.json()
+  private async massiveFetch(path: string, options: { method?: string; body?: unknown } = {}): Promise<any> {
+    if (!this.bridge) throw new Error('Massive not connected')
+    return this.bridge.fetch(path, options)
   }
 
   // ─── Routes ──────────────────────────────────────────────────────────────
@@ -852,11 +675,11 @@ export class FlowTradeModule {
 
     app.post('/flow-trade/credentials', async (req, reply) => {
       if (!requireAuth(req, reply)) return
-      const { key, secret } = (req.body ?? {}) as { key?: string; secret?: string }
-      if (!key?.trim() || !secret?.trim())
-        return reply.code(400).send({ error: 'key and secret required' })
+      const { key } = (req.body ?? {}) as { key?: string }
+      if (!key?.trim())
+        return reply.code(400).send({ error: 'key required' })
       try {
-        await saveAlpacaCredentials(key.trim(), secret.trim())
+        await saveMassiveApiKey(key.trim())
         const result = await this.reconnect()
         return { saved: true, connected: result.connected }
       } catch (e: any) {
@@ -885,19 +708,21 @@ export class FlowTradeModule {
       if (!symbol) return reply.code(400).send({ error: 'symbol required' })
       const sym = symbol.toUpperCase().trim()
 
-      // ── Validate ticker via Alpaca (when credentials are available) ────────
-      // GET /v2/assets/{symbol} returns the asset record if valid, 4xx if not.
-      // This catches wrong tickers the AI model may have hallucinated.
+      // ── Validate ticker via Massive reference endpoint ───────────────────
       let assetName: string | null = null
-      if (this.bridge?.getCredentials()) {
+      if (this.bridge) {
         try {
-          const asset = await this.alpacaFetch(`/v2/assets/${sym}`)
-          assetName = (asset?.name as string) ?? null
+          const ref = await this.massiveFetch(`/v3/reference/tickers/${sym}`)
+          assetName = (ref?.results?.name as string) ?? null
+          if (!ref?.results) {
+            return reply.code(400).send({
+              error: `"${sym}" is not a recognised exchange ticker. ` +
+                     `Check the exact symbol — e.g. "RKLB" for Rocket Lab, "NKE" for Nike.`,
+            })
+          }
         } catch (e: any) {
-          // Any 4xx from Alpaca means the symbol is not a real tradable asset.
-          const statusMatch = String(e?.message ?? '').match(/Alpaca API (\d+):/)
-          const httpStatus  = statusMatch?.[1] ? parseInt(statusMatch[1], 10) : 0
-          if (httpStatus >= 400 && httpStatus < 500) {
+          const msg = String(e?.message ?? '')
+          if (/Massive API 4\d\d/.test(msg)) {
             return reply.code(400).send({
               error: `"${sym}" is not a recognised exchange ticker. ` +
                      `Check the exact symbol — e.g. "RKLB" for Rocket Lab, "NKE" for Nike.`,
@@ -919,16 +744,15 @@ export class FlowTradeModule {
       if (!requireAuth(req, reply)) return
       const { symbol } = req.params as { symbol: string }
       this.db.prepare('UPDATE watchlist SET active = 0 WHERE symbol = ?').run(symbol.toUpperCase())
-      // Update the bridge immediately so the Alpaca stream stops sending ticks for this symbol.
+      // Update the bridge immediately so the Massive stream stops sending ticks for this symbol.
       this.bridge?.updateSymbols(this.activeSymbols())
       return reply.code(204).send()
     })
 
-    // ── Enrich missing names via Alpaca (called on panel mount) ─────────────
-    // Only patches rows that have name = NULL so it's cheap / idempotent.
+    // ── Enrich missing names via Massive (called on panel mount) ─────────────
     app.post('/flow-trade/watchlist/enrich-names', async (req, reply) => {
       if (!requireAuth(req, reply)) return
-      if (!this.bridge?.getCredentials()) return reply.code(204).send()   // no creds — nothing to do
+      if (!this.bridge) return reply.code(204).send()
 
       const rows = this.db.prepare(
         'SELECT symbol FROM watchlist WHERE active = 1 AND (name IS NULL OR name = "")',
@@ -937,8 +761,8 @@ export class FlowTradeModule {
       let enriched = 0
       for (const { symbol } of rows) {
         try {
-          const asset = await this.alpacaFetch(`/v2/assets/${symbol}`)  // eslint-disable-line no-await-in-loop
-          const name = (asset?.name as string) ?? null
+          const ref  = await this.massiveFetch(`/v3/reference/tickers/${symbol}`)  // eslint-disable-line no-await-in-loop
+          const name = (ref?.results?.name as string) ?? null
           if (name) {
             this.db.prepare('UPDATE watchlist SET name = ? WHERE symbol = ?').run(name, symbol)
             enriched++
@@ -978,32 +802,24 @@ export class FlowTradeModule {
       return this.scorecard.getAllEntries()
     })
 
-    app.get('/flow-trade/alpaca/positions', async (req, reply) => {
+    // User-initiated close from the TargetHitModal or RiskDashboard — local paper close.
+    app.delete('/flow-trade/positions/:symbol', async (req, reply) => {
       if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
-      try { return await this.alpacaFetch('/v2/positions') }
-      catch (e: any) { return reply.code(502).send({ error: e.message }) }
-    })
-
-    // User-initiated close from the TargetHitModal or RiskDashboard.
-    // Closes the position on Alpaca and updates the local DB.
-    app.delete('/flow-trade/alpaca/positions/:symbol', async (req, reply) => {
-      if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
       const { symbol } = req.params as { symbol: string }
       const sym = symbol.toUpperCase()
 
-      // Best-effort: get current price from Alpaca before sending the close order
+      // Best-effort: get current price from Massive snapshot
       let closePrice: number | null = null
-      try {
-        const alpacaPos = await this.alpacaFetch(`/v2/positions/${sym}`)
-        closePrice = parseFloat(alpacaPos?.current_price ?? '') || null
-      } catch { /* position may not be in Alpaca (e.g. bracket already closed it) */ }
+      if (this.bridge) {
+        try {
+          const data = await this.massiveFetch(
+            `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${sym}`,
+          )
+          const t = data?.tickers?.[0]
+          closePrice = t?.lastTrade?.p ?? t?.day?.c ?? null
+        } catch { /* use null price — position still closes */ }
+      }
 
-      // Close on Alpaca — safe, swallows 404/422
-      await this.closePositionOnAlpaca(sym)
-
-      // Update local DB if we have an open position record
       const openPos = this.db.prepare(
         "SELECT * FROM positions WHERE symbol = ? AND status = 'open'",
       ).get(sym) as Position | undefined
@@ -1029,25 +845,10 @@ export class FlowTradeModule {
       return reply.code(204).send()
     })
 
-    app.get('/flow-trade/alpaca/account', async (req, reply) => {
-      if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
-      try { return await this.alpacaFetch('/v2/account') }
-      catch (e: any) { return reply.code(502).send({ error: e.message }) }
-    })
-
-    app.get('/flow-trade/alpaca/orders', async (req, reply) => {
-      if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
-      try { return await this.alpacaFetch('/v2/orders?status=open&limit=50') }
-      catch (e: any) { return reply.code(502).send({ error: e.message }) }
-    })
-
-    // ── Asset names — batch fetch from Alpaca assets endpoint ────────────
+    // ── Asset names — batch fetch from Massive reference endpoint ────────────
     const assetNameCache = new Map<string, string>()
     app.get('/flow-trade/asset-names', async (req, reply) => {
       if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
       const { symbols } = req.query as { symbols?: string }
       if (!symbols) return reply.code(400).send({ error: 'symbols required' })
       const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 50)
@@ -1056,13 +857,15 @@ export class FlowTradeModule {
       const out: Record<string, string> = {}
       const missing = cleaned.filter(s => !assetNameCache.has(s))
 
-      await Promise.allSettled(
-        missing.map(sym =>
-          this.alpacaFetch(`/v2/assets/${sym}`)
-            .then((a: any) => { if (a?.name) assetNameCache.set(sym, a.name) })
-            .catch(() => {})
+      if (this.bridge) {
+        await Promise.allSettled(
+          missing.map(sym =>
+            this.massiveFetch(`/v3/reference/tickers/${sym}`)
+              .then((r: any) => { if (r?.results?.name) assetNameCache.set(sym, r.results.name) })
+              .catch(() => {})
+          )
         )
-      )
+      }
 
       for (const sym of cleaned) {
         const name = assetNameCache.get(sym)
@@ -1071,28 +874,19 @@ export class FlowTradeModule {
       return reply.send(out)
     })
 
-    app.delete('/flow-trade/alpaca/orders/:orderId', async (req, reply) => {
+    // ── Intraday bars via Massive (replaces alpaca/bars) ─────────────────────
+    app.get('/flow-trade/bars/:symbol', async (req, reply) => {
       if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
-      const { orderId } = req.params as { orderId: string }
-      try {
-        await this.alpacaFetch(`/v2/orders/${orderId}`, { method: 'DELETE' })
-        return reply.code(204).send()
-      } catch (e: any) { return reply.code(502).send({ error: e.message }) }
-    })
-
-    app.get('/flow-trade/alpaca/bars/:symbol', async (req, reply) => {
-      if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
+      if (this.setupRequired) return reply.code(503).send({ error: 'Massive not configured' })
       try {
         const { symbol } = req.params as { symbol: string }
-        const { timeframe = '5Min' } = req.query as { timeframe?: string }
+        const { timeframe = '5' } = req.query as { timeframe?: string }
         const nyDate = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
-        const start  = encodeURIComponent(`${nyDate}T00:00:00-04:00`)
-        return await this.alpacaFetch(
-          `/v2/stocks/${symbol.toUpperCase()}/bars?timeframe=${timeframe}&start=${start}&limit=100&feed=iex`,
-          { base: 'https://data.alpaca.markets' },
+        const multiplier = parseInt(timeframe, 10) || 5
+        const data = await this.massiveFetch(
+          `/v2/aggs/ticker/${symbol.toUpperCase()}/range/${multiplier}/minute/${nyDate}/${nyDate}?adjusted=true&sort=asc&limit=200`,
         )
+        return data
       } catch (e: any) { return reply.code(502).send({ error: e.message }) }
     })
 
@@ -1102,7 +896,7 @@ export class FlowTradeModule {
 
     app.get('/flow-trade/quotes/snapshots', async (req, reply) => {
       if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
+      if (this.setupRequired) return reply.code(503).send({ error: 'Massive not configured' })
       try {
         const { symbols } = req.query as { symbols?: string }
         if (!symbols) return reply.code(400).send({ error: 'symbols required (comma-separated)' })
@@ -1113,17 +907,15 @@ export class FlowTradeModule {
         const cached = snapshotCache.get(cacheKey)
         if (cached && Date.now() - cached.ts < 10_000) return reply.send(cached.data)
 
-        const data = await this.alpacaFetch(
-          `/v2/stocks/snapshots?symbols=${cleaned.join(',')}&feed=iex`,
-          { base: 'https://data.alpaca.markets' },
+        const data = await this.massiveFetch(
+          `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${cleaned.join(',')}`,
         )
         const out: Record<string, { price: number; changePct: number }> = {}
-        for (const sym of cleaned) {
-          const snap = data?.[sym]
-          const last = snap?.latestTrade?.p ?? snap?.minuteBar?.c
-          const prev = snap?.prevDailyBar?.c
+        for (const t of data?.tickers ?? []) {
+          const last = t.lastTrade?.p ?? t.day?.c
+          const prev = t.prevDay?.c
           if (last != null && prev) {
-            out[sym] = { price: last, changePct: ((last - prev) / prev) * 100 }
+            out[t.ticker] = { price: last, changePct: ((last - prev) / prev) * 100 }
           }
         }
         snapshotCache.set(cacheKey, { ts: Date.now(), data: out })
@@ -1158,16 +950,18 @@ export class FlowTradeModule {
       } catch (e: any) { return reply.code(502).send({ error: e.message }) }
     })
 
-    // ── Massive (Polygon.io) API key ──────────────────────────────────────
-    app.post('/flow-trade/settings/massive-key', (req, reply) => {
+    // ── Massive API key ──────────────────────────────────────────────────────
+    app.post('/flow-trade/settings/massive-key', async (req, reply) => {
       if (!requireAuth(req, reply)) return
       const { key } = (req.body ?? {}) as { key?: string }
       if (!key || typeof key !== 'string' || key.trim().length < 4)
         return reply.code(400).send({ error: 'key is required' })
-      this.db.prepare(
-        "INSERT INTO settings (key, value) VALUES ('massive_api_key', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-      ).run(key.trim())
-      return { ok: true }
+      try {
+        await saveMassiveApiKey(key.trim())
+        return { ok: true }
+      } catch (e: any) {
+        return reply.code(500).send({ error: e.message })
+      }
     })
 
     // ── Settings (AI mode + numeric thresholds) ───────────────────────────
@@ -1240,9 +1034,8 @@ export class FlowTradeModule {
       `).all()
     })
 
-    app.post('/flow-trade/approval-queue/:id/approve', async (req, reply) => {
+    app.post('/flow-trade/approval-queue/:id/approve', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
 
       const { id }  = req.params as { id: string }
       const { qty } = (req.body ?? {}) as { qty?: number }
@@ -1261,7 +1054,7 @@ export class FlowTradeModule {
       }
 
       try {
-        const result = await this.placeSignalBracket(signal, qty)
+        const result = this.simulatePaperFill(signal, qty)
         this.db.prepare("UPDATE approval_queue SET status = 'approved', resolved_at = ? WHERE id = ?")
           .run(new Date().toISOString(), id)
         return reply.code(201).send(result)
@@ -1281,85 +1074,67 @@ export class FlowTradeModule {
       return { ok: true }
     })
 
-    // ── Day audit — chronological fill ledger straight from Alpaca's books ──
-    // Every fill on the requested day, FIFO-paired against its true entry
-    // lots (full account history), realized P&L per closing fill.
-    app.get('/flow-trade/day-audit', async (req, reply) => {
+    // ── Day audit — chronological trade ledger from local DB ─────────────
+    app.get('/flow-trade/day-audit', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
 
       const { date } = req.query as { date?: string }
-      const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : getTradeDateNY()
+      const day   = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : getTradeDateNY()
       const until = new Date(new Date(`${day}T00:00:00-04:00`).getTime() + 30 * 3_600_000).toISOString()
 
-      try {
-        const all  = await this.annotatedFills(until)
-        const rows = all.filter(r => this.etDate(r.time) === day)
-        const totalRealized = Math.round(rows.reduce((s, r) => s + (r.realized ?? 0), 0) * 100) / 100
-        return { date: day, rows, totalRealized }
-      } catch (e: any) {
-        return reply.code(502).send({ error: e.message })
-      }
+      const rows = this.localTradeFills(until).filter(r => this.etDate(r.time) === day)
+      const totalRealized = Math.round(rows.reduce((s, r) => s + (r.realized ?? 0), 0) * 100) / 100
+      return { date: day, rows, totalRealized }
     })
 
-    // ── Month audit — per-day realized P&L from the same fill ledger ─────
-    // Drives the journal calendar so its cells match the day receipts
-    // by construction (one source of truth: Alpaca fills).
-    app.get('/flow-trade/month-audit', async (req, reply) => {
+    // ── Month audit — per-day realized P&L from local DB ─────────────────
+    app.get('/flow-trade/month-audit', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
 
       const { month } = req.query as { month?: string }
-      const m = month && /^\d{4}-\d{2}$/.test(month) ? month : getTradeDateNY().slice(0, 7)
+      const m     = month && /^\d{4}-\d{2}$/.test(month) ? month : getTradeDateNY().slice(0, 7)
       const [y, mo] = m.split('-').map(Number)
       const until = new Date(Date.UTC(y!, mo!, 2)).toISOString()
 
-      try {
-        const all = await this.annotatedFills(until)
-        const days: Record<string, { realized: number; fills: number; closes: number }> = {}
-        for (const r of all) {
-          const d = this.etDate(r.time)
-          if (!d.startsWith(m)) continue
-          const e = (days[d] ??= { realized: 0, fills: 0, closes: 0 })
-          e.fills++
-          if (r.realized != null) {
-            e.realized = Math.round((e.realized + r.realized) * 100) / 100
-            e.closes++
-          }
+      const all  = this.localTradeFills(until)
+      const days: Record<string, { realized: number; fills: number; closes: number }> = {}
+      for (const r of all) {
+        const d = this.etDate(r.time)
+        if (!d.startsWith(m)) continue
+        const e = (days[d] ??= { realized: 0, fills: 0, closes: 0 })
+        e.fills++
+        if (r.realized != null) {
+          e.realized = Math.round((e.realized + r.realized) * 100) / 100
+          e.closes++
         }
-        return { month: m, days }
-      } catch (e: any) {
-        return reply.code(502).send({ error: e.message })
       }
+      return { month: m, days }
     })
 
-    // ── Polygon.io price quotes (fallback for Yahoo Finance) ─────────────
+    // ── Massive price quotes (fallback for Yahoo Finance) ───────────────
     app.get('/flow-trade/quotes/polygon', async (req, reply) => {
       if (!requireAuth(req, reply)) return
+      if (!this.bridge) return reply.code(503).send({ error: 'Massive not configured' })
       const { symbols } = req.query as { symbols?: string }
       if (!symbols) return reply.code(400).send({ error: 'symbols required (comma-separated)' })
-      const keyRow = this.db.prepare("SELECT value FROM settings WHERE key = 'massive_api_key'").get() as { value: string } | undefined
-      if (!keyRow?.value) return reply.code(503).send({ error: 'Massive (Polygon.io) API key not configured' })
       const cleaned = symbols.split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean).slice(0, 40)
       if (cleaned.length === 0) return reply.send({})
       try {
-        const url = `https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${cleaned.join(',')}&apiKey=${keyRow.value}`
-        const res = await fetch(url, { signal: AbortSignal.timeout(5_000) })
-        if (!res.ok) return reply.code(502).send({ error: `Polygon API returned ${res.status}` })
-        const data = await res.json() as any
+        const data = await this.massiveFetch(
+          `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${cleaned.join(',')}`,
+        )
         const out: Record<string, { price: number; source: string }> = {}
         for (const t of data?.tickers ?? []) {
           const price = t.lastTrade?.p ?? t.day?.c ?? t.prevDay?.c
-          if (t.ticker && price != null) out[t.ticker] = { price, source: 'polygon' }
+          if (t.ticker && price != null) out[t.ticker] = { price, source: 'massive' }
         }
         return reply.send(out)
       } catch (e: any) { return reply.code(502).send({ error: e.message }) }
     })
 
-    // ── Place a bracket order from a signal ───────────────────────────────
-    app.post('/flow-trade/orders', async (req, reply) => {
+    // ── Paper-fill from a signal ──────────────────────────────────────────
+    app.post('/flow-trade/orders', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
 
       const { signalId, qty } = (req.body ?? {}) as { signalId?: string; qty?: number }
       if (!signalId) return reply.code(400).send({ error: 'signalId required' })
@@ -1369,7 +1144,7 @@ export class FlowTradeModule {
       if (signal.status !== 'active') return reply.code(400).send({ error: 'Signal is no longer active' })
 
       try {
-        const result = await this.placeSignalBracket(signal, qty)
+        const result = this.simulatePaperFill(signal, qty)
         return reply.code(201).send(result)
       } catch (e: any) {
         const { code, error } = this.shapeOrderError(e, signal.symbol)
@@ -1377,10 +1152,9 @@ export class FlowTradeModule {
       }
     })
 
-    // ── Manual bracket order (no signal required) ────────────────────────────
+    // ── Manual paper order (no signal required) ──────────────────────────────
     app.post('/flow-trade/manual-order', async (req, reply) => {
       if (!requireAuth(req, reply)) return
-      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
 
       const { symbol, direction, qty = 1, stopPct = 1.5, targetPct = 3.0 } =
         (req.body ?? {}) as { symbol?: string; direction?: string; qty?: number; stopPct?: number; targetPct?: number }
@@ -1389,69 +1163,49 @@ export class FlowTradeModule {
       if (!direction || !['long', 'short'].includes(direction))
         return reply.code(400).send({ error: 'direction must be "long" or "short"' })
 
-      // Same reconciliation as the signal-based route — sync live count first.
-      try {
-        const livePositions = await this.alpacaFetch('/v2/positions')
-        if (Array.isArray(livePositions)) this.riskEngine.syncPositionCount(livePositions.length)
-      } catch { /* fail-open */ }
-
       const check = this.riskEngine.canOpenSignal(this.accountBalance)
       if (!check.allowed) return reply.code(400).send({ error: check.reason })
 
-      const sym = symbol.toUpperCase()
+      const sym    = symbol.toUpperCase()
       const shares = Math.max(1, Math.floor(Number(qty) || 1))
       const isLong = direction === 'long'
 
-      try {
-        // Get current price from Alpaca snapshot
-        const snaps = await this.alpacaFetch(
-          `/v2/stocks/snapshots?symbols=${sym}&feed=iex`,
-          { base: 'https://data.alpaca.markets' },
-        )
-        const snap  = snaps?.[sym]
-        const price = snap?.latestTrade?.p ?? snap?.minuteBar?.c ?? snap?.dailyBar?.c
-        if (!price) return reply.code(502).send({ error: `No price available for ${sym}` })
-
-        const sp  = Number(stopPct)   || 1.5
-        const tp  = Number(targetPct) || 3.0
-        const stop_level   = isLong ? +(price * (1 - sp  / 100)).toFixed(2) : +(price * (1 + sp  / 100)).toFixed(2)
-        const target_level = isLong ? +(price * (1 + tp  / 100)).toFixed(2) : +(price * (1 - tp  / 100)).toFixed(2)
-
-        const orderBody = {
-          symbol:        sym,
-          qty:           String(shares),
-          side:          isLong ? 'buy' : 'sell',
-          type:          'market',
-          time_in_force: 'day',
-          order_class:   'bracket',
-          stop_loss:     { stop_price:  stop_level.toFixed(2) },
-          take_profit:   { limit_price: target_level.toFixed(2) },
-        }
-
-        const order = await this.alpacaFetch('/v2/orders', { method: 'POST', body: orderBody })
-
-        const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-        this.db.prepare(`
-          INSERT INTO positions
-            (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
-          VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 'open', ?)
-        `).run(posId, sym, direction, price, stop_level, target_level, shares, new Date().toISOString())
-
-        this.riskEngine.incrementPositions()
-        this.hub.emit({ type: 'position_opened', data: { symbol: sym, direction, qty: shares } })
-
-        return reply.code(201).send({
-          orderId:     order.id,
-          positionId:  posId,
-          symbol:      sym,
-          qty:         shares,
-          entryPrice:  price,
-          stopLevel:   stop_level,
-          targetLevel: target_level,
-        })
-      } catch (e: any) {
-        return reply.code(502).send({ error: e.message })
+      // Get current price from Massive snapshot
+      let price: number | null = null
+      if (this.bridge) {
+        try {
+          const data = await this.massiveFetch(
+            `/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${sym}`,
+          )
+          const t = data?.tickers?.[0]
+          price = t?.lastTrade?.p ?? t?.day?.c ?? null
+        } catch { /* price stays null */ }
       }
+      if (!price) return reply.code(502).send({ error: `No price available for ${sym}` })
+
+      const sp  = Number(stopPct)   || 1.5
+      const tp  = Number(targetPct) || 3.0
+      const stop_level   = isLong ? +(price * (1 - sp  / 100)).toFixed(2) : +(price * (1 + sp  / 100)).toFixed(2)
+      const target_level = isLong ? +(price * (1 + tp  / 100)).toFixed(2) : +(price * (1 - tp  / 100)).toFixed(2)
+
+      const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      this.db.prepare(`
+        INSERT INTO positions
+          (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
+        VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 'open', ?)
+      `).run(posId, sym, direction, price, stop_level, target_level, shares, new Date().toISOString())
+
+      this.riskEngine.incrementPositions()
+      this.hub.emit({ type: 'position_opened', data: { symbol: sym, direction, qty: shares } })
+
+      return reply.code(201).send({
+        positionId:  posId,
+        symbol:      sym,
+        qty:         shares,
+        entryPrice:  price,
+        stopLevel:   stop_level,
+        targetLevel: target_level,
+      })
     })
 
     app.get('/flow-trade/daily-risk', (req, reply) => {

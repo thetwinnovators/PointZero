@@ -90,7 +90,7 @@ export class RiskEngine {
     this.db.prepare('UPDATE daily_risk SET open_position_count = MAX(0, open_position_count - 1) WHERE trade_date = ?').run(getTradeDateNY())
   }
 
-  /** Sync live position count from Alpaca to prevent stale counts after bracket auto-close. */
+  /** Sync position count from the DB (called after external close events). */
   syncPositionCount(liveCount: number): void {
     const date = getTradeDateNY()
     this.db.prepare(
