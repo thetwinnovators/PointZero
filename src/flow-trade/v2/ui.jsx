@@ -260,11 +260,13 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
   // Convert SVG Y coordinate → CSS top% for HTML overlay labels.
   // Clamped to [2%, 96%] so labels for out-of-range levels stay on-screen.
   const labelTop = svgY => `${Math.max(2, Math.min(96, svgY / H * 100)).toFixed(1)}%`
+  const TEXT_OUTLINE = '0 0 3px rgba(8,12,18,1), 1px 1px 0 rgba(8,12,18,0.9), -1px -1px 0 rgba(8,12,18,0.9), 1px -1px 0 rgba(8,12,18,0.9), -1px 1px 0 rgba(8,12,18,0.9)'
   const labelStyle = (clr) => ({
     position: 'absolute', right: 3,
     transform: 'translateY(-50%)',
     fontSize: 9, fontFamily: 'monospace', lineHeight: 1,
     color: clr, pointerEvents: 'none', whiteSpace: 'nowrap',
+    textShadow: TEXT_OUTLINE,
   })
   const currentClose = closes[closes.length - 1]
 
@@ -328,6 +330,7 @@ export function MiniLineChart({ candles, direction = 'up', id = 'chart', height 
         transform: 'translateY(-50%)',
         fontSize: 9, fontFamily: 'monospace', lineHeight: 1,
         color, fontWeight: 600, pointerEvents: 'none',
+        textShadow: TEXT_OUTLINE,
       }}>
         {currentClose.toFixed(2)}
       </span>
