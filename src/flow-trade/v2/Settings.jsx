@@ -1,7 +1,7 @@
 // src/flow-trade/v2/Settings.jsx
 // §6.5 — Settings — AI mode, thresholds, data feeds, appearance, account
 import { useState, useEffect } from 'react'
-import { AlertTriangle, CheckCircle2, Info, ExternalLink } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import { T, useT, SectionLabel, Card } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
@@ -109,55 +109,6 @@ function ToggleRow({ label, helper, enabled, onChange }) {
   )
 }
 
-// ── Credentials card ─────────────────────────────────────────────────────────
-function CredentialsCard() {
-  const T = useT()
-  const { risk } = useV2()
-  const authenticated = risk?.accountLoaded ?? false
-
-  return (
-    <div className="flex flex-col gap-3">
-      <SectionLabel>Account &amp; broker</SectionLabel>
-      <Card>
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary }}>Alpaca paper account</div>
-              <div style={{ fontSize: 11, color: T.fgTertiary }}>Paper trading — no real capital at risk</div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {authenticated
-                ? <><CheckCircle2 size={12} style={{ color: T.success }} /><span style={{ fontSize: 11, color: T.success }}>Authenticated</span></>
-                : <><AlertTriangle size={12} style={{ color: T.danger }} /><span style={{ fontSize: 11, color: T.danger }}>Credentials invalid</span></>
-              }
-            </div>
-          </div>
-          <div style={{ borderTop: `0.5px solid ${T.borderDefault}`, paddingTop: 12 }}>
-            <div className="flex items-center justify-between">
-              <div style={{ fontSize: 11, color: T.fgTertiary }}>
-                Managed in <span style={{ color: T.fgSecondary }}>Connections</span> → Alpaca Markets
-              </div>
-              <a
-                href="/connections"
-                className="flex items-center gap-1"
-                style={{
-                  fontSize: 11, fontWeight: 500, color: T.fgSecondary,
-                  background: 'rgba(255,255,255,0.06)', border: `0.5px solid ${T.borderDefault}`,
-                  borderRadius: 4, padding: '3px 8px', cursor: 'pointer',
-                  textDecoration: 'none',
-                }}
-              >
-                <ExternalLink size={10} />
-                Go to Connections
-              </a>
-            </div>
-          </div>
-        </div>
-      </Card>
-    </div>
-  )
-}
-
 // ── Settings ──────────────────────────────────────────────────────────────────
 export function Settings() {
   const T = useT()
@@ -254,9 +205,6 @@ export function Settings() {
               </div>
             </Card>
           </div>
-
-          {/* Account & broker */}
-          <CredentialsCard />
 
           {/* Data feeds */}
           <div className="flex flex-col gap-3">
