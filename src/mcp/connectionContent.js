@@ -160,6 +160,26 @@ export const CONNECTION_CONTENT = {
     },
   },
 
+  alpaca: {
+    connect: {
+      intro: "Alpaca provides the real-time IEX market data feed and paper-trading layer that Flow Trade's scanner runs on. Enter your API Key ID and Secret below — the daemon reconnects automatically, no restart needed.",
+      steps: [
+        { title: "Sign up at Alpaca", body: "Go to alpaca.markets and create a free account. From the paper trading dashboard, open the API Keys section." },
+        { title: "Generate API credentials", body: "Click Generate New Key. Copy both the API Key ID (starts with 'PK' for paper) and the Secret Key — the secret is only shown once." },
+        { title: "Enter credentials below and save", body: "Paste both fields into the form below and click Save & Connect. The daemon writes them to env.json and reconnects the live feed immediately." },
+      ],
+      note: "Alpaca's free IEX feed supports up to 30 simultaneous symbols. Flow Trade auto-caps the watchlist subscription to stay within this limit. SPY is always included for regime classification.",
+    },
+    capabilities: {
+      intro: "With Alpaca connected, Flow Trade receives a live tick stream for your watchlist, classifies the market regime, fires scanner signals, and prices all paper-trade fills and closes.",
+      useCases: [
+        { title: "Live scanner signals", prompts: ["Show me today's scanner signals", "Are there any active signals right now?", "What's the current regime — trending or choppy?"] },
+        { title: "Position pricing and closes", prompts: ["What are my open positions?", "Close my AVGO position at the current price", "Show me my realised P&L for today"] },
+        { title: "Understand the data feed", prompts: ["How many symbols is Flow Trade currently subscribed to?", "Why does the feed show 'no_trade_chop' as the regime?", "What happens if the Alpaca IEX feed drops during market hours?"] },
+      ],
+    },
+  },
+
   massive: {
     connect: {
       intro: "Massive (Polygon.io) is the real-time market data feed that powers Flow Trade's price stream, bar data, and signal engine. Paste your API key below — it saves instantly, no restart needed.",

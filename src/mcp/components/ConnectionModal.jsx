@@ -12,6 +12,7 @@ import { Modal } from '../../components/ui/Modal.jsx'
 import { getConnectionContent } from '../connectionContent.js'
 import { getMassiveApiKey, setMassiveApiKey } from '../../flow-trade/massiveDataLayer.js'
 import { getTickblazeBridgeUrl, setTickblazeBridgeUrl } from '../../components/settings/useApiServices.jsx'
+import { flowTradeApi } from '../../flow-trade/api.js'
 
 function CmdBlock({ cmd }) {
   const [copied, setCopied] = useState(false)
@@ -181,6 +182,80 @@ function MassiveKeyInput({ onSaved }) {
   )
 }
 
+// ── Inline credential input for Alpaca (posts to daemon, writes env.json) ─────
+function AlpacaCredentialsInput({ onSaved }) {
+  const [key,    setKey]    = useState('')
+  const [secret, setSecret] = useState('')
+  const [show,   setShow]   = useState(false)
+  const [status, setStatus] = useState(null) // { ok, message }
+
+  async function save() {
+    if (!key.trim() || !secret.trim()) return
+    try {
+      await flowTradeApi.saveCredentials(key.trim(), secret.trim())
+      setStatus({ ok: true, message: 'Saved & reconnected ✓' })
+      setTimeout(() => { setStatus(null); onSaved?.() }, 1800)
+    } catch (e) {
+      setStatus({ ok: false, message: e.message || 'Save failed' })
+      setTimeout(() => setStatus(null), 3000)
+    }
+  }
+
+  return (
+    <div
+      className="mt-4 rounded-lg border px-4 py-4 space-y-3"
+      style={{ background: 'rgba(16,185,129,0.06)', borderColor: 'rgba(16,185,129,0.20)' }}
+    >
+      <div className="flex items-center gap-2">
+        <Key size={12} className="text-emerald-400 flex-shrink-0" />
+        <span className="text-[12px] font-semibold text-emerald-300">Enter your Alpaca API credentials</span>
+      </div>
+      <input
+        type="text"
+        value={key}
+        onChange={e => setKey(e.target.value)}
+        placeholder="API Key ID (e.g. PKVBNX…)"
+        className="w-full rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-2 text-[12px] font-mono text-white/75 placeholder-white/20 outline-none focus:border-emerald-500/40 transition-colors"
+      />
+      <div className="relative">
+        <input
+          type={show ? 'text' : 'password'}
+          value={secret}
+          onChange={e => setSecret(e.target.value)}
+          placeholder="API Secret Key"
+          className="w-full rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-2 pr-12 text-[12px] font-mono text-white/75 placeholder-white/20 outline-none focus:border-emerald-500/40 transition-colors"
+        />
+        <button
+          type="button"
+          onClick={() => setShow(s => !s)}
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-white/25 hover:text-white/55 transition-colors"
+        >
+          {show ? 'hide' : 'show'}
+        </button>
+      </div>
+      <div className="flex items-center gap-3">
+        <button
+          onClick={save}
+          disabled={!key.trim() || !secret.trim() || status?.ok}
+          className={`rounded-lg border px-4 py-2 text-[12px] font-semibold transition-all disabled:opacity-50 ${
+            status?.ok
+              ? 'border-teal-500/40 bg-teal-500/15 text-teal-300'
+              : 'border-emerald-500/30 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20'
+          }`}
+        >
+          {status?.ok ? 'Saved ✓' : 'Save & connect'}
+        </button>
+        {status && !status.ok && (
+          <span className="text-[11px] text-red-400">{status.message}</span>
+        )}
+      </div>
+      <p className="text-[11px] text-white/30 leading-relaxed">
+        Saved to <code className="font-mono text-white/45">env.json</code> — the daemon reconnects automatically. Keys stay local, never leave your machine.
+      </p>
+    </div>
+  )
+}
+
 export default function ConnectionModal({ item, onClose }) {
   const navigate = useNavigate()
   const [copied, setCopied] = useState(null)
@@ -287,6 +362,10 @@ export default function ConnectionModal({ item, onClose }) {
           {/* Inline bridge URL input for Tickblaze */}
           {item.key === 'tickblaze' ? (
             <TickblazeBridgeInput onSaved={onClose} />
+          ) : null}
+          {/* Inline credential input for Alpaca — posts to daemon, writes env.json */}
+          {item.key === 'alpaca' ? (
+            <AlpacaCredentialsInput onSaved={onClose} />
           ) : null}
 
           {content.connect.note ? (
