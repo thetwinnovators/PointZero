@@ -2,13 +2,17 @@
 // The outer application shell for Flow Trade V2.
 // Implements §3 (IA / navigation) and §5 AppShell from the design spec.
 // All screens are read-only mock data — this is the approval preview.
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import {
   LayoutGrid, BookOpen, ScrollText, PlusCircle, Settings as SettingsIcon,
   TrendingUp, RefreshCw, AlertTriangle, BookMarked,
 } from 'lucide-react'
 import { T, useT } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
+import { useFlowTradeEvent } from '../FlowTradeSSEContext.jsx'
+import { flowTradeApi } from '../api.js'
+import { ProviderStatusBadge } from '../ProviderStatusBadge.jsx'
+import { KillSwitchButton } from '../KillSwitchButton.jsx'
 import { Dashboard }    from './Dashboard.jsx'
 import { StockDetail }  from './StockDetail.jsx'
 import { Journal }      from './Journal.jsx'
@@ -43,6 +47,16 @@ export function V2Shell() {
   const [screen, setScreen]               = useState('dashboard')
   const [selectedTicker, setSelectedTicker] = useState(null)
   const [refreshing, setRefreshing]       = useState(false)
+  const [killSwitchActive, setKillSwitchActive] = useState(false)
+
+  useEffect(() => {
+    flowTradeApi.getKillSwitch().then(r => setKillSwitchActive(r?.active ?? false)).catch(() => {})
+  }, [])
+
+  useFlowTradeEvent(evt => {
+    if (evt.type === 'kill_switch_activated')   setKillSwitchActive(true)
+    if (evt.type === 'kill_switch_deactivated') setKillSwitchActive(false)
+  })
 
   const handleRefresh = useCallback(async () => {
     if (refreshing) return
@@ -80,6 +94,10 @@ export function V2Shell() {
         </h1>
 
         <div className="flex items-center gap-3">
+          {/* Provider env badge + kill switch (hidden when daemon offline) */}
+          {!offline && <ProviderStatusBadge />}
+          {!offline && <KillSwitchButton active={killSwitchActive} onToggle={setKillSwitchActive} />}
+
           {/* AI mode indicator */}
           <div
             className="flex items-center gap-1.5 rounded-full flex-shrink-0"
