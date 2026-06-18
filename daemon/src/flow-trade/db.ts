@@ -107,6 +107,26 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   try { db.prepare('ALTER TABLE signals ADD COLUMN regime TEXT').run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE signals ADD COLUMN autopilot_tier TEXT').run() } catch { /* already present */ }
 
+  // v5 migrations: execution provider abstraction
+  try { db.prepare("ALTER TABLE positions ADD COLUMN provider TEXT DEFAULT 'local'").run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE positions ADD COLUMN provider_order_id TEXT').run() }        catch { /* already present */ }
+  try { db.prepare("ALTER TABLE positions ADD COLUMN provider_environment TEXT DEFAULT 'sim'").run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE positions ADD COLUMN normalized_status TEXT').run() }        catch { /* already present */ }
+  try { db.prepare('ALTER TABLE positions ADD COLUMN strategy_id TEXT').run() }              catch { /* already present */ }
+  try { db.prepare('ALTER TABLE positions ADD COLUMN scanner TEXT').run() }                  catch { /* already present */ }
+  try { db.prepare("ALTER TABLE positions ADD COLUMN regime TEXT DEFAULT ''").run() }        catch { /* already present */ }
+
+  try {
+    db.prepare(`CREATE TABLE IF NOT EXISTS provider_events (
+      id          TEXT PRIMARY KEY,
+      event_type  TEXT NOT NULL,
+      intent_id   TEXT,
+      position_id TEXT,
+      payload     TEXT DEFAULT '{}',
+      occurred_at TEXT NOT NULL
+    )`).run()
+  } catch { /* already present */ }
+
   const { c } = db.prepare('SELECT COUNT(*) as c FROM watchlist').get() as { c: number }
   if (c === 0) {
     const ins = db.prepare(

@@ -79,4 +79,17 @@ export const flowTradeApi = {
   getApprovalQueue:    ()            => req('GET',    '/flow-trade/approval-queue'),
   approveQueueItem:    (id, qty)     => req('POST',   `/flow-trade/approval-queue/${id}/approve`, { qty }),
   rejectQueueItem:     (id)          => req('POST',   `/flow-trade/approval-queue/${id}/reject`),
+  // Execution provider
+  getProviderConfig:   ()            => req('GET',    '/flow-trade/provider-config'),
+  saveProviderConfig:  (patch)       => req('POST',   '/flow-trade/provider-config', patch),
+  getProviderHealth:   ()            => req('GET',    '/flow-trade/provider-health'),
+  getProviderOrders:   ()            => req('GET',    '/flow-trade/provider-orders'),
+  // Kill switch
+  getKillSwitch:       ()            => req('GET',    '/flow-trade/kill-switch'),
+  setKillSwitch:       (active, opts = {}) => req('POST', '/flow-trade/kill-switch', { active, ...opts }),
+  // Flatten
+  flattenAll:          ()            => req('POST',   '/flow-trade/flatten-all'),
+  flattenSymbol:       (symbol)      => req('POST',   `/flow-trade/flatten-symbol/${symbol}`),
+  // Reconciliation
+  getReconciliationStatus: ()        => req('GET',    '/flow-trade/reconciliation-status'),
 }

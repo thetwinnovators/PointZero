@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { TrendingUp, WifiOff, AlertTriangle, BarChart2, Copy, Check, RefreshCw, Terminal, List, Bot } from 'lucide-react'
+import { ProviderStatusBadge } from '../flow-trade/ProviderStatusBadge.jsx'
+import { KillSwitchButton } from '../flow-trade/KillSwitchButton.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
 import { PageProgressBar } from '../components/ui/PageProgressBar.jsx'
 import { WatchlistPanel } from '../flow-trade/WatchlistPanel.jsx'
@@ -169,6 +171,7 @@ function FlowTrade() {
   const { status, refresh } = useStatus()
   useDailyStockReport()
   const [isBlocked,        setIsBlocked]        = useState(false)
+  const [killSwitchActive, setKillSwitchActive] = useState(false)
   const [refreshTick,      setRefreshTick]      = useState(0)
   const [watchlistSymbols, setWatchlistSymbols] = useState(null)
   const [rightTab, setRightTab] = useState('risk') // right panel default: Risk
@@ -216,12 +219,17 @@ function FlowTrade() {
     flowTradeApi.getDailyRisk()
       .then((r) => setIsBlocked(r?.blocked === 1))
       .catch(() => {})
+    flowTradeApi.getKillSwitch()
+      .then((r) => setKillSwitchActive(r?.active === true))
+      .catch(() => {})
   }, [status?.online])
 
   const handleSSE = useCallback((event) => {
-    if (event.type === 'risk_blocked')   setIsBlocked(true)
-    if (event.type === 'risk_unblocked') setIsBlocked(false)
-    if (event.type === 'positions_reset') setIsBlocked(false)
+    if (event.type === 'risk_blocked')           setIsBlocked(true)
+    if (event.type === 'risk_unblocked')         setIsBlocked(false)
+    if (event.type === 'positions_reset')        setIsBlocked(false)
+    if (event.type === 'kill_switch_activated')  setKillSwitchActive(true)
+    if (event.type === 'kill_switch_deactivated') setKillSwitchActive(false)
   }, [])
 
   useFlowTradeEvent(handleSSE)
@@ -266,6 +274,15 @@ function FlowTrade() {
                 <ReconnectButton onReconnect={handleReconnect} />
               )}
             </div>
+          )}
+          {status?.online && (
+            <>
+              <ProviderStatusBadge />
+              <KillSwitchButton
+                active={killSwitchActive}
+                onToggle={setKillSwitchActive}
+              />
+            </>
           )}
           <button
             onClick={handleRefresh}

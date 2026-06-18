@@ -15,7 +15,10 @@ import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
 import { ValidationScorecard } from './validationScorecard.js'
 import { checkAutopilotEligibility } from './autopilotEligibility.js'
+import { ExecutionRoutingService } from './services/executionRoutingService.js'
+import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
 import type { RawSignal, Signal, Position, SetupType, Regime } from './types.js'
+import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
 export class FlowTradeModule {
   private readonly db:              Database.Database
   private readonly hub:             SseHub
@@ -33,14 +36,18 @@ export class FlowTradeModule {
   private sipRefreshTimer:        ReturnType<typeof setInterval> | null = null
   private livenessTimer:          ReturnType<typeof setInterval> | null = null
   private lastLivenessReconnectAt = 0
+  private readonly executionRouter: ExecutionRoutingService
+  private readonly reconciler:      ReconciliationService
 
   constructor(dbPath: string) {
-    this.db         = openFlowTradeDb(dbPath)
-    this.hub        = new SseHub()
-    this.scheduler  = new Scheduler()
-    this.scanner    = new Scanner()
-    this.riskEngine = new RiskEngine(this.db)
-    this.scorecard  = new ValidationScorecard(this.db)
+    this.db           = openFlowTradeDb(dbPath)
+    this.hub          = new SseHub()
+    this.scheduler    = new Scheduler()
+    this.scanner      = new Scanner()
+    this.riskEngine   = new RiskEngine(this.db)
+    this.scorecard    = new ValidationScorecard(this.db)
+    this.executionRouter = new ExecutionRoutingService(this.db, this.hub)
+    this.reconciler      = new ReconciliationService(this.db, this.hub)
     this.scanner.setSipVolumeCache(this.sipVolumeCache)
     this.scanner.setRegimeClassifier(this.regimeClassifier)
   }
@@ -53,6 +60,11 @@ export class FlowTradeModule {
     this.loadSettings()
     this.bridge = bridge
     bridge.start(this.activeSymbols())
+    this.executionRouter.start()
+    const cfg = this.executionRouter.getConfig()
+    if (cfg.provider !== 'local') {
+      this.reconciler.start(this.executionRouter.getProvider())
+    }
     this.refreshAccountBalance().catch(() => {})
     this.scheduleReset()
     this.scheduleSweep()
@@ -66,6 +78,8 @@ export class FlowTradeModule {
   stop(): void {
     this.bridge?.stop()
     this.scheduler.clear()
+    this.executionRouter.stop()
+    this.reconciler.stop()
     if (this.sipRefreshTimer) { clearInterval(this.sipRefreshTimer); this.sipRefreshTimer = null }
     if (this.livenessTimer)   { clearInterval(this.livenessTimer);   this.livenessTimer   = null }
   }
@@ -370,9 +384,13 @@ export class FlowTradeModule {
     }
   }
 
-  /** Paper-fill a signal: risk gate → instant fill at entry midpoint → DB insert.
-   *  Synchronous. Used by autopilot, approval-queue, and the orders route. */
-  private simulatePaperFill(signal: Signal, qty?: number | null): {
+  /** Paper-fill a signal: risk gate → build CanonicalOrderIntent → route through ExecutionRoutingService → DB insert.
+   *  Synchronous fallback for local provider; async for bridge-backed providers. */
+  private simulatePaperFill(
+    signal: Signal,
+    qty?: number | null,
+    sourceMode: 'permission' | 'autopilot' = 'autopilot',
+  ): {
     positionId: string
     symbol:     string
     qty:        number
@@ -380,6 +398,9 @@ export class FlowTradeModule {
     stopLevel:  number
     targetLevel: number
   } {
+    // Kill-switch check
+    this.executionRouter.killSwitch.enforce()
+
     const check = this.riskEngine.canOpenSignal(this.accountBalance)
     if (!check.allowed) {
       const err = new Error(check.reason) as Error & { riskBlocked?: boolean }
@@ -394,19 +415,85 @@ export class FlowTradeModule {
       ? Math.max(1, Math.floor(Number(qty)))
       : this.riskEngine.convictionShares(convScore, signal.risk_reward)
 
+    const intentId = `int_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    const cfg      = this.executionRouter.getConfig()
+
+    const intent: CanonicalOrderIntent = {
+      intentId,
+      strategyId:   signal.setup_type,
+      regime:       signal.regime ?? this.regimeClassifier.getRegime(),
+      symbol:       signal.symbol,
+      side:         signal.direction === 'long' ? 'buy' : 'sell',
+      quantityType: 'shares',
+      quantity:     shares,
+      entryType:    'limit',
+      entryPrice,
+      stopLoss:     signal.stop_level,
+      takeProfit:   signal.target_level,
+      tif:          'day',
+      sourceMode,
+      environment:  cfg.environment,
+      metadata: {
+        scanner:           signal.setup_type,
+        conviction:        convScore,
+        thesisId:          signal.id,
+        flowTradeVersion:  'v4',
+      },
+    }
+
+    // Log intent creation
+    this.hub.emit({ type: 'intent_created', data: { intentId, symbol: signal.symbol, sourceMode } })
+
+    const provider = this.executionRouter.getProvider()
+
+    if (provider.name === 'local') {
+      // Synchronous local path — insert directly (no async needed)
+      const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      this.db.prepare(`
+        INSERT INTO positions
+          (id, signal_id, symbol, direction, entry_price, stop_level, target_level,
+           quantity, status, opened_at, provider, provider_order_id, provider_environment, normalized_status, strategy_id, regime)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, 'local', ?, 'sim', 'open', ?, ?)
+      `).run(
+        posId, signal.id, signal.symbol, signal.direction,
+        entryPrice, signal.stop_level, signal.target_level,
+        shares, new Date().toISOString(),
+        posId, signal.setup_type, signal.regime ?? '',
+      )
+      this.riskEngine.incrementPositions()
+      this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares } })
+      return { positionId: posId, symbol: signal.symbol, qty: shares, entryPrice, stopLevel: signal.stop_level, targetLevel: signal.target_level }
+    }
+
+    // Bridge-backed path — fire-and-forget async; local DB record created on ack
     const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     this.db.prepare(`
       INSERT INTO positions
-        (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)
+        (id, signal_id, symbol, direction, entry_price, stop_level, target_level,
+         quantity, status, opened_at, provider, provider_order_id, provider_environment, normalized_status, strategy_id, regime)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, 'pending', ?, ?)
     `).run(
       posId, signal.id, signal.symbol, signal.direction,
       entryPrice, signal.stop_level, signal.target_level,
       shares, new Date().toISOString(),
+      provider.name, intentId, cfg.environment,
+      signal.setup_type, signal.regime ?? '',
     )
-
     this.riskEngine.incrementPositions()
-    this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares } })
+
+    // Submit to provider async; update DB on ack
+    this.executionRouter.submitOrder(intent).then((ack) => {
+      this.db.prepare(
+        'UPDATE positions SET provider_order_id = ?, normalized_status = ? WHERE id = ?',
+      ).run(ack.providerOrderId, ack.status, posId)
+      this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares, providerOrderId: ack.providerOrderId } })
+    }).catch((e: any) => {
+      this.db.prepare(
+        "UPDATE positions SET normalized_status = 'rejected', status = 'force_closed' WHERE id = ?",
+      ).run(posId)
+      this.riskEngine.decrementPositions()
+      this.hub.emit({ type: 'autopilot_blocked', data: { symbol: signal.symbol, reason: e?.message ?? 'Provider submit failed' } })
+    })
 
     return { positionId: posId, symbol: signal.symbol, qty: shares, entryPrice, stopLevel: signal.stop_level, targetLevel: signal.target_level }
   }
@@ -1054,7 +1141,7 @@ export class FlowTradeModule {
       }
 
       try {
-        const result = this.simulatePaperFill(signal, qty)
+        const result = this.simulatePaperFill(signal, qty, 'permission')
         this.db.prepare("UPDATE approval_queue SET status = 'approved', resolved_at = ? WHERE id = ?")
           .run(new Date().toISOString(), id)
         return reply.code(201).send(result)
@@ -1211,6 +1298,129 @@ export class FlowTradeModule {
     app.get('/flow-trade/daily-risk', (req, reply) => {
       if (!requireAuth(req, reply)) return
       return this.riskEngine.getDailyRisk()
+    })
+
+    // ── Execution provider config ─────────────────────────────────────────
+    app.get('/flow-trade/provider-config', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      return this.executionRouter.safeConfig()
+    })
+
+    app.post('/flow-trade/provider-config', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const body = (req.body ?? {}) as Record<string, unknown>
+      const VALID_PROVIDERS = ['local', 'tickblaze']
+      const VALID_ENVS      = ['sim', 'live']
+
+      if ('provider' in body && !VALID_PROVIDERS.includes(String(body.provider)))
+        return reply.code(400).send({ error: `provider must be one of: ${VALID_PROVIDERS.join(', ')}` })
+      if ('environment' in body && !VALID_ENVS.includes(String(body.environment)))
+        return reply.code(400).send({ error: `environment must be 'sim' or 'live'` })
+
+      // Block live unless daemon is explicitly compiled with live support
+      if (body.environment === 'live')
+        return reply.code(403).send({ error: 'Live trading not enabled in this build' })
+
+      const patch: Record<string, unknown> = {}
+      for (const k of ['provider', 'bridgeUrl', 'accountAlias', 'enabledStrategies', 'enabledSymbols']) {
+        if (k in body) patch[k] = body[k]
+      }
+      if ('maxDailyLossPct' in body) patch['maxDailyLossPct'] = Number(body.maxDailyLossPct)
+      if ('maxPositionRiskPct' in body) patch['maxPositionRiskPct'] = Number(body.maxPositionRiskPct)
+
+      this.executionRouter.updateConfig(patch as any)
+      const cfg = this.executionRouter.getConfig()
+      if (cfg.provider !== 'local') {
+        this.reconciler.stop()
+        this.reconciler.start(this.executionRouter.getProvider())
+      } else {
+        this.reconciler.stop()
+      }
+      return { ok: true, config: this.executionRouter.safeConfig() }
+    })
+
+    // ── Kill switch ───────────────────────────────────────────────────────
+    app.get('/flow-trade/kill-switch', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      return { active: this.executionRouter.killSwitch.isActive() }
+    })
+
+    app.post('/flow-trade/kill-switch', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const { active, reason, flattenPositions } =
+        (req.body ?? {}) as { active?: boolean; reason?: string; flattenPositions?: boolean }
+
+      if (active === true) {
+        this.executionRouter.killSwitch.activate(reason ?? 'manual')
+        let flattenResults: unknown[] = []
+        if (flattenPositions) {
+          try {
+            flattenResults = await this.executionRouter.flattenAll()
+          } catch (e: any) {
+            console.warn('[kill-switch] flatten failed:', e?.message)
+          }
+        }
+        return { active: true, flattenResults }
+      } else {
+        this.executionRouter.killSwitch.deactivate()
+        return { active: false }
+      }
+    })
+
+    // ── Provider health ───────────────────────────────────────────────────
+    app.get('/flow-trade/provider-health', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const h = this.executionRouter.health.getLastHealth()
+      if (!h) return { healthy: true, provider: 'local', environment: 'sim', message: 'Local paper engine', checkedAt: new Date().toISOString() }
+      return h
+    })
+
+    // ── Provider order stream ─────────────────────────────────────────────
+    app.get('/flow-trade/provider-orders', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      try {
+        const orders = await this.executionRouter.getProvider().getOpenOrders()
+        return orders
+      } catch (e: any) {
+        return reply.code(502).send({ error: e.message })
+      }
+    })
+
+    // ── Flatten all / flatten symbol ──────────────────────────────────────
+    app.post('/flow-trade/flatten-all', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      try {
+        const results = await this.executionRouter.flattenAll()
+        // Also close local DB positions (for local provider and for consistency)
+        const now  = new Date().toISOString()
+        const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
+        for (const pos of open) {
+          this.db.prepare(
+            "UPDATE positions SET status = 'force_closed', closed_at = ? WHERE id = ?",
+          ).run(now, pos.id)
+          this.riskEngine.decrementPositions()
+        }
+        return { ok: true, results }
+      } catch (e: any) {
+        return reply.code(502).send({ error: e.message })
+      }
+    })
+
+    app.post('/flow-trade/flatten-symbol/:symbol', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const { symbol } = req.params as { symbol: string }
+      try {
+        const result = await this.executionRouter.flattenSymbol(symbol.toUpperCase())
+        return result
+      } catch (e: any) {
+        return reply.code(502).send({ error: e.message })
+      }
+    })
+
+    // ── Reconciliation status ─────────────────────────────────────────────
+    app.get('/flow-trade/reconciliation-status', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      return { blocked: this.reconciler.isBlocked() }
     })
 
     app.get('/flow-trade/events', (req, reply) => {
