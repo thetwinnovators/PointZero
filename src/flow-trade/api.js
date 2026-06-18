@@ -53,7 +53,7 @@ export const flowTradeApi = {
   getAlpacaPositions:  ()            => req('GET',    '/flow-trade/alpaca/positions'),
   getAlpacaAccount:    ()            => req('GET',    '/flow-trade/alpaca/account'),
   getAlpacaOrders:     ()            => req('GET',    '/flow-trade/alpaca/orders'),
-  getAlpacaBars:       (symbol)      => req('GET',    `/flow-trade/alpaca/bars/${symbol}`),
+  getAlpacaBars:       (symbol)      => req('GET',    `/flow-trade/bars/${symbol}`),
   getQuoteSnapshots:   (symbols)     => req('GET',    `/flow-trade/quotes/snapshots?symbols=${symbols.join(',')}`),
   getYahooPrices:      (symbols)     => req('GET',    `/flow-trade/quotes/yahoo?symbols=${symbols.join(',')}`),
   getAssetNames:       (symbols)     => req('GET',    `/flow-trade/asset-names?symbols=${symbols.join(',')}`),

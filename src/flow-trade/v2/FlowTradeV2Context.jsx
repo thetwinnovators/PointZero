@@ -78,6 +78,7 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = [], 
 
   return {
     equity,
+    accountLoaded:        account.equity != null,
     dailyPL,
     dailyPLPct:           equity ? dailyPL / equity * 100 : 0,
     overallPL,

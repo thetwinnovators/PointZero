@@ -97,6 +97,28 @@ export class RegimeClassifier {
   private newsFlag   = false
   private lastAdx:   number | null = null
   private spyBarCount = 0
+  private barCloseCallback?: (bar: Bar) => void
+
+  setBarCloseCallback(cb: (bar: Bar) => void): void {
+    this.barCloseCallback = cb
+  }
+
+  /** Pre-load completed bars saved from a prior session so the regime
+   *  classifier doesn't need to re-warm from zero after a restart. */
+  restore(bars: Bar[]): void {
+    if (bars.length === 0) return
+    this.spyBars.restore('SPY', bars)
+    // Bootstrap VWAP from bar typical prices (approximation)
+    this.spyVwap.reset()
+    for (const bar of bars) {
+      this.spyVwap.update((bar.high + bar.low + bar.close) / 3, bar.volume)
+    }
+    this.spyBarCount = bars.length
+    this.lastBarTs   = bars.at(-1)!.timestamp
+    const adxResult  = computeAdx(bars)
+    this.lastAdx     = adxResult?.adx ?? null
+    this.lastRegime  = this.classify(bars, bars.at(-1)!.timestamp)
+  }
 
   onTick(tick: Tick): void {
     if (tick.symbol !== 'SPY') return
@@ -106,6 +128,7 @@ export class RegimeClassifier {
     if (barTs !== this.lastBarTs) {
       this.lastBarTs = barTs
       const bars = this.spyBars.getBars('SPY')
+      if (bars.length > 0) this.barCloseCallback?.(bars.at(-1)!)
       this.spyBarCount = bars.length
       const adxResult = computeAdx(bars)
       this.lastAdx = adxResult?.adx ?? null

@@ -367,7 +367,7 @@ function CalendarView({ trades, onSelectDay }) {
               {data && (
                 <>
                   <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 600, color: plPos ? T.success : T.danger, marginTop: 4 }}>
-                    {plPos ? '+' : '-'}${Math.abs(data.pl).toFixed(0)}
+                    {plPos ? '+' : '-'}${Math.abs(data.pl).toFixed(2)}
                   </span>
                   <span style={{ fontSize: 11, color: T.fgTertiary, marginTop: 2 }}>
                     {data.count} close{data.count !== 1 ? 's' : ''}

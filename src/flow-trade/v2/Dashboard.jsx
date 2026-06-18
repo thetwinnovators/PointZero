@@ -39,17 +39,10 @@ function aggregateFeedStatus(watchlist) {
          'unavailable'
 }
 
-function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3, filter, setFilter }) {
+function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3 }) {
   const T = useT()
   const aggFeedStatus = aggregateFeedStatus(watchlist)
   const scanning = scanWindowOpen()
-  const opts = [
-    { id: 'all',        label: 'All',        count: watchlist.length },
-    { id: 'actionable', label: 'Actionable', count: watchlist.filter(s => s.status === 'actionable').length },
-    { id: 'forming',    label: 'Forming',    count: watchlist.filter(s => s.status === 'forming').length },
-    { id: 'expired',    label: 'Waiting',    count: watchlist.filter(s => s.status === 'expired').length },
-    { id: 'filtered',   label: 'Filtered',   count: watchlist.filter(s => s.status === 'filtered').length },
-  ]
   return (
     <div
       className="flex items-center gap-3 px-5 flex-shrink-0"
@@ -82,41 +75,6 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 
       {/* Symbol count */}
       <span style={{ fontSize: 12, color: T.fgSecondary, flexShrink: 0 }}>{onSymbolCount} symbols</span>
-
-      {/* Filter pills — pushed to right */}
-      <div className="ml-auto flex items-center gap-0.5 flex-shrink-0">
-        {opts.map(({ id, label, count }) => {
-          const active = filter === id
-          return (
-            <button
-              key={id}
-              onClick={() => setFilter(id)}
-              className="flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors duration-120"
-              style={{
-                fontSize: 12,
-                fontWeight: active ? 500 : 400,
-                color: active ? T.fgPrimary : T.fgTertiary,
-                background: active ? 'rgba(255,255,255,0.07)' : 'transparent',
-                border: active ? `0.5px solid ${T.borderStrong}` : '0.5px solid transparent',
-              }}
-            >
-              {label}
-              {count > 0 && (
-                <span
-                  className="rounded-full"
-                  style={{
-                    fontSize: 9, fontWeight: 500, padding: '1px 5px',
-                    color: active ? T.fgPrimary : T.fgTertiary,
-                    background: active ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)',
-                  }}
-                >
-                  {count}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
     </div>
   )
 }
@@ -534,17 +492,12 @@ function ApprovalQueue({ items, onApprove, onReject }) {
 export function Dashboard({ onSelectSymbol }) {
   const T = useT()
   const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem, aiMode } = useV2()
-  const [filter, setFilter]         = useState('all')
   const [filteredCollapsed, setFC]  = useState(false)
 
-  const visible = filter === 'all'
-    ? watchlist
-    : watchlist.filter(s => s.status === filter)
-
-  const actionable = visible.filter(s => s.status === 'actionable')
-  const forming    = visible.filter(s => s.status === 'forming')
-  const expired    = visible.filter(s => s.status === 'expired')
-  const filtered   = visible.filter(s => s.status === 'filtered')
+  const actionable = watchlist.filter(s => s.status === 'actionable')
+  const forming    = watchlist.filter(s => s.status === 'forming')
+  const expired    = watchlist.filter(s => s.status === 'expired')
+  const filtered   = watchlist.filter(s => s.status === 'filtered')
 
   // Cards suppress their feed badge when it matches this strip-level aggregate
   const feedBaseline = aggregateFeedStatus(watchlist)
@@ -564,8 +517,6 @@ export function Dashboard({ onSelectSymbol }) {
         posCount={risk?.openPositions ?? 0}
         maxPos={risk?.maxPositions ?? 3}
         onSymbolCount={watchlist.length}
-        filter={filter}
-        setFilter={setFilter}
       />
 
       {/* Approval queue — only visible in approval-gated mode when items are pending */}
@@ -578,7 +529,7 @@ export function Dashboard({ onSelectSymbol }) {
 
         {/* Actionable now — in autopilot the AI consumes signals within seconds,
             so an empty section is permanent noise; hide it until something is live */}
-        {(filter === 'actionable' || (filter === 'all' && (aiMode !== 'autopilot' || actionable.length > 0))) && (
+        {(aiMode !== 'autopilot' || actionable.length > 0) && (
           <div>
             <SectionHead label="Actionable now" count={actionable.length} dotColor={T.success} />
             {actionable.length === 0 ? (
@@ -600,7 +551,7 @@ export function Dashboard({ onSelectSymbol }) {
         )}
 
         {/* Forming / watching */}
-        {(filter === 'all' || filter === 'forming') && forming.length > 0 && (
+        {forming.length > 0 && (
           <div>
             <SectionHead label="Forming / watching" count={forming.length} dotColor={T.warning} />
             <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
@@ -612,7 +563,7 @@ export function Dashboard({ onSelectSymbol }) {
         )}
 
         {/* Recent — expired signals kept for research; never actionable, never Top pick */}
-        {(filter === 'all' || filter === 'expired') && expired.length > 0 && (
+        {expired.length > 0 && (
           <div>
             <SectionHead label="Waiting for new signal" count={expired.length} dotColor={T.fgTertiary} />
             <div className="grid gap-6 grid-cols-2 lg:grid-cols-3" style={{ opacity: 0.6 }}>
@@ -624,7 +575,7 @@ export function Dashboard({ onSelectSymbol }) {
         )}
 
         {/* Filtered out — compact chip row */}
-        {(filter === 'all' || filter === 'filtered') && filtered.length > 0 && (
+        {filtered.length > 0 && (
           <div>
             <SectionHead
               label="Filtered out"
