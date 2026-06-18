@@ -8,7 +8,7 @@ import { loadEnvConfig, ENV_JSON_PATH, invalidateEnvCache } from '../envConfig.j
 // Legacy per-service file — kept as fallback for credentials saved before env.json existed
 const LEGACY_CREDS_PATH = join(homedir(), '.flowagent', 'alpaca-paper.json')
 const WS_URL        = 'wss://stream.data.alpaca.markets/v2/iex'
-const STALE_TIMEOUT = 15_000
+const STALE_TIMEOUT = 90_000
 const MAX_BACKOFF   = 30_000
 // Alpaca's free IEX feed rejects subscriptions beyond 30 symbols with
 // "405 symbol limit exceeded", which silently kills the whole stream (no ticks
