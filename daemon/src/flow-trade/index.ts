@@ -18,6 +18,7 @@ import { checkAutopilotEligibility } from './autopilotEligibility.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
 import type { RawSignal, Signal, Position, SetupType, Regime } from './types.js'
+import type { Bar } from './indicators.js'
 import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
 export class FlowTradeModule {
   private readonly db:              Database.Database
@@ -52,11 +53,35 @@ export class FlowTradeModule {
     this.scanner.setRegimeClassifier(this.regimeClassifier)
   }
 
+  private restoreRegimeFromDb(): void {
+    const cutoff = Date.now() - 8 * 60 * 60_000  // last 8 hours = one market session
+    const rows = this.db.prepare(
+      'SELECT ts, open, high, low, close, volume FROM spy_bars WHERE ts >= ? ORDER BY ts ASC LIMIT 60'
+    ).all(cutoff) as Array<{ ts: number; open: number; high: number; low: number; close: number; volume: number }>
+    if (rows.length > 0) {
+      const bars: Bar[] = rows.map(r => ({
+        symbol: 'SPY', open: r.open, high: r.high, low: r.low, close: r.close,
+        volume: r.volume, timestamp: r.ts,
+      }))
+      this.regimeClassifier.restore(bars)
+      console.log(`[flow-trade] regime restored from ${bars.length} persisted SPY bars`)
+    }
+    this.regimeClassifier.setBarCloseCallback((bar) => {
+      this.db.prepare(
+        'INSERT OR REPLACE INTO spy_bars (ts, open, high, low, close, volume) VALUES (?, ?, ?, ?, ?, ?)'
+      ).run(bar.timestamp, bar.open, bar.high, bar.low, bar.close, bar.volume)
+      this.db.prepare(
+        'DELETE FROM spy_bars WHERE ts < ?'
+      ).run(Date.now() - 8 * 60 * 60_000)
+    })
+  }
+
   async start(): Promise<void> {
     const bridge = new AlpacaBridge(this.hub, (tick) => this.handleTick(tick))
     const ok     = await bridge.loadCredentials()
     if (!ok) { this.setupRequired = true; return }
 
+    this.restoreRegimeFromDb()
     this.loadSettings()
     this.bridge = bridge
     bridge.start(this.activeSymbols())
@@ -115,6 +140,7 @@ export class FlowTradeModule {
 
     this.setupRequired = false
     this.bridge = bridge
+    this.restoreRegimeFromDb()
     bridge.start(this.activeSymbols())
     return { connected: true }
   }
@@ -887,6 +913,33 @@ export class FlowTradeModule {
       return this.db.prepare('SELECT * FROM signals ORDER BY fired_at DESC LIMIT 50').all()
     })
 
+    app.get('/flow-trade/alpaca/account', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      try {
+        return await this.alpacaFetch('/v2/account')
+      } catch (e) {
+        reply.status(502).send({ error: String(e) })
+      }
+    })
+
+    app.get('/flow-trade/alpaca/positions', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      try {
+        return await this.alpacaFetch('/v2/positions')
+      } catch (e) {
+        reply.status(502).send({ error: String(e) })
+      }
+    })
+
+    app.get('/flow-trade/alpaca/orders', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      try {
+        return await this.alpacaFetch('/v2/orders?status=open&limit=50')
+      } catch (e) {
+        reply.status(502).send({ error: String(e) })
+      }
+    })
+
     app.get('/flow-trade/positions', (req, reply) => {
       if (!requireAuth(req, reply)) return
       // Return all positions — open ones for active tracking, closed ones for journal.
@@ -1179,8 +1232,11 @@ export class FlowTradeModule {
       return { date: day, rows, totalRealized }
     })
 
-    // ── Month audit — per-day realized P&L from local DB ─────────────────
-    app.get('/flow-trade/month-audit', (req, reply) => {
+    // ── Month audit — per-day realized P&L ───────────────────────────────
+    // Close counts always come from local DB.  P&L is overlaid with broker
+    // data when available: portfolio history for past days, live equity delta
+    // for today.  Falls back to local pnl estimates if Alpaca is unreachable.
+    app.get('/flow-trade/month-audit', async (req, reply) => {
       if (!requireAuth(req, reply)) return
 
       const { month } = req.query as { month?: string }
@@ -1188,6 +1244,7 @@ export class FlowTradeModule {
       const [y, mo] = m.split('-').map(Number)
       const until = new Date(Date.UTC(y!, mo!, 2)).toISOString()
 
+      // Local close counts + local pnl as baseline fallback
       const all  = this.localTradeFills(until)
       const days: Record<string, { realized: number; fills: number; closes: number }> = {}
       for (const r of all) {
@@ -1200,6 +1257,44 @@ export class FlowTradeModule {
           e.closes++
         }
       }
+
+      // Broker overlay: replace realized P&L with broker-accurate values
+      if (this.bridge) {
+        try {
+          // Past days: portfolio history gives settled daily P&L
+          const lastDay = new Date(y!, mo!, 0).getDate()
+          const dateEnd = `${m}-${String(lastDay).padStart(2, '0')}`
+          const hist = await this.alpacaFetch(
+            `/v2/account/portfolio/history?timeframe=1D&date_start=${m}-01&date_end=${dateEnd}&extended_hours=true`,
+          )
+          if (Array.isArray(hist?.timestamp)) {
+            for (let i = 0; i < hist.timestamp.length; i++) {
+              const ts  = hist.timestamp[i] as number
+              const pl  = (hist.profit_loss as number[])?.[i]
+              if (pl == null) continue
+              const d = this.etDate(new Date(ts * 1000).toISOString())
+              if (!d.startsWith(m)) continue
+              const e = (days[d] ??= { realized: 0, fills: 0, closes: 0 })
+              e.realized = Math.round(pl * 100) / 100
+            }
+          }
+        } catch { /* fall back to local pnl for past days */ }
+
+        // Today: live equity delta is always more accurate than settled history
+        const today = getTradeDateNY()
+        if (today.startsWith(m)) {
+          try {
+            const account = await this.alpacaFetch('/v2/account')
+            const eq   = parseFloat(account?.equity      ?? '0')
+            const last = parseFloat(account?.last_equity ?? '0')
+            if (eq > 0 && last > 0) {
+              const e = (days[today] ??= { realized: 0, fills: 0, closes: 0 })
+              e.realized = Math.round((eq - last) * 100) / 100
+            }
+          } catch { /* keep local pnl for today */ }
+        }
+      }
+
       return { month: m, days }
     })
 

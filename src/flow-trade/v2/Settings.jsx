@@ -206,31 +206,6 @@ export function Settings() {
             </Card>
           </div>
 
-          {/* Account & broker */}
-          <div className="flex flex-col gap-3">
-            <SectionLabel>Account &amp; broker</SectionLabel>
-            <Card>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary }}>Alpaca paper account</div>
-                    <div style={{ fontSize: 11, color: T.fgTertiary }}>Paper trading — no real capital at risk</div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle2 size={12} style={{ color: T.success }} />
-                    <span style={{ fontSize: 11, color: T.success }}>Authenticated</span>
-                  </div>
-                </div>
-                <div style={{ borderTop: `0.5px solid ${T.borderDefault}`, paddingTop: 12 }}>
-                  <div style={{ fontSize: 11, color: T.fgTertiary }}>
-                    Credentials stored at <code style={{ fontFamily: 'monospace', color: T.fgSecondary }}>~/.flowagent/alpaca-paper.json</code>.
-                    Rotate via the System panel → Credentials.
-                  </div>
-                </div>
-              </div>
-            </Card>
-          </div>
-
           {/* Data feeds */}
           <div className="flex flex-col gap-3">
             <SectionLabel>Data feeds</SectionLabel>

@@ -65,6 +65,11 @@ export class BarAggregator {
     return this.completed.get(symbol) ?? []
   }
 
+  restore(symbol: string, bars: Bar[]): void {
+    this.completed.set(symbol, bars.slice(-this.maxBars))
+    this.current.delete(symbol)
+  }
+
   reset(symbol?: string): void {
     if (symbol) {
       this.completed.delete(symbol)

@@ -117,6 +117,17 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   try { db.prepare("ALTER TABLE positions ADD COLUMN regime TEXT DEFAULT ''").run() }        catch { /* already present */ }
 
   try {
+    db.prepare(`CREATE TABLE IF NOT EXISTS spy_bars (
+      ts     INTEGER PRIMARY KEY,
+      open   REAL NOT NULL,
+      high   REAL NOT NULL,
+      low    REAL NOT NULL,
+      close  REAL NOT NULL,
+      volume REAL NOT NULL DEFAULT 0
+    )`).run()
+  } catch { /* already present */ }
+
+  try {
     db.prepare(`CREATE TABLE IF NOT EXISTS provider_events (
       id          TEXT PRIMARY KEY,
       event_type  TEXT NOT NULL,

@@ -179,8 +179,8 @@ export function RiskSidebar() {
         <span style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.10em' }}>
           Paper Balance
         </span>
-        <span style={{ fontSize: 20, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary, letterSpacing: '-0.02em' }}>
-          ${r.equity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        <span style={{ fontSize: 20, fontFamily: 'monospace', fontWeight: 600, color: r.accountLoaded ? T.fgPrimary : T.fgTertiary, letterSpacing: '-0.02em' }}>
+          {r.accountLoaded ? `$${r.equity.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
         </span>
       </div>
 
@@ -211,9 +211,10 @@ export function RiskSidebar() {
             <div style={{ height: '0.5px', background: 'rgba(255,255,255,0.08)', margin: '10px 0 8px' }} />
             <div className="flex items-center justify-between">
               <span style={{ fontSize: 10, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 500 }}>All-time</span>
-              <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: T.fgPrimary }}>
-                {r.overallPL >= 0 ? '+' : ''}${r.overallPL.toFixed(2)}&nbsp;
-                <span style={{ fontSize: 10, fontWeight: 400, color: T.fgSecondary }}>({r.overallPL >= 0 ? '+' : ''}{r.overallPLPct.toFixed(2)}%)</span>
+              <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: r.accountLoaded ? T.fgPrimary : T.fgTertiary }}>
+                {r.accountLoaded
+                  ? <>{r.overallPL >= 0 ? '+' : ''}${r.overallPL.toFixed(2)}&nbsp;<span style={{ fontSize: 10, fontWeight: 400, color: T.fgSecondary }}>({r.overallPL >= 0 ? '+' : ''}{r.overallPLPct.toFixed(2)}%)</span></>
+                  : '—'}
               </span>
             </div>
           </div>
@@ -223,7 +224,7 @@ export function RiskSidebar() {
       {/* Stats grid */}
       <div className="grid grid-cols-2 gap-1.5">
         {[
-          { label: 'Max Loss',  value: `-$${r.dailyLossLimit.toFixed(0)}` },
+          { label: 'Max Loss',  value: r.accountLoaded ? `$${r.dailyLossLimit.toFixed(0)}` : '—' },
           { label: 'Exposure',  value: `${r.totalExposure.toFixed(1)}%` },
           { label: 'Positions', value: `${r.openPositions}/${r.maxPositions}` },
           { label: 'Free slot', value: `${r.maxPositions - r.openPositions}` },
