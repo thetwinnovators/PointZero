@@ -11,6 +11,7 @@ import { VT_CONFIG } from '../../lib/virustotal.js'
 import { ELEVEN_CONFIG } from '../../lib/voice/elevenLabsConfig.js'
 import { BUFFER_CONFIG } from '../../lib/bufferConfig.js'
 import { getMassiveApiKey } from '../../flow-trade/massiveDataLayer.js'
+import { flowTradeApi } from '../../flow-trade/api.js'
 
 const TICKBLAZE_LS_KEY = 'fm_tickblaze_bridge_url'
 export function getTickblazeBridgeUrl() { return localStorage.getItem(TICKBLAZE_LS_KEY) ?? '' }
@@ -18,6 +19,7 @@ export function setTickblazeBridgeUrl(url) { localStorage.setItem(TICKBLAZE_LS_K
 
 export function useApiServices() {
   const [remote, setRemote] = useState(undefined) // /api/connections result
+  const [alpacaConnected, setAlpacaConnected] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -25,6 +27,14 @@ export function useApiServices() {
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}))
       .then((d) => { if (!cancelled) setRemote(d || {}) })
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    flowTradeApi.getCredentials()
+      .then((d) => { if (!cancelled) setAlpacaConnected(Boolean(d?.configured)) })
+      .catch(() => { if (!cancelled) setAlpacaConnected(false) })
     return () => { cancelled = true }
   }, [])
 
@@ -36,6 +46,7 @@ export function useApiServices() {
     { id: 'buffer', name: 'Buffer', desc: 'Schedule and publish social posts from any workflow.', env: 'BUFFER_ACCESS_TOKEN', iconKey: 'buffer', connected: Boolean(BUFFER_CONFIG.key) },
     { id: 'virustotal', name: 'VirusTotal', desc: 'URL and file threat intelligence scanning.', env: 'VIRUSTOTAL_API_KEY', iconKey: 'virustotal', connected: Boolean(VT_CONFIG.apiKey) },
     { id: 'tickblaze', name: 'Tickblaze', desc: 'Simulation and execution engine for Flow Trade paper trading.', env: 'TICKBLAZE_BRIDGE_URL', iconKey: 'tickblaze', connected: Boolean(getTickblazeBridgeUrl()) },
+    { id: 'alpaca', name: 'Alpaca Markets', desc: 'Real-time IEX market data feed and paper-trading layer for Flow Trade.', env: 'ALPACA_API_KEY', iconKey: 'alpaca', connected: alpacaConnected },
     { id: 'massive', name: 'Massive (Polygon.io)', desc: 'Real-time market data feed for Flow Trade signals and bar data.', env: 'MASSIVE_API_KEY', iconKey: 'massive', connected: Boolean(getMassiveApiKey()) },
     { id: 'gmail_imap', name: 'Gmail (IMAP)', desc: 'Read inbox and create drafts via an App Password.', env: 'GMAIL_IMAP_USER', iconKey: 'gmail_imap', connected: remoteConnected(Boolean(remote?.gmail_imap?.user)) },
   ]

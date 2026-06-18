@@ -8,6 +8,19 @@
 import { AudioWaveform, Share2, ShieldCheck, Mail } from 'lucide-react'
 
 export const SERVICE_ICONS = {
+  alpaca: (
+    <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="alp-svc" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#10b981" />
+          <stop offset="100%" stopColor="#059669" />
+        </linearGradient>
+      </defs>
+      <rect width="24" height="24" rx="6" fill="url(#alp-svc)" />
+      {/* "A" letterform */}
+      <path d="M12 5 L7 18 M12 5 L17 18 M9 13 h6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
   tickblaze: (
     <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
       <defs>
