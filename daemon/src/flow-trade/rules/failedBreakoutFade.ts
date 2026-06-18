@@ -1,0 +1,124 @@
+import { randomUUID } from 'node:crypto'
+import type { RawSignal, Regime, Direction } from '../types.js'
+import type { Bar } from '../indicators.js'
+import { atr, nextResistance, nextSupport } from '../indicators.js'
+
+const COOLDOWN_MS  = 30 * 60 * 1000
+const EXPIRY_MS    = 30 * 60 * 1000
+const REF_LOOKBACK = 5   // bars used to establish the prior structural level
+const BRK_WINDOW   = 5   // bars in which we look for the breakout attempt
+const BODY_MULT    = 0.5
+const MIN_RR       = 2.0
+
+// Primary regime: range. Also runs in chop to capture fades where breakout traders get trapped.
+const ALLOWED_REGIMES: Regime[] = ['range_mean_reversion', 'no_trade_chop']
+
+/**
+ * Strategy E — Failed Breakout Fade (v4)
+ *
+ * Fires when:
+ *   1. Price broke beyond a structural level (5-bar high/low) within the last BRK_WINDOW bars.
+ *   2. The current bar closes BACK inside that level (rejection confirmed on close).
+ *
+ * Target: VWAP first; fallback to next structural level or 2× risk.
+ * Best in: range_mean_reversion — exploits fake breaks and reversions to VWAP.
+ */
+export class FailedBreakoutFadeRule {
+  private cooldowns = new Map<string, number>()
+
+  evaluate(bars: Bar[], vwap: number, nowMs: number, regime: Regime): RawSignal | null {
+    if (!ALLOWED_REGIMES.includes(regime)) return null
+    if (bars.length < REF_LOOKBACK + BRK_WINDOW + 3) return null
+
+    const last = bars.at(-1)!
+    const sym  = last.symbol
+    if ((this.cooldowns.get(sym) ?? 0) + COOLDOWN_MS > nowMs) return null
+
+    const atrVal = atr(bars)
+    if (atrVal <= 0) return null
+
+    // Structural reference: high/low from the bars BEFORE the breakout window
+    const refSlice   = bars.slice(-(REF_LOOKBACK + BRK_WINDOW + 1), -(BRK_WINDOW + 1))
+    const refHigh    = Math.max(...refSlice.map((b) => b.high))
+    const refLow     = Math.min(...refSlice.map((b) => b.low))
+
+    // Breakout window: bars between reference and current (not including current)
+    const brkSlice   = bars.slice(-(BRK_WINDOW + 1), -1)
+
+    // Find if any bar in the window broke out (close beyond the level)
+    let breakDir: 'long' | 'short' | null = null
+    let sweepExtreme = 0
+    for (const b of brkSlice) {
+      if (b.close > refHigh) {
+        breakDir     = 'long'
+        sweepExtreme = Math.max(sweepExtreme, b.high)
+      } else if (b.close < refLow) {
+        breakDir     = 'short'
+        sweepExtreme = sweepExtreme === 0 ? b.low : Math.min(sweepExtreme, b.low)
+      }
+    }
+    if (!breakDir) return null
+
+    // Current bar must close back INSIDE the level (failure confirmed)
+    if (breakDir === 'long'  && last.close >= refHigh) return null
+    if (breakDir === 'short' && last.close <= refLow)  return null
+
+    // Body filter
+    if (Math.abs(last.close - last.open) < BODY_MULT * atrVal) return null
+
+    // Fade direction is opposite to the failed breakout
+    const dir: Direction = breakDir === 'long' ? 'short' : 'long'
+
+    // Stop: beyond the sweep extreme + buffer
+    const stop = dir === 'short'
+      ? Math.max(sweepExtreme, last.high) + 0.1 * atrVal
+      : Math.min(sweepExtreme, last.low)  - 0.1 * atrVal
+
+    const risk = Math.abs(last.close - stop)
+    if (risk <= 0) return null
+
+    // Target: VWAP if in the right direction; fallback to structural level or 2× risk
+    let tgt: number
+    if (dir === 'short') {
+      const sup = nextSupport(bars, last.close)
+      tgt = last.close > vwap
+        ? vwap
+        : (sup !== null ? sup : last.close - 2 * risk)
+      if (last.close - tgt < risk * MIN_RR) tgt = last.close - 2 * risk
+    } else {
+      const res = nextResistance(bars, last.close)
+      tgt = last.close < vwap
+        ? vwap
+        : (res !== null ? res : last.close + 2 * risk)
+      if (tgt - last.close < risk * MIN_RR) tgt = last.close + 2 * risk
+    }
+
+    const rr = Math.abs(tgt - last.close) / risk
+    if (rr < MIN_RR) return null
+
+    this.cooldowns.set(sym, last.timestamp)
+
+    const levelLabel = breakDir === 'long'
+      ? `high $${refHigh.toFixed(2)}`
+      : `low $${refLow.toFixed(2)}`
+
+    return {
+      id: randomUUID(), symbol: sym,
+      setup_type: 'failed_breakout_fade', direction: dir,
+      trigger_price: last.close, trigger_volume: last.volume,
+      entry_zone_low:  dir === 'long' ? last.close         : last.close * 0.995,
+      entry_zone_high: dir === 'long' ? last.close * 1.005 : last.close,
+      stop_level: stop, target_level: tgt,
+      risk_reward: Math.round(rr * 10) / 10,
+      rationale:
+        `${sym} failed ${breakDir} break of ${levelLabel}: ` +
+        `sweep to $${sweepExtreme.toFixed(2)}, rejected at $${last.close.toFixed(2)}; ` +
+        `stop $${stop.toFixed(2)}; tgt $${tgt.toFixed(2)} → R/R ${rr.toFixed(1)}`,
+      fired_at:   new Date(last.timestamp).toISOString(),
+      expires_at: new Date(last.timestamp + EXPIRY_MS).toISOString(),
+      regime,
+    }
+  }
+
+  resetCooldowns(): void { this.cooldowns.clear() }
+}

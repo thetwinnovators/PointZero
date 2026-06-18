@@ -1,11 +1,11 @@
 export type SseEventType =
-  | 'signal' | 'signal_expired' | 'signal_blocked'
+  | 'signal' | 'signal_expired' | 'signal_blocked' | 'signal_below_threshold'
   | 'position_opened' | 'position_closed'
   | 'position_eod_flat' | 'position_scaled' | 'position_stop_moved'
   | 'positions_reset' | 'market_close_sweep'
   | 'risk_blocked' | 'risk_unblocked'
   | 'feed_stale' | 'feed_reconnecting' | 'feed_connected'
-  | 'pending_approval' | 'autopilot_blocked' | 'status_change'
+  | 'pending_approval' | 'autopilot_blocked' | 'autopilot_shadow' | 'status_change'
   | 'connected'
 
 export interface SseEvent { type: SseEventType; data?: unknown }

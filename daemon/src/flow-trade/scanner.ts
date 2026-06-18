@@ -2,94 +2,114 @@ import type { Tick, RawSignal } from './types.js'
 import { BarAggregator, VwapCalc } from './indicators.js'
 import type { Bar } from './indicators.js'
 import { MomentumBreakoutRule } from './rules/momentumBreakout.js'
-import { VwapReclaimRule } from './rules/vwapReclaim.js'
+import { VwapFamilyRule } from './rules/vwapFamily.js'
 import { OrbDetectorRule } from './rules/orbDetector.js'
+import { PullbackContinuationRule } from './rules/pullbackContinuation.js'
+import { FailedBreakoutFadeRule } from './rules/failedBreakoutFade.js'
 import { passesPreTradeFilters } from './preTradeFilters.js'
 import { isMarketOpen } from './marketTime.js'
 import type { SipVolumeCache } from './sipVolumeCache.js'
-import type { RegimeFilter } from './regimeFilter.js'
+import type { RegimeClassifier } from './regimeClassifier.js'
+import { arbitrate } from './signalArbiter.js'
 
+/**
+ * v4 Scanner — orchestrates 5 parallel strategies, passes live regime to each,
+ * and delegates dedup + correlation filtering to signalArbiter.
+ *
+ * Strategy dispatch per regime:
+ *   trend_expansion      → breakout (primary), orb, vwap-family, pullback
+ *   trend_pullback       → pullback (primary), vwap-family (selective), breakout (selective)
+ *   range_mean_reversion → fade (primary), vwap-family (selective)
+ *   open_drive           → orb (primary), breakout (selective)
+ *   news_distorted       → all suppressed (signalArbiter returns [])
+ *   no_trade_chop        → fade only (for paper logging)
+ *
+ * Each strategy enforces its own ALLOWED_REGIMES gate, so the scanner just
+ * runs all 5 and lets them self-select.
+ */
 export class Scanner {
   private readonly bars     = new BarAggregator()
   private readonly vwapMap  = new Map<string, VwapCalc>()
   private readonly momentum = new MomentumBreakoutRule()
-  private readonly vwap     = new VwapReclaimRule()
+  private readonly vwapFam  = new VwapFamilyRule()
   private readonly orb      = new OrbDetectorRule()
+  private readonly pullback = new PullbackContinuationRule()
+  private readonly fade     = new FailedBreakoutFadeRule()
 
-  /** Last completed-bar timestamp per symbol — used for bar-close detection. */
   private readonly prevLastBarTs = new Map<string, number>()
 
-  private paused       = false
-  private sipCache:    SipVolumeCache | null = null
-  private regimeFilter: RegimeFilter  | null = null
+  private paused            = false
+  private sipCache:         SipVolumeCache    | null = null
+  private regimeClassifier: RegimeClassifier  | null = null
+  private openSymbols:      Set<string>       = new Set()
 
-  setSipVolumeCache(cache: SipVolumeCache): void  { this.sipCache     = cache  }
-  setRegimeFilter(filter: RegimeFilter):    void  { this.regimeFilter = filter }
+  setSipVolumeCache(cache: SipVolumeCache):       void { this.sipCache          = cache }
+  setRegimeClassifier(rc: RegimeClassifier):       void { this.regimeClassifier  = rc }
+  /** Called by index.ts before each scanner cycle to skip signals for held symbols. */
+  setOpenSymbols(symbols: Set<string>):            void { this.openSymbols       = symbols }
+
+  /** Back-compat: allow index.ts to still call setRegimeFilter during transition. */
+  setRegimeFilter(filter: any): void { this.regimeClassifier = filter }
 
   onTick(tick: Tick): RawSignal[] {
     if (!isMarketOpen() || this.paused) return []
 
-    // ── 1. Accumulate the tick into the bar aggregator ─────────────────────
+    // ── 1. Accumulate tick into 1-min bar aggregator ──────────────────────────
     this.bars.tick(tick.symbol, tick.price, tick.volume, tick.timestamp)
 
-    // ── 1b. Feed the regime filter (SPY ticks build the ADX state) ────────
-    if (this.regimeFilter) this.regimeFilter.onTick(tick)
+    // ── 2. Feed SPY ticks to the regime classifier ────────────────────────────
+    if (this.regimeClassifier) this.regimeClassifier.onTick(tick)
 
-    // ── 2. Update rolling VWAP ────────────────────────────────────────────
+    // ── 3. Update rolling VWAP per symbol ────────────────────────────────────
     let vc = this.vwapMap.get(tick.symbol)
     if (!vc) { vc = new VwapCalc(); this.vwapMap.set(tick.symbol, vc) }
     const vwap = vc.update(tick.price, tick.volume)
 
-    // ── 3. Bar-close detection ─────────────────────────────────────────────
-    // Rules only fire when a new bar has been completed (prevLastBarTs changes).
-    // This ensures close-confirmation — no intrabar tick can trigger a signal.
+    // ── 4. Bar-close detection — rules only fire on completed bars ────────────
     const completedBars = this.bars.getBars(tick.symbol)
     if (completedBars.length === 0) return []
 
     const lastBar = completedBars.at(-1)!
     const prevTs  = this.prevLastBarTs.get(tick.symbol) ?? 0
-    if (lastBar.timestamp === prevTs) return []   // same bar — skip
+    if (lastBar.timestamp === prevTs) return []
     this.prevLastBarTs.set(tick.symbol, lastBar.timestamp)
 
-    // ── 4. Layer 0 pre-trade filters ──────────────────────────────────────
-    const filter = passesPreTradeFilters(completedBars)
-    if (!filter.pass) return []
+    // ── 5. Layer 0 pre-trade filters ─────────────────────────────────────────
+    if (!passesPreTradeFilters(completedBars).pass) return []
 
-    // ── 4b. Market regime gate — suppress all signals in choppy conditions ─
-    if (this.regimeFilter && !this.regimeFilter.isTrending()) return []
+    // ── 6. Determine regime — each strategy self-gates on ALLOWED_REGIMES ────
+    const regime = this.regimeClassifier?.getRegime() ?? 'no_trade_chop'
 
-    // ── 5. Evaluate all three rules on the just-completed bar ──────────────
-    // Overlay real SIP volume on IEX-derived bars so volume filters use full tape.
-    const nowMs   = tick.timestamp
+    // news_distorted: no signals ever (return before evaluating strategies)
+    if (regime === 'news_distorted') return []
+
+    const nowMs    = tick.timestamp
     const evalBars = this.sipCache
       ? this.sipCache.overlay(tick.symbol, completedBars)
       : completedBars
+
+    // ── 7. Evaluate all 5 strategies — each enforces its own regime gate ──────
     const candidates: RawSignal[] = []
+    const m = this.momentum.evaluate(evalBars, vwap, nowMs, regime)
+    if (m) candidates.push({ ...m, regime })
 
-    const m = this.momentum.evaluate(evalBars, vwap, nowMs)
-    if (m) candidates.push(m)
+    const v = this.vwapFam.evaluate(evalBars, vwap, nowMs, regime)
+    if (v) candidates.push({ ...v, regime })
 
-    const v = this.vwap.evaluate(evalBars, vwap, nowMs)
-    if (v) candidates.push(v)
+    const o = this.orb.evaluate(evalBars, vwap, nowMs, regime)
+    if (o) candidates.push({ ...o, regime })
 
-    const o = this.orb.evaluate(evalBars, vwap, nowMs)
-    if (o) candidates.push(o)
+    const p = this.pullback.evaluate(evalBars, vwap, nowMs, regime)
+    if (p) candidates.push({ ...p, regime })
 
-    // ── 6. Intra-scanner dedup: one signal per symbol (highest R/R wins) ───
-    // Position-aware dedup (no signal if symbol already held) is done in index.ts
-    // because scanner has no DB access.
-    const best = new Map<string, RawSignal>()
-    for (const sig of candidates) {
-      const prev = best.get(sig.symbol)
-      if (!prev || sig.risk_reward > prev.risk_reward) {
-        best.set(sig.symbol, sig)
-      }
-    }
+    const f = this.fade.evaluate(evalBars, vwap, nowMs, regime)
+    if (f) candidates.push({ ...f, regime })
 
-    return [...best.values()]
+    // ── 8. Arbitration: one per symbol, correlation cap, skip open positions ──
+    return arbitrate(candidates, this.openSymbols)
   }
 
-  /** Expose completed bars for a symbol (used by exit manager in index.ts). */
+  /** Expose completed bars (used by exit manager in index.ts). */
   getBars(symbol: string): Bar[] {
     return this.bars.getBars(symbol)
   }
@@ -102,9 +122,11 @@ export class Scanner {
     this.vwapMap.clear()
     this.prevLastBarTs.clear()
     this.momentum.resetCooldowns()
-    this.vwap.resetCooldowns()
+    this.vwapFam.resetCooldowns()
     this.orb.resetCooldowns()
-    this.regimeFilter?.reset()
+    this.pullback.resetCooldowns()
+    this.fade.resetCooldowns()
+    this.regimeClassifier?.reset()
     this.paused = false
   }
 }

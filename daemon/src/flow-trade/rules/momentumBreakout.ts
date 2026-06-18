@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import type { RawSignal } from '../types.js'
+import type { RawSignal, Regime } from '../types.js'
 import type { Bar } from '../indicators.js'
 import { atr, nextResistance, nextSupport } from '../indicators.js'
+
+const ALLOWED_REGIMES: Regime[] = ['trend_expansion', 'open_drive']
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const COOLDOWN_MS      = 30 * 60 * 1000
@@ -25,7 +27,8 @@ const ATR_STOP_BUFFER  = 0.10  // stop padded 0.10 × ATR beyond swing level
 export class MomentumBreakoutRule {
   private cooldowns = new Map<string, number>()
 
-  evaluate(bars: Bar[], _vwap: number, nowMs: number): RawSignal | null {
+  evaluate(bars: Bar[], _vwap: number, nowMs: number, regime: Regime = 'trend_expansion'): RawSignal | null {
+    if (!ALLOWED_REGIMES.includes(regime)) return null
     if (bars.length < AVG_BARS + 1) return null  // need prior AVG_BARS + trigger
 
     const lastBar = bars.at(-1)!

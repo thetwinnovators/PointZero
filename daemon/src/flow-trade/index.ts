@@ -12,16 +12,19 @@ import { getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen } from './
 import { scoreSignal } from './convictionScore.js'
 import { getHTFBias } from './htfBias.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
-import { RegimeFilter } from './regimeFilter.js'
-import type { RawSignal, Signal, Position } from './types.js'
+import { RegimeClassifier } from './regimeClassifier.js'
+import { ValidationScorecard } from './validationScorecard.js'
+import { checkAutopilotEligibility } from './autopilotEligibility.js'
+import type { RawSignal, Signal, Position, SetupType, Regime } from './types.js'
 export class FlowTradeModule {
   private readonly db:              Database.Database
   private readonly hub:             SseHub
   private readonly scheduler:       Scheduler
   private readonly scanner:         Scanner
   private readonly riskEngine:      RiskEngine
-  private readonly sipVolumeCache = new SipVolumeCache()
-  private readonly regimeFilter   = new RegimeFilter()
+  private readonly sipVolumeCache    = new SipVolumeCache()
+  private readonly regimeClassifier  = new RegimeClassifier()
+  private readonly scorecard:        ValidationScorecard
   private bridge:               AlpacaBridge | null = null
   private setupRequired = false
   private accountBalance = 100_000
@@ -37,8 +40,9 @@ export class FlowTradeModule {
     this.scheduler  = new Scheduler()
     this.scanner    = new Scanner()
     this.riskEngine = new RiskEngine(this.db)
+    this.scorecard  = new ValidationScorecard(this.db)
     this.scanner.setSipVolumeCache(this.sipVolumeCache)
-    this.scanner.setRegimeFilter(this.regimeFilter)
+    this.scanner.setRegimeClassifier(this.regimeClassifier)
   }
 
   async start(): Promise<void> {
@@ -178,6 +182,21 @@ export class FlowTradeModule {
           data: { positionId: openPos.id, symbol: sym, reason, price, pnl: roundedPnl },
         })
 
+        if (openPos.signal_id) {
+          const sigRow = this.db.prepare('SELECT setup_type, regime FROM signals WHERE id = ?')
+            .get(openPos.signal_id) as { setup_type: SetupType; regime: Regime } | undefined
+          if (sigRow?.setup_type && sigRow?.regime) {
+            this.scorecard.record({
+              strategy:   sigRow.setup_type,
+              symbol:     sym,
+              regime:     sigRow.regime,
+              pnl:        roundedPnl,
+              entryPrice: openPos.entry_price,
+              stopLevel:  openPos.stop_level,
+            })
+          }
+        }
+
         // Fire-and-forget: place a market close order on Alpaca.
         // If Alpaca's bracket already closed it (422), the error is swallowed.
         this.closePositionOnAlpaca(sym).catch(() => {})
@@ -204,6 +223,20 @@ export class FlowTradeModule {
           if (flatPnl >= 0) this.riskEngine.recordWin()
           else              this.riskEngine.recordLoss()
           this.hub.emit({ type: 'position_eod_flat', data: { symbol: sym, reason: exitAction.reason, pnl: flatPnl } })
+          if (openPos.signal_id) {
+            const sigRow = this.db.prepare('SELECT setup_type, regime FROM signals WHERE id = ?')
+              .get(openPos.signal_id) as { setup_type: SetupType; regime: Regime } | undefined
+            if (sigRow?.setup_type && sigRow?.regime) {
+              this.scorecard.record({
+                strategy:   sigRow.setup_type,
+                symbol:     sym,
+                regime:     sigRow.regime,
+                pnl:        flatPnl,
+                entryPrice: openPos.entry_price,
+                stopLevel:  openPos.stop_level,
+              })
+            }
+          }
           break
         }
 
@@ -257,6 +290,11 @@ export class FlowTradeModule {
     }
 
     // ── 3. No open position — run the scanner and emit any new signals ─────
+    const openPositionSymbols = new Set<string>(
+      (this.db.prepare("SELECT symbol FROM positions WHERE status = 'open'").all() as { symbol: string }[])
+        .map((r) => r.symbol),
+    )
+    this.scanner.setOpenSymbols(openPositionSymbols)
     const signals = this.scanner.onTick(tick)
     if (signals.length === 0) return
 
@@ -340,9 +378,25 @@ export class FlowTradeModule {
       return
     }
 
-    // Autopilot — place the bracket now; failures are logged + emitted, never thrown.
-    this.placeSignalBracket(signal)
-      .then((r) => console.log(`[flow-trade] autopilot: placed ${r.qty} sh ${signal.direction} ${signal.symbol}`))
+    // Autopilot — check tier eligibility before placing; shadow = log only, no order.
+    const regime    = raw.regime ?? this.regimeClassifier.getRegime()
+    const entry     = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)
+    const elig      = checkAutopilotEligibility(
+      signal.setup_type as SetupType, signal.symbol, regime, entry,
+      { dailyLossBlocked: false, consecLossBlocked: false },
+    )
+    if (elig.sizeMultiplier === 0) {
+      console.log(`[flow-trade] autopilot ${elig.tier} ${signal.symbol} (${signal.setup_type}/${regime}): ${elig.reason}`)
+      this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason: elig.reason } })
+      return
+    }
+    let autopilotQty: number | null = null
+    if (elig.sizeMultiplier < 1.0) {
+      const convScore = signal.conviction_score ?? 4
+      autopilotQty    = Math.max(1, Math.floor(this.riskEngine.convictionShares(convScore, signal.risk_reward) * elig.sizeMultiplier))
+    }
+    this.placeSignalBracket(signal, autopilotQty)
+      .then((r) => console.log(`[flow-trade] autopilot ${elig.tier}: placed ${r.qty} sh ${signal.direction} ${signal.symbol}`))
       .catch((e: any) => {
         console.warn(`[flow-trade] autopilot order for ${signal.symbol} failed:`, e?.message)
         this.hub.emit({ type: 'autopilot_blocked', data: { symbol: signal.symbol, reason: String(e?.message ?? 'order failed') } })
@@ -751,10 +805,8 @@ export class FlowTradeModule {
 
     app.get('/flow-trade/status', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      const adx         = this.regimeFilter.getAdx()
+      const adx         = this.regimeClassifier.getAdx()
       const lastTickAt  = this.bridge?.getLastTradeTickAt() ?? 0
-      // feedConnected is only true during market hours if ticks arrived in the last 2 min.
-      // Pre/post market: socket existence is sufficient (no ticks expected outside RTH).
       const tickRecent  = lastTickAt > 0 && (Date.now() - lastTickAt) < 120_000
       const feedConnected = !!this.bridge && !this.setupRequired && (!isMarketOpen() || tickRecent)
       return {
@@ -764,9 +816,10 @@ export class FlowTradeModule {
         marketOpen:       isMarketOpen(),
         riskBlocked:      this.riskEngine.getDailyRisk().blocked === 1,
         tradeDate:        getTradeDateNY(),
-        regimeTrending:   this.regimeFilter.isTrending(),
+        regimeTrending:   this.regimeClassifier.isTrending(),
         regimeAdx:        adx !== null ? Math.round(adx * 10) / 10 : null,
-        spyBarCount:      this.regimeFilter.getSpyBarCount(),
+        regime:           this.regimeClassifier.getRegime(),
+        spyBarCount:      this.regimeClassifier.getSpyBarCount(),
       }
     })
 
@@ -778,8 +831,9 @@ export class FlowTradeModule {
       const symbols    = this.activeSymbols()
       return {
         lastTradeTickAt: lastTickAt || null,
-        spyBarCount:     this.regimeFilter.getSpyBarCount(),
-        regimeAdx:       this.regimeFilter.getAdx(),
+        spyBarCount:     this.regimeClassifier.getSpyBarCount(),
+        regimeAdx:       this.regimeClassifier.getAdx(),
+        regime:          this.regimeClassifier.getRegime(),
         symbols: symbols.map(sym => ({
           symbol: sym,
           bars:   this.scanner.getBars(sym).length,
@@ -917,6 +971,11 @@ export class FlowTradeModule {
       return this.db.prepare(
         'SELECT * FROM positions ORDER BY opened_at DESC LIMIT 500',
       ).all()
+    })
+
+    app.get('/flow-trade/scorecard', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      return this.scorecard.getAllEntries()
     })
 
     app.get('/flow-trade/alpaca/positions', async (req, reply) => {

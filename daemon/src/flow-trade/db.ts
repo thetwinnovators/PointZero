@@ -68,6 +68,22 @@ const SCHEMA = [
     created_at  TEXT NOT NULL,
     resolved_at TEXT
   )`,
+  `CREATE TABLE IF NOT EXISTS scorecard (
+    strategy      TEXT NOT NULL,
+    symbol_bucket TEXT NOT NULL,
+    regime        TEXT NOT NULL,
+    version       TEXT NOT NULL DEFAULT 'v4',
+    sample_size   INTEGER DEFAULT 0,
+    wins          INTEGER DEFAULT 0,
+    losses        INTEGER DEFAULT 0,
+    total_pnl     REAL DEFAULT 0,
+    gross_wins    REAL DEFAULT 0,
+    gross_losses  REAL DEFAULT 0,
+    max_drawdown  REAL DEFAULT 0,
+    status        TEXT DEFAULT 'shadow',
+    updated_at    TEXT,
+    PRIMARY KEY (strategy, symbol_bucket, regime, version)
+  )`,
 ]
 
 export function openFlowTradeDb(dbPath: string): Database.Database {
@@ -87,6 +103,9 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   try { db.prepare('ALTER TABLE approval_queue ADD COLUMN resolved_at TEXT').run() } catch { /* already present */ }
   try { db.prepare('UPDATE approval_queue SET created_at = queued_at WHERE created_at IS NULL').run() } catch { /* legacy column absent */ }
   try { db.prepare("UPDATE approval_queue SET status = 'expired' WHERE status = 'pending' AND created_at IS NULL").run() } catch { /* nothing to retire */ }
+  // v4 migrations: regime classification and autopilot tier on signals
+  try { db.prepare('ALTER TABLE signals ADD COLUMN regime TEXT').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN autopilot_tier TEXT').run() } catch { /* already present */ }
 
   const { c } = db.prepare('SELECT COUNT(*) as c FROM watchlist').get() as { c: number }
   if (c === 0) {

@@ -6,7 +6,25 @@ export interface Tick {
   vwap: number
 }
 
-export type SetupType = 'momentum_breakout' | 'vwap_reclaim' | 'orb'
+export type SetupType =
+  | 'momentum_breakout'
+  | 'vwap_reclaim'
+  | 'vwap_failure'
+  | 'orb'
+  | 'pullback_continuation'
+  | 'failed_breakout_fade'
+
+export type Regime =
+  | 'trend_expansion'
+  | 'trend_pullback'
+  | 'range_mean_reversion'
+  | 'open_drive'
+  | 'news_distorted'
+  | 'no_trade_chop'
+
+export type AutopilotTier = 'shadow' | 'limited' | 'full' | 'disabled'
+export type SymbolBucket  = 'etf' | 'mega_cap' | 'high_beta' | 'other'
+
 export type Direction = 'long' | 'short'
 export type SignalStatus = 'active' | 'expired' | 'risk_blocked' | 'below_threshold'
 export type PositionStatus = 'open' | 'closed' | 'force_closed' | 'stop_hit' | 'target_hit' | 'user_closed'
@@ -28,6 +46,8 @@ export interface RawSignal {
   expires_at: string
   /** 0–5 additive conviction score (see convictionScore.ts). Defaults to 4 for legacy rows. */
   conviction_score?: number
+  regime?: Regime
+  autopilot_tier?: AutopilotTier
 }
 
 export interface Signal extends RawSignal {

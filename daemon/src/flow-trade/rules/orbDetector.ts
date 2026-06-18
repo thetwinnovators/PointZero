@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { RawSignal } from '../types.js'
+import type { RawSignal, Regime } from '../types.js'
 import type { Bar } from '../indicators.js'
 import { atr } from '../indicators.js'
 import { isOrbWindow } from '../marketTime.js'
@@ -9,6 +9,8 @@ const COOLDOWN_MS     = 60 * 60 * 1000   // once per morning
 const VOL_FACTOR      = 1.5              // ≥ 1.5× 20-bar avg
 const EXPIRY_MS       = 60 * 60 * 1000
 const SWEEP_BODY_MULT = 0.8              // body ≥ 0.8 × ATR
+
+const ALLOWED_REGIMES: Regime[] = ['trend_expansion', 'open_drive']
 
 interface OrbRange { high: number; low: number; locked: boolean }
 
@@ -25,7 +27,8 @@ export class OrbDetectorRule {
   private ranges    = new Map<string, OrbRange>()
   private cooldowns = new Map<string, number>()
 
-  evaluate(bars: Bar[], _vwap: number, nowMs: number): RawSignal | null {
+  evaluate(bars: Bar[], _vwap: number, nowMs: number, regime: Regime = 'trend_expansion'): RawSignal | null {
+    if (!ALLOWED_REGIMES.includes(regime)) return null
     if (bars.length === 0) return null
 
     const lastBar = bars.at(-1)!
