@@ -11,6 +11,7 @@ import { Sparkles, Copy, Check, ArrowRight, ExternalLink, Plug, Terminal, Key } 
 import { Modal } from '../../components/ui/Modal.jsx'
 import { getConnectionContent } from '../connectionContent.js'
 import { getMassiveApiKey, setMassiveApiKey } from '../../flow-trade/massiveDataLayer.js'
+import { getTickblazeBridgeUrl, setTickblazeBridgeUrl } from '../../components/settings/useApiServices.jsx'
 
 function CmdBlock({ cmd }) {
   const [copied, setCopied] = useState(false)
@@ -66,6 +67,56 @@ function PromptRow({ prompt, onTry, onCopy, copied }) {
           Try <ArrowRight size={12} />
         </button>
       </div>
+    </div>
+  )
+}
+
+// ── Inline URL input for Tickblaze bridge ─────────────────────────────────────
+function TickblazeBridgeInput({ onSaved }) {
+  const [url,   setUrl]   = useState(() => getTickblazeBridgeUrl())
+  const [saved, setSaved] = useState(false)
+
+  function save() {
+    setTickblazeBridgeUrl(url.trim())
+    setSaved(true)
+    setTimeout(() => { setSaved(false); onSaved?.() }, 1500)
+  }
+
+  const hasUrl = Boolean(getTickblazeBridgeUrl())
+  return (
+    <div
+      className="mt-4 rounded-lg border px-4 py-4 space-y-3"
+      style={{ background: 'rgba(16,185,129,0.06)', borderColor: 'rgba(16,185,129,0.20)' }}
+    >
+      <div className="flex items-center gap-2">
+        <Key size={12} className="text-emerald-400 flex-shrink-0" />
+        <span className="text-[12px] font-semibold text-emerald-300">
+          {hasUrl ? 'Bridge URL saved — update below' : 'Enter your Tickblaze bridge URL'}
+        </span>
+      </div>
+      <div className="flex gap-2">
+        <input
+          type="url"
+          value={url}
+          onChange={e => setUrl(e.target.value)}
+          placeholder="http://localhost:7890"
+          className="flex-1 rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-2 text-[12px] font-mono text-white/75 placeholder-white/20 outline-none focus:border-emerald-500/40 transition-colors"
+        />
+        <button
+          onClick={save}
+          disabled={!url.trim() || saved}
+          className={`flex-shrink-0 rounded-lg border px-4 py-2 text-[12px] font-semibold transition-all disabled:opacity-50 ${
+            saved
+              ? 'border-teal-500/40 bg-teal-500/15 text-teal-300'
+              : 'border-emerald-500/30 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20'
+          }`}
+        >
+          {saved ? 'Saved ✓' : 'Save'}
+        </button>
+      </div>
+      <p className="text-[11px] text-white/30 leading-relaxed">
+        Start the bridge with <code className="font-mono text-white/45">npm start</code> inside <code className="font-mono text-white/45">apps/tickblaze-bridge</code>.
+      </p>
     </div>
   )
 }
@@ -232,6 +283,10 @@ export default function ConnectionModal({ item, onClose }) {
           {/* Inline key input for Massive — saves to localStorage, no restart */}
           {item.key === 'massive' ? (
             <MassiveKeyInput onSaved={onClose} />
+          ) : null}
+          {/* Inline bridge URL input for Tickblaze */}
+          {item.key === 'tickblaze' ? (
+            <TickblazeBridgeInput onSaved={onClose} />
           ) : null}
 
           {content.connect.note ? (

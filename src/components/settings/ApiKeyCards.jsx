@@ -1,16 +1,14 @@
 ﻿// src/components/settings/ApiKeyCards.jsx
 // Individual cards for API key / credential connections shown on /connections.
 import { useEffect, useState } from 'react'
-import { Check, AlertCircle, ShieldCheck, TrendingUp, AudioWaveform, Share2, Mail } from 'lucide-react'
+import { Check, AlertCircle, ShieldCheck, AudioWaveform, Share2, Mail } from 'lucide-react'
 import { getProviderStatus } from '../../lib/mediaGeneration.js'
 import { VT_CONFIG, setVtApiKey, onVtKeyChange } from '../../lib/virustotal.js'
 import { ELEVEN_CONFIG, setElevenKey, onElevenKeyChange } from '../../lib/voice/elevenLabsConfig.js'
 import { BUFFER_CONFIG, setBufferKey, onBufferKeyChange } from '../../lib/bufferConfig.js'
-import { flowTradeApi } from '../../flow-trade/api.js'
 import { saveConnectionToServer } from '../../lib/connectionsSync.js'
 import { validateBeforeSave } from '../../lib/credentials/validateOnSave.js'
-
-const ALPACA_LS_KEY = 'fm_alpaca_paper_creds'
+import { getTickblazeBridgeUrl, setTickblazeBridgeUrl } from './useApiServices.jsx'
 
 // ── Shared card shell ─────────────────────────────────────────────────────────
 
@@ -365,120 +363,64 @@ export function BufferCard() {
 const INPUT_CLS = 'w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors'
 const BTN_CLS   = 'px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300/90 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors'
 
-// ── Alpaca Paper Trading ──────────────────────────────────────────────────────
+// ── Tickblaze ─────────────────────────────────────────────────────────────────
 
-export function AlpacaCard() {
-  const [key,        setKey       ] = useState('')
-  const [secret,     setSecret    ] = useState('')
-  const [hint,       setHint      ] = useState(null)
-  const [saving,     setSaving    ] = useState(false)
-  const [saveStatus, setSaveStatus] = useState(null) // { ok, message }
+export function TickblazeCard() {
+  const [url,        setUrl       ] = useState(() => getTickblazeBridgeUrl())
+  const [saveStatus, setSaveStatus] = useState(null)
 
-  // Pre-fill from localStorage + load saved hint from daemon on mount
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(ALPACA_LS_KEY)
-      const parsed = stored ? JSON.parse(stored) : null
-      setKey(parsed?.key ?? '')
-      setSecret(parsed?.secret ?? '')
-    } catch { /* ignore */ }
-
-    let cancelled = false
-    flowTradeApi.getCredentials()
-      .then((c) => { if (!cancelled) setHint(c?.keyHint ?? null) })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [])
-
-  async function handleSave() {
-    const k = key.trim()
-    const s = secret.trim()
-    if (!k || !s) return
-    setSaving(true)
-    setSaveStatus(null)
-    try {
-      // Try daemon first (live reconnect); fall back to direct file write when daemon is offline.
-      let connected = false
-      try {
-        const result = await flowTradeApi.saveCredentials(k, s)
-        connected = result?.connected ?? false
-      } catch {
-        const r = await fetch('/api/save-alpaca-creds', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ key: k, secret: s }),
-        })
-        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'Save failed')
-      }
-      localStorage.setItem(ALPACA_LS_KEY, JSON.stringify({ key: k, secret: s }))
-      setHint(k.slice(0, 4) + '…')
-      setSaveStatus({ ok: true, message: connected ? 'Connected!' : 'Saved — start daemon to activate.' })
-      setTimeout(() => setSaveStatus(null), 4000)
-    } catch (err) {
-      setSaveStatus({ ok: false, message: err?.message ?? 'Save failed' })
-      setTimeout(() => setSaveStatus(null), 4000)
-    } finally {
-      setSaving(false)
-    }
+  function save() {
+    const trimmed = url.trim()
+    if (!trimmed) return
+    setTickblazeBridgeUrl(trimmed)
+    setSaveStatus({ ok: true, message: 'Saved!' })
+    setTimeout(() => setSaveStatus(null), 2500)
   }
 
-  const isConnected = Boolean(hint)
+  const isConnected = Boolean(getTickblazeBridgeUrl())
 
   return (
     <Card
-      icon={<TrendingUp size={16} className="text-white/50" />}
-      name="Alpaca Paper Trading"
-      description="Simulated stock trading — Flow Trade workspace"
+      icon={
+        <svg viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="tb-card" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#10b981" />
+              <stop offset="100%" stopColor="#0284c7" />
+            </linearGradient>
+          </defs>
+          <rect width="24" height="24" rx="6" fill="url(#tb-card)" />
+          <rect x="5" y="7" width="14" height="2" rx="1" fill="#fff" />
+          <rect x="11" y="9" width="2" height="8" rx="1" fill="#fff" />
+          <polyline points="5,19 8,19 9,16 11,22 13,14 15,19 19,19" fill="none" stroke="#fff" strokeWidth="1.4" strokeOpacity=".7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      }
+      name="Tickblaze"
+      description="Simulation and execution engine for Flow Trade paper trading"
       connected={isConnected}
     >
-      <div className="flex flex-col gap-2">
-        <input
-          type="text"
-          value={key}
-          onChange={(e) => setKey(e.target.value)}
-          placeholder="API Key (PK…)"
-          className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] font-mono text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
-        />
-        <input
-          type="password"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') handleSave() }}
-          placeholder="Secret key…"
-          className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-2 text-[12px] text-white/80 placeholder:text-white/25 outline-none focus:border-white/25 transition-colors"
-        />
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleSave}
-            disabled={saving || !key.trim() || !secret.trim()}
-            className="px-3 py-1.5 rounded-lg text-[12px] font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300/90 hover:bg-emerald-500/25 disabled:opacity-40 transition-colors"
-          >
-            {saving ? 'Saving…' : 'Save & connect'}
-          </button>
-          {saveStatus && (
-            <span className={`inline-flex items-center gap-1 text-[11px] ${saveStatus.ok ? 'text-emerald-400' : 'text-red-400'}`}>
-              {saveStatus.ok
-                ? <Check size={11} />
-                : <AlertCircle size={11} />}
-              {saveStatus.message}
-            </span>
-          )}
-          {!saveStatus && hint && (
-            <span className="text-[11px] font-mono text-white/30">{hint}</span>
-          )}
-        </div>
+      <input
+        type="url"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { save(); e.target.blur() } }}
+        placeholder="http://localhost:7890"
+        className={INPUT_CLS}
+      />
+      <div className="flex items-center gap-3">
+        <button onClick={save} disabled={!url.trim()} className={BTN_CLS}>
+          Save & connect
+        </button>
+        {saveStatus && (
+          <span className={`inline-flex items-center gap-1 text-[11px] ${saveStatus.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+            {saveStatus.ok ? <Check size={11} /> : <AlertCircle size={11} />}
+            {saveStatus.message}
+          </span>
+        )}
       </div>
       <p className="text-[11px] text-white/25">
-        Paper trading keys from{' '}
-        <a
-          href="https://alpaca.markets"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-violet-400/60 hover:text-violet-400/90 transition-colors"
-        >
-          alpaca.markets
-        </a>
-        . No real money — simulated trades only.
+        Run <code className="font-mono text-white/40">npm start</code> inside{' '}
+        <code className="font-mono text-white/40">apps/tickblaze-bridge</code> then paste the bridge URL above.
       </p>
     </Card>
   )

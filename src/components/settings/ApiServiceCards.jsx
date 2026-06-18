@@ -1,7 +1,7 @@
 // src/components/settings/ApiServiceCards.jsx
 //
 // One read-only API-key service status card (Higgsfield, ElevenLabs, Buffer,
-// VirusTotal, Alpaca, Gmail IMAP). Keys live in .env / connections.json, so this
+// VirusTotal, Tickblaze, Gmail IMAP). Keys live in .env / connections.json, so this
 // is a status-only card (no secret inputs) using the same layout as the MCP
 // IntegrationCard. Data (incl. the iconKey) comes from the useApiServices hook;
 // clicking the card opens the shared ConnectionModal via onOpen.

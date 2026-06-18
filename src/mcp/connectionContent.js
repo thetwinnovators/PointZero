@@ -162,43 +162,40 @@ export const CONNECTION_CONTENT = {
 
   massive: {
     connect: {
-      intro: "Massive (Polygon.io) cross-checks Alpaca bar data before any new trade entry. Paste your free Polygon API key below — it saves instantly, no restart needed.",
+      intro: "Massive (Polygon.io) is the real-time market data feed that powers Flow Trade's price stream, bar data, and signal engine. Paste your API key below — it saves instantly, no restart needed.",
       steps: [
-        { title: "Create a free Polygon.io account", body: "Go to polygon.io and sign up for a free account. The free tier gives you end-of-day and delayed data, which is sufficient for the bar cross-check." },
-        { title: "Copy your API key", body: "In your Polygon dashboard, open Keys and copy the API key string (starts with a long alphanumeric token). Do not share this key." },
-        { title: "Paste the key below and save", body: "Enter the key in the field below and click Save. It is stored in your browser's localStorage (never sent to any server) and activates the data-integrity gate immediately." },
+        { title: "Create a Massive account", body: "Go to massive.com (Polygon.io rebranded) and sign up. The free tier provides real-time trades via WebSocket and delayed REST data — sufficient for paper trading and signal generation." },
+        { title: "Copy your API key", body: "In your Massive dashboard, open Keys and copy the API key string. Do not share this key — it is your authentication token for both the WebSocket feed and the REST API." },
+        { title: "Paste the key below and save", body: "Enter the key in the field below and click Save. It is written to env.json in the project root (never bundled into the browser) and activates the live feed immediately without a daemon restart." },
       ],
-      note: "Free tier rate-limits: 5 calls/min. With a 12–17 symbol watchlist on every 5-min candle the limit can be reached. If checks frequently show COMPARISON_UNAVAILABLE, upgrade to the Starter plan or widen the cadence.",
+      note: "Free tier includes real-time WebSocket trades and 5 REST calls/min. The feed subscribes to all watchlist symbols with no per-symbol cap. If the feed goes silent, use Flow Trade → Reconnect.",
     },
     capabilities: {
-      intro: "With Massive connected, every auto-buy and autopilot entry is cross-checked against Polygon.io bars before it is placed, catching stale or bad Alpaca data before it reaches the market.",
+      intro: "With Massive connected, Flow Trade receives a live tick-by-tick price stream for your entire watchlist, powers the scanner and regime classifier, and prices all paper-trade fills and closes.",
       useCases: [
-        { title: "Understand the integrity gate", prompts: ["What does the data integrity gate actually check before a trade?", "Explain how the Massive cross-check protects against bad Alpaca bars", "When would the gate block a trade versus let it through?"] },
-        { title: "Interpret badge states", prompts: ["What does the green Data verified badge in the AutoBuy modal mean?", "The AutoBuy modal shows a red Data disagreement badge — why is the buy blocked?", "What does COMPARISON_UNAVAILABLE mean and is it safe to still trade?"] },
-        { title: "Understand volume confirmation", prompts: ["What is the volume_token and where does it come from?", "Why does Flow Trade use Polygon volume instead of Alpaca volume?", "What does a 38× volume multiple on the Massive feed mean for the signal?"] },
+        { title: "Understand the live feed", prompts: ["How does Flow Trade use the Massive WebSocket feed?", "What happens if the Massive feed drops during market hours?", "How many symbols can I subscribe to on the free tier?"] },
+        { title: "Interpret connection status", prompts: ["The Flow Trade status shows Feed silent — what does that mean?", "Why does the feed show reconnecting?", "The ticker in the signal panel is stale — is Massive disconnected?"] },
+        { title: "Understand volume and bar data", prompts: ["What is the volume_token and where does it come from?", "Why does Flow Trade use Massive for SIP volume data?", "What does a 38× volume multiple on the feed mean for the signal?"] },
       ],
     },
   },
 
-  alpaca: {
+  tickblaze: {
     connect: {
-      intro: "Connect your Alpaca paper-trading account to power the Flow Trade workspace with a live market feed, signals, and a risk dashboard.",
+      intro: "Tickblaze is the simulation and execution engine for Flow Trade paper trading. Connect a local Tickblaze bridge to route paper fills through Tickblaze's simulation account instead of the built-in local fill engine.",
       steps: [
-        { title: "Get paper-trading API keys", body: "Sign in at app.alpaca.markets, switch to the Paper Trading account, and generate an API key. Copy both the key (starts with PK) and the secret. Use paper keys only, never a live-money key." },
-        { title: "Add the keys to .env.local", body: "In your FlowAgent project root, open .env.local and add ALPACA_API_KEY=your-key and ALPACA_API_SECRET=your-secret. Keys stay on your machine and are never bundled into the browser." },
-        { title: "Restart the dev server", body: "Stop and restart the FlowAgent dev server so the new environment variables are picked up. The Alpaca card will then show Connected." },
-        { title: "Start the Flow Trade daemon", body: "Live quotes and signals run through the Flow Trade daemon. Open the daemon folder and run npm start, then open Flow Trade and click Check connection." },
+        { title: "Install Tickblaze", body: "Download and install Tickblaze from tickblaze.com. Create a simulation account — no real money or broker connection is needed for paper trading." },
+        { title: "Start the Tickblaze bridge", body: "The bridge is a lightweight local HTTP service that Flow Trade calls to submit paper orders and reconcile positions. Run npm start inside apps/tickblaze-bridge after setting TICKBLAZE_SIM_ACCOUNT in .env." },
+        { title: "Enter the bridge URL and save", body: "Once the bridge is running (default http://localhost:7890), paste the URL below and click Save. Flow Trade will route all paper fills through the bridge instead of the built-in fill engine." },
       ],
-      note: "Paper trading only. FlowAgent surfaces signals and risk for research and never places real trades.",
+      note: "Paper trading only in the first release. Live trading scaffolding is present but disabled by default — it requires explicit environment flags and stricter risk controls before activation.",
     },
     capabilities: {
-      intro: "With Alpaca connected, Flow.AI works alongside the Flow Trade workspace to explain signals, watchlists, paper positions, and risk in plain language.",
+      intro: "With Tickblaze connected, Flow Trade routes approved and autopilot paper orders through Tickblaze's simulation engine and reconciles positions, fills, and exits back in near-real time.",
       useCases: [
-        { title: "Brief a live signal", prompts: ["Briefly explain the latest signal on my watchlist", "What triggered the momentum breakout on NVDA and what are the key levels?", "Is this VWAP reclaim setup clean, and what is the main risk?"] },
-        { title: "Understand the setups", prompts: ["Explain the difference between a momentum breakout, a VWAP reclaim, and an ORB", "What does an opening range breakout need to confirm before entry?", "How is the risk/reward calculated on these signals?"] },
-        { title: "Review paper positions and account", prompts: ["Summarize my current paper positions and unrealized P/L", "How much buying power do I have left in the paper account?", "Which open position is carrying the most risk right now?"] },
-        { title: "Check daily risk", prompts: ["Walk me through today's risk dashboard", "Am I overweight in any single name right now?", "Why is trading blocked for the rest of the day?"] },
-        { title: "Research a ticker with context", prompts: ["Add TSLA to my watchlist and tell me what setups it's near", "Here's an earnings recap URL, summarize how it affects AMD", "Compare the recent momentum on AAPL versus MSFT from my watchlist"] },
+        { title: "Route a paper trade", prompts: ["Submit this signal as a paper order through Tickblaze", "Send the approved order to Tickblaze simulation and confirm the fill", "How does autopilot mode use the Tickblaze execution engine?"] },
+        { title: "Check simulation positions", prompts: ["What are my current Tickblaze simulation positions?", "Show me the open paper orders from today's session", "Reconcile Flow Trade positions with Tickblaze simulation state"] },
+        { title: "Understand the kill switch", prompts: ["Activate the global kill switch and flatten all paper positions", "What happens when I flip the Tickblaze kill switch?", "Can I cancel an individual paper order without flattening everything?"] },
       ],
     },
   },
