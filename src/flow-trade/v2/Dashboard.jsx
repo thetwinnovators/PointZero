@@ -2,8 +2,9 @@
 // §6.1 — Dashboard / AI analysis — multi-symbol triage board (card grid layout)
 import { useState, useCallback } from 'react'
 import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X } from 'lucide-react'
-import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip } from './ui.jsx'
+import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip, ModeBadge } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
+import { ProviderStatusBadge } from '../ProviderStatusBadge.jsx'
 
 // ── Relative time helper (shared across card + filtered chips) ────────────────
 function timeAgo(iso) {
@@ -41,8 +42,12 @@ function aggregateFeedStatus(watchlist) {
 
 function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3 }) {
   const T = useT()
+  const { aiMode, marketOpen } = useV2()
   const aggFeedStatus = aggregateFeedStatus(watchlist)
-  const scanning = scanWindowOpen()
+  // Holiday-aware: the daemon's marketOpen is authoritative; scanWindowOpen() only
+  // narrows to the 9:45–15:45 signal window. marketOpen===false (e.g. a holiday)
+  // must never read as "Scanning".
+  const scanning = !!marketOpen && scanWindowOpen()
   return (
     <div
       className="flex items-center gap-3 px-5 flex-shrink-0"
@@ -70,6 +75,12 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 
       {/* Feed health — aggregated across all watchlist symbols */}
       <FeedHealthBadge status={aggFeedStatus} />
+
+      <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
+
+      {/* Provider env (SIM/alpaca) + AI mode — relocated here from the header */}
+      <ProviderStatusBadge />
+      <ModeBadge mode={aiMode} />
 
       <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
 

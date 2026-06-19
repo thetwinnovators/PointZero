@@ -119,6 +119,27 @@ export function ConvictionMeter({ value = 0, max = 5, size = 'sm' }) {
   )
 }
 
+// ── AI mode badge (shared by the header and the dashboard status bar) ─────────
+export const MODE_META = {
+  off:       { label: 'Off',            color: 'rgba(255,255,255,0.40)', bg: 'rgba(255,255,255,0.06)' },
+  analyst:   { label: 'Analyst',        color: '#38bdf8',               bg: 'rgba(56,189,248,0.10)'  },
+  approval:  { label: 'Approval-gated', color: '#a78bfa',               bg: 'rgba(167,139,250,0.10)' },
+  autopilot: { label: 'Autopilot',      color: '#f87171',               bg: 'rgba(248,113,113,0.10)' },
+}
+
+export function ModeBadge({ mode }) {
+  const meta = MODE_META[mode] || MODE_META.analyst
+  return (
+    <div
+      className="flex items-center gap-1.5 rounded-full flex-shrink-0"
+      style={{ padding: '3px 10px', fontSize: 11, background: meta.bg, border: `0.5px solid ${meta.color}44` }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: meta.color }} />
+      <span style={{ color: meta.color, fontWeight: 500 }}>{meta.label}</span>
+    </div>
+  )
+}
+
 // ── MiniStructure — OHLC candlestick sparkline (§5) ───────────────────────────
 // Real data when available; falls back to direction-matched synthetic candles.
 // Uses hardcoded chart colors — intentionally not theme-sensitive.
