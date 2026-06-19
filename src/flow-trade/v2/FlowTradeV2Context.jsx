@@ -79,6 +79,10 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = [], 
   return {
     equity,
     accountLoaded:        account.equity != null,
+    // Daily-risk comes from the local DB (separate fetch from the Alpaca
+    // account). trade_date is only present when the row actually loaded, so a
+    // failed fetch ({}) reads as not-loaded instead of a falsely-armed breaker.
+    riskLoaded:           dailyRisk.trade_date != null,
     dailyPL,
     dailyPLPct:           equity ? dailyPL / equity * 100 : 0,
     overallPL,

@@ -4,31 +4,51 @@ import { flowTradeApi } from './api.js'
 export function ProviderStatusBadge() {
   const [config, setConfig]   = useState(null)
   const [health, setHealth]   = useState(null)
+  const [status, setStatus]   = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let cancelled = false
     async function load() {
       try {
-        const [cfg, h] = await Promise.all([
+        const [cfg, h, st] = await Promise.all([
           flowTradeApi.getProviderConfig(),
-          flowTradeApi.getProviderHealth(),
+          flowTradeApi.getProviderHealth().catch(() => null),
+          flowTradeApi.getStatus().catch(() => null),
         ])
-        if (!cancelled) { setConfig(cfg); setHealth(h) }
-      } catch { /* daemon offline */ }
-      finally { if (!cancelled) setLoading(false) }
+        if (!cancelled) { setConfig(cfg); setHealth(h); setStatus(st) }
+      } catch {
+        if (!cancelled) setConfig(null) // daemon/provider config unreadable
+      } finally { if (!cancelled) setLoading(false) }
     }
     load()
     const timer = setInterval(load, 30_000)
     return () => { cancelled = true; clearInterval(timer) }
   }, [])
 
-  if (loading || !config) return null
+  // Only stay invisible on the very first paint before any attempt resolves.
+  if (loading && !config) return null
+
+  // Couldn't read provider config — show an explicit unknown badge rather than
+  // vanishing. A disappearing LIVE/SIM cue is itself a safety gap.
+  if (!config) {
+    return (
+      <span
+        title="Provider status unavailable — daemon unreachable"
+        className="inline-flex items-center gap-1 text-[10px] font-bold tracking-widest px-2 py-0.5 rounded-full border uppercase text-amber-300 bg-amber-500/10 border-amber-400/30"
+      >
+        ⚠ STATUS?
+      </span>
+    )
+  }
 
   const provider = config.provider ?? 'local'
   const env      = config.environment ?? 'sim'
   const isLive   = env === 'live'
-  const healthy  = health?.healthy !== false
+  // Unknown health (no payload) is amber, not green — never imply "healthy".
+  const healthState = health == null ? 'unknown' : health.healthy === false ? 'down' : 'ok'
+  const healthDot   = healthState === 'ok' ? 'bg-emerald-400' : healthState === 'down' ? 'bg-red-400' : 'bg-amber-400'
+  const sipDown     = status?.sipVolumeAvailable === false
 
   return (
     <div className="flex items-center gap-1.5">
@@ -43,16 +63,25 @@ export function ProviderStatusBadge() {
         {isLive ? '⚠ LIVE' : 'SIM'}
       </span>
 
-      {/* Provider name + health dot */}
+      {/* Provider name + health dot (non-local only) */}
       {provider !== 'local' && (
         <span
           className="inline-flex items-center gap-1 text-[10px] text-white/50"
-          title={health?.message ?? ''}
+          title={health?.message ?? (healthState === 'unknown' ? 'Provider health unknown' : '')}
         >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${healthy ? 'bg-emerald-400' : 'bg-red-400'}`}
-          />
+          <span className={`h-1.5 w-1.5 rounded-full ${healthDot}`} />
           {provider}
+        </span>
+      )}
+
+      {/* SIP degradation — volume gating is running on IEX only */}
+      {sipDown && (
+        <span
+          className="inline-flex items-center gap-1 text-[10px] text-amber-300/80"
+          title="SIP feed unavailable (free tier) — volume confirmation is running on IEX volume only"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+          IEX vol
         </span>
       )}
     </div>

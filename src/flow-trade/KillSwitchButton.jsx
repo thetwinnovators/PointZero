@@ -1,10 +1,18 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ShieldOff, ShieldCheck } from 'lucide-react'
 import { flowTradeApi } from './api.js'
 
 export function KillSwitchButton({ active, onToggle }) {
   const [loading, setLoading] = useState(false)
   const [confirm, setConfirm] = useState(false)
+
+  // Auto-disarm the confirm state so a primed button can't be triggered by a
+  // stray click minutes later.
+  useEffect(() => {
+    if (!confirm) return
+    const t = setTimeout(() => setConfirm(false), 5_000)
+    return () => clearTimeout(t)
+  }, [confirm])
 
   async function toggle() {
     if (!active && !confirm) { setConfirm(true); return }
@@ -43,10 +51,10 @@ export function KillSwitchButton({ active, onToggle }) {
           ? 'border-orange-400/60 bg-orange-500/20 text-orange-300 hover:bg-orange-500/30'
           : 'border-white/10 bg-white/[0.04] text-white/40 hover:text-white/70 hover:border-white/20'
       }`}
-      title="Activate kill switch — halts all new orders"
+      title="Activate kill switch — halts all new orders AND closes every open position at market"
     >
       <ShieldCheck size={13} />
-      {confirm ? 'Confirm halt' : 'Kill switch'}
+      {confirm ? 'Confirm — halt & close all' : 'Kill switch'}
     </button>
   )
 }

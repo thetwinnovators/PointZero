@@ -126,11 +126,20 @@ export function RiskSidebar() {
   const T = useT()
   const { risk: r, positions: MOCK_POSITIONS, orders, refresh } = useV2()
   const [closing, setClosing] = useState(null)           // symbol being exited
+  const [armedExit, setArmedExit] = useState(null)       // symbol armed (first click) for confirm
   const [exitError, setExitError] = useState(null)       // symbol that failed
   const [optimisticClosed, setOptimisticClosed] = useState(new Set()) // hide immediately after exit
 
   const handleExit = async (symbol) => {
     if (closing) return
+    // First click arms; second click closes. Auto-disarms so a stray click later
+    // can't market-close a live position.
+    if (armedExit !== symbol) {
+      setArmedExit(symbol)
+      setTimeout(() => setArmedExit(a => (a === symbol ? null : a)), 4_000)
+      return
+    }
+    setArmedExit(null)
     setClosing(symbol)
     setExitError(null)
     try {
@@ -160,16 +169,18 @@ export function RiskSidebar() {
           Risk
         </div>
         <div className="flex items-center gap-1">
-          {r.circuitBreakerTripped
-            ? <AlertTriangle size={10} style={{ color: T.danger, flexShrink: 0 }} />
-            : <CheckCircle2  size={10} style={{ color: 'rgba(45,212,191,0.55)', flexShrink: 0 }} />
+          {!r.riskLoaded
+            ? <AlertTriangle size={10} style={{ color: T.fgTertiary, flexShrink: 0 }} />
+            : r.circuitBreakerTripped
+              ? <AlertTriangle size={10} style={{ color: T.danger, flexShrink: 0 }} />
+              : <CheckCircle2  size={10} style={{ color: 'rgba(45,212,191,0.55)', flexShrink: 0 }} />
           }
           <span style={{
             fontSize: 10,
             fontWeight: 500,
-            color: r.circuitBreakerTripped ? T.danger : 'rgba(45,212,191,0.55)',
+            color: !r.riskLoaded ? T.fgTertiary : r.circuitBreakerTripped ? T.danger : 'rgba(45,212,191,0.55)',
           }}>
-            {r.circuitBreakerTripped ? 'Breaker tripped' : 'Circuit armed'}
+            {!r.riskLoaded ? 'Risk status unavailable' : r.circuitBreakerTripped ? 'Breaker tripped' : 'Circuit armed'}
           </span>
         </div>
       </div>
@@ -195,15 +206,17 @@ export function RiskSidebar() {
             <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 5 }}>
               Today's P&amp;L
             </div>
-            <div style={{ fontSize: 22, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1.1 }}>
-              {dayPos ? '+' : ''}${r.dailyPL.toFixed(2)}
+            <div style={{ fontSize: 22, fontWeight: 600, fontFamily: 'monospace', color: r.accountLoaded ? T.fgPrimary : T.fgTertiary, lineHeight: 1.1 }}>
+              {r.accountLoaded ? `${dayPos ? '+' : ''}$${r.dailyPL.toFixed(2)}` : '—'}
             </div>
             <div style={{ fontSize: 11, color: T.fgTertiary, marginTop: 4 }}>
-              {dayPos ? '+' : ''}{r.dailyPLPct.toFixed(2)}% · {(plLimitUsed * 100).toFixed(0)}% of limit used
+              {r.accountLoaded
+                ? `${dayPos ? '+' : ''}${r.dailyPLPct.toFixed(2)}% · ${(plLimitUsed * 100).toFixed(0)}% of limit used`
+                : 'Account data unavailable'}
             </div>
             <div className="mt-3 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
               <div className="h-full rounded-full" style={{
-                width: `${Math.min(100, plLimitUsed * 100).toFixed(1)}%`,
+                width: r.accountLoaded ? `${Math.min(100, plLimitUsed * 100).toFixed(1)}%` : '0%',
                 background: plLimitUsed > 0.8 ? T.danger : plLimitUsed > 0.5 ? T.warning : T.success,
               }} />
             </div>
@@ -225,7 +238,7 @@ export function RiskSidebar() {
       <div className="grid grid-cols-2 gap-1.5">
         {[
           { label: 'Max Loss',  value: r.accountLoaded ? `$${r.dailyLossLimit.toFixed(0)}` : '—' },
-          { label: 'Exposure',  value: `${r.totalExposure.toFixed(1)}%` },
+          { label: 'Exposure',  value: r.accountLoaded ? `${r.totalExposure.toFixed(1)}%` : '—' },
           { label: 'Positions', value: `${r.openPositions}/${r.maxPositions}` },
           { label: 'Free slot', value: `${r.maxPositions - r.openPositions}` },
         ].map(({ label, value }) => (
@@ -303,22 +316,26 @@ export function RiskSidebar() {
                 <button
                   onClick={() => handleExit(pos.symbol)}
                   disabled={!!closing}
-                  title={closing === pos.symbol ? 'Closing…' : exitError === pos.symbol ? 'Failed' : 'Exit position'}
+                  title={closing === pos.symbol ? 'Closing…' : exitError === pos.symbol ? 'Failed' : armedExit === pos.symbol ? `Click again to close ${pos.symbol} at market` : 'Exit position'}
                   className="absolute"
                   style={{
-                    top: 6, right: 6,
-                    background: 'transparent', border: 'none', padding: 2, lineHeight: 0,
-                    color: exitError === pos.symbol ? T.danger : 'rgba(248,113,113,0.30)',
+                    top: 6, right: 6, lineHeight: 0,
+                    background: armedExit === pos.symbol ? 'rgba(248,113,113,0.15)' : 'transparent',
+                    border: armedExit === pos.symbol ? '0.5px solid rgba(248,113,113,0.5)' : 'none',
+                    borderRadius: 4, padding: armedExit === pos.symbol ? '2px 5px' : 2,
+                    color: (exitError === pos.symbol || armedExit === pos.symbol) ? T.danger : 'rgba(248,113,113,0.30)',
                     cursor: closing ? 'default' : 'pointer',
                     opacity: closing && closing !== pos.symbol ? 0.2 : 1,
                     transition: 'color 120ms',
                   }}
-                  onMouseEnter={e => { if (!closing) e.currentTarget.style.color = T.danger }}
-                  onMouseLeave={e => { if (!closing) e.currentTarget.style.color = exitError === pos.symbol ? T.danger : 'rgba(248,113,113,0.30)' }}
+                  onMouseEnter={e => { if (!closing && armedExit !== pos.symbol) e.currentTarget.style.color = T.danger }}
+                  onMouseLeave={e => { if (!closing && armedExit !== pos.symbol) e.currentTarget.style.color = exitError === pos.symbol ? T.danger : 'rgba(248,113,113,0.30)' }}
                 >
                   {closing === pos.symbol
                     ? <span style={{ fontSize: 9, color: T.fgTertiary }}>…</span>
-                    : <X size={12} />
+                    : armedExit === pos.symbol
+                      ? <span style={{ fontSize: 9, fontWeight: 700 }}>Close?</span>
+                      : <X size={12} />
                   }
                 </button>
 

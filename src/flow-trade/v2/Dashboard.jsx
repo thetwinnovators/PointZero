@@ -80,7 +80,7 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 }
 
 // ── Triage card (8-row structured layout) ────────────────────────────────────
-function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false, feedBaseline = null }) {
+function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false, feedBaseline = null, risk = null }) {
   const T = useT()
   const isLong     = sym.direction === 'long'
   const priceUp    = sym.changePct != null ? sym.changePct >= 0 : isLong
@@ -277,11 +277,32 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         {sym.feedAgreement !== feedBaseline && <FeedHealthBadge status={sym.feedAgreement} />}
       </div>
 
-      {/* ── Row 8: Last scanned / BUY or SELL (qty picker when active) ── */}
+      {/* ── Row 8: Last scanned / BUY or SELL (qty picker + $-risk preview when active) ── */}
       <div className="flex items-center justify-between gap-2 px-3 py-2.5">
         {orderState === 'qty' ? (
-          /* ── Qty picker ── */
-          <div className="flex items-center gap-1.5 w-full" onClick={e => e.stopPropagation()}>
+          /* ── Qty picker (with $-risk preview) ── */
+          <div className="flex flex-col gap-1.5 w-full" onClick={e => e.stopPropagation()}>
+            {(() => {
+              const riskDollars = (sym.entry != null && sym.stop != null) ? qty * Math.abs(sym.entry - sym.stop) : null
+              const notional    = sym.entry != null ? qty * sym.entry : null
+              const overBudget  = risk?.dailyLossLimit && riskDollars != null && riskDollars > risk.dailyLossLimit
+              const overBuying  = risk?.equity && notional != null && notional > risk.equity
+              if (riskDollars == null && notional == null) return null
+              return (
+                <div style={{ fontSize: 10, fontFamily: 'monospace', color: T.fgTertiary, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {riskDollars != null && (
+                    <span>risk <span style={{ color: overBudget ? T.short : T.fgSecondary, fontWeight: 600 }}>${riskDollars.toFixed(2)}</span></span>
+                  )}
+                  {notional != null && (
+                    <span>· notional <span style={{ color: overBuying ? T.short : T.fgSecondary, fontWeight: 600 }}>${notional.toFixed(0)}</span></span>
+                  )}
+                  {(overBudget || overBuying) && (
+                    <span style={{ color: T.short }}>⚠ {overBudget ? 'exceeds daily loss limit' : 'exceeds buying power'}</span>
+                  )}
+                </div>
+              )
+            })()}
+          <div className="flex items-center gap-1.5 w-full">
             <button
               onClick={handleCancel}
               style={{ fontSize: 14, lineHeight: 1, padding: '3px 6px', color: T.fgTertiary, background: 'transparent', border: 'none', cursor: 'pointer', flexShrink: 0 }}
@@ -323,6 +344,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
             >
               ✓ {qty} share{qty !== 1 ? 's' : ''}
             </button>
+          </div>
           </div>
         ) : (
           /* ── Normal: last scanned timestamp + action button (only when signal is live) ── */
@@ -543,7 +565,7 @@ export function Dashboard({ onSelectSymbol }) {
             ) : (
               <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
                 {actionable.map(sym => (
-                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} />
+                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
                 ))}
               </div>
             )}
@@ -556,7 +578,7 @@ export function Dashboard({ onSelectSymbol }) {
             <SectionHead label="Forming / watching" count={forming.length} dotColor={T.warning} />
             <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
               {forming.map(sym => (
-                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} />
+                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
               ))}
             </div>
           </div>
@@ -568,7 +590,7 @@ export function Dashboard({ onSelectSymbol }) {
             <SectionHead label="Waiting for new signal" count={expired.length} dotColor={T.fgTertiary} />
             <div className="grid gap-6 grid-cols-2 lg:grid-cols-3" style={{ opacity: 0.6 }}>
               {expired.map(sym => (
-                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} />
+                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
               ))}
             </div>
           </div>
