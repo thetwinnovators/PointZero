@@ -257,6 +257,7 @@ const DEFAULT_STATE = {
   aiMode:        'analyst',
   ftSettings:    DEFAULT_FT_SETTINGS,
   approvalQueue: [],
+  marketOpen:    null,   // null = unknown; true/false from daemon /status
   loading:       true,
   offline:       false,
 }
@@ -266,7 +267,7 @@ function DataLayer({ children }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [rawWatchlist, signals, localPos, alpacaPos, alpacaOrders, account, dailyRisk, settings, approvalQueue] = await Promise.all([
+      const [rawWatchlist, signals, localPos, alpacaPos, alpacaOrders, account, dailyRisk, settings, approvalQueue, daemonStatus] = await Promise.all([
         flowTradeApi.getWatchlist().catch(() => []),
         flowTradeApi.getSignals().catch(() => []),
         flowTradeApi.getPositions().catch(() => []),
@@ -276,6 +277,7 @@ function DataLayer({ children }) {
         flowTradeApi.getDailyRisk().catch(() => ({})),
         flowTradeApi.getSettings().catch(() => ({})),
         flowTradeApi.getApprovalQueue().catch(() => []),
+        flowTradeApi.getStatus().catch(() => ({})),
       ])
 
       const positions = buildPositions(alpacaPos, localPos)
@@ -360,7 +362,7 @@ function DataLayer({ children }) {
         dailyLossLimitPct:   settings?.daily_loss_limit_pct  ?? DEFAULT_FT_SETTINGS.dailyLossLimitPct,
         scanCadenceMin:      settings?.scan_cadence_min       ?? DEFAULT_FT_SETTINGS.scanCadenceMin,
       }
-      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', ftSettings, approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], loading: false, offline: false })
+      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', ftSettings, approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], marketOpen: daemonStatus?.marketOpen ?? null, loading: false, offline: false })
     } catch (err) {
       console.warn('[FlowTradeV2] fetch failed:', err.message)
       setState(s => ({ ...s, loading: false, offline: true }))

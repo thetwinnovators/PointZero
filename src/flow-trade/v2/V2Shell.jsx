@@ -43,7 +43,7 @@ const MODE_META = {
 // ── V2 Shell ──────────────────────────────────────────────────────────────────
 export function V2Shell() {
   const T = useT()
-  const { refresh, loading, offline, aiMode } = useV2()
+  const { refresh, loading, offline, aiMode, marketOpen } = useV2()
   const [screen, setScreen]               = useState('dashboard')
   const [selectedTicker, setSelectedTicker] = useState(null)
   const [refreshing, setRefreshing]       = useState(false)
@@ -106,6 +106,26 @@ export function V2Shell() {
             <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: meta.color }} />
             <span style={{ color: meta.color, fontWeight: 500 }}>{meta.label}</span>
           </div>
+
+          {/* Market open / closed — distinct from feed/daemon status below */}
+          {!offline && marketOpen != null && (
+            <div
+              className="flex items-center gap-1.5 rounded-full flex-shrink-0"
+              style={{
+                padding: '3px 10px', fontSize: 11,
+                background: marketOpen ? 'rgba(52,211,153,0.10)' : 'rgba(251,191,36,0.10)',
+                border:     `0.5px solid ${marketOpen ? 'rgba(52,211,153,0.30)' : 'rgba(251,191,36,0.30)'}`,
+              }}
+              title={marketOpen
+                ? 'US market is open — signals fire 9:45 AM–3:45 PM ET'
+                : 'US market is closed (weekend, holiday, or outside 9:30 AM–4:00 PM ET) — scanning resumes at the next open'}
+            >
+              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: marketOpen ? '#34d399' : '#fbbf24' }} />
+              <span style={{ color: marketOpen ? 'rgba(52,211,153,0.85)' : 'rgba(251,191,36,0.85)', fontWeight: 500 }}>
+                {marketOpen ? 'Market open' : 'Market closed'}
+              </span>
+            </div>
+          )}
 
           {/* Feed status — live / syncing / offline */}
           <div className="flex items-center gap-1.5 flex-shrink-0" style={{ fontSize: 11 }}>
