@@ -135,9 +135,10 @@ export class FlowTradeModule {
     this.sipRefreshTimer = setInterval(() => { this.refreshSipVolumes().catch(() => {}) }, 60_000)
     // Liveness guard: reconnect if trade ticks go silent for > 90 s during market hours
     this.livenessTimer = setInterval(() => { this.checkFeedLiveness() }, 60_000)
-    // Close-sync: when Alpaca holds the bracket, detect broker-side fills and
-    // close local rows with real exit prices (no-op for the local sim provider).
-    this.closeSyncTimer = setInterval(() => { this.syncAlpacaCloses().catch(() => {}) }, 10_000)
+    // Alpaca state sync: detect broker-side fills (close local rows at the real
+    // exit price) and remediate any position missing its bracket protection
+    // (no-op for the local sim provider).
+    this.closeSyncTimer = setInterval(() => { this.syncAlpacaState().catch(() => {}) }, 10_000)
   }
 
   stop(): void {
@@ -250,10 +251,11 @@ export class FlowTradeModule {
     return true
   }
 
-  /** When Alpaca holds the bracket, the broker closes positions (stop/target).
-   *  This detects positions that vanished from the broker and closes the local
-   *  row with the real exit price, so local state tracks broker truth. */
-  private async syncAlpacaCloses(): Promise<void> {
+  /** Reconcile Alpaca-held positions against broker truth on a short interval:
+   *  (1) close local rows whose broker position vanished (a bracket leg filled),
+   *  using the real exit fill price; (2) missing-leg remediation — a live
+   *  position with no resting protective order is flattened (fail-closed). */
+  private async syncAlpacaState(): Promise<void> {
     const provider = this.executionRouter.getProvider()
     if (provider.name !== 'alpaca') return
 
@@ -266,27 +268,48 @@ export class FlowTradeModule {
     try { livePositions = await provider.getPositions() }
     catch { return }  // can't verify — leave it for the reconciler to flag
     const liveSymbols = new Set(livePositions.map(p => p.symbol))
+
+    // (1) Closes — local open but no longer at the broker → a leg filled.
     const closed = localOpen.filter(p => !liveSymbols.has(p.symbol))
-    if (closed.length === 0) return
+    if (closed.length > 0) {
+      let fills: Awaited<ReturnType<typeof provider.getFills>> = []
+      try {
+        const earliest = closed.reduce((m, p) => (p.opened_at < m ? p.opened_at : m), closed[0]!.opened_at)
+        fills = await provider.getFills(earliest)
+      } catch { /* no fills — close with null pnl, reconciler still consistent */ }
 
-    let fills: Awaited<ReturnType<typeof provider.getFills>> = []
-    try {
-      const earliest = closed.reduce((m, p) => (p.opened_at < m ? p.opened_at : m), closed[0]!.opened_at)
-      fills = await provider.getFills(earliest)
-    } catch { /* no fills — close with null pnl, reconciler still consistent */ }
-
-    for (const pos of closed) {
-      const isLong   = pos.direction === 'long'
-      const exitSide = isLong ? 'sell' : 'buy'
-      const exit = fills
-        .filter(f => f.symbol === pos.symbol && f.side?.startsWith(exitSide) && f.filledAt >= pos.opened_at)
-        .sort((a, b) => b.filledAt.localeCompare(a.filledAt))[0]
-      const closePrice = exit?.price ?? null
-      let reason: PositionStatus = 'closed'
-      if (closePrice != null) {
-        reason = (isLong ? closePrice <= pos.stop_level : closePrice >= pos.stop_level) ? 'stop_hit' : 'target_hit'
+      for (const pos of closed) {
+        const isLong   = pos.direction === 'long'
+        const exitSide = isLong ? 'sell' : 'buy'
+        const exit = fills
+          .filter(f => f.symbol === pos.symbol && f.side?.startsWith(exitSide) && f.filledAt >= pos.opened_at)
+          .sort((a, b) => b.filledAt.localeCompare(a.filledAt))[0]
+        const closePrice = exit?.price ?? null
+        let reason: PositionStatus = 'closed'
+        if (closePrice != null) {
+          reason = (isLong ? closePrice <= pos.stop_level : closePrice >= pos.stop_level) ? 'stop_hit' : 'target_hit'
+        }
+        this.closeLocalPosition(pos, closePrice, reason)
       }
-      this.closeLocalPosition(pos, closePrice, reason)
+    }
+
+    // (2) Missing-leg remediation — a live position must always carry a resting
+    // protective order (the OCO stop/target legs). If none exists past a short
+    // grace after entry (legs register a beat after the entry fills), the
+    // bracket is broken → flatten the position rather than run it unprotected.
+    let openOrders
+    try { openOrders = await provider.getOpenOrders() }
+    catch { return }
+    const protectedSymbols = new Set(openOrders.map(o => o.symbol))
+    const GRACE_MS = 30_000
+    for (const pos of localOpen) {
+      if (!liveSymbols.has(pos.symbol)) continue                              // already handled as a close
+      if (protectedSymbols.has(pos.symbol)) continue                         // has a resting protective order
+      if (Date.now() - new Date(pos.opened_at).getTime() < GRACE_MS) continue // legs may still be registering
+      try { await provider.flattenSymbol(pos.symbol) } catch { /* best effort */ }
+      this.closeLocalPosition(pos, null, 'force_closed')
+      this.hub.emit({ type: 'autopilot_blocked', data: { symbol: pos.symbol, reason: 'Missing bracket protection — position flattened' } })
+      console.warn(`[flow-trade] missing-leg remediation: flattened ${pos.symbol} (no resting protective order)`)
     }
   }
 
@@ -509,8 +532,8 @@ export class FlowTradeModule {
     }
   }
 
-  /** Paper-fill a signal: risk gate → build CanonicalOrderIntent → route through ExecutionRoutingService → DB insert.
-   *  Synchronous fallback for local provider; async for bridge-backed providers. */
+  /** Paper-fill a signal: compute entry/size from the signal, then route through
+   *  the shared provider path (kill-switch + risk + reconciliation + bracket). */
   private simulatePaperFill(
     signal: Signal,
     qty?: number | null,
@@ -523,16 +546,6 @@ export class FlowTradeModule {
     stopLevel:  number
     targetLevel: number
   } {
-    // Kill-switch + reconciliation halt check
-    this.assertTradingAllowed()
-
-    const check = this.riskEngine.canOpenSignal(this.accountBalance)
-    if (!check.allowed) {
-      const err = new Error(check.reason) as Error & { riskBlocked?: boolean }
-      err.riskBlocked = true
-      throw err
-    }
-
     const entryMid   = (signal.entry_zone_low + signal.entry_zone_high) / 2
     const entryPrice = Math.round(entryMid * 100) / 100
     const convScore  = signal.conviction_score ?? 4
@@ -540,82 +553,132 @@ export class FlowTradeModule {
       ? Math.max(1, Math.floor(Number(qty)))
       : this.riskEngine.convictionShares(convScore, signal.risk_reward)
 
+    return this.placeOrderViaProvider({
+      symbol:      signal.symbol,
+      direction:   signal.direction,
+      shares,
+      entryType:   'limit',
+      entryPrice,
+      stopLevel:   signal.stop_level,
+      targetLevel: signal.target_level,
+      sourceMode,
+      signalId:    signal.id,
+      setupType:   signal.setup_type,
+      regime:      signal.regime ?? this.regimeClassifier.getRegime(),
+      conviction:  convScore,
+    })
+  }
+
+  /** Single order-placement choke point for EVERY new position — signal,
+   *  approval, autopilot, and manual all flow through here, so they share the
+   *  kill switch, reconciliation halt, and daily-risk gate. Builds the
+   *  CanonicalOrderIntent and routes through the active provider: a synchronous
+   *  local-sim insert, or an async broker submit (Alpaca native bracket) with
+   *  unknown-state resolution on failure. */
+  private placeOrderViaProvider(p: {
+    symbol:      string
+    direction:   'long' | 'short'
+    shares:      number
+    entryType?:  'limit' | 'market'
+    entryPrice:  number
+    stopLevel:   number
+    targetLevel: number
+    sourceMode:  'permission' | 'autopilot'
+    signalId:    string | null
+    setupType:   string
+    regime:      string
+    conviction?: number
+  }): {
+    positionId: string
+    symbol:     string
+    qty:        number
+    entryPrice: number
+    stopLevel:  number
+    targetLevel: number
+  } {
+    // Kill switch + reconciliation halt + daily-risk gate — one place, every path.
+    this.assertTradingAllowed()
+    const check = this.riskEngine.canOpenSignal(this.accountBalance)
+    if (!check.allowed) {
+      const err = new Error(check.reason ?? 'Risk gate blocked') as Error & { riskBlocked?: boolean }
+      err.riskBlocked = true
+      throw err
+    }
+
+    const shares   = Math.max(1, Math.floor(p.shares))
     const intentId = `int_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     const cfg      = this.executionRouter.getConfig()
 
     const intent: CanonicalOrderIntent = {
       intentId,
-      strategyId:   signal.setup_type,
-      regime:       signal.regime ?? this.regimeClassifier.getRegime(),
-      symbol:       signal.symbol,
-      side:         signal.direction === 'long' ? 'buy' : 'sell',
+      strategyId:   p.setupType,
+      regime:       p.regime,
+      symbol:       p.symbol,
+      side:         p.direction === 'long' ? 'buy' : 'sell',
       quantityType: 'shares',
       quantity:     shares,
-      entryType:    'limit',
-      entryPrice,
-      stopLoss:     signal.stop_level,
-      takeProfit:   signal.target_level,
+      entryType:    p.entryType ?? 'limit',
+      entryPrice:   p.entryPrice,
+      stopLoss:     p.stopLevel,
+      takeProfit:   p.targetLevel,
       tif:          'day',
-      sourceMode,
+      sourceMode:   p.sourceMode,
       environment:  cfg.environment,
       metadata: {
-        scanner:           signal.setup_type,
-        conviction:        convScore,
-        thesisId:          signal.id,
-        flowTradeVersion:  'v4',
+        scanner:          p.setupType,
+        conviction:       p.conviction,
+        thesisId:         p.signalId ?? undefined,
+        flowTradeVersion: 'v4',
       },
     }
 
-    // Log intent creation
-    this.hub.emit({ type: 'intent_created', data: { intentId, symbol: signal.symbol, sourceMode } })
+    this.hub.emit({ type: 'intent_created', data: { intentId, symbol: p.symbol, sourceMode: p.sourceMode } })
 
     const provider = this.executionRouter.getProvider()
+    const posId    = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    const result   = { positionId: posId, symbol: p.symbol, qty: shares, entryPrice: p.entryPrice, stopLevel: p.stopLevel, targetLevel: p.targetLevel }
 
     if (provider.name === 'local') {
-      // Synchronous local path — insert directly (no async needed)
-      const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      // Synchronous local sim — insert directly.
       this.db.prepare(`
         INSERT INTO positions
           (id, signal_id, symbol, direction, entry_price, stop_level, target_level,
            quantity, status, opened_at, provider, provider_order_id, provider_environment, normalized_status, strategy_id, regime)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, 'local', ?, 'sim', 'open', ?, ?)
       `).run(
-        posId, signal.id, signal.symbol, signal.direction,
-        entryPrice, signal.stop_level, signal.target_level,
+        posId, p.signalId, p.symbol, p.direction,
+        p.entryPrice, p.stopLevel, p.targetLevel,
         shares, new Date().toISOString(),
-        posId, signal.setup_type, signal.regime ?? '',
+        posId, p.setupType, p.regime,
       )
       this.riskEngine.incrementPositions()
-      this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares } })
-      return { positionId: posId, symbol: signal.symbol, qty: shares, entryPrice, stopLevel: signal.stop_level, targetLevel: signal.target_level }
+      this.hub.emit({ type: 'position_opened', data: { symbol: p.symbol, direction: p.direction, qty: shares } })
+      return result
     }
 
-    // Bridge-backed path — fire-and-forget async; local DB record created on ack
-    const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    // Broker-backed path — insert a pending row, submit async, resolve on ack/error.
     this.db.prepare(`
       INSERT INTO positions
         (id, signal_id, symbol, direction, entry_price, stop_level, target_level,
          quantity, status, opened_at, provider, provider_order_id, provider_environment, normalized_status, strategy_id, regime)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, 'pending', ?, ?)
     `).run(
-      posId, signal.id, signal.symbol, signal.direction,
-      entryPrice, signal.stop_level, signal.target_level,
+      posId, p.signalId, p.symbol, p.direction,
+      p.entryPrice, p.stopLevel, p.targetLevel,
       shares, new Date().toISOString(),
       provider.name, intentId, cfg.environment,
-      signal.setup_type, signal.regime ?? '',
+      p.setupType, p.regime,
     )
     this.riskEngine.incrementPositions()
 
-    // Submit to provider async; update DB on ack
     this.executionRouter.submitOrder(intent).then((ack) => {
       this.db.prepare(
         'UPDATE positions SET provider_order_id = ?, normalized_status = ? WHERE id = ?',
       ).run(ack.providerOrderId, ack.status, posId)
-      this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares, providerOrderId: ack.providerOrderId } })
+      this.hub.emit({ type: 'position_opened', data: { symbol: p.symbol, direction: p.direction, qty: shares, providerOrderId: ack.providerOrderId } })
     }).catch(async (e: any) => {
       // Submit failed — but the order MAY have reached the broker (e.g. timeout
-      // after send). Never fabricate a close until broker truth is checked,
-      // otherwise a placed position is silently lost.
+      // after send). Never fabricate a close until broker truth is checked.
       const reason = e?.message ?? 'Provider submit failed'
       let placed: boolean | null = null
       try {
@@ -632,21 +695,18 @@ export class FlowTradeModule {
       }
 
       if (placed === true) {
-        this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares } })
+        this.hub.emit({ type: 'position_opened', data: { symbol: p.symbol, direction: p.direction, qty: shares } })
       } else if (placed === false) {
-        // Definitively not placed — safe to release the slot.
         this.db.prepare("UPDATE positions SET normalized_status = 'rejected', status = 'force_closed' WHERE id = ?").run(posId)
         this.riskEngine.decrementPositions()
-        this.hub.emit({ type: 'autopilot_blocked', data: { symbol: signal.symbol, reason } })
+        this.hub.emit({ type: 'autopilot_blocked', data: { symbol: p.symbol, reason } })
       } else {
-        // Unknown — leave the position OPEN and flagged so reconciliation
-        // surfaces it, rather than losing track of a possibly-live position.
         this.db.prepare("UPDATE positions SET normalized_status = 'submit_unknown' WHERE id = ?").run(posId)
-        this.hub.emit({ type: 'autopilot_blocked', data: { symbol: signal.symbol, reason: `${reason} (state unknown — left open for reconciliation)` } })
+        this.hub.emit({ type: 'autopilot_blocked', data: { symbol: p.symbol, reason: `${reason} (state unknown — left open for reconciliation)` } })
       }
     })
 
-    return { positionId: posId, symbol: signal.symbol, qty: shares, entryPrice, stopLevel: signal.stop_level, targetLevel: signal.target_level }
+    return result
   }
 
   /** ET calendar date (YYYY-MM-DD) for an ISO timestamp. */
@@ -1482,16 +1542,6 @@ export class FlowTradeModule {
       if (!direction || !['long', 'short'].includes(direction))
         return reply.code(400).send({ error: 'direction must be "long" or "short"' })
 
-      // Kill switch + reconciliation halt apply to manual orders too.
-      try {
-        this.assertTradingAllowed()
-      } catch (e: any) {
-        return reply.code(409).send({ error: String(e?.message ?? 'Trading halted') })
-      }
-
-      const check = this.riskEngine.canOpenSignal(this.accountBalance)
-      if (!check.allowed) return reply.code(400).send({ error: check.reason })
-
       const sym    = symbol.toUpperCase()
       const shares = Math.max(1, Math.floor(Number(qty) || 1))
       const isLong = direction === 'long'
@@ -1514,24 +1564,35 @@ export class FlowTradeModule {
       const stop_level   = isLong ? +(price * (1 - sp  / 100)).toFixed(2) : +(price * (1 + sp  / 100)).toFixed(2)
       const target_level = isLong ? +(price * (1 + tp  / 100)).toFixed(2) : +(price * (1 - tp  / 100)).toFixed(2)
 
-      const posId = `pos_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-      this.db.prepare(`
-        INSERT INTO positions
-          (id, signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
-        VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 'open', ?)
-      `).run(posId, sym, direction, price, stop_level, target_level, shares, new Date().toISOString())
-
-      this.riskEngine.incrementPositions()
-      this.hub.emit({ type: 'position_opened', data: { symbol: sym, direction, qty: shares } })
-
-      return reply.code(201).send({
-        positionId:  posId,
-        symbol:      sym,
-        qty:         shares,
-        entryPrice:  price,
-        stopLevel:   stop_level,
-        targetLevel: target_level,
-      })
+      // Route through the same provider path as signals — manual orders hit the
+      // kill switch, reconciliation halt, risk gate, and (when Alpaca is active)
+      // a real broker bracket. Market entry so it fills immediately.
+      try {
+        const r = this.placeOrderViaProvider({
+          symbol:      sym,
+          direction:   direction as 'long' | 'short',
+          shares,
+          entryType:   'market',
+          entryPrice:  price,
+          stopLevel:   stop_level,
+          targetLevel: target_level,
+          sourceMode:  'permission',
+          signalId:    null,
+          setupType:   'manual',
+          regime:      this.regimeClassifier.getRegime(),
+        })
+        return reply.code(201).send({
+          positionId:  r.positionId,
+          symbol:      r.symbol,
+          qty:         r.qty,
+          entryPrice:  r.entryPrice,
+          stopLevel:   r.stopLevel,
+          targetLevel: r.targetLevel,
+        })
+      } catch (e: any) {
+        if (e?.riskBlocked) return reply.code(400).send({ error: String(e?.message ?? 'Risk gate blocked') })
+        return reply.code(409).send({ error: String(e?.message ?? 'Trading halted') })
+      }
     })
 
     app.get('/flow-trade/daily-risk', (req, reply) => {

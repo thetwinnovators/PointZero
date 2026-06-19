@@ -145,10 +145,10 @@ describe('KillSwitchService', async () => {
 // ── Unit: canonical intent config validation ──────────────────────────────────
 
 describe('TradingProviderConfig', () => {
-  it('DEFAULT_PROVIDER_CONFIG is sim environment', async () => {
+  it('DEFAULT_PROVIDER_CONFIG is the Alpaca paper provider, sim env, kill switch off', async () => {
     const { DEFAULT_PROVIDER_CONFIG } = await import('../models/CanonicalOrderIntent.js')
     assert.equal(DEFAULT_PROVIDER_CONFIG.environment, 'sim')
-    assert.equal(DEFAULT_PROVIDER_CONFIG.provider, 'local')
+    assert.equal(DEFAULT_PROVIDER_CONFIG.provider, 'alpaca')
     assert.equal(DEFAULT_PROVIDER_CONFIG.killSwitch, false)
   })
 })
