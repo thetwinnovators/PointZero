@@ -20,6 +20,12 @@ import { ReconciliationService } from './execution/reconciliation/reconcileExecu
 import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus } from './types.js'
 import type { Bar } from './indicators.js'
 import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
+
+// A trade tick older than this (vs. wall clock, during market hours) means the
+// feed is delayed/backlogged — its price is not safe to trade on. Connection
+// liveness is a separate concern handled by the bridge's stale timer.
+const FRESH_TRADE_MS = 20_000
+
 export class FlowTradeModule {
   private readonly db:              Database.Database
   private readonly hub:             SseHub
@@ -37,6 +43,9 @@ export class FlowTradeModule {
   private sipRefreshTimer:        ReturnType<typeof setInterval> | null = null
   private livenessTimer:          ReturnType<typeof setInterval> | null = null
   private closeSyncTimer:         ReturnType<typeof setInterval> | null = null
+  /** False once the SIP bars feed returns an entitlement error (free tier) —
+   *  volume gating then runs on IEX-only volume. Surfaced in /status. */
+  private sipVolumeAvailable = true
   private lastLivenessReconnectAt = 0
   private readonly executionRouter: ExecutionRoutingService
   private readonly reconciler:      ReconciliationService
@@ -61,6 +70,15 @@ export class FlowTradeModule {
     )
     this.scanner.setSipVolumeCache(this.sipVolumeCache)
     this.scanner.setRegimeClassifier(this.regimeClassifier)
+  }
+
+  /** A trade tick whose exchange timestamp lags wall clock past FRESH_TRADE_MS
+   *  during market hours — the feed is delayed, so the price must not drive
+   *  exits or new entries. (Sparse-but-live symbols still arrive fresh.) */
+  private isTickStale(tick: { timestamp?: number }): boolean {
+    const ts = Number(tick.timestamp) || 0
+    if (ts === 0) return false
+    return isMarketOpen() && (Date.now() - ts) > FRESH_TRADE_MS
   }
 
   /** Single trading-halt gate used by every order entry point (kill switch +
@@ -288,6 +306,9 @@ export class FlowTradeModule {
       // desync; syncAlpacaCloses() reconciles when the broker fills a leg.
       if (openPos.provider === 'alpaca') return
 
+      // Never manage an exit on a delayed/stale price (feed backlog).
+      if (this.isTickStale(tick)) return
+
       const price   = tick.price as number
       const isLong  = openPos.direction === 'long'
       const stopHit   = isLong
@@ -374,6 +395,9 @@ export class FlowTradeModule {
     this.scanner.setOpenSymbols(openPositionSymbols)
     const signals = this.scanner.onTick(tick)
     if (signals.length === 0) return
+    // Bars/regime are now updated from this tick, but a delayed price must not
+    // open new positions.
+    if (this.isTickStale(tick)) return
 
     // §6.5 AI mode gates what happens to a fresh signal:
     //   off       → discard (bars keep accumulating so a later resume isn't cold)
@@ -587,12 +611,38 @@ export class FlowTradeModule {
         'UPDATE positions SET provider_order_id = ?, normalized_status = ? WHERE id = ?',
       ).run(ack.providerOrderId, ack.status, posId)
       this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares, providerOrderId: ack.providerOrderId } })
-    }).catch((e: any) => {
-      this.db.prepare(
-        "UPDATE positions SET normalized_status = 'rejected', status = 'force_closed' WHERE id = ?",
-      ).run(posId)
-      this.riskEngine.decrementPositions()
-      this.hub.emit({ type: 'autopilot_blocked', data: { symbol: signal.symbol, reason: e?.message ?? 'Provider submit failed' } })
+    }).catch(async (e: any) => {
+      // Submit failed — but the order MAY have reached the broker (e.g. timeout
+      // after send). Never fabricate a close until broker truth is checked,
+      // otherwise a placed position is silently lost.
+      const reason = e?.message ?? 'Provider submit failed'
+      let placed: boolean | null = null
+      try {
+        const found = typeof (provider as any).findOrderByIntent === 'function'
+          ? await (provider as any).findOrderByIntent(intentId)
+          : (await provider.getOpenOrders()).find((o) => o.intentId === intentId) ?? null
+        placed = !!found
+        if (found?.providerOrderId) {
+          this.db.prepare('UPDATE positions SET provider_order_id = ?, normalized_status = ? WHERE id = ?')
+            .run(found.providerOrderId, found.status ?? 'open', posId)
+        }
+      } catch {
+        placed = null  // couldn't reach the broker to confirm
+      }
+
+      if (placed === true) {
+        this.hub.emit({ type: 'position_opened', data: { symbol: signal.symbol, direction: signal.direction, qty: shares } })
+      } else if (placed === false) {
+        // Definitively not placed — safe to release the slot.
+        this.db.prepare("UPDATE positions SET normalized_status = 'rejected', status = 'force_closed' WHERE id = ?").run(posId)
+        this.riskEngine.decrementPositions()
+        this.hub.emit({ type: 'autopilot_blocked', data: { symbol: signal.symbol, reason } })
+      } else {
+        // Unknown — leave the position OPEN and flagged so reconciliation
+        // surfaces it, rather than losing track of a possibly-live position.
+        this.db.prepare("UPDATE positions SET normalized_status = 'submit_unknown' WHERE id = ?").run(posId)
+        this.hub.emit({ type: 'autopilot_blocked', data: { symbol: signal.symbol, reason: `${reason} (state unknown — left open for reconciliation)` } })
+      }
     })
 
     return { positionId: posId, symbol: signal.symbol, qty: shares, entryPrice, stopLevel: signal.stop_level, targetLevel: signal.target_level }
@@ -784,8 +834,19 @@ export class FlowTradeModule {
       for (const [sym, bars] of Object.entries(barsObj)) {
         this.sipVolumeCache.ingest(sym, bars)
       }
+      this.sipVolumeAvailable = true
     } catch (e: any) {
-      console.warn('[flow-trade] SIP volume refresh failed:', e?.message)
+      const msg = String(e?.message ?? '')
+      if (/\b40[13]\b/.test(msg)) {
+        // Free tier: SIP feed not entitled. Volume gating silently falls back to
+        // IEX (~a few % of consolidated volume) — surface it rather than hide it.
+        if (this.sipVolumeAvailable) {
+          console.warn('[flow-trade] SIP feed unavailable (entitlement) — volume gating is running on IEX volume only')
+        }
+        this.sipVolumeAvailable = false
+      } else {
+        console.warn('[flow-trade] SIP volume refresh failed:', msg)
+      }
     }
   }
 
@@ -837,6 +898,7 @@ export class FlowTradeModule {
         regimeAdx:        adx !== null ? Math.round(adx * 10) / 10 : null,
         regime:           this.regimeClassifier.getRegime(),
         spyBarCount:      this.regimeClassifier.getSpyBarCount(),
+        sipVolumeAvailable: this.sipVolumeAvailable,
       }
     })
 

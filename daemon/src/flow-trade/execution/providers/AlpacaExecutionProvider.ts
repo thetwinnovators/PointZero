@@ -148,6 +148,13 @@ export class AlpacaExecutionProvider implements ExecutionProvider {
     return this.ackFrom(intent.intentId, order)
   }
 
+  /** Look up an order by the intentId we set as its client_order_id. Used to
+   *  resolve "did my order actually reach the broker?" after a submit error. */
+  async findOrderByIntent(intentId: string): Promise<ProviderOrder | null> {
+    const order = await this.getByClientOrderId(intentId)
+    return order ? mapOrder(order) : null
+  }
+
   async cancelOrder(providerOrderId: string): Promise<CancelResult> {
     try {
       await this.fetchAlpaca(`/v2/orders/${providerOrderId}`, { method: 'DELETE' })
