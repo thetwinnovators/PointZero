@@ -242,7 +242,7 @@ export class FlowTradeModule {
       if (sigRow?.setup_type && sigRow?.regime && pnl != null) {
         this.scorecard.record({
           strategy: sigRow.setup_type, symbol: pos.symbol, regime: sigRow.regime,
-          pnl, entryPrice: pos.entry_price, stopLevel: pos.stop_level,
+          pnl, quantity: pos.quantity, entryPrice: pos.entry_price, stopLevel: pos.stop_level,
         })
       }
     }
@@ -348,6 +348,7 @@ export class FlowTradeModule {
                 symbol:     sym,
                 regime:     sigRow.regime,
                 pnl:        flatPnl,
+                quantity:   openPos.quantity,
                 entryPrice: openPos.entry_price,
                 stopLevel:  openPos.stop_level,
               })
