@@ -54,6 +54,7 @@ export class RiskEngine {
   }
 
   recordPnl(pnl: number): void {
+    this.ensureToday()  // first P&L of the day must not no-op against a missing row
     const date = getTradeDateNY()
     this.db.prepare('UPDATE daily_risk SET realized_pnl = realized_pnl + ? WHERE trade_date = ?').run(pnl, date)
   }
@@ -76,6 +77,7 @@ export class RiskEngine {
 
   /** Call when a trade closes with a win. Resets the consecutive-loss counter. */
   recordWin(): void {
+    this.ensureToday()
     this.db.prepare(
       'UPDATE daily_risk SET consecutive_losses = 0 WHERE trade_date = ?',
     ).run(getTradeDateNY())
