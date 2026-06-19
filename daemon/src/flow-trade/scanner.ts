@@ -48,9 +48,6 @@ export class Scanner {
   /** Called by index.ts before each scanner cycle to skip signals for held symbols. */
   setOpenSymbols(symbols: Set<string>):            void { this.openSymbols       = symbols }
 
-  /** Back-compat: allow index.ts to still call setRegimeFilter during transition. */
-  setRegimeFilter(filter: any): void { this.regimeClassifier = filter }
-
   onTick(tick: Tick): RawSignal[] {
     if (!isMarketOpen() || this.paused) return []
 

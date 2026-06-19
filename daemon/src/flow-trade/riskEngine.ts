@@ -2,7 +2,6 @@ import type Database from 'better-sqlite3'
 import type { DailyRisk } from './types.js'
 import { getTradeDateNY } from './marketTime.js'
 
-const MAX_POS_PCT       = 0.10
 const CONSEC_LOSS_LIMIT = 3
 
 interface RiskConfig {
@@ -118,20 +117,6 @@ export class RiskEngine {
   /** True once the consecutive-loss breaker limit has been hit today. */
   consecutiveLossBlocked(): boolean {
     return (this.ensureToday().consecutive_losses ?? 0) >= CONSEC_LOSS_LIMIT
-  }
-
-  maxPositionSize(accountBalance: number): number { return accountBalance * MAX_POS_PCT }
-
-  /**
-   * Risk-based position sizing: risk 1% of account equity per trade.
-   * shares = ⌊(equity × 1%) ÷ |entry − stop|⌋
-   * Returns at least 1.
-   */
-  riskBasedShares(accountBalance: number, entry: number, stop: number): number {
-    const stopDist = Math.abs(entry - stop)
-    if (stopDist <= 0) return 1
-    const riskDollars = accountBalance * this.config.riskPerTradePct
-    return Math.max(1, Math.floor(riskDollars / stopDist))
   }
 
   /**

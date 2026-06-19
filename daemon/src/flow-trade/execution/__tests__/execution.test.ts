@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { describe, it, beforeEach, mock } from 'node:test'
+import { describe, it } from 'vitest'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
