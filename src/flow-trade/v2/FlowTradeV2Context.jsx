@@ -258,6 +258,7 @@ const DEFAULT_STATE = {
   ftSettings:    DEFAULT_FT_SETTINGS,
   approvalQueue: [],
   marketOpen:    null,   // null = unknown; true/false from daemon /status
+  lastUpdated:   null,   // ms epoch of the last successful data refresh
   loading:       true,
   offline:       false,
 }
@@ -362,7 +363,7 @@ function DataLayer({ children }) {
         dailyLossLimitPct:   settings?.daily_loss_limit_pct  ?? DEFAULT_FT_SETTINGS.dailyLossLimitPct,
         scanCadenceMin:      settings?.scan_cadence_min       ?? DEFAULT_FT_SETTINGS.scanCadenceMin,
       }
-      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', ftSettings, approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], marketOpen: daemonStatus?.marketOpen ?? null, loading: false, offline: false })
+      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', ftSettings, approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], marketOpen: daemonStatus?.marketOpen ?? null, lastUpdated: Date.now(), loading: false, offline: false })
     } catch (err) {
       console.warn('[FlowTradeV2] fetch failed:', err.message)
       setState(s => ({ ...s, loading: false, offline: true }))

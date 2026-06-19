@@ -1,6 +1,6 @@
 // src/flow-trade/v2/Dashboard.jsx
 // §6.1 — Dashboard / AI analysis — multi-symbol triage board (card grid layout)
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X } from 'lucide-react'
 import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip, ModeBadge } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
@@ -42,7 +42,11 @@ function aggregateFeedStatus(watchlist) {
 
 function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3 }) {
   const T = useT()
-  const { aiMode, marketOpen } = useV2()
+  const { aiMode, marketOpen, lastUpdated } = useV2()
+  // Re-render every 5s so the "last scanned" relative time stays current between
+  // the 30s data polls.
+  const [, tick] = useState(0)
+  useEffect(() => { const id = setInterval(() => tick(n => n + 1), 5_000); return () => clearInterval(id) }, [])
   const aggFeedStatus = aggregateFeedStatus(watchlist)
   // Holiday-aware: the daemon's marketOpen is authoritative; scanWindowOpen() only
   // narrows to the 9:45–15:45 signal window. marketOpen===false (e.g. a holiday)
@@ -60,7 +64,9 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
           {scanning ? 'Scanning' : 'Signal window closed'}
         </span>
         <span style={{ fontSize: 11, color: T.fgTertiary }}>
-          {scanning ? '· checks every minute' : '· signals fire 9:45 AM – 3:45 PM ET'}
+          {lastUpdated
+            ? `· last scanned ${timeAgo(lastUpdated)}`
+            : (scanning ? '· checks every minute' : '· signals fire 9:45 AM – 3:45 PM ET')}
         </span>
       </div>
 
@@ -574,7 +580,7 @@ export function Dashboard({ onSelectSymbol }) {
                 </span>
               </div>
             ) : (
-              <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
                 {actionable.map(sym => (
                   <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
                 ))}
@@ -587,7 +593,7 @@ export function Dashboard({ onSelectSymbol }) {
         {forming.length > 0 && (
           <div>
             <SectionHead label="Forming / watching" count={forming.length} dotColor={T.warning} />
-            <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
               {forming.map(sym => (
                 <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
               ))}
@@ -599,7 +605,7 @@ export function Dashboard({ onSelectSymbol }) {
         {expired.length > 0 && (
           <div>
             <SectionHead label="Waiting for new signal" count={expired.length} dotColor={T.fgTertiary} />
-            <div className="grid gap-6 grid-cols-2 lg:grid-cols-3" style={{ opacity: 0.6 }}>
+            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', opacity: 0.6 }}>
               {expired.map(sym => (
                 <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
               ))}
