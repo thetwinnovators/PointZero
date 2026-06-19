@@ -1224,9 +1224,13 @@ export class FlowTradeModule {
       try {
         const { symbol } = req.params as { symbol: string }
         const { timeframe = '5' } = req.query as { timeframe?: string }
-        const nyDate = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
         const multiplier = parseInt(timeframe, 10) || 5
-        const qs = `timeframe=${multiplier}Min&start=${nyDate}&end=${nyDate}&feed=iex&adjustment=raw&limit=200`
+        // Look back ~5 days so the sparkline has real recent bars even pre-market
+        // or on a closed session. A today-only window returns nothing then, which
+        // is what forced the misleading synthetic fallback in the UI.
+        const startNy = new Date(Date.now() - 5 * 24 * 3_600_000)
+          .toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+        const qs = `timeframe=${multiplier}Min&start=${startNy}&feed=iex&adjustment=raw&limit=1000`
         const data = await this.alpacaFetch(
           `/v2/stocks/${symbol.toUpperCase()}/bars?${qs}`, { base: 'https://data.alpaca.markets' },
         )
