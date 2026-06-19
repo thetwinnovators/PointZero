@@ -17,7 +17,7 @@ import { ValidationScorecard } from './validationScorecard.js'
 import { checkAutopilotEligibility } from './autopilotEligibility.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
-import type { RawSignal, Signal, Position, SetupType, Regime } from './types.js'
+import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus } from './types.js'
 import type { Bar } from './indicators.js'
 import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
 export class FlowTradeModule {
@@ -36,6 +36,7 @@ export class FlowTradeModule {
   private _paused = false
   private sipRefreshTimer:        ReturnType<typeof setInterval> | null = null
   private livenessTimer:          ReturnType<typeof setInterval> | null = null
+  private closeSyncTimer:         ReturnType<typeof setInterval> | null = null
   private lastLivenessReconnectAt = 0
   private readonly executionRouter: ExecutionRoutingService
   private readonly reconciler:      ReconciliationService
@@ -116,6 +117,9 @@ export class FlowTradeModule {
     this.sipRefreshTimer = setInterval(() => { this.refreshSipVolumes().catch(() => {}) }, 60_000)
     // Liveness guard: reconnect if trade ticks go silent for > 90 s during market hours
     this.livenessTimer = setInterval(() => { this.checkFeedLiveness() }, 60_000)
+    // Close-sync: when Alpaca holds the bracket, detect broker-side fills and
+    // close local rows with real exit prices (no-op for the local sim provider).
+    this.closeSyncTimer = setInterval(() => { this.syncAlpacaCloses().catch(() => {}) }, 10_000)
   }
 
   stop(): void {
@@ -125,6 +129,7 @@ export class FlowTradeModule {
     this.reconciler.stop()
     if (this.sipRefreshTimer) { clearInterval(this.sipRefreshTimer); this.sipRefreshTimer = null }
     if (this.livenessTimer)   { clearInterval(this.livenessTimer);   this.livenessTimer   = null }
+    if (this.closeSyncTimer)  { clearInterval(this.closeSyncTimer);  this.closeSyncTimer  = null }
   }
 
   private async refreshAccountBalance(): Promise<void> {
@@ -193,6 +198,80 @@ export class FlowTradeModule {
     return syms
   }
 
+  /** Close a local position row exactly once (atomic guard) and book the result:
+   *  risk counters, scorecard, and a position_closed event. Returns false if the
+   *  row was already closed by a concurrent path (prevents double-counting). */
+  private closeLocalPosition(pos: Position, closePrice: number | null, reason: PositionStatus): boolean {
+    const isLong = pos.direction === 'long'
+    const pnl = closePrice == null
+      ? null
+      : Math.round((isLong ? closePrice - pos.entry_price : pos.entry_price - closePrice) * pos.quantity * 100) / 100
+    const now = new Date().toISOString()
+    const res = this.db.prepare(
+      "UPDATE positions SET status = ?, close_price = ?, pnl = ?, closed_at = ? WHERE id = ? AND status = 'open'",
+    ).run(reason, closePrice, pnl, now, pos.id)
+    if (res.changes === 0) return false  // already closed elsewhere — don't double-count
+
+    this.riskEngine.decrementPositions()
+    if (pnl != null) {
+      this.riskEngine.recordPnl(pnl)
+      if (pnl >= 0) this.riskEngine.recordWin()
+      else          this.riskEngine.recordLoss()
+    }
+    if (pos.signal_id) {
+      const sigRow = this.db.prepare('SELECT setup_type, regime FROM signals WHERE id = ?')
+        .get(pos.signal_id) as { setup_type: SetupType; regime: Regime } | undefined
+      if (sigRow?.setup_type && sigRow?.regime && pnl != null) {
+        this.scorecard.record({
+          strategy: sigRow.setup_type, symbol: pos.symbol, regime: sigRow.regime,
+          pnl, entryPrice: pos.entry_price, stopLevel: pos.stop_level,
+        })
+      }
+    }
+    this.hub.emit({ type: 'position_closed', data: { positionId: pos.id, symbol: pos.symbol, reason, price: closePrice, pnl } })
+    return true
+  }
+
+  /** When Alpaca holds the bracket, the broker closes positions (stop/target).
+   *  This detects positions that vanished from the broker and closes the local
+   *  row with the real exit price, so local state tracks broker truth. */
+  private async syncAlpacaCloses(): Promise<void> {
+    const provider = this.executionRouter.getProvider()
+    if (provider.name !== 'alpaca') return
+
+    const localOpen = this.db.prepare(
+      "SELECT * FROM positions WHERE status = 'open' AND provider = 'alpaca'",
+    ).all() as Position[]
+    if (localOpen.length === 0) return
+
+    let livePositions
+    try { livePositions = await provider.getPositions() }
+    catch { return }  // can't verify — leave it for the reconciler to flag
+    const liveSymbols = new Set(livePositions.map(p => p.symbol))
+    const closed = localOpen.filter(p => !liveSymbols.has(p.symbol))
+    if (closed.length === 0) return
+
+    let fills: Awaited<ReturnType<typeof provider.getFills>> = []
+    try {
+      const earliest = closed.reduce((m, p) => (p.opened_at < m ? p.opened_at : m), closed[0]!.opened_at)
+      fills = await provider.getFills(earliest)
+    } catch { /* no fills — close with null pnl, reconciler still consistent */ }
+
+    for (const pos of closed) {
+      const isLong   = pos.direction === 'long'
+      const exitSide = isLong ? 'sell' : 'buy'
+      const exit = fills
+        .filter(f => f.symbol === pos.symbol && f.side?.startsWith(exitSide) && f.filledAt >= pos.opened_at)
+        .sort((a, b) => b.filledAt.localeCompare(a.filledAt))[0]
+      const closePrice = exit?.price ?? null
+      let reason: PositionStatus = 'closed'
+      if (closePrice != null) {
+        reason = (isLong ? closePrice <= pos.stop_level : closePrice >= pos.stop_level) ? 'stop_hit' : 'target_hit'
+      }
+      this.closeLocalPosition(pos, closePrice, reason)
+    }
+  }
+
   private handleTick(tick: any): void {
     const sym = (tick.symbol as string).toUpperCase()
     if (!tick.price || tick.price <= 0) return
@@ -204,6 +283,11 @@ export class FlowTradeModule {
 
     // ── 2. Stop / target monitoring — close local position if price crossed ─
     if (openPos) {
+      // Alpaca positions are protected by a native broker bracket — the broker
+      // owns stop/target exits. Local closing here would double-close and
+      // desync; syncAlpacaCloses() reconciles when the broker fills a leg.
+      if (openPos.provider === 'alpaca') return
+
       const price   = tick.price as number
       const isLong  = openPos.direction === 'long'
       const stopHit   = isLong
@@ -212,39 +296,8 @@ export class FlowTradeModule {
       const targetHit = isLong ? price >= openPos.target_level : price <= openPos.target_level
 
       if (stopHit || targetHit) {
-        const reason = stopHit ? 'stop_hit' : 'target_hit'
-        const now    = new Date().toISOString()
-        const pnl    = isLong
-          ? (price - openPos.entry_price) * openPos.quantity
-          : (openPos.entry_price - price) * openPos.quantity
-        const roundedPnl = Math.round(pnl * 100) / 100
-        this.db.prepare(
-          'UPDATE positions SET status = ?, close_price = ?, pnl = ?, closed_at = ? WHERE id = ?',
-        ).run(reason, price, roundedPnl, now, openPos.id)
-        this.riskEngine.decrementPositions()
-        this.riskEngine.recordPnl(roundedPnl)
-        if (roundedPnl >= 0) this.riskEngine.recordWin()
-        else                  this.riskEngine.recordLoss()
-        this.hub.emit({
-          type: 'position_closed',
-          data: { positionId: openPos.id, symbol: sym, reason, price, pnl: roundedPnl },
-        })
-
-        if (openPos.signal_id) {
-          const sigRow = this.db.prepare('SELECT setup_type, regime FROM signals WHERE id = ?')
-            .get(openPos.signal_id) as { setup_type: SetupType; regime: Regime } | undefined
-          if (sigRow?.setup_type && sigRow?.regime) {
-            this.scorecard.record({
-              strategy:   sigRow.setup_type,
-              symbol:     sym,
-              regime:     sigRow.regime,
-              pnl:        roundedPnl,
-              entryPrice: openPos.entry_price,
-              stopLevel:  openPos.stop_level,
-            })
-          }
-        }
-
+        const reason: PositionStatus = stopHit ? 'stop_hit' : 'target_hit'
+        this.closeLocalPosition(openPos, price, reason)
         return  // position handled — skip exit manager and scanner
       }
 
@@ -685,7 +738,14 @@ export class FlowTradeModule {
   }
 
   private async eodSweep(): Promise<void> {
-    const now  = new Date().toISOString()
+    // Flatten at the broker first (cancels resting bracket legs + closes
+    // positions) so an Alpaca position is never carried overnight.
+    const provider = this.executionRouter.getProvider()
+    if (provider.name !== 'local') {
+      try { await this.executionRouter.flattenAll() }
+      catch (e: any) { console.warn('[flow-trade] eodSweep provider flatten failed:', e?.message) }
+    }
+
     const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
     if (open.length === 0) return
 
@@ -706,20 +766,7 @@ export class FlowTradeModule {
     }
 
     for (const pos of open) {
-      const px     = prices[pos.symbol]
-      const isLong = pos.direction === 'long'
-      const pnl    = px != null
-        ? Math.round((isLong ? px - pos.entry_price : pos.entry_price - px) * pos.quantity * 100) / 100
-        : null
-      this.db.prepare(
-        "UPDATE positions SET status = 'force_closed', close_price = ?, pnl = ?, closed_at = ? WHERE id = ?",
-      ).run(px ?? null, pnl, now, pos.id)
-      this.riskEngine.decrementPositions()
-      if (pnl != null) {
-        this.riskEngine.recordPnl(pnl)
-        if (pnl >= 0) this.riskEngine.recordWin()
-        else          this.riskEngine.recordLoss()
-      }
+      this.closeLocalPosition(pos, prices[pos.symbol] ?? null, 'force_closed')
     }
     this.hub.emit({ type: 'market_close_sweep', data: { count: open.length } })
   }
@@ -1438,7 +1485,7 @@ export class FlowTradeModule {
     app.post('/flow-trade/provider-config', (req, reply) => {
       if (!requireAuth(req, reply)) return
       const body = (req.body ?? {}) as Record<string, unknown>
-      const VALID_PROVIDERS = ['local', 'tickblaze']
+      const VALID_PROVIDERS = ['local', 'tickblaze', 'alpaca']
       const VALID_ENVS      = ['sim', 'live']
 
       if ('provider' in body && !VALID_PROVIDERS.includes(String(body.provider)))

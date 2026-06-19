@@ -29,7 +29,7 @@ export class ReconciliationService {
     if (provider.name === 'local') return // local provider is always in sync
 
     const [localOpen, providerPositions] = await Promise.all([
-      this.getLocalOpenPositions(),
+      this.getLocalOpenPositions(provider.name),
       provider.getPositions().catch(() => null),
     ])
 
@@ -73,10 +73,12 @@ export class ReconciliationService {
     }
   }
 
-  private getLocalOpenPositions(): Array<{ symbol: string; quantity: number; direction: string }> {
+  private getLocalOpenPositions(providerName: string): Array<{ symbol: string; quantity: number; direction: string }> {
+    // Only reconcile positions owned by the active provider — stale rows from a
+    // different provider (e.g. old local sim positions) must not trip the breaker.
     return this.db.prepare(
-      "SELECT symbol, quantity, direction FROM positions WHERE status = 'open'",
-    ).all() as any[]
+      "SELECT symbol, quantity, direction FROM positions WHERE status = 'open' AND COALESCE(provider, 'local') = ?",
+    ).all(providerName) as any[]
   }
 
   private emitWarning(code: string, message: string): void {

@@ -74,6 +74,11 @@ export interface Position {
   trail_stop?: number | null
   /** Alpaca parent bracket order ID — used to locate and amend the stop leg. */
   alpaca_order_id?: string | null
+  /** Execution provider that owns this position: 'local' | 'tickblaze' | 'alpaca'. */
+  provider?: string
+  provider_order_id?: string | null
+  provider_environment?: string
+  normalized_status?: string
 }
 
 export interface DailyRisk {
