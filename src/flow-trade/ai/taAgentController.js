@@ -8,11 +8,17 @@ import { analyzeSymbol }    from './taStrategy.js'
 import { checkTradeAllowed } from './tradeRiskGate.js'
 import {
   getTAState, addTAIdea, addTALogEntry, setIdeaExecution,
-  addToApprovalQueue, setCooldown, setScanTimestamps, setRealizedPnl,
+  addToApprovalQueue, setScanTimestamps, setRealizedPnl,
 } from './taStore.js'
 import { checkDataIntegrity, getMassiveApiKey } from '../massiveDataLayer.js'
 
 let _stopHandle = null
+
+// The legacy in-browser engine must never place orders directly on Alpaca —
+// that path bypasses the daemon's kill switch, risk engine, and reconciliation.
+// It stays analysis/approval-only; placement happens in the daemon (V2 UI).
+const LEGACY_PLACEMENT_DISABLED =
+  'Direct placement disabled — the daemon is the single trade authority. Use the V2 Flow Trade UI.'
 
 // ── Timing ─────────────────────────────────────────────────────────────────
 
@@ -137,44 +143,27 @@ async function scanSymbol(symbol, settings) {
       return
     }
 
-    try {
-      await alpacaApi.placeBracketOrder(idea.tradePlan)
-      setCooldown(symbol)
-      setIdeaExecution(coid, { status: 'placed', reason: null, at: new Date().toISOString() })
-      addTALogEntry({ ...logEntry, outcome: 'placed', reason: '—' })
-    } catch (err) {
-      setIdeaExecution(coid, { status: 'error', reason: err.message, at: new Date().toISOString() })
-      addTALogEntry({ ...logEntry, outcome: 'error', reason: err.message })
-    }
+    // Direct-to-Alpaca placement is DISABLED. The daemon is the single trade
+    // authority — it owns the kill switch, risk engine, reconciliation halt and
+    // (when the Alpaca execution provider is active) broker-side bracket orders.
+    // The legacy engine remains analysis/approval-only; it must not place orders
+    // on a path that bypasses those controls.
+    setIdeaExecution(coid, {
+      status: 'vetoed',
+      reason: LEGACY_PLACEMENT_DISABLED,
+      at: new Date().toISOString(),
+    })
+    addTALogEntry({ ...logEntry, outcome: 'vetoed', reason: LEGACY_PLACEMENT_DISABLED })
   }
 }
 
 // ── Approval handler (called from UI) ─────────────────────────────────────
 
-export async function approveTrade(idea) {
-  const state = getTAState()
-  const gate = await checkTradeAllowed(idea, {
-    mode: 'approval',
-    threshold: state.settings.threshold,
-    maxPositions: state.settings.maxPositions,
-    dailyLossPct: state.settings.dailyLossPct,
-    cooldowns: state.cooldowns,
-    realizedPnl: state.realizedPnl,
-  })
-  if (!gate.allowed) return { placed: false, reason: gate.reason }
-  try {
-    await alpacaApi.placeBracketOrder(idea.tradePlan)
-    setCooldown(idea.symbol)
-    addTALogEntry({
-      ts: new Date().toISOString(), symbol: idea.symbol,
-      score: idea.confluenceScore, protocol: idea.protocolMatched,
-      qty: idea.tradePlan.qty, exposure: idea.tradePlan.exposure,
-      outcome: 'placed', reason: '—',
-    })
-    return { placed: true }
-  } catch (err) {
-    return { placed: false, reason: err.message }
-  }
+export async function approveTrade(_idea) {
+  // Legacy direct-to-Alpaca placement is disabled — the daemon (V2 Flow Trade UI)
+  // is the single trade authority. Approve trades there so they pass the kill
+  // switch, risk engine, and reconciliation gates.
+  return { placed: false, reason: LEGACY_PLACEMENT_DISABLED }
 }
 
 // ── Main loop ──────────────────────────────────────────────────────────────

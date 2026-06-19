@@ -25,7 +25,7 @@ export type CanonicalOrderIntent = {
 }
 
 export type TradingProviderConfig = {
-  provider: 'local' | 'tickblaze'
+  provider: 'local' | 'tickblaze' | 'alpaca'
   environment: 'sim' | 'live'
   bridgeUrl?: string
   apiKey?: string

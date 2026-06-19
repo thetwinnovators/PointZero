@@ -112,6 +112,14 @@ export class RiskEngine {
 
   getDailyRisk(): DailyRisk { return this.ensureToday() }
 
+  /** True if the daily-loss circuit breaker has tripped today. */
+  isDailyLossBlocked(): boolean { return !!this.ensureToday().blocked }
+
+  /** True once the consecutive-loss breaker limit has been hit today. */
+  consecutiveLossBlocked(): boolean {
+    return (this.ensureToday().consecutive_losses ?? 0) >= CONSEC_LOSS_LIMIT
+  }
+
   maxPositionSize(accountBalance: number): number { return accountBalance * MAX_POS_PCT }
 
   /**

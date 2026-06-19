@@ -47,10 +47,28 @@ export class FlowTradeModule {
     this.scanner      = new Scanner()
     this.riskEngine   = new RiskEngine(this.db)
     this.scorecard    = new ValidationScorecard(this.db)
-    this.executionRouter = new ExecutionRoutingService(this.db, this.hub)
+    this.executionRouter = new ExecutionRoutingService(
+      this.db, this.hub, (path, opts) => this.alpacaFetch(path, opts),
+    )
     this.reconciler      = new ReconciliationService(this.db, this.hub)
+    // Reconciliation halt is a hard pre-submit gate: if local and broker state
+    // can't be verified, no new orders go out until it clears.
+    this.executionRouter.setHaltCheck(() =>
+      this.reconciler.isBlocked()
+        ? 'Reconciliation halt — position/order state could not be verified; new orders are blocked until it clears'
+        : null,
+    )
     this.scanner.setSipVolumeCache(this.sipVolumeCache)
     this.scanner.setRegimeClassifier(this.regimeClassifier)
+  }
+
+  /** Single trading-halt gate used by every order entry point (kill switch +
+   *  reconciliation). Throws if new orders are not currently allowed. */
+  private assertTradingAllowed(): void {
+    this.executionRouter.killSwitch.enforce()
+    if (this.reconciler.isBlocked()) {
+      throw new Error('Reconciliation halt — position/order state could not be verified; new orders are blocked until it clears')
+    }
   }
 
   private restoreRegimeFromDb(): void {
@@ -389,7 +407,10 @@ export class FlowTradeModule {
     const entry     = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)
     const elig      = checkAutopilotEligibility(
       signal.setup_type as SetupType, signal.symbol, regime, entry,
-      { dailyLossBlocked: false, consecLossBlocked: false },
+      {
+        dailyLossBlocked:  this.riskEngine.isDailyLossBlocked(),
+        consecLossBlocked: this.riskEngine.consecutiveLossBlocked(),
+      },
     )
     if (elig.sizeMultiplier === 0) {
       console.log(`[flow-trade] autopilot ${elig.tier} ${signal.symbol} (${signal.setup_type}/${regime}): ${elig.reason}`)
@@ -424,8 +445,8 @@ export class FlowTradeModule {
     stopLevel:  number
     targetLevel: number
   } {
-    // Kill-switch check
-    this.executionRouter.killSwitch.enforce()
+    // Kill-switch + reconciliation halt check
+    this.assertTradingAllowed()
 
     const check = this.riskEngine.canOpenSignal(this.accountBalance)
     if (!check.allowed) {
@@ -1350,6 +1371,13 @@ export class FlowTradeModule {
       if (!symbol)    return reply.code(400).send({ error: 'symbol required' })
       if (!direction || !['long', 'short'].includes(direction))
         return reply.code(400).send({ error: 'direction must be "long" or "short"' })
+
+      // Kill switch + reconciliation halt apply to manual orders too.
+      try {
+        this.assertTradingAllowed()
+      } catch (e: any) {
+        return reply.code(409).send({ error: String(e?.message ?? 'Trading halted') })
+      }
 
       const check = this.riskEngine.canOpenSignal(this.accountBalance)
       if (!check.allowed) return reply.code(400).send({ error: check.reason })
