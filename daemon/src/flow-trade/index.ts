@@ -606,10 +606,12 @@ export class FlowTradeModule {
       console.log(`[flow-trade] autopilot ${elig.tier} ${signal.symbol} (${signal.setup_type}/${regime}): ${elig.reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason: elig.reason } })
       // Open a paper-only shadow trade whenever this setup COULD eventually
-      // promote: a tradeable regime and a bucket that isn't manually disabled.
-      // Independent of the account halt above — shadow has no capital to protect,
-      // so learning continues even while real placement is blocked.
-      const tradeableRegime = regime !== 'no_trade_chop' && regime !== 'news_distorted'
+      // promote: any regime the scanner trades (only news_distorted is truly
+      // no-trade) and a bucket that isn't manually disabled. Independent of the
+      // account halt above — shadow has no capital to protect, so learning
+      // continues even while real placement is blocked. Chop is included: the
+      // fade is designed for it, so it must be allowed to earn a record.
+      const tradeableRegime = regime !== 'news_distorted'
       if (tradeableRegime && entry?.status !== 'disabled') {
         this.openShadowTrade(signal, signal.conviction_score ?? 4, regime)
       }

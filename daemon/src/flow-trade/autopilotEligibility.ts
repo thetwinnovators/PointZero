@@ -52,8 +52,12 @@ export function checkAutopilotEligibility(
   // (_environment is retained for callers / future sim-specific policy but no
   // longer relaxes the gate.)
 
-  // No-trade tape states never auto-place.
-  if (regime === 'news_distorted' || regime === 'no_trade_chop') {
+  // News-distorted tape is genuinely no-trade — erratic, gap-driven, no strategy
+  // is designed for it. Chop is deliberately NOT vetoed here: the scanner emits
+  // the failed-breakout fade *because* the tape is choppy, so we trust its
+  // regime selection and let the validation ladder below gate placement (an
+  // unproven chop fade stays shadow; a proven one trades).
+  if (regime === 'news_distorted') {
     return { tier: 'shadow', sizeMultiplier: 0, reason: `Regime ${regime} — autopilot suppressed` }
   }
 
