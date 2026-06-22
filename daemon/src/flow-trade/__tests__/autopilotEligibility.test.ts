@@ -133,6 +133,37 @@ describe('checkAutopilotEligibility tier thresholds', () => {
   })
 })
 
+describe('paper (sim) bypass', () => {
+  it('sim with no scorecard history still trades at full size', () => {
+    // In live this exact case → shadow/0 (no validated history). In sim it places.
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES, 'sim')
+    assert.equal(res.tier, 'full')
+    assert.equal(res.sizeMultiplier, 1.0)
+  })
+
+  it('sim still honors account hard gates', () => {
+    const res = checkAutopilotEligibility(
+      STRATEGY, SYMBOL, 'trend_expansion', null,
+      { dailyLossBlocked: true, consecLossBlocked: false }, 'sim',
+    )
+    assert.equal(res.tier, 'disabled')
+    assert.equal(res.sizeMultiplier, 0)
+  })
+
+  it('sim still suppresses no-trade regimes (chop/news)', () => {
+    const chop = checkAutopilotEligibility(STRATEGY, SYMBOL, 'no_trade_chop', null, OK_GATES, 'sim')
+    assert.equal(chop.sizeMultiplier, 0)
+    const news = checkAutopilotEligibility(STRATEGY, SYMBOL, 'news_distorted', null, OK_GATES, 'sim')
+    assert.equal(news.sizeMultiplier, 0)
+  })
+
+  it('live default (no env arg) still gates on validation', () => {
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES)
+    assert.equal(res.tier, 'shadow')
+    assert.equal(res.sizeMultiplier, 0)
+  })
+})
+
 describe('symbolBucket', () => {
   it('maps representative symbols to their buckets', () => {
     assert.equal(symbolBucket('SPY'), 'etf')

@@ -575,17 +575,19 @@ export function Dashboard({ onSelectSymbol }) {
       {/* Card grid — scrollable */}
       <div className="flex-1 overflow-y-auto min-h-0 p-4 flex flex-col gap-6">
 
-        {/* Autopilot shadow banner — explains why nothing auto-executes yet */}
-        {aiMode === 'autopilot' && autopilot && autopilot.eligibleBuckets === 0 && (
+        {/* Autopilot LIVE-validation banner — only in live, where the Shadow→Limited→Full
+            ladder gates auto-execution. In paper (sim) autopilot trades immediately. */}
+        {aiMode === 'autopilot' && autopilot?.environment === 'live' && autopilot.eligibleBuckets === 0 && (
           <div className="rounded-lg px-4 py-3 flex items-start gap-2.5" style={{ background: 'rgba(251,191,36,0.08)', border: '0.5px solid rgba(251,191,36,0.25)' }}>
             <AlertTriangle size={15} style={{ color: '#fbbf24', flexShrink: 0, marginTop: 1 }} />
             <div>
               <div style={{ fontSize: 13, fontWeight: 600, color: '#fbbf24', marginBottom: 2 }}>
-                Autopilot is in Shadow — scoring setups, placing no orders yet
+                Live autopilot is gated — no strategy validated yet
               </div>
               <div style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.55 }}>
-                No strategy has earned auto-execution. The best bucket has <span style={{ fontFamily: 'monospace', color: T.fgSecondary }}>{autopilot.bestSample}/{autopilot.promoteThreshold}</span> validated paper trades.
-                Run <strong style={{ color: T.fgSecondary }}>Approval</strong> mode to build the track record — each strategy-symbol-regime promotes to live auto-trading on its own once it clears the bar.
+                Before risking real money, each strategy-symbol-regime must earn a track record in paper
+                (best bucket: <span style={{ fontFamily: 'monospace', color: T.fgSecondary }}>{autopilot.bestSample}/{autopilot.promoteThreshold}</span> validated trades).
+                Paper autopilot trades immediately; live promotes automatically once a bucket clears the bar.
               </div>
             </div>
           </div>

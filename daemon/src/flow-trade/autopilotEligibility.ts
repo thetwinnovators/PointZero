@@ -38,17 +38,27 @@ export function checkAutopilotEligibility(
   regime: Regime,
   entry: ScorecardEntry | null,
   gates: AccountGates,
+  environment: 'sim' | 'live' = 'live',
 ): EligibilityResult {
   // Account-level hard gates always win
   if (gates.dailyLossBlocked || gates.consecLossBlocked) {
     return { tier: 'disabled', sizeMultiplier: 0, reason: 'Account-level halt active' }
   }
 
-  // News and chop regimes: analysis only, no auto-place regardless of scorecard
+  // News and chop regimes: no auto-place in ANY environment. This is a tape-quality
+  // gate (the v4 no-trade states), independent of the validation ladder below.
   if (regime === 'news_distorted' || regime === 'no_trade_chop') {
     return { tier: 'shadow', sizeMultiplier: 0, reason: `Regime ${regime} — autopilot suppressed` }
   }
 
+  // Paper (sim): autopilot trades immediately at full size. The Shadow → Limited →
+  // Full validation ladder gates LIVE (real-money) deployment only — paper is where
+  // that track record is built, so gating paper too would never bootstrap.
+  if (environment === 'sim') {
+    return { tier: 'full', sizeMultiplier: 1.0, reason: 'Paper (sim) — autopilot active' }
+  }
+
+  // ── Live: require a validated track record ──────────────────────────────────
   // No scorecard entry yet → shadow (new combination)
   if (!entry || entry.sample_size === 0) {
     return { tier: 'shadow', sizeMultiplier: 0, reason: 'No scorecard data — shadow default' }

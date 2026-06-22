@@ -512,6 +512,7 @@ export class FlowTradeModule {
         dailyLossBlocked:  this.riskEngine.isDailyLossBlocked(),
         consecLossBlocked: this.riskEngine.consecutiveLossBlocked(),
       },
+      this.executionRouter.getConfig().environment,
     )
     if (elig.sizeMultiplier === 0) {
       console.log(`[flow-trade] autopilot ${elig.tier} ${signal.symbol} (${signal.setup_type}/${regime}): ${elig.reason}`)
@@ -780,7 +781,7 @@ export class FlowTradeModule {
     return checkAutopilotEligibility(setupType, symbol, regime, entry, {
       dailyLossBlocked:  this.riskEngine.isDailyLossBlocked(),
       consecLossBlocked: this.riskEngine.consecutiveLossBlocked(),
-    }).tier
+    }, this.executionRouter.getConfig().environment).tier
   }
 
   /** Reconnect the feed if no trade ticks have arrived for 90 s during market hours. */
@@ -977,7 +978,8 @@ export class FlowTradeModule {
         sipVolumeAvailable: this.sipVolumeAvailable,
         autopilot: {
           mode:             this.getAiMode(),
-          eligibleBuckets,                 // buckets at Limited/Full (auto-executing)
+          environment:      this.executionRouter.getConfig().environment,  // 'sim' trades immediately; 'live' uses the ladder
+          eligibleBuckets,                 // buckets at Limited/Full (live-ladder)
           bestSample,                      // most paper trades recorded in any one bucket
           promoteThreshold: 20,            // Shadow → Limited sample-size gate (LTD.minSample)
         },
