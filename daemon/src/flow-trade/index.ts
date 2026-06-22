@@ -529,7 +529,10 @@ export class FlowTradeModule {
       const status = check.allowed ? 'active' : 'risk_blocked'
       this.writeSignal(raw, status, convScore)
       this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status, conviction_score: convScore } })
-      if (check.allowed) this.actOnSignal(raw, mode)
+      // Real orders need the risk gate; shadow validation does not (paper-only,
+      // no capital at stake), so autopilot still evaluates risk-blocked signals
+      // to keep the learning loop alive during an account halt.
+      if (check.allowed || mode === 'autopilot') this.actOnSignal(raw, mode, check.allowed)
     }
   }
 
@@ -559,14 +562,15 @@ export class FlowTradeModule {
 
   /** Approval / autopilot acting on a fresh signal. Only actionable signals
    *  (R/R ≥ 2.0 — same floor the UI uses) ever reach an order or the queue. */
-  private actOnSignal(raw: RawSignal, mode: string): void {
+  private actOnSignal(raw: RawSignal, mode: string, riskAllowed = true): void {
     if (mode !== 'approval' && mode !== 'autopilot') return
     if ((raw.risk_reward ?? 0) < 2.0) return
 
     const signal = this.db.prepare('SELECT * FROM signals WHERE id = ?').get(raw.id) as Signal | undefined
-    if (!signal || signal.status !== 'active') return
+    if (!signal) return
 
     if (mode === 'approval') {
+      if (signal.status !== 'active') return
       // One pending item per symbol — a re-fire on the next bar must not stack.
       const existing = this.db.prepare(
         "SELECT q.id FROM approval_queue q JOIN signals s ON s.id = q.signal_id WHERE q.status = 'pending' AND s.symbol = ?",
@@ -580,25 +584,33 @@ export class FlowTradeModule {
       return
     }
 
-    // Autopilot — check tier eligibility before placing; shadow = log only, no order.
-    const regime    = raw.regime ?? this.regimeClassifier.getRegime()
-    const entry     = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)
-    const elig      = checkAutopilotEligibility(
-      signal.setup_type as SetupType, signal.symbol, regime, entry,
-      {
-        dailyLossBlocked:  this.riskEngine.isDailyLossBlocked(),
-        consecLossBlocked: this.riskEngine.consecutiveLossBlocked(),
-      },
-      this.executionRouter.getConfig().environment,
-    )
+    // ── Autopilot ──
+    // Real placement needs both the risk gate and a validated bucket. Shadow
+    // validation needs neither — it's paper-only with no capital at stake — so
+    // a risk halt forces size 0 (shadow) here rather than skipping the signal,
+    // and the consecutive/daily-loss breaker never freezes the learning loop.
+    const regime = raw.regime ?? this.regimeClassifier.getRegime()
+    const entry  = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)
+    const elig   = riskAllowed
+      ? checkAutopilotEligibility(
+          signal.setup_type as SetupType, signal.symbol, regime, entry,
+          {
+            dailyLossBlocked:  this.riskEngine.isDailyLossBlocked(),
+            consecLossBlocked: this.riskEngine.consecutiveLossBlocked(),
+          },
+          this.executionRouter.getConfig().environment,
+        )
+      : { tier: 'shadow' as AutopilotTier, sizeMultiplier: 0, reason: 'Risk halt — shadow only' }
+
     if (elig.sizeMultiplier === 0) {
       console.log(`[flow-trade] autopilot ${elig.tier} ${signal.symbol} (${signal.setup_type}/${regime}): ${elig.reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason: elig.reason } })
-      // Track a paper-only shadow trade so this unproven bucket can earn the
-      // record that promotes it. Skip regime-vetoed setups (can never promote
-      // while the regime is no-trade) and account-halt cases (tier 'disabled').
+      // Open a paper-only shadow trade whenever this setup COULD eventually
+      // promote: a tradeable regime and a bucket that isn't manually disabled.
+      // Independent of the account halt above — shadow has no capital to protect,
+      // so learning continues even while real placement is blocked.
       const tradeableRegime = regime !== 'no_trade_chop' && regime !== 'news_distorted'
-      if (elig.tier === 'shadow' && tradeableRegime) {
+      if (tradeableRegime && entry?.status !== 'disabled') {
         this.openShadowTrade(signal, signal.conviction_score ?? 4, regime)
       }
       return
