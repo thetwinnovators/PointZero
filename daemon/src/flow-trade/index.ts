@@ -17,7 +17,7 @@ import { ValidationScorecard } from './validationScorecard.js'
 import { checkAutopilotEligibility } from './autopilotEligibility.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
-import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus } from './types.js'
+import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus, AutopilotTier } from './types.js'
 import type { Bar } from './indicators.js'
 import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
 
@@ -773,6 +773,16 @@ export class FlowTradeModule {
     )
   }
 
+  /** Live autopilot eligibility tier for a setup-symbol-regime — what autopilot
+   *  WOULD do with this signal right now (shadow = log only / no order). */
+  private autopilotTierFor(setupType: SetupType, symbol: string, regime: Regime): AutopilotTier {
+    const entry = this.scorecard.getEntryForSymbol(setupType, symbol, regime)
+    return checkAutopilotEligibility(setupType, symbol, regime, entry, {
+      dailyLossBlocked:  this.riskEngine.isDailyLossBlocked(),
+      consecLossBlocked: this.riskEngine.consecutiveLossBlocked(),
+    }).tier
+  }
+
   /** Reconnect the feed if no trade ticks have arrived for 90 s during market hours. */
   private checkFeedLiveness(): void {
     if (!isMarketOpen() || !this.bridge) return
@@ -948,6 +958,11 @@ export class FlowTradeModule {
       const lastTickAt  = this.bridge?.getLastTradeTickAt() ?? 0
       const tickRecent  = lastTickAt > 0 && (Date.now() - lastTickAt) < 120_000
       const feedConnected = !!this.bridge && !this.setupRequired && (!isMarketOpen() || tickRecent)
+      // Autopilot eligibility summary — how many strategy buckets have earned
+      // auto-execution, and best progress toward the first promotion (Shadow→Limited).
+      const scEntries = this.scorecard.getAllEntries()
+      const eligibleBuckets = scEntries.filter(e => e.status === 'limited' || e.status === 'full').length
+      const bestSample = scEntries.reduce((m, e) => Math.max(m, e.sample_size), 0)
       return {
         setupRequired:    this.setupRequired,
         feedConnected,
@@ -960,6 +975,12 @@ export class FlowTradeModule {
         regime:           this.regimeClassifier.getRegime(),
         spyBarCount:      this.regimeClassifier.getSpyBarCount(),
         sipVolumeAvailable: this.sipVolumeAvailable,
+        autopilot: {
+          mode:             this.getAiMode(),
+          eligibleBuckets,                 // buckets at Limited/Full (auto-executing)
+          bestSample,                      // most paper trades recorded in any one bucket
+          promoteThreshold: 20,            // Shadow → Limited sample-size gate (LTD.minSample)
+        },
       }
     })
 
@@ -1101,7 +1122,15 @@ export class FlowTradeModule {
 
     app.get('/flow-trade/signals', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      return this.db.prepare('SELECT * FROM signals ORDER BY fired_at DESC LIMIT 50').all()
+      const rows = this.db.prepare('SELECT * FROM signals ORDER BY fired_at DESC LIMIT 50').all() as Signal[]
+      const fallbackRegime = this.regimeClassifier.getRegime()
+      // Attach the live autopilot tier so the UI can show why a setup is / isn't auto-placed.
+      return rows.map(s => ({
+        ...s,
+        autopilot_tier: this.autopilotTierFor(
+          s.setup_type as SetupType, s.symbol, (s.regime ?? fallbackRegime) as Regime,
+        ),
+      }))
     })
 
     app.get('/flow-trade/alpaca/account', async (req, reply) => {

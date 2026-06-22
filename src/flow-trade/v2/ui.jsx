@@ -140,6 +140,29 @@ export function ModeBadge({ mode }) {
   )
 }
 
+// ── Autopilot eligibility tier badge ──────────────────────────────────────────
+const TIER_META = {
+  shadow:   { label: 'Shadow',   color: 'rgba(255,255,255,0.45)', note: 'Autopilot is shadowing this setup — scoring it but placing no order until the strategy earns a validated track record.' },
+  limited:  { label: 'Auto · ½', color: '#fbbf24',                note: 'Autopilot auto-executes this setup at reduced size (Limited tier).' },
+  full:     { label: 'Auto',     color: '#34d399',                note: 'Autopilot auto-executes this setup at full size (Full tier).' },
+  disabled: { label: 'Disabled', color: '#f87171',                note: 'Autopilot is disabled for this setup.' },
+}
+
+export function AutopilotTierBadge({ tier }) {
+  const m = TIER_META[tier]
+  if (!m) return null
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded flex-shrink-0"
+      style={{ fontSize: 9, fontWeight: 600, padding: '1px 6px', color: m.color, background: 'rgba(255,255,255,0.05)' }}
+      title={m.note}
+    >
+      <span className="rounded-full" style={{ width: 4, height: 4, background: m.color }} />
+      {m.label}
+    </span>
+  )
+}
+
 // ── MiniStructure — OHLC candlestick sparkline (§5) ───────────────────────────
 // Real data when available; falls back to direction-matched synthetic candles.
 // Uses hardcoded chart colors — intentionally not theme-sensitive.

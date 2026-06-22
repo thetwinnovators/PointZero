@@ -1,8 +1,8 @@
 // src/flow-trade/v2/Dashboard.jsx
 // §6.1 — Dashboard / AI analysis — multi-symbol triage board (card grid layout)
 import { useState, useCallback, useEffect } from 'react'
-import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X } from 'lucide-react'
-import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip, ModeBadge } from './ui.jsx'
+import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X, AlertTriangle } from 'lucide-react'
+import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip, ModeBadge, AutopilotTierBadge } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { ProviderStatusBadge } from '../ProviderStatusBadge.jsx'
 
@@ -99,6 +99,8 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 // ── Triage card (8-row structured layout) ────────────────────────────────────
 function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false, feedBaseline = null, risk = null }) {
   const T = useT()
+  const { aiMode } = useV2()
+  const showTier   = (aiMode === 'autopilot' || aiMode === 'approval') && !!sym.autopilotTier
   const isLong     = sym.direction === 'long'
   const priceUp    = sym.changePct != null ? sym.changePct >= 0 : isLong
   // Signal is only live if it exists and hasn't passed its 30-min expiry window
@@ -177,16 +179,19 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         e.currentTarget.style.background = baseBg
       }}
     >
-      {/* ── Row 1: Setup type badge (left) / Top pick (right) ── */}
+      {/* ── Row 1: Setup type + autopilot tier (left) / Top pick (right) ── */}
       <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
-        {setupBadge ? (
-          <span
-            className="inline-flex items-center rounded flex-shrink-0"
-            style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: setupBadge.color, background: setupBadge.bg }}
-          >
-            {setupBadge.label}
-          </span>
-        ) : <span />}
+        <div className="flex items-center gap-1.5 min-w-0">
+          {setupBadge && (
+            <span
+              className="inline-flex items-center rounded flex-shrink-0"
+              style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: setupBadge.color, background: setupBadge.bg }}
+            >
+              {setupBadge.label}
+            </span>
+          )}
+          {showTier && <AutopilotTierBadge tier={sym.autopilotTier} />}
+        </div>
         {isTopPick && (
           <span
             className="inline-flex items-center rounded flex-shrink-0"
@@ -530,7 +535,7 @@ function ApprovalQueue({ items, onApprove, onReject }) {
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 export function Dashboard({ onSelectSymbol }) {
   const T = useT()
-  const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem, aiMode } = useV2()
+  const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem, aiMode, autopilot } = useV2()
   const [filteredCollapsed, setFC]  = useState(false)
 
   // Rank best → least by setup quality (conviction × R/R) — the same score that
@@ -569,6 +574,22 @@ export function Dashboard({ onSelectSymbol }) {
 
       {/* Card grid — scrollable */}
       <div className="flex-1 overflow-y-auto min-h-0 p-4 flex flex-col gap-6">
+
+        {/* Autopilot shadow banner — explains why nothing auto-executes yet */}
+        {aiMode === 'autopilot' && autopilot && autopilot.eligibleBuckets === 0 && (
+          <div className="rounded-lg px-4 py-3 flex items-start gap-2.5" style={{ background: 'rgba(251,191,36,0.08)', border: '0.5px solid rgba(251,191,36,0.25)' }}>
+            <AlertTriangle size={15} style={{ color: '#fbbf24', flexShrink: 0, marginTop: 1 }} />
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#fbbf24', marginBottom: 2 }}>
+                Autopilot is in Shadow — scoring setups, placing no orders yet
+              </div>
+              <div style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.55 }}>
+                No strategy has earned auto-execution. The best bucket has <span style={{ fontFamily: 'monospace', color: T.fgSecondary }}>{autopilot.bestSample}/{autopilot.promoteThreshold}</span> validated paper trades.
+                Run <strong style={{ color: T.fgSecondary }}>Approval</strong> mode to build the track record — each strategy-symbol-regime promotes to live auto-trading on its own once it clears the bar.
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Open positions — held symbols pulled to the top in their own section */}
         {openPositions.length > 0 && (

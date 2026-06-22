@@ -154,6 +154,7 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, f
         target:        signal?.target_level    ?? null,
         firedAt:       signal?.fired_at         ?? null,
         expiresAt:     signal?.expires_at      ?? null,
+        autopilotTier: signal?.autopilot_tier  ?? null,   // shadow|limited|full|disabled (from daemon eligibility)
         name:          namesMap[sym]   ?? null,
         price:         quote.price     ?? null,
         changePct:     quote.changePct ?? null,
@@ -258,6 +259,7 @@ const DEFAULT_STATE = {
   ftSettings:    DEFAULT_FT_SETTINGS,
   approvalQueue: [],
   marketOpen:    null,   // null = unknown; true/false from daemon /status
+  autopilot:     null,   // { mode, eligibleBuckets, bestSample, promoteThreshold } from /status
   lastUpdated:   null,   // ms epoch of the last successful data refresh
   loading:       true,
   offline:       false,
@@ -363,7 +365,7 @@ function DataLayer({ children }) {
         dailyLossLimitPct:   settings?.daily_loss_limit_pct  ?? DEFAULT_FT_SETTINGS.dailyLossLimitPct,
         scanCadenceMin:      settings?.scan_cadence_min       ?? DEFAULT_FT_SETTINGS.scanCadenceMin,
       }
-      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', ftSettings, approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], marketOpen: daemonStatus?.marketOpen ?? null, lastUpdated: Date.now(), loading: false, offline: false })
+      setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', ftSettings, approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], marketOpen: daemonStatus?.marketOpen ?? null, autopilot: daemonStatus?.autopilot ?? null, lastUpdated: Date.now(), loading: false, offline: false })
     } catch (err) {
       console.warn('[FlowTradeV2] fetch failed:', err.message)
       setState(s => ({ ...s, loading: false, offline: true }))
