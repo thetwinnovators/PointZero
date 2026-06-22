@@ -595,6 +595,9 @@ export function Dashboard({ onSelectSymbol }) {
                 Each strategy-symbol-regime must earn a track record before autopilot trades it
                 (best bucket: <span style={{ fontFamily: 'monospace', color: T.fgSecondary }}>{autopilot.bestSample}/{autopilot.promoteThreshold}</span> validated trades).
                 Setups stay in shadow until they clear the bar, then autopilot places automatically{autopilot.environment === 'live' ? ' with real money' : ''}.
+                {autopilot.shadowOpen > 0 && (
+                  <> Tracking <span style={{ fontFamily: 'monospace', color: '#2dd4bf' }}>{autopilot.shadowOpen}</span> shadow {autopilot.shadowOpen === 1 ? 'trade' : 'trades'} on paper right now.</>
+                )}
               </div>
             </div>
           </div>
