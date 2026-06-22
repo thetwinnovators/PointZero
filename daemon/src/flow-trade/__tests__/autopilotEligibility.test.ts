@@ -150,11 +150,19 @@ describe('paper (sim) bypass', () => {
     assert.equal(res.sizeMultiplier, 0)
   })
 
-  it('sim still suppresses no-trade regimes (chop/news)', () => {
+  it('sim trusts the scanner allow-list — trades even in no_trade_chop (the fade regime)', () => {
+    // The scanner only emits a setup when its strategy is valid for the regime,
+    // so sim does not re-veto on regime. Live still does (next test).
     const chop = checkAutopilotEligibility(STRATEGY, SYMBOL, 'no_trade_chop', null, OK_GATES, 'sim')
+    assert.equal(chop.tier, 'full')
+    assert.equal(chop.sizeMultiplier, 1.0)
+  })
+
+  it('live still suppresses no-trade regimes regardless of scorecard strength', () => {
+    const strong = entry({ sample_size: 100, expectancy: 0.5, profit_factor: 2, gross_losses: 100, max_drawdown: 1, status: 'full' })
+    const chop = checkAutopilotEligibility(STRATEGY, SYMBOL, 'no_trade_chop', strong, OK_GATES, 'live')
+    assert.equal(chop.tier, 'shadow')
     assert.equal(chop.sizeMultiplier, 0)
-    const news = checkAutopilotEligibility(STRATEGY, SYMBOL, 'news_distorted', null, OK_GATES, 'sim')
-    assert.equal(news.sizeMultiplier, 0)
   })
 
   it('live default (no env arg) still gates on validation', () => {
