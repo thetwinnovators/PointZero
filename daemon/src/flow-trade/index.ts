@@ -8,6 +8,7 @@ import { AlpacaBridge, saveAlpacaCredentials } from './alpacaBridge.js'
 import { Scanner } from './scanner.js'
 import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
+import { classifyBracketCloseReason } from './positionClose.js'
 import { getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen } from './marketTime.js'
 import { scoreSignal } from './convictionScore.js'
 import { getHTFBias } from './htfBias.js'
@@ -285,10 +286,12 @@ export class FlowTradeModule {
           .filter(f => f.symbol === pos.symbol && f.side?.startsWith(exitSide) && f.filledAt >= pos.opened_at)
           .sort((a, b) => b.filledAt.localeCompare(a.filledAt))[0]
         const closePrice = exit?.price ?? null
-        let reason: PositionStatus = 'closed'
-        if (closePrice != null) {
-          reason = (isLong ? closePrice <= pos.stop_level : closePrice >= pos.stop_level) ? 'stop_hit' : 'target_hit'
-        }
+        // Which bracket leg filled? Classify by proximity to stop vs target
+        // (slippage-tolerant) rather than the stop side alone, so a loser that
+        // covered between entry and stop isn't mislabeled "target_hit".
+        const reason: PositionStatus = closePrice == null
+          ? 'closed'
+          : classifyBracketCloseReason(closePrice, pos.stop_level, pos.target_level)
         this.closeLocalPosition(pos, closePrice, reason)
       }
     }
