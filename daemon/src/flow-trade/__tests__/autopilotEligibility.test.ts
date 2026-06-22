@@ -133,12 +133,13 @@ describe('checkAutopilotEligibility tier thresholds', () => {
   })
 })
 
-describe('paper (sim) bypass', () => {
-  it('sim with no scorecard history still trades at full size', () => {
-    // In live this exact case → shadow/0 (no validated history). In sim it places.
+describe('prove-first gating (paper sim is gated like live)', () => {
+  it('sim with no scorecard history → shadow size 0 (must prove first)', () => {
+    // Previously sim bypassed the ladder and placed at full size. Under
+    // prove-first it must validate first, exactly like live.
     const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES, 'sim')
-    assert.equal(res.tier, 'full')
-    assert.equal(res.sizeMultiplier, 1.0)
+    assert.equal(res.tier, 'shadow')
+    assert.equal(res.sizeMultiplier, 0)
   })
 
   it('sim still honors account hard gates', () => {
@@ -150,12 +151,18 @@ describe('paper (sim) bypass', () => {
     assert.equal(res.sizeMultiplier, 0)
   })
 
-  it('sim trusts the scanner allow-list — trades even in no_trade_chop (the fade regime)', () => {
-    // The scanner only emits a setup when its strategy is valid for the regime,
-    // so sim does not re-veto on regime. Live still does (next test).
+  it('sim suppresses no-trade regimes (chop) just like live', () => {
     const chop = checkAutopilotEligibility(STRATEGY, SYMBOL, 'no_trade_chop', null, OK_GATES, 'sim')
-    assert.equal(chop.tier, 'full')
-    assert.equal(chop.sizeMultiplier, 1.0)
+    assert.equal(chop.tier, 'shadow')
+    assert.equal(chop.sizeMultiplier, 0)
+  })
+
+  it('sim with a fully-validated scorecard DOES trade at full size', () => {
+    // Prove-first still lets a proven setup auto-place in paper.
+    const full = entry({ sample_size: 60, expectancy: 0.20, profit_factor: 1.5, gross_losses: 100, max_drawdown: 1, status: 'full' })
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', full, OK_GATES, 'sim')
+    assert.equal(res.tier, 'full')
+    assert.equal(res.sizeMultiplier, 1.0)
   })
 
   it('live still suppresses no-trade regimes regardless of scorecard strength', () => {
@@ -165,7 +172,7 @@ describe('paper (sim) bypass', () => {
     assert.equal(chop.sizeMultiplier, 0)
   })
 
-  it('live default (no env arg) still gates on validation', () => {
+  it('default env (no arg) still gates on validation', () => {
     const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES)
     assert.equal(res.tier, 'shadow')
     assert.equal(res.sizeMultiplier, 0)

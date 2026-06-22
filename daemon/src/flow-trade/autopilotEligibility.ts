@@ -38,25 +38,21 @@ export function checkAutopilotEligibility(
   regime: Regime,
   entry: ScorecardEntry | null,
   gates: AccountGates,
-  environment: 'sim' | 'live' = 'live',
+  _environment: 'sim' | 'live' = 'live',
 ): EligibilityResult {
-  // Account-level hard gates always win, in every environment.
+  // Account-level hard gates always win.
   if (gates.dailyLossBlocked || gates.consecLossBlocked) {
     return { tier: 'disabled', sizeMultiplier: 0, reason: 'Account-level halt active' }
   }
 
-  // Paper (sim): trust the scanner's per-regime allow-list. The scanner only emits
-  // a setup when its strategy is valid for the current regime (e.g. the failed-
-  // breakout fade is *designed* for chop/reversion tape), so a second regime veto
-  // here just blocks setups the scanner already approved. Autopilot places at full
-  // size; account hard-gates above still apply. The Shadow→Limited→Full ladder and
-  // the no-trade-regime veto below gate LIVE (real-money) only.
-  if (environment === 'sim') {
-    return { tier: 'full', sizeMultiplier: 1.0, reason: 'Paper (sim) — autopilot active' }
-  }
+  // Prove-first: paper (sim) is gated by the SAME validation ladder as live.
+  // Autopilot only auto-places once a strategy-symbol-regime has a proven track
+  // record; unproven setups stay shadow (size 0). This stops paper autopilot
+  // from trading every signal at full size with no demonstrated edge.
+  // (_environment is retained for callers / future sim-specific policy but no
+  // longer relaxes the gate.)
 
-  // ── Live: stricter than paper ───────────────────────────────────────────────
-  // No-trade tape states never auto-place real money.
+  // No-trade tape states never auto-place.
   if (regime === 'news_distorted' || regime === 'no_trade_chop') {
     return { tier: 'shadow', sizeMultiplier: 0, reason: `Regime ${regime} — autopilot suppressed` }
   }

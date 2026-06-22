@@ -581,19 +581,20 @@ export function Dashboard({ onSelectSymbol }) {
       {/* Card grid — scrollable */}
       <div className="flex-1 overflow-y-auto min-h-0 p-4 flex flex-col gap-6">
 
-        {/* Autopilot LIVE-validation banner — only in live, where the Shadow→Limited→Full
-            ladder gates auto-execution. In paper (sim) autopilot trades immediately. */}
-        {aiMode === 'autopilot' && autopilot?.environment === 'live' && autopilot.eligibleBuckets === 0 && (
+        {/* Autopilot validation banner — under prove-first, BOTH paper and live
+            gate auto-execution on the Shadow→Limited→Full ladder. Shown whenever
+            no strategy-symbol-regime has earned a track record yet. */}
+        {aiMode === 'autopilot' && autopilot?.eligibleBuckets === 0 && (
           <div className="rounded-lg px-4 py-3 flex items-start gap-2.5" style={{ background: 'rgba(251,191,36,0.08)', border: '0.5px solid rgba(251,191,36,0.25)' }}>
             <AlertTriangle size={15} style={{ color: '#fbbf24', flexShrink: 0, marginTop: 1 }} />
             <div>
               <div style={{ fontSize: 13, fontWeight: 600, color: '#fbbf24', marginBottom: 2 }}>
-                Live autopilot is gated — no strategy validated yet
+                Autopilot is validating — no strategy proven yet
               </div>
               <div style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.55 }}>
-                Before risking real money, each strategy-symbol-regime must earn a track record in paper
+                Each strategy-symbol-regime must earn a track record before autopilot trades it
                 (best bucket: <span style={{ fontFamily: 'monospace', color: T.fgSecondary }}>{autopilot.bestSample}/{autopilot.promoteThreshold}</span> validated trades).
-                Paper autopilot trades immediately; live promotes automatically once a bucket clears the bar.
+                Setups stay in shadow until they clear the bar, then autopilot places automatically{autopilot.environment === 'live' ? ' with real money' : ''}.
               </div>
             </div>
           </div>
