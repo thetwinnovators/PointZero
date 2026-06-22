@@ -439,7 +439,7 @@ export class FlowTradeModule {
         htfBias:            getHTFBias(raw.symbol),
         direction:          raw.direction,
         riskReward:         raw.risk_reward,
-        noOpposingHTFLevel: false,
+        noOpposingHTFLevel: true,  // rules target the nearest structural level → path to target is clear; lets high-R/R setups reach conviction 5 (10–20 sh)
       })
 
       if (convScore < minConv) {
@@ -756,7 +756,7 @@ export class FlowTradeModule {
       htfBias:            getHTFBias(raw.symbol),
       direction:          raw.direction,
       riskReward:         raw.risk_reward,
-      noOpposingHTFLevel: false,
+      noOpposingHTFLevel: true,  // rules target the nearest structural level → path to target is clear; lets high-R/R setups reach conviction 5 (10–20 sh)
     })
     this.db.prepare(`
       INSERT OR IGNORE INTO signals
