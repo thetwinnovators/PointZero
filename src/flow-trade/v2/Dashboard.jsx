@@ -55,7 +55,13 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
   return (
     <div
       className="flex items-center gap-3 px-5 flex-shrink-0"
-      style={{ background: 'rgba(255,255,255,0.018)', borderBottom: `0.5px solid ${T.borderDefault}`, minHeight: 80 }}
+      style={{
+        position: 'sticky', top: 0, zIndex: 20,
+        // Opaque base (T.bgPrimary) under the subtle white tint so scrolling cards
+        // don't bleed through the pinned bar.
+        background: `linear-gradient(rgba(255,255,255,0.018), rgba(255,255,255,0.018)), ${T.bgPrimary}`,
+        borderBottom: `0.5px solid ${T.borderDefault}`, minHeight: 80,
+      }}
     >
       {/* Liveness — reflects the daemon's 9:45–15:45 ET signal window */}
       <div className="flex items-center gap-1.5 flex-shrink-0">
