@@ -533,21 +533,25 @@ export function Dashboard({ onSelectSymbol }) {
   const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem, aiMode } = useV2()
   const [filteredCollapsed, setFC]  = useState(false)
 
-  const actionable = watchlist.filter(s => s.status === 'actionable')
-  const forming    = watchlist.filter(s => s.status === 'forming')
-  const expired    = watchlist.filter(s => s.status === 'expired')
+  // Rank best → least by setup quality (conviction × R/R) — the same score that
+  // defines the Top pick, so the best setup always leads its section.
+  const score   = s => (s.conviction ?? 0) * (s.rr ?? 1)
+  const byScore = (a, b) => score(b) - score(a)
+  const held    = s => positions.some(p => p.symbol === s.ticker)
+
+  // Held symbols are pulled into their own section at the top; the rest stay in
+  // their status sections, each sorted best-first.
+  const openPositions = watchlist.filter(held).sort(byScore)
+  const actionable = watchlist.filter(s => s.status === 'actionable' && !held(s)).sort(byScore)
+  const forming    = watchlist.filter(s => s.status === 'forming'    && !held(s)).sort(byScore)
+  const expired    = watchlist.filter(s => s.status === 'expired'    && !held(s)).sort(byScore)
   const filtered   = watchlist.filter(s => s.status === 'filtered')
 
   // Cards suppress their feed badge when it matches this strip-level aggregate
   const feedBaseline = aggregateFeedStatus(watchlist)
 
-  // Top pick — highest conviction × R/R among actionable
-  const topPick = actionable.length > 0
-    ? actionable.reduce((best, sym) => {
-        const score = (sym.conviction ?? 0) * (sym.rr ?? 1)
-        return score > (best.conviction ?? 0) * (best.rr ?? 1) ? sym : best
-      })
-    : null
+  // Top pick — best actionable opportunity (leader of the sorted list)
+  const topPick = actionable[0] ?? null
 
   return (
     <div className="flex flex-col flex-1 min-w-0">
@@ -565,6 +569,18 @@ export function Dashboard({ onSelectSymbol }) {
 
       {/* Card grid — scrollable */}
       <div className="flex-1 overflow-y-auto min-h-0 p-4 flex flex-col gap-6">
+
+        {/* Open positions — held symbols pulled to the top in their own section */}
+        {openPositions.length > 0 && (
+          <div>
+            <SectionHead label="Open positions" count={openPositions.length} dotColor="#2dd4bf" />
+            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+              {openPositions.map(sym => (
+                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={true} feedBaseline={feedBaseline} risk={risk} />
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Actionable now — in autopilot the AI consumes signals within seconds,
             so an empty section is permanent noise; hide it until something is live */}
