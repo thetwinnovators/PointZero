@@ -8,7 +8,7 @@ import { AlpacaBridge, saveAlpacaCredentials } from './alpacaBridge.js'
 import { Scanner } from './scanner.js'
 import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
-import { classifyBracketCloseReason } from './positionClose.js'
+import { classifyBracketCloseReason, shadowResolution } from './positionClose.js'
 import { getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen } from './marketTime.js'
 import { scoreSignal } from './convictionScore.js'
 import { getHTFBias } from './htfBias.js'
@@ -18,7 +18,7 @@ import { ValidationScorecard } from './validationScorecard.js'
 import { checkAutopilotEligibility } from './autopilotEligibility.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
-import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus, AutopilotTier } from './types.js'
+import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus, AutopilotTier, ShadowTrade, ShadowTradeStatus } from './types.js'
 import type { Bar } from './indicators.js'
 import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
 
@@ -252,6 +252,76 @@ export class FlowTradeModule {
     return true
   }
 
+  // ── Shadow validation ─────────────────────────────────────────────────────
+  // Setups in an unproven scorecard bucket can't auto-place, but we still need
+  // to learn whether they have edge. A shadow trade is a paper-only "what
+  // autopilot would have done": tracked to a stop/target/EOD outcome and fed to
+  // the validation scorecard, but never sent to the broker and never touching
+  // real P&L or risk. Once a bucket clears the Shadow→Limited bar, real
+  // (paper) auto-placement begins. Lives in its own table — invisible to
+  // getPositions, the risk sidebar, and the daily P&L.
+
+  /** Open a paper-only shadow trade. One open shadow per symbol (a re-fire on
+   *  the next bar must not stack). */
+  private openShadowTrade(signal: Signal, convScore: number, regime: Regime): void {
+    const existing = this.db.prepare(
+      "SELECT id FROM shadow_trades WHERE symbol = ? AND status = 'open'",
+    ).get(signal.symbol)
+    if (existing) return
+
+    const entryMid   = (signal.entry_zone_low + signal.entry_zone_high) / 2
+    const entryPrice = Math.round(entryMid * 100) / 100
+    const qty        = this.riskEngine.convictionShares(convScore, signal.risk_reward)
+    const id         = `shdw_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    this.db.prepare(`
+      INSERT INTO shadow_trades (id, signal_id, symbol, direction, setup_type, regime,
+        entry_price, stop_level, target_level, quantity, status, opened_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)
+    `).run(
+      id, signal.id, signal.symbol, signal.direction, signal.setup_type, regime,
+      entryPrice, signal.stop_level, signal.target_level, qty, new Date().toISOString(),
+    )
+  }
+
+  /** Resolve open shadow trades for a symbol against the live price. Fills at the
+   *  touched level (clean R-multiple), matching bracket semantics. */
+  private monitorShadowTrades(sym: string, price: number): void {
+    const shadows = this.db.prepare(
+      "SELECT * FROM shadow_trades WHERE symbol = ? AND status = 'open'",
+    ).all(sym) as ShadowTrade[]
+    for (const sh of shadows) {
+      const outcome = shadowResolution(sh.direction, price, sh.stop_level, sh.target_level)
+      if (!outcome) continue
+      this.closeShadowTrade(sh, outcome === 'stop_hit' ? sh.stop_level : sh.target_level, outcome)
+    }
+  }
+
+  /** Force-resolve still-open shadow trades at the last known bar close (EOD),
+   *  mirroring the day-trade flat so an unresolved shadow still records a result. */
+  private resolveOpenShadowTradesEod(): void {
+    const shadows = this.db.prepare("SELECT * FROM shadow_trades WHERE status = 'open'").all() as ShadowTrade[]
+    for (const sh of shadows) {
+      const bars = this.scanner.getBars(sh.symbol)
+      const last = bars.length ? bars[bars.length - 1]!.close : sh.entry_price
+      this.closeShadowTrade(sh, last, 'eod_flat')
+    }
+  }
+
+  /** Close a shadow trade exactly once and record the (paper) outcome to the
+   *  validation scorecard. No risk counters, no provider, no real P&L. */
+  private closeShadowTrade(sh: ShadowTrade, closePrice: number, reason: ShadowTradeStatus): void {
+    const isLong = sh.direction === 'long'
+    const pnl = Math.round((isLong ? closePrice - sh.entry_price : sh.entry_price - closePrice) * sh.quantity * 100) / 100
+    const res = this.db.prepare(
+      "UPDATE shadow_trades SET status = ?, close_price = ?, pnl = ?, closed_at = ? WHERE id = ? AND status = 'open'",
+    ).run(reason, closePrice, pnl, new Date().toISOString(), sh.id)
+    if (res.changes === 0) return  // already resolved by a concurrent path
+    this.scorecard.record({
+      strategy: sh.setup_type, symbol: sh.symbol, regime: sh.regime,
+      pnl, quantity: sh.quantity, entryPrice: sh.entry_price, stopLevel: sh.stop_level,
+    })
+  }
+
   /** Reconcile Alpaca-held positions against broker truth on a short interval:
    *  (1) close local rows whose broker position vanished (a bracket leg filled),
    *  using the real exit fill price; (2) missing-leg remediation — a live
@@ -319,6 +389,10 @@ export class FlowTradeModule {
   private handleTick(tick: any): void {
     const sym = (tick.symbol as string).toUpperCase()
     if (!tick.price || tick.price <= 0) return
+
+    // Shadow-trade validation runs on every fresh tick, independent of any real
+    // position on this symbol (paper-only — never touches real P&L or risk).
+    if (!this.isTickStale(tick)) this.monitorShadowTrades(sym, tick.price as number)
 
     // ── 1. Check for an open local-DB position on this symbol ─────────────
     const openPos = this.db.prepare(
@@ -520,6 +594,13 @@ export class FlowTradeModule {
     if (elig.sizeMultiplier === 0) {
       console.log(`[flow-trade] autopilot ${elig.tier} ${signal.symbol} (${signal.setup_type}/${regime}): ${elig.reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason: elig.reason } })
+      // Track a paper-only shadow trade so this unproven bucket can earn the
+      // record that promotes it. Skip regime-vetoed setups (can never promote
+      // while the regime is no-trade) and account-halt cases (tier 'disabled').
+      const tradeableRegime = regime !== 'no_trade_chop' && regime !== 'news_distorted'
+      if (elig.tier === 'shadow' && tradeableRegime) {
+        this.openShadowTrade(signal, signal.conviction_score ?? 4, regime)
+      }
       return
     }
     let autopilotQty: number | null = null
@@ -854,6 +935,10 @@ export class FlowTradeModule {
     }
     if (open.length > 0) this.hub.emit({ type: 'positions_reset', data: { count: open.length } })
 
+    // Resolve any still-open shadow trades before the scanner clears its bars
+    // (needs the last close to price the flat).
+    this.resolveOpenShadowTradesEod()
+
     this.riskEngine.dailyReset()
     this.scanner.dailyReset()
     this.hub.emit({ type: 'risk_unblocked' })
@@ -870,6 +955,10 @@ export class FlowTradeModule {
       try { await this.executionRouter.flattenAll() }
       catch (e: any) { console.warn('[flow-trade] eodSweep provider flatten failed:', e?.message) }
     }
+
+    // Shadow validation trades flatten at EOD too (paper-only — records to the
+    // scorecard; bars are still present here, before dailyReset clears them).
+    this.resolveOpenShadowTradesEod()
 
     const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
     if (open.length === 0) return
@@ -967,6 +1056,7 @@ export class FlowTradeModule {
       const scEntries = this.scorecard.getAllEntries()
       const eligibleBuckets = scEntries.filter(e => e.status === 'limited' || e.status === 'full').length
       const bestSample = scEntries.reduce((m, e) => Math.max(m, e.sample_size), 0)
+      const shadowOpen = (this.db.prepare("SELECT COUNT(*) AS c FROM shadow_trades WHERE status = 'open'").get() as { c: number }).c
       return {
         setupRequired:    this.setupRequired,
         feedConnected,
@@ -982,8 +1072,9 @@ export class FlowTradeModule {
         autopilot: {
           mode:             this.getAiMode(),
           environment:      this.executionRouter.getConfig().environment,  // 'sim' trades immediately; 'live' uses the ladder
-          eligibleBuckets,                 // buckets at Limited/Full (live-ladder)
-          bestSample,                      // most paper trades recorded in any one bucket
+          eligibleBuckets,                 // buckets at Limited/Full (cleared the ladder)
+          bestSample,                      // most validation trades recorded in any one bucket
+          shadowOpen,                      // shadow trades currently being tracked (paper validation)
           promoteThreshold: 20,            // Shadow → Limited sample-size gate (LTD.minSample)
         },
       }

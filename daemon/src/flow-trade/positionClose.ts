@@ -21,3 +21,23 @@ export function classifyBracketCloseReason(
   const distToTarget = Math.abs(closePrice - targetLevel)
   return distToStop <= distToTarget ? 'stop_hit' : 'target_hit'
 }
+
+/**
+ * Decide whether a tracked shadow trade has resolved at the given live price.
+ * Returns the outcome, or null if neither the stop nor the target was reached.
+ * Stop takes priority over target when a single price satisfies both (a
+ * through-gap), matching the conservative real-fill assumption.
+ */
+export function shadowResolution(
+  direction: 'long' | 'short',
+  price: number,
+  stopLevel: number,
+  targetLevel: number,
+): 'stop_hit' | 'target_hit' | null {
+  const isLong = direction === 'long'
+  const stopHit   = isLong ? price <= stopLevel   : price >= stopLevel
+  const targetHit = isLong ? price >= targetLevel : price <= targetLevel
+  if (stopHit)   return 'stop_hit'
+  if (targetHit) return 'target_hit'
+  return null
+}

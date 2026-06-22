@@ -84,6 +84,23 @@ const SCHEMA = [
     updated_at    TEXT,
     PRIMARY KEY (strategy, symbol_bucket, regime, version)
   )`,
+  `CREATE TABLE IF NOT EXISTS shadow_trades (
+    id           TEXT PRIMARY KEY,
+    signal_id    TEXT,
+    symbol       TEXT NOT NULL,
+    direction    TEXT NOT NULL,
+    setup_type   TEXT NOT NULL,
+    regime       TEXT NOT NULL,
+    entry_price  REAL NOT NULL,
+    stop_level   REAL NOT NULL,
+    target_level REAL NOT NULL,
+    quantity     INTEGER NOT NULL,
+    status       TEXT NOT NULL DEFAULT 'open',
+    close_price  REAL,
+    pnl          REAL,
+    opened_at    TEXT NOT NULL,
+    closed_at    TEXT
+  )`,
 ]
 
 export function openFlowTradeDb(dbPath: string): Database.Database {
@@ -115,6 +132,9 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   try { db.prepare('ALTER TABLE positions ADD COLUMN strategy_id TEXT').run() }              catch { /* already present */ }
   try { db.prepare('ALTER TABLE positions ADD COLUMN scanner TEXT').run() }                  catch { /* already present */ }
   try { db.prepare("ALTER TABLE positions ADD COLUMN regime TEXT DEFAULT ''").run() }        catch { /* already present */ }
+
+  // Hot path: resolve open shadow trades for a symbol on every tick.
+  try { db.prepare('CREATE INDEX IF NOT EXISTS idx_shadow_open ON shadow_trades(symbol, status)').run() } catch { /* already present */ }
 
   try {
     db.prepare(`CREATE TABLE IF NOT EXISTS spy_bars (

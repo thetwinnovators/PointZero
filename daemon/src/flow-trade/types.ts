@@ -81,6 +81,31 @@ export interface Position {
   normalized_status?: string
 }
 
+export type ShadowTradeStatus = 'open' | 'stop_hit' | 'target_hit' | 'eod_flat'
+
+/** A paper-only "what autopilot would have done" trade. Tracked against live
+ *  price to a stop/target/EOD outcome and recorded to the validation scorecard,
+ *  but never placed at the broker and never touching real P&L or risk counters.
+ *  This is how an unproven strategy-symbol-regime bucket accumulates the track
+ *  record that promotes it out of shadow. */
+export interface ShadowTrade {
+  id: string
+  signal_id: string | null
+  symbol: string
+  direction: Direction
+  setup_type: SetupType
+  regime: Regime
+  entry_price: number
+  stop_level: number
+  target_level: number
+  quantity: number
+  status: ShadowTradeStatus
+  close_price: number | null
+  pnl: number | null
+  opened_at: string
+  closed_at: string | null
+}
+
 export interface DailyRisk {
   trade_date: string
   realized_pnl: number

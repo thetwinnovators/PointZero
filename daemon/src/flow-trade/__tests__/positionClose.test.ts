@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { classifyBracketCloseReason } from '../positionClose.js'
+import { classifyBracketCloseReason, shadowResolution } from '../positionClose.js'
 
 describe('classifyBracketCloseReason', () => {
   // Regression: HOOD short — entry 107.13, stop 108.42, target 106.18 — covered
@@ -31,5 +31,34 @@ describe('classifyBracketCloseReason', () => {
 
   it('a fill exactly on the stop is stop_hit (ties resolve to stop)', () => {
     assert.equal(classifyBracketCloseReason(108.42, 108.42, 106.18), 'stop_hit')
+  })
+})
+
+describe('shadowResolution', () => {
+  // long: entry ~100, stop 98, target 104
+  it('long resolves to target when price reaches the target', () => {
+    assert.equal(shadowResolution('long', 104.0, 98, 104), 'target_hit')
+  })
+  it('long resolves to stop when price falls to the stop', () => {
+    assert.equal(shadowResolution('long', 97.5, 98, 104), 'stop_hit')
+  })
+  it('long is unresolved between stop and target', () => {
+    assert.equal(shadowResolution('long', 101.0, 98, 104), null)
+  })
+
+  // short: entry ~100, stop 102, target 96
+  it('short resolves to target when price falls to the target', () => {
+    assert.equal(shadowResolution('short', 96.0, 102, 96), 'target_hit')
+  })
+  it('short resolves to stop when price rises to the stop', () => {
+    assert.equal(shadowResolution('short', 102.5, 102, 96), 'stop_hit')
+  })
+  it('short is unresolved between target and stop', () => {
+    assert.equal(shadowResolution('short', 99.0, 102, 96), null)
+  })
+
+  it('a through-gap hitting both levels resolves to stop (conservative)', () => {
+    // Long gapped below stop AND above target in one print → stop wins.
+    assert.equal(shadowResolution('long', 97.0, 98, 96), 'stop_hit')
   })
 })
