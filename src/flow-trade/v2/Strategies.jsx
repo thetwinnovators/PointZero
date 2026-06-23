@@ -273,7 +273,7 @@ export function Strategies() {
       <div style={{ marginBottom:40, paddingBottom:24, borderBottom:`1px solid ${T.borderDefault}` }}>
         <h1 style={{ fontSize:26, fontWeight:700, color:T.fgPrimary, marginBottom:10, letterSpacing:'-0.01em' }}>How Flow Trade selects signals</h1>
         <p style={{ fontSize:14, color:T.fgSecondary, lineHeight:1.7, maxWidth:640, margin:0 }}>
-          Three proven intraday strategies — all running simultaneously. A signal only reaches your dashboard (or triggers an autopilot order) when every filter below passes.
+          Five proven intraday strategies — all running in parallel, each self-gated to the market regimes it's built for. A signal only reaches your dashboard (or triggers an autopilot order) when every filter below passes.
         </p>
       </div>
 
@@ -288,7 +288,7 @@ export function Strategies() {
             {adx != null && <span style={{ fontSize:12, color:T.fgTertiary }}>/ 14-period</span>}
           </div>
           <div style={{ fontSize:12, marginTop:8, fontWeight:500, color:trending ? '#2dd4bf' : '#fbbf24' }}>
-            {adx == null ? 'Warming up — needs ~70 min of data' : trending ? '✓ Trending — signals are enabled' : '⚡ Choppy — all signals suppressed'}
+            {adx == null ? 'Warming up — needs ~70 min of data' : trending ? '✓ Trending — breakout & pullback setups enabled' : '⚡ Choppy — fade takes over; directional setups pause'}
           </div>
         </div>
         <div style={{ padding:'18px 22px', borderRight:`0.5px solid ${T.borderDefault}` }}>
@@ -307,7 +307,7 @@ export function Strategies() {
       <Section title="Active filters — all must pass">
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(240px, 1fr))', gap:8 }}>
           {[
-            { ok:trending, label:'ADX Regime', value:adx != null ? `SPY ADX ${Math.round(adx)}` : 'warming…', desc:'14-period Wilder\'s ADX on 5-min SPY bars. ≥ 20 = trending market, signals fire. Below 20 = choppy — all three strategies pause to avoid whipsaw losses.' },
+            { ok:trending, label:'ADX Regime', value:adx != null ? `SPY ADX ${Math.round(adx)}` : 'warming…', desc:'14-period Wilder\'s ADX on 5-min SPY bars. ≥ 20 = trending — breakout, ORB & pullback setups fire. Below 20 = choppy — directional setups pause and the failed-breakout fade takes over (it\'s built for chop). Each strategy self-selects its regime.' },
             { ok:true, label:'SIP Volume', value:'Alpaca consolidated tape', desc:'Volume is read from the Securities Information Processor feed — the consolidated tape across all exchanges. Eliminates venue-specific noise and dark pool distortion.' },
             { ok:true, label:'R/R ≥ 2.0', value:'min risk/reward ratio', desc:'Every trade must offer at least 2× reward for 1× of risk. If stop and target don\'t produce this ratio, the setup is skipped regardless of signal quality.' },
             { ok:true, label:'Signal window', value:'9:45 AM – 3:45 PM ET', desc:'First 15 min excluded so the ORB range can form and opening volatility settles. Last 15 min forces all positions flat — no overnight gap exposure.' },
@@ -328,7 +328,33 @@ export function Strategies() {
       </Section>
 
       {/* ── Strategy comparison table ──────────────────────────────────────── */}
-      <Section title="The three strategies">
+      <Section title="The five strategies">
+        <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:'0 0 18px' }}>
+          Five rule modules run in parallel, each self-gating to the regimes it's designed for. The full roster is below; three flagship setups are then broken down in depth.
+        </p>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(280px, 1fr))', gap:10, marginBottom:30 }}>
+          {[
+            { badge:'BREAKOUT', color:'#fb923c', name:'Momentum Breakout',      setup:'momentum_breakout',            dir:'Long / Short', regimes:'trend_expansion · open_drive',                 trigger:'Close beyond the 5-bar high/low on ≥ 1.5× volume, clean body (no sweep).' },
+            { badge:'ORB',      color:'#a78bfa', name:'Opening Range Breakout',  setup:'orb',                          dir:'Long / Short', regimes:'trend_expansion · open_drive',                 trigger:'Break of the 9:30–10:00 opening range; measured-move target.' },
+            { badge:'VWAP',     color:'#38bdf8', name:'VWAP Reclaim / Failure',  setup:'vwap_reclaim · vwap_failure',  dir:'Long & Short', regimes:'trend_expansion · trend_pullback · range',     trigger:'Close back across VWAP after 3+ bars on the other side, on volume.' },
+            { badge:'PULLBACK', color:'#34d399', name:'Pullback Continuation',   setup:'pullback_continuation',        dir:'Long / Short', regimes:'trend_expansion · trend_pullback',             trigger:'Strong impulse bar → 2–6 bar controlled pullback → close back in trend.' },
+            { badge:'FADE',     color:'#fb7185', name:'Failed Breakout Fade',    setup:'failed_breakout_fade',         dir:'Long / Short', regimes:'range · no_trade_chop',                        trigger:'A breakout that closes back inside the level — fade it toward VWAP.' },
+          ].map((s) => (
+            <div key={s.name} style={{ padding:'12px 14px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
+              <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:7 }}>
+                <span style={{ padding:'2px 7px', borderRadius:4, fontSize:10, fontWeight:700, letterSpacing:'0.05em', background:`${s.color}1a`, color:s.color }}>{s.badge}</span>
+                <span style={{ fontSize:13, fontWeight:700, color:T.fgPrimary }}>{s.name}</span>
+              </div>
+              <div style={{ fontSize:10.5, fontFamily:'monospace', color:T.fgTertiary, marginBottom:7 }}>{s.setup}</div>
+              <div style={{ fontSize:11.5, color:T.fgSecondary, lineHeight:1.5, marginBottom:8 }}>{s.trigger}</div>
+              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
+                <span style={{ fontSize:10.5, color:T.fgTertiary }}>{s.dir}</span>
+                <span style={{ fontSize:10, color:T.fgTertiary, fontFamily:'monospace', textAlign:'right' }}>{s.regimes}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ fontSize:11, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.04em', textTransform:'uppercase', marginBottom:14 }}>Three flagship setups in depth</div>
         {(() => {
           const cols = [
             { badge:'BREAKOUT', badgeColor:'#fb923c', name:'Momentum Breakout',    chart:<MiniChart candles={MB_CANDLES}  resistanceY={57} />,                              edge:'Volume ≥ 1.5× eliminates 60–70% of false breaks. Performs best in trending markets — now gated by ADX ≥ 20.',    winRate:'~42%' },
@@ -429,7 +455,7 @@ export function Strategies() {
       </Section>
 
       {/* ── Why it works ─────────────────────────────────────────────────────── */}
-      <Section title="Why each strategy beats random entry">
+      <Section title="Why the three flagship edges beat random entry">
         <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', borderRadius:10, border:`0.5px solid ${T.borderDefault}`, overflow:'hidden' }}>
           {[
             { badge:'BREAKOUT', badgeColor:'#fb923c', heading:'Momentum persistence', body:'Stocks that break key resistance on high volume continue directionally ~60% of the time intraday. The 1.5× volume filter cuts false breakouts by 60–70% — the ghost moves that reverse within 1–2 bars before structure resumes.', cite:'Jegadeesh & Titman (1993); Lo & MacKinlay (1990)' },
