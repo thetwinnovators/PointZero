@@ -149,13 +149,17 @@ describe('checkAutopilotEligibility tier thresholds', () => {
   })
 })
 
-describe('prove-first gating (paper sim is gated like live)', () => {
-  it('sim with no scorecard history → shadow size 0 (must prove first)', () => {
-    // Previously sim bypassed the ladder and placed at full size. Under
-    // prove-first it must validate first, exactly like live.
+describe('sim environment — paper trades immediately, no scorecard wait', () => {
+  it('sim with no scorecard history → full size 1.0 (paper learns by doing)', () => {
     const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES, 'sim')
-    assert.equal(res.tier, 'shadow')
-    assert.equal(res.sizeMultiplier, 0)
+    assert.equal(res.tier, 'full')
+    assert.equal(res.sizeMultiplier, 1.0)
+  })
+
+  it('sim chop with no record → full (chop is not vetoed; fade is designed for it)', () => {
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'no_trade_chop', null, OK_GATES, 'sim')
+    assert.equal(res.tier, 'full')
+    assert.equal(res.sizeMultiplier, 1.0)
   })
 
   it('sim still honors account hard gates', () => {
@@ -167,19 +171,16 @@ describe('prove-first gating (paper sim is gated like live)', () => {
     assert.equal(res.sizeMultiplier, 0)
   })
 
-  it('sim chop with no record → shadow via the ladder (chop is not regime-vetoed)', () => {
-    // Shadow here because the bucket is unproven, NOT because chop is vetoed.
-    const chop = checkAutopilotEligibility(STRATEGY, SYMBOL, 'no_trade_chop', null, OK_GATES, 'sim')
-    assert.equal(chop.tier, 'shadow')
-    assert.equal(chop.sizeMultiplier, 0)
+  it('sim still suppresses news_distorted', () => {
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'news_distorted', null, OK_GATES, 'sim')
+    assert.equal(res.tier, 'shadow')
+    assert.equal(res.sizeMultiplier, 0)
   })
 
-  it('sim with a fully-validated scorecard DOES trade at full size', () => {
-    // Prove-first still lets a proven setup auto-place in paper.
-    const full = entry({ sample_size: 60, expectancy: 0.20, profit_factor: 1.5, gross_losses: 100, max_drawdown: 1, status: 'full' })
-    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', full, OK_GATES, 'sim')
-    assert.equal(res.tier, 'full')
-    assert.equal(res.sizeMultiplier, 1.0)
+  it('live with no scorecard → shadow (prove-first protects real capital)', () => {
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES, 'live')
+    assert.equal(res.tier, 'shadow')
+    assert.equal(res.sizeMultiplier, 0)
   })
 
   it('live still suppresses news_distorted regardless of scorecard strength', () => {
@@ -189,7 +190,7 @@ describe('prove-first gating (paper sim is gated like live)', () => {
     assert.equal(nd.sizeMultiplier, 0)
   })
 
-  it('default env (no arg) still gates on validation', () => {
+  it('default env (no arg) falls through to live prove-first', () => {
     const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES)
     assert.equal(res.tier, 'shadow')
     assert.equal(res.sizeMultiplier, 0)

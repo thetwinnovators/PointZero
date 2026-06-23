@@ -31,6 +31,9 @@ export function symbolBucket(symbol: string): SymbolBucket {
  *
  * Tier ladder: disabled → shadow → limited → full
  * Each tier gates whether an order is placed and at what size fraction.
+ *
+ * Sim vs live: paper trading executes immediately (full size) so the autopilot
+ * is actually useful. Prove-first validation only gates real-money (live) trades.
  */
 export function checkAutopilotEligibility(
   _strategy: SetupType,
@@ -38,31 +41,26 @@ export function checkAutopilotEligibility(
   regime: Regime,
   entry: ScorecardEntry | null,
   gates: AccountGates,
-  _environment: 'sim' | 'live' = 'live',
+  environment: 'sim' | 'live' = 'live',
 ): EligibilityResult {
-  // Account-level hard gates always win.
+  // Account-level hard gates apply in every environment.
   if (gates.dailyLossBlocked || gates.consecLossBlocked) {
     return { tier: 'disabled', sizeMultiplier: 0, reason: 'Account-level halt active' }
   }
 
-  // Prove-first: paper (sim) is gated by the SAME validation ladder as live.
-  // Autopilot only auto-places once a strategy-symbol-regime has a proven track
-  // record; unproven setups stay shadow (size 0). This stops paper autopilot
-  // from trading every signal at full size with no demonstrated edge.
-  // (_environment is retained for callers / future sim-specific policy but no
-  // longer relaxes the gate.)
-
-  // News-distorted tape is genuinely no-trade — erratic, gap-driven, no strategy
-  // is designed for it. Chop is deliberately NOT vetoed here: the scanner emits
-  // the failed-breakout fade *because* the tape is choppy, so we trust its
-  // regime selection and let the validation ladder below gate placement (an
-  // unproven chop fade stays shadow; a proven one trades).
+  // News-distorted tape is no-trade in all environments — erratic gap-driven
+  // action that no strategy is designed for.
   if (regime === 'news_distorted') {
     return { tier: 'shadow', sizeMultiplier: 0, reason: `Regime ${regime} — autopilot suppressed` }
   }
 
-  // Require a validated track record.
-  // No scorecard entry yet → shadow (new combination)
+  // Paper (sim): execute at full size — no real money at risk, learn by doing.
+  // Chop fades, breakouts, pullbacks — all valid to paper-trade immediately.
+  if (environment === 'sim') {
+    return { tier: 'full', sizeMultiplier: 1.0, reason: 'Sim — paper trading at full size' }
+  }
+
+  // Live: prove-first validation ladder protects real capital.
   if (!entry || entry.sample_size === 0) {
     return { tier: 'shadow', sizeMultiplier: 0, reason: 'No scorecard data — shadow default' }
   }
