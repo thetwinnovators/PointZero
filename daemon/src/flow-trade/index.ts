@@ -1115,10 +1115,15 @@ export class FlowTradeModule {
       const lastTickAt  = this.bridge?.getLastTradeTickAt() ?? 0
       const tickRecent  = lastTickAt > 0 && (Date.now() - lastTickAt) < 120_000
       const feedConnected = !!this.bridge && !this.setupRequired && (!isMarketOpen() || tickRecent)
-      // Autopilot eligibility summary — how many strategy buckets have earned
-      // auto-execution, and best progress toward the first promotion (Shadow→Limited).
+      // Autopilot eligibility summary.
+      // Sim trades every signal immediately (no validation ladder) — eligibleBuckets = 1
+      // signals "all clear" to the UI. Live counts scorecard-promoted buckets.
+      const cfg = this.executionRouter.getConfig()
+      const isSim = cfg.environment === 'sim'
       const scEntries = this.scorecard.getAllEntries()
-      const eligibleBuckets = scEntries.filter(e => e.status === 'limited' || e.status === 'full').length
+      const eligibleBuckets = isSim
+        ? 1  // sim is always eligible — no prove-first gate
+        : scEntries.filter(e => e.status === 'limited' || e.status === 'full').length
       const bestSample = scEntries.reduce((m, e) => Math.max(m, e.sample_size), 0)
       const shadowOpen = (this.db.prepare("SELECT COUNT(*) AS c FROM shadow_trades WHERE status = 'open'").get() as { c: number }).c
       return {
@@ -1135,11 +1140,11 @@ export class FlowTradeModule {
         sipVolumeAvailable: this.sipVolumeAvailable,
         autopilot: {
           mode:             this.getAiMode(),
-          environment:      this.executionRouter.getConfig().environment,  // 'sim' trades immediately; 'live' uses the ladder
-          eligibleBuckets,                 // buckets at Limited/Full (cleared the ladder)
-          bestSample,                      // most validation trades recorded in any one bucket
-          shadowOpen,                      // shadow trades currently being tracked (paper validation)
-          promoteThreshold: 20,            // Shadow → Limited sample-size gate (LTD.minSample)
+          environment:      cfg.environment,
+          eligibleBuckets,
+          bestSample,
+          shadowOpen,
+          promoteThreshold: 20,
         },
       }
     })

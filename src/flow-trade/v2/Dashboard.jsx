@@ -581,20 +581,29 @@ export function Dashboard({ onSelectSymbol }) {
       {/* Card grid — scrollable */}
       <div className="flex-1 overflow-y-auto min-h-0 p-4 flex flex-col gap-6">
 
-        {/* Autopilot validation banner — under prove-first, BOTH paper and live
-            gate auto-execution on the Shadow→Limited→Full ladder. Shown whenever
-            no strategy-symbol-regime has earned a track record yet. */}
-        {aiMode === 'autopilot' && autopilot?.eligibleBuckets === 0 && (
+        {/* Autopilot banners */}
+        {aiMode === 'autopilot' && autopilot?.environment === 'sim' && autopilot?.eligibleBuckets > 0 && (
+          <div className="rounded-lg px-4 py-3 flex items-start gap-2.5" style={{ background: 'rgba(45,212,191,0.06)', border: '0.5px solid rgba(45,212,191,0.2)' }}>
+            <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#2dd4bf', flexShrink: 0, marginTop: 4 }} />
+            <div style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.55 }}>
+              <span style={{ fontWeight: 600, color: '#2dd4bf' }}>Autopilot active — paper trading.</span>{' '}
+              Signals fire and fill automatically on the next bar close.
+              {autopilot.shadowOpen > 0 && (
+                <> Tracking <span style={{ fontFamily: 'monospace', color: '#2dd4bf' }}>{autopilot.shadowOpen}</span> open {autopilot.shadowOpen === 1 ? 'position' : 'positions'} right now.</>
+              )}
+            </div>
+          </div>
+        )}
+        {aiMode === 'autopilot' && autopilot?.environment === 'live' && autopilot?.eligibleBuckets === 0 && (
           <div className="rounded-lg px-4 py-3 flex items-start gap-2.5" style={{ background: 'rgba(251,191,36,0.08)', border: '0.5px solid rgba(251,191,36,0.25)' }}>
             <AlertTriangle size={15} style={{ color: '#fbbf24', flexShrink: 0, marginTop: 1 }} />
             <div>
               <div style={{ fontSize: 13, fontWeight: 600, color: '#fbbf24', marginBottom: 2 }}>
-                Autopilot is validating — no strategy proven yet
+                Live autopilot is validating — no strategy proven yet
               </div>
               <div style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.55 }}>
-                Each strategy-symbol-regime must earn a track record before autopilot trades it
+                Each strategy-symbol-regime must earn a paper track record before autopilot risks real capital
                 (best bucket: <span style={{ fontFamily: 'monospace', color: T.fgSecondary }}>{autopilot.bestSample}/{autopilot.promoteThreshold}</span> validated trades).
-                Setups stay in shadow until they clear the bar, then autopilot places automatically{autopilot.environment === 'live' ? ' with real money' : ''}.
                 {autopilot.shadowOpen > 0 && (
                   <> Tracking <span style={{ fontFamily: 'monospace', color: '#2dd4bf' }}>{autopilot.shadowOpen}</span> shadow {autopilot.shadowOpen === 1 ? 'trade' : 'trades'} on paper right now.</>
                 )}
