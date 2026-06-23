@@ -318,8 +318,9 @@ export class FlowTradeModule {
     ).get(signal.symbol)
     if (existing) return
 
-    const entryMid   = (signal.entry_zone_low + signal.entry_zone_high) / 2
-    const entryPrice = Math.round(entryMid * 100) / 100
+    // Shadow trades use the trigger price as entry — stop/target were computed
+    // from this price, so R/R is accurate on paper even without real fill slippage.
+    const entryPrice = signal.trigger_price
     const qty        = this.riskEngine.convictionShares(convScore, signal.risk_reward)
     const id         = `shdw_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     this.db.prepare(`
