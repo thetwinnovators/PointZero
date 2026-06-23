@@ -114,6 +114,53 @@ export class FlowTradeModule {
     })
   }
 
+  /** Warm-start the scanner + regime classifier from the data feed on boot so a
+   *  mid-session restart doesn't blind the system for ~20–70 min while bars
+   *  rebuild from live ticks (the DB restore only covers SPY, and its 8-hour
+   *  cutoff misses the prior session at the open). Best-effort: any failure
+   *  leaves the normal cold-start (live-tick) path intact. */
+  private async warmStartFromFeed(): Promise<void> {
+    if (!isMarketOpen()) return
+    const base  = { base: 'https://data.alpaca.markets' }
+    const toBar = (symbol: string, b: any): Bar => ({
+      symbol, open: b.o, high: b.h, low: b.l, close: b.c, volume: b.v, timestamp: Date.parse(b.t),
+    })
+
+    // SPY 5-min → regime classifier. ADX needs ~28 bars, so span ~30h to cross
+    // the prior session (today alone is too few bars at the open).
+    try {
+      const start = new Date(Date.now() - 30 * 60 * 60_000).toISOString()
+      const res   = await this.alpacaFetch(`/v2/stocks/bars?symbols=SPY&timeframe=5Min&start=${start}&feed=iex&limit=1000`, base)
+      const raw   = (res?.bars?.SPY ?? []) as any[]
+      if (raw.length >= 10) {
+        this.regimeClassifier.restore(raw.map(b => toBar('SPY', b)))
+        console.log(`[flow-trade] warm-start: regime seeded from ${raw.length} SPY 5-min bars → ${this.regimeClassifier.getRegime()} (ADX ${this.regimeClassifier.getAdx()?.toFixed(1) ?? 'n/a'})`)
+      }
+    } catch (e: any) {
+      console.warn('[flow-trade] warm-start SPY/regime failed:', String(e?.message ?? e))
+    }
+
+    // Watchlist 1-min → scanner per-symbol bars + VWAP. A 90-min window keeps the
+    // multi-symbol payload to one page, well under the 10k-bar cap, while giving
+    // each liquid symbol the ≥20 bars the pre-trade filter and rules need.
+    try {
+      const symbols = this.activeSymbols()
+      const start   = new Date(Date.now() - 90 * 60_000).toISOString()
+      const qs      = `symbols=${symbols.join(',')}&timeframe=1Min&start=${start}&feed=iex&limit=10000`
+      const res     = await this.alpacaFetch(`/v2/stocks/bars?${qs}`, base)
+      const barsObj = (res?.bars ?? {}) as Record<string, any[]>
+      let seeded = 0
+      for (const [sym, raw] of Object.entries(barsObj)) {
+        if (!raw?.length) continue
+        this.scanner.restoreBars(sym, raw.map(b => toBar(sym, b)))
+        seeded++
+      }
+      console.log(`[flow-trade] warm-start: scanner seeded 1-min bars for ${seeded}/${symbols.length} symbols`)
+    } catch (e: any) {
+      console.warn('[flow-trade] warm-start scanner bars failed:', String(e?.message ?? e))
+    }
+  }
+
   async start(): Promise<void> {
     const bridge = new AlpacaBridge(this.hub, (tick) => this.handleTick(tick))
     const ok     = await bridge.loadCredentials()
@@ -123,6 +170,8 @@ export class FlowTradeModule {
     this.loadSettings()
     this.bridge = bridge
     bridge.start(this.activeSymbols())
+    // Fresher than the DB restore — fetch recent bars and seed scanner + regime.
+    this.warmStartFromFeed().catch(() => {})
     this.executionRouter.start()
     const cfg = this.executionRouter.getConfig()
     if (cfg.provider !== 'local') {
