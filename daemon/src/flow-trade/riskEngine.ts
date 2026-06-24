@@ -53,6 +53,12 @@ export class RiskEngine {
       .run(blocked ? 1 : 0, getTradeDateNY())
   }
 
+  resetBreaker(): void {
+    this.db.prepare(
+      'UPDATE daily_risk SET blocked = 0, consecutive_losses = 0 WHERE trade_date = ?',
+    ).run(getTradeDateNY())
+  }
+
   recordPnl(pnl: number): void {
     this.ensureToday()  // first P&L of the day must not no-op against a missing row
     const date = getTradeDateNY()

@@ -129,6 +129,26 @@ export function RiskSidebar() {
   const [armedExit, setArmedExit] = useState(null)       // symbol armed (first click) for confirm
   const [exitError, setExitError] = useState(null)       // symbol that failed
   const [optimisticClosed, setOptimisticClosed] = useState(new Set()) // hide immediately after exit
+  const [breakerArmed, setBreakerArmed] = useState(false)
+  const [breakerResetting, setBreakerResetting] = useState(false)
+
+  const handleResetBreaker = async () => {
+    if (!breakerArmed) {
+      setBreakerArmed(true)
+      setTimeout(() => setBreakerArmed(false), 4_000)
+      return
+    }
+    setBreakerArmed(false)
+    setBreakerResetting(true)
+    try {
+      await flowTradeApi.resetBreaker()
+      setTimeout(() => refresh(), 300)
+    } catch (e) {
+      console.error('[FlowTrade] Breaker reset failed:', e.message)
+    } finally {
+      setBreakerResetting(false)
+    }
+  }
 
   const handleExit = async (symbol) => {
     if (closing) return
@@ -168,7 +188,7 @@ export function RiskSidebar() {
         <div style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.10em' }}>
           Risk
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           {!r.riskLoaded
             ? <AlertTriangle size={10} style={{ color: T.fgTertiary, flexShrink: 0 }} />
             : r.circuitBreakerTripped
@@ -182,6 +202,25 @@ export function RiskSidebar() {
           }}>
             {!r.riskLoaded ? 'Risk status unavailable' : r.circuitBreakerTripped ? 'Breaker tripped' : 'Circuit armed'}
           </span>
+          {r.riskLoaded && r.circuitBreakerTripped && (
+            <button
+              onClick={handleResetBreaker}
+              disabled={breakerResetting}
+              style={{
+                fontSize: 9,
+                fontWeight: 600,
+                color: breakerArmed ? '#f87171' : 'rgba(248,113,113,0.6)',
+                background: breakerArmed ? 'rgba(248,113,113,0.12)' : 'transparent',
+                border: `0.5px solid ${breakerArmed ? 'rgba(248,113,113,0.45)' : 'rgba(248,113,113,0.25)'}`,
+                borderRadius: 3,
+                padding: '1px 5px',
+                cursor: breakerResetting ? 'default' : 'pointer',
+                letterSpacing: '0.03em',
+              }}
+            >
+              {breakerResetting ? '…' : breakerArmed ? 'Confirm?' : 'Reset'}
+            </button>
+          )}
         </div>
       </div>
 

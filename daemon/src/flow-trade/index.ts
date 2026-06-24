@@ -1865,6 +1865,13 @@ export class FlowTradeModule {
       }
     })
 
+    // ── Manual breaker reset ──────────────────────────────────────────────
+    app.post('/flow-trade/reset-breaker', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      this.riskEngine.resetBreaker()
+      return { ok: true, resetAt: new Date().toISOString() }
+    })
+
     // ── Provider health ───────────────────────────────────────────────────
     app.get('/flow-trade/provider-health', (req, reply) => {
       if (!requireAuth(req, reply)) return
