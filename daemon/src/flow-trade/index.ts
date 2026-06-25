@@ -18,6 +18,7 @@ import { ValidationScorecard } from './validationScorecard.js'
 import { checkAutopilotEligibility } from './autopilotEligibility.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
+import { rotateWatchlist } from './watchlistRotation.js'
 import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus, AutopilotTier, ShadowTrade, ShadowTradeStatus } from './types.js'
 import type { Bar } from './indicators.js'
 import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
@@ -1008,6 +1009,14 @@ export class FlowTradeModule {
     this.scanner.dailyReset()
     this.hub.emit({ type: 'risk_unblocked' })
     this.bridge?.updateSymbols(this.activeSymbols())
+
+    // Rotate out chronically underperforming symbols; add bench candidates.
+    const swaps = rotateWatchlist(this.db)
+    if (swaps.length > 0) {
+      this.bridge?.updateSymbols(this.activeSymbols())
+      this.hub.emit({ type: 'watchlist_rotated', data: { swaps } })
+    }
+
     this.scheduleReset()
     this.scheduleSweep()
   }
