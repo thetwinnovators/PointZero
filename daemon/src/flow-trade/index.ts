@@ -58,6 +58,7 @@ export class FlowTradeModule {
     this.scanner      = new Scanner()
     this.riskEngine   = new RiskEngine(this.db)
     this.scorecard    = new ValidationScorecard(this.db)
+    this.scorecard.recomputeAllStatuses()  // apply auto-disable to existing data on startup
     this.executionRouter = new ExecutionRoutingService(
       this.db, this.hub, (path, opts) => this.alpacaFetch(path, opts),
     )
