@@ -13,6 +13,10 @@ export const BENCH_POOL = [
   'DDOG', 'TTD',  'OKTA', 'ZS',   'ABNB',
   'RDDT', 'DKNG', 'HIMS', 'RIVN', 'RBLX',
   'F',    'GM',   'SE',   'ACHR', 'JOBY',
+  'NET',  'SNAP', 'DASH', 'NKE',  'BAC',
+  'ABBV', 'IONQ', 'LUNR', 'WFC',  'NIO',
+  'SOUN', 'U',    'LYFT', 'CMG',  'SPOT',
+  'WBD',  'BABA', 'TSM',  'QCOM', 'HUT',
 ]
 
 export interface RotationResult {
