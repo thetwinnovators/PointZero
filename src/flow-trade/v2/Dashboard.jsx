@@ -296,14 +296,17 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
       )}
 
       {/* ── Row 7: Conviction dots + feed badge ── */}
-      <div
-        className="flex items-center gap-2 px-3 py-2"
-        style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}
-      >
-        <ConvictionMeter value={sym.conviction} />
-        {/* Per-symbol feed badge only when it deviates from the status-strip aggregate */}
-        {sym.feedAgreement !== feedBaseline && <FeedHealthBadge status={sym.feedAgreement} />}
-      </div>
+      {/* Hide the meter for in-position cards with no live signal — the originating
+          signal has expired, so 0/5 would be misleading rather than informative. */}
+      {!(inPosition && sym.conviction === 0) && (
+        <div
+          className="flex items-center gap-2 px-3 py-2"
+          style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}
+        >
+          <ConvictionMeter value={sym.conviction} />
+          {sym.feedAgreement !== feedBaseline && <FeedHealthBadge status={sym.feedAgreement} />}
+        </div>
+      )}
 
       {/* ── Row 8: Last scanned / BUY or SELL (qty picker + $-risk preview when active) ── */}
       <div className="flex items-center justify-between gap-2 px-3 py-2.5">
