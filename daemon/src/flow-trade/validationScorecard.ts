@@ -26,6 +26,7 @@ export interface CompletedTrade {
   symbol:     string
   regime:     Regime
   pnl:        number
+  quantity:   number
   entryPrice: number
   stopLevel:  number
 }
@@ -33,6 +34,18 @@ export interface CompletedTrade {
 // Thresholds — mirrors autopilotEligibility.ts
 const LTD  = { minSample: 20, minExpectancy: 0.10, maxDDPct: 0.15 }
 const FULL  = { minSample: 50, minExpectancy: 0.15, maxDDPct: 0.12, minPF: 1.3 }
+
+// Auto-disable: once a bucket has enough data and profit factor stays this low,
+// the strategy is demonstrably losing in that bucket — pause it automatically
+// so it stops draining the paper account while the other buckets build their track record.
+const AUTO_DISABLE = { minSample: 10, maxPF: 0.70 }
+
+// Modeled round-trip slippage. Alpaca paper fills are commission-free but
+// real fills slip; the local sim fills at the exact entry price. Haircutting
+// recorded P&L by a conservative 2¢/share round trip keeps the validation
+// scorecard — the gate for autopilot promotion — honest about execution cost,
+// per the v4 spec's "net expectancy after modeled fees and slippage".
+const SLIPPAGE_PER_SHARE_ROUNDTRIP = 0.02
 
 const WITH_COMPUTED = `
   CASE WHEN sample_size > 0 THEN total_pnl * 1.0 / sample_size ELSE 0 END AS expectancy,
@@ -52,9 +65,12 @@ export class ValidationScorecard {
   /** Record a completed trade and refresh the tier status. */
   record(trade: CompletedTrade): void {
     const bucket    = symbolBucket(trade.symbol)
-    const isWin     = trade.pnl > 0
-    const grossWin  = isWin         ? trade.pnl            : 0
-    const grossLoss = !isWin        ? Math.abs(trade.pnl)  : 0
+    // Net of modeled round-trip slippage so expectancy/PF reflect fill cost.
+    const slippage  = Math.max(0, trade.quantity) * SLIPPAGE_PER_SHARE_ROUNDTRIP
+    const netPnl    = Math.round((trade.pnl - slippage) * 100) / 100
+    const isWin     = netPnl > 0
+    const grossWin  = isWin         ? netPnl            : 0
+    const grossLoss = !isWin        ? Math.abs(netPnl)  : 0
     // Use the stop distance as a proxy for max adverse excursion
     const mae       = Math.abs(trade.entryPrice - trade.stopLevel)
 
@@ -75,7 +91,7 @@ export class ValidationScorecard {
     `).run(
       trade.strategy, bucket, trade.regime,
       isWin ? 1 : 0, !isWin ? 1 : 0,
-      trade.pnl, grossWin, grossLoss, mae,
+      netPnl, grossWin, grossLoss, mae,
       new Date().toISOString(),
     )
 
@@ -87,6 +103,19 @@ export class ValidationScorecard {
     if (!entry || entry.status === 'disabled') return
 
     const ddPct = entry.gross_losses > 0 ? entry.max_drawdown / entry.gross_losses : 0
+
+    // Auto-disable before promotion check: enough data + clearly unprofitable PF.
+    if (entry.sample_size >= AUTO_DISABLE.minSample && entry.profit_factor < AUTO_DISABLE.maxPF) {
+      this.db.prepare(
+        `UPDATE scorecard SET status = 'disabled' WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = 'v4'`,
+      ).run(strategy, bucket, regime)
+      console.warn(
+        `[scorecard] Auto-disabled ${strategy}/${bucket}/${regime} —` +
+        ` PF ${entry.profit_factor.toFixed(2)} < ${AUTO_DISABLE.maxPF} after ${entry.sample_size} trades`,
+      )
+      return
+    }
+
     let status: AutopilotTier = 'shadow'
 
     if (
@@ -107,6 +136,18 @@ export class ValidationScorecard {
     this.db.prepare(
       `UPDATE scorecard SET status = ? WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = 'v4'`,
     ).run(status, strategy, bucket, regime)
+  }
+
+  /** Re-run the promotion/auto-disable check on every existing entry.
+   *  Call once at startup so historical data takes effect without waiting
+   *  for the next trade on each bucket. */
+  recomputeAllStatuses(): void {
+    const entries = this.getAllEntries()
+    for (const e of entries) {
+      if (e.status !== 'disabled') {
+        this.refreshStatus(e.strategy, e.symbol_bucket as SymbolBucket, e.regime)
+      }
+    }
   }
 
   getEntry(strategy: SetupType, bucket: SymbolBucket, regime: Regime): ScorecardEntry | null {

@@ -25,7 +25,7 @@ export type CanonicalOrderIntent = {
 }
 
 export type TradingProviderConfig = {
-  provider: 'local' | 'tickblaze'
+  provider: 'local' | 'tickblaze' | 'alpaca'
   environment: 'sim' | 'live'
   bridgeUrl?: string
   apiKey?: string
@@ -38,7 +38,10 @@ export type TradingProviderConfig = {
 }
 
 export const DEFAULT_PROVIDER_CONFIG: TradingProviderConfig = {
-  provider:          'local',
+  // Daemon places real Alpaca PAPER bracket orders by default. Environment stays
+  // 'sim' and live is hard-blocked at the config endpoint (403). Falls back to
+  // the local sim provider only if no authenticated Alpaca fetch is wired.
+  provider:          'alpaca',
   environment:       'sim',
   maxDailyLossPct:   2,
   maxPositionRiskPct: 1,

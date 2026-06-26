@@ -120,6 +120,15 @@ export function Settings() {
   const misconfig  = riskPerTradePct >= dailyLossLimitPct
   const impliedMax = dailyLossLimitPct > 0 ? Math.floor(dailyLossLimitPct / riskPerTradePct) : '—'
 
+  // Autopilot starts automated order placement — require an explicit confirm
+  // step before committing, unlike the other (harmless) modes.
+  const [confirmAutopilot, setConfirmAutopilot] = useState(false)
+  const selectMode = (id) => {
+    if (id === 'autopilot' && mode !== 'autopilot') { setConfirmAutopilot(true); return }
+    setConfirmAutopilot(false)
+    setAiMode(id)
+  }
+
   return (
     <div className="p-5">
       {/* Header */}
@@ -136,14 +145,42 @@ export function Settings() {
           <SectionLabel>AI mode</SectionLabel>
           <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
             {AI_MODES.map((m, i) => (
-              <ModeCard key={m.id} mode={m} active={mode === m.id} onSelect={id => setAiMode(id)} isLast={i === AI_MODES.length - 1} />
+              <ModeCard key={m.id} mode={m} active={mode === m.id} onSelect={selectMode} isLast={i === AI_MODES.length - 1} />
             ))}
           </div>
-          {mode === 'autopilot' && (
+
+          {/* Confirmation gate — shown BEFORE autopilot is committed */}
+          {confirmAutopilot && (
+            <div className="flex flex-col gap-2 rounded-lg px-3 py-2.5" style={{ background: 'rgba(248,113,113,0.10)', border: '0.5px solid rgba(248,113,113,0.35)' }}>
+              <div className="flex items-start gap-2">
+                <AlertTriangle size={13} style={{ color: T.danger, marginTop: 1, flexShrink: 0 }} />
+                <span style={{ fontSize: 12, color: T.danger, lineHeight: 1.55 }}>
+                  <strong>Enable Autopilot?</strong> The AI will place trades automatically with no per-trade confirmation. Make sure your risk settings and kill switch are where you want them.
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => { setAiMode('autopilot'); setConfirmAutopilot(false) }}
+                  style={{ fontSize: 11, fontWeight: 600, color: '#fff', background: T.danger, border: 'none', borderRadius: 4, padding: '5px 10px', cursor: 'pointer' }}
+                >
+                  Confirm — enable Autopilot
+                </button>
+                <button
+                  onClick={() => setConfirmAutopilot(false)}
+                  style={{ fontSize: 11, fontWeight: 500, color: T.fgSecondary, background: 'rgba(255,255,255,0.06)', border: `0.5px solid ${T.borderDefault}`, borderRadius: 4, padding: '5px 10px', cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Active-state reminder once autopilot is on */}
+          {mode === 'autopilot' && !confirmAutopilot && (
             <div className="flex items-start gap-2 rounded-lg px-3 py-2.5" style={{ background: 'rgba(248,113,113,0.08)', border: '0.5px solid rgba(248,113,113,0.25)' }}>
               <AlertTriangle size={13} style={{ color: T.danger, marginTop: 1, flexShrink: 0 }} />
               <span style={{ fontSize: 12, color: T.danger, lineHeight: 1.55 }}>
-                <strong>Autopilot places trades automatically</strong> without any confirmation. Ensure your risk settings are correct before activating.
+                <strong>Autopilot is active</strong> — trades place automatically. Use the kill switch to halt.
               </span>
             </div>
           )}

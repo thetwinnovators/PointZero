@@ -87,6 +87,7 @@ export const flowTradeApi = {
   // Kill switch
   getKillSwitch:       ()            => req('GET',    '/flow-trade/kill-switch'),
   setKillSwitch:       (active, opts = {}) => req('POST', '/flow-trade/kill-switch', { active, ...opts }),
+  resetBreaker:        ()            => req('POST',   '/flow-trade/reset-breaker'),
   // Flatten
   flattenAll:          ()            => req('POST',   '/flow-trade/flatten-all'),
   flattenSymbol:       (symbol)      => req('POST',   `/flow-trade/flatten-symbol/${symbol}`),

@@ -48,9 +48,6 @@ export class Scanner {
   /** Called by index.ts before each scanner cycle to skip signals for held symbols. */
   setOpenSymbols(symbols: Set<string>):            void { this.openSymbols       = symbols }
 
-  /** Back-compat: allow index.ts to still call setRegimeFilter during transition. */
-  setRegimeFilter(filter: any): void { this.regimeClassifier = filter }
-
   onTick(tick: Tick): RawSignal[] {
     if (!isMarketOpen() || this.paused) return []
 
@@ -112,6 +109,21 @@ export class Scanner {
   /** Expose completed bars (used by exit manager in index.ts). */
   getBars(symbol: string): Bar[] {
     return this.bars.getBars(symbol)
+  }
+
+  /** Warm-start: pre-load completed 1-min bars for a symbol (fetched from the
+   *  data feed on boot) so the scanner doesn't re-accumulate from zero after a
+   *  restart. Also seeds the intraday VWAP from those bars so VWAP-based rules
+   *  aren't cold, and marks the last bar as already-seen so the next evaluation
+   *  waits for a fresh live bar close rather than firing on the stale seed. */
+  restoreBars(symbol: string, bars: Bar[]): void {
+    if (bars.length === 0) return
+    this.bars.restore(symbol, bars)
+    let vc = this.vwapMap.get(symbol)
+    if (!vc) { vc = new VwapCalc(); this.vwapMap.set(symbol, vc) }
+    vc.reset()
+    for (const b of bars) vc.update((b.high + b.low + b.close) / 3, b.volume)
+    this.prevLastBarTs.set(symbol, bars.at(-1)!.timestamp)
   }
 
   pause():  void { this.paused = true  }

@@ -5,6 +5,8 @@ import type { ProviderOrderAck, FlattenResult } from '../execution/models/Provid
 import { DEFAULT_PROVIDER_CONFIG } from '../execution/models/CanonicalOrderIntent.js'
 import { LocalPaperExecutionProvider } from '../execution/providers/LocalPaperExecutionProvider.js'
 import { TickblazeExecutionProvider } from '../execution/providers/TickblazeExecutionProvider.js'
+import { AlpacaExecutionProvider } from '../execution/providers/AlpacaExecutionProvider.js'
+import type { AlpacaFetch } from '../execution/providers/AlpacaExecutionProvider.js'
 import { KillSwitchService } from './killSwitchService.js'
 import { ProviderHealthService } from './providerHealthService.js'
 import type { SseHub } from '../sseHub.js'
@@ -14,16 +16,23 @@ export class ExecutionRoutingService {
   private config:   TradingProviderConfig
   readonly killSwitch: KillSwitchService
   readonly health:     ProviderHealthService
+  /** Returns a halt reason (e.g. reconciliation block) or null when trading is allowed. */
+  private haltCheck: () => string | null = () => null
 
   constructor(
     private readonly db: Database.Database,
     private readonly hub: SseHub,
+    /** Authenticated Alpaca trading-API fetch, supplied by the daemon. */
+    private readonly alpacaFetch?: AlpacaFetch,
   ) {
     this.killSwitch = new KillSwitchService(db, hub)
     this.health     = new ProviderHealthService(hub)
     this.config     = this.loadConfig()
     this.provider   = this.buildProvider(this.config)
   }
+
+  /** Inject an extra pre-submit gate (e.g. reconciliation halt). */
+  setHaltCheck(fn: () => string | null): void { this.haltCheck = fn }
 
   start(): void {
     if (this.config.provider !== 'local') {
@@ -49,6 +58,8 @@ export class ExecutionRoutingService {
 
   async submitOrder(intent: CanonicalOrderIntent): Promise<ProviderOrderAck> {
     this.killSwitch.enforce()
+    const halt = this.haltCheck()
+    if (halt) throw new Error(halt)
 
     if (intent.metadata.noSubmit) {
       const shadowId = `shadow_${Date.now()}`
@@ -87,6 +98,9 @@ export class ExecutionRoutingService {
   private buildProvider(cfg: TradingProviderConfig): ExecutionProvider {
     if (cfg.provider === 'tickblaze' && cfg.bridgeUrl) {
       return new TickblazeExecutionProvider(cfg.bridgeUrl, cfg.environment, cfg.apiKey)
+    }
+    if (cfg.provider === 'alpaca' && this.alpacaFetch) {
+      return new AlpacaExecutionProvider(this.alpacaFetch, cfg.environment)
     }
     return new LocalPaperExecutionProvider(this.db)
   }

@@ -2,7 +2,6 @@ import type Database from 'better-sqlite3'
 import type { DailyRisk } from './types.js'
 import { getTradeDateNY } from './marketTime.js'
 
-const MAX_POS_PCT       = 0.10
 const CONSEC_LOSS_LIMIT = 3
 
 interface RiskConfig {
@@ -54,7 +53,14 @@ export class RiskEngine {
       .run(blocked ? 1 : 0, getTradeDateNY())
   }
 
+  resetBreaker(): void {
+    this.db.prepare(
+      'UPDATE daily_risk SET blocked = 0, consecutive_losses = 0 WHERE trade_date = ?',
+    ).run(getTradeDateNY())
+  }
+
   recordPnl(pnl: number): void {
+    this.ensureToday()  // first P&L of the day must not no-op against a missing row
     const date = getTradeDateNY()
     this.db.prepare('UPDATE daily_risk SET realized_pnl = realized_pnl + ? WHERE trade_date = ?').run(pnl, date)
   }
@@ -77,6 +83,7 @@ export class RiskEngine {
 
   /** Call when a trade closes with a win. Resets the consecutive-loss counter. */
   recordWin(): void {
+    this.ensureToday()
     this.db.prepare(
       'UPDATE daily_risk SET consecutive_losses = 0 WHERE trade_date = ?',
     ).run(getTradeDateNY())
@@ -112,18 +119,12 @@ export class RiskEngine {
 
   getDailyRisk(): DailyRisk { return this.ensureToday() }
 
-  maxPositionSize(accountBalance: number): number { return accountBalance * MAX_POS_PCT }
+  /** True if the daily-loss circuit breaker has tripped today. */
+  isDailyLossBlocked(): boolean { return !!this.ensureToday().blocked }
 
-  /**
-   * Risk-based position sizing: risk 1% of account equity per trade.
-   * shares = ⌊(equity × 1%) ÷ |entry − stop|⌋
-   * Returns at least 1.
-   */
-  riskBasedShares(accountBalance: number, entry: number, stop: number): number {
-    const stopDist = Math.abs(entry - stop)
-    if (stopDist <= 0) return 1
-    const riskDollars = accountBalance * this.config.riskPerTradePct
-    return Math.max(1, Math.floor(riskDollars / stopDist))
+  /** True once the consecutive-loss breaker limit has been hit today. */
+  consecutiveLossBlocked(): boolean {
+    return (this.ensureToday().consecutive_losses ?? 0) >= CONSEC_LOSS_LIMIT
   }
 
   /**

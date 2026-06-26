@@ -1,9 +1,10 @@
 // src/flow-trade/v2/Dashboard.jsx
 // §6.1 — Dashboard / AI analysis — multi-symbol triage board (card grid layout)
-import { useState, useCallback } from 'react'
-import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X } from 'lucide-react'
-import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip } from './ui.jsx'
+import { useState, useCallback, useEffect } from 'react'
+import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X, AlertTriangle } from 'lucide-react'
+import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip, ModeBadge, AutopilotTierBadge } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
+import { ProviderStatusBadge } from '../ProviderStatusBadge.jsx'
 
 // ── Relative time helper (shared across card + filtered chips) ────────────────
 function timeAgo(iso) {
@@ -41,12 +42,26 @@ function aggregateFeedStatus(watchlist) {
 
 function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3 }) {
   const T = useT()
+  const { aiMode, marketOpen, lastUpdated } = useV2()
+  // Re-render every 5s so the "last scanned" relative time stays current between
+  // the 30s data polls.
+  const [, tick] = useState(0)
+  useEffect(() => { const id = setInterval(() => tick(n => n + 1), 5_000); return () => clearInterval(id) }, [])
   const aggFeedStatus = aggregateFeedStatus(watchlist)
-  const scanning = scanWindowOpen()
+  // Holiday-aware: the daemon's marketOpen is authoritative; scanWindowOpen() only
+  // narrows to the 9:45–15:45 signal window. marketOpen===false (e.g. a holiday)
+  // must never read as "Scanning".
+  const scanning = !!marketOpen && scanWindowOpen()
   return (
     <div
       className="flex items-center gap-3 px-5 flex-shrink-0"
-      style={{ background: 'rgba(255,255,255,0.018)', borderBottom: `0.5px solid ${T.borderDefault}`, minHeight: 80 }}
+      style={{
+        position: 'sticky', top: 0, zIndex: 20,
+        // Opaque base (T.bgPrimary) under the subtle white tint so scrolling cards
+        // don't bleed through the pinned bar.
+        background: `linear-gradient(rgba(255,255,255,0.018), rgba(255,255,255,0.018)), ${T.bgPrimary}`,
+        borderBottom: `0.5px solid ${T.borderDefault}`, minHeight: 80,
+      }}
     >
       {/* Liveness — reflects the daemon's 9:45–15:45 ET signal window */}
       <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -55,7 +70,9 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
           {scanning ? 'Scanning' : 'Signal window closed'}
         </span>
         <span style={{ fontSize: 11, color: T.fgTertiary }}>
-          {scanning ? '· checks every minute' : '· signals fire 9:45 AM – 3:45 PM ET'}
+          {lastUpdated
+            ? `· last scanned ${timeAgo(lastUpdated)}`
+            : (scanning ? '· checks every minute' : '· signals fire 9:45 AM – 3:45 PM ET')}
         </span>
       </div>
 
@@ -73,6 +90,12 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 
       <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
 
+      {/* Provider env (SIM/alpaca) + AI mode — relocated here from the header */}
+      <ProviderStatusBadge />
+      <ModeBadge mode={aiMode} />
+
+      <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>|</span>
+
       {/* Symbol count */}
       <span style={{ fontSize: 12, color: T.fgSecondary, flexShrink: 0 }}>{onSymbolCount} symbols</span>
     </div>
@@ -80,8 +103,10 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 }
 
 // ── Triage card (8-row structured layout) ────────────────────────────────────
-function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false, feedBaseline = null }) {
+function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false, feedBaseline = null, risk = null }) {
   const T = useT()
+  const { aiMode } = useV2()
+  const showTier   = (aiMode === 'autopilot' || aiMode === 'approval') && !!sym.autopilotTier
   const isLong     = sym.direction === 'long'
   const priceUp    = sym.changePct != null ? sym.changePct >= 0 : isLong
   // Signal is only live if it exists and hasn't passed its 30-min expiry window
@@ -160,16 +185,19 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         e.currentTarget.style.background = baseBg
       }}
     >
-      {/* ── Row 1: Setup type badge (left) / Top pick (right) ── */}
+      {/* ── Row 1: Setup type + autopilot tier (left) / Top pick (right) ── */}
       <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
-        {setupBadge ? (
-          <span
-            className="inline-flex items-center rounded flex-shrink-0"
-            style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: setupBadge.color, background: setupBadge.bg }}
-          >
-            {setupBadge.label}
-          </span>
-        ) : <span />}
+        <div className="flex items-center gap-1.5 min-w-0">
+          {setupBadge && (
+            <span
+              className="inline-flex items-center rounded flex-shrink-0"
+              style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: setupBadge.color, background: setupBadge.bg }}
+            >
+              {setupBadge.label}
+            </span>
+          )}
+          {showTier && <AutopilotTierBadge tier={sym.autopilotTier} />}
+        </div>
         {isTopPick && (
           <span
             className="inline-flex items-center rounded flex-shrink-0"
@@ -277,11 +305,32 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         {sym.feedAgreement !== feedBaseline && <FeedHealthBadge status={sym.feedAgreement} />}
       </div>
 
-      {/* ── Row 8: Last scanned / BUY or SELL (qty picker when active) ── */}
+      {/* ── Row 8: Last scanned / BUY or SELL (qty picker + $-risk preview when active) ── */}
       <div className="flex items-center justify-between gap-2 px-3 py-2.5">
         {orderState === 'qty' ? (
-          /* ── Qty picker ── */
-          <div className="flex items-center gap-1.5 w-full" onClick={e => e.stopPropagation()}>
+          /* ── Qty picker (with $-risk preview) ── */
+          <div className="flex flex-col gap-1.5 w-full" onClick={e => e.stopPropagation()}>
+            {(() => {
+              const riskDollars = (sym.entry != null && sym.stop != null) ? qty * Math.abs(sym.entry - sym.stop) : null
+              const notional    = sym.entry != null ? qty * sym.entry : null
+              const overBudget  = risk?.dailyLossLimit && riskDollars != null && riskDollars > risk.dailyLossLimit
+              const overBuying  = risk?.equity && notional != null && notional > risk.equity
+              if (riskDollars == null && notional == null) return null
+              return (
+                <div style={{ fontSize: 10, fontFamily: 'monospace', color: T.fgTertiary, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {riskDollars != null && (
+                    <span>risk <span style={{ color: overBudget ? T.short : T.fgSecondary, fontWeight: 600 }}>${riskDollars.toFixed(2)}</span></span>
+                  )}
+                  {notional != null && (
+                    <span>· notional <span style={{ color: overBuying ? T.short : T.fgSecondary, fontWeight: 600 }}>${notional.toFixed(0)}</span></span>
+                  )}
+                  {(overBudget || overBuying) && (
+                    <span style={{ color: T.short }}>⚠ {overBudget ? 'exceeds daily loss limit' : 'exceeds buying power'}</span>
+                  )}
+                </div>
+              )
+            })()}
+          <div className="flex items-center gap-1.5 w-full">
             <button
               onClick={handleCancel}
               style={{ fontSize: 14, lineHeight: 1, padding: '3px 6px', color: T.fgTertiary, background: 'transparent', border: 'none', cursor: 'pointer', flexShrink: 0 }}
@@ -323,6 +372,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
             >
               ✓ {qty} share{qty !== 1 ? 's' : ''}
             </button>
+          </div>
           </div>
         ) : (
           /* ── Normal: last scanned timestamp + action button (only when signal is live) ── */
@@ -491,24 +541,28 @@ function ApprovalQueue({ items, onApprove, onReject }) {
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 export function Dashboard({ onSelectSymbol }) {
   const T = useT()
-  const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem, aiMode } = useV2()
+  const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem, aiMode, autopilot } = useV2()
   const [filteredCollapsed, setFC]  = useState(false)
 
-  const actionable = watchlist.filter(s => s.status === 'actionable')
-  const forming    = watchlist.filter(s => s.status === 'forming')
-  const expired    = watchlist.filter(s => s.status === 'expired')
+  // Rank best → least by setup quality (conviction × R/R) — the same score that
+  // defines the Top pick, so the best setup always leads its section.
+  const score   = s => (s.conviction ?? 0) * (s.rr ?? 1)
+  const byScore = (a, b) => score(b) - score(a)
+  const held    = s => positions.some(p => p.symbol === s.ticker)
+
+  // Held symbols are pulled into their own section at the top; the rest stay in
+  // their status sections, each sorted best-first.
+  const openPositions = watchlist.filter(held).sort(byScore)
+  const actionable = watchlist.filter(s => s.status === 'actionable' && !held(s)).sort(byScore)
+  const forming    = watchlist.filter(s => s.status === 'forming'    && !held(s)).sort(byScore)
+  const expired    = watchlist.filter(s => s.status === 'expired'    && !held(s)).sort(byScore)
   const filtered   = watchlist.filter(s => s.status === 'filtered')
 
   // Cards suppress their feed badge when it matches this strip-level aggregate
   const feedBaseline = aggregateFeedStatus(watchlist)
 
-  // Top pick — highest conviction × R/R among actionable
-  const topPick = actionable.length > 0
-    ? actionable.reduce((best, sym) => {
-        const score = (sym.conviction ?? 0) * (sym.rr ?? 1)
-        return score > (best.conviction ?? 0) * (best.rr ?? 1) ? sym : best
-      })
-    : null
+  // Top pick — best actionable opportunity (leader of the sorted list)
+  const topPick = actionable[0] ?? null
 
   return (
     <div className="flex flex-col flex-1 min-w-0">
@@ -527,6 +581,49 @@ export function Dashboard({ onSelectSymbol }) {
       {/* Card grid — scrollable */}
       <div className="flex-1 overflow-y-auto min-h-0 p-4 flex flex-col gap-6">
 
+        {/* Autopilot banners */}
+        {aiMode === 'autopilot' && autopilot?.environment === 'sim' && autopilot?.eligibleBuckets > 0 && (
+          <div className="rounded-lg px-4 py-3 flex items-start gap-2.5" style={{ background: 'rgba(45,212,191,0.06)', border: '0.5px solid rgba(45,212,191,0.2)' }}>
+            <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#2dd4bf', flexShrink: 0, marginTop: 4 }} />
+            <div style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.55 }}>
+              <span style={{ fontWeight: 600, color: '#2dd4bf' }}>Autopilot active — paper trading.</span>{' '}
+              Signals fire and fill automatically on the next bar close.
+              {autopilot.shadowOpen > 0 && (
+                <> Tracking <span style={{ fontFamily: 'monospace', color: '#2dd4bf' }}>{autopilot.shadowOpen}</span> open {autopilot.shadowOpen === 1 ? 'position' : 'positions'} right now.</>
+              )}
+            </div>
+          </div>
+        )}
+        {aiMode === 'autopilot' && autopilot?.environment === 'live' && autopilot?.eligibleBuckets === 0 && (
+          <div className="rounded-lg px-4 py-3 flex items-start gap-2.5" style={{ background: 'rgba(251,191,36,0.08)', border: '0.5px solid rgba(251,191,36,0.25)' }}>
+            <AlertTriangle size={15} style={{ color: '#fbbf24', flexShrink: 0, marginTop: 1 }} />
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#fbbf24', marginBottom: 2 }}>
+                Live autopilot is validating — no strategy proven yet
+              </div>
+              <div style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.55 }}>
+                Each strategy-symbol-regime must earn a paper track record before autopilot risks real capital
+                (best bucket: <span style={{ fontFamily: 'monospace', color: T.fgSecondary }}>{autopilot.bestSample}/{autopilot.promoteThreshold}</span> validated trades).
+                {autopilot.shadowOpen > 0 && (
+                  <> Tracking <span style={{ fontFamily: 'monospace', color: '#2dd4bf' }}>{autopilot.shadowOpen}</span> shadow {autopilot.shadowOpen === 1 ? 'trade' : 'trades'} on paper right now.</>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Open positions — held symbols pulled to the top in their own section */}
+        {openPositions.length > 0 && (
+          <div>
+            <SectionHead label="Open positions" count={openPositions.length} dotColor="#2dd4bf" />
+            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+              {openPositions.map(sym => (
+                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={true} feedBaseline={feedBaseline} risk={risk} />
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Actionable now — in autopilot the AI consumes signals within seconds,
             so an empty section is permanent noise; hide it until something is live */}
         {(aiMode !== 'autopilot' || actionable.length > 0) && (
@@ -541,9 +638,9 @@ export function Dashboard({ onSelectSymbol }) {
                 </span>
               </div>
             ) : (
-              <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
                 {actionable.map(sym => (
-                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} />
+                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
                 ))}
               </div>
             )}
@@ -554,9 +651,9 @@ export function Dashboard({ onSelectSymbol }) {
         {forming.length > 0 && (
           <div>
             <SectionHead label="Forming / watching" count={forming.length} dotColor={T.warning} />
-            <div className="grid gap-6 grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
               {forming.map(sym => (
-                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} />
+                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
               ))}
             </div>
           </div>
@@ -566,9 +663,9 @@ export function Dashboard({ onSelectSymbol }) {
         {expired.length > 0 && (
           <div>
             <SectionHead label="Waiting for new signal" count={expired.length} dotColor={T.fgTertiary} />
-            <div className="grid gap-6 grid-cols-2 lg:grid-cols-3" style={{ opacity: 0.6 }}>
+            <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', opacity: 0.6 }}>
               {expired.map(sym => (
-                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} />
+                <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
               ))}
             </div>
           </div>

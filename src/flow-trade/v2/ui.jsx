@@ -119,51 +119,48 @@ export function ConvictionMeter({ value = 0, max = 5, size = 'sm' }) {
   )
 }
 
-// ── Synthetic OHLC fallback candles (deterministic, direction-aware) ──────────
-// Used when no live bars are available so the sparkline always looks real.
-const SYNTHETIC_CANDLES = {
-  up: [
-    { o:98.5,  h:99.8,  l:97.8,  c:99.2  },
-    { o:99.2,  h:100.6, l:98.5,  c:100.0 },
-    { o:100.0, h:100.9, l:99.2,  c:99.5  },
-    { o:99.5,  h:101.4, l:99.0,  c:101.1 },
-    { o:101.1, h:102.2, l:100.4, c:101.8 },
-    { o:101.8, h:102.6, l:101.0, c:101.3 },
-    { o:101.3, h:103.6, l:101.0, c:103.2 },
-    { o:103.2, h:104.2, l:102.5, c:102.9 },
-    { o:102.9, h:104.8, l:102.5, c:104.4 },
-    { o:104.4, h:105.6, l:103.8, c:105.0 },
-    { o:105.0, h:106.5, l:104.6, c:106.0 },
-    { o:106.0, h:107.2, l:105.4, c:106.8 },
-  ],
-  down: [
-    { o:107.0, h:107.9, l:105.4, c:105.7 },
-    { o:105.7, h:106.5, l:104.0, c:104.4 },
-    { o:104.4, h:105.2, l:103.5, c:104.8 },
-    { o:104.8, h:105.1, l:102.3, c:102.7 },
-    { o:102.7, h:103.4, l:101.4, c:101.9 },
-    { o:101.9, h:102.8, l:100.3, c:100.7 },
-    { o:100.7, h:101.5, l:99.8,  c:101.1 },
-    { o:101.1, h:101.9, l:99.2,  c:99.5  },
-    { o:99.5,  h:100.4, l:98.2,  c:98.6  },
-    { o:98.6,  h:99.4,  l:97.3,  c:97.8  },
-    { o:97.8,  h:98.6,  l:96.5,  c:96.8  },
-    { o:96.8,  h:97.4,  l:95.2,  c:95.6  },
-  ],
-  neutral: [
-    { o:100.5, h:101.6, l:99.4,  c:101.1 },
-    { o:101.1, h:102.1, l:100.1, c:100.2 },
-    { o:100.2, h:101.3, l:99.4,  c:100.9 },
-    { o:100.9, h:102.6, l:99.8,  c:101.6 },
-    { o:101.6, h:102.1, l:100.4, c:100.4 },
-    { o:100.4, h:101.6, l:99.4,  c:101.3 },
-    { o:101.3, h:102.6, l:100.7, c:101.0 },
-    { o:101.0, h:101.9, l:99.7,  c:100.5 },
-    { o:100.5, h:101.6, l:99.5,  c:101.4 },
-    { o:101.4, h:102.1, l:100.1, c:100.7 },
-    { o:100.7, h:101.9, l:99.8,  c:101.6 },
-    { o:101.6, h:102.3, l:100.7, c:101.0 },
-  ],
+// ── AI mode badge (shared by the header and the dashboard status bar) ─────────
+export const MODE_META = {
+  off:       { label: 'Off',            color: 'rgba(255,255,255,0.40)', bg: 'rgba(255,255,255,0.06)' },
+  analyst:   { label: 'Analyst',        color: '#38bdf8',               bg: 'rgba(56,189,248,0.10)'  },
+  approval:  { label: 'Approval-gated', color: '#a78bfa',               bg: 'rgba(167,139,250,0.10)' },
+  autopilot: { label: 'Autopilot',      color: '#f87171',               bg: 'rgba(248,113,113,0.10)' },
+}
+
+export function ModeBadge({ mode }) {
+  const meta = MODE_META[mode] || MODE_META.analyst
+  return (
+    <div
+      className="flex items-center gap-1.5 rounded-full flex-shrink-0"
+      style={{ padding: '3px 10px', fontSize: 11, background: meta.bg, border: `0.5px solid ${meta.color}44` }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: meta.color }} />
+      <span style={{ color: meta.color, fontWeight: 500 }}>{meta.label}</span>
+    </div>
+  )
+}
+
+// ── Autopilot eligibility tier badge ──────────────────────────────────────────
+const TIER_META = {
+  shadow:   { label: 'Shadow',   color: 'rgba(255,255,255,0.45)', note: 'Autopilot is shadowing this setup — scoring it but placing no order until the strategy earns a validated track record.' },
+  limited:  { label: 'Auto · ½', color: '#fbbf24',                note: 'Autopilot auto-executes this setup at reduced size (Limited tier).' },
+  full:     { label: 'Auto',     color: '#34d399',                note: 'Autopilot auto-executes this setup at full size (Full tier).' },
+  disabled: { label: 'Disabled', color: '#f87171',                note: 'Autopilot is disabled for this setup.' },
+}
+
+export function AutopilotTierBadge({ tier }) {
+  const m = TIER_META[tier]
+  if (!m) return null
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded flex-shrink-0"
+      style={{ fontSize: 9, fontWeight: 600, padding: '1px 6px', color: m.color, background: 'rgba(255,255,255,0.05)' }}
+      title={m.note}
+    >
+      <span className="rounded-full" style={{ width: 4, height: 4, background: m.color }} />
+      {m.label}
+    </span>
+  )
 }
 
 // ── MiniStructure — OHLC candlestick sparkline (§5) ───────────────────────────
@@ -172,8 +169,9 @@ const SYNTHETIC_CANDLES = {
 export function MiniStructure({ candles, direction = 'up' }) {
   const W = 100, H = 52, PAD = 2
 
-  const raw  = (candles && candles.length > 0) ? candles : (SYNTHETIC_CANDLES[direction] ?? SYNTHETIC_CANDLES.neutral)
-  const data = raw.filter(Boolean)
+  // Real candles only — no synthetic fallback (it renders identically across
+  // same-direction cards and misleads). Render nothing when there's no data.
+  const data = (candles && candles.length > 0) ? candles.filter(Boolean) : []
   if (data.length === 0) return null
 
   const lo    = Math.min(...data.map(d => d.l))
@@ -212,11 +210,29 @@ export function MiniStructure({ candles, direction = 'up' }) {
 export function MiniLineChart({ candles, direction = 'up', id = 'chart', height = 64, entry, stop, target }) {
   const W = 200, H = 64, PAD = 4
 
-  const rawCloses = (candles && candles.length >= 2)
+  const closes = (candles && candles.length >= 2)
     ? candles.map(c => c.c).filter(v => v != null)
-    : (SYNTHETIC_CANDLES[direction] ?? SYNTHETIC_CANDLES.neutral).map(c => c.c)
+    : []
 
-  const closes = rawCloses.length >= 2 ? rawCloses : [100, 101]
+  // No real price history (pre-market, or the data feed returned nothing) —
+  // render an explicit empty state. Never synthesize a curve: a canned series
+  // looks identical across every same-direction card and misleads.
+  if (closes.length < 2) {
+    return (
+      <div style={{ position: 'relative', lineHeight: 0 }}>
+        <svg width="100%" height={height} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" fill="none">
+          <line x1={0} y1={H / 2} x2={W} y2={H / 2} stroke="rgba(128,128,128,0.18)" strokeWidth={1} strokeDasharray="5 5" />
+        </svg>
+        <span style={{
+          position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
+          fontSize: 9, fontFamily: 'monospace', color: 'rgba(255,255,255,0.30)',
+          pointerEvents: 'none', whiteSpace: 'nowrap', textShadow: '0 0 3px rgba(8,12,18,1)',
+        }}>
+          no chart data
+        </span>
+      </div>
+    )
+  }
 
   // Scale y-range to close prices only — keeps price action dynamic.
   // Level lines (stop/target/entry) are drawn at their computed y; SVG viewBox clips any

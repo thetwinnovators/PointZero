@@ -11,7 +11,6 @@ import { T, useT } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { useFlowTradeEvent } from '../FlowTradeSSEContext.jsx'
 import { flowTradeApi } from '../api.js'
-import { ProviderStatusBadge } from '../ProviderStatusBadge.jsx'
 import { KillSwitchButton } from '../KillSwitchButton.jsx'
 import { Dashboard }    from './Dashboard.jsx'
 import { StockDetail }  from './StockDetail.jsx'
@@ -32,18 +31,10 @@ const NAV = [
   { id: 'settings',    label: 'Settings',     icon: SettingsIcon },
 ]
 
-// ── AI mode indicator metadata ────────────────────────────────────────────────
-const MODE_META = {
-  off:       { label: 'Off',            color: 'rgba(255,255,255,0.40)', bg: 'rgba(255,255,255,0.06)' },
-  analyst:   { label: 'Analyst',        color: '#38bdf8',               bg: 'rgba(56,189,248,0.10)'  },
-  approval:  { label: 'Approval-gated', color: '#a78bfa',               bg: 'rgba(167,139,250,0.10)' },
-  autopilot: { label: 'Autopilot',      color: '#f87171',               bg: 'rgba(248,113,113,0.10)' },
-}
-
 // ── V2 Shell ──────────────────────────────────────────────────────────────────
 export function V2Shell() {
   const T = useT()
-  const { refresh, loading, offline, aiMode } = useV2()
+  const { refresh, loading, offline, marketOpen } = useV2()
   const [screen, setScreen]               = useState('dashboard')
   const [selectedTicker, setSelectedTicker] = useState(null)
   const [refreshing, setRefreshing]       = useState(false)
@@ -75,7 +66,6 @@ export function V2Shell() {
 
   // When viewing stock detail, keep Dashboard tab active
   const activeNav = screen.startsWith('detail-') ? 'dashboard' : screen
-  const meta = MODE_META[aiMode] || MODE_META.analyst
 
   return (
     // height: 100% fills the glass-panel (workspace route — h-full is given by parent).
@@ -94,18 +84,29 @@ export function V2Shell() {
         </h1>
 
         <div className="flex items-center gap-3">
-          {/* Provider env badge + kill switch (hidden when daemon offline) */}
-          {!offline && <ProviderStatusBadge />}
+          {/* Kill switch stays in the header (emergency control, every tab).
+              Provider env (SIM/alpaca) + AI mode moved to the dashboard status bar. */}
           {!offline && <KillSwitchButton active={killSwitchActive} onToggle={setKillSwitchActive} />}
 
-          {/* AI mode indicator */}
-          <div
-            className="flex items-center gap-1.5 rounded-full flex-shrink-0"
-            style={{ padding: '3px 10px', fontSize: 11, background: meta.bg, border: `0.5px solid ${meta.color}44` }}
-          >
-            <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: meta.color }} />
-            <span style={{ color: meta.color, fontWeight: 500 }}>{meta.label}</span>
-          </div>
+          {/* Market open / closed — distinct from feed/daemon status below */}
+          {!offline && marketOpen != null && (
+            <div
+              className="flex items-center gap-1.5 rounded-full flex-shrink-0"
+              style={{
+                padding: '3px 10px', fontSize: 11,
+                background: marketOpen ? 'rgba(52,211,153,0.10)' : 'rgba(251,191,36,0.10)',
+                border:     `0.5px solid ${marketOpen ? 'rgba(52,211,153,0.30)' : 'rgba(251,191,36,0.30)'}`,
+              }}
+              title={marketOpen
+                ? 'US market is open — signals fire 9:45 AM–3:45 PM ET'
+                : 'US market is closed (weekend, holiday, or outside 9:30 AM–4:00 PM ET) — scanning resumes at the next open'}
+            >
+              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: marketOpen ? '#34d399' : '#fbbf24' }} />
+              <span style={{ color: marketOpen ? 'rgba(52,211,153,0.85)' : 'rgba(251,191,36,0.85)', fontWeight: 500 }}>
+                {marketOpen ? 'Market open' : 'Market closed'}
+              </span>
+            </div>
+          )}
 
           {/* Feed status — live / syncing / offline */}
           <div className="flex items-center gap-1.5 flex-shrink-0" style={{ fontSize: 11 }}>
