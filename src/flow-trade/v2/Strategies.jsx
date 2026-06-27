@@ -202,6 +202,7 @@ export function Strategies() {
   const { aiMode } = useV2()
   const [status, setStatus]     = useState(null)
   const [activeId, setActiveId] = useState('overview')
+  const [hoverId, setHoverId]   = useState(null)
 
   useEffect(() => {
     flowTradeApi.getStatus().then(setStatus).catch(() => {})
@@ -260,18 +261,23 @@ export function Strategies() {
         <div style={{ fontSize:9, fontWeight:700, letterSpacing:'0.12em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:14, paddingLeft:10 }}>On this page</div>
         {NAV.map(({ id, label }) => {
           const active = activeId === id
+          const hovered = hoverId === id && !active
           return (
             <button
               key={id}
               onClick={() => document.getElementById(id)?.scrollIntoView({ behavior:'smooth', block:'start' })}
+              onMouseEnter={() => setHoverId(id)}
+              onMouseLeave={() => setHoverId(null)}
               style={{
                 display:'block', width:'100%', textAlign:'left',
                 padding:'5px 10px', borderRadius:4, marginBottom:1,
-                background: active ? 'rgba(45,212,191,0.08)' : 'transparent',
+                background: active ? 'rgba(45,212,191,0.08)' : hovered ? 'rgba(255,255,255,0.04)' : 'transparent',
                 border:'none', cursor:'pointer', outline:'none',
-                fontSize:12, fontWeight: active ? 600 : 400,
-                color: active ? '#2dd4bf' : T.fgTertiary,
-                transition:'color 0.1s',
+                fontSize:12,
+                fontWeight: active ? 600 : 400,
+                color: active ? '#2dd4bf' : hovered ? T.fgSecondary : T.fgTertiary,
+                boxShadow: active ? 'inset 2px 0 0 #2dd4bf' : 'none',
+                transition:'background 0.12s, color 0.12s, box-shadow 0.12s',
               }}
             >
               {label}
