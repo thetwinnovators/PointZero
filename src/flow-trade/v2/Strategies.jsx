@@ -550,6 +550,84 @@ export function Strategies() {
         </p>
       </Section>
 
+      {/* ── Autopilot learning ladder ─────────────────────────────────────────── */}
+      <Section title="How autopilot earns the right to trade">
+        <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:'0 0 20px' }}>
+          Autopilot never commits real capital to a setup it hasn't proven in simulation first. Every strategy × stock class × market regime combination runs through a three-stage validation ladder. Only validated setups trade at full size.
+        </p>
+
+        {/* Three stages */}
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', borderRadius:10, border:`0.5px solid ${T.borderDefault}`, overflow:'hidden', marginBottom:24 }}>
+          {[
+            { stage:'1', label:'Shadow',  color:'#fbbf24', badge:'Learning',  threshold:'0 trades needed',                                        desc:'Autopilot watches every qualifying signal but places no real orders. It runs paper trades in the background — tracking entry, stop, and target — and records whether they would have won or lost. No capital at risk. This runs silently from day one.' },
+            { stage:'2', label:'Limited', color:'#a78bfa', badge:'Proving',   threshold:'≥ 20 shadow trades · expectancy ≥ $0.10/trade',          desc:'The setup has shown positive expected value across at least 20 simulated trades. Autopilot now places real paper orders at half position size — still proving itself, but with skin in the game. The scorecard continues accumulating data.' },
+            { stage:'3', label:'Full',    color:'#2dd4bf', badge:'Validated', threshold:'≥ 50 trades · expectancy ≥ $0.15 · profit factor ≥ 1.3', desc:'Winners outweigh losers by at least 30% (profit factor ≥ 1.3) across 50+ trades with a healthy expectancy. Autopilot trades at full conviction-based position size. This is the only stage where maximum shares are deployed.' },
+          ].map((s, i) => (
+            <div key={s.stage} style={{ padding:'18px 20px', ...(i < 2 ? { borderRight:`0.5px solid ${T.borderDefault}` } : {}) }}>
+              <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
+                <div style={{ width:24, height:24, borderRadius:'50%', background:`${s.color}20`, border:`0.5px solid ${s.color}55`, display:'flex', alignItems:'center', justifyContent:'center', fontSize:12, fontWeight:700, color:s.color, flexShrink:0 }}>{s.stage}</div>
+                <span style={{ fontSize:14, fontWeight:700, color:s.color }}>{s.label}</span>
+                <span style={{ marginLeft:'auto', fontSize:10, padding:'2px 7px', borderRadius:4, background:`${s.color}15`, color:s.color, fontWeight:600, whiteSpace:'nowrap' }}>{s.badge}</span>
+              </div>
+              <div style={{ fontSize:10, fontFamily:'monospace', color:T.fgTertiary, marginBottom:10, lineHeight:1.5 }}>{s.threshold}</div>
+              <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>{s.desc}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Stock buckets */}
+        <div style={{ marginBottom:20 }}>
+          <div style={{ fontSize:11, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.04em', textTransform:'uppercase', marginBottom:12 }}>Stock buckets — each tracked independently</div>
+          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:'0 0 12px' }}>
+            The scorecard doesn't track individual symbols. It tracks by stock <em>class</em>, so one bad run on NVDA doesn't lock out all mega-caps — it needs a pattern across the whole class before a bucket moves up or gets disabled.
+          </p>
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(200px, 1fr))', gap:8 }}>
+            {[
+              { bucket:'ETF',       color:'#38bdf8', examples:'SPY · QQQ',                      desc:'Index funds — most liquid, tightest spreads, lowest volatility.' },
+              { bucket:'Mega Cap',  color:'#a78bfa', examples:'AAPL · MSFT · NVDA · GOOGL',     desc:'$500B+ companies. High liquidity, generally well-behaved technically.' },
+              { bucket:'High Beta', color:'#fb923c', examples:'TSLA · HOOD · ASTS · CRWV',      desc:'Volatile momentum names. Higher reward potential, wider stops required.' },
+              { bucket:'Other',     color:'#6b7280', examples:'Everything else',                 desc:'Mid/small cap, sector plays, and bench rotation candidates.' },
+            ].map((b) => (
+              <div key={b.bucket} style={{ padding:'12px 14px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
+                <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:5 }}>
+                  <span style={{ width:7, height:7, borderRadius:'50%', background:b.color, flexShrink:0 }} />
+                  <span style={{ fontSize:12, fontWeight:700, color:T.fgPrimary }}>{b.bucket}</span>
+                </div>
+                <div style={{ fontSize:10, fontFamily:'monospace', color:b.color, marginBottom:6 }}>{b.examples}</div>
+                <div style={{ fontSize:11, color:T.fgSecondary, lineHeight:1.5 }}>{b.desc}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* How long it takes */}
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:16 }}>
+          <div style={{ padding:'14px 16px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
+            <div style={{ fontSize:12, fontWeight:700, color:T.fgPrimary, marginBottom:6 }}>How long does learning take?</div>
+            <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>
+              At current signal volume (~10–15 trades/day spread across 3–4 active buckets), each active bucket reaches the <strong style={{ color:'#a78bfa' }}>Limited</strong> stage in roughly <strong style={{ color:T.fgPrimary }}>1–2 weeks</strong> and <strong style={{ color:'#2dd4bf' }}>Full</strong> validation in <strong style={{ color:T.fgPrimary }}>3–5 weeks</strong> — assuming the setup shows genuine edge. Fewer, higher-quality signals extend the timeline but produce more reliable data.
+            </div>
+          </div>
+          <div style={{ padding:'14px 16px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
+            <div style={{ fontSize:12, fontWeight:700, color:T.fgPrimary, marginBottom:6 }}>Same-day re-entry is blocked</div>
+            <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>
+              If a symbol stops out during the session, autopilot will not re-enter that symbol for the rest of the day — even if a new signal fires. The loss is a signal that the setup isn't working in current conditions. Shadow trades still run so the learning loop continues.
+            </div>
+          </div>
+        </div>
+
+        {/* Auto-disable */}
+        <div style={{ padding:'14px 18px', borderRadius:8, background:'rgba(248,113,113,0.06)', border:'0.5px solid rgba(248,113,113,0.25)' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
+            <AlertTriangle size={14} style={{ color:'#f87171', flexShrink:0 }} />
+            <span style={{ fontSize:13, fontWeight:700, color:'#f87171' }}>Auto-disable — losing buckets are switched off automatically</span>
+          </div>
+          <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>
+            If any bucket accumulates <strong style={{ color:T.fgPrimary }}>10 or more trades with a profit factor below 0.70</strong> — meaning losses outweigh wins by more than 30% — that strategy is automatically disabled for that stock class and stops trading entirely. This prevents a setup without edge from continuing to burn capital. The scorecard page shows which buckets are active, limited, or disabled.
+          </div>
+        </div>
+      </Section>
+
     </div>
   )
 }
