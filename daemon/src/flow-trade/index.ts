@@ -577,7 +577,7 @@ export class FlowTradeModule {
         continue
       }
 
-      const check  = this.riskEngine.canOpenSignal(this.accountBalance)
+      const check  = this.riskEngine.canOpenSignal(this.accountBalance, raw.symbol)
       const status = check.allowed ? 'active' : 'risk_blocked'
       this.writeSignal(raw, status, convScore)
       this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status, conviction_score: convScore } })

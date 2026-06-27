@@ -37,7 +37,7 @@ export class RiskEngine {
     return row
   }
 
-  canOpenSignal(accountBalance: number): { allowed: boolean; reason?: string } {
+  canOpenSignal(accountBalance: number, symbol?: string): { allowed: boolean; reason?: string } {
     const today = this.ensureToday()
     if (today.blocked) return { allowed: false, reason: 'Daily loss limit reached' }
     if (today.open_position_count >= this.config.maxPositions) return { allowed: false, reason: 'Max positions reached' }
@@ -45,7 +45,28 @@ export class RiskEngine {
       this.setBlocked(true)
       return { allowed: false, reason: 'Daily loss limit reached' }
     }
+    if (symbol && this.isSymbolCooledDown(symbol)) {
+      return { allowed: false, reason: `${symbol} already stopped out today — no same-day re-entry` }
+    }
     return { allowed: true }
+  }
+
+  /** True if this symbol already closed a losing position today.
+   *  Prevents autopilot from re-entering a setup that already proved wrong today. */
+  isSymbolCooledDown(symbol: string): boolean {
+    const date = getTradeDateNY()
+    // Use reset_at as the trading-day boundary; fall back to 9:30 AM ET (13:30 UTC).
+    const resetRow = this.db.prepare(
+      'SELECT reset_at FROM daily_risk WHERE trade_date = ?',
+    ).get(date) as { reset_at: string | null } | undefined
+    const dayStart = resetRow?.reset_at ?? `${date}T13:30:00.000Z`
+    const lost = this.db.prepare(`
+      SELECT 1 FROM positions
+      WHERE symbol = ? AND pnl < 0 AND status NOT IN ('open')
+      AND closed_at >= ?
+      LIMIT 1
+    `).get(symbol, dayStart)
+    return !!lost
   }
 
   setBlocked(blocked: boolean): void {
