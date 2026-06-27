@@ -3,7 +3,8 @@ import { useState, useEffect } from 'react'
 import {
   Zap, CheckCircle2, Circle, Clock,
   ShieldCheck, AlertTriangle, Target, StopCircle, ArrowUpRight,
-  Activity, TrendingUp,
+  Activity, TrendingUp, BarChart2, Eye, ArrowRight, Ban,
+  Layers, Percent, Volume2, Timer, GraduationCap, FlaskConical,
 } from 'lucide-react'
 import { useT } from './ui.jsx'
 import { flowTradeApi } from '../api.js'
@@ -270,36 +271,56 @@ export function Strategies() {
     <div style={{ padding:'32px 28px 64px', maxWidth:980, margin:'0 auto' }}>
 
       {/* Header */}
-      <div style={{ marginBottom:40, paddingBottom:24, borderBottom:`1px solid ${T.borderDefault}` }}>
-        <h1 style={{ fontSize:26, fontWeight:700, color:T.fgPrimary, marginBottom:10, letterSpacing:'-0.01em' }}>How Flow Trade selects signals</h1>
-        <p style={{ fontSize:14, color:T.fgSecondary, lineHeight:1.7, maxWidth:640, margin:0 }}>
-          Five proven intraday strategies — all running in parallel, each self-gated to the market regimes it's built for. A signal only reaches your dashboard (or triggers an autopilot order) when every filter below passes.
+      <div style={{ marginBottom:40, paddingBottom:28, borderBottom:`1px solid ${T.borderDefault}` }}>
+        <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:14 }}>
+          <div style={{ width:36, height:36, borderRadius:9, background:'rgba(45,212,191,0.12)', border:'0.5px solid rgba(45,212,191,0.3)', display:'flex', alignItems:'center', justifyContent:'center' }}>
+            <Activity size={18} style={{ color:'#2dd4bf' }} />
+          </div>
+          <div>
+            <h1 style={{ fontSize:24, fontWeight:700, color:T.fgPrimary, margin:0, letterSpacing:'-0.01em' }}>How Flow Trade selects signals</h1>
+            <div style={{ fontSize:11, color:T.fgTertiary, marginTop:2, letterSpacing:'0.04em', textTransform:'uppercase' }}>Signal intelligence · Rule-based · Regime-aware</div>
+          </div>
+        </div>
+        <p style={{ fontSize:14, color:T.fgSecondary, lineHeight:1.7, maxWidth:660, margin:0 }}>
+          Five proven intraday strategies run in parallel, each self-gated to the market regimes it's built for. A signal only reaches your dashboard — or triggers an autopilot order — when <strong style={{ color:T.fgPrimary }}>every filter below passes</strong>.
         </p>
       </div>
 
       {/* ── Today's setup ──────────────────────────────────────────────────── */}
       <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', marginBottom:40, borderRadius:10, border:`0.5px solid ${T.borderDefault}`, overflow:'hidden' }}>
-        <div style={{ padding:'18px 22px', borderRight:`0.5px solid ${T.borderDefault}` }}>
-          <div style={{ fontSize:10, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.08em', textTransform:'uppercase', marginBottom:10 }}>Market Regime · SPY ADX</div>
-          <div style={{ display:'flex', alignItems:'baseline', gap:8 }}>
-            <span style={{ fontSize:42, fontWeight:700, fontFamily:'monospace', lineHeight:1, color:trending ? '#2dd4bf' : '#fbbf24' }}>
+        <div style={{ padding:'20px 22px', borderRight:`0.5px solid ${T.borderDefault}`, background: adx != null ? (trending ? 'rgba(45,212,191,0.04)' : 'rgba(251,191,36,0.04)') : 'transparent' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:12 }}>
+            <BarChart2 size={13} style={{ color:T.fgTertiary }} />
+            <div style={{ fontSize:10, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.08em', textTransform:'uppercase' }}>Market Regime · SPY ADX</div>
+          </div>
+          <div style={{ display:'flex', alignItems:'baseline', gap:8, marginBottom:8 }}>
+            <span style={{ fontSize:44, fontWeight:700, fontFamily:'monospace', lineHeight:1, color:trending ? '#2dd4bf' : '#fbbf24' }}>
               {adx != null ? Math.round(adx) : '—'}
             </span>
-            {adx != null && <span style={{ fontSize:12, color:T.fgTertiary }}>/ 14-period</span>}
+            {adx != null && <span style={{ fontSize:12, color:T.fgTertiary }}>/14</span>}
           </div>
-          <div style={{ fontSize:12, marginTop:8, fontWeight:500, color:trending ? '#2dd4bf' : '#fbbf24' }}>
-            {adx == null ? 'Warming up — needs ~70 min of data' : trending ? '✓ Trending — breakout & pullback setups enabled' : '⚡ Choppy — fade takes over; directional setups pause'}
+          <div style={{ display:'inline-flex', alignItems:'center', gap:5, padding:'4px 8px', borderRadius:5, background: adx == null ? 'rgba(251,191,36,0.1)' : trending ? 'rgba(45,212,191,0.1)' : 'rgba(251,191,36,0.1)', border:`0.5px solid ${adx == null ? 'rgba(251,191,36,0.25)' : trending ? 'rgba(45,212,191,0.25)' : 'rgba(251,191,36,0.25)'}` }}>
+            <span style={{ width:6, height:6, borderRadius:'50%', background: adx == null ? '#fbbf24' : trending ? '#2dd4bf' : '#fbbf24', flexShrink:0 }} />
+            <span style={{ fontSize:11, fontWeight:500, color: adx == null ? '#fbbf24' : trending ? '#2dd4bf' : '#fbbf24' }}>
+              {adx == null ? 'Warming up — ~70 min needed' : trending ? 'Trending — breakout setups live' : 'Choppy — fade mode active'}
+            </span>
           </div>
         </div>
-        <div style={{ padding:'18px 22px', borderRight:`0.5px solid ${T.borderDefault}` }}>
-          <div style={{ fontSize:10, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.08em', textTransform:'uppercase', marginBottom:10 }}>Signal window</div>
-          <div style={{ fontSize:18, fontWeight:700, color:T.fgPrimary, marginBottom:6 }}>9:45 AM – 3:45 PM ET</div>
-          <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.55 }}>First 15 min skipped so the ORB range can build and opening volatility settles. Last 15 min flattens all positions.</div>
+        <div style={{ padding:'20px 22px', borderRight:`0.5px solid ${T.borderDefault}` }}>
+          <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:12 }}>
+            <Timer size={13} style={{ color:T.fgTertiary }} />
+            <div style={{ fontSize:10, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.08em', textTransform:'uppercase' }}>Signal window</div>
+          </div>
+          <div style={{ fontSize:20, fontWeight:700, color:T.fgPrimary, marginBottom:8, fontFamily:'monospace' }}>9:45 – 3:45 ET</div>
+          <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>First 15 min skipped (ORB builds + volatility settles). Last 15 min flattens all positions — no overnight holds.</div>
         </div>
-        <div style={{ padding:'18px 22px' }}>
-          <div style={{ fontSize:10, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.08em', textTransform:'uppercase', marginBottom:10 }}>Risk per trade</div>
-          <div style={{ fontSize:18, fontWeight:700, color:T.fgPrimary, marginBottom:6 }}>0.5% of equity</div>
-          <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.55 }}>Conviction (0–5) scales position size. Hard daily loss cap: −2% halts all trading.</div>
+        <div style={{ padding:'20px 22px' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:12 }}>
+            <ShieldCheck size={13} style={{ color:T.fgTertiary }} />
+            <div style={{ fontSize:10, fontWeight:600, color:T.fgTertiary, letterSpacing:'0.08em', textTransform:'uppercase' }}>Risk per trade</div>
+          </div>
+          <div style={{ fontSize:20, fontWeight:700, color:T.fgPrimary, marginBottom:8, fontFamily:'monospace' }}>0.5% of equity</div>
+          <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>Conviction (0–5) scales position size. Daily loss cap −2% halts all trading for the session.</div>
         </div>
       </div>
 
@@ -307,23 +328,29 @@ export function Strategies() {
       <Section title="Active filters — all must pass">
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(240px, 1fr))', gap:8 }}>
           {[
-            { ok:trending, label:'ADX Regime', value:adx != null ? `SPY ADX ${Math.round(adx)}` : 'warming…', desc:'14-period Wilder\'s ADX on 5-min SPY bars. ≥ 20 = trending — breakout, ORB & pullback setups fire. Below 20 = choppy — directional setups pause and the failed-breakout fade takes over (it\'s built for chop). Each strategy self-selects its regime.' },
-            { ok:true, label:'SIP Volume', value:'Alpaca consolidated tape', desc:'Volume is read from the Securities Information Processor feed — the consolidated tape across all exchanges. Eliminates venue-specific noise and dark pool distortion.' },
-            { ok:true, label:'R/R ≥ 2.0', value:'min risk/reward ratio', desc:'Every trade must offer at least 2× reward for 1× of risk. If stop and target don\'t produce this ratio, the setup is skipped regardless of signal quality.' },
-            { ok:true, label:'Signal window', value:'9:45 AM – 3:45 PM ET', desc:'First 15 min excluded so the ORB range can form and opening volatility settles. Last 15 min forces all positions flat — no overnight gap exposure.' },
-            { ok:true, label:'Max positions', value:'3 open at once', desc:'Never more than 3 positions open simultaneously. Caps total portfolio exposure and prevents a single bad regime from compounding across too many trades.' },
-            { ok:true, label:'Daily loss gate', value:'−2% equity halts trading', desc:'If cumulative P&L for the session hits −2% of account equity, trading halts for the rest of the day. Prevents revenge-trading after a rough morning.' },
-            { ok:true, label:'3 consec. losses', value:'auto-halt session', desc:'Three consecutive losses triggers a session pause. A losing streak is often a signal that the market regime has shifted before the ADX catches up.' },
-          ].map(({ ok, label, value, desc }) => (
-            <div key={label} style={{ padding:'12px 14px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
-              <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:6 }}>
-                <span style={{ width:7, height:7, borderRadius:'50%', flexShrink:0, background: ok ? '#2dd4bf' : '#fbbf24' }} />
-                <span style={{ fontSize:12, fontWeight:700, color: ok ? '#2dd4bf' : '#fbbf24' }}>{label}</span>
+            { ok:trending,  Icon:BarChart2,    label:'ADX Regime',        value: adx != null ? `SPY ADX ${Math.round(adx)}` : 'warming…', desc:'14-period Wilder\'s ADX on 5-min SPY bars. ≥ 20 = trending — breakout, ORB & pullback setups fire. Below 20 = choppy — directional setups pause and the failed-breakout fade takes over.' },
+            { ok:true,      Icon:Volume2,       label:'SIP Volume',        value:'Consolidated tape', desc:'Volume is read from the Securities Information Processor feed — the consolidated tape across all exchanges. Eliminates venue-specific noise and dark pool distortion.' },
+            { ok:true,      Icon:Target,        label:'R/R ≥ 2.0',         value:'Min risk/reward', desc:'Every trade must offer at least 2× reward for 1× of risk. If stop and target don\'t produce this ratio, the setup is skipped regardless of signal quality.' },
+            { ok:true,      Icon:Timer,         label:'Signal window',      value:'9:45 AM – 3:45 PM ET', desc:'First 15 min excluded so the ORB range can form and opening volatility settles. Last 15 min forces all positions flat — no overnight gap exposure.' },
+            { ok:true,      Icon:Layers,        label:'Max positions',      value:'3 open at once', desc:'Never more than 3 positions open simultaneously. Caps total portfolio exposure and prevents a single bad regime compounding across too many trades.' },
+            { ok:true,      Icon:ShieldCheck,   label:'Daily loss gate',    value:'−2% equity halts', desc:'If cumulative P&L for the session hits −2% of account equity, trading halts for the rest of the day. Prevents revenge-trading after a rough morning.' },
+            { ok:true,      Icon:AlertTriangle, label:'3 consec. losses',   value:'Auto-halt session', desc:'Three consecutive losses triggers a session pause. A losing streak is often a signal that the market regime has shifted before the ADX catches up.' },
+          ].map(({ ok, Icon, label, value, desc }) => {
+            const col = ok ? '#2dd4bf' : '#fbbf24'
+            return (
+              <div key={label} style={{ padding:'14px 14px 14px 16px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderLeft:`2.5px solid ${col}`, position:'relative', overflow:'hidden' }}>
+                <div style={{ position:'absolute', top:0, right:0, width:60, height:60, background:`${col}07`, borderRadius:'0 8px 0 60px', pointerEvents:'none' }} />
+                <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:7 }}>
+                  <div style={{ width:22, height:22, borderRadius:5, background:`${col}18`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                    <Icon size={12} style={{ color:col }} />
+                  </div>
+                  <span style={{ fontSize:12, fontWeight:700, color:col }}>{label}</span>
+                </div>
+                <div style={{ fontSize:10.5, fontFamily:'monospace', color:T.fgTertiary, marginBottom:7, fontWeight:500 }}>{value}</div>
+                <div style={{ fontSize:11, color:T.fgSecondary, lineHeight:1.6 }}>{desc}</div>
               </div>
-              <div style={{ fontSize:11, fontFamily:'monospace', color:T.fgTertiary, marginBottom:6 }}>{value}</div>
-              <div style={{ fontSize:11, color:T.fgSecondary, lineHeight:1.55 }}>{desc}</div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </Section>
 
@@ -556,21 +583,34 @@ export function Strategies() {
           Autopilot never commits real capital to a setup it hasn't proven in simulation first. Every strategy × stock class × market regime combination runs through a three-stage validation ladder. Only validated setups trade at full size.
         </p>
 
-        {/* Three stages */}
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', borderRadius:10, border:`0.5px solid ${T.borderDefault}`, overflow:'hidden', marginBottom:24 }}>
+        {/* Three stages — visual flow */}
+        <div style={{ display:'flex', alignItems:'stretch', gap:0, marginBottom:24, position:'relative' }}>
           {[
-            { stage:'1', label:'Shadow',  color:'#fbbf24', badge:'Learning',  threshold:'0 trades needed',                                        desc:'Autopilot watches every qualifying signal but places no real orders. It runs paper trades in the background — tracking entry, stop, and target — and records whether they would have won or lost. No capital at risk. This runs silently from day one.' },
-            { stage:'2', label:'Limited', color:'#a78bfa', badge:'Proving',   threshold:'≥ 20 shadow trades · expectancy ≥ $0.10/trade',          desc:'The setup has shown positive expected value across at least 20 simulated trades. Autopilot now places real paper orders at half position size — still proving itself, but with skin in the game. The scorecard continues accumulating data.' },
-            { stage:'3', label:'Full',    color:'#2dd4bf', badge:'Validated', threshold:'≥ 50 trades · expectancy ≥ $0.15 · profit factor ≥ 1.3', desc:'Winners outweigh losers by at least 30% (profit factor ≥ 1.3) across 50+ trades with a healthy expectancy. Autopilot trades at full conviction-based position size. This is the only stage where maximum shares are deployed.' },
+            { stage:'1', label:'Shadow',  Icon:Eye,            color:'#fbbf24', badge:'Watching only', threshold:'0 trades needed',                                        desc:'Autopilot watches every qualifying signal but places no real orders. Paper trades run in the background — tracking entry, stop, and target — recording whether they would have won or lost. No capital at risk. Starts from day one.' },
+            { stage:'2', label:'Limited', Icon:FlaskConical,   color:'#a78bfa', badge:'Half size',     threshold:'≥ 20 shadow trades · expectancy ≥ $0.10/trade',          desc:'The setup has shown positive expected value across at least 20 simulated trades. Autopilot now places real paper orders at half position size — still proving itself, but with skin in the game.' },
+            { stage:'3', label:'Full',    Icon:GraduationCap,  color:'#2dd4bf', badge:'Max size',      threshold:'≥ 50 trades · expectancy ≥ $0.15 · profit factor ≥ 1.3', desc:'Winners outweigh losers by at least 30% (profit factor ≥ 1.3) across 50+ trades. Autopilot trades at full conviction-based position size. Maximum shares only here.' },
           ].map((s, i) => (
-            <div key={s.stage} style={{ padding:'18px 20px', ...(i < 2 ? { borderRight:`0.5px solid ${T.borderDefault}` } : {}) }}>
-              <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:10 }}>
-                <div style={{ width:24, height:24, borderRadius:'50%', background:`${s.color}20`, border:`0.5px solid ${s.color}55`, display:'flex', alignItems:'center', justifyContent:'center', fontSize:12, fontWeight:700, color:s.color, flexShrink:0 }}>{s.stage}</div>
-                <span style={{ fontSize:14, fontWeight:700, color:s.color }}>{s.label}</span>
-                <span style={{ marginLeft:'auto', fontSize:10, padding:'2px 7px', borderRadius:4, background:`${s.color}15`, color:s.color, fontWeight:600, whiteSpace:'nowrap' }}>{s.badge}</span>
+            <div key={s.stage} style={{ display:'flex', alignItems:'stretch', flex:1, minWidth:0 }}>
+              <div style={{ flex:1, padding:'18px 18px 18px 20px', borderRadius: i === 0 ? '10px 0 0 10px' : i === 2 ? '0 10px 10px 0' : 0, border:`0.5px solid ${T.borderDefault}`, borderRight: i < 2 ? 'none' : `0.5px solid ${T.borderDefault}`, background: `${s.color}05`, position:'relative', overflow:'hidden' }}>
+                <div style={{ position:'absolute', top:0, left:0, width:'100%', height:3, background:`linear-gradient(90deg, ${s.color}cc, ${s.color}33)` }} />
+                <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:12 }}>
+                  <div style={{ width:30, height:30, borderRadius:8, background:`${s.color}18`, border:`0.5px solid ${s.color}40`, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                    <s.Icon size={15} style={{ color:s.color }} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize:13, fontWeight:700, color:s.color, lineHeight:1 }}>{s.label}</div>
+                    <div style={{ fontSize:10, color:`${s.color}99`, fontWeight:500, marginTop:2 }}>Stage {s.stage}</div>
+                  </div>
+                  <span style={{ marginLeft:'auto', fontSize:10, padding:'3px 8px', borderRadius:20, background:`${s.color}18`, color:s.color, fontWeight:600, whiteSpace:'nowrap', border:`0.5px solid ${s.color}33` }}>{s.badge}</span>
+                </div>
+                <div style={{ fontSize:10, fontFamily:'monospace', color:T.fgTertiary, marginBottom:10, lineHeight:1.6, padding:'6px 8px', background:'rgba(255,255,255,0.03)', borderRadius:5, border:`0.5px solid ${T.borderDefault}` }}>{s.threshold}</div>
+                <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.65 }}>{s.desc}</div>
               </div>
-              <div style={{ fontSize:10, fontFamily:'monospace', color:T.fgTertiary, marginBottom:10, lineHeight:1.5 }}>{s.threshold}</div>
-              <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>{s.desc}</div>
+              {i < 2 && (
+                <div style={{ display:'flex', alignItems:'center', justifyContent:'center', width:28, flexShrink:0, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderLeft:'none', borderRight:'none', zIndex:1 }}>
+                  <ArrowRight size={14} style={{ color:T.fgTertiary, opacity:0.5 }} />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -617,13 +657,15 @@ export function Strategies() {
         </div>
 
         {/* Auto-disable */}
-        <div style={{ padding:'14px 18px', borderRadius:8, background:'rgba(248,113,113,0.06)', border:'0.5px solid rgba(248,113,113,0.25)' }}>
-          <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8 }}>
-            <AlertTriangle size={14} style={{ color:'#f87171', flexShrink:0 }} />
-            <span style={{ fontSize:13, fontWeight:700, color:'#f87171' }}>Auto-disable — losing buckets are switched off automatically</span>
+        <div style={{ padding:'16px 18px', borderRadius:8, background:'rgba(248,113,113,0.05)', border:'0.5px solid rgba(248,113,113,0.22)', borderLeft:'3px solid #f87171', display:'flex', gap:14, alignItems:'flex-start' }}>
+          <div style={{ width:34, height:34, borderRadius:8, background:'rgba(248,113,113,0.12)', border:'0.5px solid rgba(248,113,113,0.3)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, marginTop:1 }}>
+            <Ban size={16} style={{ color:'#f87171' }} />
           </div>
-          <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>
-            If any bucket accumulates <strong style={{ color:T.fgPrimary }}>10 or more trades with a profit factor below 0.70</strong> — meaning losses outweigh wins by more than 30% — that strategy is automatically disabled for that stock class and stops trading entirely. This prevents a setup without edge from continuing to burn capital. The scorecard page shows which buckets are active, limited, or disabled.
+          <div>
+            <div style={{ fontSize:13, fontWeight:700, color:'#f87171', marginBottom:6 }}>Auto-disable — losing buckets are switched off automatically</div>
+            <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.65 }}>
+              If any bucket accumulates <strong style={{ color:T.fgPrimary }}>10 or more trades with a profit factor below 0.70</strong> — meaning losses outweigh wins by more than 30% — that strategy is automatically disabled for that stock class and stops trading entirely. This prevents a setup without edge from burning more capital. The Scorecard tab shows which buckets are active, limited, or disabled.
+            </div>
           </div>
         </div>
       </Section>
