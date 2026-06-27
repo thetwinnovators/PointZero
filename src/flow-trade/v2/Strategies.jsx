@@ -211,20 +211,22 @@ export function Strategies() {
   const adx      = status?.regimeAdx
   const trending = status?.regimeTrending ?? true
 
-  // Scroll-spy via IntersectionObserver
+  // Scroll-spy via rAF — works regardless of which container scrolls
   useEffect(() => {
-    const obs = new IntersectionObserver(
-      entries => {
-        const hit = entries.find(e => e.isIntersecting)
-        if (hit) setActiveId(hit.target.id)
-      },
-      { rootMargin: '-8% 0px -80% 0px', threshold: 0 },
-    )
-    NAV.forEach(({ id }) => {
-      const el = document.getElementById(id)
-      if (el) obs.observe(el)
-    })
-    return () => obs.disconnect()
+    let rafId
+    let lastId = NAV[0].id
+    const tick = () => {
+      const THRESHOLD = window.innerHeight * 0.38
+      let best = NAV[0].id
+      for (const { id } of NAV) {
+        const el = document.getElementById(id)
+        if (el && el.getBoundingClientRect().top <= THRESHOLD) best = id
+      }
+      if (best !== lastId) { lastId = best; setActiveId(best) }
+      rafId = requestAnimationFrame(tick)
+    }
+    rafId = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(rafId)
   }, [])
 
   // Shared table cell styles
@@ -271,13 +273,14 @@ export function Strategies() {
               style={{
                 display:'block', width:'100%', textAlign:'left',
                 padding:'5px 10px', borderRadius:4, marginBottom:1,
-                background: active ? 'rgba(45,212,191,0.08)' : hovered ? 'rgba(255,255,255,0.04)' : 'transparent',
+                background: active ? 'rgba(45,212,191,0.10)' : hovered ? 'rgba(255,255,255,0.05)' : 'transparent',
                 border:'none', cursor:'pointer', outline:'none',
                 fontSize:12,
-                fontWeight: active ? 600 : 400,
-                color: active ? '#2dd4bf' : hovered ? T.fgSecondary : T.fgTertiary,
-                boxShadow: active ? 'inset 2px 0 0 #2dd4bf' : 'none',
-                transition:'background 0.12s, color 0.12s, box-shadow 0.12s',
+                fontWeight: active ? 700 : 400,
+                color: active ? '#2dd4bf' : hovered ? 'rgba(255,255,255,0.65)' : T.fgTertiary,
+                boxShadow: active ? 'inset 3px 0 0 #2dd4bf' : 'none',
+                letterSpacing: active ? '-0.01em' : 'normal',
+                transition:'background 0.15s, color 0.15s, box-shadow 0.15s',
               }}
             >
               {label}
