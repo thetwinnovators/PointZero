@@ -384,7 +384,7 @@ export function FeedHealthBadge({ status = 'agree' }) {
       onMouseEnter={showTip}
       onMouseLeave={() => setTip(null)}
       className="inline-flex items-center gap-1 rounded-full flex-shrink-0"
-      style={{ fontSize: 12, fontWeight: 500, color: cfg.fg, background: cfg.bg, border: `0.5px solid ${cfg.bd}`, padding: '2px 7px 2px 5px' }}
+      style={{ fontSize: 11, fontWeight: 500, color: cfg.fg, background: cfg.bg, border: `0.5px solid ${cfg.bd}`, padding: '3px 8px 3px 6px' }}
     >
       <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: cfg.dot }} />
       {cfg.label}

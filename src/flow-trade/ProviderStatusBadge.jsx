@@ -35,7 +35,7 @@ export function ProviderStatusBadge() {
     return (
       <span
         title="Provider status unavailable — daemon unreachable"
-        className="inline-flex items-center gap-1 text-[10px] font-bold tracking-widest px-2 py-0.5 rounded-full border uppercase text-amber-300 bg-amber-500/10 border-amber-400/30"
+        className="inline-flex items-center gap-1 text-[11px] font-bold tracking-widest px-2 py-[3px] rounded-full border uppercase text-amber-300 bg-amber-500/10 border-amber-400/30"
       >
         ⚠ STATUS?
       </span>
@@ -52,27 +52,24 @@ export function ProviderStatusBadge() {
 
   return (
     <div className="flex items-center gap-1.5">
-      {/* Environment badge */}
+      {/* Combined environment + provider badge */}
       <span
-        className={`inline-flex items-center gap-1 text-[10px] font-bold tracking-widest px-2 py-0.5 rounded-full border uppercase ${
+        className={`inline-flex items-center gap-1.5 text-[11px] font-bold tracking-widest px-2 py-[3px] rounded-full border uppercase ${
           isLive
             ? 'text-red-300 bg-red-500/15 border-red-400/40'
             : 'text-emerald-300 bg-emerald-500/10 border-emerald-400/25'
         }`}
+        title={provider !== 'local' ? (health?.message ?? (healthState === 'unknown' ? 'Provider health unknown' : `Alpaca account active`)) : undefined}
       >
         {isLive ? '⚠ LIVE' : 'SIM'}
+        {provider !== 'local' && (
+          <>
+            <span className="opacity-25 font-light">·</span>
+            <span className={`h-1.5 w-1.5 rounded-full ${healthDot} flex-shrink-0`} />
+            <span className="font-normal tracking-normal normal-case opacity-70">{provider}</span>
+          </>
+        )}
       </span>
-
-      {/* Provider name + health dot (non-local only) */}
-      {provider !== 'local' && (
-        <span
-          className="inline-flex items-center gap-1 text-[10px] text-white/50"
-          title={health?.message ?? (healthState === 'unknown' ? 'Provider health unknown' : '')}
-        >
-          <span className={`h-1.5 w-1.5 rounded-full ${healthDot}`} />
-          {provider}
-        </span>
-      )}
 
       {/* SIP degradation — volume gating is running on IEX only */}
       {sipDown && (
