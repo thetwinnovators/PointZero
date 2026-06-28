@@ -31,6 +31,54 @@ const NAV = [
   { id: 'settings',    label: 'Settings',     icon: SettingsIcon },
 ]
 
+// ── Autopilot learning progress chip ─────────────────────────────────────────
+// Shows the current tier + how far along the validation ladder we are.
+// Shadow → Limited (20 trades) → Full (50 trades + PF≥1.3) × 4 stock classes.
+function AutopilotProgressBadge({ onClick }) {
+  const { autopilot, aiMode } = useV2()
+  if (aiMode !== 'autopilot' || !autopilot) return null
+
+  const { eligibleBuckets = 0, bestSample = 0, promoteThreshold = 20 } = autopilot
+  const ready    = eligibleBuckets >= 4
+  const building = eligibleBuckets > 0 && !ready
+
+  const color  = ready ? 'rgba(45,212,191,0.85)' : 'rgba(251,191,36,0.85)'
+  const bg     = ready ? 'rgba(45,212,191,0.10)'  : 'rgba(251,191,36,0.08)'
+  const border = ready ? 'rgba(45,212,191,0.28)'  : 'rgba(251,191,36,0.28)'
+  const dot    = ready ? '#2dd4bf' : '#fbbf24'
+
+  const label = ready
+    ? 'Autopilot ready ✓'
+    : building
+      ? `${eligibleBuckets}/4 buckets`
+      : `Shadow · ${bestSample}/${promoteThreshold}`
+
+  const tip = ready
+    ? 'All 4 stock classes validated — autopilot can trade at full size'
+    : building
+      ? `${eligibleBuckets} of 4 stock classes have met the validation threshold — click to view learning progress`
+      : `Building track record: ${bestSample} of ${promoteThreshold} validated shadow trades in the best bucket — click to view learning progress`
+
+  return (
+    <button
+      onClick={onClick}
+      title={tip}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 5,
+        padding: '3px 10px', fontSize: 11, fontWeight: 500,
+        borderRadius: 999, cursor: 'pointer', flexShrink: 0,
+        color, background: bg, border: `0.5px solid ${border}`,
+        transition: 'opacity 0.15s',
+      }}
+      onMouseEnter={e => { e.currentTarget.style.opacity = '0.72' }}
+      onMouseLeave={e => { e.currentTarget.style.opacity = '1' }}
+    >
+      <span style={{ width: 6, height: 6, borderRadius: '50%', background: dot, flexShrink: 0 }} />
+      {label}
+    </button>
+  )
+}
+
 // ── V2 Shell ──────────────────────────────────────────────────────────────────
 export function V2Shell() {
   const T = useT()
@@ -107,6 +155,9 @@ export function V2Shell() {
               </span>
             </div>
           )}
+
+          {/* Autopilot learning progress */}
+          {!offline && <AutopilotProgressBadge onClick={() => navTo('strategies')} />}
 
           {/* Feed status — live / syncing / offline */}
           <div className="flex items-center gap-1.5 flex-shrink-0" style={{ fontSize: 11 }}>
