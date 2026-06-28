@@ -30,6 +30,15 @@ function scanWindowOpen() {
   return wd !== 'Sat' && wd !== 'Sun' && hm >= '09:45' && hm < '15:45'
 }
 
+// When not scanning, show when the next signal window opens.
+function nextSignalOpenLabel() {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', weekday: 'short',
+  }).formatToParts(new Date())
+  const wd = parts.find(p => p.type === 'weekday')?.value
+  return (wd === 'Sat' || wd === 'Sun') ? 'next open Mon 9:45 AM ET' : 'resumes 9:45 AM ET'
+}
+
 // Aggregate feed health across the watchlist: any disagreement wins (it
 // pauses trades), then full agreement, then Polygon fallback, else single feed.
 function aggregateFeedStatus(watchlist) {
@@ -70,9 +79,9 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
           {scanning ? 'Scanning' : 'Signal window closed'}
         </span>
         <span style={{ fontSize: 11, color: T.fgTertiary }}>
-          {lastUpdated
-            ? `· last scanned ${timeAgo(lastUpdated)}`
-            : (scanning ? '· checks every minute' : '· signals fire 9:45 AM – 3:45 PM ET')}
+          {scanning
+            ? (lastUpdated ? `· last refreshed ${timeAgo(lastUpdated)}` : '· checks every minute')
+            : `· ${nextSignalOpenLabel()}`}
         </span>
       </div>
 
