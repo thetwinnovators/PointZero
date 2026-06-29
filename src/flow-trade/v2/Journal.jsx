@@ -107,7 +107,7 @@ function DayRecap({ trades, T }) {
         {lines.map((l, i) => (
           <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
             <span style={{ width: 5, height: 5, borderRadius: '50%', background: DOT[l.tone], flexShrink: 0, marginTop: 4 }} />
-            <span style={{ fontSize: 12, color: l.tone === 'good' ? T.success : l.tone === 'bad' ? T.danger : T.fgSecondary, lineHeight: 1.55 }}>
+            <span style={{ fontSize: 12, color: T.fgSecondary, lineHeight: 1.55 }}>
               {l.text}
             </span>
           </div>
