@@ -10,24 +10,59 @@ import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
 
 // ── Node definitions ──────────────────────────────────────────────────────────
 const REGIMES = [
-  { id: 'no_trade_chop',        label: 'Chop',     full: 'No-trade chop' },
-  { id: 'range_mean_reversion', label: 'Range',    full: 'Range mean reversion' },
-  { id: 'trend_expansion',      label: 'Trend ↑',  full: 'Trend expansion' },
-  { id: 'trend_pullback',       label: 'Pullback', full: 'Trend pullback' },
+  { id: 'no_trade_chop',        label: 'Chop',     full: 'No-Trade Chop' },
+  { id: 'range_mean_reversion', label: 'Range',    full: 'Range / Mean Reversion' },
+  { id: 'trend_expansion',      label: 'Trend ↑',  full: 'Trend Expansion' },
+  { id: 'trend_pullback',       label: 'Pullback', full: 'Trend Pullback' },
 ]
 const STRATEGIES = [
-  { id: 'failed_breakout_fade',  label: 'BK Fade',  full: 'Failed breakout fade' },
-  { id: 'pullback_continuation', label: 'PB Cont',  full: 'Pullback continuation' },
-  { id: 'vwap_reclaim',          label: 'VWAP Rcl', full: 'VWAP reclaim' },
-  { id: 'vwap_failure',          label: 'VWAP Fail',full: 'VWAP failure' },
-  { id: 'momentum_breakout',     label: 'Mom BK',   full: 'Momentum breakout' },
+  { id: 'failed_breakout_fade',  label: 'BK Fade',  full: 'Failed Breakout Fade' },
+  { id: 'pullback_continuation', label: 'PB Cont',  full: 'Pullback Continuation' },
+  { id: 'vwap_reclaim',          label: 'VWAP Rcl', full: 'VWAP Reclaim' },
+  { id: 'vwap_failure',          label: 'VWAP Fail',full: 'VWAP Failure' },
+  { id: 'momentum_breakout',     label: 'Mom BK',   full: 'Momentum Breakout' },
 ]
 const BUCKETS = [
-  { id: 'etf',       label: 'ETF',     full: 'ETFs — SPY · QQQ · IWM' },
-  { id: 'mega_cap',  label: 'Mega',    full: 'Mega-cap — AAPL · NVDA · META' },
-  { id: 'high_beta', label: 'Hi-Beta', full: 'High-beta — TSLA · HOOD' },
-  { id: 'other',     label: 'Other',   full: 'Mid / small cap' },
+  { id: 'etf',       label: 'ETF',     full: 'ETFs (SPY · QQQ · IWM)' },
+  { id: 'mega_cap',  label: 'Mega',    full: 'Mega-Cap (AAPL · NVDA · META)' },
+  { id: 'high_beta', label: 'Hi-Beta', full: 'High-Beta (TSLA · HOOD)' },
+  { id: 'other',     label: 'Other',   full: 'Mid & Small Cap' },
 ]
+
+const LAYER_NAMES = ['Market Regime', 'Strategy', 'Stock Bucket']
+const CARD_W = 168
+
+// Plain-English explanations for novice traders
+const NODE_INFO = {
+  no_trade_chop:
+    'Price moves sideways with no clear direction — up a bit, down a bit, going nowhere. Hard to profit here. Flow Trade mostly avoids entering trades in choppy markets to protect your capital.',
+  range_mean_reversion:
+    'The market bounces predictably between a clear high (resistance) and a low (support). Flow Trade buys near the bottom of the range and takes profit near the top.',
+  trend_expansion:
+    'The market is in a strong directional move — making higher highs and higher lows in an uptrend (or the opposite in a downtrend). The best conditions for momentum strategies.',
+  trend_pullback:
+    'The market is trending but taking a short breather, pulling back slightly before continuing. Flow Trade looks to enter in the direction of the main trend during these brief dips.',
+
+  failed_breakout_fade:
+    'When a stock bursts above a key price level but quickly reverses, the breakout was fake — buyers ran out of steam. Flow Trade fades (bets against) the move, expecting the price to snap back down.',
+  pullback_continuation:
+    'A trending stock dips to a support level, then resumes moving in the original direction. Flow Trade enters on the dip, expecting the trend to continue.',
+  vwap_reclaim:
+    'VWAP (Volume Weighted Average Price) is the average price weighted by how much was traded — the "fair value" for the day. When a stock dips below VWAP then climbs back above it, buyers are taking control. Flow Trade buys that recovery.',
+  vwap_failure:
+    'When a stock tries to break above VWAP but can\'t hold it, sellers are in control. Flow Trade takes a short position (betting the price will fall) after the failed attempt.',
+  momentum_breakout:
+    'A stock breaks above a key resistance level on strong volume — a sign of real buying conviction. Flow Trade buys the breakout expecting the price to continue running higher.',
+
+  etf:
+    'Exchange-Traded Funds that track baskets of stocks: SPY tracks the whole S&P 500, QQQ tracks the Nasdaq 100 tech index, IWM tracks smaller US companies. More predictable than individual stocks because they represent hundreds of companies at once.',
+  mega_cap:
+    'The largest US companies by market value — Apple, Nvidia, Microsoft, Meta, and similar. Massive daily trading volume means tighter bid-ask spreads, cleaner setups, and easier fills. The most reliable bucket to learn on.',
+  high_beta:
+    'Volatile stocks that move much more aggressively than the market — Tesla, Robinhood (HOOD), ASTS. Higher potential profit but higher risk. Flow Trade uses smaller position sizes here.',
+  other:
+    'Mid-cap and small-cap stocks that don\'t fit the above groups. More varied and less predictable behaviour, but can produce large moves. Treated conservatively until more data is collected.',
+}
 
 const T_LIMITED = 20
 const T_FULL    = 50
@@ -189,17 +224,19 @@ export function MLProgress() {
     const { pos: p } = stateRef.current
     const maxS = graph.maxSample
 
-    // Edges
+    // Edges — start at right card edge, end at left card edge to avoid overlap
+    const hw = CARD_W / 2
     for (const edge of graph.allEdges) {
       const a = p[edge.from], b = p[edge.to]
       if (!a || !b) continue
-      const cpx = (a.x + b.x) / 2
+      const sx = a.x + hw, ex = b.x - hw
+      const cpx = (sx + ex) / 2
       const alpha = 0.08 + (edge.sample / maxS) * 0.40
       const lw    = 0.7 + (edge.sample / maxS) * 3.0
       const col   = edge.avgPnl >= 0 ? `rgba(45,212,191,${alpha})` : `rgba(248,113,113,${alpha})`
       ctx.beginPath()
-      ctx.moveTo(a.x, a.y)
-      ctx.bezierCurveTo(cpx, a.y, cpx, b.y, b.x, b.y)
+      ctx.moveTo(sx, a.y)
+      ctx.bezierCurveTo(cpx, a.y, cpx, b.y, ex, b.y)
       ctx.strokeStyle = col
       ctx.lineWidth   = lw
       ctx.stroke()
@@ -228,6 +265,8 @@ export function MLProgress() {
       ...BUCKETS.map(n    => ({ ...n, layer: 2, data: graph.bucketData[n.id] })),
     ]
   }, [graph])
+
+  const hovNode = allNodes.find(n => n.id === hovered) ?? null
 
   const totalTrades = entries.reduce((a, e) => a + e.sample_size, 0)
   const qualified   = autopilot?.eligibleBuckets ?? 0
@@ -329,6 +368,45 @@ export function MLProgress() {
             </div>
           )
         })}
+
+        {/* Hover tooltip — plain-English explanation */}
+        {hovNode && pos[hovNode.id] && NODE_INFO[hovNode.id] && (() => {
+          const tp    = pos[hovNode.id]
+          const onRight = hovNode.layer < 2
+          const TIPW  = 240
+          const tipLeft  = onRight ? tp.x + CARD_W / 2 + 12 : tp.x - CARD_W / 2 - 12 - TIPW
+          const tipTop   = tp.y - 10
+          const hovTier  = bestTier(hovNode.data?.entries)
+          const hovHex   = tierColor(hovTier) === 'teal' ? '#2dd4bf' : tierColor(hovTier)
+          return (
+            <div
+              style={{
+                position: 'absolute',
+                left: tipLeft,
+                top: tipTop,
+                width: TIPW,
+                zIndex: 20,
+                pointerEvents: 'none',
+                background: 'rgba(10,12,18,0.96)',
+                border: `0.5px solid rgba(255,255,255,0.12)`,
+                borderLeft: `2px solid ${hovHex}`,
+                borderRadius: 8,
+                padding: '12px 14px',
+                boxShadow: '0 8px 32px rgba(0,0,0,0.60)',
+              }}
+            >
+              <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.08em', color: hovHex, marginBottom: 4, opacity: 0.85 }}>
+                {LAYER_NAMES[hovNode.layer].toUpperCase()}
+              </div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 8, lineHeight: 1.25 }}>
+                {hovNode.full}
+              </div>
+              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.68)', lineHeight: 1.6 }}>
+                {NODE_INFO[hovNode.id]}
+              </div>
+            </div>
+          )
+        })()}
       </div>
 
       {/* Legend */}
