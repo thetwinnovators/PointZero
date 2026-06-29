@@ -58,6 +58,15 @@ function pnlColor(avgPnl) {
   return '#f87171'
 }
 
+function NodeStat({ label, value, color }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 9 }}>
+      <span style={{ color: 'rgba(255,255,255,0.40)' }}>{label}</span>
+      <span style={{ fontWeight: 600, color: color ?? 'rgba(255,255,255,0.80)', fontFamily: 'monospace' }}>{value}</span>
+    </div>
+  )
+}
+
 // ── Layout computation ────────────────────────────────────────────────────────
 const PAD_X = 0.14
 const PAD_Y_TOP = 52
@@ -250,92 +259,73 @@ export function MLProgress() {
         {/* Canvas — edges + particles only */}
         <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, display: 'block', width: '100%', height: '100%' }} />
 
-        {/* FlowRing node cards */}
+        {/* Node cards — glass-panel with corner FlowRing */}
         {allNodes.map(n => {
-          const p = pos[n.id]
+          const p      = pos[n.id]
           if (!p) return null
-          const d     = n.data
-          const tier  = bestTier(d?.entries)
-          const color = tierColor(tier)
-          const wr    = d?.sample > 0 ? Math.round(d.wins / d.sample * 100) : null
-          const isHov = hovered === n.id
-          const prog  = n.layer === 2 && d ? Math.round(bucketProgress(tier, d.sample) * 100) : null
+          const d      = n.data
+          const tier   = bestTier(d?.entries)
+          const color  = tierColor(tier)
+          const hex    = color === 'teal' ? '#2dd4bf' : color
+          const wr     = d?.sample > 0 ? Math.round(d.wins / d.sample * 100) : null
+          const avgPnl = d?.sample > 0 ? d.pnl / d.sample : null
+          const isHov  = hovered === n.id
+          const prog   = n.layer === 2 && d ? bucketProgress(tier, d.sample) : null
 
           return (
             <div
               key={n.id}
+              className="glass-panel relative overflow-hidden"
               onMouseEnter={() => setHovered(n.id)}
               onMouseLeave={() => setHovered(null)}
               style={{
                 position: 'absolute',
                 left: p.x, top: p.y,
                 transform: 'translate(-50%, -50%)',
-                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-                zIndex: 1, cursor: 'default',
+                width: 108,
+                padding: '7px 10px 8px 12px',
+                zIndex: isHov ? 10 : 1,
+                cursor: 'default',
+                transition: 'border-color 0.2s',
+                backgroundImage: 'linear-gradient(135deg,rgba(255,255,255,0.05),rgba(255,255,255,0) 62%)',
               }}
             >
-              {/* Ring card */}
-              <div style={{
-                position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                borderRadius: '50%', flexShrink: 0,
-                transition: 'transform 0.15s',
-                transform: isHov ? 'scale(1.12)' : 'scale(1)',
-              }}>
-                <FlowRing
-                  value={wr ?? 0}
-                  variant="full"
-                  size="sm"
-                  color={color}
-                />
-                {/* Centre value */}
-                <div style={{
-                  position: 'absolute', inset: 0,
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                  lineHeight: 1.1,
-                }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, fontFamily: 'monospace',
-                    color: typeof color === 'string' && color.startsWith('#') ? color : '#2dd4bf' }}>
-                    {wr != null ? `${wr}%` : '—'}
-                  </span>
-                </div>
+              {/* Left accent bar */}
+              <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 2, background: hex, borderRadius: '1px 0 0 1px' }} />
+
+              {/* Tier badge */}
+              <div style={{ fontSize: 8, fontWeight: 700, letterSpacing: '0.07em', color: hex, marginBottom: 2, opacity: 0.9 }}>
+                {tier.toUpperCase()}
               </div>
 
-              {/* Label */}
-              <span style={{
-                fontSize: 9, fontWeight: isHov ? 600 : 500,
-                color: isHov ? 'rgba(255,255,255,0.90)' : 'rgba(255,255,255,0.55)',
-                textAlign: 'center', whiteSpace: 'nowrap',
-                transition: 'color 0.15s',
-              }}>
-                {n.label}
-              </span>
+              {/* Win rate — big */}
+              <div style={{ fontSize: 18, fontWeight: 700, fontFamily: 'monospace', color: '#fff', lineHeight: 1, marginBottom: 2 }}>
+                {wr != null ? `${wr}%` : '—'}
+              </div>
 
-              {/* Hover tooltip */}
+              {/* Node label */}
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.52)', lineHeight: 1 }}>
+                {n.label}
+              </div>
+
+              {/* Hover: extra stats inline */}
               {isHov && d && (
-                <div style={{
-                  position: 'absolute', top: '110%', left: '50%', transform: 'translateX(-50%)',
-                  background: 'rgba(5,7,18,0.94)',
-                  border: `0.5px solid ${typeof color === 'string' && color.startsWith('#') ? color : '#2dd4bf'}55`,
-                  borderRadius: 7, padding: '8px 12px',
-                  fontSize: 10, whiteSpace: 'nowrap', zIndex: 10,
-                  display: 'flex', flexDirection: 'column', gap: 3,
-                  pointerEvents: 'none',
-                }}>
-                  <span style={{ fontWeight: 700, fontSize: 9, letterSpacing: '0.07em',
-                    color: typeof color === 'string' && color.startsWith('#') ? color : '#2dd4bf' }}>
-                    {n.full.toUpperCase()}
-                  </span>
-                  <span style={{ color: 'rgba(255,255,255,0.70)' }}>Tier: <b style={{ color: '#fff' }}>{tier}</b></span>
-                  <span style={{ color: 'rgba(255,255,255,0.70)' }}>Trades: <b style={{ color: '#fff' }}>{d.sample}</b></span>
-                  <span style={{ color: 'rgba(255,255,255,0.70)' }}>Win rate: <b style={{ color: '#fff' }}>{wr != null ? `${wr}%` : '—'}</b></span>
-                  <span style={{ color: 'rgba(255,255,255,0.70)' }}>Avg P&L: <b style={{ color: d.sample > 0 ? pnlColor(d.pnl / d.sample) : '#fff' }}>
-                    {d.sample > 0 ? `$${(d.pnl / d.sample).toFixed(2)}` : '—'}
-                  </b></span>
-                  {n.layer === 2 && prog != null && prog < 100 && (
-                    <span style={{ color: 'rgba(255,255,255,0.70)' }}>To next tier: <b style={{ color: '#fff' }}>{prog}%</b></span>
+                <div style={{ marginTop: 8, paddingTop: 7, borderTop: '0.5px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  <NodeStat label="Trades"      value={d.sample} />
+                  <NodeStat label="Avg P&L"     value={avgPnl != null ? `$${avgPnl.toFixed(2)}` : '—'} color={avgPnl != null ? pnlColor(avgPnl) : undefined} />
+                  {prog != null && prog < 1 && (
+                    <>
+                      <NodeStat label="Next tier" value={`${Math.round(prog * 100)}%`} />
+                      <div style={{ height: 3, borderRadius: 2, background: 'rgba(255,255,255,0.10)', marginTop: 1 }}>
+                        <div style={{ height: '100%', width: `${prog * 100}%`, background: hex, borderRadius: 2 }} />
+                      </div>
+                    </>
                   )}
                 </div>
               )}
+
+              {/* FlowRing tucked into bottom-right corner */}
+              <FlowRing value={wr ?? 0} variant="corner" size="sm" color={color} corner="br" />
             </div>
           )
         })}
