@@ -375,7 +375,7 @@ export function MLProgress() {
           const onRight = hovNode.layer < 2
           const TIPW  = 240
           const tipLeft  = onRight ? tp.x + CARD_W / 2 + 12 : tp.x - CARD_W / 2 - 12 - TIPW
-          const tipTop   = tp.y - 10
+          const tipTop   = tp.y - 74
           const hovTier  = bestTier(hovNode.data?.entries)
           const hovHex   = tierColor(hovTier) === 'teal' ? '#2dd4bf' : tierColor(hovTier)
           return (
