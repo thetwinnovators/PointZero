@@ -21,6 +21,102 @@ const PROTOCOL_FULL = {
   momentum_breakout:     'Momentum Breakout',
 }
 
+// ── Today's plain-English recap ───────────────────────────────────────────────
+function DayRecap({ trades, T }) {
+  const todayStr = new Date().toLocaleDateString('en-CA')
+  const todayTrades = trades.filter(t => {
+    const d = t.closedAt || t.openedAt
+    return d && d.slice(0, 10) === todayStr
+  })
+
+  if (!todayTrades.length) {
+    return (
+      <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+        <SectionLabel>Today's recap</SectionLabel>
+        <p style={{ fontSize: 12, color: T.fgTertiary, margin: 0 }}>No trades closed today yet.</p>
+      </div>
+    )
+  }
+
+  const totalPL = todayTrades.reduce((s, t) => s + t.pl, 0)
+  const wins    = todayTrades.filter(t => t.outcome === 'target_hit').length
+  const total   = todayTrades.length
+  const rate    = wins / total
+
+  // Strategy breakdown for today
+  const stratMap = {}
+  todayTrades.forEach(t => {
+    if (!t.protocol) return
+    if (!stratMap[t.protocol]) stratMap[t.protocol] = { wins: 0, total: 0, pl: 0 }
+    stratMap[t.protocol].total++
+    if (t.outcome === 'target_hit') stratMap[t.protocol].wins++
+    stratMap[t.protocol].pl += t.pl
+  })
+  const strats = Object.entries(stratMap)
+    .map(([k, v]) => ({ key: k, ...v, rate: v.wins / v.total }))
+    .sort((a, b) => b.rate - a.rate)
+
+  const lines = []
+
+  // Session verdict
+  if (rate >= 0.6) {
+    lines.push({ tone: 'good', text: `Strong session — ${wins} of ${total} setup${total > 1 ? 's' : ''} hit target (${Math.round(rate * 100)}% win rate).` })
+  } else if (rate >= 0.4) {
+    lines.push({ tone: 'neutral', text: `Mixed session — ${wins} win${wins !== 1 ? 's' : ''} in ${total} trade${total > 1 ? 's' : ''}.` })
+  } else {
+    lines.push({ tone: 'bad', text: `Difficult session — only ${wins} of ${total} setup${total > 1 ? 's' : ''} hit target.` })
+  }
+
+  // P&L line
+  if (Math.abs(totalPL) >= 0.01) {
+    lines.push({
+      tone: totalPL >= 0 ? 'good' : 'bad',
+      text: `Net P&L: ${totalPL >= 0 ? '+' : ''}$${totalPL.toFixed(2)} today.`,
+    })
+  }
+
+  // Best setup
+  const best = strats[0]
+  if (best && best.rate === 1 && best.total >= 2) {
+    lines.push({ tone: 'good', text: `${PROTOCOL_LABEL[best.key] ?? best.key} went ${best.wins}/${best.total} — this setup is in sync with today's tape.` })
+  } else if (best && best.rate >= 0.67 && best.total >= 3) {
+    lines.push({ tone: 'good', text: `${PROTOCOL_LABEL[best.key] ?? best.key} led the day at ${Math.round(best.rate * 100)}% (${best.wins}/${best.total}).` })
+  }
+
+  // Worst setup
+  const worst = strats[strats.length - 1]
+  if (worst && worst !== best && worst.rate === 0 && worst.total >= 2) {
+    lines.push({ tone: 'bad', text: `${PROTOCOL_LABEL[worst.key] ?? worst.key} went 0/${worst.total} — avoid this setup until conditions improve.` })
+  }
+
+  // Low-conviction winners
+  const lowConvWins = todayTrades.filter(t => t.score <= 2 && t.outcome === 'target_hit').length
+  const highConvLoss = todayTrades.filter(t => t.score >= 4 && t.outcome !== 'target_hit').length
+  if (highConvLoss >= 2) {
+    lines.push({ tone: 'bad', text: `${highConvLoss} high-conviction setups stopped out — consider whether market structure shifted.` })
+  } else if (lowConvWins >= 2) {
+    lines.push({ tone: 'neutral', text: `${lowConvWins} low-conviction trades won today — lucky edge or an evolving setup worth tracking.` })
+  }
+
+  const DOT = { good: '#2dd4bf', bad: '#f87171', neutral: 'rgba(255,255,255,0.38)' }
+
+  return (
+    <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+      <SectionLabel>Today's recap</SectionLabel>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+        {lines.map((l, i) => (
+          <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
+            <span style={{ width: 5, height: 5, borderRadius: '50%', background: DOT[l.tone], flexShrink: 0, marginTop: 4 }} />
+            <span style={{ fontSize: 12, color: l.tone === 'good' ? T.success : l.tone === 'bad' ? T.danger : T.fgSecondary, lineHeight: 1.55 }}>
+              {l.text}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // ── Analytics: hit-rate by protocol / by score — stacked vertically ───────────
 function Analytics({ trades }) {
   const T = useT()
@@ -43,6 +139,7 @@ function Analytics({ trades }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <DayRecap trades={trades} T={T} />
       {/* By protocol */}
       <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
         <SectionLabel>Hit rate by protocol</SectionLabel>
