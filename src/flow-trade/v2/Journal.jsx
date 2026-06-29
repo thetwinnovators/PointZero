@@ -6,7 +6,20 @@ import { T, useT, ConvictionMeter, OutcomeChip, EmptyState, SectionLabel } from 
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { flowTradeApi } from '../api.js'
 
-const PROTOCOL_LABEL = { A: 'True Breakout', B: 'Fakeout Reversal', C: 'Continuation', D: 'Liquidity Hunt' }
+const PROTOCOL_LABEL = {
+  failed_breakout_fade:  'BK Fade',
+  pullback_continuation: 'PB Cont',
+  vwap_reclaim:          'VWAP Rcl',
+  vwap_failure:          'VWAP Fail',
+  momentum_breakout:     'Mom BK',
+}
+const PROTOCOL_FULL = {
+  failed_breakout_fade:  'Failed Breakout Fade',
+  pullback_continuation: 'Pullback Continuation',
+  vwap_reclaim:          'VWAP Reclaim',
+  vwap_failure:          'VWAP Failure',
+  momentum_breakout:     'Momentum Breakout',
+}
 
 // ── Analytics: hit-rate by protocol / by score — stacked vertically ───────────
 function Analytics({ trades }) {
@@ -40,7 +53,7 @@ function Analytics({ trades }) {
             return (
               <div key={proto} className="flex items-center gap-2">
                 <span style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary, width: 72, flexShrink: 0 }}>
-                  {proto} · {PROTOCOL_LABEL[proto]?.split(' ')[0]}
+                  {PROTOCOL_LABEL[proto] ?? proto}
                 </span>
                 <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
                   <div className="h-full rounded-full" style={{ width: `${rate * 100}%`, background: rate >= 0.6 ? T.success : rate >= 0.4 ? T.warning : T.danger }} />
@@ -415,7 +428,7 @@ function JournalRow({ trade }) {
         </div>
       </td>
       <td className="py-3 px-4">
-        <span style={{ fontSize: 13, color: T.fgSecondary }}>{trade.protocol ? `Protocol ${trade.protocol}` : '—'}</span>
+        <span style={{ fontSize: 13, color: T.fgSecondary }}>{PROTOCOL_LABEL[trade.protocol] ?? '—'}</span>
       </td>
       <td className="py-3 px-4">
         <ConvictionMeter value={trade.score} />
@@ -519,8 +532,8 @@ export function Journal() {
             className="rounded-lg px-3 py-1.5 outline-none"
             style={{ fontSize: 11, color: T.fgSecondary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
           >
-            <option value="all">All protocols</option>
-            {['A','B','C','D'].map(p => <option key={p} value={p}>Protocol {p}</option>)}
+            <option value="all">All strategies</option>
+            {Object.entries(PROTOCOL_FULL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
       </div>

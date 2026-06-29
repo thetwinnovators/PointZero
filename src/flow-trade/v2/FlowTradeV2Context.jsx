@@ -167,26 +167,34 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, f
     })
 }
 
-function buildJournal(localPos = []) {
+function buildJournal(localPos = [], signals = []) {
+  const sigMap = {}
+  signals.forEach(s => { sigMap[s.id] = s })
   const CLOSED = ['stop_hit', 'target_hit', 'user_closed', 'force_closed', 'closed']
   return localPos
     .filter(p => CLOSED.includes(p.status))
     .sort((a, b) => new Date(b.closed_at ?? b.opened_at) - new Date(a.closed_at ?? a.opened_at))
-    .map(p => ({
-      id:       p.id,
-      symbol:   p.symbol,
-      dir:      p.direction,
-      protocol: null,
-      score:    null,
-      entry:    p.entry_price,
-      stop:     p.stop_level,
-      target:   p.target_level,
-      outcome:  p.status === 'target_hit' ? 'target_hit' : 'stopped',
-      realR:    null,
-      pl:       p.pnl ?? 0,
-      openedAt: p.opened_at,
-      closedAt: p.closed_at,
-    }))
+    .map(p => {
+      const sig  = p.signal_id ? (sigMap[p.signal_id] ?? null) : null
+      const risk = (p.entry_price && p.stop_level && p.close_price)
+        ? Math.abs(p.close_price - p.entry_price) / Math.abs(p.entry_price - p.stop_level)
+        : null
+      return {
+        id:       p.id,
+        symbol:   p.symbol,
+        dir:      p.direction,
+        protocol: sig?.setup_type ?? null,
+        score:    sig?.conviction_score ?? null,
+        entry:    p.entry_price,
+        stop:     p.stop_level,
+        target:   p.target_level,
+        outcome:  p.status === 'target_hit' ? 'target_hit' : 'stopped',
+        realR:    risk != null ? (p.status === 'target_hit' ? risk : -risk) : null,
+        pl:       p.pnl ?? 0,
+        openedAt: p.opened_at,
+        closedAt: p.closed_at,
+      }
+    })
 }
 
 function fmt(iso) {
@@ -288,7 +296,7 @@ function DataLayer({ children }) {
 
       const positions = buildPositions(alpacaPos, localPos)
       const risk      = buildRisk(account, dailyRisk, positions, localPos, settings?.max_open_positions ?? DEFAULT_FT_SETTINGS.maxOpenPositions)
-      const journal   = buildJournal(localPos)
+      const journal   = buildJournal(localPos, signals)
       const activity  = buildActivity(signals, localPos)
 
       // Working (unfilled) orders — show in sidebar alongside positions
