@@ -1,49 +1,47 @@
 // src/flow-trade/v2/MLProgress.jsx
-// Neural-network visualisation of the autopilot validation scorecard.
-// Three layers: Market Regime → Strategy → Stock Class.
-// Visual language copied from FlowGraph: radial-halo orbs, signal orbs,
-// wave-ripple on active edges, labels below nodes, depth-of-field blur.
-import { useEffect, useRef, useState, useMemo } from 'react'
+// Neural-network-style visualisation of the autopilot validation scorecard.
+// Three layers: Market Regime → Strategy → Stock Class (bucket).
+// Edge weight = trade count. Edge colour = expectancy (teal+/red−).
+// Node ring = progress toward next tier threshold.
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import { useT } from './ui.jsx'
 import { flowTradeApi } from '../api.js'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
-// ── Node definitions ──────────────────────────────────────────────────────────
+// ── Static node definitions ───────────────────────────────────────────────────
 const REGIMES = [
-  { id: 'no_trade_chop',        label: 'Chop',     full: 'No-trade chop' },
-  { id: 'range_mean_reversion', label: 'Range',    full: 'Range mean reversion' },
-  { id: 'trend_expansion',      label: 'Trend ↑',  full: 'Trend expansion' },
-  { id: 'trend_pullback',       label: 'Pullback', full: 'Trend pullback' },
+  { id: 'no_trade_chop',        label: 'Chop',    full: 'No-trade chop' },
+  { id: 'range_mean_reversion', label: 'Range',   full: 'Range mean reversion' },
+  { id: 'trend_expansion',      label: 'Trend↑',  full: 'Trend expansion' },
+  { id: 'trend_pullback',       label: 'Pull',    full: 'Trend pullback' },
 ]
 const STRATEGIES = [
-  { id: 'failed_breakout_fade',  label: 'BK Fade',  full: 'Failed breakout fade' },
-  { id: 'pullback_continuation', label: 'PB Cont',  full: 'Pullback continuation' },
-  { id: 'vwap_reclaim',          label: 'VWAP Rcl', full: 'VWAP reclaim' },
-  { id: 'vwap_failure',          label: 'VWAP Fail',full: 'VWAP failure' },
-  { id: 'momentum_breakout',     label: 'Mom BK',   full: 'Momentum breakout' },
+  { id: 'failed_breakout_fade',  label: 'BK Fade', full: 'Failed breakout fade' },
+  { id: 'pullback_continuation', label: 'PB Cont', full: 'Pullback continuation' },
+  { id: 'vwap_reclaim',          label: 'VWP Rcl', full: 'VWAP reclaim' },
+  { id: 'vwap_failure',          label: 'VWP Fail',full: 'VWAP failure' },
+  { id: 'momentum_breakout',     label: 'Mom BK',  full: 'Momentum breakout' },
 ]
 const BUCKETS = [
   { id: 'etf',       label: 'ETF',     full: 'ETFs — SPY · QQQ · IWM' },
   { id: 'mega_cap',  label: 'Mega',    full: 'Mega-cap — AAPL · NVDA · META' },
-  { id: 'high_beta', label: 'Hi-Beta', full: 'High-beta — TSLA · HOOD' },
+  { id: 'high_beta', label: 'Hi-Beta', full: 'High-beta — TSLA · HOOD · ASTS' },
   { id: 'other',     label: 'Other',   full: 'Mid / small cap' },
 ]
 
-// Per-tier RGB tuples (matches FlowGraph color system)
-const TR = {
-  shadow:   [100, 110, 130],
-  limited:  [251, 191,  36],
-  full:     [ 45, 212, 191],
-  disabled: [248, 113, 113],
-}
-const MUTED = [80, 84, 96]
-
+// Tier thresholds (trades needed to advance)
 const T_LIMITED = 20
 const T_FULL    = 50
-const SAMPLES   = 40
-const SPRING_K  = 80
-const DAMP      = 7
 
+// Per-tier canvas colours
+const TC = {
+  shadow:   { fill: 'rgba(255,255,255,0.06)', ring: 'rgba(255,255,255,0.28)', glow: null,                      text: 'rgba(255,255,255,0.50)' },
+  limited:  { fill: 'rgba(251,191,36,0.10)',  ring: '#fbbf24',               glow: 'rgba(251,191,36,0.18)',   text: '#fbbf24' },
+  full:     { fill: 'rgba(45,212,191,0.12)',  ring: '#2dd4bf',               glow: 'rgba(45,212,191,0.22)',   text: '#2dd4bf' },
+  disabled: { fill: 'rgba(248,113,113,0.08)', ring: '#f87171',               glow: 'rgba(248,113,113,0.14)',  text: '#f87171' },
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 function bestTier(es) {
   if (!es || !es.length) return 'shadow'
   if (es.some(e => e.status === 'full'))     return 'full'
@@ -58,37 +56,38 @@ function bucketProgress(tier, sample) {
   return Math.min(1, sample / T_LIMITED)
 }
 
-function fmt(n, d = 2) { return n == null ? '—' : n.toFixed(d) }
-
-function waveAmp(u, sigs, t) {
-  let total = 0
-  for (const s of sigs) {
-    const peak = Math.exp(-((u - s.progress) ** 2) / 0.04)
-    const osc  = Math.sin(u * 18 + t * 9) + Math.sin(u * 7.5 + t * 4.5) * 0.55
-    total += peak * osc
+// Point on cubic bezier
+function bezierPt(ax, ay, bx, by, t) {
+  const cpx = (ax + bx) / 2
+  const mt = 1 - t
+  return {
+    x: mt*mt*mt*ax + 3*mt*mt*t*cpx + 3*mt*t*t*cpx + t*t*t*bx,
+    y: mt*mt*mt*ay + 3*mt*mt*t*ay  + 3*mt*t*t*by  + t*t*t*by,
   }
-  return total * 18
 }
 
-// ── Component ─────────────────────────────────────────────────────────────────
+function pnlColor(avgPnl, a = 1) {
+  if (avgPnl >= 1)   return `rgba(45,212,191,${a})`
+  if (avgPnl >= 0)   return `rgba(45,212,191,${(a * 0.55).toFixed(2)})`
+  if (avgPnl >= -1)  return `rgba(248,113,113,${(a * 0.55).toFixed(2)})`
+  return `rgba(248,113,113,${a})`
+}
+
+function fmt(n, d = 2) { return n == null ? '—' : n.toFixed(d) }
+function fmtPct(n) { return n == null ? '—' : `${(n * 100).toFixed(1)}%` }
+
+// ── Main component ────────────────────────────────────────────────────────────
 export function MLProgress() {
-  const Th = useT()
+  const T         = useT()
   const { autopilot } = useV2()
-  const canvasRef   = useRef(null)
-  const containerRef = useRef(null)
+  const canvasRef     = useRef(null)
+  const containerRef  = useRef(null)
+  const stateRef      = useRef({ particles: [], nodeBounds: {}, hovered: null })
+  const rafRef        = useRef(null)
 
-  // Mutable render state — lives outside React to avoid re-renders
-  const stateRef = useRef({
-    sigs: [], lastSigSpawn: 0,
-    bounce: new Map(),
-    hoverId: null,
-    pos: {},
-    graph: null,
-  })
-
-  const [entries,  setEntries]  = useState([])
-  const [loading,  setLoading]  = useState(true)
-  const [hoverId,  setHoverId]  = useState(null)  // only drives cursor CSS
+  const [entries, setEntries] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [hovered, setHovered] = useState(null) // node id string
 
   // ── Load scorecard ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -104,10 +103,18 @@ export function MLProgress() {
     return () => { cancelled = true; clearInterval(id) }
   }, [])
 
-  // ── Build graph data ────────────────────────────────────────────────────────
+  // ── Build graph ─────────────────────────────────────────────────────────────
   const graph = useMemo(() => {
     if (!entries.length) return null
 
+    const byRegime   = {}
+    const byStrategy = {}
+    const byBucket   = {}
+    for (const e of entries) {
+      ;[byRegime,   e.regime        ].reduce((m, k) => { if (!m[k]) m[k] = []; m[k].push(e); return m }, byRegime,   e.regime)
+      // simpler
+    }
+    // aggregate helpers
     function agg(keyFn) {
       const m = {}
       for (const e of entries) {
@@ -121,370 +128,376 @@ export function MLProgress() {
       return m
     }
 
-    const regimeData = agg(e => e.regime)
-    const stratData  = agg(e => e.strategy)
-    const bucketData = agg(e => e.symbol_bucket)
+    const regimeData   = agg(e => e.regime)
+    const stratData    = agg(e => e.strategy)
+    const bucketData   = agg(e => e.symbol_bucket)
 
-    const rsEdges = [], sbEdges = []
+    // Regime → Strategy edges
+    const rsEdges = []
     for (const r of REGIMES) {
       for (const s of STRATEGIES) {
-        const sample = entries.filter(e => e.regime === r.id && e.strategy === s.id)
-          .reduce((a, e) => a + e.sample_size, 0)
-        if (sample > 0) rsEdges.push({ from: r.id, to: s.id, sample })
+        const es = entries.filter(e => e.regime === r.id && e.strategy === s.id)
+        const sample = es.reduce((a, e) => a + e.sample_size, 0)
+        if (sample > 0) {
+          rsEdges.push({ from: r.id, to: s.id, sample, avgPnl: es.reduce((a, e) => a + e.total_pnl, 0) / sample })
+        }
       }
     }
+
+    // Strategy → Bucket edges
+    const sbEdges = []
     for (const s of STRATEGIES) {
       for (const b of BUCKETS) {
-        const sample = entries.filter(e => e.strategy === s.id && e.symbol_bucket === b.id)
-          .reduce((a, e) => a + e.sample_size, 0)
-        if (sample > 0) sbEdges.push({ from: s.id, to: b.id, sample })
+        const es = entries.filter(e => e.strategy === s.id && e.symbol_bucket === b.id)
+        const sample = es.reduce((a, e) => a + e.sample_size, 0)
+        if (sample > 0) {
+          sbEdges.push({ from: s.id, to: b.id, sample, avgPnl: es.reduce((a, e) => a + e.total_pnl, 0) / sample, tier: bestTier(es) })
+        }
       }
     }
 
-    const allEdges   = [...rsEdges, ...sbEdges]
     const totalSample = entries.reduce((a, e) => a + e.sample_size, 0)
-    const allNodes   = [
-      ...REGIMES.map(n    => ({ ...n, data: regimeData[n.id],  layer: 0 })),
-      ...STRATEGIES.map(n => ({ ...n, data: stratData[n.id],   layer: 1 })),
-      ...BUCKETS.map(n    => ({ ...n, data: bucketData[n.id],  layer: 2 })),
-    ]
-    return { regimeData, stratData, bucketData, allEdges, allNodes, totalSample,
-             maxSamp: Math.max(1, ...allEdges.map(e => e.sample)) }
+    return { regimeData, stratData, bucketData, rsEdges, sbEdges, totalSample }
   }, [entries])
 
-  // Keep stateRef.graph in sync without re-running the canvas effect
-  useEffect(() => { stateRef.current.graph = graph }, [graph])
-
-  // ── Canvas loop ─────────────────────────────────────────────────────────────
-  useEffect(() => {
-    const canvas    = canvasRef.current
+  // ── Canvas draw ─────────────────────────────────────────────────────────────
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current
     const container = containerRef.current
-    if (!canvas || !container) return
+    if (!canvas || !container || !graph) return
 
-    const ctx = canvas.getContext('2d')
-    let rafId, W = 0, H = 0
+    const W = container.clientWidth
+    const H = container.clientHeight
+    if (!W || !H) return
     const dpr = window.devicePixelRatio || 1
 
-    function resize() {
-      const r = container.getBoundingClientRect()
-      W = r.width; H = r.height
-      canvas.width  = Math.round(W * dpr)
-      canvas.height = Math.round(H * dpr)
+    if (canvas.width !== Math.round(W * dpr)) {
+      canvas.width        = Math.round(W * dpr)
+      canvas.height       = Math.round(H * dpr)
       canvas.style.width  = `${W}px`
       canvas.style.height = `${H}px`
     }
-    resize()
-    const ro = new ResizeObserver(resize)
-    ro.observe(container)
 
-    const state = stateRef.current
+    const ctx = canvas.getContext('2d')
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, W, H)
 
-    function buildPos() {
-      const g = state.graph
-      if (!g || !W || !H) return {}
-      const PAD_X = 0.14
-      const COLS  = [PAD_X * W, 0.5 * W, (1 - PAD_X) * W]
-      const TOP = 44, BOT = 40
-      function colY(list, i) {
-        const span = H - TOP - BOT
-        return TOP + (list.length === 1 ? span / 2 : i * span / (list.length - 1))
-      }
-      const pos = {}
-      REGIMES.forEach((r, i)    => { pos[r.id] = { x: COLS[0], y: colY(REGIMES, i) } })
-      STRATEGIES.forEach((s, i) => { pos[s.id] = { x: COLS[1], y: colY(STRATEGIES, i) } })
-      BUCKETS.forEach((b, i)    => { pos[b.id] = { x: COLS[2], y: colY(BUCKETS, i) } })
-      state.pos = pos
-      return pos
+    const COL  = [W * 0.17, W * 0.50, W * 0.83]
+    const NR   = Math.min(28, H / 14)
+    const PAD  = 52
+
+    function nodeY(list, i) {
+      const usable = H - PAD * 2
+      return PAD + (list.length === 1 ? usable / 2 : i * usable / (list.length - 1))
     }
 
-    function spawnSig(g) {
-      const e   = g.allEdges[Math.floor(Math.random() * g.allEdges.length)]
-      const dat = g.regimeData[e.from] ?? g.stratData[e.from]
-      const rgb = TR[bestTier(dat?.entries)] ?? MUTED
-      state.sigs.push({ fromId: e.from, toId: e.to, progress: 0,
-        speed: 0.40 + Math.random() * 0.30, rgb, bounced: false })
+    const pos = {}
+    REGIMES.forEach((r, i)    => { pos[r.id] = { x: COL[0], y: nodeY(REGIMES, i) } })
+    STRATEGIES.forEach((s, i) => { pos[s.id] = { x: COL[1], y: nodeY(STRATEGIES, i) } })
+    BUCKETS.forEach((b, i)    => { pos[b.id] = { x: COL[2], y: nodeY(BUCKETS, i) } })
+
+    const allEdges = [...graph.rsEdges, ...graph.sbEdges]
+    const maxSample = Math.max(1, ...allEdges.map(e => e.sample))
+
+    // ── Edges ─────────────────────────────────────────────────────────────────
+    for (const edge of allEdges) {
+      const a = pos[edge.from], b = pos[edge.to]
+      if (!a || !b) continue
+      const cpx = (a.x + b.x) / 2
+      const alpha = 0.07 + (edge.sample / maxSample) * 0.45
+      const lw    = 0.6 + (edge.sample / maxSample) * 3.4
+
+      ctx.beginPath()
+      ctx.moveTo(a.x, a.y)
+      ctx.bezierCurveTo(cpx, a.y, cpx, b.y, b.x, b.y)
+      ctx.strokeStyle = pnlColor(edge.avgPnl, alpha)
+      ctx.lineWidth   = lw
+      ctx.stroke()
     }
 
-    function impactBounce(toId, fromId) {
-      const t0 = state.bounce.get(toId)   || { amp: 0, vel: 0 }; t0.vel += 4.5; state.bounce.set(toId, t0)
-      const f0 = state.bounce.get(fromId) || { amp: 0, vel: 0 }; f0.vel += 0.5; state.bounce.set(fromId, f0)
+    // ── Particles ─────────────────────────────────────────────────────────────
+    for (const p of stateRef.current.particles) {
+      const edge = allEdges[p.ei]
+      if (!edge) continue
+      const a = pos[edge.from], b = pos[edge.to]
+      if (!a || !b) continue
+      const pt    = bezierPt(a.x, a.y, b.x, b.y, p.t)
+      const alpha = Math.sin(p.t * Math.PI) * 0.75
+      ctx.beginPath()
+      ctx.arc(pt.x, pt.y, 2.2, 0, Math.PI * 2)
+      ctx.fillStyle = pnlColor(edge.avgPnl, alpha)
+      ctx.fill()
     }
 
-    let lastT = performance.now()
+    // ── Nodes ─────────────────────────────────────────────────────────────────
+    const drawNode = (id, data, label, isBucket) => {
+      const p = pos[id]
+      if (!p) return
+      const tier   = bestTier(data?.entries)
+      const c      = TC[tier]
+      const sample = data?.sample ?? 0
+      const prog   = isBucket ? bucketProgress(tier, sample) : Math.min(1, sample / Math.max(1, graph.totalSample / 4))
+      const isHov  = stateRef.current.hovered === id
 
-    function frame(now) {
-      rafId = requestAnimationFrame(frame)
-      const dt = Math.min(0.05, (now - lastT) / 1000)
-      lastT = now
-      const t = now / 1000
-      const g = state.graph
-
-      if (!W || !H || !g) return
-
-      const pos    = buildPos()
-      const maxS   = g.maxSamp
-
-      // Spawn signals
-      if (state.sigs.length < 20 && now - state.lastSigSpawn > 850) {
-        spawnSig(g); state.lastSigSpawn = now
-      }
-
-      // Bounce springs
-      for (const [, b] of state.bounce) {
-        b.vel += -SPRING_K * b.amp * dt
-        b.vel *= Math.exp(-DAMP * dt)
-        b.amp += b.vel * dt
-      }
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.clearRect(0, 0, W, H)
-
-      // Advance signals
-      const sigsByEdge = new Map()
-      for (let i = state.sigs.length - 1; i >= 0; i--) {
-        const s = state.sigs[i]
-        if (!pos[s.fromId] || !pos[s.toId]) { state.sigs.splice(i, 1); continue }
-        s.progress += dt * s.speed
-        if (s.progress >= 0.92 && !s.bounced) { s.bounced = true; impactBounce(s.toId, s.fromId) }
-        if (s.progress >= 1) { state.sigs.splice(i, 1); continue }
-        const key = `${s.fromId}__${s.toId}`
-        if (!sigsByEdge.has(key)) sigsByEdge.set(key, [])
-        sigsByEdge.get(key).push(s)
-      }
-
-      // ── Edges ──────────────────────────────────────────────────────────────
-      for (const edge of g.allEdges) {
-        const a = pos[edge.from], b = pos[edge.to]
-        if (!a || !b) continue
-        const fDat = g.regimeData[edge.from] ?? g.stratData[edge.from]
-        const tDat = g.stratData[edge.to]   ?? g.bucketData[edge.to]
-        const fRgb = TR[bestTier(fDat?.entries)] ?? MUTED
-        const tRgb = TR[bestTier(tDat?.entries)] ?? MUTED
-        const wt   = 0.6 + (edge.sample / maxS) * 1.8
-        const key  = `${edge.from}__${edge.to}`
-        const eSigs = sigsByEdge.get(key)
-        const active = !!eSigs
-        const alpha  = active ? 0.55 : 0.15 + (edge.sample / maxS) * 0.12
-
-        const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y)
-        grad.addColorStop(0, `rgba(${fRgb},${alpha})`)
-        grad.addColorStop(1, `rgba(${tRgb},${alpha})`)
-        ctx.strokeStyle = grad
-        ctx.lineWidth   = wt * (active ? 2.2 : 1.2)
+      // Glow
+      if (c.glow || isHov) {
+        const glowColor = c.glow ?? 'rgba(255,255,255,0.08)'
+        const grad = ctx.createRadialGradient(p.x, p.y, NR * 0.4, p.x, p.y, NR * 2.8)
+        grad.addColorStop(0, glowColor)
+        grad.addColorStop(1, 'transparent')
         ctx.beginPath()
+        ctx.arc(p.x, p.y, NR * 2.8, 0, Math.PI * 2)
+        ctx.fillStyle = grad
+        ctx.fill()
+      }
 
-        if (active) {
-          const dx = b.x - a.x, dy = b.y - a.y
-          const len = Math.sqrt(dx * dx + dy * dy) || 1
-          const nx = -dy / len, ny = dx / len
-          for (let i = 0; i <= SAMPLES; i++) {
-            const u = i / SAMPLES
-            const amp = waveAmp(u, eSigs, t)
-            const x = a.x + dx * u + nx * amp
-            const y = a.y + dy * u + ny * amp
-            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)
-          }
-        } else {
-          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y)
-        }
+      // Fill
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, NR, 0, Math.PI * 2)
+      ctx.fillStyle = c.fill
+      ctx.fill()
+
+      // Track ring
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, NR + 3, 0, Math.PI * 2)
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)'
+      ctx.lineWidth   = 2
+      ctx.stroke()
+
+      // Progress ring
+      if (prog > 0) {
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, NR + 3, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2)
+        ctx.strokeStyle = isHov ? '#fff' : c.ring
+        ctx.lineWidth   = 2
         ctx.stroke()
       }
 
-      // ── Signal orbs ────────────────────────────────────────────────────────
-      for (const s of state.sigs) {
-        const a = pos[s.fromId], b = pos[s.toId]
-        if (!a || !b) continue
-        const dx = b.x - a.x, dy = b.y - a.y
-        const len = Math.sqrt(dx * dx + dy * dy) || 1
-        const nx = -dy / len, ny = dx / len
-        const key  = `${s.fromId}__${s.toId}`
-        const eSigs = sigsByEdge.get(key) || [s]
-        const amp = waveAmp(s.progress, eSigs, t)
-        const x = a.x + dx * s.progress + nx * amp
-        const y = a.y + dy * s.progress + ny * amp
-        ctx.fillStyle = `rgba(${s.rgb},0.92)`
-        ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill()
-      }
+      // Label
+      ctx.textAlign    = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.font         = `${isHov ? 700 : 500} 9px monospace`
+      ctx.fillStyle    = isHov ? '#fff' : c.text
+      ctx.fillText(label, p.x, p.y)
 
-      // ── Nodes ──────────────────────────────────────────────────────────────
-      for (const n of g.allNodes) {
-        const p = pos[n.id]
-        if (!p) continue
-        const tier  = bestTier(n.data?.entries)
-        const rgb   = TR[tier] ?? MUTED
-        const bObj  = state.bounce.get(n.id) || { amp: 0, vel: 0 }
-        // subtle per-node y-float (like FlowGraph's wobble)
-        const wobY  = Math.sin(t * 0.52 + (p.x * 0.003 + p.y * 0.007)) * 3.0
-        const sx = p.x, sy = p.y + wobY
-        const baseR = 5.5 + (n.data?.sample || 0) / maxS * 5.0
-        const r     = baseR * (1 + bObj.amp * 0.4)
-        const isHov = state.hoverId === n.id
-
-        // Halo glow — same as FlowGraph
-        ctx.filter = `blur(${isHov ? 7 : 4}px)`
-        const haloR = r * (isHov ? 4.8 : 3.4)
-        const halo  = ctx.createRadialGradient(sx, sy, 0, sx, sy, haloR)
-        halo.addColorStop(0, `rgba(${rgb},${isHov ? 0.68 : 0.48})`)
-        halo.addColorStop(1, `rgba(${rgb},0)`)
-        ctx.fillStyle = halo
-        ctx.beginPath(); ctx.arc(sx, sy, haloR, 0, Math.PI * 2); ctx.fill()
-        ctx.filter = 'none'
-
-        // Core orb — same gradient formula as FlowGraph
-        const core = ctx.createRadialGradient(sx - r * 0.3, sy - r * 0.35, 0, sx, sy, r)
-        core.addColorStop(0,   `rgba(255,255,255,${isHov ? 0.72 : 0.52})`)
-        core.addColorStop(0.4, `rgba(${rgb},1)`)
-        core.addColorStop(1,   `rgba(${rgb},0.72)`)
-        ctx.fillStyle = core
-        ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill()
-
-        // Hover ring
-        if (isHov) {
-          ctx.strokeStyle = 'rgba(255,255,255,0.50)'
-          ctx.lineWidth   = 1
-          ctx.beginPath(); ctx.arc(sx, sy, r + 4.5, 0, Math.PI * 2); ctx.stroke()
-        }
-
-        // Progress arc (bucket layer only)
-        if (n.layer === 2 && n.data) {
-          const prog = bucketProgress(tier, n.data.sample)
-          if (prog > 0 && prog < 1) {
-            ctx.strokeStyle = 'rgba(255,255,255,0.20)'
-            ctx.lineWidth   = 2
-            ctx.beginPath(); ctx.arc(sx, sy, r + 5.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2); ctx.stroke()
-            ctx.strokeStyle = `rgba(${rgb},0.88)`
-            ctx.beginPath(); ctx.arc(sx, sy, r + 5.5, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2); ctx.stroke()
-          }
-        }
-
-        // Label BELOW node — same as FlowGraph
-        const fs = 9.5
-        ctx.fillStyle  = isHov ? 'rgba(255,255,255,0.95)' : `rgba(${rgb},0.78)`
-        ctx.font       = `${isHov ? 600 : 500} ${fs}px Montserrat, system-ui, sans-serif`
-        ctx.textAlign  = 'center'
-        ctx.fillText(n.label, sx, sy + r + fs * 1.7)
-      }
-
-      // ── Hover tooltip — same style as FlowGraph ─────────────────────────────
-      if (state.hoverId) {
-        const hNode = g.allNodes.find(n => n.id === state.hoverId)
-        const hPos  = pos[state.hoverId]
-        if (hNode && hPos && hNode.data) {
-          const d    = hNode.data
-          const tier = bestTier(d.entries)
-          const rgb  = TR[tier] ?? MUTED
-          const wr   = d.sample > 0 ? (d.wins / d.sample * 100).toFixed(1) + '%' : '—'
-          const avgP = d.sample > 0 ? '$' + fmt(d.pnl / d.sample) : '—'
-          const wobY = Math.sin(t * 0.52 + (hPos.x * 0.003 + hPos.y * 0.007)) * 3.0
-          const sy   = hPos.y + wobY
-          const baseR = 5.5 + (hNode.data?.sample || 0) / maxS * 5.0
-          const tw = 210, th = 5 * 17 + 14
-          let tx = hPos.x + baseR + 16
-          if (tx + tw > W - 8) tx = hPos.x - baseR - tw - 16
-
-          ctx.fillStyle   = 'rgba(5,7,18,0.92)'
-          ctx.strokeStyle = `rgba(${rgb},0.55)`
-          ctx.lineWidth   = 1
-          ctx.beginPath()
-          if (ctx.roundRect) ctx.roundRect(tx, sy - th / 2, tw, th, 7)
-          else ctx.rect(tx, sy - th / 2, tw, th)
-          ctx.fill(); ctx.stroke()
-
-          const ty = sy - th / 2
-          ctx.fillStyle  = `rgba(${rgb},1)`
-          ctx.font       = `700 9px Montserrat, system-ui, sans-serif`
-          ctx.textAlign  = 'left'
-          ctx.fillText(hNode.full.toUpperCase(), tx + 10, ty + 14)
-
-          const lines = [
-            `Tier: ${tier}`,
-            `Trades: ${d.sample}`,
-            `Win rate: ${wr}`,
-            `Avg P&L: ${avgP}`,
-          ]
-          ctx.fillStyle = 'rgba(255,255,255,0.80)'
-          ctx.font      = `500 10px Montserrat, system-ui, sans-serif`
-          lines.forEach((l, i) => ctx.fillText(l, tx + 10, ty + 14 + (i + 1) * 17))
-        }
-      }
-
-      // Layer header text
-      const COLS_X = [W * 0.14, W * 0.50, W * 0.86]
-      const LAYERS = ['REGIME', 'STRATEGY', 'BUCKET']
-      ctx.fillStyle  = 'rgba(255,255,255,0.18)'
-      ctx.font       = '700 8.5px Montserrat, system-ui, sans-serif'
-      ctx.textAlign  = 'center'
-      LAYERS.forEach((l, i) => ctx.fillText(l, COLS_X[i], 14))
+      stateRef.current.nodeBounds[id] = { x: p.x, y: p.y, r: NR + 4 }
     }
 
-    rafId = requestAnimationFrame(frame)
+    REGIMES.forEach(r    => drawNode(r.id, graph.regimeData[r.id],   r.label, false))
+    STRATEGIES.forEach(s => drawNode(s.id, graph.stratData[s.id],    s.label, false))
+    BUCKETS.forEach(b    => drawNode(b.id, graph.bucketData[b.id],   b.label, true))
 
-    // Mouse
-    function onMove(e) {
-      const rect = canvas.getBoundingClientRect()
-      const mx = e.clientX - rect.left, my = e.clientY - rect.top
-      const pos = state.pos
-      let found = null
-      for (const [id, p] of Object.entries(pos)) {
-        if (Math.hypot(mx - p.x, my - p.y) <= 22) { found = id; break }
+    // ── Layer headers ─────────────────────────────────────────────────────────
+    ctx.textAlign    = 'center'
+    ctx.textBaseline = 'top'
+    ctx.font         = '600 9px monospace'
+    ctx.fillStyle    = 'rgba(255,255,255,0.18)'
+    ;[['REGIME', COL[0]], ['STRATEGY', COL[1]], ['STOCK CLASS', COL[2]]].forEach(([lbl, x]) => ctx.fillText(lbl, x, 10))
+
+  }, [graph])
+
+  // ── Particle init + rAF loop ────────────────────────────────────────────────
+  useEffect(() => {
+    if (!graph) return
+    const allEdges = [...graph.rsEdges, ...graph.sbEdges]
+
+    // Seed particles per edge proportional to sample count
+    const particles = []
+    allEdges.forEach((e, i) => {
+      const n = Math.min(5, Math.max(1, Math.round(e.sample / 40)))
+      for (let j = 0; j < n; j++) {
+        particles.push({ ei: i, t: j / n, speed: 0.0025 + Math.random() * 0.002 })
       }
-      if (found !== state.hoverId) { state.hoverId = found; setHoverId(found) }
-    }
-    function onLeave() { state.hoverId = null; setHoverId(null) }
-    canvas.addEventListener('mousemove', onMove)
-    canvas.addEventListener('mouseleave', onLeave)
+    })
+    stateRef.current.particles = particles
 
-    return () => {
-      cancelAnimationFrame(rafId)
-      ro.disconnect()
-      canvas.removeEventListener('mousemove', onMove)
-      canvas.removeEventListener('mouseleave', onLeave)
+    let prev = 0
+    function loop(ts) {
+      if (ts - prev >= 16) {
+        prev = ts
+        for (const p of stateRef.current.particles) { p.t += p.speed; if (p.t > 1) p.t -= 1 }
+        draw()
+      }
+      rafRef.current = requestAnimationFrame(loop)
     }
-  }, []) // runs once; reads graph via stateRef
+    rafRef.current = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(rafRef.current)
+  }, [graph, draw])
 
+  // ── Mouse interaction ───────────────────────────────────────────────────────
+  const onMouseMove = useCallback(e => {
+    const r = canvasRef.current?.getBoundingClientRect()
+    if (!r) return
+    const mx = e.clientX - r.left, my = e.clientY - r.top
+    let found = null
+    for (const [id, b] of Object.entries(stateRef.current.nodeBounds)) {
+      if (Math.hypot(mx - b.x, my - b.y) <= b.r) { found = id; break }
+    }
+    if (found !== stateRef.current.hovered) { stateRef.current.hovered = found; setHovered(found) }
+  }, [])
+
+  const onMouseLeave = useCallback(() => { stateRef.current.hovered = null; setHovered(null) }, [])
+
+  // ── Derive hovered node info for side panel ─────────────────────────────────
+  const hovInfo = useMemo(() => {
+    if (!hovered || !graph) return null
+    const rDef = REGIMES.find(r => r.id === hovered)
+    const sDef = STRATEGIES.find(s => s.id === hovered)
+    const bDef = BUCKETS.find(b => b.id === hovered)
+    const def  = rDef || sDef || bDef
+    if (!def) return null
+
+    const data = graph.regimeData[hovered] ?? graph.stratData[hovered] ?? graph.bucketData[hovered]
+    if (!data) return null
+
+    const tier   = bestTier(data.entries)
+    const wr     = data.sample > 0 ? data.wins / data.sample : null
+    const avgPnl = data.sample > 0 ? data.pnl / data.sample : null
+    const pf     = (() => {
+      const gw = data.entries.reduce((a, e) => a + (e.gross_wins ?? 0), 0)
+      const gl = data.entries.reduce((a, e) => a + (e.gross_losses ?? 0), 0)
+      return gl > 0 ? gw / gl : gw > 0 ? Infinity : null
+    })()
+
+    return { def, tier, sample: data.sample, wr, avgPnl, pf, isBucket: !!bDef }
+  }, [hovered, graph])
+
+  // ── Summary stats ───────────────────────────────────────────────────────────
   const totalTrades = entries.reduce((a, e) => a + e.sample_size, 0)
   const qualified   = autopilot?.eligibleBuckets ?? 0
 
+  // ── Render ──────────────────────────────────────────────────────────────────
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', padding: '22px 20px 16px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', padding: '24px 28px 20px' }}>
 
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginBottom: 12, flexShrink: 0 }}>
-        <h2 style={{ fontSize: 18, fontWeight: 600, color: Th.fgPrimary, margin: 0, letterSpacing: '-0.02em' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginBottom: 20, flexShrink: 0 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600, color: T.fgPrimary, margin: 0, letterSpacing: '-0.02em' }}>
           ML Progress
         </h2>
-        <div style={{ display: 'flex', gap: 20, fontSize: 11, color: Th.fgTertiary }}>
-          <span><span style={{ fontFamily: 'monospace', fontWeight: 600, color: Th.fgSecondary }}>{totalTrades}</span> shadow trades</span>
+        <div style={{ display: 'flex', gap: 20, fontSize: 11, color: T.fgTertiary }}>
+          <span><span style={{ fontFamily: 'monospace', fontWeight: 600, color: T.fgSecondary }}>{totalTrades}</span> shadow trades</span>
           <span><span style={{ fontFamily: 'monospace', fontWeight: 600, color: qualified >= 4 ? '#2dd4bf' : '#fbbf24' }}>{qualified}/4</span> buckets qualified</span>
-          <span>learning since Jun 23</span>
+          <span style={{ color: T.fgTertiary }}>proving setup since Jun 23</span>
         </div>
       </div>
 
-      <div ref={containerRef} style={{ flex: 1, position: 'relative', minHeight: 0 }}>
-        {loading && (
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: Th.fgTertiary, fontSize: 12 }}>
-            Loading scorecard…
-          </div>
-        )}
-        <canvas ref={canvasRef} style={{ display: 'block', width: '100%', height: '100%', cursor: hoverId ? 'pointer' : 'default' }} />
+      {/* Canvas + side panel */}
+      <div style={{ display: 'flex', flex: 1, gap: 16, minHeight: 0 }}>
+
+        {/* Canvas */}
+        <div ref={containerRef} style={{ flex: 1, position: 'relative', minWidth: 0 }}>
+          {loading && (
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: T.fgTertiary, fontSize: 12 }}>
+              Loading scorecard…
+            </div>
+          )}
+          <canvas
+            ref={canvasRef}
+            onMouseMove={onMouseMove}
+            onMouseLeave={onMouseLeave}
+            style={{ display: 'block', width: '100%', height: '100%', cursor: hovered ? 'default' : 'default' }}
+          />
+        </div>
+
+        {/* Side panel — node detail */}
+        <div style={{
+          width: 188, flexShrink: 0,
+          borderLeft: `0.5px solid ${T.borderDefault}`,
+          paddingLeft: 16,
+          display: 'flex', flexDirection: 'column', justifyContent: 'center',
+        }}>
+          {hovInfo ? (
+            <NodeDetail info={hovInfo} T={T} />
+          ) : (
+            <EmptyDetail T={T} />
+          )}
+        </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 18, marginTop: 10, flexShrink: 0, fontSize: 10, color: Th.fgTertiary, flexWrap: 'wrap' }}>
+      {/* Legend */}
+      <div style={{ display: 'flex', gap: 20, marginTop: 14, flexShrink: 0, fontSize: 10, color: T.fgTertiary }}>
         {[
-          { rgb: TR.shadow,   label: 'Shadow' },
-          { rgb: TR.limited,  label: 'Auto · ½ (20+ trades)' },
-          { rgb: TR.full,     label: 'Auto · full (50+ trades)' },
-          { rgb: TR.disabled, label: 'Disabled' },
-        ].map(({ rgb, label }) => (
-          <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: `rgb(${rgb})`,
-              display: 'inline-block', boxShadow: `0 0 6px rgb(${rgb})` }} />
+          { tier: 'shadow',   label: 'Shadow — building track record' },
+          { tier: 'limited',  label: 'Auto · ½ — 20 trades + positive exp.' },
+          { tier: 'full',     label: 'Auto · full — 50 trades + PF ≥ 1.3' },
+          { tier: 'disabled', label: 'Disabled — PF < 0.7' },
+        ].map(({ tier, label }) => (
+          <div key={tier} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: TC[tier].ring, display: 'inline-block', flexShrink: 0 }} />
             {label}
-          </span>
+          </div>
         ))}
-        <span style={{ marginLeft: 'auto', color: Th.fgTertiary, fontStyle: 'italic' }}>
-          Orb size = trade volume · Arc = next-tier progress
-        </span>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <span style={{ width: 20, height: 2, background: 'rgba(45,212,191,0.6)', display: 'inline-block' }} />positive expectancy
+          </span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <span style={{ width: 20, height: 2, background: 'rgba(248,113,113,0.6)', display: 'inline-block' }} />negative expectancy
+          </span>
+        </div>
       </div>
+    </div>
+  )
+}
+
+// ── Node detail panel ─────────────────────────────────────────────────────────
+function NodeDetail({ info, T }) {
+  const { def, tier, sample, wr, avgPnl, pf, isBucket } = info
+  const c = TC[tier]
+  const nextThresh = tier === 'shadow' ? T_LIMITED : tier === 'limited' ? T_FULL : null
+  const progress   = isBucket
+    ? (tier === 'full' || tier === 'disabled' ? 1 : tier === 'limited' ? Math.min(1, sample / T_FULL) : Math.min(1, sample / T_LIMITED))
+    : null
+
+  return (
+    <div>
+      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.fgTertiary, marginBottom: 6 }}>
+        {REGIMES.find(r => r.id === def.id) ? 'Market regime' : STRATEGIES.find(s => s.id === def.id) ? 'Strategy' : 'Stock class'}
+      </div>
+      <div style={{ fontSize: 14, fontWeight: 600, color: c.text, marginBottom: 12, lineHeight: 1.3 }}>{def.full}</div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <Stat label="Tier"        value={
+          <span style={{ color: c.text, fontWeight: 600 }}>
+            {tier === 'shadow' ? 'Shadow' : tier === 'limited' ? 'Auto · ½' : tier === 'full' ? 'Auto · full' : 'Disabled'}
+          </span>
+        } />
+        <Stat label="Trades"      value={sample} mono />
+        <Stat label="Win rate"    value={wr != null ? `${(wr * 100).toFixed(1)}%` : '—'} />
+        <Stat label="Avg P&L"     value={avgPnl != null ? `$${fmt(avgPnl)}` : '—'} color={avgPnl >= 0 ? '#2dd4bf' : '#f87171'} />
+        <Stat label="Profit factor" value={pf != null ? (pf === Infinity ? '∞' : fmt(pf)) : '—'} />
+        {isBucket && nextThresh && (
+          <>
+            <div style={{ height: 1, background: 'rgba(255,255,255,0.06)', margin: '4px 0' }} />
+            <div style={{ fontSize: 10, color: T.fgTertiary, marginBottom: 3 }}>Progress to next tier</div>
+            <div style={{ height: 3, borderRadius: 2, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${(progress * 100).toFixed(1)}%`, background: c.ring, borderRadius: 2, transition: 'width 0.4s' }} />
+            </div>
+            <div style={{ fontSize: 10, color: T.fgTertiary, marginTop: 3 }}>{sample} / {nextThresh} trades</div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Stat({ label, value, mono, color }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+      <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)' }}>{label}</span>
+      <span style={{ fontSize: 11, fontFamily: mono ? 'monospace' : undefined, fontWeight: 500, color: color ?? 'rgba(255,255,255,0.75)' }}>
+        {value}
+      </span>
+    </div>
+  )
+}
+
+function EmptyDetail({ T }) {
+  return (
+    <div style={{ textAlign: 'center', color: T.fgTertiary }}>
+      <div style={{ fontSize: 24, marginBottom: 8, opacity: 0.3 }}>◎</div>
+      <div style={{ fontSize: 11, lineHeight: 1.5 }}>Hover a node to see its scorecard stats</div>
     </div>
   )
 }
