@@ -60,7 +60,7 @@ function pnlColor(avgPnl) {
 
 function NodeStat({ label, value, color }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 9 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11 }}>
       <span style={{ color: 'rgba(255,255,255,0.40)' }}>{label}</span>
       <span style={{ fontWeight: 600, color: color ?? 'rgba(255,255,255,0.80)', fontFamily: 'monospace' }}>{value}</span>
     </div>
@@ -282,8 +282,8 @@ export function MLProgress() {
                 position: 'absolute',
                 left: p.x, top: p.y,
                 transform: 'translate(-50%, -50%)',
-                width: 130,
-                padding: '8px 12px 10px 14px',
+                width: 168,
+                padding: '10px 14px 12px 16px',
                 zIndex: isHov ? 10 : 1,
                 cursor: 'default',
                 transition: 'border-color 0.2s',
@@ -294,17 +294,17 @@ export function MLProgress() {
               <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 2, background: hex, borderRadius: '1px 0 0 1px' }} />
 
               {/* Tier badge */}
-              <div style={{ fontSize: 8, fontWeight: 700, letterSpacing: '0.07em', color: hex, marginBottom: 2, opacity: 0.9 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', color: hex, marginBottom: 3, opacity: 0.9 }}>
                 {tier.toUpperCase()}
               </div>
 
               {/* Win rate — big */}
-              <div style={{ fontSize: 18, fontWeight: 700, fontFamily: 'monospace', color: '#fff', lineHeight: 1, marginBottom: 2 }}>
+              <div style={{ fontSize: 26, fontWeight: 700, fontFamily: 'monospace', color: '#fff', lineHeight: 1, marginBottom: 3 }}>
                 {wr != null ? `${wr}%` : '—'}
               </div>
 
               {/* Node label */}
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.52)', lineHeight: 1 }}>
+              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', lineHeight: 1 }}>
                 {n.label}
               </div>
 
