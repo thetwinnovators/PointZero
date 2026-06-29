@@ -89,29 +89,119 @@ function DayRecap({ trades, T }) {
     lines.push({ tone: 'bad', text: `${PROTOCOL_LABEL[worst.key] ?? worst.key} went 0/${worst.total} — avoid this setup until conditions improve.` })
   }
 
-  // Low-conviction winners
-  const lowConvWins = todayTrades.filter(t => t.score <= 2 && t.outcome === 'target_hit').length
+  // High/low conviction counts
   const highConvLoss = todayTrades.filter(t => t.score >= 4 && t.outcome !== 'target_hit').length
+  const lowConvWins  = todayTrades.filter(t => t.score != null && t.score <= 2 && t.outcome === 'target_hit').length
   if (highConvLoss >= 2) {
     lines.push({ tone: 'bad', text: `${highConvLoss} high-conviction setups stopped out — consider whether market structure shifted.` })
   } else if (lowConvWins >= 2) {
     lines.push({ tone: 'neutral', text: `${lowConvWins} low-conviction trades won today — lucky edge or an evolving setup worth tracking.` })
   }
 
+  // ── What the system learned ──────────────────────────────────────────────────
+  const learned = []
+
+  // Direction bias
+  const dirMap = {}
+  todayTrades.forEach(t => {
+    const d = (t.dir ?? '').toUpperCase() || 'OTHER'
+    if (!dirMap[d]) dirMap[d] = { wins: 0, total: 0 }
+    dirMap[d].total++
+    if (t.outcome === 'target_hit') dirMap[d].wins++
+  })
+  const longRate  = dirMap.LONG  && dirMap.LONG.total  >= 2 ? dirMap.LONG.wins  / dirMap.LONG.total  : null
+  const shortRate = dirMap.SHORT && dirMap.SHORT.total >= 2 ? dirMap.SHORT.wins / dirMap.SHORT.total : null
+  if (longRate !== null && shortRate !== null && Math.abs(longRate - shortRate) >= 0.3) {
+    const better = longRate > shortRate ? 'long' : 'short'
+    const worse  = better === 'long' ? 'short' : 'long'
+    learned.push({ tone: 'neutral', text: `${better.charAt(0).toUpperCase() + better.slice(1)}-side setups outperformed ${worse}-side today — tape had a directional bias.` })
+  }
+
+  // Conviction calibration
+  const highConvTrades = todayTrades.filter(t => t.score >= 4)
+  const lowConvTrades  = todayTrades.filter(t => t.score != null && t.score <= 3)
+  const hcRate = highConvTrades.length >= 2 ? highConvTrades.filter(t => t.outcome === 'target_hit').length / highConvTrades.length : null
+  const lcRate = lowConvTrades.length  >= 2 ? lowConvTrades.filter(t => t.outcome  === 'target_hit').length / lowConvTrades.length  : null
+  if (hcRate !== null && lcRate !== null) {
+    if (hcRate > lcRate + 0.2) {
+      learned.push({ tone: 'good', text: `Conviction scoring is calibrated — high-rated setups converted at ${Math.round(hcRate*100)}% vs ${Math.round(lcRate*100)}% for lower-rated ones.` })
+    } else if (hcRate < lcRate - 0.2) {
+      learned.push({ tone: 'bad', text: `High-conviction signals underperformed today — scoring model may be misaligned with current tape.` })
+    }
+  }
+
+  // Consistent losing strategy
+  const failingStrats = strats.filter(s => s.rate === 0 && s.total >= 2)
+  if (failingStrats.length > 0) {
+    const names = failingStrats.map(s => PROTOCOL_LABEL[s.key] ?? s.key).join(' and ')
+    learned.push({ tone: 'bad', text: `${names} had 0 wins across ${failingStrats.reduce((a,s) => a+s.total,0)} trades — current market structure is rejecting this setup.` })
+  } else if (strats.length >= 2 && strats[0].rate >= 0.67 && strats[0].total >= 2) {
+    learned.push({ tone: 'good', text: `${PROTOCOL_LABEL[strats[0].key] ?? strats[0].key} is the edge today at ${Math.round(strats[0].rate*100)}% — conditions match this setup well.` })
+  }
+
+  // ── Potential adjustments ────────────────────────────────────────────────────
+  const adjustments = []
+
+  if (failingStrats.length > 0) {
+    const names = failingStrats.map(s => PROTOCOL_LABEL[s.key] ?? s.key).join(' & ')
+    adjustments.push({ tone: 'neutral', text: `Shadowing ${names} only — no live exposure until win rate recovers above 40%.` })
+  }
+
+  if (hcRate !== null && lcRate !== null && hcRate < lcRate - 0.2 && highConvLoss >= 2) {
+    adjustments.push({ tone: 'neutral', text: `Raising effective conviction threshold to 5/5 for remaining signals this session.` })
+  }
+
+  if (longRate !== null && shortRate !== null && Math.abs(longRate - shortRate) >= 0.4) {
+    const suppress = longRate < shortRate ? 'long' : 'short'
+    adjustments.push({ tone: 'neutral', text: `Deprioritising ${suppress}-side entries until directional bias resolves.` })
+  }
+
+  if (adjustments.length === 0) {
+    if (rate >= 0.5) {
+      adjustments.push({ tone: 'good', text: `No parameter changes needed — strategy and sizing are within expected range.` })
+    } else {
+      adjustments.push({ tone: 'neutral', text: `Reducing overall exposure — shadow-only mode until two consecutive wins restore confidence.` })
+    }
+  }
+
   const DOT = { good: '#2dd4bf', bad: '#f87171', neutral: 'rgba(255,255,255,0.38)' }
+
+  function BulletList({ items }) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {items.map((l, i) => (
+          <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
+            <span style={{ width: 5, height: 5, borderRadius: '50%', background: DOT[l.tone], flexShrink: 0, marginTop: 4 }} />
+            <span style={{ fontSize: 12, color: T.fgSecondary, lineHeight: 1.55 }}>{l.text}</span>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  function SubLabel({ children }) {
+    return (
+      <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.08em', color: 'rgba(255,255,255,0.22)', textTransform: 'uppercase', marginBottom: 6 }}>
+        {children}
+      </div>
+    )
+  }
 
   return (
     <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
       <SectionLabel>Today's recap</SectionLabel>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-        {lines.map((l, i) => (
-          <div key={i} style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
-            <span style={{ width: 5, height: 5, borderRadius: '50%', background: DOT[l.tone], flexShrink: 0, marginTop: 4 }} />
-            <span style={{ fontSize: 12, color: T.fgSecondary, lineHeight: 1.55 }}>
-              {l.text}
-            </span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <BulletList items={lines} />
+        {learned.length > 0 && (
+          <div>
+            <SubLabel>What it learned</SubLabel>
+            <BulletList items={learned} />
           </div>
-        ))}
+        )}
+        <div>
+          <SubLabel>Adjustments</SubLabel>
+          <BulletList items={adjustments} />
+        </div>
       </div>
     </div>
   )
