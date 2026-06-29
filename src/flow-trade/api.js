@@ -65,6 +65,7 @@ export const flowTradeApi = {
   reconnect:           ()            => req('POST',   '/flow-trade/reconnect'),
   getCredentials:      ()            => req('GET',    '/flow-trade/credentials'),
   saveCredentials:     (key, secret) => req('POST',   '/flow-trade/credentials', { key, secret }),
+  getScorecard:        ()            => req('GET',    '/flow-trade/scorecard'),
   // AI mode settings
   getSettings:         ()            => req('GET',    '/flow-trade/settings'),
   saveSettings:        (settings)    => req('POST',   '/flow-trade/settings', settings),

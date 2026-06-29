@@ -5,7 +5,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import {
   LayoutGrid, BookOpen, ScrollText, PlusCircle, Settings as SettingsIcon,
-  TrendingUp, RefreshCw, AlertTriangle, BookMarked,
+  TrendingUp, RefreshCw, AlertTriangle, BookMarked, Network,
 } from 'lucide-react'
 import { T, useT } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
@@ -19,6 +19,7 @@ import { ActivityLog }  from './ActivityLog.jsx'
 import { AddSymbols }   from './AddSymbols.jsx'
 import { Settings }     from './Settings.jsx'
 import { Strategies }   from './Strategies.jsx'
+import { MLProgress }   from './MLProgress.jsx'
 import { RiskSidebar }  from './Risk.jsx'
 
 // ── Nav items ─────────────────────────────────────────────────────────────────
@@ -27,7 +28,8 @@ const NAV = [
   { id: 'journal',     label: 'Trade journal',icon: BookOpen     },
   { id: 'activity',    label: 'Activity log', icon: ScrollText   },
   { id: 'add-symbols', label: 'Add symbols',  icon: PlusCircle   },
-  { id: 'strategies',  label: 'Strategies',   icon: BookMarked   },
+  { id: 'strategies',   label: 'Strategies',   icon: BookMarked   },
+  { id: 'ml-progress', label: 'ML Progress',  icon: Network      },
   { id: 'settings',    label: 'Settings',     icon: SettingsIcon },
 ]
 
@@ -239,6 +241,7 @@ export function V2Shell() {
           {screen === 'activity'         && <ActivityLog />}
           {screen === 'add-symbols'      && <AddSymbols />}
           {screen === 'strategies'       && <Strategies />}
+          {screen === 'ml-progress'     && <MLProgress />}
           {screen === 'settings'         && <Settings />}
         </div>
 
