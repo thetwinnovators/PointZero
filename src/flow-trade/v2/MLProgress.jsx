@@ -282,8 +282,8 @@ export function MLProgress() {
                 position: 'absolute',
                 left: p.x, top: p.y,
                 transform: 'translate(-50%, -50%)',
-                width: 108,
-                padding: '7px 10px 8px 12px',
+                width: 130,
+                padding: '8px 12px 10px 14px',
                 zIndex: isHov ? 10 : 1,
                 cursor: 'default',
                 transition: 'border-color 0.2s',
@@ -308,11 +308,11 @@ export function MLProgress() {
                 {n.label}
               </div>
 
-              {/* Hover: extra stats inline */}
-              {isHov && d && (
+              {/* Always-visible stats */}
+              {d && (
                 <div style={{ marginTop: 8, paddingTop: 7, borderTop: '0.5px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  <NodeStat label="Trades"      value={d.sample} />
-                  <NodeStat label="Avg P&L"     value={avgPnl != null ? `$${avgPnl.toFixed(2)}` : '—'} color={avgPnl != null ? pnlColor(avgPnl) : undefined} />
+                  <NodeStat label="Trades"  value={d.sample} />
+                  <NodeStat label="Avg P&L" value={avgPnl != null ? `$${avgPnl.toFixed(2)}` : '—'} color={avgPnl != null ? pnlColor(avgPnl) : undefined} />
                   {prog != null && prog < 1 && (
                     <>
                       <NodeStat label="Next tier" value={`${Math.round(prog * 100)}%`} />
