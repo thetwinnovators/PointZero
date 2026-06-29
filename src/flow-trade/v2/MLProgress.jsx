@@ -105,7 +105,7 @@ function NodeStat({ label, value, color }) {
 // ── Layout computation ────────────────────────────────────────────────────────
 const PAD_X = 0.14
 const PAD_Y_TOP = 90
-const PAD_Y_BOT = 56
+const PAD_Y_BOT = 100
 const COLS_PCT = [PAD_X, 0.5, 1 - PAD_X]
 
 function computePositions(W, H) {
