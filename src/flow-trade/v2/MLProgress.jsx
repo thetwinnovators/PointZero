@@ -2,7 +2,7 @@
 // Neural-network visualisation of the autopilot validation scorecard.
 // Three layers: Market Regime → Strategy → Stock Class.
 // Nodes = FlowRing cards showing win-rate %. Canvas = bezier edges + particles.
-import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react' // useCallback kept for draw memoisation
 import { useT } from './ui.jsx'
 import { flowTradeApi } from '../api.js'
 import { useV2 } from './FlowTradeV2Context.jsx'
@@ -58,16 +58,6 @@ function pnlColor(avgPnl) {
   return '#f87171'
 }
 
-// Bezier point (horizontal S-curve, control points at midpoint x)
-function bezierPt(ax, ay, bx, by, t) {
-  const cpx = (ax + bx) / 2
-  const mt = 1 - t
-  return {
-    x: mt*mt*mt*ax + 3*mt*mt*t*cpx + 3*mt*t*t*cpx + t*t*t*bx,
-    y: mt*mt*mt*ay + 3*mt*mt*t*ay  + 3*mt*t*t*by  + t*t*t*by,
-  }
-}
-
 // ── Layout computation ────────────────────────────────────────────────────────
 const PAD_X = 0.14
 const PAD_Y_TOP = 52
@@ -93,7 +83,7 @@ export function MLProgress() {
   const { autopilot } = useV2()
   const canvasRef    = useRef(null)
   const containerRef = useRef(null)
-  const stateRef     = useRef({ particles: [], pos: {} })
+  const stateRef     = useRef({ pos: {} })
   const rafRef       = useRef(null)
 
   const [entries, setEntries] = useState([])
@@ -167,20 +157,7 @@ export function MLProgress() {
   // Node positions (recomputed on resize)
   const pos = useMemo(() => computePositions(size.W, size.H), [size])
 
-  // ── Seed particles when graph or positions change ──────────────────────────
-  useEffect(() => {
-    if (!graph || !size.W) return
-    const particles = []
-    graph.allEdges.forEach((e, i) => {
-      const n = Math.min(4, Math.max(1, Math.round(e.sample / 50)))
-      for (let j = 0; j < n; j++) {
-        particles.push({ ei: i, t: j / n, speed: 0.0020 + Math.random() * 0.0018 })
-      }
-    })
-    stateRef.current.particles = particles
-  }, [graph, size])
-
-  // Sync pos into stateRef so canvas loop reads it without re-creating the effect
+  // Sync pos into stateRef so canvas draw reads it without re-creating the effect
   useEffect(() => { stateRef.current.pos = pos }, [pos])
 
   // ── Canvas animation loop ───────────────────────────────────────────────────
@@ -200,7 +177,7 @@ export function MLProgress() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, W, H)
 
-    const { pos: p, particles } = stateRef.current
+    const { pos: p } = stateRef.current
     const maxS = graph.maxSample
 
     // Edges
@@ -219,21 +196,6 @@ export function MLProgress() {
       ctx.stroke()
     }
 
-    // Particles
-    for (const part of particles) {
-      const edge = graph.allEdges[part.ei]
-      if (!edge) continue
-      const a = p[edge.from], b = p[edge.to]
-      if (!a || !b) continue
-      const pt    = bezierPt(a.x, a.y, b.x, b.y, part.t)
-      const alpha = Math.sin(part.t * Math.PI) * 0.80
-      const col   = edge.avgPnl >= 0 ? `rgba(45,212,191,${alpha})` : `rgba(248,113,113,${alpha})`
-      ctx.beginPath()
-      ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2)
-      ctx.fillStyle = col
-      ctx.fill()
-    }
-
     // Layer labels at top
     ctx.textAlign    = 'center'
     ctx.textBaseline = 'top'
@@ -244,19 +206,7 @@ export function MLProgress() {
   }, [graph, size])
 
   useEffect(() => {
-    let prev = 0
-    function loop(ts) {
-      if (ts - prev >= 16) {
-        prev = ts
-        for (const p of stateRef.current.particles) {
-          p.t += p.speed
-          if (p.t > 1) p.t -= 1
-        }
-        draw()
-      }
-      rafRef.current = requestAnimationFrame(loop)
-    }
-    rafRef.current = requestAnimationFrame(loop)
+    rafRef.current = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(rafRef.current)
   }, [draw])
 
