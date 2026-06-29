@@ -22,18 +22,24 @@ const PROTOCOL_FULL = {
 }
 
 // ── Today's plain-English recap ───────────────────────────────────────────────
-function DayRecap({ trades, T }) {
-  const todayStr = new Date().toLocaleDateString('en-CA')
+function DayRecap({ trades, T, date }) {
+  const todayStr    = new Date().toLocaleDateString('en-CA')
+  const targetDate  = date ?? todayStr
   const todayTrades = trades.filter(t => {
     const d = t.closedAt || t.openedAt
-    return d && d.slice(0, 10) === todayStr
+    return d && d.slice(0, 10) === targetDate
   })
+
+  const isToday    = targetDate === todayStr
+  const recapLabel = isToday
+    ? "Today's recap"
+    : new Date(targetDate + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' recap'
 
   if (!todayTrades.length) {
     return (
       <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-        <SectionLabel>Today's recap</SectionLabel>
-        <p style={{ fontSize: 12, color: T.fgTertiary, margin: 0 }}>No trades closed today yet.</p>
+        <SectionLabel>{recapLabel}</SectionLabel>
+        <p style={{ fontSize: 12, color: T.fgTertiary, margin: 0 }}>No trades closed {isToday ? 'today' : 'on this day'} yet.</p>
       </div>
     )
   }
@@ -189,7 +195,7 @@ function DayRecap({ trades, T }) {
 
   return (
     <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-      <SectionLabel>Today's recap</SectionLabel>
+      <SectionLabel>{recapLabel}</SectionLabel>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <BulletList items={lines} />
         {learned.length > 0 && (
@@ -208,10 +214,19 @@ function DayRecap({ trades, T }) {
 }
 
 // ── Analytics: hit-rate by protocol / by score — stacked vertically ───────────
-function Analytics({ trades }) {
+function Analytics({ trades, date }) {
   const T = useT()
+
+  // Filter to selected day; fall back to today if no date given
+  const todayStr   = new Date().toLocaleDateString('en-CA')
+  const targetDate = date ?? todayStr
+  const dayTrades  = trades.filter(t => {
+    const d = t.closedAt || t.openedAt
+    return d && d.slice(0, 10) === targetDate
+  })
+
   const byProtocol = {}
-  trades.forEach(t => {
+  dayTrades.forEach(t => {
     if (!t.protocol) return
     if (!byProtocol[t.protocol]) byProtocol[t.protocol] = { total: 0, hits: 0, sumR: 0 }
     byProtocol[t.protocol].total++
@@ -220,7 +235,7 @@ function Analytics({ trades }) {
   })
 
   const byScore = {}
-  trades.forEach(t => {
+  dayTrades.forEach(t => {
     if (t.score == null) return
     if (!byScore[t.score]) byScore[t.score] = { total: 0, hits: 0 }
     byScore[t.score].total++
@@ -229,7 +244,7 @@ function Analytics({ trades }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <DayRecap trades={trades} T={T} />
+      <DayRecap trades={trades} T={T} date={date} />
       {/* By protocol */}
       <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
         <SectionLabel>Hit rate by protocol</SectionLabel>
@@ -773,7 +788,7 @@ export function Journal() {
           )}
           <div>
             <SectionLabel>Analytics</SectionLabel>
-            <Analytics trades={journal} />
+            <Analytics trades={journal} date={auditDate} />
           </div>
         </div>
       </div>
