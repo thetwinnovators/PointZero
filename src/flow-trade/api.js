@@ -61,7 +61,7 @@ export const flowTradeApi = {
   manualOrder:         (symbol, direction, qty, stopPct, targetPct) =>
     req('POST', '/flow-trade/manual-order', { symbol, direction, qty, stopPct, targetPct }),
   cancelAlpacaOrder:   (orderId)     => req('DELETE', `/flow-trade/alpaca/orders/${orderId}`),
-  closeAlpacaPosition: (symbol)      => req('DELETE', `/flow-trade/alpaca/positions/${symbol}`),
+  closeAlpacaPosition: (symbol)      => req('POST',   `/flow-trade/flatten-symbol/${symbol}`),
   reconnect:           ()            => req('POST',   '/flow-trade/reconnect'),
   getCredentials:      ()            => req('GET',    '/flow-trade/credentials'),
   saveCredentials:     (key, secret) => req('POST',   '/flow-trade/credentials', { key, secret }),
