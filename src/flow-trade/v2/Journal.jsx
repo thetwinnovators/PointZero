@@ -425,7 +425,7 @@ function DayReceipt({ date, onClose }) {
   )
 }
 
-function CalendarView({ trades, onSelectDay }) {
+function CalendarView({ trades, onSelectDay, selectedDay }) {
   const T = useT()
   const now = new Date()
   const [viewYear,  setViewYear]  = useState(now.getFullYear())
@@ -549,20 +549,24 @@ function CalendarView({ trades, onSelectDay }) {
             return <div key={`blank-${i}`} style={{ minHeight: 72 }} />
           }
           const data = dataForDay(day)
-          const isToday = day === now.getDate() && viewYear === now.getFullYear() && viewMonth === now.getMonth()
-          const plPos   = data && data.pl >= 0
+          const isToday    = day === now.getDate() && viewYear === now.getFullYear() && viewMonth === now.getMonth()
+          const dayKey     = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+          const isSelected = selectedDay === dayKey
+          const plPos      = data && data.pl >= 0
 
           return (
             <div
               key={day}
               className="rounded-lg flex flex-col p-2"
-              onClick={() => onSelectDay?.(`${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`)}
+              onClick={() => onSelectDay?.(dayKey)}
               title="Open day receipt"
               style={{
                 minHeight: 72,
                 cursor: 'pointer',
                 background: isToday ? 'rgba(99,102,241,0.08)' : data ? (plPos ? 'rgba(45,212,191,0.05)' : 'rgba(248,113,113,0.05)') : T.bgSecondary,
-                border: `0.5px solid ${isToday ? 'rgba(99,102,241,0.35)' : data ? (plPos ? 'rgba(45,212,191,0.22)' : 'rgba(248,113,113,0.22)') : T.borderDefault}`,
+                border: isSelected
+                  ? '2px solid rgba(255,255,255,0.85)'
+                  : `0.5px solid ${isToday ? 'rgba(99,102,241,0.35)' : data ? (plPos ? 'rgba(45,212,191,0.22)' : 'rgba(248,113,113,0.22)') : T.borderDefault}`,
               }}
             >
               <span style={{ fontSize: 12, fontWeight: isToday ? 600 : 400, color: isToday ? '#818cf8' : T.fgSecondary }}>
@@ -766,7 +770,7 @@ export function Journal() {
           ) : (
             <div className="flex flex-col gap-3">
               <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-                <CalendarView trades={journal} onSelectDay={setAuditDate} />
+                <CalendarView trades={journal} onSelectDay={setAuditDate} selectedDay={auditDate} />
               </div>
               {auditDate && (
                 <DayRecap trades={journal} T={T} date={auditDate} />
