@@ -1650,6 +1650,37 @@ export class FlowTradeModule {
       return { date: day, rows, totalRealized }
     })
 
+    // ── Signal analytics — pattern & level win rates across all closed positions ─
+    app.get('/flow-trade/signal-analytics', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const CLOSED = ['stop_hit', 'target_hit', 'user_closed', 'force_closed', 'closed']
+      const placeholders = CLOSED.map(() => '?').join(',')
+
+      const byPattern = this.db.prepare(`
+        SELECT s.pattern_type AS key, COUNT(*) AS total,
+               SUM(CASE WHEN p.status = 'target_hit' THEN 1 ELSE 0 END) AS wins
+        FROM positions p
+        JOIN signals s ON p.signal_id = s.id
+        WHERE p.status IN (${placeholders})
+          AND s.pattern_type IS NOT NULL
+        GROUP BY s.pattern_type
+        ORDER BY total DESC
+      `).all(...CLOSED) as Array<{ key: string; total: number; wins: number }>
+
+      const byLevel = this.db.prepare(`
+        SELECT s.level_type AS key, COUNT(*) AS total,
+               SUM(CASE WHEN p.status = 'target_hit' THEN 1 ELSE 0 END) AS wins
+        FROM positions p
+        JOIN signals s ON p.signal_id = s.id
+        WHERE p.status IN (${placeholders})
+          AND s.level_type IS NOT NULL
+        GROUP BY s.level_type
+        ORDER BY total DESC
+      `).all(...CLOSED) as Array<{ key: string; total: number; wins: number }>
+
+      return { byPattern, byLevel }
+    })
+
     // ── Month audit — per-day realized P&L ───────────────────────────────
     // Close counts always come from local DB.  P&L is overlaid with broker
     // data when available: portfolio history for past days, live equity delta
