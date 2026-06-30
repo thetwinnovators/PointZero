@@ -10,8 +10,9 @@ const BRK_WINDOW   = 5   // bars in which we look for the breakout attempt
 const BODY_MULT    = 0.5
 const MIN_RR       = 2.0
 
-// Primary regime: range. Also runs in chop to capture fades where breakout traders get trapped.
-const ALLOWED_REGIMES: Regime[] = ['range_mean_reversion', 'no_trade_chop']
+// Primary regime: range only. 405 shadow trades in no_trade_chop showed 31% win rate / negative
+// avg P&L — chop produces too many ambiguous fakeouts that score 4/5 but still lose.
+const ALLOWED_REGIMES: Regime[] = ['range_mean_reversion']
 
 /**
  * Strategy E — Failed Breakout Fade (v4)
