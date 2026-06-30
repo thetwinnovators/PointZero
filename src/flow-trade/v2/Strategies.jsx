@@ -186,14 +186,15 @@ function Anatomy() {
 
 // ── Nav sections ────────────────────────────────────────────────────────────────
 const NAV = [
-  { id: 'overview',    label: 'Overview' },
-  { id: 'filters',     label: 'Filters' },
-  { id: 'strategies',  label: 'Strategies' },
-  { id: 'setups',      label: 'Setups' },
-  { id: 'exits',       label: 'Exit management' },
-  { id: 'signal-card', label: 'Signal card' },
-  { id: 'conviction',  label: 'Conviction' },
-  { id: 'learning',    label: 'Learning' },
+  { id: 'overview',     label: 'Overview' },
+  { id: 'filters',      label: 'Filters' },
+  { id: 'strategies',   label: 'Strategies' },
+  { id: 'entry-logic',  label: 'Entry logic' },
+  { id: 'exits',        label: 'Exit management' },
+  { id: 'signal-card',  label: 'Signal card' },
+  { id: 'conviction',   label: 'Conviction' },
+  { id: 'pattern-gate', label: 'Pattern gate' },
+  { id: 'learning',     label: 'Learning' },
 ]
 
 // ── Page ────────────────────────────────────────────────────────────────────────
@@ -407,115 +408,96 @@ export function Strategies() {
           </table>
         </Sec>
 
-        {/* ── Setups ──────────────────────────────────────────────────────────── */}
-        <Sec id="setups" title="Three flagship setups in depth">
-          {(() => {
-            const cols = [
-              { badge:'BREAKOUT', badgeColor:'#fb923c', name:'Momentum Breakout',     chart:<MiniChart candles={MB_CANDLES}  resistanceY={57} />,                              edge:'Volume ≥ 1.5× eliminates 60–70% of false breaks. With pattern confirmation (marubozu or 3-white-soldiers at 5-bar high), false-breakout rate drops further. Estimates are for confirmed signals only.',  winRate:'~58%' },
-              { badge:'VWAP',     badgeColor:'#38bdf8', name:'VWAP Reclaim',          chart:<MiniChart candles={VR_CANDLES}  vwapY={63} />,                                    edge:'VWAP is the institutional fair-value anchor. Confirmed with hammer or bullish engulfing at the VWAP level. Pattern confirmation eliminates failed reclaims (wick touches only). Estimates for confirmed signals.',  winRate:'~62%' },
-              { badge:'ORB',      badgeColor:'#a78bfa', name:'Opening Range Breakout', chart:<MiniChart candles={ORB_CANDLES} orbHiY={65} orbLoY={53} orbBars={4} />,           edge:'Tom Hougaard / Toby Crabel research. Best documented intraday setup. Confirmation gate requires a valid candle at ORH/ORL — eliminates momentum fades that pierce then retreat. Estimates for confirmed signals.',  winRate:'~57%' },
-            ]
-            const rows = [
-              { label:'Setup / Range',  values:[{ v:'5-bar high/low',       s:'breakout above prior resistance' }, { v:'3+ bars below VWAP', s:'pulled from fair value'    }, { v:'9:30 – 10:00 AM ET',     s:'first 30 min builds range' }] },
-              { label:'Trigger',        values:[{ v:'Close above 5-bar hi', s:'or below low (short)'            }, { v:'Close back above VWAP', s:'long-only mean reversion' }, { v:'Close outside range',    s:'above high or below low'   }] },
-              { label:'Volume gate',    values:[{ v:'≥ 1.5× 20-bar SIP avg',s:'filters ghost breakouts'         }, { v:'≥ 1.3× prior bar vol',  s:'confirms institutional bid'}, { v:'≥ 1.5× 20-bar SIP avg', s:'high-conviction only'      }] },
-              { label:'Body filter',    values:[{ v:'Body ≥ 0.8 × ATR',     s:'removes doji & sweeps'           }, { v:'Body ≥ 0.8 × ATR',      s:'genuine reclaim, not wick' }, { v:'—',                      s:''                          }] },
-              { label:'Stop',           values:[{ v:'Below breakout low',    s:'30 min symbol cooldown on loss'  }, { v:'Below reclaim low',      s:'or VWAP − 0.1 × ATR'      }, { v:'Inside range (0.5%)',    s:'tight vs measured-move'    }] },
-              { label:'Direction',      values:[{ v:'Long & short',          s:'whichever side breaks first'     }, { v:'Long only',              s:'mean-reversion bias'       }, { v:'ORB height projected',   s:'measured-move target'      }] },
-            ]
-            const rowBg = i => i % 2 === 0 ? 'rgba(255,255,255,0.015)' : 'transparent'
-            const cP    = { padding:'10px 14px' }
-            const bR    = { borderRight:`0.5px solid ${T.borderDefault}` }
-            return (
-              <div style={{ overflowX:'auto' }}>
-                <table style={{ width:'100%', borderCollapse:'collapse', tableLayout:'fixed' }}>
-                  <thead>
-                    <tr style={{ borderBottom:`1px solid ${T.borderDefault}` }}>
-                      <th style={{ width:110, ...cP, ...bR, textAlign:'left', fontWeight:400, color:T.fgTertiary, fontSize:11, verticalAlign:'bottom', paddingBottom:14 }}>Condition</th>
-                      {cols.map((c, i) => (
-                        <th key={c.badge} style={{ ...cP, ...(i < 2 ? bR : {}), verticalAlign:'top', textAlign:'left' }}>
-                          <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.05em', color:c.badgeColor, marginBottom:4 }}>{c.badge}</div>
-                          <div style={{ fontSize:14, fontWeight:700, color:T.fgPrimary, marginBottom:10 }}>{c.name}</div>
-                          {c.chart}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row, ri) => (
-                      <tr key={row.label} style={{ background:rowBg(ri), borderBottom:`0.5px solid ${T.borderDefault}` }}>
-                        <td style={{ ...cP, ...bR, fontSize:11, color:T.fgTertiary, fontWeight:500, verticalAlign:'top', paddingTop:12 }}>{row.label}</td>
-                        {row.values.map((v, ci) => (
-                          <td key={ci} style={{ ...cP, ...(ci < 2 ? bR : {}), verticalAlign:'top' }}>
-                            <div style={{ fontSize:13, fontWeight:600, color: v.v === '—' ? T.fgTertiary : T.fgPrimary }}>{v.v}</div>
-                            {v.s && <div style={{ fontSize:11, color:T.fgTertiary, marginTop:2, lineHeight:1.45 }}>{v.s}</div>}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr style={{ borderTop:`1px solid ${T.borderDefault}` }}>
-                      <td style={{ ...cP, ...bR, fontSize:10, fontWeight:700, color:T.fgTertiary, letterSpacing:'0.05em', textTransform:'uppercase', verticalAlign:'top', paddingTop:14 }}>Research edge</td>
-                      {cols.map((c, i) => (
-                        <td key={c.badge} style={{ ...cP, ...(i < 2 ? bR : {}), verticalAlign:'top' }}>
-                          <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.55, marginBottom:10 }}>{c.edge}</div>
-                          <div style={{ display:'flex', alignItems:'baseline', gap:4 }}>
-                            <span style={{ fontSize:22, fontWeight:700, color:'#2dd4bf', fontFamily:'monospace', lineHeight:1 }}>{c.winRate}</span>
-                            <span style={{ fontSize:10, color:T.fgTertiary }}>est. win rate</span>
-                          </div>
-                        </td>
-                      ))}
-                    </tr>
-                  </tfoot>
-                </table>
+        {/* ── Entry logic ──────────────────────────────────────────────────────── */}
+        <Sec id="entry-logic" title="Entry logic">
+          {/* Mini charts + win rates */}
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:12, marginBottom:28 }}>
+            {[
+              { badge:'BREAKOUT', color:'#fb923c', name:'Momentum Breakout',     chart:<MiniChart candles={MB_CANDLES}  resistanceY={57} />, winRate:'~58%', mode:'Momentum' },
+              { badge:'VWAP',     color:'#38bdf8', name:'VWAP Reclaim',          chart:<MiniChart candles={VR_CANDLES}  vwapY={63} />,       winRate:'~62%', mode:'Reversal' },
+              { badge:'ORB',      color:'#a78bfa', name:'Opening Range Breakout', chart:<MiniChart candles={ORB_CANDLES} orbHiY={65} orbLoY={53} orbBars={4} />, winRate:'~57%', mode:'Breakout' },
+            ].map(({ badge, color, name, chart, winRate, mode }) => (
+              <div key={badge} style={{ padding:'14px 14px', background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderRadius:8 }}>
+                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8 }}>
+                  <span style={{ fontSize:9, fontWeight:700, letterSpacing:'0.07em', color }}>{badge}</span>
+                  <span style={{ fontSize:9, fontWeight:600, letterSpacing:'0.04em', color:T.fgTertiary }}>{mode} entry</span>
+                </div>
+                <div style={{ fontSize:12, fontWeight:700, color:T.fgPrimary, marginBottom:10 }}>{name}</div>
+                {chart}
+                <div style={{ marginTop:8, display:'flex', alignItems:'baseline', gap:5 }}>
+                  <span style={{ fontSize:16, fontWeight:700, color:T.fgPrimary, fontFamily:'monospace' }}>{winRate}</span>
+                  <span style={{ fontSize:10, color:T.fgTertiary }}>confirmed-signal est.</span>
+                </div>
               </div>
-            )
-          })()}
+            ))}
+          </div>
 
-          {/* Why it works */}
-          <div style={{ marginTop:32 }}>
-            <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:16 }}>Why these edges beat random entry</div>
-            <table style={{ width:'100%', borderCollapse:'collapse' }}>
-              <tbody>
-                {[
-                  { badge:'BREAKOUT', col:'#fb923c', heading:'Momentum persistence', body:'Stocks breaking key resistance on high volume continue directionally ~60% of the time intraday. The 1.5× volume filter cuts false breakouts by 60–70%.', cite:'Jegadeesh & Titman (1993)' },
-                  { badge:'VWAP',     col:'#38bdf8', heading:'Institutional fair value', body:"Market makers and algo funds benchmark large orders to VWAP. When price reclaims it after pulling away, institutional demand is stepping back in.", cite:'Kissell (2006)' },
-                  { badge:'ORB',      col:'#a78bfa', heading:'Opening range decides the day', body:'The first 30 minutes captures the tug-of-war between buyers and sellers. A high-volume breakout signals one side has decisively won.', cite:'Crabel (1990); Hougaard' },
-                ].map(({ badge, col, heading, body, cite }) => (
-                  <tr key={badge} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
-                    <td style={{ ...TD, width:80, fontWeight:700, fontSize:10, letterSpacing:'0.05em', color:col, whiteSpace:'nowrap', verticalAlign:'top' }}>{badge}</td>
-                    <td style={{ ...TD, width:160, fontWeight:600, color:T.fgPrimary, fontSize:13, verticalAlign:'top' }}>{heading}</td>
-                    <td style={{ ...TD }}>{body}</td>
-                    <td style={{ ...TD, width:180, fontStyle:'italic', color:T.fgTertiary, fontSize:11, verticalAlign:'top' }}>{cite}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          {/* Three v3 entry modes */}
+          <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:12 }}>Entry modes</div>
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:12, marginBottom:32 }}>
+            {[
+              {
+                label:'Reversal Entry',
+                strategies:'VWAP Reclaim · VWAP Failure · Failed BK Fade',
+                steps:[
+                  'Price must touch or sweep a key level zone.',
+                  'A valid reversal pattern must form at that zone.',
+                  'The next candle must close in the expected direction.',
+                  'The confirmation candle must not damage R/R.',
+                  'Enter only if R/R to Target 1 ≥ 1.2.',
+                ],
+              },
+              {
+                label:'Breakout Entry',
+                strategies:'ORB · Pullback Continuation',
+                steps:[
+                  'An inside bar, doji, or compression pattern must form at a key level zone.',
+                  'Enter on the break of the pattern only — price must not have already extended far from the level.',
+                  'Require a close beyond the zone, not just a wick.',
+                ],
+              },
+              {
+                label:'Momentum Entry',
+                strategies:'Momentum Breakout',
+                steps:[
+                  'A marubozu or strong continuation sequence must break a major level zone.',
+                  'Wait for the first retest of that zone.',
+                  'Enter only if the retest holds and the next candle confirms continuation.',
+                ],
+              },
+            ].map(({ label, strategies, steps }) => (
+              <div key={label} style={{ padding:'16px 16px', background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderRadius:8 }}>
+                <div style={{ fontSize:12, fontWeight:700, color:T.fgPrimary, marginBottom:5 }}>{label}</div>
+                <div style={{ fontSize:10, fontFamily:'monospace', color:T.fgTertiary, marginBottom:12, lineHeight:1.5 }}>{strategies}</div>
+                <ol style={{ margin:0, padding:'0 0 0 14px' }}>
+                  {steps.map((s, i) => (
+                    <li key={i} style={{ fontSize:11.5, color:T.fgSecondary, lineHeight:1.6, marginBottom: i < steps.length-1 ? 6 : 0 }}>{s}</li>
+                  ))}
+                </ol>
+              </div>
+            ))}
           </div>
 
           {/* Worked example */}
-          <div style={{ marginTop:32 }}>
-            <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:4 }}>Worked example — NVDA Momentum Breakout</div>
-            <div style={{ fontSize:11, color:T.fgTertiary, marginBottom:20, fontStyle:'italic' }}>Hypothetical. Shows how the system enters, manages risk, and exits automatically.</div>
-            <div style={{ position:'relative', paddingLeft:32 }}>
-              <div style={{ position:'absolute', left:8, top:8, bottom:8, width:1, background:`linear-gradient(to bottom, #2dd4bf55, #fbbf2444)` }} />
-              {[
-                { n:1, col:'#2dd4bf', label:'Signal fires — 10:23 AM',         detail:'NVDA closes above 5-bar high ($871.20) on 2.1× SIP volume. ADX = 28. Conviction 4/5. R:R = 2.5×.' },
-                { n:2, col:'#2dd4bf', label:'Bracket placed — 10:23 AM',       detail:'Limit buy $875.40. Stop $862.00 (−$13.40). Target $910.00. 16 shares. Alpaca bracket confirmed.' },
-                { n:3, col:'#a78bfa', label:'Break-even at 1R — 11:14 AM',     detail:'Price hits $888.80. Sell 8 shares. Stop moved to $875.40. Remaining 8 shares are risk-free.' },
-                { n:4, col:'#a78bfa', label:'Trail active — 11:14 → 2:38 PM',  detail:'8 shares trail on chandelier stop (highest close − 2 × ATR). High = $906.20. Trail = $901.50.' },
-                { n:5, col:'#fbbf24', label:'Trail fires — 2:38 PM',           detail:'Price dips to $901.50. All 8 shares exit. Total P&L: +$316.00.' },
-              ].map(({ n, col, label, detail }, i, arr) => (
-                <div key={i} style={{ position:'relative', marginBottom: i < arr.length-1 ? 22 : 0, display:'flex', gap:12, alignItems:'flex-start' }}>
-                  <div style={{ position:'absolute', left:-32, top:2, width:16, height:16, borderRadius:'50%', background:col, display:'flex', alignItems:'center', justifyContent:'center', fontSize:9, fontWeight:700, color:'#000', flexShrink:0 }}>{n}</div>
-                  <div>
-                    <div style={{ fontSize:12, fontWeight:700, color:T.fgPrimary, marginBottom:3 }}>{label}</div>
-                    <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>{detail}</div>
-                  </div>
+          <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:4 }}>Worked example — NVDA Momentum Breakout</div>
+          <div style={{ fontSize:11, color:T.fgTertiary, marginBottom:20, fontStyle:'italic' }}>Hypothetical. Shows signal → entry → management → exit.</div>
+          <div style={{ position:'relative', paddingLeft:32 }}>
+            <div style={{ position:'absolute', left:8, top:8, bottom:8, width:1, background:T.borderDefault }} />
+            {[
+              { n:1, label:'Signal fires — 10:23 AM',         detail:'NVDA closes above 5-bar high ($871.20) on 2.1× SIP volume. ADX = 28. Confirmation score 4/5. R:R = 2.5×.' },
+              { n:2, label:'Bracket placed — 10:23 AM',       detail:'Limit buy $875.40. Stop $862.00 (−$13.40). Target $910.00. 16 shares. Alpaca bracket confirmed on exchange.' },
+              { n:3, label:'Break-even at 1R — 11:14 AM',     detail:'Price hits $888.80. Sell 8 shares at market. Stop moved to $875.40. Remaining 8 shares are risk-free.' },
+              { n:4, label:'Trail active — 11:14 → 2:38 PM',  detail:'8 shares trail a chandelier stop (highest close − 2 × ATR). Session high = $906.20. Trail = $901.50.' },
+              { n:5, label:'Trail fires — 2:38 PM',           detail:'Price dips to $901.50. 8 shares exit. Total P&L: 8 × $13.40 + 8 × $26.10 = +$316.00.' },
+            ].map(({ n, label, detail }, i, arr) => (
+              <div key={i} style={{ position:'relative', marginBottom: i < arr.length-1 ? 20 : 0, display:'flex', gap:12, alignItems:'flex-start' }}>
+                <div style={{ position:'absolute', left:-32, top:2, width:16, height:16, borderRadius:'50%', background:T.bgSecondary, border:`1px solid ${T.borderDefault}`, display:'flex', alignItems:'center', justifyContent:'center', fontSize:9, fontWeight:700, color:T.fgTertiary, flexShrink:0 }}>{n}</div>
+                <div>
+                  <div style={{ fontSize:12, fontWeight:600, color:T.fgPrimary, marginBottom:3 }}>{label}</div>
+                  <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>{detail}</div>
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
         </Sec>
 
@@ -530,14 +512,14 @@ export function Strategies() {
             </thead>
             <tbody>
               {[
-                { label:'Entry',              col:'#2dd4bf', desc:'Limit order at entry zone midpoint. Bracket (stop-loss + take-profit) placed on Alpaca simultaneously. Both legs live on exchange.' },
-                { label:'Break-even at 1R',   col:'#2dd4bf', desc:'When price reaches 1× risk in profit: sell 50% at market, move stop to entry. The second half is now a free ride with zero downside.' },
-                { label:'Chandelier trail',   col:'#a78bfa', desc:'Remaining 50% trails a chandelier stop (highest close − 2 × ATR). Updated every 60 s. Locks gains while letting winners extend.' },
-                { label:'Hard stop (Alpaca)', col:'#f87171', desc:'Stop-loss bracket leg lives on Alpaca and fires independently of the daemon. The loss cap is always honoured, even if the daemon crashes.' },
-                { label:'EOD flatten 3:45 PM',col:'#fbbf24', desc:'All positions forcibly closed at 3:45 PM ET. No overnight holds. Eliminates earnings gap risk and after-hours illiquidity.' },
-              ].map(({ label, col, desc }) => (
+                { label:'Entry',              danger:false, desc:'Limit order at entry zone midpoint. Bracket (stop-loss + take-profit) placed on Alpaca simultaneously. Both legs live on exchange.' },
+                { label:'Break-even at 1R',   danger:false, desc:'When price reaches 1× risk in profit: sell 50% at market, move stop to entry. The second half is now a free ride with zero downside.' },
+                { label:'Chandelier trail',   danger:false, desc:'Remaining 50% trails a chandelier stop (highest close − 2 × ATR). Updated every 60 s. Locks gains while letting winners extend.' },
+                { label:'Hard stop (Alpaca)', danger:true,  desc:'Stop-loss bracket leg lives on Alpaca and fires independently of the daemon. The loss cap is always honoured, even if the daemon crashes.' },
+                { label:'EOD flatten 3:45 PM',danger:false, desc:'All positions forcibly closed at 3:45 PM ET. No overnight holds. Eliminates earnings gap risk and after-hours illiquidity.' },
+              ].map(({ label, danger, desc }) => (
                 <tr key={label} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
-                  <td style={{ ...TD, fontWeight:600, color:col, whiteSpace:'nowrap' }}>{label}</td>
+                  <td style={{ ...TD, fontWeight:600, color: danger ? '#f87171' : T.fgPrimary, whiteSpace:'nowrap' }}>{label}</td>
                   <td style={{ ...TD }}>{desc}</td>
                 </tr>
               ))}
@@ -572,7 +554,7 @@ export function Strategies() {
                 { pts:'+1', label:'Feed agreement',         desc:'Alpaca and Yahoo prices within 0.5% of each other. Confirms no stale data or crossed-wire pricing error.' },
               ].map(({ pts, label, desc }) => (
                 <tr key={label} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
-                  <td style={{ ...TD, fontWeight:700, fontFamily:'monospace', color:'#e879f9', fontSize:14 }}>{pts}</td>
+                  <td style={{ ...TD, fontWeight:700, fontFamily:'monospace', color:T.fgPrimary, fontSize:14 }}>{pts}</td>
                   <td style={{ ...TD, fontWeight:600, color:T.fgPrimary, whiteSpace:'nowrap' }}>{label}</td>
                   <td style={{ ...TD }}>{desc}</td>
                 </tr>
@@ -581,7 +563,7 @@ export function Strategies() {
           </table>
           <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:0 }}>
             Score 5 = 20 shares (max) · Score 0 = 5 shares (min). Conviction score controls sizing, not entry gating.
-            A separate <span style={{ color:'#a78bfa' }}>pattern confirmation score</span> (0–5, next section) independently gates autopilot eligibility:
+            A separate pattern confirmation score (0–5, next section) independently gates autopilot eligibility:
             confirmation score &lt; 4 → paper/shadow trade only · ≥ 4 → real order placed.
           </p>
         </Sec>
@@ -608,7 +590,7 @@ export function Strategies() {
                 { pts:'+1', label:'R/R ≥ 1.5',                 desc:'The signal\'s risk/reward ratio to Target 1 must be at least 1.5. This is softer than the outer 2.0 gate — the confirmation filter catches setups that barely pass the outer gate but have adequate structure.' },
               ].map(({ pts, label, desc }) => (
                 <tr key={label} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
-                  <td style={{ ...TD, fontWeight:700, fontFamily:'monospace', color:'#a78bfa', fontSize:14 }}>{pts}</td>
+                  <td style={{ ...TD, fontWeight:700, fontFamily:'monospace', color:T.fgPrimary, fontSize:14 }}>{pts}</td>
                   <td style={{ ...TD, fontWeight:600, color:T.fgPrimary, whiteSpace:'nowrap' }}>{label}</td>
                   <td style={{ ...TD }}>{desc}</td>
                 </tr>
