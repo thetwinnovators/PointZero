@@ -48,6 +48,16 @@ export interface RawSignal {
   conviction_score?: number
   regime?: Regime
   autopilot_tier?: AutopilotTier
+  /** Candle pattern detected at the signal bar (e.g. 'hammer', 'bearish_engulfing'). */
+  pattern_type?: string
+  /** Key level type the pattern formed at (e.g. 'pdh', 'vwap', 'swing_high'). */
+  level_type?: string
+  /** Exact price of the matched key level zone. */
+  level_price?: number
+  /** 0–5 score from the 5-criteria pattern confirmation filter. */
+  confirmation_score?: number
+  /** Human-readable explanation of each scored/missed criterion. */
+  confirmation_reasons?: string[]
 }
 
 export interface Signal extends RawSignal {

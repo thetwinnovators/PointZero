@@ -19,6 +19,7 @@ import { checkAutopilotEligibility } from './autopilotEligibility.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
 import { rotateWatchlist } from './watchlistRotation.js'
+import { LevelDataService } from './levelDataService.js'
 import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus, AutopilotTier, ShadowTrade, ShadowTradeStatus } from './types.js'
 import type { Bar } from './indicators.js'
 import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
@@ -36,6 +37,7 @@ export class FlowTradeModule {
   private readonly riskEngine:      RiskEngine
   private readonly sipVolumeCache    = new SipVolumeCache()
   private readonly regimeClassifier  = new RegimeClassifier()
+  private readonly levelDataSvc      = new LevelDataService()
   private readonly scorecard:        ValidationScorecard
   private bridge:               AlpacaBridge | null = null
   private setupRequired = false
@@ -73,6 +75,7 @@ export class FlowTradeModule {
     )
     this.scanner.setSipVolumeCache(this.sipVolumeCache)
     this.scanner.setRegimeClassifier(this.regimeClassifier)
+    this.scanner.setLevelDataService(this.levelDataSvc)
   }
 
   /** A trade tick whose exchange timestamp lags wall clock past FRESH_TRADE_MS
@@ -174,6 +177,8 @@ export class FlowTradeModule {
     bridge.start(this.activeSymbols())
     // Fresher than the DB restore — fetch recent bars and seed scanner + regime.
     this.warmStartFromFeed().catch(() => {})
+    // Fetch prior-day levels (PDH/PDL/PDC) for all active symbols.
+    this.levelDataSvc.refresh(this.activeSymbols(), (p, o) => this.alpacaFetch(p, o)).catch(() => {})
     this.executionRouter.start()
     const cfg = this.executionRouter.getConfig()
     if (cfg.provider !== 'local') {
@@ -571,7 +576,11 @@ export class FlowTradeModule {
         noOpposingHTFLevel: true,  // rules target the nearest structural level → path to target is clear; lets high-R/R setups reach conviction 5 (10–20 sh)
       })
 
-      if (convScore < minConv) {
+      // Pattern confirmation gate: score < 4 means no valid candle pattern at a key
+      // level, no confirmation candle, or misaligned R/R. Default 5 when undefined
+      // so missing confirmation data never silently blocks signals.
+      const confScore = raw.confirmation_score ?? 5
+      if (convScore < minConv || confScore < 4) {
         this.writeSignal(raw, 'below_threshold', convScore)
         this.hub.emit({ type: 'signal_below_threshold', data: { ...raw, status: 'below_threshold', conviction_score: convScore } })
         continue
@@ -912,8 +921,10 @@ export class FlowTradeModule {
       INSERT OR IGNORE INTO signals
         (id, symbol, setup_type, direction, trigger_price, trigger_volume,
          entry_zone_low, entry_zone_high, stop_level, target_level,
-         risk_reward, rationale, status, fired_at, expires_at, conviction_score)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         risk_reward, rationale, status, fired_at, expires_at, conviction_score,
+         regime, pattern_type, level_type, level_price,
+         confirmation_score, confirmation_reasons)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(
       raw.id, raw.symbol, raw.setup_type, raw.direction,
       raw.trigger_price, raw.trigger_volume,
@@ -921,6 +932,12 @@ export class FlowTradeModule {
       raw.stop_level, raw.target_level,
       raw.risk_reward, raw.rationale,
       status, raw.fired_at, raw.expires_at, convScore,
+      raw.regime ?? null,
+      raw.pattern_type ?? null,
+      raw.level_type   ?? null,
+      raw.level_price  ?? null,
+      raw.confirmation_score   ?? null,
+      raw.confirmation_reasons ? JSON.stringify(raw.confirmation_reasons) : null,
     )
   }
 
@@ -1007,6 +1024,8 @@ export class FlowTradeModule {
 
     this.riskEngine.dailyReset()
     this.scanner.dailyReset()
+    this.levelDataSvc.clear()
+    this.levelDataSvc.refresh(this.activeSymbols(), (p, o) => this.alpacaFetch(p, o)).catch(() => {})
     this.hub.emit({ type: 'risk_unblocked' })
     this.bridge?.updateSymbols(this.activeSymbols())
 

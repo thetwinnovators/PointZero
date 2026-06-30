@@ -1,5 +1,5 @@
 import type { Tick, RawSignal } from './types.js'
-import { BarAggregator, VwapCalc } from './indicators.js'
+import { BarAggregator, VwapCalc, atr } from './indicators.js'
 import type { Bar } from './indicators.js'
 import { MomentumBreakoutRule } from './rules/momentumBreakout.js'
 import { VwapFamilyRule } from './rules/vwapFamily.js'
@@ -11,6 +11,8 @@ import { isMarketOpen } from './marketTime.js'
 import type { SipVolumeCache } from './sipVolumeCache.js'
 import type { RegimeClassifier } from './regimeClassifier.js'
 import { arbitrate } from './signalArbiter.js'
+import type { LevelDataService } from './levelDataService.js'
+import { confirmSignal } from './signalConfirmationFilter.js'
 
 /**
  * v4 Scanner — orchestrates 5 parallel strategies, passes live regime to each,
@@ -41,12 +43,19 @@ export class Scanner {
   private paused            = false
   private sipCache:         SipVolumeCache    | null = null
   private regimeClassifier: RegimeClassifier  | null = null
+  private levelDataSvc:     LevelDataService  | null = null
   private openSymbols:      Set<string>       = new Set()
 
   setSipVolumeCache(cache: SipVolumeCache):       void { this.sipCache          = cache }
   setRegimeClassifier(rc: RegimeClassifier):       void { this.regimeClassifier  = rc }
+  setLevelDataService(svc: LevelDataService):      void { this.levelDataSvc      = svc }
   /** Called by index.ts before each scanner cycle to skip signals for held symbols. */
   setOpenSymbols(symbols: Set<string>):            void { this.openSymbols       = symbols }
+
+  /** Expose the opening range for a symbol (used by confirmation filter). */
+  getOrbRange(symbol: string): { high: number; low: number } | null {
+    return this.orb.getRange(symbol)
+  }
 
   onTick(tick: Tick): RawSignal[] {
     if (!isMarketOpen() || this.paused) return []
@@ -103,7 +112,35 @@ export class Scanner {
     if (f) candidates.push({ ...f, regime })
 
     // ── 8. Arbitration: one per symbol, correlation cap, skip open positions ──
-    return arbitrate(candidates, this.openSymbols)
+    const arbitrated = arbitrate(candidates, this.openSymbols)
+
+    // ── 9. Pattern confirmation pass — score each signal 0–5 ─────────────────
+    // Attaches pattern_type, level_type, level_price, confirmation_score, and
+    // confirmation_reasons to each signal. Scores used in index.ts to gate
+    // below_threshold vs active. Non-blocking: fails gracefully if no data.
+    const atrVal = atr(completedBars)
+    for (const signal of arbitrated) {
+      const sigBars  = this.bars.getBars(signal.symbol)
+      const sigVwap  = this.vwapMap.get(signal.symbol)?.get() ?? vwap
+      const sigAtr   = sigBars.length >= 2 ? atr(sigBars) : atrVal
+      const orb      = this.orb.getRange(signal.symbol)
+      const result   = confirmSignal({
+        signal,
+        bars:        sigBars,
+        vwap:        sigVwap,
+        atrVal:      sigAtr,
+        priorLevels: this.levelDataSvc?.getLevels(signal.symbol) ?? null,
+        orbHigh:     orb?.high,
+        orbLow:      orb?.low,
+      })
+      signal.pattern_type          = result.pattern  ?? undefined
+      signal.level_type            = result.levelType ?? undefined
+      signal.level_price           = result.levelPrice ?? undefined
+      signal.confirmation_score    = result.score
+      signal.confirmation_reasons  = result.reasons
+    }
+
+    return arbitrated
   }
 
   /** Expose completed bars (used by exit manager in index.ts). */

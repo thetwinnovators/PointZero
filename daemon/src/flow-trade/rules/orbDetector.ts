@@ -119,6 +119,12 @@ export class OrbDetectorRule {
     }
   }
 
+  /** Returns the locked opening range for a symbol, or null if not yet built. */
+  getRange(symbol: string): { high: number; low: number } | null {
+    const r = this.ranges.get(symbol)
+    return r ? { high: r.high, low: r.low } : null
+  }
+
   resetCooldowns(): void {
     this.cooldowns.clear()
     this.ranges.clear()

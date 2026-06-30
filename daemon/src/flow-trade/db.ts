@@ -124,6 +124,13 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   try { db.prepare('ALTER TABLE signals ADD COLUMN regime TEXT').run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE signals ADD COLUMN autopilot_tier TEXT').run() } catch { /* already present */ }
 
+  // v6 migrations: level-based pattern confirmation
+  try { db.prepare('ALTER TABLE signals ADD COLUMN pattern_type TEXT').run() }         catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN level_type TEXT').run() }           catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN level_price REAL').run() }          catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN confirmation_score INTEGER').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN confirmation_reasons TEXT').run() }  catch { /* already present */ }
+
   // v5 migrations: execution provider abstraction
   try { db.prepare("ALTER TABLE positions ADD COLUMN provider TEXT DEFAULT 'local'").run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE positions ADD COLUMN provider_order_id TEXT').run() }        catch { /* already present */ }
