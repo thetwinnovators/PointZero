@@ -18,20 +18,27 @@ const V2Ctx = createContext(null)
 
 // ── Data transformers ──────────────────────────────────────────────────────────
 
-function buildPositions(alpacaPos = [], localPos = []) {
+function buildPositions(alpacaPos = [], localPos = [], signals = []) {
+  const sigMap = {}
+  signals.forEach(s => { sigMap[s.id] = s })
   return alpacaPos.map(ap => {
     const loc = localPos.find(p => p.symbol === ap.symbol && p.status === 'open')
+    // Fall back to signal data when the local position row is missing (external Alpaca
+    // positions) or was written before stop_level tracking was in place.
+    const sig       = loc?.signal_id ? (sigMap[loc.signal_id] ?? null) : null
+    const stopLv    = loc?.stop_level   ?? sig?.stop_level   ?? null
+    const targetLv  = loc?.target_level ?? sig?.target_level ?? null
     return {
       symbol:      ap.symbol,
       direction:   loc?.direction ?? (parseFloat(ap.qty) >= 0 ? 'long' : 'short'),
       entry:       loc?.entry_price  ?? parseFloat(ap.avg_entry_price),
       current:     parseFloat(ap.current_price),
       qty:         Math.abs(parseInt(ap.qty, 10)),
-      stopLevel:   loc?.stop_level   ?? null,
-      targetLevel: loc?.target_level ?? null,
+      stopLevel:   stopLv,
+      targetLevel: targetLv,
       entryOrder:  'filled',
-      stopOrder:   loc?.stop_level   ? 'working' : 'none',
-      targetOrder: loc?.target_level ? 'working' : 'none',
+      stopOrder:   stopLv   ? 'working' : 'none',
+      targetOrder: targetLv ? 'working' : 'none',
       pl:          parseFloat(ap.unrealized_pl),
       plPct:       parseFloat(ap.unrealized_plpc) * 100,
     }
@@ -294,7 +301,7 @@ function DataLayer({ children }) {
         flowTradeApi.getStatus().catch(() => ({})),
       ])
 
-      const positions = buildPositions(alpacaPos, localPos)
+      const positions = buildPositions(alpacaPos, localPos, signals)
       const risk      = buildRisk(account, dailyRisk, positions, localPos, settings?.max_open_positions ?? DEFAULT_FT_SETTINGS.maxOpenPositions)
       const journal   = buildJournal(localPos, signals)
       const activity  = buildActivity(signals, localPos)
