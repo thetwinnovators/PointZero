@@ -234,7 +234,6 @@ function Analytics({ trades, date }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <DayRecap trades={trades} T={T} date={date} />
       {/* By protocol */}
       <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
         <SectionLabel>Hit rate by protocol</SectionLabel>
@@ -765,8 +764,13 @@ export function Journal() {
               </div>
             </div>
           ) : (
-            <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-              <CalendarView trades={journal} onSelectDay={setAuditDate} />
+            <div className="flex flex-col gap-3">
+              <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+                <CalendarView trades={journal} onSelectDay={setAuditDate} />
+              </div>
+              {auditDate && (
+                <DayRecap trades={journal} T={T} date={auditDate} />
+              )}
             </div>
           )}
         </div>
