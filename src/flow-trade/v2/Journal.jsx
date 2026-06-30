@@ -14,6 +14,35 @@ const PROTOCOL_LABEL = {
   vwap_failure:          'VWAP Fail',
   momentum_breakout:     'Mom BK',
 }
+
+const PATTERN_LABEL = {
+  hammer:               'Hammer',
+  shooting_star:        'Shooting Star',
+  doji:                 'Doji',
+  marubozu_bull:        'Marubozu Bull',
+  marubozu_bear:        'Marubozu Bear',
+  inside_bar_bull:      'Inside Bar ↑',
+  inside_bar_bear:      'Inside Bar ↓',
+  bullish_engulfing:    'Bull Engulf',
+  bearish_engulfing:    'Bear Engulf',
+  tweezer_bottom:       'Tweezer Bot',
+  tweezer_top:          'Tweezer Top',
+  morning_star:         'Morning Star',
+  evening_star:         'Evening Star',
+  three_white_soldiers: '3 White Sol',
+  three_black_crows:    '3 Black Crows',
+}
+
+const LEVEL_LABEL = {
+  pdh:        'PDH',
+  pdl:        'PDL',
+  pdc:        'PDC',
+  vwap:       'VWAP',
+  orh:        'ORH',
+  orl:        'ORL',
+  swing_high: 'Swing Hi',
+  swing_low:  'Swing Lo',
+}
 const PROTOCOL_FULL = {
   failed_breakout_fade:  'Failed Breakout Fade',
   pullback_continuation: 'Pullback Continuation',
@@ -203,9 +232,14 @@ function DayRecap({ trades, T, date }) {
   )
 }
 
-// ── Analytics: hit-rate by protocol / by score — stacked vertically ───────────
+// ── Analytics: hit-rate charts stacked vertically ─────────────────────────────
 function Analytics({ trades, date }) {
   const T = useT()
+  const [sigAnalytics, setSigAnalytics] = useState(null)
+
+  useEffect(() => {
+    flowTradeApi.getSignalAnalytics().then(setSigAnalytics).catch(() => {})
+  }, [])
 
   // Filter to selected day; fall back to today if no date given
   const todayStr   = new Date().toLocaleDateString('en-CA')
@@ -232,65 +266,106 @@ function Analytics({ trades, date }) {
     if (t.outcome === 'target_hit') byScore[t.score].hits++
   })
 
+  function HitBar({ label, hits, total, labelWidth = 72, showR = false, r }) {
+    const rate = total > 0 ? hits / total : 0
+    const barColor = rate >= 0.6 ? T.success : rate >= 0.4 ? T.warning : T.danger
+    return (
+      <div className="flex items-center gap-2">
+        <span style={{ fontSize: 11, fontWeight: 500, color: T.fgSecondary, width: labelWidth, flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {label}
+        </span>
+        <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
+          <div className="h-full rounded-full" style={{ width: `${rate * 100}%`, background: barColor }} />
+        </div>
+        <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgSecondary, width: 38, textAlign: 'right', flexShrink: 0 }}>
+          {hits}/{total}
+        </span>
+        <span style={{ fontSize: 11, color: T.fgSecondary, width: 36, textAlign: 'right', flexShrink: 0 }}>
+          {(rate * 100).toFixed(0)}%
+        </span>
+        {showR && r != null && (
+          <span style={{ fontSize: 11, color: parseFloat(r) > 0 ? T.success : T.danger, width: 36, textAlign: 'right', flexShrink: 0 }}>
+            {parseFloat(r) > 0 ? '+' : ''}{r}R
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  const noDay = dayTrades.length === 0 && Object.keys(byProtocol).length === 0
+
   return (
     <div className="flex flex-col gap-4">
       {/* By protocol */}
       <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
         <SectionLabel>Hit rate by protocol</SectionLabel>
-        <div className="space-y-2">
-          {Object.entries(byProtocol).sort(([a],[b]) => a.localeCompare(b)).map(([proto, stats]) => {
-            const rate = stats.total > 0 ? stats.hits / stats.total : 0
-            const exp  = stats.total > 0 ? (stats.sumR / stats.total).toFixed(1) : '—'
-            return (
-              <div key={proto} className="flex items-center gap-2">
-                <span style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary, width: 72, flexShrink: 0 }}>
-                  {PROTOCOL_LABEL[proto] ?? proto}
-                </span>
-                <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
-                  <div className="h-full rounded-full" style={{ width: `${rate * 100}%`, background: rate >= 0.6 ? T.success : rate >= 0.4 ? T.warning : T.danger }} />
-                </div>
-                <span style={{ fontSize: 12, fontFamily: 'monospace', color: T.fgSecondary, width: 38, textAlign: 'right', flexShrink: 0 }}>
-                  {stats.hits}/{stats.total}
-                </span>
-                <span style={{ fontSize: 11, color: T.fgSecondary, width: 40, textAlign: 'right', flexShrink: 0 }}>
-                  {(rate * 100).toFixed(0)}%
-                </span>
-                <span style={{ fontSize: 11, color: parseFloat(exp) > 0 ? T.success : T.danger, width: 36, textAlign: 'right', flexShrink: 0 }}>
-                  {parseFloat(exp) > 0 ? '+' : ''}{exp}R
-                </span>
-              </div>
-            )
-          })}
-        </div>
+        {noDay
+          ? <p style={{ fontSize: 11, color: T.fgTertiary, margin: 0 }}>No closed trades for this day.</p>
+          : <div className="space-y-2">
+              {Object.entries(byProtocol).sort(([a],[b]) => a.localeCompare(b)).map(([proto, stats]) => {
+                const exp = stats.total > 0 ? (stats.sumR / stats.total).toFixed(1) : null
+                return (
+                  <HitBar
+                    key={proto}
+                    label={PROTOCOL_LABEL[proto] ?? proto}
+                    hits={stats.hits} total={stats.total}
+                    labelWidth={72} showR r={exp}
+                  />
+                )
+              })}
+            </div>
+        }
       </div>
 
       {/* By conviction score */}
       <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
         <SectionLabel>Hit rate by conviction score</SectionLabel>
-        <div className="space-y-2">
-          {[5,4,3,2,1].map(score => {
-            const s = byScore[score]
-            if (!s) return null
-            const rate = s.hits / s.total
-            return (
-              <div key={score} className="flex items-center gap-2">
-                <div style={{ flexShrink: 0, width: 72 }}>
-                  <ConvictionMeter value={score} size="sm" />
-                </div>
-                <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
-                  <div className="h-full rounded-full" style={{ width: `${rate * 100}%`, background: rate >= 0.6 ? T.success : rate >= 0.4 ? T.warning : T.danger }} />
-                </div>
-                <span style={{ fontSize: 12, fontFamily: 'monospace', color: T.fgSecondary, width: 38, textAlign: 'right', flexShrink: 0 }}>
-                  {s.hits}/{s.total}
-                </span>
-                <span style={{ fontSize: 11, color: T.fgSecondary, width: 40, textAlign: 'right', flexShrink: 0 }}>
-                  {(rate * 100).toFixed(0)}%
-                </span>
-              </div>
-            )
-          })}
-        </div>
+        {noDay
+          ? <p style={{ fontSize: 11, color: T.fgTertiary, margin: 0 }}>No closed trades for this day.</p>
+          : <div className="space-y-2">
+              {[5,4,3,2,1].map(score => {
+                const s = byScore[score]
+                if (!s) return null
+                return (
+                  <div key={score} className="flex items-center gap-2">
+                    <div style={{ flexShrink: 0, width: 72 }}>
+                      <ConvictionMeter value={score} size="sm" />
+                    </div>
+                    <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
+                      <div className="h-full rounded-full" style={{ width: `${(s.hits/s.total)*100}%`, background: s.hits/s.total >= 0.6 ? T.success : s.hits/s.total >= 0.4 ? T.warning : T.danger }} />
+                    </div>
+                    <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgSecondary, width: 38, textAlign: 'right', flexShrink: 0 }}>{s.hits}/{s.total}</span>
+                    <span style={{ fontSize: 11, color: T.fgSecondary, width: 36, textAlign: 'right', flexShrink: 0 }}>{((s.hits/s.total)*100).toFixed(0)}%</span>
+                  </div>
+                )
+              })}
+            </div>
+        }
       </div>
+
+      {/* Pattern win rate — all time, from signal analytics endpoint */}
+      {sigAnalytics?.byPattern?.length > 0 && (
+        <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+          <SectionLabel>Pattern win rate · all time</SectionLabel>
+          <div className="space-y-2">
+            {sigAnalytics.byPattern.map(({ key, total, wins }) => (
+              <HitBar key={key} label={PATTERN_LABEL[key] ?? key} hits={wins} total={total} labelWidth={88} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Level win rate — all time */}
+      {sigAnalytics?.byLevel?.length > 0 && (
+        <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+          <SectionLabel>Level win rate · all time</SectionLabel>
+          <div className="space-y-2">
+            {sigAnalytics.byLevel.map(({ key, total, wins }) => (
+              <HitBar key={key} label={LEVEL_LABEL[key] ?? key} hits={wins} total={total} labelWidth={68} />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

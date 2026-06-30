@@ -76,6 +76,8 @@ export const flowTradeApi = {
   getDayAudit:         (date)        => req('GET',    `/flow-trade/day-audit${date ? `?date=${date}` : ''}`),
   // Month audit — per-day realized P&L from the same fill ledger
   getMonthAudit:       (month)       => req('GET',    `/flow-trade/month-audit${month ? `?month=${month}` : ''}`),
+  // Signal analytics — cumulative pattern & level win rates across all closed positions
+  getSignalAnalytics:  ()            => req('GET',    '/flow-trade/signal-analytics'),
   // Approval queue
   getApprovalQueue:    ()            => req('GET',    '/flow-trade/approval-queue'),
   approveQueueItem:    (id, qty)     => req('POST',   `/flow-trade/approval-queue/${id}/approve`, { qty }),

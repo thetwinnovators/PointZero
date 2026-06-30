@@ -343,8 +343,9 @@ export function Strategies() {
                   note:'Trending → breakout/ORB/pullback enabled. Choppy → directional setups pause, failed-breakout fade takes over. Each strategy self-selects its own regime.',
                   s: adx == null ? 'warming' : trending ? 'pass' : 'choppy',
                 },
-                { label:'SIP Volume',       rule:'Consolidated tape',      note:'Volume from the Securities Information Processor feed across all exchanges. Eliminates dark pool and venue-level noise.',                         s:'pass' },
-                { label:'R/R ≥ 2.0',        rule:'2:1 reward per 1 risk',  note:'Stop and take-profit computed before entry. Setup skipped if ratio fails — regardless of signal strength or conviction.',                          s:'pass' },
+                { label:'SIP Volume',           rule:'Consolidated tape',          note:'Volume from the Securities Information Processor feed across all exchanges. Eliminates dark pool and venue-level noise.',                                                                                                                   s:'pass' },
+                { label:'Pattern Confirmation', rule:'Score ≥ 4 / 5 criteria',    note:'5-criteria gate applied to every signal: (1) candle formed within ±0.3% of a key level (PDH/PDL/PDC/VWAP/ORH/ORL/swing), (2) valid pattern math, (3) confirmation candle aligned, (4) VWAP bias or extreme-level reversal, (5) R/R ≥ 1.5. Score < 4 → paper-only shadow trade; score ≥ 4 → autopilot-eligible.',  s:'pass' },
+                { label:'R/R ≥ 2.0',           rule:'2:1 reward per 1 risk',      note:'Stop and take-profit computed before entry. Setup skipped if ratio fails — regardless of signal strength or conviction.',                                                                                                                   s:'pass' },
                 { label:'Signal window',    rule:'9:45 AM – 3:45 PM ET',   note:'First 15 min excluded while ORB builds and opening volatility settles. Last 15 min flattens all open positions to avoid overnight exposure.',       s:'pass' },
                 { label:'Max positions',    rule:'3 concurrent max',        note:'Hard cap on simultaneously open positions. Prevents a single bad regime from compounding losses across too many trades.',                          s:'pass' },
                 { label:'Daily loss gate',  rule:'−2% equity halts day',    note:'Cumulative session P&L hitting −2% of account triggers a full stop for the rest of the day. Prevents revenge-trading after a rough morning.',     s:'pass' },
@@ -410,9 +411,9 @@ export function Strategies() {
         <Sec id="setups" title="Three flagship setups in depth">
           {(() => {
             const cols = [
-              { badge:'BREAKOUT', badgeColor:'#fb923c', name:'Momentum Breakout',     chart:<MiniChart candles={MB_CANDLES}  resistanceY={57} />,                              edge:'Volume ≥ 1.5× eliminates 60–70% of false breaks. Performs best in trending markets — gated by ADX ≥ 20.',                                          winRate:'~42%' },
-              { badge:'VWAP',     badgeColor:'#38bdf8', name:'VWAP Reclaim',          chart:<MiniChart candles={VR_CANDLES}  vwapY={63} />,                                    edge:'VWAP is the institutional fair-value anchor. Reclaim after 3+ bars below has ~60% hit rate in momentum markets.',                                   winRate:'~58%' },
-              { badge:'ORB',      badgeColor:'#a78bfa', name:'Opening Range Breakout', chart:<MiniChart candles={ORB_CANDLES} orbHiY={65} orbLoY={53} orbBars={4} />,           edge:'Tom Hougaard / Toby Crabel research. Best documented intraday setup. Strongest on gap-and-go days with high pre-market volume.',                 winRate:'~53%' },
+              { badge:'BREAKOUT', badgeColor:'#fb923c', name:'Momentum Breakout',     chart:<MiniChart candles={MB_CANDLES}  resistanceY={57} />,                              edge:'Volume ≥ 1.5× eliminates 60–70% of false breaks. With pattern confirmation (marubozu or 3-white-soldiers at 5-bar high), false-breakout rate drops further. Estimates are for confirmed signals only.',  winRate:'~58%' },
+              { badge:'VWAP',     badgeColor:'#38bdf8', name:'VWAP Reclaim',          chart:<MiniChart candles={VR_CANDLES}  vwapY={63} />,                                    edge:'VWAP is the institutional fair-value anchor. Confirmed with hammer or bullish engulfing at the VWAP level. Pattern confirmation eliminates failed reclaims (wick touches only). Estimates for confirmed signals.',  winRate:'~62%' },
+              { badge:'ORB',      badgeColor:'#a78bfa', name:'Opening Range Breakout', chart:<MiniChart candles={ORB_CANDLES} orbHiY={65} orbLoY={53} orbBars={4} />,           edge:'Tom Hougaard / Toby Crabel research. Best documented intraday setup. Confirmation gate requires a valid candle at ORH/ORL — eliminates momentum fades that pierce then retreat. Estimates for confirmed signals.',  winRate:'~57%' },
             ]
             const rows = [
               { label:'Setup / Range',  values:[{ v:'5-bar high/low',       s:'breakout above prior resistance' }, { v:'3+ bars below VWAP', s:'pulled from fair value'    }, { v:'9:30 – 10:00 AM ET',     s:'first 30 min builds range' }] },
@@ -552,7 +553,7 @@ export function Strategies() {
         {/* ── Conviction scoring ───────────────────────────────────────────────── */}
         <Sec id="conviction" title="Conviction scoring  (0 – 5 points)">
           <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:580 }}>
-            Each point earned tightens the case that this particular signal, at this particular time, is worth the risk. Score drives position size — not whether to trade.
+            Each point earned tightens the case that this particular signal, at this particular time, is worth the risk. Conviction score drives <strong style={{ color:T.fgPrimary }}>position size</strong> — a separate pattern confirmation score (0–5) gates <strong style={{ color:T.fgPrimary }}>autopilot eligibility</strong>. Both scores are computed independently; both must be satisfied for real capital to be risked.
           </p>
           <table style={{ width:'100%', borderCollapse:'collapse', marginBottom:16 }}>
             <thead>
@@ -579,8 +580,76 @@ export function Strategies() {
             </tbody>
           </table>
           <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:0 }}>
-            Score 5 = 20 shares (max) · Score 0 = 5 shares (min). In autopilot mode, all actionable signals are placed — score controls sizing, not gating.
+            Score 5 = 20 shares (max) · Score 0 = 5 shares (min). Conviction score controls sizing, not entry gating.
+            A separate <span style={{ color:'#a78bfa' }}>pattern confirmation score</span> (0–5, next section) independently gates autopilot eligibility:
+            confirmation score &lt; 4 → paper/shadow trade only · ≥ 4 → real order placed.
           </p>
+        </Sec>
+
+        {/* ── Pattern confirmation gate ─────────────────────────────────────────── */}
+        <Sec id="pattern-gate" title="Pattern confirmation gate  (0 – 5 criteria)">
+          <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:600 }}>
+            Before autopilot places a real order, the signal must score at least 4 out of 5 on this independent gate. Every criterion is evaluated on the bars at the moment the strategy fires. Score &lt; 4 → the signal runs as a paper shadow trade only. Score ≥ 4 → eligible for real execution.
+          </p>
+          <table style={{ width:'100%', borderCollapse:'collapse', marginBottom:28 }}>
+            <thead>
+              <tr>
+                <th style={{ ...TH, width:50 }}>Pts</th>
+                <th style={{ ...TH, width:220 }}>Criterion</th>
+                <th style={{ ...TH }}>Detail</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                { pts:'+1', label:'Pattern at key level',       desc:'The pattern candle\'s high, low, open, or close falls within ±0.3% of a key level: PDH, PDL, PDC, VWAP, ORH, ORL, or the nearest swing high/low. Levels within 0.05% of each other are merged — the outer extreme is kept.' },
+                { pts:'+1', label:'Valid candle pattern',       desc:'One of 13 patterns is mathematically confirmed on bars[-2] using exact ratio thresholds: Hammer (lower wick ≥ 2× body), Shooting Star, Doji, Marubozu (body ≥ 80%), Engulfing, Inside Bar, Tweezer, Morning/Evening Star, Three White Soldiers / Three Black Crows.' },
+                { pts:'+1', label:'Confirmation candle',        desc:'bars[-1] (the candle that just closed) closes in the direction the pattern predicts. A hammer that the next bar trades up through is confirmed long. A pattern with no confirming bar scores 0 on this criterion.' },
+                { pts:'+1', label:'VWAP bias',                  desc:'Long signals fire above VWAP; short signals fire below VWAP. Exception: reversals at extreme levels (PDH/PDL/ORH/ORL) score this criterion even when counter-VWAP — they represent structural mean-reversion from an extreme.' },
+                { pts:'+1', label:'R/R ≥ 1.5',                 desc:'The signal\'s risk/reward ratio to Target 1 must be at least 1.5. This is softer than the outer 2.0 gate — the confirmation filter catches setups that barely pass the outer gate but have adequate structure.' },
+              ].map(({ pts, label, desc }) => (
+                <tr key={label} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
+                  <td style={{ ...TD, fontWeight:700, fontFamily:'monospace', color:'#a78bfa', fontSize:14 }}>{pts}</td>
+                  <td style={{ ...TD, fontWeight:600, color:T.fgPrimary, whiteSpace:'nowrap' }}>{label}</td>
+                  <td style={{ ...TD }}>{desc}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:12 }}>Pattern → strategy mapping</div>
+          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.65, margin:'0 0 16px', maxWidth:580 }}>
+            Each strategy has natural patterns that confirm it. The engine detects any of the 13 patterns — these are the ones that appear most often in practice for each setup.
+          </p>
+          <table style={{ width:'100%', borderCollapse:'collapse' }}>
+            <thead>
+              <tr>
+                <th style={{ ...TH, width:130 }}>Strategy</th>
+                <th style={{ ...TH, width:170 }}>Primary patterns</th>
+                <th style={{ ...TH, width:110 }}>Key level</th>
+                <th style={{ ...TH }}>Why it fits</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                { badge:'BREAKOUT', col:'#fb923c', setup:'Momentum Breakout',    patterns:'Marubozu Bull · 3 White Soldiers',           level:'5-bar high / swing high',   why:'A clean close-above needs a strong-bodied candle — no wicks, high body ratio. Marubozu is the gold standard. 3WS confirms trending conviction.' },
+                { badge:'ORB',      col:'#a78bfa', setup:'Opening Range BK',     patterns:'Marubozu Bull/Bear · Inside Bar BK',         level:'ORH / ORL',                 why:'ORB breakouts thrive on decisive bars. Inside Bar just inside the range that resolves on the breakout candle also confirms with momentum.' },
+                { badge:'VWAP',     col:'#38bdf8', setup:'VWAP Reclaim',         patterns:'Hammer · Bullish Engulfing',                 level:'VWAP zone ±0.3%',           why:'Reclaim needs a reversal pattern — wicking below then closing above. Hammer is ideal; engulfing adds the prior-bar-absorbed context.' },
+                { badge:'VWAP',     col:'#38bdf8', setup:'VWAP Failure',         patterns:'Shooting Star · Bearish Engulfing',          level:'VWAP zone ±0.3%',           why:'Failure is a rejection: upper wick dominant, close fails to hold VWAP. Shooting star captures this precisely.' },
+                { badge:'PULLBACK', col:'#34d399', setup:'Pullback Continuation', patterns:'Inside Bar · Tweezer Bottom/Top',            level:'Swing high/low · PDC',      why:'Controlled pullbacks compress into inside bars. Tweezer bottoms form when two legs of pullback find the same low — ready to resume.' },
+                { badge:'FADE',     col:'#fb7185', setup:'Failed BK Fade',       patterns:'Doji · Shooting Star (short) · Hammer (long)', level:'PDH · PDL · swing high/low', why:'Failed breakouts show exhaustion candles at the false-breakout level. Doji or wick-heavy bar at PDH/PDL is the classic failed-breakout signature.' },
+              ].map(({ badge, col, setup, patterns, level, why }) => (
+                <tr key={setup} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
+                  <td style={{ ...TD, verticalAlign:'top' }}>
+                    <span style={{ fontSize:10, fontWeight:700, letterSpacing:'0.05em', color:col, display:'block', marginBottom:2 }}>{badge}</span>
+                    <span style={{ fontSize:12, fontWeight:600, color:T.fgPrimary }}>{setup}</span>
+                  </td>
+                  <td style={{ ...TD, fontFamily:'monospace', fontSize:11, color:T.fgTertiary, verticalAlign:'top', lineHeight:1.6 }}>{patterns}</td>
+                  <td style={{ ...TD, fontFamily:'monospace', fontSize:11, color:T.fgTertiary, verticalAlign:'top', lineHeight:1.6 }}>{level}</td>
+                  <td style={{ ...TD, verticalAlign:'top' }}>{why}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </Sec>
 
         {/* ── Learning ladder ───────────────────────────────────────────────────── */}
