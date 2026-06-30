@@ -632,6 +632,43 @@ export function Strategies() {
               ))}
             </tbody>
           </table>
+          <div style={{ height:24 }} />
+          <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:12 }}>Estimated win-rate bands</div>
+          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.65, margin:'0 0 16px', maxWidth:580 }}>
+            Practical testing ranges per pattern when confirmed at the right key level. Not guarantees — the system tracks actual results in the Journal analytics.
+          </p>
+          <table style={{ width:'100%', borderCollapse:'collapse' }}>
+            <thead>
+              <tr>
+                <th style={{ ...TH, width:180 }}>Pattern</th>
+                <th style={{ ...TH, width:220 }}>Best location</th>
+                <th style={{ ...TH, width:150 }}>Est. win-rate band</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                { pattern:'Hammer / Pin Bar',              loc:'PDL · VWAP · support',            band:'50% – 62%' },
+                { pattern:'Shooting Star / Inv. Hammer',   loc:'PDH · PDC · resistance',          band:'50% – 62%' },
+                { pattern:'Bullish Engulfing',             loc:'Support · VWAP reclaim',          band:'52% – 65%' },
+                { pattern:'Bearish Engulfing',             loc:'PDH · PDC · resistance',          band:'52% – 66%' },
+                { pattern:'Doji + confirmation',           loc:'Major level only',                band:'48% – 58%' },
+                { pattern:'Inside Bar breakout',           loc:'Trend or compression at level',   band:'48% – 60%' },
+                { pattern:'Marubozu breakout',             loc:'Break-and-hold of major level',   band:'55% – 70%' },
+                { pattern:'Tweezer Bottom',                loc:'Major support',                   band:'50% – 60%' },
+                { pattern:'Tweezer Top',                   loc:'Major resistance',                band:'50% – 60%' },
+                { pattern:'Morning Star',                  loc:'Major bottom / PDL sweep',        band:'55% – 68%' },
+                { pattern:'Evening Star',                  loc:'Major top / PDH sweep',           band:'55% – 68%' },
+                { pattern:'Three White Soldiers',          loc:'Trend continuation',              band:'54% – 66%' },
+                { pattern:'Three Black Crows',             loc:'Trend continuation',              band:'54% – 66%' },
+              ].map(({ pattern, loc, band }) => (
+                <tr key={pattern} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
+                  <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{pattern}</td>
+                  <td style={{ ...TD, color:T.fgSecondary }}>{loc}</td>
+                  <td style={{ ...TD, fontFamily:'monospace', fontWeight:600, color:'#2dd4bf' }}>{band}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </Sec>
 
         {/* ── Learning ladder ───────────────────────────────────────────────────── */}
