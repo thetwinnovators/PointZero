@@ -99,6 +99,9 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = [], 
     maxPositions,
     totalExposure:        exposure,
     circuitBreakerTripped: !!(dailyRisk.blocked),
+    // The circuit breaker trips on this value (daemon's trade-by-trade ledger),
+    // not on the equity-based dailyPL. Expose it so the UI bar matches the breaker.
+    breakerRealizedPL:    dailyRisk.realized_pnl ?? 0,
     realizedPL:           realized,
     unrealizedPL:         unrealized,
   }

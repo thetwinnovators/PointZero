@@ -181,7 +181,9 @@ export function RiskSidebar() {
   }
 
   if (!r) return <div className="flex flex-col gap-4 p-4" style={{ borderLeft: `0.5px solid ${T.borderDefault}` }} />
-  const plLimitUsed = r.dailyLossLimit ? Math.abs(r.dailyPL) / r.dailyLossLimit : 0
+  // Use the daemon's trade-by-trade ledger (same source as the circuit breaker)
+  // for the limit bar so the percentage matches when the breaker trips.
+  const plLimitUsed = r.dailyLossLimit ? Math.abs(r.breakerRealizedPL) / r.dailyLossLimit : 0
   const dayPos = r.dailyPL >= 0
 
   return (
@@ -253,7 +255,7 @@ export function RiskSidebar() {
             </div>
             <div style={{ fontSize: 11, color: T.fgTertiary, marginTop: 4 }}>
               {r.accountLoaded
-                ? `${dayPos ? '+' : ''}${r.dailyPLPct.toFixed(2)}% · ${(plLimitUsed * 100).toFixed(0)}% of limit used`
+                ? `${dayPos ? '+' : ''}${r.dailyPLPct.toFixed(2)}% · ${(plLimitUsed * 100).toFixed(0)}% of breaker limit`
                 : 'Account data unavailable'}
             </div>
             <div className="mt-3 h-1 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
@@ -440,7 +442,7 @@ export function Risk() {
   const T = useT()
   const { risk: r, positions: MOCK_POSITIONS } = useV2()
   if (!r) return null
-  const plLimitUsed = r.dailyLossLimit ? Math.abs(r.dailyPL) / r.dailyLossLimit : 0
+  const plLimitUsed = r.dailyLossLimit ? Math.abs(r.breakerRealizedPL) / r.dailyLossLimit : 0
 
   return (
     <div className="flex flex-col p-5 gap-5">
