@@ -70,11 +70,12 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = [], 
     })
     .reduce((s, p) => s + (p.pnl ?? 0), 0)
 
-  // Broker-grade daily P&L: equity vs yesterday's close (Alpaca last_equity).
-  // The local realized+unrealized reconstruction goes blind when positions are
-  // closed without a recorded pnl (EOD flattens, server-side bracket fills).
-  const lastEquity = parseFloat(account.last_equity ?? 0)
-  const dailyPL    = lastEquity > 0 ? equity - lastEquity : realized + unrealized
+  // Today's P&L = daemon's realized ledger (resets to 0 at each day start)
+  // plus current unrealized on open positions. This reads $0.00 at the start
+  // of every trading day regardless of overnight equity drift or yesterday's
+  // open positions. The equity-based (equity − last_equity) formula carried
+  // overnight changes into "today," making the day appear to start in loss.
+  const dailyPL = (dailyRisk.realized_pnl ?? 0) + unrealized
   // All-time P&L: equity vs. the $100k starting balance Alpaca provisions paper accounts with.
   // (equity − last_equity would only show "since yesterday's close", not the true running total.)
   const overallPL  = equity - PAPER_INITIAL_BALANCE
