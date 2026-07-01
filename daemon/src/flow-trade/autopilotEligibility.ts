@@ -32,8 +32,9 @@ export function symbolBucket(symbol: string): SymbolBucket {
  * Tier ladder: disabled → shadow → limited → full
  * Each tier gates whether an order is placed and at what size fraction.
  *
- * Sim vs live: paper trading executes immediately (full size) so the autopilot
- * is actually useful. Prove-first validation only gates real-money (live) trades.
+ * Sim and live both go through the same ladder. The old sim bypass let every
+ * signal trade at full size on paper regardless of scorecard, defeating the
+ * entire prove-first validation. Now the scorecard gates paper trades too.
  */
 export function checkAutopilotEligibility(
   _strategy: SetupType,
@@ -54,12 +55,10 @@ export function checkAutopilotEligibility(
     return { tier: 'shadow', sizeMultiplier: 0, reason: `Regime ${regime} — autopilot suppressed` }
   }
 
-  // Paper (sim): execute at full size — no real money at risk, learn by doing.
-  // Chop fades, breakouts, pullbacks — all valid to paper-trade immediately.
-  if (environment === 'sim') {
-    return { tier: 'full', sizeMultiplier: 1.0, reason: 'Sim — paper trading at full size' }
-  }
-
+  // Both sim and live go through the same prove-first validation ladder.
+  // The old sim bypass (always full, sizeMultiplier 1.0) let every signal
+  // trade at full size regardless of scorecard, which is why the paper
+  // account kept losing — bad strategies were never gated out.
   // Live: prove-first validation ladder protects real capital.
   if (!entry || entry.sample_size === 0) {
     return { tier: 'shadow', sizeMultiplier: 0, reason: 'No scorecard data — shadow default' }
