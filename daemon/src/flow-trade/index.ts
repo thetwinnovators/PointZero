@@ -15,7 +15,7 @@ import { getHTFBias } from './htfBias.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
 import { ValidationScorecard } from './validationScorecard.js'
-import { checkAutopilotEligibility } from './autopilotEligibility.js'
+import { checkAutopilotEligibility, symbolBucket } from './autopilotEligibility.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
 import { rotateWatchlist } from './watchlistRotation.js'
@@ -614,6 +614,10 @@ export class FlowTradeModule {
     return parseInt(this.getSetting('conviction_threshold', '4'), 10)
   }
 
+  private isEtfOnly(): boolean {
+    return this.getSetting('etf_only', '0') === '1'
+  }
+
   private getAiMode(): string {
     if (this.aiModeCache !== null) return this.aiModeCache
     const row = this.db.prepare("SELECT value FROM settings WHERE key = 'ai_mode'").get() as { value: string } | undefined
@@ -651,6 +655,18 @@ export class FlowTradeModule {
     // a risk halt forces size 0 (shadow) here rather than skipping the signal,
     // and the consecutive/daily-loss breaker never freezes the learning loop.
     const regime = raw.regime ?? this.regimeClassifier.getRegime()
+
+    // ETF-only mode: non-ETF symbols run as shadow so scorecard data still
+    // accumulates, but no paper fills are placed.
+    if (this.isEtfOnly() && symbolBucket(signal.symbol) !== 'etf') {
+      const reason = 'ETF-only mode — non-ETF symbol'
+      console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
+      this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
+      const etfEntry = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)
+      if (etfEntry?.status !== 'disabled') this.openShadowTrade(signal, signal.conviction_score ?? 4, regime)
+      return
+    }
+
     const entry  = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)
     const elig   = riskAllowed
       ? checkAutopilotEligibility(
@@ -1537,6 +1553,7 @@ export class FlowTradeModule {
         max_open_positions:   parseInt(this.getSetting('max_open_positions',    '3'),  10),
         daily_loss_limit_pct: parseFloat(this.getSetting('daily_loss_limit_pct','2')),
         scan_cadence_min:     parseInt(this.getSetting('scan_cadence_min',      '5'),  10),
+        etf_only:             this.isEtfOnly(),
       }
     })
 
@@ -1554,6 +1571,12 @@ export class FlowTradeModule {
         ).run(ai_mode)
         this.aiModeCache = null
         this.hub.emit({ type: 'status_change', data: { ai_mode } })
+      }
+
+      if ('etf_only' in body) {
+        this.db.prepare(
+          "INSERT INTO settings (key, value) VALUES ('etf_only', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        ).run(body.etf_only ? '1' : '0')
       }
 
       const numericBounds: Record<string, [number, number]> = {
