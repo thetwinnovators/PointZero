@@ -600,7 +600,8 @@ function CalendarView({ trades, onSelectDay, selectedDay }) {
             }}
           >
             {CAL_MONTHS.map(opt => (
-              <option key={`${opt.year}-${opt.month}`} value={`${opt.year}-${opt.month}`}>
+              <option key={`${opt.year}-${opt.month}`} value={`${opt.year}-${opt.month}`}
+                style={{ background: '#1a1c22', color: 'rgba(255,255,255,0.85)' }}>
                 {opt.label}
               </option>
             ))}

@@ -115,7 +115,7 @@ export function Settings() {
   const { aiMode: mode, setAiMode, ftSettings, saveFtSettings } = useV2()
   const massiveKeySet = !!localStorage.getItem('ft:massiveApiKey')
 
-  const { convictionThreshold, riskPerTradePct, maxOpenPositions, dailyLossLimitPct, scanCadenceMin } = ftSettings
+  const { convictionThreshold, riskPerTradePct, maxOpenPositions, dailyLossLimitPct, scanCadenceMin, etfOnly } = ftSettings
 
   const misconfig  = riskPerTradePct >= dailyLossLimitPct
   const impliedMax = dailyLossLimitPct > 0 ? Math.floor(dailyLossLimitPct / riskPerTradePct) : '—'
@@ -223,6 +223,12 @@ export function Settings() {
                   helper="Minutes between candle-close scans; shorter = more CPU + API load"
                   value={scanCadenceMin} min={1} max={60} step={1}
                   onChange={v => saveFtSettings({ scan_cadence_min: v })}
+                />
+                <ToggleRow
+                  label="ETF only"
+                  helper="Autopilot executes paper fills on ETFs only (SPY, QQQ, IWM, DIA). Other symbols still scan and accumulate scorecard data."
+                  enabled={etfOnly}
+                  onChange={v => saveFtSettings({ etf_only: v })}
                 />
                 <div
                   className="rounded-lg px-3 py-2.5 flex items-start gap-2"

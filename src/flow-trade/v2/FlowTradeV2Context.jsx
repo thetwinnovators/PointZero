@@ -266,6 +266,7 @@ const DEFAULT_FT_SETTINGS = {
   maxOpenPositions:    3,
   dailyLossLimitPct:   2.0,
   scanCadenceMin:      5,
+  etfOnly:             false,
 }
 
 const DEFAULT_STATE = {
@@ -386,6 +387,7 @@ function DataLayer({ children }) {
         maxOpenPositions:    settings?.max_open_positions     ?? DEFAULT_FT_SETTINGS.maxOpenPositions,
         dailyLossLimitPct:   settings?.daily_loss_limit_pct  ?? DEFAULT_FT_SETTINGS.dailyLossLimitPct,
         scanCadenceMin:      settings?.scan_cadence_min       ?? DEFAULT_FT_SETTINGS.scanCadenceMin,
+        etfOnly:             settings?.etf_only               ?? DEFAULT_FT_SETTINGS.etfOnly,
       }
       setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', ftSettings, approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], marketOpen: daemonStatus?.marketOpen ?? null, autopilot: daemonStatus?.autopilot ?? null, lastUpdated: Date.now(), loading: false, offline: false })
     } catch (err) {
@@ -450,8 +452,9 @@ function DataLayer({ children }) {
     if ('maxOpenPositions'    in patch) apiPatch.max_open_positions     = patch.maxOpenPositions
     if ('dailyLossLimitPct'   in patch) apiPatch.daily_loss_limit_pct  = patch.dailyLossLimitPct
     if ('scanCadenceMin'      in patch) apiPatch.scan_cadence_min       = patch.scanCadenceMin
+    if ('etfOnly'             in patch) apiPatch.etf_only               = patch.etfOnly
     // Also accept snake_case keys directly (e.g. from Settings onChange handlers)
-    for (const k of ['conviction_threshold','risk_per_trade_pct','max_open_positions','daily_loss_limit_pct','scan_cadence_min']) {
+    for (const k of ['conviction_threshold','risk_per_trade_pct','max_open_positions','daily_loss_limit_pct','scan_cadence_min','etf_only']) {
       if (k in patch) apiPatch[k] = patch[k]
     }
     try {
