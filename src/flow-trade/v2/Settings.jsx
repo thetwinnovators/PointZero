@@ -225,8 +225,8 @@ export function Settings() {
                   onChange={v => saveFtSettings({ scan_cadence_min: v })}
                 />
                 <ToggleRow
-                  label="ETF only"
-                  helper="Autopilot executes paper fills on ETFs only (SPY, QQQ, IWM, DIA). Other symbols still scan and accumulate scorecard data."
+                  label="Approved instruments only"
+                  helper="Autopilot only fills ETFs (SPY, QQQ, IWM, DIA, VOO…), gold (GLD, IAU), oil (USO), and bitcoin (IBIT, FBTC, BTCUSD). All other symbols shadow-trade to build scorecard data."
                   enabled={etfOnly}
                   onChange={v => saveFtSettings({ etf_only: v })}
                 />
