@@ -1,6 +1,14 @@
 import Database from 'better-sqlite3'
 
-const DEFAULT_SYMBOLS = ['SPY', 'QQQ', 'AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMD', 'AMZN', 'META', 'GOOGL']
+// Approved instruments: major ETFs, gold, oil, and bitcoin ETFs.
+// Kept in sync with APPROVED_SYMBOLS in autopilotEligibility.ts (BTCUSD excluded — not an equity).
+const APPROVED_EQUITY_SYMBOLS = [
+  'SPY', 'QQQ', 'IWM', 'DIA', 'VOO', 'IVV', 'QQQM',
+  'GLD', 'IAU', 'GLDM',
+  'USO', 'UCO',
+  'IBIT', 'FBTC', 'BITB', 'ARKB',
+]
+const DEFAULT_SYMBOLS = APPROVED_EQUITY_SYMBOLS
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS watchlist (
@@ -168,11 +176,20 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   const { c } = db.prepare('SELECT COUNT(*) as c FROM watchlist').get() as { c: number }
   if (c === 0) {
     const ins = db.prepare(
-      'INSERT OR IGNORE INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 0, 1, ?)',
+      'INSERT OR IGNORE INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 1, 1, ?)',
     )
     const now = new Date().toISOString()
     for (const sym of DEFAULT_SYMBOLS) ins.run(sym, now)
   }
+
+  // Enforce approved-instruments list on every startup (idempotent).
+  // Deactivates anything outside the approved set; seeds + pins everything inside it.
+  const placeholders = APPROVED_EQUITY_SYMBOLS.map(() => '?').join(', ')
+  db.prepare(`UPDATE watchlist SET active = 0, pinned = 0 WHERE symbol NOT IN (${placeholders})`).run(...APPROVED_EQUITY_SYMBOLS)
+  const approvedIns = db.prepare('INSERT OR IGNORE INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 1, 1, ?)')
+  const migrateNow = new Date().toISOString()
+  for (const sym of APPROVED_EQUITY_SYMBOLS) approvedIns.run(sym, migrateNow)
+  db.prepare(`UPDATE watchlist SET active = 1, pinned = 1 WHERE symbol IN (${placeholders})`).run(...APPROVED_EQUITY_SYMBOLS)
 
   return db
 }
