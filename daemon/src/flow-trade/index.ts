@@ -15,7 +15,7 @@ import { getHTFBias } from './htfBias.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
 import { ValidationScorecard } from './validationScorecard.js'
-import { checkAutopilotEligibility, symbolBucket } from './autopilotEligibility.js'
+import { checkAutopilotEligibility, symbolBucket, isApprovedSymbol } from './autopilotEligibility.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
 import { rotateWatchlist } from './watchlistRotation.js'
@@ -615,7 +615,7 @@ export class FlowTradeModule {
   }
 
   private isEtfOnly(): boolean {
-    return this.getSetting('etf_only', '0') === '1'
+    return this.getSetting('etf_only', '1') === '1'
   }
 
   private getAiMode(): string {
@@ -656,10 +656,11 @@ export class FlowTradeModule {
     // and the consecutive/daily-loss breaker never freezes the learning loop.
     const regime = raw.regime ?? this.regimeClassifier.getRegime()
 
-    // ETF-only mode: non-ETF symbols run as shadow so scorecard data still
-    // accumulates, but no paper fills are placed.
-    if (this.isEtfOnly() && symbolBucket(signal.symbol) !== 'etf') {
-      const reason = 'ETF-only mode — non-ETF symbol'
+    // Approved-instruments gate: only ETFs, bitcoin, gold, and oil symbols
+    // execute as paper fills. Others still shadow-trade so scorecard data
+    // accumulates. Disable the "ETF only" toggle in Settings to lift this.
+    if (this.isEtfOnly() && !isApprovedSymbol(signal.symbol)) {
+      const reason = 'Restricted mode — symbol not in approved list'
       console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
       const etfEntry = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)

@@ -27,6 +27,33 @@ export function symbolBucket(symbol: string): SymbolBucket {
 }
 
 /**
+ * Instruments approved for autopilot execution.
+ * Covers: major S&P 500 / NASDAQ / Dow ETFs, gold ETFs, oil ETFs,
+ * spot-bitcoin ETFs, and the Alpaca crypto symbol for BTC.
+ * "Until further notice" gate — expand when scope widens.
+ */
+const APPROVED_SYMBOLS = new Set([
+  // S&P 500
+  'SPY', 'VOO', 'IVV',
+  // NASDAQ 100
+  'QQQ', 'QQQM',
+  // Russell 2000 / Dow
+  'IWM', 'DIA',
+  // Gold
+  'GLD', 'IAU', 'GLDM',
+  // Oil
+  'USO', 'UCO',
+  // Bitcoin ETFs (equity-listed)
+  'IBIT', 'FBTC', 'BITB', 'ARKB',
+  // Bitcoin crypto (Alpaca crypto API)
+  'BTCUSD',
+])
+
+export function isApprovedSymbol(symbol: string): boolean {
+  return APPROVED_SYMBOLS.has(symbol)
+}
+
+/**
  * Returns the autopilot eligibility tier for a specific strategy-symbol-regime combination.
  *
  * Tier ladder: disabled → shadow → limited → full
