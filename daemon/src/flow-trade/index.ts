@@ -1753,18 +1753,17 @@ export class FlowTradeModule {
           }
         } catch { /* fall back to local pnl for past days */ }
 
-        // Today: live equity delta is always more accurate than settled history
+        // Today: use daily_risk.realized_pnl so the calendar matches the Risk
+        // sidebar (both derived from closeLocalPosition). Equity delta was used
+        // previously but equity − last_equity includes open-position unrealized
+        // P&L and Alpaca fill-price slippage, so it disagreed with the sidebar.
         const today = getTradeDateNY()
         if (today.startsWith(m)) {
-          try {
-            const account = await this.alpacaFetch('/v2/account')
-            const eq   = parseFloat(account?.equity      ?? '0')
-            const last = parseFloat(account?.last_equity ?? '0')
-            if (eq > 0 && last > 0) {
-              const e = (days[today] ??= { realized: 0, fills: 0, closes: 0 })
-              e.realized = Math.round((eq - last) * 100) / 100
-            }
-          } catch { /* keep local pnl for today */ }
+          const riskRow = this.db.prepare('SELECT realized_pnl FROM daily_risk WHERE trade_date = ?').get(today) as { realized_pnl: number } | undefined
+          if (riskRow != null) {
+            const e = (days[today] ??= { realized: 0, fills: 0, closes: 0 })
+            e.realized = Math.round(riskRow.realized_pnl * 100) / 100
+          }
         }
       }
 
