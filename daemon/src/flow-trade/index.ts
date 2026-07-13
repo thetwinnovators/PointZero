@@ -1999,7 +1999,18 @@ export class FlowTradeModule {
       if (!requireAuth(req, reply)) return
       const { symbol } = req.params as { symbol: string }
       try {
+        // Snapshot position before the async flatten — ready to write atomically on return.
+        const openPos = this.db.prepare(
+          "SELECT * FROM positions WHERE symbol = ? AND status = 'open'",
+        ).get(symbol.toUpperCase()) as Position | undefined
         const result = await this.executionRouter.flattenSymbol(symbol.toUpperCase())
+        if (result.flattened && openPos) {
+          // Write close_price and pnl immediately — don't wait for syncAlpacaState()
+          // to find the fill (it may race and write status='closed'/pnl=null instead).
+          // closeLocalPosition() is atomic (AND status='open'), so if syncAlpacaState
+          // happened to win the race it's a safe no-op here.
+          this.closeLocalPosition(openPos, result.closePrice ?? null, 'user_closed')
+        }
         return result
       } catch (e: any) {
         return reply.code(502).send({ error: e.message })
