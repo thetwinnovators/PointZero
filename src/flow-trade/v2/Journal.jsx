@@ -502,6 +502,7 @@ function DayReceipt({ date, onClose }) {
 
 function CalendarView({ trades, onSelectDay, selectedDay }) {
   const T = useT()
+  const { risk } = useV2()
   const now = new Date()
   const [viewYear,  setViewYear]  = useState(now.getFullYear())
   const [viewMonth, setViewMonth] = useState(now.getMonth())
@@ -541,15 +542,32 @@ function CalendarView({ trades, onSelectDay, selectedDay }) {
 
   // Prefer fill truth when loaded
   const usingFills = fillDays != null
+  const isViewingCurrentMonth = viewYear === now.getFullYear() && viewMonth === now.getMonth()
+  const todayDate = now.getDate()
+
+  // For today: patch the stale fill value with the live risk figure so the cell
+  // always matches the Risk sidebar (both from daily_risk.realized_pnl).
+  const todayKey = isViewingCurrentMonth
+    ? `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(todayDate).padStart(2, '0')}`
+    : null
+  const todayFd = todayKey && fillDays ? fillDays[todayKey] : null
+  const liveTodayPL = isViewingCurrentMonth && risk?.dailyPL != null ? risk.dailyPL : null
+
   const monthTotalPL = usingFills
     ? Object.values(fillDays).reduce((s, d) => s + d.realized, 0)
+      - (todayFd?.realized ?? 0) + (liveTodayPL ?? todayFd?.realized ?? 0)
     : localTotalPL
   const monthTradeCount = usingFills
     ? Object.values(fillDays).reduce((s, d) => s + d.closes, 0)
     : localTradeCount
   const dataForDay = (day) => {
+    const isToday = isViewingCurrentMonth && day === todayDate
     if (usingFills) {
       const fd = fillDays[`${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`]
+      if (isToday && liveTodayPL != null) {
+        const count = fd?.closes ?? 0
+        return count > 0 ? { pl: liveTodayPL, count } : null
+      }
       return fd && fd.closes > 0 ? { pl: fd.realized, count: fd.closes } : null
     }
     return dayMap[day] ?? null
