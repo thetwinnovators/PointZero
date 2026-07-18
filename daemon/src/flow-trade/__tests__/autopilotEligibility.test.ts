@@ -26,8 +26,15 @@ function entry(overrides: Partial<ScorecardEntry> = {}): ScorecardEntry {
     max_drawdown: 0,
     status: 'shadow',
     updated_at: new Date().toISOString(),
+    total_r: 0,
+    gross_win_r: 0,
+    gross_loss_r: 0,
+    peak_r: 0,
+    max_dd_r: 0,
     expectancy: 0,
     profit_factor: 0,
+    expectancy_r: 0,
+    profit_factor_r: 0,
     ...overrides,
   }
 }
@@ -149,17 +156,17 @@ describe('checkAutopilotEligibility tier thresholds', () => {
   })
 })
 
-describe('sim environment — paper trades immediately, no scorecard wait', () => {
-  it('sim with no scorecard history → full size 1.0 (paper learns by doing)', () => {
+describe('sim environment — same prove-first ladder as live (bypass removed)', () => {
+  it('sim with no scorecard history → shadow (the ladder gates paper too)', () => {
     const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES, 'sim')
-    assert.equal(res.tier, 'full')
-    assert.equal(res.sizeMultiplier, 1.0)
+    assert.equal(res.tier, 'shadow')
+    assert.equal(res.sizeMultiplier, 0)
   })
 
-  it('sim chop with no record → full (chop is not vetoed; fade is designed for it)', () => {
+  it('sim chop with no record → shadow (ladder gates it, not the regime)', () => {
     const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'no_trade_chop', null, OK_GATES, 'sim')
-    assert.equal(res.tier, 'full')
-    assert.equal(res.sizeMultiplier, 1.0)
+    assert.equal(res.tier, 'shadow')
+    assert.equal(res.sizeMultiplier, 0)
   })
 
   it('sim still honors account hard gates', () => {
@@ -194,6 +201,49 @@ describe('sim environment — paper trades immediately, no scorecard wait', () =
     const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES)
     assert.equal(res.tier, 'shadow')
     assert.equal(res.sizeMultiplier, 0)
+  })
+})
+
+describe('checkAutopilotEligibility v5 (R-multiple) thresholds', () => {
+  it('v5 entry meeting Full-R thresholds (incl. status==="full") → full', () => {
+    // FULL_V5: sample>=50, expectancy_r>=0.10, max_dd_r<=4, PF_r>=1.3.
+    const full = entry({
+      version: 'v5', sample_size: 60, expectancy_r: 0.15,
+      profit_factor_r: 1.6, max_dd_r: 3, status: 'full',
+    })
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', full, OK_GATES)
+    assert.equal(res.tier, 'full')
+    assert.equal(res.sizeMultiplier, 1.0)
+  })
+
+  it('v5 entry meeting only Limited-R thresholds → limited 0.35', () => {
+    // LTD_V5: sample>=20, expectancy_r>=0.05, max_dd_r<=5.
+    const ltd = entry({
+      version: 'v5', sample_size: 25, expectancy_r: 0.07,
+      profit_factor_r: 1.1, max_dd_r: 4.5, status: 'limited',
+    })
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', ltd, OK_GATES)
+    assert.equal(res.tier, 'limited')
+    assert.equal(res.sizeMultiplier, 0.35)
+  })
+
+  it('v5 entry with excessive cumulative-R drawdown stays shadow', () => {
+    const risky = entry({
+      version: 'v5', sample_size: 30, expectancy_r: 0.20,
+      profit_factor_r: 1.4, max_dd_r: 6, status: 'shadow',
+    })
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', risky, OK_GATES)
+    assert.equal(res.tier, 'shadow')
+    assert.equal(res.sizeMultiplier, 0)
+  })
+
+  it('v4 entry is still judged on dollar thresholds (no-cliff fallback)', () => {
+    const v4 = entry({
+      sample_size: 25, expectancy: 0.12, profit_factor: 1.1,
+      gross_losses: 100, max_drawdown: 10, status: 'limited',
+    })
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', v4, OK_GATES)
+    assert.equal(res.tier, 'limited')
   })
 })
 

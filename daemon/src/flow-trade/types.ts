@@ -80,6 +80,10 @@ export interface Position {
   closed_at: string | null
   /** 0 = full size, 1 = already scaled 50% off at 1R */
   scaled?: number
+  /** Realized P&L already booked from the 1R partial scale (0 until scaled). */
+  partial_pnl?: number | null
+  /** Share count at open — `quantity` shrinks after the partial scale. */
+  initial_quantity?: number | null
   /** Active chandelier trailing stop price (null until 1R scale-out). */
   trail_stop?: number | null
   /** Alpaca parent bracket order ID — used to locate and amend the stop leg. */
@@ -125,6 +129,8 @@ export interface DailyRisk {
   force_closed_at: string | null
   /** Count of consecutive losing trades today — resets to 0 on any win. */
   consecutive_losses?: number
+  /** Broker equity captured at the daily reset — the daily-loss limit base. */
+  equity_open?: number | null
 }
 
 export interface AccountSnapshot {

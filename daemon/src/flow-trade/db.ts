@@ -151,6 +151,16 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   // Hot path: resolve open shadow trades for a symbol on every tick.
   try { db.prepare('CREATE INDEX IF NOT EXISTS idx_shadow_open ON shadow_trades(symbol, status)').run() } catch { /* already present */ }
 
+  // v7 migrations: risk-based sizing + partial-scale P&L + R-multiple scorecard
+  try { db.prepare('ALTER TABLE positions  ADD COLUMN partial_pnl      REAL DEFAULT 0').run() }  catch { /* already present */ }
+  try { db.prepare('ALTER TABLE positions  ADD COLUMN initial_quantity INTEGER').run() }         catch { /* already present */ }
+  try { db.prepare('ALTER TABLE daily_risk ADD COLUMN equity_open      REAL').run() }            catch { /* already present */ }
+  try { db.prepare('ALTER TABLE scorecard  ADD COLUMN total_r          REAL DEFAULT 0').run() }  catch { /* already present */ }
+  try { db.prepare('ALTER TABLE scorecard  ADD COLUMN gross_win_r      REAL DEFAULT 0').run() }  catch { /* already present */ }
+  try { db.prepare('ALTER TABLE scorecard  ADD COLUMN gross_loss_r     REAL DEFAULT 0').run() }  catch { /* already present */ }
+  try { db.prepare('ALTER TABLE scorecard  ADD COLUMN peak_r           REAL DEFAULT 0').run() }  catch { /* already present */ }
+  try { db.prepare('ALTER TABLE scorecard  ADD COLUMN max_dd_r         REAL DEFAULT 0').run() }  catch { /* already present */ }
+
   try {
     db.prepare(`CREATE TABLE IF NOT EXISTS spy_bars (
       ts     INTEGER PRIMARY KEY,

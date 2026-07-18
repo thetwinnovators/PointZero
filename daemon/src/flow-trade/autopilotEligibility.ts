@@ -1,10 +1,12 @@
 import type { SetupType, Regime, AutopilotTier, SymbolBucket } from './types.js'
 import type { ScorecardEntry } from './validationScorecard.js'
 
-// Shadow → Limited thresholds
+// v4 (dollar-expectancy) thresholds
 const LTD = { minSample: 20, minExpectancy: 0.10, maxDrawdownPct: 0.15 }
-// Limited → Full thresholds
 const FULL = { minSample: 50, minExpectancy: 0.15, maxDrawdownPct: 0.12, minPF: 1.3 }
+// v5 (R-multiple) thresholds — mirrors validationScorecard.ts
+const LTD_V5  = { minSample: 20, minExpectancyR: 0.05, maxDDR: 5 }
+const FULL_V5 = { minSample: 50, minExpectancyR: 0.10, maxDDR: 4, minPF: 1.3 }
 
 export interface EligibilityResult {
   tier: AutopilotTier
@@ -93,6 +95,35 @@ export function checkAutopilotEligibility(
 
   if (entry.status === 'disabled') {
     return { tier: 'disabled', sizeMultiplier: 0, reason: 'Scorecard manually disabled' }
+  }
+
+  // v5 rows gate on R-multiple expectancy and cumulative-R drawdown; v4 rows on
+  // the legacy dollar thresholds. The scorecard hands us v5 once a bucket has a
+  // meaningful R sample, else v4 — so promotions carry through the cutover.
+  if (entry.version === 'v5') {
+    if (
+      entry.sample_size     >= FULL_V5.minSample &&
+      entry.expectancy_r    >= FULL_V5.minExpectancyR &&
+      entry.max_dd_r        <= FULL_V5.maxDDR &&
+      entry.profit_factor_r >= FULL_V5.minPF &&
+      entry.status          === 'full'
+    ) {
+      return { tier: 'full', sizeMultiplier: 1.0, reason: 'Passed Full thresholds (R)' }
+    }
+    if (
+      entry.sample_size  >= LTD_V5.minSample &&
+      entry.expectancy_r >= LTD_V5.minExpectancyR &&
+      entry.max_dd_r     <= LTD_V5.maxDDR
+    ) {
+      return { tier: 'limited', sizeMultiplier: 0.35, reason: 'Passed Limited thresholds (R)' }
+    }
+    return {
+      tier: 'shadow',
+      sizeMultiplier: 0,
+      reason: entry.sample_size < LTD_V5.minSample
+        ? `Insufficient sample (${entry.sample_size}/${LTD_V5.minSample})`
+        : `Below R-expectancy threshold (${entry.expectancy_r.toFixed(3)} < ${LTD_V5.minExpectancyR})`,
+    }
   }
 
   const ddPct = entry.gross_losses > 0 ? entry.max_drawdown / entry.gross_losses : 0

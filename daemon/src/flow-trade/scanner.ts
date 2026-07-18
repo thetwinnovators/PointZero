@@ -57,7 +57,16 @@ export class Scanner {
     return this.orb.getRange(symbol)
   }
 
-  onTick(tick: Tick): RawSignal[] {
+  /**
+   * Ingest a tick and, unless `skipSignals`, evaluate strategies on bar close.
+   *
+   * Ingestion (bars, VWAP, regime) runs on EVERY tick — including symbols with
+   * an open position — so trailing stops, exit ATR, and the SPY regime never
+   * compute on data frozen at entry time. `skipSignals: true` is the
+   * held-symbol path: bars stay current, bar-close bookkeeping still advances,
+   * but no new signals are generated.
+   */
+  onTick(tick: Tick, opts?: { skipSignals?: boolean }): RawSignal[] {
     if (!isMarketOpen() || this.paused) return []
 
     // ── 1. Accumulate tick into 1-min bar aggregator ──────────────────────────
@@ -79,6 +88,9 @@ export class Scanner {
     const prevTs  = this.prevLastBarTs.get(tick.symbol) ?? 0
     if (lastBar.timestamp === prevTs) return []
     this.prevLastBarTs.set(tick.symbol, lastBar.timestamp)
+
+    // Held symbol: data is now current — stop before signal generation.
+    if (opts?.skipSignals) return []
 
     // ── 5. Layer 0 pre-trade filters ─────────────────────────────────────────
     if (!passesPreTradeFilters(completedBars).pass) return []

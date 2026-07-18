@@ -16,24 +16,40 @@ export interface ScorecardEntry {
   max_drawdown:  number
   status:        AutopilotTier
   updated_at:    string
+  // v5 R-multiple tracking
+  total_r:       number
+  gross_win_r:   number
+  gross_loss_r:  number
+  peak_r:        number
+  max_dd_r:      number
   // Computed by SQL
   expectancy:    number
   profit_factor: number
+  expectancy_r:  number
+  profit_factor_r: number
 }
 
 export interface CompletedTrade {
   strategy:   SetupType
   symbol:     string
   regime:     Regime
+  /** TOTAL net trade P&L including any partial-scale leg. */
   pnl:        number
+  /** Share count at open (initial quantity) — R denominator and slippage basis. */
   quantity:   number
   entryPrice: number
   stopLevel:  number
 }
 
-// Thresholds — mirrors autopilotEligibility.ts
+// v4 dollar thresholds — mirrors autopilotEligibility.ts
 const LTD  = { minSample: 20, minExpectancy: 0.10, maxDDPct: 0.15 }
-const FULL  = { minSample: 50, minExpectancy: 0.15, maxDDPct: 0.12, minPF: 1.3 }
+const FULL = { minSample: 50, minExpectancy: 0.15, maxDDPct: 0.12, minPF: 1.3 }
+
+// v5 R-multiple thresholds. Expectancy is in R per trade; drawdown is the max
+// peak-to-trough drop of the cumulative-R curve — dimensionally consistent,
+// unlike v4's per-share-distance ÷ cumulative-dollars ratio.
+const LTD_V5  = { minSample: 20, minExpectancyR: 0.05, maxDDR: 5 }
+const FULL_V5 = { minSample: 50, minExpectancyR: 0.10, maxDDR: 4, minPF: 1.3 }
 
 // Auto-disable: once a bucket has enough data and profit factor stays this low,
 // the strategy is demonstrably losing in that bucket — pause it automatically
@@ -43,42 +59,49 @@ const AUTO_DISABLE = { minSample: 10, maxPF: 0.70 }
 // Modeled round-trip slippage. Alpaca paper fills are commission-free but
 // real fills slip; the local sim fills at the exact entry price. Haircutting
 // recorded P&L by a conservative 2¢/share round trip keeps the validation
-// scorecard — the gate for autopilot promotion — honest about execution cost,
-// per the v4 spec's "net expectancy after modeled fees and slippage".
+// scorecard — the gate for autopilot promotion — honest about execution cost.
 const SLIPPAGE_PER_SHARE_ROUNDTRIP = 0.02
 
 const WITH_COMPUTED = `
   CASE WHEN sample_size > 0 THEN total_pnl * 1.0 / sample_size ELSE 0 END AS expectancy,
-  CASE WHEN gross_losses > 0 THEN gross_wins * 1.0 / gross_losses ELSE gross_wins END AS profit_factor
+  CASE WHEN gross_losses > 0 THEN gross_wins * 1.0 / gross_losses ELSE gross_wins END AS profit_factor,
+  CASE WHEN sample_size > 0 THEN total_r * 1.0 / sample_size ELSE 0 END AS expectancy_r,
+  CASE WHEN gross_loss_r > 0 THEN gross_win_r * 1.0 / gross_loss_r ELSE gross_win_r END AS profit_factor_r
 `
 
 /**
  * SQLite-backed validation scorecard for per-strategy-symbol_bucket-regime combinations.
  *
- * Scorecard entries are promoted from shadow → limited → full automatically
- * as sample size and performance metrics improve.  Status can also be manually
- * set to 'disabled' to suppress auto-placement for a bad bucket.
+ * Every completed trade records to BOTH versions during the v4→v5 transition:
+ *   v4 — legacy dollar-expectancy rows (existing history keeps accumulating)
+ *   v5 — R-multiple rows (expectancy in R, drawdown on the cumulative-R curve)
+ * Eligibility prefers a bucket's v5 row once it has ≥ LTD_V5.minSample samples,
+ * else falls back to v4 — so no bucket loses its earned tier at the cutover.
  */
 export class ValidationScorecard {
   constructor(private readonly db: Database.Database) {}
 
-  /** Record a completed trade and refresh the tier status. */
+  /** Record a completed trade to both scorecard versions and refresh tiers. */
   record(trade: CompletedTrade): void {
     const bucket    = symbolBucket(trade.symbol)
     // Net of modeled round-trip slippage so expectancy/PF reflect fill cost.
     const slippage  = Math.max(0, trade.quantity) * SLIPPAGE_PER_SHARE_ROUNDTRIP
     const netPnl    = Math.round((trade.pnl - slippage) * 100) / 100
     const isWin     = netPnl > 0
-    const grossWin  = isWin         ? netPnl            : 0
-    const grossLoss = !isWin        ? Math.abs(netPnl)  : 0
-    // Use the stop distance as a proxy for max adverse excursion
-    const mae       = Math.abs(trade.entryPrice - trade.stopLevel)
+    const grossWin  = isWin  ? netPnl           : 0
+    const grossLoss = !isWin ? Math.abs(netPnl) : 0
+    // v4 legacy: stop distance as a per-share MAE proxy
+    const stopDist  = Math.abs(trade.entryPrice - trade.stopLevel)
+    // v5: R-multiple — net P&L over the dollar risk at entry
+    const riskDollars = Math.max(0, trade.quantity) * stopDist
+    const r           = riskDollars > 0 ? Math.round((netPnl / riskDollars) * 1000) / 1000 : 0
 
-    this.db.prepare(`
+    const now = new Date().toISOString()
+    const upsert = this.db.prepare(`
       INSERT INTO scorecard (strategy, symbol_bucket, regime, version,
-        sample_size, wins, losses, total_pnl, gross_wins, gross_losses, max_drawdown, updated_at)
-      VALUES (?, ?, ?, 'v4',
-        1, ?, ?, ?, ?, ?, ?, ?)
+        sample_size, wins, losses, total_pnl, gross_wins, gross_losses, max_drawdown,
+        total_r, gross_win_r, gross_loss_r, updated_at)
+      VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(strategy, symbol_bucket, regime, version) DO UPDATE SET
         sample_size  = sample_size + 1,
         wins         = wins         + excluded.wins,
@@ -87,89 +110,140 @@ export class ValidationScorecard {
         gross_wins   = gross_wins   + excluded.gross_wins,
         gross_losses = gross_losses + excluded.gross_losses,
         max_drawdown = MAX(max_drawdown, excluded.max_drawdown),
+        total_r      = total_r      + excluded.total_r,
+        gross_win_r  = gross_win_r  + excluded.gross_win_r,
+        gross_loss_r = gross_loss_r + excluded.gross_loss_r,
         updated_at   = excluded.updated_at
-    `).run(
-      trade.strategy, bucket, trade.regime,
-      isWin ? 1 : 0, !isWin ? 1 : 0,
-      netPnl, grossWin, grossLoss, mae,
-      new Date().toISOString(),
-    )
+    `)
+    for (const version of ['v4', 'v5'] as const) {
+      upsert.run(
+        trade.strategy, bucket, trade.regime, version,
+        isWin ? 1 : 0, !isWin ? 1 : 0,
+        netPnl, grossWin, grossLoss, stopDist,
+        r, Math.max(r, 0), Math.max(-r, 0),
+        now,
+      )
+    }
 
-    this.refreshStatus(trade.strategy, bucket, trade.regime)
+    // v5 drawdown: track the cumulative-R peak and the worst drop from it.
+    const row = this.db.prepare(
+      `SELECT total_r, peak_r, max_dd_r FROM scorecard WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = 'v5'`,
+    ).get(trade.strategy, bucket, trade.regime) as { total_r: number; peak_r: number; max_dd_r: number } | undefined
+    if (row) {
+      const peak = Math.max(row.peak_r ?? 0, row.total_r)
+      const dd   = Math.max(row.max_dd_r ?? 0, peak - row.total_r)
+      this.db.prepare(
+        `UPDATE scorecard SET peak_r = ?, max_dd_r = ? WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = 'v5'`,
+      ).run(peak, dd, trade.strategy, bucket, trade.regime)
+    }
+
+    this.refreshStatus(trade.strategy, bucket, trade.regime, 'v4')
+    this.refreshStatus(trade.strategy, bucket, trade.regime, 'v5')
   }
 
-  private refreshStatus(strategy: SetupType, bucket: SymbolBucket, regime: Regime): void {
-    const entry = this.getEntry(strategy, bucket, regime)
+  private refreshStatus(strategy: SetupType, bucket: SymbolBucket, regime: Regime, version: 'v4' | 'v5'): void {
+    const entry = this.getVersionEntry(strategy, bucket, regime, version)
     if (!entry || entry.status === 'disabled') return
 
-    const ddPct = entry.gross_losses > 0 ? entry.max_drawdown / entry.gross_losses : 0
+    const pf = version === 'v5' ? entry.profit_factor_r : entry.profit_factor
 
     // Auto-disable before promotion check: enough data + clearly unprofitable PF.
-    if (entry.sample_size >= AUTO_DISABLE.minSample && entry.profit_factor < AUTO_DISABLE.maxPF) {
+    if (entry.sample_size >= AUTO_DISABLE.minSample && pf < AUTO_DISABLE.maxPF) {
       this.db.prepare(
-        `UPDATE scorecard SET status = 'disabled' WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = 'v4'`,
-      ).run(strategy, bucket, regime)
+        `UPDATE scorecard SET status = 'disabled' WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = ?`,
+      ).run(strategy, bucket, regime, version)
       console.warn(
-        `[scorecard] Auto-disabled ${strategy}/${bucket}/${regime} —` +
-        ` PF ${entry.profit_factor.toFixed(2)} < ${AUTO_DISABLE.maxPF} after ${entry.sample_size} trades`,
+        `[scorecard] Auto-disabled ${strategy}/${bucket}/${regime} (${version}) —` +
+        ` PF ${pf.toFixed(2)} < ${AUTO_DISABLE.maxPF} after ${entry.sample_size} trades`,
       )
       return
     }
 
     let status: AutopilotTier = 'shadow'
 
-    if (
-      entry.sample_size   >= FULL.minSample &&
-      entry.expectancy    >= FULL.minExpectancy &&
-      ddPct               <= FULL.maxDDPct &&
-      entry.profit_factor >= FULL.minPF
-    ) {
-      status = 'full'
-    } else if (
-      entry.sample_size >= LTD.minSample &&
-      entry.expectancy  >= LTD.minExpectancy &&
-      ddPct             <= LTD.maxDDPct
-    ) {
-      status = 'limited'
+    if (version === 'v5') {
+      if (
+        entry.sample_size     >= FULL_V5.minSample &&
+        entry.expectancy_r    >= FULL_V5.minExpectancyR &&
+        entry.max_dd_r        <= FULL_V5.maxDDR &&
+        entry.profit_factor_r >= FULL_V5.minPF
+      ) {
+        status = 'full'
+      } else if (
+        entry.sample_size  >= LTD_V5.minSample &&
+        entry.expectancy_r >= LTD_V5.minExpectancyR &&
+        entry.max_dd_r     <= LTD_V5.maxDDR
+      ) {
+        status = 'limited'
+      }
+    } else {
+      const ddPct = entry.gross_losses > 0 ? entry.max_drawdown / entry.gross_losses : 0
+      if (
+        entry.sample_size   >= FULL.minSample &&
+        entry.expectancy    >= FULL.minExpectancy &&
+        ddPct               <= FULL.maxDDPct &&
+        entry.profit_factor >= FULL.minPF
+      ) {
+        status = 'full'
+      } else if (
+        entry.sample_size >= LTD.minSample &&
+        entry.expectancy  >= LTD.minExpectancy &&
+        ddPct             <= LTD.maxDDPct
+      ) {
+        status = 'limited'
+      }
     }
 
     this.db.prepare(
-      `UPDATE scorecard SET status = ? WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = 'v4'`,
-    ).run(status, strategy, bucket, regime)
+      `UPDATE scorecard SET status = ? WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = ?`,
+    ).run(status, strategy, bucket, regime, version)
   }
 
   /** Re-run the promotion/auto-disable check on every existing entry.
    *  Call once at startup so historical data takes effect without waiting
    *  for the next trade on each bucket. */
   recomputeAllStatuses(): void {
-    const entries = this.getAllEntries()
+    const entries = this.db.prepare(
+      `SELECT *, ${WITH_COMPUTED} FROM scorecard WHERE version IN ('v4','v5')`,
+    ).all() as ScorecardEntry[]
     for (const e of entries) {
       if (e.status !== 'disabled') {
-        this.refreshStatus(e.strategy, e.symbol_bucket as SymbolBucket, e.regime)
+        this.refreshStatus(e.strategy, e.symbol_bucket as SymbolBucket, e.regime, e.version as 'v4' | 'v5')
       }
     }
   }
 
-  getEntry(strategy: SetupType, bucket: SymbolBucket, regime: Regime): ScorecardEntry | null {
+  private getVersionEntry(strategy: SetupType, bucket: SymbolBucket, regime: Regime, version: string): ScorecardEntry | null {
     return (this.db.prepare(
-      `SELECT *, ${WITH_COMPUTED} FROM scorecard WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = 'v4'`,
-    ).get(strategy, bucket, regime) as ScorecardEntry | undefined) ?? null
+      `SELECT *, ${WITH_COMPUTED} FROM scorecard WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = ?`,
+    ).get(strategy, bucket, regime, version) as ScorecardEntry | undefined) ?? null
+  }
+
+  /** Eligibility entry for a bucket: the v5 (R-multiple) row once it has a
+   *  meaningful sample, else the legacy v4 row — so existing promotions carry
+   *  through the cutover with no cliff. */
+  getEntry(strategy: SetupType, bucket: SymbolBucket, regime: Regime): ScorecardEntry | null {
+    const v5 = this.getVersionEntry(strategy, bucket, regime, 'v5')
+    if (v5 && v5.sample_size >= LTD_V5.minSample) return v5
+    return this.getVersionEntry(strategy, bucket, regime, 'v4') ?? v5
   }
 
   getEntryForSymbol(strategy: SetupType, symbol: string, regime: Regime): ScorecardEntry | null {
     return this.getEntry(strategy, symbolBucket(symbol), regime)
   }
 
-  getAllEntries(): ScorecardEntry[] {
+  /** All rows for one version (default legacy v4 — the shape the UI reads). */
+  getAllEntries(version: 'v4' | 'v5' = 'v4'): ScorecardEntry[] {
     return this.db.prepare(
-      `SELECT *, ${WITH_COMPUTED} FROM scorecard WHERE version = 'v4' ORDER BY strategy, symbol_bucket, regime`,
-    ).all() as ScorecardEntry[]
+      `SELECT *, ${WITH_COMPUTED} FROM scorecard WHERE version = ? ORDER BY strategy, symbol_bucket, regime`,
+    ).all(version) as ScorecardEntry[]
   }
 
-  /** Manual override — set a bucket to a specific status. */
+  /** Manual override — set a bucket to a specific status (both versions, so the
+   *  override survives the v4→v5 eligibility preference). */
   setStatus(strategy: SetupType, bucket: SymbolBucket, regime: Regime, status: AutopilotTier): void {
     this.db.prepare(
-      `UPDATE scorecard SET status = ? WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = 'v4'`,
+      `UPDATE scorecard SET status = ? WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version IN ('v4','v5')`,
     ).run(status, strategy, bucket, regime)
   }
 }

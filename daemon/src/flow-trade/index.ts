@@ -41,7 +41,10 @@ export class FlowTradeModule {
   private readonly scorecard:        ValidationScorecard
   private bridge:               AlpacaBridge | null = null
   private setupRequired = false
+  /** Broker equity; the initial value is only a fallback until the first
+   *  successful /v2/account fetch (refreshAccountBalance). */
   private accountBalance = 100_000
+  private lastEquityFetchAt = 0
   private aiModeCache:          string | null = null
   private _paused = false
   private sipRefreshTimer:        ReturnType<typeof setInterval> | null = null
@@ -195,7 +198,10 @@ export class FlowTradeModule {
     // Alpaca state sync: detect broker-side fills (close local rows at the real
     // exit price) and remediate any position missing its bracket protection
     // (no-op for the local sim provider).
-    this.closeSyncTimer = setInterval(() => { this.syncAlpacaState().catch(() => {}) }, 10_000)
+    this.closeSyncTimer = setInterval(() => {
+      this.syncAlpacaState().catch(() => {})
+      this.refreshAccountBalance().catch(() => {})  // internally cached to 60 s
+    }, 10_000)
   }
 
   stop(): void {
@@ -208,8 +214,22 @@ export class FlowTradeModule {
     if (this.closeSyncTimer)  { clearInterval(this.closeSyncTimer);  this.closeSyncTimer  = null }
   }
 
+  /** Refresh broker equity — it drives position sizing and the daily-loss
+   *  breaker. Cached 60 s; on failure the last known value stands (never
+   *  revert to a made-up number). The first successful fetch of a trade date
+   *  also anchors that day's breaker base via setEquityOpen (COALESCE — a
+   *  mid-session restart must not move the breaker line). */
   private async refreshAccountBalance(): Promise<void> {
-    // Simulated paper balance — no external call needed.
+    if (Date.now() - this.lastEquityFetchAt < 60_000) return
+    try {
+      const acct   = await this.alpacaFetch('/v2/account')
+      const equity = Number(acct?.equity)
+      if (Number.isFinite(equity) && equity > 0) {
+        this.accountBalance    = equity
+        this.lastEquityFetchAt = Date.now()
+        this.riskEngine.setEquityOpen(equity)
+      }
+    } catch { /* keep last known balance */ }
   }
 
   pause(): void {
@@ -276,35 +296,46 @@ export class FlowTradeModule {
 
   /** Close a local position row exactly once (atomic guard) and book the result:
    *  risk counters, scorecard, and a position_closed event. Returns false if the
-   *  row was already closed by a concurrent path (prevents double-counting). */
+   *  row was already closed by a concurrent path (prevents double-counting).
+   *
+   *  Partial-scale accounting: the 1R half-off leg banked its P&L into
+   *  `partial_pnl` (and daily risk) when it fired. Here the closing leg's P&L is
+   *  computed on the REMAINING quantity, daily risk gets only that leg, and the
+   *  stored `pnl` / win-loss streak / scorecard all use the TOTAL trade result. */
   private closeLocalPosition(pos: Position, closePrice: number | null, reason: PositionStatus): boolean {
-    const isLong = pos.direction === 'long'
-    const pnl = closePrice == null
+    const isLong  = pos.direction === 'long'
+    const partial = Number(pos.partial_pnl ?? 0)
+    const legPnl  = closePrice == null
       ? null
       : Math.round((isLong ? closePrice - pos.entry_price : pos.entry_price - closePrice) * pos.quantity * 100) / 100
+    const totalPnl = legPnl == null
+      ? (partial !== 0 ? Math.round(partial * 100) / 100 : null)
+      : Math.round((legPnl + partial) * 100) / 100
     const now = new Date().toISOString()
     const res = this.db.prepare(
       "UPDATE positions SET status = ?, close_price = ?, pnl = ?, closed_at = ? WHERE id = ? AND status = 'open'",
-    ).run(reason, closePrice, pnl, now, pos.id)
+    ).run(reason, closePrice, totalPnl, now, pos.id)
     if (res.changes === 0) return false  // already closed elsewhere — don't double-count
 
     this.riskEngine.decrementPositions()
-    if (pnl != null) {
-      this.riskEngine.recordPnl(pnl)
-      if (pnl >= 0) this.riskEngine.recordWin()
-      else          this.riskEngine.recordLoss()
+    if (legPnl != null) this.riskEngine.recordPnl(legPnl)  // partial leg was recorded at scale time
+    if (totalPnl != null) {
+      if (totalPnl >= 0) this.riskEngine.recordWin()
+      else               this.riskEngine.recordLoss()
     }
-    if (pos.signal_id) {
+    if (pos.signal_id && totalPnl != null) {
       const sigRow = this.db.prepare('SELECT setup_type, regime FROM signals WHERE id = ?')
         .get(pos.signal_id) as { setup_type: SetupType; regime: Regime } | undefined
-      if (sigRow?.setup_type && sigRow?.regime && pnl != null) {
+      if (sigRow?.setup_type && sigRow?.regime) {
         this.scorecard.record({
           strategy: sigRow.setup_type, symbol: pos.symbol, regime: sigRow.regime,
-          pnl, quantity: pos.quantity, entryPrice: pos.entry_price, stopLevel: pos.stop_level,
+          pnl:      totalPnl,
+          quantity: pos.initial_quantity ?? pos.quantity,
+          entryPrice: pos.entry_price, stopLevel: pos.stop_level,
         })
       }
     }
-    this.hub.emit({ type: 'position_closed', data: { positionId: pos.id, symbol: pos.symbol, reason, price: closePrice, pnl } })
+    this.hub.emit({ type: 'position_closed', data: { positionId: pos.id, symbol: pos.symbol, reason, price: closePrice, pnl: totalPnl } })
     return true
   }
 
@@ -327,8 +358,10 @@ export class FlowTradeModule {
 
     // Shadow trades use the trigger price as entry — stop/target were computed
     // from this price, so R/R is accurate on paper even without real fill slippage.
+    // Sized like a full-tier real trade (min 1 share so a wide stop still records
+    // an outcome — the scorecard's R-multiples are size-independent anyway).
     const entryPrice = signal.trigger_price
-    const qty        = this.riskEngine.convictionShares(convScore, signal.risk_reward)
+    const qty        = Math.max(1, this.riskEngine.sizePosition(this.accountBalance, entryPrice, signal.stop_level, 1.0))
     const id         = `shdw_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     this.db.prepare(`
       INSERT INTO shadow_trades (id, signal_id, symbol, direction, setup_type, regime,
@@ -456,6 +489,17 @@ export class FlowTradeModule {
       "SELECT * FROM positions WHERE symbol = ? AND status = 'open'",
     ).get(sym) as Position | undefined
 
+    // ── 1b. Bar/VWAP/regime ingestion runs on EVERY tick ──────────────────
+    // A held symbol must not freeze its own bars (the chandelier trail and
+    // exit ATR below read them) or starve the SPY regime classifier while a
+    // SPY position is open. Held symbols skip signal GENERATION only.
+    const openPositionSymbols = new Set<string>(
+      (this.db.prepare("SELECT symbol FROM positions WHERE status = 'open'").all() as { symbol: string }[])
+        .map((r) => r.symbol),
+    )
+    this.scanner.setOpenSymbols(openPositionSymbols)
+    const signals = this.scanner.onTick(tick, { skipSignals: !!openPos })
+
     // ── 2. Stop / target monitoring — close local position if price crossed ─
     if (openPos) {
       // Alpaca positions are protected by a native broker bracket — the broker
@@ -485,43 +529,32 @@ export class FlowTradeModule {
 
       switch (exitAction.action) {
         case 'flatten': {
+          // closeLocalPosition books everything once: leg P&L + any banked
+          // partial-scale P&L, risk counters, win/loss on the total, scorecard.
           const flatPnl = Math.round(
             (isLong ? price - openPos.entry_price : openPos.entry_price - price) * openPos.quantity * 100,
           ) / 100
-          this.db.prepare(
-            "UPDATE positions SET status = 'force_closed', close_price = ?, pnl = ?, closed_at = ? WHERE id = ?",
-          ).run(price, flatPnl, new Date().toISOString(), openPos.id)
-          this.riskEngine.decrementPositions()
-          this.riskEngine.recordPnl(flatPnl)
-          if (flatPnl >= 0) this.riskEngine.recordWin()
-          else              this.riskEngine.recordLoss()
+          this.closeLocalPosition(openPos, price, 'force_closed')
           this.hub.emit({ type: 'position_eod_flat', data: { symbol: sym, reason: exitAction.reason, pnl: flatPnl } })
-          if (openPos.signal_id) {
-            const sigRow = this.db.prepare('SELECT setup_type, regime FROM signals WHERE id = ?')
-              .get(openPos.signal_id) as { setup_type: SetupType; regime: Regime } | undefined
-            if (sigRow?.setup_type && sigRow?.regime) {
-              this.scorecard.record({
-                strategy:   sigRow.setup_type,
-                symbol:     sym,
-                regime:     sigRow.regime,
-                pnl:        flatPnl,
-                quantity:   openPos.quantity,
-                entryPrice: openPos.entry_price,
-                stopLevel:  openPos.stop_level,
-              })
-            }
-          }
           break
         }
 
         case 'partial_scale': {
           const scaleQty = Math.max(1, Math.floor(openPos.quantity / 2))
+          // The scaled-off half is realized NOW — bank it on the position row
+          // and in daily risk so P&L, the breaker, and the eventual scorecard
+          // record don't understate winners. Win/loss streaks are judged on the
+          // total at close, not here (the trade is still open).
+          const scalePnl = Math.round(
+            (isLong ? price - openPos.entry_price : openPos.entry_price - price) * scaleQty * 100,
+          ) / 100
           this.db.prepare(
-            'UPDATE positions SET scaled = 1, trail_stop = ?, quantity = MAX(1, quantity - ?) WHERE id = ?',
-          ).run(exitAction.newStop, scaleQty, openPos.id)
+            'UPDATE positions SET scaled = 1, trail_stop = ?, quantity = MAX(1, quantity - ?), partial_pnl = COALESCE(partial_pnl, 0) + ? WHERE id = ?',
+          ).run(exitAction.newStop, scaleQty, scalePnl, openPos.id)
+          this.riskEngine.recordPnl(scalePnl)
           this.hub.emit({
             type: 'position_scaled',
-            data: { symbol: sym, newStop: exitAction.newStop, reason: exitAction.reason },
+            data: { symbol: sym, newStop: exitAction.newStop, reason: exitAction.reason, pnl: scalePnl },
           })
           break
         }
@@ -545,13 +578,7 @@ export class FlowTradeModule {
       return
     }
 
-    // ── 3. No open position — run the scanner and emit any new signals ─────
-    const openPositionSymbols = new Set<string>(
-      (this.db.prepare("SELECT symbol FROM positions WHERE status = 'open'").all() as { symbol: string }[])
-        .map((r) => r.symbol),
-    )
-    this.scanner.setOpenSymbols(openPositionSymbols)
-    const signals = this.scanner.onTick(tick)
+    // ── 3. No open position — act on any signals the scanner just emitted ──
     if (signals.length === 0) return
     // Bars/regime are now updated from this tick, but a delayed price must not
     // open new positions.
@@ -606,7 +633,7 @@ export class FlowTradeModule {
     this.riskEngine.updateConfig({
       maxPositions:    parseInt(this.getSetting('max_open_positions',   '3'),  10),
       dailyLossPct:    parseFloat(this.getSetting('daily_loss_limit_pct', '2')) / 100,
-      riskPerTradePct: parseFloat(this.getSetting('risk_per_trade_pct',   '1')) / 100,
+      riskPerTradePct: parseFloat(this.getSetting('risk_per_trade_pct', '0.5')) / 100,
     })
   }
 
@@ -695,13 +722,8 @@ export class FlowTradeModule {
       }
       return
     }
-    let autopilotQty: number | null = null
-    if (elig.sizeMultiplier < 1.0) {
-      const convScore = signal.conviction_score ?? 4
-      autopilotQty    = Math.max(1, Math.floor(this.riskEngine.convictionShares(convScore, signal.risk_reward) * elig.sizeMultiplier))
-    }
     try {
-      const r = this.simulatePaperFill(signal, autopilotQty)
+      const r = this.simulatePaperFill(signal, null, 'autopilot', elig.sizeMultiplier)
       console.log(`[flow-trade] autopilot ${elig.tier}: paper-filled ${r.qty} sh ${signal.direction} ${signal.symbol} @ $${r.entryPrice}`)
     } catch (e: any) {
       console.warn(`[flow-trade] autopilot paper fill for ${signal.symbol} failed:`, e?.message)
@@ -710,11 +732,14 @@ export class FlowTradeModule {
   }
 
   /** Paper-fill a signal: compute entry/size from the signal, then route through
-   *  the shared provider path (kill-switch + risk + reconciliation + bracket). */
+   *  the shared provider path (kill-switch + risk + reconciliation + bracket).
+   *  Size = risk-based (equity × risk% ÷ stop-distance) scaled by the autopilot
+   *  tier multiplier, unless the caller passes an explicit qty override. */
   private simulatePaperFill(
     signal: Signal,
     qty?: number | null,
     sourceMode: 'permission' | 'autopilot' = 'autopilot',
+    sizeMultiplier = 1.0,
   ): {
     positionId: string
     symbol:     string
@@ -728,7 +753,10 @@ export class FlowTradeModule {
     const convScore  = signal.conviction_score ?? 4
     const shares = (qty != null && qty >= 1)
       ? Math.max(1, Math.floor(Number(qty)))
-      : this.riskEngine.convictionShares(convScore, signal.risk_reward)
+      : this.riskEngine.sizePosition(this.accountBalance, entryPrice, signal.stop_level, sizeMultiplier)
+    if (shares < 1) {
+      throw new Error('Position size 0 — stop distance too wide for the per-trade risk budget')
+    }
 
     return this.placeOrderViaProvider({
       symbol:      signal.symbol,
@@ -820,12 +848,12 @@ export class FlowTradeModule {
       this.db.prepare(`
         INSERT INTO positions
           (id, signal_id, symbol, direction, entry_price, stop_level, target_level,
-           quantity, status, opened_at, provider, provider_order_id, provider_environment, normalized_status, strategy_id, regime)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, 'local', ?, 'sim', 'open', ?, ?)
+           quantity, initial_quantity, status, opened_at, provider, provider_order_id, provider_environment, normalized_status, strategy_id, regime)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, 'local', ?, 'sim', 'open', ?, ?)
       `).run(
         posId, p.signalId, p.symbol, p.direction,
         p.entryPrice, p.stopLevel, p.targetLevel,
-        shares, new Date().toISOString(),
+        shares, shares, new Date().toISOString(),
         posId, p.setupType, p.regime,
       )
       this.riskEngine.incrementPositions()
@@ -837,12 +865,12 @@ export class FlowTradeModule {
     this.db.prepare(`
       INSERT INTO positions
         (id, signal_id, symbol, direction, entry_price, stop_level, target_level,
-         quantity, status, opened_at, provider, provider_order_id, provider_environment, normalized_status, strategy_id, regime)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, 'pending', ?, ?)
+         quantity, initial_quantity, status, opened_at, provider, provider_order_id, provider_environment, normalized_status, strategy_id, regime)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, 'pending', ?, ?)
     `).run(
       posId, p.signalId, p.symbol, p.direction,
       p.entryPrice, p.stopLevel, p.targetLevel,
-      shares, new Date().toISOString(),
+      shares, shares, new Date().toISOString(),
       provider.name, intentId, cfg.environment,
       p.setupType, p.regime,
     )
@@ -1018,20 +1046,7 @@ export class FlowTradeModule {
     }
 
     for (const pos of open) {
-      const px     = prices[pos.symbol] ?? null
-      const isLong = pos.direction === 'long'
-      const pnl    = px != null
-        ? Math.round((isLong ? px - pos.entry_price : pos.entry_price - px) * pos.quantity * 100) / 100
-        : null
-      this.db.prepare(
-        "UPDATE positions SET status = 'force_closed', close_price = ?, pnl = ?, closed_at = ? WHERE id = ?",
-      ).run(px ?? null, pnl, now, pos.id)
-      this.riskEngine.decrementPositions()
-      if (pnl != null) {
-        this.riskEngine.recordPnl(pnl)
-        if (pnl >= 0) this.riskEngine.recordWin()
-        else          this.riskEngine.recordLoss()
-      }
+      this.closeLocalPosition(pos, prices[pos.symbol] ?? null, 'force_closed')
     }
     if (open.length > 0) this.hub.emit({ type: 'positions_reset', data: { count: open.length } })
 
@@ -1039,7 +1054,8 @@ export class FlowTradeModule {
     // (needs the last close to price the flat).
     this.resolveOpenShadowTradesEod()
 
-    this.riskEngine.dailyReset()
+    // Fresh broker equity anchors today's daily-loss limit.
+    this.riskEngine.dailyReset(this.accountBalance)
     this.scanner.dailyReset()
     this.levelDataSvc.clear()
     this.levelDataSvc.refresh(this.activeSymbols(), (p, o) => this.alpacaFetch(p, o)).catch(() => {})
@@ -1161,15 +1177,11 @@ export class FlowTradeModule {
       const lastTickAt  = this.bridge?.getLastTradeTickAt() ?? 0
       const tickRecent  = lastTickAt > 0 && (Date.now() - lastTickAt) < 120_000
       const feedConnected = !!this.bridge && !this.setupRequired && (!isMarketOpen() || tickRecent)
-      // Autopilot eligibility summary.
-      // Sim trades every signal immediately (no validation ladder) — eligibleBuckets = 1
-      // signals "all clear" to the UI. Live counts scorecard-promoted buckets.
+      // Autopilot eligibility summary. Sim and live both run the prove-first
+      // ladder (the sim bypass is gone) — count scorecard-promoted buckets.
       const cfg = this.executionRouter.getConfig()
-      const isSim = cfg.environment === 'sim'
       const scEntries = this.scorecard.getAllEntries()
-      const eligibleBuckets = isSim
-        ? 1  // sim is always eligible — no prove-first gate
-        : scEntries.filter(e => e.status === 'limited' || e.status === 'full').length
+      const eligibleBuckets = scEntries.filter(e => e.status === 'limited' || e.status === 'full').length
       const bestSample = scEntries.reduce((m, e) => Math.max(m, e.sample_size), 0)
       const shadowOpen = (this.db.prepare("SELECT COUNT(*) AS c FROM shadow_trades WHERE status = 'open'").get() as { c: number }).c
       return {
@@ -1550,7 +1562,7 @@ export class FlowTradeModule {
       return {
         ai_mode:              this.getAiMode(),
         conviction_threshold: parseInt(this.getSetting('conviction_threshold',  '4'),  10),
-        risk_per_trade_pct:   parseFloat(this.getSetting('risk_per_trade_pct',  '1')),
+        risk_per_trade_pct:   parseFloat(this.getSetting('risk_per_trade_pct',  '0.5')),
         max_open_positions:   parseInt(this.getSetting('max_open_positions',    '3'),  10),
         daily_loss_limit_pct: parseFloat(this.getSetting('daily_loss_limit_pct','2')),
         scan_cadence_min:     parseInt(this.getSetting('scan_cadence_min',      '5'),  10),
@@ -1582,7 +1594,7 @@ export class FlowTradeModule {
 
       const numericBounds: Record<string, [number, number]> = {
         conviction_threshold:  [1,   5 ],
-        risk_per_trade_pct:    [0.1, 5 ],
+        risk_per_trade_pct:    [0.1, 2 ],
         max_open_positions:    [1,   10],
         daily_loss_limit_pct:  [0.1, 10],
         scan_cadence_min:      [1,   60],
@@ -1878,7 +1890,14 @@ export class FlowTradeModule {
 
     app.get('/flow-trade/daily-risk', (req, reply) => {
       if (!requireAuth(req, reply)) return
-      return this.riskEngine.getDailyRisk()
+      // daily_loss_limit is the daemon's actual breaker line (equity captured at
+      // the daily reset × the configured pct) — the UI must display this number
+      // rather than re-deriving its own from a hardcoded 2%.
+      const row = this.riskEngine.getDailyRisk()
+      return {
+        ...row,
+        daily_loss_limit: Math.round(this.riskEngine.dailyLossLimit(this.accountBalance) * 100) / 100,
+      }
     })
 
     // ── Execution provider config ─────────────────────────────────────────
