@@ -79,7 +79,11 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = [], 
   // All-time P&L: equity vs. the $100k starting balance Alpaca provisions paper accounts with.
   // (equity − last_equity would only show "since yesterday's close", not the true running total.)
   const overallPL  = equity - PAPER_INITIAL_BALANCE
-  const lossLimit  = equity * 0.02
+  // The daemon computes the actual breaker line (equity captured at the daily
+  // reset × the configured daily_loss_limit_pct setting) — display that, so
+  // the UI can never disagree with the limit the breaker actually trips on.
+  // Fallback to 2% of live equity only while the daily-risk row hasn't loaded.
+  const lossLimit  = dailyRisk.daily_loss_limit ?? equity * 0.02
   const exposure   = positions.reduce(
     (s, p) => s + Math.abs((p.current ?? 0) * (p.qty ?? 0)), 0
   ) / (equity || 1) * 100
@@ -262,7 +266,7 @@ function buildActivity(signals = [], localPos = []) {
 
 const DEFAULT_FT_SETTINGS = {
   convictionThreshold: 4,
-  riskPerTradePct:     1.0,
+  riskPerTradePct:     0.5,
   maxOpenPositions:    3,
   dailyLossLimitPct:   2.0,
   scanCadenceMin:      5,

@@ -202,8 +202,8 @@ export function Settings() {
                 />
                 <NumericRow
                   label="Risk per trade" unit="%"
-                  helper="Percent of equity risked on each position; determines share size from stop-distance"
-                  value={riskPerTradePct} min={0.1} max={5} step={0.1}
+                  helper="Percent of equity risked on each position; shares = risk$ ÷ stop-distance, capped at 20% notional"
+                  value={riskPerTradePct} min={0.1} max={2} step={0.1}
                   onChange={v => saveFtSettings({ risk_per_trade_pct: v })}
                 />
                 <NumericRow
