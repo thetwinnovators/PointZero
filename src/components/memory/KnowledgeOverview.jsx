@@ -1027,18 +1027,26 @@ function ContentMix({ saves }) {
 // ─── Top searches ─────────────────────────────────────────────────────────────
 
 function TopSearches({ searches }) {
-  const sorted = useMemo(() =>
-    Object.entries(searches)
-      .sort(([, a], [, b]) => (b.count ?? 0) - (a.count ?? 0))
-      .slice(0, 6),
-    [searches],
-  )
+  // Frequency × recency. A pure all-time count sort fossilizes: early repeated
+  // queries sit on top forever and the panel reads as hardcoded. A 30-day
+  // half-life decay lets fresh queries displace stale ones while still
+  // rewarding repetition.
+  const sorted = useMemo(() => {
+    const now = Date.now()
+    const score = (d) => {
+      const days = d?.lastAt ? Math.max(0, (now - new Date(d.lastAt).getTime()) / 86_400_000) : 365
+      return (d?.count ?? 0) * Math.pow(0.5, days / 30)
+    }
+    return Object.entries(searches)
+      .sort(([, a], [, b]) => score(b) - score(a))
+      .slice(0, 6)
+  }, [searches])
 
   if (!sorted.length) return (
     <p className="text-[12px] text-[color:var(--color-text-tertiary)] py-2">No searches recorded yet.</p>
   )
 
-  const peak = sorted[0]?.[1]?.count ?? 1
+  const peak = Math.max(1, ...sorted.map(([, d]) => d?.count ?? 0))
   return (
     <ul>
       {sorted.map(([query, data]) => {
@@ -1048,6 +1056,9 @@ function TopSearches({ searches }) {
             <div className="flex items-center gap-2 mb-2">
               <Search size={9} className="flex-shrink-0 text-[color:var(--color-text-tertiary)]" />
               <span className="text-[12px] truncate flex-1">{query}</span>
+              {data.lastAt && (
+                <span className="text-[10px] text-[color:var(--color-text-tertiary)] flex-shrink-0">{timeAgo(data.lastAt)}</span>
+              )}
               <Pill tone="neutral">{data.count}×</Pill>
             </div>
             {/* Line-style indicator */}
