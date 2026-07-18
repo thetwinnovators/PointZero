@@ -21,6 +21,7 @@ import { shouldSuppressLaughReaction } from '../../lib/flowAI/laughGuards.js'
 import { buildMoneyFlowProfileBlock, buildMoneyFlowPlanBlock, isMoneyFlowRoute } from '../../lib/moneyFlow/moneyFlowSystemPrompt.js'
 import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled, setWakeWord } from '../../lib/voice/wakeWordConfig.js'
+import { getWakeWordStatus } from '../../lib/voice/useWakeWord.js'
 import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../../lib/voice/player.js'
 import { useMicTranscription } from '../../lib/voice/useMicTranscription.js'
@@ -124,6 +125,17 @@ function getPreferredAddressFrom(memoryEntries) {
   return null
 }
 
+// Wake-word status → what the voice panel shows under the toggle. 'listening'
+// is rendered dynamically (includes the phrase); 'off'/'unsupported' render
+// nothing (the toggle/pill already covers those).
+const WAKE_STATUS_UI = {
+  starting:            { text: 'Starting mic…', cls: 'text-white/40' },
+  'mic-busy':          { text: 'Waiting for the mic — another voice mode is using it', cls: 'text-amber-300/80' },
+  'permission-denied': { text: 'Microphone blocked — allow mic access for this site in your browser; listening resumes automatically once granted', cls: 'text-red-400/90' },
+  'no-mic':            { text: 'No microphone detected', cls: 'text-red-400/90' },
+  unavailable:         { text: 'Speech service unreachable — wake word needs Chrome or Edge with an internet connection', cls: 'text-red-400/90' },
+}
+
 // "Talk to FlowAgent" launcher — a fixed pill at the bottom-center of the
 // FlowAgent page that expands into an inline chat panel. Ephemeral by design
 // (no sidebar conversation entry) so quick "what is this node?" / "tell me
@@ -160,6 +172,7 @@ export default function QuickChatLauncher() {
   const [voiceOn, setVoiceOn] = useState(VOICE_CONFIG.enabled)
   const [wakeWordOn,     setWakeWordOn]     = useState(WAKE_WORD_CONFIG.enabled)
   const [wakeWordPhrase, setWakeWordPhrase] = useState(WAKE_WORD_CONFIG.word)
+  const [wakeWordStatus, setWakeWordStatus] = useState(getWakeWordStatus())
   const [voicePresetId,  setVoicePresetId]  = useState(VOICE_CONFIG.voiceId)
   const [silenceMs,      setSilenceMsState] = useState(VOICE_CONFIG.silenceMs)
   const [minimized, setMinimized] = useState(false)
@@ -923,7 +936,16 @@ export default function QuickChatLauncher() {
     return () => window.removeEventListener('fm-chat-proactive', handleProactive)
   }, [])
 
-  // Listen for wake-word events fired by useWakeWord (desktop shell only; no-op in browser).
+  // Track the wake-word listener's live status (listening / mic-busy /
+  // permission-denied / unavailable …) so the voice panel can show WHY
+  // wake word isn't responding instead of failing silently.
+  useEffect(() => {
+    const onStatus = (e) => setWakeWordStatus(String(e.detail))
+    window.addEventListener('fm-wake-word-status', onStatus)
+    return () => window.removeEventListener('fm-wake-word-status', onStatus)
+  }, [])
+
+  // Listen for wake-word events fired by useWakeWord (mounted at the App root).
   // Mirrors the Ctrl+T path: set pendingMicRef so the open-transition effect
   // calls startMic() automatically once the panel renders.
   useEffect(() => {
@@ -1316,6 +1338,21 @@ export default function QuickChatLauncher() {
                       placeholder="FlowAgent"
                     />
                   </div>
+                )}
+
+                {/* Live listener status — surfaces WHY wake word isn't responding
+                    (mic blocked, slot contention, no speech service) instead of
+                    the old silent failure. */}
+                {isWakeWordSupported() && wakeWordOn && (
+                  wakeWordStatus === 'listening' ? (
+                    <p className="px-3 pb-2 text-[10px] leading-snug text-violet-300/90">
+                      Listening for “{wakeWordPhrase}”
+                    </p>
+                  ) : WAKE_STATUS_UI[wakeWordStatus] ? (
+                    <p className={`px-3 pb-2 text-[10px] leading-snug ${WAKE_STATUS_UI[wakeWordStatus].cls}`}>
+                      {WAKE_STATUS_UI[wakeWordStatus].text}
+                    </p>
+                  ) : null
                 )}
 
                 <div className="mx-3 h-px bg-white/[0.05]" />

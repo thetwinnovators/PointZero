@@ -1,6 +1,7 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import useWakeWord from './useWakeWord.js'
+import { acquireMic, releaseMic } from './micArbiter.js'
 
 // ── Mock helpers ─────────────────────────────────────────────────────────────
 
@@ -160,6 +161,40 @@ describe('useWakeWord — browser mode with SpeechRecognition', () => {
 
     // Only the initial start — no restart after not-allowed
     expect(rec.start).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  it('stops restarting after 3 consecutive network errors (no speech backend)', () => {
+    vi.useFakeTimers()
+    renderHook(() => useWakeWord({ enabled: true }))
+
+    for (let i = 0; i < 3; i++) {
+      act(() => { rec.onerror({ error: 'network' }) })
+      act(() => { rec.onend?.() })
+      act(() => { vi.advanceTimersByTime(600) })
+    }
+
+    // Initial start + restarts after errors 1 and 2 — none after the 3rd.
+    expect(rec.start).toHaveBeenCalledTimes(3)
+    vi.useRealTimers()
+  })
+
+  // ── Mic-slot arbitration retry ────────────────────────────────────────────
+
+  it('retries until the mic slot frees instead of dying for the session', () => {
+    vi.useFakeTimers()
+    acquireMic('conversation')  // conversation mode owns the mic at mount
+    const { unmount } = renderHook(() => useWakeWord({ enabled: true }))
+
+    expect(rec.start).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(1600) })
+    expect(rec.start).not.toHaveBeenCalled()  // still held — keeps waiting
+
+    releaseMic('conversation')
+    act(() => { vi.advanceTimersByTime(1600) })
+    expect(rec.start).toHaveBeenCalledTimes(1)  // acquired on the next retry
+
+    unmount()
     vi.useRealTimers()
   })
 
