@@ -415,9 +415,9 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
         pts.push(`The risk is defined before entry: lose $${risk.toFixed(2)}/share if the stop is hit, make $${reward.toFixed(2)}/share at the target — risking $1 to make $${(reward / risk).toFixed(2)}.`)
       }
     }
-    // 4. Scoring context
+    // 4. Scoring context — pattern-confirmation score (the real ≥4 entry gate)
     if (sym.conviction >= 4) {
-      pts.push(`The setup met ${sym.conviction} of 5 scoring conditions, clearing the threshold the AI requires before recommending a trade.`)
+      pts.push(`The setup scored ${sym.conviction} of 5 on the pattern-confirmation checklist, clearing the ≥4 threshold required before a real order is placed.`)
     }
     return pts
   })()
@@ -454,14 +454,16 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
     },
   ] : []
 
-  // Score conditions — must match the 5-point conviction formula in FlowTradeV2Context
-  const conditions = [
-    { label: 'Active signal',                                                                       met: !!sym.signalId },
-    { label: 'Direction identified',                                                                met: !!sym.direction },
-    { label: 'All levels defined  (entry / stop / target)',                                         met: sym.entry != null && sym.stop != null && sym.target != null },
-    { label: `R/R ≥ 2:1  (actual: ${sym.rr != null ? sym.rr.toFixed(1) : '—'})`,                  met: (sym.rr ?? 0) >= 2.0 },
-    { label: `Exceptional R/R ≥ 3:1  (actual: ${sym.rr != null ? sym.rr.toFixed(1) : '—'})`,      met: (sym.rr ?? 0) >= 3.0 },
-  ]
+  // Score conditions — the daemon's real 5-criterion pattern-confirmation
+  // checklist, straight from the signal row ("✓ ..." / "✗ ..." strings).
+  // Null on legacy signals or when no signal is live — the panel then hides
+  // rather than fabricating a checklist.
+  const conditions = Array.isArray(sym.confirmationReasons) && sym.confirmationReasons.length > 0
+    ? sym.confirmationReasons.map(r => ({
+        label: r.replace(/^[✓✗]\s*/, ''),
+        met:   r.startsWith('✓'),
+      }))
+    : null
 
   async function handleApprove() {
     if (!sym.signalId || !placeOrder || orderState !== 'idle') return
@@ -506,8 +508,12 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
           <span style={{ fontSize: 12, color: T.fgTertiary, flexShrink: 0 }}>{sym.protocolLabel}</span>
         )}
 
-        <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>·</span>
-        <ConvictionMeter value={sym.conviction ?? 0} />
+        {sym.conviction != null && (
+          <>
+            <span style={{ color: T.borderDefault, fontSize: 12, flexShrink: 0 }}>·</span>
+            <ConvictionMeter value={sym.conviction} />
+          </>
+        )}
         <FeedHealthBadge status={sym.feedAgreement} />
 
         <span
@@ -733,9 +739,11 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
           <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
             <TrendlinePanel sym={sym} />
           </div>
-          <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-            <ScoreBreakdown conditions={conditions} />
-          </div>
+          {conditions && (
+            <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
+              <ScoreBreakdown conditions={conditions} />
+            </div>
+          )}
         </div>
       </div>
 

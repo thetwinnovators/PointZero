@@ -304,10 +304,10 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         </div>
       )}
 
-      {/* ── Row 7: Conviction dots + feed badge ── */}
-      {/* Hide the meter for in-position cards with no live signal — the originating
-          signal has expired, so 0/5 would be misleading rather than informative. */}
-      {!(inPosition && sym.conviction === 0) && (
+      {/* ── Row 7: Confirmation-score dots + feed badge ── */}
+      {/* Null = no score at all (no live signal / legacy row) — hide the meter
+          rather than render a fabricated 0/5. */}
+      {sym.conviction != null && !(inPosition && sym.conviction === 0) && (
         <div
           className="flex items-center gap-2 px-3 py-2"
           style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}

@@ -1,14 +1,14 @@
 // src/flow-trade/v2/Strategies.jsx
+// Education page. Strategy cards render from the daemon's machine-readable
+// definitions (GET /flow-trade/strategy-defs) — the same objects the engine
+// exports next to its rule code — so this page cannot drift from what the
+// rules actually do. No fabricated win rates, no hand-maintained thresholds.
 import { useState, useEffect } from 'react'
-import {
-  CheckCircle2, AlertTriangle, ShieldCheck,
-  StopCircle, ArrowUpRight, TrendingUp, Clock,
-} from 'lucide-react'
 import { useT } from './ui.jsx'
 import { flowTradeApi } from '../api.js'
 import { useV2 } from './FlowTradeV2Context.jsx'
 
-// ── Candle data (normalised 0-100 price scale) ─────────────────────────────────
+// ── Candle data (normalised 0-100 price scale) — illustrations only ────────────
 
 const MB_CANDLES = [
   { o:52, h:57, l:50, c:54, vol:30 },
@@ -111,11 +111,11 @@ function MiniChart({ candles, resistanceY, vwapY, orbHiY, orbLoY, orbBars = 4 })
 function Anatomy() {
   const T = useT()
   const parts = [
-    { n:'1', label:'Setup badge',          desc:'Strategy name colour-coded by type. Orange = Breakout, Sky = VWAP, Purple = ORB. "TOP PICK" badge appears when conviction ≥ 4.' },
+    { n:'1', label:'Setup badge',          desc:'Strategy name colour-coded by type. Orange = Breakout, Sky = VWAP, Purple = ORB.' },
     { n:'2', label:'Ticker + direction',   desc:'Symbol, LONG / SHORT chip (teal / coral), live price, and % change from open.' },
     { n:'3', label:'AI Analysis',          desc:'Plain-English reason the setup fired — volume multiple, key level broken, candle quality.' },
     { n:'4', label:'E / SL / TP / R:R',   desc:'Entry zone midpoint · Stop-loss · Take-profit target · Risk:reward ratio.' },
-    { n:'5', label:'Conviction dots',      desc:'0–5 filled dots (magenta). Drives position size: 5 dots = max shares.' },
+    { n:'5', label:'Confirmation dots',    desc:'0–5 pattern-confirmation score. Score ≥ 4 is required before autopilot places a real order; below 4 the signal runs paper-only. Position size comes from the risk engine (equity × risk %), not from this score.' },
     { n:'6', label:'Action',               desc:'Autopilot: fires automatically. Approval mode: confirm before the bracket reaches Alpaca.' },
   ]
   return (
@@ -189,28 +189,114 @@ const NAV = [
   { id: 'overview',     label: 'Overview' },
   { id: 'filters',      label: 'Filters' },
   { id: 'strategies',   label: 'Strategies' },
-  { id: 'entry-logic',  label: 'Entry logic' },
+  { id: 'entry-logic',  label: 'Entry examples' },
   { id: 'exits',        label: 'Exit management' },
   { id: 'signal-card',  label: 'Signal card' },
-  { id: 'conviction',   label: 'Conviction' },
   { id: 'pattern-gate', label: 'Pattern gate' },
   { id: 'learning',     label: 'Learning' },
 ]
 
+// ── Strategy-def presentation helpers ───────────────────────────────────────────
+
+const STRAT_COLOR = {
+  momentum_breakout:     '#fb923c',
+  vwap_family:           '#38bdf8',
+  orb:                   '#a78bfa',
+  pullback_continuation: '#34d399',
+  failed_breakout_fade:  '#fb7185',
+}
+const STRAT_BADGE = {
+  momentum_breakout:     'BREAKOUT',
+  vwap_family:           'VWAP',
+  orb:                   'ORB',
+  pullback_continuation: 'PULLBACK',
+  failed_breakout_fade:  'FADE',
+}
+
+const REGIME_LABEL = {
+  open_drive:           'open drive',
+  trend_expansion:      'trend expansion',
+  trend_pullback:       'trend pullback',
+  range_mean_reversion: 'range / mean-reversion',
+  no_trade_chop:        'chop (no trade)',
+  news_distorted:       'news-distorted (no trade)',
+}
+
+function StrategyDefCard({ def }) {
+  const T = useT()
+  const color = STRAT_COLOR[def.id] ?? '#2dd4bf'
+  return (
+    <div style={{ background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderRadius:10, padding:'16px 18px' }}>
+      {/* Header */}
+      <div style={{ display:'flex', alignItems:'baseline', gap:10, flexWrap:'wrap', marginBottom:6 }}>
+        <span style={{ fontSize:10, fontWeight:700, letterSpacing:'0.07em', color }}>{STRAT_BADGE[def.id] ?? def.id.toUpperCase()}</span>
+        <span style={{ fontSize:14, fontWeight:700, color:T.fgPrimary }}>{def.label}</span>
+        <span style={{ fontSize:10, fontFamily:'monospace', color:T.fgTertiary, marginLeft:'auto' }}>
+          cooldown {def.cooldown_min}m · signal expires {def.expiry_min}m
+        </span>
+      </div>
+      {/* Regimes */}
+      <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:10 }}>
+        {(def.regimes ?? []).map(r => (
+          <span key={r} style={{ fontSize:10, fontFamily:'monospace', padding:'2px 7px', borderRadius:4, background:'rgba(255,255,255,0.05)', border:`0.5px solid ${T.borderDefault}`, color:T.fgSecondary }}>
+            {REGIME_LABEL[r] ?? r}
+          </span>
+        ))}
+      </div>
+      {def.regime_notes && (
+        <div style={{ fontSize:11, color:T.fgTertiary, marginBottom:10, lineHeight:1.5 }}>{def.regime_notes}</div>
+      )}
+      {/* Entry conditions */}
+      <div style={{ fontSize:9, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:6 }}>Entry — all must hold</div>
+      <ul style={{ margin:'0 0 12px', padding:0, listStyle:'none' }}>
+        {(def.entry?.all ?? []).map((c, i) => (
+          <li key={i} style={{ display:'flex', gap:8, alignItems:'flex-start', marginBottom:5 }}>
+            <span style={{ width:5, height:5, borderRadius:'50%', background:color, flexShrink:0, marginTop:6 }} />
+            <span style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.55 }}>{c.desc}</span>
+          </li>
+        ))}
+      </ul>
+      {/* Stop / target / veto */}
+      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))', gap:'0.5px', background:T.borderDefault, borderRadius:6, overflow:'hidden' }}>
+        {[
+          ['Stop',   def.stop?.desc],
+          ['Target', def.target?.desc],
+          ['Veto',   (def.veto ?? []).map(v => v.desc).join(' · ') || '—'],
+        ].map(([k, v]) => (
+          <div key={k} style={{ background:T.bgPrimary, padding:'10px 12px' }}>
+            <div style={{ fontSize:9, fontWeight:700, letterSpacing:'0.07em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:4 }}>{k}</div>
+            <div style={{ fontSize:11.5, color:T.fgSecondary, lineHeight:1.55 }}>{v ?? '—'}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // ── Page ────────────────────────────────────────────────────────────────────────
 export function Strategies() {
   const T = useT()
-  const { aiMode } = useV2()
+  const { ftSettings } = useV2()
   const [status, setStatus]     = useState(null)
+  const [defs, setDefs]         = useState(null)     // { strategies, gates }
+  const [defsError, setDefsError] = useState(false)
   const [activeId, setActiveId] = useState('overview')
   const [hoverId, setHoverId]   = useState(null)
 
   useEffect(() => {
     flowTradeApi.getStatus().then(setStatus).catch(() => {})
+    flowTradeApi.getStrategyDefs()
+      .then(d => { if (d?.strategies?.length) setDefs(d); else setDefsError(true) })
+      .catch(() => setDefsError(true))
   }, [])
 
-  const adx      = status?.regimeAdx
-  const trending = status?.regimeTrending ?? true
+  const adx        = status?.regimeAdx
+  const regime     = status?.regime ?? null
+  const sipOk      = status?.sipVolumeAvailable
+  const gates      = defs?.gates ?? null
+  const strategies = defs?.strategies ?? null
+  const riskPct    = ftSettings?.riskPerTradePct ?? null
+  const lossPct    = ftSettings?.dailyLossLimitPct ?? null
 
   // Scroll-spy via rAF — works regardless of which container scrolls
   useEffect(() => {
@@ -301,23 +387,29 @@ export function Strategies() {
           </p>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:'0.5px', background:T.borderDefault, borderRadius:8, overflow:'hidden' }}>
             <div style={{ padding:'18px 20px', background:T.bgPrimary }}>
-              <div style={{ fontSize:10, fontWeight:700, color:T.fgTertiary, letterSpacing:'0.07em', textTransform:'uppercase', marginBottom:10 }}>SPY ADX · 14-period</div>
-              <div style={{ fontSize:40, fontWeight:700, fontFamily:'monospace', lineHeight:1, color: adx == null ? T.fgTertiary : trending ? '#2dd4bf' : '#fbbf24', marginBottom:8 }}>
-                {adx != null ? Math.round(adx) : '—'}
+              <div style={{ fontSize:10, fontWeight:700, color:T.fgTertiary, letterSpacing:'0.07em', textTransform:'uppercase', marginBottom:10 }}>SPY regime · 5-min</div>
+              <div style={{ fontSize:20, fontWeight:700, fontFamily:'monospace', lineHeight:1.2, color: regime == null ? T.fgTertiary : '#2dd4bf', marginBottom:8, textTransform:'capitalize' }}>
+                {regime != null ? (REGIME_LABEL[regime] ?? regime) : '—'}
               </div>
-              <div style={{ fontSize:12, color: adx == null ? T.fgTertiary : trending ? '#2dd4bf' : '#fbbf24' }}>
-                {adx == null ? 'Warming up — ~70 min needed' : trending ? 'Trending — breakout setups live' : 'Choppy — fade mode active'}
+              <div style={{ fontSize:12, color:T.fgTertiary }}>
+                {regime == null
+                  ? 'Warming up — needs ~70 min of SPY bars'
+                  : `Each strategy self-gates to its regimes${adx != null ? ` · ADX ${Math.round(adx)}` : ''}`}
               </div>
             </div>
             <div style={{ padding:'18px 20px', background:T.bgPrimary }}>
               <div style={{ fontSize:10, fontWeight:700, color:T.fgTertiary, letterSpacing:'0.07em', textTransform:'uppercase', marginBottom:10 }}>Signal window</div>
-              <div style={{ fontSize:26, fontWeight:700, fontFamily:'monospace', color:T.fgPrimary, marginBottom:8 }}>9:45 – 3:45</div>
-              <div style={{ fontSize:12, color:T.fgTertiary }}>Eastern Time · first & last 15 min excluded</div>
+              <div style={{ fontSize:26, fontWeight:700, fontFamily:'monospace', color:T.fgPrimary, marginBottom:8 }}>{gates?.session ?? '9:45 – 3:45'}</div>
+              <div style={{ fontSize:12, color:T.fgTertiary }}>Eastern Time · first &amp; last 15 min excluded</div>
             </div>
             <div style={{ padding:'18px 20px', background:T.bgPrimary }}>
               <div style={{ fontSize:10, fontWeight:700, color:T.fgTertiary, letterSpacing:'0.07em', textTransform:'uppercase', marginBottom:10 }}>Risk per trade</div>
-              <div style={{ fontSize:26, fontWeight:700, fontFamily:'monospace', color:T.fgPrimary, marginBottom:8 }}>0.5% equity</div>
-              <div style={{ fontSize:12, color:T.fgTertiary }}>Conviction (0–5) scales size · −2% daily cap</div>
+              <div style={{ fontSize:26, fontWeight:700, fontFamily:'monospace', color: riskPct != null ? T.fgPrimary : T.fgTertiary, marginBottom:8 }}>
+                {riskPct != null ? `${riskPct}% equity` : '—'}
+              </div>
+              <div style={{ fontSize:12, color:T.fgTertiary }}>
+                Shares = risk$ ÷ stop distance{lossPct != null ? ` · −${lossPct}% daily cap` : ''}
+              </div>
             </div>
           </div>
         </section>
@@ -339,21 +431,34 @@ export function Strategies() {
             <tbody>
               {[
                 {
-                  label:'ADX Regime',
-                  rule:'SPY ADX ≥ 20 (5 min)',
-                  note:'Trending → breakout/ORB/pullback enabled. Choppy → directional setups pause, failed-breakout fade takes over. Each strategy self-selects its own regime.',
-                  s: adx == null ? 'warming' : trending ? 'pass' : 'choppy',
+                  label:'Market regime',
+                  rule:'SPY 5-min classifier',
+                  note:'SPY bars classify the tape as open_drive, trend_expansion, trend_pullback, range_mean_reversion, or no_trade_chop. Each strategy only evaluates in the regimes it was designed for — there is no single on/off ADX line.',
+                  s: regime == null ? 'warming' : 'pass',
+                  statusText: regime == null ? 'Warming' : (REGIME_LABEL[regime] ?? regime),
                 },
-                { label:'SIP Volume',           rule:'Consolidated tape',          note:'Volume from the Securities Information Processor feed across all exchanges. Eliminates dark pool and venue-level noise.',                                                                                                                   s:'pass' },
-                { label:'Pattern Confirmation', rule:'Score ≥ 4 / 5 criteria',    note:'5-criteria gate applied to every signal: (1) candle formed within ±0.3% of a key level (PDH/PDL/PDC/VWAP/ORH/ORL/swing), (2) valid pattern math, (3) confirmation candle aligned, (4) VWAP bias or extreme-level reversal, (5) R/R ≥ 1.5. Score < 4 → paper-only shadow trade; score ≥ 4 → autopilot-eligible.',  s:'pass' },
-                { label:'R/R ≥ 2.0',           rule:'2:1 reward per 1 risk',      note:'Stop and take-profit computed before entry. Setup skipped if ratio fails — regardless of signal strength or conviction.',                                                                                                                   s:'pass' },
-                { label:'Signal window',    rule:'9:45 AM – 3:45 PM ET',   note:'First 15 min excluded while ORB builds and opening volatility settles. Last 15 min flattens all open positions to avoid overnight exposure.',       s:'pass' },
+                {
+                  label:'Volume baseline',
+                  rule:'rel_vol vs prior-20 SMA',
+                  note:'One relative-volume definition everywhere: trigger-bar volume ÷ average of up to 20 prior bars (trigger excluded). Momentum and ORB require ≥ 1.5×, the VWAP family ≥ 1.3×. SIP consolidated volume overlays when the data plan allows it; otherwise IEX-only volume is used.',
+                  s: sipOk === false ? 'choppy' : 'pass',
+                  statusText: sipOk === false ? 'IEX only' : 'Pass',
+                },
+                { label:'Volatility floor',     rule:'ATR/price ≥ 0.03%',       note:'Dead tape produces noise setups whose stops sit inside the spread. When ATR(14) falls below 0.03% of price, signal evaluation is skipped — bars and regime keep updating.', s:'pass' },
+                { label:'Pattern Confirmation', rule:'Score ≥ 4 / 5 criteria',  note:'5-criteria gate applied to every signal: (1) candle formed within ±0.3% of a key level (PDH/PDL/PDC/VWAP/ORH/ORL/swing), (2) valid pattern math, (3) confirmation candle aligned, (4) VWAP bias or extreme-level reversal, (5) R/R ≥ 1.5. Score < 4 → paper-only shadow trade; score ≥ 4 → autopilot-eligible.',  s:'pass' },
+                { label:'R/R ≥ 2.0',           rule:'2:1 reward per 1 risk',    note:'Stop and take-profit computed before entry. Setup skipped if the ratio fails — regardless of signal strength.', s:'pass' },
+                { label:'Signal window',    rule: gates?.session ?? '9:45 AM – 3:45 PM ET',   note:'First 15 min excluded while the ORB builds and opening volatility settles. From 15:45 all open local-sim positions flatten to avoid overnight exposure.',       s:'pass' },
                 { label:'Max positions',    rule:'3 concurrent max',        note:'Hard cap on simultaneously open positions. Prevents a single bad regime from compounding losses across too many trades.',                          s:'pass' },
-                { label:'Daily loss gate',  rule:'−2% equity halts day',    note:'Cumulative session P&L hitting −2% of account triggers a full stop for the rest of the day. Prevents revenge-trading after a rough morning.',     s:'pass' },
-                { label:'3 consec. losses', rule:'Auto-halt session',        note:'Three losses in a row pauses trading entirely. A streak is often a signal the market regime has shifted before the ADX catches up.',             s:'pass' },
-              ].map(({ label, rule, note, s }) => {
+                {
+                  label:'Daily loss gate',
+                  rule: lossPct != null ? `−${lossPct}% equity halts day` : 'configurable % of equity',
+                  note:'Cumulative realized P&L hitting the configured share of equity-at-open halts new entries for the rest of the day (shadow learning continues). The daemon computes the dollar line; the Risk page displays the same number.',
+                  s:'pass',
+                },
+                { label:'3 consec. losses', rule:'Auto-halt session',        note:'Three losses in a row pauses trading entirely. A streak is often a signal the market regime has shifted before the classifier catches up.',             s:'pass' },
+              ].map(({ label, rule, note, s, statusText }) => {
                 const col = s === 'pass' ? '#2dd4bf' : '#fbbf24'
-                const txt = s === 'pass' ? 'Pass' : s === 'warming' ? 'Warming' : 'Choppy'
+                const txt = statusText ?? (s === 'pass' ? 'Pass' : s === 'warming' ? 'Warming' : 'Degraded')
                 return (
                   <tr key={label}>
                     <td style={{ ...TD, fontWeight:600, color:T.fgPrimary, whiteSpace:'nowrap' }}>{label}</td>
@@ -372,51 +477,51 @@ export function Strategies() {
           </table>
         </Sec>
 
-        {/* ── Strategies ──────────────────────────────────────────────────────── */}
-        <Sec id="strategies" title="The five strategies">
+        {/* ── Strategies — rendered from the daemon's live definitions ─────────── */}
+        <Sec id="strategies" title="The five strategies — live definitions">
           <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:580 }}>
-            Five rule modules run in parallel, each self-gating to its intended regimes. The three flagships are covered in depth in the Setups section below.
+            These cards render from <span style={{ fontFamily:'monospace', fontSize:12 }}>/flow-trade/strategy-defs</span> — the same machine-readable objects exported next to the rule code — so what you read here is what the engine executes.
           </p>
-          <table style={{ width:'100%', borderCollapse:'collapse' }}>
-            <thead>
-              <tr>
-                <th style={{ ...TH, width:130 }}>Strategy</th>
-                <th style={{ ...TH, width:80 }}>Direction</th>
-                <th style={{ ...TH }}>Trigger</th>
-                <th style={{ ...TH, width:200 }}>Active regimes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                { badge:'BREAKOUT', color:'#fb923c', name:'Momentum Breakout',     dir:'Long / Short', trigger:'Close beyond the 5-bar high/low on ≥ 1.5× volume, clean body (no sweep).',              regimes:'trend_expansion · open_drive' },
-                { badge:'ORB',      color:'#a78bfa', name:'Opening Range Breakout', dir:'Long / Short', trigger:'Break of the 9:30–10:00 opening range; measured-move target.',                          regimes:'trend_expansion · open_drive' },
-                { badge:'VWAP',     color:'#38bdf8', name:'VWAP Reclaim / Failure', dir:'Long & Short', trigger:'Close back across VWAP after 3+ bars on the other side, on volume.',                    regimes:'trend_expansion · trend_pullback · range' },
-                { badge:'PULLBACK', color:'#34d399', name:'Pullback Continuation',  dir:'Long / Short', trigger:'Strong impulse bar → 2–6 bar controlled pullback → close back in trend direction.',    regimes:'trend_expansion · trend_pullback' },
-                { badge:'FADE',     color:'#fb7185', name:'Failed Breakout Fade',   dir:'Long / Short', trigger:'A breakout that closes back inside the level — fade it toward VWAP.',                   regimes:'range · no_trade_chop' },
-              ].map(({ badge, color, name, dir, trigger, regimes }) => (
-                <tr key={name}>
-                  <td style={{ ...TD }}>
-                    <span style={{ fontSize:10, fontWeight:700, letterSpacing:'0.05em', color, display:'block', marginBottom:2 }}>{badge}</span>
-                    <span style={{ fontSize:12, fontWeight:600, color:T.fgPrimary }}>{name}</span>
-                  </td>
-                  <td style={{ ...TD, color:T.fgTertiary, fontSize:11 }}>{dir}</td>
-                  <td style={{ ...TD }}>{trigger}</td>
-                  <td style={{ ...TD, fontFamily:'monospace', fontSize:10.5, color:T.fgTertiary }}>{regimes}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+          {strategies ? (
+            <>
+              <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+                {strategies.map(def => <StrategyDefCard key={def.id} def={def} />)}
+              </div>
+              {gates && (
+                <div style={{ marginTop:16, padding:'12px 16px', borderRadius:8, background:'rgba(45,212,191,0.05)', border:'0.5px solid rgba(45,212,191,0.18)' }}>
+                  <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:6 }}>Pipeline gates — every strategy, every signal</div>
+                  <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.7, fontFamily:'monospace' }}>
+                    R/R ≥ {gates.min_rr} · confirmation score ≥ {gates.confirmation_min}/5 · session {gates.session} · volatility floor ATR/price ≥ {(gates.volatility_floor * 100).toFixed(2)}%
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div style={{ padding:'16px 18px', borderRadius:8, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}` }}>
+              <div style={{ fontSize:13, fontWeight:600, color:T.fgPrimary, marginBottom:6 }}>
+                {defsError ? 'Strategy definitions unavailable' : 'Loading strategy definitions…'}
+              </div>
+              <div style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, maxWidth:560 }}>
+                {defsError
+                  ? 'This daemon build predates the machine-readable strategy schema (no /flow-trade/strategy-defs endpoint). Five rule modules still run — Momentum Breakout, VWAP Reclaim/Failure, Opening Range Breakout, Pullback Continuation, and Failed Breakout Fade — but their exact thresholds can only be shown from a daemon that exports them. Update and restart the daemon to see the live definitions.'
+                  : 'Fetching the live rule definitions from the daemon.'}
+              </div>
+            </div>
+          )}
         </Sec>
 
-        {/* ── Entry logic ──────────────────────────────────────────────────────── */}
-        <Sec id="entry-logic" title="Entry logic">
-          {/* Mini charts + win rates */}
+        {/* ── Entry examples ───────────────────────────────────────────────────── */}
+        <Sec id="entry-logic" title="Entry examples">
+          <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 16px', maxWidth:580 }}>
+            Illustrations of three trigger shapes. Bars are synthetic — thresholds and conditions come from the live definitions above.
+          </p>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:12, marginBottom:28 }}>
             {[
-              { badge:'BREAKOUT', color:'#fb923c', name:'Momentum Breakout',     chart:<MiniChart candles={MB_CANDLES}  resistanceY={57} />, winRate:'~58%', mode:'Momentum' },
-              { badge:'VWAP',     color:'#38bdf8', name:'VWAP Reclaim',          chart:<MiniChart candles={VR_CANDLES}  vwapY={63} />,       winRate:'~62%', mode:'Reversal' },
-              { badge:'ORB',      color:'#a78bfa', name:'Opening Range Breakout', chart:<MiniChart candles={ORB_CANDLES} orbHiY={65} orbLoY={53} orbBars={4} />, winRate:'~57%', mode:'Breakout' },
-            ].map(({ badge, color, name, chart, winRate, mode }) => (
+              { badge:'BREAKOUT', color:'#fb923c', name:'Momentum Breakout',      chart:<MiniChart candles={MB_CANDLES}  resistanceY={57} />, mode:'Momentum' },
+              { badge:'VWAP',     color:'#38bdf8', name:'VWAP Reclaim',           chart:<MiniChart candles={VR_CANDLES}  vwapY={63} />,       mode:'Reversal' },
+              { badge:'ORB',      color:'#a78bfa', name:'Opening Range Breakout', chart:<MiniChart candles={ORB_CANDLES} orbHiY={65} orbLoY={53} orbBars={4} />, mode:'Breakout' },
+            ].map(({ badge, color, name, chart, mode }) => (
               <div key={badge} style={{ padding:'14px 14px', background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderRadius:8 }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8 }}>
                   <span style={{ fontSize:9, fontWeight:700, letterSpacing:'0.07em', color }}>{badge}</span>
@@ -424,56 +529,6 @@ export function Strategies() {
                 </div>
                 <div style={{ fontSize:12, fontWeight:700, color:T.fgPrimary, marginBottom:10 }}>{name}</div>
                 {chart}
-                <div style={{ marginTop:8, display:'flex', alignItems:'baseline', gap:5 }}>
-                  <span style={{ fontSize:16, fontWeight:700, color:T.fgPrimary, fontFamily:'monospace' }}>{winRate}</span>
-                  <span style={{ fontSize:10, color:T.fgTertiary }}>confirmed-signal est.</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Three v3 entry modes */}
-          <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:12 }}>Entry modes</div>
-          <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:12, marginBottom:32 }}>
-            {[
-              {
-                label:'Reversal Entry',
-                strategies:'VWAP Reclaim · VWAP Failure · Failed BK Fade',
-                steps:[
-                  'Price must touch or sweep a key level zone.',
-                  'A valid reversal pattern must form at that zone.',
-                  'The next candle must close in the expected direction.',
-                  'The confirmation candle must not damage R/R.',
-                  'Enter only if R/R to Target 1 ≥ 1.2.',
-                ],
-              },
-              {
-                label:'Breakout Entry',
-                strategies:'ORB · Pullback Continuation',
-                steps:[
-                  'An inside bar, doji, or compression pattern must form at a key level zone.',
-                  'Enter on the break of the pattern only — price must not have already extended far from the level.',
-                  'Require a close beyond the zone, not just a wick.',
-                ],
-              },
-              {
-                label:'Momentum Entry',
-                strategies:'Momentum Breakout',
-                steps:[
-                  'A marubozu or strong continuation sequence must break a major level zone.',
-                  'Wait for the first retest of that zone.',
-                  'Enter only if the retest holds and the next candle confirms continuation.',
-                ],
-              },
-            ].map(({ label, strategies, steps }) => (
-              <div key={label} style={{ padding:'16px 16px', background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderRadius:8 }}>
-                <div style={{ fontSize:12, fontWeight:700, color:T.fgPrimary, marginBottom:5 }}>{label}</div>
-                <div style={{ fontSize:10, fontFamily:'monospace', color:T.fgTertiary, marginBottom:12, lineHeight:1.5 }}>{strategies}</div>
-                <ol style={{ margin:0, padding:'0 0 0 14px' }}>
-                  {steps.map((s, i) => (
-                    <li key={i} style={{ fontSize:11.5, color:T.fgSecondary, lineHeight:1.6, marginBottom: i < steps.length-1 ? 6 : 0 }}>{s}</li>
-                  ))}
-                </ol>
               </div>
             ))}
           </div>
@@ -484,10 +539,10 @@ export function Strategies() {
           <div style={{ position:'relative', paddingLeft:32 }}>
             <div style={{ position:'absolute', left:8, top:8, bottom:8, width:1, background:T.borderDefault }} />
             {[
-              { n:1, label:'Signal fires — 10:23 AM',         detail:'NVDA closes above 5-bar high ($871.20) on 2.1× SIP volume. ADX = 28. Confirmation score 4/5. R:R = 2.5×.' },
-              { n:2, label:'Bracket placed — 10:23 AM',       detail:'Limit buy $875.40. Stop $862.00 (−$13.40). Target $910.00. 16 shares. Alpaca bracket confirmed on exchange.' },
-              { n:3, label:'Break-even at 1R — 11:14 AM',     detail:'Price hits $888.80. Sell 8 shares at market. Stop moved to $875.40. Remaining 8 shares are risk-free.' },
-              { n:4, label:'Trail active — 11:14 → 2:38 PM',  detail:'8 shares trail a chandelier stop (highest close − 2 × ATR). Session high = $906.20. Trail = $901.50.' },
+              { n:1, label:'Signal fires — 10:23 AM',         detail:'NVDA closes above 5-bar high ($871.20) on 2.1× relative volume. Regime: trend expansion. Confirmation score 4/5. R:R = 2.5×.' },
+              { n:2, label:'Bracket placed — 10:23 AM',       detail:'Limit buy $875.40. Stop $862.00 (−$13.40). Target $910.00. 16 shares (risk$ ÷ stop distance). Alpaca bracket confirmed on exchange.' },
+              { n:3, label:'Break-even at 1R — 11:14 AM',     detail:'Price hits $888.80. Sell 8 shares at market; the +1R half is booked as realized P&L immediately. Stop moved to $875.40 — remaining 8 shares are risk-free.' },
+              { n:4, label:'Trail active — 11:14 → 2:38 PM',  detail:'8 shares trail a chandelier stop (5-bar extreme − 2.5 × ATR). Session high = $906.20. Trail = $901.50.' },
               { n:5, label:'Trail fires — 2:38 PM',           detail:'Price dips to $901.50. 8 shares exit. Total P&L: 8 × $13.40 + 8 × $26.10 = +$316.00.' },
             ].map(({ n, label, detail }, i, arr) => (
               <div key={i} style={{ position:'relative', marginBottom: i < arr.length-1 ? 20 : 0, display:'flex', gap:12, alignItems:'flex-start' }}>
@@ -513,10 +568,10 @@ export function Strategies() {
             <tbody>
               {[
                 { label:'Entry',              danger:false, desc:'Limit order at entry zone midpoint. Bracket (stop-loss + take-profit) placed on Alpaca simultaneously. Both legs live on exchange.' },
-                { label:'Break-even at 1R',   danger:false, desc:'When price reaches 1× risk in profit: sell 50% at market, move stop to entry. The second half is now a free ride with zero downside.' },
-                { label:'Chandelier trail',   danger:false, desc:'Remaining 50% trails a chandelier stop (highest close − 2 × ATR). Updated every 60 s. Locks gains while letting winners extend.' },
+                { label:'Break-even at 1R',   danger:false, desc:'Local-sim positions: when price reaches 1× risk in profit, 50% is sold and its P&L is realized immediately; the stop moves to entry. Alpaca positions keep their static broker bracket.' },
+                { label:'Chandelier trail',   danger:false, desc:'The remaining local-sim half trails a chandelier stop (5-bar extreme ∓ 2.5 × ATR). Locks gains while letting winners extend.' },
                 { label:'Hard stop (Alpaca)', danger:true,  desc:'Stop-loss bracket leg lives on Alpaca and fires independently of the daemon. The loss cap is always honoured, even if the daemon crashes.' },
-                { label:'EOD flatten 3:45 PM',danger:false, desc:'All positions forcibly closed at 3:45 PM ET. No overnight holds. Eliminates earnings gap risk and after-hours illiquidity.' },
+                { label:'EOD flatten 3:45 PM',danger:false, desc:'All positions forcibly closed from 3:45 PM ET (broker-side sweep 3:55). No overnight holds — eliminates earnings gap risk and after-hours illiquidity.' },
               ].map(({ label, danger, desc }) => (
                 <tr key={label} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
                   <td style={{ ...TD, fontWeight:600, color: danger ? '#f87171' : T.fgPrimary, whiteSpace:'nowrap' }}>{label}</td>
@@ -532,46 +587,10 @@ export function Strategies() {
           <Anatomy />
         </Sec>
 
-        {/* ── Conviction scoring ───────────────────────────────────────────────── */}
-        <Sec id="conviction" title="Conviction scoring  (0 – 5 points)">
-          <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:580 }}>
-            Each point earned tightens the case that this particular signal, at this particular time, is worth the risk. Conviction score drives <strong style={{ color:T.fgPrimary }}>position size</strong> — a separate pattern confirmation score (0–5) gates <strong style={{ color:T.fgPrimary }}>autopilot eligibility</strong>. Both scores are computed independently; both must be satisfied for real capital to be risked.
-          </p>
-          <table style={{ width:'100%', borderCollapse:'collapse', marginBottom:16 }}>
-            <thead>
-              <tr>
-                <th style={{ ...TH, width:50 }}>Pts</th>
-                <th style={{ ...TH, width:200 }}>Criterion</th>
-                <th style={{ ...TH }}>Why it matters</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                { pts:'+1', label:'HTF trend aligned',      desc:'Daily / 1-hour chart trend matches signal direction. Reduces counter-trend trades that work against the larger structure.' },
-                { pts:'+1', label:'Volume surge ≥ 2×',      desc:'Volume more than double the 20-bar average. Extra conviction that institutional money is behind the move.' },
-                { pts:'+1', label:'R/R ≥ 3.0',              desc:'Risk/reward ratio above 3.0 — structurally superior setup where winners compound faster than losers.' },
-                { pts:'+1', label:'Strong body ≥ 1 × ATR',  desc:'Candle body equals or exceeds the full ATR. Decisive institutional bar with no ambiguity about direction.' },
-                { pts:'+1', label:'Feed agreement',         desc:'Alpaca and Yahoo prices within 0.5% of each other. Confirms no stale data or crossed-wire pricing error.' },
-              ].map(({ pts, label, desc }) => (
-                <tr key={label} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
-                  <td style={{ ...TD, fontWeight:700, fontFamily:'monospace', color:T.fgPrimary, fontSize:14 }}>{pts}</td>
-                  <td style={{ ...TD, fontWeight:600, color:T.fgPrimary, whiteSpace:'nowrap' }}>{label}</td>
-                  <td style={{ ...TD }}>{desc}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:0 }}>
-            Score 5 = 20 shares (max) · Score 0 = 5 shares (min). Conviction score controls sizing, not entry gating.
-            A separate pattern confirmation score (0–5, next section) independently gates autopilot eligibility:
-            confirmation score &lt; 4 → paper/shadow trade only · ≥ 4 → real order placed.
-          </p>
-        </Sec>
-
         {/* ── Pattern confirmation gate ─────────────────────────────────────────── */}
         <Sec id="pattern-gate" title="Pattern confirmation gate  (0 – 5 criteria)">
           <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:600 }}>
-            Before autopilot places a real order, the signal must score at least 4 out of 5 on this independent gate. Every criterion is evaluated on the bars at the moment the strategy fires. Score &lt; 4 → the signal runs as a paper shadow trade only. Score ≥ 4 → eligible for real execution.
+            Before autopilot places a real order, the signal must score at least 4 out of 5 on this gate. Every criterion is evaluated on the bars at the moment the strategy fires. Score &lt; 4 → the signal runs as a paper shadow trade only. Score ≥ 4 → eligible for real execution. This is the score shown as dots on the signal card.
           </p>
           <table style={{ width:'100%', borderCollapse:'collapse', marginBottom:28 }}>
             <thead>
@@ -600,7 +619,7 @@ export function Strategies() {
 
           <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:12 }}>Pattern → strategy mapping</div>
           <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.65, margin:'0 0 16px', maxWidth:580 }}>
-            Each strategy has natural patterns that confirm it. The engine detects any of the 13 patterns — these are the ones that appear most often in practice for each setup.
+            Each strategy has natural patterns that confirm it. The engine detects any of the 13 patterns — these are the ones that appear most often in practice for each setup. Actual per-pattern win rates accumulate in the Journal's signal analytics; nothing is promised up front.
           </p>
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead>
@@ -613,7 +632,7 @@ export function Strategies() {
             </thead>
             <tbody>
               {[
-                { badge:'BREAKOUT', col:'#fb923c', setup:'Momentum Breakout',    patterns:'Marubozu Bull · 3 White Soldiers',           level:'5-bar high / swing high',   why:'A clean close-above needs a strong-bodied candle — no wicks, high body ratio. Marubozu is the gold standard. 3WS confirms trending conviction.' },
+                { badge:'BREAKOUT', col:'#fb923c', setup:'Momentum Breakout',    patterns:'Marubozu Bull · 3 White Soldiers',           level:'5-bar high / swing high',   why:'A clean close-above needs a strong-bodied candle — no wicks, high body ratio. Marubozu is the gold standard. 3WS confirms trending momentum.' },
                 { badge:'ORB',      col:'#a78bfa', setup:'Opening Range BK',     patterns:'Marubozu Bull/Bear · Inside Bar BK',         level:'ORH / ORL',                 why:'ORB breakouts thrive on decisive bars. Inside Bar just inside the range that resolves on the breakout candle also confirms with momentum.' },
                 { badge:'VWAP',     col:'#38bdf8', setup:'VWAP Reclaim',         patterns:'Hammer · Bullish Engulfing',                 level:'VWAP zone ±0.3%',           why:'Reclaim needs a reversal pattern — wicking below then closing above. Hammer is ideal; engulfing adds the prior-bar-absorbed context.' },
                 { badge:'VWAP',     col:'#38bdf8', setup:'VWAP Failure',         patterns:'Shooting Star · Bearish Engulfing',          level:'VWAP zone ±0.3%',           why:'Failure is a rejection: upper wick dominant, close fails to hold VWAP. Shooting star captures this precisely.' },
@@ -632,49 +651,12 @@ export function Strategies() {
               ))}
             </tbody>
           </table>
-          <div style={{ height:24 }} />
-          <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:12 }}>Estimated win-rate bands</div>
-          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.65, margin:'0 0 16px', maxWidth:580 }}>
-            Practical testing ranges per pattern when confirmed at the right key level. Not guarantees — the system tracks actual results in the Journal analytics.
-          </p>
-          <table style={{ width:'100%', borderCollapse:'collapse' }}>
-            <thead>
-              <tr>
-                <th style={{ ...TH, width:180 }}>Pattern</th>
-                <th style={{ ...TH, width:220 }}>Best location</th>
-                <th style={{ ...TH, width:150 }}>Est. win-rate band</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                { pattern:'Hammer / Pin Bar',              loc:'PDL · VWAP · support',            band:'50% – 62%' },
-                { pattern:'Shooting Star / Inv. Hammer',   loc:'PDH · PDC · resistance',          band:'50% – 62%' },
-                { pattern:'Bullish Engulfing',             loc:'Support · VWAP reclaim',          band:'52% – 65%' },
-                { pattern:'Bearish Engulfing',             loc:'PDH · PDC · resistance',          band:'52% – 66%' },
-                { pattern:'Doji + confirmation',           loc:'Major level only',                band:'48% – 58%' },
-                { pattern:'Inside Bar breakout',           loc:'Trend or compression at level',   band:'48% – 60%' },
-                { pattern:'Marubozu breakout',             loc:'Break-and-hold of major level',   band:'55% – 70%' },
-                { pattern:'Tweezer Bottom',                loc:'Major support',                   band:'50% – 60%' },
-                { pattern:'Tweezer Top',                   loc:'Major resistance',                band:'50% – 60%' },
-                { pattern:'Morning Star',                  loc:'Major bottom / PDL sweep',        band:'55% – 68%' },
-                { pattern:'Evening Star',                  loc:'Major top / PDH sweep',           band:'55% – 68%' },
-                { pattern:'Three White Soldiers',          loc:'Trend continuation',              band:'54% – 66%' },
-                { pattern:'Three Black Crows',             loc:'Trend continuation',              band:'54% – 66%' },
-              ].map(({ pattern, loc, band }) => (
-                <tr key={pattern} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
-                  <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{pattern}</td>
-                  <td style={{ ...TD, color:T.fgSecondary }}>{loc}</td>
-                  <td style={{ ...TD, fontFamily:'monospace', fontWeight:600, color:'#2dd4bf' }}>{band}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </Sec>
 
         {/* ── Learning ladder ───────────────────────────────────────────────────── */}
         <Sec id="learning" title="How autopilot earns the right to trade">
           <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:580 }}>
-            Autopilot never commits real capital to a setup it hasn't proven in simulation first. Every strategy × stock class combination climbs a three-stage validation ladder. Only validated setups trade at full size.
+            Autopilot never commits capital to a setup it hasn't proven in simulation first. Every strategy × stock class × regime combination climbs a three-stage validation ladder scored in R-multiples (result ÷ initial risk), so expensive and cheap symbols are measured on the same scale.
           </p>
 
           <table style={{ width:'100%', borderCollapse:'collapse', marginBottom:32 }}>
@@ -682,16 +664,16 @@ export function Strategies() {
               <tr>
                 <th style={{ ...TH, width:30 }}>#</th>
                 <th style={{ ...TH, width:90 }}>Stage</th>
-                <th style={{ ...TH, width:260 }}>Threshold to advance</th>
+                <th style={{ ...TH, width:280 }}>Threshold to advance</th>
                 <th style={{ ...TH, width:110 }}>Position size</th>
                 <th style={{ ...TH }}>What happens</th>
               </tr>
             </thead>
             <tbody>
               {[
-                { n:'1', label:'Shadow',  col:'#fbbf24', threshold:'None — runs from day one',                                  size:'No orders',    desc:'Every qualifying signal runs as a paper trade in the background. Entry, stop, and target tracked. No capital at risk.' },
-                { n:'2', label:'Limited', col:'#a78bfa', threshold:'≥ 20 shadow trades · expectancy ≥ $0.10/trade',             size:'Half size',    desc:'Positive expected value confirmed across 20 simulations. Real paper orders placed at half position. Still proving itself.' },
-                { n:'3', label:'Full',    col:'#2dd4bf', threshold:'≥ 50 trades · expectancy ≥ $0.15 · profit factor ≥ 1.3',   size:'Full (0–20 shares)', desc:'Winners outweigh losers by ≥ 30% (PF ≥ 1.3) across 50+ trades. Autopilot trades at full conviction-based sizing.' },
+                { n:'1', label:'Shadow',  col:'#fbbf24', threshold:'None — runs from day one',                                              size:'No orders',   desc:'Every qualifying signal runs as a paper trade in the background. Entry, stop, and target tracked. No capital at risk.' },
+                { n:'2', label:'Limited', col:'#a78bfa', threshold:'≥ 20 shadow trades · expectancy ≥ +0.05R · max drawdown ≤ 5R',          size:'0.35× size',  desc:'Positive expected value confirmed across 20 simulations. Real paper orders placed at 35% of the risk-based size. Still proving itself.' },
+                { n:'3', label:'Full',    col:'#2dd4bf', threshold:'≥ 50 trades · expectancy ≥ +0.10R · profit factor ≥ 1.3 · maxDD ≤ 4R',  size:'Full size',   desc:'Winners outweigh losers by ≥ 30% (PF ≥ 1.3) across 50+ trades. Autopilot trades at the full risk-based size (equity × risk-per-trade ÷ stop distance).' },
               ].map(({ n, label, col, threshold, size, desc }) => (
                 <tr key={n} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
                   <td style={{ ...TD, fontWeight:700, fontFamily:'monospace', color:T.fgTertiary }}>{n}</td>
@@ -720,10 +702,10 @@ export function Strategies() {
               </thead>
               <tbody>
                 {[
-                  { bucket:'ETF',       col:'#38bdf8', examples:'SPY · QQQ',                      desc:'Index funds. Most liquid, tightest spreads, lowest intraday volatility. Best for learning phase baseline.' },
-                  { bucket:'Mega Cap',  col:'#a78bfa', examples:'AAPL · MSFT · NVDA · GOOGL',     desc:'$500B+ companies. High liquidity, well-behaved technically, deep order books.' },
-                  { bucket:'High Beta', col:'#fb923c', examples:'TSLA · HOOD · ASTS · CRWV',      desc:'Volatile momentum names. Higher reward potential, wider stops required, more false signals.' },
-                  { bucket:'Other',     col:'#6b7280', examples:'Mid/small cap, sector plays',     desc:'Everything else. Bench rotation candidates fill this bucket.' },
+                  { bucket:'ETF',       col:'#38bdf8', examples:'SPY · QQQ · IWM · DIA',            desc:'Index funds. Most liquid, tightest spreads, lowest intraday volatility. Best for learning phase baseline.' },
+                  { bucket:'Mega Cap',  col:'#a78bfa', examples:'AAPL · MSFT · NVDA · GOOGL',       desc:'$500B+ companies. High liquidity, well-behaved technically, deep order books.' },
+                  { bucket:'High Beta', col:'#fb923c', examples:'TSLA · AMD · COIN · MARA',         desc:'Volatile momentum names. Higher reward potential, wider stops required, more false signals.' },
+                  { bucket:'Other',     col:'#6b7280', examples:'Everything else',                   desc:'Symbols outside the named lists — including most of the approved ETF universe beyond the big four.' },
                 ].map(({ bucket, col, examples, desc }) => (
                   <tr key={bucket} style={{ borderBottom:`0.5px solid ${T.borderDefault}` }}>
                     <td style={{ ...TD, fontWeight:700, color:col }}>{bucket}</td>
@@ -740,13 +722,13 @@ export function Strategies() {
             <div style={{ padding:'16px 20px', background:T.bgPrimary }}>
               <div style={{ fontSize:12, fontWeight:700, color:T.fgPrimary, marginBottom:8 }}>How long does learning take?</div>
               <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.65 }}>
-                At ~10–15 trades/day across 3–4 active buckets, each bucket reaches <span style={{ color:'#a78bfa' }}>Limited</span> in 1–2 weeks and <span style={{ color:'#2dd4bf' }}>Full</span> validation in 3–5 weeks — assuming genuine edge. Fewer, higher-quality signals extend the timeline but produce more reliable data.
+                At ~10–15 shadow resolutions/day across 3–4 active buckets, each bucket reaches <span style={{ color:'#a78bfa' }}>Limited</span> in 1–2 weeks and <span style={{ color:'#2dd4bf' }}>Full</span> validation in 3–5 weeks — assuming genuine edge. Fewer, higher-quality signals extend the timeline but produce more reliable data.
               </div>
             </div>
             <div style={{ padding:'16px 20px', background:T.bgPrimary }}>
-              <div style={{ fontSize:12, fontWeight:700, color:T.fgPrimary, marginBottom:8 }}>Same-day re-entry is blocked</div>
+              <div style={{ fontSize:12, fontWeight:700, color:T.fgPrimary, marginBottom:8 }}>Quiet autopilot is by design</div>
               <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.65 }}>
-                If a symbol stops out during the session, autopilot will not re-enter it for the rest of the day — even if a new signal fires. The loss signals the setup isn't working in current conditions. Shadow trades continue so learning doesn't pause.
+                Autopilot only places real (paper) orders for buckets that have earned Limited or Full status. Everything else runs as shadow trades that feed the scorecard — so a silent session usually means the ladder is still being climbed, not that the system is broken.
               </div>
             </div>
           </div>

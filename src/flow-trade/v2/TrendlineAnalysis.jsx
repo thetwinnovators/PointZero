@@ -134,7 +134,7 @@ function TrendlineCard({ sym }) {
           </span>
         )}
         <span style={{ fontSize: 10, color: T.fgTertiary, marginLeft: 'auto', flexShrink: 0 }}>
-          Protocol {protocol}
+          Setup {protocol}
         </span>
         {sym.protocolLabel && sym.protocolLabel !== protocol && (
           <span style={{ fontSize: 10, color: T.fgTertiary, flexShrink: 0 }}>

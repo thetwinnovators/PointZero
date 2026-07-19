@@ -5,7 +5,8 @@ import { Plus, X, CheckCircle2, AlertTriangle, Search, ListChecks, BookMarked } 
 import { T, useT, SectionLabel, MiniLineChart } from './ui.jsx'
 import { useV2, isActive } from './FlowTradeV2Context.jsx'
 
-// ── Bench pool (mirrors daemon/src/flow-trade/watchlistRotation.ts BENCH_POOL) ──
+// ── Bench pool — liquid add-symbol suggestions. UI convenience list only; the
+//    daemon's automatic watchlist rotation (and its BENCH_POOL) was deleted. ──
 const BENCH_POOL = [
   'V',    'MA',   'GS',   'PYPL', 'LLY',
   'CVX',  'WMT',  'COST', 'ADBE', 'NOW',

@@ -7,13 +7,19 @@ import { useV2 } from './FlowTradeV2Context.jsx'
 import { flowTradeApi } from '../api.js'
 import { getInsight, getCachedInsight } from './tradeInsight.js'
 
-const PROTOCOL_LABEL = {
+// LEGACY short labels keyed by the "protocol" field old trades carry (the
+// A–D "Protocol" taxonomy is retired; current strategy definitions come from
+// the daemon's /flow-trade/strategy-defs). Kept only so historical journal
+// rows still render a readable name — usage falls back to the raw setup key.
+const LEGACY_PROTOCOL_LABEL = {
   failed_breakout_fade:  'BK Fade',
   pullback_continuation: 'PB Cont',
   vwap_reclaim:          'VWAP Rcl',
   vwap_failure:          'VWAP Fail',
   momentum_breakout:     'Mom BK',
+  orb:                   'ORB',
 }
+const legacyLabel = key => (key ? (LEGACY_PROTOCOL_LABEL[key] ?? key.replace(/_/g, ' ')) : null)
 
 const PATTERN_LABEL = {
   hammer:               'Hammer',
@@ -43,12 +49,15 @@ const LEVEL_LABEL = {
   swing_high: 'Swing Hi',
   swing_low:  'Swing Lo',
 }
-const PROTOCOL_FULL = {
+// Full names for the strategy filter dropdown (same legacy "protocol" keys the
+// journal rows carry — see LEGACY_PROTOCOL_LABEL above).
+const LEGACY_PROTOCOL_FULL = {
   failed_breakout_fade:  'Failed Breakout Fade',
   pullback_continuation: 'Pullback Continuation',
   vwap_reclaim:          'VWAP Reclaim',
   vwap_failure:          'VWAP Failure',
   momentum_breakout:     'Momentum Breakout',
+  orb:                   'Opening Range Breakout',
 }
 
 // ── Today's plain-English recap ───────────────────────────────────────────────
@@ -123,16 +132,16 @@ function DayRecap({ trades, T, date }) {
     lines.push({ tone: totalPL >= 0 ? 'good' : 'bad', text: `Net P&L: ${totalPL >= 0 ? '+' : ''}$${totalPL.toFixed(2)} today.` })
   const best = strats[0]
   if (best && best.rate === 1 && best.total >= 2)
-    lines.push({ tone: 'good', text: `${PROTOCOL_LABEL[best.key] ?? best.key} went ${best.wins}/${best.total} — this setup is in sync with today's tape.` })
+    lines.push({ tone: 'good', text: `${legacyLabel(best.key)} went ${best.wins}/${best.total} — this setup is in sync with today's tape.` })
   else if (best && best.rate >= 0.67 && best.total >= 3)
-    lines.push({ tone: 'good', text: `${PROTOCOL_LABEL[best.key] ?? best.key} led the day at ${Math.round(best.rate * 100)}% (${best.wins}/${best.total}).` })
+    lines.push({ tone: 'good', text: `${legacyLabel(best.key)} led the day at ${Math.round(best.rate * 100)}% (${best.wins}/${best.total}).` })
   const worst = strats[strats.length - 1]
   if (worst && worst !== best && worst.rate === 0 && worst.total >= 2)
-    lines.push({ tone: 'bad', text: `${PROTOCOL_LABEL[worst.key] ?? worst.key} went 0/${worst.total} — avoid this setup until conditions improve.` })
+    lines.push({ tone: 'bad', text: `${legacyLabel(worst.key)} went 0/${worst.total} — avoid this setup until conditions improve.` })
   const highConvLoss = todayTrades.filter(t => t.score >= 4 && t.outcome !== 'target_hit').length
   const lowConvWins  = todayTrades.filter(t => t.score != null && t.score <= 2 && t.outcome === 'target_hit').length
-  if (highConvLoss >= 2)  lines.push({ tone: 'bad',     text: `${highConvLoss} high-conviction setups stopped out — consider whether market structure shifted.` })
-  else if (lowConvWins >= 2) lines.push({ tone: 'neutral', text: `${lowConvWins} low-conviction trades won today — lucky edge or evolving setup worth tracking.` })
+  if (highConvLoss >= 2)  lines.push({ tone: 'bad',     text: `${highConvLoss} high-confirmation setups stopped out — consider whether market structure shifted.` })
+  else if (lowConvWins >= 2) lines.push({ tone: 'neutral', text: `${lowConvWins} low-scoring trades won today — lucky edge or evolving setup worth tracking.` })
 
   // ── Hardcoded fallback (used only when Ollama is offline) ───────────────────
   const fallbackLearned = []
@@ -154,20 +163,18 @@ function DayRecap({ trades, T, date }) {
   const hcRate   = hcTrades.length >= 2 ? hcTrades.filter(t => t.outcome === 'target_hit').length / hcTrades.length : null
   const lcRate   = lcTrades.length >= 2 ? lcTrades.filter(t => t.outcome  === 'target_hit').length / lcTrades.length : null
   if (hcRate !== null && lcRate !== null) {
-    if      (hcRate > lcRate + 0.2) fallbackLearned.push({ tone: 'good', text: `Conviction calibrated — ${Math.round(hcRate*100)}% on high-rated vs ${Math.round(lcRate*100)}% on lower-rated.` })
-    else if (hcRate < lcRate - 0.2) fallbackLearned.push({ tone: 'bad',  text: `High-conviction signals underperformed — scoring may be misaligned with current tape.` })
+    if      (hcRate > lcRate + 0.2) fallbackLearned.push({ tone: 'good', text: `Confirmation score calibrated — ${Math.round(hcRate*100)}% on high-rated vs ${Math.round(lcRate*100)}% on lower-rated.` })
+    else if (hcRate < lcRate - 0.2) fallbackLearned.push({ tone: 'bad',  text: `High-scoring signals underperformed — the confirmation filter may be misaligned with current tape.` })
   }
   const failingStrats = strats.filter(s => s.rate === 0 && s.total >= 2)
   if (failingStrats.length > 0)
-    fallbackLearned.push({ tone: 'bad', text: `${failingStrats.map(s => PROTOCOL_LABEL[s.key] ?? s.key).join(' and ')} had 0 wins — market structure is rejecting this setup.` })
+    fallbackLearned.push({ tone: 'bad', text: `${failingStrats.map(s => legacyLabel(s.key)).join(' and ')} had 0 wins — market structure is rejecting this setup.` })
   else if (strats.length >= 2 && strats[0].rate >= 0.67 && strats[0].total >= 2)
-    fallbackLearned.push({ tone: 'good', text: `${PROTOCOL_LABEL[strats[0].key] ?? strats[0].key} is the edge today at ${Math.round(strats[0].rate*100)}%.` })
+    fallbackLearned.push({ tone: 'good', text: `${legacyLabel(strats[0].key)} is the edge today at ${Math.round(strats[0].rate*100)}%.` })
 
   const fallbackAdjustments = []
   if (failingStrats.length > 0)
-    fallbackAdjustments.push({ tone: 'neutral', text: `Shadow ${failingStrats.map(s => PROTOCOL_LABEL[s.key] ?? s.key).join(' & ')} — no live exposure until win rate recovers.` })
-  if (hcRate !== null && lcRate !== null && hcRate < lcRate - 0.2 && highConvLoss >= 2)
-    fallbackAdjustments.push({ tone: 'neutral', text: `Raise conviction threshold to 5/5 for remaining signals this session.` })
+    fallbackAdjustments.push({ tone: 'neutral', text: `Shadow ${failingStrats.map(s => legacyLabel(s.key)).join(' & ')} — no live exposure until win rate recovers.` })
   if (longRate !== null && shortRate !== null && Math.abs(longRate - shortRate) >= 0.4)
     fallbackAdjustments.push({ tone: 'neutral', text: `Deprioritise ${longRate < shortRate ? 'long' : 'short'}-side entries until directional bias resolves.` })
   if (fallbackAdjustments.length === 0)
@@ -296,9 +303,9 @@ function Analytics({ trades, date }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* By protocol */}
+      {/* By strategy */}
       <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-        <SectionLabel>Hit rate by protocol</SectionLabel>
+        <SectionLabel>Hit rate by strategy</SectionLabel>
         {noDay
           ? <p style={{ fontSize: 11, color: T.fgTertiary, margin: 0 }}>No closed trades for this day.</p>
           : <div className="space-y-2">
@@ -307,7 +314,7 @@ function Analytics({ trades, date }) {
                 return (
                   <HitBar
                     key={proto}
-                    label={PROTOCOL_LABEL[proto] ?? proto}
+                    label={legacyLabel(proto)}
                     hits={stats.hits} total={stats.total}
                     labelWidth={72} showR r={exp}
                   />
@@ -317,9 +324,9 @@ function Analytics({ trades, date }) {
         }
       </div>
 
-      {/* By conviction score */}
+      {/* By confirmation score (legacy trades: stored conviction score) */}
       <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
-        <SectionLabel>Hit rate by conviction score</SectionLabel>
+        <SectionLabel>Hit rate by confirmation score</SectionLabel>
         {noDay
           ? <p style={{ fontSize: 11, color: T.fgTertiary, margin: 0 }}>No closed trades for this day.</p>
           : <div className="space-y-2">
@@ -717,7 +724,7 @@ function JournalRow({ trade }) {
         </div>
       </td>
       <td className="py-3 px-4">
-        <span style={{ fontSize: 13, color: T.fgSecondary }}>{PROTOCOL_LABEL[trade.protocol] ?? '—'}</span>
+        <span style={{ fontSize: 13, color: T.fgSecondary }}>{legacyLabel(trade.protocol) ?? '—'}</span>
       </td>
       <td className="py-3 px-4">
         <ConvictionMeter value={trade.score} />
@@ -822,7 +829,7 @@ export function Journal() {
             style={{ fontSize: 11, color: T.fgSecondary, background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}
           >
             <option value="all">All strategies</option>
-            {Object.entries(PROTOCOL_FULL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(LEGACY_PROTOCOL_FULL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
       </div>
@@ -839,7 +846,7 @@ export function Journal() {
                 <table className="w-full" style={{ borderCollapse: 'collapse' }}>
                   <thead>
                     <tr style={{ background: T.bgTertiary }}>
-                      {['Symbol', 'Protocol', 'Conviction', 'Outcome', 'Real R', 'P&L', 'Date'].map(h => (
+                      {['Symbol', 'Strategy', 'Score', 'Outcome', 'Real R', 'P&L', 'Date'].map(h => (
                         <th key={h} className="py-2 px-4 text-left" style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                           {h}
                         </th>

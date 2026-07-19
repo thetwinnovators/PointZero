@@ -89,9 +89,20 @@ function PositionRow({ pos }) {
   )
 }
 
-// ── Per-trade risk model ──────────────────────────────────────────────────────
+// ── Per-trade risk model — computed from live equity + settings, never mocked ─
 function RiskModel() {
   const T = useT()
+  const { risk: r, ftSettings } = useV2()
+
+  const equityLoaded = !!r?.accountLoaded
+  const riskPct      = ftSettings?.riskPerTradePct ?? null            // percent units (e.g. 0.5)
+  const perTrade     = equityLoaded && riskPct != null ? r.equity * riskPct / 100 : null
+  // The daemon computes the actual breaker line (equity at open × configured %).
+  const lossLimit    = equityLoaded && r.dailyLossLimit ? r.dailyLossLimit : null
+  const toBreaker    = perTrade && lossLimit ? Math.max(1, Math.floor(lossLimit / perTrade)) : null
+
+  const fmtUsd = v => `$${v.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+
   return (
     <div
       className="rounded-lg p-4 space-y-2"
@@ -100,15 +111,34 @@ function RiskModel() {
       <SectionLabel>Per-trade risk model</SectionLabel>
       <div style={{ fontSize: 12, color: T.fgTertiary, lineHeight: 1.65 }}>
         Size = <span style={{ fontFamily: 'monospace', color: T.fgSecondary }}>risk$ ÷ stop-distance</span>{' '}
-        where risk$ = equity × 1%.{' '}
-        A wider stop means fewer shares — the position size adjusts automatically so every trade risks the same dollar amount.
+        where risk$ = equity × {riskPct != null ? `${riskPct}%` : 'the risk-per-trade setting'}.{' '}
+        A wider stop means fewer shares — every trade risks the same dollar amount.
+        A single position is additionally capped at 20% of equity in notional.
       </div>
       <div className="grid grid-cols-2 gap-3 pt-1">
         {[
-          { label: 'Equity at risk / trade', value: '$284', sub: '1% of $28,420' },
-          { label: 'Max positions',          value: '3',    sub: 'currently 2 open' },
-          { label: 'Daily loss limit',       value: '$568', sub: '2% of equity' },
-          { label: 'Implied max losing days',value: '2',    sub: 'limit ÷ per-trade risk' },
+          {
+            label: 'Equity at risk / trade',
+            value: perTrade != null ? fmtUsd(perTrade) : '—',
+            sub:   perTrade != null ? `${riskPct}% of ${fmtUsd(r.equity)}` : 'awaiting account + settings',
+          },
+          {
+            label: 'Max positions',
+            value: r?.maxPositions ?? '—',
+            sub:   r ? `currently ${r.openPositions} open` : 'awaiting daemon',
+          },
+          {
+            label: 'Daily loss limit',
+            value: lossLimit != null ? fmtUsd(lossLimit) : '—',
+            sub:   lossLimit != null
+              ? `${ftSettings?.dailyLossLimitPct ?? '—'}% of equity at open (daemon's breaker line)`
+              : 'awaiting daily-risk data',
+          },
+          {
+            label: 'Losing trades to breaker',
+            value: toBreaker ?? '—',
+            sub:   toBreaker != null ? 'daily limit ÷ per-trade risk' : 'awaiting live data',
+          },
         ].map(({ label, value, sub }) => (
           <div key={label} className="rounded-lg p-3" style={{ background: T.bgTertiary, border: `0.5px solid ${T.borderDefault}` }}>
             <div style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>{label}</div>
@@ -523,7 +553,7 @@ export function Risk() {
           </div>
           <div style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.55 }}>
             {r.circuitBreakerTripped
-              ? 'Daily loss limit of $568 reached. No new positions until manual reset or next session open.'
+              ? `Daily loss limit of $${r.dailyLossLimit.toFixed(0)} reached. No new positions until manual reset or next session open.`
               : `Daily loss limit $${r.dailyLossLimit.toFixed(0)} · ${(plLimitUsed * 100).toFixed(0)}% consumed · resets at market close.`
             }
           </div>

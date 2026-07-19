@@ -115,6 +115,16 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = [], 
 // SQLite returns active as 0/1, not booleans — `!== false` alone lets 0 through.
 export const isActive = w => w.active !== false && w.active !== 0
 
+// confirmation_reasons is stored as a JSON string on the signal row.
+function parseReasons(raw) {
+  if (Array.isArray(raw)) return raw
+  if (typeof raw !== 'string' || !raw) return null
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : null
+  } catch { return null }
+}
+
 function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, feedAgreementMap = {}, namesMap = {}) {
   return rawList
     .filter(isActive)
@@ -149,16 +159,15 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, f
         signalId:      signal?.id          ?? null,
         direction:     signal?.direction   ?? null,
         protocol:      null,
-        // Prefer the daemon's pre-computed conviction_score (1–5, already stored in
-        // the signal row) over re-deriving it.  Falls back to the 5-check binary
-        // method only when conviction_score is absent.
-        conviction:    signal?.conviction_score ?? [
-          !!signal,
-          !!signal?.direction,
-          signal?.entry_zone_low != null && signal?.stop_level != null,
-          (signal?.risk_reward ?? 0) >= 2,
-          (signal?.risk_reward ?? 0) >= 3,
-        ].filter(Boolean).length,
+        // 0–5 score shown as the dots meter. The daemon's conviction score was
+        // deleted (it was degenerate — new rows carry NULL); the real gate is
+        // the pattern-confirmation score (≥ 4 required before a real order).
+        // Legacy rows without confirmation data fall back to their stored
+        // conviction; null = no score, and the UI hides the meter.
+        conviction:    signal?.confirmation_score ?? signal?.conviction_score ?? null,
+        // Human-readable ✓/✗ criteria behind the confirmation score (JSON array
+        // stored as a string on the signal row; null on legacy rows).
+        confirmationReasons: parseReasons(signal?.confirmation_reasons),
         rr:            signal?.risk_reward ?? null,
         status,
         feedAgreement: feedAgreementMap[sym] ?? 'unavailable',
@@ -199,7 +208,9 @@ function buildJournal(localPos = [], signals = []) {
         symbol:   p.symbol,
         dir:      p.direction,
         protocol: sig?.setup_type ?? null,
-        score:    sig?.conviction_score ?? null,
+        // Pattern-confirmation score (the live gate). Old trades predating the
+        // confirmation filter fall back to their stored legacy conviction.
+        score:    sig?.confirmation_score ?? sig?.conviction_score ?? null,
         entry:    p.entry_price,
         stop:     p.stop_level,
         target:   p.target_level,
@@ -264,12 +275,13 @@ function buildActivity(signals = [], localPos = []) {
 
 // ── Data layer ─────────────────────────────────────────────────────────────────
 
+// conviction_threshold and scan_cadence_min are gone: the conviction gate was
+// deleted from the daemon pipeline, and no scan cadence exists (rules fire on
+// bar close). The daemon no longer returns either key.
 const DEFAULT_FT_SETTINGS = {
-  convictionThreshold: 4,
   riskPerTradePct:     0.5,
   maxOpenPositions:    3,
   dailyLossLimitPct:   2.0,
-  scanCadenceMin:      5,
   etfOnly:             false,
 }
 
@@ -386,11 +398,9 @@ function DataLayer({ children }) {
 
       const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap, feedAgreementMap, namesMap)
       const ftSettings = {
-        convictionThreshold: settings?.conviction_threshold  ?? DEFAULT_FT_SETTINGS.convictionThreshold,
         riskPerTradePct:     settings?.risk_per_trade_pct    ?? DEFAULT_FT_SETTINGS.riskPerTradePct,
         maxOpenPositions:    settings?.max_open_positions     ?? DEFAULT_FT_SETTINGS.maxOpenPositions,
         dailyLossLimitPct:   settings?.daily_loss_limit_pct  ?? DEFAULT_FT_SETTINGS.dailyLossLimitPct,
-        scanCadenceMin:      settings?.scan_cadence_min       ?? DEFAULT_FT_SETTINGS.scanCadenceMin,
         etfOnly:             settings?.etf_only               ?? DEFAULT_FT_SETTINGS.etfOnly,
       }
       setState({ watchlist, rawWatchlist, positions, orders, risk, journal, activity, signals, aiMode: settings?.ai_mode ?? 'analyst', ftSettings, approvalQueue: Array.isArray(approvalQueue) ? approvalQueue : [], marketOpen: daemonStatus?.marketOpen ?? null, autopilot: daemonStatus?.autopilot ?? null, lastUpdated: Date.now(), loading: false, offline: false })
@@ -451,14 +461,12 @@ function DataLayer({ children }) {
   const saveFtSettings = useCallback(async (patch) => {
     // Always include ai_mode so older daemon builds (which validate it unconditionally) don't reject the request
     const apiPatch = { ai_mode: state.aiMode }
-    if ('convictionThreshold' in patch) apiPatch.conviction_threshold  = patch.convictionThreshold
     if ('riskPerTradePct'     in patch) apiPatch.risk_per_trade_pct    = patch.riskPerTradePct
     if ('maxOpenPositions'    in patch) apiPatch.max_open_positions     = patch.maxOpenPositions
     if ('dailyLossLimitPct'   in patch) apiPatch.daily_loss_limit_pct  = patch.dailyLossLimitPct
-    if ('scanCadenceMin'      in patch) apiPatch.scan_cadence_min       = patch.scanCadenceMin
     if ('etfOnly'             in patch) apiPatch.etf_only               = patch.etfOnly
     // Also accept snake_case keys directly (e.g. from Settings onChange handlers)
-    for (const k of ['conviction_threshold','risk_per_trade_pct','max_open_positions','daily_loss_limit_pct','scan_cadence_min','etf_only']) {
+    for (const k of ['risk_per_trade_pct','max_open_positions','daily_loss_limit_pct','etf_only']) {
       if (k in patch) apiPatch[k] = patch[k]
     }
     try {

@@ -115,7 +115,7 @@ export function Settings() {
   const { aiMode: mode, setAiMode, ftSettings, saveFtSettings } = useV2()
   const massiveKeySet = !!localStorage.getItem('ft:massiveApiKey')
 
-  const { convictionThreshold, riskPerTradePct, maxOpenPositions, dailyLossLimitPct, scanCadenceMin, etfOnly } = ftSettings
+  const { riskPerTradePct, maxOpenPositions, dailyLossLimitPct, etfOnly } = ftSettings
 
   const misconfig  = riskPerTradePct >= dailyLossLimitPct
   const impliedMax = dailyLossLimitPct > 0 ? Math.floor(dailyLossLimitPct / riskPerTradePct) : '—'
@@ -195,12 +195,6 @@ export function Settings() {
             <Card>
               <div className="space-y-4">
                 <NumericRow
-                  label="Conviction threshold" unit="/5"
-                  helper="Setups scoring below this are rejected at gate 5 and shown as 'below threshold'"
-                  value={convictionThreshold} min={1} max={5} step={1}
-                  onChange={v => saveFtSettings({ conviction_threshold: v })}
-                />
-                <NumericRow
                   label="Risk per trade" unit="%"
                   helper="Percent of equity risked on each position; shares = risk$ ÷ stop-distance, capped at 20% notional"
                   value={riskPerTradePct} min={0.1} max={2} step={0.1}
@@ -218,15 +212,9 @@ export function Settings() {
                   value={dailyLossLimitPct} min={0.1} max={10} step={0.1}
                   onChange={v => saveFtSettings({ daily_loss_limit_pct: v })}
                 />
-                <NumericRow
-                  label="Scan cadence" unit="min"
-                  helper="Minutes between candle-close scans; shorter = more CPU + API load"
-                  value={scanCadenceMin} min={1} max={60} step={1}
-                  onChange={v => saveFtSettings({ scan_cadence_min: v })}
-                />
                 <ToggleRow
                   label="Approved instruments only"
-                  helper="Autopilot only fills ETFs (SPY, QQQ, IWM, DIA, VOO…), gold (GLD, IAU), oil (USO), and bitcoin (IBIT, FBTC, BTCUSD). All other symbols shadow-trade to build scorecard data."
+                  helper="Autopilot only fills ETFs (SPY, QQQ, IWM, DIA, VOO…), gold (GLD, IAU), oil (USO), and bitcoin ETFs (IBIT, FBTC). All other symbols shadow-trade to build scorecard data."
                   enabled={etfOnly}
                   onChange={v => saveFtSettings({ etf_only: v })}
                 />
