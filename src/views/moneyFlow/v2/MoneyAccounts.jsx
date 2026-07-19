@@ -21,8 +21,9 @@ import Autocomplete from '../../../components/moneyFlow/v2/Autocomplete.jsx'
 import LinkBankButton from '../../../components/moneyFlow/v2/LinkBankButton.jsx'
 import { BANK_PRESETS } from '../../../lib/money/presets.js'
 import { isPlaidConfigured, getPlaidAccounts, getPlaidCache, getPlaidTransactions, getNetWorthMoM, getNetWorthSeries, syncPlaid } from '../../../lib/money/plaidClient.js'
-import { useStore } from '../../../store/useStore.js'
+import { useStore, useStoreSelector } from '../../../store/useStore.js'
 import AccountDetailModal from '../../../components/moneyFlow/v2/AccountDetailModal.jsx'
+import SampleBadge from '../../../components/moneyFlow/v2/SampleBadge.jsx'
 
 const NET_TREND = [98000, 101000, 104500, 110000, 112500, 118000, 121000, 124830]
 const TREND_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -64,14 +65,25 @@ function mapPlaid(plaidAccts) {
 }
 
 export default function MoneyAccounts() {
-  const [manualAccounts, setManualAccounts] = useState([])
+  // Manual accounts persist in the store (redesign fix #3) — previously
+  // component state, so every manually added account vanished on unmount.
+  const manualMap = useStoreSelector((s) => s.moneyFlowManualAccounts) || {}
   const [plaidAccounts, setPlaidAccounts] = useState(() => mapPlaid(getPlaidAccounts()))
   const [lastSync, setLastSync] = useState(() => getPlaidCache().lastSync)
   const [syncing, setSyncing] = useState(false)
   const [adding, setAdding] = useState(false)
   const [draft, setDraft] = useState(BLANK_ACCT)
   const [detail, setDetail] = useState(null)
-  const { importPlaidTransactions } = useStore()
+  const { importPlaidTransactions, addMoneyFlowManualAccount, deleteMoneyFlowManualAccount } = useStore()
+
+  const manualAccounts = Object.values(manualMap).map((a, i) => ({
+    label: a.name,
+    value: Math.round(Number(a.balance_cents) || 0) / 100,
+    kind: a.kind === 'locked' ? 'locked' : 'liquid',
+    color: COLORS[(plaidAccounts.length + i) % COLORS.length],
+    sub: a.kind === 'locked' ? 'Locked account · manual' : 'Liquid account · manual',
+    manualId: a.id,
+  }))
 
   const refreshFromCache = useCallback(() => {
     setPlaidAccounts(mapPlaid(getPlaidAccounts()))
@@ -120,16 +132,11 @@ export default function MoneyAccounts() {
   const addAccount = () => {
     if (!canAdd) return
     const val = Number(String(draft.value).replace(/[^0-9.]/g, ''))
-    setManualAccounts((list) => [
-      ...list,
-      {
-        label: draft.label.trim(),
-        value: val,
-        kind: draft.kind,
-        color: COLORS[(plaidAccounts.length + list.length) % COLORS.length],
-        sub: draft.kind === 'liquid' ? 'Liquid account' : 'Locked account',
-      },
-    ])
+    addMoneyFlowManualAccount({
+      name: draft.label.trim(),
+      kind: draft.kind,
+      balance_cents: Math.round(val * 100),
+    })
     setDraft(BLANK_ACCT)
     setAdding(false)
   }
@@ -219,14 +226,10 @@ export default function MoneyAccounts() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <MoneyCard className="lg:col-span-2">
-          <p className="meta-text">Net worth</p>
+          <p className="meta-text flex items-center gap-2">Net worth {!isLive ? <SampleBadge /> : null}</p>
           <div className="mt-1 flex flex-wrap items-end gap-3">
             <MoneyAmount value={netWorth} full size="xl" />
-            {!isLive ? (
-              <span className="mb-1 text-sm">
-                <MoneyAmount value={2140} signed size="xs" /> this month
-              </span>
-            ) : nwMoM ? (
+            {!isLive ? null : nwMoM ? (
               <DeltaChip
                 value={nwMoM.pct}
                 format="percent"
@@ -257,8 +260,9 @@ export default function MoneyAccounts() {
                 : `Pulled live from your linked banks. The line tracks the last 30 days of income and spending.`}
             </CoachNote>
           ) : (
-            <CoachNote tone="positive" label="On track." className="mt-3">
-              Up $2,140 this month and growing 8 months straight. Hold this pace and you&apos;ll cross $130k by early fall.
+            <CoachNote className="mt-3">
+              These are sample numbers. Link a bank or add an account manually and this becomes your real net worth, tracked
+              over time.
             </CoachNote>
           )}
         </MoneyCard>
@@ -291,6 +295,9 @@ export default function MoneyAccounts() {
         ) : null}
       </MoneyCard>
 
+      {!isLive ? (
+        <p className="meta-text flex items-center gap-2">Accounts <SampleBadge /></p>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {accounts.map((a, i) => {
           const isLiab = (a.value || 0) < 0
@@ -323,6 +330,10 @@ export default function MoneyAccounts() {
         onRemoved={() => {
           refreshFromCache()
           importPlaidTransactions(getPlaidTransactions())
+        }}
+        onDeleteManual={(manualId) => {
+          deleteMoneyFlowManualAccount(manualId)
+          setDetail(null)
         }}
       />
     </div>

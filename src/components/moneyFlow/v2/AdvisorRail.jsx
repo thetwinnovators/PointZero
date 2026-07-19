@@ -34,10 +34,21 @@ const CHAT_BODY =
 
 // Map a live §5/§6 insight (insightsStore) into the rail's observation shape.
 // summary = the coach message, detail = the "Why?" reasoning trail, to = the
-// route from an open_view suggested action.
+// route from an open_view suggested action. Triggers emit params.view (a Money
+// Flow section name like 'goals' / 'transactions' / 'finance-plan'); accept a
+// pre-built params.route too for any future emitters. (Audit small-bug fix —
+// reading only params.route left every "See details" dead.)
 function insightToObservation(i) {
-  const route = i.suggested_action?.type === 'open_view' ? i.suggested_action.params?.route : undefined
-  return { id: i.id, summary: i.insight, detail: i.reasoning || undefined, to: route }
+  let to
+  if (i.suggested_action?.type === 'open_view') {
+    const p = i.suggested_action.params || {}
+    const view = p.view || p.route
+    if (view) {
+      const v = String(view)
+      to = v.startsWith('/') ? v : v === 'dashboard' ? '/money-flow' : `/money-flow/${v}`
+    }
+  }
+  return { id: i.id, summary: i.insight, detail: i.reasoning || undefined, to }
 }
 
 const TABS = [

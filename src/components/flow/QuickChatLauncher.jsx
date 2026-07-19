@@ -19,6 +19,7 @@ import { canTellJoke, noteJokeShown, getLastJokeContext, getLastJokeAt, getVolle
 import { reactToLaugh } from '../../lib/flowAI/reactToLaugh.js'
 import { shouldSuppressLaughReaction } from '../../lib/flowAI/laughGuards.js'
 import { buildMoneyFlowProfileBlock, buildMoneyFlowPlanBlock, isMoneyFlowRoute } from '../../lib/moneyFlow/moneyFlowSystemPrompt.js'
+import { routeMoneyResponse } from '../../lib/money/responseRouter.js'
 import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { WAKE_WORD_CONFIG, setWakeWordEnabled, setWakeWord } from '../../lib/voice/wakeWordConfig.js'
 import { getWakeWordStatus } from '../../lib/voice/useWakeWord.js'
@@ -779,8 +780,31 @@ export default function QuickChatLauncher() {
       ? `✓ ${executedActions.join(' · ')}`
       : null)
 
+    // Money-domain compliance gate (redesign fix: the classifier → rewrite/block
+    // → audit-log pipeline was built and unplugged). Only runs when the active
+    // route is /money-flow/* — zero cost elsewhere. Streaming already finished,
+    // so the completed message displays immediately and is patched in place if
+    // the classifier decides it must be rewritten (advisory) or referred out
+    // (transactional). Every routed answer lands in the audit log either way.
+    const routeMoneyCompliance = (userText, msgObj) => {
+      if (!isMoneyFlowRoute(rc?.pathname)) return
+      const content = msgObj?.content
+      if (!content || content.startsWith('[error]') || content.startsWith('✓')) return
+      routeMoneyResponse(userText, content, 'umbrella')
+        .then((routed) => {
+          if (!routed || (!routed.wasRewritten && !routed.wasBlocked)) return
+          const notice = routed.wasBlocked
+            ? '⚖ Compliance: this needed a licensed professional, so the answer was replaced with referral resources.'
+            : '⚖ Compliance: rephrased as educational content.'
+          setMessages((m) => m.map((x) => (x === msgObj ? { ...x, content: `${routed.text}\n\n${notice}` } : x)))
+        })
+        .catch(() => { /* router is best-effort; the original answer stands */ })
+    }
+
     if (displayText) {
-      setMessages((m) => [...m, { role: 'assistant', content: displayText }])
+      const assistantMsg = { role: 'assistant', content: displayText }
+      setMessages((m) => [...m, assistantMsg])
+      routeMoneyCompliance(text, assistantMsg)
       if (VOICE_CONFIG.enabled) {
         playTtsForReply(displayText).catch(() => {})
       } else {
@@ -791,7 +815,9 @@ export default function QuickChatLauncher() {
       // when it contains no action blocks (otherwise we'd expose raw XML).
       const rawHasActionBlocks = /[<\[(]\s*fm-action\s*[>\]]/.test(assistantText)
       if (!rawHasActionBlocks) {
-        setMessages((m) => [...m, { role: 'assistant', content: assistantText.trim() }])
+        const assistantMsg = { role: 'assistant', content: assistantText.trim() }
+        setMessages((m) => [...m, assistantMsg])
+        routeMoneyCompliance(text, assistantMsg)
       }
     }
   }

@@ -21,6 +21,8 @@ import DeltaChip from '../../../components/moneyFlow/v2/DeltaChip.jsx'
 import CoachNote from '../../../components/moneyFlow/v2/CoachNote.jsx'
 import { fmtDollarFull } from '../../../lib/money/format.js'
 import { getPlaidTransactions, getPlaidNetWorth } from '../../../lib/money/plaidClient.js'
+import { useStoreActions, useStoreSelector } from '../../../store/useStore.js'
+import SampleBadge from '../../../components/moneyFlow/v2/SampleBadge.jsx'
 
 const SUBTABS = [
   { value: 'bills', label: 'Bills + Subscriptions' },
@@ -171,8 +173,19 @@ export default function MoneyExpenses() {
   const [tab, setTab] = useState('bills')
   const [strategy, setStrategy] = useState('avalanche')
   const [addKind, setAddKind] = useState(null) // 'bill' | 'sub' | null
-  const [extraBills, setExtraBills] = useState([])
-  const [extraSubs, setExtraSubs] = useState([])
+
+  // User-added bills/subscriptions persist in the store (redesign fix #3) —
+  // previously component state, wiped on unmount. Integer cents in the slice,
+  // dollars in this screen.
+  const { addMoneyFlowBill } = useStoreActions()
+  const billsMap = useStoreSelector((s) => s.moneyFlowBills) || {}
+  const storeRows = Object.values(billsMap)
+  const extraBills = storeRows
+    .filter((b) => b.kind !== 'subscription')
+    .map((b) => ({ name: b.label, amount: Math.round(Number(b.amount_cents) || 0) / 100, due: b.dueDay || 1, fixed: b.fixed !== false }))
+  const extraSubs = storeRows
+    .filter((b) => b.kind === 'subscription')
+    .map((b) => ({ name: b.label, amount: Math.round(Number(b.amount_cents) || 0) / 100 }))
 
   const nw = useMemo(() => getPlaidNetWorth(), [])
   const linked = nw.linked
@@ -180,8 +193,11 @@ export default function MoneyExpenses() {
   const derived = useMemo(() => deriveRecurring(txns), [txns])
   const liveOutflow = useMemo(() => monthlyOutflow(txns), [txns])
 
-  const bills = (linked ? derived.bills : INIT_BILLS).concat(extraBills)
-  const subs = (linked ? derived.subs : INIT_SUBS).concat(extraSubs)
+  // Sample rows only render while there is neither a linked bank nor any
+  // user-added rows (demo-data honesty).
+  const showSampleBills = !linked && storeRows.length === 0
+  const bills = (linked ? derived.bills : showSampleBills ? INIT_BILLS : []).concat(extraBills)
+  const subs = (linked ? derived.subs : showSampleBills ? INIT_SUBS : []).concat(extraSubs)
   const outflowData = liveOutflow.length >= 2 ? liveOutflow : OUTFLOW
   const outflowLabel = linked && liveOutflow.length >= 2
     ? `Monthly spending · last ${liveOutflow.length} months`
@@ -218,7 +234,7 @@ export default function MoneyExpenses() {
         ? 'Set your own order below. The projection updates as you reorder.'
         : isLiveDebt
           ? `Highest-interest debt first saves the most. Add each debt's APR to rank precisely — until then, put extra payments toward ${largest?.name}.`
-          : 'Highest APR first — Chase card (22%) leads. Debt-free around Jan 2029, ~$180 less interest than snowball.'
+          : 'Highest APR first — this saves the most interest overall. These are sample debts; link a bank or add your own to get a real payoff timeline.'
 
   return (
     <div className="space-y-6">
@@ -230,13 +246,16 @@ export default function MoneyExpenses() {
           <div className="grid gap-6 lg:grid-cols-3">
             <MoneyCard className="lg:col-span-2">
               <div className="mb-3 flex items-center justify-between gap-3">
-                <p className="meta-text">{outflowLabel}</p>
+                <p className="meta-text flex items-center gap-2">
+                  {outflowLabel}
+                  {!(linked && liveOutflow.length >= 2) ? <SampleBadge /> : null}
+                </p>
                 {spendMoM != null ? <DeltaChip value={spendMoM} format="percent" goodDirection="down" label="vs last month" /> : null}
               </div>
               <BarGraph data={outflowData} color="teal" width={540} height={140} className="w-full" />
             </MoneyCard>
             <MoneyCard tone="negative" className="flex flex-col justify-center">
-              <p className="meta-text">Total monthly</p>
+              <p className="meta-text flex items-center gap-2">Total monthly {showSampleBills ? <SampleBadge /> : null}</p>
               <div className="mt-1">
                 <MoneyAmount value={billsTotal} full size="lg" />
               </div>
@@ -252,7 +271,7 @@ export default function MoneyExpenses() {
           <div className="grid gap-6 sm:grid-cols-2">
             <MoneyCard padding="p-0">
               <div className="flex items-center justify-between px-5 pt-4">
-                <p className="text-sm font-semibold text-white">Bills</p>
+                <p className="flex items-center gap-2 text-sm font-semibold text-white">Bills {showSampleBills ? <SampleBadge /> : null}</p>
                 <AddButton onClick={() => setAddKind((k) => (k === 'bill' ? null : 'bill'))} />
               </div>
               <div className="mt-2">
@@ -260,7 +279,7 @@ export default function MoneyExpenses() {
                   <AddRow
                     kind="bill"
                     onAdd={(b) => {
-                      setExtraBills((l) => [...l, b])
+                      addMoneyFlowBill({ label: b.name, amount_cents: Math.round(b.amount * 100), dueDay: b.due, kind: 'bill', fixed: b.fixed })
                       setAddKind(null)
                     }}
                     onCancel={() => setAddKind(null)}
@@ -296,7 +315,7 @@ export default function MoneyExpenses() {
             </MoneyCard>
             <MoneyCard padding="p-0">
               <div className="flex items-center justify-between px-5 pt-4">
-                <p className="text-sm font-semibold text-white">Subscriptions</p>
+                <p className="flex items-center gap-2 text-sm font-semibold text-white">Subscriptions {showSampleBills ? <SampleBadge /> : null}</p>
                 <AddButton onClick={() => setAddKind((k) => (k === 'sub' ? null : 'sub'))} />
               </div>
               <div className="mt-2">
@@ -304,7 +323,7 @@ export default function MoneyExpenses() {
                   <AddRow
                     kind="sub"
                     onAdd={(s) => {
-                      setExtraSubs((l) => [...l, { name: s.name, amount: s.amount }])
+                      addMoneyFlowBill({ label: s.name, amount_cents: Math.round(s.amount * 100), kind: 'subscription' })
                       setAddKind(null)
                     }}
                     onCancel={() => setAddKind(null)}
@@ -341,12 +360,12 @@ export default function MoneyExpenses() {
         <div className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-3">
             <MoneyCard className="lg:col-span-2">
-              <p className="meta-text mb-3">Payoff strategy</p>
+              <p className="meta-text mb-3 flex items-center gap-2">Payoff strategy {!isLiveDebt ? <SampleBadge /> : null}</p>
               <PillRow options={STRATEGIES} value={strategy} onChange={setStrategy} />
               <p className="mt-4 text-sm leading-relaxed text-[rgba(255,255,255,0.82)]">{strategyText}</p>
             </MoneyCard>
             <MoneyCard className="flex flex-col">
-              <p className="meta-text mb-3">Balance by debt</p>
+              <p className="meta-text mb-3 flex items-center gap-2">Balance by debt {!isLiveDebt ? <SampleBadge /> : null}</p>
               <div className="grid flex-1 place-items-center">
                 <RoundGraph segments={debtMix} hue="magenta" size={140} withLegend={false} />
               </div>

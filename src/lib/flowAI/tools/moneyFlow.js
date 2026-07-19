@@ -7,6 +7,11 @@
 import { money, annualNetIncome, monthlyNetIncome, monthlyBillsTotal } from './_store.js'
 import { getProfile } from '../../money/profileStore.js'
 import { estimateTax } from '../../tax/estimate.js'
+import { getPlaidNetWorth } from '../../money/plaidClient.js'
+
+// Quick-logged income entries live in the spend log with type:'income' (and a
+// negative amount = money in). They must never count as spending.
+const isSpend = (e) => e?.type !== 'income' && (Number(e?.amount) || 0) > 0
 
 const DAY = 86_400_000
 
@@ -24,6 +29,7 @@ export function getSpendByCategory({ month } = {}) {
   const byCat = {}
   let total = 0
   for (const e of log) {
+    if (!isSpend(e)) continue
     if (ymOf(e.date || e.createdAt) !== target) continue
     const cat = e.category || 'uncategorized'
     const amt = Number(e.amount) || 0
@@ -45,6 +51,7 @@ export function getWeeklySpend({ weeks = 5 } = {}) {
   const now = Date.now()
   const buckets = Array.from({ length: weeks }, () => 0)
   for (const e of log) {
+    if (!isSpend(e)) continue
     const ts = new Date(e.date || e.createdAt || 0).getTime()
     if (Number.isNaN(ts)) continue
     const wAgo = Math.floor((now - ts) / (7 * DAY))
@@ -70,6 +77,7 @@ export function getTransactions({ days = 30, category } = {}) {
         amount: Math.round(Number(e.amount) || 0),
         category: e.category || 'uncategorized',
         merchant: e.merchant || e.label || e.note || '',
+        type: e.type === 'income' ? 'income' : 'expense',
       }
     })
     .filter((t) => t.ts >= cutoff)
@@ -131,61 +139,102 @@ export function getGoalProgress({ goalId } = {}) {
   return { count: goals.length, goals: goals.map(map), source: goals.length ? 'store' : 'no_data' }
 }
 
+/**
+ * ONE net worth (redesign fix #4): computed from the SAME sources the dashboard
+ * and Accounts screen use — linked Plaid accounts (credit/loan count as debts)
+ * plus the persisted manual-accounts slice. Chat and screen can no longer
+ * disagree. Includes a per-source breakdown so answers can cite where each
+ * number came from.
+ */
 export function getNetWorth() {
-  const m = money()
-  const r = m.retirement
-  const retirement = ['fourOhOneK', 'rothIra', 'tradIra', 'taxableBrokerage', 'hsa'].reduce(
-    (sum, k) => sum + (Number(r[k]?.balance) || 0),
-    0,
-  )
-  const liabilities = m.debts.reduce((sum, d) => sum + (Number(d.balance) || 0), 0)
-  const assets = retirement // no linked bank balances in this build (§0)
+  const plaid = getPlaidNetWorth()
+  const manual = money().manualAccounts
+  const manualAssets = manual.reduce((sum, a) => sum + Math.max(0, (Number(a.balance_cents) || 0) / 100), 0)
+  const manualDebts = manual.reduce((sum, a) => sum + Math.max(0, -(Number(a.balance_cents) || 0) / 100), 0)
+  const assets = plaid.assets + manualAssets
+  const liabilities = plaid.debts + manualDebts
   return {
     assets: Math.round(assets),
     liabilities: Math.round(liabilities),
     net: Math.round(assets - liabilities),
-    breakdown: { retirement: Math.round(retirement) },
-    source: assets || liabilities ? 'onboarding' : 'no_data',
+    breakdown: {
+      plaid: {
+        linked: plaid.linked,
+        accounts: plaid.accounts.length,
+        assets: Math.round(plaid.assets),
+        debts: Math.round(plaid.debts),
+      },
+      manual: {
+        accounts: manual.length,
+        assets: Math.round(manualAssets),
+        debts: Math.round(manualDebts),
+      },
+    },
+    source: plaid.linked && manual.length ? 'plaid+manual'
+      : plaid.linked ? 'plaid'
+      : manual.length ? 'manual'
+      : 'no_data',
   }
 }
 
 export function getCashFlowForecast({ days = 30 } = {}) {
-  const monthlyIn = monthlyNetIncome()
+  const income = monthlyNetIncome()
+  if (income.status === 'no_data') {
+    return {
+      days, status: 'no_data', source: 'no_data',
+      inflow: null, outflow: null, net: null,
+      note: 'No income on file — add your income in onboarding or Settings to forecast cash flow.',
+    }
+  }
   const monthlyOut = monthlyBillsTotal() + money().monthlyVariableSpend
   const factor = days / 30
-  const inflow = Math.round(monthlyIn * factor)
+  const inflow = Math.round(income.amount * factor)
   const outflow = Math.round(monthlyOut * factor)
-  return { days, inflow, outflow, net: inflow - outflow, source: monthlyIn ? 'derived' : 'no_data' }
+  return { days, status: 'ok', inflow, outflow, net: inflow - outflow, source: 'derived' }
 }
 
 export function getSurplus({ days = 30 } = {}) {
   const f = getCashFlowForecast({ days })
-  return { days, surplus: f.net, inflow: f.inflow, outflow: f.outflow, source: f.source }
+  return { days, status: f.status, surplus: f.net, inflow: f.inflow, outflow: f.outflow, source: f.source, ...(f.note ? { note: f.note } : {}) }
 }
 
 /**
  * Safe-to-spend engine (§7.1). Monthly take-home minus the bills still due this
  * month, minus what goals need this month, minus the profile's cash buffer.
  * Shared so the dashboard hero and the getSafeToSpend tool agree exactly.
+ *
+ * Returns { status: 'no_data', … } when no income is on file (redesign fix #1) —
+ * consumers must render an "add your income" state / suppress insights instead
+ * of computing on a number the user never entered.
  */
 export function computeSafeToSpend() {
   const m = money()
-  const monthlyIn = monthlyNetIncome()
+  const income = monthlyNetIncome()
+  if (income.status === 'no_data') {
+    return {
+      status: 'no_data',
+      amount: null,
+      components: null,
+      source: 'no_data',
+      note: 'No income on file — add your income to see safe-to-spend.',
+    }
+  }
   const upcomingBills = getRecurringBills({ days: 31 }).total
   const goalReserves = m.goals.reduce((sum, g) => sum + (Number(g.monthlyNeeded) || 0), 0)
   // §7.1: protected_buffer = max(profile floor || $300, 10% of monthly expenses).
   const monthlyExpenses = monthlyBillsTotal() + m.monthlyVariableSpend
   const buffer = Math.max(Number(getProfile().minimum_buffer) || 300, Math.round(0.1 * monthlyExpenses))
-  const amount = Math.round(monthlyIn - upcomingBills - goalReserves - buffer)
+  const amount = Math.round(income.amount - upcomingBills - goalReserves - buffer)
   return {
+    status: 'ok',
     amount,
     components: {
-      monthly_income: monthlyIn,
+      monthly_income: income.amount,
       upcoming_bills: Math.round(upcomingBills),
       goal_reserves: Math.round(goalReserves),
       protected_buffer: buffer,
     },
-    source: monthlyIn ? 'derived' : 'no_data',
+    source: 'derived',
   }
 }
 
@@ -195,12 +244,21 @@ export function getSafeToSpend() {
 
 export function getTaxEstimate() {
   const annual = annualNetIncome()
-  const est = estimateTax({ profile: getProfile(), annualIncome: annual })
+  if (annual.status === 'no_data') {
+    // Never estimate tax on income the user didn't enter (redesign fix #1).
+    return {
+      ok: false,
+      status: 'no_data',
+      reason: 'no_income',
+      income_basis: 'take_home_net_proxy',
+      note: 'No income on file. Complete onboarding or Settings.',
+    }
+  }
+  const est = estimateTax({ profile: getProfile(), annualIncome: annual.amount })
   return {
     ...est,
+    status: est.ok ? 'ok' : 'incomplete_profile',
     income_basis: 'take_home_net_proxy',
-    note: annual
-      ? 'Estimate annualizes take-home (net) income as a gross proxy. Enter gross income in Settings for accuracy.'
-      : 'No income on file. Complete onboarding or Settings.',
+    note: 'Estimate annualizes take-home (net) income as a gross proxy. Enter gross income in Settings for accuracy.',
   }
 }

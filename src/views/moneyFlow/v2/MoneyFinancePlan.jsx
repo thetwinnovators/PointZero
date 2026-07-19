@@ -1,24 +1,32 @@
 // src/views/moneyFlow/v2/MoneyFinancePlan.jsx
 //
 // Finance Plan (Redesign Spec §8). Flow AI's monthly financial assessment
-// (health score + key metrics + narrative + reanalyze), a Monthly checklist,
-// This Week events, Long-Term projections, and the monthly-review entry. Mock.
+// (health score + key metrics + narrative), the REAL master-plan generator
+// behind "Reanalyze" (redesign fix #5 — planGenerator was built, tested, and
+// dead), a Monthly checklist, This Week events, and Long-Term projections.
 //
-// Two-column layout: left = Monthly analysis + Monthly review; right = Monthly
-// checklist + This week + Long-term.
+// Two-column layout: left = Monthly analysis + Master plan; right = Monthly
+// checklist + This week + Long-term. The "Open monthly review" button was
+// removed: the MonthlyCheckIn flow only exists in the unrouted V1 tree, so the
+// button could never do anything (and its "3 proposed adjustments" copy was
+// fabricated).
 
 import { useMemo, useState } from 'react'
-import { CalendarDays, ArrowRight, Check, RefreshCw } from 'lucide-react'
+import { CalendarDays, Check, RefreshCw } from 'lucide-react'
 import MoneyCard from '../../../components/moneyFlow/v2/MoneyCard.jsx'
 import SectionHeader from '../../../components/moneyFlow/v2/SectionHeader.jsx'
 import FlowRing from '../../../components/moneyFlow/v2/FlowRing.jsx'
 import RailMessage from '../../../components/moneyFlow/v2/RailMessage.jsx'
-import { useStoreSelector } from '../../../store/useStore.js'
+import CoachNote from '../../../components/moneyFlow/v2/CoachNote.jsx'
+import SampleBadge from '../../../components/moneyFlow/v2/SampleBadge.jsx'
+import { useStoreSelector, useStoreActions, getState } from '../../../store/useStore.js'
 import { computeFinanceHealth } from '../../../lib/money/financeHealth.js'
 import { getPlaidNetWorth, getPlaidTransactions } from '../../../lib/money/plaidClient.js'
+import { generatePlan } from '../../../lib/moneyFlow/planGenerator.js'
+import { buildPlanInputsFromStore } from '../../../lib/moneyFlow/planInputs.js'
 import { fmtDollarFull } from '../../../lib/money/format.js'
 
-// Sample assessment — shown only when no bank is linked.
+// Sample assessment — shown only when no bank is linked (badged as sample).
 const ASSESSMENT = {
   score: 78,
   grade: 'Strong',
@@ -29,13 +37,18 @@ const ASSESSMENT = {
     { label: 'Net worth', value: '+$2,140/mo', tone: 'positive' },
   ],
 }
+// Neutral sample narrative — no fabricated claims about the user's money.
 const DEFAULT_NARRATIVE =
-  "You're saving about 28% of income and net worth has climbed 8 months straight — both strong. The one gap is your emergency fund: 1.2 months of expenses against a 3–6 month target. Sweep this month's dining surplus and the weekly under-budget into it and you'd clear one month of runway by fall. Debt is manageable at ~8% blended APR — keep the Chase card first."
+  'This is a sample assessment showing what your monthly analysis will look like. Link a bank or add your accounts, income, and bills, and Flow AI scores your real savings rate, emergency-fund runway, and debt picture — then keeps it updated as the numbers move.'
 const STAT_TONE = { positive: '#2dd4bf', caution: '#c14a5c', default: '#ffffff' }
 const MONTHS_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const fmtMY = (d) => {
   const dt = new Date(d)
   return Number.isNaN(dt.getTime()) ? '' : `${MONTHS_ABBR[dt.getMonth()]} ${dt.getFullYear()}`
+}
+const fmtDMY = (d) => {
+  const dt = new Date(d)
+  return Number.isNaN(dt.getTime()) ? '' : `${MONTHS_ABBR[dt.getMonth()]} ${dt.getDate()}, ${dt.getFullYear()}`
 }
 const titleCase = (s) => String(s || '').replace(/\b\w/g, (c) => c.toUpperCase())
 
@@ -54,17 +67,46 @@ const WEEK = [
 ]
 const LONG = ['Emergency fund full by Aug', 'Down payment by Mar 2027', 'Mortgage paid off Apr 2038']
 
+const PHASE_LABEL = {
+  1: 'Starter emergency fund',
+  2: '401(k) match',
+  3: 'Debt minimums',
+  4: 'High-interest payoff',
+  5: 'Remaining debt',
+  6: 'Tax-advantaged investing',
+  7: 'Goals',
+}
+
 export default function MoneyFinancePlan() {
   const [checked, setChecked] = useState({})
-  const [analyzing, setAnalyzing] = useState(false)
-  const [lastRun, setLastRun] = useState('today')
 
   // Live assessment from linked accounts + transactions; sample when unlinked.
   const live = useMemo(() => computeFinanceHealth(), [])
+  const nwLinked = useMemo(() => getPlaidNetWorth().linked, [])
   const assessment = live || ASSESSMENT
   const narrative = live?.narrative || DEFAULT_NARRATIVE
   const gradeColor = assessment.score >= 62 ? '#5eead4' : assessment.score >= 42 ? '#fbbf24' : '#c14a5c'
   const storeGoals = useStoreSelector((s) => s.moneyFlowGoals) || []
+
+  // ── Master plan — the real generator (redesign fix #5) ────────────────────
+  const advisorPlan = useStoreSelector((s) => s.moneyFlowAdvisorPlan)
+  const onboarding = useStoreSelector((s) => s.moneyFlowOnboarding)
+  const billsSlice = useStoreSelector((s) => s.moneyFlowBills)
+  const { setMoneyFlowAdvisorPlan } = useStoreActions()
+  const planInputs = useMemo(
+    () => buildPlanInputsFromStore({ moneyFlowOnboarding: onboarding, moneyFlowBills: billsSlice, moneyFlowGoals: storeGoals }),
+    [onboarding, billsSlice, storeGoals],
+  )
+  const incomeMissing = planInputs.status === 'no_data'
+
+  const reanalyze = () => {
+    if (incomeMissing) return
+    // Read the freshest state at click time; generatePlan is pure + synchronous.
+    const inputs = buildPlanInputsFromStore(getState())
+    if (inputs.status !== 'ok') return
+    setMoneyFlowAdvisorPlan(generatePlan(inputs.profile, inputs.goals))
+  }
+
   const longItems = useMemo(() => {
     const nw = getPlaidNetWorth()
     if (!nw.linked) return LONG
@@ -102,33 +144,31 @@ export default function MoneyFinancePlan() {
   }, [live])
   const weekTitle = live ? 'Recent activity' : 'This week'
   const toggle = (item) => setChecked((c) => ({ ...c, [item.id]: !(item.id in c ? c[item.id] : item.done) }))
-  const reanalyze = () => {
-    if (analyzing) return
-    setAnalyzing(true)
-    setTimeout(() => {
-      setAnalyzing(false)
-      setLastRun('just now')
-    }, 1300)
-  }
+
+  const planItems = Array.isArray(advisorPlan?.items) ? advisorPlan.items : []
 
   return (
     <div className="space-y-8">
-      <SectionHeader overline="Finance plan" title="Your plan" subtitle="Updated today — adapts as your numbers move." />
+      <SectionHeader overline="Finance plan" title="Your plan" subtitle="Adapts as your numbers move." />
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        {/* Left column: monthly analysis + the monthly-review entry */}
+        {/* Left column: monthly analysis + the real master plan */}
         <div className="space-y-6">
           <div>
             <div className="mb-3 flex items-center justify-between gap-3">
-              <p className="meta-text uppercase tracking-wide">Monthly analysis</p>
+              <p className="meta-text flex items-center gap-2 uppercase tracking-wide">
+                Monthly analysis
+                {!live ? <SampleBadge /> : null}
+              </p>
               <button
                 type="button"
                 onClick={reanalyze}
-                disabled={analyzing}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(168,85,247,0.4)] bg-[rgba(168,85,247,0.15)] px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-[rgba(168,85,247,0.24)] disabled:opacity-60"
+                disabled={incomeMissing}
+                title={incomeMissing ? 'Add your income first — the plan only runs on numbers you entered.' : 'Run the plan generator on your current numbers'}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(168,85,247,0.4)] bg-[rgba(168,85,247,0.15)] px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-[rgba(168,85,247,0.24)] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <RefreshCw size={14} className={analyzing ? 'animate-spin' : ''} />
-                {analyzing ? 'Analyzing…' : 'Reanalyze my finances'}
+                <RefreshCw size={14} />
+                Reanalyze my finances
               </button>
             </div>
             <MoneyCard>
@@ -164,31 +204,82 @@ export default function MoneyFinancePlan() {
               >
                 {narrative}
               </RailMessage>
-              <p className="meta-text mt-3">Last analyzed {lastRun} · powered by Flow AI</p>
+              <p className="meta-text mt-3">
+                {live ? 'Computed from your live account data' : 'Illustrative sample — not your data'} · powered by Flow AI
+              </p>
             </MoneyCard>
           </div>
 
-          <MoneyCard tone="positive">
-            <div className="flex w-full flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold text-white">Monthly review ready</p>
-                <p className="meta-text mt-1">3 proposed adjustments — savings rate, a sub to cut, a 401k bump.</p>
-              </div>
-              <button
-                type="button"
-                className="btn-magenta inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium"
-              >
-                Open monthly review <ArrowRight size={15} />
-              </button>
+          <div>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="meta-text uppercase tracking-wide">Master plan</p>
+              {advisorPlan?.generatedAt ? (
+                <p className="meta-text">Generated {fmtDMY(advisorPlan.generatedAt)}</p>
+              ) : null}
             </div>
-          </MoneyCard>
+            <MoneyCard padding="p-0">
+              {incomeMissing ? (
+                <div className="px-5 py-6">
+                  <p className="text-sm font-medium text-white">Add your income to build a plan</p>
+                  <p className="meta-text mt-1">
+                    The plan generator only runs on numbers you entered — no assumptions, no sample income.
+                  </p>
+                  <div className="px-0 pt-3">
+                    <CoachNote reply={false}>
+                      Set your take-home in onboarding (Settings → Restart setup) and I&apos;ll sequence your emergency fund,
+                      debt payoff, and goals in priority order.
+                    </CoachNote>
+                  </div>
+                </div>
+              ) : planItems.length === 0 ? (
+                <div className="px-5 py-6">
+                  <p className="text-sm font-medium text-white">No plan yet</p>
+                  <p className="meta-text mt-1">
+                    Hit &quot;Reanalyze my finances&quot; and the generator sequences your money: starter emergency fund →
+                    401(k) match → debt minimums → high-interest payoff → investing → goals.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-[rgba(255,255,255,0.06)]">
+                  {planItems.map((item) => (
+                    <div key={item.id} className="flex items-start gap-3 px-5 py-3">
+                      <span
+                        className="mt-0.5 shrink-0 rounded-md bg-[rgba(168,85,247,0.16)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#c084fc]"
+                        title={PHASE_LABEL[item._phase] || `Phase ${item._phase}`}
+                      >
+                        P{item._phase}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className={`text-sm ${item.status === 'done' ? 'text-[rgba(255,255,255,0.45)] line-through' : 'text-white'}`}>
+                          {item.label}
+                        </p>
+                        <p className="meta-text">{item.rationale}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        {Number(item.dollars) > 0 ? (
+                          <p className="money text-sm text-white">
+                            {fmtDollarFull(item.dollars)}
+                            {item.recurrence === 'monthly' ? <span className="text-[rgba(255,255,255,0.45)]">/mo</span> : null}
+                          </p>
+                        ) : null}
+                        {item.dueDate ? <p className="meta-text">due {fmtDMY(item.dueDate)}</p> : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </MoneyCard>
+          </div>
         </div>
 
         {/* Right column: checklist + this week + long-term */}
         <div className="space-y-6">
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <p className="meta-text uppercase tracking-wide">Monthly checklist</p>
+              <p className="meta-text flex items-center gap-2 uppercase tracking-wide">
+                Monthly checklist
+                {!live ? <SampleBadge /> : null}
+              </p>
               <p className="meta-text">
                 {doneCount} of {checklist.length} done
               </p>
@@ -223,7 +314,10 @@ export default function MoneyFinancePlan() {
           </div>
 
           <MoneyCard>
-            <p className="meta-text mb-3 uppercase tracking-wide">{weekTitle}</p>
+            <p className="meta-text mb-3 flex items-center gap-2 uppercase tracking-wide">
+              {weekTitle}
+              {!live ? <SampleBadge /> : null}
+            </p>
             <ul className="space-y-3">
               {weekItems.map((w, i) => (
                 <li key={i} className="flex gap-3 text-sm">
@@ -235,7 +329,10 @@ export default function MoneyFinancePlan() {
           </MoneyCard>
 
           <MoneyCard>
-            <p className="meta-text mb-3 uppercase tracking-wide">Long-term</p>
+            <p className="meta-text mb-3 flex items-center gap-2 uppercase tracking-wide">
+              Long-term
+              {!nwLinked ? <SampleBadge /> : null}
+            </p>
             <ul className="space-y-3">
               {longItems.map((l) => (
                 <li key={l} className="flex items-center gap-2 text-sm text-[rgba(255,255,255,0.82)]">

@@ -26,6 +26,7 @@ import { useStore } from '../../../store/useStore.js'
 import ImportModal from '../../../components/moneyFlow/v2/ImportModal.jsx'
 import AccountActions from '../../../components/moneyFlow/v2/AccountActions.jsx'
 import { getUserName } from '../../../lib/money/userName.js'
+import SampleBadge from '../../../components/moneyFlow/v2/SampleBadge.jsx'
 
 const NET_TREND = [98000, 101000, 104500, 110000, 112500, 118000, 121000, 124830]
 const TREND_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -103,7 +104,7 @@ export default function MoneyDashboardV2() {
 
   // Pull live bank data into the spend log on mount, so the dashboard reflects
   // real transactions. Deduped; no-ops when no bank is linked.
-  const { importPlaidTransactions, moneyFlowGoals } = useStore()
+  const { importPlaidTransactions, moneyFlowGoals, moneyFlowManualAccounts } = useStore()
   const [, bump] = useState(0)
   useEffect(() => {
     let cancelled = false
@@ -120,14 +121,24 @@ export default function MoneyDashboardV2() {
     return () => { cancelled = true }
   }, [importPlaidTransactions])
 
-  // ── Live data (Plaid) with graceful fallback to the demo numbers ──────────
+  // ── Live data (Plaid + persisted manual accounts) with graceful fallback ──
+  // Manual accounts count toward net worth so the dashboard, the Accounts
+  // screen, and the getNetWorth AI tool all agree (redesign fix #4).
   const nw = getPlaidNetWorth()
-  const live = nw.linked
-  const netWorthVal = live ? nw.netWorth : 124830
+  const manualAccts = Object.values(moneyFlowManualAccounts || {}).map((a) => ({
+    label: a.name,
+    value: Math.round(Number(a.balance_cents) || 0) / 100,
+  }))
+  const manualTotal = manualAccts.reduce((s, a) => s + a.value, 0)
+  const live = nw.linked || manualAccts.length > 0
+  const combinedAssets = nw.assets + manualAccts.reduce((s, a) => s + Math.max(0, a.value), 0)
+  const combinedDebts = nw.debts + manualAccts.reduce((s, a) => s + Math.max(0, -a.value), 0)
+  const netWorthVal = live ? nw.netWorth + manualTotal : 124830
   // 30-day daily net-worth trend, reconstructed from today's net worth + the
   // day-by-day income/expense flow (the snapshot history alone is too sparse).
-  const nwSeries = live ? getNetWorthSeries(30) : null
-  const nwTrend = nwSeries && nwSeries.length >= 2 ? nwSeries.map((p) => p.v) : (live ? [nw.netWorth, nw.netWorth] : NET_TREND)
+  // Manual balances have no flow history, so they shift the series as a constant.
+  const nwSeries = nw.linked ? getNetWorthSeries(30) : null
+  const nwTrend = nwSeries && nwSeries.length >= 2 ? nwSeries.map((p) => p.v + manualTotal) : (live ? [netWorthVal, netWorthVal] : NET_TREND)
   const nwXLabels = nwSeries && nwSeries.length >= 2
     ? [fmtTrendDay(nwSeries[0].d), fmtTrendDay(nwSeries[Math.floor((nwSeries.length - 1) / 2)].d), 'Today']
     : (live ? undefined : ['Jun', 'Sep', 'Dec', 'Mar', 'now'])
@@ -155,12 +166,15 @@ export default function MoneyDashboardV2() {
       }))
     : GOALS
   const breakdownData = live
-    ? nw.accounts.filter((a) => a.value > 0).sort((a, b) => b.value - a.value).map((a, i) => ({ label: a.label, value: a.value, color: COLOR_KEYS[i % COLOR_KEYS.length] }))
+    ? [...nw.accounts, ...manualAccts].filter((a) => a.value > 0).sort((a, b) => b.value - a.value).map((a, i) => ({ label: a.label, value: a.value, color: COLOR_KEYS[i % COLOR_KEYS.length] }))
     : BREAKDOWN
+  const demoGoals = !(moneyFlowGoals && moneyFlowGoals.length)
   const liveCats = getSpendByCategory().categories
-  const spendData = liveCats.length ? liveCats.slice(0, 5).map((c) => ({ label: c.category, value: c.amount })) : SPEND
+  const demoSpend = !liveCats.length
+  const spendData = !demoSpend ? liveCats.slice(0, 5).map((c) => ({ label: c.category, value: c.amount })) : SPEND
   const wk = getWeeklySpend()
-  const weeksData = wk.source === 'spend_log' ? wk.weeks : WEEKS
+  const demoWeeks = wk.source !== 'spend_log'
+  const weeksData = !demoWeeks ? wk.weeks : WEEKS
   const thisWeek = weeksData[weeksData.length - 1]?.value || 0
   const prevWeek = weeksData[weeksData.length - 2]?.value || 0
   const weekDelta = thisWeek - prevWeek
@@ -188,19 +202,14 @@ export default function MoneyDashboardV2() {
         <MoneyCard>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="meta-text">{activeEntity} · {heroLabel}</p>
+              <p className="meta-text flex items-center gap-2">{activeEntity} · {heroLabel} {!live ? <SampleBadge /> : null}</p>
               <div className="mt-1 flex flex-wrap items-end gap-3">
                 <MoneyAmount value={heroValue} full size="xl" />
-                {!live ? (
-                  <span className="mb-1 text-sm">
-                    <MoneyAmount value={2140} signed size="xs" /> this month
-                  </span>
-                ) : null}
               </div>
               {primaryChecking ? (
                 <p className="meta-text mt-1.5">
                   {primaryChecking.label} · Net worth{' '}
-                  <span className="money text-[rgba(255,255,255,0.85)]">{fmtDollarFull(nw.netWorth)}</span>
+                  <span className="money text-[rgba(255,255,255,0.85)]">{fmtDollarFull(netWorthVal)}</span>
                   {nwMoM ? (
                     <span className={nwMoM.pct >= 0 ? 'text-[#5eead4]' : 'text-[#c14a5c]'}>{`  ${nwMoM.pct > 0 ? '+' : ''}${nwMoM.pct.toFixed(1)}% MoM`}</span>
                   ) : null}
@@ -247,10 +256,10 @@ export default function MoneyDashboardV2() {
               </div>
             </div>
           </div>
-          <CoachNote tone="positive" label={live ? 'Live.' : 'Pacing ahead.'} className="mt-3">
+          <CoachNote tone={live ? 'positive' : 'default'} label={live ? 'Live.' : undefined} className="mt-3">
             {live
-              ? `Pulled straight from your linked banks: ${fmtDollarFull(nw.assets)} in assets${nw.debts > 0 ? ` minus ${fmtDollarFull(nw.debts)} in debts` : ''}.`
-              : "Net worth is up $2,140 this month and has grown 8 months running. Keep this rhythm and you'll clear $130k by early fall."}
+              ? `From your accounts: ${fmtDollarFull(combinedAssets)} in assets${combinedDebts > 0 ? ` minus ${fmtDollarFull(combinedDebts)} in debts` : ''}${manualAccts.length ? ` (${manualAccts.length} added manually)` : ''}.`
+              : 'These are sample numbers. Link a bank or add an account and this becomes your real net worth.'}
           </CoachNote>
         </MoneyCard>
       </section>
@@ -261,6 +270,7 @@ export default function MoneyDashboardV2() {
           title="On track"
           action={
             <div className="flex items-center gap-3">
+              {demoGoals ? <SampleBadge /> : null}
               <ViewDetails onClick={() => navigate('/money-flow/goals')} />
               <button
                 type="button"
@@ -309,8 +319,11 @@ export default function MoneyDashboardV2() {
             }
           />
           <MoneyCard className="mt-4">
-            {!live ? (
-              <DeltaChip value={-7} format="percent" goodDirection="down" label="vs last month" className="mb-4" />
+            {demoSpend ? (
+              <div className="mb-4 flex items-center gap-3">
+                <DeltaChip value={-7} format="percent" goodDirection="down" label="vs last month" />
+                <SampleBadge />
+              </div>
             ) : null}
             <RoundGraph segments={spendData} hue="magenta" size={150} />
           </MoneyCard>
@@ -321,19 +334,34 @@ export default function MoneyDashboardV2() {
           <MoneyCard className="mt-4">
             <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2">
               <DeltaChip value={weekDelta} format="dollar" goodDirection="down" label="vs last week" />
-              {savedUnderBudget > 0 ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="meta-text">Saved under budget</span>
-                  <MoneyAmount value={savedUnderBudget} full size="xs" tone="positive" />
-                </span>
+              {demoWeeks ? (
+                <>
+                  {savedUnderBudget > 0 ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="meta-text">Saved under budget</span>
+                      <MoneyAmount value={savedUnderBudget} full size="xs" tone="positive" />
+                    </span>
+                  ) : null}
+                  <SampleBadge />
+                </>
               ) : null}
             </div>
             <BarGraph data={weeksData} color="teal" width={620} height={180} className="w-full" />
-            <CoachNote tone={savedUnderBudget >= 0 ? 'positive' : 'caution'} label={savedUnderBudget >= 0 ? 'Strong week.' : 'Over budget.'} className="mt-3">
-              {savedUnderBudget >= 0
-                ? `You came in ${fmtDollarFull(savedUnderBudget)} under your ${fmtDollarFull(WEEKLY_BUDGET)} weekly budget. Sweep the surplus into your Emergency fund.`
-                : `You're ${fmtDollarFull(Math.abs(savedUnderBudget))} over your ${fmtDollarFull(WEEKLY_BUDGET)} weekly budget this week — ease off discretionary spend.`}
-            </CoachNote>
+            {demoWeeks ? (
+              <CoachNote className="mt-3">
+                Sample weeks showing how spending tracks against a weekly budget. Log transactions or link a bank and this
+                chart runs on your real numbers.
+              </CoachNote>
+            ) : (
+              <CoachNote tone={weekDelta <= 0 ? 'positive' : 'caution'} className="mt-3">
+                You&apos;ve spent {fmtDollarFull(thisWeek)} this week —{' '}
+                {weekDelta === 0
+                  ? 'level with last week.'
+                  : weekDelta < 0
+                    ? `${fmtDollarFull(Math.abs(weekDelta))} less than last week.`
+                    : `${fmtDollarFull(weekDelta)} more than last week.`}
+              </CoachNote>
+            )}
           </MoneyCard>
         </section>
       </div>

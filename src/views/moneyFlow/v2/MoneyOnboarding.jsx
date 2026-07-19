@@ -25,6 +25,7 @@ import { BILL_PRESETS, SUBSCRIPTION_PRESETS, GOAL_PRESETS } from '../../../lib/m
 import { OPTIONAL_SECTIONS, useEnabledSections, setSectionEnabled } from '../../../lib/money/sections.js'
 import { setOnboarded } from '../../../lib/money/onboarding.js'
 import { fmtDollarFull } from '../../../lib/money/format.js'
+import { useStoreActions, getState } from '../../../store/useStore.js'
 
 const STEPS = [
   { key: 'income', n: '1', label: 'Income' },
@@ -68,6 +69,10 @@ const SUB_EST = {
 }
 const estBills = (list) => list.reduce((a, b) => a + (BILL_EST[b] ?? 75), 0)
 const estSubs = (list) => list.reduce((a, s) => a + (SUB_EST[s] ?? 12), 0)
+
+// Onboarding cadences → the store's PAY_PERIODS cadence keys. 'yearly' has no
+// per-paycheck representation; income is stored monthly in that case.
+const CADENCE_MAP = { weekly: 'weekly', biweekly: 'biweekly', twice_month: 'semimonthly', monthly: 'monthly' }
 
 // Opening message the real Flow AI chat shows when the user arrives at onboarding.
 // Friendly, contextual, and action-oriented — leads straight into Step 1.
@@ -235,7 +240,83 @@ export default function MoneyOnboarding() {
   const next = () => setStepIdx((i) => Math.min(i + 1, STEPS.length - 1))
   const back = () => setStepIdx((i) => Math.max(i - 1, 0))
   const goTo = (key) => setStepIdx(STEPS.findIndex((s) => s.key === key))
+
+  // Persist what the user actually captured (redesign fix #2 — onboarding data
+  // used to be discarded: only mf2.onboarded was set). Each slice is written
+  // only if the user reached past its step, so "Skip for now" on step 1 writes
+  // nothing and never fabricates data. Amount-less bill/sub picks are stored
+  // with typical-US estimates, explicitly flagged isAssumed until real amounts
+  // land from imports / Expenses.
+  const { setMoneyFlowOnboarding, addMoneyFlowGoal } = useStoreActions()
+  const maxStepRef = useRef(0)
+  useEffect(() => {
+    maxStepRef.current = Math.max(maxStepRef.current, stepIdx)
+  }, [stepIdx])
+
+  const persistCaptured = () => {
+    const maxStep = maxStepRef.current
+    const patch = {}
+    if (maxStep >= 1) {
+      // Income confirmed (user moved past the income step).
+      patch.monthlyTakeHome = monthlyIncome
+      patch.incomeProvenance = 'user'
+      const cadence = CADENCE_MAP[freq] || 'monthly'
+      patch.incomeSource = {
+        cadence,
+        takeHomePerPaycheck: freq === 'yearly' ? null : income,
+      }
+      patch.income = freq === 'yearly'
+        ? { net: monthlyIncome, frequency: 'monthly' }
+        : { net: income, frequency: cadence }
+    }
+    const recurringBills = []
+    if (maxStep >= 2) {
+      for (const name of bills) {
+        recurringBills.push({
+          id: `ob_bill_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+          label: name,
+          amount: BILL_EST[name] ?? 75,
+          dueDay: 1,
+          category: 'bill',
+          fixed: kindOf(name) === 'fixed',
+          isAssumed: true,           // typical-US estimate, not a user-entered amount
+          provenance: 'onboarding_estimate',
+        })
+      }
+    }
+    if (maxStep >= 4) {
+      for (const name of subs) {
+        recurringBills.push({
+          id: `ob_sub_${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+          label: name,
+          amount: SUB_EST[name] ?? 12,
+          dueDay: 1,
+          category: 'subscription',
+          fixed: true,
+          isAssumed: true,
+          provenance: 'onboarding_estimate',
+        })
+      }
+    }
+    if (recurringBills.length) patch.recurringBills = recurringBills
+    if (Object.keys(patch).length) {
+      patch.completedAt = new Date().toISOString()
+      setMoneyFlowOnboarding(patch)
+    }
+    if (maxStep >= 5 && goalName && goalTarget > 0) {
+      // First goal — skip if a goal with the same label already exists (re-runs
+      // of onboarding must not duplicate).
+      const existing = getState()?.moneyFlowGoals || []
+      const dup = existing.some((g) => String(g.label || '').toLowerCase() === goalName.toLowerCase())
+      if (!dup) {
+        const targetDate = new Date(goalDate.year, goalDate.month, 0) // last day of picked month
+        addMoneyFlowGoal({ label: goalName, target: goalTarget, targetDate: targetDate.toISOString() })
+      }
+    }
+  }
+
   const finish = () => {
+    persistCaptured()
     setOnboarded(true)
     navigate('/money-flow')
   }

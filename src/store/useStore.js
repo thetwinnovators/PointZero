@@ -116,7 +116,13 @@ const EMPTY = {
   moneyFlowAdvisorPlan: null,   // master plan object per P.3 data model (NOT the weekly plan)
   moneyFlowCheckIns:    [],     // monthly check-in objects per M.4 data model
   moneyFlowReplans:     [],     // replan ledger per R.3 data model
-  moneyFlowSpendLog:    [],     // vision-extracted spend entries (Vision Pipeline V1)
+  moneyFlowSpendLog:    [],     // spend entries (vision-extracted, Plaid-imported, quick-logged)
+
+  // Money Flow V2 persistence (2026-07-17 redesign fix #3). Manual accounts and
+  // user-added bills/subscriptions previously lived in component useState and
+  // evaporated on unmount. Money fields are integer cents (spec §3.1).
+  moneyFlowManualAccounts: {},  // id -> { id, name, kind: 'liquid'|'locked', balance_cents, provenance: 'manual', createdAt, updatedAt }
+  moneyFlowBills:          {},  // id -> { id, label, amount_cents, dueDay, cadence, kind: 'bill'|'subscription', fixed, provenance: 'manual', createdAt }
 
   // M2 — conversational onboarding wizard. completedAt === null gates the
   // /money-flow landing page behind the 6-step setup flow.
@@ -152,7 +158,12 @@ const EMPTY = {
     unlockedDashboard: false,
     v2Step: 1,
     firstName: '',
-    monthlyTakeHome: 5800,
+    // NO income defaults that look like data (redesign fix #1). Absent income is
+    // null; every consumer must render/skip a no_data state instead of computing
+    // on a fabricated $5,800/mo. incomeProvenance is stamped 'user' whenever an
+    // income setter / onboarding actually writes income.
+    monthlyTakeHome: null,
+    incomeProvenance: null,   // 'user' | null (null = never entered)
     monthlyFixedBills: 0,
     monthlyVariableSpend: 0,
     primaryGoal: null,
@@ -160,7 +171,7 @@ const EMPTY = {
       employer: '',
       employerKey: null,
       cadence: 'biweekly',
-      takeHomePerPaycheck: 2700,
+      takeHomePerPaycheck: null,
     },
     recurringBills: [],
     v2Debts: [],
@@ -208,7 +219,9 @@ export function backfillIdentityPins(memoryEntriesRecord) {
 // added doesn't surface `undefined` where code expects an object — e.g.
 // moneyFlowPlan.weeklyTargets (App-Wide Audit I3.1). One level deep is enough
 // for the shapes we persist; maps (default {}) and arrays are left untouched.
-function migrate(loaded) {
+//
+// Exported for unit tests (migration must stay additive + idempotent).
+export function migrate(loaded) {
   if (!loaded || typeof loaded !== 'object') return loaded
   const out = { ...loaded }
   for (const key of Object.keys(EMPTY)) {
@@ -218,6 +231,25 @@ function migrate(loaded) {
       out[key] = cur && typeof cur === 'object' && !Array.isArray(cur)
         ? { ...def, ...cur }
         : def
+    }
+  }
+  // ── Fabricated-income normalization (redesign fix #1) ──────────────────────
+  // Older builds shipped EMPTY defaults monthlyTakeHome=5800 / takeHomePerPaycheck
+  // =2700 and this migrate() back-filled them into every store — income the user
+  // never entered. Heuristic: the exact default pair with no user-entry marker
+  // (incomeProvenance) is fabricated → null it once. Idempotent (after nulling,
+  // the condition no longer matches) and additive (touches only these two fields).
+  const ob = out.moneyFlowOnboarding
+  if (
+    ob && typeof ob === 'object' &&
+    ob.incomeProvenance !== 'user' &&
+    Number(ob.monthlyTakeHome) === 5800 &&
+    Number(ob.incomeSource?.takeHomePerPaycheck) === 2700
+  ) {
+    out.moneyFlowOnboarding = {
+      ...ob,
+      monthlyTakeHome: null,
+      incomeSource: { ...ob.incomeSource, takeHomePerPaycheck: null },
     }
   }
   return out
@@ -392,7 +424,10 @@ export async function pullSyncedState(force = false) {
         // reset to defaults. Using EMPTY here silently wiped local-only data
         // whenever a stale disk snapshot was pulled. Disk still wins for every key
         // it DOES contain, so cross-browser edits and deletions still propagate.
-        memoryState = { ...memoryState, ...res.data }
+        // migrate() must run here too — otherwise a disk snapshot written by an
+        // older build re-introduces exactly what the migration normalized (e.g.
+        // the fabricated 5800/2700 income defaults).
+        memoryState = migrate({ ...memoryState, ...res.data })
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryState)) } catch { /* LS unavailable/full — disk + memory still hold the state */ }
         notifyWrite(STORAGE_KEY)
         listeners.forEach((fn) => fn())
@@ -606,7 +641,9 @@ function initSync() {
       const parsed = JSON.parse(e.newValue)
       if (!looksLikeFlowAgentState(parsed)) return
       _stateHasBeenWritten = true
-      memoryState = { ...EMPTY, ...parsed }
+      // migrate() here too, so a sibling tab on an older build can't re-inject
+      // normalized-away data (fabricated income defaults, missing sub-fields).
+      memoryState = migrate({ ...EMPTY, ...parsed })
       notifyWrite(STORAGE_KEY)
       listeners.forEach((fn) => fn())
     } catch { /* malformed value — ignore */ }
@@ -1737,10 +1774,20 @@ function useActions() {
   // Deep-merges `patch` into moneyFlowOnboarding and persists. Use top-level
   // array keys (bills/debts/goals) to replace those lists; nested objects
   // (income/retirement/personality) merge field-by-field.
+  //
+  // Any write that carries income marks incomeProvenance 'user' (redesign fix
+  // #1) so downstream consumers can distinguish user-entered income from the
+  // retired fabricated defaults.
   const setMoneyFlowOnboarding = useCallback((patch) => {
     const cur = memoryState
     const base = cur.moneyFlowOnboarding ?? EMPTY.moneyFlowOnboarding
-    persist({ ...cur, moneyFlowOnboarding: deepMerge(base, patch) })
+    const merged = deepMerge(base, patch)
+    const patchCarriesIncome =
+      Number(patch?.monthlyTakeHome) > 0 ||
+      Number(patch?.incomeSource?.takeHomePerPaycheck) > 0 ||
+      Number(patch?.income?.net) > 0
+    if (patchCarriesIncome && !patch?.incomeProvenance) merged.incomeProvenance = 'user'
+    persist({ ...cur, moneyFlowOnboarding: merged })
   }, [])
 
   // Fully reset Money Flow onboarding to the initial empty state.
@@ -1903,6 +1950,81 @@ function useActions() {
     return { count: fresh.length }
   }, [])
 
+  // ── Money Flow V2 — manual accounts (redesign fix #3) ─────────────────────
+  // Manual (non-Plaid) accounts persisted so net worth survives unmount and the
+  // getNetWorth AI tool reads the same data the dashboard shows. Integer cents.
+  const addMoneyFlowManualAccount = useCallback((data) => {
+    const cur = memoryState
+    const id = `macct_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+    const now = new Date().toISOString()
+    const account = {
+      id,
+      name:          String(data.name || '').trim() || 'Account',
+      kind:          data.kind === 'locked' ? 'locked' : 'liquid',
+      balance_cents: Math.round(Number(data.balance_cents) || 0),
+      provenance:    'manual',
+      createdAt:     now,
+      updatedAt:     now,
+    }
+    persist({ ...cur, moneyFlowManualAccounts: { ...(cur.moneyFlowManualAccounts || {}), [id]: account } })
+    return account
+  }, [])
+
+  const updateMoneyFlowManualAccount = useCallback((id, patch) => {
+    const cur = memoryState
+    const existing = (cur.moneyFlowManualAccounts || {})[id]
+    if (!existing) return
+    persist({
+      ...cur,
+      moneyFlowManualAccounts: {
+        ...cur.moneyFlowManualAccounts,
+        [id]: { ...existing, ...patch, id, provenance: 'manual', updatedAt: new Date().toISOString() },
+      },
+    })
+  }, [])
+
+  const deleteMoneyFlowManualAccount = useCallback((id) => {
+    const cur = memoryState
+    const next = { ...(cur.moneyFlowManualAccounts || {}) }
+    if (!(id in next)) return
+    delete next[id]
+    persist({ ...cur, moneyFlowManualAccounts: next })
+  }, [])
+
+  // ── Money Flow V2 — bills + subscriptions (redesign fix #3) ───────────────
+  const addMoneyFlowBill = useCallback((data) => {
+    const cur = memoryState
+    const id = `mbill_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+    const bill = {
+      id,
+      label:        String(data.label || '').trim() || 'Bill',
+      amount_cents: Math.round(Number(data.amount_cents) || 0),
+      dueDay:       Math.min(31, Math.max(1, Math.round(Number(data.dueDay) || 1))),
+      cadence:      data.cadence || 'monthly',
+      kind:         data.kind === 'subscription' ? 'subscription' : 'bill',
+      fixed:        data.fixed !== false,
+      provenance:   data.provenance || 'manual',
+      createdAt:    new Date().toISOString(),
+    }
+    persist({ ...cur, moneyFlowBills: { ...(cur.moneyFlowBills || {}), [id]: bill } })
+    return bill
+  }, [])
+
+  const updateMoneyFlowBill = useCallback((id, patch) => {
+    const cur = memoryState
+    const existing = (cur.moneyFlowBills || {})[id]
+    if (!existing) return
+    persist({ ...cur, moneyFlowBills: { ...cur.moneyFlowBills, [id]: { ...existing, ...patch, id } } })
+  }, [])
+
+  const deleteMoneyFlowBill = useCallback((id) => {
+    const cur = memoryState
+    const next = { ...(cur.moneyFlowBills || {}) }
+    if (!(id in next)) return
+    delete next[id]
+    persist({ ...cur, moneyFlowBills: next })
+  }, [])
+
   // ── Settings: planning assumptions + full-data export / import / reset ──────
   const setPlanAssumptions = useCallback((patch) => {
     const cur = memoryState
@@ -1991,6 +2113,9 @@ function useActions() {
     // Vision Pipeline V1
     addSpendEntry,
     importPlaidTransactions,
+    // Money Flow V2 — persisted manual accounts + bills (redesign fix #3)
+    addMoneyFlowManualAccount, updateMoneyFlowManualAccount, deleteMoneyFlowManualAccount,
+    addMoneyFlowBill, updateMoneyFlowBill, deleteMoneyFlowBill,
     // Settings — assumptions + data export/import/reset
     setPlanAssumptions, exportAllData, importAllData, resetAllData,
   }

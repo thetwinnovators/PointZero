@@ -131,8 +131,9 @@ const largeTransaction = {
     const seen = getMemory().seen_txn || []
     // Dedupe by a merchant+amount signature, not the raw id — so the same recurring
     // charge (e.g. monthly rent) is flagged at most once instead of every month.
+    // Income entries (type 'income', negative amount = money in) are never "charges".
     const sig = (t) => `${String(t.merchant || '').toLowerCase().trim()}|${Math.round(Math.abs(t.amount))}`
-    const big = txns.transactions.find((t) => Math.abs(t.amount) >= LARGE_TXN_THRESHOLD && t.id && !seen.includes(sig(t)))
+    const big = txns.transactions.find((t) => t.type !== 'income' && t.amount >= LARGE_TXN_THRESHOLD && t.id && !seen.includes(sig(t)))
     if (!big) return null
     return {
       payload: { txn: big, amount: Math.abs(big.amount) },

@@ -12,7 +12,7 @@ import MoneyAmount from './MoneyAmount.jsx'
 import { getPlaidTransactions, removePlaidItem } from '../../../lib/money/plaidClient.js'
 import { fmtSignedDollar } from '../../../lib/money/format.js'
 
-export default function AccountDetailModal({ account, onClose, onRemoved }) {
+export default function AccountDetailModal({ account, onClose, onRemoved, onDeleteManual }) {
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [err, setErr] = useState(null)
@@ -102,6 +102,19 @@ export default function AccountDetailModal({ account, onClose, onRemoved }) {
                   {err ? <p className="text-xs text-rose-400">{err}</p> : null}
                 </div>
               )}
+            </div>
+          ) : null}
+
+          {!p && account.manualId && onDeleteManual ? (
+            <div className="border-t border-[rgba(255,255,255,0.08)] pt-4">
+              <button
+                type="button"
+                onClick={() => onDeleteManual(account.manualId)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(158,42,59,0.5)] px-3 py-1.5 text-sm font-medium text-[#f3a4af] transition-colors hover:bg-[rgba(158,42,59,0.15)]"
+              >
+                <Unlink size={14} /> Remove this account
+              </button>
+              <p className="meta-text mt-2">Manually added — removing it only deletes this entry, nothing at your bank.</p>
             </div>
           ) : null}
         </div>

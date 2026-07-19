@@ -18,6 +18,8 @@ import DeltaChip from '../../../components/moneyFlow/v2/DeltaChip.jsx'
 import AccountActions from '../../../components/moneyFlow/v2/AccountActions.jsx'
 import { fmtSignedDollar, fmtDollarFull } from '../../../lib/money/format.js'
 import { isPlaidConfigured, getPlaidCache, getPlaidTransactions, getPlaidAccounts, syncPlaid } from '../../../lib/money/plaidClient.js'
+import { useStoreActions, useStoreSelector } from '../../../store/useStore.js'
+import SampleBadge from '../../../components/moneyFlow/v2/SampleBadge.jsx'
 
 const FILTERS = [
   { value: 'all', label: 'All' },
@@ -54,7 +56,8 @@ const EXTRACTED = [
   { id: 'x3', date: '2026-05-22', desc: 'POS 4471 ARCO #82', amount: -38.0, suggested: 'Transport', cat: '' },
 ]
 const DOT = { verified: '#2dd4bf', review: '#d946ef', uncategorized: 'rgba(255,255,255,0.3)' }
-const BLANK_LOG = { type: 'expense', date: '2026-05-31', desc: '', amount: '', cat: '' }
+const todayISO = () => new Date().toISOString().slice(0, 10)
+const BLANK_LOG = { type: 'expense', date: todayISO(), desc: '', amount: '', cat: '' }
 
 function humanizeCat(c) {
   return c ? String(c).toLowerCase().split(/[_\s]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : 'Uncategorized'
@@ -148,11 +151,33 @@ export default function MoneyTransactions() {
     }
   }, [])
 
+  // Persisted quick-log entries (redesign fix #3): the spend log is the store of
+  // record — component state was ephemeral and every logged transaction vanished
+  // on unmount. Log convention: + = money out; view convention: + = money in.
+  const { addSpendEntry } = useStoreActions()
+  const spendLog = useStoreSelector((s) => s.moneyFlowSpendLog) || []
+  const storeRows = spendLog
+    .filter((e) => e._source !== 'plaid')
+    .map((e) => {
+      const amt = Number(e.amount) || 0
+      const date = String(e.date || (e.createdAt ? new Date(e.createdAt).toISOString() : '')).slice(0, 10)
+      return {
+        id: e.id,
+        date: date || todayISO(),
+        desc: e.merchant || e.label || 'Entry',
+        cat: e.category || 'Uncategorized',
+        amount: -amt,
+        status: 'verified',
+      }
+    })
+
   // Live (Plaid) transactions are the source when a bank is linked; otherwise the
-  // demo set. Plaid amount is +outflow / −inflow, so negate to the app's
-  // convention (+ money in, − money out). Local category edits apply on top.
+  // demo set — but only until the user has logged real entries of their own.
+  // Plaid amount is +outflow / −inflow, so negate to the app's convention
+  // (+ money in, − money out). Local category edits apply on top.
   const plaidAccts = getPlaidAccounts()
   const isLivePlaid = plaidAccts.length > 0
+  const showDemo = !isLivePlaid && storeRows.length === 0
 
   // Default the account filter to the checking account once accounts load (once;
   // never overrides a later choice).
@@ -173,14 +198,15 @@ export default function MoneyTransactions() {
         status: 'verified',
         account_id: t.account_id,
       }))
-    : TXNS
+    : (showDemo ? TXNS : [])
   ).map((r) => (catOverrides[r.id] ? { ...r, cat: catOverrides[r.id] } : r))
 
   // "Needs a category": live = real bank txns that came through uncategorized;
-  // demo = the sample extraction set. Picking a category re-files them in place.
-  const review = isLivePlaid ? sourceTxns.filter((t) => t.cat === 'Uncategorized').slice(0, 8) : reviewState
+  // demo = the sample extraction set (only while everything else is sample too).
+  // Picking a category re-files them in place.
+  const review = isLivePlaid ? sourceTxns.filter((t) => t.cat === 'Uncategorized').slice(0, 8) : (showDemo ? reviewState : [])
 
-  const all = [...manual, ...sourceTxns]
+  const all = [...manual, ...storeRows, ...sourceTxns]
   const allMonths = [...new Set(all.map((r) => r.date.slice(0, 7)))].sort().reverse()
   // Default the selected month to the latest one that actually has data.
   useEffect(() => {
@@ -239,10 +265,17 @@ export default function MoneyTransactions() {
   const addLog = () => {
     if (!canAdd) return
     const amt = Number(String(log.amount).replace(/[^0-9.]/g, ''))
-    setManual((list) => [
-      { id: `m${list.length + 1}-${log.desc}`, date: log.date, desc: log.desc.trim(), cat: log.cat, amount: log.type === 'income' ? amt : -amt, status: 'verified' },
-      ...list,
-    ])
+    // Persist to the store spend log (survives unmount; feeds the dashboard +
+    // Flow.AI tools). Log convention: + = money out, income entries are typed
+    // and negative so spend aggregations skip them.
+    addSpendEntry({
+      date: log.date,
+      merchant: log.desc.trim(),
+      category: log.cat,
+      amount: log.type === 'income' ? -amt : amt,
+      type: log.type,
+      _source: 'quicklog',
+    })
     setLog(BLANK_LOG)
     setLogOpen(false)
   }
@@ -368,7 +401,10 @@ export default function MoneyTransactions() {
       ) : null}
 
       <div className="space-y-4">
-        <p className="meta-text">{summaryMonth ? monthLabel(summaryMonth) : 'This month'} · cash flow</p>
+        <p className="meta-text flex items-center gap-2">
+          {summaryMonth ? monthLabel(summaryMonth) : 'This month'} · cash flow
+          {showDemo ? <SampleBadge /> : null}
+        </p>
         <div className="grid gap-4 sm:grid-cols-3">
           <MoneyCard tone="positive">
             <p className="meta-text">Money in</p>
@@ -399,16 +435,19 @@ export default function MoneyTransactions() {
       {review.length > 0 ? (
         <MoneyCard padding="p-0">
           <div className="flex items-center justify-between px-5 pt-4">
-            <p className="text-sm font-semibold text-white">Needs a category</p>
+            <p className="flex items-center gap-2 text-sm font-semibold text-white">
+              Needs a category
+              {!isLivePlaid ? <SampleBadge /> : null}
+            </p>
             <span className="rounded-full bg-[rgba(217,70,239,0.16)] px-2 py-0.5 text-xs text-[#e9a6f5]">
-              {review.length} {isLivePlaid ? 'uncategorized' : 'from last upload'}
+              {review.length} {isLivePlaid ? 'uncategorized' : 'sample rows'}
             </span>
           </div>
           <div className="px-5 pt-2">
             <CoachNote>
               {isLivePlaid
                 ? "These came through from your bank without a category. Pick one and I'll remember it next time."
-                : "I pulled these from your last statement but wasn't sure how to file them. Pick a category and I'll remember it next time."}
+                : 'Sample rows showing how statement review works — imported transactions that need a category will land here.'}
             </CoachNote>
           </div>
           <div className="mt-2 divide-y divide-[rgba(255,255,255,0.06)]">
@@ -446,7 +485,10 @@ export default function MoneyTransactions() {
       ) : null}
 
       <div className="flex items-center justify-between px-1">
-        <p className="text-sm font-semibold text-white">{monthLabel(summaryMonth)}</p>
+        <p className="flex items-center gap-2 text-sm font-semibold text-white">
+          {monthLabel(summaryMonth)}
+          {showDemo ? <SampleBadge /> : null}
+        </p>
         <p className="text-xs">
           <span className="money text-[#2dd4bf]">+{fmtDollarFull(summary.inSum)}</span>
           <span className="px-1.5 text-[rgba(255,255,255,0.3)]">in</span>
