@@ -1382,6 +1382,14 @@ export class FlowTradeModule {
       return this.scorecard.getAllEntries()
     })
 
+    // Version-preferred rows (v5 R-ledger once a combo has 20 R samples, else
+    // v4) — the same truth the eligibility check acts on. The ML Progress page
+    // reads this so displayed tiers can't drift from enforced tiers.
+    app.get('/flow-trade/scorecard-effective', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      return this.scorecard.getEffectiveEntries()
+    })
+
     // ── Machine-readable strategy definitions (spec §3.5) ─────────────────
     // One source of truth for what the rules actually do — the Strategies page
     // renders from this instead of hand-maintained copy, killing UI drift.

@@ -239,6 +239,31 @@ export class ValidationScorecard {
     ).all(version) as ScorecardEntry[]
   }
 
+  /** Version-preferred entry per (strategy, bucket, regime) combo — the exact
+   *  rows eligibility acts on: v5 once it has a meaningful R sample, else v4.
+   *  The ML Progress page renders these so the display can never drift from
+   *  the tiers the engine actually enforces. Each row carries its `version`. */
+  getEffectiveEntries(): ScorecardEntry[] {
+    const all = this.db.prepare(
+      `SELECT *, ${WITH_COMPUTED} FROM scorecard WHERE version IN ('v4','v5') ORDER BY strategy, symbol_bucket, regime`,
+    ).all() as ScorecardEntry[]
+    const byKey = new Map<string, { v4?: ScorecardEntry; v5?: ScorecardEntry }>()
+    for (const e of all) {
+      const k = `${e.strategy}|${e.symbol_bucket}|${e.regime}`
+      const slot = byKey.get(k) ?? {}
+      if (e.version === 'v5') slot.v5 = e
+      else slot.v4 = e
+      byKey.set(k, slot)
+    }
+    const out: ScorecardEntry[] = []
+    for (const { v4, v5 } of byKey.values()) {
+      if (v5 && v5.sample_size >= LTD_V5.minSample) out.push(v5)
+      else if (v4) out.push(v4)
+      else if (v5) out.push(v5)
+    }
+    return out
+  }
+
   /** Manual override — set a bucket to a specific status (both versions, so the
    *  override survives the v4→v5 eligibility preference). */
   setStatus(strategy: SetupType, bucket: SymbolBucket, regime: Regime, status: AutopilotTier): void {
