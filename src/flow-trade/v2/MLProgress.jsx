@@ -134,13 +134,20 @@ export function MLProgress() {
   const [loading, setLoading] = useState(true)
   const [size,    setSize]    = useState({ W: 0, H: 0 })
   const [hovered, setHovered] = useState(null)
+  const [showHow, setShowHow] = useState(false)
 
   // ── Load scorecard ──────────────────────────────────────────────────────────
+  // Prefer the version-true endpoint (the same rows eligibility acts on: v5
+  // R-ledger once a combo has 20 R samples, else v4) so displayed tiers can't
+  // drift from enforced tiers. Falls back to the legacy v4 endpoint on old
+  // daemon builds that 404 it.
   useEffect(() => {
     let cancelled = false
     async function load() {
       try {
-        const data = await flowTradeApi.getScorecard()
+        let data = null
+        try { data = await flowTradeApi.getScorecardEffective() } catch { /* old daemon build */ }
+        if (!Array.isArray(data)) data = await flowTradeApi.getScorecard()
         if (!cancelled) { setEntries(Array.isArray(data) ? data : []); setLoading(false) }
       } catch { if (!cancelled) setLoading(false) }
     }
@@ -168,9 +175,10 @@ export function MLProgress() {
       const m = {}
       for (const e of entries) {
         const k = keyFn(e)
-        if (!m[k]) m[k] = { entries: [], sample: 0, pnl: 0, wins: 0 }
+        if (!m[k]) m[k] = { entries: [], sample: 0, pnl: 0, wins: 0, v5: 0 }
         m[k].entries.push(e); m[k].sample += e.sample_size
         m[k].pnl += e.total_pnl; m[k].wins += e.wins
+        if (e.version === 'v5') m[k].v5++
       }
       return m
     }
@@ -272,13 +280,16 @@ export function MLProgress() {
   const qualified   = autopilot?.eligibleBuckets ?? 0
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', padding: '22px 20px 16px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', padding: '22px 20px 16px', position: 'relative' }}>
 
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginBottom: 12, flexShrink: 0 }}>
         <h2 style={{ fontSize: 18, fontWeight: 600, color: Th.fgPrimary, margin: 0, letterSpacing: '-0.02em' }}>
           ML Progress
         </h2>
+        <span style={{ fontSize: 10, color: Th.fgTertiary, fontStyle: 'italic' }}>
+          statistical validation ladder — outcomes gate autopilot tiers
+        </span>
         <div style={{ display: 'flex', gap: 20, fontSize: 11, color: Th.fgTertiary }}>
           <span><span style={{ fontFamily: 'monospace', fontWeight: 600, color: Th.fgSecondary }}>{totalTrades}</span> shadow trades</span>
           <span><span style={{ fontFamily: 'monospace', fontWeight: 600, color: qualified >= 4 ? '#2dd4bf' : '#fbbf24' }}>{qualified}/4</span> buckets qualified</span>
@@ -332,9 +343,23 @@ export function MLProgress() {
               {/* Left accent bar */}
               <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 2, background: hex, borderRadius: '1px 0 0 1px' }} />
 
-              {/* Tier badge */}
-              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', color: hex, marginBottom: 3, opacity: 0.9 }}>
-                {tier.toUpperCase()}
+              {/* Tier badge + scoring basis (R-ledger v5 vs legacy $ v4) */}
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 3 }}>
+                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', color: hex, opacity: 0.9 }}>
+                  {tier.toUpperCase()}
+                </span>
+                {d && (
+                  <span
+                    title={d.v5 === d.entries.length
+                      ? 'Judged on the R-multiple ledger (v5)'
+                      : d.v5 > 0
+                        ? 'Mixed: some combos judged on R-multiples, some on the legacy $ ledger'
+                        : 'Judged on the legacy $ ledger until 20 R-scored trades accumulate'}
+                    style={{ fontSize: 8.5, fontWeight: 600, letterSpacing: '0.05em', color: 'rgba(255,255,255,0.30)' }}
+                  >
+                    {d.v5 === d.entries.length ? 'R' : d.v5 > 0 ? 'R/$' : '$'}
+                  </span>
+                )}
               </div>
 
               {/* Win rate — big */}
@@ -410,11 +435,11 @@ export function MLProgress() {
       </div>
 
       {/* Legend */}
-      <div style={{ display: 'flex', gap: 18, marginTop: 10, flexShrink: 0, fontSize: 10, color: Th.fgTertiary, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 18, marginTop: 10, flexShrink: 0, fontSize: 10, color: Th.fgTertiary, flexWrap: 'wrap', alignItems: 'center' }}>
         {[
           { color: '#4b5563', label: 'Shadow — building data' },
-          { color: '#fbbf24', label: 'Auto · ½ (20+ trades)' },
-          { color: '#2dd4bf', label: 'Auto · full (50+ trades)' },
+          { color: '#fbbf24', label: 'Auto · 0.35× size (20+ trades)' },
+          { color: '#2dd4bf', label: 'Auto · full size (50+ trades)' },
           { color: '#f87171', label: 'Disabled (PF < 0.7)' },
         ].map(({ color, label }) => (
           <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -423,10 +448,84 @@ export function MLProgress() {
             {label}
           </span>
         ))}
+        <button
+          onClick={() => setShowHow(s => !s)}
+          style={{
+            background: showHow ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.05)',
+            border: '0.5px solid rgba(255,255,255,0.12)', borderRadius: 6,
+            color: 'rgba(255,255,255,0.65)', fontSize: 10, fontWeight: 600,
+            padding: '3px 9px', cursor: 'pointer',
+          }}
+        >
+          ⓘ How tiers work
+        </button>
         <span style={{ marginLeft: 'auto', color: Th.fgTertiary, fontStyle: 'italic' }}>
           Ring = win rate · Arc = progress to next tier
         </span>
       </div>
+
+      {/* ── Explainer: what the % means + the tier ladder ── */}
+      {showHow && (
+        <div style={{
+          position: 'absolute', right: 20, bottom: 44, width: 560, maxWidth: 'calc(100% - 40px)', zIndex: 30,
+          background: 'rgba(10,12,18,0.97)', border: '0.5px solid rgba(255,255,255,0.14)',
+          borderRadius: 10, padding: '16px 18px', boxShadow: '0 12px 48px rgba(0,0,0,0.65)',
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>How the validation ladder works</span>
+            <button onClick={() => setShowHow(false)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)', fontSize: 14, cursor: 'pointer', lineHeight: 1 }}>×</button>
+          </div>
+
+          {/* Tier ladder diagram */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+            {[
+              { name: 'SHADOW',  color: '#4b5563', sub: 'paper-only, size 0' },
+              { arrow: '20 trades · ≥ +0.05R avg · drawdown ≤ 5R' },
+              { name: 'LIMITED', color: '#fbbf24', sub: 'trades at 0.35× size' },
+              { arrow: '50 trades · ≥ +0.10R avg · PF ≥ 1.3 · DD ≤ 4R' },
+              { name: 'FULL',    color: '#2dd4bf', sub: 'trades at full size' },
+            ].map((step, i) => step.arrow ? (
+              <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 88, flex: 1 }}>
+                <span style={{ fontSize: 8.5, color: 'rgba(255,255,255,0.40)', textAlign: 'center', lineHeight: 1.5 }}>{step.arrow}</span>
+                <span style={{ color: 'rgba(255,255,255,0.30)', fontSize: 12 }}>⟶</span>
+              </div>
+            ) : (
+              <div key={i} style={{
+                border: `1px solid ${step.color}55`, borderLeft: `3px solid ${step.color}`,
+                borderRadius: 7, padding: '6px 10px', minWidth: 86,
+              }}>
+                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: step.color }}>{step.name}</div>
+                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.50)', marginTop: 2 }}>{step.sub}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{
+            border: '1px solid #f8717155', borderLeft: '3px solid #f87171', borderRadius: 7,
+            padding: '6px 10px', marginBottom: 12, display: 'flex', gap: 10, alignItems: 'baseline',
+          }}>
+            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: '#f87171' }}>DISABLED</span>
+            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.50)' }}>
+              profit factor &lt; 0.7 after 10+ trades — proven loser in this context, locked out of trading
+            </span>
+          </div>
+
+          {/* % semantics */}
+          <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.62)', lineHeight: 1.65 }}>
+            <p style={{ margin: '0 0 6px' }}>
+              <strong style={{ color: 'rgba(255,255,255,0.85)' }}>The big % is win rate</strong> — winners ÷ resolved trades.
+              It can reach 100%, but that's not the goal: every setup targets ≥ 2:1 reward-to-risk, so
+              <strong style={{ color: 'rgba(255,255,255,0.85)' }}> ~33% is breakeven</strong> and anything sustainably above it
+              with positive avg P&L makes money. Win rate alone never promotes a bucket — expectancy (avg R per trade) does.
+            </p>
+            <p style={{ margin: 0 }}>
+              Ring = win rate. Arc/bar = trade-count progress toward the next tier. A card shows the <em>best</em> tier any
+              strategy-regime combo inside it has reached. The small <span style={{ fontFamily: 'monospace' }}>R</span> / <span style={{ fontFamily: 'monospace' }}>$</span> chip
+              marks the scoring ledger: <span style={{ fontFamily: 'monospace' }}>R</span> = new R-multiple scoring, <span style={{ fontFamily: 'monospace' }}>$</span> = legacy
+              dollar scoring until that combo banks 20 R-scored trades.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

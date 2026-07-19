@@ -66,6 +66,10 @@ export const flowTradeApi = {
   getCredentials:      ()            => req('GET',    '/flow-trade/credentials'),
   saveCredentials:     (key, secret) => req('POST',   '/flow-trade/credentials', { key, secret }),
   getScorecard:        ()            => req('GET',    '/flow-trade/scorecard'),
+  // Version-preferred scorecard rows (v5 R-ledger once a combo has 20 R
+  // samples, else v4) — the same truth eligibility acts on. 404s on
+  // pre-upgrade daemon builds; callers must fall back to getScorecard.
+  getScorecardEffective: ()          => req('GET',    '/flow-trade/scorecard-effective'),
   // Machine-readable strategy definitions — { strategies: [...], gates: {...} }.
   // 404s on daemon builds older than the JSON-schema redesign; callers must
   // fall back gracefully.
