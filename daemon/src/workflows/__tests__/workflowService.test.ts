@@ -85,6 +85,41 @@ describe('WorkflowService CRUD', () => {
     const fetched = svc.getWorkflow(wf.id)
     expect(fetched?.name).toBe('User-Renamed')
   })
+
+  it('upsertSystemWorkflow seeds cronExpr + next_run_at when the existing row has cron_expr NULL', () => {
+    // Simulate a pre-existing row created before cron seeding existed
+    svc.createWorkflow({ id: 'wf_sys_cron', name: 'Digest', scheduleType: 'cron', isSystem: true, createdBy: 'system' })
+    expect(svc.getWorkflow('wf_sys_cron')?.cronExpr).toBeNull()
+    expect(svc.getWorkflow('wf_sys_cron')?.nextRunAt).toBeNull()
+
+    svc.upsertSystemWorkflow({
+      id: 'wf_sys_cron', name: 'Digest', scheduleType: 'cron',
+      cronExpr: '0 8 * * 1-5', timezone: 'Europe/London', isSystem: true, createdBy: 'system',
+    })
+    const seeded = svc.getWorkflow('wf_sys_cron')
+    expect(seeded?.cronExpr).toBe('0 8 * * 1-5')
+    expect(seeded?.timezone).toBe('Europe/London')
+    expect(seeded?.nextRunAt).toBeGreaterThan(Date.now())
+  })
+
+  it('upsertSystemWorkflow never overwrites a user-set cronExpr', () => {
+    svc.createWorkflow({ id: 'wf_sys_cron2', name: 'Digest', scheduleType: 'cron', cronExpr: '30 6 * * *', isSystem: true, createdBy: 'system' })
+    svc.upsertSystemWorkflow({
+      id: 'wf_sys_cron2', name: 'Digest', scheduleType: 'cron',
+      cronExpr: '0 8 * * 1-5', isSystem: true, createdBy: 'system',
+    })
+    expect(svc.getWorkflow('wf_sys_cron2')?.cronExpr).toBe('30 6 * * *')
+  })
+
+  it('upsertSystemWorkflow does not seed cronExpr when the user switched the schedule to manual', () => {
+    svc.createWorkflow({ id: 'wf_sys_cron3', name: 'Digest', scheduleType: 'cron', isSystem: true, createdBy: 'system' })
+    svc.updateWorkflow('wf_sys_cron3', { scheduleType: 'manual' })
+    svc.upsertSystemWorkflow({
+      id: 'wf_sys_cron3', name: 'Digest', scheduleType: 'cron',
+      cronExpr: '0 8 * * 1-5', isSystem: true, createdBy: 'system',
+    })
+    expect(svc.getWorkflow('wf_sys_cron3')?.cronExpr).toBeNull()
+  })
 })
 
 describe('WorkflowService run tracking', () => {

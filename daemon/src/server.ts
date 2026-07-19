@@ -22,8 +22,10 @@ import { MediaService } from './media/mediaService.js'
 import { registerMediaRoutes } from './media/routes.js'
 import { WorkflowService } from './workflows/workflowService.js'
 import { WorkflowScheduler } from './workflows/workflowScheduler.js'
+import { WorkflowExecutor } from './workflows/workflowExecutor.js'
 import { registerWorkflowRoutes } from './workflows/routes.js'
 import { SYSTEM_WORKFLOWS } from './workflows/systemWorkflows.js'
+import { ollamaClient } from './ai/ollamaClient.js'
 import { VentureFlowService } from './venture-flow/ventureFlowService.js'
 import { registerVentureFlowRoutes } from './venture-flow/routes.js'
 import { createGoogleDriveAdapter } from './adapters/googleDriveOAuthAdapter.js'
@@ -170,7 +172,38 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   }
   const workflowScheduler = new WorkflowScheduler(workflowSvc, notifSvc)
   workflowScheduler.start()
+  // Executor consumes the 'pending' runs the scheduler creates: claims them
+  // atomically, executes steps (ai via the daemon LLM bridge, notify via
+  // NotificationService, daemon-native tools via the registry) and records
+  // per-step results in workflow_step_runs.
+  const workflowExecutor = new WorkflowExecutor(workflowSvc, notifSvc, {
+    ollama: ollamaClient,
+    registry,
+  })
+  workflowExecutor.start()
   registerWorkflowRoutes(app, workflowSvc, requireAuth, notifSvc)
+
+  // ── AI bridge (daemon-side Ollama, cross-app platform spec §2.1) ──────────
+  app.post('/ai/generate', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = req.body as any
+    if (typeof body?.prompt !== 'string' || !body.prompt.trim()) {
+      return reply.code(400).send({ error: 'prompt (non-empty string) is required' })
+    }
+    try {
+      const result = await ollamaClient.generate(body.prompt, {
+        model: typeof body.model === 'string' && body.model.trim() ? body.model.trim() : undefined,
+      })
+      return { text: result.text, model: result.model, ms: result.ms }
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message ?? 'Ollama request failed' })
+    }
+  })
+
+  app.get('/ai/health', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return ollamaClient.probe()
+  })
 
   registerMediaRoutes(app, mediaSvc, requireAuth)
   registerGoogleOAuthRoutes(app, gdriveAdapt, () => (app.server.address() as any)?.port ?? 0, requireAuth)
@@ -514,6 +547,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     flowTaskScheduler.stop()
     flowTaskSvc.close()
     workflowScheduler.stop()
+    workflowExecutor.stop()
     workflowSvc.close()
     notifSvc.close()
     mediaSvc.shutdown()

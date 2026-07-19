@@ -1,0 +1,184 @@
+// daemon/src/ai/ollamaClient.ts
+//
+// Daemon-side Ollama client — the LLM bridge from the cross-app platform spec
+// §2.1. Same HTTP API the browser adapter (src/lib/llm/ollama.js) wraps, but
+// callable from daemon modules (workflow ai steps, future headless agents) and
+// exposed over POST /ai/generate + GET /ai/health in server.ts.
+//
+// Non-streaming for v1: generate()/chat() collect the full response. Every
+// failure path rejects with a clear Error — never hangs (AbortController
+// timeout) and never resolves with fake output. Config comes from env.json /
+// process.env via envConfig (OLLAMA_BASE_URL, OLLAMA_MODEL); values are used
+// but never logged.
+
+import { getEnv } from '../envConfig.js'
+
+const DEFAULT_BASE_URL = 'http://127.0.0.1:11434'
+const DEFAULT_MODEL = 'qwen2.5:7b-instruct'
+const DEFAULT_NUM_CTX = 4096      // hard ceiling — larger values hang local GPUs
+const DEFAULT_TIMEOUT_MS = 120_000
+const PROBE_TIMEOUT_MS = 5_000
+
+export interface OllamaChatMessage {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
+
+export interface OllamaCallOptions {
+  model?: string
+  temperature?: number
+  numCtx?: number
+  timeoutMs?: number
+}
+
+export interface OllamaTextResult {
+  text: string
+  model: string
+  ms: number
+}
+
+export type OllamaProbeStatus = 'ok' | 'no-instance' | 'no-model'
+
+export interface OllamaProbeResult {
+  ok: boolean
+  status: OllamaProbeStatus
+  model: string
+  models: string[]
+  ms: number
+}
+
+function clampNumCtx(requested?: number): number {
+  const want = Number(requested) > 0 ? Number(requested) : DEFAULT_NUM_CTX
+  return Math.min(want, DEFAULT_NUM_CTX)
+}
+
+async function fetchJsonWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<any> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  let res: Response
+  try {
+    res = await fetch(url, { ...init, signal: ctrl.signal })
+  } catch (err: any) {
+    if (ctrl.signal.aborted) {
+      throw new Error(`Ollama request timed out after ${Math.round(timeoutMs / 1000)}s`)
+    }
+    throw new Error(`Ollama unreachable — is the container running? (${err?.message ?? err})`)
+  } finally {
+    clearTimeout(timer)
+  }
+  if (!res.ok) {
+    const hint =
+      res.status === 404 ? ' — model not available (is it pulled?)'
+      : res.status === 503 ? ' — Ollama is busy'
+      : res.status >= 500 ? ' — container is having problems' : ''
+    throw new Error(`Ollama returned HTTP ${res.status}${hint}`)
+  }
+  try {
+    return await res.json()
+  } catch {
+    throw new Error('Ollama returned a malformed response')
+  }
+}
+
+export class OllamaClient {
+  private resolved: { baseUrl: string; model: string } | null = null
+
+  constructor(private readonly overrides: { baseUrl?: string; model?: string } = {}) {}
+
+  /** Resolve base URL + default model once: explicit override > env > default. */
+  private async config(): Promise<{ baseUrl: string; model: string }> {
+    if (this.resolved) return this.resolved
+    const baseUrl = (this.overrides.baseUrl ?? (await getEnv('OLLAMA_BASE_URL')) ?? DEFAULT_BASE_URL)
+      .replace(/\/+$/, '')
+    const model = this.overrides.model ?? (await getEnv('OLLAMA_MODEL')) ?? DEFAULT_MODEL
+    this.resolved = { baseUrl, model }
+    return this.resolved
+  }
+
+  /** One-shot completion via /api/generate. Rejects with a clear Error on any failure. */
+  async generate(prompt: string, opts: OllamaCallOptions = {}): Promise<OllamaTextResult> {
+    const trimmed = String(prompt ?? '').trim()
+    if (!trimmed) throw new Error('prompt is empty')
+    const { baseUrl, model: defaultModel } = await this.config()
+    const model = opts.model ?? defaultModel
+    const started = Date.now()
+    const json = await fetchJsonWithTimeout(
+      `${baseUrl}/api/generate`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          prompt: trimmed,
+          stream: false,
+          keep_alive: -1,   // keep model resident — eviction adds ~10s cold-start
+          options: {
+            temperature: opts.temperature ?? 0.3,
+            num_ctx: clampNumCtx(opts.numCtx),
+          },
+        }),
+      },
+      opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    )
+    const text = String(json?.response ?? '').trim()
+    if (!text) throw new Error('Ollama returned an empty response')
+    return { text, model, ms: Date.now() - started }
+  }
+
+  /** One-shot chat completion via /api/chat (non-streaming). */
+  async chat(messages: OllamaChatMessage[], opts: OllamaCallOptions = {}): Promise<OllamaTextResult> {
+    if (!Array.isArray(messages) || messages.length === 0) throw new Error('messages array is empty')
+    const { baseUrl, model: defaultModel } = await this.config()
+    const model = opts.model ?? defaultModel
+    const started = Date.now()
+    const json = await fetchJsonWithTimeout(
+      `${baseUrl}/api/chat`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          messages,
+          stream: false,
+          keep_alive: -1,
+          options: {
+            temperature: opts.temperature ?? 0.3,
+            num_ctx: clampNumCtx(opts.numCtx),
+          },
+        }),
+      },
+      opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    )
+    const text = String(json?.message?.content ?? '').trim()
+    if (!text) throw new Error('Ollama returned an empty response')
+    return { text, model, ms: Date.now() - started }
+  }
+
+  /** Health check via /api/tags. Never throws — reports 'no-instance' instead. */
+  async probe(): Promise<OllamaProbeResult> {
+    const { baseUrl, model } = await this.config()
+    const started = Date.now()
+    try {
+      const json = await fetchJsonWithTimeout(`${baseUrl}/api/tags`, { method: 'GET' }, PROBE_TIMEOUT_MS)
+      const models: string[] = (json?.models ?? []).map((m: any) => String(m?.name ?? '')).filter(Boolean)
+      const family = model.split(':')[0]
+      const hasModel = models.some((n) => n === model || n.startsWith(`${family}:`))
+      return {
+        ok: hasModel,
+        status: hasModel ? 'ok' : 'no-model',
+        model,
+        models,
+        ms: Date.now() - started,
+      }
+    } catch {
+      return { ok: false, status: 'no-instance', model, models: [], ms: Date.now() - started }
+    }
+  }
+}
+
+/** Shared instance for daemon modules (workflow executor, /ai routes). */
+export const ollamaClient = new OllamaClient()
