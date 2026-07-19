@@ -11,6 +11,8 @@
 //   item      — VentureFlowItem (title + problemStatement needed)
 //   priorData — { stage1, stage2, ..., stage{n-1} } — parsed data objects
 
+import { SCORE_ANCHOR_PROMPT } from './ventureFlowShared.js'
+
 // ── Shared ────────────────────────────────────────────────────────────────────
 
 const BASE_SYSTEM = `You are a venture analyst completing one focused analysis step.
@@ -157,7 +159,10 @@ Each object:
   "rationale": "1 sentence honest assessment"
 }
 
-Weights (must use exactly): Ease of build=15, Cost to build=10, Cost to maintain=10, Integration complexity=10, Compliance burden=10, GTM difficulty=10, Willingness to pay=10, Competitive pressure=10, Problem severity=15` },
+Weights (must use exactly): Ease of build=15, Cost to build=10, Cost to maintain=10, Integration complexity=10, Compliance burden=10, GTM difficulty=10, Willingness to pay=10, Competitive pressure=10, Problem severity=15
+
+Score every factor against this anchored 1-10 scale:
+${SCORE_ANCHOR_PROMPT}` },
     { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}` },
   ]
 }
@@ -175,7 +180,7 @@ Produce a JSON scorecard object:
     "Defensibility":  { "weight": 15, "score": <1-10>, "subFactors": [{"name":"Moat strength","score":<1-10>},{"name":"Network/data effects","score":<1-10>},{"name":"Switching cost","score":<1-10>}] },
     "Responsibility": { "weight": 15, "score": <1-10>, "subFactors": [{"name":"Compliance burden","score":<1-10>},{"name":"Ethical risk","score":<1-10>},{"name":"External harm potential","score":<1-10>}] }
   },
-  "compositeScore": <integer 0-88 — output ONLY the final number, never the formula>,
+  "compositeScore": <integer 0-100 — output ONLY a plain number, never a formula>,
   "drivers": [
     { "label": "3-6 word headline", "detail": "1 specific sentence on why this lifts the score" },
     { "label": "3-6 word headline", "detail": "1 specific sentence" },
@@ -192,7 +197,9 @@ Produce a JSON scorecard object:
   }
 }
 
-Rules: all scores 1-10, varied within each pillar. Compute compositeScore as (D×25 + F×25 + V×20 + Def×15 + R×15) / 100 × 10, cap at 88, output only the integer result. Do not output the formula.` },
+Rules: all scores 1-10, varied within each pillar. Score every value against this anchored scale:
+${SCORE_ANCHOR_PROMPT}
+The app recomputes compositeScore from your pillar scores and weights, so focus on honest pillar values. compositeScore must be a plain integer — never a formula.` },
     { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}` },
   ]
 }

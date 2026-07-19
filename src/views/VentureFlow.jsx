@@ -12,7 +12,10 @@ import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
 import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { Input, Textarea } from '../components/ui/Form.jsx'
-import { wedgeLabel, timeAgo, STATUS_BADGE } from '../venture-flow/ventureFlowShared.js'
+import {
+  wedgeLabel, timeAgo, STATUS_BADGE,
+  pillarColor, computeVerdict, computeCompositeScore, VERDICT_BADGE,
+} from '../venture-flow/ventureFlowShared.js'
 import { buildExplainPrompt } from '../lib/flowAI/buildExplainPrompt.js'
 import { openChatWithMessage } from '../lib/chatPanelState.js'
 
@@ -26,16 +29,8 @@ const PILLAR_ABBR = {
   Responsibility: 'Resp',
 }
 
-// ── Pillar colour scale (0–10) ─────────────────────────────────────────────────
-
-function pillarColor(s10) {
-  if (s10 >= 7.5) return 'var(--color-success)'
-  if (s10 >= 5.5) return '#a78bfa'
-  if (s10 >= 4)   return 'var(--color-warning)'
-  return 'var(--color-danger)'
-}
-
 // ── Isometric cylinder bar chart ───────────────────────────────────────────────
+// (pillarColor — the shared 0–10 colour scale — comes from ventureFlowShared.js)
 
 const CYL_W  = 22   // cylinder face width
 const CYL_RY = 6    // ellipse y-radius → 3-D depth
@@ -112,6 +107,29 @@ function StatusBadge({ status }) {
     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
       style={{ background: s.bg, color: s.color, border: `1px solid ${s.border}` }}>
       {s.label}
+    </span>
+  )
+}
+
+// ── Verdict badge (spec §3.2) ──────────────────────────────────────────────────
+// Stored verdict wins; older sprints without one get it computed on the fly.
+
+function itemVerdict(item) {
+  if (item?.verdict) return { verdict: item.verdict, rationale: item.verdictRationale ?? '' }
+  return computeVerdict(item)
+}
+
+function VerdictBadge({ verdictInfo }) {
+  if (!verdictInfo) return null
+  const v = VERDICT_BADGE[verdictInfo.verdict]
+  if (!v) return null
+  return (
+    <span
+      className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md flex-shrink-0"
+      style={{ background: v.bg, color: v.color, border: `1px solid ${v.border}` }}
+      title={verdictInfo.rationale || undefined}
+    >
+      {verdictInfo.verdict}
     </span>
   )
 }
@@ -217,9 +235,12 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
         </div>
       </div>
 
-      {/* Status + delete */}
+      {/* Status + verdict + delete */}
       <div className="flex items-center justify-between gap-2">
-        <StatusBadge status={item.status} />
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+          <StatusBadge status={item.status} />
+          <VerdictBadge verdictInfo={itemVerdict(item)} />
+        </div>
         <Button
           variant="ghost"
           size="sm"
@@ -270,6 +291,163 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
       )}
 
       <ContextMenu {...vcMenu} open={vcMenu.isOpen} onClose={vcMenu.close} />
+    </div>
+  )
+}
+
+// ── Compare view ───────────────────────────────────────────────────────────────
+// Portfolio table across complete/partial ideas: normalized composite, the five
+// pillar scores, verdict, and age — sortable, composite-desc by default.
+// Answers "which of my ideas deserves the next 30 days."
+
+const PILLAR_ORDER = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
+
+function compareRows(items) {
+  return items
+    .filter((it) =>
+      (it.status === 'complete' || it.status === 'partial')
+      && (it.stage5?.pillars || it.compositeScore != null)
+    )
+    .map((it) => {
+      const pillars = it.stage5?.pillars ?? {}
+      // Normalized composite: recompute from pillars so old LLM-arithmetic
+      // scores (capped at 88) compare on the same 0–100 footing as new runs.
+      const composite = computeCompositeScore(pillars)
+        ?? (Number.isFinite(Number(it.compositeScore)) ? Number(it.compositeScore) : null)
+      const pillarScores = Object.fromEntries(PILLAR_ORDER.map((p) => {
+        const s = Number(pillars[p]?.score)
+        return [p, Number.isFinite(s) ? s : null]
+      }))
+      const verdictInfo = it.verdict
+        ? { verdict: it.verdict, rationale: it.verdictRationale ?? '' }
+        : computeVerdict({ ...it, compositeScore: composite })
+      return { item: it, composite, pillarScores, verdictInfo }
+    })
+}
+
+function CompareSortHeader({ colKey, sortKey, sortDir, onSort, children, align = 'right', className = '' }) {
+  const active = sortKey === colKey
+  return (
+    <th className={`pb-2 px-3 ${align === 'left' ? 'text-left' : 'text-right'} ${className}`}>
+      <button
+        onClick={() => onSort(colKey)}
+        className={`inline-flex items-center gap-1 text-[10px] uppercase tracking-wider transition-colors ${
+          active ? 'text-white/70' : 'text-white/30 hover:text-white/55'
+        } ${align === 'left' ? '' : 'flex-row-reverse'}`}
+        title="Sort by this column"
+      >
+        {children}
+        <span className="text-[8px]" aria-hidden="true">{active ? (sortDir === 'desc' ? '▼' : '▲') : ''}</span>
+      </button>
+    </th>
+  )
+}
+
+function CompareTable({ items, onOpen }) {
+  const [sortKey, setSortKey] = useState('composite')
+  const [sortDir, setSortDir] = useState('desc')
+
+  const rows = compareRows(items)
+
+  function sortValue(row, key) {
+    if (key === 'title')     return (row.item.conceptTitle || row.item.title || '').toLowerCase()
+    if (key === 'composite') return row.composite ?? -1
+    if (key === 'createdAt') return new Date(row.item.createdAt ?? 0).getTime()
+    return row.pillarScores[key] ?? -1
+  }
+
+  const sorted = [...rows].sort((a, b) => {
+    const va = sortValue(a, sortKey)
+    const vb = sortValue(b, sortKey)
+    const cmp = typeof va === 'string' ? va.localeCompare(vb) : va - vb
+    return sortDir === 'desc' ? -cmp : cmp
+  })
+
+  function handleSort(key) {
+    if (key === sortKey) {
+      setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
+    } else {
+      setSortKey(key)
+      setSortDir(key === 'title' ? 'asc' : 'desc')
+    }
+  }
+
+  const sortProps = { sortKey, sortDir, onSort: handleSort }
+
+  if (rows.length === 0) {
+    return (
+      <div className="py-14 text-center">
+        <Telescope size={28} className="mx-auto mb-3 text-white/10" />
+        <p className="text-[13px] text-white/25">Nothing to compare yet.</p>
+        <p className="text-[12px] text-white/15 mt-1">Run at least one Innovation Sprint to completion — scored ideas land here.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+      <div className="text-[11px] text-white/30 uppercase tracking-wider mb-3">
+        Idea Comparison <span className="normal-case text-white/20">— normalized composite, click headers to sort</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[12px]">
+          <thead>
+            <tr className="border-b border-white/10 text-left">
+              <CompareSortHeader {...sortProps} colKey="title" align="left" className="min-w-[180px] !pl-0">Idea</CompareSortHeader>
+              <CompareSortHeader {...sortProps} colKey="composite" className="w-24">Composite</CompareSortHeader>
+              {PILLAR_ORDER.map((p) => (
+                <CompareSortHeader key={p} {...sortProps} colKey={p} className="w-14">{PILLAR_ABBR[p] ?? p}</CompareSortHeader>
+              ))}
+              <th className="pb-2 px-3 text-[10px] uppercase tracking-wider text-white/30 text-left">Verdict</th>
+              <CompareSortHeader {...sortProps} colKey="createdAt" className="w-24">Created</CompareSortHeader>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map(({ item, composite, pillarScores, verdictInfo }) => (
+              <tr
+                key={item.id}
+                onClick={() => onOpen(item)}
+                className="border-b border-white/5 hover:bg-white/[0.03] cursor-pointer transition-colors"
+              >
+                <td className="py-2.5 pr-3">
+                  <div className="text-white/80 font-medium leading-snug">{item.conceptTitle || item.title}</div>
+                  {item.status === 'partial' && (
+                    <span className="text-[10px] text-amber-400/60">partial run</span>
+                  )}
+                </td>
+                <td className="py-2.5 px-3 text-right">
+                  <span
+                    className="text-[14px] font-bold tabular-nums"
+                    style={{ color: composite != null ? scoreColor(composite) : 'rgba(255,255,255,0.25)' }}
+                  >
+                    {composite ?? '—'}
+                  </span>
+                  <span className="text-[10px] text-white/20"> /100</span>
+                </td>
+                {PILLAR_ORDER.map((p) => {
+                  const s = pillarScores[p]
+                  return (
+                    <td key={p} className="py-2.5 px-3 text-right">
+                      <span
+                        className="font-semibold tabular-nums"
+                        style={{ color: s != null ? pillarColor(s) : 'rgba(255,255,255,0.18)' }}
+                      >
+                        {s ?? '—'}
+                      </span>
+                    </td>
+                  )
+                })}
+                <td className="py-2.5 px-3">
+                  <VerdictBadge verdictInfo={verdictInfo} />
+                </td>
+                <td className="py-2.5 px-3 text-right text-white/35 whitespace-nowrap">
+                  {timeAgo(item.createdAt)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
@@ -392,8 +570,9 @@ export default function VentureFlow() {
   }
 
   const TABS = [
-    { id: 'ideas',  label: 'Venture Ideas', count: items.length },
-    { id: 'submit', label: 'New Analysis' },
+    { id: 'ideas',   label: 'Venture Ideas', count: items.length },
+    { id: 'compare', label: 'Compare',       count: compareRows(items).length },
+    { id: 'submit',  label: 'New Analysis' },
   ]
 
   return (
@@ -455,6 +634,13 @@ export default function VentureFlow() {
               />
             ))}
           </div>
+        </div>
+      )}
+
+      {/* ── Compare tab — portfolio table across scored ideas ── */}
+      {tab === 'compare' && (
+        <div className="px-6 py-6 flex-1">
+          <CompareTable items={items} onOpen={(it) => navigate(`/venture-flow/${it.id}`)} />
         </div>
       )}
 

@@ -20,7 +20,10 @@ import PainSolutionMap from './components/PainSolutionMap.jsx'
 import FeasibilityTable from './components/FeasibilityTable.jsx'
 import ScoreRing, { scoreColor } from './components/ScoreRing.jsx'
 import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
-import { wedgeLabel, timeAgo, STATUS_BADGE, normalizeScoreEntry } from '../venture-flow/ventureFlowShared.js'
+import {
+  wedgeLabel, timeAgo, STATUS_BADGE, normalizeScoreEntry,
+  pillarColor, computeVerdict, VERDICT_BADGE,
+} from '../venture-flow/ventureFlowShared.js'
 import { debounce } from '../lib/util/debounce.js'
 import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 
@@ -143,13 +146,6 @@ function scoreLabel(n) {
 const PILLAR_ABBR = { Desirability: 'Des', Feasibility: 'Feas', Viability: 'Via', Defensibility: 'Def', Responsibility: 'Resp' }
 const CYL_W = 22; const CYL_RY = 6; const CYL_G = 10; const CYL_MH = 52; const CYL_B = CYL_MH + CYL_RY + 4
 
-function pillarColor(s10) {
-  if (s10 >= 7.5) return 'var(--color-success)'
-  if (s10 >= 5.5) return '#a78bfa'
-  if (s10 >= 4)   return 'var(--color-warning)'
-  return 'var(--color-danger)'
-}
-
 function PillarCylindersChart({ pillars }) {
   const entries = pillars ? Object.entries(pillars) : []
   if (entries.length === 0) return null
@@ -191,10 +187,30 @@ function buildMarkdownSummary(item) {
   const title = item.conceptTitle || item.title
   lines.push(`# ${title}`)
   if (item.compositeScore != null) lines.push(`\n**Composite Score:** ${item.compositeScore} / 100 — ${scoreLabel(item.compositeScore)}`)
+  const verdictInfo = item.verdict
+    ? { verdict: item.verdict, rationale: item.verdictRationale ?? '' }
+    : computeVerdict(item)
+  if (verdictInfo) lines.push(`**Verdict:** ${verdictInfo.verdict}${verdictInfo.rationale ? ` — ${verdictInfo.rationale}` : ''}`)
   if (item.wedge) lines.push(`**Wedge:** ${wedgeLabel(item.wedge)}`)
   lines.push(`\n## Problem\n${item.problemStatement || ''}`)
 
   if (item.shortSummary) lines.push(`\n## Summary\n${item.shortSummary}`)
+
+  // Stage 1 — problem deconstruction highlights
+  const s1 = item.stage1
+  if (s1) {
+    if (s1.who?.primary) lines.push(`\n## Target User\n${s1.who.primary}`)
+    const rootCause = s1.whyHow?.rootCause ?? s1.rootCause
+    if (rootCause) lines.push(`\n## Root Cause\n${rootCause}`)
+    if (Array.isArray(s1.evidence) && s1.evidence.length) {
+      lines.push('\n## Evidence')
+      for (const e of s1.evidence) {
+        if (!e) continue
+        if (typeof e === 'string') { lines.push(`- ${e}`); continue }
+        lines.push(`- ${e.claim ?? ''}${e.source ? ` _(source: ${e.source})_` : ''}`)
+      }
+    }
+  }
 
   // Stage 2 — pain points
   if (Array.isArray(item.stage2) && item.stage2.length) {
@@ -211,6 +227,7 @@ function buildMarkdownSummary(item) {
     for (const s of item.stage3) {
       lines.push(`- **${s.title}**${s.pitch ? ` — ${s.pitch}` : ''}`)
       if (s.v1Scope) lines.push(`  - v1 scope: ${s.v1Scope}`)
+      if (s.successSignal) lines.push(`  - success signal: ${s.successSignal}`)
     }
   }
 
@@ -223,12 +240,12 @@ function buildMarkdownSummary(item) {
     }
   }
 
-  // Stage 5 — scorecard pillars
+  // Stage 5 — scorecard pillars (scores are on the 1–10 scale)
   const s5 = item.stage5
   if (s5?.pillars) {
     lines.push('\n## Scorecard Pillars')
     for (const [name, val] of Object.entries(s5.pillars)) {
-      lines.push(`- ${name}: ${val?.score ?? '—'}/100`)
+      lines.push(`- ${name}: ${val?.score ?? '—'}/10`)
     }
     if (Array.isArray(s5.drivers) && s5.drivers.length) {
       lines.push('\n### What\'s driving the score')
@@ -304,6 +321,136 @@ Include:
 Do not be generic. Speak from lived experience. If you're not sure of a precise number, give a realistic range.`,
     message: `Problem Statement:\n${item.problemStatement}\n\nResearch Questions:\n${questions}\n\nPlease answer each question in order, clearly marking each answer (e.g. "Q1:" or "Answer 1:").`,
   }
+}
+
+// ── Stage 1 — Problem Deconstruction panel (Overview tab) ────────────────────
+// Renders the who/what/when/where + 5-whys + root cause + evidence that the
+// sprint generates in stage 1. This data used to be stored but never shown.
+
+function Stage1Field({ label, children }) {
+  return (
+    <div>
+      <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">{label}</div>
+      <div className="text-[12px] text-white/65 leading-relaxed">{children}</div>
+    </div>
+  )
+}
+
+function Stage1OverviewPanel({ stage1 }) {
+  const [open, setOpen] = useState(true)
+  if (!stage1 || typeof stage1 !== 'object') return null
+
+  const who       = stage1.who && typeof stage1.who === 'object' ? stage1.who : {}
+  const adjacent  = Array.isArray(who.adjacent) ? who.adjacent.filter(Boolean) : []
+  const whyHow    = stage1.whyHow && typeof stage1.whyHow === 'object' ? stage1.whyHow : {}
+  const fiveWhys  = Array.isArray(whyHow.fiveWhys)
+    ? whyHow.fiveWhys
+    : (Array.isArray(stage1.fiveWhys) ? stage1.fiveWhys : [])
+  const rootCause = whyHow.rootCause ?? stage1.rootCause ?? null
+  const evidence  = Array.isArray(stage1.evidence) ? stage1.evidence.filter(Boolean) : []
+
+  const hasAnything = who.primary || stage1.what || stage1.when || stage1.where
+    || fiveWhys.length > 0 || rootCause || evidence.length > 0
+  if (!hasAnything) return null
+
+  return (
+    <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+      {/* Collapsible header */}
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full flex items-center gap-2 text-left group"
+      >
+        <FileText size={11} className="text-teal-400/60 flex-shrink-0" aria-hidden="true" />
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25 group-hover:text-white/45 transition-colors">
+          Problem Deconstruction
+        </span>
+        <span className="ml-auto text-white/25 group-hover:text-white/50 transition-colors">
+          {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+        </span>
+      </button>
+
+      {open && (
+        <div className="mt-4 space-y-5">
+          {/* What — full width */}
+          {stage1.what && (
+            <Stage1Field label="What's broken">{stage1.what}</Stage1Field>
+          )}
+
+          {/* Who / When / Where */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {who.primary && (
+              <Stage1Field label="Who (v1 user)">
+                {who.primary}
+                {adjacent.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {adjacent.map((a, i) => (
+                      <span
+                        key={i}
+                        className="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.05] text-white/45 border border-white/[0.08]"
+                      >
+                        {String(a)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </Stage1Field>
+            )}
+            {stage1.when && <Stage1Field label="When">{stage1.when}</Stage1Field>}
+            {stage1.where && <Stage1Field label="Where">{stage1.where}</Stage1Field>}
+          </div>
+
+          {/* Five whys + root cause */}
+          {(fiveWhys.length > 0 || rootCause) && (
+            <div className="rounded-xl p-4" style={{ background: 'rgba(99,102,241,0.05)', border: '1px solid rgba(99,102,241,0.15)' }}>
+              {fiveWhys.length > 0 && (
+                <>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-300/50 mb-2">Five Whys</div>
+                  <ol className="space-y-1.5 mb-3">
+                    {fiveWhys.map((w, i) => (
+                      <li key={i} className="flex items-start gap-2.5 text-[12px] text-white/60 leading-relaxed">
+                        <span className="text-[10px] font-bold text-indigo-300/60 tabular-nums flex-shrink-0 mt-0.5 w-3">{i + 1}</span>
+                        {String(w)}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+              {rootCause && (
+                <div className="pt-3" style={{ borderTop: fiveWhys.length ? '1px solid rgba(99,102,241,0.12)' : 'none' }}>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-300/60 mb-1">Root Cause</div>
+                  <div className="text-[12px] text-white/75 leading-relaxed font-medium">{rootCause}</div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Evidence */}
+          {evidence.length > 0 && (
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-2">Evidence</div>
+              <ul className="space-y-2">
+                {evidence.map((e, i) => {
+                  const claim  = typeof e === 'string' ? e : (e.claim ?? '')
+                  const source = typeof e === 'object' ? (e.source ?? null) : null
+                  if (!claim && !source) return null
+                  return (
+                    <li key={i} className="flex items-start gap-2 text-[12px]">
+                      <span className="text-teal-400/50 flex-shrink-0 mt-0.5">▪</span>
+                      <div className="min-w-0">
+                        <span className="text-white/65 leading-relaxed">{claim}</span>
+                        {source && <span className="text-white/30 text-[11px]"> — {source}</span>}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }
 
 // ── Isometric disc score chart ────────────────────────────────────────────────
@@ -710,6 +857,11 @@ export default function VentureFlowDetail() {
   const tabsUnlocked = discoveryDone || sprintHasOutput
 
   const badge       = STATUS_BADGE[item.status] ?? STATUS_BADGE.draft
+  // Stored verdict wins; older sprints without one get it computed on the fly.
+  const verdictInfo = item.verdict
+    ? { verdict: item.verdict, rationale: item.verdictRationale ?? '' }
+    : computeVerdict(item)
+  const verdictBadge = verdictInfo ? VERDICT_BADGE[verdictInfo.verdict] : null
   const stageErrors = item.stageErrors ?? {}
   const stageRaw    = item.stageRaw ?? {}
   const s6          = item.stage6
@@ -935,6 +1087,20 @@ export default function VentureFlowDetail() {
                   <Gauge size={11} aria-hidden="true" /> See Scorecard
                 </button>
               </div>
+              {/* Deterministic verdict (spec §3.2) */}
+              {verdictInfo && verdictBadge && (
+                <div className="flex items-start gap-2.5 flex-wrap">
+                  <span
+                    className="text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-md flex-shrink-0"
+                    style={{ background: verdictBadge.bg, color: verdictBadge.color, border: `1px solid ${verdictBadge.border}` }}
+                  >
+                    {verdictInfo.verdict}
+                  </span>
+                  {verdictInfo.rationale && (
+                    <p className="text-[11px] text-white/45 leading-relaxed flex-1 min-w-[180px]">{verdictInfo.rationale}</p>
+                  )}
+                </div>
+              )}
               {item.stage5?.pillars && Object.keys(item.stage5.pillars).length > 0 && (
                 <PillarCylindersChart pillars={item.stage5.pillars} />
               )}
@@ -996,6 +1162,9 @@ export default function VentureFlowDetail() {
           ) : <div />}
 
           </div>{/* end 2-col grid */}
+
+          {/* ── Stage 1: Problem Deconstruction (who/what/when/where/5-whys/evidence) ── */}
+          {item.stage1 != null && <Stage1OverviewPanel stage1={item.stage1} />}
 
           {/* ── Follow Up Questions ─────────────────────────────────────────── */}
           {item.problemStatement ? (

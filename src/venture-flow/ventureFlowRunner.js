@@ -11,6 +11,7 @@ import { streamChat }          from '../lib/llm/ollama.js'
 import { OLLAMA_CONFIG }        from '../lib/llm/ollamaConfig.js'
 import { saveItem }            from './ventureFlowStorage.js'
 import { buildStageMessages }  from './ventureFlowPrompt.js'
+import { computeVerdict }      from './ventureFlowShared.js'
 import { captureError }        from '../diagnostics/errorStore.js'
 import { extractStage1 }       from './stages/stage1ProblemDecon.js'
 import { extractStage2 }       from './stages/stage2PainPoints.js'
@@ -192,9 +193,15 @@ export async function runVentureFlow(item, onProgress, signal) {
     const s5data = stageData.stage5
     const s6data = stageData.stage6
 
+    // compositeScore is computed in code by extractStage5 (0–100 domain);
+    // the LLM's own arithmetic never reaches this point.
     const compositeScore = typeof s5data?.compositeScore === 'number'
       ? s5data.compositeScore
       : null
+
+    // Deterministic verdict (spec §3.2) — stored on the item so cards and the
+    // Compare view don't have to recompute it on every render.
+    const verdictInfo = computeVerdict({ stage5: s5data, compositeScore })
 
     const conceptTitle = typeof s6data?.conceptTitle === 'string' && s6data.conceptTitle
       ? s6data.conceptTitle
@@ -231,6 +238,8 @@ export async function runVentureFlow(item, onProgress, signal) {
       stageErrors:  finalStageErrors,
       stageRaw,
       compositeScore,
+      verdict:          verdictInfo?.verdict ?? null,
+      verdictRationale: verdictInfo?.rationale ?? null,
       conceptTitle,
       shortSummary,
       wedge,

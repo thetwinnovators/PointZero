@@ -4,19 +4,21 @@ import {
   Radar,
   PolarGrid,
   PolarAngleAxis,
+  PolarRadiusAxis,
   ResponsiveContainer,
   Customized,
 } from 'recharts'
 
-import ScoreRing, { scoreColor } from './ScoreRing.jsx'
-import { normalizeScoreEntry } from '../../venture-flow/ventureFlowShared.js'
+import { normalizeScoreEntry, pillarColor, scoreAnchorFor } from '../../venture-flow/ventureFlowShared.js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function barColor(score) {
-  if (score >= 7) return 'var(--color-success)'
-  if (score >= 5) return 'var(--color-info)'
-  return 'var(--color-warning)'
+// Pillar and sub-factor scores live on the 1–10 domain — use the shared
+// pillarColor scale, never ScoreRing's 0–100 scoreColor.
+
+function anchorTitle(score) {
+  const a = scoreAnchorFor(score)
+  return a ? `${score}/10 — ${a.label}: ${a.description}` : `${score}/10`
 }
 
 // ── 3-D horizontal cylinder sub-factor chart ─────────────────────────────────
@@ -43,7 +45,7 @@ function HorizCylinderChart({ factors }) {
       style={{ display: 'block', overflow: 'visible' }}
     >
       {factors.map((f, i) => {
-        const col  = barColor(f.score)
+        const col  = pillarColor(f.score)
         const cy   = i * ROW_H + ROW_H / 2
         const y0   = cy - BAR_H / 2
         const w    = Math.max(CAP_RX * 2, (f.score / 10) * BAR_MAX)
@@ -51,6 +53,7 @@ function HorizCylinderChart({ factors }) {
 
         return (
           <g key={f.name}>
+            <title>{`${f.name}: ${anchorTitle(f.score)}`}</title>
             {/* Label */}
             <text
               x={0} y={cy + 1}
@@ -106,14 +109,15 @@ function HorizCylinderChart({ factors }) {
 export default function Scorecard({ scorecard }) {
   if (!scorecard) return null
 
-  const { pillars, compositeScore, drivers, detractors } = scorecard
+  const { pillars, drivers, detractors } = scorecard
 
-  // Build radar data
+  // Build radar data — pillar scores are 1–10, so the radar is anchored to a
+  // fixed 0–10 domain (fullMark + PolarRadiusAxis below), not auto-scaled.
   const radarData = pillars
     ? Object.entries(pillars).map(([name, val]) => ({
         subject: name,
         score: val?.score ?? 0,
-        fullMark: 100,
+        fullMark: 10,
       }))
     : []
 
@@ -170,6 +174,8 @@ export default function Scorecard({ scorecard }) {
                       dataKey="subject"
                       tick={{ fill: 'rgba(255,255,255,0.7)', fontSize: 11 }}
                     />
+                    {/* Anchor the radius axis to the 1–10 pillar domain */}
+                    <PolarRadiusAxis domain={[0, 10]} tick={false} axisLine={false} />
                     <Radar
                       dataKey="score"
                       fill="url(#radarScoreGrad)"
@@ -180,24 +186,24 @@ export default function Scorecard({ scorecard }) {
                   </RadarChart>
                 </ResponsiveContainer>
 
-                {/* Pillar score metrics */}
+                {/* Pillar score metrics — scores are 1–10, so fill = score×10% */}
                 <div className="mt-3 pt-3 space-y-2" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
                   {radarData.map((d) => (
-                    <div key={d.subject} className="flex items-center gap-3">
+                    <div key={d.subject} className="flex items-center gap-3" title={anchorTitle(d.score)}>
                       <span className="text-[11px] text-white/50 w-28 flex-shrink-0">{d.subject}</span>
                       <div className="flex-1 h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-500"
                           style={{
-                            width: `${d.score}%`,
-                            background: scoreColor(d.score),
+                            width: `${Math.max(0, Math.min(10, d.score)) * 10}%`,
+                            background: pillarColor(d.score),
                             opacity: 0.75,
                           }}
                         />
                       </div>
                       <span
                         className="text-[12px] font-bold tabular-nums w-8 text-right flex-shrink-0"
-                        style={{ color: scoreColor(d.score) }}
+                        style={{ color: pillarColor(d.score) }}
                       >
                         {d.score}
                       </span>
@@ -261,20 +267,20 @@ export default function Scorecard({ scorecard }) {
               </div>
               {/* Grouped sections — one mini bar chart per pillar */}
               <div className="space-y-5">
-                {pillarGroups.map((group, gi) => (
+                {pillarGroups.map((group) => (
                   <div key={group.name}>
                     {/* Pillar divider header */}
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="flex items-center gap-2 mb-2" title={anchorTitle(group.score)}>
                       <span
                         className="text-[10px] font-bold uppercase tracking-widest flex-shrink-0"
-                        style={{ color: scoreColor(group.score) }}
+                        style={{ color: pillarColor(group.score) }}
                       >
                         {group.name}
                       </span>
                       <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.07)' }} />
                       <span
                         className="text-[11px] font-bold tabular-nums flex-shrink-0"
-                        style={{ color: scoreColor(group.score) }}
+                        style={{ color: pillarColor(group.score) }}
                       >
                         {group.score}
                       </span>

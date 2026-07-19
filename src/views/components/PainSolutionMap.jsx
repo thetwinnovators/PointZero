@@ -1,6 +1,6 @@
 // src/views/components/PainSolutionMap.jsx
 import { useState, useRef, useEffect } from 'react'
-import { Plus, X, Lightbulb, MapPin } from 'lucide-react'
+import { Plus, X, Lightbulb, MapPin, Target } from 'lucide-react'
 import StickyNote from './StickyNote.jsx'
 
 // ── Column section header (Pain Points / Solutions) ─────────────────────────────
@@ -287,7 +287,7 @@ function AddPainCard({ onAdd }) {
 function SolutionCard({ solution, onMouseEnter, onMouseLeave }) {
   if (!solution) return null
 
-  const { id, title, pitch, mechanism, v1Scope, addressesPainIds = [] } = solution
+  const { id, title, pitch, mechanism, v1Scope, successSignal, addressesPainIds = [] } = solution
 
   return (
     <div
@@ -307,6 +307,14 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave }) {
       {v1Scope && (
         <div className="text-[11px] font-medium text-teal-400/80">
           ✓ {v1Scope}
+        </div>
+      )}
+      {successSignal && (
+        <div className="flex items-start gap-1.5 mt-1.5 text-[11px] text-amber-300/75">
+          <Target size={10} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
+          <span>
+            <span className="font-medium text-amber-300/85">Success signal:</span> {successSignal}
+          </span>
         </div>
       )}
       {addressesPainIds.length > 0 && (

@@ -1,6 +1,7 @@
 // src/venture-flow/stages/stage5Scorecard.js
 
 import { stripFences, extractFirstBlock, repairTruncated } from './parseUtils.js'
+import { computeCompositeScore } from '../ventureFlowShared.js'
 
 /**
  * Pre-process raw text before JSON parsing to fix known model quirks:
@@ -85,21 +86,14 @@ function isValidScorecard(data) {
 }
 
 /**
- * Cap compositeScore at 88 to enforce honesty constraint from the prompt.
- * @param {object} data
- * @returns {object}
- */
-function enforceScoreCap(data) {
-  if (!data) return data
-  const score = typeof data.compositeScore === 'number' ? data.compositeScore : null
-  if (score !== null && score > 88) {
-    return { ...data, compositeScore: 88 }
-  }
-  return data
-}
-
-/**
  * Extract and validate Stage 5: Idea Scorecard.
+ *
+ * The composite score is computed IN CODE from the parsed pillar scores and
+ * weights (round(Σ score×weight / Σweights × 10) → 0–100). The model's own
+ * compositeScore arithmetic — which used to be capped at 88 and routinely
+ * contradicted its own pillars — is ignored entirely. The parse-repair for
+ * formula-shaped compositeScore output (preprocessStage5 Fix 1) is kept only
+ * because it makes the JSON parseable so the pillar values survive.
  *
  * @param {string} rawBlock  Text between <<<STAGE_5_SCORECARD>>> and <<<END_STAGE_5>>>
  * @returns {{ data: object | null, status: 'success' | 'parse-failed' | 'model-incomplete' }}
@@ -113,11 +107,13 @@ export function extractStage5(rawBlock) {
   if (!result) return { data: null, status: 'parse-failed' }
 
   const { parsed } = result
-  const capped = enforceScoreCap(parsed)
+  const data = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+    ? { ...parsed, compositeScore: computeCompositeScore(parsed.pillars) }
+    : parsed
 
-  if (!isValidScorecard(capped)) {
-    return { data: capped, status: 'model-incomplete' }
+  if (!isValidScorecard(data)) {
+    return { data, status: 'model-incomplete' }
   }
 
-  return { data: capped, status: 'success' }
+  return { data, status: 'success' }
 }
