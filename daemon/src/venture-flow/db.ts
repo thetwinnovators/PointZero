@@ -54,4 +54,15 @@ export function initVentureFlowDb(db: Database.Database): void {
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN user_testing_notes   TEXT`)
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN prd_notes            TEXT`)
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN tech_spec_notes      TEXT`)
+
+  // ── Additive migrations: problem-discovery persistence ────────────────
+  // The sprint's "PRIMARY EVIDENCE" (follow-up questions + target-user
+  // interview answers) used to live only in React state and was dropped by
+  // the PUT allowlist. Both are plain text.
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN followup_questions_json TEXT`)
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN problem_discovery       TEXT`)
+
+  // ── Additive migrations: deterministic verdict (spec §3.2) ────────────
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN verdict           TEXT`)
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN verdict_rationale TEXT`)
 }

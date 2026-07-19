@@ -2,7 +2,13 @@
 import type { FastifyInstance } from 'fastify'
 import type { VentureFlowService } from './ventureFlowService.js'
 
-const VALID_STATUS = new Set(['draft', 'running', 'complete', 'failed', 'partial'])
+// Matches the client's lifecycle: runtime statuses (draft/running/complete/
+// failed/partial), the migration sentinel ('legacy'), and the post-verdict
+// statuses from the evaluation redesign ('validated'/'parked'/'dropped').
+const VALID_STATUS = new Set([
+  'draft', 'running', 'complete', 'failed', 'partial',
+  'legacy', 'validated', 'parked', 'dropped',
+])
 
 const KNOWN_FIELDS = new Set([
   'id','title','problemStatement','status','wedge','ideaScore',
@@ -11,6 +17,9 @@ const KNOWN_FIELDS = new Set([
   'stage1','stage2','stage3','stage4','stage5','stage6',
   'stageErrors','stageRaw','compositeScore','schemaVersion',
   'deepResearchEnabled','source',
+  'aiConcept','userTestingNotes','prdNotes','techSpecNotes',
+  'followUpQuestions','problemDiscovery',
+  'verdict','verdictRationale',
 ])
 
 export function registerVentureFlowRoutes(

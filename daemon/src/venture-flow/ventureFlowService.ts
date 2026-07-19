@@ -6,7 +6,9 @@ export interface VentureFlowItem {
   id: string
   title: string
   problemStatement: string
-  status: 'draft' | 'running' | 'complete' | 'failed' | 'partial'
+  status:
+    | 'draft' | 'running' | 'complete' | 'failed' | 'partial'
+    | 'legacy' | 'validated' | 'parked' | 'dropped'
   wedge: string | null
   ideaScore: number | null
   shortSummary: string | null
@@ -39,6 +41,14 @@ export interface VentureFlowItem {
   userTestingNotes:  string | null
   prdNotes:          string | null
   techSpecNotes:     string | null
+
+  // ── Problem discovery (follow-up questions + target-user interview) ──
+  followUpQuestions: string | null
+  problemDiscovery:  string | null
+
+  // ── Deterministic verdict (computed client-side on sprint completion) ──
+  verdict:           string | null
+  verdictRationale:  string | null
 }
 
 function rowToItem(row: any): VentureFlowItem {
@@ -81,6 +91,12 @@ function rowToItem(row: any): VentureFlowItem {
     userTestingNotes:    row.user_testing_notes  ?? null,
     prdNotes:            row.prd_notes           ?? null,
     techSpecNotes:       row.tech_spec_notes     ?? null,
+
+    followUpQuestions:   row.followup_questions_json ?? null,
+    problemDiscovery:    row.problem_discovery       ?? null,
+
+    verdict:             row.verdict           ?? null,
+    verdictRationale:    row.verdict_rationale ?? null,
   }
 }
 
@@ -118,8 +134,9 @@ export class VentureFlowService {
       stage1_json, stage2_json, stage3_json, stage4_json, stage5_json, stage6_json,
       stage_errors_json, stage_raw_json,
       composite_score, schema_version, deep_research_enabled, source,
-      ai_concept, user_testing_notes, prd_notes, tech_spec_notes
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      ai_concept, user_testing_notes, prd_notes, tech_spec_notes,
+      followup_questions_json, problem_discovery, verdict, verdict_rationale
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET
       title                 = excluded.title,
       problem_statement     = excluded.problem_statement,
@@ -150,7 +167,11 @@ export class VentureFlowService {
       ai_concept            = excluded.ai_concept,
       user_testing_notes    = excluded.user_testing_notes,
       prd_notes             = excluded.prd_notes,
-      tech_spec_notes       = excluded.tech_spec_notes`).run(
+      tech_spec_notes       = excluded.tech_spec_notes,
+      followup_questions_json = excluded.followup_questions_json,
+      problem_discovery     = excluded.problem_discovery,
+      verdict               = excluded.verdict,
+      verdict_rationale     = excluded.verdict_rationale`).run(
       item.id,
       item.title,
       item.problemStatement,
@@ -183,6 +204,10 @@ export class VentureFlowService {
       item.userTestingNotes ?? null,
       item.prdNotes         ?? null,
       item.techSpecNotes    ?? null,
+      item.followUpQuestions ?? null,
+      item.problemDiscovery  ?? null,
+      item.verdict           ?? null,
+      item.verdictRationale  ?? null,
     )
     return this.getItem(item.id)!
   }
