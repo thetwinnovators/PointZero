@@ -6,7 +6,8 @@ import Button from '../components/ui/Button.jsx'
 import { Input } from '../components/ui/Form.jsx'
 import { LoadingSpinner } from '../components/ui/Loading.jsx'
 import { useSeed } from '../store/useSeed.js'
-import { useStoreSelector, useStoreActions } from '../store/useStore.js'
+import { useStoreSelector, useStoreActions, isDaemonKnowledgeActive, hydrateDocumentContent } from '../store/useStore.js'
+import { fetchDocument } from '../store/knowledgeStorage.js'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import { OLLAMA_CONFIG } from '../lib/llm/ollamaConfig.js'
 import { generateResponse } from '../lib/llm/ollama.js'
@@ -63,6 +64,19 @@ export default function Document() {
     setTagsInput((meta?.tags || []).join(', '))
     setTagsTouched(false)
   }, [meta?.id, meta?.title]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Daemon list rows are light (no body). If the store's copy lacks content —
+  // e.g. localStorage quota-dropped it — fetch the full document from the
+  // daemon knowledge store and hydrate it back in. Store copy wins when present.
+  const hasContent = Boolean(content?.plainText)
+  useEffect(() => {
+    if (!id || hasContent || !isDaemonKnowledgeActive()) return
+    let alive = true
+    fetchDocument(id).then((doc) => {
+      if (alive && doc?.content) hydrateDocumentContent(id, doc.content)
+    })
+    return () => { alive = false }
+  }, [id, hasContent])
 
   // Persist tags after a short idle (avoids a save per keystroke)
   const tagDebounceRef = useRef(null)

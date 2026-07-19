@@ -7,6 +7,7 @@ import { startSharedSyncLoop } from '../lib/sync/sharedSync.js'
 import { notifyWrite } from '../memory-index/memoryService.js'
 import { shouldGenerateTopicBrief } from '../lib/briefs/briefTrigger.js'
 import { generateTopicBrief } from '../lib/briefs/generateTopicBrief.js'
+import * as knowledgeStorage from './knowledgeStorage.js'
 
 export const STORAGE_KEY = 'flowagent.v1'
 
@@ -200,6 +201,10 @@ const listeners = new Set()
 // callback knows not to overwrite a state that arrived via another path.
 let _workerStarted = false
 let _stateHasBeenWritten = false
+// _hydrated: true once initial state loading has settled (worker posted back,
+// sync fallback ran, or there was nothing stored). The knowledge daemon sync
+// waits on this so the one-shot migration sees the real local state.
+let _hydrated = false
 
 export const IDENTITY_DEFAULT_CATEGORIES = new Set([
   'personal_rule', 'preference', 'behavior', 'personal_fact',
@@ -274,20 +279,22 @@ function startWorkerHydration() {
   if (_workerStarted) return
   _workerStarted = true
 
-  if (typeof localStorage === 'undefined') return
+  if (typeof localStorage === 'undefined') { _hydrated = true; return }
 
   if (typeof Worker === 'undefined') {
     memoryState = loadState()
+    _hydrated = true
     return
   }
 
   const raw = localStorage.getItem(STORAGE_KEY)
-  if (!raw) return  // nothing stored — EMPTY is already correct
+  if (!raw) { _hydrated = true; return }  // nothing stored — EMPTY is already correct
 
   const worker = new Worker(new URL('./workers/storeWorker.js', import.meta.url), { type: 'module' })
 
   worker.onmessage = ({ data: msg }) => {
     worker.terminate()
+    _hydrated = true
     if (_stateHasBeenWritten) return  // persist()/pull/storage-event already won
     if (msg.ok) {
       const base = migrate({ ...EMPTY, ...msg.data })
@@ -298,6 +305,7 @@ function startWorkerHydration() {
 
   worker.onerror = () => {
     worker.terminate()
+    _hydrated = true
     if (_stateHasBeenWritten) return
     memoryState = loadState()
     listeners.forEach((fn) => fn())
@@ -357,11 +365,22 @@ function scheduleLsPersist() {
   if (_lsPendingWrite) return
   _lsPendingWrite = setTimeout(() => {
     _lsPendingWrite = null
+    let payload = null
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryState))
-    } catch {
-      // QuotaExceededError — retry without document content bodies so folders,
-      // memory entries, and all metadata still survive a full localStorage.
+      payload = JSON.stringify(memoryState)
+      localStorage.setItem(STORAGE_KEY, payload)
+    } catch (error) {
+      // QuotaExceededError (or any storage failure). NEVER swallow silently:
+      // log with the byte size and dispatch fm-persist-error so the app can
+      // surface a visible banner (App.jsx PersistErrorListener).
+      const bytes = payload ? (typeof Blob !== 'undefined' ? new Blob([payload]).size : payload.length) : 0
+      console.error(`[useStore] localStorage persist failed (${bytes} bytes):`, error)
+      try {
+        window.dispatchEvent(new CustomEvent('fm-persist-error', { detail: { kind: 'localStorage', bytes, error } }))
+      } catch { /* no window/CustomEvent — logging above is the fallback */ }
+      // Degraded retry without document content bodies so folders, memory
+      // entries, and all metadata still survive a full localStorage. Document
+      // bodies stay safe in the daemon knowledge store + disk sync.
       try {
         const slim = { ...memoryState, documentContents: {} }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(slim))
@@ -377,6 +396,151 @@ function persist(next) {
   listeners.forEach((fn) => fn())   // synchronous — triggers React re-renders
   scheduleLsPersist()               // debounced — batches the expensive I/O
   schedulePush()
+}
+
+// ─── Knowledge daemon sync (documents + folders → daemon SQLite, Phase 1) ────
+// Dual-write model per docs/flowmap-sqlite-migration-plan.md Phase B: every
+// documents/folders mutation still lands in the localStorage blob exactly as
+// before (safety net — cutover is a later phase) and is ALSO pushed to the
+// daemon knowledge store. On startup, after hydration, a one-shot migration
+// copies local state up; once the daemon answers, it becomes canonical —
+// fetchAll() replaces the in-memory documents/folders with daemon truth.
+// Local-only items the daemon doesn't know (created while it was offline) are
+// KEPT and pushed up, never dropped. Nothing in this phase ever deletes or
+// clears localStorage data.
+let daemonKnowledgeActive = false
+export function isDaemonKnowledgeActive() { return daemonKnowledgeActive }
+
+function reportKnowledgeSyncError(what, err) {
+  // Offline/404 daemons never reach here (knowledgeStorage resolves those
+  // quietly) — this is a REAL write failure from a live daemon.
+  console.error(`[knowledge] daemon write failed (${what}):`, err)
+  try {
+    window.dispatchEvent(new CustomEvent('fm-persist-error', {
+      detail: { kind: 'daemon', what, error: err },
+    }))
+  } catch { /* no window — the console.error above is the fallback */ }
+}
+
+// Merged daemon shape: DocumentMeta + optional `content` body from the
+// documentContents slice. Meta-only pushes are fine — the daemon preserves an
+// existing body when the incoming document carries none.
+function knowledgeDocFor(id) {
+  const meta = memoryState.documents?.[id]
+  if (!meta) return null
+  const content = memoryState.documentContents?.[id]
+  return content ? { ...meta, content } : { ...meta }
+}
+
+function pushKnowledgeDocument(id) {
+  const doc = knowledgeDocFor(id)
+  if (!doc) return
+  knowledgeStorage.saveDocument(doc).catch((err) => reportKnowledgeSyncError(`document ${id}`, err))
+}
+function pushKnowledgeDocumentDelete(id) {
+  knowledgeStorage.deleteDocument(id).catch((err) => reportKnowledgeSyncError(`delete document ${id}`, err))
+}
+function pushKnowledgeFolder(id) {
+  const folder = memoryState.folders?.[id]
+  if (!folder) return
+  knowledgeStorage.saveFolder(folder).catch((err) => reportKnowledgeSyncError(`folder ${id}`, err))
+}
+function pushKnowledgeFolderDelete(id) {
+  // The daemon unlinks the folder's documents server-side (folderId → null),
+  // mirroring removeFolder's local behavior — no per-document pushes needed.
+  knowledgeStorage.deleteFolder(id).catch((err) => reportKnowledgeSyncError(`delete folder ${id}`, err))
+}
+
+// Inject a content body fetched from the daemon for a document whose local
+// copy lost it (e.g. localStorage quota drop). Meta is untouched. Used by
+// Document.jsx on open when the store copy has no content.
+export function hydrateDocumentContent(id, content) {
+  if (!id || !content || typeof content !== 'object') return
+  const cur = memoryState
+  if (!cur.documents?.[id]) return
+  persist({
+    ...cur,
+    documentContents: { ...cur.documentContents, [id]: { ...content, id } },
+  })
+}
+
+// Daemon truth replaces the in-memory documents/folders slices. Light rows
+// carry meta only — content bodies stay in the local documentContents slice
+// and are lazily fetched on open when missing. Local-only entries are kept
+// and pushed up so nothing is ever dropped by the replace.
+function applyKnowledgeFetch(all) {
+  const cur = memoryState
+  const documents = {}
+  for (const doc of all.documents) {
+    if (!doc?.id) continue
+    const { content: _omit, ...meta } = doc
+    documents[meta.id] = meta
+  }
+  const folders = {}
+  for (const f of all.folders) if (f?.id) folders[f.id] = f
+
+  const localOnlyDocs    = Object.keys(cur.documents || {}).filter((id) => !documents[id])
+  const localOnlyFolders = Object.keys(cur.folders   || {}).filter((id) => !folders[id])
+  for (const id of localOnlyDocs)    documents[id] = cur.documents[id]
+  for (const id of localOnlyFolders) folders[id]   = cur.folders[id]
+
+  persist({ ...cur, documents, folders })
+
+  for (const id of localOnlyFolders) pushKnowledgeFolder(id)
+  for (const id of localOnlyDocs)    pushKnowledgeDocument(id)
+}
+
+let _knowledgeSyncStarted = false
+function initKnowledgeSync() {
+  if (_knowledgeSyncStarted) return
+  _knowledgeSyncStarted = true
+  ;(async () => {
+    // Wait for hydration so the one-shot migration copies the REAL local
+    // state, not the EMPTY pre-hydration shell.
+    const t0 = Date.now()
+    while (!_hydrated && Date.now() - t0 < 10_000) {
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    // Also give the initial disk pull a chance to land: ~/.flowagent/state.json
+    // can still hold document bodies that localStorage quota-dropped, and the
+    // migration should copy the richest state available. Capped at 5 s.
+    const t1 = Date.now()
+    while ((syncState.status === 'idle' || syncState.status === 'pulling') && Date.now() - t1 < 5_000) {
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    try {
+      const docs = Object.keys(memoryState.documents || {}).map(knowledgeDocFor).filter(Boolean)
+      const folders = Object.values(memoryState.folders || {})
+      await knowledgeStorage.migrateIfNeeded(docs, folders)
+      const all = await knowledgeStorage.fetchAll()
+      if (!all) return  // daemon offline or old build — localStorage stays the store
+      applyKnowledgeFetch(all)
+      daemonKnowledgeActive = true
+    } catch (err) {
+      console.warn('[knowledge] daemon sync unavailable this session:', err)
+    }
+  })()
+}
+
+// Direct writers (workflowArtifacts → addDocumentDirect, generatedDocsFolder)
+// bypass the store actions and land via storage events. Diff the incoming
+// state against the previous one and push new/changed documents + folders so
+// those writes reach the daemon too. Deletions are not diffed — the tab that
+// deleted already pushed the delete itself.
+function syncKnowledgeFromExternalWrite(prev, next) {
+  if (!daemonKnowledgeActive) return
+  if (prev.documents !== next.documents) {
+    for (const [id, meta] of Object.entries(next.documents || {})) {
+      const old = prev.documents?.[id]
+      if (!old || old.updatedAt !== meta.updatedAt) pushKnowledgeDocument(id)
+    }
+  }
+  if (prev.folders !== next.folders) {
+    for (const [id, folder] of Object.entries(next.folders || {})) {
+      const old = prev.folders?.[id]
+      if (!old || JSON.stringify(old) !== JSON.stringify(folder)) pushKnowledgeFolder(id)
+    }
+  }
 }
 
 // Validate that a pulled payload looks like a real FlowAgent state envelope —
@@ -612,6 +776,10 @@ function initSync() {
   if (syncInitialized) return
   syncInitialized = true
 
+  // Knowledge daemon sync: one-shot migration + daemon-truth refresh for
+  // documents/folders. Fire-and-forget; waits internally for hydration.
+  initKnowledgeSync()
+
   // Initial pull — retry once after 2 s if the Vite server wasn't ready yet.
   // The force=true on retry ensures data is applied even if lastPulledModified
   // was set by a previous session's stale mtime cached in the module scope.
@@ -641,11 +809,16 @@ function initSync() {
       const parsed = JSON.parse(e.newValue)
       if (!looksLikeFlowAgentState(parsed)) return
       _stateHasBeenWritten = true
+      const prev = memoryState
       // migrate() here too, so a sibling tab on an older build can't re-inject
       // normalized-away data (fabricated income defaults, missing sub-fields).
       memoryState = migrate({ ...EMPTY, ...parsed })
       notifyWrite(STORAGE_KEY)
       listeners.forEach((fn) => fn())
+      // Direct/localStorage-only writers (workflow artifacts, sibling tabs)
+      // arrive through this path — mirror their document/folder changes to
+      // the daemon knowledge store.
+      syncKnowledgeFromExternalWrite(prev, memoryState)
     } catch { /* malformed value — ignore */ }
   })
 
@@ -1052,6 +1225,8 @@ function useActions() {
         [id]: { ...slice[id], shared: value, updatedAt: Date.now() },
       },
     })
+    if (type === 'documents') pushKnowledgeDocument(id)
+    if (type === 'folders')   pushKnowledgeFolder(id)
   }, [])
 
   // Accept a shared item from the inbox: merge it into the right library slice
@@ -1066,6 +1241,8 @@ function useActions() {
       [entry.table]: { ...slice, [entry.realId]: { ...entry.data, updatedAt: Date.now() } },
       inboxShares: { ...cur.inboxShares, [shareId]: { ...entry, status: 'accepted' } },
     })
+    if (entry.table === 'documents') pushKnowledgeDocument(entry.realId)
+    if (entry.table === 'folders')   pushKnowledgeFolder(entry.realId)
   }, [])
 
   // Dismiss a shared item: mark dismissed (kept so the /pull cursor never re-adds it).
@@ -1133,6 +1310,7 @@ function useActions() {
       documents: { ...cur.documents, [id]: meta },
       documentContents: { ...cur.documentContents, [id]: content },
     })
+    pushKnowledgeDocument(id)
     return meta
   }, [])
 
@@ -1183,6 +1361,7 @@ function useActions() {
           [id]: { ...latestContent, normalizedMarkdown },
         },
       })
+      pushKnowledgeDocument(id)
     })
   }, [])
 
@@ -1206,6 +1385,7 @@ function useActions() {
     } else {
       persist({ ...cur, documents: { ...cur.documents, [id]: next } })
     }
+    pushKnowledgeDocument(id)
     return next
   }, [])
 
@@ -1214,6 +1394,7 @@ function useActions() {
     const docs = { ...cur.documents }; delete docs[id]
     const contents = { ...cur.documentContents }; delete contents[id]
     persist({ ...cur, documents: docs, documentContents: contents })
+    pushKnowledgeDocumentDelete(id)
   }, [])
 
   const setTopicSummary = useCallback((topicId, patch) => {
@@ -1237,6 +1418,7 @@ function useActions() {
     const id = `folder_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
     const folder = { id, name: trimmed.slice(0, 80), createdAt: new Date().toISOString() }
     persist({ ...cur, folders: { ...(cur.folders || {}), [id]: folder } })
+    pushKnowledgeFolder(id)
     return folder
   }, [])
 
@@ -1246,6 +1428,7 @@ function useActions() {
     const trimmed = String(name || '').trim().slice(0, 80) || 'New Folder'
     const folder = { id, name: trimmed, createdAt: new Date().toISOString() }
     persist({ ...cur, folders: { ...(cur.folders || {}), [id]: folder } })
+    pushKnowledgeFolder(id)
     return folder
   }, [])
 
@@ -1255,6 +1438,7 @@ function useActions() {
     if (!folder) return
     const trimmed = String(name || '').trim().slice(0, 80) || 'New Folder'
     persist({ ...cur, folders: { ...(cur.folders || {}), [id]: { ...folder, name: trimmed } } })
+    pushKnowledgeFolder(id)
   }, [])
 
   const updateFolder = useCallback((id, patch) => {
@@ -1262,6 +1446,7 @@ function useActions() {
     const folder = (cur.folders || {})[id]
     if (!folder) return
     persist({ ...cur, folders: { ...(cur.folders || {}), [id]: { ...folder, ...patch } } })
+    pushKnowledgeFolder(id)
   }, [])
 
   const removeFolder = useCallback((id) => {
@@ -1273,6 +1458,7 @@ function useActions() {
       documents[docId] = doc.folderId === id ? { ...doc, folderId: null } : doc
     }
     persist({ ...cur, folders, documents })
+    pushKnowledgeFolderDelete(id)
   }, [])
 
   const documentById = useCallback((id) => memoryState.documents?.[id] || null, [])
@@ -1408,6 +1594,7 @@ function useActions() {
             },
           },
         })
+        pushKnowledgeDocument(id)
       })
       .catch(() => {
         const latest = memoryState
@@ -1417,6 +1604,7 @@ function useActions() {
           ...latest,
           documents: { ...latest.documents, [id]: { ...latestMeta, summaryStatus: 'failed' } },
         })
+        pushKnowledgeDocument(id)
       })
   }, [])
 
@@ -2051,6 +2239,16 @@ function useActions() {
       } catch { /* ignore */ }
     }
     persist({ ...EMPTY, ...incoming })
+    // Push the restored library up so the daemon store matches the imported
+    // backup (bulk upsert — never deletes daemon-side rows).
+    try {
+      const docs = Object.keys(memoryState.documents || {}).map(knowledgeDocFor).filter(Boolean)
+      const folders = Object.values(memoryState.folders || {})
+      if (docs.length || folders.length) {
+        knowledgeStorage.migrate(docs, folders).catch((err) =>
+          console.warn('[knowledge] post-import daemon sync failed:', err))
+      }
+    } catch { /* best-effort */ }
     return true
   }, [])
 

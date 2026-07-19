@@ -23,7 +23,8 @@ import DaemonOfflineBanner from './components/layout/DaemonOfflineBanner.jsx'
 import CanvasBackdrop from './components/layout/CanvasBackdrop.jsx'
 import { DaemonStatusProvider } from './context/DaemonStatusContext.jsx'
 import { RouteContextProvider } from './context/RouteContextProvider.jsx'
-import { useStore, useStoreSelector } from './store/useStore.js'
+import { useStore, useStoreSelector, isDaemonKnowledgeActive } from './store/useStore.js'
+import { showToast } from './notifications/toastStore.js'
 import { useIngestionWorker } from './flow-ai/hooks/useIngestionWorker.js'
 import { useMemoryIndex } from './memory-index/useMemoryIndex.js'
 import { localMCPStorage } from './mcp/storage/localMCPStorage.js'
@@ -329,6 +330,43 @@ function MemoryIndexUpdater() {
   return null
 }
 
+// Surfaces persistence failures as a dismissible toast — kills the silent
+// "documents don't always save" failure mode. useStore's persist layer fires
+// fm-persist-error when the localStorage write fails (quota) or a daemon
+// knowledge-store write errors; throttled per kind so a persistently-full
+// localStorage doesn't spam a toast on every debounced write.
+function PersistErrorListener() {
+  const lastShownRef = useRef({})
+  useEffect(() => {
+    function onPersistError(e) {
+      const kind = e.detail?.kind || 'localStorage'
+      const now = Date.now()
+      if (now - (lastShownRef.current[kind] || 0) < 60_000) return
+      lastShownRef.current[kind] = now
+      if (kind === 'daemon') {
+        showToast({
+          severity: 'warning',
+          title: 'Daemon save failed',
+          body: 'A document change could not reach the daemon store. It is still saved locally and will sync on the next launch.',
+          durationMs: 12_000,
+        })
+      } else {
+        showToast({
+          severity: 'critical',
+          title: 'Local save failed (storage full)',
+          body: isDaemonKnowledgeActive()
+            ? 'Your documents are safe in the daemon store. Free up browser storage to restore local saves.'
+            : 'Browser storage is full and the daemon store is unreachable — export a backup from Memory > Sources now.',
+          durationMs: 15_000,
+        })
+      }
+    }
+    window.addEventListener('fm-persist-error', onPersistError)
+    return () => window.removeEventListener('fm-persist-error', onPersistError)
+  }, [])
+  return null
+}
+
 // Mounts the wake-word listener at app root so it stays alive even when
 // QuickChatLauncher is closed. Listens for fm-wake-word-toggle events so
 // the gear toggle inside QuickChatLauncher can restart the hook with the
@@ -569,6 +607,7 @@ export default function App() {
         <ConfirmProvider>
           <ApprovalDialogProvider>
             <WakeWordListener />
+            <PersistErrorListener />
             <DeferredWorkers />
             <RouteContextProvider>
               <AppShell />
