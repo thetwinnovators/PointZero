@@ -4,12 +4,12 @@ import { arbitrate } from '../signalArbiter.js'
 import type { RawSignal } from '../types.js'
 import type { SetupType } from '../types.js'
 
-// Mirrors of private consts in signalArbiter.ts, kept here so the cap/priority
-// tests document the exact thresholds they exercise.
-//   TECH_NAMES = AAPL, NVDA, AMD, MSFT, META, GOOGL, AMZN, TSLA
-//   MAX_TECH   = 2
+// Mirror of the private priority const in signalArbiter.ts, kept here so the
+// tie-break tests document the exact ordering they exercise.
 //   STRATEGY_PRIORITY: momentum_breakout=1, orb=2, pullback_continuation=3,
 //                      vwap_reclaim=4, vwap_failure=4, failed_breakout_fade=5
+// (The correlated-tech-name cap was removed — the arbiter only ever sees one
+// symbol's candidates per bar-close cycle, so the cap could never fire.)
 
 let seq = 0
 function sig(
@@ -104,40 +104,12 @@ describe('arbitrate — one signal per symbol', () => {
   })
 })
 
-describe('arbitrate — correlated tech-name cap', () => {
-  it('caps correlated tech names at MAX_TECH (2) per cycle', () => {
-    // Three distinct tech names, each its own symbol → all survive the
-    // one-per-symbol stage, but the tech cap drops the third.
-    const candidates = [sig('AAPL', 3), sig('NVDA', 3), sig('AMD', 3)]
+describe('arbitrate — no cross-symbol cap', () => {
+  it('passes through every distinct symbol, tech names included', () => {
+    // The old tech-correlation cap is gone — distinct symbols never displace
+    // each other; only same-symbol candidates compete.
+    const candidates = [sig('AAPL', 3), sig('NVDA', 3), sig('AMD', 3), sig('SPY', 3)]
     const out = arbitrate(candidates, new Set())
-    assert.equal(out.length, 2)
-    for (const s of out) assert.ok(['AAPL', 'NVDA', 'AMD'].includes(s.symbol))
-  })
-
-  it('does not cap non-tech symbols', () => {
-    // Four non-tech symbols all pass through — the cap only applies to TECH_NAMES.
-    const candidates = [sig('SPY', 3), sig('F', 3), sig('XOM', 3), sig('GE', 3)]
-    const out = arbitrate(candidates, new Set())
-    assert.deepEqual(symbols(out), ['F', 'GE', 'SPY', 'XOM'])
-  })
-
-  it('admits tech up to the cap alongside unlimited non-tech', () => {
-    // 3 tech + 2 non-tech → 2 tech (capped) + both non-tech = 4 total.
-    const candidates = [
-      sig('AAPL', 3), sig('NVDA', 3), sig('TSLA', 3),
-      sig('SPY', 3), sig('F', 3),
-    ]
-    const out = arbitrate(candidates, new Set())
-    const techOut = out.filter((s) => ['AAPL', 'NVDA', 'TSLA'].includes(s.symbol))
-    const nonTechOut = out.filter((s) => ['SPY', 'F'].includes(s.symbol))
-    assert.equal(techOut.length, 2)
-    assert.equal(nonTechOut.length, 2)
-  })
-
-  it('an already-open tech name frees a slot under the cap', () => {
-    // AAPL is open → dropped before the cap, leaving NVDA + AMD to both pass.
-    const candidates = [sig('AAPL', 5), sig('NVDA', 3), sig('AMD', 3)]
-    const out = arbitrate(candidates, new Set(['AAPL']))
-    assert.deepEqual(symbols(out), ['AMD', 'NVDA'])
+    assert.deepEqual(symbols(out), ['AAPL', 'AMD', 'NVDA', 'SPY'])
   })
 })

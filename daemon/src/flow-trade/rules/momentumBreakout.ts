@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import type { RawSignal, Regime } from '../types.js'
+import type { RawSignal, Regime, StrategyDef } from '../types.js'
 import type { Bar } from '../indicators.js'
-import { atr, nextResistance, nextSupport } from '../indicators.js'
+import { atr, nextResistance, nextSupport, relVol } from '../indicators.js'
 
 const ALLOWED_REGIMES: Regime[] = ['trend_expansion', 'open_drive']
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const COOLDOWN_MS      = 30 * 60 * 1000
-const VOL_FACTOR       = 1.5    // trigger bar volume ≥ 1.5× 20-bar avg
-const AVG_BARS         = 20     // lookback for volume average
+const VOL_FACTOR       = 1.5    // rel_vol ≥ 1.5 (unified: SMA20 of prior bars, excluding trigger)
 const HIGH_BARS        = 5      // prior bars that define the level
 const EXPIRY_MS        = 30 * 60 * 1000
 const SWEEP_BODY_MULT  = 0.8   // body must be ≥ 0.8 × ATR (sweep/doji filter)
@@ -18,7 +17,8 @@ const ATR_STOP_BUFFER  = 0.10  // stop padded 0.10 × ATR beyond swing level
  * Strategy 1 — Momentum Breakout (v3)
  *
  * Fires when a completed bar closes above the 5-bar high (long) or below the
- * 5-bar low (short) with volume ≥ 1.5× the 20-bar average.  A close-confirmed,
+ * 5-bar low (short) with rel_vol ≥ 1.5 (unified definition: trigger volume vs
+ * the SMA of up to 20 prior bars, excluding the trigger). A close-confirmed,
  * body-strength sweep filter removes doji/inducement bars.  Stops and targets
  * use structural swing levels; R/R < 2.0 is rejected at the rule level.
  *
@@ -29,20 +29,17 @@ export class MomentumBreakoutRule {
 
   evaluate(bars: Bar[], _vwap: number, nowMs: number, regime: Regime = 'trend_expansion'): RawSignal | null {
     if (!ALLOWED_REGIMES.includes(regime)) return null
-    if (bars.length < AVG_BARS + 1) return null  // need prior AVG_BARS + trigger
 
-    const lastBar = bars.at(-1)!
-    const sym     = lastBar.symbol
+    const lastBar = bars.at(-1)
+    if (!lastBar) return null
+    const sym = lastBar.symbol
 
     // ── Cooldown ──────────────────────────────────────────────────────────────
     if ((this.cooldowns.get(sym) ?? 0) + COOLDOWN_MS > nowMs) return null
 
-    // ── Volume confirmation ───────────────────────────────────────────────────
-    const priorForVol = bars.slice(-(AVG_BARS + 1), -1)
-    const avgVol      = priorForVol.reduce((s, b) => s + b.volume, 0) / priorForVol.length
-    if (avgVol === 0) return null
-    const volMult = lastBar.volume / avgVol
-    if (volMult < VOL_FACTOR) return null
+    // ── Volume confirmation (unified rel_vol; null = no baseline → no signal) ─
+    const volMult = relVol(bars)
+    if (volMult === null || volMult < VOL_FACTOR) return null
 
     // ── 5-bar high/low from bars BEFORE the trigger ───────────────────────────
     const rangeBars = bars.slice(-(HIGH_BARS + 1), -1)
@@ -118,4 +115,33 @@ export class MomentumBreakoutRule {
   }
 
   resetCooldowns(): void { this.cooldowns.clear() }
+}
+
+/** Machine-readable definition of the logic implemented above (spec §3.5). */
+export const STRATEGY_DEF: StrategyDef = {
+  id:           'momentum_breakout',
+  label:        'Momentum Breakout',
+  direction:    'long_short',
+  regimes:      ALLOWED_REGIMES,
+  cooldown_min: COOLDOWN_MS / 60_000,
+  expiry_min:   EXPIRY_MS / 60_000,
+  entry: {
+    all: [
+      { ind: 'close', op: '>', ref: 'highest_high', window: HIGH_BARS,
+        desc: 'Bar closes above the prior 5-bar high (long) or below the prior 5-bar low (short)' },
+      { ind: 'rel_vol', op: '>=', value: VOL_FACTOR,
+        desc: 'Trigger volume ≥ 1.5× the average of up to 20 prior bars (trigger bar excluded)' },
+      { ind: 'body_atr', op: '>=', value: SWEEP_BODY_MULT,
+        desc: 'Candle body ≥ 0.8× ATR(14) — rejects doji / sweep bars' },
+    ],
+  },
+  stop: {
+    base: 'next_swing_level', fallback: 'broken_5bar_level', atr_buffer: -ATR_STOP_BUFFER,
+    desc: 'Nearest swing low (long) / swing high (short) padded 0.1× ATR beyond; falls back to the broken 5-bar level',
+  },
+  target: {
+    base: 'next_swing_level', fallback: 'measured_move',
+    desc: 'Next swing high (long) / swing low (short); falls back to the 5-bar range height projected from the close',
+  },
+  veto: [{ ind: 'risk_reward', op: '<', value: 2.0, desc: 'Rejected when reward/risk < 2.0' }],
 }

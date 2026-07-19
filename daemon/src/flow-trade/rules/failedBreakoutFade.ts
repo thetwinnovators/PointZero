@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { RawSignal, Regime, Direction } from '../types.js'
+import type { RawSignal, Regime, Direction, StrategyDef } from '../types.js'
 import type { Bar } from '../indicators.js'
 import { atr, nextResistance, nextSupport } from '../indicators.js'
 
@@ -122,4 +122,35 @@ export class FailedBreakoutFadeRule {
   }
 
   resetCooldowns(): void { this.cooldowns.clear() }
+}
+
+/** Machine-readable definition of the logic implemented above (spec §3.5).
+ *  Honest omission: the fade has NO volume gate — rejection quality is judged
+ *  on close-back-inside + body strength alone. */
+export const STRATEGY_DEF: StrategyDef = {
+  id:           'failed_breakout_fade',
+  label:        'Failed Breakout Fade',
+  direction:    'long_short',
+  regimes:      ALLOWED_REGIMES,
+  cooldown_min: COOLDOWN_MS / 60_000,
+  expiry_min:   EXPIRY_MS / 60_000,
+  entry: {
+    all: [
+      { ind: 'breakout_close', op: 'beyond', ref: 'ref_level_5bar', window: BRK_WINDOW,
+        desc: 'Within the last 5 bars, a bar closed beyond the prior 5-bar high/low reference level' },
+      { ind: 'close', op: 'back_inside', ref: 'ref_level_5bar',
+        desc: 'Trigger bar closes back inside that level — the breakout failed' },
+      { ind: 'body_atr', op: '>=', value: BODY_MULT,
+        desc: 'Trigger-bar body ≥ 0.5× ATR(14) — the rejection has force behind it' },
+    ],
+  },
+  stop: {
+    base: 'sweep_extreme', atr_buffer: -0.10,
+    desc: 'Beyond the sweep extreme (or trigger-bar extreme if wider), padded 0.1× ATR',
+  },
+  target: {
+    base: 'vwap', fallback: 'structure_or_2R',
+    desc: 'VWAP when it lies on the profitable side; else next swing level or 2× risk — forced to at least 2R',
+  },
+  veto: [{ ind: 'risk_reward', op: '<', value: MIN_RR, desc: 'Rejected when reward/risk < 2.0' }],
 }

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import type { RawSignal, Regime } from '../types.js'
+import type { RawSignal, Regime, StrategyDef } from '../types.js'
 import type { Bar } from '../indicators.js'
-import { atr } from '../indicators.js'
+import { atr, relVol } from '../indicators.js'
 import { isOrbWindow } from '../marketTime.js'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const COOLDOWN_MS     = 60 * 60 * 1000   // once per morning
-const VOL_FACTOR      = 1.5              // ≥ 1.5× 20-bar avg
+const VOL_FACTOR      = 1.5              // rel_vol ≥ 1.5 (unified: SMA20 of prior bars, excluding trigger)
 const EXPIRY_MS       = 60 * 60 * 1000
 const SWEEP_BODY_MULT = 0.8              // body ≥ 0.8 × ATR
 
@@ -18,7 +18,9 @@ interface OrbRange { high: number; low: number; locked: boolean }
  * Strategy 3 — Opening Range Breakout (v3)
  *
  * Builds the ORB range (first 30 min, 9:30–10:00 ET) from completed bars.
- * Fires when a bar closes outside the locked range on volume ≥ 1.5× avg.
+ * Fires when a bar closes outside the locked range with rel_vol ≥ 1.5
+ * (unified definition — prior-20-bar SMA excluding the trigger bar; the old
+ * average included the trigger, diluting the baseline with the spike itself).
  * Target = measured move (ORB height projected from break).  R/R < 2.0 rejected.
  *
  * Evaluate is called once per completed bar close (not per tick).
@@ -55,12 +57,9 @@ export class OrbDetectorRule {
     if (!range) return null
     range.locked = true
 
-    // ── Volume confirmation (20-bar avg) ──────────────────────────────────────
-    const recent  = bars.slice(-20)
-    const avgVol  = recent.reduce((s, b) => s + b.volume, 0) / recent.length
-    if (avgVol === 0) return null
-    const volMult = lastBar.volume / avgVol
-    if (volMult < VOL_FACTOR) return null
+    // ── Volume confirmation (unified rel_vol; null = no baseline → no signal) ─
+    const volMult = relVol(bars)
+    if (volMult === null || volMult < VOL_FACTOR) return null
 
     // ── Close-confirmed breakout of ORB range ─────────────────────────────────
     let direction: 'long' | 'short' | null = null
@@ -129,4 +128,35 @@ export class OrbDetectorRule {
     this.cooldowns.clear()
     this.ranges.clear()
   }
+}
+
+/** Machine-readable definition of the logic implemented above (spec §3.5).
+ *  Note the stop is still percent-of-price (±0.5% inside the range edge) —
+ *  the spec's ATR-buffer stop is not implemented, so it is not claimed here. */
+export const STRATEGY_DEF: StrategyDef = {
+  id:           'orb',
+  label:        'Opening Range Breakout',
+  direction:    'long_short',
+  regimes:      ALLOWED_REGIMES,
+  cooldown_min: COOLDOWN_MS / 60_000,
+  expiry_min:   EXPIRY_MS / 60_000,
+  entry: {
+    all: [
+      { ind: 'close', op: 'outside', ref: 'opening_range',
+        desc: 'After 10:00 ET, a bar closes outside the locked 9:30–10:00 opening range' },
+      { ind: 'rel_vol', op: '>=', value: VOL_FACTOR,
+        desc: 'Trigger volume ≥ 1.5× the average of up to 20 prior bars (trigger bar excluded)' },
+      { ind: 'body_atr', op: '>=', value: SWEEP_BODY_MULT,
+        desc: 'Candle body ≥ 0.8× ATR(14) — rejects doji / sweep bars' },
+    ],
+  },
+  stop: {
+    base: 'orb_range_edge', pct_buffer: 0.005,
+    desc: 'Just inside the broken range edge: ORB high × 0.995 (long) / ORB low × 1.005 (short)',
+  },
+  target: {
+    base: 'measured_move',
+    desc: 'Opening-range height projected from the trigger close',
+  },
+  veto: [{ ind: 'risk_reward', op: '<', value: 2.0, desc: 'Rejected when reward/risk < 2.0' }],
 }

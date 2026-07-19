@@ -30,9 +30,12 @@ export function symbolBucket(symbol: string): SymbolBucket {
 
 /**
  * Instruments approved for autopilot execution.
- * Covers: major S&P 500 / NASDAQ / Dow ETFs, gold ETFs, oil ETFs,
- * spot-bitcoin ETFs, and the Alpaca crypto symbol for BTC.
- * "Until further notice" gate — expand when scope widens.
+ * Covers: major S&P 500 / NASDAQ / Dow ETFs, gold ETFs, oil ETFs, and
+ * spot-bitcoin ETFs. Equities only — the data stream and execution path are
+ * equity-only, so a crypto pair (the old BTCUSD entry) could never receive a
+ * tick, never fire a rule, and never trade. Bitcoin exposure comes via the
+ * equity-listed BTC ETFs below. "Until further notice" gate — expand when
+ * scope widens.
  */
 const APPROVED_SYMBOLS = new Set([
   // S&P 500
@@ -47,8 +50,6 @@ const APPROVED_SYMBOLS = new Set([
   'USO', 'UCO',
   // Bitcoin ETFs (equity-listed)
   'IBIT', 'FBTC', 'BITB', 'ARKB',
-  // Bitcoin crypto (Alpaca crypto API)
-  'BTCUSD',
 ])
 
 export function isApprovedSymbol(symbol: string): boolean {

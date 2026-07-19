@@ -34,7 +34,9 @@ export class BarAggregator {
   private completed = new Map<string, Bar[]>()
   private current = new Map<string, Bar>()
 
-  constructor(maxBars = 25, barSizeMs = 60_000) {
+  // 60 completed bars: enough history that "20-bar averages" and swing
+  // detection run on a real hour of tape, not the first 25 minutes.
+  constructor(maxBars = 60, barSizeMs = 60_000) {
     this.maxBars = maxBars
     this.barSizeMs = barSizeMs
   }
@@ -79,6 +81,34 @@ export class BarAggregator {
       this.current.clear()
     }
   }
+}
+
+// ── Relative volume ───────────────────────────────────────────────────────────
+
+/** Prior-bar window for the relative-volume baseline. */
+export const REL_VOL_WINDOW = 20
+/** Fewer prior bars than this → no baseline → no signal (return null). */
+export const REL_VOL_MIN_PRIOR = 5
+
+/**
+ * Unified relative volume — THE one volume definition every rule shares:
+ *
+ *   rel_vol = lastBar.volume / SMA(volume of up to REL_VOL_WINDOW prior bars,
+ *                                  EXCLUDING the trigger bar itself)
+ *
+ * Excluding the trigger bar matters: including it (old ORB behavior) dilutes
+ * the average with the very spike being measured, and a single-prev-bar
+ * baseline (old VWAP-family behavior) is noise. Fewer than REL_VOL_WINDOW
+ * prior bars → use what exists; fewer than REL_VOL_MIN_PRIOR → null.
+ * Returns null when no baseline can be computed (caller must not signal).
+ */
+export function relVol(bars: Bar[]): number | null {
+  if (bars.length < REL_VOL_MIN_PRIOR + 1) return null
+  const last  = bars.at(-1)!
+  const prior = bars.slice(-(REL_VOL_WINDOW + 1), -1)
+  const avg   = prior.reduce((s, b) => s + b.volume, 0) / prior.length
+  if (avg <= 0) return null
+  return last.volume / avg
 }
 
 // ── ATR & structural level helpers ────────────────────────────────────────────

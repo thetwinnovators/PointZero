@@ -44,8 +44,10 @@ export interface RawSignal {
   rationale: string
   fired_at: string
   expires_at: string
-  /** 0–5 additive conviction score (see convictionScore.ts). Defaults to 4 for legacy rows. */
-  conviction_score?: number
+  /** LEGACY — the conviction score was deleted from the pipeline (it was
+   *  degenerate; the confirmation_score is the real gate). Historical rows
+   *  keep their stored value; new rows are written with NULL. */
+  conviction_score?: number | null
   regime?: Regime
   autopilot_tier?: AutopilotTier
   /** Candle pattern detected at the signal bar (e.g. 'hammer', 'bearish_engulfing'). */
@@ -133,16 +135,51 @@ export interface DailyRisk {
   equity_open?: number | null
 }
 
-export interface AccountSnapshot {
-  id: string
-  balance: number
-  buying_power: number
-  snapshotted_at: string
-}
-
 export interface WatchlistEntry {
   symbol: string
   pinned: number
   active: number
   added_at: string
+}
+
+// ── Machine-readable strategy schema (spec §3.5) ──────────────────────────────
+
+/** One entry/stop/target condition. `value` for numeric thresholds, `ref` for
+ *  structural references (e.g. highest_high, vwap), `window` for bar windows.
+ *  `desc` is the human sentence the Strategies page renders. */
+export interface StrategyCondition {
+  ind: string
+  op: string
+  value?: number | [number, number]
+  ref?: string
+  window?: number
+  desc: string
+}
+
+export interface StrategyLevelDef {
+  base: string
+  fallback?: string
+  /** Signed ATR(14) multiple padded beyond the base level (−0.10 = 0.1×ATR against the trade). */
+  atr_buffer?: number
+  /** Percent-of-price buffer where the implementation still uses one (ORB stop). */
+  pct_buffer?: number
+  desc: string
+}
+
+/** Exported by every rule file as STRATEGY_DEF — describes the ACTUAL
+ *  implemented logic (no aspirational fields) and drives both the
+ *  /flow-trade/strategy-defs endpoint and the Strategies education page. */
+export interface StrategyDef {
+  id: string
+  label: string
+  direction: 'long' | 'short' | 'long_short'
+  regimes: Regime[]
+  /** Present when long/short sides gate on different regime sets (VWAP family). */
+  regime_notes?: string
+  cooldown_min: number
+  expiry_min: number
+  entry: { all: StrategyCondition[] }
+  stop: StrategyLevelDef
+  target: StrategyLevelDef
+  veto: StrategyCondition[]
 }

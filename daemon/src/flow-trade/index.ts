@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import type Database from 'better-sqlite3'
-import { openFlowTradeDb } from './db.js'
+import { openFlowTradeDb, sweepExpiredSignals } from './db.js'
 import { SseHub } from './sseHub.js'
 import { Scheduler } from './scheduler.js'
 import { AlpacaBridge, saveAlpacaCredentials } from './alpacaBridge.js'
@@ -10,16 +10,19 @@ import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, shadowResolution } from './positionClose.js'
 import { getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen } from './marketTime.js'
-import { scoreSignal } from './convictionScore.js'
-import { getHTFBias } from './htfBias.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
 import { ValidationScorecard } from './validationScorecard.js'
 import { checkAutopilotEligibility, symbolBucket, isApprovedSymbol } from './autopilotEligibility.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
-import { rotateWatchlist } from './watchlistRotation.js'
 import { LevelDataService } from './levelDataService.js'
+import { STRATEGY_DEF as MOMENTUM_BREAKOUT_DEF } from './rules/momentumBreakout.js'
+import { STRATEGY_DEF as VWAP_FAMILY_DEF } from './rules/vwapFamily.js'
+import { STRATEGY_DEF as ORB_DEF } from './rules/orbDetector.js'
+import { STRATEGY_DEF as PULLBACK_DEF } from './rules/pullbackContinuation.js'
+import { STRATEGY_DEF as FADE_DEF } from './rules/failedBreakoutFade.js'
+import { VOLATILITY_FLOOR } from './preTradeFilters.js'
 import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus, AutopilotTier, ShadowTrade, ShadowTradeStatus } from './types.js'
 import type { Bar } from './indicators.js'
 import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
@@ -190,9 +193,14 @@ export class FlowTradeModule {
     this.refreshAccountBalance().catch(() => {})
     this.scheduleReset()
     this.scheduleSweep()
-    // Seed SIP volumes immediately, then refresh every 60 s during market hours
+    // Seed SIP volumes immediately, then refresh every 60 s during market hours.
+    // The signal-expiry sweep piggybacks this timer (it must run even when the
+    // market is closed, so it lives outside refreshSipVolumes' market-open gate).
     this.refreshSipVolumes().catch(() => {})
-    this.sipRefreshTimer = setInterval(() => { this.refreshSipVolumes().catch(() => {}) }, 60_000)
+    this.sipRefreshTimer = setInterval(() => {
+      this.refreshSipVolumes().catch(() => {})
+      try { sweepExpiredSignals(this.db) } catch { /* sweep is best-effort */ }
+    }, 60_000)
     // Liveness guard: reconnect if trade ticks go silent for > 90 s during market hours
     this.livenessTimer = setInterval(() => { this.checkFeedLiveness() }, 60_000)
     // Alpaca state sync: detect broker-side fills (close local rows at the real
@@ -350,7 +358,7 @@ export class FlowTradeModule {
 
   /** Open a paper-only shadow trade. One open shadow per symbol (a re-fire on
    *  the next bar must not stack). */
-  private openShadowTrade(signal: Signal, convScore: number, regime: Regime): void {
+  private openShadowTrade(signal: Signal, regime: Regime): void {
     const existing = this.db.prepare(
       "SELECT id FROM shadow_trades WHERE symbol = ? AND status = 'open'",
     ).get(signal.symbol)
@@ -592,31 +600,24 @@ export class FlowTradeModule {
     const mode = this.getAiMode()
     if (mode === 'off') return
 
-    const minConv = this.getConvictionThreshold()
+    // Pipeline (conviction score deleted — it was degenerate, 3 of 5 inputs
+    // hardcoded, so every signal scored 4–5 and the gate filtered nothing):
+    //   rule fires (R/R ≥ 2) → arbiter → confirmation ≥ 4 → risk engine → mode dispatch
     for (const raw of signals) {
-      const convScore = scoreSignal({
-        closeConfirmed:     true,
-        volumeOk:           true,
-        htfBias:            getHTFBias(raw.symbol),
-        direction:          raw.direction,
-        riskReward:         raw.risk_reward,
-        noOpposingHTFLevel: true,  // rules target the nearest structural level → path to target is clear; lets high-R/R setups reach conviction 5 (10–20 sh)
-      })
-
       // Pattern confirmation gate: score < 4 means no valid candle pattern at a key
       // level, no confirmation candle, or misaligned R/R. Default 5 when undefined
       // so missing confirmation data never silently blocks signals.
       const confScore = raw.confirmation_score ?? 5
-      if (convScore < minConv || confScore < 4) {
-        this.writeSignal(raw, 'below_threshold', convScore)
-        this.hub.emit({ type: 'signal_below_threshold', data: { ...raw, status: 'below_threshold', conviction_score: convScore } })
+      if (confScore < 4) {
+        this.writeSignal(raw, 'below_threshold')
+        this.hub.emit({ type: 'signal_below_threshold', data: { ...raw, status: 'below_threshold' } })
         continue
       }
 
       const check  = this.riskEngine.canOpenSignal(this.accountBalance)
       const status = check.allowed ? 'active' : 'risk_blocked'
-      this.writeSignal(raw, status, convScore)
-      this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status, conviction_score: convScore } })
+      this.writeSignal(raw, status)
+      this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status } })
       // Real orders need the risk gate; shadow validation does not (paper-only,
       // no capital at stake), so autopilot still evaluates risk-blocked signals
       // to keep the learning loop alive during an account halt.
@@ -635,10 +636,6 @@ export class FlowTradeModule {
       dailyLossPct:    parseFloat(this.getSetting('daily_loss_limit_pct', '2')) / 100,
       riskPerTradePct: parseFloat(this.getSetting('risk_per_trade_pct', '0.5')) / 100,
     })
-  }
-
-  private getConvictionThreshold(): number {
-    return parseInt(this.getSetting('conviction_threshold', '4'), 10)
   }
 
   private isEtfOnly(): boolean {
@@ -691,7 +688,7 @@ export class FlowTradeModule {
       console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
       const etfEntry = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)
-      if (etfEntry?.status !== 'disabled') this.openShadowTrade(signal, signal.conviction_score ?? 4, regime)
+      if (etfEntry?.status !== 'disabled') this.openShadowTrade(signal, regime)
       return
     }
 
@@ -718,7 +715,7 @@ export class FlowTradeModule {
       // fade is designed for it, so it must be allowed to earn a record.
       const tradeableRegime = regime !== 'news_distorted'
       if (tradeableRegime && entry?.status !== 'disabled') {
-        this.openShadowTrade(signal, signal.conviction_score ?? 4, regime)
+        this.openShadowTrade(signal, regime)
       }
       return
     }
@@ -750,7 +747,6 @@ export class FlowTradeModule {
   } {
     const entryMid   = (signal.entry_zone_low + signal.entry_zone_high) / 2
     const entryPrice = Math.round(entryMid * 100) / 100
-    const convScore  = signal.conviction_score ?? 4
     const shares = (qty != null && qty >= 1)
       ? Math.max(1, Math.floor(Number(qty)))
       : this.riskEngine.sizePosition(this.accountBalance, entryPrice, signal.stop_level, sizeMultiplier)
@@ -770,7 +766,6 @@ export class FlowTradeModule {
       signalId:    signal.id,
       setupType:   signal.setup_type,
       regime:      signal.regime ?? this.regimeClassifier.getRegime(),
-      conviction:  convScore,
     })
   }
 
@@ -792,7 +787,6 @@ export class FlowTradeModule {
     signalId:    string | null
     setupType:   string
     regime:      string
-    conviction?: number
   }): {
     positionId: string
     symbol:     string
@@ -831,7 +825,6 @@ export class FlowTradeModule {
       environment:  cfg.environment,
       metadata: {
         scanner:          p.setupType,
-        conviction:       p.conviction,
         thesisId:         p.signalId ?? undefined,
         flowTradeVersion: 'v4',
       },
@@ -953,15 +946,7 @@ export class FlowTradeModule {
     return { code: 400, error: raw || 'Order failed' }
   }
 
-  private writeSignal(raw: RawSignal, status: string, score?: number): void {
-    const convScore = score ?? scoreSignal({
-      closeConfirmed:     true,
-      volumeOk:           true,
-      htfBias:            getHTFBias(raw.symbol),
-      direction:          raw.direction,
-      riskReward:         raw.risk_reward,
-      noOpposingHTFLevel: true,  // rules target the nearest structural level → path to target is clear; lets high-R/R setups reach conviction 5 (10–20 sh)
-    })
+  private writeSignal(raw: RawSignal, status: string): void {
     this.db.prepare(`
       INSERT OR IGNORE INTO signals
         (id, symbol, setup_type, direction, trigger_price, trigger_volume,
@@ -976,7 +961,10 @@ export class FlowTradeModule {
       raw.entry_zone_low, raw.entry_zone_high,
       raw.stop_level, raw.target_level,
       raw.risk_reward, raw.rationale,
-      status, raw.fired_at, raw.expires_at, convScore,
+      // conviction_score: the score itself was deleted (see pipeline comment in
+      // handleTick). The column is kept for historical rows; new rows get NULL
+      // so nothing downstream mistakes a constant for a computed value.
+      status, raw.fired_at, raw.expires_at, null,
       raw.regime ?? null,
       raw.pattern_type ?? null,
       raw.level_type   ?? null,
@@ -1062,12 +1050,9 @@ export class FlowTradeModule {
     this.hub.emit({ type: 'risk_unblocked' })
     this.bridge?.updateSymbols(this.activeSymbols())
 
-    // Rotate out chronically underperforming symbols; add bench candidates.
-    const swaps = rotateWatchlist(this.db)
-    if (swaps.length > 0) {
-      this.bridge?.updateSymbols(this.activeSymbols())
-      this.hub.emit({ type: 'watchlist_rotated', data: { swaps } })
-    }
+    // Watchlist rotation was removed: the startup pin in db.ts re-pins every
+    // approved symbol on boot, so nothing was ever eligible to rotate — the
+    // call was a permanent no-op.
 
     this.scheduleReset()
     this.scheduleSweep()
@@ -1397,6 +1382,23 @@ export class FlowTradeModule {
       return this.scorecard.getAllEntries()
     })
 
+    // ── Machine-readable strategy definitions (spec §3.5) ─────────────────
+    // One source of truth for what the rules actually do — the Strategies page
+    // renders from this instead of hand-maintained copy, killing UI drift.
+    app.get('/flow-trade/strategy-defs', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      return {
+        strategies: [MOMENTUM_BREAKOUT_DEF, VWAP_FAMILY_DEF, ORB_DEF, PULLBACK_DEF, FADE_DEF],
+        // Pipeline-wide gates every signal passes regardless of rule.
+        gates: {
+          min_rr:           2.0,
+          confirmation_min: 4,
+          session:          '09:45–15:45 ET',
+          volatility_floor: VOLATILITY_FLOOR,
+        },
+      }
+    })
+
     // User-initiated close from the TargetHitModal or RiskDashboard — local paper close.
     app.delete('/flow-trade/positions/:symbol', async (req, reply) => {
       if (!requireAuth(req, reply)) return
@@ -1557,15 +1559,16 @@ export class FlowTradeModule {
     })
 
     // ── Settings (AI mode + numeric thresholds) ───────────────────────────
+    // conviction_threshold and scan_cadence_min are gone from the response:
+    // the conviction gate was deleted and no scan cadence exists (rules fire on
+    // bar close). PATCH still tolerates conviction_threshold for old frontends.
     app.get('/flow-trade/settings', (req, reply) => {
       if (!requireAuth(req, reply)) return
       return {
         ai_mode:              this.getAiMode(),
-        conviction_threshold: parseInt(this.getSetting('conviction_threshold',  '4'),  10),
         risk_per_trade_pct:   parseFloat(this.getSetting('risk_per_trade_pct',  '0.5')),
         max_open_positions:   parseInt(this.getSetting('max_open_positions',    '3'),  10),
         daily_loss_limit_pct: parseFloat(this.getSetting('daily_loss_limit_pct','2')),
-        scan_cadence_min:     parseInt(this.getSetting('scan_cadence_min',      '5'),  10),
         etf_only:             this.isEtfOnly(),
       }
     })
@@ -1593,11 +1596,12 @@ export class FlowTradeModule {
       }
 
       const numericBounds: Record<string, [number, number]> = {
+        // conviction_threshold is accepted for backward compat (old frontends
+        // send it alongside ai_mode) but nothing reads it — the gate is gone.
         conviction_threshold:  [1,   5 ],
         risk_per_trade_pct:    [0.1, 2 ],
         max_open_positions:    [1,   10],
         daily_loss_limit_pct:  [0.1, 10],
-        scan_cadence_min:      [1,   60],
       }
       for (const [key, [lo, hi]] of Object.entries(numericBounds)) {
         if (!(key in body)) continue

@@ -1,7 +1,8 @@
 import Database from 'better-sqlite3'
 
 // Approved instruments: major ETFs, gold, oil, and bitcoin ETFs.
-// Kept in sync with APPROVED_SYMBOLS in autopilotEligibility.ts (BTCUSD excluded — not an equity).
+// Kept in sync with APPROVED_SYMBOLS in autopilotEligibility.ts (identical —
+// the equity-only stream means only equity-listed symbols are approved).
 const APPROVED_EQUITY_SYMBOLS = [
   'SPY', 'QQQ', 'IWM', 'DIA', 'VOO', 'IVV', 'QQQM',
   'GLD', 'IAU', 'GLDM',
@@ -110,6 +111,19 @@ const SCHEMA = [
     closed_at    TEXT
   )`,
 ]
+
+/**
+ * Mark active signals whose window has passed as 'expired'. Without this sweep
+ * rows sat in status 'active' forever — the UI and approval queue re-derived
+ * expiry from expires_at, but the DB never reflected it. Timestamps are ISO
+ * UTC strings (rules write `new Date(...).toISOString()`), so lexicographic
+ * comparison is chronological. Returns the number of rows expired.
+ */
+export function sweepExpiredSignals(db: Database.Database, nowIso = new Date().toISOString()): number {
+  return db.prepare(
+    "UPDATE signals SET status = 'expired' WHERE status = 'active' AND expires_at < ?",
+  ).run(nowIso).changes
+}
 
 export function openFlowTradeDb(dbPath: string): Database.Database {
   const db = new Database(dbPath)
