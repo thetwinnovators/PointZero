@@ -28,6 +28,8 @@ import { SYSTEM_WORKFLOWS } from './workflows/systemWorkflows.js'
 import { ollamaClient } from './ai/ollamaClient.js'
 import { VentureFlowService } from './venture-flow/ventureFlowService.js'
 import { registerVentureFlowRoutes } from './venture-flow/routes.js'
+import { KnowledgeService } from './knowledge/knowledgeService.js'
+import { registerKnowledgeRoutes } from './knowledge/routes.js'
 import { createGoogleDriveAdapter } from './adapters/googleDriveOAuthAdapter.js'
 import { registerGoogleOAuthRoutes } from './adapters/googleOAuthRoutes.js'
 import { GlobeService } from './globe/service.js'
@@ -219,6 +221,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // ── Venture Flow ──────────────────────────────────────────────────────────
   const ventureFlowSvc = new VentureFlowService(opts.dbPath)
   registerVentureFlowRoutes(app, ventureFlowSvc, requireAuth)
+
+  // ── Knowledge (documents + folders — SQLite persistence Phase 1) ──────────
+  // Own DB file like flow-trade; rolling backups land in CONFIG_DIR/backups.
+  const knowledgeSvc = new KnowledgeService(join(CONFIG_DIR, 'knowledge.db'), {
+    backupsDir: join(CONFIG_DIR, 'backups'),
+  })
+  knowledgeSvc.startBackups()
+  registerKnowledgeRoutes(app, knowledgeSvc, requireAuth)
 
   // ── Globe (My Places, Saved Routes, Price Watches) ────────────────────────
   const globeSvc = new GlobeService(opts.dbPath)
@@ -552,6 +562,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     notifSvc.close()
     mediaSvc.shutdown()
     ventureFlowSvc.close()
+    knowledgeSvc.close()
     globeSvc.close()
     await registry.shutdown()
     await mcpManager.shutdown()

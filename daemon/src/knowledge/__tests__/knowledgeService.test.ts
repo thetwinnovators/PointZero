@@ -1,0 +1,210 @@
+// daemon/src/knowledge/__tests__/knowledgeService.test.ts
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { KnowledgeService } from '../knowledgeService.js'
+
+// A realistic frontend document object (DocumentMeta + content) — mirrors what
+// useStore.js addDocument() produces, including fields NOT promoted to columns
+// (topics, wordCount, summary, processingStatus…). raw_json fidelity means all
+// of these must survive a round-trip untouched.
+function sampleDoc(id = 'doc_1', overrides: any = {}) {
+  return {
+    id,
+    title: 'Attention Is All You Need — notes',
+    sourceType: 'pasted',
+    fileName: null,
+    mimeType: null,
+    url: null,
+    createdAt: '2026-07-01T10:00:00.000Z',
+    updatedAt: '2026-07-01T10:00:00.000Z',
+    topics: ['topic_transformers', 'topic_llms'],
+    tags: ['research', 'ml'],
+    summary: null,
+    excerpt: 'The dominant sequence transduction models…',
+    wordCount: 4212,
+    folderId: null,
+    processingStatus: 'processed',
+    processingError: null,
+    lastProcessedAt: '2026-07-01T10:00:00.000Z',
+    processingVersion: 1,
+    content: {
+      id,
+      plainText: 'The dominant sequence transduction models are based on complex recurrent networks.',
+      raw: null,
+      normalizedMarkdown: '# Attention\n\nThe dominant sequence transduction models…',
+    },
+    ...overrides,
+  }
+}
+
+function sampleFolder(id = 'folder_1', overrides: any = {}) {
+  return { id, name: 'Research', createdAt: '2026-06-01T09:00:00.000Z', ...overrides }
+}
+
+describe('KnowledgeService (in-memory SQLite)', () => {
+  let svc: KnowledgeService
+
+  beforeEach(() => { svc = new KnowledgeService(':memory:') })
+  afterEach(() => { svc.close() })
+
+  it('document CRUD round-trips the full raw_json object, unknown fields included', () => {
+    const doc = sampleDoc('doc_rt', { someFutureField: { nested: [1, 2, 3] } })
+    svc.upsertDocument(doc)
+    const back = svc.getDocument('doc_rt')!
+    expect(back).toEqual(doc) // verbatim — every field, promoted or not
+    expect(back.someFutureField).toEqual({ nested: [1, 2, 3] })
+    expect(back.content?.normalizedMarkdown).toContain('# Attention')
+  })
+
+  it('light listing excludes the content body but keeps full meta', () => {
+    svc.upsertDocument(sampleDoc('doc_light'))
+    const [light] = svc.listDocuments({ light: true })
+    expect(light!.id).toBe('doc_light')
+    expect(light!.content).toBeUndefined()
+    expect(light!.wordCount).toBe(4212)          // non-promoted meta survives
+    expect(light!.topics).toEqual(['topic_transformers', 'topic_llms'])
+    const [full] = svc.listDocuments()
+    expect(full!.content?.plainText).toContain('sequence transduction')
+  })
+
+  it('meta-only upsert preserves the existing content body (merge semantics)', () => {
+    svc.upsertDocument(sampleDoc('doc_merge'))
+    // Simulate a client whose localStorage copy quota-dropped the body:
+    const metaOnly = sampleDoc('doc_merge', { title: 'Renamed' })
+    delete (metaOnly as any).content
+    svc.upsertDocument(metaOnly)
+    const back = svc.getDocument('doc_merge')!
+    expect(back.title).toBe('Renamed')
+    expect(back.content?.plainText).toContain('sequence transduction') // body survived
+  })
+
+  it('upsert with new content replaces the body', () => {
+    svc.upsertDocument(sampleDoc('doc_replace'))
+    svc.upsertDocument(sampleDoc('doc_replace', {
+      content: { id: 'doc_replace', plainText: 'new body', raw: null, normalizedMarkdown: null },
+    }))
+    expect(svc.getDocument('doc_replace')!.content?.plainText).toBe('new body')
+  })
+
+  it('deleteDocument removes the row and reports missing ids', () => {
+    svc.upsertDocument(sampleDoc('doc_del'))
+    expect(svc.deleteDocument('doc_del')).toBe(true)
+    expect(svc.getDocument('doc_del')).toBeNull()
+    expect(svc.deleteDocument('doc_del')).toBe(false)
+  })
+
+  it('folder CRUD round-trips, including patch fields like shared', () => {
+    svc.upsertFolder(sampleFolder('f1', { shared: true, futureField: 'x' }))
+    const back = svc.getFolder('f1')!
+    expect(back.name).toBe('Research')
+    expect(back.shared).toBe(true)
+    expect(back.futureField).toBe('x')
+    expect(svc.listFolders().length).toBe(1)
+  })
+
+  it('deleteFolder unlinks documents in both column and raw_json', () => {
+    svc.upsertFolder(sampleFolder('f_del'))
+    svc.upsertDocument(sampleDoc('doc_in_folder', { folderId: 'f_del' }))
+    svc.upsertDocument(sampleDoc('doc_other', { folderId: 'f_keep' }))
+    expect(svc.deleteFolder('f_del')).toBe(true)
+    expect(svc.getDocument('doc_in_folder')!.folderId).toBeNull()  // via raw_json
+    expect(svc.getDocument('doc_other')!.folderId).toBe('f_keep')  // untouched
+    expect(svc.deleteFolder('f_del')).toBe(false)
+  })
+
+  it('bulkImport is idempotent — importing twice yields the same counts and no dupes', () => {
+    const payload = {
+      documents: [sampleDoc('d1'), sampleDoc('d2')],
+      folders: [sampleFolder('f1'), sampleFolder('f2')],
+    }
+    const first = svc.bulkImport(payload)
+    expect(first).toEqual({ documents: 2, folders: 2 })
+    const second = svc.bulkImport(payload)
+    expect(second).toEqual({ documents: 2, folders: 2 })
+    expect(svc.getStatus().documents).toBe(2)
+    expect(svc.getStatus().folders).toBe(2)
+  })
+
+  it('bulkImport skips entries without ids', () => {
+    const counts = svc.bulkImport({
+      documents: [sampleDoc('ok'), { title: 'no id' } as any],
+      folders: [{ name: 'no id' } as any],
+    })
+    expect(counts).toEqual({ documents: 1, folders: 0 })
+  })
+
+  it('markMigratedOnce stamps migrated_at exactly once', () => {
+    expect(svc.getStatus().migratedAt).toBeNull()
+    svc.markMigratedOnce()
+    const stamped = svc.getStatus().migratedAt
+    expect(stamped).toBeTruthy()
+    svc.markMigratedOnce()
+    expect(svc.getStatus().migratedAt).toBe(stamped) // unchanged on second call
+  })
+
+  it('getStatus counts documents and folders', () => {
+    expect(svc.getStatus()).toEqual({ documents: 0, folders: 0, migratedAt: null })
+    svc.upsertDocument(sampleDoc('d'))
+    svc.upsertFolder(sampleFolder('f'))
+    const s = svc.getStatus()
+    expect(s.documents).toBe(1)
+    expect(s.folders).toBe(1)
+  })
+
+  it('schema init is idempotent across reopen (same :memory: db is per-instance, so exercise upsert twice)', () => {
+    // Second service on its own :memory: db — CREATE IF NOT EXISTS paths run again cleanly.
+    const svc2 = new KnowledgeService(':memory:')
+    svc2.upsertDocument(sampleDoc('x'))
+    expect(svc2.getDocument('x')).toBeTruthy()
+    svc2.close()
+  })
+})
+
+describe('KnowledgeService backups (temp dir)', () => {
+  let dir: string
+  let svc: KnowledgeService
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'fm-knowledge-test-'))
+    svc = new KnowledgeService(join(dir, 'knowledge.db'), { backupsDir: join(dir, 'backups') })
+  })
+  afterEach(() => {
+    svc.close()
+    try { rmSync(dir, { recursive: true, force: true }) } catch { /* Windows file locks */ }
+  })
+
+  it('backupNow copies the db into backupsDir', () => {
+    svc.upsertDocument({ id: 'doc_b', title: 'b' })
+    const dest = svc.backupNow()
+    expect(dest).toBeTruthy()
+    expect(existsSync(dest!)).toBe(true)
+    // The backup is a complete snapshot (WAL checkpointed before copy).
+    const restored = new KnowledgeService(dest!)
+    expect(restored.getDocument('doc_b')!.title).toBe('b')
+    restored.close()
+  })
+
+  it('pruneBackups keeps the newest 7 and deletes the rest', () => {
+    const backups = join(dir, 'backups')
+    mkdirSync(backups, { recursive: true })
+    // Seed 10 fake dated backups + one unrelated file that must be left alone.
+    for (let i = 1; i <= 10; i++) {
+      writeFileSync(join(backups, `knowledge-202607${String(i).padStart(2, '0')}-1200.db`), 'x')
+    }
+    writeFileSync(join(backups, 'unrelated.txt'), 'keep me')
+    const pruned = svc.pruneBackups()
+    expect(pruned).toBe(3)
+    const left = readdirSync(backups).filter((f) => f.startsWith('knowledge-')).sort()
+    expect(left.length).toBe(7)
+    expect(left[0]).toBe('knowledge-20260704-1200.db') // oldest three gone
+    expect(existsSync(join(backups, 'unrelated.txt'))).toBe(true)
+  })
+
+  it(':memory: service skips backups gracefully', () => {
+    const mem = new KnowledgeService(':memory:', { backupsDir: join(dir, 'backups') })
+    expect(mem.backupNow()).toBeNull()
+    mem.close()
+  })
+})
