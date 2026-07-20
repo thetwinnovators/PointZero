@@ -487,6 +487,10 @@ export default function VentureFlowDetail() {
   const [exporting, setExporting]     = useState(false)
   const abortRef = useRef(null)
   const [generatingField, setGeneratingField] = useState(null)
+  /** Non-null after a generation fails: { field, message }. Rendered as a
+   *  visible banner — a thrown streamChat used to reset the UI silently,
+   *  which reads as "the button does nothing". */
+  const [generateError, setGenerateError] = useState(null)
   const generateAbortRef = useRef(null)
   const [whyScoreOpen, setWhyScoreOpen] = useState(false)
 
@@ -711,6 +715,7 @@ export default function VentureFlowDetail() {
     const ctrl = new AbortController()
     generateAbortRef.current = ctrl
     setGeneratingField(fieldKey)
+    setGenerateError(null)
     const baseItem = item  // snapshot — stable for the lifetime of this call
 
     setter('')
@@ -728,9 +733,22 @@ export default function VentureFlowDetail() {
         accumulated += chunk
         setter(accumulated)
       }
+    } catch (err) {
+      // 503 Ollama-busy throws; surface it — a silent reset reads as a dead button.
+      if (!ctrl.signal.aborted) {
+        setGenerateError({ field: fieldKey, message: String(err?.message ?? err) })
+      }
     } finally {
       setGeneratingField(null)
       generateAbortRef.current = null
+      // streamChat's contract: network/HTTP failures RETURN silently — empty
+      // output without a user abort IS the failure signal. Surface it.
+      if (!accumulated && !ctrl.signal.aborted) {
+        setGenerateError(prev => prev ?? {
+          field: fieldKey,
+          message: 'No response from the local AI — Ollama looks offline or the model failed to load',
+        })
+      }
       if (accumulated) {
         const saved = { ...baseItem, [fieldKey]: accumulated, updatedAt: new Date().toISOString() }
         setItem(saved)
@@ -984,6 +1002,30 @@ export default function VentureFlowDetail() {
         className="mb-6"
       />
 
+      {/* ── Generation failure banner — visible on every tab ── */}
+      {generateError && (
+        <div
+          className="flex items-start gap-2.5 rounded-xl p-3.5 mb-5"
+          style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}
+        >
+          <div className="flex-1 min-w-0">
+            <div className="text-[12px] font-semibold" style={{ color: 'rgba(252,165,165,0.95)' }}>
+              Flow.AI generation failed
+            </div>
+            <div className="text-[11px] mt-1 leading-relaxed" style={{ color: 'rgba(255,255,255,0.55)' }}>
+              {generateError.message} — check that Ollama is running (Knowledge Base → Overview → AI Engine), then try again.
+            </div>
+          </div>
+          <button
+            onClick={() => setGenerateError(null)}
+            className="flex-shrink-0 text-[13px] leading-none"
+            style={{ color: 'rgba(255,255,255,0.40)', background: 'none', border: 'none', cursor: 'pointer' }}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* ── Tab content ── */}
 
       {/* Overview */}
@@ -1175,7 +1217,9 @@ export default function VentureFlowDetail() {
                 {generatingField === 'followUpQuestions' ? (
                   <div className="ml-auto flex items-center gap-2">
                     <RefreshCw size={11} className="animate-spin text-indigo-300/60" />
-                    <span className="text-[10px] text-white/35">Thinking…</span>
+                    <span className="text-[10px] text-white/35">
+                      {followUpQuestions ? 'Thinking…' : 'Warming up the model — first words can take ~30s…'}
+                    </span>
                     <button
                       onClick={() => generateAbortRef.current?.abort()}
                       className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold"
