@@ -45,3 +45,7 @@ export const getItem      = (id)        => call(`/items/${id}`)
 export const upsertItem   = (item)      => call(`/items/${item.id}`, { method: 'PUT', body: item })
 export const deleteItem   = (id)        => call(`/items/${id}`, { method: 'DELETE' })
 export const migrateItems = (items)     => call('/migrate',     { method: 'POST', body: { items } })
+// Idea Scout: daemon agent that drafts cited venture ideas from the user's
+// research. Radar signals/clusters ride along (localStorage-only data the
+// daemon can't reach itself). 404s on pre-scout daemon builds.
+export const scoutIdeas   = (extras = {}) => call('/scout',     { method: 'POST', body: extras })

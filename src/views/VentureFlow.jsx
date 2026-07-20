@@ -5,6 +5,8 @@ import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText
 import { ContextMenu } from '../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../hooks/useContextMenu.js'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
+import { scoutIdeas } from '../venture-flow/ventureFlowApi.js'
+import { loadSignals, loadClusters } from '../opportunity-radar/storage/radarStorage.js'
 import { showToast } from '../notifications/toastStore.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
@@ -475,6 +477,42 @@ export default function VentureFlow() {
     setItems(all.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
   }, [])
 
+  // ── Idea Scout — daemon agent proposing cited drafts from your research ──
+  const [scouting, setScouting] = useState(false)
+  const [scoutMsg, setScoutMsg] = useState('')
+
+  const runScout = useCallback(async () => {
+    setScouting(true)
+    setScoutMsg('')
+    try {
+      // Radar signals live only in this browser's localStorage — pass them along.
+      let signals = [], clusters = []
+      try {
+        signals  = (loadSignals()  ?? []).slice(0, 30).map(s => ({ painText: s.painText, source: s.source, intensityScore: s.intensityScore }))
+        clusters = (loadClusters() ?? []).slice(0, 10).map(c => ({ clusterName: c.clusterName, signalCount: c.signalCount, opportunityScore: c.opportunityScore }))
+      } catch { /* radar storage unavailable — scout runs on knowledge evidence alone */ }
+      const res = await scoutIdeas({ signals, clusters })
+      if (res.state === 'saved') {
+        setScoutMsg(`${res.saved} new draft${res.saved === 1 ? '' : 's'}: ${res.titles.join(' · ')}`)
+        await refresh()
+      } else if (res.state === 'insufficient-evidence') {
+        setScoutMsg(res.message ?? 'Not enough research to scout from yet.')
+      } else if (res.state === 'llm-failed') {
+        setScoutMsg(`Flow.AI failed: ${res.message ?? 'unknown error'} — is Ollama running?`)
+      } else if (res.skippedDuplicates > 0) {
+        setScoutMsg(`No new ideas — ${res.skippedDuplicates} candidate${res.skippedDuplicates === 1 ? '' : 's'} duplicated existing ones.`)
+      } else {
+        setScoutMsg('No grounded candidates this run — scout again after more research or a Radar scan.')
+      }
+    } catch (e) {
+      setScoutMsg(String(e?.message ?? e).includes('404')
+        ? 'Scout needs the updated daemon — restart the daemon first.'
+        : `Scout failed: ${e?.message ?? e}`)
+    } finally {
+      setScouting(false)
+    }
+  }, [refresh])
+
   // Initial load + zombie recovery
   useEffect(() => {
     let cancelled = false
@@ -592,7 +630,7 @@ export default function VentureFlow() {
       </div>
 
       {/* ── Tab bar — full-bleed ── */}
-      <div className="flex gap-0 px-6 border-b border-[color:var(--color-border-subtle)] flex-shrink-0" data-fm-feature="venture-flow-stages">
+      <div className="flex gap-0 px-6 border-b border-[color:var(--color-border-subtle)] flex-shrink-0 items-center" data-fm-feature="venture-flow-stages">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -617,6 +655,27 @@ export default function VentureFlow() {
             )}
           </button>
         ))}
+        {/* Idea Scout — daemon agent drafting cited ideas from your research */}
+        <div className="ml-auto flex items-center gap-2 pb-1">
+          {scoutMsg && (
+            <span className="text-[11px] text-[color:var(--color-text-tertiary)] max-w-[340px] truncate" title={scoutMsg}>
+              {scoutMsg}
+            </span>
+          )}
+          <button
+            onClick={runScout}
+            disabled={scouting}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-transform hover:-translate-y-[1px] disabled:opacity-50 disabled:hover:translate-y-0"
+            style={{
+              background: 'rgba(99,102,241,0.14)',
+              border: '1px solid rgba(99,102,241,0.35)',
+              color: 'rgba(165,180,252,0.95)',
+            }}
+          >
+            <Telescope size={12} aria-hidden="true" />
+            {scouting ? 'Scouting…' : 'Scout ideas'}
+          </button>
+        </div>
       </div>
 
       {/* ── Venture Ideas tab ── */}
