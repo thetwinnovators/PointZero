@@ -1,10 +1,12 @@
 import type { SetupType, Regime, AutopilotTier, SymbolBucket } from './types.js'
 import type { ScorecardEntry } from './validationScorecard.js'
 
-// Shadow → Limited thresholds
+// v4 (dollar-expectancy) thresholds
 const LTD = { minSample: 20, minExpectancy: 0.10, maxDrawdownPct: 0.15 }
-// Limited → Full thresholds
 const FULL = { minSample: 50, minExpectancy: 0.15, maxDrawdownPct: 0.12, minPF: 1.3 }
+// v5 (R-multiple) thresholds — mirrors validationScorecard.ts
+const LTD_V5  = { minSample: 20, minExpectancyR: 0.05, maxDDR: 5 }
+const FULL_V5 = { minSample: 50, minExpectancyR: 0.10, maxDDR: 4, minPF: 1.3 }
 
 export interface EligibilityResult {
   tier: AutopilotTier
@@ -27,13 +29,42 @@ export function symbolBucket(symbol: string): SymbolBucket {
 }
 
 /**
+ * Instruments approved for autopilot execution.
+ * Covers: major S&P 500 / NASDAQ / Dow ETFs, gold ETFs, oil ETFs, and
+ * spot-bitcoin ETFs. Equities only — the data stream and execution path are
+ * equity-only, so a crypto pair (the old BTCUSD entry) could never receive a
+ * tick, never fire a rule, and never trade. Bitcoin exposure comes via the
+ * equity-listed BTC ETFs below. "Until further notice" gate — expand when
+ * scope widens.
+ */
+const APPROVED_SYMBOLS = new Set([
+  // S&P 500
+  'SPY', 'VOO', 'IVV',
+  // NASDAQ 100
+  'QQQ', 'QQQM',
+  // Russell 2000 / Dow
+  'IWM', 'DIA',
+  // Gold
+  'GLD', 'IAU', 'GLDM',
+  // Oil
+  'USO', 'UCO',
+  // Bitcoin ETFs (equity-listed)
+  'IBIT', 'FBTC', 'BITB', 'ARKB',
+])
+
+export function isApprovedSymbol(symbol: string): boolean {
+  return APPROVED_SYMBOLS.has(symbol)
+}
+
+/**
  * Returns the autopilot eligibility tier for a specific strategy-symbol-regime combination.
  *
  * Tier ladder: disabled → shadow → limited → full
  * Each tier gates whether an order is placed and at what size fraction.
  *
- * Sim vs live: paper trading executes immediately (full size) so the autopilot
- * is actually useful. Prove-first validation only gates real-money (live) trades.
+ * Sim and live both go through the same ladder. The old sim bypass let every
+ * signal trade at full size on paper regardless of scorecard, defeating the
+ * entire prove-first validation. Now the scorecard gates paper trades too.
  */
 export function checkAutopilotEligibility(
   _strategy: SetupType,
@@ -54,12 +85,10 @@ export function checkAutopilotEligibility(
     return { tier: 'shadow', sizeMultiplier: 0, reason: `Regime ${regime} — autopilot suppressed` }
   }
 
-  // Paper (sim): execute at full size — no real money at risk, learn by doing.
-  // Chop fades, breakouts, pullbacks — all valid to paper-trade immediately.
-  if (environment === 'sim') {
-    return { tier: 'full', sizeMultiplier: 1.0, reason: 'Sim — paper trading at full size' }
-  }
-
+  // Both sim and live go through the same prove-first validation ladder.
+  // The old sim bypass (always full, sizeMultiplier 1.0) let every signal
+  // trade at full size regardless of scorecard, which is why the paper
+  // account kept losing — bad strategies were never gated out.
   // Live: prove-first validation ladder protects real capital.
   if (!entry || entry.sample_size === 0) {
     return { tier: 'shadow', sizeMultiplier: 0, reason: 'No scorecard data — shadow default' }
@@ -67,6 +96,35 @@ export function checkAutopilotEligibility(
 
   if (entry.status === 'disabled') {
     return { tier: 'disabled', sizeMultiplier: 0, reason: 'Scorecard manually disabled' }
+  }
+
+  // v5 rows gate on R-multiple expectancy and cumulative-R drawdown; v4 rows on
+  // the legacy dollar thresholds. The scorecard hands us v5 once a bucket has a
+  // meaningful R sample, else v4 — so promotions carry through the cutover.
+  if (entry.version === 'v5') {
+    if (
+      entry.sample_size     >= FULL_V5.minSample &&
+      entry.expectancy_r    >= FULL_V5.minExpectancyR &&
+      entry.max_dd_r        <= FULL_V5.maxDDR &&
+      entry.profit_factor_r >= FULL_V5.minPF &&
+      entry.status          === 'full'
+    ) {
+      return { tier: 'full', sizeMultiplier: 1.0, reason: 'Passed Full thresholds (R)' }
+    }
+    if (
+      entry.sample_size  >= LTD_V5.minSample &&
+      entry.expectancy_r >= LTD_V5.minExpectancyR &&
+      entry.max_dd_r     <= LTD_V5.maxDDR
+    ) {
+      return { tier: 'limited', sizeMultiplier: 0.35, reason: 'Passed Limited thresholds (R)' }
+    }
+    return {
+      tier: 'shadow',
+      sizeMultiplier: 0,
+      reason: entry.sample_size < LTD_V5.minSample
+        ? `Insufficient sample (${entry.sample_size}/${LTD_V5.minSample})`
+        : `Below R-expectancy threshold (${entry.expectancy_r.toFixed(3)} < ${LTD_V5.minExpectancyR})`,
+    }
   }
 
   const ddPct = entry.gross_losses > 0 ? entry.max_drawdown / entry.gross_losses : 0

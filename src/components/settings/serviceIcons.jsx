@@ -17,6 +17,7 @@ export const SERVICE_ICONS = {
         </linearGradient>
       </defs>
       <rect width="24" height="24" rx="6" fill="url(#alp-svc)" />
+      {/* "A" letterform */}
       <path d="M12 5 L7 18 M12 5 L17 18 M9 13 h6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ),

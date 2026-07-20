@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { RawSignal, Regime, Direction } from '../types.js'
+import type { RawSignal, Regime, Direction, StrategyDef } from '../types.js'
 import type { Bar } from '../indicators.js'
 import { atr, nextResistance, nextSupport } from '../indicators.js'
 
@@ -146,4 +146,42 @@ export class PullbackContinuationRule {
   }
 
   resetCooldowns(): void { this.cooldowns.clear() }
+}
+
+/** Machine-readable definition of the logic implemented above (spec §3.5).
+ *  The impulse-bar volume check is a property of a HISTORICAL bar (k+2 back),
+ *  not the trigger — so it keeps its own 20-bar average rather than the shared
+ *  trigger-bar rel_vol helper. */
+export const STRATEGY_DEF: StrategyDef = {
+  id:           'pullback_continuation',
+  label:        'Pullback Continuation',
+  direction:    'long_short',
+  regimes:      ALLOWED_REGIMES,
+  cooldown_min: COOLDOWN_MS / 60_000,
+  expiry_min:   EXPIRY_MS / 60_000,
+  entry: {
+    all: [
+      { ind: 'impulse_body_atr', op: '>=', value: IMPULSE_BODY_MULT,
+        desc: 'An impulse bar with body ≥ 1.4× ATR(14) starts the pattern' },
+      { ind: 'impulse_volume', op: '>=', value: IMPULSE_VOL_MULT,
+        desc: 'Impulse-bar volume ≥ 1.5× the 20-bar average volume' },
+      { ind: 'pullback_bars', op: 'between', value: [MIN_PB_BARS, MAX_PB_BARS],
+        desc: '2–6 bars of controlled retracement follow the impulse' },
+      { ind: 'retrace_pct', op: 'between', value: [MIN_RETRACE_PCT, MAX_RETRACE_PCT],
+        desc: 'Retracement spans 15–80% of the impulse move (upper bound +1 ATR tolerance), with no pullback close beyond the impulse close' },
+      { ind: 'entry_body_atr', op: '>=', value: ENTRY_BODY_MULT,
+        desc: 'Trigger bar closes back in the trend direction with body ≥ 0.5× ATR' },
+      { ind: 'close', op: '>=', ref: 'retrace_40pct',
+        desc: 'Trigger close reclaims at least 40% of the retracement' },
+    ],
+  },
+  stop: {
+    base: 'pullback_extreme', atr_buffer: -0.10,
+    desc: 'Pullback low (long) / pullback high (short) padded 0.1× ATR beyond',
+  },
+  target: {
+    base: 'next_swing_level', fallback: '2.5R',
+    desc: 'Next swing level when it sits beyond 2× risk; otherwise 2.5× risk',
+  },
+  veto: [{ ind: 'risk_reward', op: '<', value: MIN_RR, desc: 'Rejected when reward/risk < 2.0' }],
 }

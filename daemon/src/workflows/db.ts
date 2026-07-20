@@ -43,6 +43,21 @@ const TABLES = [
     updated_at     INTEGER NOT NULL,
     FOREIGN KEY (workflow_id) REFERENCES workflows(id) ON DELETE CASCADE
   )`,
+
+  // Per-step execution records — one row per step per run so every run is
+  // reconstructable from workflow_runs + workflow_step_runs alone (spec §4).
+  `CREATE TABLE IF NOT EXISTS workflow_step_runs (
+    id            TEXT PRIMARY KEY,
+    run_id        TEXT NOT NULL,
+    step_id       TEXT NOT NULL,
+    step_type     TEXT NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'running',
+    started_at    INTEGER,
+    ended_at      INTEGER,
+    error         TEXT,
+    output_digest TEXT,
+    FOREIGN KEY (run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE
+  )`,
 ]
 
 const INDEXES = [
@@ -55,6 +70,8 @@ const INDEXES = [
   `CREATE INDEX IF NOT EXISTS idx_wfr_status        ON workflow_runs(status)`,
   `CREATE INDEX IF NOT EXISTS idx_wfr_created_at    ON workflow_runs(created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_wfr_wf_created    ON workflow_runs(workflow_id, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_wfsr_run_id       ON workflow_step_runs(run_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_wfr_wf_status     ON workflow_runs(workflow_id, status)`,
 ]
 
 export function initWorkflowDb(db: Database.Database): void {

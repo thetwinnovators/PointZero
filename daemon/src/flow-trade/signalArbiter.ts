@@ -1,9 +1,5 @@
 import type { RawSignal } from './types.js'
 
-// Tech names that correlate — cap simultaneous signals from this group
-const TECH_NAMES = new Set(['AAPL', 'NVDA', 'AMD', 'MSFT', 'META', 'GOOGL', 'AMZN', 'TSLA'])
-const MAX_TECH = 2
-
 // Lower number = higher priority (tie-break when R/R is equal)
 const STRATEGY_PRIORITY: Record<string, number> = {
   momentum_breakout:     1,
@@ -20,7 +16,10 @@ const STRATEGY_PRIORITY: Record<string, number> = {
  * Rules applied in order:
  *   1. Drop signals for symbols that already have an open position.
  *   2. One signal per symbol: highest R/R wins; tie-break by strategy priority.
- *   3. Cap correlated tech names at MAX_TECH per cycle.
+ *
+ * (The old correlated-tech-name cap was removed: the scanner calls arbitrate
+ * once per symbol's bar close, so the arbiter only ever sees ONE symbol's
+ * candidates per cycle — the cross-symbol cap could never trigger.)
  */
 export function arbitrate(candidates: RawSignal[], openSymbols: Set<string>): RawSignal[] {
   const eligible = candidates.filter((s) => !openSymbols.has(s.symbol))
@@ -38,14 +37,5 @@ export function arbitrate(candidates: RawSignal[], openSymbols: Set<string>): Ra
     }
   }
 
-  const result: RawSignal[] = []
-  let techCount = 0
-  for (const sig of best.values()) {
-    if (TECH_NAMES.has(sig.symbol)) {
-      if (techCount >= MAX_TECH) continue
-      techCount++
-    }
-    result.push(sig)
-  }
-  return result
+  return [...best.values()]
 }

@@ -17,13 +17,13 @@ describe('Scanner.restoreBars (warm-start seeding)', () => {
     assert.equal(s.getBars('AAPL').length, 25)
   })
 
-  it('caps restored bars at the aggregator max (25)', () => {
+  it('caps restored bars at the aggregator max (60)', () => {
     const s = new Scanner()
-    s.restoreBars('AAPL', bars(40))
-    assert.equal(s.getBars('AAPL').length, 25)
+    s.restoreBars('AAPL', bars(80))
+    assert.equal(s.getBars('AAPL').length, 60)
     // keeps the most-recent bars (last timestamp preserved)
     const kept = s.getBars('AAPL')
-    assert.equal(kept.at(-1)!.timestamp, bars(40).at(-1)!.timestamp)
+    assert.equal(kept.at(-1)!.timestamp, bars(80).at(-1)!.timestamp)
   })
 
   it('is a no-op for an empty bar set', () => {

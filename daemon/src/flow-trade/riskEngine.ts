@@ -13,8 +13,12 @@ interface RiskConfig {
 const DEFAULT_CONFIG: RiskConfig = {
   maxPositions:    3,
   dailyLossPct:    0.02,
-  riskPerTradePct: 0.01,
+  riskPerTradePct: 0.005,
 }
+
+/** Hard cap on any single position's notional as a fraction of equity. Keeps a
+ *  tight stop on an expensive symbol from sizing into an oversized position. */
+const MAX_NOTIONAL_PCT = 0.20
 
 export class RiskEngine {
   private config: RiskConfig = { ...DEFAULT_CONFIG }
@@ -37,36 +41,34 @@ export class RiskEngine {
     return row
   }
 
-  canOpenSignal(accountBalance: number, symbol?: string): { allowed: boolean; reason?: string } {
+  canOpenSignal(accountBalance: number): { allowed: boolean; reason?: string } {
     const today = this.ensureToday()
     if (today.blocked) return { allowed: false, reason: 'Daily loss limit reached' }
     if (today.open_position_count >= this.config.maxPositions) return { allowed: false, reason: 'Max positions reached' }
-    if (today.realized_pnl <= -(accountBalance * this.config.dailyLossPct)) {
+    if (today.realized_pnl <= -this.dailyLossLimit(accountBalance)) {
       this.setBlocked(true)
       return { allowed: false, reason: 'Daily loss limit reached' }
-    }
-    if (symbol && this.isSymbolCooledDown(symbol)) {
-      return { allowed: false, reason: `${symbol} already stopped out today — no same-day re-entry` }
     }
     return { allowed: true }
   }
 
-  /** True if this symbol already closed a losing position today.
-   *  Prevents autopilot from re-entering a setup that already proved wrong today. */
-  isSymbolCooledDown(symbol: string): boolean {
-    const date = getTradeDateNY()
-    // Use reset_at as the trading-day boundary; fall back to 9:30 AM ET (13:30 UTC).
-    const resetRow = this.db.prepare(
-      'SELECT reset_at FROM daily_risk WHERE trade_date = ?',
-    ).get(date) as { reset_at: string | null } | undefined
-    const dayStart = resetRow?.reset_at ?? `${date}T13:30:00.000Z`
-    const lost = this.db.prepare(`
-      SELECT 1 FROM positions
-      WHERE symbol = ? AND pnl < 0 AND status NOT IN ('open')
-      AND closed_at >= ?
-      LIMIT 1
-    `).get(symbol, dayStart)
-    return !!lost
+  /** Dollar loss that trips the daily breaker. Based on equity captured at the
+   *  daily reset so the limit is stable through the session; falls back to the
+   *  live balance before the first snapshot of the day exists. */
+  dailyLossLimit(accountBalance: number): number {
+    const base = this.ensureToday().equity_open ?? accountBalance
+    return base * this.config.dailyLossPct
+  }
+
+  /** Record the equity base for today's daily-loss limit. COALESCE keeps the
+   *  earliest snapshot of the day (a mid-session daemon restart must not move
+   *  the breaker line). */
+  setEquityOpen(equity: number): void {
+    if (!(equity > 0)) return
+    this.ensureToday()
+    this.db.prepare(
+      'UPDATE daily_risk SET equity_open = COALESCE(equity_open, ?) WHERE trade_date = ?',
+    ).run(equity, getTradeDateNY())
   }
 
   setBlocked(blocked: boolean): void {
@@ -126,16 +128,17 @@ export class RiskEngine {
     ).run(Math.max(0, liveCount), date)
   }
 
-  dailyReset(): void {
+  dailyReset(equityOpen?: number | null): void {
     const date = getTradeDateNY()
     const now  = new Date().toISOString()
+    const eq   = equityOpen != null && equityOpen > 0 ? equityOpen : null
     this.db.prepare(`
-      INSERT INTO daily_risk (trade_date, realized_pnl, open_position_count, blocked, consecutive_losses, reset_at)
-      VALUES (?, 0, 0, 0, 0, ?)
+      INSERT INTO daily_risk (trade_date, realized_pnl, open_position_count, blocked, consecutive_losses, reset_at, equity_open)
+      VALUES (?, 0, 0, 0, 0, ?, ?)
       ON CONFLICT(trade_date) DO UPDATE SET
         realized_pnl = 0, open_position_count = 0, blocked = 0,
-        consecutive_losses = 0, reset_at = ?
-    `).run(date, now, now)
+        consecutive_losses = 0, reset_at = ?, equity_open = COALESCE(?, equity_open)
+    `).run(date, now, eq, now, eq)
   }
 
   getDailyRisk(): DailyRisk { return this.ensureToday() }
@@ -149,24 +152,19 @@ export class RiskEngine {
   }
 
   /**
-   * Conviction-based position sizing: 5–20 shares scaled by conviction score + R/R.
-   *
-   * | Score | R/R band | Shares |
-   * |-------|----------|--------|
-   * | 4     | 2.0      | 5      |
-   * | 4     | 4.0+     | 10     |
-   * | 5     | 2.0      | 10     |
-   * | 5     | 4.0+     | 20     |
-   *
-   * R/R factor linearly interpolates within each band (2.0 → 4.0).
-   * Score 5 requires R/R ≥ 3.0 AND no opposing HTF level (see convictionScore.ts).
+   * Risk-based position sizing:
+   *   shares = floor((equity × riskPerTradePct × tierMultiplier) / stop-distance)
+   * capped so notional never exceeds MAX_NOTIONAL_PCT of equity. Dollar risk per
+   * trade is therefore constant regardless of symbol price or stop width.
+   * Returns 0 when the trade can't be sized to at least one share within both
+   * caps — the caller must treat 0 as "don't place".
    */
-  convictionShares(convictionScore: number, riskReward: number): number {
-    // R/R factor: 0 at rr=2.0, 1 at rr=4.0+
-    const rrFactor = Math.min(1, Math.max(0, (riskReward - 2.0) / 2.0))
-    if (convictionScore >= 5) {
-      return Math.round(10 + rrFactor * 10)   // 10–20 shares
-    }
-    return Math.round(5 + rrFactor * 5)       // 5–10 shares (score 4)
+  sizePosition(equity: number, entryPrice: number, stopLevel: number, tierMultiplier = 1.0): number {
+    const stopDistance = Math.abs(entryPrice - stopLevel)
+    if (!(equity > 0) || !(entryPrice > 0) || !(stopDistance > 0) || !(tierMultiplier > 0)) return 0
+    const riskDollars = equity * this.config.riskPerTradePct * tierMultiplier
+    const byRisk      = Math.floor(riskDollars / stopDistance)
+    const byNotional  = Math.floor((equity * MAX_NOTIONAL_PCT) / entryPrice)
+    return Math.max(0, Math.min(byRisk, byNotional))
   }
 }

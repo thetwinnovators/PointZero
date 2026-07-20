@@ -200,11 +200,22 @@ export class AlpacaExecutionProvider implements ExecutionProvider {
 
   async flattenSymbol(symbol: string): Promise<FlattenResult> {
     const sym = symbol.toUpperCase()
+
+    // Capture the current price before cancelling OCO legs or deleting the
+    // position — once it's gone we have no synchronous way to get the fill price.
+    let closePrice: number | undefined
+    let realizedPnl: number | undefined
+    try {
+      const pos = await this.fetchAlpaca(`/v2/positions/${sym}`)
+      if (pos?.current_price != null) closePrice = Number(pos.current_price)
+      if (pos?.unrealized_pl != null) realizedPnl = Number(pos.unrealized_pl)
+    } catch { /* position may not exist — proceed */ }
+
     // Cancel resting orders first so OCO legs don't orphan after the close.
     await this.cancelOrdersForSymbol(sym)
     try {
       const order = await this.fetchAlpaca(`/v2/positions/${sym}`, { method: 'DELETE' })
-      return { symbol: sym, providerOrderId: order?.id, flattened: true }
+      return { symbol: sym, providerOrderId: order?.id, flattened: true, closePrice, realizedPnl }
     } catch (err: any) {
       return { symbol: sym, flattened: false, message: String(err?.message ?? 'flatten failed') }
     }

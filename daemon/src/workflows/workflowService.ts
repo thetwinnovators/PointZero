@@ -5,6 +5,7 @@ import { Cron } from 'croner'
 import { initWorkflowDb } from './db.js'
 import type {
   Workflow, WorkflowRun, WorkflowCreateInput, WorkflowUpdateInput,
+  WorkflowStepRun, WorkflowStepRunStatus,
 } from './types.js'
 
 function genId(prefix: string): string {
@@ -57,6 +58,20 @@ function rowToRun(row: any): WorkflowRun {
     errorMessage: row.error_message ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  }
+}
+
+function rowToStepRun(row: any): WorkflowStepRun {
+  return {
+    id: row.id,
+    runId: row.run_id,
+    stepId: row.step_id,
+    stepType: row.step_type,
+    status: row.status,
+    startedAt: row.started_at ?? null,
+    endedAt: row.ended_at ?? null,
+    error: row.error ?? null,
+    outputDigest: row.output_digest ?? null,
   }
 }
 
@@ -220,6 +235,26 @@ export class WorkflowService {
       Date.now(),
       input.id,
     )
+    // Seed a cron expression ONLY when the existing row has none and the user
+    // hasn't flipped the schedule away from cron — user edits always win.
+    if (
+      input.cronExpr &&
+      existing.cronExpr == null &&
+      existing.scheduleType === 'cron'
+    ) {
+      const timezone = existing.timezone === 'UTC' && input.timezone
+        ? input.timezone
+        : existing.timezone
+      const nextRunAt = computeNextRunAt({
+        scheduleType: 'cron',
+        cronExpr: input.cronExpr,
+        scheduledAt: existing.scheduledAt,
+        timezone,
+      })
+      this.db.prepare(`
+        UPDATE workflows SET cron_expr = ?, timezone = ?, next_run_at = ?, updated_at = ? WHERE id = ?
+      `).run(input.cronExpr, timezone, nextRunAt, Date.now(), input.id)
+    }
     return this.getWorkflow(input.id)!
   }
 
@@ -264,7 +299,7 @@ export class WorkflowService {
 
     // Mirror outcome onto the workflow row so the list view shows last status
     const run = this.getRun(id)
-    if (run && (patch.status === 'success' || patch.status === 'failure')) {
+    if (run && (patch.status === 'success' || patch.status === 'partial' || patch.status === 'failure')) {
       this.db.prepare(`
         UPDATE workflows SET last_run_at = ?, last_outcome = ?, updated_at = ? WHERE id = ?
       `).run(patch.completedAt ?? now, patch.status, now, run.workflowId)
@@ -297,5 +332,124 @@ export class WorkflowService {
     const next = computeNextRunAt(wf)
     this.db.prepare(`UPDATE workflows SET next_run_at = ?, updated_at = ? WHERE id = ?`)
       .run(next, Date.now(), id)
+  }
+
+  // ── Executor support ──────────────────────────────────────────────────────
+
+  /**
+   * Atomically claim a pending run: pending → running. Returns true only when
+   * this caller won the transition (changes === 1), so two executors can never
+   * both run the same row.
+   */
+  claimRun(id: string): boolean {
+    const now = Date.now()
+    const res = this.db.prepare(`
+      UPDATE workflow_runs SET status = 'running', started_at = ?, updated_at = ?
+      WHERE id = ? AND status = 'pending'
+    `).run(now, now, id)
+    return res.changes === 1
+  }
+
+  /** Oldest-first pending runs across all workflows. */
+  listPendingRuns(limit = 20): WorkflowRun[] {
+    const rows = this.db.prepare(`
+      SELECT * FROM workflow_runs WHERE status = 'pending'
+      ORDER BY created_at ASC LIMIT ?
+    `).all(limit) as any[]
+    return rows.map(rowToRun)
+  }
+
+  /** True when the workflow already has a run in flight (running or parked on approval). */
+  hasActiveRun(workflowId: string): boolean {
+    const row = this.db.prepare(`
+      SELECT id FROM workflow_runs
+      WHERE workflow_id = ? AND status IN ('running', 'awaiting_approval')
+      LIMIT 1
+    `).get(workflowId)
+    return Boolean(row)
+  }
+
+  /** Number of runs for this workflow that reached a terminal state since `sinceTs`. */
+  countRunsCompletedSince(workflowId: string, sinceTs: number): number {
+    const row = this.db.prepare(`
+      SELECT COUNT(*) AS c FROM workflow_runs
+      WHERE workflow_id = ? AND completed_at IS NOT NULL AND completed_at >= ?
+    `).get(workflowId, sinceTs) as any
+    return row.c
+  }
+
+  setWorkflowEnabled(id: string, enabled: boolean): void {
+    this.db.prepare(`UPDATE workflows SET enabled = ?, updated_at = ? WHERE id = ?`)
+      .run(enabled ? 1 : 0, Date.now(), id)
+  }
+
+  // ── Step runs ─────────────────────────────────────────────────────────────
+
+  createStepRun(input: {
+    runId: string
+    stepId: string
+    stepType: string
+    status?: WorkflowStepRunStatus
+    startedAt?: number
+  }): WorkflowStepRun {
+    const id = genId('wfstep')
+    this.db.prepare(`
+      INSERT INTO workflow_step_runs (id, run_id, step_id, step_type, status, started_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(id, input.runId, input.stepId, input.stepType, input.status ?? 'running', input.startedAt ?? Date.now())
+    return this.getStepRun(id)!
+  }
+
+  getStepRun(id: string): WorkflowStepRun | null {
+    const row = this.db.prepare(`SELECT * FROM workflow_step_runs WHERE id = ?`).get(id)
+    return row ? rowToStepRun(row) : null
+  }
+
+  updateStepRun(id: string, patch: {
+    status?: WorkflowStepRunStatus
+    endedAt?: number
+    error?: string | null
+    outputDigest?: string | null
+  }): void {
+    const sets: string[] = []
+    const vals: any[] = []
+    if ('status' in patch)       { sets.push('status = ?');        vals.push(patch.status ?? null) }
+    if ('endedAt' in patch)      { sets.push('ended_at = ?');      vals.push(patch.endedAt ?? null) }
+    if ('error' in patch)        { sets.push('error = ?');         vals.push(patch.error ?? null) }
+    if ('outputDigest' in patch) { sets.push('output_digest = ?'); vals.push(patch.outputDigest ?? null) }
+    if (!sets.length) return
+    this.db.prepare(`UPDATE workflow_step_runs SET ${sets.join(', ')} WHERE id = ?`).run(...vals, id)
+  }
+
+  listStepRuns(runId: string): WorkflowStepRun[] {
+    // rowid = insertion order — started_at ties within the same millisecond
+    const rows = this.db.prepare(`
+      SELECT * FROM workflow_step_runs WHERE run_id = ? ORDER BY rowid ASC
+    `).all(runId) as any[]
+    return rows.map(rowToStepRun)
+  }
+
+  // ── Boot recovery ─────────────────────────────────────────────────────────
+
+  /**
+   * Clean up runs stranded by a daemon crash/restart:
+   * - 'running' runs older than `runningStaleMs` → 'failure' ("daemon restart")
+   * - 'pending' runs older than `pendingStaleMs` → 'cancelled'
+   */
+  recoverStaleRuns(opts: { runningStaleMs?: number; pendingStaleMs?: number } = {}): { failed: number; cancelled: number } {
+    const now = Date.now()
+    const runningCutoff = now - (opts.runningStaleMs ?? 10 * 60_000)
+    const pendingCutoff = now - (opts.pendingStaleMs ?? 24 * 60 * 60_000)
+    const failed = this.db.prepare(`
+      UPDATE workflow_runs
+      SET status = 'failure', error_message = 'daemon restart', completed_at = ?, updated_at = ?
+      WHERE status = 'running' AND COALESCE(started_at, created_at) < ?
+    `).run(now, now, runningCutoff).changes
+    const cancelled = this.db.prepare(`
+      UPDATE workflow_runs
+      SET status = 'cancelled', error_message = 'expired before execution', completed_at = ?, updated_at = ?
+      WHERE status = 'pending' AND created_at < ?
+    `).run(now, now, pendingCutoff).changes
+    return { failed, cancelled }
   }
 }

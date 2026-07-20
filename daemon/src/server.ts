@@ -22,10 +22,17 @@ import { MediaService } from './media/mediaService.js'
 import { registerMediaRoutes } from './media/routes.js'
 import { WorkflowService } from './workflows/workflowService.js'
 import { WorkflowScheduler } from './workflows/workflowScheduler.js'
+import { WorkflowExecutor } from './workflows/workflowExecutor.js'
 import { registerWorkflowRoutes } from './workflows/routes.js'
 import { SYSTEM_WORKFLOWS } from './workflows/systemWorkflows.js'
+import { ollamaClient } from './ai/ollamaClient.js'
+import { OllamaWatchdog } from './ai/ollamaWatchdog.js'
+import { IdeaScout } from './venture-flow/ideaScout.js'
+import { getEnv } from './envConfig.js'
 import { VentureFlowService } from './venture-flow/ventureFlowService.js'
 import { registerVentureFlowRoutes } from './venture-flow/routes.js'
+import { KnowledgeService } from './knowledge/knowledgeService.js'
+import { registerKnowledgeRoutes } from './knowledge/routes.js'
 import { createGoogleDriveAdapter } from './adapters/googleDriveOAuthAdapter.js'
 import { registerGoogleOAuthRoutes } from './adapters/googleOAuthRoutes.js'
 import { GlobeService } from './globe/service.js'
@@ -170,7 +177,38 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   }
   const workflowScheduler = new WorkflowScheduler(workflowSvc, notifSvc)
   workflowScheduler.start()
+  // Executor consumes the 'pending' runs the scheduler creates: claims them
+  // atomically, executes steps (ai via the daemon LLM bridge, notify via
+  // NotificationService, daemon-native tools via the registry) and records
+  // per-step results in workflow_step_runs.
+  const workflowExecutor = new WorkflowExecutor(workflowSvc, notifSvc, {
+    ollama: ollamaClient,
+    registry,
+  })
+  workflowExecutor.start()
   registerWorkflowRoutes(app, workflowSvc, requireAuth, notifSvc)
+
+  // ── AI bridge (daemon-side Ollama, cross-app platform spec §2.1) ──────────
+  app.post('/ai/generate', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = req.body as any
+    if (typeof body?.prompt !== 'string' || !body.prompt.trim()) {
+      return reply.code(400).send({ error: 'prompt (non-empty string) is required' })
+    }
+    try {
+      const result = await ollamaClient.generate(body.prompt, {
+        model: typeof body.model === 'string' && body.model.trim() ? body.model.trim() : undefined,
+      })
+      return { text: result.text, model: result.model, ms: result.ms }
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message ?? 'Ollama request failed' })
+    }
+  })
+
+  app.get('/ai/health', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return ollamaClient.probe()
+  })
 
   registerMediaRoutes(app, mediaSvc, requireAuth)
   registerGoogleOAuthRoutes(app, gdriveAdapt, () => (app.server.address() as any)?.port ?? 0, requireAuth)
@@ -186,6 +224,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // ── Venture Flow ──────────────────────────────────────────────────────────
   const ventureFlowSvc = new VentureFlowService(opts.dbPath)
   registerVentureFlowRoutes(app, ventureFlowSvc, requireAuth)
+
+  // ── Knowledge (documents + folders — SQLite persistence Phase 1) ──────────
+  // Own DB file like flow-trade; rolling backups land in CONFIG_DIR/backups.
+  const knowledgeSvc = new KnowledgeService(join(CONFIG_DIR, 'knowledge.db'), {
+    backupsDir: join(CONFIG_DIR, 'backups'),
+  })
+  knowledgeSvc.startBackups()
+  registerKnowledgeRoutes(app, knowledgeSvc, requireAuth)
 
   // ── Globe (My Places, Saved Routes, Price Watches) ────────────────────────
   const globeSvc = new GlobeService(opts.dbPath)
@@ -510,14 +556,75 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     return { ok: true }
   })
 
+  // ── Ollama wedge watchdog ─────────────────────────────────────────────────
+  // Docker's restart policy covers container-DOWN; this covers the wedged
+  // runner (API healthy, every generation hangs forever — seen live
+  // 2026-07-19). Probes real inference every 8 min; two consecutive failures
+  // with a healthy control plane → docker restart ollama + a notification.
+  // Disable with OLLAMA_WATCHDOG=off in env.json.
+  const ollamaWatchdog = new OllamaWatchdog({
+    probeControl: async () => (await ollamaClient.probe()).ok,
+    probeInference: async () => {
+      try {
+        await ollamaClient.generate('Reply with exactly: OK', { temperature: 0, timeoutMs: 60_000 })
+        return true
+      } catch { return false }
+    },
+    restart: async () => (await spawnDockerCmd(['restart', 'ollama'])).ok,
+    notify: (n) => { notifSvc.emit(n).catch(() => {}) },
+  })
+  getEnv('OLLAMA_WATCHDOG')
+    .then((v) => { if (v !== 'off') ollamaWatchdog.start() })
+    .catch(() => ollamaWatchdog.start())
+
+  // ── Idea Scout — cross-app agent: research in, venture drafts out ─────────
+  // Mines the synced knowledge state (topics/searches/saves/memory), the
+  // knowledge.db documents, and radar signals passed by the frontend, then
+  // proposes CITED venture drafts via the LLM bridge. Weekly + on demand.
+  // Disable the schedule with IDEA_SCOUT=off (manual trigger still works).
+  const ideaScout = new IdeaScout({
+    loadState: async () => {
+      try {
+        const { readFile } = await import('node:fs/promises')
+        const raw = JSON.parse(await readFile(join(CONFIG_DIR, 'state.json'), 'utf8'))
+        return raw?.state ?? raw
+      } catch { return null }
+    },
+    listDocuments: () => knowledgeSvc.listDocuments({ light: true }) as any[],
+    listVentureItems: () => ventureFlowSvc.listItems({ limit: 200 }) as any[],
+    generate: async (prompt) =>
+      (await ollamaClient.generate(prompt, { temperature: 0.7, timeoutMs: 180_000 })).text,
+    saveItem: (item) => { ventureFlowSvc.upsertItem(item as any) },
+    notify: (n) => { notifSvc.emit(n).catch(() => {}) },
+  })
+  getEnv('IDEA_SCOUT')
+    .then((v) => { if (v !== 'off') ideaScout.start() })
+    .catch(() => ideaScout.start())
+
+  // Manual trigger — the frontend passes radar signals/clusters (localStorage-
+  // only data the daemon can't reach) in the body.
+  app.post('/venture-flow/scout', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = (req.body ?? {}) as { signals?: any[]; clusters?: any[] }
+    const extras = {
+      signals: Array.isArray(body.signals) ? body.signals.slice(0, 30) : undefined,
+      clusters: Array.isArray(body.clusters) ? body.clusters.slice(0, 10) : undefined,
+    }
+    return ideaScout.runOnce(extras)
+  })
+
   app.addHook('onClose', async () => {
+    ideaScout.stop()
+    ollamaWatchdog.stop()
     flowTaskScheduler.stop()
     flowTaskSvc.close()
     workflowScheduler.stop()
+    workflowExecutor.stop()
     workflowSvc.close()
     notifSvc.close()
     mediaSvc.shutdown()
     ventureFlowSvc.close()
+    knowledgeSvc.close()
     globeSvc.close()
     await registry.shutdown()
     await mcpManager.shutdown()

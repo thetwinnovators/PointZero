@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import type { RawSignal, Regime } from '../types.js'
+import type { RawSignal, Regime, StrategyDef } from '../types.js'
 import type { Bar } from '../indicators.js'
-import { atr, nextResistance, nextSupport } from '../indicators.js'
+import { atr, nextResistance, nextSupport, relVol } from '../indicators.js'
 
 const COOLDOWN_MS     = 30 * 60 * 1000
-const VOL_FACTOR      = 1.3
+const VOL_FACTOR      = 1.3    // rel_vol ≥ 1.3 (unified: SMA20 of prior bars, excluding trigger)
 const MIN_BARS_FLIP   = 3      // consecutive bars on one side of VWAP before a signal
 const EXPIRY_MS       = 30 * 60 * 1000
 const BODY_MULT       = 0.8
@@ -18,6 +18,10 @@ const FAILURE_REGIMES: Regime[] = ['trend_expansion', 'range_mean_reversion']
  *
  * Reclaim: price spent ≥ 3 bars below VWAP, then closes back above on volume.
  * Failure: price spent ≥ 3 bars above VWAP, then closes back below on volume.
+ *
+ * Volume gate uses the unified rel_vol (trigger volume vs the SMA of up to 20
+ * prior bars, excluding the trigger) — the old check compared against just the
+ * previous single bar, a noisy baseline that one quiet bar could game.
  *
  * Both sides share the same cooldown namespace per symbol to avoid flip-flopping.
  */
@@ -44,9 +48,8 @@ export class VwapFamilyRule {
     const belowCount = prior.filter((b) => b.close < vwap).length
     if (belowCount < MIN_BARS_FLIP) return null
 
-    const prev    = bars.at(-2)
-    const volMult = prev && prev.volume > 0 ? last.volume / prev.volume : 0
-    if (volMult < VOL_FACTOR) return null
+    const volMult = relVol(bars)
+    if (volMult === null || volMult < VOL_FACTOR) return null
 
     const atrVal = atr(bars)
     if (Math.abs(last.close - last.open) < BODY_MULT * atrVal) return null
@@ -92,9 +95,8 @@ export class VwapFamilyRule {
     const aboveCount = prior.filter((b) => b.close > vwap).length
     if (aboveCount < MIN_BARS_FLIP) return null
 
-    const prev    = bars.at(-2)
-    const volMult = prev && prev.volume > 0 ? last.volume / prev.volume : 0
-    if (volMult < VOL_FACTOR) return null
+    const volMult = relVol(bars)
+    if (volMult === null || volMult < VOL_FACTOR) return null
 
     const atrVal = atr(bars)
     if (Math.abs(last.close - last.open) < BODY_MULT * atrVal) return null
@@ -126,4 +128,38 @@ export class VwapFamilyRule {
   }
 
   resetCooldowns(): void { this.cooldowns.clear() }
+}
+
+/** Machine-readable definition of the logic implemented above (spec §3.5).
+ *  One def covers both family members: vwap_reclaim (long) and vwap_failure
+ *  (short) — same mechanics mirrored around VWAP. */
+export const STRATEGY_DEF: StrategyDef = {
+  id:           'vwap_family',
+  label:        'VWAP Reclaim / Failure',
+  direction:    'long_short',
+  regimes:      RECLAIM_REGIMES,
+  regime_notes: 'Reclaim (long): trend_expansion, trend_pullback, range_mean_reversion. Failure (short): trend_expansion, range_mean_reversion only.',
+  cooldown_min: COOLDOWN_MS / 60_000,
+  expiry_min:   EXPIRY_MS / 60_000,
+  entry: {
+    all: [
+      { ind: 'prior_closes_beyond_vwap', op: '>=', value: MIN_BARS_FLIP,
+        desc: '≥ 3 of the prior bars closed on the far side of VWAP (below for reclaim, above for failure)' },
+      { ind: 'close', op: 'crosses', ref: 'vwap',
+        desc: 'Trigger bar closes back across VWAP — above it = reclaim long, below it = failure short' },
+      { ind: 'rel_vol', op: '>=', value: VOL_FACTOR,
+        desc: 'Trigger volume ≥ 1.3× the average of up to 20 prior bars (trigger bar excluded)' },
+      { ind: 'body_atr', op: '>=', value: BODY_MULT,
+        desc: 'Candle body ≥ 0.8× ATR(14)' },
+    ],
+  },
+  stop: {
+    base: 'vwap', fallback: 'trigger_bar_extreme', atr_buffer: -ATR_BUF,
+    desc: 'Long: min(bar low, VWAP − 0.1×ATR). Short: max(bar high, VWAP + 0.1×ATR)',
+  },
+  target: {
+    base: 'next_swing_level', fallback: '2R',
+    desc: 'Next swing high (long) / swing low (short); falls back to 2× risk',
+  },
+  veto: [{ ind: 'risk_reward', op: '<', value: 2.0, desc: 'Rejected when reward/risk < 2.0' }],
 }

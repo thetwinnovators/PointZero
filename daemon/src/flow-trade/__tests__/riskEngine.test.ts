@@ -86,18 +86,51 @@ describe('RiskEngine consecutive-loss breaker', () => {
   })
 })
 
-describe('RiskEngine.convictionShares', () => {
-  it('returns the documented share bands', () => {
+describe('RiskEngine.sizePosition', () => {
+  it('sizes from equity × riskPct ÷ stop-distance, capped by 20% notional', () => {
     const { eng } = freshEngine()
+    eng.updateConfig({ riskPerTradePct: 0.005 }) // $500 risk on $100k
 
-    // Score 4 band: 5–10 shares (rrFactor 0 at 2.0, 1 at 4.0+).
-    assert.equal(eng.convictionShares(4, 2.0), 5)
-    assert.equal(eng.convictionShares(4, 4.0), 10)
-    // Score 5 band: 10–20 shares.
-    assert.equal(eng.convictionShares(5, 2.0), 10)
-    assert.equal(eng.convictionShares(5, 4.0), 20)
-    // R/R clamps above 4.0 (no extra shares beyond the band ceiling).
-    assert.equal(eng.convictionShares(5, 6.0), 20)
+    // Risk binds: $500 / $5 stop = 100 shares (notional 100×$100 = $10k < $20k cap).
+    assert.equal(eng.sizePosition(100_000, 100, 95), 100)
+    // Notional cap binds: $500 / $1 = 500 shares would be $50k — capped at $20k/$100 = 200.
+    assert.equal(eng.sizePosition(100_000, 100, 99), 200)
+    // Tier multiplier scales the risk budget, not the notional cap.
+    assert.equal(eng.sizePosition(100_000, 100, 95, 0.35), 35)
+  })
+
+  it('returns 0 when the trade cannot be sized to one share', () => {
+    const { eng } = freshEngine()
+    eng.updateConfig({ riskPerTradePct: 0.005 })
+
+    // Risk budget too small for the stop distance.
+    assert.equal(eng.sizePosition(1_000, 600, 590), 0)
+    // Degenerate inputs.
+    assert.equal(eng.sizePosition(100_000, 100, 100), 0) // zero stop distance
+    assert.equal(eng.sizePosition(0, 100, 95), 0)        // no equity
+    assert.equal(eng.sizePosition(100_000, 100, 95, 0), 0) // shadow tier
+  })
+})
+
+describe('RiskEngine equity anchor for the daily-loss limit', () => {
+  it('setEquityOpen anchors the breaker base regardless of live balance', () => {
+    const { eng } = freshEngine()
+    eng.updateConfig({ dailyLossPct: 0.02 })
+    eng.setEquityOpen(50_000) // limit = $1,000
+
+    assert.equal(eng.canOpenSignal(100_000).allowed, true)
+    eng.recordPnl(-1_000)
+    // Live balance says $100k (limit $2k) but the anchored base says $50k → blocked.
+    assert.equal(eng.canOpenSignal(100_000).allowed, false)
+  })
+
+  it('keeps the first snapshot of the day (COALESCE) so a restart cannot move the line', () => {
+    const { eng } = freshEngine()
+    eng.updateConfig({ dailyLossPct: 0.02 })
+    eng.setEquityOpen(50_000)
+    eng.setEquityOpen(80_000) // later fetch — must not overwrite
+
+    assert.equal(eng.dailyLossLimit(100_000), 1_000)
   })
 })
 

@@ -1,6 +1,15 @@
 import Database from 'better-sqlite3'
 
-const DEFAULT_SYMBOLS = ['SPY', 'QQQ', 'AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMD', 'AMZN', 'META', 'GOOGL']
+// Approved instruments: major ETFs, gold, oil, and bitcoin ETFs.
+// Kept in sync with APPROVED_SYMBOLS in autopilotEligibility.ts (identical —
+// the equity-only stream means only equity-listed symbols are approved).
+const APPROVED_EQUITY_SYMBOLS = [
+  'SPY', 'QQQ', 'IWM', 'DIA', 'VOO', 'IVV', 'QQQM',
+  'GLD', 'IAU', 'GLDM',
+  'USO', 'UCO',
+  'IBIT', 'FBTC', 'BITB', 'ARKB',
+]
+const DEFAULT_SYMBOLS = APPROVED_EQUITY_SYMBOLS
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS watchlist (
@@ -103,6 +112,19 @@ const SCHEMA = [
   )`,
 ]
 
+/**
+ * Mark active signals whose window has passed as 'expired'. Without this sweep
+ * rows sat in status 'active' forever — the UI and approval queue re-derived
+ * expiry from expires_at, but the DB never reflected it. Timestamps are ISO
+ * UTC strings (rules write `new Date(...).toISOString()`), so lexicographic
+ * comparison is chronological. Returns the number of rows expired.
+ */
+export function sweepExpiredSignals(db: Database.Database, nowIso = new Date().toISOString()): number {
+  return db.prepare(
+    "UPDATE signals SET status = 'expired' WHERE status = 'active' AND expires_at < ?",
+  ).run(nowIso).changes
+}
+
 export function openFlowTradeDb(dbPath: string): Database.Database {
   const db = new Database(dbPath)
   db.pragma('journal_mode = WAL')
@@ -124,6 +146,13 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   try { db.prepare('ALTER TABLE signals ADD COLUMN regime TEXT').run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE signals ADD COLUMN autopilot_tier TEXT').run() } catch { /* already present */ }
 
+  // v6 migrations: level-based pattern confirmation
+  try { db.prepare('ALTER TABLE signals ADD COLUMN pattern_type TEXT').run() }         catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN level_type TEXT').run() }           catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN level_price REAL').run() }          catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN confirmation_score INTEGER').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN confirmation_reasons TEXT').run() }  catch { /* already present */ }
+
   // v5 migrations: execution provider abstraction
   try { db.prepare("ALTER TABLE positions ADD COLUMN provider TEXT DEFAULT 'local'").run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE positions ADD COLUMN provider_order_id TEXT').run() }        catch { /* already present */ }
@@ -135,6 +164,16 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
 
   // Hot path: resolve open shadow trades for a symbol on every tick.
   try { db.prepare('CREATE INDEX IF NOT EXISTS idx_shadow_open ON shadow_trades(symbol, status)').run() } catch { /* already present */ }
+
+  // v7 migrations: risk-based sizing + partial-scale P&L + R-multiple scorecard
+  try { db.prepare('ALTER TABLE positions  ADD COLUMN partial_pnl      REAL DEFAULT 0').run() }  catch { /* already present */ }
+  try { db.prepare('ALTER TABLE positions  ADD COLUMN initial_quantity INTEGER').run() }         catch { /* already present */ }
+  try { db.prepare('ALTER TABLE daily_risk ADD COLUMN equity_open      REAL').run() }            catch { /* already present */ }
+  try { db.prepare('ALTER TABLE scorecard  ADD COLUMN total_r          REAL DEFAULT 0').run() }  catch { /* already present */ }
+  try { db.prepare('ALTER TABLE scorecard  ADD COLUMN gross_win_r      REAL DEFAULT 0').run() }  catch { /* already present */ }
+  try { db.prepare('ALTER TABLE scorecard  ADD COLUMN gross_loss_r     REAL DEFAULT 0').run() }  catch { /* already present */ }
+  try { db.prepare('ALTER TABLE scorecard  ADD COLUMN peak_r           REAL DEFAULT 0').run() }  catch { /* already present */ }
+  try { db.prepare('ALTER TABLE scorecard  ADD COLUMN max_dd_r         REAL DEFAULT 0').run() }  catch { /* already present */ }
 
   try {
     db.prepare(`CREATE TABLE IF NOT EXISTS spy_bars (
@@ -161,11 +200,20 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   const { c } = db.prepare('SELECT COUNT(*) as c FROM watchlist').get() as { c: number }
   if (c === 0) {
     const ins = db.prepare(
-      'INSERT OR IGNORE INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 0, 1, ?)',
+      'INSERT OR IGNORE INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 1, 1, ?)',
     )
     const now = new Date().toISOString()
     for (const sym of DEFAULT_SYMBOLS) ins.run(sym, now)
   }
+
+  // Enforce approved-instruments list on every startup (idempotent).
+  // Deactivates anything outside the approved set; seeds + pins everything inside it.
+  const placeholders = APPROVED_EQUITY_SYMBOLS.map(() => '?').join(', ')
+  db.prepare(`UPDATE watchlist SET active = 0, pinned = 0 WHERE symbol NOT IN (${placeholders})`).run(...APPROVED_EQUITY_SYMBOLS)
+  const approvedIns = db.prepare('INSERT OR IGNORE INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 1, 1, ?)')
+  const migrateNow = new Date().toISOString()
+  for (const sym of APPROVED_EQUITY_SYMBOLS) approvedIns.run(sym, migrateNow)
+  db.prepare(`UPDATE watchlist SET active = 1, pinned = 1 WHERE symbol IN (${placeholders})`).run(...APPROVED_EQUITY_SYMBOLS)
 
   return db
 }
