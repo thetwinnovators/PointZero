@@ -26,6 +26,8 @@ import { WorkflowExecutor } from './workflows/workflowExecutor.js'
 import { registerWorkflowRoutes } from './workflows/routes.js'
 import { SYSTEM_WORKFLOWS } from './workflows/systemWorkflows.js'
 import { ollamaClient } from './ai/ollamaClient.js'
+import { OllamaWatchdog } from './ai/ollamaWatchdog.js'
+import { getEnv } from './envConfig.js'
 import { VentureFlowService } from './venture-flow/ventureFlowService.js'
 import { registerVentureFlowRoutes } from './venture-flow/routes.js'
 import { KnowledgeService } from './knowledge/knowledgeService.js'
@@ -553,7 +555,29 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     return { ok: true }
   })
 
+  // ── Ollama wedge watchdog ─────────────────────────────────────────────────
+  // Docker's restart policy covers container-DOWN; this covers the wedged
+  // runner (API healthy, every generation hangs forever — seen live
+  // 2026-07-19). Probes real inference every 8 min; two consecutive failures
+  // with a healthy control plane → docker restart ollama + a notification.
+  // Disable with OLLAMA_WATCHDOG=off in env.json.
+  const ollamaWatchdog = new OllamaWatchdog({
+    probeControl: async () => (await ollamaClient.probe()).ok,
+    probeInference: async () => {
+      try {
+        await ollamaClient.generate('Reply with exactly: OK', { temperature: 0, timeoutMs: 60_000 })
+        return true
+      } catch { return false }
+    },
+    restart: async () => (await spawnDockerCmd(['restart', 'ollama'])).ok,
+    notify: (n) => { notifSvc.emit(n).catch(() => {}) },
+  })
+  getEnv('OLLAMA_WATCHDOG')
+    .then((v) => { if (v !== 'off') ollamaWatchdog.start() })
+    .catch(() => ollamaWatchdog.start())
+
   app.addHook('onClose', async () => {
+    ollamaWatchdog.stop()
     flowTaskScheduler.stop()
     flowTaskSvc.close()
     workflowScheduler.stop()
