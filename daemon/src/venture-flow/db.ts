@@ -66,6 +66,11 @@ export function initVentureFlowDb(db: Database.Database): void {
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN verdict           TEXT`)
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN verdict_rationale TEXT`)
 
+  // ── Additive migrations: competitive research ─────────────────────────
+  // Markdown synthesized from live SearXNG results with [n] citations
+  // (model-memory claims labeled unverified). User-editable free text.
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN competitive_research TEXT`)
+
   // ── Additive migrations: Build Kit state ──────────────────────────────
   // { generatedAt, documents: [ids], tasksCreated } — the launch-kit record
   // for BUILD/VALIDATE ideas. JSON blob; frontend currently falls back to

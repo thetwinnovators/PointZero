@@ -51,6 +51,8 @@ export interface VentureFlowItem {
   verdictRationale:  string | null
   /** Build Kit record { generatedAt, documents, tasksCreated } — null until generated. */
   buildKit?:         any | null
+  /** Competitive-research markdown (SearXNG-cited synthesis; user-editable). */
+  competitiveResearch?: string | null
 }
 
 function rowToItem(row: any): VentureFlowItem {
@@ -100,6 +102,7 @@ function rowToItem(row: any): VentureFlowItem {
     verdict:             row.verdict           ?? null,
     verdictRationale:    row.verdict_rationale ?? null,
     buildKit:            parseJson(row.build_kit_json, null),
+    competitiveResearch: row.competitive_research ?? null,
   }
 }
 
@@ -138,8 +141,9 @@ export class VentureFlowService {
       stage_errors_json, stage_raw_json,
       composite_score, schema_version, deep_research_enabled, source,
       ai_concept, user_testing_notes, prd_notes, tech_spec_notes,
-      followup_questions_json, problem_discovery, verdict, verdict_rationale, build_kit_json
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      followup_questions_json, problem_discovery, verdict, verdict_rationale, build_kit_json,
+      competitive_research
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET
       title                 = excluded.title,
       problem_statement     = excluded.problem_statement,
@@ -175,7 +179,8 @@ export class VentureFlowService {
       problem_discovery     = excluded.problem_discovery,
       verdict               = excluded.verdict,
       verdict_rationale     = excluded.verdict_rationale,
-      build_kit_json        = excluded.build_kit_json`).run(
+      build_kit_json        = excluded.build_kit_json,
+      competitive_research  = excluded.competitive_research`).run(
       item.id,
       item.title,
       item.problemStatement,
@@ -213,6 +218,7 @@ export class VentureFlowService {
       item.verdict           ?? null,
       item.verdictRationale  ?? null,
       item.buildKit == null ? null : JSON.stringify(item.buildKit),
+      item.competitiveResearch ?? null,
     )
     return this.getItem(item.id)!
   }

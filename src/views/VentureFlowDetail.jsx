@@ -4,13 +4,14 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil, ChevronDown, ChevronRight,
   FileText, Download, LayoutDashboard, Lightbulb, SlidersHorizontal, Gauge, Zap,
-  Users, FileCode2, BookOpen, HelpCircle, MessageSquare,
+  Users, FileCode2, BookOpen, HelpCircle, MessageSquare, Swords,
 } from 'lucide-react'
 import Breadcrumb from '../components/ui/Breadcrumb.jsx'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import { buildEnhancePayload, buildVirtualUserTestingPayload, buildGeneratePRDPayload, buildGenerateTechSpecPayload } from '../venture-flow/sprintChatBridge.js'
 import { streamChat } from '../lib/llm/ollama.js'
+import { searchSearxng } from '../lib/search/searxng.js'
 import { showToast } from '../notifications/toastStore.js'
 import ChatMessage from '../components/chat/ChatMessage.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
@@ -305,6 +306,33 @@ Think through each of these lenses before writing your questions:
 
 Output ONLY a numbered list of 6–8 sharp, open-ended research questions. No preamble. No explanations. Just the questions.`,
     message: `Problem Statement:\n${item.problemStatement}`,
+  }
+}
+
+/** Competitive-research synthesis: grounded in live SearXNG results when
+ *  available (cited [n]); model-memory additions must be labeled unverified.
+ *  Zero results → the reply opens with an explicit no-web-data warning. */
+function buildCompetitiveResearchPayload(item, results) {
+  const idea = [
+    `Idea: ${item.conceptTitle || item.title}`,
+    `Problem: ${item.problemStatement}`,
+    item.wedge ? `Wedge: ${item.wedge}` : null,
+  ].filter(Boolean).join('\n')
+  const sourceBlock = results.length
+    ? results.map((r, i) => `[${i + 1}] ${r.title} — ${r.url}${r.summary ? `\n    ${r.summary}` : ''}`).join('\n')
+    : '(no web results available)'
+  return {
+    systemOverride:
+      'You are a rigorous competitive-research analyst. Ground every claim in the numbered web results provided, citing them as [n]. ' +
+      'Anything you add from your own knowledge MUST be suffixed "(unverified — model memory)". Never invent URLs or company names.' +
+      (results.length === 0
+        ? '\nNo web results were available. Begin your reply with this exact line: "⚠ No live web data — everything below is from model memory; verify before relying on it."'
+        : ''),
+    message: `${idea}\n\nWEB RESULTS:\n${sourceBlock}\n\nWrite markdown with these sections:\n` +
+      '## Competitive Landscape — 3-6 competitors/alternatives: name, what it does, how it overlaps with this idea, and our differentiation\n' +
+      '## Threats — the strongest reasons an incumbent wins anyway\n' +
+      '## Openings — gaps none of them cover, tied to our wedge\n' +
+      '## Sources — the numbered URLs you actually cited',
   }
 }
 
@@ -667,15 +695,42 @@ export default function VentureFlowDetail() {
 
   const debouncedSaveReport = useMemo(() => debounce((u) => saveItem(u), 600), []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── Follow Up Questions + Problem Discovery ───────────────────────────────
+  // ── Follow Up Questions + Problem Discovery + Competitive Research ────────
   const [followUpQuestions,   setFollowUpQuestions  ] = useState('')
   const [problemDiscovery,    setProblemDiscovery   ] = useState('')
+  const [competitiveResearch, setCompetitiveResearch] = useState('')
 
   useEffect(() => {
     if (!item) return
     setFollowUpQuestions(item.followUpQuestions ?? '')
     setProblemDiscovery(item.problemDiscovery   ?? '')
+    setCompetitiveResearch(item.competitiveResearch ?? '')
   }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Competitive research: gather live SearXNG results first (best-effort —
+   *  unreachable search falls through to the labeled model-memory path), then
+   *  stream the synthesis through the shared generateInto machinery. */
+  async function generateCompetitiveResearch() {
+    if (!item) return
+    let results = []
+    try {
+      const base = (item.conceptTitle || item.title || '').trim()
+      const probFrag = (item.problemStatement || '').split(/[.\n]/)[0].slice(0, 90).trim()
+      const queries = [
+        base ? `${base} competitors alternatives` : null,
+        probFrag.length > 8 ? `${probFrag} software tools` : null,
+      ].filter(Boolean)
+      const settled = await Promise.allSettled(queries.map((q) => searchSearxng(q, 8)))
+      const merged = settled.flatMap((s) => (s.status === 'fulfilled' ? s.value : []))
+      const seen = new Set()
+      results = merged.filter((r) => {
+        if (!r?.url || seen.has(r.url)) return false
+        seen.add(r.url)
+        return true
+      }).slice(0, 10)
+    } catch { /* SearXNG unreachable — labeled fallback */ }
+    generateInto('competitiveResearch', setCompetitiveResearch, buildCompetitiveResearchPayload(item, results))
+  }
 
   // Staged-flow autostart: when opened via "Run Venture Flow" (?run=questions),
   // generate Follow-Up Questions once, then drop the param so a refresh won't
@@ -1333,6 +1388,56 @@ export default function VentureFlowDetail() {
                   )}
                 </div>
               )}
+            </div>
+          ) : null}
+
+          {/* ── Competitive Research — live SearXNG results, cited synthesis ── */}
+          {item.problemStatement ? (
+            <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+              <div className="flex items-center gap-2 mb-3">
+                <Swords size={11} className="text-rose-400/60 flex-shrink-0" aria-hidden="true" />
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Competitive Research</span>
+                {generatingField === 'competitiveResearch' ? (
+                  <div className="ml-auto flex items-center gap-2">
+                    <RefreshCw size={11} className="animate-spin text-rose-300/60" />
+                    <span className="text-[10px] text-white/35">
+                      {competitiveResearch ? 'Thinking…' : 'Searching the web, then warming up the model — first words can take ~30s…'}
+                    </span>
+                    <button
+                      onClick={() => generateAbortRef.current?.abort()}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold"
+                      style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
+                    >
+                      Stop
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={generateCompetitiveResearch}
+                    className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(244,63,94,0.85) 0%, rgba(217,70,239,0.85) 100%)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.18)',
+                    }}
+                  >
+                    <Swords size={12} aria-hidden="true" />
+                    {competitiveResearch ? 'Regenerate' : 'Research competitors'}
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] text-white/20 mb-3 italic">
+                Searches the live web via SearXNG, then maps the landscape with [n] citations — anything from model
+                memory is labeled unverified.
+              </p>
+              <textarea
+                value={competitiveResearch}
+                onChange={(e) => handleDiscoveryFieldChange('competitiveResearch', setCompetitiveResearch, e.target.value)}
+                disabled={generatingField === 'competitiveResearch'}
+                rows={competitiveResearch ? 12 : 4}
+                placeholder="Click Research competitors — live web results become a cited landscape: who else solves this, their overlap, your differentiation, threats, and openings. Or paste your own notes; everything here persists."
+                className="w-full resize-y rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 text-[13px] leading-relaxed text-white/75 placeholder:text-white/25 outline-none transition-colors focus:border-white/20 disabled:opacity-60"
+              />
             </div>
           ) : null}
 
