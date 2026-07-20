@@ -65,4 +65,10 @@ export function initVentureFlowDb(db: Database.Database): void {
   // ── Additive migrations: deterministic verdict (spec §3.2) ────────────
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN verdict           TEXT`)
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN verdict_rationale TEXT`)
+
+  // ── Additive migrations: Build Kit state ──────────────────────────────
+  // { generatedAt, documents: [ids], tasksCreated } — the launch-kit record
+  // for BUILD/VALIDATE ideas. JSON blob; frontend currently falls back to
+  // localStorage when this column is absent (pre-upgrade daemons).
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN build_kit_json TEXT`)
 }

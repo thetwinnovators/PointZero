@@ -49,6 +49,8 @@ export interface VentureFlowItem {
   // ── Deterministic verdict (computed client-side on sprint completion) ──
   verdict:           string | null
   verdictRationale:  string | null
+  /** Build Kit record { generatedAt, documents, tasksCreated } — null until generated. */
+  buildKit?:         any | null
 }
 
 function rowToItem(row: any): VentureFlowItem {
@@ -97,6 +99,7 @@ function rowToItem(row: any): VentureFlowItem {
 
     verdict:             row.verdict           ?? null,
     verdictRationale:    row.verdict_rationale ?? null,
+    buildKit:            parseJson(row.build_kit_json, null),
   }
 }
 
@@ -135,8 +138,8 @@ export class VentureFlowService {
       stage_errors_json, stage_raw_json,
       composite_score, schema_version, deep_research_enabled, source,
       ai_concept, user_testing_notes, prd_notes, tech_spec_notes,
-      followup_questions_json, problem_discovery, verdict, verdict_rationale
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      followup_questions_json, problem_discovery, verdict, verdict_rationale, build_kit_json
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET
       title                 = excluded.title,
       problem_statement     = excluded.problem_statement,
@@ -171,7 +174,8 @@ export class VentureFlowService {
       followup_questions_json = excluded.followup_questions_json,
       problem_discovery     = excluded.problem_discovery,
       verdict               = excluded.verdict,
-      verdict_rationale     = excluded.verdict_rationale`).run(
+      verdict_rationale     = excluded.verdict_rationale,
+      build_kit_json        = excluded.build_kit_json`).run(
       item.id,
       item.title,
       item.problemStatement,
@@ -208,6 +212,7 @@ export class VentureFlowService {
       item.problemDiscovery  ?? null,
       item.verdict           ?? null,
       item.verdictRationale  ?? null,
+      item.buildKit == null ? null : JSON.stringify(item.buildKit),
     )
     return this.getItem(item.id)!
   }
