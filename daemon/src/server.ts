@@ -27,6 +27,7 @@ import { registerWorkflowRoutes } from './workflows/routes.js'
 import { SYSTEM_WORKFLOWS } from './workflows/systemWorkflows.js'
 import { ollamaClient } from './ai/ollamaClient.js'
 import { OllamaWatchdog } from './ai/ollamaWatchdog.js'
+import { IdeaScout } from './venture-flow/ideaScout.js'
 import { getEnv } from './envConfig.js'
 import { VentureFlowService } from './venture-flow/ventureFlowService.js'
 import { registerVentureFlowRoutes } from './venture-flow/routes.js'
@@ -576,7 +577,44 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     .then((v) => { if (v !== 'off') ollamaWatchdog.start() })
     .catch(() => ollamaWatchdog.start())
 
+  // ── Idea Scout — cross-app agent: research in, venture drafts out ─────────
+  // Mines the synced knowledge state (topics/searches/saves/memory), the
+  // knowledge.db documents, and radar signals passed by the frontend, then
+  // proposes CITED venture drafts via the LLM bridge. Weekly + on demand.
+  // Disable the schedule with IDEA_SCOUT=off (manual trigger still works).
+  const ideaScout = new IdeaScout({
+    loadState: async () => {
+      try {
+        const { readFile } = await import('node:fs/promises')
+        const raw = JSON.parse(await readFile(join(CONFIG_DIR, 'state.json'), 'utf8'))
+        return raw?.state ?? raw
+      } catch { return null }
+    },
+    listDocuments: () => knowledgeSvc.listDocuments({ light: true }) as any[],
+    listVentureItems: () => ventureFlowSvc.listItems({ limit: 200 }) as any[],
+    generate: async (prompt) =>
+      (await ollamaClient.generate(prompt, { temperature: 0.7, timeoutMs: 180_000 })).text,
+    saveItem: (item) => { ventureFlowSvc.upsertItem(item as any) },
+    notify: (n) => { notifSvc.emit(n).catch(() => {}) },
+  })
+  getEnv('IDEA_SCOUT')
+    .then((v) => { if (v !== 'off') ideaScout.start() })
+    .catch(() => ideaScout.start())
+
+  // Manual trigger — the frontend passes radar signals/clusters (localStorage-
+  // only data the daemon can't reach) in the body.
+  app.post('/venture-flow/scout', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = (req.body ?? {}) as { signals?: any[]; clusters?: any[] }
+    const extras = {
+      signals: Array.isArray(body.signals) ? body.signals.slice(0, 30) : undefined,
+      clusters: Array.isArray(body.clusters) ? body.clusters.slice(0, 10) : undefined,
+    }
+    return ideaScout.runOnce(extras)
+  })
+
   app.addHook('onClose', async () => {
+    ideaScout.stop()
     ollamaWatchdog.stop()
     flowTaskScheduler.stop()
     flowTaskSvc.close()
