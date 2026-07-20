@@ -1515,3 +1515,23 @@ button.glass-panel:not(:disabled):active {
   background: #5eead4;
   margin-top: 6px;
 }
+
+/* ── dark-prose ─────────────────────────────────────────────────────────────
+   ChatMessage's lesson-prose markdown styles assume a WHITE card (slate-800
+   headings, slate-700 body — the Flow Academy context). Wrap ChatMessage in
+   .dark-prose when rendering on dark glass panels (e.g. Venture Flow's
+   Research tab formatted view) to re-color for contrast. Element+class
+   selectors out-specify the Tailwind utility classes — no !important needed. */
+.dark-prose h1, .dark-prose h2, .dark-prose h3, .dark-prose h4 {
+  color: rgba(255, 255, 255, 0.92);
+}
+.dark-prose p, .dark-prose li, .dark-prose td {
+  color: rgba(255, 255, 255, 0.72);
+}
+.dark-prose strong { color: rgba(255, 255, 255, 0.90); }
+.dark-prose em     { color: rgba(255, 255, 255, 0.78); }
+.dark-prose a      { color: #a5b4fc; }
+.dark-prose th     { color: rgba(255, 255, 255, 0.85); }
+.dark-prose code   { color: #5eead4; background: rgba(255, 255, 255, 0.06); }
+.dark-prose blockquote { color: rgba(255, 255, 255, 0.60); border-color: rgba(255, 255, 255, 0.15); }
+.dark-prose hr     { border-color: rgba(255, 255, 255, 0.10); }

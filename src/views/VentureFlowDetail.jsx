@@ -1504,7 +1504,11 @@ export default function VentureFlowDetail() {
           {competitiveResearch && generatingField !== 'competitiveResearch' && (
             <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
               <p className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-3">Formatted view</p>
-              <ChatMessage content={competitiveResearch} />
+              {/* dark-prose: ChatMessage's markdown styles assume a white card —
+                  re-colored for the dark glass panel (see index.css) */}
+              <div className="dark-prose">
+                <ChatMessage content={competitiveResearch} />
+              </div>
             </div>
           )}
         </div>
