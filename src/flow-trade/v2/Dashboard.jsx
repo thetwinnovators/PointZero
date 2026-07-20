@@ -1,6 +1,6 @@
 // src/flow-trade/v2/Dashboard.jsx
 // §6.1 — Dashboard / AI analysis — multi-symbol triage board (card grid layout)
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X, AlertTriangle } from 'lucide-react'
 import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip, ModeBadge, AutopilotTierBadge } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
@@ -553,8 +553,28 @@ function ApprovalQueue({ items, onApprove, onReject }) {
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 export function Dashboard({ onSelectSymbol }) {
   const T = useT()
-  const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem, aiMode, autopilot } = useV2()
+  const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem, aiMode, autopilot, signals = [] } = useV2()
   const [filteredCollapsed, setFC]  = useState(false)
+
+  // Today's engine activity — the scanner's work is otherwise invisible when
+  // gates (correctly) reject everything, which reads as "nothing is happening".
+  const todayStats = useMemo(() => {
+    const now = new Date()
+    const y = now.getFullYear(), m = now.getMonth(), d = now.getDate()
+    const isToday = (iso) => {
+      if (!iso) return false
+      const t = new Date(iso)
+      return t.getFullYear() === y && t.getMonth() === m && t.getDate() === d
+    }
+    const today = (Array.isArray(signals) ? signals : []).filter(s => isToday(s.fired_at))
+    return {
+      fired:       today.length,
+      below:       today.filter(s => s.status === 'below_threshold').length,
+      expired:     today.filter(s => s.status === 'expired').length,
+      active:      today.filter(s => s.status === 'active').length,
+      riskBlocked: today.filter(s => s.status === 'risk_blocked').length,
+    }
+  }, [signals])
 
   // Rank best → least by setup quality (conviction × R/R) — the same score that
   // defines the Top pick, so the best setup always leads its section.
@@ -601,8 +621,24 @@ export function Dashboard({ onSelectSymbol }) {
               <span style={{ fontWeight: 600, color: '#2dd4bf' }}>Autopilot active — paper trading.</span>{' '}
               Signals fire and fill automatically on the next bar close.
               {autopilot.shadowOpen > 0 && (
-                <> Tracking <span style={{ fontFamily: 'monospace', color: '#2dd4bf' }}>{autopilot.shadowOpen}</span> open {autopilot.shadowOpen === 1 ? 'position' : 'positions'} right now.</>
+                <> Tracking <span style={{ fontFamily: 'monospace', color: '#2dd4bf' }}>{autopilot.shadowOpen}</span> shadow {autopilot.shadowOpen === 1 ? 'trade' : 'trades'} on paper right now.</>
               )}
+              {/* Today's engine activity — makes gate rejections visible instead
+                  of reading as a dead system. */}
+              <div style={{ marginTop: 4 }}>
+                {todayStats.fired > 0 ? (
+                  <>
+                    Today: <span style={{ fontFamily: 'monospace', color: T.fgSecondary }}>{todayStats.fired}</span> signal{todayStats.fired === 1 ? '' : 's'} fired
+                    {todayStats.below       > 0 && <> · <span style={{ fontFamily: 'monospace' }}>{todayStats.below}</span> below confirmation</>}
+                    {todayStats.expired     > 0 && <> · <span style={{ fontFamily: 'monospace' }}>{todayStats.expired}</span> expired untaken (bucket unpromoted)</>}
+                    {todayStats.riskBlocked > 0 && <> · <span style={{ fontFamily: 'monospace' }}>{todayStats.riskBlocked}</span> risk-blocked</>}
+                    {todayStats.active      > 0 && <> · <span style={{ fontFamily: 'monospace', color: '#2dd4bf' }}>{todayStats.active}</span> active now</>}
+                    {' '}— details in the Activity log.
+                  </>
+                ) : (
+                  <>No signals yet today — the current regime hasn't produced a qualifying setup. The scanner keeps evaluating every bar close.</>
+                )}
+              </div>
             </div>
           </div>
         )}
