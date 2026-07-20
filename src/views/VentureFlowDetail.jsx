@@ -31,6 +31,7 @@ import { usePublishFocus, usePublishViewState } from '../context/RouteContextPro
 
 const TABS = [
   { id: 'overview',    label: 'Overview'    },
+  { id: 'research',    label: 'Research'    },
   { id: 'solutions',   label: 'Ideation'    },
   { id: 'feasibility', label: 'Feasibility' },
   { id: 'scorecard',   label: 'Scorecard'   },
@@ -1053,7 +1054,7 @@ export default function VentureFlowDetail() {
 
       {/* ── Tab strip — non-overview tabs locked until Problem Discovery is done ── */}
       <TabBar
-        tabs={TABS.map(t => t.id === 'overview' ? t : { ...t, disabled: !tabsUnlocked })}
+        tabs={TABS.map(t => (t.id === 'overview' || t.id === 'research') ? t : { ...t, disabled: !tabsUnlocked })}
         value={tab}
         onChange={setTab}
         className="mb-6"
@@ -1391,56 +1392,6 @@ export default function VentureFlowDetail() {
             </div>
           ) : null}
 
-          {/* ── Competitive Research — live SearXNG results, cited synthesis ── */}
-          {item.problemStatement ? (
-            <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
-              <div className="flex items-center gap-2 mb-3">
-                <Swords size={11} className="text-rose-400/60 flex-shrink-0" aria-hidden="true" />
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Competitive Research</span>
-                {generatingField === 'competitiveResearch' ? (
-                  <div className="ml-auto flex items-center gap-2">
-                    <RefreshCw size={11} className="animate-spin text-rose-300/60" />
-                    <span className="text-[10px] text-white/35">
-                      {competitiveResearch ? 'Thinking…' : 'Searching the web, then warming up the model — first words can take ~30s…'}
-                    </span>
-                    <button
-                      onClick={() => generateAbortRef.current?.abort()}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold"
-                      style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
-                    >
-                      Stop
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={generateCompetitiveResearch}
-                    className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
-                    style={{
-                      background: 'linear-gradient(135deg, rgba(244,63,94,0.85) 0%, rgba(217,70,239,0.85) 100%)',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.18)',
-                    }}
-                  >
-                    <Swords size={12} aria-hidden="true" />
-                    {competitiveResearch ? 'Regenerate' : 'Research competitors'}
-                  </button>
-                )}
-              </div>
-              <p className="text-[10px] text-white/20 mb-3 italic">
-                Searches the live web via SearXNG, then maps the landscape with [n] citations — anything from model
-                memory is labeled unverified.
-              </p>
-              <textarea
-                value={competitiveResearch}
-                onChange={(e) => handleDiscoveryFieldChange('competitiveResearch', setCompetitiveResearch, e.target.value)}
-                disabled={generatingField === 'competitiveResearch'}
-                rows={competitiveResearch ? 12 : 4}
-                placeholder="Click Research competitors — live web results become a cited landscape: who else solves this, their overlap, your differentiation, threats, and openings. Or paste your own notes; everything here persists."
-                className="w-full resize-y rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 text-[13px] leading-relaxed text-white/75 placeholder:text-white/25 outline-none transition-colors focus:border-white/20 disabled:opacity-60"
-              />
-            </div>
-          ) : null}
-
           {/* Running state */}
           {(item.status === 'running' || running) && (
             <div className="glass-panel p-5 flex items-center gap-3" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
@@ -1500,6 +1451,65 @@ export default function VentureFlowDetail() {
       )}
 
       {/* Ideation — merged Pain Points + Solutions map */}
+      {/* ── Research tab — live SearXNG results, cited competitive synthesis ── */}
+      {tab === 'research' && (
+        <div className="space-y-5">
+          <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+            <div className="flex items-center gap-2 mb-3">
+              <Swords size={11} className="text-rose-400/60 flex-shrink-0" aria-hidden="true" />
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Competitive Research</span>
+              {generatingField === 'competitiveResearch' ? (
+                <div className="ml-auto flex items-center gap-2">
+                  <RefreshCw size={11} className="animate-spin text-rose-300/60" />
+                  <span className="text-[10px] text-white/35">
+                    {competitiveResearch ? 'Thinking…' : 'Searching the web, then warming up the model — first words can take ~30s…'}
+                  </span>
+                  <button
+                    onClick={() => generateAbortRef.current?.abort()}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold"
+                    style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
+                  >
+                    Stop
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={generateCompetitiveResearch}
+                  className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(244,63,94,0.85) 0%, rgba(217,70,239,0.85) 100%)',
+                    color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.18)',
+                  }}
+                >
+                  <Swords size={12} aria-hidden="true" />
+                  {competitiveResearch ? 'Regenerate' : 'Research competitors'}
+                </button>
+              )}
+            </div>
+            <p className="text-[10px] text-white/20 mb-3 italic">
+              Searches the live web via SearXNG, then maps the landscape with [n] citations — anything from model
+              memory is labeled unverified. Edit freely; everything here persists with the idea.
+            </p>
+            <textarea
+              value={competitiveResearch}
+              onChange={(e) => handleDiscoveryFieldChange('competitiveResearch', setCompetitiveResearch, e.target.value)}
+              disabled={generatingField === 'competitiveResearch'}
+              rows={competitiveResearch ? 22 : 6}
+              placeholder="Click Research competitors — live web results become a cited landscape: who else solves this, their overlap, your differentiation, threats, and openings. Or paste your own notes."
+              className="w-full resize-y rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 text-[13px] leading-relaxed text-white/75 placeholder:text-white/25 outline-none transition-colors focus:border-white/20 disabled:opacity-60"
+            />
+          </div>
+          {/* Rendered preview once content exists — markdown reads better than a textarea */}
+          {competitiveResearch && generatingField !== 'competitiveResearch' && (
+            <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-3">Formatted view</p>
+              <ChatMessage content={competitiveResearch} />
+            </div>
+          )}
+        </div>
+      )}
+
       {tab === 'solutions' && (() => {
         // Render the map whenever EITHER stage produced content, so a solutions
         // (stage3) failure never hides already-generated pain points (stage2).
