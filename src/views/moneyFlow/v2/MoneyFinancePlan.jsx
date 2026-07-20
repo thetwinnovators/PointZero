@@ -19,6 +19,7 @@ import FlowRing from '../../../components/moneyFlow/v2/FlowRing.jsx'
 import RailMessage from '../../../components/moneyFlow/v2/RailMessage.jsx'
 import CoachNote from '../../../components/moneyFlow/v2/CoachNote.jsx'
 import SampleBadge from '../../../components/moneyFlow/v2/SampleBadge.jsx'
+import ScenariosPanel from '../../../components/moneyFlow/v2/ScenariosPanel.jsx'
 import { useStoreSelector, useStoreActions, getState } from '../../../store/useStore.js'
 import { computeFinanceHealth } from '../../../lib/money/financeHealth.js'
 import { getPlaidNetWorth, getPlaidTransactions } from '../../../lib/money/plaidClient.js'
@@ -343,6 +344,13 @@ export default function MoneyFinancePlan() {
             </ul>
           </MoneyCard>
         </div>
+      </div>
+
+      {/* Cashflow scenario projector — deterministic month-by-month math on the
+          same plan inputs; variants wired from the subscription audit. */}
+      <div>
+        <p className="meta-text mb-3 uppercase tracking-wide">Scenarios</p>
+        <ScenariosPanel />
       </div>
     </div>
   )

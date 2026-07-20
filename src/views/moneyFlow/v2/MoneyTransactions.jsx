@@ -16,6 +16,7 @@ import CoachNote from '../../../components/moneyFlow/v2/CoachNote.jsx'
 import RoundGraph from '../../../components/moneyFlow/v2/RoundGraph.jsx'
 import DeltaChip from '../../../components/moneyFlow/v2/DeltaChip.jsx'
 import AccountActions from '../../../components/moneyFlow/v2/AccountActions.jsx'
+import ImportModal from '../../../components/moneyFlow/v2/ImportModal.jsx'
 import { fmtSignedDollar, fmtDollarFull } from '../../../lib/money/format.js'
 import { isPlaidConfigured, getPlaidCache, getPlaidTransactions, getPlaidAccounts, syncPlaid } from '../../../lib/money/plaidClient.js'
 import { useStoreActions, useStoreSelector } from '../../../store/useStore.js'
@@ -346,12 +347,7 @@ export default function MoneyTransactions() {
         </div>
       </div>
 
-      {importOpen ? (
-        <div className="rounded-xl border border-dashed border-[rgba(217,70,239,0.45)] bg-[rgba(217,70,239,0.08)] px-6 py-8 text-center">
-          <p className="text-sm text-[rgba(255,255,255,0.85)]">Drop a statement or receipt here, paste from clipboard, or click to import</p>
-          <p className="meta-text mt-1">PDF · JPG · PNG · CSV · processed on-device, nothing is saved to the cloud</p>
-        </div>
-      ) : null}
+      {importOpen ? <ImportModal mode="statement" onClose={() => setImportOpen(false)} /> : null}
 
       {logOpen ? (
         <MoneyCard>

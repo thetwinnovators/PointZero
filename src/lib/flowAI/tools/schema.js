@@ -64,6 +64,12 @@ export const SCHEMAS = {
       category: { type: 'string', required: false },
     },
   },
+  getSubscriptionAudit: {
+    name: 'getSubscriptionAudit',
+    domain: 'moneyFlow',
+    description: 'Audit of recurring charges: price creep, subscriptions with no usage signal, duplicate categories, and potential annual savings if cancelled.',
+    params: {},
+  },
 
   // ── Flow Globe ────────────────────────────────────────────────────────────
   getSavedRoutes: { name: 'getSavedRoutes', domain: 'flowGlobe', description: 'Saved Flow Globe routes.', params: {} },

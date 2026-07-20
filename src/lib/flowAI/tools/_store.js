@@ -74,3 +74,10 @@ export function monthlyNetIncome() {
 export function monthlyBillsTotal() {
   return money().bills.reduce((sum, b) => sum + (Number(b.amount) || 0), 0)
 }
+
+/** Raw persisted moneyFlowBills rows (integer cents) — for cents-native
+ *  consumers like the subscription auditor. */
+export function billRows() {
+  const s = getState() || {}
+  return Object.values(s.moneyFlowBills || {})
+}

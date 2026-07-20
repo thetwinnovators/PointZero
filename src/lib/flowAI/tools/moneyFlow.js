@@ -4,10 +4,11 @@
 // honest 'no_data' source markers when a slice is empty (acceptance §3.4).
 // computeSafeToSpend() is the shared engine §7.1 surfaces on the dashboard.
 
-import { money, annualNetIncome, monthlyNetIncome, monthlyBillsTotal } from './_store.js'
+import { money, annualNetIncome, monthlyNetIncome, monthlyBillsTotal, billRows } from './_store.js'
 import { getProfile } from '../../money/profileStore.js'
 import { estimateTax } from '../../tax/estimate.js'
-import { getPlaidNetWorth } from '../../money/plaidClient.js'
+import { getPlaidNetWorth, getPlaidTransactions } from '../../money/plaidClient.js'
+import { auditSubscriptions } from '../../money/subscriptionAudit.js'
 
 // Quick-logged income entries live in the spend log with type:'income' (and a
 // negative amount = money in). They must never count as spending.
@@ -240,6 +241,42 @@ export function computeSafeToSpend() {
 
 export function getSafeToSpend() {
   return computeSafeToSpend()
+}
+
+/**
+ * Subscription & price-creep audit over real data only: linked Plaid
+ * transactions + persisted bills + the spend log. Dollar amounts are rounded
+ * for chat/insight consumption; the pure engine works in integer cents.
+ * source 'no_data' when there is nothing to audit (honest empty state).
+ */
+export function getSubscriptionAudit() {
+  const audit = auditSubscriptions({
+    transactions: getPlaidTransactions(),
+    bills: billRows(),
+    spendLog: money().spendLog,
+  })
+  const d = (cents) => Math.round((Number(cents) || 0) / 100)
+  return {
+    source: audit.status === 'ok' ? 'derived' : 'no_data',
+    findings: audit.findings.map((f) => ({
+      id: f.id,
+      type: f.type,
+      merchant: f.merchant || null,
+      category: f.category || null,
+      old: f.old_cents != null ? d(f.old_cents) : null,
+      new: f.new_cents != null ? d(f.new_cents) : null,
+      monthly: f.monthly_cents != null ? d(f.monthly_cents) : null,
+      annualized: d(f.annualizedDelta_cents ?? f.annualized_cents ?? f.overlapAnnual_cents ?? 0),
+      evidence: f.evidence,
+    })),
+    flagged: audit.flagged.map((f) => ({ merchant: f.merchant, monthly: d(f.monthly_cents), annual: d(f.annual_cents), reason: f.reason, source: f.source })),
+    totals: {
+      monthly_recurring: d(audit.totals.monthlyRecurring_cents),
+      annualized_creep: d(audit.totals.annualizedCreep_cents),
+      potential_annual_savings: d(audit.totals.potentialAnnualSavings_cents),
+    },
+    counts: audit.counts,
+  }
 }
 
 export function getTaxEstimate() {

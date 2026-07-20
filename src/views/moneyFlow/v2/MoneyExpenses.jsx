@@ -23,6 +23,7 @@ import { fmtDollarFull } from '../../../lib/money/format.js'
 import { getPlaidTransactions, getPlaidNetWorth } from '../../../lib/money/plaidClient.js'
 import { useStoreActions, useStoreSelector } from '../../../store/useStore.js'
 import SampleBadge from '../../../components/moneyFlow/v2/SampleBadge.jsx'
+import SubscriptionAuditPanel from '../../../components/moneyFlow/v2/SubscriptionAuditPanel.jsx'
 
 const SUBTABS = [
   { value: 'bills', label: 'Bills + Subscriptions' },
@@ -243,6 +244,7 @@ export default function MoneyExpenses() {
 
       {tab === 'bills' ? (
         <div className="space-y-6">
+          <SubscriptionAuditPanel />
           <div className="grid gap-6 lg:grid-cols-3">
             <MoneyCard className="lg:col-span-2">
               <div className="mb-3 flex items-center justify-between gap-3">
