@@ -121,6 +121,195 @@ function computePositions(W, H) {
   return pos
 }
 
+// ── Edge Lab ──────────────────────────────────────────────────────────────────
+// Dimensional slices of REALIZED shadow/real outcomes, in R-multiples. Honest by
+// construction: history has no price paths, so only outcomes that actually
+// happened are sliced — no alternate-exit hypotheticals. Findings need n ≥ 15
+// and |Δ expectancy| ≥ 0.15R vs the dimension baseline.
+const EXPLOIT_HEX = '#2dd4bf'
+const AVOID_HEX   = '#f87171'
+
+const fmtR  = (x) => `${x >= 0 ? '+' : ''}${Number(x).toFixed(2)}R`
+const fmtWr = (x) => `${Math.round(Number(x) * 100)}%`
+
+function EdgeLabPanel({ Th, onClose }) {
+  const [data, setData]       = useState(null)
+  const [err, setErr]         = useState(null)
+  const [narr, setNarr]       = useState(null)   // { text, model, ms }
+  const [narrErr, setNarrErr] = useState(null)
+  const [narrBusy, setNarrBusy] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    flowTradeApi.getEdgeLab()
+      .then(d => { if (!cancelled) setData(d) })
+      .catch(e => {
+        if (cancelled) return
+        const msg = String(e?.message ?? e)
+        // Old daemon builds 404 this route — expected until the daemon restarts
+        // on the new code. Fastify's 404 body surfaces as "Not Found" via api.js.
+        setErr(/404|not found/i.test(msg)
+          ? 'This daemon build predates the Edge Lab — restart the daemon to activate it.'
+          : msg)
+      })
+    return () => { cancelled = true }
+  }, [])
+
+  const narrate = async () => {
+    setNarrBusy(true); setNarrErr(null); setNarr(null)
+    try { setNarr(await flowTradeApi.narrateEdgeLab()) }
+    catch (e) { setNarrErr(String(e?.message ?? e)) }
+    finally { setNarrBusy(false) }
+  }
+
+  const o        = data?.overall
+  const findings = data?.findings ?? []
+  const thStyle  = { textAlign: 'left', fontWeight: 600, color: 'rgba(255,255,255,0.38)', padding: '3px 10px 5px 0', whiteSpace: 'nowrap' }
+  const tdStyle  = { padding: '4px 10px 4px 0', color: 'rgba(255,255,255,0.78)', whiteSpace: 'nowrap' }
+  const mono     = { fontFamily: 'monospace' }
+
+  return (
+    <div style={{
+      position: 'absolute', left: 20, bottom: 44, width: 720, maxWidth: 'calc(100% - 40px)',
+      maxHeight: 'calc(100% - 70px)', overflowY: 'auto', zIndex: 30,
+      background: 'rgba(10,12,18,0.97)', border: '0.5px solid rgba(255,255,255,0.14)',
+      borderRadius: 10, padding: '16px 18px', boxShadow: '0 12px 48px rgba(0,0,0,0.65)',
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>Edge Lab</span>
+        <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)', fontSize: 14, cursor: 'pointer', lineHeight: 1 }}>×</button>
+      </div>
+      <div style={{ fontSize: 9.5, color: Th.fgTertiary, fontStyle: 'italic', marginBottom: 10 }}>
+        slices of realized outcomes only — no alternate-exit hypotheticals · finding bar: n ≥ 15 and |Δ| ≥ 0.15R
+      </div>
+
+      {err && <div style={{ fontSize: 11, color: '#fbbf24', lineHeight: 1.5 }}>{err}</div>}
+      {!err && !data && <div style={{ fontSize: 11, color: Th.fgTertiary }}>Mining slices…</div>}
+
+      {o && (
+        <>
+          {/* Overall stats line */}
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.60)', marginBottom: 12, ...mono }}>
+            {o.n} resolved trades ({o.shadowN} shadow · {o.realN} real)
+            {' · '}WR <span style={{ color: '#fff' }}>{fmtWr(o.winRate)}</span>
+            {' · '}expectancy <span style={{ color: o.expectancyR >= 0 ? EXPLOIT_HEX : AVOID_HEX }}>{fmtR(o.expectancyR)}</span>
+            {' · '}total <span style={{ color: o.totalR >= 0 ? EXPLOIT_HEX : AVOID_HEX }}>{fmtR(o.totalR)}</span>
+            {o.excluded > 0 && <span style={{ color: 'rgba(255,255,255,0.35)' }}> · {o.excluded} excluded (no computable R)</span>}
+            <span style={{ color: 'rgba(255,255,255,0.35)', fontFamily: 'inherit' }}> — breakeven ≈ 33% WR at the 2:1 floor</span>
+          </div>
+
+          {/* Findings table */}
+          {findings.length === 0 ? (
+            <div style={{ fontSize: 11, color: Th.fgTertiary, lineHeight: 1.6, padding: '6px 0 2px' }}>
+              No slice clears the statistical bar yet (n ≥ 15 and |Δ| ≥ 0.15R) — keep collecting shadow trades.
+            </div>
+          ) : (
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10.5 }}>
+              <thead>
+                <tr>
+                  <th style={thStyle}></th>
+                  <th style={thStyle}>Dimension</th>
+                  <th style={thStyle}>Slice</th>
+                  <th style={{ ...thStyle, ...mono }}>n</th>
+                  <th style={{ ...thStyle, ...mono }}>WR</th>
+                  <th style={{ ...thStyle, ...mono }}>Exp</th>
+                  <th style={{ ...thStyle, ...mono }}>Δ vs base</th>
+                </tr>
+              </thead>
+              <tbody>
+                {findings.map((f, i) => {
+                  const hex = f.direction === 'exploit' ? EXPLOIT_HEX : AVOID_HEX
+                  return (
+                    <tr key={i} style={{ borderTop: '0.5px solid rgba(255,255,255,0.07)' }}>
+                      <td style={{ ...tdStyle, paddingRight: 8 }}>
+                        <span style={{
+                          fontSize: 8.5, fontWeight: 700, letterSpacing: '0.06em', color: hex,
+                          border: `1px solid ${hex}55`, borderRadius: 4, padding: '1px 5px',
+                        }}>
+                          {f.direction === 'exploit' ? 'EXPLOIT' : 'AVOID'}
+                        </span>
+                      </td>
+                      <td style={tdStyle}>{f.dimensionLabel ?? f.dimension}</td>
+                      <td style={{ ...tdStyle, color: '#fff' }}>{f.slice}</td>
+                      <td style={{ ...tdStyle, ...mono }}>{f.n}</td>
+                      <td style={{ ...tdStyle, ...mono }}>{fmtWr(f.winRate)}</td>
+                      <td style={{ ...tdStyle, ...mono }}>{fmtR(f.expectancyR)}</td>
+                      <td style={{ ...tdStyle, ...mono, color: hex, fontWeight: 600 }}>{fmtR(f.deltaR)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+
+          {/* AI narration — garnish over the deterministic findings */}
+          <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              onClick={narrate}
+              disabled={narrBusy}
+              style={{
+                background: 'rgba(255,255,255,0.06)', border: '0.5px solid rgba(255,255,255,0.14)',
+                borderRadius: 6, color: 'rgba(255,255,255,0.75)', fontSize: 10, fontWeight: 600,
+                padding: '4px 10px', cursor: narrBusy ? 'wait' : 'pointer', opacity: narrBusy ? 0.6 : 1,
+              }}
+            >
+              {narrBusy ? 'Narrating…' : '✦ Narrate'}
+            </button>
+            {narrErr && <span style={{ fontSize: 10, color: AVOID_HEX }}>AI bridge failed: {narrErr}</span>}
+          </div>
+          {narr?.text && (
+            <div style={{
+              marginTop: 8, fontSize: 11, color: 'rgba(255,255,255,0.72)', lineHeight: 1.65,
+              borderLeft: `2px solid ${EXPLOIT_HEX}55`, paddingLeft: 10, fontStyle: 'italic',
+            }}>
+              {narr.text}
+            </div>
+          )}
+
+          {/* All-dimension browser */}
+          <div style={{ marginTop: 12, borderTop: '0.5px solid rgba(255,255,255,0.08)', paddingTop: 8 }}>
+            {(data.dimensions ?? []).map(dim => (
+              <details key={dim.dimension} style={{ marginBottom: 4 }}>
+                <summary style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)', cursor: 'pointer' }}>
+                  {dim.label}
+                  <span style={{ ...mono, color: 'rgba(255,255,255,0.32)' }}>
+                    {' '}— {dim.parentN} trades · base {fmtR(dim.parentExpectancyR)}
+                  </span>
+                </summary>
+                {dim.slices.length === 0 ? (
+                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.32)', padding: '4px 0 4px 16px' }}>
+                    no data recorded for this dimension yet
+                  </div>
+                ) : (
+                  <table style={{ borderCollapse: 'collapse', fontSize: 10, margin: '4px 0 6px 16px' }}>
+                    <tbody>
+                      {dim.slices.map(s => (
+                        <tr key={s.slice}>
+                          <td style={{ ...tdStyle, color: 'rgba(255,255,255,0.65)', paddingRight: 14 }}>{s.slice}</td>
+                          <td style={{ ...tdStyle, ...mono }}>n={s.n}</td>
+                          <td style={{ ...tdStyle, ...mono }}>WR {fmtWr(s.winRate)}</td>
+                          <td style={{ ...tdStyle, ...mono, color: s.expectancyR >= 0 ? EXPLOIT_HEX : AVOID_HEX }}>{fmtR(s.expectancyR)}</td>
+                          <td style={{ ...tdStyle, ...mono, color: 'rgba(255,255,255,0.40)' }}>Σ {fmtR(s.totalR)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </details>
+            ))}
+          </div>
+
+          {/* Footnote */}
+          <div style={{ marginTop: 10, fontSize: 9.5, color: 'rgba(255,255,255,0.35)', fontStyle: 'italic', lineHeight: 1.5 }}>
+            path capture (MFE/MAE) recording since today — exit experiments unlock as data accumulates
+            {data.generatedAt && <span> · computed {new Date(data.generatedAt).toLocaleTimeString()}</span>}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 export function MLProgress() {
   const Th = useT()
@@ -135,6 +324,7 @@ export function MLProgress() {
   const [size,    setSize]    = useState({ W: 0, H: 0 })
   const [hovered, setHovered] = useState(null)
   const [showHow, setShowHow] = useState(false)
+  const [showLab, setShowLab] = useState(false)
 
   // ── Load scorecard ──────────────────────────────────────────────────────────
   // Prefer the version-true endpoint (the same rows eligibility acts on: v5
@@ -459,10 +649,25 @@ export function MLProgress() {
         >
           ⓘ How tiers work
         </button>
+        <button
+          onClick={() => { setShowLab(s => !s); setShowHow(false) }}
+          style={{
+            background: showLab ? 'rgba(45,212,191,0.14)' : 'rgba(255,255,255,0.05)',
+            border: `0.5px solid ${showLab ? 'rgba(45,212,191,0.40)' : 'rgba(255,255,255,0.12)'}`,
+            borderRadius: 6,
+            color: showLab ? '#2dd4bf' : 'rgba(255,255,255,0.65)', fontSize: 10, fontWeight: 600,
+            padding: '3px 9px', cursor: 'pointer',
+          }}
+        >
+          ◈ Edge Lab
+        </button>
         <span style={{ marginLeft: 'auto', color: Th.fgTertiary, fontStyle: 'italic' }}>
           Ring = win rate · Arc = progress to next tier
         </span>
       </div>
+
+      {/* ── Edge Lab — dimensional slices of realized outcomes ── */}
+      {showLab && <EdgeLabPanel Th={Th} onClose={() => setShowLab(false)} />}
 
       {/* ── Explainer: what the % means + the tier ladder ── */}
       {showHow && (

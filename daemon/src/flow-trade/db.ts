@@ -125,6 +125,36 @@ export function sweepExpiredSignals(db: Database.Database, nowIso = new Date().t
   ).run(nowIso).changes
 }
 
+/**
+ * Prepared MFE/MAE capture for open shadow trades — the per-tick hot path.
+ *
+ * Values are R-multiples: favorable/adverse excursion divided by the risk per
+ * share (|entry − stop|), floored at 0. ONE guarded UPDATE per call: the WHERE
+ * clause skips the write entirely unless at least one value actually improves,
+ * and MAX() in SET keeps the non-improving column untouched. Rows closed before
+ * capture began stay NULL (= no path data), never fabricated.
+ */
+export function createShadowPathRecorder(
+  db: Database.Database,
+): (sh: { id: string; direction: string; entry_price: number; stop_level: number }, price: number) => void {
+  const stmt = db.prepare(`
+    UPDATE shadow_trades
+       SET mfe = MAX(COALESCE(mfe, 0), @fav),
+           mae = MAX(COALESCE(mae, 0), @adv)
+     WHERE id = @id AND status = 'open'
+       AND (@fav > COALESCE(mfe, 0) OR @adv > COALESCE(mae, 0))
+  `)
+  return (sh, price) => {
+    const risk = Math.abs(sh.entry_price - sh.stop_level)
+    if (!(risk > 0) || !(price > 0)) return
+    const isLong = sh.direction === 'long'
+    const fav = ((isLong ? price - sh.entry_price : sh.entry_price - price) / risk)
+    const adv = ((isLong ? sh.entry_price - price : price - sh.entry_price) / risk)
+    // Round to 4 dp so float noise doesn't force a write on every tick.
+    stmt.run({ id: sh.id, fav: Math.round(fav * 10000) / 10000, adv: Math.round(adv * 10000) / 10000 })
+  }
+}
+
 export function openFlowTradeDb(dbPath: string): Database.Database {
   const db = new Database(dbPath)
   db.pragma('journal_mode = WAL')
@@ -169,6 +199,12 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   try { db.prepare('ALTER TABLE positions  ADD COLUMN partial_pnl      REAL DEFAULT 0').run() }  catch { /* already present */ }
   try { db.prepare('ALTER TABLE positions  ADD COLUMN initial_quantity INTEGER').run() }         catch { /* already present */ }
   try { db.prepare('ALTER TABLE daily_risk ADD COLUMN equity_open      REAL').run() }            catch { /* already present */ }
+
+  // v8 migrations: Edge Lab path capture. MFE/MAE are stored as R-multiples
+  // (excursion ÷ |entry − stop|, floored at 0), updated per tick while a shadow
+  // trade is open. NULL = the row predates capture (no path data recorded).
+  try { db.prepare('ALTER TABLE shadow_trades ADD COLUMN mfe REAL').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE shadow_trades ADD COLUMN mae REAL').run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE scorecard  ADD COLUMN total_r          REAL DEFAULT 0').run() }  catch { /* already present */ }
   try { db.prepare('ALTER TABLE scorecard  ADD COLUMN gross_win_r      REAL DEFAULT 0').run() }  catch { /* already present */ }
   try { db.prepare('ALTER TABLE scorecard  ADD COLUMN gross_loss_r     REAL DEFAULT 0').run() }  catch { /* already present */ }

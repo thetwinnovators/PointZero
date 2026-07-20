@@ -1,7 +1,9 @@
 import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import type Database from 'better-sqlite3'
-import { openFlowTradeDb, sweepExpiredSignals } from './db.js'
+import { openFlowTradeDb, sweepExpiredSignals, createShadowPathRecorder } from './db.js'
+import { EdgeLab } from './edgeLab.js'
+import { ollamaClient } from '../ai/ollamaClient.js'
 import { SseHub } from './sseHub.js'
 import { Scheduler } from './scheduler.js'
 import { AlpacaBridge, saveAlpacaCredentials } from './alpacaBridge.js'
@@ -59,9 +61,12 @@ export class FlowTradeModule {
   private lastLivenessReconnectAt = 0
   private readonly executionRouter: ExecutionRoutingService
   private readonly reconciler:      ReconciliationService
+  /** Guarded per-tick MFE/MAE write for open shadow trades (R-multiples). */
+  private readonly recordShadowPath: ReturnType<typeof createShadowPathRecorder>
 
   constructor(dbPath: string) {
     this.db           = openFlowTradeDb(dbPath)
+    this.recordShadowPath = createShadowPathRecorder(this.db)
     this.hub          = new SseHub()
     this.scheduler    = new Scheduler()
     this.scanner      = new Scanner()
@@ -382,12 +387,16 @@ export class FlowTradeModule {
   }
 
   /** Resolve open shadow trades for a symbol against the live price. Fills at the
-   *  touched level (clean R-multiple), matching bracket semantics. */
+   *  touched level (clean R-multiple), matching bracket semantics. Also captures
+   *  the price path as MFE/MAE in R units (one guarded, improves-only UPDATE per
+   *  shadow — see createShadowPathRecorder) so future exit experiments have real
+   *  excursion data instead of unknowable hypotheticals. */
   private monitorShadowTrades(sym: string, price: number): void {
     const shadows = this.db.prepare(
       "SELECT * FROM shadow_trades WHERE symbol = ? AND status = 'open'",
     ).all(sym) as ShadowTrade[]
     for (const sh of shadows) {
+      this.recordShadowPath(sh, price)  // before resolution so the final touch is included
       const outcome = shadowResolution(sh.direction, price, sh.stop_level, sh.target_level)
       if (!outcome) continue
       this.closeShadowTrade(sh, outcome === 'stop_hit' ? sh.stop_level : sh.target_level, outcome)
@@ -1388,6 +1397,63 @@ export class FlowTradeModule {
     app.get('/flow-trade/scorecard-effective', (req, reply) => {
       if (!requireAuth(req, reply)) return
       return this.scorecard.getEffectiveEntries()
+    })
+
+    // ── Edge Lab — dimensional slicing of realized outcomes ───────────────
+    // Honest by construction: only realized entry/stop/target outcomes are
+    // sliced (no price paths exist in history, so alternate-exit hypotheticals
+    // are not computable and never claimed). Findings require n ≥ 15 and
+    // |Δ expectancy| ≥ 0.15R vs the dimension's baseline. Computed on demand
+    // with a 60 s in-memory cache — trades resolve slowly, the data barely
+    // moves inside a minute.
+    const edgeLab = new EdgeLab(this.db)
+    let edgeLabCache: { ts: number; payload: unknown } | null = null
+    const buildEdgeLabPayload = () => {
+      if (edgeLabCache && Date.now() - edgeLabCache.ts < 60_000) return edgeLabCache.payload as any
+      const { overall, dimensions } = edgeLab.summary()
+      const payload = {
+        generatedAt: new Date().toISOString(),
+        overall,
+        findings: edgeLab.mineFindings(),
+        dimensions,
+      }
+      edgeLabCache = { ts: Date.now(), payload }
+      return payload
+    }
+
+    app.get('/flow-trade/edge-lab', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      return buildEdgeLabPayload()
+    })
+
+    // Optional AI garnish: one plain-English paragraph over the deterministic
+    // findings. The findings themselves are the product — a bridge failure is
+    // surfaced as 502, never papered over with fake prose.
+    app.post('/flow-trade/edge-lab/narrate', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const { overall, findings } = buildEdgeLabPayload()
+      const lines = findings.map((f: any) =>
+        `- [${f.direction}] ${f.dimensionLabel} = ${f.slice}: n=${f.n}, win rate ${(f.winRate * 100).toFixed(0)}%, ` +
+        `expectancy ${f.expectancyR >= 0 ? '+' : ''}${f.expectancyR}R vs baseline ${f.parentExpectancyR >= 0 ? '+' : ''}${f.parentExpectancyR}R ` +
+        `(Δ ${f.deltaR >= 0 ? '+' : ''}${f.deltaR}R)`,
+      )
+      const prompt =
+        `You summarize statistical findings from a day-trading validation system for its single operator.\n` +
+        `Overall: ${overall.n} resolved trades (${overall.shadowN} shadow paper trades, ${overall.realN} real), ` +
+        `win rate ${(overall.winRate * 100).toFixed(0)}%, expectancy ${overall.expectancyR}R per trade. ` +
+        `Targets are >= 2:1 reward-to-risk, so ~33% win rate is breakeven.\n` +
+        (lines.length
+          ? `Findings — slices whose realized expectancy differs from their dimension baseline by >= 0.15R (n >= 15):\n${lines.join('\n')}\n`
+          : `No slice currently clears the statistical bar (n >= 15 and |delta| >= 0.15R).\n`) +
+        `Write ONE plain-English paragraph (under 120 words) telling the operator what these numbers say: ` +
+        `what to lean into ("exploit") and what to cut ("avoid"), citing the n and R numbers. ` +
+        `Only use the numbers given — do not invent statistics, do not give generic trading advice, no disclaimers, no lists.`
+      try {
+        const res = await ollamaClient.generate(prompt, { temperature: 0.3, timeoutMs: 60_000 })
+        return { text: res.text, model: res.model, ms: res.ms }
+      } catch (e: any) {
+        return reply.code(502).send({ error: String(e?.message ?? e) })
+      }
     })
 
     // ── Machine-readable strategy definitions (spec §3.5) ─────────────────

@@ -86,6 +86,13 @@ export const flowTradeApi = {
   getMonthAudit:       (month)       => req('GET',    `/flow-trade/month-audit${month ? `?month=${month}` : ''}`),
   // Signal analytics — cumulative pattern & level win rates across all closed positions
   getSignalAnalytics:  ()            => req('GET',    '/flow-trade/signal-analytics'),
+  // Edge Lab — dimensional slices of realized shadow/real outcomes in R-multiples.
+  // { generatedAt, overall, findings, dimensions }. 404s on daemon builds older
+  // than the Edge Lab; callers must fall back gracefully.
+  getEdgeLab:          ()            => req('GET',    '/flow-trade/edge-lab'),
+  // AI garnish over the deterministic findings — { text, model, ms }; 502 when
+  // the local LLM bridge is down (surface the error, never fake prose).
+  narrateEdgeLab:      ()            => req('POST',   '/flow-trade/edge-lab/narrate', {}),
   // Approval queue
   getApprovalQueue:    ()            => req('GET',    '/flow-trade/approval-queue'),
   approveQueueItem:    (id, qty)     => req('POST',   `/flow-trade/approval-queue/${id}/approve`, { qty }),
