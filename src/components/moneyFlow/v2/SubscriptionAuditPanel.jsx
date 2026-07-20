@@ -124,7 +124,7 @@ function DraftBox({ finding }) {
   )
 }
 
-export default function SubscriptionAuditPanel() {
+export default function SubscriptionAuditPanel({ onAddSubscription, onImport, onLinkBank }) {
   const billsMap = useStoreSelector((s) => s.moneyFlowBills) || {}
   const spendLog = useStoreSelector((s) => s.moneyFlowSpendLog) || []
   const txns = useMemo(() => getPlaidTransactions(), [])
@@ -134,16 +134,30 @@ export default function SubscriptionAuditPanel() {
   )
 
   if (audit.status === 'no_data') {
+    const actionCls =
+      'rounded-lg border border-[rgba(192,132,252,0.35)] bg-[rgba(192,132,252,0.10)] px-3 py-1.5 text-xs font-medium text-[#c084fc] transition-colors hover:bg-[rgba(192,132,252,0.18)]'
     return (
       <MoneyCard>
         <p className="mb-1 flex items-center gap-2 text-sm font-semibold text-white">
           <SearchCheck size={15} className="text-[#c084fc]" /> Subscription audit
         </p>
         <p className="meta-text">
-          Nothing to audit yet. The audit runs on your real charges only — link a bank, import a statement, or add
-          bills and subscriptions, and I&apos;ll check for price creep, unused subscriptions, and overlapping services.
-          No sample findings are shown.
+          Nothing to audit yet. The audit runs on your real charges only — no sample findings are shown. Feed it one
+          of these and I&apos;ll check for price creep, unused subscriptions, and overlapping services:
         </p>
+        {/* Paired actions — the exact three inputs the audit runs on, one click
+            each, instead of prose pointing at controls elsewhere on the page. */}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {onLinkBank && (
+            <button type="button" onClick={onLinkBank} className={actionCls}>Link a bank</button>
+          )}
+          {onImport && (
+            <button type="button" onClick={onImport} className={actionCls}>Import a statement</button>
+          )}
+          {onAddSubscription && (
+            <button type="button" onClick={onAddSubscription} className={actionCls}>Add a subscription</button>
+          )}
+        </div>
       </MoneyCard>
     )
   }

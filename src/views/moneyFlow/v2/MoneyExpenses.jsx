@@ -10,6 +10,7 @@
 // when nothing's linked yet.
 
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Plus, X } from 'lucide-react'
 import MoneyCard from '../../../components/moneyFlow/v2/MoneyCard.jsx'
 import MoneyAmount from '../../../components/moneyFlow/v2/MoneyAmount.jsx'
@@ -171,6 +172,7 @@ function AddButton({ onClick }) {
 }
 
 export default function MoneyExpenses() {
+  const navigate = useNavigate()
   const [tab, setTab] = useState('bills')
   const [strategy, setStrategy] = useState('avalanche')
   const [addKind, setAddKind] = useState(null) // 'bill' | 'sub' | null
@@ -244,7 +246,11 @@ export default function MoneyExpenses() {
 
       {tab === 'bills' ? (
         <div className="space-y-6">
-          <SubscriptionAuditPanel />
+          <SubscriptionAuditPanel
+            onAddSubscription={() => setAddKind('sub')}
+            onImport={() => navigate('/money-flow/transactions', { state: { action: 'import' } })}
+            onLinkBank={() => navigate('/money-flow/accounts')}
+          />
           <div className="grid gap-6 lg:grid-cols-3">
             <MoneyCard className="lg:col-span-2">
               <div className="mb-3 flex items-center justify-between gap-3">
