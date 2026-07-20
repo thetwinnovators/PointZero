@@ -87,8 +87,8 @@ export const WORKFLOWS = [
     lastRunAt: null, nextRunAt: null, lastOutcome: null, createdBy: 'system',
     steps: [
       { id: 's1', type: 'read',     label: 'Gather week\'s signals',     detail: 'Reads signals, saves, and notes from the past 7 days' },
-      { id: 's2', type: 'ai',       label: 'Recommend content angles',  detail: 'Identifies the top 3 ideas worth publishing this week' },
-      { id: 's3', type: 'ai',       label: 'Draft content packet',      detail: 'Writes a LinkedIn post, Instagram caption, and a short X thread' },
+      { id: 's2', type: 'ai',       label: 'Recommend content angles',  detail: 'Identifies the top 3 ideas worth publishing this week, weighting angles similar to the user\'s best-performing published posts (see performance context; if it says there is not enough data, choose on merit alone)' },
+      { id: 's3', type: 'ai',       label: 'Draft content packet',      detail: 'Writes a LinkedIn post, Instagram caption, and a short X thread. Apply the performance context: lean toward hooks, lengths, and posting patterns that measurably worked; never cite metrics in the copy itself, and if the context says there is not enough data, draft on brand fundamentals' },
       { id: 's4', type: 'approval', label: 'Review content packet',     detail: 'You pick, refine, and approve what to publish' },
     ],
   },

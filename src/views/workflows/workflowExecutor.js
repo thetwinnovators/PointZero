@@ -9,6 +9,7 @@ import { generateResponse } from '../../lib/llm/ollama.js'
 import { createExecution, finaliseExecution, addExecution } from './executionStorage.js'
 import { saveWorkflowArtifact } from './workflowArtifacts.js'
 import { createTask } from '../../flowtask/flowtaskApi.js'
+import { buildPerformanceContext } from '../../lib/content/performanceContext.js'
 
 // ── Desktop Commander tool resolver ───────────────────────────────────────────
 
@@ -252,6 +253,15 @@ async function executeReadStep(step, workflow, userTopic = '') {
 
 async function executeAIStep(step, workflow, ctx, stepIndex, userTopic = '') {
   const ctxSummary = ctx.getSummary(stepIndex)
+
+  // Content loop: drafting workflows see what actually performed. The block is
+  // deterministic from the published ledger — with <4 measured posts it says
+  // "not enough performance data yet" so nothing is invented.
+  let performanceBlock = ''
+  if (workflow.output?.kind === 'content_draft') {
+    try { performanceBlock = buildPerformanceContext() } catch { /* ledger unreadable — draft without it */ }
+  }
+
   const prompt = [
     `You are an automation step in a workflow called "${workflow.name}".`,
     userTopic
@@ -260,6 +270,7 @@ async function executeAIStep(step, workflow, ctx, stepIndex, userTopic = '') {
     `Task: ${step.label}`,
     ctxSummary ? `Context from prior steps:\n${ctxSummary}` : '',
     `Instructions: ${step.detail}`,
+    performanceBlock ? `Performance context (from the user's published-post ledger):\n${performanceBlock}` : '',
     `Complete this task concisely. Return only the result, no preamble.`,
   ]
     .filter(Boolean)

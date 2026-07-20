@@ -11,6 +11,7 @@ import type { MCPToolDefinition } from '../types.js'
 import { BUFFER_TOOLS, HIGGSFIELD_TOOLS, API_KEY_INTEGRATION_NAMES } from '../hooks/useApiKeyTools.js'
 import { BUFFER_CONFIG } from '../../lib/bufferConfig.js'
 import { bufferApi } from '../../lib/bufferApi.js'
+import { recordPublish } from '../../lib/content/publishLedger.js'
 import { generateImage, generateVideo, getJobStatus, getProviderStatus } from '../../lib/mediaGeneration.js'
 
 export { API_KEY_INTEGRATION_NAMES }
@@ -47,6 +48,34 @@ function pick(input: Record<string, unknown>, keys: string[]): unknown {
   return undefined
 }
 
+/**
+ * Record Buffer-sent posts in the published ledger (content loop). Best-effort:
+ * a ledger hiccup must never fail the actual Buffer call.
+ */
+function recordBufferPublishes(
+  output: { updates?: Array<{ id?: string; due_at?: number; scheduled_at?: number }> },
+  text: string,
+  draftId?: string,
+): void {
+  try {
+    const updates = Array.isArray(output?.updates) && output.updates.length > 0
+      ? output.updates
+      : [{}] // Buffer confirmed success without echoing updates — still record once
+    for (const u of updates) {
+      const dueSec = u.due_at ?? u.scheduled_at
+      recordPublish({
+        draftId,
+        text,
+        channel: 'buffer',
+        bufferUpdateId: u.id,
+        publishedAt: typeof dueSec === 'number' && dueSec > 0
+          ? new Date(dueSec * 1000).toISOString()
+          : undefined,
+      })
+    }
+  } catch { /* ledger is advisory — never break the publish */ }
+}
+
 /** Execute one API-key tool against its real backend. */
 export async function executeApiKeyTool(
   tool: MCPToolDefinition,
@@ -60,17 +89,25 @@ export async function executeApiKeyTool(
         return { success: true, output: await bufferApi.getProfiles() }
       case 'get_pending_queue':
         return { success: true, output: await bufferApi.getPendingQueue(pick(input, ['profileId', 'profile_id', 'profile']) as string) }
-      case 'schedule_post':
-        return { success: true, output: await bufferApi.schedulePost({
+      case 'schedule_post': {
+        const text = pick(input, ['text', 'content', 'caption', 'message']) as string
+        const output = await bufferApi.schedulePost({
           profileId:   pick(input, ['profileId', 'profile_id', 'profile']) as string,
-          text:        pick(input, ['text', 'content', 'caption', 'message']) as string,
+          text,
           scheduledAt: pick(input, ['scheduledAt', 'scheduled_at', 'time', 'when']) as string,
-        }) }
-      case 'publish_now':
-        return { success: true, output: await bufferApi.publishNow({
+        })
+        recordBufferPublishes(output, text, pick(input, ['draftId', 'draft_id']) as string | undefined)
+        return { success: true, output }
+      }
+      case 'publish_now': {
+        const text = pick(input, ['text', 'content', 'caption', 'message']) as string
+        const output = await bufferApi.publishNow({
           profileId: pick(input, ['profileId', 'profile_id', 'profile']) as string,
-          text:      pick(input, ['text', 'content', 'caption', 'message']) as string,
-        }) }
+          text,
+        })
+        recordBufferPublishes(output, text, pick(input, ['draftId', 'draft_id']) as string | undefined)
+        return { success: true, output }
+      }
       case 'delete_post':
         return { success: true, output: await bufferApi.deletePost({
           updateId: pick(input, ['updateId', 'update_id', 'id', 'postId', 'post_id']) as string,
