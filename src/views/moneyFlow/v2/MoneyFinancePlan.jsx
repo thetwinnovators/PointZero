@@ -347,10 +347,20 @@ export default function MoneyFinancePlan() {
       </div>
 
       {/* Cashflow scenario projector — deterministic month-by-month math on the
-          same plan inputs; variants wired from the subscription audit. */}
+          same plan inputs; variants wired from the subscription audit. Gates on
+          the SAME missing income as the Master Plan card above, so when income
+          is absent we show one compact pointer instead of a duplicate
+          "add your income" card on the same page. */}
       <div>
         <p className="meta-text mb-3 uppercase tracking-wide">Scenarios</p>
-        <ScenariosPanel />
+        {incomeMissing ? (
+          <p className="meta-text">
+            Unlocks with the Master Plan — set your income above and this section will
+            project how cancelling subscriptions or extra debt payments move your dates.
+          </p>
+        ) : (
+          <ScenariosPanel />
+        )}
       </div>
     </div>
   )
