@@ -15,6 +15,7 @@ import { showToast } from '../notifications/toastStore.js'
 import ChatMessage from '../components/chat/ChatMessage.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
 import Scorecard from './components/Scorecard.jsx'
+import BuildKitTab from '../venture-flow/BuildKitTab.jsx'
 import ScoreAudit from './components/ScoreAudit.jsx'
 import PainSolutionMap from './components/PainSolutionMap.jsx'
 import FeasibilityTable from './components/FeasibilityTable.jsx'
@@ -33,6 +34,7 @@ const TABS = [
   { id: 'feasibility', label: 'Feasibility' },
   { id: 'scorecard',   label: 'Scorecard'   },
   { id: 'report',      label: 'Report'      },
+  { id: 'buildkit',    label: 'Build Kit'   },
 ]
 
 // Map a tab to the stage key whose failure card belongs in that slot.
@@ -1631,6 +1633,16 @@ export default function VentureFlowDetail() {
               </button>
             </div>
           )
+      )}
+
+      {/* Build Kit — unlocked by a BUILD/VALIDATE verdict; locked note otherwise.
+          LLM failures inside the tab surface through the shared generateError banner. */}
+      {tab === 'buildkit' && (
+        <BuildKitTab
+          item={item}
+          verdictInfo={verdictInfo}
+          onError={(field, message) => setGenerateError({ field, message })}
+        />
       )}
 
     </div>
