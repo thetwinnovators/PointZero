@@ -623,7 +623,7 @@ export class FlowTradeModule {
         continue
       }
 
-      const check  = this.riskEngine.canOpenSignal(this.accountBalance, raw.symbol)
+      const check  = this.riskEngine.canOpenSignal(this.accountBalance)
       const status = check.allowed ? 'active' : 'risk_blocked'
       this.writeSignal(raw, status)
       this.hub.emit({ type: check.allowed ? 'signal' : 'signal_blocked', data: { ...raw, status } })
@@ -696,8 +696,10 @@ export class FlowTradeModule {
       const reason = 'Restricted mode — symbol not in approved list'
       console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
-      const etfEntry = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)
-      if (etfEntry?.status !== 'disabled') this.openShadowTrade(signal, regime)
+      // Shadow unconditionally — 'disabled' gates capital, never data. A shadow
+      // risks nothing, and without fresh samples a bucket auto-disabled on 10
+      // noisy trades could never be re-evaluated (the v5 R-scorecard needs ≥20).
+      this.openShadowTrade(signal, regime)
       return
     }
 
@@ -716,14 +718,17 @@ export class FlowTradeModule {
     if (elig.sizeMultiplier === 0) {
       console.log(`[flow-trade] autopilot ${elig.tier} ${signal.symbol} (${signal.setup_type}/${regime}): ${elig.reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason: elig.reason } })
-      // Open a paper-only shadow trade whenever this setup COULD eventually
-      // promote: any regime the scanner trades (only news_distorted is truly
-      // no-trade) and a bucket that isn't manually disabled. Independent of the
-      // account halt above — shadow has no capital to protect, so learning
-      // continues even while real placement is blocked. Chop is included: the
-      // fade is designed for it, so it must be allowed to earn a record.
+      // Open a paper-only shadow trade in every regime the scanner trades
+      // (only news_distorted is truly no-trade). 'disabled' is deliberately NOT
+      // checked here: it gates capital, never data. Shadows risk nothing, and
+      // blocking them made auto-disabled buckets (judged on as few as 10
+      // dollar-scored trades) permanently unmeasurable — starving the v5
+      // R-scorecard, which needs ≥20 samples before it can rule anything.
+      // Real placement for disabled buckets stays blocked in
+      // checkAutopilotEligibility. Independent of the account halt above —
+      // learning continues even while real placement is blocked.
       const tradeableRegime = regime !== 'news_distorted'
-      if (tradeableRegime && entry?.status !== 'disabled') {
+      if (tradeableRegime) {
         this.openShadowTrade(signal, regime)
       }
       return
