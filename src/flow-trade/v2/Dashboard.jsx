@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X, AlertTriangle } from 'lucide-react'
 import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip, ModeBadge, AutopilotTierBadge } from './ui.jsx'
+import { bySignalRank, pickTop } from './topPick.js'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { ProviderStatusBadge } from '../ProviderStatusBadge.jsx'
 
@@ -112,7 +113,7 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 }
 
 // ── Triage card (8-row structured layout) ────────────────────────────────────
-function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition = false, feedBaseline = null, risk = null }) {
+function TriageCard({ sym, onSelect, isTopPick = false, isDisabledLeader = false, placeOrder, inPosition = false, feedBaseline = null, risk = null }) {
   const T = useT()
   const { aiMode } = useV2()
   const showTier   = (aiMode === 'autopilot' || aiMode === 'approval') && !!sym.autopilotTier
@@ -210,9 +211,19 @@ function TriageCard({ sym, onSelect, isTopPick = false, placeOrder, inPosition =
         {isTopPick && (
           <span
             className="inline-flex items-center rounded flex-shrink-0"
+            title="Best actionable setup — ranked by validation tier (Full > Limited > Shadow), then confirmation × R/R. Signals from disabled strategies never take the star."
             style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', color: '#fbbf24', background: 'rgba(251,191,36,0.12)' }}
           >
             ★ Top pick
+          </span>
+        )}
+        {isDisabledLeader && (
+          <span
+            className="inline-flex items-center rounded flex-shrink-0"
+            title="Ranked #1 by confirmation × R/R, but this strategy-symbol-regime is disabled after a losing record — capital is gated while shadow-tracking keeps scoring it. Chart quality isn't edge."
+            style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: 'rgba(255,255,255,0.55)', background: 'rgba(255,255,255,0.06)' }}
+          >
+            Best chart — strategy disabled
           </span>
         )}
       </div>
@@ -576,10 +587,10 @@ export function Dashboard({ onSelectSymbol }) {
     }
   }, [signals])
 
-  // Rank best → least by setup quality (conviction × R/R) — the same score that
-  // defines the Top pick, so the best setup always leads its section.
-  const score   = s => (s.conviction ?? 0) * (s.rr ?? 1)
-  const byScore = (a, b) => score(b) - score(a)
+  // Rank best → least: validation tier first (Full > Limited > Shadow >
+  // Disabled), then setup quality (confirmation × R/R). Evidence outranks
+  // looks — see topPick.js.
+  const byScore = bySignalRank
   const held    = s => positions.some(p => p.symbol === s.ticker)
 
   // Held symbols are pulled into their own section at the top; the rest stay in
@@ -593,8 +604,10 @@ export function Dashboard({ onSelectSymbol }) {
   // Cards suppress their feed badge when it matches this strip-level aggregate
   const feedBaseline = aggregateFeedStatus(watchlist)
 
-  // Top pick — best actionable opportunity (leader of the sorted list)
-  const topPick = actionable[0] ?? null
+  // Top pick — best actionable signal whose strategy isn't disabled. When every
+  // actionable signal is from a disabled bucket, the leader gets an honest
+  // "best chart, disabled strategy" label instead of the star.
+  const { topPick, disabledLeader } = pickTop(actionable)
 
   return (
     <div className="flex flex-col flex-1 min-w-0">
@@ -688,7 +701,7 @@ export function Dashboard({ onSelectSymbol }) {
             ) : (
               <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
                 {actionable.map(sym => (
-                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
+                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} isDisabledLeader={sym.ticker === disabledLeader?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
                 ))}
               </div>
             )}
