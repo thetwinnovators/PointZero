@@ -223,7 +223,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, isDisabledLeader = false
             title="Ranked #1 by confirmation × R/R, but this strategy-symbol-regime is disabled after a losing record — capital is gated while shadow-tracking keeps scoring it. Chart quality isn't edge."
             style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: 'rgba(255,255,255,0.55)', background: 'rgba(255,255,255,0.06)' }}
           >
-            Best chart — strategy disabled
+            Best chart · disabled
           </span>
         )}
       </div>
