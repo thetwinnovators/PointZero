@@ -9,7 +9,7 @@
 // shut it down gracefully over HTTP.
 import { existsSync, readFileSync, openSync, closeSync, readSync, statSync, renameSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { spawn } from 'node:child_process'
+import { spawn, execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { request } from 'node:http'
 import { homedir } from 'node:os'
@@ -136,6 +136,15 @@ export class LauncherService {
     })
   }
 
+  /** Fire the per-user "FlowAgentDaemon" scheduled task (registered by
+   *  daemon/scripts/install-startup-task.ps1). Resolves false when the task
+   *  doesn't exist or schtasks errors, so callers can fall back to spawning. */
+  #runStartupTask() {
+    return new Promise((resolve) => {
+      execFile('schtasks', ['/run', '/tn', 'FlowAgentDaemon'], { windowsHide: true }, (err) => resolve(!err))
+    })
+  }
+
   #postShutdown(port, token) {
     return new Promise((resolve) => {
       const req = request({
@@ -217,66 +226,80 @@ export class LauncherService {
     this.#setState('starting')
     this.#log('[launcher] starting daemon…')
 
-    const tsxCli     = join(DAEMON_DIR, 'node_modules', 'tsx', 'dist', 'cli.mjs')
-    const serverEntry = join(DAEMON_DIR, 'src', 'server.ts')
+    // Prefer the per-user "FlowAgentDaemon" scheduled task when available:
+    // Task Scheduler launches in the real user session, so the daemon gets
+    // normal network access even when this Vite runs inside a sandboxed
+    // automation environment — a detached child of a sandboxed process loses
+    // its network context (feeds fail with "fetch failed" while /health still
+    // answers). This also makes the System panel's Restart button safe no
+    // matter which environment owns the dev server. Falls back to a direct
+    // detached spawn when the task isn't registered (fresh setups).
+    const delegated = process.platform === 'win32' && await this.#runStartupTask()
+    if (delegated) {
+      this.#log('[launcher] delegated start to the FlowAgentDaemon scheduled task')
+    } else {
+      const tsxCli      = join(DAEMON_DIR, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+      const serverEntry = join(DAEMON_DIR, 'src', 'server.ts')
 
-    if (!existsSync(join(DAEMON_DIR, 'package.json'))) {
-      this.#lastError = 'daemon directory not found'
-      this.#log(`[launcher] error: ${this.#lastError}`)
-      this.#setState('error')
-      this.#scheduleErrorRetry()
-      return
-    }
-    if (!existsSync(tsxCli)) {
-      this.#lastError = 'tsx not found — run npm install in daemon/'
-      this.#log(`[launcher] error: ${this.#lastError}`)
-      this.#setState('error')
-      this.#scheduleErrorRetry()
-      return
-    }
-
-    // Pass --use-system-ca so the daemon process trusts Windows system CA certs
-    // for outbound HTTPS calls (same reason as the Vite dev-server startup flag).
-    //
-    // Detached + file stdio: the daemon must outlive this Vite process, and a
-    // detached child writing to inherited pipes would crash with EPIPE the
-    // moment Vite exits — so output goes straight to ~/.flowagent/daemon.log
-    // (surfaced in the System panel via daemonLogTail).
-    mkdirSync(join(homedir(), '.flowagent'), { recursive: true })
-    rotateLogIfLarge()
-    const logFd = openSync(DAEMON_LOG, 'a')
-    const nodeArgs = ['--use-system-ca', tsxCli, serverEntry]
-    let proc
-    try {
-      // TLS verification stays ON: --use-system-ca (above) trusts the Windows
-      // cert store, which is the correct fix for local SSL interception. This
-      // process sends brokerage credentials over HTTPS — never weaken it with
-      // NODE_TLS_REJECT_UNAUTHORIZED=0.
-      proc = spawn(process.execPath, nodeArgs, {
-        cwd:      DAEMON_DIR,
-        env:      { ...process.env },
-        detached: true,
-        stdio:    ['ignore', logFd, logFd],
-      })
-    } finally {
-      closeSync(logFd) // child holds its own duplicate of the descriptor
-    }
-    proc.unref()
-    this.#proc = proc
-    this.#pid  = proc.pid ?? null
-
-    proc.on('exit', (code, signal) => {
-      this.#proc = null; this.#pid = null
-      const unexpected = this.#state !== 'stopping'
-      if (unexpected && code !== 0 && signal !== 'SIGTERM') {
-        this.#log(`[launcher] daemon exited unexpectedly (code=${code} signal=${signal})`)
+      if (!existsSync(join(DAEMON_DIR, 'package.json'))) {
+        this.#lastError = 'daemon directory not found'
+        this.#log(`[launcher] error: ${this.#lastError}`)
+        this.#setState('error')
+        this.#scheduleErrorRetry()
+        return
       }
-      this.#stopPollTimer()
-      if (unexpected && this.#state === 'online') this.#setState('offline')
-      else if (this.#state === 'stopping')        this.#setState('offline')
-    })
+      if (!existsSync(tsxCli)) {
+        this.#lastError = 'tsx not found — run npm install in daemon/'
+        this.#log(`[launcher] error: ${this.#lastError}`)
+        this.#setState('error')
+        this.#scheduleErrorRetry()
+        return
+      }
 
-    // Startup health poll
+      // Pass --use-system-ca so the daemon process trusts Windows system CA certs
+      // for outbound HTTPS calls (same reason as the Vite dev-server startup flag).
+      //
+      // Detached + file stdio: the daemon must outlive this Vite process, and a
+      // detached child writing to inherited pipes would crash with EPIPE the
+      // moment Vite exits — so output goes straight to ~/.flowagent/daemon.log
+      // (surfaced in the System panel via daemonLogTail).
+      mkdirSync(join(homedir(), '.flowagent'), { recursive: true })
+      rotateLogIfLarge()
+      const logFd = openSync(DAEMON_LOG, 'a')
+      const nodeArgs = ['--use-system-ca', tsxCli, serverEntry]
+      let proc
+      try {
+        // TLS verification stays ON: --use-system-ca (above) trusts the Windows
+        // cert store, which is the correct fix for local SSL interception. This
+        // process sends brokerage credentials over HTTPS — never weaken it with
+        // NODE_TLS_REJECT_UNAUTHORIZED=0.
+        proc = spawn(process.execPath, nodeArgs, {
+          cwd:      DAEMON_DIR,
+          env:      { ...process.env },
+          detached: true,
+          stdio:    ['ignore', logFd, logFd],
+        })
+      } finally {
+        closeSync(logFd) // child holds its own duplicate of the descriptor
+      }
+      proc.unref()
+      this.#proc = proc
+      this.#pid  = proc.pid ?? null
+
+      proc.on('exit', (code, signal) => {
+        this.#proc = null; this.#pid = null
+        const unexpected = this.#state !== 'stopping'
+        if (unexpected && code !== 0 && signal !== 'SIGTERM') {
+          this.#log(`[launcher] daemon exited unexpectedly (code=${code} signal=${signal})`)
+        }
+        this.#stopPollTimer()
+        if (unexpected && this.#state === 'online') this.#setState('offline')
+        else if (this.#state === 'stopping')        this.#setState('offline')
+      })
+    }
+
+    // Startup health poll — either path: the daemon rewrites daemon.json on
+    // boot; a task-started daemon is adopted with no owned process handle.
     const deadline = Date.now() + STARTUP_TIMEOUT_MS
     await new Promise((resolve) => {
       const poll = async () => {
