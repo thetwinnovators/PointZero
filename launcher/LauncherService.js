@@ -1,6 +1,13 @@
 // launcher/LauncherService.js
 // Lifecycle manager for the FlowAgent daemon process. No HTTP knowledge.
-import { existsSync, readFileSync } from 'node:fs'
+//
+// The daemon is spawned DETACHED with its output redirected to
+// ~/.flowagent/daemon.log, so it survives the Vite dev server closing. The
+// trading engine and schedulers therefore keep running when the app isn't
+// open; the next app session adopts the running daemon via /health instead
+// of spawning a second one. Explicit Stop/Restart in the System panel still
+// shut it down gracefully over HTTP.
+import { existsSync, readFileSync, openSync, closeSync, readSync, statSync, renameSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -35,6 +42,34 @@ const ONLINE_POLL_MS        = 5_000
 const HEALTH_FAIL_THRESHOLD = 3
 const STOP_KILL_TIMEOUT_MS  = 5_000
 const ERROR_RETRY_MS        = 15_000 // retry adopting a daemon that appeared after an error
+
+// Detached-daemon output lands here (the startup task's script uses the same
+// file). Rotated once at spawn when it outgrows the cap.
+const DAEMON_LOG      = join(homedir(), '.flowagent', 'daemon.log')
+const LOG_ROTATE_BYTES = 5 * 1024 * 1024
+
+function rotateLogIfLarge() {
+  try {
+    if (existsSync(DAEMON_LOG) && statSync(DAEMON_LOG).size > LOG_ROTATE_BYTES) {
+      renameSync(DAEMON_LOG, `${DAEMON_LOG}.old`)
+    }
+  } catch { /* rotation is best-effort */ }
+}
+
+/** Last `maxLines` lines of the daemon log (reads at most the final 64 KB). */
+export function daemonLogTail(maxLines = 100) {
+  try {
+    if (!existsSync(DAEMON_LOG)) return []
+    const size  = statSync(DAEMON_LOG).size
+    const start = Math.max(0, size - 64 * 1024)
+    const fd    = openSync(DAEMON_LOG, 'r')
+    try {
+      const buf = Buffer.alloc(size - start)
+      readSync(fd, buf, 0, buf.length, start)
+      return buf.toString('utf8').split(/\r?\n/).filter(Boolean).slice(-maxLines)
+    } finally { closeSync(fd) }
+  } catch { return [] }
+}
 
 export class LauncherService {
   #state        = 'offline'
@@ -202,25 +237,34 @@ export class LauncherService {
 
     // Pass --use-system-ca so the daemon process trusts Windows system CA certs
     // for outbound HTTPS calls (same reason as the Vite dev-server startup flag).
+    //
+    // Detached + file stdio: the daemon must outlive this Vite process, and a
+    // detached child writing to inherited pipes would crash with EPIPE the
+    // moment Vite exits — so output goes straight to ~/.flowagent/daemon.log
+    // (surfaced in the System panel via daemonLogTail).
+    mkdirSync(join(homedir(), '.flowagent'), { recursive: true })
+    rotateLogIfLarge()
+    const logFd = openSync(DAEMON_LOG, 'a')
     const nodeArgs = ['--use-system-ca', tsxCli, serverEntry]
-    const proc = spawn(process.execPath, nodeArgs, {
-      cwd:   DAEMON_DIR,
-      env:   { ...process.env, NODE_TLS_REJECT_UNAUTHORIZED: '0' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
+    let proc
+    try {
+      // TLS verification stays ON: --use-system-ca (above) trusts the Windows
+      // cert store, which is the correct fix for local SSL interception. This
+      // process sends brokerage credentials over HTTPS — never weaken it with
+      // NODE_TLS_REJECT_UNAUTHORIZED=0.
+      proc = spawn(process.execPath, nodeArgs, {
+        cwd:      DAEMON_DIR,
+        env:      { ...process.env },
+        detached: true,
+        stdio:    ['ignore', logFd, logFd],
+      })
+    } finally {
+      closeSync(logFd) // child holds its own duplicate of the descriptor
+    }
+    proc.unref()
     this.#proc = proc
     this.#pid  = proc.pid ?? null
 
-    proc.stdout?.on('data', (chunk) => {
-      const line = `[daemon] ${chunk.toString().trimEnd()}`
-      this.#log(line)
-      process.stdout.write(`\x1b[36m${line}\x1b[0m\n`)
-    })
-    proc.stderr?.on('data', (chunk) => {
-      const line = `[daemon:err] ${chunk.toString().trimEnd()}`
-      this.#log(line)
-      process.stderr.write(`\x1b[31m${line}\x1b[0m\n`)
-    })
     proc.on('exit', (code, signal) => {
       this.#proc = null; this.#pid = null
       const unexpected = this.#state !== 'stopping'
@@ -294,12 +338,7 @@ export class LauncherService {
     this.start()
   }
 
-  killOnExit() {
-    const kill = () => {
-      if (this.#proc) { try { this.#proc.kill('SIGTERM') } catch {} ; this.#proc = null }
-    }
-    process.once('exit',   kill)
-    process.once('SIGINT',  () => { kill(); process.exit(0) })
-    process.once('SIGTERM', () => { kill(); process.exit(0) })
-  }
+  // NOTE: there is intentionally no kill-on-exit hook. The daemon is detached
+  // precisely so the trading engine and schedulers survive the app closing;
+  // only the explicit Stop/Restart controls (or /system/shutdown) end it.
 }

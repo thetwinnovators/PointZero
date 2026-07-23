@@ -3,13 +3,16 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { request as httprequest } from 'node:http'
 import { request as httpsrequest } from 'node:https'
-import { LauncherService } from './launcher/LauncherService.js'
+import { LauncherService, daemonLogTail } from './launcher/LauncherService.js'
 import { loadEnv } from 'vite'
 
 // Exposes the local operator daemon's connection info ({port, token}) to the
 // browser via Vite dev middleware. Also manages the daemon lifecycle via
-// LauncherService: auto-start on Vite boot, stop on Vite exit, and 5 HTTP
-// control routes under /api/launcher/*.
+// LauncherService: start-or-adopt on Vite boot and 5 HTTP control routes
+// under /api/launcher/*. The daemon deliberately OUTLIVES this dev server —
+// it runs detached so the trading engine covers market hours even when the
+// app is closed (a logon scheduled task provides morning coverage; see
+// daemon/scripts/install-startup-task.ps1).
 export default function daemonInfo() {
   const launcher = new LauncherService()
   let env = {}
@@ -23,9 +26,8 @@ export default function daemonInfo() {
     },
     configureServer(server) {
       launcher.start()
-      launcher.killOnExit()
-
-      server.httpServer?.once('close', () => launcher.stop())
+      // No stop-on-close and no kill-on-exit: closing the app must never take
+      // the daemon down with it. Stop/Restart remain explicit user actions.
 
       // ── /api/daemon/info — daemon connection details ──────────────────────
       server.middlewares.use('/api/daemon/info', async (_req, res) => {
@@ -186,7 +188,9 @@ export default function daemonInfo() {
       })
 
       server.middlewares.use('/api/launcher/logs', (_req, res) => {
-        json(res, { logs: launcher.logs })
+        // Launcher lifecycle lines + the detached daemon's own output
+        // (~/.flowagent/daemon.log — the daemon no longer writes to our stdio).
+        json(res, { logs: [...launcher.logs, ...daemonLogTail(100).map((l) => `[daemon] ${l}`)] })
       })
 
       // ── /api/daemon-proxy — transparent HTTP proxy to daemon ──────────────
