@@ -1453,6 +1453,21 @@ export class FlowTradeModule {
       return { symbol: symbol.toUpperCase(), pinned: pinned === 1 }
     })
 
+    // Individual shadow trades — the engine's primary activity while buckets
+    // climb the validation ladder. r_multiple = pnl ÷ initial dollar risk
+    // (qty × entry-to-stop distance); null while the shadow is still open.
+    app.get('/flow-trade/shadow-trades', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const limit = Math.min(200, Math.max(1, Number((req.query as any)?.limit) || 60))
+      const rows = this.db.prepare(
+        'SELECT * FROM shadow_trades ORDER BY opened_at DESC LIMIT ?',
+      ).all(limit) as any[]
+      return rows.map((s) => {
+        const risk = (s.quantity ?? 0) * Math.abs((s.entry_price ?? 0) - (s.stop_level ?? 0))
+        return { ...s, r_multiple: s.pnl != null && risk > 0 ? Math.round((s.pnl / risk) * 100) / 100 : null }
+      })
+    })
+
     app.get('/flow-trade/signals', (req, reply) => {
       if (!requireAuth(req, reply)) return
       const rows = this.db.prepare('SELECT * FROM signals ORDER BY fired_at DESC LIMIT 50').all() as Signal[]

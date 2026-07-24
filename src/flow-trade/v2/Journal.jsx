@@ -750,6 +750,112 @@ function JournalRow({ trade }) {
 }
 
 // ── Journal ───────────────────────────────────────────────────────────────────
+// ── Shadow validation ledger ──────────────────────────────────────────────────
+// Individual paper-only validation trades — the engine's primary activity
+// while buckets climb the ladder. These risk no capital and never touch the
+// account balance; every resolution feeds the scorecard. Hidden entirely when
+// the daemon predates the /flow-trade/shadow-trades route (404) or is offline.
+const SHADOW_OUTCOME = {
+  open:       { label: 'open',       color: '#2dd4bf', bg: 'rgba(45,212,191,0.10)' },
+  stop_hit:   { label: 'stop hit',   color: '#fb7185', bg: 'rgba(251,113,133,0.10)' },
+  target_hit: { label: 'target hit', color: '#2dd4bf', bg: 'rgba(45,212,191,0.10)' },
+  eod_flat:   { label: 'EOD flat',   color: 'rgba(255,255,255,0.55)', bg: 'rgba(255,255,255,0.07)' },
+}
+
+function ShadowLedger() {
+  const T = useT()
+  const [rows, setRows] = useState(null)  // null = unavailable/loading → panel hidden
+
+  useEffect(() => {
+    let alive = true
+    const load = () => flowTradeApi.getShadowTrades(60)
+      .then(r => { if (alive) setRows(Array.isArray(r) ? r : []) })
+      .catch(() => { if (alive) setRows(null) })
+    load()
+    const t = setInterval(load, 30_000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+
+  if (rows === null || rows.length === 0) return null
+
+  const closed = rows.filter(s => s.r_multiple != null)
+  const netR   = closed.reduce((a, s) => a + s.r_multiple, 0)
+  const openN  = rows.filter(s => s.status === 'open').length
+
+  const fmtTime = iso => {
+    const d = new Date(iso)
+    const today = new Date().toDateString() === d.toDateString()
+    return today
+      ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  }
+
+  const th = { fontSize: 10, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', textAlign: 'left', padding: '6px 10px', whiteSpace: 'nowrap' }
+  const td = { fontSize: 11, color: T.fgSecondary, padding: '5px 10px', whiteSpace: 'nowrap', fontFamily: 'monospace' }
+
+  return (
+    <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}`, background: 'rgba(255,255,255,0.02)' }}>
+      <div className="flex items-baseline justify-between flex-wrap gap-2 px-4 pt-3 pb-2">
+        <div>
+          <span style={{ fontSize: 13, fontWeight: 500, color: T.fgPrimary }}>Shadow validation ledger</span>
+          <span style={{ fontSize: 11, color: T.fgTertiary, marginLeft: 8 }}>
+            paper-only — no capital at risk; every resolution feeds the scorecard
+          </span>
+        </div>
+        <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary }}>
+          {openN > 0 && <span style={{ color: '#2dd4bf' }}>{openN} open · </span>}
+          {closed.length} closed · net{' '}
+          <span style={{ color: netR >= 0 ? '#2dd4bf' : '#fb7185', fontWeight: 600 }}>
+            {netR >= 0 ? '+' : ''}{netR.toFixed(2)}R
+          </span>
+        </span>
+      </div>
+      <div style={{ maxHeight: 320, overflowY: 'auto', overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}>
+              <th style={th}>Opened</th><th style={th}>Symbol</th><th style={th}>Setup</th>
+              <th style={th}>Regime</th><th style={th}>Dir</th><th style={th}>Entry</th>
+              <th style={th}>Outcome</th><th style={{ ...th, textAlign: 'right' }}>P&L</th>
+              <th style={{ ...th, textAlign: 'right' }}>R</th>
+              <th style={{ ...th, textAlign: 'right' }} title="Max favorable / adverse excursion while the shadow was open, in R units">MFE / MAE</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(s => {
+              const oc = SHADOW_OUTCOME[s.status] ?? { label: s.status, color: T.fgTertiary, bg: 'transparent' }
+              return (
+                <tr key={s.id} style={{ borderBottom: `0.5px solid rgba(255,255,255,0.04)` }}>
+                  <td style={td}>{fmtTime(s.opened_at)}</td>
+                  <td style={{ ...td, fontWeight: 700, color: T.fgPrimary }}>{s.symbol}</td>
+                  <td style={{ ...td, fontFamily: 'inherit' }}>{legacyLabel(s.setup_type)}</td>
+                  <td style={{ ...td, fontFamily: 'inherit', color: T.fgTertiary }}>{s.regime?.replace(/_/g, ' ')}</td>
+                  <td style={{ ...td, color: s.direction === 'long' ? '#2dd4bf' : '#fb7185' }}>{s.direction === 'long' ? '↑' : '↓'}</td>
+                  <td style={td}>${Number(s.entry_price).toFixed(2)}</td>
+                  <td style={{ ...td, fontFamily: 'inherit' }}>
+                    <span className="rounded px-1.5 py-0.5" style={{ fontSize: 10, fontWeight: 600, color: oc.color, background: oc.bg }}>{oc.label}</span>
+                  </td>
+                  <td style={{ ...td, textAlign: 'right', color: s.pnl == null ? T.fgTertiary : s.pnl >= 0 ? '#2dd4bf' : '#fb7185' }}>
+                    {s.pnl == null ? '—' : `${s.pnl >= 0 ? '+' : ''}$${s.pnl.toFixed(2)}`}
+                  </td>
+                  <td style={{ ...td, textAlign: 'right', color: s.r_multiple == null ? T.fgTertiary : s.r_multiple >= 0 ? '#2dd4bf' : '#fb7185', fontWeight: 600 }}>
+                    {s.r_multiple == null ? '—' : `${s.r_multiple >= 0 ? '+' : ''}${s.r_multiple.toFixed(2)}R`}
+                  </td>
+                  <td style={{ ...td, textAlign: 'right', color: T.fgTertiary }}>
+                    {s.mfe != null || s.mae != null
+                      ? `${s.mfe != null ? `+${Number(s.mfe).toFixed(1)}` : '—'} / ${s.mae != null ? Number(s.mae).toFixed(1) : '—'}`
+                      : '—'}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export function Journal() {
   const T = useT()
   const { journal } = useV2()
@@ -768,12 +874,13 @@ export function Journal() {
 
   if (journal.length === 0) {
     return (
-      <div className="flex flex-col p-5">
+      <div className="flex flex-col p-5 gap-5">
         <EmptyState
           icon={BookOpen}
           title="No closed trades yet"
-          body="Your record builds as setups resolve. Every closed trade is frozen here with the original thesis and the real outcome."
+          body="Your record builds as setups resolve. Every closed trade is frozen here with the original thesis and the real outcome. Meanwhile the shadow ledger below shows the validation trades the engine is running on paper."
         />
+        <ShadowLedger />
       </div>
     )
   }
@@ -891,6 +998,9 @@ export function Journal() {
           </div>
         </div>
       </div>
+
+      {/* Paper-only validation trades — separate from the real-trade record above */}
+      <ShadowLedger />
     </div>
   )
 }

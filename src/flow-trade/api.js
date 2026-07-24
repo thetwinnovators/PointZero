@@ -111,4 +111,8 @@ export const flowTradeApi = {
   flattenSymbol:       (symbol)      => req('POST',   `/flow-trade/flatten-symbol/${symbol}`),
   // Reconciliation
   getReconciliationStatus: ()        => req('GET',    '/flow-trade/reconciliation-status'),
+  // Shadow validation ledger — individual paper-only trades with computed
+  // r_multiple (pnl ÷ initial risk). 404 on pre-2026-07-24 daemons: callers
+  // hide the panel rather than showing an error.
+  getShadowTrades:     (limit = 60)  => req('GET',    `/flow-trade/shadow-trades?limit=${limit}`),
 }
