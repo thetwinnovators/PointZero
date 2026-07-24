@@ -342,18 +342,30 @@ export class LauncherService {
     const cfg = this.#readDaemonCfg()
     if (cfg) await this.#postShutdown(cfg.port, cfg.token)
 
-    await new Promise((resolve) => {
-      if (!this.#proc) { this.#setState('offline'); resolve(); return }
+    if (this.#proc) {
+      await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          this.#log('[launcher] force-killing daemon (stop timeout)')
+          if (this.#proc) try { this.#proc.kill('SIGKILL') } catch {}
+          this.#setState('offline')
+          resolve()
+        }, STOP_KILL_TIMEOUT_MS)
 
-      const timer = setTimeout(() => {
-        this.#log('[launcher] force-killing daemon (stop timeout)')
-        if (this.#proc) try { this.#proc.kill('SIGKILL') } catch {}
-        this.#setState('offline')
-        resolve()
-      }, STOP_KILL_TIMEOUT_MS)
+        this.#proc.once('exit', () => { clearTimeout(timer); this.#setState('offline'); resolve() })
+      })
+      return
+    }
 
-      this.#proc.once('exit', () => { clearTimeout(timer); this.#setState('offline'); resolve() })
-    })
+    // Adopted daemon — no process handle, so wait for /health to actually go
+    // dark. Without this, restart() races in while the old daemon is still
+    // dying, adopts the corpse, and ends up offline (seen live 2026-07-24).
+    if (cfg) {
+      const deadline = Date.now() + STOP_KILL_TIMEOUT_MS
+      while (Date.now() < deadline && await this.#pingHealth(cfg.port)) {
+        await new Promise((r) => setTimeout(r, 250))
+      }
+    }
+    this.#setState('offline')
   }
 
   async restart() {
