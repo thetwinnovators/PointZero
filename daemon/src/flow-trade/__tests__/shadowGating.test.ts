@@ -98,4 +98,31 @@ describe('shadow gating — disabled buckets keep learning', () => {
     assert.equal(shadowsFor('QQQM').length, 0)
     assert.equal(count('shadow_trades'), 0)
   })
+
+  it('FULL-tier real fill uses the trigger price — bracket stays valid (2026-07-24 SPY reject)', () => {
+    // The old entry-zone-midpoint fill sat 0.25% off the trigger, which on this
+    // exact live setup pushed a short's entry (737.26) past its take-profit
+    // (737.35) — an inverted bracket the broker rejected.
+    m.executionRouter.updateConfig({ provider: 'local' })
+    m.db.prepare(`
+      INSERT INTO scorecard (strategy, symbol_bucket, regime, version, sample_size,
+        wins, losses, total_pnl, gross_wins, gross_losses, max_drawdown, status, updated_at)
+      VALUES ('failed_breakout_fade', 'etf', 'no_trade_chop', 'v4', 67, 40, 27, 262, 462, 200, 20, 'full', ?)
+    `).run(new Date().toISOString())
+
+    fire(rawSignal({
+      symbol: 'SPY', setup_type: 'failed_breakout_fade', direction: 'short',
+      regime: 'no_trade_chop',
+      trigger_price: 739.11, entry_zone_low: 735.41, entry_zone_high: 739.11,
+      stop_level: 739.99, target_level: 737.35, risk_reward: 2.0,
+    }))
+
+    const pos = m.db.prepare("SELECT * FROM positions WHERE symbol = 'SPY'").all()
+    assert.equal(pos.length, 1, 'FULL tier must place a real (local-sim) fill')
+    assert.equal(pos[0].entry_price, 739.11)             // trigger — not zone midpoint 737.26
+    assert.ok(pos[0].target_level < pos[0].entry_price)  // short: take-profit below entry
+    assert.ok(pos[0].stop_level   > pos[0].entry_price)  // short: stop above entry
+    assert.equal(pos[0].status, 'open')
+    assert.equal(shadowsFor('SPY').length, 0)            // real fill, not a shadow
+  })
 })

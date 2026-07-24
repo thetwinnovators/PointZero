@@ -773,8 +773,12 @@ export class FlowTradeModule {
     stopLevel:  number
     targetLevel: number
   } {
-    const entryMid   = (signal.entry_zone_low + signal.entry_zone_high) / 2
-    const entryPrice = Math.round(entryMid * 100) / 100
+    // Fill at the TRIGGER price — the price the stop/target/R:R were computed
+    // from (same convention as shadow trades). The old entry-zone midpoint sat
+    // 0.25% away from the trigger, which on a tight setup pushed the entry past
+    // the take-profit and produced a geometrically inverted bracket the broker
+    // rejects (seen live 2026-07-24: SPY short, entry 737.26 vs TP 737.35).
+    const entryPrice = Math.round(signal.trigger_price * 100) / 100
     const shares = (qty != null && qty >= 1)
       ? Math.max(1, Math.floor(Number(qty)))
       : this.riskEngine.sizePosition(this.accountBalance, entryPrice, signal.stop_level, sizeMultiplier)
@@ -926,6 +930,15 @@ export class FlowTradeModule {
         this.db.prepare("UPDATE positions SET normalized_status = 'rejected', status = 'force_closed' WHERE id = ?").run(posId)
         this.riskEngine.decrementPositions()
         this.hub.emit({ type: 'autopilot_blocked', data: { symbol: p.symbol, reason } })
+        // A rejected real order must not cost the ledger its rep — fall back to
+        // a shadow so the scorecard still records this setup's outcome
+        // ('disabled gates capital, never data' applies to rejects too).
+        if (p.signalId) {
+          const sig = this.db.prepare('SELECT * FROM signals WHERE id = ?').get(p.signalId) as Signal | undefined
+          if (sig) {
+            try { this.openShadowTrade(sig, p.regime as Regime) } catch { /* best-effort */ }
+          }
+        }
       } else {
         this.db.prepare("UPDATE positions SET normalized_status = 'submit_unknown' WHERE id = ?").run(posId)
         this.hub.emit({ type: 'autopilot_blocked', data: { symbol: p.symbol, reason: `${reason} (state unknown — left open for reconciliation)` } })
