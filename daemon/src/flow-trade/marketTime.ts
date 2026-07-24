@@ -159,3 +159,30 @@ export function getNextSweepMs(now = new Date()): number {
   }
   return getNextResetMs(now) + (sweepMin - 9 * 60 - 30) * 60 * 1000
 }
+
+/** True when the NY calendar date is a regular trading day (weekday, not a
+ *  holiday). Used to suppress jobs that would otherwise fire on weekends
+ *  because the simple before-time check doesn't know the calendar. */
+export function isTradingDayNY(now = new Date()): boolean {
+  const parts = nyParts(now)
+  const day = parts.find((p) => p.type === 'weekday')?.value ?? ''
+  if (day === 'Sat' || day === 'Sun') return false
+  const nyDate = new Intl.DateTimeFormat('en-CA', { timeZone: NY_TZ }).format(now)
+  return !getHolidays(parseInt(nyDate.slice(0, 4), 10)).has(nyDate)
+}
+
+/** 4:05 pm ET — after the close and the 15:55 flatten, so the daily recap
+ *  notification covers the entire session. */
+export function getNextRecapMs(now = new Date()): number {
+  const parts = nyParts(now)
+  const h = get(parts, 'hour')
+  const m = get(parts, 'minute')
+  const s = get(parts, 'second')
+  const totalMin = h * 60 + m
+  const recapMin = 16 * 60 + 5
+
+  if (totalMin < recapMin) {
+    return (recapMin - totalMin) * 60 * 1000 - s * 1000
+  }
+  return getNextResetMs(now) + (recapMin - 9 * 60 - 30) * 60 * 1000
+}

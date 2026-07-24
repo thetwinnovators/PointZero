@@ -143,6 +143,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   const flowTrade = new FlowTradeModule(join(CONFIG_DIR, 'flow-trade.db'))
   _flowTrade = flowTrade
+  // Daily 4:05 pm ET recap (and any future flow-trade alerts) land in the
+  // in-app notification center.
+  flowTrade.setNotifier((n) => { notifSvc.emit(n).catch(() => {}) })
   flowTrade.start().catch((err) => {
     console.warn('flow-trade init:', err?.message ?? err)
   })

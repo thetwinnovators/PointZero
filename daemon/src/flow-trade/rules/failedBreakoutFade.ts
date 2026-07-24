@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { RawSignal, Regime, Direction, StrategyDef } from '../types.js'
 import type { Bar } from '../indicators.js'
 import { atr, nextResistance, nextSupport } from '../indicators.js'
+import { symbolBucket } from '../autopilotEligibility.js'
 
 const COOLDOWN_MS  = 30 * 60 * 1000
 const EXPIRY_MS    = 30 * 60 * 1000
@@ -10,9 +11,13 @@ const BRK_WINDOW   = 5   // bars in which we look for the breakout attempt
 const BODY_MULT    = 0.5
 const MIN_RR       = 2.0
 
-// Primary regime: range only. 405 shadow trades in no_trade_chop showed 31% win rate / negative
-// avg P&L — chop produces too many ambiguous fakeouts that score 4/5 but still lose.
+// Primary regime: range for every symbol. Chop is allowed ONLY for the index-
+// ETF bucket (SPY/QQQ/IWM/DIA): that bucket EARNED Full tier in chop (+$262
+// over 67 trades, PF 2.3) before the regime was narrowed, and got collateral-
+// banned when 405 'other'-bucket chop shadows showed 31% win rate / negative
+// avg P&L. Evidence gates the exception per bucket — 'other' stays banned.
 const ALLOWED_REGIMES: Regime[] = ['range_mean_reversion']
+const CHOP_BUCKET = 'etf'
 
 /**
  * Strategy E — Failed Breakout Fade (v4)
@@ -28,11 +33,15 @@ export class FailedBreakoutFadeRule {
   private cooldowns = new Map<string, number>()
 
   evaluate(bars: Bar[], vwap: number, nowMs: number, regime: Regime): RawSignal | null {
-    if (!ALLOWED_REGIMES.includes(regime)) return null
     if (bars.length < REF_LOOKBACK + BRK_WINDOW + 3) return null
 
     const last = bars.at(-1)!
     const sym  = last.symbol
+
+    const regimeOk = ALLOWED_REGIMES.includes(regime) ||
+      (regime === 'no_trade_chop' && symbolBucket(sym) === CHOP_BUCKET)
+    if (!regimeOk) return null
+
     if ((this.cooldowns.get(sym) ?? 0) + COOLDOWN_MS > nowMs) return null
 
     const atrVal = atr(bars)
@@ -131,7 +140,8 @@ export const STRATEGY_DEF: StrategyDef = {
   id:           'failed_breakout_fade',
   label:        'Failed Breakout Fade',
   direction:    'long_short',
-  regimes:      ALLOWED_REGIMES,
+  regimes:      [...ALLOWED_REGIMES, 'no_trade_chop'],
+  regime_notes: 'Chop applies to the index-ETF bucket only (SPY/QQQ/IWM/DIA) — the bucket that earned Full tier there (+$262 over 67 trades, PF 2.3). All other symbols stay range-only after 405 chop shadows lost at a 31% win rate.',
   cooldown_min: COOLDOWN_MS / 60_000,
   expiry_min:   EXPIRY_MS / 60_000,
   entry: {

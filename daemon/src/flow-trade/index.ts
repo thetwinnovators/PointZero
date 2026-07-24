@@ -11,7 +11,7 @@ import { Scanner } from './scanner.js'
 import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, shadowResolution } from './positionClose.js'
-import { getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen } from './marketTime.js'
+import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
 import { ValidationScorecard } from './validationScorecard.js'
@@ -63,6 +63,15 @@ export class FlowTradeModule {
   private readonly reconciler:      ReconciliationService
   /** Guarded per-tick MFE/MAE write for open shadow trades (R-multiples). */
   private readonly recordShadowPath: ReturnType<typeof createShadowPathRecorder>
+  /** Notification sink injected by server.ts (NotificationService.emit). */
+  private notifier: ((n: {
+    eventType: string
+    severity: 'info' | 'warning' | 'success'
+    title: string
+    body?: string
+    sourceLabel: string
+    deepLink?: string
+  }) => void) | null = null
 
   constructor(dbPath: string) {
     this.db           = openFlowTradeDb(dbPath)
@@ -198,6 +207,7 @@ export class FlowTradeModule {
     this.refreshAccountBalance().catch(() => {})
     this.scheduleReset()
     this.scheduleSweep()
+    this.scheduleRecap()
     // Seed SIP volumes immediately, then refresh every 60 s during market hours.
     // The signal-expiry sweep piggybacks this timer (it must run even when the
     // market is closed, so it lives outside refreshSipVolumes' market-open gate).
@@ -255,7 +265,11 @@ export class FlowTradeModule {
     this._paused = false
     this.scheduleReset()
     this.scheduleSweep()
+    this.scheduleRecap()
   }
+
+  /** Inject the notification sink (server.ts wires NotificationService.emit). */
+  setNotifier(fn: NonNullable<typeof this.notifier>): void { this.notifier = fn }
 
   get isPaused(): boolean { return this._paused }
 
@@ -1024,6 +1038,67 @@ export class FlowTradeModule {
     })
   }
 
+  private scheduleRecap(): void {
+    this.scheduler.scheduleRecap(getNextRecapMs(), () => {
+      try { this.dailyRecap() } catch (e: any) { console.warn('[flow-trade] dailyRecap failed:', e?.message) }
+    })
+  }
+
+  /** 4:05 pm ET — deterministic end-of-day digest so a quiet session explains
+   *  itself instead of reading as a dead system. DB-driven; no LLM. */
+  private dailyRecap(): void {
+    this.scheduleRecap() // re-arm for the next trading day before anything can throw
+    if (!isTradingDayNY() || !this.notifier) return
+
+    const day = getTradeDateNY()
+    const sigRows = this.db.prepare(
+      'SELECT status, COUNT(*) AS n FROM signals WHERE fired_at >= ? GROUP BY status',
+    ).all(day) as Array<{ status: string; n: number }>
+    const sig   = (s: string) => sigRows.find((r) => r.status === s)?.n ?? 0
+    const fired = sigRows.reduce((a, r) => a + r.n, 0)
+
+    const shadows = this.db.prepare(
+      'SELECT COUNT(*) AS n, ROUND(SUM(COALESCE(pnl, 0)), 2) AS pnl FROM shadow_trades WHERE opened_at >= ?',
+    ).get(day) as { n: number; pnl: number | null }
+
+    const positions = this.db.prepare(
+      'SELECT COUNT(*) AS n FROM positions WHERE opened_at >= ?',
+    ).get(day) as { n: number }
+    const risk = this.db.prepare(
+      'SELECT realized_pnl FROM daily_risk WHERE trade_date = ?',
+    ).get(day) as { realized_pnl: number } | undefined
+
+    const lines: string[] = []
+    if (fired === 0) {
+      lines.push('No qualifying setups today — the scanner evaluated every bar close and the gates held.')
+    } else {
+      const parts: string[] = [`${fired} signal${fired === 1 ? '' : 's'} fired`]
+      if (sig('below_threshold')) parts.push(`${sig('below_threshold')} below confirmation`)
+      if (sig('expired'))         parts.push(`${sig('expired')} expired untaken`)
+      if (sig('risk_blocked'))    parts.push(`${sig('risk_blocked')} risk-blocked`)
+      if (sig('active'))          parts.push(`${sig('active')} still active`)
+      lines.push(parts.join(' · '))
+    }
+    if (shadows.n > 0) {
+      const pnl = shadows.pnl ?? 0
+      lines.push(`${shadows.n} shadow trade${shadows.n === 1 ? '' : 's'} (paper-only): $${pnl.toFixed(2)} of evidence into the scorecard`)
+    }
+    if ((positions?.n ?? 0) > 0 || (risk?.realized_pnl ?? 0) !== 0) {
+      lines.push(`Real paper fills: ${positions?.n ?? 0} · day P&L $${(risk?.realized_pnl ?? 0).toFixed(2)}`)
+    }
+
+    this.notifier({
+      eventType: 'flow_trade_daily_recap',
+      severity:  'info',
+      title:     fired === 0
+        ? 'Flow Trade recap — quiet session, engine healthy'
+        : `Flow Trade recap — ${fired} signal${fired === 1 ? '' : 's'}, ${shadows.n} shadow${shadows.n === 1 ? '' : 's'}`,
+      body:        lines.join('\n'),
+      sourceLabel: 'Flow Trade',
+      deepLink:    '/flow-trade',
+    })
+  }
+
   private async dailyReset(): Promise<void> {
     await this.refreshAccountBalance().catch(() => {})
     const now  = new Date().toISOString()
@@ -1070,6 +1145,7 @@ export class FlowTradeModule {
 
     this.scheduleReset()
     this.scheduleSweep()
+    this.scheduleRecap()
   }
 
   private async eodSweep(): Promise<void> {
