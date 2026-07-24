@@ -10,7 +10,7 @@ import { AlpacaBridge, saveAlpacaCredentials } from './alpacaBridge.js'
 import { Scanner } from './scanner.js'
 import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
-import { classifyBracketCloseReason, shadowResolution } from './positionClose.js'
+import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
@@ -461,8 +461,23 @@ export class FlowTradeModule {
     catch { return }  // can't verify — leave it for the reconciler to flag
     const liveSymbols = new Set(livePositions.map(p => p.symbol))
 
-    // (1) Closes — local open but no longer at the broker → a leg filled.
-    const closed = localOpen.filter(p => !liveSymbols.has(p.symbol))
+    // Open orders are needed by BOTH steps: an order still working on a symbol
+    // means its row is in flight (entry not yet filled / OCO cancel settling),
+    // and step (2) reads the same set as bracket protection.
+    let openOrders
+    try { openOrders = await provider.getOpenOrders() }
+    catch { return }
+    const workingOrderSymbols = new Set(openOrders.map(o => o.symbol))
+    const GRACE_MS = 30_000
+
+    // (1) Closes — local open, truly absent at the broker, and nothing in
+    // flight. The in-flight guard is load-bearing: closing a row whose limit
+    // entry hasn't filled yet orphans the eventual fill — local book flat,
+    // broker holding the position, remediation blind (live 2026-07-24: a QQQ
+    // short ran without its stop leg for exactly this reason).
+    const now = Date.now()
+    const closed = localOpen.filter(p =>
+      isSyncCloseCandidate(p, liveSymbols, workingOrderSymbols, now, GRACE_MS))
     if (closed.length > 0) {
       let fills: Awaited<ReturnType<typeof provider.getFills>> = []
       try {
@@ -491,14 +506,9 @@ export class FlowTradeModule {
     // protective order (the OCO stop/target legs). If none exists past a short
     // grace after entry (legs register a beat after the entry fills), the
     // bracket is broken → flatten the position rather than run it unprotected.
-    let openOrders
-    try { openOrders = await provider.getOpenOrders() }
-    catch { return }
-    const protectedSymbols = new Set(openOrders.map(o => o.symbol))
-    const GRACE_MS = 30_000
     for (const pos of localOpen) {
       if (!liveSymbols.has(pos.symbol)) continue                              // already handled as a close
-      if (protectedSymbols.has(pos.symbol)) continue                         // has a resting protective order
+      if (workingOrderSymbols.has(pos.symbol)) continue                       // has a resting protective order
       if (Date.now() - new Date(pos.opened_at).getTime() < GRACE_MS) continue // legs may still be registering
       try { await provider.flattenSymbol(pos.symbol) } catch { /* best effort */ }
       this.closeLocalPosition(pos, null, 'force_closed')

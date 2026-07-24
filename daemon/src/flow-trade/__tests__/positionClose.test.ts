@@ -1,6 +1,37 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { classifyBracketCloseReason, shadowResolution } from '../positionClose.js'
+import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from '../positionClose.js'
+
+describe('isSyncCloseCandidate — the broker-sync close guard', () => {
+  // Regression: QQQ short 2026-07-24 — limit entry submitted at 16:28:01, the
+  // 10-second sync ran before the fill, saw no broker position, and closed the
+  // local row. The filled short then ran at the broker with no stop leg and no
+  // local management: books said flat, remediation (open rows only) was blind.
+  const NOW    = Date.parse('2026-07-24T16:28:08.000Z')
+  const GRACE  = 30_000
+  const qqq    = { symbol: 'QQQ', opened_at: '2026-07-24T16:28:01.216Z' }
+  const none   = new Set<string>()
+
+  it('a row whose entry order is still working is NEVER a close (the QQQ case)', () => {
+    const workingOrders = new Set(['QQQ'])
+    assert.equal(isSyncCloseCandidate(qqq, none, workingOrders, NOW, GRACE), false)
+    // …even long past the grace window — an open order means in-flight, full stop.
+    assert.equal(isSyncCloseCandidate(qqq, none, workingOrders, NOW + 10 * 60_000, GRACE), false)
+  })
+
+  it('pure fill-report lag is absorbed by the grace window', () => {
+    // No position, no orders visible yet, 7 s after submit → too young to call.
+    assert.equal(isSyncCloseCandidate(qqq, none, none, NOW, GRACE), false)
+  })
+
+  it('a position still live at the broker is not a close', () => {
+    assert.equal(isSyncCloseCandidate(qqq, new Set(['QQQ']), none, NOW + 60 * 60_000, GRACE), false)
+  })
+
+  it('genuinely gone — no position, no working orders, past grace → close', () => {
+    assert.equal(isSyncCloseCandidate(qqq, none, none, NOW + 60_000, GRACE), true)
+  })
+})
 
 describe('classifyBracketCloseReason', () => {
   // Regression: HOOD short — entry 107.13, stop 108.42, target 106.18 — covered
