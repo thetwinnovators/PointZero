@@ -182,6 +182,10 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, f
         firedAt:       signal?.fired_at         ?? null,
         expiresAt:     signal?.expires_at      ?? null,
         autopilotTier: signal?.autopilot_tier  ?? null,   // shadow|limited|full|disabled (from daemon eligibility)
+        // What the engine DID with this signal: filled|rejected|unknown, null =
+        // not acted on. Cards swap the order button for an honest outcome chip.
+        attemptStatus: signal?.attempt_status  ?? null,
+        attemptReason: signal?.attempt_reason  ?? null,
         name:          namesMap[sym]   ?? null,
         price:         quote.price     ?? null,
         changePct:     quote.changePct ?? null,

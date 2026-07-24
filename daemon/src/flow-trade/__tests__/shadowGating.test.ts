@@ -124,5 +124,26 @@ describe('shadow gating — disabled buckets keep learning', () => {
     assert.ok(pos[0].stop_level   > pos[0].entry_price)  // short: stop above entry
     assert.equal(pos[0].status, 'open')
     assert.equal(shadowsFor('SPY').length, 0)            // real fill, not a shadow
+
+    // Consumption state: a filled signal is recorded as taken.
+    const sigRow = m.db.prepare("SELECT attempt_status, attempted_at FROM signals WHERE symbol = 'SPY'").get()
+    assert.equal(sigRow.attempt_status, 'filled')
+    assert.ok(sigRow.attempted_at)
+  })
+
+  it('markSignalAttempt records rejects with a reason and keeps the FIRST attempt time', () => {
+    const raw = rawSignal()
+    m.writeSignal(raw, 'active')
+
+    m.markSignalAttempt(raw.id, 'rejected', 'take_profit on the wrong side of entry')
+    const row = m.db.prepare('SELECT * FROM signals WHERE id = ?').get(raw.id)
+    assert.equal(row.attempt_status, 'rejected')
+    assert.equal(row.attempt_reason, 'take_profit on the wrong side of entry')
+    assert.ok(row.attempted_at)
+
+    m.markSignalAttempt(raw.id, 'filled')
+    const row2 = m.db.prepare('SELECT * FROM signals WHERE id = ?').get(raw.id)
+    assert.equal(row2.attempted_at, row.attempted_at)  // COALESCE preserves first attempt
+    assert.equal(row2.attempt_status, 'filled')
   })
 })

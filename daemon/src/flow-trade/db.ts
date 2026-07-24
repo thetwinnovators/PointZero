@@ -205,6 +205,29 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   // trade is open. NULL = the row predates capture (no path data recorded).
   try { db.prepare('ALTER TABLE shadow_trades ADD COLUMN mfe REAL').run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE shadow_trades ADD COLUMN mae REAL').run() } catch { /* already present */ }
+
+  // Signal consumption state — written by placeOrderViaProvider when the
+  // engine acts on a signal ('filled' | 'rejected' | 'unknown'). Without it a
+  // rejected attempt looked like an untouched actionable signal (seen live
+  // 2026-07-24: a SPY fade wore "Top pick" + SELL for 22 minutes after its
+  // real order had been rejected).
+  try { db.prepare('ALTER TABLE signals ADD COLUMN attempted_at   TEXT').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN attempt_status TEXT').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN attempt_reason TEXT').run() } catch { /* already present */ }
+
+  // Backfill attempts that predate the columns from their positions row
+  // (rejected stays rejected; anything else reached the book → filled).
+  // Idempotent: only touches rows still NULL.
+  try {
+    db.prepare(`
+      UPDATE signals SET
+        attempted_at   = (SELECT p.opened_at FROM positions p WHERE p.signal_id = signals.id ORDER BY p.opened_at LIMIT 1),
+        attempt_status = CASE (SELECT p.normalized_status FROM positions p WHERE p.signal_id = signals.id ORDER BY p.opened_at LIMIT 1)
+                           WHEN 'rejected' THEN 'rejected' ELSE 'filled' END
+      WHERE attempt_status IS NULL
+        AND EXISTS (SELECT 1 FROM positions p WHERE p.signal_id = signals.id)
+    `).run()
+  } catch { /* best-effort backfill */ }
   try { db.prepare('ALTER TABLE scorecard  ADD COLUMN total_r          REAL DEFAULT 0').run() }  catch { /* already present */ }
   try { db.prepare('ALTER TABLE scorecard  ADD COLUMN gross_win_r      REAL DEFAULT 0').run() }  catch { /* already present */ }
   try { db.prepare('ALTER TABLE scorecard  ADD COLUMN gross_loss_r     REAL DEFAULT 0').run() }  catch { /* already present */ }

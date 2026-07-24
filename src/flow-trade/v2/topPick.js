@@ -27,6 +27,10 @@ export const bySignalRank = (a, b) => (tierRank(b) - tierRank(a)) || (quality(b)
  */
 export function pickTop(actionable) {
   const list = Array.isArray(actionable) ? actionable : []
-  const topPick = list.find((s) => s?.autopilotTier !== 'disabled') ?? null
-  return { topPick, disabledLeader: topPick ? null : (list[0] ?? null) }
+  // Signals the engine has already acted on (filled / rejected / unknown) are
+  // no longer takeable — they never wear the star or the disabled-leader
+  // label, so the badge only ever marks a genuinely open opportunity.
+  const fresh = list.filter((s) => !s?.attemptStatus)
+  const topPick = fresh.find((s) => s?.autopilotTier !== 'disabled') ?? null
+  return { topPick, disabledLeader: topPick ? null : (fresh[0] ?? null) }
 }

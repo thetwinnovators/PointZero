@@ -62,6 +62,22 @@ describe('pickTop — the star and the honest label are mutually exclusive', () 
     expect(pickTop(undefined)).toEqual({ topPick: null, disabledLeader: null })
   })
 
+  it('a signal the engine already acted on never takes the star — the next fresh one does', () => {
+    // The 2026-07-24 SPY case: Full-tier signal, order rejected, card still
+    // wore the star for 22 minutes as if untouched.
+    const attempted = { ...sig('SPY', 'full', 4, 2.0), attemptStatus: 'rejected' }
+    const freshOne  = sig('USO', 'shadow', 3, 2.0)
+    const { topPick, disabledLeader } = pickTop([attempted, freshOne].sort(bySignalRank))
+    expect(topPick.ticker).toBe('USO')
+    expect(disabledLeader).toBeNull()
+  })
+
+  it('an all-attempted board awards nothing at all', () => {
+    const a = { ...sig('SPY', 'full', 5, 3.0), attemptStatus: 'filled' }
+    const b = { ...sig('USO', 'disabled', 3, 2.0), attemptStatus: 'rejected' }
+    expect(pickTop([a, b])).toEqual({ topPick: null, disabledLeader: null })
+  })
+
   it('quality() multiplies confirmation by R/R with safe fallbacks', () => {
     expect(quality(sig('A', 'shadow', 4, 2.2))).toBeCloseTo(8.8)
     expect(quality({ ticker: 'B' })).toBe(0)

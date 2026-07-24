@@ -407,7 +407,29 @@ function TriageCard({ sym, onSelect, isTopPick = false, isDisabledLeader = false
                   : `Last signal ${timeAgo(sym.firedAt)} · waiting for new signal`
                 : ''}
             </span>
-            {signalLive && placeOrder && (() => {
+            {/* Engine already acted on this signal — show the outcome, not an
+                order button. A rejected attempt is not an open opportunity. */}
+            {signalLive && sym.attemptStatus && (() => {
+              const cfg = {
+                rejected: { label: '✕ Order rejected — not retried', color: T.short,      bg: 'rgba(251,113,133,0.08)',
+                            tip: sym.attemptReason ? `Autopilot attempted this signal and the order was rejected: ${sym.attemptReason}` : 'Autopilot attempted this signal and the order was rejected.' },
+                filled:   { label: '✓ Taken by autopilot',           color: T.long,       bg: 'rgba(45,212,191,0.08)',
+                            tip: 'Autopilot placed a real (paper) order from this signal.' },
+                unknown:  { label: '… Submitted — verifying',        color: '#fbbf24',    bg: 'rgba(251,191,36,0.08)',
+                            tip: 'The order was submitted but its state is unconfirmed — reconciliation will resolve it against broker truth.' },
+              }[sym.attemptStatus]
+              if (!cfg) return null
+              return (
+                <span
+                  className="flex-shrink-0 rounded"
+                  title={cfg.tip}
+                  style={{ fontSize: 11, fontWeight: 600, fontFamily: 'monospace', padding: '4px 10px', color: cfg.color, background: cfg.bg }}
+                >
+                  {cfg.label}
+                </span>
+              )
+            })()}
+            {signalLive && placeOrder && !sym.attemptStatus && (() => {
               const btnColor = isLong ? T.long : T.short
               const cfg = {
                 idle:    { label: isLong ? '↑ BUY' : '↓ SELL', bg: isLong ? 'rgba(45,212,191,0.12)' : 'rgba(251,113,133,0.12)', border: isLong ? 'rgba(45,212,191,0.38)' : 'rgba(251,113,133,0.38)' },

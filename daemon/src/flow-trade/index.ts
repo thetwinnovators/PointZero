@@ -801,6 +801,23 @@ export class FlowTradeModule {
     })
   }
 
+  /** Persist what the engine DID with a signal ('filled' | 'rejected' |
+   *  'unknown'). The UI renders this instead of an action button, and the Top
+   *  pick ranking skips attempted signals — a consumed signal must never look
+   *  like an open opportunity. attempted_at keeps the FIRST attempt time. */
+  private markSignalAttempt(
+    signalId: string | null,
+    status: 'filled' | 'rejected' | 'unknown',
+    reason?: string,
+  ): void {
+    if (!signalId) return
+    try {
+      this.db.prepare(
+        'UPDATE signals SET attempted_at = COALESCE(attempted_at, ?), attempt_status = ?, attempt_reason = ? WHERE id = ?',
+      ).run(new Date().toISOString(), status, reason ?? null, signalId)
+    } catch { /* best-effort — never block order flow on bookkeeping */ }
+  }
+
   /** Single order-placement choke point for EVERY new position — signal,
    *  approval, autopilot, and manual all flow through here, so they share the
    *  kill switch, reconciliation halt, and daily-risk gate. Builds the
@@ -882,6 +899,7 @@ export class FlowTradeModule {
         posId, p.setupType, p.regime,
       )
       this.riskEngine.incrementPositions()
+      this.markSignalAttempt(p.signalId, 'filled')
       this.hub.emit({ type: 'position_opened', data: { symbol: p.symbol, direction: p.direction, qty: shares } })
       return result
     }
@@ -905,6 +923,7 @@ export class FlowTradeModule {
       this.db.prepare(
         'UPDATE positions SET provider_order_id = ?, normalized_status = ? WHERE id = ?',
       ).run(ack.providerOrderId, ack.status, posId)
+      this.markSignalAttempt(p.signalId, 'filled')
       this.hub.emit({ type: 'position_opened', data: { symbol: p.symbol, direction: p.direction, qty: shares, providerOrderId: ack.providerOrderId } })
     }).catch(async (e: any) => {
       // Submit failed — but the order MAY have reached the broker (e.g. timeout
@@ -925,10 +944,12 @@ export class FlowTradeModule {
       }
 
       if (placed === true) {
+        this.markSignalAttempt(p.signalId, 'filled')
         this.hub.emit({ type: 'position_opened', data: { symbol: p.symbol, direction: p.direction, qty: shares } })
       } else if (placed === false) {
         this.db.prepare("UPDATE positions SET normalized_status = 'rejected', status = 'force_closed' WHERE id = ?").run(posId)
         this.riskEngine.decrementPositions()
+        this.markSignalAttempt(p.signalId, 'rejected', reason)
         this.hub.emit({ type: 'autopilot_blocked', data: { symbol: p.symbol, reason } })
         // A rejected real order must not cost the ledger its rep — fall back to
         // a shadow so the scorecard still records this setup's outcome
@@ -941,6 +962,7 @@ export class FlowTradeModule {
         }
       } else {
         this.db.prepare("UPDATE positions SET normalized_status = 'submit_unknown' WHERE id = ?").run(posId)
+        this.markSignalAttempt(p.signalId, 'unknown', reason)
         this.hub.emit({ type: 'autopilot_blocked', data: { symbol: p.symbol, reason: `${reason} (state unknown — left open for reconciliation)` } })
       }
     })
