@@ -63,6 +63,8 @@ export class FlowTradeModule {
   private readonly reconciler:      ReconciliationService
   /** Guarded per-tick MFE/MAE write for open shadow trades (R-multiples). */
   private readonly recordShadowPath: ReturnType<typeof createShadowPathRecorder>
+  /** Broker symbols already alarmed as orphans (once per symbol per boot). */
+  private orphanNotified = new Set<string>()
   /** Notification sink injected by server.ts (NotificationService.emit). */
   private notifier: ((n: {
     eventType: string
@@ -454,12 +456,33 @@ export class FlowTradeModule {
     const localOpen = this.db.prepare(
       "SELECT * FROM positions WHERE status = 'open' AND provider = 'alpaca'",
     ).all() as Position[]
-    if (localOpen.length === 0) return
 
     let livePositions
     try { livePositions = await provider.getPositions() }
     catch { return }  // can't verify — leave it for the reconciler to flag
     const liveSymbols = new Set(livePositions.map(p => p.symbol))
+
+    // Orphan alarm — the broker holds something the local book doesn't know as
+    // open. An orphan is UNMANAGED (no local stop tracking, remediation blind).
+    // 2026-07-24: falsified EOD closes left three shorts running like this all
+    // weekend with nothing on any surface saying so. Once per symbol per boot.
+    const localOpenSymbols = new Set(localOpen.map(p => p.symbol))
+    for (const sym of liveSymbols) {
+      if (!localOpenSymbols.has(sym) && !this.orphanNotified.has(sym)) {
+        this.orphanNotified.add(sym)
+        console.warn(`[flow-trade] ORPHAN broker position: ${sym} open at broker with no local open row`)
+        this.notifier?.({
+          eventType: 'flow_trade_orphan_position',
+          severity:  'warning',
+          title:     `Orphan broker position — ${sym}`,
+          body:      `${sym} is open at the broker but the local book has no open row for it, so nothing is managing it. Flatten it from the Risk sidebar or investigate before trusting the P&L surfaces.`,
+          sourceLabel: 'Flow Trade',
+          deepLink:  '/flow-trade',
+        })
+      }
+    }
+
+    if (localOpen.length === 0) return
 
     // Open orders are needed by BOTH steps: an order still working on a symbol
     // means its row is in flight (entry not yet filled / OCO cancel settling),
@@ -1146,10 +1169,30 @@ export class FlowTradeModule {
 
   private async dailyReset(): Promise<void> {
     await this.refreshAccountBalance().catch(() => {})
-    const now  = new Date().toISOString()
-    const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
+    const allOpen = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
 
-    // Price lingering positions using Alpaca snapshot.
+    // Broker-backed rows are NOT force-closed at 9:30: an overnight carry
+    // (e.g. the 2026-07-24 failed EOD flatten with covering orders queued for
+    // the open) resolves at the broker in the first seconds of the session,
+    // and the broker-state sync books those exits at TRUE fill prices.
+    // Snapshot-priced force-closes here would falsify the ledger again — and
+    // race the real fills. Surface the carry instead of papering over it.
+    const open        = allOpen.filter((p) => p.provider !== 'alpaca')
+    const brokerOpen  = allOpen.filter((p) => p.provider === 'alpaca')
+    if (brokerOpen.length > 0) {
+      const syms = brokerOpen.map((p) => p.symbol).join(', ')
+      console.warn(`[flow-trade] dailyReset: ${brokerOpen.length} broker position(s) carried overnight — ${syms}; sync books their real exits`)
+      this.notifier?.({
+        eventType: 'flow_trade_overnight_carry',
+        severity:  'warning',
+        title:     'Positions carried overnight at the broker',
+        body:      `${syms} held through the close. Exits are booked at real fill prices when the broker resolves them (covering orders fill at the open). Check the Risk sidebar.`,
+        sourceLabel: 'Flow Trade',
+        deepLink:  '/flow-trade',
+      })
+    }
+
+    // Price lingering local-sim positions using Alpaca snapshot.
     const prices: Record<string, number> = {}
     if (open.length > 0) {
       try {
@@ -1193,13 +1236,46 @@ export class FlowTradeModule {
     this.scheduleRecap()
   }
 
+  /** Flatten at the broker and VERIFY it took: retry once, then return the
+   *  symbols still held (empty set = confirmed flat; null = could not verify).
+   *  2026-07-24: the flatten call failed silently at 15:55 and three shorts
+   *  were carried into the weekend while the local book recorded fake closes. */
+  private async flattenBrokerVerified(): Promise<Set<string> | null> {
+    const provider = this.executionRouter.getProvider()
+    const attempt = async (): Promise<Set<string> | null> => {
+      try { await this.executionRouter.flattenAll() }
+      catch (e: any) { console.warn('[flow-trade] broker flatten call failed:', e?.message) }
+      await new Promise((r) => setTimeout(r, 3_000))
+      try {
+        const live = await provider.getPositions()
+        return new Set(live.map((p) => p.symbol))
+      } catch { return null }
+    }
+    let held = await attempt()
+    if (held == null || held.size > 0) held = await attempt()
+    return held
+  }
+
   private async eodSweep(): Promise<void> {
     // Flatten at the broker first (cancels resting bracket legs + closes
-    // positions) so an Alpaca position is never carried overnight.
+    // positions) so an Alpaca position is never carried overnight — and verify
+    // it actually took before believing it.
     const provider = this.executionRouter.getProvider()
+    let brokerHeld: Set<string> | null = null   // null = unverified
     if (provider.name !== 'local') {
-      try { await this.executionRouter.flattenAll() }
-      catch (e: any) { console.warn('[flow-trade] eodSweep provider flatten failed:', e?.message) }
+      brokerHeld = await this.flattenBrokerVerified()
+      if (brokerHeld == null || brokerHeld.size > 0) {
+        const syms = brokerHeld == null ? 'unknown (broker unreachable)' : [...brokerHeld].join(', ')
+        console.warn(`[flow-trade] EOD flatten INCOMPLETE — still open at broker: ${syms}`)
+        this.notifier?.({
+          eventType: 'flow_trade_eod_flatten_incomplete',
+          severity:  'warning',
+          title:     'EOD flatten incomplete — positions still open at the broker',
+          body:      `Still held after two flatten attempts: ${syms}. Local rows stay open (no fake closes); the broker-state sync books real exits when they fill. Check the Risk sidebar.`,
+          sourceLabel: 'Flow Trade',
+          deepLink:  '/flow-trade',
+        })
+      }
     }
 
     // Shadow validation trades flatten at EOD too (paper-only — records to the
@@ -1209,10 +1285,21 @@ export class FlowTradeModule {
     const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
     if (open.length === 0) return
 
+    // Broker-backed rows are NEVER force-closed here: the broker-state sync
+    // books their exits at true fill prices once the broker confirms them gone.
+    // Booking snapshot-priced closes for positions the broker may still hold is
+    // exactly the falsification that hid the 2026-07-24 weekend carry. Only
+    // local-sim rows (whose truth IS this process) close at snapshot prices.
+    const localRows = open.filter((p) => p.provider !== 'alpaca')
+    if (localRows.length === 0) {
+      this.hub.emit({ type: 'market_close_sweep', data: { count: 0, deferredToSync: open.length } })
+      return
+    }
+
     // Price the closes from Alpaca snapshot; positions without a price still close (pnl null).
     const prices: Record<string, number> = {}
     try {
-      const syms = [...new Set(open.map((p) => p.symbol))].join(',')
+      const syms = [...new Set(localRows.map((p) => p.symbol))].join(',')
       const data  = await this.alpacaFetch(
         `/v2/stocks/snapshots?symbols=${syms}&feed=iex`, { base: 'https://data.alpaca.markets' },
       )
@@ -1225,10 +1312,10 @@ export class FlowTradeModule {
       console.warn('[flow-trade] eodSweep snapshot failed:', e?.message)
     }
 
-    for (const pos of open) {
+    for (const pos of localRows) {
       this.closeLocalPosition(pos, prices[pos.symbol] ?? null, 'force_closed')
     }
-    this.hub.emit({ type: 'market_close_sweep', data: { count: open.length } })
+    this.hub.emit({ type: 'market_close_sweep', data: { count: localRows.length } })
   }
 
   // ─── SIP Volume Refresh ──────────────────────────────────────────────────
@@ -1962,39 +2049,21 @@ export class FlowTradeModule {
         }
       }
 
-      // Broker overlay: replace realized P&L with broker-accurate values
-      if (this.bridge) {
-        try {
-          // Past days: portfolio history gives settled daily P&L
-          const lastDay = new Date(y!, mo!, 0).getDate()
-          const dateEnd = `${m}-${String(lastDay).padStart(2, '0')}`
-          const hist = await this.alpacaFetch(
-            `/v2/account/portfolio/history?timeframe=1D&date_start=${m}-01&date_end=${dateEnd}&extended_hours=true`,
-          )
-          if (Array.isArray(hist?.timestamp)) {
-            for (let i = 0; i < hist.timestamp.length; i++) {
-              const ts  = hist.timestamp[i] as number
-              const pl  = (hist.profit_loss as number[])?.[i]
-              if (pl == null) continue
-              const d = this.etDate(new Date(ts * 1000).toISOString())
-              if (!d.startsWith(m)) continue
-              const e = (days[d] ??= { realized: 0, fills: 0, closes: 0 })
-              e.realized = Math.round(pl * 100) / 100
-            }
-          }
-        } catch { /* fall back to local pnl for past days */ }
-
-        // Today: use daily_risk.realized_pnl so the calendar matches the Risk
-        // sidebar (both derived from closeLocalPosition). Equity delta was used
-        // previously but equity − last_equity includes open-position unrealized
-        // P&L and Alpaca fill-price slippage, so it disagreed with the sidebar.
-        const today = getTradeDateNY()
-        if (today.startsWith(m)) {
-          const riskRow = this.db.prepare('SELECT realized_pnl FROM daily_risk WHERE trade_date = ?').get(today) as { realized_pnl: number } | undefined
-          if (riskRow != null) {
-            const e = (days[today] ??= { realized: 0, fills: 0, closes: 0 })
-            e.realized = Math.round(riskRow.realized_pnl * 100) / 100
-          }
+      // ONE definition of a day's number across every surface: REALIZED P&L
+      // from closed trades (closeLocalPosition → positions.pnl → daily_risk).
+      // The former portfolio-history overlay reported Alpaca's daily EQUITY
+      // delta — realized PLUS unrealized marks on open positions — so a day
+      // with an overnight carry showed a different figure here than in the day
+      // receipt and Risk sidebar (2026-07-24: +$26.49 vs +$63.37 vs +$52.32,
+      // three surfaces, three definitions). Realized-only, everywhere.
+      //
+      // Today: patch from daily_risk so the cell tracks the sidebar intraday.
+      const today = getTradeDateNY()
+      if (today.startsWith(m)) {
+        const riskRow = this.db.prepare('SELECT realized_pnl FROM daily_risk WHERE trade_date = ?').get(today) as { realized_pnl: number } | undefined
+        if (riskRow != null) {
+          const e = (days[today] ??= { realized: 0, fills: 0, closes: 0 })
+          e.realized = Math.round(riskRow.realized_pnl * 100) / 100
         }
       }
 
