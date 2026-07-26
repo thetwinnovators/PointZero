@@ -799,7 +799,7 @@ function ShadowLedger() {
         <div>
           <span style={{ fontSize: 13, fontWeight: 500, color: T.fgPrimary }}>Shadow validation ledger</span>
           <span style={{ fontSize: 11, color: T.fgTertiary, marginLeft: 8 }}>
-            paper-only — no capital at risk; every resolution feeds the scorecard
+            hypothetical fills — these dollars are never credited to your balance; each resolution updates its strategy bucket's track record (ML Progress)
           </span>
         </div>
         <span style={{ fontSize: 11, fontFamily: 'monospace', color: T.fgTertiary }}>
@@ -816,7 +816,8 @@ function ShadowLedger() {
             <tr style={{ borderBottom: `0.5px solid ${T.borderDefault}` }}>
               <th style={th}>Opened</th><th style={th}>Symbol</th><th style={th}>Setup</th>
               <th style={th}>Regime</th><th style={th}>Dir</th><th style={th}>Entry</th>
-              <th style={th}>Outcome</th><th style={{ ...th, textAlign: 'right' }}>P&L</th>
+              <th style={th}>Outcome</th>
+              <th style={{ ...th, textAlign: 'right' }} title="Hypothetical P&L at simulated bracket fills — never credited to the balance. Real profit-taking shows in the trade record above, Today's P&L, and the paper balance.">P&L</th>
               <th style={{ ...th, textAlign: 'right' }}>R</th>
               <th style={{ ...th, textAlign: 'right' }} title="Max favorable / adverse excursion while the shadow was open, in R units">MFE / MAE</th>
             </tr>
