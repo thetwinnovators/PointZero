@@ -703,7 +703,7 @@ export function Strategies() {
                   statusText: sipOk === false ? 'IEX only' : 'Pass',
                 },
                 { label:'Volatility floor',     rule:'ATR/price ≥ 0.03%',       note:'Dead tape produces noise setups whose stops sit inside the spread. When ATR(14) falls below 0.03% of price, signal evaluation is skipped — bars and regime keep updating.', s:'pass' },
-                { label:'Pattern Confirmation', rule:'Score ≥ 4 / 5 criteria',  note:'5-criteria gate applied to every signal: (1) candle formed within ±0.3% of a key level (PDH/PDL/PDC/VWAP/ORH/ORL/swing), (2) valid pattern math, (3) confirmation candle aligned, (4) VWAP bias or extreme-level reversal, (5) R/R ≥ 1.5. Score < 4 → paper-only shadow trade; score ≥ 4 → autopilot-eligible.',  s:'pass' },
+                { label:'Pattern Confirmation', rule:'Score ≥ 4 / 5 criteria',  note:'5-criteria gate applied to every signal: (1) candle formed within ±0.3% of a key level (PDH/PDL/PDC · premarket H/L · VWAP · ORH/ORL · volume-profile POC/VAH/VAL · swings), (2) valid pattern math, (3) confirmation candle aligned, (4) VWAP bias or extreme-level reversal, (5) R/R ≥ 1.5. Score < 4 → paper-only shadow trade; score ≥ 4 → autopilot-eligible.',  s:'pass' },
                 { label:'R/R ≥ 2.0',           rule:'2:1 reward per 1 risk',    note:'Stop and take-profit computed before entry. Setup skipped if the ratio fails — regardless of signal strength.', s:'pass' },
                 { label:'Signal window',    rule: gates?.session ?? '9:45 AM – 3:45 PM ET',   note:'First 15 min excluded while the ORB builds and opening volatility settles. From 15:45 all open local-sim positions flatten to avoid overnight exposure.',       s:'pass' },
                 { label:'Max positions',    rule:'3 concurrent max',        note:'Hard cap on simultaneously open positions. Prevents a single bad regime from compounding losses across too many trades.',                          s:'pass' },
@@ -714,6 +714,9 @@ export function Strategies() {
                   s:'pass',
                 },
                 { label:'3 consec. losses', rule:'Auto-halt session',        note:'Three losses in a row pauses trading entirely. A streak is often a signal the market regime has shifted before the classifier catches up.',             s:'pass' },
+                { label:'2-loss cooldown',  rule:'15-min pause',             note:'Two losing real trades in a row pause NEW real entries for 15 minutes (anchored to the newest close). Shadows keep learning through the pause. A win or scratch breaks the streak.', s:'pass' },
+                { label:'News blackout',    rule:'−5 min / +15 min',         note:'No new real entries around scheduled macro releases. FOMC decision times (14:00 ET, published Fed calendar) are built in; CPI/NFP print at 8:30 ET — before the signal window — so they can\'t collide. Extra events can be added in settings (news_blackouts).', s:'pass' },
+                { label:'Thin tape',        rule:'≥ 60% of 20-day pace',     note:'Today\'s cumulative volume is compared to the symbol\'s own 20-day average pace (after a 30-min warm-up). Far below pace = unreliable flow: real entries blocked, shadows continue.', s:'pass' },
               ].map(({ label, rule, note, s, statusText }) => {
                 const col = s === 'pass' ? '#2dd4bf' : '#fbbf24'
                 const txt = statusText ?? (s === 'pass' ? 'Pass' : s === 'warming' ? 'Warming' : 'Degraded')
@@ -866,7 +869,7 @@ export function Strategies() {
             </thead>
             <tbody>
               {[
-                { pts:'+1', label:'Pattern at key level',       desc:'The pattern candle\'s high, low, open, or close falls within ±0.3% of a key level: PDH, PDL, PDC, VWAP, ORH, ORL, or the nearest swing high/low. Levels within 0.05% of each other are merged — the outer extreme is kept.' },
+                { pts:'+1', label:'Pattern at key level',       desc:'The pattern candle\'s high, low, open, or close falls within ±0.3% of a key level: PDH, PDL, PDC, premarket high/low, VWAP, ORH, ORL, volume-profile POC/VAH/VAL, or the nearest swing high/low. Levels within 0.05% of each other are merged — the outer extreme is kept.' },
                 { pts:'+1', label:'Valid candle pattern',       desc:'One of 13 patterns is mathematically confirmed on bars[-2] using exact ratio thresholds: Hammer (lower wick ≥ 2× body), Shooting Star, Doji, Marubozu (body ≥ 80%), Engulfing, Inside Bar, Tweezer, Morning/Evening Star, Three White Soldiers / Three Black Crows.' },
                 { pts:'+1', label:'Confirmation candle',        desc:'bars[-1] (the candle that just closed) closes in the direction the pattern predicts. A hammer that the next bar trades up through is confirmed long. A pattern with no confirming bar scores 0 on this criterion.' },
                 { pts:'+1', label:'VWAP bias',                  desc:'Long signals fire above VWAP; short signals fire below VWAP. Exception: reversals at extreme levels (PDH/PDL/ORH/ORL) score this criterion even when counter-VWAP — they represent structural mean-reversion from an extreme.' },

@@ -5,8 +5,10 @@
  *
  * Levels sourced:
  *   PDH / PDL / PDC   — prior trading day (from LevelDataService)
+ *   PMH / PML          — today's premarket high/low (from LevelDataService)
  *   VWAP               — intraday cumulative (from Scanner.vwapMap)
  *   ORH / ORL          — opening range high/low (from OrbDetectorRule)
+ *   POC / VAH / VAL    — session volume profile (from volumeProfile.ts)
  *   Swing highs/lows   — structural extremes (computed from 1-min bars)
  */
 
@@ -15,8 +17,10 @@ import type { Bar } from './indicators.js'
 
 export type LevelType =
   | 'pdh' | 'pdl' | 'pdc'
+  | 'pmh' | 'pml'
   | 'vwap'
   | 'orh' | 'orl'
+  | 'poc' | 'vah' | 'val'
   | 'swing_high' | 'swing_low'
 
 export interface LevelZone {
@@ -30,9 +34,14 @@ const LEVEL_LABEL: Record<LevelType, string> = {
   pdh:        'PDH',
   pdl:        'PDL',
   pdc:        'PDC',
+  pmh:        'PMH',
+  pml:        'PML',
   vwap:       'VWAP',
   orh:        'ORH',
   orl:        'ORL',
+  poc:        'POC',
+  vah:        'VAH',
+  val:        'VAL',
   swing_high: 'Swing High',
   swing_low:  'Swing Low',
 }
@@ -50,22 +59,32 @@ export function buildZones(params: {
   pdh?:         number
   pdl?:         number
   pdc?:         number
+  pmh?:         number
+  pml?:         number
   vwap:         number
   orh?:         number
   orl?:         number
+  poc?:         number
+  vah?:         number
+  val?:         number
   bars:         Bar[]
   currentPrice: number
 }): LevelZone[] {
-  const { pdh, pdl, pdc, vwap, orh, orl, bars, currentPrice } = params
+  const { pdh, pdl, pdc, pmh, pml, vwap, orh, orl, poc, vah, val, bars, currentPrice } = params
 
   const raw: Array<{ price: number; type: LevelType }> = []
 
   if (pdh && pdh > 0) raw.push({ price: pdh,  type: 'pdh' })
   if (pdl && pdl > 0) raw.push({ price: pdl,  type: 'pdl' })
   if (pdc && pdc > 0) raw.push({ price: pdc,  type: 'pdc' })
+  if (pmh && pmh > 0) raw.push({ price: pmh,  type: 'pmh' })
+  if (pml && pml > 0) raw.push({ price: pml,  type: 'pml' })
   if (vwap > 0)       raw.push({ price: vwap, type: 'vwap' })
   if (orh && orh > 0) raw.push({ price: orh,  type: 'orh' })
   if (orl && orl > 0) raw.push({ price: orl,  type: 'orl' })
+  if (poc && poc > 0) raw.push({ price: poc,  type: 'poc' })
+  if (vah && vah > 0) raw.push({ price: vah,  type: 'vah' })
+  if (val && val > 0) raw.push({ price: val,  type: 'val' })
 
   // Structural swing levels from intraday bars
   if (bars.length >= 7) {

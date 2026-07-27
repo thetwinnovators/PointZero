@@ -25,7 +25,8 @@ export const VOLATILITY_FLOOR = 0.0003
  * Filters handled elsewhere:
  *   • Account state / cooldown  → riskEngine.canOpenSignal() in index.ts
  *   • Data integrity / feed     → FlowTradeV2Context feed-agreement badge
- *   • News blackout             → requires external data feed (deferred)
+ *   • News blackout             → newsBlackout.ts, gated in actOnSignal
+ *   • Thin tape (day volume)    → tapePace/isThinTape below, gated in actOnSignal
  *   • Spread / liquidity        → requires bid/ask quote feed (deferred — the
  *     IEX trades stream carries no quotes, so the spec's spread guard is skipped)
  */
@@ -71,4 +72,32 @@ export function passesStopDistanceFloor(
   if (!(dist > 0) || !(entryPrice > 0)) return false
   const floor = Math.max(0.15 * (atrVal > 0 ? atrVal : 0), 0.001 * entryPrice)
   return dist >= floor
+}
+
+/** Thin-tape guard (doc §2): "Low relative volume = reduce size or skip the
+ *  day. Flow signals are unreliable in thin tape." Real entries are blocked
+ *  when today's volume runs far under the symbol's own 20-day pace; shadows
+ *  keep trading so the day still produces evidence. */
+export const THIN_TAPE = { minPace: 0.60, warmupMin: 30 }
+
+/** Today's cumulative volume as a fraction of the 20-day-average pace at the
+ *  same point in the session (linear pace over the 390-minute day). Returns
+ *  null when unknowable: no baseline, or inside the warm-up window where the
+ *  ratio is dominated by a handful of bars. Linear pace understates the real
+ *  U-shaped morning surge, so early readings skew HIGH — the guard under-
+ *  triggers early rather than crying wolf at 9:50. */
+export function tapePace(
+  cumVolToday:    number,
+  avgDailyVol20:  number | null | undefined,
+  minutesSinceOpen: number,
+  rule = THIN_TAPE,
+): number | null {
+  if (avgDailyVol20 == null || !(avgDailyVol20 > 0)) return null
+  if (minutesSinceOpen < rule.warmupMin) return null
+  const expected = avgDailyVol20 * Math.min(1, minutesSinceOpen / 390)
+  return expected > 0 ? cumVolToday / expected : null
+}
+
+export function isThinTape(pace: number | null, rule = THIN_TAPE): boolean {
+  return pace != null && pace < rule.minPace
 }

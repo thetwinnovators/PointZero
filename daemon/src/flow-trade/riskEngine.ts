@@ -20,7 +20,7 @@ export function lossCooldownUntil(
   if (recentClosed.length < rule.losses) return null
   const streak = recentClosed.slice(0, rule.losses)
   if (!streak.every((t) => t.pnl < 0)) return null
-  return streak[0].closedAtMs + rule.pauseMinutes * 60_000
+  return streak[0]!.closedAtMs + rule.pauseMinutes * 60_000
 }
 
 interface RiskConfig {

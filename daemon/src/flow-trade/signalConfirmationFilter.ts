@@ -18,7 +18,8 @@ import { classifyPattern } from './candlePatternEngine.js'
 import type { PatternType } from './candlePatternEngine.js'
 import { buildZones, nearestZoneForBar } from './levelZoneManager.js'
 import type { LevelZone, LevelType } from './levelZoneManager.js'
-import type { PriorDayLevels } from './levelDataService.js'
+import type { PriorDayLevels, PremarketLevels } from './levelDataService.js'
+import type { VolumeProfileLevels } from './volumeProfile.js'
 
 export type { PatternType, LevelType, LevelZone }
 
@@ -39,12 +40,16 @@ export function confirmSignal(params: {
   priorLevels: PriorDayLevels | null
   orbHigh?:    number
   orbLow?:     number
+  /** Today's premarket high/low — key levels per doc §2. */
+  premarket?:  PremarketLevels | null
+  /** Session volume profile (POC / value area) — key levels per doc §2. */
+  profile?:    VolumeProfileLevels | null
   /** Patterns benched by their own track record (strategyLoop): still
    *  detected and stamped so their ledger keeps filling, but they earn no
    *  confirmation credit until the record turns. */
   benchedPatterns?: ReadonlySet<string>
 }): ConfirmationResult {
-  const { signal, bars, vwap, atrVal, priorLevels, orbHigh, orbLow, benchedPatterns } = params
+  const { signal, bars, vwap, atrVal, priorLevels, orbHigh, orbLow, premarket, profile, benchedPatterns } = params
 
   const reasons:    string[] = []
   let   score       = 0
@@ -65,9 +70,14 @@ export function confirmSignal(params: {
     pdh: priorLevels?.pdh,
     pdl: priorLevels?.pdl,
     pdc: priorLevels?.pdc,
+    pmh: premarket?.pmh,
+    pml: premarket?.pml,
     vwap,
     orh: orbHigh,
     orl: orbLow,
+    poc: profile?.poc,
+    vah: profile?.vah,
+    val: profile?.val,
     bars,
     currentPrice: price,
   })
@@ -115,13 +125,15 @@ export function confirmSignal(params: {
   }
 
   // ── Criterion 4: Trade aligns with VWAP bias ──────────────────────────────
-  // Exception: reversal at PDL (long below VWAP) or PDH (short above VWAP) is valid
+  // Exception: reversal at a session extreme (PDH/PDL, ORH/ORL, premarket
+  // high/low) is structurally valid even counter-VWAP.
   const vwapAligned =
     (signal.direction === 'long'  && price > vwap) ||
     (signal.direction === 'short' && price < vwap)
   const atExtremeLevel =
     levelType === 'pdl' || levelType === 'pdh' ||
-    levelType === 'orl' || levelType === 'orh'
+    levelType === 'orl' || levelType === 'orh' ||
+    levelType === 'pml' || levelType === 'pmh'
   if (vwapAligned || atExtremeLevel) {
     score++
     const reason = vwapAligned

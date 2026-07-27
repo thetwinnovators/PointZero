@@ -13,6 +13,7 @@ import type { RegimeClassifier } from './regimeClassifier.js'
 import { arbitrate } from './signalArbiter.js'
 import type { LevelDataService } from './levelDataService.js'
 import { confirmSignal } from './signalConfirmationFilter.js'
+import { volumeProfile } from './volumeProfile.js'
 
 /**
  * v4 Scanner — orchestrates 5 parallel strategies, passes live regime to each,
@@ -162,6 +163,8 @@ export class Scanner {
         priorLevels: this.levelDataSvc?.getLevels(signal.symbol) ?? null,
         orbHigh:     orb?.high,
         orbLow:      orb?.low,
+        premarket:   this.levelDataSvc?.getPremarket(signal.symbol) ?? null,
+        profile:     volumeProfile(sigBars),
         benchedPatterns: this.benchedPatterns,
       })
       signal.pattern_type          = result.pattern  ?? undefined

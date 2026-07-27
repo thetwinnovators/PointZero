@@ -9,6 +9,7 @@ import { Scheduler } from './scheduler.js'
 import { AlpacaBridge, saveAlpacaCredentials } from './alpacaBridge.js'
 import { Scanner } from './scanner.js'
 import { RiskEngine, lossCooldownUntil } from './riskEngine.js'
+import { activeBlackout, type BlackoutEvent } from './newsBlackout.js'
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
@@ -26,7 +27,7 @@ import { STRATEGY_DEF as VWAP_FAMILY_DEF } from './rules/vwapFamily.js'
 import { STRATEGY_DEF as ORB_DEF } from './rules/orbDetector.js'
 import { STRATEGY_DEF as PULLBACK_DEF } from './rules/pullbackContinuation.js'
 import { STRATEGY_DEF as FADE_DEF } from './rules/failedBreakoutFade.js'
-import { VOLATILITY_FLOOR } from './preTradeFilters.js'
+import { VOLATILITY_FLOOR, tapePace, isThinTape } from './preTradeFilters.js'
 import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus, AutopilotTier, ShadowTrade, ShadowTradeStatus } from './types.js'
 import type { Bar } from './indicators.js'
 import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
@@ -801,6 +802,32 @@ export class FlowTradeModule {
     if (coolUntil != null && Date.now() < coolUntil) {
       const mins = Math.max(1, Math.ceil((coolUntil - Date.now()) / 60_000))
       const reason = `Loss cooldown — 2 straight losing trades, real entries paused ${mins} more min`
+      console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
+      this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
+      if (regime !== 'news_distorted') this.openShadowTrade(signal, regime)
+      return
+    }
+
+    // Scheduled-news blackout — no NEW real entries around a major release
+    // (FOMC built in; extras via settings 'news_blackouts'). Shadows continue.
+    let extraBlackouts: BlackoutEvent[] = []
+    try { extraBlackouts = JSON.parse(this.getSetting('news_blackouts', '[]')) } catch { /* corrupt → builtins only */ }
+    const blackout = activeBlackout(Date.now(), extraBlackouts)
+    if (blackout) {
+      const reason = `News blackout — ${blackout.name} at ${new Date(blackout.at).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })} ET; shadows only`
+      console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
+      this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
+      if (regime !== 'news_distorted') this.openShadowTrade(signal, regime)
+      return
+    }
+
+    // Thin tape — today's volume far under the symbol's own 20-day pace makes
+    // flow signals unreliable (doc §2). Real entries blocked, shadows learn.
+    const sessionBars = this.scanner.getBars(signal.symbol)
+    const cumVol      = sessionBars.reduce((s, b) => s + b.volume, 0)
+    const pace        = tapePace(cumVol, this.levelDataSvc.getAvgDailyVol(signal.symbol), minutesSinceOpenET(new Date().toISOString()))
+    if (isThinTape(pace)) {
+      const reason = `Thin tape — volume at ${Math.round(pace! * 100)}% of 20-day pace; shadows only`
       console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
       if (regime !== 'news_distorted') this.openShadowTrade(signal, regime)
