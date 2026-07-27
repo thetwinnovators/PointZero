@@ -408,7 +408,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>
               <th style={TH}>Pattern</th><th style={TH}>Side</th><th style={TH}>Resolved trades</th>
-              <th style={TH} title="Wins / losses — profitable vs losing resolved trades. Both sides feed the score: Net R and Confidence already net every loss against every win.">W / L</th>
+              <th style={TH} title="Wins / losses — profitable vs losing resolved trades. Both sides feed the score: Net R and Confidence already net every loss against every win. Hover any row's W/L numbers for that pattern's real-vs-shadow split.">W / L</th>
               <th style={TH}>Net R</th>
               <th style={TH} title="Rolling last-20 window — the verdict's basis once it holds 10+ trades; all-time applies before that">Last 20</th>
               <th style={TH} title="Learned 0–100 score, re-estimated from the ledger on every refresh. Baseline = the system's own average R per trade across ALL resolved pattern trades; each pattern's average R (rolling last-20 once it holds 10+) pulls it away from that baseline in proportion to its evidence — a couple of trades barely move it, a real record moves it a lot. Nothing is hand-set.">Confidence</th>
@@ -484,7 +484,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>
               <th style={TH}>Window</th><th style={TH}>Resolved trades</th>
-              <th style={TH} title="Wins / losses — profitable vs losing resolved trades opened in this window.">W / L</th>
+              <th style={TH} title="Wins / losses — profitable vs losing resolved trades opened in this window. Hover any row's W/L numbers for that window's real-vs-shadow split.">W / L</th>
               <th style={TH}>Net R</th>
               <th style={TH} title="Rolling last-50 window — the verdict's basis once it holds 15+ trades; all-time applies before that">Last 50</th>
               <th style={TH}>Status</th>
