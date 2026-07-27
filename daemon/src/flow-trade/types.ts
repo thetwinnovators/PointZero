@@ -58,6 +58,10 @@ export interface RawSignal {
   level_price?: number
   /** 0–5 score from the 5-criteria pattern confirmation filter. */
   confirmation_score?: number
+  /** Relative volume at the signal bar (trigger volume ÷ prior-20 SMA). */
+  rel_vol?: number | null
+  /** ATR(14) at the signal bar — the volatility context the stop was sized in. */
+  atr?: number | null
   /** Human-readable explanation of each scored/missed criterion. */
   confirmation_reasons?: string[]
 }

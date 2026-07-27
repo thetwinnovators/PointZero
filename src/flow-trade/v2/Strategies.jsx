@@ -311,6 +311,7 @@ const PATTERN_SIDE = {
   bearish_engulfing: 'bearish', tweezer_top: 'bearish', evening_star: 'bearish', three_black_crows: 'bearish',
   bearish_kicker: 'bearish', dark_cloud_cover: 'bearish', bearish_harami: 'bearish', matching_high: 'bearish',
   hanging_man: 'bearish', three_inside_down: 'bearish', three_outside_down: 'bearish', on_neck: 'bearish', in_neck: 'bearish',
+  dragonfly_doji: 'bullish', gravestone_doji: 'bearish',
   doji: 'neutral', spinning_top: 'neutral',
 }
 const SESSION_LABEL = {
@@ -390,7 +391,9 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>
               <th style={TH}>Pattern</th><th style={TH}>Side</th><th style={TH}>Resolved trades</th><th style={TH}>Wins</th>
-              <th style={TH}>Net R</th><th style={TH}>Status</th>
+              <th style={TH}>Net R</th>
+              <th style={TH} title="Rolling last-20 window — the verdict's basis once it holds 10+ trades; all-time applies before that">Last 20</th>
+              <th style={TH}>Status</th>
             </tr></thead>
             <tbody>
               {patterns.map(p => {
@@ -403,6 +406,9 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
                   <td style={{ ...TD, fontFamily:'monospace' }}>{p.wins}</td>
                   <td style={{ ...TD, fontFamily:'monospace', color: p.netR > 0 ? '#2dd4bf' : p.netR < 0 ? '#f87171' : T.fgTertiary }}>
                     {p.netR > 0 ? '+' : ''}{p.netR.toFixed(2)}R
+                  </td>
+                  <td style={{ ...TD, fontFamily:'monospace', color: (p.recentNetR ?? 0) > 0 ? '#2dd4bf' : (p.recentNetR ?? 0) < 0 ? '#f87171' : T.fgTertiary }}>
+                    {p.recentN > 0 ? `${p.recentNetR >= 0 ? '+' : ''}${p.recentNetR.toFixed(2)}R (${p.recentN})` : '—'}
                   </td>
                   <td style={TD}>
                     <span className="rounded px-1.5 py-0.5" style={{
@@ -438,7 +444,9 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>
               <th style={TH}>Window</th><th style={TH}>Resolved trades</th><th style={TH}>Wins</th>
-              <th style={TH}>Net R</th><th style={TH}>Status</th>
+              <th style={TH}>Net R</th>
+              <th style={TH} title="Rolling last-50 window — the verdict's basis once it holds 15+ trades; all-time applies before that">Last 50</th>
+              <th style={TH}>Status</th>
             </tr></thead>
             <tbody>
               {loop.sessions.map(s => (
@@ -448,6 +456,9 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
                   <td style={{ ...TD, fontFamily:'monospace' }}>{s.wins}</td>
                   <td style={{ ...TD, fontFamily:'monospace', color: s.netR > 0 ? '#2dd4bf' : s.netR < 0 ? '#f87171' : T.fgTertiary }}>
                     {s.netR > 0 ? '+' : ''}{s.netR.toFixed(2)}R
+                  </td>
+                  <td style={{ ...TD, fontFamily:'monospace', color: (s.recentNetR ?? 0) > 0 ? '#2dd4bf' : (s.recentNetR ?? 0) < 0 ? '#f87171' : T.fgTertiary }}>
+                    {s.recentN > 0 ? `${s.recentNetR >= 0 ? '+' : ''}${s.recentNetR.toFixed(2)}R (${s.recentN})` : '—'}
                   </td>
                   <td style={TD}>
                     <span className="rounded px-1.5 py-0.5" style={{

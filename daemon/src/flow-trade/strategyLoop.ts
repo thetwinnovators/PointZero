@@ -71,13 +71,30 @@ export interface PatternRecordRow {
   netR:    number
 }
 
+/** Rolling-window sizes: the verdict's basis once the window has enough
+ *  samples, so ancient (often retired-era) history can't dominate forever —
+ *  a pattern or hour that starts working un-benches on RECENT results. */
+export const ROLLING_WINDOW = { pattern: 20, session: 50 }
+
+export interface RecentRecord { n: number; netR: number }
+
 export interface PatternVerdict extends PatternRecordRow {
   status: 'active' | 'benched'
+  /** Last-N window (most recent resolved trades) when available. */
+  recentN?:    number
+  recentNetR?: number
 }
 
-export function patternVerdict(row: PatternRecordRow): PatternVerdict {
-  const benched = row.n >= PATTERN_BENCH_RULE.minSample && row.netR <= PATTERN_BENCH_RULE.maxNetR
-  return { ...row, netR: Math.round(row.netR * 100) / 100, status: benched ? 'benched' : 'active' }
+export function patternVerdict(row: PatternRecordRow, recent?: RecentRecord): PatternVerdict {
+  const basis   = recent && recent.n >= PATTERN_BENCH_RULE.minSample ? recent : row
+  const benched = basis.n >= PATTERN_BENCH_RULE.minSample && basis.netR <= PATTERN_BENCH_RULE.maxNetR
+  return {
+    ...row,
+    netR:       Math.round(row.netR * 100) / 100,
+    status:     benched ? 'benched' : 'active',
+    recentN:    recent?.n,
+    recentNetR: recent ? Math.round(recent.netR * 100) / 100 : undefined,
+  }
 }
 
 // ── Time-of-day loop ─────────────────────────────────────────────────────────
@@ -107,6 +124,16 @@ export function sessionOf(iso: string): SessionWindow {
   return 'power_hour'
 }
 
+/** Minutes since the 9:30 ET open (negative before it, > 390 after close). */
+export function minutesSinceOpenET(iso: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', hour12: false, hour: '2-digit', minute: '2-digit',
+  }).formatToParts(new Date(iso))
+  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? '0')
+  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? '0')
+  return (h % 24) * 60 + m - (9 * 60 + 30)
+}
+
 export const SESSION_BENCH_RULE = { minSample: 15, maxNetR: 0 }
 
 export interface SessionRecordRow {
@@ -118,9 +145,19 @@ export interface SessionRecordRow {
 
 export interface SessionVerdict extends SessionRecordRow {
   status: 'active' | 'benched'
+  /** Last-N window (most recent resolved trades) when available. */
+  recentN?:    number
+  recentNetR?: number
 }
 
-export function sessionVerdict(row: SessionRecordRow): SessionVerdict {
-  const benched = row.n >= SESSION_BENCH_RULE.minSample && row.netR <= SESSION_BENCH_RULE.maxNetR
-  return { ...row, netR: Math.round(row.netR * 100) / 100, status: benched ? 'benched' : 'active' }
+export function sessionVerdict(row: SessionRecordRow, recent?: RecentRecord): SessionVerdict {
+  const basis   = recent && recent.n >= SESSION_BENCH_RULE.minSample ? recent : row
+  const benched = basis.n >= SESSION_BENCH_RULE.minSample && basis.netR <= SESSION_BENCH_RULE.maxNetR
+  return {
+    ...row,
+    netR:       Math.round(row.netR * 100) / 100,
+    status:     benched ? 'benched' : 'active',
+    recentN:    recent?.n,
+    recentNetR: recent ? Math.round(recent.netR * 100) / 100 : undefined,
+  }
 }

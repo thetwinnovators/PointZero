@@ -77,6 +77,29 @@ describe('sessionOf — ET session windows (2026-07-27 is EDT, UTC−4)', () => 
   })
 })
 
+describe('rolling windows — recent results outrank ancient history', () => {
+  it('a pattern with a bad past but a good recent window is active (redemption)', () => {
+    const v = patternVerdict({ pattern: 'hammer', n: 60, wins: 20, netR: -20 }, { n: 15, netR: 6 })
+    assert.equal(v.status, 'active')
+    assert.equal(v.recentNetR, 6)
+  })
+
+  it('a pattern with a good past but a losing recent window is benched (decay)', () => {
+    const v = patternVerdict({ pattern: 'doji', n: 60, wins: 40, netR: 25 }, { n: 12, netR: -3 })
+    assert.equal(v.status, 'benched')
+  })
+
+  it('a thin recent window falls back to the all-time rule', () => {
+    const v = patternVerdict({ pattern: 'hammer', n: 30, wins: 8, netR: -10 }, { n: 5, netR: 2 })
+    assert.equal(v.status, 'benched')
+  })
+
+  it('sessions: the morning un-benches on a strong last-50 despite −29R lifetime', () => {
+    const v = sessionVerdict({ session: 'morning', n: 316, wins: 100, netR: -29 }, { n: 30, netR: 8 })
+    assert.equal(v.status, 'active')
+  })
+})
+
 describe('sessionVerdict — losing hours get benched, capital only', () => {
   it('benches at n ≥ 15 with net R ≤ 0', () => {
     assert.equal(sessionVerdict({ session: 'lunch', n: 15, wins: 4, netR: -5 }).status, 'benched')

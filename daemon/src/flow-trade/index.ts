@@ -12,7 +12,7 @@ import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
-import { patternVerdict, sessionOf, sessionVerdict, strategyVerdict, SESSION_ORDER, type PatternVerdict, type SessionVerdict, type SessionWindow, type StrategyVerdict } from './strategyLoop.js'
+import { minutesSinceOpenET, patternVerdict, sessionOf, sessionVerdict, strategyVerdict, ROLLING_WINDOW, SESSION_ORDER, type PatternVerdict, type SessionVerdict, type SessionWindow, type StrategyVerdict } from './strategyLoop.js'
 import { DETECTABLE_PATTERNS } from './candlePatternEngine.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
@@ -1089,8 +1089,9 @@ export class FlowTradeModule {
          entry_zone_low, entry_zone_high, stop_level, target_level,
          risk_reward, rationale, status, fired_at, expires_at, conviction_score,
          regime, pattern_type, level_type, level_price,
-         confirmation_score, confirmation_reasons)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         confirmation_score, confirmation_reasons,
+         session, minutes_since_open, rel_vol, atr)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(
       raw.id, raw.symbol, raw.setup_type, raw.direction,
       raw.trigger_price, raw.trigger_volume,
@@ -1107,6 +1108,10 @@ export class FlowTradeModule {
       raw.level_price  ?? null,
       raw.confirmation_score   ?? null,
       raw.confirmation_reasons ? JSON.stringify(raw.confirmation_reasons) : null,
+      sessionOf(raw.fired_at),
+      minutesSinceOpenET(raw.fired_at),
+      raw.rel_vol ?? null,
+      raw.atr     ?? null,
     )
   }
 
@@ -1228,21 +1233,34 @@ export class FlowTradeModule {
     }
     const strategies = stratRows.map((r) => strategyVerdict(r, overrides[r.strategy]))
 
-    const patRows = this.db.prepare(`
-      SELECT s.pattern_type AS pattern, COUNT(*) AS n,
-             SUM(CASE WHEN t.pnl > 0 THEN 1 ELSE 0 END) AS wins,
-             COALESCE(SUM(CASE WHEN t.risk > 0 THEN t.pnl / t.risk ELSE 0 END), 0) AS netR
+    // Pattern ledger — row-level (newest first) so each pattern gets both an
+    // all-time record and a rolling last-N window; the verdict prefers the
+    // window once it has enough samples (ancient history can't dominate).
+    const patTradeRows = this.db.prepare(`
+      SELECT s.pattern_type AS pattern, t.pnl, t.risk
       FROM (
-        SELECT signal_id, pnl, quantity * ABS(entry_price - stop_level) AS risk
+        SELECT signal_id, pnl, closed_at, quantity * ABS(entry_price - stop_level) AS risk
           FROM shadow_trades WHERE pnl IS NOT NULL
         UNION ALL
-        SELECT signal_id, pnl, quantity * ABS(entry_price - stop_level) AS risk
+        SELECT signal_id, pnl, closed_at, quantity * ABS(entry_price - stop_level) AS risk
           FROM positions WHERE pnl IS NOT NULL
       ) t JOIN signals s ON s.id = t.signal_id
       WHERE s.pattern_type IS NOT NULL
-      GROUP BY s.pattern_type ORDER BY n DESC
-    `).all() as Array<{ pattern: string; n: number; wins: number; netR: number }>
-    const patterns = patRows.map(patternVerdict)
+      ORDER BY t.closed_at DESC
+    `).all() as Array<{ pattern: string; pnl: number; risk: number }>
+    const byPattern = new Map<string, { all: { n: number; wins: number; netR: number }; recent: { n: number; netR: number } }>()
+    for (const t of patTradeRows) {
+      const e = byPattern.get(t.pattern) ?? { all: { n: 0, wins: 0, netR: 0 }, recent: { n: 0, netR: 0 } }
+      const r = t.risk > 0 ? t.pnl / t.risk : 0
+      e.all.n++
+      if (t.pnl > 0) e.all.wins++
+      e.all.netR += r
+      if (e.recent.n < ROLLING_WINDOW.pattern) { e.recent.n++; e.recent.netR += r }
+      byPattern.set(t.pattern, e)
+    }
+    const patterns = [...byPattern.entries()]
+      .map(([pattern, e]) => patternVerdict({ pattern, ...e.all }, e.recent))
+      .sort((a, b) => b.n - a.n)
     // Full catalog: patterns the engine watches but which have no resolved
     // trades yet appear as zero rows — what's being watched is never invisible.
     const seen = new Set(patterns.map((p) => p.pattern))
@@ -1251,26 +1269,33 @@ export class FlowTradeModule {
     }
 
     // Time-of-day ledger — every resolved trade bucketed by the ET session
-    // window it was OPENED in (SQLite can't do the timezone math; JS can).
+    // window it was OPENED in (SQLite can't do the timezone math; JS can),
+    // newest first for the rolling last-N window per session.
     const tradeRows = this.db.prepare(`
-      SELECT opened_at, pnl, quantity * ABS(entry_price - stop_level) AS risk
-        FROM shadow_trades WHERE pnl IS NOT NULL
-      UNION ALL
-      SELECT opened_at, pnl, quantity * ABS(entry_price - stop_level) AS risk
-        FROM positions WHERE pnl IS NOT NULL
+      SELECT opened_at, pnl, risk FROM (
+        SELECT opened_at, closed_at, pnl, quantity * ABS(entry_price - stop_level) AS risk
+          FROM shadow_trades WHERE pnl IS NOT NULL
+        UNION ALL
+        SELECT opened_at, closed_at, pnl, quantity * ABS(entry_price - stop_level) AS risk
+          FROM positions WHERE pnl IS NOT NULL
+      ) ORDER BY closed_at DESC
     `).all() as Array<{ opened_at: string; pnl: number; risk: number }>
-    const sessAgg = new Map<SessionWindow, { n: number; wins: number; netR: number }>()
+    const sessAgg = new Map<SessionWindow, { all: { n: number; wins: number; netR: number }; recent: { n: number; netR: number } }>()
     for (const t of tradeRows) {
       const s = sessionOf(t.opened_at)
       if (s === 'off_hours') continue
-      const e = sessAgg.get(s) ?? { n: 0, wins: 0, netR: 0 }
-      e.n++
-      if (t.pnl > 0) e.wins++
-      if (t.risk > 0) e.netR += t.pnl / t.risk
+      const e = sessAgg.get(s) ?? { all: { n: 0, wins: 0, netR: 0 }, recent: { n: 0, netR: 0 } }
+      const r = t.risk > 0 ? t.pnl / t.risk : 0
+      e.all.n++
+      if (t.pnl > 0) e.all.wins++
+      e.all.netR += r
+      if (e.recent.n < ROLLING_WINDOW.session) { e.recent.n++; e.recent.netR += r }
       sessAgg.set(s, e)
     }
-    const sessions = SESSION_ORDER.map((s) =>
-      sessionVerdict({ session: s, ...(sessAgg.get(s) ?? { n: 0, wins: 0, netR: 0 }) }))
+    const sessions = SESSION_ORDER.map((s) => {
+      const e = sessAgg.get(s)
+      return sessionVerdict({ session: s, ...(e?.all ?? { n: 0, wins: 0, netR: 0 }) }, e?.recent)
+    })
 
     return { strategies, patterns, sessions }
   }

@@ -1,5 +1,5 @@
 import type { Tick, RawSignal } from './types.js'
-import { BarAggregator, VwapCalc, atr } from './indicators.js'
+import { BarAggregator, VwapCalc, atr, relVol } from './indicators.js'
 import type { Bar } from './indicators.js'
 import { MomentumBreakoutRule } from './rules/momentumBreakout.js'
 import { VwapFamilyRule } from './rules/vwapFamily.js'
@@ -169,6 +169,9 @@ export class Scanner {
       signal.level_price           = result.levelPrice ?? undefined
       signal.confirmation_score    = result.score
       signal.confirmation_reasons  = result.reasons
+      // Context stamped at fire time so learning never re-derives it.
+      signal.atr     = Math.round(sigAtr * 10000) / 10000
+      signal.rel_vol = (() => { const rv = relVol(sigBars); return rv == null ? null : Math.round(rv * 100) / 100 })()
       sized.push(signal)
     }
 

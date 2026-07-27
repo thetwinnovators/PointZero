@@ -63,8 +63,25 @@ describe('candlePatternEngine — new two-candle patterns', () => {
     assert.equal(r?.type, 'hammer')
   })
 
+  it('dragonfly doji: all lower wick — sellers rejected, reads bullish', () => {
+    const r = classifyPattern([FILLER, bar(99.8, 100.3, 99.5, 100), bar(100.02, 100.06, 99, 100.04), bar(100.04, 100.5, 100, 100.4)], ATR)
+    assert.equal(r?.type, 'dragonfly_doji')
+    assert.equal(r?.isBullish, true)
+  })
+
+  it('gravestone doji: all upper wick — buyers rejected, reads bearish', () => {
+    const r = classifyPattern([FILLER, bar(101.2, 101.5, 100.9, 101.05), bar(100.98, 102, 100.96, 101), bar(100.9, 101, 100.6, 100.7)], ATR)
+    assert.equal(r?.type, 'gravestone_doji')
+    assert.equal(r?.isBullish, false)
+  })
+
+  it('a balanced-wick doji still classifies as plain doji', () => {
+    const r = classifyPattern([FILLER, bar(99.8, 100.3, 99.5, 100), bar(100, 100.5, 99.45, 100.02), bar(100.02, 100.4, 100, 100.3)], ATR)
+    assert.equal(r?.type, 'doji')
+  })
+
   it('the detectable-pattern catalog covers every emittable type', () => {
-    assert.equal(DETECTABLE_PATTERNS.length, 33)
+    assert.equal(DETECTABLE_PATTERNS.length, 35)
     for (const t of ['bullish_kicker', 'dark_cloud_cover', 'matching_high', 'bullish_harami',
                      'hanging_man', 'inverted_hammer', 'spinning_top', 'three_inside_up',
                      'three_outside_down', 'on_neck', 'in_neck', 'stick_sandwich']) {

@@ -215,6 +215,14 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   try { db.prepare('ALTER TABLE signals ADD COLUMN attempt_status TEXT').run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE signals ADD COLUMN attempt_reason TEXT').run() } catch { /* already present */ }
 
+  // Per-signal context stamped at fire time — session window, minutes since
+  // the open, relative volume, and ATR. Learning (pattern/session ledgers,
+  // Edge Lab, any future model) reads these instead of re-deriving context.
+  try { db.prepare('ALTER TABLE signals ADD COLUMN session            TEXT').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN minutes_since_open INTEGER').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN rel_vol            REAL').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN atr                REAL').run() } catch { /* already present */ }
+
   // Backfill attempts that predate the columns from their positions row
   // (rejected stays rejected; anything else reached the book → filled).
   // Idempotent: only touches rows still NULL.

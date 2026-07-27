@@ -17,6 +17,8 @@ export type PatternType =
   | 'inverted_hammer'
   | 'shooting_star'
   | 'doji'
+  | 'dragonfly_doji'
+  | 'gravestone_doji'
   | 'spinning_top'
   | 'marubozu_bull'
   | 'marubozu_bear'
@@ -50,7 +52,8 @@ export type PatternType =
  *  catalog (zero-row entries for patterns with no resolved trades yet), so
  *  what the engine watches for is never invisible. */
 export const DETECTABLE_PATTERNS: readonly PatternType[] = [
-  'hammer', 'hanging_man', 'inverted_hammer', 'shooting_star', 'doji', 'spinning_top',
+  'hammer', 'hanging_man', 'inverted_hammer', 'shooting_star',
+  'doji', 'dragonfly_doji', 'gravestone_doji', 'spinning_top',
   'marubozu_bull', 'marubozu_bear',
   'inside_bar_bull', 'inside_bar_bear', 'bullish_engulfing', 'bearish_engulfing',
   'bullish_kicker', 'bearish_kicker', 'piercing_line', 'dark_cloud_cover',
@@ -361,8 +364,17 @@ export function classifyPattern(bars: Bar[], atrVal: number): PatternResult | nu
     return { type: 'spinning_top', isBullish: conf.close > p1.close, barCount: 1, confirmed: true }
   }
 
-  // Doji: body/range ≤ 0.10 — direction taken from confirmation candle
+  // Doji family: body/range ≤ 0.10. The wick profile picks the subtype —
+  // dragonfly (all lower wick — sellers rejected, bullish) and gravestone
+  // (all upper wick — buyers rejected, bearish); anything else is a plain
+  // doji whose direction comes from the confirmation candle.
   if (m1.bodyRatio <= 0.10 && m1.range > 0) {
+    if (m1.lowerWickRatio >= 0.60 && m1.upperWickRatio <= 0.10) {
+      return { type: 'dragonfly_doji', isBullish: true, barCount: 1, confirmed: bull() }
+    }
+    if (m1.upperWickRatio >= 0.60 && m1.lowerWickRatio <= 0.10) {
+      return { type: 'gravestone_doji', isBullish: false, barCount: 1, confirmed: bear() }
+    }
     const dojiIsBullish = conf.close > p1.close
     return { type: 'doji', isBullish: dojiIsBullish, barCount: 1, confirmed: true }
   }
