@@ -552,13 +552,17 @@ function CalendarView({ trades, onSelectDay, selectedDay }) {
   const isViewingCurrentMonth = viewYear === now.getFullYear() && viewMonth === now.getMonth()
   const todayDate = now.getDate()
 
-  // For today: patch the stale fill value with the live risk figure so the cell
-  // always matches the Risk sidebar (both from daily_risk.realized_pnl).
+  // For today: patch the stale fill value with the LIVE REALIZED figure
+  // (daily_risk.realized_pnl — the same book as every other cell). NOT
+  // risk.dailyPL: that includes unrealized marks on open positions, which
+  // put phantom P&L into a realized-only calendar — 2026-07-26, the weekend
+  // marks on three carried shorts (−$431.51) made July read −$733.56 while
+  // its cells summed −$302.05.
   const todayKey = isViewingCurrentMonth
     ? `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(todayDate).padStart(2, '0')}`
     : null
   const todayFd = todayKey && fillDays ? fillDays[todayKey] : null
-  const liveTodayPL = isViewingCurrentMonth && risk?.dailyPL != null ? risk.dailyPL : null
+  const liveTodayPL = isViewingCurrentMonth && risk?.riskLoaded ? risk.breakerRealizedPL : null
 
   const monthTotalPL = usingFills
     ? Object.values(fillDays).reduce((s, d) => s + d.realized, 0)
