@@ -56,6 +56,25 @@ export function isApprovedSymbol(symbol: string): boolean {
   return APPROVED_SYMBOLS.has(symbol)
 }
 
+/** Correlated-exposure groups — at most ONE real position per group at a
+ *  time. Three index-ETF shorts opened the same bar on 2026-07-24 were a
+ *  single macro bet at 3× size (60% gross exposure carried into a weekend
+ *  gap). Shadows are exempt: correlation risk is capital-only, and the
+ *  scorecard still wants every bucket's rep. */
+const CORRELATION_GROUPS: Record<string, readonly string[]> = {
+  us_index: ['SPY', 'VOO', 'IVV', 'QQQ', 'QQQM', 'IWM', 'DIA'],
+  gold:     ['GLD', 'IAU', 'GLDM'],
+  oil:      ['USO', 'UCO'],
+  bitcoin:  ['IBIT', 'FBTC', 'BITB', 'ARKB'],
+}
+
+export function correlationGroup(symbol: string): string | null {
+  for (const [group, syms] of Object.entries(CORRELATION_GROUPS)) {
+    if (syms.includes(symbol)) return group
+  }
+  return null
+}
+
 /**
  * Returns the autopilot eligibility tier for a specific strategy-symbol-regime combination.
  *

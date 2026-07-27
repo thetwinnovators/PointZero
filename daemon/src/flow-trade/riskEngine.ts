@@ -17,8 +17,17 @@ const DEFAULT_CONFIG: RiskConfig = {
 }
 
 /** Hard cap on any single position's notional as a fraction of equity. Keeps a
- *  tight stop on an expensive symbol from sizing into an oversized position. */
-const MAX_NOTIONAL_PCT = 0.20
+ *  tight stop on an expensive symbol from sizing into an oversized position.
+ *  Stop-distance sizing is blind to GAP risk — a 56¢ stop on $738 SPY sized
+ *  $19k of notional against $15 of stop-risk (2026-07-24), and when the exit
+ *  machinery failed, a weekend gap cost ~30× the intended risk. 10% bounds
+ *  what a jumped stop can do. */
+const MAX_NOTIONAL_PCT = 0.10
+
+/** Hard cap on TOTAL open notional across every position. Bounds the
+ *  simultaneous-gap scenario (all stops jumped at once): at 30% gross, a 1%
+ *  adverse gap costs ≤ 0.3% of equity no matter how many positions are on. */
+const MAX_GROSS_NOTIONAL_PCT = 0.30
 
 export class RiskEngine {
   private config: RiskConfig = { ...DEFAULT_CONFIG }
@@ -165,6 +174,11 @@ export class RiskEngine {
     const riskDollars = equity * this.config.riskPerTradePct * tierMultiplier
     const byRisk      = Math.floor(riskDollars / stopDistance)
     const byNotional  = Math.floor((equity * MAX_NOTIONAL_PCT) / entryPrice)
-    return Math.max(0, Math.min(byRisk, byNotional))
+    // Gross cap: size only into the remaining total-notional budget.
+    const openNotional = (this.db.prepare(
+      "SELECT COALESCE(SUM(entry_price * quantity), 0) AS n FROM positions WHERE status = 'open'",
+    ).get() as { n: number }).n
+    const byGross = Math.floor(Math.max(0, equity * MAX_GROSS_NOTIONAL_PCT - openNotional) / entryPrice)
+    return Math.max(0, Math.min(byRisk, byNotional, byGross))
   }
 }

@@ -87,16 +87,36 @@ describe('RiskEngine consecutive-loss breaker', () => {
 })
 
 describe('RiskEngine.sizePosition', () => {
-  it('sizes from equity × riskPct ÷ stop-distance, capped by 20% notional', () => {
+  it('sizes from equity × riskPct ÷ stop-distance, capped by 10% notional', () => {
     const { eng } = freshEngine()
     eng.updateConfig({ riskPerTradePct: 0.005 }) // $500 risk on $100k
 
-    // Risk binds: $500 / $5 stop = 100 shares (notional 100×$100 = $10k < $20k cap).
+    // Risk binds: $500 / $5 stop = 100 shares (notional 100×$100 = $10k = the cap, allowed).
     assert.equal(eng.sizePosition(100_000, 100, 95), 100)
-    // Notional cap binds: $500 / $1 = 500 shares would be $50k — capped at $20k/$100 = 200.
-    assert.equal(eng.sizePosition(100_000, 100, 99), 200)
+    // Notional cap binds: $500 / $1 = 500 shares would be $50k — capped at $10k/$100 = 100.
+    assert.equal(eng.sizePosition(100_000, 100, 99), 100)
     // Tier multiplier scales the risk budget, not the notional cap.
     assert.equal(eng.sizePosition(100_000, 100, 95, 0.35), 35)
+  })
+
+  it('gross cap: sizes only into the remaining 30% total-notional budget', () => {
+    const { db, eng } = freshEngine()
+    eng.updateConfig({ riskPerTradePct: 0.005 })
+    const insert = db.prepare(`
+      INSERT INTO positions (id, signal_id, symbol, direction, entry_price, stop_level,
+        target_level, quantity, status, opened_at)
+      VALUES (?, NULL, ?, 'short', ?, 1, 1, ?, 'open', '2026-07-24T19:39:00.000Z')
+    `)
+    // Open notional: 100 × $100 + 50 × $300 = $25k of the $30k gross budget.
+    insert.run('p1', 'SPY', 100, 100)
+    insert.run('p2', 'QQQ', 300, 50)
+
+    // Remaining budget $5k → 50 shares at $100, even though risk allows 100.
+    assert.equal(eng.sizePosition(100_000, 100, 95), 50)
+
+    // Budget exhausted → zero, regardless of the per-trade risk math.
+    insert.run('p3', 'IWM', 100, 60) // +$6k → $31k open
+    assert.equal(eng.sizePosition(100_000, 100, 95), 0)
   })
 
   it('returns 0 when the trade cannot be sized to one share', () => {

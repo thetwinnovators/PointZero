@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { checkAutopilotEligibility, symbolBucket } from '../autopilotEligibility.js'
+import { checkAutopilotEligibility, correlationGroup, symbolBucket } from '../autopilotEligibility.js'
 import type { AccountGates } from '../autopilotEligibility.js'
 import type { ScorecardEntry } from '../validationScorecard.js'
 import type { SetupType, Regime } from '../types.js'
@@ -253,5 +253,24 @@ describe('symbolBucket', () => {
     assert.equal(symbolBucket('AAPL'), 'mega_cap')
     assert.equal(symbolBucket('TSLA'), 'high_beta')
     assert.equal(symbolBucket('RANDOMTICKER'), 'other')
+  })
+})
+
+describe('correlationGroup — one macro bet per group', () => {
+  it('maps every index ETF to us_index (the 2026-07-24 triple-short trio included)', () => {
+    for (const sym of ['SPY', 'QQQ', 'IWM', 'DIA', 'VOO', 'IVV', 'QQQM']) {
+      assert.equal(correlationGroup(sym), 'us_index')
+    }
+  })
+
+  it('maps commodity and bitcoin ETFs to their groups', () => {
+    assert.equal(correlationGroup('IAU'),  'gold')
+    assert.equal(correlationGroup('UCO'),  'oil')
+    assert.equal(correlationGroup('ARKB'), 'bitcoin')
+  })
+
+  it('ungrouped symbols return null (no cap applies)', () => {
+    assert.equal(correlationGroup('AAPL'), null)
+    assert.equal(correlationGroup('TSLA'), null)
   })
 })

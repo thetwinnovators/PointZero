@@ -52,3 +52,23 @@ export function passesPreTradeFilters(bars: Bar[], now = new Date()): FilterResu
   }
   return { pass: true }
 }
+
+/** Minimum meaningful stop distance: max(0.15 × ATR, 0.10% of entry price).
+ *
+ *  A stop tighter than this is spread noise. It breaks the system twice over:
+ *  R-multiples become meaningless (slippage alone exceeds 1R, so the scorecard
+ *  measures execution luck, not edge) and risk-based sizing explodes (a ~$500
+ *  risk budget ÷ a 56¢ stop wanted ~890 SPY shares on 2026-07-24 — only the
+ *  notional cap contained it, leaving $19k of gap exposure against $15 of
+ *  intended stop-risk). Signals failing the floor are dropped before
+ *  confirmation — no signal row, no shadow, no fill. */
+export function passesStopDistanceFloor(
+  entryPrice: number,
+  stopLevel: number,
+  atrVal: number,
+): boolean {
+  const dist = Math.abs(entryPrice - stopLevel)
+  if (!(dist > 0) || !(entryPrice > 0)) return false
+  const floor = Math.max(0.15 * (atrVal > 0 ? atrVal : 0), 0.001 * entryPrice)
+  return dist >= floor
+}

@@ -131,6 +131,35 @@ describe('shadow gating — disabled buckets keep learning', () => {
     assert.ok(sigRow.attempted_at)
   })
 
+  it('one REAL position per correlated group — the second index signal shadows (2026-07-24 triple-short)', () => {
+    m.executionRouter.updateConfig({ provider: 'local' })
+    // Full-tier bucket covering both SPY and QQQ (both symbolBucket 'etf').
+    m.db.prepare(`
+      INSERT INTO scorecard (strategy, symbol_bucket, regime, version, sample_size,
+        wins, losses, total_pnl, gross_wins, gross_losses, max_drawdown, status, updated_at)
+      VALUES ('failed_breakout_fade', 'etf', 'no_trade_chop', 'v4', 67, 40, 27, 262, 462, 200, 20, 'full', ?)
+    `).run(new Date().toISOString())
+
+    fire(rawSignal({
+      symbol: 'SPY', setup_type: 'failed_breakout_fade', direction: 'short',
+      regime: 'no_trade_chop', trigger_price: 738.12,
+      entry_zone_low: 734.43, entry_zone_high: 738.12,
+      stop_level: 739.99, target_level: 734.00, risk_reward: 2.2,
+    }))
+    fire(rawSignal({
+      symbol: 'QQQ', setup_type: 'failed_breakout_fade', direction: 'short',
+      regime: 'no_trade_chop', trigger_price: 683.90,
+      entry_zone_low: 680.48, entry_zone_high: 683.90,
+      stop_level: 685.60, target_level: 680.00, risk_reward: 2.2,
+    }))
+
+    // First index signal claims the group with a real fill…
+    assert.equal(m.db.prepare("SELECT COUNT(*) AS c FROM positions WHERE symbol = 'SPY' AND status = 'open'").get().c, 1)
+    // …the second is capital-blocked into a shadow: no position, rep preserved.
+    assert.equal(m.db.prepare("SELECT COUNT(*) AS c FROM positions WHERE symbol = 'QQQ'").get().c, 0)
+    assert.equal(shadowsFor('QQQ').length, 1)
+  })
+
   it('markSignalAttempt records rejects with a reason and keeps the FIRST attempt time', () => {
     const raw = rawSignal()
     m.writeSignal(raw, 'active')

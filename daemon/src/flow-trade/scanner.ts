@@ -6,7 +6,7 @@ import { VwapFamilyRule } from './rules/vwapFamily.js'
 import { OrbDetectorRule } from './rules/orbDetector.js'
 import { PullbackContinuationRule } from './rules/pullbackContinuation.js'
 import { FailedBreakoutFadeRule } from './rules/failedBreakoutFade.js'
-import { passesPreTradeFilters } from './preTradeFilters.js'
+import { passesPreTradeFilters, passesStopDistanceFloor } from './preTradeFilters.js'
 import { isMarketOpen } from './marketTime.js'
 import type { SipVolumeCache } from './sipVolumeCache.js'
 import type { RegimeClassifier } from './regimeClassifier.js'
@@ -126,15 +126,23 @@ export class Scanner {
     // ── 8. Arbitration: one per symbol, correlation cap, skip open positions ──
     const arbitrated = arbitrate(candidates, this.openSymbols)
 
-    // ── 9. Pattern confirmation pass — score each signal 0–5 ─────────────────
-    // Attaches pattern_type, level_type, level_price, confirmation_score, and
-    // confirmation_reasons to each signal. Scores used in index.ts to gate
-    // below_threshold vs active. Non-blocking: fails gracefully if no data.
+    // ── 9. Stop-distance floor + pattern confirmation (score 0–5) ────────────
+    // Signals whose stop is tighter than max(0.15×ATR, 0.10% of price) are
+    // dropped entirely — noise-level stops make R meaningless and force
+    // notional-cap-bound share counts (see passesStopDistanceFloor).
+    // Confirmation attaches pattern_type, level_type, level_price,
+    // confirmation_score, and confirmation_reasons; scores gate
+    // below_threshold vs active in index.ts. Non-blocking on missing data.
     const atrVal = atr(completedBars)
+    const sized: RawSignal[] = []
     for (const signal of arbitrated) {
       const sigBars  = this.bars.getBars(signal.symbol)
       const sigVwap  = this.vwapMap.get(signal.symbol)?.get() ?? vwap
       const sigAtr   = sigBars.length >= 2 ? atr(sigBars) : atrVal
+      if (!passesStopDistanceFloor(signal.trigger_price, signal.stop_level, sigAtr)) {
+        console.log(`[scanner] ${signal.symbol} ${signal.setup_type}: stop too tight (${Math.abs(signal.trigger_price - signal.stop_level).toFixed(2)} < floor) — dropped`)
+        continue
+      }
       const orb      = this.orb.getRange(signal.symbol)
       const result   = confirmSignal({
         signal,
@@ -150,9 +158,10 @@ export class Scanner {
       signal.level_price           = result.levelPrice ?? undefined
       signal.confirmation_score    = result.score
       signal.confirmation_reasons  = result.reasons
+      sized.push(signal)
     }
 
-    return arbitrated
+    return sized
   }
 
   /** Expose completed bars (used by exit manager in index.ts). */

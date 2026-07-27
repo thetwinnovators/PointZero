@@ -15,7 +15,7 @@ import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarke
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
 import { ValidationScorecard } from './validationScorecard.js'
-import { checkAutopilotEligibility, symbolBucket, isApprovedSymbol } from './autopilotEligibility.js'
+import { checkAutopilotEligibility, correlationGroup, symbolBucket, isApprovedSymbol } from './autopilotEligibility.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
 import { LevelDataService } from './levelDataService.js'
@@ -748,6 +748,24 @@ export class FlowTradeModule {
       // noisy trades could never be re-evaluated (the v5 R-scorecard needs ≥20).
       this.openShadowTrade(signal, regime)
       return
+    }
+
+    // One REAL position per correlated group — SPY+QQQ+IWM shorts in one bar
+    // (2026-07-24) were a single macro bet at 3× size, carried into a weekend
+    // gap. The best-ranked signal of the bar fills first and claims the group;
+    // the rest shadow so the scorecard still gets every bucket's rep.
+    const group = correlationGroup(signal.symbol)
+    if (group != null) {
+      const openSymbols = (this.db.prepare(
+        "SELECT symbol FROM positions WHERE status = 'open'",
+      ).all() as Array<{ symbol: string }>).map((r) => r.symbol)
+      if (openSymbols.some((s) => s !== signal.symbol && correlationGroup(s) === group)) {
+        const reason = `Correlated exposure — a ${group.replace(/_/g, ' ')} position is already open`
+        console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
+        this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
+        if (regime !== 'news_distorted') this.openShadowTrade(signal, regime)
+        return
+      }
     }
 
     const entry  = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)

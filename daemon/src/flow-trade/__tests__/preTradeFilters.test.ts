@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { passesPreTradeFilters, VOLATILITY_FLOOR } from '../preTradeFilters.js'
+import { passesPreTradeFilters, passesStopDistanceFloor, VOLATILITY_FLOOR } from '../preTradeFilters.js'
 import type { Bar } from '../indicators.js'
 
 // Wednesday 2026-06-17 11:00 ET (15:00 UTC, EDT) — mid-session, not a holiday.
@@ -41,5 +41,35 @@ describe('passesPreTradeFilters — volatility floor', () => {
     const res = passesPreTradeFilters(bars(25, 500, 0), MID_SESSION)
     assert.equal(res.pass, false)
     assert.match(res.reason ?? '', /ATR is zero/)
+  })
+})
+
+describe('passesStopDistanceFloor — stops must be wider than noise', () => {
+  // The 2026-07-24 SPY fade: 56 cent stop on a $738 instrument. The percent
+  // leg of the floor (0.10% of 739.11 = $0.74) rejects it.
+  it('rejects the live SPY case — 56 cent stop on $739 (spread noise)', () => {
+    assert.equal(passesStopDistanceFloor(739.11, 739.67, 1.5), false)
+  })
+
+  it('accepts a stop wider than both legs of the floor', () => {
+    // floor = max(0.15 x 2 = 0.30, 0.10% x 100 = 0.10) = 0.30; dist 1.00
+    assert.equal(passesStopDistanceFloor(100, 99, 2), true)
+  })
+
+  it('the ATR leg binds when ATR is large relative to price', () => {
+    // floor = max(0.15 x 10 = 1.50, 0.10% x 100 = 0.10) = 1.50
+    assert.equal(passesStopDistanceFloor(100, 99, 10), false)   // dist 1.00
+    assert.equal(passesStopDistanceFloor(100, 98.4, 10), true)  // dist 1.60
+  })
+
+  it('the percent leg still applies when ATR is tiny or zero', () => {
+    // floor = max(0, 0.10% x 700 = 0.70)
+    assert.equal(passesStopDistanceFloor(700, 699.5, 0), false) // dist 0.50
+    assert.equal(passesStopDistanceFloor(700, 699.2, 0), true)  // dist 0.80
+  })
+
+  it('degenerate inputs never pass', () => {
+    assert.equal(passesStopDistanceFloor(100, 100, 2), false)   // zero distance
+    assert.equal(passesStopDistanceFloor(0, 1, 2), false)       // no price
   })
 })
