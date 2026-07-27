@@ -606,9 +606,9 @@ export function MLProgress() {
           const onRight = hovNode.layer < 2
           // Strategy nodes carry an evidence-proof block — give them room.
           const verdict = hovNode.layer === 1 ? (loop?.strategies?.find(s => s.strategy === hovNode.id) ?? null) : null
-          const TIPW  = verdict ? 290 : 240
+          const TIPW  = verdict ? 340 : 260
           const tipLeft  = onRight ? tp.x + CARD_W / 2 + 12 : tp.x - CARD_W / 2 - 12 - TIPW
-          const tipTop   = tp.y - 74
+          const tipTop   = Math.max(10, tp.y - 74)
           const hovTier  = bestTier(hovNode.data?.entries)
           const hovHex   = tierColor(hovTier) === 'teal' ? '#2dd4bf' : tierColor(hovTier)
 
@@ -637,42 +637,42 @@ export function MLProgress() {
                 boxShadow: '0 8px 32px rgba(0,0,0,0.60)',
               }}
             >
-              <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.08em', color: hovHex, marginBottom: 4, opacity: 0.85 }}>
+              <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.08em', color: hovHex, marginBottom: 4, opacity: 0.85 }}>
                 {LAYER_NAMES[hovNode.layer].toUpperCase()}
               </div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 8, lineHeight: 1.25 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#fff', marginBottom: 8, lineHeight: 1.25 }}>
                 {hovNode.full}
               </div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.68)', lineHeight: 1.6 }}>
+              <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.68)', lineHeight: 1.6 }}>
                 {NODE_INFO[hovNode.id]}
               </div>
 
               {verdict && (
                 <div style={{ marginTop: 10, paddingTop: 8, borderTop: '0.5px solid rgba(255,255,255,0.10)' }}>
-                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.07em', color: vColor, marginBottom: 3 }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.07em', color: vColor, marginBottom: 4 }}>
                     {verdict.verdict === 'retired' ? 'WHY RETIRED' : verdict.verdict === 'active_proven' ? 'WHY PROVEN' : 'STILL PROVING'}
                   </div>
-                  <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.62)', lineHeight: 1.55, marginBottom: 7 }}>
+                  <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.70)', lineHeight: 1.55, marginBottom: 8 }}>
                     {verdict.reason}
                   </div>
 
-                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: '#2dd4bf', marginBottom: 2 }}>WHAT WORKED</div>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', color: '#2dd4bf', marginBottom: 3 }}>WHAT WORKED</div>
                   {worked.length > 0
                     ? worked.map(e => (
-                        <div key={`${e.symbol_bucket}-${e.regime}-${e.version}`} style={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(255,255,255,0.75)', lineHeight: 1.5 }}>
+                        <div key={`${e.symbol_bucket}-${e.regime}-${e.version}`} style={{ fontSize: 12, fontFamily: 'monospace', color: 'rgba(255,255,255,0.82)', lineHeight: 1.55 }}>
                           {comboLine(e)}
                         </div>
                       ))
-                    : <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.40)', lineHeight: 1.5 }}>no combination made money</div>}
+                    : <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', lineHeight: 1.55 }}>no combination made money</div>}
 
-                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: '#f87171', marginTop: 5, marginBottom: 2 }}>WHAT DIDN'T</div>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', color: '#f87171', marginTop: 6, marginBottom: 3 }}>WHAT DIDN'T</div>
                   {failed.length > 0
                     ? failed.map(e => (
-                        <div key={`${e.symbol_bucket}-${e.regime}-${e.version}`} style={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(255,255,255,0.75)', lineHeight: 1.5 }}>
+                        <div key={`${e.symbol_bucket}-${e.regime}-${e.version}`} style={{ fontSize: 12, fontFamily: 'monospace', color: 'rgba(255,255,255,0.82)', lineHeight: 1.55 }}>
                           {comboLine(e)}
                         </div>
                       ))
-                    : <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.40)', lineHeight: 1.5 }}>no losing combination on record</div>}
+                    : <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', lineHeight: 1.55 }}>no losing combination on record</div>}
                 </div>
               )}
             </div>
