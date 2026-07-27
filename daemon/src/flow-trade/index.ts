@@ -1251,12 +1251,13 @@ export class FlowTradeModule {
       WHERE s.pattern_type IS NOT NULL
       ORDER BY t.closed_at DESC
     `).all() as Array<{ pattern: string; pnl: number; risk: number }>
-    const byPattern = new Map<string, { all: { n: number; wins: number; netR: number }; recent: { n: number; netR: number } }>()
+    const byPattern = new Map<string, { all: { n: number; wins: number; losses: number; netR: number }; recent: { n: number; netR: number } }>()
     for (const t of patTradeRows) {
-      const e = byPattern.get(t.pattern) ?? { all: { n: 0, wins: 0, netR: 0 }, recent: { n: 0, netR: 0 } }
+      const e = byPattern.get(t.pattern) ?? { all: { n: 0, wins: 0, losses: 0, netR: 0 }, recent: { n: 0, netR: 0 } }
       const r = t.risk > 0 ? t.pnl / t.risk : 0
       e.all.n++
       if (t.pnl > 0) e.all.wins++
+      if (t.pnl < 0) e.all.losses++
       e.all.netR += r
       if (e.recent.n < ROLLING_WINDOW.pattern) { e.recent.n++; e.recent.netR += r }
       byPattern.set(t.pattern, e)
@@ -1272,7 +1273,7 @@ export class FlowTradeModule {
     // trades yet appear as zero rows — what's being watched is never invisible.
     const seen = new Set(patterns.map((p) => p.pattern))
     for (const pt of DETECTABLE_PATTERNS) {
-      if (!seen.has(pt)) patterns.push(patternVerdict({ pattern: pt, n: 0, wins: 0, netR: 0 }, undefined, priorAvgR))
+      if (!seen.has(pt)) patterns.push(patternVerdict({ pattern: pt, n: 0, wins: 0, losses: 0, netR: 0 }, undefined, priorAvgR))
     }
     const patternPrior = {
       n:          patTradeRows.length,
@@ -1292,21 +1293,22 @@ export class FlowTradeModule {
           FROM positions WHERE pnl IS NOT NULL
       ) ORDER BY closed_at DESC
     `).all() as Array<{ opened_at: string; pnl: number; risk: number }>
-    const sessAgg = new Map<SessionWindow, { all: { n: number; wins: number; netR: number }; recent: { n: number; netR: number } }>()
+    const sessAgg = new Map<SessionWindow, { all: { n: number; wins: number; losses: number; netR: number }; recent: { n: number; netR: number } }>()
     for (const t of tradeRows) {
       const s = sessionOf(t.opened_at)
       if (s === 'off_hours') continue
-      const e = sessAgg.get(s) ?? { all: { n: 0, wins: 0, netR: 0 }, recent: { n: 0, netR: 0 } }
+      const e = sessAgg.get(s) ?? { all: { n: 0, wins: 0, losses: 0, netR: 0 }, recent: { n: 0, netR: 0 } }
       const r = t.risk > 0 ? t.pnl / t.risk : 0
       e.all.n++
       if (t.pnl > 0) e.all.wins++
+      if (t.pnl < 0) e.all.losses++
       e.all.netR += r
       if (e.recent.n < ROLLING_WINDOW.session) { e.recent.n++; e.recent.netR += r }
       sessAgg.set(s, e)
     }
     const sessions = SESSION_ORDER.map((s) => {
       const e = sessAgg.get(s)
-      return sessionVerdict({ session: s, ...(e?.all ?? { n: 0, wins: 0, netR: 0 }) }, e?.recent)
+      return sessionVerdict({ session: s, ...(e?.all ?? { n: 0, wins: 0, losses: 0, netR: 0 }) }, e?.recent)
     })
 
     return { strategies, patterns, sessions, patternPrior }

@@ -392,7 +392,8 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           </p>
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>
-              <th style={TH}>Pattern</th><th style={TH}>Side</th><th style={TH}>Resolved trades</th><th style={TH}>Wins</th>
+              <th style={TH}>Pattern</th><th style={TH}>Side</th><th style={TH}>Resolved trades</th>
+              <th style={TH} title="Wins / losses — profitable vs losing resolved trades. Both sides feed the score: Net R and Confidence already net every loss against every win.">W / L</th>
               <th style={TH}>Net R</th>
               <th style={TH} title="Rolling last-20 window — the verdict's basis once it holds 10+ trades; all-time applies before that">Last 20</th>
               <th style={TH} title="Learned 0–100 score, re-estimated from the ledger on every refresh. Baseline = the system's own average R per trade across ALL resolved pattern trades; each pattern's average R (rolling last-20 once it holds 10+) pulls it away from that baseline in proportion to its evidence — a couple of trades barely move it, a real record moves it a lot. Nothing is hand-set.">Confidence</th>
@@ -408,7 +409,13 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
                   <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{p.pattern.replace(/_/g, ' ')}</td>
                   <td style={{ ...TD, fontSize:11, fontWeight:600, color: side.color }}>{side.label}</td>
                   <td style={{ ...TD, fontFamily:'monospace' }}>{p.n}</td>
-                  <td style={{ ...TD, fontFamily:'monospace' }}>{p.wins}</td>
+                  <td style={{ ...TD, fontFamily:'monospace' }}>
+                    {p.n === 0 ? '—' : (<>
+                      <span style={{ color:'#2dd4bf' }}>{p.wins}</span>
+                      <span style={{ color:T.fgTertiary }}> / </span>
+                      <span style={{ color:'#f87171' }}>{p.losses ?? (p.n - p.wins)}</span>
+                    </>)}
+                  </td>
                   <td style={{ ...TD, fontFamily:'monospace', color: p.netR > 0 ? '#2dd4bf' : p.netR < 0 ? '#f87171' : T.fgTertiary }}>
                     {p.netR > 0 ? '+' : ''}{p.netR.toFixed(2)}R
                   </td>
@@ -461,7 +468,8 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           </p>
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>
-              <th style={TH}>Window</th><th style={TH}>Resolved trades</th><th style={TH}>Wins</th>
+              <th style={TH}>Window</th><th style={TH}>Resolved trades</th>
+              <th style={TH} title="Wins / losses — profitable vs losing resolved trades opened in this window.">W / L</th>
               <th style={TH}>Net R</th>
               <th style={TH} title="Rolling last-50 window — the verdict's basis once it holds 15+ trades; all-time applies before that">Last 50</th>
               <th style={TH}>Status</th>
@@ -471,7 +479,13 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
                 <tr key={s.session} style={{ borderTop:`0.5px solid ${T.borderDefault}` }}>
                   <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{SESSION_LABEL[s.session] ?? s.session}</td>
                   <td style={{ ...TD, fontFamily:'monospace' }}>{s.n}</td>
-                  <td style={{ ...TD, fontFamily:'monospace' }}>{s.wins}</td>
+                  <td style={{ ...TD, fontFamily:'monospace' }}>
+                    {s.n === 0 ? '—' : (<>
+                      <span style={{ color:'#2dd4bf' }}>{s.wins}</span>
+                      <span style={{ color:T.fgTertiary }}> / </span>
+                      <span style={{ color:'#f87171' }}>{s.losses ?? (s.n - s.wins)}</span>
+                    </>)}
+                  </td>
                   <td style={{ ...TD, fontFamily:'monospace', color: s.netR > 0 ? '#2dd4bf' : s.netR < 0 ? '#f87171' : T.fgTertiary }}>
                     {s.netR > 0 ? '+' : ''}{s.netR.toFixed(2)}R
                   </td>

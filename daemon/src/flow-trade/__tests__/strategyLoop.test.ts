@@ -60,6 +60,11 @@ describe('patternVerdict — bench proven losers, keep everything else earning',
   it('profitable patterns stay active at any sample size', () => {
     assert.equal(patternVerdict({ pattern: 'bearish_engulfing', n: 20, wins: 14, netR: 11.5 }).status, 'active')
   })
+
+  it('the loss count rides along — the ledger shows both sides, not just wins', () => {
+    const v = patternVerdict({ pattern: 'hammer', n: 3, wins: 0, losses: 3, netR: -3 })
+    assert.equal(v.losses, 3)
+  })
 })
 
 describe('patternConfidence — sample-weighted, shrunk toward a neutral 50', () => {

@@ -68,6 +68,8 @@ export interface PatternRecordRow {
   pattern: string
   n:       number
   wins:    number
+  /** Losing trades (pnl < 0); n − wins − losses = scratches. */
+  losses?: number
   netR:    number
 }
 
@@ -180,6 +182,8 @@ export interface SessionRecordRow {
   session: SessionWindow
   n:       number
   wins:    number
+  /** Losing trades (pnl < 0); n − wins − losses = scratches. */
+  losses?: number
   netR:    number
 }
 
