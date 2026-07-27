@@ -13,6 +13,7 @@ import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
 import { patternVerdict, strategyVerdict, type PatternVerdict, type StrategyVerdict } from './strategyLoop.js'
+import { DETECTABLE_PATTERNS } from './candlePatternEngine.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
 import { ValidationScorecard } from './validationScorecard.js'
@@ -1227,6 +1228,12 @@ export class FlowTradeModule {
       GROUP BY s.pattern_type ORDER BY n DESC
     `).all() as Array<{ pattern: string; n: number; wins: number; netR: number }>
     const patterns = patRows.map(patternVerdict)
+    // Full catalog: patterns the engine watches but which have no resolved
+    // trades yet appear as zero rows — what's being watched is never invisible.
+    const seen = new Set(patterns.map((p) => p.pattern))
+    for (const pt of DETECTABLE_PATTERNS) {
+      if (!seen.has(pt)) patterns.push({ pattern: pt, n: 0, wins: 0, netR: 0, status: 'active' })
+    }
 
     return { strategies, patterns }
   }

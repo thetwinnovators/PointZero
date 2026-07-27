@@ -305,8 +305,10 @@ const STRAT_LABEL = {
 const PATTERN_SIDE = {
   hammer: 'bullish', inverted_hammer: 'bullish', marubozu_bull: 'bullish', inside_bar_bull: 'bullish',
   bullish_engulfing: 'bullish', tweezer_bottom: 'bullish', morning_star: 'bullish', three_white_soldiers: 'bullish',
+  bullish_kicker: 'bullish', piercing_line: 'bullish', bullish_harami: 'bullish', matching_low: 'bullish',
   shooting_star: 'bearish', marubozu_bear: 'bearish', inside_bar_bear: 'bearish',
   bearish_engulfing: 'bearish', tweezer_top: 'bearish', evening_star: 'bearish', three_black_crows: 'bearish',
+  bearish_kicker: 'bearish', dark_cloud_cover: 'bearish', bearish_harami: 'bearish', matching_high: 'bearish',
   doji: 'neutral',
 }
 const SIDE_STYLE = {
@@ -399,7 +401,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
                       color: p.status === 'benched' ? '#f87171' : 'rgba(255,255,255,0.55)',
                       background: p.status === 'benched' ? 'rgba(248,113,113,0.10)' : 'rgba(255,255,255,0.07)',
                     }}>
-                      {p.status === 'benched' ? 'Benched — no credit' : 'Earning'}
+                      {p.status === 'benched' ? 'Benched — no credit' : p.n === 0 ? 'Watching — no data yet' : 'Earning'}
                     </span>
                   </td>
                 </tr>

@@ -21,12 +21,32 @@ export type PatternType =
   | 'inside_bar_bear'
   | 'bullish_engulfing'
   | 'bearish_engulfing'
+  | 'bullish_kicker'
+  | 'bearish_kicker'
+  | 'piercing_line'
+  | 'dark_cloud_cover'
+  | 'bullish_harami'
+  | 'bearish_harami'
+  | 'matching_low'
+  | 'matching_high'
   | 'tweezer_bottom'
   | 'tweezer_top'
   | 'morning_star'
   | 'evening_star'
   | 'three_white_soldiers'
   | 'three_black_crows'
+
+/** Every pattern the engine can emit — the pattern ledger shows this full
+ *  catalog (zero-row entries for patterns with no resolved trades yet), so
+ *  what the engine watches for is never invisible. */
+export const DETECTABLE_PATTERNS: readonly PatternType[] = [
+  'hammer', 'shooting_star', 'doji', 'marubozu_bull', 'marubozu_bear',
+  'inside_bar_bull', 'inside_bar_bear', 'bullish_engulfing', 'bearish_engulfing',
+  'bullish_kicker', 'bearish_kicker', 'piercing_line', 'dark_cloud_cover',
+  'bullish_harami', 'bearish_harami', 'matching_low', 'matching_high',
+  'tweezer_bottom', 'tweezer_top', 'morning_star', 'evening_star',
+  'three_white_soldiers', 'three_black_crows',
+]
 
 export interface PatternResult {
   type:      PatternType
@@ -117,6 +137,26 @@ export function classifyPattern(bars: Bar[], atrVal: number): PatternResult | nu
 
   // ── Two-candle patterns (p2 + p1) ───────────────────────────────────────
 
+  // Kicker gap tolerance: intraday bars rarely gap, so a "kick" is an open
+  // beyond the prior bar's OPEN by at least 0.05 × ATR.
+  const kickTol = 0.05 * atrVal
+
+  // Bullish Kicker: bearish candle, then a strong bullish candle that OPENS
+  // above the prior open and never looks back.
+  if (!m2.isBullish && m2.bodyRatio >= 0.50 &&
+      m1.isBullish && m1.bodyRatio >= 0.60 &&
+      p1.open >= p2.open + kickTol) {
+    return { type: 'bullish_kicker', isBullish: true, barCount: 2, confirmed: bull() }
+  }
+
+  // Bearish Kicker: bullish candle, then a strong bearish candle opening below
+  // the prior open.
+  if (m2.isBullish && m2.bodyRatio >= 0.50 &&
+      !m1.isBullish && m1.bodyRatio >= 0.60 &&
+      p1.open <= p2.open - kickTol) {
+    return { type: 'bearish_kicker', isBullish: false, barCount: 2, confirmed: bear() }
+  }
+
   // Bullish Engulfing: p2 bearish, p1 bullish body fully engulfs p2 body
   if (!m2.isBullish && m1.isBullish &&
       p1.open  <= Math.min(p2.open, p2.close) &&
@@ -131,6 +171,42 @@ export function classifyPattern(bars: Bar[], atrVal: number): PatternResult | nu
     return { type: 'bearish_engulfing', isBullish: false, barCount: 2, confirmed: bear() }
   }
 
+  // Piercing Line: solid bearish candle, then a bullish candle opening at or
+  // below its close and closing above the prior body midpoint (but not above
+  // the prior open — that would be an engulfing, which is checked first).
+  if (!m2.isBullish && m2.bodyRatio >= 0.50 && m1.isBullish) {
+    const mid = (p2.open + p2.close) / 2
+    if (p1.open <= p2.close && p1.close > mid && p1.close < p2.open) {
+      return { type: 'piercing_line', isBullish: true, barCount: 2, confirmed: bull() }
+    }
+  }
+
+  // Dark Cloud Cover: solid bullish candle, then a bearish candle opening at
+  // or above its close and closing below the prior body midpoint.
+  if (m2.isBullish && m2.bodyRatio >= 0.50 && !m1.isBullish) {
+    const mid = (p2.open + p2.close) / 2
+    if (p1.open >= p2.close && p1.close < mid && p1.close > p2.open) {
+      return { type: 'dark_cloud_cover', isBullish: false, barCount: 2, confirmed: bear() }
+    }
+  }
+
+  // Bullish Harami: large bearish body, then a small body held entirely
+  // inside it — selling pressure stalling.
+  if (!m2.isBullish && m2.bodyRatio >= 0.60 &&
+      m1.body <= m2.body * 0.50 &&
+      Math.max(p1.open, p1.close) <= p2.open &&
+      Math.min(p1.open, p1.close) >= p2.close) {
+    return { type: 'bullish_harami', isBullish: true, barCount: 2, confirmed: bull() }
+  }
+
+  // Bearish Harami: large bullish body, then a small body inside it.
+  if (m2.isBullish && m2.bodyRatio >= 0.60 &&
+      m1.body <= m2.body * 0.50 &&
+      Math.max(p1.open, p1.close) <= p2.close &&
+      Math.min(p1.open, p1.close) >= p2.open) {
+    return { type: 'bearish_harami', isBullish: false, barCount: 2, confirmed: bear() }
+  }
+
   // Tweezer tolerance: smaller of 0.01% of price or 0.05 × ATR(14)
   const tweezTol = Math.min(p1.close * 0.0001, 0.05 * atrVal)
 
@@ -142,6 +218,19 @@ export function classifyPattern(bars: Bar[], atrVal: number): PatternResult | nu
   // Tweezer Top: two consecutive highs within tolerance
   if (Math.abs(p1.high - p2.high) <= tweezTol) {
     return { type: 'tweezer_top', isBullish: false, barCount: 2, confirmed: bear() }
+  }
+
+  // Matching Low: two bearish candles closing at the same level (support
+  // holding twice). Checked after tweezers, so equal-LOW cases classify as
+  // tweezer_bottom and equal-CLOSE-only cases land here.
+  if (!m2.isBullish && !m1.isBullish && Math.abs(p1.close - p2.close) <= tweezTol) {
+    return { type: 'matching_low', isBullish: true, barCount: 2, confirmed: bull() }
+  }
+
+  // Matching High: two bullish candles closing at the same level (resistance
+  // holding twice).
+  if (m2.isBullish && m1.isBullish && Math.abs(p1.close - p2.close) <= tweezTol) {
+    return { type: 'matching_high', isBullish: false, barCount: 2, confirmed: bear() }
   }
 
   // Inside Bar: p1 entirely within p2 range — direction from confirmation break
