@@ -344,7 +344,9 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
   const strategies = [...(loop.strategies ?? [])].sort((a, b) =>
     ({ active_proven: 0, active_proving: 1, retired: 2 }[a.verdict] ?? 3) -
     ({ active_proven: 0, active_proving: 1, retired: 2 }[b.verdict] ?? 3))
-  const patterns = loop.patterns ?? []
+  // Highest conviction first — proven earners on top, benched losers sink.
+  const patterns = [...(loop.patterns ?? [])].sort((a, b) =>
+    ((b.confidence ?? 50) - (a.confidence ?? 50)) || (b.n - a.n))
 
   return (
     <Sec id="evidence-loop" title="Evidence loop">
@@ -393,11 +395,14 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
               <th style={TH}>Pattern</th><th style={TH}>Side</th><th style={TH}>Resolved trades</th><th style={TH}>Wins</th>
               <th style={TH}>Net R</th>
               <th style={TH} title="Rolling last-20 window — the verdict's basis once it holds 10+ trades; all-time applies before that">Last 20</th>
+              <th style={TH} title="Learned 0–100 score, re-estimated from the ledger on every refresh. Baseline = the system's own average R per trade across ALL resolved pattern trades; each pattern's average R (rolling last-20 once it holds 10+) pulls it away from that baseline in proportion to its evidence — a couple of trades barely move it, a real record moves it a lot. Nothing is hand-set.">Confidence</th>
               <th style={TH}>Status</th>
             </tr></thead>
             <tbody>
               {patterns.map(p => {
                 const side = SIDE_STYLE[PATTERN_SIDE[p.pattern] ?? 'neutral']
+                const conf = p.confidence ?? 50
+                const confColor = conf >= 60 ? '#2dd4bf' : conf <= 40 ? '#f87171' : 'rgba(255,255,255,0.55)'
                 return (
                 <tr key={p.pattern} style={{ borderTop:`0.5px solid ${T.borderDefault}` }}>
                   <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{p.pattern.replace(/_/g, ' ')}</td>
@@ -409,6 +414,16 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
                   </td>
                   <td style={{ ...TD, fontFamily:'monospace', color: (p.recentNetR ?? 0) > 0 ? '#2dd4bf' : (p.recentNetR ?? 0) < 0 ? '#f87171' : T.fgTertiary }}>
                     {p.recentN > 0 ? `${p.recentNetR >= 0 ? '+' : ''}${p.recentNetR.toFixed(2)}R (${p.recentN})` : '—'}
+                  </td>
+                  <td style={TD} title={p.n === 0
+                    ? `No resolved trades yet — starts at the baseline learned from every resolved pattern trade (currently ${loop.patternPrior?.confidence ?? 50}%) and earns its way up or down.`
+                    : `Average R per trade over ${p.recentN >= 10 ? `the last ${p.recentN}` : `${p.n} resolved trades`}, weighed against the ledger-learned baseline of ${loop.patternPrior?.confidence ?? 50}% by sample size.`}>
+                    <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                      <div style={{ width:44, height:4, borderRadius:2, background:'rgba(255,255,255,0.08)', overflow:'hidden', flexShrink:0 }}>
+                        <div style={{ width:`${conf}%`, height:'100%', borderRadius:2, background:confColor }} />
+                      </div>
+                      <span style={{ fontFamily:'monospace', fontSize:12, color: p.n === 0 ? T.fgTertiary : confColor }}>{conf}%</span>
+                    </div>
                   </td>
                   <td style={TD}>
                     <span className="rounded px-1.5 py-0.5" style={{
@@ -425,7 +440,10 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           </table>
           <p style={{ fontSize:11, color:T.fgTertiary, marginTop:10 }}>
             Benched patterns are still detected and recorded on every signal — the ledger keeps filling, and a
-            pattern that turns profitable wins its confirmation credit back automatically.
+            pattern that turns profitable wins its confirmation credit back automatically. Confidence is learned,
+            not set: the baseline{loop.patternPrior ? ` (currently ${loop.patternPrior.confidence}%, from all ${loop.patternPrior.n} resolved pattern trades)` : ''} is
+            what the whole system earns per trade, and each pattern's own results pull it away from that baseline in
+            proportion to its evidence — a lucky week can't fake conviction. Re-estimated on every refresh; the table ranks by it.
           </p>
         </>
       )}

@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { patternVerdict, sessionOf, sessionVerdict, strategyVerdict } from '../strategyLoop.js'
+import { learnedPatternPrior, patternConfidence, patternVerdict, sessionOf, sessionVerdict, strategyVerdict } from '../strategyLoop.js'
 
 // Strategy rows below are the LIVE ledger as of 2026-07-27 (v4 + v5 summed) —
 // the verdicts the loop must deliver on real evidence, not invented cases.
@@ -59,6 +59,79 @@ describe('patternVerdict — bench proven losers, keep everything else earning',
 
   it('profitable patterns stay active at any sample size', () => {
     assert.equal(patternVerdict({ pattern: 'bearish_engulfing', n: 20, wins: 14, netR: 11.5 }).status, 'active')
+  })
+})
+
+describe('patternConfidence — sample-weighted, shrunk toward a neutral 50', () => {
+  it('no trades = exactly 50: unproven, not distrusted', () => {
+    assert.equal(patternConfidence({ pattern: 'orb_x', n: 0, wins: 0, netR: 0 }), 50)
+  })
+
+  it('a couple of perfect trades barely move it (n=2 at +1R each → 58)', () => {
+    assert.equal(patternConfidence({ pattern: 'x', n: 2, wins: 2, netR: 2 }), 58)
+  })
+
+  it('the same expectancy with real volume moves it a lot (n=20 at +0.5R → 67)', () => {
+    assert.equal(patternConfidence({ pattern: 'x', n: 20, wins: 14, netR: 10 }), 67)
+  })
+
+  it('a proven loser scores low (n=20 at −1R per trade → 17)', () => {
+    assert.equal(patternConfidence({ pattern: 'x', n: 20, wins: 2, netR: -20 }), 17)
+  })
+
+  it('expectancy beyond ±1R per trade clamps — no runaway scores', () => {
+    assert.equal(patternConfidence({ pattern: 'x', n: 20, wins: 20, netR: 80 }),
+                 patternConfidence({ pattern: 'x', n: 20, wins: 20, netR: 20 }))
+  })
+
+  it('the rolling window is the basis once it holds 10+ (redemption shows up here too)', () => {
+    const decayed  = patternConfidence({ pattern: 'x', n: 60, wins: 40, netR: 25 }, { n: 12, netR: -6 })
+    const redeemed = patternConfidence({ pattern: 'x', n: 60, wins: 20, netR: -20 }, { n: 12, netR: 6 })
+    assert.ok(decayed < 50, `good past, bad recent → below neutral (got ${decayed})`)
+    assert.ok(redeemed > 50, `bad past, good recent → above neutral (got ${redeemed})`)
+  })
+
+  it('a thin recent window falls back to the all-time record', () => {
+    const c = patternConfidence({ pattern: 'x', n: 30, wins: 8, netR: -15 }, { n: 5, netR: 5 })
+    assert.ok(c < 50, `all-time loser with 5 recent wins stays below 50 (got ${c})`)
+  })
+
+  it('patternVerdict carries the score (live tweezer_bottom row: n=5, −2R → 43)', () => {
+    // avgR −0.4 → raw 0.3 → (0.5×10 + 0.3×5) / 15 = 0.4333
+    const v = patternVerdict({ pattern: 'tweezer_bottom', n: 5, wins: 1, netR: -2 })
+    assert.equal(v.confidence, 43)
+  })
+})
+
+describe('learned prior — the anchor comes from the ledger, not a constant', () => {
+  it('population expectancy is the trade-weighted mean across all patterns', () => {
+    const p = learnedPatternPrior([{ n: 10, netR: 5 }, { n: 30, netR: -9 }])
+    assert.equal(p, -0.1) // (5 − 9) / 40
+  })
+
+  it('no resolved trades anywhere → neutral 0 (score anchors at 50)', () => {
+    assert.equal(learnedPatternPrior([]), 0)
+    assert.equal(learnedPatternPrior([{ n: 0, netR: 0 }]), 0)
+  })
+
+  it('an unproven pattern starts AT the learned baseline, not a fixed 50', () => {
+    const zero = { pattern: 'x', n: 0, wins: 0, netR: 0 }
+    assert.equal(patternConfidence(zero, undefined, -0.2), 40)
+    assert.equal(patternConfidence(zero, undefined,  0.1), 55)
+  })
+
+  it('a pattern’s own record separates it from the baseline as evidence grows', () => {
+    const prior = -0.2 // losing system overall
+    const thin  = patternConfidence({ pattern: 'x', n: 2,  wins: 2,  netR: 2 },  undefined, prior)
+    const solid = patternConfidence({ pattern: 'x', n: 40, wins: 28, netR: 20 }, undefined, prior)
+    assert.ok(thin < solid, `same expectancy, more evidence → further from baseline (${thin} vs ${solid})`)
+    assert.ok(thin > 40 && thin < 55, `two trades stay near the baseline (got ${thin})`)
+    assert.equal(solid, 68) // (0.4×10 + 0.75×40) / 50 — real conviction, well clear of the 40 baseline
+  })
+
+  it('patternVerdict threads the prior through to the served score', () => {
+    const v = patternVerdict({ pattern: 'x', n: 0, wins: 0, netR: 0 }, undefined, -0.2)
+    assert.equal(v.confidence, 40)
   })
 })
 

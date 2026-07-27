@@ -78,20 +78,60 @@ export const ROLLING_WINDOW = { pattern: 20, session: 50 }
 
 export interface RecentRecord { n: number; netR: number }
 
+/** Dynamic confidence (0–100): an empirical-Bayes estimate learned entirely
+ *  from the live ledger — nothing about it is hand-set.
+ *
+ *    prior = system-wide average R per trade across ALL resolved pattern
+ *            trades (learnedPatternPrior), re-estimated on every refresh
+ *    avgR  = netR / n on the verdict basis (rolling window once it holds
+ *            enough trades, all-time before that)
+ *    raw   = 0.5 + avgR / 2, clamped to [0, 1]   (+1R/trade → 1.0, −1R → 0.0)
+ *    conf  = (priorRaw × K + raw × n) / (K + n)
+ *
+ *  K is the bench rule's own sample floor: a pattern's personal record
+ *  outweighs the population baseline exactly when it holds more evidence than
+ *  the bench rule demands. With no trades a pattern sits AT the learned
+ *  baseline — judged by what the whole system currently earns, then separated
+ *  by its own results. Every resolved trade anywhere moves the anchor; every
+ *  resolved trade on the pattern moves its score. Explainable end to end.
+ */
+const CONFIDENCE_PRIOR_WEIGHT = PATTERN_BENCH_RULE.minSample
+
+/** Population expectancy (avg R per trade) across every resolved pattern
+ *  trade — the learned anchor new/thin patterns are shrunk toward. */
+export function learnedPatternPrior(rows: ReadonlyArray<{ n: number; netR: number }>): number {
+  let n = 0, netR = 0
+  for (const r of rows) { n += r.n; netR += r.netR }
+  return n > 0 ? netR / n : 0
+}
+
+export function patternConfidence(row: PatternRecordRow, recent?: RecentRecord, priorAvgR = 0): number {
+  const priorRaw = Math.max(0, Math.min(1, 0.5 + priorAvgR / 2))
+  const basis    = recent && recent.n >= PATTERN_BENCH_RULE.minSample ? recent : row
+  if (basis.n === 0) return Math.round(priorRaw * 100)
+  const avgR = basis.netR / basis.n
+  const raw  = Math.max(0, Math.min(1, 0.5 + avgR / 2))
+  const conf = (priorRaw * CONFIDENCE_PRIOR_WEIGHT + raw * basis.n) / (CONFIDENCE_PRIOR_WEIGHT + basis.n)
+  return Math.round(conf * 100)
+}
+
 export interface PatternVerdict extends PatternRecordRow {
   status: 'active' | 'benched'
+  /** Dynamic confidence 0–100 (see patternConfidence). */
+  confidence: number
   /** Last-N window (most recent resolved trades) when available. */
   recentN?:    number
   recentNetR?: number
 }
 
-export function patternVerdict(row: PatternRecordRow, recent?: RecentRecord): PatternVerdict {
+export function patternVerdict(row: PatternRecordRow, recent?: RecentRecord, priorAvgR = 0): PatternVerdict {
   const basis   = recent && recent.n >= PATTERN_BENCH_RULE.minSample ? recent : row
   const benched = basis.n >= PATTERN_BENCH_RULE.minSample && basis.netR <= PATTERN_BENCH_RULE.maxNetR
   return {
     ...row,
     netR:       Math.round(row.netR * 100) / 100,
     status:     benched ? 'benched' : 'active',
+    confidence: patternConfidence(row, recent, priorAvgR),
     recentN:    recent?.n,
     recentNetR: recent ? Math.round(recent.netR * 100) / 100 : undefined,
   }

@@ -12,7 +12,7 @@ import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
-import { minutesSinceOpenET, patternVerdict, sessionOf, sessionVerdict, strategyVerdict, ROLLING_WINDOW, SESSION_ORDER, type PatternVerdict, type SessionVerdict, type SessionWindow, type StrategyVerdict } from './strategyLoop.js'
+import { learnedPatternPrior, minutesSinceOpenET, patternVerdict, sessionOf, sessionVerdict, strategyVerdict, ROLLING_WINDOW, SESSION_ORDER, type PatternVerdict, type SessionVerdict, type SessionWindow, type StrategyVerdict } from './strategyLoop.js'
 import { DETECTABLE_PATTERNS } from './candlePatternEngine.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
@@ -1214,7 +1214,10 @@ export class FlowTradeModule {
 
   /** Evidence loop: verdicts derived live from the scorecard (strategies) and
    *  the resolved-trade ledger joined to signal patterns (candlesticks). */
-  private computeStrategyLoop(): { strategies: StrategyVerdict[]; patterns: PatternVerdict[]; sessions: SessionVerdict[] } {
+  private computeStrategyLoop(): {
+    strategies: StrategyVerdict[]; patterns: PatternVerdict[]; sessions: SessionVerdict[]
+    patternPrior: { n: number; avgR: number; confidence: number }
+  } {
     let overrides: Record<string, 'reinstated'> = {}
     try { overrides = JSON.parse(this.getSetting('strategy_overrides', '{}')) } catch { /* corrupt → none */ }
 
@@ -1258,14 +1261,23 @@ export class FlowTradeModule {
       if (e.recent.n < ROLLING_WINDOW.pattern) { e.recent.n++; e.recent.netR += r }
       byPattern.set(t.pattern, e)
     }
+    // Learned anchor for the confidence score: the system's own expectancy
+    // per trade across every resolved pattern trade, re-estimated right here
+    // on every request — the score has no hand-set baseline.
+    const priorAvgR = learnedPatternPrior([...byPattern.values()].map((e) => e.all))
     const patterns = [...byPattern.entries()]
-      .map(([pattern, e]) => patternVerdict({ pattern, ...e.all }, e.recent))
+      .map(([pattern, e]) => patternVerdict({ pattern, ...e.all }, e.recent, priorAvgR))
       .sort((a, b) => b.n - a.n)
     // Full catalog: patterns the engine watches but which have no resolved
     // trades yet appear as zero rows — what's being watched is never invisible.
     const seen = new Set(patterns.map((p) => p.pattern))
     for (const pt of DETECTABLE_PATTERNS) {
-      if (!seen.has(pt)) patterns.push({ pattern: pt, n: 0, wins: 0, netR: 0, status: 'active' })
+      if (!seen.has(pt)) patterns.push(patternVerdict({ pattern: pt, n: 0, wins: 0, netR: 0 }, undefined, priorAvgR))
+    }
+    const patternPrior = {
+      n:          patTradeRows.length,
+      avgR:       Math.round(priorAvgR * 1000) / 1000,
+      confidence: Math.round(Math.max(0, Math.min(1, 0.5 + priorAvgR / 2)) * 100),
     }
 
     // Time-of-day ledger — every resolved trade bucketed by the ET session
@@ -1297,7 +1309,7 @@ export class FlowTradeModule {
       return sessionVerdict({ session: s, ...(e?.all ?? { n: 0, wins: 0, netR: 0 }) }, e?.recent)
     })
 
-    return { strategies, patterns, sessions }
+    return { strategies, patterns, sessions, patternPrior }
   }
 
   /** Push fresh evidence-loop verdicts into the scanner; optionally notify
