@@ -604,11 +604,22 @@ export function MLProgress() {
         {hovNode && pos[hovNode.id] && NODE_INFO[hovNode.id] && (() => {
           const tp    = pos[hovNode.id]
           const onRight = hovNode.layer < 2
-          const TIPW  = 240
+          // Strategy nodes carry an evidence-proof block — give them room.
+          const verdict = hovNode.layer === 1 ? (loop?.strategies?.find(s => s.strategy === hovNode.id) ?? null) : null
+          const TIPW  = verdict ? 290 : 240
           const tipLeft  = onRight ? tp.x + CARD_W / 2 + 12 : tp.x - CARD_W / 2 - 12 - TIPW
           const tipTop   = tp.y - 74
           const hovTier  = bestTier(hovNode.data?.entries)
           const hovHex   = tierColor(hovTier) === 'teal' ? '#2dd4bf' : tierColor(hovTier)
+
+          // Proof: this strategy's best and worst bucket×regime records — the
+          // receipts behind the verdict, not just the verdict.
+          const stratRows = verdict ? entries.filter(e => e.strategy === hovNode.id && e.sample_size > 0) : []
+          const worked  = [...stratRows].filter(e => e.total_pnl > 0).sort((a, b) => b.total_pnl - a.total_pnl).slice(0, 2)
+          const failed  = [...stratRows].filter(e => e.total_pnl < 0).sort((a, b) => a.total_pnl - b.total_pnl).slice(0, 2)
+          const vColor  = verdict?.verdict === 'retired' ? '#f87171' : verdict?.verdict === 'active_proven' ? '#2dd4bf' : 'rgba(255,255,255,0.55)'
+          const comboLine = (e) => `${e.symbol_bucket.replace(/_/g, ' ')} × ${e.regime.replace(/_/g, ' ')}: ${e.total_pnl >= 0 ? '+' : '−'}$${Math.abs(e.total_pnl).toFixed(0)} over ${e.sample_size} (${e.status})`
+
           return (
             <div
               style={{
@@ -620,7 +631,7 @@ export function MLProgress() {
                 pointerEvents: 'none',
                 background: 'rgba(10,12,18,0.96)',
                 border: `0.5px solid rgba(255,255,255,0.12)`,
-                borderLeft: `2px solid ${hovHex}`,
+                borderLeft: `2px solid ${verdict ? vColor : hovHex}`,
                 borderRadius: 8,
                 padding: '12px 14px',
                 boxShadow: '0 8px 32px rgba(0,0,0,0.60)',
@@ -635,6 +646,35 @@ export function MLProgress() {
               <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.68)', lineHeight: 1.6 }}>
                 {NODE_INFO[hovNode.id]}
               </div>
+
+              {verdict && (
+                <div style={{ marginTop: 10, paddingTop: 8, borderTop: '0.5px solid rgba(255,255,255,0.10)' }}>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.07em', color: vColor, marginBottom: 3 }}>
+                    {verdict.verdict === 'retired' ? 'WHY RETIRED' : verdict.verdict === 'active_proven' ? 'WHY PROVEN' : 'STILL PROVING'}
+                  </div>
+                  <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.62)', lineHeight: 1.55, marginBottom: 7 }}>
+                    {verdict.reason}
+                  </div>
+
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: '#2dd4bf', marginBottom: 2 }}>WHAT WORKED</div>
+                  {worked.length > 0
+                    ? worked.map(e => (
+                        <div key={`${e.symbol_bucket}-${e.regime}-${e.version}`} style={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(255,255,255,0.75)', lineHeight: 1.5 }}>
+                          {comboLine(e)}
+                        </div>
+                      ))
+                    : <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.40)', lineHeight: 1.5 }}>no combination made money</div>}
+
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', color: '#f87171', marginTop: 5, marginBottom: 2 }}>WHAT DIDN'T</div>
+                  {failed.length > 0
+                    ? failed.map(e => (
+                        <div key={`${e.symbol_bucket}-${e.regime}-${e.version}`} style={{ fontSize: 10, fontFamily: 'monospace', color: 'rgba(255,255,255,0.75)', lineHeight: 1.5 }}>
+                          {comboLine(e)}
+                        </div>
+                      ))
+                    : <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.40)', lineHeight: 1.5 }}>no losing combination on record</div>}
+                </div>
+              )}
             </div>
           )
         })()}
