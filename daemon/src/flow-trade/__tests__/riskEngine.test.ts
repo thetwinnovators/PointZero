@@ -2,7 +2,7 @@ import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
 import Database from 'better-sqlite3'
 import { openFlowTradeDb } from '../db.js'
-import { RiskEngine } from '../riskEngine.js'
+import { RiskEngine, lossCooldownUntil } from '../riskEngine.js'
 
 // CONSEC_LOSS_LIMIT is a private const in riskEngine.ts (= 3). Mirror it here.
 const CONSEC_LOSS_LIMIT = 3
@@ -170,5 +170,45 @@ describe('RiskEngine position counters', () => {
     eng.decrementPositions()
     eng.decrementPositions()
     assert.equal(eng.getDailyRisk().open_position_count, 0)
+  })
+})
+
+describe('lossCooldownUntil — two straight real losses pause real entries 15 min', () => {
+  const T = 1_700_000_000_000
+
+  it('two consecutive losses → cooldown ends 15 min after the most recent', () => {
+    const until = lossCooldownUntil([
+      { pnl: -12, closedAtMs: T },            // most recent
+      { pnl: -8,  closedAtMs: T - 5 * 60_000 },
+    ])
+    assert.equal(until, T + 15 * 60_000)
+  })
+
+  it('a win at the head breaks the streak — no cooldown', () => {
+    assert.equal(lossCooldownUntil([
+      { pnl: 20, closedAtMs: T },
+      { pnl: -8, closedAtMs: T - 5 * 60_000 },
+    ]), null)
+  })
+
+  it('a scratch (pnl 0) breaks the streak too', () => {
+    assert.equal(lossCooldownUntil([
+      { pnl: 0,  closedAtMs: T },
+      { pnl: -8, closedAtMs: T - 5 * 60_000 },
+    ]), null)
+  })
+
+  it('one loss alone is not a streak', () => {
+    assert.equal(lossCooldownUntil([{ pnl: -8, closedAtMs: T }]), null)
+    assert.equal(lossCooldownUntil([]), null)
+  })
+
+  it('a third loss slides the window — anchored to the newest close', () => {
+    const until = lossCooldownUntil([
+      { pnl: -5, closedAtMs: T + 10 * 60_000 }, // newest
+      { pnl: -12, closedAtMs: T },
+      { pnl: -8, closedAtMs: T - 5 * 60_000 },
+    ])
+    assert.equal(until, T + 25 * 60_000)
   })
 })

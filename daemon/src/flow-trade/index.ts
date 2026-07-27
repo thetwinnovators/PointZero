@@ -8,7 +8,7 @@ import { SseHub } from './sseHub.js'
 import { Scheduler } from './scheduler.js'
 import { AlpacaBridge, saveAlpacaCredentials } from './alpacaBridge.js'
 import { Scanner } from './scanner.js'
-import { RiskEngine } from './riskEngine.js'
+import { RiskEngine, lossCooldownUntil } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
@@ -784,6 +784,23 @@ export class FlowTradeModule {
     const nowSession = sessionOf(new Date().toISOString())
     if (this.benchedSessions.has(nowSession)) {
       const reason = `Time-of-day benched — ${nowSession.replace(/_/g, ' ')} has a losing record; shadows only`
+      console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
+      this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
+      if (regime !== 'news_distorted') this.openShadowTrade(signal, regime)
+      return
+    }
+
+    // Two straight losing REAL trades → 15-minute pause on real entries.
+    // No date filter needed: a cooldown is only ever live within minutes of
+    // the last close, and the 3-loss breaker still halts the whole day.
+    const recentClosed = (this.db.prepare(
+      "SELECT pnl, closed_at FROM positions WHERE status = 'closed' AND pnl IS NOT NULL ORDER BY closed_at DESC LIMIT 2",
+    ).all() as Array<{ pnl: number; closed_at: string }>)
+      .map((r) => ({ pnl: r.pnl, closedAtMs: Date.parse(r.closed_at) }))
+    const coolUntil = lossCooldownUntil(recentClosed)
+    if (coolUntil != null && Date.now() < coolUntil) {
+      const mins = Math.max(1, Math.ceil((coolUntil - Date.now()) / 60_000))
+      const reason = `Loss cooldown — 2 straight losing trades, real entries paused ${mins} more min`
       console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
       if (regime !== 'news_distorted') this.openShadowTrade(signal, regime)

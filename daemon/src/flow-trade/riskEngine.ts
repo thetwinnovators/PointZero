@@ -4,6 +4,25 @@ import { getTradeDateNY } from './marketTime.js'
 
 const CONSEC_LOSS_LIMIT = 3
 
+/** Softer tier under the 3-loss daily halt: two straight losing REAL trades
+ *  pause new real entries for 15 minutes (shadows keep learning). A losing
+ *  streak often means the tape shifted before the regime classifier caught
+ *  up — the pause forces re-evaluation instead of revenge-speed re-entry. */
+export const LOSS_COOLDOWN = { losses: 2, pauseMinutes: 15 }
+
+/** Given today's closed REAL trades MOST RECENT FIRST, returns the epoch-ms
+ *  when the cooldown ends, or null when none applies. A win or scratch at the
+ *  head of the list breaks the streak; a third loss slides the window. */
+export function lossCooldownUntil(
+  recentClosed: ReadonlyArray<{ pnl: number; closedAtMs: number }>,
+  rule = LOSS_COOLDOWN,
+): number | null {
+  if (recentClosed.length < rule.losses) return null
+  const streak = recentClosed.slice(0, rule.losses)
+  if (!streak.every((t) => t.pnl < 0)) return null
+  return streak[0].closedAtMs + rule.pauseMinutes * 60_000
+}
+
 interface RiskConfig {
   maxPositions:    number  // hard cap on concurrent open positions
   dailyLossPct:    number  // fraction of equity (0.02 = 2%)
