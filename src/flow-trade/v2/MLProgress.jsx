@@ -320,6 +320,7 @@ export function MLProgress() {
   const rafRef       = useRef(null)
 
   const [entries, setEntries] = useState([])
+  const [loop,    setLoop]    = useState(null)   // evidence-loop verdicts (null on older daemons)
   const [loading, setLoading] = useState(true)
   const [size,    setSize]    = useState({ W: 0, H: 0 })
   const [hovered, setHovered] = useState(null)
@@ -339,6 +340,8 @@ export function MLProgress() {
         try { data = await flowTradeApi.getScorecardEffective() } catch { /* old daemon build */ }
         if (!Array.isArray(data)) data = await flowTradeApi.getScorecard()
         if (!cancelled) { setEntries(Array.isArray(data) ? data : []); setLoading(false) }
+        // Evidence-loop verdicts — retired strategies render frozen, not climbing.
+        try { const lp = await flowTradeApi.getStrategyLoop(); if (!cancelled) setLoop(lp) } catch { /* older daemon */ }
       } catch { if (!cancelled) setLoading(false) }
     }
     load()
@@ -484,6 +487,14 @@ export function MLProgress() {
           <span><span style={{ fontFamily: 'monospace', fontWeight: 600, color: Th.fgSecondary }}>{totalTrades}</span> shadow trades</span>
           <span><span style={{ fontFamily: 'monospace', fontWeight: 600, color: qualified >= 4 ? '#2dd4bf' : '#fbbf24' }}>{qualified}/4</span> buckets qualified</span>
           <span>learning since Jun 23</span>
+          {(loop?.retired?.length ?? 0) > 0 && (
+            <span
+              title={`Retired by the evidence loop (losing record — no signals, no shadows): ${loop.retired.join(', ')}. Their lanes below are frozen history.`}
+              style={{ color: '#f87171' }}
+            >
+              <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>{loop.retired.length}</span> strategies retired
+            </span>
+          )}
         </div>
       </div>
 
@@ -506,7 +517,10 @@ export function MLProgress() {
           const d      = n.data
           const tier   = bestTier(d?.entries)
           const color  = tierColor(tier)
-          const hex    = color === 'teal' ? '#2dd4bf' : color
+          // Evidence loop: a retired strategy's lane is frozen history — no new
+          // samples flow, so its card must stop reading as "climbing".
+          const isRetired = n.layer === 1 && (loop?.retired ?? []).includes(n.id)
+          const hex    = isRetired ? '#f87171' : (color === 'teal' ? '#2dd4bf' : color)
           const wr     = d?.sample > 0 ? Math.round(d.wins / d.sample * 100) : null
           const avgPnl = d?.sample > 0 ? d.pnl / d.sample : null
           const isHov  = hovered === n.id
@@ -518,6 +532,7 @@ export function MLProgress() {
               className="glass-panel relative overflow-hidden"
               onMouseEnter={() => setHovered(n.id)}
               onMouseLeave={() => setHovered(null)}
+              title={isRetired ? 'Retired by the evidence loop — losing record; no signals, no shadows, frozen until reinstated' : undefined}
               style={{
                 position: 'absolute',
                 left: p.x, top: p.y,
@@ -527,6 +542,7 @@ export function MLProgress() {
                 zIndex: isHov ? 10 : 1,
                 cursor: 'default',
                 transition: 'border-color 0.2s',
+                opacity: isRetired ? 0.45 : 1,
                 backgroundImage: 'linear-gradient(135deg,rgba(255,255,255,0.05),rgba(255,255,255,0) 62%)',
               }}
             >
@@ -536,7 +552,7 @@ export function MLProgress() {
               {/* Tier badge + scoring basis (R-ledger v5 vs legacy $ v4) */}
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 3 }}>
                 <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', color: hex, opacity: 0.9 }}>
-                  {tier.toUpperCase()}
+                  {isRetired ? 'RETIRED' : tier.toUpperCase()}
                 </span>
                 {d && (
                   <span

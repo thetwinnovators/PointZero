@@ -222,15 +222,25 @@ const REGIME_LABEL = {
   news_distorted:       'news-distorted (no trade)',
 }
 
-function StrategyDefCard({ def }) {
+function StrategyDefCard({ def, verdict }) {
   const T = useT()
   const color = STRAT_COLOR[def.id] ?? '#2dd4bf'
+  const retired = verdict?.verdict === 'retired'
+  const chip = verdict ? (VERDICT_CHIP[verdict.verdict] ?? null) : null
   return (
-    <div style={{ background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderRadius:10, padding:'16px 18px' }}>
+    <div
+      title={retired ? verdict.reason : undefined}
+      style={{ background:T.bgSecondary, border:`0.5px solid ${retired ? 'rgba(248,113,113,0.30)' : T.borderDefault}`, borderRadius:10, padding:'16px 18px', opacity: retired ? 0.55 : 1 }}
+    >
       {/* Header */}
       <div style={{ display:'flex', alignItems:'baseline', gap:10, flexWrap:'wrap', marginBottom:6 }}>
         <span style={{ fontSize:10, fontWeight:700, letterSpacing:'0.07em', color }}>{STRAT_BADGE[def.id] ?? def.id.toUpperCase()}</span>
         <span style={{ fontSize:14, fontWeight:700, color:T.fgPrimary }}>{def.label}</span>
+        {chip && (
+          <span className="rounded px-1.5 py-0.5" style={{ fontSize:9, fontWeight:700, color:chip.color, background:chip.bg }}>
+            {chip.label}
+          </span>
+        )}
         <span style={{ fontSize:10, fontFamily:'monospace', color:T.fgTertiary, marginLeft:'auto' }}>
           cooldown {def.cooldown_min}m · signal expires {def.expiry_min}m
         </span>
@@ -287,6 +297,22 @@ const STRAT_LABEL = {
   failed_breakout_fade: 'Failed Breakout Fade', pullback_continuation: 'Pullback Continuation',
   momentum_breakout: 'Momentum Breakout', vwap_reclaim: 'VWAP Reclaim', vwap_failure: 'VWAP Failure',
   orb: 'Opening Range Breakout',
+}
+// Which side of the tape each detected pattern argues for. Patterns don't fire
+// trades — they GATE them: a long needs an aligned bullish pattern at a key
+// level for confirmation credit, a short needs a bearish one. Doji is neutral
+// (indecision — context decides).
+const PATTERN_SIDE = {
+  hammer: 'bullish', inverted_hammer: 'bullish', marubozu_bull: 'bullish', inside_bar_bull: 'bullish',
+  bullish_engulfing: 'bullish', tweezer_bottom: 'bullish', morning_star: 'bullish', three_white_soldiers: 'bullish',
+  shooting_star: 'bearish', marubozu_bear: 'bearish', inside_bar_bear: 'bearish',
+  bearish_engulfing: 'bearish', tweezer_top: 'bearish', evening_star: 'bearish', three_black_crows: 'bearish',
+  doji: 'neutral',
+}
+const SIDE_STYLE = {
+  bullish: { label: 'Bullish', color: '#2dd4bf' },
+  bearish: { label: 'Bearish', color: '#fb7185' },
+  neutral: { label: 'Neutral', color: 'rgba(255,255,255,0.45)' },
 }
 
 function EvidenceLoopSection({ T, TH, TD, Sec }) {
@@ -345,15 +371,23 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           <div style={{ fontSize:11, fontWeight:600, color:T.fgTertiary, textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:8 }}>
             Candlestick pattern ledger
           </div>
+          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:'0 0 10px', maxWidth:580 }}>
+            Patterns don't fire trades — they gate them. Every strategy signal needs an <em>aligned</em> pattern
+            for its confirmation credit: bullish patterns validate longs, bearish patterns validate shorts.
+            Each side keeps its own ledger — the same family can earn credit in one direction and lose it in the other.
+          </p>
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>
-              <th style={TH}>Pattern</th><th style={TH}>Resolved trades</th><th style={TH}>Wins</th>
+              <th style={TH}>Pattern</th><th style={TH}>Side</th><th style={TH}>Resolved trades</th><th style={TH}>Wins</th>
               <th style={TH}>Net R</th><th style={TH}>Status</th>
             </tr></thead>
             <tbody>
-              {patterns.map(p => (
+              {patterns.map(p => {
+                const side = SIDE_STYLE[PATTERN_SIDE[p.pattern] ?? 'neutral']
+                return (
                 <tr key={p.pattern} style={{ borderTop:`0.5px solid ${T.borderDefault}` }}>
                   <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{p.pattern.replace(/_/g, ' ')}</td>
+                  <td style={{ ...TD, fontSize:11, fontWeight:600, color: side.color }}>{side.label}</td>
                   <td style={{ ...TD, fontFamily:'monospace' }}>{p.n}</td>
                   <td style={{ ...TD, fontFamily:'monospace' }}>{p.wins}</td>
                   <td style={{ ...TD, fontFamily:'monospace', color: p.netR > 0 ? '#2dd4bf' : p.netR < 0 ? '#f87171' : T.fgTertiary }}>
@@ -369,7 +403,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
                     </span>
                   </td>
                 </tr>
-              ))}
+              )})}
             </tbody>
           </table>
           <p style={{ fontSize:11, color:T.fgTertiary, marginTop:10 }}>
@@ -391,11 +425,14 @@ export function Strategies() {
   const [activeId, setActiveId] = useState('overview')
   const [hoverId, setHoverId]   = useState(null)
 
+  const [loopVerdicts, setLoopVerdicts] = useState(null) // evidence-loop verdicts for the def cards
+
   useEffect(() => {
     flowTradeApi.getStatus().then(setStatus).catch(() => {})
     flowTradeApi.getStrategyDefs()
       .then(d => { if (d?.strategies?.length) setDefs(d); else setDefsError(true) })
       .catch(() => setDefsError(true))
+    flowTradeApi.getStrategyLoop().then(setLoopVerdicts).catch(() => {})
   }, [])
 
   const adx        = status?.regimeAdx
@@ -491,7 +528,7 @@ export function Strategies() {
         <section id="overview" style={{ paddingBottom:40, marginBottom:0, borderBottom:`0.5px solid ${T.borderDefault}` }}>
           <h1 style={{ fontSize:22, fontWeight:700, color:T.fgPrimary, margin:'0 0 10px', letterSpacing:'-0.02em' }}>Signal selection</h1>
           <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.7, maxWidth:580, margin:'0 0 28px' }}>
-            Five intraday strategies run in parallel, each self-gated to the market regimes they're designed for. A signal only reaches the dashboard — or triggers an autopilot order — when every filter passes.
+            Strategies run in parallel only while their record earns it — the evidence loop retires proven losers outright (see the Evidence loop section below). A signal only reaches the dashboard — or triggers an autopilot order — when every filter passes.
           </p>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:'0.5px', background:T.borderDefault, borderRadius:8, overflow:'hidden' }}>
             <div style={{ padding:'18px 20px', background:T.bgPrimary }}>
@@ -597,7 +634,13 @@ export function Strategies() {
           {strategies ? (
             <>
               <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
-                {strategies.map(def => <StrategyDefCard key={def.id} def={def} />)}
+                {strategies.map(def => (
+                  <StrategyDefCard
+                    key={def.id}
+                    def={def}
+                    verdict={loopVerdicts?.strategies?.find(s => s.strategy === def.id) ?? null}
+                  />
+                ))}
               </div>
               {gates && (
                 <div style={{ marginTop:16, padding:'12px 16px', borderRadius:8, background:'rgba(45,212,191,0.05)', border:'0.5px solid rgba(45,212,191,0.18)' }}>
