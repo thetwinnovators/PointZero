@@ -1240,25 +1240,36 @@ export class FlowTradeModule {
     // all-time record and a rolling last-N window; the verdict prefers the
     // window once it has enough samples (ancient history can't dominate).
     const patTradeRows = this.db.prepare(`
-      SELECT s.pattern_type AS pattern, t.pnl, t.risk
+      SELECT s.pattern_type AS pattern, t.pnl, t.risk, t.is_real
       FROM (
-        SELECT signal_id, pnl, closed_at, quantity * ABS(entry_price - stop_level) AS risk
+        SELECT signal_id, pnl, closed_at, quantity * ABS(entry_price - stop_level) AS risk, 0 AS is_real
           FROM shadow_trades WHERE pnl IS NOT NULL
         UNION ALL
-        SELECT signal_id, pnl, closed_at, quantity * ABS(entry_price - stop_level) AS risk
+        SELECT signal_id, pnl, closed_at, quantity * ABS(entry_price - stop_level) AS risk, 1 AS is_real
           FROM positions WHERE pnl IS NOT NULL
       ) t JOIN signals s ON s.id = t.signal_id
       WHERE s.pattern_type IS NOT NULL
       ORDER BY t.closed_at DESC
-    `).all() as Array<{ pattern: string; pnl: number; risk: number }>
-    const byPattern = new Map<string, { all: { n: number; wins: number; losses: number; netR: number }; recent: { n: number; netR: number } }>()
+    `).all() as Array<{ pattern: string; pnl: number; risk: number; is_real: number }>
+    type SliceAgg = { n: number; wins: number; losses: number; netR: number; realN: number; realWins: number; realLosses: number; realNetR: number }
+    const newSliceAgg = (): SliceAgg => ({ n: 0, wins: 0, losses: 0, netR: 0, realN: 0, realWins: 0, realLosses: 0, realNetR: 0 })
+    const tallySlice = (a: SliceAgg, pnl: number, r: number, isReal: boolean): void => {
+      a.n++
+      if (pnl > 0) a.wins++
+      if (pnl < 0) a.losses++
+      a.netR += r
+      if (isReal) {
+        a.realN++
+        if (pnl > 0) a.realWins++
+        if (pnl < 0) a.realLosses++
+        a.realNetR += r
+      }
+    }
+    const byPattern = new Map<string, { all: SliceAgg; recent: { n: number; netR: number } }>()
     for (const t of patTradeRows) {
-      const e = byPattern.get(t.pattern) ?? { all: { n: 0, wins: 0, losses: 0, netR: 0 }, recent: { n: 0, netR: 0 } }
+      const e = byPattern.get(t.pattern) ?? { all: newSliceAgg(), recent: { n: 0, netR: 0 } }
       const r = t.risk > 0 ? t.pnl / t.risk : 0
-      e.all.n++
-      if (t.pnl > 0) e.all.wins++
-      if (t.pnl < 0) e.all.losses++
-      e.all.netR += r
+      tallySlice(e.all, t.pnl, r, t.is_real === 1)
       if (e.recent.n < ROLLING_WINDOW.pattern) { e.recent.n++; e.recent.netR += r }
       byPattern.set(t.pattern, e)
     }
@@ -1285,30 +1296,27 @@ export class FlowTradeModule {
     // window it was OPENED in (SQLite can't do the timezone math; JS can),
     // newest first for the rolling last-N window per session.
     const tradeRows = this.db.prepare(`
-      SELECT opened_at, pnl, risk FROM (
-        SELECT opened_at, closed_at, pnl, quantity * ABS(entry_price - stop_level) AS risk
+      SELECT opened_at, pnl, risk, is_real FROM (
+        SELECT opened_at, closed_at, pnl, quantity * ABS(entry_price - stop_level) AS risk, 0 AS is_real
           FROM shadow_trades WHERE pnl IS NOT NULL
         UNION ALL
-        SELECT opened_at, closed_at, pnl, quantity * ABS(entry_price - stop_level) AS risk
+        SELECT opened_at, closed_at, pnl, quantity * ABS(entry_price - stop_level) AS risk, 1 AS is_real
           FROM positions WHERE pnl IS NOT NULL
       ) ORDER BY closed_at DESC
-    `).all() as Array<{ opened_at: string; pnl: number; risk: number }>
-    const sessAgg = new Map<SessionWindow, { all: { n: number; wins: number; losses: number; netR: number }; recent: { n: number; netR: number } }>()
+    `).all() as Array<{ opened_at: string; pnl: number; risk: number; is_real: number }>
+    const sessAgg = new Map<SessionWindow, { all: SliceAgg; recent: { n: number; netR: number } }>()
     for (const t of tradeRows) {
       const s = sessionOf(t.opened_at)
       if (s === 'off_hours') continue
-      const e = sessAgg.get(s) ?? { all: { n: 0, wins: 0, losses: 0, netR: 0 }, recent: { n: 0, netR: 0 } }
+      const e = sessAgg.get(s) ?? { all: newSliceAgg(), recent: { n: 0, netR: 0 } }
       const r = t.risk > 0 ? t.pnl / t.risk : 0
-      e.all.n++
-      if (t.pnl > 0) e.all.wins++
-      if (t.pnl < 0) e.all.losses++
-      e.all.netR += r
+      tallySlice(e.all, t.pnl, r, t.is_real === 1)
       if (e.recent.n < ROLLING_WINDOW.session) { e.recent.n++; e.recent.netR += r }
       sessAgg.set(s, e)
     }
     const sessions = SESSION_ORDER.map((s) => {
       const e = sessAgg.get(s)
-      return sessionVerdict({ session: s, ...(e?.all ?? { n: 0, wins: 0, losses: 0, netR: 0 }) }, e?.recent)
+      return sessionVerdict({ session: s, ...(e?.all ?? newSliceAgg()) }, e?.recent)
     })
 
     return { strategies, patterns, sessions, patternPrior }

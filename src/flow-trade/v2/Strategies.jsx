@@ -326,6 +326,21 @@ const SIDE_STYLE = {
   bearish: { label: 'Bearish', color: '#fb7185' },
   neutral: { label: 'Neutral', color: 'rgba(255,255,255,0.45)' },
 }
+// Hover proof for a W/L cell: how much of the record is real fills vs shadows.
+const fmtR = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}R`
+function wlTitle(row) {
+  if (!row.n) return undefined
+  const losses = row.losses ?? (row.n - row.wins)
+  const realN = row.realN ?? 0, realWins = row.realWins ?? 0, realLosses = row.realLosses ?? 0, realNetR = row.realNetR ?? 0
+  const shN = row.n - realN, shWins = row.wins - realWins, shLosses = losses - realLosses, shNetR = row.netR - realNetR
+  const real = realN > 0
+    ? `Real trades (credited to balance): ${realN} — ${realWins}W/${realLosses}L, ${fmtR(realNetR)}`
+    : 'Real trades (credited to balance): none yet'
+  const sh = shN > 0
+    ? `Shadows (simulated, never credited): ${shN} — ${shWins}W/${shLosses}L, ${fmtR(shNetR)}`
+    : 'Shadows: none'
+  return `${real} · ${sh}. Both count toward verdicts; only real fills touch your P&L.`
+}
 
 function EvidenceLoopSection({ T, TH, TD, Sec }) {
   const [loop, setLoop] = useState(null)
@@ -409,7 +424,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
                   <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{p.pattern.replace(/_/g, ' ')}</td>
                   <td style={{ ...TD, fontSize:11, fontWeight:600, color: side.color }}>{side.label}</td>
                   <td style={{ ...TD, fontFamily:'monospace' }}>{p.n}</td>
-                  <td style={{ ...TD, fontFamily:'monospace' }}>
+                  <td style={{ ...TD, fontFamily:'monospace' }} title={wlTitle(p)}>
                     {p.n === 0 ? '—' : (<>
                       <span style={{ color:'#2dd4bf' }}>{p.wins}</span>
                       <span style={{ color:T.fgTertiary }}> / </span>
@@ -479,7 +494,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
                 <tr key={s.session} style={{ borderTop:`0.5px solid ${T.borderDefault}` }}>
                   <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{SESSION_LABEL[s.session] ?? s.session}</td>
                   <td style={{ ...TD, fontFamily:'monospace' }}>{s.n}</td>
-                  <td style={{ ...TD, fontFamily:'monospace' }}>
+                  <td style={{ ...TD, fontFamily:'monospace' }} title={wlTitle(s)}>
                     {s.n === 0 ? '—' : (<>
                       <span style={{ color:'#2dd4bf' }}>{s.wins}</span>
                       <span style={{ color:T.fgTertiary }}> / </span>

@@ -71,6 +71,12 @@ export interface PatternRecordRow {
   /** Losing trades (pnl < 0); n − wins − losses = scratches. */
   losses?: number
   netR:    number
+  /** Real-trade slice (rows from positions — credited to the balance);
+   *  the shadow slice is the remainder. */
+  realN?:      number
+  realWins?:   number
+  realLosses?: number
+  realNetR?:   number
 }
 
 /** Rolling-window sizes: the verdict's basis once the window has enough
@@ -132,6 +138,7 @@ export function patternVerdict(row: PatternRecordRow, recent?: RecentRecord, pri
   return {
     ...row,
     netR:       Math.round(row.netR * 100) / 100,
+    realNetR:   row.realNetR == null ? undefined : Math.round(row.realNetR * 100) / 100,
     status:     benched ? 'benched' : 'active',
     confidence: patternConfidence(row, recent, priorAvgR),
     recentN:    recent?.n,
@@ -185,6 +192,12 @@ export interface SessionRecordRow {
   /** Losing trades (pnl < 0); n − wins − losses = scratches. */
   losses?: number
   netR:    number
+  /** Real-trade slice (rows from positions — credited to the balance);
+   *  the shadow slice is the remainder. */
+  realN?:      number
+  realWins?:   number
+  realLosses?: number
+  realNetR?:   number
 }
 
 export interface SessionVerdict extends SessionRecordRow {
@@ -200,6 +213,7 @@ export function sessionVerdict(row: SessionRecordRow, recent?: RecentRecord): Se
   return {
     ...row,
     netR:       Math.round(row.netR * 100) / 100,
+    realNetR:   row.realNetR == null ? undefined : Math.round(row.realNetR * 100) / 100,
     status:     benched ? 'benched' : 'active',
     recentN:    recent?.n,
     recentNetR: recent ? Math.round(recent.netR * 100) / 100 : undefined,

@@ -65,6 +65,16 @@ describe('patternVerdict — bench proven losers, keep everything else earning',
     const v = patternVerdict({ pattern: 'hammer', n: 3, wins: 0, losses: 3, netR: -3 })
     assert.equal(v.losses, 3)
   })
+
+  it('the real-vs-shadow slice rides along (live marubozu_bear: 1 real of 5)', () => {
+    const v = patternVerdict({
+      pattern: 'marubozu_bear', n: 5, wins: 2, losses: 3, netR: 3.55,
+      realN: 1, realWins: 1, realLosses: 0, realNetR: 4.549999,
+    })
+    assert.equal(v.realN, 1)
+    assert.equal(v.realWins, 1)
+    assert.equal(v.realNetR, 4.55)
+  })
 })
 
 describe('patternConfidence — sample-weighted, shrunk toward a neutral 50', () => {
