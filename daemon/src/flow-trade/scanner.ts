@@ -45,12 +45,19 @@ export class Scanner {
   private regimeClassifier: RegimeClassifier  | null = null
   private levelDataSvc:     LevelDataService  | null = null
   private openSymbols:      Set<string>       = new Set()
+  /** Evidence-loop state (index.ts refreshes from the ledgers). Retired
+   *  strategies emit nothing — no signals, no shadows; benched patterns keep
+   *  being stamped but earn no confirmation credit. */
+  private retiredStrategies: ReadonlySet<string> = new Set()
+  private benchedPatterns:   ReadonlySet<string> = new Set()
 
   setSipVolumeCache(cache: SipVolumeCache):       void { this.sipCache          = cache }
   setRegimeClassifier(rc: RegimeClassifier):       void { this.regimeClassifier  = rc }
   setLevelDataService(svc: LevelDataService):      void { this.levelDataSvc      = svc }
   /** Called by index.ts before each scanner cycle to skip signals for held symbols. */
   setOpenSymbols(symbols: Set<string>):            void { this.openSymbols       = symbols }
+  setRetiredStrategies(s: ReadonlySet<string>):    void { this.retiredStrategies = s }
+  setBenchedPatterns(s: ReadonlySet<string>):      void { this.benchedPatterns   = s }
 
   /** Expose the opening range for a symbol (used by confirmation filter). */
   getOrbRange(symbol: string): { high: number; low: number } | null {
@@ -123,8 +130,11 @@ export class Scanner {
     const f = this.fade.evaluate(evalBars, vwap, nowMs, regime)
     if (f) candidates.push({ ...f, regime })
 
+    // ── 7b. Evidence loop: retired strategies emit nothing at all ────────────
+    const surviving = candidates.filter((c) => !this.retiredStrategies.has(c.setup_type))
+
     // ── 8. Arbitration: one per symbol, correlation cap, skip open positions ──
-    const arbitrated = arbitrate(candidates, this.openSymbols)
+    const arbitrated = arbitrate(surviving, this.openSymbols)
 
     // ── 9. Stop-distance floor + pattern confirmation (score 0–5) ────────────
     // Signals whose stop is tighter than max(0.15×ATR, 0.10% of price) are
@@ -152,6 +162,7 @@ export class Scanner {
         priorLevels: this.levelDataSvc?.getLevels(signal.symbol) ?? null,
         orbHigh:     orb?.high,
         orbLow:      orb?.low,
+        benchedPatterns: this.benchedPatterns,
       })
       signal.pattern_type          = result.pattern  ?? undefined
       signal.level_type            = result.levelType ?? undefined

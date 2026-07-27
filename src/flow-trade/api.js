@@ -115,4 +115,8 @@ export const flowTradeApi = {
   // r_multiple (pnl ÷ initial risk). 404 on pre-2026-07-24 daemons: callers
   // hide the panel rather than showing an error.
   getShadowTrades:     (limit = 60)  => req('GET',    `/flow-trade/shadow-trades?limit=${limit}`),
+  // Evidence loop — strategy retirement verdicts + candlestick-pattern ledger.
+  // 404 on older daemons: callers hide the panel.
+  getStrategyLoop:     ()            => req('GET',    '/flow-trade/strategy-loop'),
+  reinstateStrategy:   (strategy, revoke = false) => req('POST', '/flow-trade/strategy-loop/reinstate', { strategy, revoke }),
 }

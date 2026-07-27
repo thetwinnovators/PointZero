@@ -12,6 +12,7 @@ import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
+import { patternVerdict, strategyVerdict, type PatternVerdict, type StrategyVerdict } from './strategyLoop.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
 import { ValidationScorecard } from './validationScorecard.js'
@@ -65,6 +66,8 @@ export class FlowTradeModule {
   private readonly recordShadowPath: ReturnType<typeof createShadowPathRecorder>
   /** Broker symbols already alarmed as orphans (once per symbol per boot). */
   private orphanNotified = new Set<string>()
+  /** Evidence loop: strategies currently retired by their record. */
+  private retiredStrategies = new Set<string>()
   /** Notification sink injected by server.ts (NotificationService.emit). */
   private notifier: ((n: {
     eventType: string
@@ -210,6 +213,9 @@ export class FlowTradeModule {
     this.scheduleReset()
     this.scheduleSweep()
     this.scheduleRecap()
+    // Evidence loop: apply retired-strategy / benched-pattern verdicts from
+    // the ledgers before the first tick is scanned.
+    this.refreshStrategyLoop()
     // Seed SIP volumes immediately, then refresh every 60 s during market hours.
     // The signal-expiry sweep piggybacks this timer (it must run even when the
     // market is closed, so it lives outside refreshSipVolumes' market-open gate).
@@ -1185,6 +1191,83 @@ export class FlowTradeModule {
     })
   }
 
+  /** Evidence loop: verdicts derived live from the scorecard (strategies) and
+   *  the resolved-trade ledger joined to signal patterns (candlesticks). */
+  private computeStrategyLoop(): { strategies: StrategyVerdict[]; patterns: PatternVerdict[] } {
+    let overrides: Record<string, 'reinstated'> = {}
+    try { overrides = JSON.parse(this.getSetting('strategy_overrides', '{}')) } catch { /* corrupt → none */ }
+
+    const stratRows = this.db.prepare(`
+      SELECT strategy,
+             COALESCE(SUM(sample_size), 0)  AS n,
+             COALESCE(SUM(gross_wins), 0)   AS grossWins,
+             COALESCE(SUM(gross_losses), 0) AS grossLosses,
+             SUM(CASE WHEN status IN ('limited','full') THEN 1 ELSE 0 END) AS promoted
+      FROM scorecard GROUP BY strategy
+    `).all() as Array<{ strategy: string; n: number; grossWins: number; grossLosses: number; promoted: number }>
+    // Strategies with no scorecard rows yet still deserve a verdict line.
+    const known = new Set(stratRows.map((r) => r.strategy))
+    for (const s of ['momentum_breakout', 'vwap_reclaim', 'vwap_failure', 'orb', 'pullback_continuation', 'failed_breakout_fade']) {
+      if (!known.has(s)) stratRows.push({ strategy: s, n: 0, grossWins: 0, grossLosses: 0, promoted: 0 })
+    }
+    const strategies = stratRows.map((r) => strategyVerdict(r, overrides[r.strategy]))
+
+    const patRows = this.db.prepare(`
+      SELECT s.pattern_type AS pattern, COUNT(*) AS n,
+             SUM(CASE WHEN t.pnl > 0 THEN 1 ELSE 0 END) AS wins,
+             COALESCE(SUM(CASE WHEN t.risk > 0 THEN t.pnl / t.risk ELSE 0 END), 0) AS netR
+      FROM (
+        SELECT signal_id, pnl, quantity * ABS(entry_price - stop_level) AS risk
+          FROM shadow_trades WHERE pnl IS NOT NULL
+        UNION ALL
+        SELECT signal_id, pnl, quantity * ABS(entry_price - stop_level) AS risk
+          FROM positions WHERE pnl IS NOT NULL
+      ) t JOIN signals s ON s.id = t.signal_id
+      WHERE s.pattern_type IS NOT NULL
+      GROUP BY s.pattern_type ORDER BY n DESC
+    `).all() as Array<{ pattern: string; n: number; wins: number; netR: number }>
+    const patterns = patRows.map(patternVerdict)
+
+    return { strategies, patterns }
+  }
+
+  /** Push fresh evidence-loop verdicts into the scanner; optionally notify
+   *  when the retired set changes (a strategy abandoned or reinstated). */
+  private refreshStrategyLoop(notifyChanges = false): void {
+    try {
+      const { strategies, patterns } = this.computeStrategyLoop()
+      const retired = new Set(strategies.filter((s) => s.verdict === 'retired').map((s) => s.strategy))
+      const benched = new Set(patterns.filter((p) => p.status === 'benched').map((p) => p.pattern))
+
+      if (notifyChanges) {
+        const newlyRetired = [...retired].filter((s) => !this.retiredStrategies.has(s))
+        const reinstated   = [...this.retiredStrategies].filter((s) => !retired.has(s))
+        if ((newlyRetired.length || reinstated.length) && this.notifier) {
+          const parts: string[] = []
+          if (newlyRetired.length) parts.push(`Retired: ${newlyRetired.join(', ')} — losing record, removed from the rotation.`)
+          if (reinstated.length)   parts.push(`Back in rotation: ${reinstated.join(', ')}.`)
+          this.notifier({
+            eventType: 'flow_trade_strategy_loop',
+            severity:  'info',
+            title:     'Strategy evidence loop — rotation changed',
+            body:        parts.join('\n'),
+            sourceLabel: 'Flow Trade',
+            deepLink:  '/flow-trade',
+          })
+        }
+      }
+
+      this.retiredStrategies = retired
+      this.scanner.setRetiredStrategies(retired)
+      this.scanner.setBenchedPatterns(benched)
+      if (retired.size > 0) {
+        console.log(`[flow-trade] evidence loop: retired = ${[...retired].join(', ') || 'none'}; benched patterns = ${[...benched].join(', ') || 'none'}`)
+      }
+    } catch (e: any) {
+      console.warn('[flow-trade] strategy-loop refresh failed:', e?.message)
+    }
+  }
+
   private async dailyReset(): Promise<void> {
     await this.refreshAccountBalance().catch(() => {})
     const allOpen = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
@@ -1248,6 +1331,10 @@ export class FlowTradeModule {
     // Watchlist rotation was removed: the startup pin in db.ts re-pins every
     // approved symbol on boot, so nothing was ever eligible to rotate — the
     // call was a permanent no-op.
+
+    // Evidence loop re-verdict at the daily boundary — retirements and pattern
+    // benchings move at most once a day, announced when they change.
+    this.refreshStrategyLoop(true)
 
     this.scheduleReset()
     this.scheduleSweep()
@@ -1566,6 +1653,30 @@ export class FlowTradeModule {
       const pinned = row.pinned === 1 ? 0 : 1
       this.db.prepare('UPDATE watchlist SET pinned = ? WHERE symbol = ?').run(pinned, symbol.toUpperCase())
       return { symbol: symbol.toUpperCase(), pinned: pinned === 1 }
+    })
+
+    // Evidence loop — live verdicts: which strategies hold their place in the
+    // rotation and which candlestick patterns earn confirmation credit.
+    app.get('/flow-trade/strategy-loop', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const loop = this.computeStrategyLoop()
+      return { ...loop, retired: loop.strategies.filter((s) => s.verdict === 'retired').map((s) => s.strategy) }
+    })
+
+    // Manual override: put a retired strategy back into rotation (fresh
+    // verdict) or revoke the override so the evidence rule applies again.
+    app.post('/flow-trade/strategy-loop/reinstate', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const { strategy, revoke } = (req.body ?? {}) as { strategy?: string; revoke?: boolean }
+      if (!strategy) return reply.code(400).send({ error: 'strategy required' })
+      let overrides: Record<string, 'reinstated'> = {}
+      try { overrides = JSON.parse(this.getSetting('strategy_overrides', '{}')) } catch { /* none */ }
+      if (revoke) delete overrides[strategy]
+      else overrides[strategy] = 'reinstated'
+      this.db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('strategy_overrides', ?)")
+        .run(JSON.stringify(overrides))
+      this.refreshStrategyLoop(true)
+      return this.computeStrategyLoop()
     })
 
     // Individual shadow trades — the engine's primary activity while buckets

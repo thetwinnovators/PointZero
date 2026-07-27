@@ -39,8 +39,12 @@ export function confirmSignal(params: {
   priorLevels: PriorDayLevels | null
   orbHigh?:    number
   orbLow?:     number
+  /** Patterns benched by their own track record (strategyLoop): still
+   *  detected and stamped so their ledger keeps filling, but they earn no
+   *  confirmation credit until the record turns. */
+  benchedPatterns?: ReadonlySet<string>
 }): ConfirmationResult {
-  const { signal, bars, vwap, atrVal, priorLevels, orbHigh, orbLow } = params
+  const { signal, bars, vwap, atrVal, priorLevels, orbHigh, orbLow, benchedPatterns } = params
 
   const reasons:    string[] = []
   let   score       = 0
@@ -82,19 +86,28 @@ export function confirmSignal(params: {
   }
 
   // ── Criterion 2: Valid candle pattern detected ─────────────────────────────
+  // A benched pattern (losing record, n ≥ 10 — see strategyLoop) is still
+  // stamped on the signal so its ledger keeps accumulating, but it earns no
+  // score credit here or in criterion 3 until its record recovers.
   const detected = classifyPattern(bars, atrVal)
-  if (detected) {
+  const benched  = detected != null && (benchedPatterns?.has(detected.type) ?? false)
+  if (detected && !benched) {
     score++
     pattern = detected.type
     reasons.push(`✓ ${detected.type} (${detected.barCount}-bar)`)
+  } else if (detected && benched) {
+    pattern = detected.type
+    reasons.push(`✗ ${detected.type} benched — losing record, no credit until it recovers`)
   } else {
     reasons.push('✗ no valid candle pattern at signal bar')
   }
 
   // ── Criterion 3: Confirmation candle closes in expected direction ──────────
-  if (detected?.confirmed) {
+  if (detected?.confirmed && !benched) {
     score++
     reasons.push('✓ confirmation candle aligned')
+  } else if (detected && benched) {
+    reasons.push('✗ pattern benched — confirmation credit withheld')
   } else if (detected) {
     reasons.push('✗ confirmation candle did not close in expected direction')
   } else {

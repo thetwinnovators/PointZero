@@ -274,6 +274,114 @@ function StrategyDefCard({ def }) {
 }
 
 // ── Page ────────────────────────────────────────────────────────────────────────
+// ── Evidence loop — strategy retirement verdicts + candlestick-pattern ledger ─
+// "Only run a strategy that works; abandon the ones with a history of loss."
+// Verdicts come live from the daemon (derived from the scorecard and the
+// resolved-trade ledger, never stored as opinion). Hidden on older daemons.
+const VERDICT_CHIP = {
+  active_proven:  { label: 'Proven — real capital', color: '#2dd4bf', bg: 'rgba(45,212,191,0.10)' },
+  active_proving: { label: 'Proving — shadows only', color: 'rgba(255,255,255,0.55)', bg: 'rgba(255,255,255,0.07)' },
+  retired:        { label: 'Retired', color: '#f87171', bg: 'rgba(248,113,113,0.10)' },
+}
+const STRAT_LABEL = {
+  failed_breakout_fade: 'Failed Breakout Fade', pullback_continuation: 'Pullback Continuation',
+  momentum_breakout: 'Momentum Breakout', vwap_reclaim: 'VWAP Reclaim', vwap_failure: 'VWAP Failure',
+  orb: 'Opening Range Breakout',
+}
+
+function EvidenceLoopSection({ T, TH, TD, Sec }) {
+  const [loop, setLoop] = useState(null)
+
+  useEffect(() => {
+    let alive = true
+    const load = () => flowTradeApi.getStrategyLoop()
+      .then(r => { if (alive) setLoop(r) })
+      .catch(() => { if (alive) setLoop(null) })
+    load()
+    const t = setInterval(load, 60_000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+
+  if (!loop) return null
+  const strategies = [...(loop.strategies ?? [])].sort((a, b) =>
+    ({ active_proven: 0, active_proving: 1, retired: 2 }[a.verdict] ?? 3) -
+    ({ active_proven: 0, active_proving: 1, retired: 2 }[b.verdict] ?? 3))
+  const patterns = loop.patterns ?? []
+
+  return (
+    <Sec id="evidence-loop" title="Evidence loop">
+      <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:580 }}>
+        Nothing keeps its place by default. A strategy with a proven losing record (25+ trades, profit factor
+        below 0.70, nothing promoted) is <span style={{ color:'#f87171' }}>retired</span> — no signals, no shadows —
+        until manually reinstated. Candlestick patterns earn or lose confirmation credit by their own ledger:
+        a pattern that has lost money over 10+ resolved trades is benched (still measured, no credit) until its record recovers.
+      </p>
+
+      <table style={{ width:'100%', borderCollapse:'collapse', marginBottom:28 }}>
+        <thead><tr>
+          <th style={TH}>Strategy</th><th style={TH}>Trades</th><th style={TH}>Profit factor</th>
+          <th style={TH}>Status</th><th style={TH}>Why</th>
+        </tr></thead>
+        <tbody>
+          {strategies.map(s => {
+            const chip = VERDICT_CHIP[s.verdict] ?? VERDICT_CHIP.active_proving
+            return (
+              <tr key={s.strategy} style={{ borderTop:`0.5px solid ${T.borderDefault}` }}>
+                <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{STRAT_LABEL[s.strategy] ?? s.strategy}</td>
+                <td style={{ ...TD, fontFamily:'monospace' }}>{s.n}</td>
+                <td style={{ ...TD, fontFamily:'monospace' }}>{s.pf == null ? '—' : s.pf === Infinity ? '∞' : s.pf.toFixed(2)}</td>
+                <td style={TD}>
+                  <span className="rounded px-1.5 py-0.5" style={{ fontSize:10, fontWeight:600, color:chip.color, background:chip.bg }}>{chip.label}</span>
+                </td>
+                <td style={{ ...TD, color:T.fgTertiary }}>{s.reason}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+
+      {patterns.length > 0 && (
+        <>
+          <div style={{ fontSize:11, fontWeight:600, color:T.fgTertiary, textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:8 }}>
+            Candlestick pattern ledger
+          </div>
+          <table style={{ width:'100%', borderCollapse:'collapse' }}>
+            <thead><tr>
+              <th style={TH}>Pattern</th><th style={TH}>Resolved trades</th><th style={TH}>Wins</th>
+              <th style={TH}>Net R</th><th style={TH}>Status</th>
+            </tr></thead>
+            <tbody>
+              {patterns.map(p => (
+                <tr key={p.pattern} style={{ borderTop:`0.5px solid ${T.borderDefault}` }}>
+                  <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{p.pattern.replace(/_/g, ' ')}</td>
+                  <td style={{ ...TD, fontFamily:'monospace' }}>{p.n}</td>
+                  <td style={{ ...TD, fontFamily:'monospace' }}>{p.wins}</td>
+                  <td style={{ ...TD, fontFamily:'monospace', color: p.netR > 0 ? '#2dd4bf' : p.netR < 0 ? '#f87171' : T.fgTertiary }}>
+                    {p.netR > 0 ? '+' : ''}{p.netR.toFixed(2)}R
+                  </td>
+                  <td style={TD}>
+                    <span className="rounded px-1.5 py-0.5" style={{
+                      fontSize:10, fontWeight:600,
+                      color: p.status === 'benched' ? '#f87171' : 'rgba(255,255,255,0.55)',
+                      background: p.status === 'benched' ? 'rgba(248,113,113,0.10)' : 'rgba(255,255,255,0.07)',
+                    }}>
+                      {p.status === 'benched' ? 'Benched — no credit' : 'Earning'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p style={{ fontSize:11, color:T.fgTertiary, marginTop:10 }}>
+            Benched patterns are still detected and recorded on every signal — the ledger keeps filling, and a
+            pattern that turns profitable wins its confirmation credit back automatically.
+          </p>
+        </>
+      )}
+    </Sec>
+  )
+}
+
 export function Strategies() {
   const T = useT()
   const { ftSettings } = useV2()
@@ -413,6 +521,9 @@ export function Strategies() {
             </div>
           </div>
         </section>
+
+        {/* ── Evidence loop: retirement verdicts + pattern ledger ─────────────── */}
+        <EvidenceLoopSection T={T} TH={TH} TD={TD} Sec={Sec} />
 
         {/* ── Filters ─────────────────────────────────────────────────────────── */}
         <Sec id="filters" title="Active filters">
