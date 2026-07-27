@@ -79,3 +79,48 @@ export function patternVerdict(row: PatternRecordRow): PatternVerdict {
   const benched = row.n >= PATTERN_BENCH_RULE.minSample && row.netR <= PATTERN_BENCH_RULE.maxNetR
   return { ...row, netR: Math.round(row.netR * 100) / 100, status: benched ? 'benched' : 'active' }
 }
+
+// ── Time-of-day loop ─────────────────────────────────────────────────────────
+// The market behaves differently across the session (open drive, lunch chop,
+// power hour) — classic day-trading practice, held to the same evidence
+// standard as strategies and patterns. Each window keeps its own resolved-
+// trade ledger; a window with n ≥ 15 and net R ≤ 0 is BENCHED: real fills are
+// blocked during it while shadows keep trading, so the window can earn its
+// way back. Capital gated, never data.
+
+export type SessionWindow = 'open_drive' | 'morning' | 'lunch' | 'afternoon' | 'power_hour' | 'off_hours'
+
+export const SESSION_ORDER: readonly SessionWindow[] = ['open_drive', 'morning', 'lunch', 'afternoon', 'power_hour']
+
+export function sessionOf(iso: string): SessionWindow {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', hour12: false, hour: '2-digit', minute: '2-digit',
+  }).formatToParts(new Date(iso))
+  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? '0')
+  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? '0')
+  const t = (h % 24) * 60 + m
+  if (t < 9 * 60 + 30 || t >= 16 * 60) return 'off_hours'
+  if (t < 10 * 60 + 30) return 'open_drive'
+  if (t < 12 * 60)      return 'morning'
+  if (t < 14 * 60)      return 'lunch'
+  if (t < 15 * 60)      return 'afternoon'
+  return 'power_hour'
+}
+
+export const SESSION_BENCH_RULE = { minSample: 15, maxNetR: 0 }
+
+export interface SessionRecordRow {
+  session: SessionWindow
+  n:       number
+  wins:    number
+  netR:    number
+}
+
+export interface SessionVerdict extends SessionRecordRow {
+  status: 'active' | 'benched'
+}
+
+export function sessionVerdict(row: SessionRecordRow): SessionVerdict {
+  const benched = row.n >= SESSION_BENCH_RULE.minSample && row.netR <= SESSION_BENCH_RULE.maxNetR
+  return { ...row, netR: Math.round(row.netR * 100) / 100, status: benched ? 'benched' : 'active' }
+}

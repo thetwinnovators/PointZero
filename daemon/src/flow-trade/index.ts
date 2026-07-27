@@ -12,7 +12,7 @@ import { RiskEngine } from './riskEngine.js'
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
-import { patternVerdict, strategyVerdict, type PatternVerdict, type StrategyVerdict } from './strategyLoop.js'
+import { patternVerdict, sessionOf, sessionVerdict, strategyVerdict, SESSION_ORDER, type PatternVerdict, type SessionVerdict, type SessionWindow, type StrategyVerdict } from './strategyLoop.js'
 import { DETECTABLE_PATTERNS } from './candlePatternEngine.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
@@ -69,6 +69,9 @@ export class FlowTradeModule {
   private orphanNotified = new Set<string>()
   /** Evidence loop: strategies currently retired by their record. */
   private retiredStrategies = new Set<string>()
+  /** Evidence loop: session windows benched by their record (real fills
+   *  blocked during them; shadows continue so the window can redeem). */
+  private benchedSessions = new Set<string>()
   /** Notification sink injected by server.ts (NotificationService.emit). */
   private notifier: ((n: {
     eventType: string
@@ -775,6 +778,18 @@ export class FlowTradeModule {
       }
     }
 
+    // Time-of-day loop: a session window with a proven losing record (n ≥ 15,
+    // net R ≤ 0) blocks REAL fills only — shadows keep trading through it so
+    // the window's ledger keeps filling and it can earn its way back.
+    const nowSession = sessionOf(new Date().toISOString())
+    if (this.benchedSessions.has(nowSession)) {
+      const reason = `Time-of-day benched — ${nowSession.replace(/_/g, ' ')} has a losing record; shadows only`
+      console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
+      this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
+      if (regime !== 'news_distorted') this.openShadowTrade(signal, regime)
+      return
+    }
+
     const entry  = this.scorecard.getEntryForSymbol(signal.setup_type as SetupType, signal.symbol, regime)
     const elig   = riskAllowed
       ? checkAutopilotEligibility(
@@ -1194,7 +1209,7 @@ export class FlowTradeModule {
 
   /** Evidence loop: verdicts derived live from the scorecard (strategies) and
    *  the resolved-trade ledger joined to signal patterns (candlesticks). */
-  private computeStrategyLoop(): { strategies: StrategyVerdict[]; patterns: PatternVerdict[] } {
+  private computeStrategyLoop(): { strategies: StrategyVerdict[]; patterns: PatternVerdict[]; sessions: SessionVerdict[] } {
     let overrides: Record<string, 'reinstated'> = {}
     try { overrides = JSON.parse(this.getSetting('strategy_overrides', '{}')) } catch { /* corrupt → none */ }
 
@@ -1235,28 +1250,55 @@ export class FlowTradeModule {
       if (!seen.has(pt)) patterns.push({ pattern: pt, n: 0, wins: 0, netR: 0, status: 'active' })
     }
 
-    return { strategies, patterns }
+    // Time-of-day ledger — every resolved trade bucketed by the ET session
+    // window it was OPENED in (SQLite can't do the timezone math; JS can).
+    const tradeRows = this.db.prepare(`
+      SELECT opened_at, pnl, quantity * ABS(entry_price - stop_level) AS risk
+        FROM shadow_trades WHERE pnl IS NOT NULL
+      UNION ALL
+      SELECT opened_at, pnl, quantity * ABS(entry_price - stop_level) AS risk
+        FROM positions WHERE pnl IS NOT NULL
+    `).all() as Array<{ opened_at: string; pnl: number; risk: number }>
+    const sessAgg = new Map<SessionWindow, { n: number; wins: number; netR: number }>()
+    for (const t of tradeRows) {
+      const s = sessionOf(t.opened_at)
+      if (s === 'off_hours') continue
+      const e = sessAgg.get(s) ?? { n: 0, wins: 0, netR: 0 }
+      e.n++
+      if (t.pnl > 0) e.wins++
+      if (t.risk > 0) e.netR += t.pnl / t.risk
+      sessAgg.set(s, e)
+    }
+    const sessions = SESSION_ORDER.map((s) =>
+      sessionVerdict({ session: s, ...(sessAgg.get(s) ?? { n: 0, wins: 0, netR: 0 }) }))
+
+    return { strategies, patterns, sessions }
   }
 
   /** Push fresh evidence-loop verdicts into the scanner; optionally notify
    *  when the retired set changes (a strategy abandoned or reinstated). */
   private refreshStrategyLoop(notifyChanges = false): void {
     try {
-      const { strategies, patterns } = this.computeStrategyLoop()
-      const retired = new Set(strategies.filter((s) => s.verdict === 'retired').map((s) => s.strategy))
-      const benched = new Set(patterns.filter((p) => p.status === 'benched').map((p) => p.pattern))
+      const { strategies, patterns, sessions } = this.computeStrategyLoop()
+      const retired      = new Set(strategies.filter((s) => s.verdict === 'retired').map((s) => s.strategy))
+      const benched      = new Set(patterns.filter((p) => p.status === 'benched').map((p) => p.pattern))
+      const benchedSess  = new Set(sessions.filter((s) => s.status === 'benched').map((s) => s.session as string))
 
       if (notifyChanges) {
-        const newlyRetired = [...retired].filter((s) => !this.retiredStrategies.has(s))
-        const reinstated   = [...this.retiredStrategies].filter((s) => !retired.has(s))
-        if ((newlyRetired.length || reinstated.length) && this.notifier) {
+        const newlyRetired  = [...retired].filter((s) => !this.retiredStrategies.has(s))
+        const reinstated    = [...this.retiredStrategies].filter((s) => !retired.has(s))
+        const newlyBenchedS = [...benchedSess].filter((s) => !this.benchedSessions.has(s))
+        const unbenchedS    = [...this.benchedSessions].filter((s) => !benchedSess.has(s))
+        if ((newlyRetired.length || reinstated.length || newlyBenchedS.length || unbenchedS.length) && this.notifier) {
           const parts: string[] = []
-          if (newlyRetired.length) parts.push(`Retired: ${newlyRetired.join(', ')} — losing record, removed from the rotation.`)
-          if (reinstated.length)   parts.push(`Back in rotation: ${reinstated.join(', ')}.`)
+          if (newlyRetired.length)  parts.push(`Retired: ${newlyRetired.join(', ')} — losing record, removed from the rotation.`)
+          if (reinstated.length)    parts.push(`Back in rotation: ${reinstated.join(', ')}.`)
+          if (newlyBenchedS.length) parts.push(`Benched hours: ${newlyBenchedS.join(', ')} — losing window; shadows only until it recovers.`)
+          if (unbenchedS.length)    parts.push(`Hours back in play: ${unbenchedS.join(', ')}.`)
           this.notifier({
             eventType: 'flow_trade_strategy_loop',
             severity:  'info',
-            title:     'Strategy evidence loop — rotation changed',
+            title:     'Evidence loop — rotation changed',
             body:        parts.join('\n'),
             sourceLabel: 'Flow Trade',
             deepLink:  '/flow-trade',
@@ -1265,10 +1307,11 @@ export class FlowTradeModule {
       }
 
       this.retiredStrategies = retired
+      this.benchedSessions   = benchedSess
       this.scanner.setRetiredStrategies(retired)
       this.scanner.setBenchedPatterns(benched)
-      if (retired.size > 0) {
-        console.log(`[flow-trade] evidence loop: retired = ${[...retired].join(', ') || 'none'}; benched patterns = ${[...benched].join(', ') || 'none'}`)
+      if (retired.size > 0 || benched.size > 0 || benchedSess.size > 0) {
+        console.log(`[flow-trade] evidence loop: retired = ${[...retired].join(', ') || 'none'}; benched patterns = ${[...benched].join(', ') || 'none'}; benched hours = ${[...benchedSess].join(', ') || 'none'}`)
       }
     } catch (e: any) {
       console.warn('[flow-trade] strategy-loop refresh failed:', e?.message)

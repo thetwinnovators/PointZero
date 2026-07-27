@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { patternVerdict, strategyVerdict } from '../strategyLoop.js'
+import { patternVerdict, sessionOf, sessionVerdict, strategyVerdict } from '../strategyLoop.js'
 
 // Strategy rows below are the LIVE ledger as of 2026-07-27 (v4 + v5 summed) —
 // the verdicts the loop must deliver on real evidence, not invented cases.
@@ -59,5 +59,32 @@ describe('patternVerdict — bench proven losers, keep everything else earning',
 
   it('profitable patterns stay active at any sample size', () => {
     assert.equal(patternVerdict({ pattern: 'bearish_engulfing', n: 20, wins: 14, netR: 11.5 }).status, 'active')
+  })
+})
+
+describe('sessionOf — ET session windows (2026-07-27 is EDT, UTC−4)', () => {
+  it('maps market hours to their windows', () => {
+    assert.equal(sessionOf('2026-07-27T13:45:00Z'), 'open_drive')  //  9:45 ET
+    assert.equal(sessionOf('2026-07-27T15:00:00Z'), 'morning')     // 11:00 ET
+    assert.equal(sessionOf('2026-07-27T17:00:00Z'), 'lunch')       // 13:00 ET
+    assert.equal(sessionOf('2026-07-27T18:30:00Z'), 'afternoon')   // 14:30 ET
+    assert.equal(sessionOf('2026-07-27T19:30:00Z'), 'power_hour')  // 15:30 ET
+  })
+
+  it('outside the session is off_hours (9:29 ET and 5:00 PM ET)', () => {
+    assert.equal(sessionOf('2026-07-27T13:29:00Z'), 'off_hours')
+    assert.equal(sessionOf('2026-07-27T21:00:00Z'), 'off_hours')
+  })
+})
+
+describe('sessionVerdict — losing hours get benched, capital only', () => {
+  it('benches at n ≥ 15 with net R ≤ 0', () => {
+    assert.equal(sessionVerdict({ session: 'lunch', n: 15, wins: 4, netR: -5 }).status, 'benched')
+    assert.equal(sessionVerdict({ session: 'lunch', n: 20, wins: 8, netR: 0 }).status, 'benched')
+  })
+
+  it('small samples and profitable windows stay active', () => {
+    assert.equal(sessionVerdict({ session: 'lunch', n: 14, wins: 2, netR: -8 }).status, 'active')
+    assert.equal(sessionVerdict({ session: 'open_drive', n: 40, wins: 22, netR: 12 }).status, 'active')
   })
 })

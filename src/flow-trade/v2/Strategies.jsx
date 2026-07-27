@@ -306,10 +306,19 @@ const PATTERN_SIDE = {
   hammer: 'bullish', inverted_hammer: 'bullish', marubozu_bull: 'bullish', inside_bar_bull: 'bullish',
   bullish_engulfing: 'bullish', tweezer_bottom: 'bullish', morning_star: 'bullish', three_white_soldiers: 'bullish',
   bullish_kicker: 'bullish', piercing_line: 'bullish', bullish_harami: 'bullish', matching_low: 'bullish',
+  three_inside_up: 'bullish', three_outside_up: 'bullish', stick_sandwich: 'bullish',
   shooting_star: 'bearish', marubozu_bear: 'bearish', inside_bar_bear: 'bearish',
   bearish_engulfing: 'bearish', tweezer_top: 'bearish', evening_star: 'bearish', three_black_crows: 'bearish',
   bearish_kicker: 'bearish', dark_cloud_cover: 'bearish', bearish_harami: 'bearish', matching_high: 'bearish',
-  doji: 'neutral',
+  hanging_man: 'bearish', three_inside_down: 'bearish', three_outside_down: 'bearish', on_neck: 'bearish', in_neck: 'bearish',
+  doji: 'neutral', spinning_top: 'neutral',
+}
+const SESSION_LABEL = {
+  open_drive: 'Open drive · 9:30–10:30 ET',
+  morning:    'Morning · 10:30–12:00 ET',
+  lunch:      'Lunch chop · 12:00–14:00 ET',
+  afternoon:  'Afternoon · 14:00–15:00 ET',
+  power_hour: 'Power hour · 15:00–16:00 ET',
 }
 const SIDE_STYLE = {
   bullish: { label: 'Bullish', color: '#2dd4bf' },
@@ -412,6 +421,47 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
             Benched patterns are still detected and recorded on every signal — the ledger keeps filling, and a
             pattern that turns profitable wins its confirmation credit back automatically.
           </p>
+        </>
+      )}
+
+      {(loop.sessions?.length ?? 0) > 0 && (
+        <>
+          <div style={{ fontSize:11, fontWeight:600, color:T.fgTertiary, textTransform:'uppercase', letterSpacing:'0.06em', marginTop:28, marginBottom:8 }}>
+            Time-of-day ledger
+          </div>
+          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:'0 0 10px', maxWidth:580 }}>
+            The same rule applied to the clock. The market behaves differently across the session — open drive,
+            lunch chop, power hour — so every resolved trade is bucketed by the window it was opened in.
+            A window that has lost money over 15+ trades is benched: autopilot stops committing capital during
+            those hours while shadows keep trading through them, so a recovering window earns its way back.
+          </p>
+          <table style={{ width:'100%', borderCollapse:'collapse' }}>
+            <thead><tr>
+              <th style={TH}>Window</th><th style={TH}>Resolved trades</th><th style={TH}>Wins</th>
+              <th style={TH}>Net R</th><th style={TH}>Status</th>
+            </tr></thead>
+            <tbody>
+              {loop.sessions.map(s => (
+                <tr key={s.session} style={{ borderTop:`0.5px solid ${T.borderDefault}` }}>
+                  <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{SESSION_LABEL[s.session] ?? s.session}</td>
+                  <td style={{ ...TD, fontFamily:'monospace' }}>{s.n}</td>
+                  <td style={{ ...TD, fontFamily:'monospace' }}>{s.wins}</td>
+                  <td style={{ ...TD, fontFamily:'monospace', color: s.netR > 0 ? '#2dd4bf' : s.netR < 0 ? '#f87171' : T.fgTertiary }}>
+                    {s.netR > 0 ? '+' : ''}{s.netR.toFixed(2)}R
+                  </td>
+                  <td style={TD}>
+                    <span className="rounded px-1.5 py-0.5" style={{
+                      fontSize:10, fontWeight:600,
+                      color: s.status === 'benched' ? '#f87171' : 'rgba(255,255,255,0.55)',
+                      background: s.status === 'benched' ? 'rgba(248,113,113,0.10)' : 'rgba(255,255,255,0.07)',
+                    }}>
+                      {s.status === 'benched' ? 'Benched — shadows only' : s.n === 0 ? 'Watching — no data yet' : 'Earning'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </>
       )}
     </Sec>
