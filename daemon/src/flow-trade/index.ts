@@ -2247,6 +2247,65 @@ export class FlowTradeModule {
       return reply.code(204).send()
     })
 
+    // ── Bench scan — is a candidate MOVING with PARTICIPATION today? ────────
+    // Recommendation rule (explainable, thresholded): volume running ≥ 1.3×
+    // the symbol's own 20-day pace (time-adjusted like the thin-tape guard)
+    // AND ≥ 1.5% absolute move. That is the tape the strategies are built
+    // for — volatility with volume behind it. IEX-only volume compared to an
+    // IEX-only average, so the ratio is apples-to-apples. Cached 5 min.
+    const benchScanCache = { key: '', at: 0, data: null as any }
+    app.get('/flow-trade/bench-scan', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
+      const symbols = String((req.query as any)?.symbols ?? '')
+        .split(',').map((s) => s.trim().toUpperCase())
+        .filter((s) => /^[A-Z.]{1,10}$/.test(s)).slice(0, 60)
+      if (symbols.length === 0) return reply.code(400).send({ error: 'symbols required' })
+      const key = symbols.join(',')
+      if (benchScanCache.key === key && Date.now() - benchScanCache.at < 5 * 60_000) return benchScanCache.data
+
+      try {
+        const [snaps, daily] = await Promise.all([
+          this.alpacaFetch(`/v2/stocks/snapshots?symbols=${key}&feed=iex`, { base: 'https://data.alpaca.markets' }),
+          this.alpacaFetch(
+            `/v2/stocks/bars?symbols=${key}&timeframe=1Day&start=${new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10)}&limit=10000&feed=iex`,
+            { base: 'https://data.alpaca.markets' },
+          ),
+        ])
+        const today   = new Date().toISOString().slice(0, 10)
+        const minutes = minutesSinceOpenET(new Date().toISOString())
+        const results: Record<string, unknown> = {}
+        for (const sym of symbols) {
+          const s: any  = (snaps as any)?.[sym]
+          const prevC   = s?.prevDailyBar?.c
+          const price   = s?.latestTrade?.p ?? s?.dailyBar?.c ?? null
+          const changePct = prevC > 0 && price != null ? ((price - prevC) / prevC) * 100 : null
+          const bars: any[] = ((daily as any)?.bars?.[sym] ?? []).filter((b: any) => String(b?.t ?? '').slice(0, 10) !== today && b?.v > 0).slice(-20)
+          const avgVol = bars.length >= 10 ? bars.reduce((a: number, b: any) => a + b.v, 0) / bars.length : null
+          const dayVol = s?.dailyBar?.v ?? null
+          // Time-adjusted pace: partial-day volume vs the average scaled to
+          // how much of the session has elapsed (same idea as tapePace).
+          const relVol = avgVol && dayVol != null && minutes >= 30
+            ? dayVol / (avgVol * Math.min(1, Math.max(minutes, 1) / 390))
+            : null
+          const recommended = relVol != null && changePct != null && relVol >= 1.3 && Math.abs(changePct) >= 1.5
+          results[sym] = {
+            price, changePct: changePct != null ? Math.round(changePct * 100) / 100 : null,
+            relVol: relVol != null ? Math.round(relVol * 10) / 10 : null,
+            recommended,
+            reason: relVol != null && changePct != null
+              ? `${relVol.toFixed(1)}× volume pace · ${changePct >= 0 ? '+' : ''}${changePct.toFixed(1)}% today`
+              : 'insufficient data',
+          }
+        }
+        const data = { generatedAt: new Date().toISOString(), results }
+        benchScanCache.key = key; benchScanCache.at = Date.now(); benchScanCache.data = data
+        return data
+      } catch (e: any) {
+        return reply.code(502).send({ error: String(e?.message ?? 'scan failed') })
+      }
+    })
+
     // ── Asset names — batch fetch from Alpaca assets endpoint ────────────────
     const assetNameCache = new Map<string, string>()
     app.get('/flow-trade/asset-names', async (req, reply) => {

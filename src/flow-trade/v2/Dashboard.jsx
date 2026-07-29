@@ -2,7 +2,7 @@
 // §6.1 — Dashboard / AI analysis — multi-symbol triage board (card grid layout)
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X, AlertTriangle } from 'lucide-react'
-import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip, ModeBadge, AutopilotTierBadge } from './ui.jsx'
+import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip, ModeBadge, AutopilotTierBadge, SymbolCard } from './ui.jsx'
 import { bySignalRank, pickTop } from './topPick.js'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { ProviderStatusBadge } from '../ProviderStatusBadge.jsx'
@@ -766,48 +766,24 @@ export function Dashboard({ onSelectSymbol }) {
               onToggle={() => setFC(v => !v)}
             />
             {!filteredCollapsed && (
-              <div className="flex flex-wrap gap-1.5">
+              // Full watchlist cards — same component as Add Symbols (price,
+              // % change, sparkline) with the rejection reason as the badge.
+              <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))' }}>
                 {filtered.map(sym => (
-                  <div
+                  <SymbolCard
                     key={sym.ticker}
-                    className="group relative rounded-lg px-3 py-2"
-                    style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}`, opacity: 0.7, minWidth: 130, cursor: 'pointer' }}
+                    ticker={sym.ticker}
+                    name={sym.name ?? null}
+                    price={sym.price ?? null}
+                    changePct={sym.changePct ?? null}
+                    candles={sym.candles ?? []}
+                    onRemove={removeSymbol ? (t) => removeSymbol(t) : undefined}
                     onClick={() => onSelectSymbol?.(sym.ticker)}
-                  >
-                    {/* Remove button — visible on hover */}
-                    {removeSymbol && (
-                      <button
-                        onClick={e => { e.stopPropagation(); removeSymbol(sym.ticker) }}
-                        className="absolute opacity-0 group-hover:opacity-100 transition-opacity"
-                        style={{
-                          top: 3, right: 3,
-                          background: 'transparent', border: 'none', padding: 2, lineHeight: 0,
-                          color: 'rgba(248,113,113,0.45)', cursor: 'pointer',
-                        }}
-                        onMouseEnter={e => { e.currentTarget.style.color = 'rgba(248,113,113,0.9)' }}
-                        onMouseLeave={e => { e.currentTarget.style.color = 'rgba(248,113,113,0.45)' }}
-                        title={`Remove ${sym.ticker}`}
-                      >
-                        <X size={10} />
-                      </button>
-                    )}
-                    {/* Top: ticker + rejection reason */}
-                    <div className="flex items-center justify-between gap-2">
-                      <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 600, color: T.fgSecondary }}>{sym.ticker}</span>
-                      <RejectionBadge code={sym.rejection} />
-                    </div>
-                    {/* Bottom: company name + last scanned */}
-                    <div className="flex items-center justify-between gap-2 mt-0.5">
-                      <span style={{ fontSize: 10, color: T.fgTertiary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 80 }}>
-                        {sym.name ?? ''}
-                      </span>
-                      {timeAgo(sym.firedAt) && (
-                        <span style={{ fontSize: 10, color: T.fgTertiary, flexShrink: 0 }}>
-                          {timeAgo(sym.firedAt)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                    badge={<RejectionBadge code={sym.rejection} />}
+                    footerNote={timeAgo(sym.firedAt) ? `In scan · ${timeAgo(sym.firedAt)}` : 'In scan'}
+                    showToggle={false}
+                    chartId="dash"
+                  />
                 ))}
               </div>
             )}

@@ -1,9 +1,10 @@
 // src/flow-trade/v2/AddSymbols.jsx
 // §6.4 — Add symbols — watchlist management and discovery
-import { useState } from 'react'
-import { Plus, X, CheckCircle2, AlertTriangle, Search, ListChecks, BookMarked } from 'lucide-react'
-import { T, useT, SectionLabel, MiniLineChart } from './ui.jsx'
+import { useEffect, useState } from 'react'
+import { Plus, X, CheckCircle2, AlertTriangle, Search, ListChecks, BookMarked, Sparkles } from 'lucide-react'
+import { T, useT, SectionLabel, MiniLineChart, SymbolCard } from './ui.jsx'
 import { useV2, isActive } from './FlowTradeV2Context.jsx'
+import { flowTradeApi } from '../api.js'
 
 // ── Bench pool — liquid add-symbol suggestions. UI convenience list only; the
 //    daemon's automatic watchlist rotation (and its BENCH_POOL) was deleted. ──
@@ -48,97 +49,43 @@ const TONE_WASH = {
 }
 const TONE_ACCENT = { positive: '#2dd4bf', negative: '#fb7185' }
 
-function SymbolCard({ ticker, name, price, changePct, candles, onRemove }) {
-  const T = useT()
-  const [active, setActive] = useState(true)
-  const priceUp  = changePct != null ? changePct >= 0 : true
-  const accent   = active ? TONE_ACCENT[priceUp ? 'positive' : 'negative'] : 'rgba(255,255,255,0.12)'
-  const direction = priceUp ? 'up' : 'down'
+// SymbolCard moved to ui.jsx — shared with the Dashboard watchlist section.
 
-  return (
-    <div
-      className="glass-panel relative overflow-hidden p-4 flex flex-col gap-3 cursor-default transition-[border-color,opacity] duration-200 hover:border-[rgba(255,255,255,0.16)]"
-      style={{
-        backgroundImage: active ? `${TONE_WASH[priceUp ? 'positive' : 'negative']}, ${SURFACE_SHEEN}` : SURFACE_SHEEN,
-        opacity: active ? 1 : 0.55,
-      }}
-    >
-      {active && (
-        <div style={{ position: 'absolute', right: 0, bottom: 0, width: 80, height: 44, pointerEvents: 'none', opacity: 0.55 }}>
-          <MiniLineChart candles={candles} direction={direction} id={`sc-${ticker}`} height={44} />
-        </div>
-      )}
-      <button
-        onClick={() => onRemove?.(ticker)}
-        className="absolute top-2 right-2 p-1 rounded transition-colors duration-120"
-        style={{ color: T.fgTertiary, background: 'transparent', border: 'none', cursor: 'pointer', zIndex: 1 }}
-        onMouseEnter={e => { e.currentTarget.style.color = T.danger; e.currentTarget.style.background = 'rgba(248,113,113,0.10)' }}
-        onMouseLeave={e => { e.currentTarget.style.color = T.fgTertiary; e.currentTarget.style.background = 'transparent' }}
-        title={`Remove ${ticker}`}
-      >
-        <X size={12} />
-      </button>
-      <div className="flex gap-3 flex-1">
-        <span className="w-0.5 shrink-0 self-stretch rounded-full transition-colors duration-200" style={{ background: accent }} />
-        <div className="min-w-0 flex-1 flex flex-col gap-2.5">
-          <div className="flex items-center gap-2">
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>{ticker}</span>
-              {name && (
-                <span style={{ fontSize: 10, color: T.fgTertiary, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>{name}</span>
-              )}
-            </div>
-            <div
-              className="w-7 h-4 rounded-full relative cursor-pointer flex-shrink-0"
-              onClick={() => setActive(v => !v)}
-              title={active ? 'Pause scan' : 'Resume scan'}
-              style={{
-                marginLeft: 'auto', marginRight: 32,
-                transition: 'background 0.2s, border-color 0.2s',
-                background: active ? 'rgba(45,212,191,0.45)' : 'rgba(255,255,255,0.12)',
-                border: `0.5px solid ${active ? 'rgba(45,212,191,0.55)' : 'rgba(255,255,255,0.18)'}`,
-              }}
-            >
-              <span className="absolute top-0.5 w-3 h-3 rounded-full bg-white" style={{ left: active ? 14 : 2, transition: 'left 0.18s ease' }} />
-            </div>
-          </div>
-          {price != null ? (
-            <div className="flex items-baseline gap-2">
-              <span style={{ fontSize: 14, fontFamily: 'monospace', fontWeight: 500, color: T.fgPrimary }}>${price.toFixed(2)}</span>
-              <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 500, color: priceUp ? T.success : T.danger }}>
-                {priceUp ? '+' : ''}{changePct?.toFixed(2)}%
-              </span>
-            </div>
-          ) : (
-            <span style={{ fontSize: 11, color: T.fgTertiary }}>No price data</span>
-          )}
-          <span style={{ fontSize: 10, color: active ? T.fgTertiary : 'rgba(255,255,255,0.25)', transition: 'color 0.2s' }}>
-            {active ? 'In scan' : 'Paused'}
-          </span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function BenchCard({ ticker, inWatchlist, onAdd, watchlistFull }) {
+function BenchCard({ ticker, inWatchlist, onAdd, watchlistFull, scan }) {
   const T = useT()
   const name = BENCH_NAMES[ticker] ?? ''
+  const rec  = !inWatchlist && scan?.recommended
 
   return (
     <div
       className="glass-panel relative p-4 flex flex-col gap-2.5 transition-[border-color,opacity] duration-200"
       style={{
-        backgroundImage: SURFACE_SHEEN,
+        backgroundImage: rec
+          ? `radial-gradient(90% 72% at 0% 0%, rgba(45,212,191,0.12), rgba(45,212,191,0) 55%), ${SURFACE_SHEEN}`
+          : SURFACE_SHEEN,
         opacity: inWatchlist ? 0.45 : 1,
-        borderColor: inWatchlist ? 'rgba(255,255,255,0.05)' : undefined,
+        borderColor: rec ? 'rgba(45,212,191,0.35)' : inWatchlist ? 'rgba(255,255,255,0.05)' : undefined,
       }}
     >
+      {rec && (
+        <span
+          title={`Moving with participation right now: ${scan.reason}. Recommendation = volume ≥ 1.3× this symbol's own 20-day pace AND a ≥ 1.5% move — the tape the strategies are built for. Note: while restricted (ETF-only) mode is on, added stocks shadow-trade only.`}
+          className="absolute -top-px -right-px flex items-center gap-1 rounded-bl-lg rounded-tr-lg"
+          style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '2px 7px', color: '#0f172a', background: '#2dd4bf' }}
+        >
+          <Sparkles size={8} /> Recommended
+        </span>
+      )}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>{ticker}</div>
           {name && (
             <div style={{ fontSize: 10, color: T.fgTertiary, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
+          )}
+          {scan?.relVol != null && (
+            <div style={{ fontSize: 10, fontFamily: 'monospace', marginTop: 4, color: rec ? '#2dd4bf' : T.fgTertiary }}>
+              {scan.reason}
+            </div>
           )}
         </div>
         {inWatchlist ? (
@@ -178,6 +125,17 @@ export function AddSymbols() {
   const [tab,      setTab]      = useState('watchlist') // 'watchlist' | 'bench'
   const [input,    setInput]    = useState('')
   const [feedback, setFeedback] = useState(null)
+  const [benchScan, setBenchScan] = useState(null)      // per-symbol tape scan for recommendations
+
+  // Scan the bench when its tab opens — daemon caches 5 min, so this is cheap.
+  useEffect(() => {
+    if (tab !== 'bench' || benchScan) return
+    let alive = true
+    flowTradeApi.getBenchScan(BENCH_POOL)
+      .then(r => { if (alive) setBenchScan(r?.results ?? {}) })
+      .catch(() => { if (alive) setBenchScan({}) })
+    return () => { alive = false }
+  }, [tab, benchScan])
 
   const symbols    = rawWatchlist.filter(isActive).map(w => w.symbol)
   const symbolSet  = new Set(symbols)
@@ -341,15 +299,20 @@ export function AddSymbols() {
           <p style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.6 }}>
             These are the auto-rotation candidates. When a watchlist symbol underperforms (≥15 trades, &lt;33% win rate),
             it's replaced by the next available symbol here at end-of-day. Dimmed = already active in your watchlist.
+            <span style={{ color: 'rgba(45,212,191,0.75)' }}> Recommended</span> = moving with volume behind it right now
+            (≥1.3× the symbol's own 20-day volume pace and a ≥1.5% move) — while restricted mode is on, added stocks shadow-trade only.
           </p>
           <div className="grid gap-3 grid-cols-4">
-            {BENCH_POOL.map(ticker => (
+            {[...BENCH_POOL]
+              .sort((a, b) => (benchScan?.[b]?.recommended ? 1 : 0) - (benchScan?.[a]?.recommended ? 1 : 0))
+              .map(ticker => (
               <BenchCard
                 key={ticker}
                 ticker={ticker}
                 inWatchlist={symbolSet.has(ticker)}
                 onAdd={handleAdd}
                 watchlistFull={watchlistFull}
+                scan={benchScan?.[ticker]}
               />
             ))}
           </div>

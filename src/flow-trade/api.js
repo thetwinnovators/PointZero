@@ -71,6 +71,7 @@ export const flowTradeApi = {
   // pre-upgrade daemon builds; callers must fall back to getScorecard.
   getScorecardEffective: ()          => req('GET',    '/flow-trade/scorecard-effective'),
   getMlProgress:       ()            => req('GET',    '/flow-trade/ml-progress'),
+  getBenchScan:        (symbols)     => req('GET',    `/flow-trade/bench-scan?symbols=${encodeURIComponent(symbols.join(','))}`),
   // Machine-readable strategy definitions — { strategies: [...], gates: {...} }.
   // 404s on daemon builds older than the JSON-schema redesign; callers must
   // fall back gracefully.

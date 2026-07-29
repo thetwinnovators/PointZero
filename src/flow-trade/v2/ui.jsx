@@ -585,3 +585,101 @@ export function EmptyState({ icon: Icon, title, body, action }) {
     </div>
   )
 }
+
+// ── Watchlist symbol card — SHARED between Add Symbols and the Dashboard ─────
+// One component so the two views can't drift: price, % change, sparkline, and
+// scan state, with optional slots for page-specific chrome (rejection badge on
+// the dashboard, pause toggle on Add Symbols).
+const CARD_SHEEN = 'linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 62%)'
+const CARD_WASH = {
+  positive: 'radial-gradient(90% 72% at 0% 0%, rgba(45,212,191,0.12), rgba(45,212,191,0) 55%)',
+  negative: 'radial-gradient(90% 72% at 0% 0%, rgba(248,113,113,0.10), rgba(248,113,113,0) 55%)',
+}
+const CARD_ACCENT = { positive: '#2dd4bf', negative: '#fb7185' }
+
+export function SymbolCard({
+  ticker, name, price, changePct, candles,
+  onRemove, onClick,
+  badge = null,            // page-specific chip rendered beside the ticker (e.g. rejection reason)
+  footerNote,              // overrides the default scan-state line
+  showToggle = true,       // Add Symbols keeps its pause toggle; the dashboard hides it
+  chartId = 'sc',          // unique per page so SVG gradient ids never collide
+}) {
+  const T = useT()
+  const [active, setActive] = useState(true)
+  const priceUp   = changePct != null ? changePct >= 0 : true
+  const accent    = active ? CARD_ACCENT[priceUp ? 'positive' : 'negative'] : 'rgba(255,255,255,0.12)'
+  const direction = priceUp ? 'up' : 'down'
+
+  return (
+    <div
+      className="glass-panel relative overflow-hidden p-4 flex flex-col gap-3 transition-[border-color,opacity] duration-200 hover:border-[rgba(255,255,255,0.16)]"
+      onClick={onClick}
+      style={{
+        backgroundImage: active ? `${CARD_WASH[priceUp ? 'positive' : 'negative']}, ${CARD_SHEEN}` : CARD_SHEEN,
+        opacity: active ? 1 : 0.55,
+        cursor: onClick ? 'pointer' : 'default',
+      }}
+    >
+      {active && (
+        <div style={{ position: 'absolute', right: 0, bottom: 0, width: 80, height: 44, pointerEvents: 'none', opacity: 0.55 }}>
+          <MiniLineChart candles={candles} direction={direction} id={`${chartId}-${ticker}`} height={44} />
+        </div>
+      )}
+      {onRemove && (
+        <button
+          onClick={e => { e.stopPropagation(); onRemove(ticker) }}
+          className="absolute top-2 right-2 p-1 rounded transition-colors duration-120"
+          style={{ color: T.fgTertiary, background: 'transparent', border: 'none', cursor: 'pointer', zIndex: 1 }}
+          onMouseEnter={e => { e.currentTarget.style.color = T.danger; e.currentTarget.style.background = 'rgba(248,113,113,0.10)' }}
+          onMouseLeave={e => { e.currentTarget.style.color = T.fgTertiary; e.currentTarget.style.background = 'transparent' }}
+          title={`Remove ${ticker}`}
+        >
+          <XCircle size={12} />
+        </button>
+      )}
+      <div className="flex gap-3 flex-1">
+        <span className="w-0.5 shrink-0 self-stretch rounded-full transition-colors duration-200" style={{ background: accent }} />
+        <div className="min-w-0 flex-1 flex flex-col gap-2.5">
+          <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <span style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>{ticker}</span>
+              {name && (
+                <span style={{ fontSize: 10, color: T.fgTertiary, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>{name}</span>
+              )}
+            </div>
+            {badge && <span style={{ marginLeft: 'auto', marginRight: onRemove ? 26 : 0, flexShrink: 0 }}>{badge}</span>}
+            {showToggle && (
+              <div
+                className="w-7 h-4 rounded-full relative cursor-pointer flex-shrink-0"
+                onClick={e => { e.stopPropagation(); setActive(v => !v) }}
+                title={active ? 'Pause scan' : 'Resume scan'}
+                style={{
+                  marginLeft: badge ? 0 : 'auto', marginRight: 32,
+                  transition: 'background 0.2s, border-color 0.2s',
+                  background: active ? 'rgba(45,212,191,0.45)' : 'rgba(255,255,255,0.12)',
+                  border: `0.5px solid ${active ? 'rgba(45,212,191,0.55)' : 'rgba(255,255,255,0.18)'}`,
+                }}
+              >
+                <span className="absolute top-0.5 w-3 h-3 rounded-full bg-white" style={{ left: active ? 14 : 2, transition: 'left 0.18s ease' }} />
+              </div>
+            )}
+          </div>
+          {price != null ? (
+            <div className="flex items-baseline gap-2">
+              <span style={{ fontSize: 14, fontFamily: 'monospace', fontWeight: 500, color: T.fgPrimary }}>${price.toFixed(2)}</span>
+              <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 500, color: priceUp ? T.success : T.danger }}>
+                {priceUp ? '+' : ''}{changePct?.toFixed(2)}%
+              </span>
+            </div>
+          ) : (
+            <span style={{ fontSize: 11, color: T.fgTertiary }}>No price data</span>
+          )}
+          <span style={{ fontSize: 10, color: active ? T.fgTertiary : 'rgba(255,255,255,0.25)', transition: 'color 0.2s' }}>
+            {footerNote ?? (active ? 'In scan' : 'Paused')}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
