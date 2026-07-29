@@ -4,7 +4,7 @@
 // All screens are read-only mock data — this is the approval preview.
 import { useState, useCallback, useEffect, useRef } from 'react'
 import {
-  LayoutGrid, BookOpen, ScrollText, PlusCircle, Settings as SettingsIcon,
+  LayoutGrid, BookOpen, ScrollText, Settings as SettingsIcon,
   TrendingUp, RefreshCw, AlertTriangle, BookMarked, Network,
 } from 'lucide-react'
 import { T, useT } from './ui.jsx'
@@ -16,7 +16,6 @@ import { Dashboard }    from './Dashboard.jsx'
 import { StockDetail }  from './StockDetail.jsx'
 import { Journal }      from './Journal.jsx'
 import { ActivityLog }  from './ActivityLog.jsx'
-import { AddSymbols }   from './AddSymbols.jsx'
 import { Settings }     from './Settings.jsx'
 import { Strategies }   from './Strategies.jsx'
 import { MLProgress }   from './MLProgress.jsx'
@@ -27,7 +26,6 @@ const NAV = [
   { id: 'dashboard',   label: 'Dashboard',    icon: LayoutGrid   },
   { id: 'journal',     label: 'Trade journal',icon: BookOpen     },
   { id: 'activity',    label: 'Activity log', icon: ScrollText   },
-  { id: 'add-symbols', label: 'Add symbols',  icon: PlusCircle   },
   { id: 'strategies',   label: 'Strategies',   icon: BookMarked   },
   { id: 'ml-progress', label: 'ML Progress',  icon: Network      },
   { id: 'settings',    label: 'Settings',     icon: SettingsIcon },
@@ -403,7 +401,6 @@ export function V2Shell() {
           {screen.startsWith('detail-') && <StockDetail ticker={selectedTicker} onBack={handleBack} />}
           {screen === 'journal'          && <Journal />}
           {screen === 'activity'         && <ActivityLog />}
-          {screen === 'add-symbols'      && <AddSymbols />}
           {screen === 'strategies'       && <Strategies />}
           {screen === 'ml-progress'     && <MLProgress />}
           {screen === 'settings'         && <Settings />}

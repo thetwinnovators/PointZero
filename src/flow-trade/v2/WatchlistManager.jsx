@@ -1,8 +1,9 @@
-// src/flow-trade/v2/AddSymbols.jsx
-// §6.4 — Add symbols — watchlist management and discovery
+// src/flow-trade/v2/WatchlistManager.jsx
+// Watchlist management + discovery, embedded IN the Dashboard (the separate
+// Add Symbols page was folded in here — one surface, no duplicate views).
 import { useEffect, useState } from 'react'
 import { Plus, X, CheckCircle2, AlertTriangle, Search, ListChecks, BookMarked, Sparkles } from 'lucide-react'
-import { T, useT, SectionLabel, MiniLineChart, SymbolCard } from './ui.jsx'
+import { T, useT, SectionLabel, MiniLineChart, SymbolCard, RejectionBadge } from './ui.jsx'
 import { useV2, isActive } from './FlowTradeV2Context.jsx'
 import { flowTradeApi } from '../api.js'
 
@@ -119,7 +120,7 @@ function BenchCard({ ticker, inWatchlist, onAdd, watchlistFull, scan }) {
   )
 }
 
-export function AddSymbols() {
+export function WatchlistManager({ onSelectSymbol }) {
   const T = useT()
   const { rawWatchlist, watchlist: enriched, addSymbol, removeSymbol, signals = [] } = useV2()
   const [tab,      setTab]      = useState('watchlist') // 'watchlist' | 'bench'
@@ -181,13 +182,7 @@ export function AddSymbols() {
   }
 
   return (
-    <div className="flex flex-col p-5 gap-5">
-      {/* Header */}
-      <div>
-        <h2 style={{ fontSize: 18, fontWeight: 500, color: T.fgPrimary, marginBottom: 2 }}>Add symbols</h2>
-        <p style={{ fontSize: 12, color: T.fgTertiary }}>Manage your watchlist. Added symbols appear on the Dashboard on the next scan.</p>
-      </div>
-
+    <div className="flex flex-col gap-5">
       {/* Search / add field */}
       <div>
         <SectionLabel>Add symbol</SectionLabel>
@@ -273,9 +268,12 @@ export function AddSymbols() {
               <p style={{ fontSize: 13, color: T.fgTertiary }}>Your watchlist is empty. Add a few liquid symbols to start scanning.</p>
             </div>
           ) : (
-            <div className="grid gap-3 grid-cols-4">
+            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))' }}>
               {symbols.map(ticker => {
                 const e = getEnriched(ticker)
+                const badge = e.status === 'actionable'
+                  ? <span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: '0.06em', padding: '1px 6px', borderRadius: 3, color: '#0f172a', background: '#2dd4bf' }}>SIGNAL</span>
+                  : e.rejection ? <RejectionBadge code={e.rejection} /> : null
                 return (
                   <SymbolCard
                     key={ticker}
@@ -285,6 +283,9 @@ export function AddSymbols() {
                     changePct={e.changePct ?? null}
                     candles={e.candles ?? []}
                     onRemove={handleRemove}
+                    onClick={onSelectSymbol ? () => onSelectSymbol(ticker) : undefined}
+                    badge={badge}
+                    chartId="wl"
                   />
                 )
               })}
@@ -302,7 +303,7 @@ export function AddSymbols() {
             <span style={{ color: 'rgba(45,212,191,0.75)' }}> Recommended</span> = moving with volume behind it right now
             (≥1.3× the symbol's own 20-day volume pace and a ≥1.5% move) — while restricted mode is on, added stocks shadow-trade only.
           </p>
-          <div className="grid gap-3 grid-cols-4">
+          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))' }}>
             {[...BENCH_POOL]
               .sort((a, b) => (benchScan?.[b]?.recommended ? 1 : 0) - (benchScan?.[a]?.recommended ? 1 : 0))
               .map(ticker => (

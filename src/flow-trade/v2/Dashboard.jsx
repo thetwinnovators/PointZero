@@ -2,7 +2,8 @@
 // §6.1 — Dashboard / AI analysis — multi-symbol triage board (card grid layout)
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X, AlertTriangle } from 'lucide-react'
-import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, RejectionBadge, DirectionChip, ModeBadge, AutopilotTierBadge, SymbolCard } from './ui.jsx'
+import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, DirectionChip, ModeBadge, AutopilotTierBadge } from './ui.jsx'
+import { WatchlistManager } from './WatchlistManager.jsx'
 import { bySignalRank, pickTop } from './topPick.js'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { ProviderStatusBadge } from '../ProviderStatusBadge.jsx'
@@ -587,7 +588,6 @@ function ApprovalQueue({ items, onApprove, onReject }) {
 export function Dashboard({ onSelectSymbol }) {
   const T = useT()
   const { watchlist, positions = [], risk, placeOrder, removeSymbol, approvalQueue = [], approveQueueItem, rejectQueueItem, aiMode, autopilot, signals = [] } = useV2()
-  const [filteredCollapsed, setFC]  = useState(false)
 
   // Today's engine activity — the scanner's work is otherwise invisible when
   // gates (correctly) reject everything, which reads as "nothing is happening".
@@ -621,7 +621,6 @@ export function Dashboard({ onSelectSymbol }) {
   const actionable = watchlist.filter(s => s.status === 'actionable' && !held(s)).sort(byScore)
   const forming    = watchlist.filter(s => s.status === 'forming'    && !held(s)).sort(byScore)
   const expired    = watchlist.filter(s => s.status === 'expired'    && !held(s)).sort(byScore)
-  const filtered   = watchlist.filter(s => s.status === 'filtered')
 
   // Cards suppress their feed badge when it matches this strip-level aggregate
   const feedBaseline = aggregateFeedStatus(watchlist)
@@ -754,41 +753,10 @@ export function Dashboard({ onSelectSymbol }) {
           </div>
         )}
 
-        {/* Filtered out — compact chip row */}
-        {filtered.length > 0 && (
-          <div>
-            <SectionHead
-              label="Filtered out"
-              count={filtered.length}
-              dotColor={T.fgTertiary}
-              collapsible
-              collapsed={filteredCollapsed}
-              onToggle={() => setFC(v => !v)}
-            />
-            {!filteredCollapsed && (
-              // Full watchlist cards — same component as Add Symbols (price,
-              // % change, sparkline) with the rejection reason as the badge.
-              <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))' }}>
-                {filtered.map(sym => (
-                  <SymbolCard
-                    key={sym.ticker}
-                    ticker={sym.ticker}
-                    name={sym.name ?? null}
-                    price={sym.price ?? null}
-                    changePct={sym.changePct ?? null}
-                    candles={sym.candles ?? []}
-                    onRemove={removeSymbol ? (t) => removeSymbol(t) : undefined}
-                    onClick={() => onSelectSymbol?.(sym.ticker)}
-                    badge={<RejectionBadge code={sym.rejection} />}
-                    footerNote={timeAgo(sym.firedAt) ? `In scan · ${timeAgo(sym.firedAt)}` : 'In scan'}
-                    showToggle={false}
-                    chartId="dash"
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        {/* Watchlist — full management embedded here (the separate Add Symbols
+            page was folded into the Dashboard): add input, symbol cards with
+            live status badges, and the bench with tape-scan recommendations. */}
+        <WatchlistManager onSelectSymbol={onSelectSymbol} />
       </div>
     </div>
   )
