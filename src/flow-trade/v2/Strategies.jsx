@@ -402,7 +402,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           <div style={{ fontSize:11, fontWeight:600, color:T.fgTertiary, textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:8 }}>
             Candlestick pattern ledger
           </div>
-          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:'0 0 10px', maxWidth:580 }}>
+          <p style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6, margin:'0 0 10px', maxWidth:580 }}>
             Patterns don't fire trades — they gate them. Every strategy signal needs an <em>aligned</em> pattern
             for its confirmation credit: bullish patterns validate longs, bearish patterns validate shorts.
             Each side keeps its own ledger — the same family can earn credit in one direction and lose it in the other.
@@ -462,7 +462,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
               )})}
             </tbody>
           </table>
-          <p style={{ fontSize:11, color:T.fgTertiary, marginTop:10 }}>
+          <p style={{ fontSize:11, color:T.fgSecondary, marginTop:10 }}>
             Benched patterns are still detected and recorded on every signal — the ledger keeps filling, and a
             pattern that turns profitable wins its confirmation credit back automatically. Confidence is learned,
             not set: the baseline{loop.patternPrior ? ` (currently ${loop.patternPrior.confidence}%, from all ${loop.patternPrior.n} resolved pattern trades)` : ''} is
@@ -477,7 +477,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           <div style={{ fontSize:11, fontWeight:600, color:T.fgTertiary, textTransform:'uppercase', letterSpacing:'0.06em', marginTop:28, marginBottom:8 }}>
             Time-of-day ledger
           </div>
-          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:'0 0 10px', maxWidth:580 }}>
+          <p style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6, margin:'0 0 10px', maxWidth:580 }}>
             The same rule applied to the clock — at asset-group granularity. Every resolved trade on the
             tradeable universe (index, gold, oil, bitcoin — retired-era symbols gate nothing) is bucketed by
             the window it was opened in, and each window × group cell earns its own verdict once it holds 15+
@@ -715,7 +715,7 @@ export function Strategies() {
               </div>
               <div style={{ minWidth:0 }}>
                 <div style={{ fontSize:12, fontWeight:700, letterSpacing:'0.05em', textTransform:'uppercase', color:s.tone, marginBottom:3 }}>{s.name}</div>
-                <div style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6 }}>{s.body}</div>
+                <div style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6 }}>{s.body}</div>
               </div>
             </div>
           ))}
@@ -937,7 +937,7 @@ export function Strategies() {
           </table>
 
           <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:12 }}>Pattern → strategy mapping</div>
-          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.65, margin:'0 0 16px', maxWidth:580 }}>
+          <p style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 16px', maxWidth:580 }}>
             Each strategy has natural patterns that confirm it. The engine detects any of the 13 patterns — these are the ones that appear most often in practice for each setup. Actual per-pattern win rates accumulate in the Journal's signal analytics; nothing is promised up front.
           </p>
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
@@ -1008,7 +1008,7 @@ export function Strategies() {
           {/* Stock buckets */}
           <div style={{ marginBottom:28 }}>
             <div style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', textTransform:'uppercase', color:T.fgTertiary, marginBottom:12 }}>Stock buckets — tracked independently per class</div>
-            <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.65, margin:'0 0 16px', maxWidth:580 }}>
+            <p style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 16px', maxWidth:580 }}>
               The scorecard doesn't track per-symbol. It tracks by stock <em>class</em> — one bad run on NVDA doesn't lock out all mega-caps. A pattern across the class is needed before a bucket moves up or gets disabled.
             </p>
             <table style={{ width:'100%', borderCollapse:'collapse' }}>
