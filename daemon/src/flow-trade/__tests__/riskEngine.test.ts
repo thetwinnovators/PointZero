@@ -2,7 +2,7 @@ import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
 import Database from 'better-sqlite3'
 import { openFlowTradeDb } from '../db.js'
-import { RiskEngine, lossCooldownUntil } from '../riskEngine.js'
+import { RiskEngine, currentRNet, lossCooldownUntil } from '../riskEngine.js'
 
 // CONSEC_LOSS_LIMIT is a private const in riskEngine.ts (= 3). Mirror it here.
 const CONSEC_LOSS_LIMIT = 3
@@ -32,7 +32,9 @@ describe('RiskEngine.canOpenSignal', () => {
 
   it('trips the daily-loss breaker and blocks when realized_pnl <= -(balance * dailyLossPct)', () => {
     const { eng } = freshEngine()
-    eng.updateConfig({ maxPositions: 3, dailyLossPct: 0.02 })
+    // maxDailyLossR loosened so the %-cap is the binding line in this test
+    // (dailyLossLimit is now the MIN of the % cap and the R cap).
+    eng.updateConfig({ maxPositions: 3, dailyLossPct: 0.02, maxDailyLossR: 99 })
     const balance = 100_000 // loss limit = -2,000
 
     // NOTE: recordPnl() runs a bare UPDATE and does NOT ensureToday(), so the
@@ -49,7 +51,7 @@ describe('RiskEngine.canOpenSignal', () => {
     eng.recordPnl(-1) // realized_pnl now -2,000 == -(balance*pct)
     const res = eng.canOpenSignal(balance)
     assert.equal(res.allowed, false)
-    assert.equal(res.reason, 'Daily loss limit reached')
+    assert.equal(res.reason, 'Daily loss limit reached (Risk_Lock)')
     assert.equal(eng.isDailyLossBlocked(), true)
   })
 })
@@ -146,7 +148,7 @@ describe('RiskEngine equity anchor for the daily-loss limit', () => {
 
   it('keeps the first snapshot of the day (COALESCE) so a restart cannot move the line', () => {
     const { eng } = freshEngine()
-    eng.updateConfig({ dailyLossPct: 0.02 })
+    eng.updateConfig({ dailyLossPct: 0.02, maxDailyLossR: 99 }) // %-cap binding
     eng.setEquityOpen(50_000)
     eng.setEquityOpen(80_000) // later fetch — must not overwrite
 
@@ -170,6 +172,69 @@ describe('RiskEngine position counters', () => {
     eng.decrementPositions()
     eng.decrementPositions()
     assert.equal(eng.getDailyRisk().open_position_count, 0)
+  })
+})
+
+describe('currentRNet — R-multiple net of the cost model (PRD §2.2 / §2.3.2)', () => {
+  it('long at exactly +1R gross reads just under 1R after the cost allowance', () => {
+    // entry 100, stop 99 (R=$1/sh), 100 sh → R_dollars $100; price 101 → gross $100.
+    const r = currentRNet({ direction: 'long', entry_price: 100, stop_level: 99, quantity: 100 }, 101)
+    assert.equal(r, (100 - 1) / 100) // $1 slippage allowance on 100 sh → 0.99R
+  })
+
+  it('short positions measure R in their profitable direction', () => {
+    const r = currentRNet({ direction: 'short', entry_price: 100, stop_level: 101, quantity: 50 }, 98.5)
+    assert.equal(r, (75 - 0.5) / 50) // gross $75, costs $0.50, R_dollars $50 → 1.49R
+  })
+
+  it('banked partial P&L counts, and R stays anchored to the INITIAL size', () => {
+    const r = currentRNet(
+      { direction: 'long', entry_price: 100, stop_level: 99, quantity: 50, initial_quantity: 100, partial_pnl: 50 },
+      101,
+    )
+    assert.equal(r, (50 + 50 - 0.5) / 100) // remaining leg $50 + banked $50 − $0.50 costs over $100 R
+  })
+
+  it('degenerate stop distance yields null, never Infinity', () => {
+    assert.equal(currentRNet({ direction: 'long', entry_price: 100, stop_level: 100, quantity: 10 }, 105), null)
+  })
+})
+
+describe('risk envelope — daily loss in R and max trades per day (PRD §2.4.2 / §2.5)', () => {
+  it('the breaker line is the CLOSER of the %-cap and the R-cap', () => {
+    const { eng } = freshEngine()
+    // 2% of 100k = $2000 vs 3R × (0.5% × 100k) = $1500 → R-cap wins.
+    eng.updateConfig({ dailyLossPct: 0.02, riskPerTradePct: 0.005, maxDailyLossR: 3 })
+    assert.equal(eng.dailyLossLimit(100_000), 1500)
+    // Loosen R to 6 → 3000 vs 2000 → %-cap wins.
+    eng.updateConfig({ maxDailyLossR: 6 })
+    assert.equal(eng.dailyLossLimit(100_000), 2000)
+  })
+
+  it('max trades per day blocks the 11th real entry (shadows never counted)', () => {
+    const { db, eng } = freshEngine()
+    eng.updateConfig({ maxTradesPerDay: 10, maxPositions: 99 })
+    const ins = db.prepare(`
+      INSERT INTO positions (signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
+      VALUES (NULL, 'SPY', 'long', 100, 99, 102, 1, 'closed', ?)
+    `)
+    const today = new Date().toISOString()
+    for (let i = 0; i < 10; i++) ins.run(today)
+    const res = eng.canOpenSignal(100_000)
+    assert.equal(res.allowed, false)
+    assert.match(res.reason ?? '', /Max trades per day/)
+  })
+
+  it('yesterday’s trades do not count toward today’s cap', () => {
+    const { db, eng } = freshEngine()
+    eng.updateConfig({ maxTradesPerDay: 10, maxPositions: 99 })
+    const yesterday = new Date(Date.now() - 86_400_000 * 2).toISOString()
+    const ins = db.prepare(`
+      INSERT INTO positions (signal_id, symbol, direction, entry_price, stop_level, target_level, quantity, status, opened_at)
+      VALUES (NULL, 'SPY', 'long', 100, 99, 102, 1, 'closed', ?)
+    `)
+    for (let i = 0; i < 12; i++) ins.run(yesterday)
+    assert.equal(eng.canOpenSignal(100_000).allowed, true)
   })
 })
 

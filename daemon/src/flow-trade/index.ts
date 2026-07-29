@@ -8,8 +8,9 @@ import { SseHub } from './sseHub.js'
 import { Scheduler } from './scheduler.js'
 import { AlpacaBridge, saveAlpacaCredentials } from './alpacaBridge.js'
 import { Scanner } from './scanner.js'
-import { RiskEngine, lossCooldownUntil } from './riskEngine.js'
+import { RiskEngine, lossCooldownUntil, currentRNet, TRADE_COSTS } from './riskEngine.js'
 import { activeBlackout, type BlackoutEvent } from './newsBlackout.js'
+import { canRequestClose, type CloseGuardRow, type CloseSource } from './positionCloseFsm.js'
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
@@ -342,7 +343,7 @@ export class FlowTradeModule {
    *  `partial_pnl` (and daily risk) when it fired. Here the closing leg's P&L is
    *  computed on the REMAINING quantity, daily risk gets only that leg, and the
    *  stored `pnl` / win-loss streak / scorecard all use the TOTAL trade result. */
-  private closeLocalPosition(pos: Position, closePrice: number | null, reason: PositionStatus): boolean {
+  private closeLocalPosition(pos: Position, closePrice: number | null, reason: PositionStatus, source: CloseSource = 'system'): boolean {
     const isLong  = pos.direction === 'long'
     const partial = Number(pos.partial_pnl ?? 0)
     const legPnl  = closePrice == null
@@ -353,8 +354,10 @@ export class FlowTradeModule {
       : Math.round((legPnl + partial) * 100) / 100
     const now = new Date().toISOString()
     const res = this.db.prepare(
-      "UPDATE positions SET status = ?, close_price = ?, pnl = ?, closed_at = ? WHERE id = ? AND status = 'open'",
-    ).run(reason, closePrice, totalPnl, now, pos.id)
+      // close_source: whoever stamped the in-flight request keeps attribution;
+      // a direct booking (broker bracket fill via sync, tick exit) records its own.
+      "UPDATE positions SET status = ?, close_price = ?, pnl = ?, closed_at = ?, close_state = 'closed', close_source = COALESCE(close_source, ?) WHERE id = ? AND status = 'open'",
+    ).run(reason, closePrice, totalPnl, now, source, pos.id)
     if (res.changes === 0) return false  // already closed elsewhere — don't double-count
 
     this.riskEngine.decrementPositions()
@@ -377,6 +380,91 @@ export class FlowTradeModule {
     }
     this.hub.emit({ type: 'position_closed', data: { positionId: pos.id, symbol: pos.symbol, reason, price: closePrice, pnl: totalPnl } })
     return true
+  }
+
+  /** Highest TP threshold already alerted per position id — one alert per
+   *  tier per position, cleared at the daily reset. */
+  private readonly tpAlerted = new Map<string, number>()
+
+  /** Take-profit advisor (PRD §2.3.1): when an open position's NET R crosses
+   *  1.0R / 1.5R, tell the human — advisory only, brackets untouched. The 2R
+   *  hard exit is the broker TP leg (exit-study-validated), so no 2R alert. */
+  private checkTakeProfitAlerts(pos: Position, price: number): void {
+    const r = currentRNet(pos, price)
+    if (r == null) return
+    const prev = this.tpAlerted.get(pos.id) ?? 0
+    const tier = r >= 1.5 && prev < 1.5 ? 1.5 : r >= 1.0 && prev < 1.0 ? 1.0 : null
+    if (tier == null) return
+    this.tpAlerted.set(pos.id, tier)
+    const strong = tier >= 1.5
+    const rTxt   = r.toFixed(2)
+    this.hub.emit({
+      type: 'tp_opportunity',
+      data: { positionId: pos.id, symbol: pos.symbol, r: Number(rTxt), tier, strong },
+    })
+    this.notifier?.({
+      eventType: 'flow_trade_tp_opportunity',
+      severity:  strong ? 'warning' : 'info',
+      title:     strong
+        ? `${pos.symbol}: strong take-profit zone — +${rTxt}R`
+        : `${pos.symbol}: take-profit opportunity — +${rTxt}R`,
+      body:      strong
+        ? `${pos.symbol} ${pos.direction} is at +${rTxt}R net of costs. Consider banking at least part — the Take Profit button closes it at market; the 2R bracket stays working if you hold.`
+        : `${pos.symbol} ${pos.direction} crossed +1R net of costs. A solid win is on the table; the Take Profit button locks it in, or hold for the 2R bracket.`,
+      sourceLabel: 'Flow Trade',
+      deepLink:  '/flow-trade',
+    })
+  }
+
+  /** Order-manager entry for closing a position (PRD §4): every human/AI/system
+   *  close request funnels through here. The close_state stamp happens BEFORE
+   *  the first await, so concurrent requests serialize; duplicates are rejected
+   *  with a reason, and a human request supersedes an in-flight AI/system one.
+   *  With no local open row, falls through to a raw provider flatten so an
+   *  orphaned broker position can still be cleared. */
+  private async requestClose(symbol: string, source: CloseSource): Promise<{
+    ok: boolean; flattened?: boolean; closePrice?: number | null; reason?: string
+  }> {
+    const sym = symbol.toUpperCase()
+    const pos = this.db.prepare(
+      "SELECT * FROM positions WHERE symbol = ? AND status = 'open'",
+    ).get(sym) as Position | undefined
+
+    if (!pos) {
+      // No local row — still allow clearing an orphaned broker position.
+      try {
+        const r = await this.executionRouter.flattenSymbol(sym)
+        return { ok: true, flattened: r.flattened, closePrice: r.closePrice ?? null }
+      } catch (e: any) {
+        return { ok: false, reason: String(e?.message ?? 'flatten failed') }
+      }
+    }
+
+    const gate = canRequestClose(pos as CloseGuardRow, source, Date.now())
+    if (!gate.ok) {
+      this.hub.emit({ type: 'autopilot_blocked', data: { symbol: sym, reason: `Close request rejected — ${gate.reason}` } })
+      return { ok: false, reason: gate.reason }
+    }
+    if (gate.note) console.log(`[flow-trade] close ${sym} (${source}): ${gate.note}`)
+
+    // Serialization point — synchronous stamp, no await has happened yet.
+    const stamped = this.db.prepare(
+      "UPDATE positions SET close_state = 'closing', close_source = ?, close_requested_at = ? WHERE id = ? AND status = 'open'",
+    ).run(source, new Date().toISOString(), pos.id)
+    if (stamped.changes === 0) return { ok: false, reason: 'position already closed' }
+
+    try {
+      const result = await this.executionRouter.flattenSymbol(sym)
+      if (result.flattened) {
+        this.closeLocalPosition(pos, result.closePrice ?? null, source === 'human' ? 'user_closed' : 'force_closed', source)
+        return { ok: true, flattened: true, closePrice: result.closePrice ?? null }
+      }
+      this.db.prepare("UPDATE positions SET close_state = 'error' WHERE id = ? AND status = 'open'").run(pos.id)
+      return { ok: false, flattened: false, reason: 'provider reported nothing to flatten' }
+    } catch (e: any) {
+      this.db.prepare("UPDATE positions SET close_state = 'error' WHERE id = ? AND status = 'open'").run(pos.id)
+      return { ok: false, reason: String(e?.message ?? 'flatten failed') }
+    }
   }
 
   // ── Shadow validation ─────────────────────────────────────────────────────
@@ -577,6 +665,11 @@ export class FlowTradeModule {
 
     // ── 2. Stop / target monitoring — close local position if price crossed ─
     if (openPos) {
+      // Take-profit advisor (PRD §2.3.1): threshold alerts fire for EVERY
+      // provider — the broker owns the 2R hard exit, the human owns the choice
+      // to bank earlier. Runs before the alpaca early-return below.
+      if (!this.isTickStale(tick)) this.checkTakeProfitAlerts(openPos, tick.price as number)
+
       // Alpaca positions are protected by a native broker bracket — the broker
       // owns stop/target exits. Local closing here would double-close and
       // desync; syncAlpacaCloses() reconciles when the broker fills a leg.
@@ -594,7 +687,7 @@ export class FlowTradeModule {
 
       if (stopHit || targetHit) {
         const reason: PositionStatus = stopHit ? 'stop_hit' : 'target_hit'
-        this.closeLocalPosition(openPos, price, reason)
+        this.closeLocalPosition(openPos, price, reason, 'ai')
         return  // position handled — skip exit manager and scanner
       }
 
@@ -609,7 +702,7 @@ export class FlowTradeModule {
           const flatPnl = Math.round(
             (isLong ? price - openPos.entry_price : openPos.entry_price - price) * openPos.quantity * 100,
           ) / 100
-          this.closeLocalPosition(openPos, price, 'force_closed')
+          this.closeLocalPosition(openPos, price, 'force_closed', 'ai')
           this.hub.emit({ type: 'position_eod_flat', data: { symbol: sym, reason: exitAction.reason, pnl: flatPnl } })
           break
         }
@@ -702,6 +795,8 @@ export class FlowTradeModule {
       maxPositions:    parseInt(this.getSetting('max_open_positions',   '3'),  10),
       dailyLossPct:    parseFloat(this.getSetting('daily_loss_limit_pct', '2')) / 100,
       riskPerTradePct: parseFloat(this.getSetting('risk_per_trade_pct', '0.5')) / 100,
+      maxDailyLossR:   parseFloat(this.getSetting('max_daily_loss_r',   '3')),
+      maxTradesPerDay: parseInt(this.getSetting('max_trades_per_day',  '10'), 10),
     })
   }
 
@@ -802,6 +897,20 @@ export class FlowTradeModule {
     if (coolUntil != null && Date.now() < coolUntil) {
       const mins = Math.max(1, Math.ceil((coolUntil - Date.now()) / 60_000))
       const reason = `Loss cooldown — 2 straight losing trades, real entries paused ${mins} more min`
+      console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
+      this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
+      if (regime !== 'news_distorted') this.openShadowTrade(signal, regime)
+      return
+    }
+
+    // Human override respect (PRD §4.3): a symbol the human force-closed today
+    // is off-limits for new REAL entries this session — the human's exit
+    // decision stands. Shadows continue so the ledger never starves.
+    const humanClosed = this.db.prepare(
+      "SELECT 1 FROM positions WHERE symbol = ? AND close_source = 'human' AND closed_at IS NOT NULL AND date(closed_at) = date('now') LIMIT 1",
+    ).get(signal.symbol)
+    if (humanClosed) {
+      const reason = `Human closed ${signal.symbol} earlier today — autopilot stands down on it for the session`
       console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
       if (regime !== 'news_distorted') this.openShadowTrade(signal, regime)
@@ -1411,6 +1520,7 @@ export class FlowTradeModule {
 
   private async dailyReset(): Promise<void> {
     await this.refreshAccountBalance().catch(() => {})
+    this.tpAlerted.clear()  // fresh session, fresh take-profit alert budget
     const allOpen = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
 
     // Broker-backed rows are NOT force-closed at 9:30: an overnight carry
@@ -1879,9 +1989,21 @@ export class FlowTradeModule {
       if (!requireAuth(req, reply)) return
       // Return all positions — open ones for active tracking, closed ones for journal.
       // Previous day filter was dropping all historical closed trades from the journal.
-      return this.db.prepare(
+      // Open rows carry their R basis (PRD §2.2): r_dollars = risk taken at
+      // entry, tp_cost_allowance = the exit-leg cost model — so the UI's live
+      // "current R" is computed against system truth, not reinvented per view.
+      const rows = this.db.prepare(
         'SELECT * FROM positions ORDER BY opened_at DESC LIMIT 500',
-      ).all()
+      ).all() as Position[]
+      return rows.map((p) => {
+        if (p.status !== 'open') return p
+        const qty0 = p.initial_quantity ?? p.quantity
+        return {
+          ...p,
+          r_dollars:         Math.round(Math.abs(p.entry_price - p.stop_level) * qty0 * 100) / 100,
+          tp_cost_allowance: Math.round((TRADE_COSTS.commissionPerShare + TRADE_COSTS.slippagePerShare) * p.quantity * 100) / 100,
+        }
+      })
     })
 
     app.get('/flow-trade/scorecard', (req, reply) => {
@@ -1972,45 +2094,18 @@ export class FlowTradeModule {
     })
 
     // User-initiated close from the TargetHitModal or RiskDashboard — local paper close.
+    // Legacy close route — now an alias for the serialized human close. The
+    // old body closed the LOCAL row at a snapshot price without ever touching
+    // the broker, which forges the book for provider-held positions (the exact
+    // §4 hazard); every caller now goes through the order manager instead.
     app.delete('/flow-trade/positions/:symbol', async (req, reply) => {
       if (!requireAuth(req, reply)) return
       const { symbol } = req.params as { symbol: string }
-      const sym = symbol.toUpperCase()
-
-      // Best-effort: get current price from Alpaca snapshot
-      let closePrice: number | null = null
-      if (this.bridge) {
-        try {
-          const data = await this.alpacaFetch(
-            `/v2/stocks/snapshots?symbols=${sym}&feed=iex`, { base: 'https://data.alpaca.markets' },
-          )
-          const s = data?.[sym] as any
-          closePrice = s?.latestTrade?.p ?? s?.minuteBar?.c ?? null
-        } catch { /* use null price — position still closes */ }
+      const r = await this.requestClose(symbol, 'human')
+      if (!r.ok && !/no open position/.test(r.reason ?? '')) {
+        const dup = /in flight|already closed/.test(r.reason ?? '')
+        return reply.code(dup ? 409 : 502).send({ error: r.reason })
       }
-
-      const openPos = this.db.prepare(
-        "SELECT * FROM positions WHERE symbol = ? AND status = 'open'",
-      ).get(sym) as Position | undefined
-
-      if (openPos) {
-        const now = new Date().toISOString()
-        const pnl = closePrice !== null
-          ? (openPos.direction === 'long'
-              ? (closePrice - openPos.entry_price) * openPos.quantity
-              : (openPos.entry_price - closePrice) * openPos.quantity)
-          : null
-        const roundedPnl = pnl !== null ? Math.round(pnl * 100) / 100 : null
-        this.db.prepare(
-          'UPDATE positions SET status = ?, close_price = ?, pnl = ?, closed_at = ? WHERE id = ?',
-        ).run('user_closed', closePrice, roundedPnl, now, openPos.id)
-        this.riskEngine.decrementPositions()
-        this.hub.emit({
-          type: 'position_closed',
-          data: { positionId: openPos.id, symbol: sym, reason: 'user_closed', price: closePrice, pnl: roundedPnl },
-        })
-      }
-
       return reply.code(204).send()
     })
 
@@ -2556,14 +2651,19 @@ export class FlowTradeModule {
       if (!requireAuth(req, reply)) return
       try {
         const results = await this.executionRouter.flattenAll()
-        // Also close local DB positions (for local provider and for consistency)
+        // Local book: provider-held rows are stamped 'closing' and left for
+        // syncAlpacaState to book against REAL fills (a forged pnl-null close
+        // here is the Friday-incident bug class); pure local rows close now.
         const now  = new Date().toISOString()
         const open = this.db.prepare("SELECT * FROM positions WHERE status = 'open'").all() as Position[]
         for (const pos of open) {
-          this.db.prepare(
-            "UPDATE positions SET status = 'force_closed', closed_at = ? WHERE id = ?",
-          ).run(now, pos.id)
-          this.riskEngine.decrementPositions()
+          if (pos.provider === 'alpaca') {
+            this.db.prepare(
+              "UPDATE positions SET close_state = 'closing', close_source = 'human', close_requested_at = ? WHERE id = ? AND status = 'open'",
+            ).run(now, pos.id)
+          } else {
+            this.closeLocalPosition(pos, null, 'force_closed', 'human')
+          }
         }
         return { ok: true, results }
       } catch (e: any) {
@@ -2574,23 +2674,14 @@ export class FlowTradeModule {
     app.post('/flow-trade/flatten-symbol/:symbol', async (req, reply) => {
       if (!requireAuth(req, reply)) return
       const { symbol } = req.params as { symbol: string }
-      try {
-        // Snapshot position before the async flatten — ready to write atomically on return.
-        const openPos = this.db.prepare(
-          "SELECT * FROM positions WHERE symbol = ? AND status = 'open'",
-        ).get(symbol.toUpperCase()) as Position | undefined
-        const result = await this.executionRouter.flattenSymbol(symbol.toUpperCase())
-        if (result.flattened && openPos) {
-          // Write close_price and pnl immediately — don't wait for syncAlpacaState()
-          // to find the fill (it may race and write status='closed'/pnl=null instead).
-          // closeLocalPosition() is atomic (AND status='open'), so if syncAlpacaState
-          // happened to win the race it's a safe no-op here.
-          this.closeLocalPosition(openPos, result.closePrice ?? null, 'user_closed')
-        }
-        return result
-      } catch (e: any) {
-        return reply.code(502).send({ error: e.message })
+      // Serialized human close (PRD §4): duplicate requests while one is in
+      // flight come back 409 with the reason instead of double-firing orders.
+      const r = await this.requestClose(symbol, 'human')
+      if (!r.ok) {
+        const dup = /in flight|already closed/.test(r.reason ?? '')
+        return reply.code(dup ? 409 : 502).send({ error: r.reason })
       }
+      return { flattened: r.flattened ?? false, closePrice: r.closePrice ?? null }
     })
 
     // ── Reconciliation status ─────────────────────────────────────────────

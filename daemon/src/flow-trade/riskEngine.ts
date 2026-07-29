@@ -4,6 +4,30 @@ import { getTradeDateNY } from './marketTime.js'
 
 const CONSEC_LOSS_LIMIT = 3
 
+/** Trade-cost model for net P&L (PRD §2.3.2). Alpaca paper trading charges no
+ *  commission; regulatory fees at this size are fractions of a cent. Slippage
+ *  is the honest unknown — a 1¢/share allowance on the exit leg keeps
+ *  "current R" from flattering a position by its last printed tick. */
+export const TRADE_COSTS = { commissionPerShare: 0, slippagePerShare: 0.01 }
+
+/** Current R-multiple of an open position, NET of the cost model:
+ *  (unrealized on remaining qty + banked partial P&L − exit costs) ÷ R_dollars,
+ *  where R_dollars is the risk taken at entry (initial size × stop distance).
+ *  Null when the stop distance is degenerate. */
+export function currentRNet(
+  p: { direction: string; entry_price: number; stop_level: number; quantity: number; initial_quantity?: number | null; partial_pnl?: number | null },
+  price: number,
+  costs = TRADE_COSTS,
+): number | null {
+  const qty0 = p.initial_quantity ?? p.quantity
+  const rDollars = Math.abs(p.entry_price - p.stop_level) * qty0
+  if (!(rDollars > 0) || !(price > 0)) return null
+  const isLong = p.direction === 'long'
+  const gross  = (isLong ? price - p.entry_price : p.entry_price - price) * p.quantity + Number(p.partial_pnl ?? 0)
+  const net    = gross - (costs.commissionPerShare + costs.slippagePerShare) * p.quantity
+  return net / rDollars
+}
+
 /** Softer tier under the 3-loss daily halt: two straight losing REAL trades
  *  pause new real entries for 15 minutes (shadows keep learning). A losing
  *  streak often means the tape shifted before the regime classifier caught
@@ -27,12 +51,20 @@ interface RiskConfig {
   maxPositions:    number  // hard cap on concurrent open positions
   dailyLossPct:    number  // fraction of equity (0.02 = 2%)
   riskPerTradePct: number  // fraction of equity risked per trade (0.01 = 1%)
+  /** Daily loss cap expressed in R (multiples of one trade's risk budget).
+   *  The breaker trips at whichever line is closer: the %-of-equity cap or
+   *  maxDailyLossR × (equity × riskPerTradePct). PRD §2.4.2. */
+  maxDailyLossR:   number
+  /** Max REAL trades opened per day (PRD §2.5); shadows are never counted. */
+  maxTradesPerDay: number
 }
 
 const DEFAULT_CONFIG: RiskConfig = {
   maxPositions:    3,
   dailyLossPct:    0.02,
   riskPerTradePct: 0.005,
+  maxDailyLossR:   3,
+  maxTradesPerDay: 10,
 }
 
 /** Hard cap on any single position's notional as a fraction of equity. Keeps a
@@ -71,21 +103,38 @@ export class RiskEngine {
 
   canOpenSignal(accountBalance: number): { allowed: boolean; reason?: string } {
     const today = this.ensureToday()
-    if (today.blocked) return { allowed: false, reason: 'Daily loss limit reached' }
+    if (today.blocked) return { allowed: false, reason: 'Daily loss limit reached (Risk_Lock)' }
     if (today.open_position_count >= this.config.maxPositions) return { allowed: false, reason: 'Max positions reached' }
+    if (this.realTradesToday() >= this.config.maxTradesPerDay) {
+      return { allowed: false, reason: `Max trades per day reached (${this.config.maxTradesPerDay})` }
+    }
     if (today.realized_pnl <= -this.dailyLossLimit(accountBalance)) {
       this.setBlocked(true)
-      return { allowed: false, reason: 'Daily loss limit reached' }
+      return { allowed: false, reason: 'Daily loss limit reached (Risk_Lock)' }
     }
     return { allowed: true }
   }
 
-  /** Dollar loss that trips the daily breaker. Based on equity captured at the
-   *  daily reset so the limit is stable through the session; falls back to the
-   *  live balance before the first snapshot of the day exists. */
+  /** REAL positions opened today (NY trade date embedded in opened_at as UTC —
+   *  identical calendar date throughout the 9:30–16:00 session). Shadows live
+   *  in their own table and are never counted. */
+  realTradesToday(): number {
+    const row = this.db.prepare(
+      "SELECT COUNT(*) AS n FROM positions WHERE date(opened_at) = date('now')",
+    ).get() as { n: number }
+    return row.n
+  }
+
+  /** Dollar loss that trips the daily breaker: the closer of the %-of-equity
+   *  cap and the R-based cap (maxDailyLossR × one trade's risk budget), both
+   *  computed on equity captured at the daily reset so the line is stable
+   *  through the session. Falls back to live balance before the first
+   *  snapshot of the day exists. */
   dailyLossLimit(accountBalance: number): number {
-    const base = this.ensureToday().equity_open ?? accountBalance
-    return base * this.config.dailyLossPct
+    const base    = this.ensureToday().equity_open ?? accountBalance
+    const pctCap  = base * this.config.dailyLossPct
+    const rCap    = base * this.config.riskPerTradePct * this.config.maxDailyLossR
+    return Math.min(pctCap, rCap)
   }
 
   /** Record the equity base for today's daily-loss limit. COALESCE keeps the

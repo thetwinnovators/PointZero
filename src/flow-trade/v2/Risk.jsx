@@ -157,6 +157,7 @@ export function RiskSidebar() {
   const { risk: r, positions: MOCK_POSITIONS, orders, refresh } = useV2()
   const [closing, setClosing] = useState(null)           // symbol being exited
   const [armedExit, setArmedExit] = useState(null)       // symbol armed (first click) for confirm
+  const [armedTp, setArmedTp] = useState(null)           // symbol armed for Take Profit confirm
   const [exitError, setExitError] = useState(null)       // symbol that failed
   const [optimisticClosed, setOptimisticClosed] = useState(new Set()) // hide immediately after exit
   const [breakerArmed, setBreakerArmed] = useState(false)
@@ -203,6 +204,31 @@ export function RiskSidebar() {
       setTimeout(() => refresh(), 900)
     } catch (e) {
       console.error('[FlowTrade] Exit failed:', e.message)
+      setExitError(symbol)
+      setTimeout(() => setExitError(null), 3_000)
+    } finally {
+      setClosing(null)
+    }
+  }
+
+  // Take Profit (PRD §7.3): same serialized human close as ×, but only offered
+  // when the position has earned it — ≥1R and net-positive after costs.
+  const handleTakeProfit = async (symbol) => {
+    if (closing) return
+    if (armedTp !== symbol) {
+      setArmedTp(symbol)
+      setTimeout(() => setArmedTp(a => (a === symbol ? null : a)), 4_000)
+      return
+    }
+    setArmedTp(null)
+    setClosing(symbol)
+    setExitError(null)
+    try {
+      await flowTradeApi.closeAlpacaPosition(symbol)
+      setOptimisticClosed(prev => new Set([...prev, symbol]))
+      setTimeout(() => refresh(), 900)
+    } catch (e) {
+      console.error('[FlowTrade] Take profit failed:', e.message)
       setExitError(symbol)
       setTimeout(() => setExitError(null), 3_000)
     } finally {
@@ -441,6 +467,39 @@ export function RiskSidebar() {
                       : <span style={{ fontSize: 11, color: 'rgba(251,191,36,0.6)' }}>· stop not recorded</span>
                     }
                   </div>
+                  {/* Row 4: current R + Take Profit (PRD §7.2/§7.3) */}
+                  {pos.currentR != null && (
+                    <div className="flex items-center justify-between gap-2" style={{ marginTop: 2 }}>
+                      <span
+                        title={`Net of costs: ${pos.netPl >= 0 ? '+' : ''}$${pos.netPl.toFixed(2)} over $${pos.rDollars.toFixed(2)} risked at entry. Thresholds: 1R take-profit zone, 1.5R strong, 2R bracket exits automatically.`}
+                        style={{
+                          fontSize: 11, fontFamily: 'monospace', fontWeight: 600,
+                          color: pos.currentR >= 1 ? '#2dd4bf' : pos.currentR >= 0.6 ? '#fbbf24' : pos.currentR <= -0.6 ? T.danger : T.fgTertiary,
+                        }}
+                      >
+                        {pos.currentR >= 0 ? '+' : ''}{pos.currentR.toFixed(2)}R
+                        {pos.currentR >= 1.5 ? ' · strong TP' : pos.currentR >= 1 ? ' · TP zone' : pos.currentR <= -0.6 ? ' · near stop' : ''}
+                      </span>
+                      {pos.tpEligible && (
+                        <button
+                          onClick={() => handleTakeProfit(pos.symbol)}
+                          disabled={!!closing}
+                          title={`Close ${pos.symbol} at market and bank ${pos.netPl >= 0 ? '+' : ''}$${pos.netPl.toFixed(2)} (${pos.currentR.toFixed(2)}R net of costs)`}
+                          style={{
+                            fontSize: 10, fontWeight: 700, letterSpacing: '0.02em',
+                            color: armedTp === pos.symbol ? '#0f172a' : '#2dd4bf',
+                            background: armedTp === pos.symbol ? '#2dd4bf' : 'rgba(45,212,191,0.10)',
+                            border: '0.5px solid rgba(45,212,191,0.45)',
+                            borderRadius: 4, padding: '2px 8px',
+                            cursor: closing ? 'default' : 'pointer',
+                            opacity: closing && closing !== pos.symbol ? 0.3 : 1,
+                          }}
+                        >
+                          {closing === pos.symbol ? '…' : armedTp === pos.symbol ? `Bank +${pos.currentR.toFixed(1)}R?` : 'Take profit'}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
                 {/* Inline FlowRing with centered % label */}
                 <div className="relative grid shrink-0 place-items-center">

@@ -28,19 +28,34 @@ function buildPositions(alpacaPos = [], localPos = [], signals = []) {
     const sig       = loc?.signal_id ? (sigMap[loc.signal_id] ?? null) : null
     const stopLv    = loc?.stop_level   ?? sig?.stop_level   ?? null
     const targetLv  = loc?.target_level ?? sig?.target_level ?? null
+    const qty       = Math.abs(parseInt(ap.qty, 10))
+    const entry     = loc?.entry_price  ?? parseFloat(ap.avg_entry_price)
+    const pl        = parseFloat(ap.unrealized_pl)
+    // R basis (PRD §2.2): served by the daemon for local rows; reconstructed
+    // from the stop for external positions. current R is NET of the exit-leg
+    // cost allowance so the button can't flatter a marginal exit.
+    const qty0      = loc?.initial_quantity ?? qty
+    const rDollars  = loc?.r_dollars ?? (stopLv != null ? Math.abs(entry - stopLv) * qty0 : null)
+    const partial   = loc?.partial_pnl ?? 0
+    const allowance = loc?.tp_cost_allowance ?? 0
+    const currentR  = rDollars > 0 ? (pl + partial - allowance) / rDollars : null
     return {
       symbol:      ap.symbol,
       direction:   loc?.direction ?? (parseFloat(ap.qty) >= 0 ? 'long' : 'short'),
-      entry:       loc?.entry_price  ?? parseFloat(ap.avg_entry_price),
+      entry,
       current:     parseFloat(ap.current_price),
-      qty:         Math.abs(parseInt(ap.qty, 10)),
+      qty,
       stopLevel:   stopLv,
       targetLevel: targetLv,
       entryOrder:  'filled',
       stopOrder:   stopLv   ? 'working' : 'none',
       targetOrder: targetLv ? 'working' : 'none',
-      pl:          parseFloat(ap.unrealized_pl),
+      pl,
       plPct:       parseFloat(ap.unrealized_plpc) * 100,
+      rDollars:    rDollars != null ? Math.round(rDollars * 100) / 100 : null,
+      currentR:    currentR != null ? Math.round(currentR * 100) / 100 : null,
+      netPl:       Math.round((pl + partial - allowance) * 100) / 100,
+      tpEligible:  currentR != null && currentR >= 1 && pl + partial - allowance > 0,
     }
   })
 }

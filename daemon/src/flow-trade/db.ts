@@ -198,6 +198,11 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   // v7 migrations: risk-based sizing + partial-scale P&L + R-multiple scorecard
   try { db.prepare('ALTER TABLE positions  ADD COLUMN partial_pnl      REAL DEFAULT 0').run() }  catch { /* already present */ }
   try { db.prepare('ALTER TABLE positions  ADD COLUMN initial_quantity INTEGER').run() }         catch { /* already present */ }
+
+  // Close serialization (PRD §4): who asked for the close and where it stands.
+  try { db.prepare('ALTER TABLE positions  ADD COLUMN close_state        TEXT').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE positions  ADD COLUMN close_source       TEXT').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE positions  ADD COLUMN close_requested_at TEXT').run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE daily_risk ADD COLUMN equity_open      REAL').run() }            catch { /* already present */ }
 
   // v8 migrations: Edge Lab path capture. MFE/MAE are stored as R-multiples
