@@ -4,8 +4,121 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, TrendingUp, TrendingDown, X } from 'lucide-react'
 import { T, useT, MetricCard, SectionLabel } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
+import { useFlowTradeEvent } from '../FlowTradeSSEContext.jsx'
 import { flowTradeApi } from '../api.js'
 import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
+
+// ── Alerts feed (UX spec §5): AI/risk events with contextual actions ─────────
+// Streams from the daemon SSE hub: take-profit opportunities carry a Take
+// Profit action wired to the same serialized human close as the card button;
+// risk blocks carry the reason. Closed-position notices auto-expire.
+function AlertsFeed({ armedTp, closing, onTakeProfit }) {
+  const [alerts, setAlerts]   = useState([])
+  const [leaving, setLeaving] = useState(() => new Set())
+
+  const push = (a) => setAlerts(prev =>
+    prev.some(x => x.id === a.id) ? prev : [a, ...prev].slice(0, 6))
+
+  useFlowTradeEvent((ev) => {
+    const d = ev?.data ?? {}
+    if (ev?.type === 'tp_opportunity') {
+      push({
+        id: `tp-${d.positionId}-${d.tier}`, kind: 'tp', symbol: d.symbol, at: Date.now(),
+        source: 'AI Advisor',
+        title: `${d.strong ? 'Strong take-profit' : 'Take-profit'} — ${d.symbol} +${d.r}R`,
+        body:  d.strong
+          ? 'Deep in the profit zone. Bank at least part, or hold for the 2R bracket.'
+          : 'Crossed +1R net of costs — a solid win is on the table.',
+      })
+    } else if (ev?.type === 'autopilot_blocked') {
+      push({
+        id: `rb-${d.symbol}-${String(d.reason).slice(0, 40)}`, kind: 'risk', at: Date.now(),
+        source: 'Risk Engine',
+        title: `Blocked — ${d.symbol ?? 'account'}`,
+        body:  String(d.reason ?? ''),
+      })
+    } else if (ev?.type === 'position_closed' && d.pnl != null) {
+      push({
+        id: `pc-${d.positionId}`, kind: 'closed', at: Date.now(), expiresAt: Date.now() + 10_000,
+        source: 'System',
+        title: `Closed ${d.symbol} ${d.pnl >= 0 ? '+' : ''}$${Number(d.pnl).toFixed(2)}`,
+        body:  d.reason === 'user_closed' ? 'Human close — booked.' : `Booked (${String(d.reason).replace(/_/g, ' ')}).`,
+      })
+    }
+  })
+
+  // Auto-expire informational notices.
+  useEffect(() => {
+    const t = setInterval(() =>
+      setAlerts(prev => prev.filter(a => !a.expiresAt || a.expiresAt > Date.now())), 2_000)
+    return () => clearInterval(t)
+  }, [])
+
+  const dismiss = (id) => {
+    setLeaving(prev => new Set([...prev, id]))
+    setTimeout(() => {
+      setAlerts(prev => prev.filter(a => a.id !== id))
+      setLeaving(prev => { const n = new Set(prev); n.delete(id); return n })
+    }, 200)
+  }
+
+  if (alerts.length === 0) return null
+  const tone = { tp: '#2dd4bf', risk: '#fbbf24', closed: 'rgba(255,255,255,0.45)' }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.10em' }}>
+        Alerts
+      </div>
+      {alerts.map(a => (
+        <div
+          key={a.id}
+          className="rounded-lg p-2.5 ft-motion"
+          style={{
+            background: 'rgba(255,255,255,0.02)',
+            border: `0.5px solid ${a.kind === 'tp' ? 'rgba(45,212,191,0.30)' : a.kind === 'risk' ? 'rgba(251,191,36,0.30)' : 'rgba(255,255,255,0.08)'}`,
+            animation: 'ftAlertIn 180ms ease-out',
+            opacity: leaving.has(a.id) ? 0 : 1,
+            transform: leaving.has(a.id) ? 'translateX(-12px)' : 'none',
+            transition: 'opacity 200ms, transform 200ms',
+          }}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span style={{ fontSize: 11, fontWeight: 600, color: tone[a.kind] ?? T.fgSecondary }}>{a.title}</span>
+            <button
+              onClick={() => dismiss(a.id)}
+              title="Dismiss"
+              style={{ background: 'transparent', border: 'none', color: T.fgTertiary, cursor: 'pointer', lineHeight: 0, padding: 2 }}
+            >
+              <X size={10} />
+            </button>
+          </div>
+          <div style={{ fontSize: 10.5, color: T.fgTertiary, lineHeight: 1.5, marginTop: 2 }}>{a.body}</div>
+          <div className="flex items-center justify-between" style={{ marginTop: 5 }}>
+            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.28)' }}>
+              {a.source} · {new Date(a.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+            </span>
+            {a.kind === 'tp' && (
+              <button
+                className="ft-press"
+                onClick={() => onTakeProfit(a.symbol)}
+                disabled={!!closing}
+                style={{
+                  fontSize: 9.5, fontWeight: 700,
+                  color: armedTp === a.symbol ? '#0f172a' : '#2dd4bf',
+                  background: armedTp === a.symbol ? '#2dd4bf' : 'rgba(45,212,191,0.10)',
+                  border: '0.5px solid rgba(45,212,191,0.45)', borderRadius: 4, padding: '2px 7px',
+                  cursor: closing ? 'default' : 'pointer',
+                }}
+              >
+                {closing === a.symbol ? '…' : armedTp === a.symbol ? 'Confirm?' : 'Take profit'}
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 // ── Daily scoreboard (PRD §7.2.4) — W/L, realized, best & worst pattern ──────
 // Pattern lines come from the evidence loop's rolling window (recent record),
@@ -449,6 +562,9 @@ export function RiskSidebar() {
         </div>
       )}
 
+      {/* Alerts feed (UX spec §5) — TP opportunities, risk blocks, closes */}
+      <AlertsFeed armedTp={armedTp} closing={closing} onTakeProfit={handleTakeProfit} />
+
       {/* Daily scoreboard (PRD §7.2.4) */}
       <DailyScoreboard risk={r} />
 
@@ -475,8 +591,8 @@ export function RiskSidebar() {
             return (
               <div
                 key={pos.symbol}
-                className="relative flex items-center gap-3 rounded-lg px-3 py-2.5"
-                style={{ background: 'rgba(255,255,255,0.02)', border: `0.5px solid rgba(255,255,255,0.07)` }}
+                className="relative flex items-center gap-3 rounded-lg px-3 py-2.5 ft-motion"
+                style={{ background: 'rgba(255,255,255,0.02)', border: `0.5px solid rgba(255,255,255,0.07)`, animation: 'ftCardIn 220ms ease-out' }}
               >
                 {/* Exit icon — top-right corner */}
                 <button
@@ -546,21 +662,39 @@ export function RiskSidebar() {
                       : <span style={{ fontSize: 11, color: 'rgba(251,191,36,0.6)' }}>· stop not recorded</span>
                     }
                   </div>
-                  {/* Row 4: current R + Take Profit (PRD §7.2/§7.3) */}
-                  {pos.currentR != null && (
+                  {/* Row 4: current R + zone badge + Take Profit (PRD §7.2/§7.3, UX §4.3) */}
+                  {pos.currentR != null && (() => {
+                    const zone = pos.currentR >= 1.5 ? 'strong' : pos.currentR >= 1 ? 'tp' : pos.currentR <= -0.6 ? 'nearstop' : null
+                    return (
                     <div className="flex items-center justify-between gap-2" style={{ marginTop: 2 }}>
-                      <span
-                        title={`Net of costs: ${pos.netPl >= 0 ? '+' : ''}$${pos.netPl.toFixed(2)} over $${pos.rDollars.toFixed(2)} risked at entry. Thresholds: 1R take-profit zone, 1.5R strong, 2R bracket exits automatically.`}
-                        style={{
-                          fontSize: 11, fontFamily: 'monospace', fontWeight: 600,
-                          color: pos.currentR >= 1 ? '#2dd4bf' : pos.currentR >= 0.6 ? '#fbbf24' : pos.currentR <= -0.6 ? T.danger : T.fgTertiary,
-                        }}
-                      >
-                        {pos.currentR >= 0 ? '+' : ''}{pos.currentR.toFixed(2)}R
-                        {pos.currentR >= 1.5 ? ' · strong TP' : pos.currentR >= 1 ? ' · TP zone' : pos.currentR <= -0.6 ? ' · near stop' : ''}
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          title={`Net of costs: ${pos.netPl >= 0 ? '+' : ''}$${pos.netPl.toFixed(2)} over $${pos.rDollars.toFixed(2)} risked at entry. Thresholds: 1R take-profit zone, 1.5R strong, 2R bracket exits automatically.`}
+                          style={{
+                            fontSize: 11, fontFamily: 'monospace', fontWeight: 600,
+                            color: pos.currentR >= 1 ? '#2dd4bf' : pos.currentR >= 0.6 ? '#fbbf24' : pos.currentR <= -0.6 ? T.danger : T.fgTertiary,
+                          }}
+                        >
+                          {pos.currentR >= 0 ? '+' : ''}{pos.currentR.toFixed(2)}R
+                        </span>
+                        {zone && (
+                          <span
+                            key={zone}
+                            style={{
+                              fontSize: 8.5, fontWeight: 700, letterSpacing: '0.05em',
+                              padding: '1px 5px', borderRadius: 3,
+                              color:      zone === 'strong' ? '#0f172a' : zone === 'tp' ? '#2dd4bf' : '#f87171',
+                              background: zone === 'strong' ? '#2dd4bf' : zone === 'tp' ? 'rgba(45,212,191,0.12)' : 'rgba(248,113,113,0.12)',
+                              animation:  zone === 'strong' ? 'ftBadgeIn 250ms ease-out, ftStrongPop 300ms ease-out 250ms' : 'ftBadgeIn 250ms ease-out',
+                            }}
+                          >
+                            {zone === 'strong' ? 'STRONG TP' : zone === 'tp' ? 'TP ZONE' : 'NEAR STOP'}
+                          </span>
+                        )}
                       </span>
                       {pos.tpEligible && (
                         <button
+                          className="ft-press"
                           onClick={() => handleTakeProfit(pos.symbol)}
                           disabled={!!closing}
                           title={`Close ${pos.symbol} at market and bank ${pos.netPl >= 0 ? '+' : ''}$${pos.netPl.toFixed(2)} (${pos.currentR.toFixed(2)}R net of costs)`}
@@ -578,7 +712,8 @@ export function RiskSidebar() {
                         </button>
                       )}
                     </div>
-                  )}
+                    )
+                  })()}
                 </div>
                 {/* Inline FlowRing with centered % label */}
                 <div className="relative grid shrink-0 place-items-center">

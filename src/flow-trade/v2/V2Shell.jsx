@@ -2,7 +2,7 @@
 // The outer application shell for Flow Trade V2.
 // Implements §3 (IA / navigation) and §5 AppShell from the design spec.
 // All screens are read-only mock data — this is the approval preview.
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import {
   LayoutGrid, BookOpen, ScrollText, PlusCircle, Settings as SettingsIcon,
   TrendingUp, RefreshCw, AlertTriangle, BookMarked, Network,
@@ -43,30 +43,52 @@ const MODE_SEGMENTS = [
   { id: 'approval',  label: 'Assisted',  title: 'AI proposes; you confirm each trade before it executes' },
   { id: 'autopilot', label: 'Autopilot', title: 'AI trades automatically inside the risk envelope — switching on requires the Settings consent step' },
 ]
+const MODE_PILL = {
+  analyst:   { bg: 'rgba(255,255,255,0.14)', fg: '#e2e8f0' },  // Manual — neutral grey
+  approval:  { bg: 'rgba(45,212,191,0.22)',  fg: '#5eead4' },  // Assisted — teal
+  autopilot: { bg: 'rgba(139,92,246,0.30)',  fg: '#c4b5fd' },  // Autopilot — purple
+}
+const SEG_W = 68 // fixed segment width so the pill can slide between them
+
 function ModeSwitch({ onNeedConsent }) {
   const { aiMode, setAiMode } = useV2()
+  const idx  = Math.max(0, MODE_SEGMENTS.findIndex(s => s.id === aiMode))
+  const pill = MODE_PILL[aiMode] ?? MODE_PILL.analyst
   return (
     <div
-      className="flex items-center rounded-full flex-shrink-0"
+      className="relative flex items-center rounded-full flex-shrink-0"
       style={{ padding: 2, background: 'rgba(255,255,255,0.05)', border: '0.5px solid rgba(255,255,255,0.10)' }}
     >
+      {/* Sliding pill — 200ms ease-out, tinted by mode (UX spec §3.2 / §7.1) */}
+      <span
+        aria-hidden
+        className="absolute rounded-full ft-motion"
+        style={{
+          left: 2, top: 2, bottom: 2, width: SEG_W,
+          transform: `translateX(${idx * SEG_W}px)`,
+          background: pill.bg,
+          transition: 'transform 200ms ease-out, background 200ms ease-out',
+        }}
+      />
       {MODE_SEGMENTS.map(({ id, label, title }) => {
         const active = aiMode === id
         return (
           <button
             key={id}
             title={title}
+            className="ft-press"
             onClick={() => {
               if (id === aiMode) return
               if (id === 'autopilot') { onNeedConsent() ; return }
               setAiMode(id)
             }}
             style={{
+              position: 'relative', width: SEG_W, textAlign: 'center',
               fontSize: 10, fontWeight: 600, letterSpacing: '0.02em',
-              padding: '2px 9px', borderRadius: 999, border: 'none', cursor: 'pointer',
-              color: active ? (id === 'autopilot' ? '#0f172a' : '#e2e8f0') : 'rgba(255,255,255,0.40)',
-              background: active ? (id === 'autopilot' ? '#2dd4bf' : 'rgba(255,255,255,0.12)') : 'transparent',
-              transition: 'background 120ms, color 120ms',
+              padding: '3px 0', borderRadius: 999, border: 'none', cursor: 'pointer',
+              background: 'transparent',
+              color: active ? pill.fg : 'rgba(255,255,255,0.40)',
+              transition: 'color 200ms',
             }}
           >
             {label}
@@ -78,11 +100,24 @@ function ModeSwitch({ onNeedConsent }) {
 }
 
 // ── Day P&L chip (UX spec §4.1): realized + unrealized, always visible ───────
+// Ticks flash briefly green/red behind the number (§3.2), reduced-motion aware.
 function DayPnlChip() {
   const { risk } = useV2()
+  const prev = useRef(null)
+  const [flash, setFlash] = useState(null) // 'up' | 'down'
+  const total = risk?.dailyPL ?? 0
+  useEffect(() => {
+    if (!risk?.accountLoaded) return
+    if (prev.current != null && total !== prev.current) {
+      setFlash(total > prev.current ? 'up' : 'down')
+      const t = setTimeout(() => setFlash(null), 260)
+      return () => clearTimeout(t)
+    }
+    prev.current = total
+  }, [total, risk?.accountLoaded])
+  useEffect(() => { prev.current = total })
   if (!risk?.accountLoaded) return null
-  const total = risk.dailyPL ?? 0
-  const pos   = total >= 0
+  const pos = total >= 0
   return (
     <div
       className="flex items-center gap-1.5 rounded-full flex-shrink-0"
@@ -90,7 +125,14 @@ function DayPnlChip() {
       title={`Today's P&L: realized ${(risk.breakerRealizedPL ?? 0) >= 0 ? '+' : ''}$${(risk.breakerRealizedPL ?? 0).toFixed(2)} + unrealized ${(risk.unrealizedPL ?? 0) >= 0 ? '+' : ''}$${(risk.unrealizedPL ?? 0).toFixed(2)} on open positions`}
     >
       <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 500 }}>Today</span>
-      <span style={{ fontFamily: 'monospace', fontWeight: 600, color: pos ? '#2dd4bf' : '#f87171' }}>
+      <span
+        className="rounded"
+        style={{
+          fontFamily: 'monospace', fontWeight: 600, padding: '0 3px',
+          color: pos ? '#2dd4bf' : '#f87171',
+          animation: flash ? `${flash === 'up' ? 'ftFlashGreen' : 'ftFlashRed'} 240ms ease-out` : 'none',
+        }}
+      >
         {pos ? '+' : ''}${total.toFixed(0)}
       </span>
     </div>
@@ -114,6 +156,17 @@ function RiskBudgetChip() {
       <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 500 }}>Risk</span>
       <span style={{ fontFamily: 'monospace', fontWeight: 600, color }}>
         {used.toFixed(1)} / {risk.rAllowed}R
+      </span>
+      {/* Risk strip — width animates as the budget is consumed (§3.2) */}
+      <span className="rounded-full overflow-hidden" style={{ width: 36, height: 3, background: 'rgba(255,255,255,0.10)' }}>
+        <span
+          className="block h-full rounded-full ft-motion"
+          style={{
+            width: `${Math.min(100, frac * 100)}%`,
+            background: color === 'rgba(255,255,255,0.55)' ? '#2dd4bf' : color,
+            transition: 'width 300ms ease-out, background 300ms',
+          }}
+        />
       </span>
     </div>
   )
@@ -283,7 +336,23 @@ export function V2Shell() {
               style={refreshing ? { animation: 'spin 0.7s linear infinite' } : undefined}
             />
           </button>
-          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+          <style>{`
+            @keyframes spin { to { transform: rotate(360deg); } }
+            /* Flow Trade micro-motion (UX spec §8): fast, subtle, and fully
+               disabled for users who prefer reduced motion. */
+            @keyframes ftFlashGreen { from { background: rgba(45,212,191,0.25); } to { background: transparent; } }
+            @keyframes ftFlashRed   { from { background: rgba(248,113,113,0.25); } to { background: transparent; } }
+            @keyframes ftCardIn  { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+            @keyframes ftAlertIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+            @keyframes ftBadgeIn { 0% { opacity: 0; transform: translateX(8px); } 70% { transform: translateX(-2px); } 100% { opacity: 1; transform: none; } }
+            @keyframes ftStrongPop { 0% { transform: scale(1); } 50% { transform: scale(1.06); } 100% { transform: scale(1); } }
+            .ft-press { transition: transform 110ms ease-out; }
+            .ft-press:active { transform: scale(0.95); }
+            @media (prefers-reduced-motion: reduce) {
+              .ft-motion, .ft-press { transition: none !important; }
+              [style*="ftFlash"], [style*="ftCardIn"], [style*="ftAlertIn"], [style*="ftBadgeIn"], [style*="ftStrongPop"] { animation: none !important; }
+            }
+          `}</style>
         </div>
       </header>
 
