@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom'
 import {
   Rocket, Lock, Globe, ListChecks, FlaskConical, FileText, RefreshCw,
   Check, Clipboard, Download, ExternalLink, ChevronDown, ChevronRight, Sparkles,
+  AppWindow,
 } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
 import { showToast } from '../notifications/toastStore.js'
@@ -18,6 +19,7 @@ import {
   loadKitState, saveKitState,
   deriveLaunchChecklist, createChecklistTasks, checklistToText,
   buildOnePagerMarkdown, buildLandingPagePayload, buildExperimentPlanPayload,
+  buildPrototypePayload, finalizePrototypeHtml,
   finalizeLandingHtml, saveKitDocument,
 } from './buildKit.js'
 
@@ -193,6 +195,53 @@ export default function BuildKitTab({ item, verdictInfo, onError }) {
     return accumulated
   }
 
+  // ── HTML artifact preview/download (shared by prototype + landing) ─────────
+  function previewHtml(html) {
+    if (!html) return
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
+    const win = window.open(url, '_blank')
+    if (!win) showToast({ severity: 'info', title: 'Pop-up blocked', body: 'Allow pop-ups for this site, then try again.' })
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  function downloadHtml(html, fileName) {
+    if (!html) return
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = fileName
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  // ── 0. Product prototype — the design solution itself ──────────────────────
+  async function generatePrototype() {
+    setBusy('prototype')
+    try {
+      const raw = await streamArtifact('buildKitPrototype', buildPrototypePayload(item), { temperature: 0.5 })
+      if (raw == null) return false
+      const html = finalizePrototypeHtml(raw, item)
+      if (!html) {
+        onError?.('buildKitPrototype', 'The model output was not a usable interactive prototype (no document or no working script) — rerun, or try a larger model in Settings → System')
+        return false
+      }
+      const doc = saveKitDocument({
+        title: `${idea} — Product Prototype`,
+        content: html,
+        tags: ['product-prototype'],
+        fileName: `${slugify(idea)}-product-prototype.html`,
+      })
+      recordArtifact('prototype', { docId: doc.id, docTitle: doc.title, html })
+      showToast('Product prototype generated and saved to Knowledge → Build Kit', 'success')
+      return true
+    } finally {
+      setBusy(null)
+      setLiveText('')
+    }
+  }
+
   // ── 1. Landing page ────────────────────────────────────────────────────────
   async function generateLanding() {
     setBusy('landing')
@@ -295,6 +344,9 @@ export default function BuildKitTab({ item, verdictInfo, onError }) {
     if (busy || fullRun) return
     setFullRun(true)
     try {
+      // Product first, marketing second — the kit's centre of gravity is the
+      // design solution, not the mailing list.
+      await generatePrototype()
       await generateLanding()
       // Skip task creation when tasks already exist — a re-run would duplicate
       // them in FlowTask. The dedicated button below still allows an explicit re-create.
@@ -321,8 +373,8 @@ export default function BuildKitTab({ item, verdictInfo, onError }) {
             : ' Run the Innovation Sprint to get a verdict first.'}
         </p>
         <p className="text-[11px] text-white/25 leading-relaxed max-w-md mx-auto mt-3">
-          The kit turns a validated idea into a landing page, a FlowTask launch checklist,
-          an experiment plan, and a shareable one-pager.
+          The kit turns a validated idea into a working product prototype, a landing page,
+          a FlowTask launch checklist, an experiment plan, and a shareable one-pager.
         </p>
       </div>
     )
@@ -330,6 +382,7 @@ export default function BuildKitTab({ item, verdictInfo, onError }) {
 
   const anyBusy = busy != null || fullRun
   const checklist = deriveLaunchChecklist(item)
+  const prototype = artifacts.prototype
   const landing = artifacts.landingPage
   const tasksDone = artifacts.checklist
   const experiments = artifacts.experimentPlan
@@ -363,6 +416,55 @@ export default function BuildKitTab({ item, verdictInfo, onError }) {
           </button>
         )}
       </div>
+
+      {/* ── 0. Product prototype — the design solution ── */}
+      <ArtifactCard
+        icon={AppWindow}
+        iconColor="text-violet-400/60"
+        title="Product prototype — the design solution"
+        subtitle="A working, clickable prototype of the product itself: one screen per mapped pain, realistic mock data, and live interactions (create, update, search) that persist in your browser. This is what you put in front of users to validate the solution — the landing page below is just how you invite them."
+      >
+        <div className="flex items-center gap-2 flex-wrap">
+          {busy === 'prototype' ? (
+            <BusyRow label={`Building prototype… ${liveText.length.toLocaleString()} chars`} hasOutput={!!liveText} onStop={() => abortRef.current?.abort()} />
+          ) : (
+            <GenerateButton
+              onClick={generatePrototype}
+              label="product prototype"
+              regenerate={!!prototype}
+              disabled={anyBusy}
+              gradient="linear-gradient(135deg, rgba(139,92,246,0.9) 0%, rgba(99,102,241,0.9) 100%)"
+            />
+          )}
+          {prototype?.html && busy !== 'prototype' && (
+            <>
+              <button
+                onClick={() => previewHtml(prototype.html)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
+                style={{ color: 'rgba(255,255,255,0.55)', border: '1px solid var(--color-border-subtle)' }}
+              >
+                <ExternalLink size={11} /> Open prototype
+              </button>
+              <button
+                onClick={() => downloadHtml(prototype.html, `${slugify(idea)}-product-prototype.html`)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
+                style={{ color: 'rgba(255,255,255,0.55)', border: '1px solid var(--color-border-subtle)' }}
+              >
+                <Download size={11} /> Download
+              </button>
+            </>
+          )}
+        </div>
+        {busy === 'prototype' && liveText && (
+          <PreviewBlock text={liveText.slice(-1200)} maxH={140} />
+        )}
+        {prototype && busy !== 'prototype' && (
+          <SavedNote>
+            Saved to Knowledge → Build Kit as "{prototype.docTitle ?? `${idea} — Product Prototype`}" ({fmtWhen(prototype.generatedAt)}).
+            Everything runs on mock data in the file — open it, click through the screens, and put it in front of a real user.
+          </SavedNote>
+        )}
+      </ArtifactCard>
 
       {/* ── 1. Landing page ── */}
       <ArtifactCard

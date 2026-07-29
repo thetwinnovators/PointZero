@@ -484,6 +484,97 @@ export function finalizeLandingHtml(raw, item) {
   return html
 }
 
+// ── 2b. Product prototype — LLM payload ──────────────────────────────────────
+// The design SOLUTION, not marketing: a self-contained, clickable prototype of
+// the product itself — one working screen per mapped pain, mock data, real
+// interactions. This is what makes the Build Kit produce a product and not
+// just a mailing list.
+
+export function buildPrototypePayload(item) {
+  const idea  = ideaName(item)
+  const pitch = conceptPitch(item)
+  const pairs = painSolutionPairs(item)
+  const who   = item?.stage1?.who?.primary
+  const storageKey = `fm_proto_${slugify(idea)}`
+
+  const message = [
+    `Build a working, clickable PRODUCT PROTOTYPE for "${idea}" — the product itself, not a landing page and not marketing.`,
+    '',
+    'REAL CONTEXT (design the product around this — do not invent a different product):',
+    `- Concept pitch: ${pitch || item?.problemStatement || idea}`,
+    who ? `- Primary user: ${who}` : '',
+    ...pairs.map((p, i) => `- Pain ${i + 1}: ${p.pain}\n  The product must solve it with: ${p.solution}`),
+    '',
+    'WHAT TO BUILD — a single-file interactive app prototype:',
+    `1. APP SHELL — product name "${idea}" in a slim header, plus a left sidebar or top tab bar with one navigation item per screen. Clicking navigation MUST switch screens (show/hide sections via JavaScript).`,
+    `2. SCREENS — one screen per pain above (${Math.max(1, pairs.length)} total${pairs.length > 1 ? ', plus an overview/dashboard screen that summarizes the others with counts and recent items' : ''}). Each screen is the WORKING TOOL that delivers that pain's solution — tables/lists/cards of domain data with the actions a real user would take.`,
+    '3. MOCK DATA — 8–15 realistic, domain-appropriate records seeded in a JavaScript array (names, dates, statuses, amounts that make sense for this domain). No lorem ipsum.',
+    '4. REAL INTERACTIONS — all working with plain inline JavaScript:',
+    '   - At least one CREATE flow: a form that validates and appends a new record to a list when submitted.',
+    '   - At least one STATE CHANGE: e.g. advance a record\'s status, toggle a flag, or mark complete — the UI updates immediately.',
+    '   - At least one FILTER or SEARCH input that narrows a list as you type.',
+    `   - Persist user changes to localStorage under the key "${storageKey}" and re-load them on open, so the demo survives a refresh.`,
+    '   - Sensible empty states when a list has no items.',
+    '',
+    'HARD RULES:',
+    '- Output ONLY the HTML document. The first characters MUST be "<!DOCTYPE html>". No markdown, no code fences, no commentary.',
+    '- One file: all CSS in one <style> block in <head>, all JavaScript in one <script> block at the end of <body>. Plain vanilla JS — no frameworks, no imports.',
+    '- NO external assets whatsoever: no CDNs, fonts, images, or links out. Icons are unicode/emoji or inline SVG only.',
+    '- Dark modern product aesthetic: near-black background (#0b0e14 range), one accent colour, 1px rgba(255,255,255,0.08) borders, rounded cards, system font stack, responsive (sidebar collapses to top tabs under 720px).',
+    '- Every button visible in the UI must DO something — no dead controls.',
+  ].filter(Boolean).join('\n')
+
+  const systemOverride = [
+    'You are a senior product designer-engineer who builds high-fidelity FUNCTIONAL prototypes in a single self-contained HTML file.',
+    'Your prototypes are the product in miniature: real screens, real interactions, believable domain data — never a brochure.',
+    'You follow output-format rules exactly: when told to output only an HTML document, you emit nothing else — no explanations, no markdown fences.',
+  ].join(' ')
+
+  return { message, systemOverride }
+}
+
+/** Extract and lightly harden the prototype document. Unlike the landing page
+ *  pipeline, SCRIPTS ARE THE POINT here — they stay. External references are
+ *  stripped so the file stays truly self-contained. Returns null when the
+ *  output is not a usable interactive document. */
+export function finalizePrototypeHtml(raw, item) {
+  if (!raw || typeof raw !== 'string') return null
+  let html = raw
+  const lower = () => html.toLowerCase()
+
+  let start = lower().indexOf('<!doctype')
+  if (start === -1) start = lower().indexOf('<html')
+  if (start === -1) return null
+  html = html.slice(start)
+
+  const end = lower().lastIndexOf('</html>')
+  if (end !== -1) html = html.slice(0, end + '</html>'.length)
+
+  if (!/<body[\s>]/i.test(html)) return null
+  // An "interactive prototype" without a script is a brochure — reject so the
+  // UI can say "rerun" instead of silently saving a static page.
+  if (!/<script[\s>]/i.test(html)) return null
+
+  // Self-containment guards: drop external stylesheets/scripts and neutralise
+  // external media sources; keep everything inline.
+  html = html
+    .replace(/<link\b[^>]*href\s*=\s*["']https?:[^>]*>/gi, '')
+    .replace(/<script\b[^>]*src\s*=\s*["']https?:[^>]*>\s*<\/script>/gi, '')
+    .replace(/(<(?:img|source|iframe)\b[^>]*)\bsrc\s*=\s*["']https?:[^"']*["']/gi, '$1')
+
+  const idea = ideaName(item)
+  const note = [
+    '<!--',
+    `  PRODUCT PROTOTYPE — ${idea}`,
+    '  A self-contained interactive prototype: every screen, record, and action',
+    '  runs on mock data in this one file (changes persist to YOUR browser\'s',
+    '  localStorage only). It is a design solution to validate with users —',
+    '  not production software. Open it locally or host the single file.',
+    '-->',
+  ].join('\n')
+  return `${note}\n${html}`
+}
+
 // ── 3. Experiment plan — LLM payload ─────────────────────────────────────────
 
 export function buildExperimentPlanPayload(item) {
