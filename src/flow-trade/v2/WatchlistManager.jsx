@@ -150,7 +150,7 @@ export function WatchlistManager({ onSelectSymbol }) {
       return cb - ca
     })
   const symbolSet  = new Set(symbols)
-  const watchlistFull = symbols.length >= 40
+  const watchlistFull = symbols.length >= 30  // Alpaca free feed drops ALL symbols above 30 subscriptions
 
   const trimmed = input.trim().toUpperCase()
   const valid   = trimmed.length >= 1 && trimmed.length <= 10 && /^[A-Z]+$/.test(trimmed)
@@ -176,8 +176,8 @@ export function WatchlistManager({ onSelectSymbol }) {
       if (ticker == null) setInput('')
       setFeedback('added')
       setTimeout(() => setFeedback(null), 2000)
-    } catch {
-      setFeedback('invalid')
+    } catch (e) {
+      setFeedback(String(e?.message ?? '').toLowerCase().includes('cap') ? 'full' : 'invalid')
     }
   }
 
@@ -188,7 +188,7 @@ export function WatchlistManager({ onSelectSymbol }) {
     added:     { text: `${trimmed || 'Symbol'} added to watchlist`,        color: T.success },
     invalid:   { text: `"${trimmed}" not found or rejected by broker`,      color: T.danger  },
     duplicate: { text: `${trimmed} is already in your watchlist`,           color: T.warning },
-    full:      { text: 'Watchlist at capacity (40). Remove a symbol first.', color: T.warning },
+    full:      { text: 'Watchlist at capacity (30 — the market-data feed drops every symbol above that). Remove one first.', color: T.warning },
   }
 
   return (
@@ -247,7 +247,7 @@ export function WatchlistManager({ onSelectSymbol }) {
       <div style={{ borderBottom: '0.5px solid rgba(255,255,255,0.07)' }}>
         <div className="flex gap-0">
           {[
-            { id: 'watchlist', label: `Watchlist — ${symbols.length}/40`, icon: <ListChecks size={12} /> },
+            { id: 'watchlist', label: `Watchlist — ${symbols.length}/30`, icon: <ListChecks size={12} /> },
             { id: 'bench',     label: `Bench — ${benchAvailable} available`, icon: <BookMarked size={12} /> },
           ].map(({ id, label, icon }) => (
             <button
@@ -281,9 +281,26 @@ export function WatchlistManager({ onSelectSymbol }) {
             <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))' }}>
               {symbols.map(ticker => {
                 const e = getEnriched(ticker)
-                const badge = e.status === 'actionable'
-                  ? <span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: '0.06em', padding: '1px 6px', borderRadius: 3, color: '#0f172a', background: '#2dd4bf' }}>SIGNAL</span>
-                  : e.rejection ? <RejectionBadge code={e.rejection} /> : null
+                const pr = e.patternRead
+                const prFresh = pr && Date.now() - pr.at < 20 * 60_000
+                const badge = (
+                  <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                    {prFresh && (
+                      <span
+                        title={`AI chart read: the entry-gating candle engine classified the latest completed 1-min bars as "${pr.type.replace(/_/g, ' ')}" (${pr.isBullish ? 'bullish' : 'bearish'}${pr.confirmed ? ', confirmation candle aligned' : ', unconfirmed'}). Context only — entries still require the full 5-criteria gate.`}
+                        style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: '0.04em', padding: '1px 6px', borderRadius: 3,
+                                 color: pr.isBullish ? '#2dd4bf' : '#fb7185',
+                                 background: pr.isBullish ? 'rgba(45,212,191,0.10)' : 'rgba(251,113,133,0.10)',
+                                 border: `0.5px solid ${pr.isBullish ? 'rgba(45,212,191,0.30)' : 'rgba(251,113,133,0.30)'}` }}
+                      >
+                        {pr.type.replace(/_/g, ' ')} {pr.isBullish ? '↑' : '↓'}{pr.confirmed ? ' ✓' : ''}
+                      </span>
+                    )}
+                    {e.status === 'actionable'
+                      ? <span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: '0.06em', padding: '1px 6px', borderRadius: 3, color: '#0f172a', background: '#2dd4bf' }}>SIGNAL</span>
+                      : e.rejection ? <RejectionBadge code={e.rejection} /> : null}
+                  </span>
+                )
                 return (
                   <SymbolCard
                     key={ticker}

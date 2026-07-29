@@ -13,6 +13,7 @@ import type { RegimeClassifier } from './regimeClassifier.js'
 import { arbitrate } from './signalArbiter.js'
 import type { LevelDataService } from './levelDataService.js'
 import { confirmSignal } from './signalConfirmationFilter.js'
+import { classifyPattern } from './candlePatternEngine.js'
 import { volumeProfile } from './volumeProfile.js'
 
 /**
@@ -96,6 +97,22 @@ export class Scanner {
     const prevTs  = this.prevLastBarTs.get(tick.symbol) ?? 0
     if (lastBar.timestamp === prevTs) return []
     this.prevLastBarTs.set(tick.symbol, lastBar.timestamp)
+
+    // Live pattern read — the SAME 35-pattern engine that gates entries runs
+    // on every completed bar and remembers each symbol's latest read, so the
+    // watchlist cards can show what the AI sees on the chart right now.
+    // Context only, never a trigger.
+    if (completedBars.length >= 4) {
+      const readAtr = atr(completedBars)
+      if (readAtr > 0) {
+        const read = classifyPattern(completedBars, readAtr)
+        if (read) {
+          this.lastPatterns.set(tick.symbol, {
+            type: read.type, isBullish: read.isBullish, confirmed: !!read.confirmed, at: lastBar.timestamp,
+          })
+        }
+      }
+    }
 
     // Held symbol: data is now current — stop before signal generation.
     if (opts?.skipSignals) return []
@@ -181,6 +198,13 @@ export class Scanner {
     return sized
   }
 
+  /** Latest candle-pattern read per symbol (bar-close engine output). */
+  private readonly lastPatterns = new Map<string, { type: string; isBullish: boolean; confirmed: boolean; at: number }>()
+
+  getPatternReads(): Record<string, { type: string; isBullish: boolean; confirmed: boolean; at: number }> {
+    return Object.fromEntries(this.lastPatterns)
+  }
+
   /** Expose completed bars (used by exit manager in index.ts). */
   getBars(symbol: string): Bar[] {
     return this.bars.getBars(symbol)
@@ -214,6 +238,7 @@ export class Scanner {
     this.pullback.resetCooldowns()
     this.fade.resetCooldowns()
     this.regimeClassifier?.reset()
+    this.lastPatterns.clear()
     this.paused = false
   }
 }

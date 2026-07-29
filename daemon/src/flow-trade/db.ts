@@ -278,14 +278,18 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
     for (const sym of DEFAULT_SYMBOLS) ins.run(sym, now)
   }
 
-  // Enforce approved-instruments list on every startup (idempotent).
-  // Deactivates anything outside the approved set; seeds + pins everything inside it.
-  const placeholders = APPROVED_EQUITY_SYMBOLS.map(() => '?').join(', ')
-  db.prepare(`UPDATE watchlist SET active = 0, pinned = 0 WHERE symbol NOT IN (${placeholders})`).run(...APPROVED_EQUITY_SYMBOLS)
+  // Seed approved instruments if missing — but NEVER force user watchlist
+  // state. The old boot-time enforcement deactivated every non-approved
+  // symbol and re-activated every approved one on EVERY restart, silently
+  // wiping user additions ("added stocks kept returning to the bench").
+  // That gate was in the wrong layer: restricted mode already gates CAPITAL
+  // at order time (non-approved symbols shadow-trade only), and the house
+  // rule is that gates control capital, never data. The watchlist belongs
+  // to the user; the only hard bound is the feed's 30-symbol cap, enforced
+  // where adds happen.
   const approvedIns = db.prepare('INSERT OR IGNORE INTO watchlist (symbol, pinned, active, added_at) VALUES (?, 1, 1, ?)')
   const migrateNow = new Date().toISOString()
   for (const sym of APPROVED_EQUITY_SYMBOLS) approvedIns.run(sym, migrateNow)
-  db.prepare(`UPDATE watchlist SET active = 1, pinned = 1 WHERE symbol IN (${placeholders})`).run(...APPROVED_EQUITY_SYMBOLS)
 
   return db
 }

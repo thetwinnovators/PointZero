@@ -152,7 +152,7 @@ function parseReasons(raw) {
   } catch { return null }
 }
 
-function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, feedAgreementMap = {}, namesMap = {}) {
+function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, feedAgreementMap = {}, namesMap = {}, patternReads = {}) {
   return rawList
     .filter(isActive)
     .map(w => {
@@ -218,6 +218,9 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, f
         changePct:     quote.changePct ?? null,
         rejection,
         candles: bars,
+        // Latest candle-pattern read from the entry-gating engine (bar-close
+        // classifier) — context for the card, never a trigger.
+        patternRead: patternReads[sym] ?? null,
       }
     })
 }
@@ -340,7 +343,7 @@ function DataLayer({ children }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [rawWatchlist, signals, localPos, alpacaPos, alpacaOrders, account, dailyRisk, settings, approvalQueue, daemonStatus] = await Promise.all([
+      const [rawWatchlist, signals, localPos, alpacaPos, alpacaOrders, account, dailyRisk, settings, approvalQueue, daemonStatus, patternReads] = await Promise.all([
         flowTradeApi.getWatchlist().catch(() => []),
         flowTradeApi.getSignals().catch(() => []),
         flowTradeApi.getPositions().catch(() => []),
@@ -351,6 +354,7 @@ function DataLayer({ children }) {
         flowTradeApi.getSettings().catch(() => ({})),
         flowTradeApi.getApprovalQueue().catch(() => []),
         flowTradeApi.getStatus().catch(() => ({})),
+        flowTradeApi.getPatternReads().catch(() => ({})),
       ])
 
       const positions = buildPositions(alpacaPos, localPos, signals)
@@ -427,7 +431,7 @@ function DataLayer({ children }) {
         } catch { /* Polygon also unavailable — leave as 'unavailable' */ }
       }
 
-      const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap, feedAgreementMap, namesMap)
+      const watchlist = buildWatchlist(rawWatchlist, signals, quotes, barsMap, feedAgreementMap, namesMap, patternReads)
       const ftSettings = {
         riskPerTradePct:     settings?.risk_per_trade_pct    ?? DEFAULT_FT_SETTINGS.riskPerTradePct,
         maxOpenPositions:    settings?.max_open_positions     ?? DEFAULT_FT_SETTINGS.maxOpenPositions,

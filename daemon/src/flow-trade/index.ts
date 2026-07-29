@@ -1960,12 +1960,30 @@ export class FlowTradeModule {
         }
       }
 
+      // Hard bound: the free market-data feed drops ALL subscriptions above
+      // 30 symbols (live incident 2026-07-29: 32 active → WS 405 "symbol
+      // limit exceeded", degraded feed). Enforce where adds happen.
+      const activeCount = (this.db.prepare('SELECT COUNT(*) AS n FROM watchlist WHERE active = 1').get() as { n: number }).n
+      const alreadyActive = (this.db.prepare('SELECT active FROM watchlist WHERE symbol = ?').get(sym) as { active: number } | undefined)?.active === 1
+      if (!alreadyActive && activeCount >= 30) {
+        return reply.code(409).send({
+          error: 'Watchlist cap reached (30) — the free market-data feed drops every symbol above 30. Remove one first.',
+        })
+      }
+
       this.db.prepare(
         'INSERT INTO watchlist (symbol, name, pinned, active, added_at) VALUES (?, ?, 0, 1, ?) ' +
         'ON CONFLICT(symbol) DO UPDATE SET active = 1, name = COALESCE(EXCLUDED.name, name)',
       ).run(sym, assetName, new Date().toISOString())
       this.bridge?.updateSymbols(this.activeSymbols())
       return reply.code(201).send({ symbol: sym, name: assetName })
+    })
+
+    // Latest per-symbol candle-pattern reads — what the entry-gating engine
+    // sees on each chart right now. Context for the watchlist cards.
+    app.get('/flow-trade/pattern-reads', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      return this.scanner.getPatternReads()
     })
 
     app.delete('/flow-trade/watchlist/:symbol', (req, reply) => {
