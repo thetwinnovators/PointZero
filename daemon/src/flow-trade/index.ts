@@ -1420,20 +1420,42 @@ export class FlowTradeModule {
     let overrides: Record<string, 'reinstated'> = {}
     try { overrides = JSON.parse(this.getSetting('strategy_overrides', '{}')) } catch { /* corrupt → none */ }
 
-    const stratRows = this.db.prepare(`
-      SELECT strategy,
-             COALESCE(SUM(sample_size), 0)  AS n,
-             COALESCE(SUM(gross_wins), 0)   AS grossWins,
-             COALESCE(SUM(gross_losses), 0) AS grossLosses,
-             SUM(CASE WHEN status IN ('limited','full') THEN 1 ELSE 0 END) AS promoted
-      FROM scorecard GROUP BY strategy
-    `).all() as Array<{ strategy: string; n: number; grossWins: number; grossLosses: number; promoted: number }>
-    // Strategies with no scorecard rows yet still deserve a verdict line.
-    const known = new Set(stratRows.map((r) => r.strategy))
-    for (const s of ['momentum_breakout', 'vwap_reclaim', 'vwap_failure', 'orb', 'pullback_continuation', 'failed_breakout_fade']) {
-      if (!known.has(s)) stratRows.push({ strategy: s, n: 0, grossWins: 0, grossLosses: 0, promoted: 0 })
+    // Strategy records over the TRADEABLE UNIVERSE only — the same rule as
+    // every other ledger. The original scorecard aggregates carried the dead
+    // era: vwap_failure was retired on 34 trades of which only 4 were on
+    // symbols the engine can still trade — a conviction of a system that no
+    // longer exists. Dead symbols convict nothing; promoted tier counts still
+    // come from the scorecard (that is where promotion lives).
+    const promotedByStrat = new Map<string, number>()
+    for (const r of this.db.prepare(
+      `SELECT strategy, SUM(CASE WHEN status IN ('limited','full') THEN 1 ELSE 0 END) AS promoted FROM scorecard GROUP BY strategy`,
+    ).all() as Array<{ strategy: string; promoted: number }>) {
+      promotedByStrat.set(r.strategy, r.promoted)
     }
-    const strategies = stratRows.map((r) => strategyVerdict(r, overrides[r.strategy]))
+    const stratTradeRows = this.db.prepare(`
+      SELECT t.symbol, t.pnl, COALESCE(t.setup, s.setup_type) AS strategy FROM (
+        SELECT symbol, pnl, setup_type AS setup, signal_id FROM shadow_trades WHERE pnl IS NOT NULL
+        UNION ALL
+        SELECT symbol, pnl, NULL AS setup, signal_id FROM positions WHERE pnl IS NOT NULL
+      ) t LEFT JOIN signals s ON s.id = t.signal_id
+    `).all() as Array<{ symbol: string; pnl: number; strategy: string | null }>
+    const stratAgg = new Map<string, { n: number; grossWins: number; grossLosses: number }>()
+    for (const t of stratTradeRows) {
+      if (!t.strategy || correlationGroup(t.symbol) == null) continue
+      const a = stratAgg.get(t.strategy) ?? { n: 0, grossWins: 0, grossLosses: 0 }
+      a.n++
+      if (t.pnl > 0) a.grossWins += t.pnl
+      else           a.grossLosses += Math.abs(t.pnl)
+      stratAgg.set(t.strategy, a)
+    }
+    const strategies = ['momentum_breakout', 'vwap_reclaim', 'vwap_failure', 'orb', 'pullback_continuation', 'failed_breakout_fade']
+      .map((strategy) => {
+        const a = stratAgg.get(strategy) ?? { n: 0, grossWins: 0, grossLosses: 0 }
+        return strategyVerdict(
+          { strategy, ...a, promoted: promotedByStrat.get(strategy) ?? 0 },
+          overrides[strategy],
+        )
+      })
 
     // Pattern ledger — row-level (newest first) so each pattern gets both an
     // all-time record and a rolling last-N window; the verdict prefers the

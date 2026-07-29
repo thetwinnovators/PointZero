@@ -366,9 +366,10 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
   return (
     <Sec id="evidence-loop" title="Evidence loop">
       <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:580 }}>
-        Nothing keeps its place by default. A strategy with a proven losing record (25+ trades, profit factor
-        below 0.70, nothing promoted) is <span style={{ color:'#f87171' }}>retired</span> — no signals, no shadows —
-        until manually reinstated. Candlestick patterns earn or lose confirmation credit by their own ledger:
+        Nothing keeps its place by default. A strategy with a proven losing record (25+ trades on the
+        tradeable universe, profit factor below 0.70, nothing promoted) is <span style={{ color:'#f87171' }}>retired</span> —
+        no signals, no shadows — until manually reinstated. Verdicts count only symbols the engine can still
+        trade: retired-era history convicts nothing. Candlestick patterns earn or lose confirmation credit by their own ledger:
         a pattern that has lost money over 10+ resolved trades is benched (still measured, no credit) until its record recovers.
       </p>
 

@@ -138,7 +138,17 @@ export function WatchlistManager({ onSelectSymbol }) {
     return () => { alive = false }
   }, [tab, benchScan])
 
-  const symbols    = rawWatchlist.filter(isActive).map(w => w.symbol)
+  // Ranked by today's move, high to low — the day's winners float to the top
+  // of the grid and re-order live as prices tick. No price data sorts last.
+  const symbols = rawWatchlist.filter(isActive).map(w => w.symbol)
+    .sort((a, b) => {
+      const ca = enriched.find(e => e.ticker === a)?.changePct
+      const cb = enriched.find(e => e.ticker === b)?.changePct
+      if (ca == null && cb == null) return a.localeCompare(b)
+      if (ca == null) return 1
+      if (cb == null) return -1
+      return cb - ca
+    })
   const symbolSet  = new Set(symbols)
   const watchlistFull = symbols.length >= 40
 
