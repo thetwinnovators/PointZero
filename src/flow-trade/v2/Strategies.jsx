@@ -187,6 +187,7 @@ function Anatomy() {
 // ── Nav sections ────────────────────────────────────────────────────────────────
 const NAV = [
   { id: 'overview',     label: 'Overview' },
+  { id: 'ai-pipeline',  label: 'How the AI decides' },
   { id: 'filters',      label: 'Filters' },
   { id: 'strategies',   label: 'Strategies' },
   { id: 'entry-logic',  label: 'Entry examples' },
@@ -687,6 +688,43 @@ export function Strategies() {
         <EvidenceLoopSection T={T} TH={TH} TD={TD} Sec={Sec} />
 
         {/* ── Filters ─────────────────────────────────────────────────────────── */}
+        <Sec id="ai-pipeline" title="How the AI decides">
+          <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 18px', maxWidth:620 }}>
+            Every trade idea travels the same six-stage pipeline. The strategies below are only stage 2 —
+            the intelligence is the judging, gating, and learning wrapped around them. Nothing here is a
+            black box: every stage reads a ledger you can inspect on this page or ML&nbsp;Progress.
+          </p>
+          {[
+            { n: 1, name: 'Watch', tone: '#5eead4',
+              body: 'On every completed 1-minute bar, for every watchlist symbol: the 35-pattern candlestick engine reads the chart (the live chip on each watchlist card), SPY bars classify the market regime, key levels update (prior-day high/low/close, premarket high/low, opening range, volume-profile POC/VAH/VAL, VWAP, swings), and volume is paced against the symbol’s own 20-day baseline.' },
+            { n: 2, name: 'Propose', tone: '#93c5fd',
+              body: 'Strategies still in the rotation fire their entry rules on bar close. One candidate per symbol survives arbitration, and any setup whose stop sits inside spread noise is dropped before it goes further. Retired strategies emit nothing until reinstated.' },
+            { n: 3, name: 'Judge', tone: '#c4b5fd',
+              body: 'The 5-criteria confirmation gate scores the idea: at a key level, valid candle pattern (benched patterns are still recorded but earn no credit), confirmation candle aligned, VWAP bias or extreme-level reversal, R/R ≥ 1.5. Score ≥ 4 makes it eligible for real capital — anything less runs paper-only.' },
+            { n: 4, name: 'Decide capital', tone: '#fbbf24',
+              body: 'The risk stack runs in strict order: trading mode → kill switch → account limits (daily loss in R and %, max trades/day, max positions, 15-min cooldown after two straight losses) → your overrides (a symbol you force-closed stands down for the session) → news blackout → thin tape → time-of-day × asset-group bench → one real position per correlated group → the validation ladder (shadow → limited 0.35× → full, earned per strategy × bucket × regime) → notional caps → bracket order at the broker. Every “no” still opens a shadow trade: gates control capital, never data.' },
+            { n: 5, name: 'Learn', tone: '#2dd4bf',
+              body: 'Every resolved trade — real or shadow — feeds the ledgers: pattern confidence (learned baseline, no hand-set numbers), time-of-day × group records, strategy retirement (tradeable-universe evidence only; dead symbols convict nothing), ladder qualification in R-expectancy, and MFE capture for exit science. Rolling windows let benched patterns and hours earn their way back automatically; retiring, benching, and promoting need no human — reinstatement is one click.' },
+            { n: 6, name: 'Advise', tone: '#f9a8d4',
+              body: 'The AI talks back instead of just acting: take-profit alerts at +1R / +1.5R carry the entry pattern’s own ledger record and the hold-through base rate, the alerts feed offers one-click actions, the bench flags symbols moving with volume behind them, and every card shows the engine’s latest chart read.' },
+          ].map(s => (
+            <div key={s.n} style={{ display:'flex', gap:14, marginBottom:14, maxWidth:680 }}>
+              <div style={{ flexShrink:0, width:26, height:26, borderRadius:8, display:'grid', placeItems:'center',
+                            fontSize:12, fontWeight:700, fontFamily:'monospace', color:'#0f172a', background:s.tone }}>
+                {s.n}
+              </div>
+              <div style={{ minWidth:0 }}>
+                <div style={{ fontSize:12, fontWeight:700, letterSpacing:'0.05em', textTransform:'uppercase', color:s.tone, marginBottom:3 }}>{s.name}</div>
+                <div style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6 }}>{s.body}</div>
+              </div>
+            </div>
+          ))}
+          <p style={{ fontSize:11, color:T.fgTertiary, marginTop:4, maxWidth:620 }}>
+            Every stage is auditable: the Evidence loop below shows the live records stages 2, 4, and 5 read,
+            and ML&nbsp;Progress shows how close each combination is to earning real capital back.
+          </p>
+        </Sec>
+
         <Sec id="filters" title="Active filters">
           <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:580 }}>
             All gates run on every signal. A single failure silences it — the signal logs as skipped with the blocking reason recorded.
