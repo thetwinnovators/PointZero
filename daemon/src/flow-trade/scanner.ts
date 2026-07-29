@@ -14,6 +14,7 @@ import { arbitrate } from './signalArbiter.js'
 import type { LevelDataService } from './levelDataService.js'
 import { confirmSignal } from './signalConfirmationFilter.js'
 import { classifyPattern } from './candlePatternEngine.js'
+import { patternContext, type PatternRead } from './patternContext.js'
 import { volumeProfile } from './volumeProfile.js'
 
 /**
@@ -99,17 +100,20 @@ export class Scanner {
     this.prevLastBarTs.set(tick.symbol, lastBar.timestamp)
 
     // Live pattern read — the SAME 35-pattern engine that gates entries runs
-    // on every completed bar and remembers each symbol's latest read, so the
-    // watchlist cards can show what the AI sees on the chart right now.
+    // on every completed bar; each symbol keeps its latest read AND a rolling
+    // sequence, so structure (continuation streaks, reversals) is measurable.
     // Context only, never a trigger.
     if (completedBars.length >= 4) {
       const readAtr = atr(completedBars)
       if (readAtr > 0) {
         const read = classifyPattern(completedBars, readAtr)
         if (read) {
-          this.lastPatterns.set(tick.symbol, {
-            type: read.type, isBullish: read.isBullish, confirmed: !!read.confirmed, at: lastBar.timestamp,
-          })
+          const entry = { type: read.type, isBullish: read.isBullish, confirmed: !!read.confirmed, at: lastBar.timestamp }
+          this.lastPatterns.set(tick.symbol, entry)
+          const seq = this.recentPatterns.get(tick.symbol) ?? []
+          if (seq.at(-1)?.at !== entry.at) seq.push(entry)
+          if (seq.length > 6) seq.shift()
+          this.recentPatterns.set(tick.symbol, seq)
         }
       }
     }
@@ -192,6 +196,11 @@ export class Scanner {
       // Context stamped at fire time so learning never re-derives it.
       signal.atr     = Math.round(sigAtr * 10000) / 10000
       signal.rel_vol = (() => { const rv = relVol(sigBars); return rv == null ? null : Math.round(rv * 100) / 100 })()
+      // Multi-pattern structure: the read SEQUENCE leading into this signal
+      // (continuation streak / reversal / single) — measured, never gating.
+      const seqCtx = this.getPatternContext(signal.symbol, nowMs)
+      signal.pattern_seq     = seqCtx?.seq  ?? null
+      signal.pattern_context = seqCtx?.kind ?? null
       sized.push(signal)
     }
 
@@ -200,9 +209,24 @@ export class Scanner {
 
   /** Latest candle-pattern read per symbol (bar-close engine output). */
   private readonly lastPatterns = new Map<string, { type: string; isBullish: boolean; confirmed: boolean; at: number }>()
+  /** Rolling recent reads per symbol (sequence context — max 6). */
+  private readonly recentPatterns = new Map<string, PatternRead[]>()
 
-  getPatternReads(): Record<string, { type: string; isBullish: boolean; confirmed: boolean; at: number }> {
-    return Object.fromEntries(this.lastPatterns)
+  /** Latest read per symbol, enriched with its sequence context (streak,
+   *  continuation/reversal kind, compact seq signature). */
+  getPatternReads(): Record<string, { type: string; isBullish: boolean; confirmed: boolean; at: number; streak?: number; kind?: string; seq?: string }> {
+    const out: Record<string, any> = {}
+    const now = Date.now()
+    for (const [sym, last] of this.lastPatterns) {
+      const ctx = patternContext(this.recentPatterns.get(sym) ?? [], now)
+      out[sym] = { ...last, streak: ctx?.streak, kind: ctx?.kind, seq: ctx?.seq }
+    }
+    return out
+  }
+
+  /** Sequence context for one symbol at signal time (stamped onto signals). */
+  getPatternContext(symbol: string, nowMs = Date.now()) {
+    return patternContext(this.recentPatterns.get(symbol) ?? [], nowMs)
   }
 
   /** Expose completed bars (used by exit manager in index.ts). */
@@ -239,6 +263,7 @@ export class Scanner {
     this.fade.resetCooldowns()
     this.regimeClassifier?.reset()
     this.lastPatterns.clear()
+    this.recentPatterns.clear()
     this.paused = false
   }
 }

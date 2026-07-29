@@ -62,6 +62,12 @@ export interface RawSignal {
   rel_vol?: number | null
   /** ATR(14) at the signal bar — the volatility context the stop was sized in. */
   atr?: number | null
+  /** Recent pattern SEQUENCE at fire time, oldest→newest (e.g.
+   *  'three_black_crows>hammer') — multi-pattern structure, measured so it
+   *  can earn confidence weight from its own ledger. */
+  pattern_seq?: string | null
+  /** Sequence classification: 'continuation' | 'reversal' | 'single'. */
+  pattern_context?: string | null
   /** Human-readable explanation of each scored/missed criterion. */
   confirmation_reasons?: string[]
 }

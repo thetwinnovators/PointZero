@@ -199,6 +199,11 @@ export function openFlowTradeDb(dbPath: string): Database.Database {
   try { db.prepare('ALTER TABLE positions  ADD COLUMN partial_pnl      REAL DEFAULT 0').run() }  catch { /* already present */ }
   try { db.prepare('ALTER TABLE positions  ADD COLUMN initial_quantity INTEGER').run() }         catch { /* already present */ }
 
+  // Multi-pattern structure at fire time (sequence context — measurement
+  // first; earns confidence weight only from its own ledger).
+  try { db.prepare('ALTER TABLE signals ADD COLUMN pattern_seq     TEXT').run() } catch { /* already present */ }
+  try { db.prepare('ALTER TABLE signals ADD COLUMN pattern_context TEXT').run() } catch { /* already present */ }
+
   // Close serialization (PRD §4): who asked for the close and where it stands.
   try { db.prepare('ALTER TABLE positions  ADD COLUMN close_state        TEXT').run() } catch { /* already present */ }
   try { db.prepare('ALTER TABLE positions  ADD COLUMN close_source       TEXT').run() } catch { /* already present */ }

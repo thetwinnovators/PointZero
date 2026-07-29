@@ -1289,8 +1289,9 @@ export class FlowTradeModule {
          risk_reward, rationale, status, fired_at, expires_at, conviction_score,
          regime, pattern_type, level_type, level_price,
          confirmation_score, confirmation_reasons,
-         session, minutes_since_open, rel_vol, atr)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         session, minutes_since_open, rel_vol, atr,
+         pattern_seq, pattern_context)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(
       raw.id, raw.symbol, raw.setup_type, raw.direction,
       raw.trigger_price, raw.trigger_volume,
@@ -1311,6 +1312,8 @@ export class FlowTradeModule {
       minutesSinceOpenET(raw.fired_at),
       raw.rel_vol ?? null,
       raw.atr     ?? null,
+      raw.pattern_seq     ?? null,
+      raw.pattern_context ?? null,
     )
   }
 
