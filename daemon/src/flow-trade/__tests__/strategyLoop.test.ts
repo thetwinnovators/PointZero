@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { learnedPatternPrior, patternConfidence, patternVerdict, sessionOf, sessionVerdict, strategyVerdict } from '../strategyLoop.js'
+import { learnedPatternPrior, patternConfidence, patternVerdict, sessionBenchForGroup, sessionOf, sessionVerdict, strategyVerdict } from '../strategyLoop.js'
 
 // Strategy rows below are the LIVE ledger as of 2026-07-27 (v4 + v5 summed) —
 // the verdicts the loop must deliver on real evidence, not invented cases.
@@ -185,6 +185,31 @@ describe('rolling windows — recent results outrank ancient history', () => {
   it('sessions: the morning un-benches on a strong last-50 despite −29R lifetime', () => {
     const v = sessionVerdict({ session: 'morning', n: 316, wins: 100, netR: -29 }, { n: 30, netR: 8 })
     assert.equal(v.status, 'active')
+  })
+})
+
+describe('sessionBenchForGroup — the clock rule at asset-group granularity', () => {
+  // Live ledger 2026-07-29: the composite "morning" window was benched by
+  // retired-era symbols, while morning|us_index sits at +24.19R over 40.
+  it('a winning group cell overrides its benched window (morning index reopens)', () => {
+    assert.equal(sessionBenchForGroup({ n: 40, netR: 24.19 }, { n: 30, netR: 16.04 }, true), 'active')
+  })
+
+  it('a losing group cell is benched even in an active window (power-hour index stays out)', () => {
+    assert.equal(sessionBenchForGroup({ n: 17, netR: -37.48 }, { n: 17, netR: -37.48 }, false), 'benched')
+  })
+
+  it('a thin cell inherits the window verdict, both directions (oil n=3)', () => {
+    assert.equal(sessionBenchForGroup({ n: 3, netR: 3.65 }, { n: 3, netR: 3.65 }, true),  'benched')
+    assert.equal(sessionBenchForGroup({ n: 3, netR: 3.65 }, { n: 3, netR: 3.65 }, false), 'active')
+    assert.equal(sessionBenchForGroup(undefined, undefined, true), 'benched')
+  })
+
+  it('the rolling window outranks ancient cell history once it holds 15+', () => {
+    // Lifetime positive but the recent 20 are bleeding → benched.
+    assert.equal(sessionBenchForGroup({ n: 60, netR: 10 }, { n: 20, netR: -6 }, false), 'benched')
+    // Lifetime negative but the recent 20 recovered → active (redemption).
+    assert.equal(sessionBenchForGroup({ n: 60, netR: -10 }, { n: 20, netR: 6 }, true), 'active')
   })
 })
 

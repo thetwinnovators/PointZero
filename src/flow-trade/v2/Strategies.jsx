@@ -476,10 +476,11 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
             Time-of-day ledger
           </div>
           <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:'0 0 10px', maxWidth:580 }}>
-            The same rule applied to the clock. The market behaves differently across the session — open drive,
-            lunch chop, power hour — so every resolved trade is bucketed by the window it was opened in.
-            A window that has lost money over 15+ trades is benched: autopilot stops committing capital during
-            those hours while shadows keep trading through them, so a recovering window earns its way back.
+            The same rule applied to the clock — at asset-group granularity. Every resolved trade on the
+            tradeable universe (index, gold, oil, bitcoin — retired-era symbols gate nothing) is bucketed by
+            the window it was opened in, and each window × group cell earns its own verdict once it holds 15+
+            trades: a losing index power hour no longer silences a winning oil one. Thin cells inherit their
+            window's verdict; shadows keep trading through every bench so records can recover.
           </p>
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>
@@ -492,7 +493,19 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
             <tbody>
               {loop.sessions.map(s => (
                 <tr key={s.session} style={{ borderTop:`0.5px solid ${T.borderDefault}` }}>
-                  <td style={{ ...TD, fontWeight:600, color:T.fgPrimary }}>{SESSION_LABEL[s.session] ?? s.session}</td>
+                  <td
+                    style={{ ...TD, fontWeight:600, color:T.fgPrimary }}
+                    title={s.groups ? 'Per-group verdicts — ' + Object.entries(s.groups)
+                      .map(([g, c]) => `${g.replace(/_/g, ' ')}: ${c.status}${c.n > 0 ? ` (${c.netR >= 0 ? '+' : ''}${c.netR}R over ${c.n})` : ' (no data — inherits window)'}`)
+                      .join(' · ') : undefined}
+                  >
+                    {SESSION_LABEL[s.session] ?? s.session}
+                    {s.groups && Object.values(s.groups).some(c => c.status === 'active') && s.status === 'benched' && (
+                      <span style={{ fontSize:9, fontWeight:600, color:'#2dd4bf', marginLeft:6 }} title="At least one asset group is active inside this otherwise-benched window — hover for the split">
+                        partial
+                      </span>
+                    )}
+                  </td>
                   <td style={{ ...TD, fontFamily:'monospace' }}>{s.n}</td>
                   <td style={{ ...TD, fontFamily:'monospace' }} title={wlTitle(s)}>
                     {s.n === 0 ? '—' : (<>

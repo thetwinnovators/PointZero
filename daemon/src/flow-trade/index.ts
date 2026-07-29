@@ -14,7 +14,7 @@ import { canRequestClose, type CloseGuardRow, type CloseSource } from './positio
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
-import { learnedPatternPrior, minutesSinceOpenET, patternVerdict, sessionOf, sessionVerdict, strategyVerdict, ROLLING_WINDOW, SESSION_ORDER, type PatternVerdict, type SessionVerdict, type SessionWindow, type StrategyVerdict } from './strategyLoop.js'
+import { learnedPatternPrior, minutesSinceOpenET, patternVerdict, sessionBenchForGroup, sessionOf, sessionVerdict, strategyVerdict, ROLLING_WINDOW, SESSION_ORDER, type PatternVerdict, type SessionGroupCell, type SessionVerdict, type SessionWindow, type StrategyVerdict } from './strategyLoop.js'
 import { DETECTABLE_PATTERNS } from './candlePatternEngine.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
@@ -74,6 +74,9 @@ export class FlowTradeModule {
   /** Evidence loop: session windows benched by their record (real fills
    *  blocked during them; shadows continue so the window can redeem). */
   private benchedSessions = new Set<string>()
+  /** session|group → benched (thin cells already carry the inherited window
+   *  verdict — see sessionBenchForGroup). */
+  private benchedSessionCells = new Map<string, boolean>()
   /** Notification sink injected by server.ts (NotificationService.emit). */
   private notifier: ((n: {
     eventType: string
@@ -386,9 +389,44 @@ export class FlowTradeModule {
    *  tier per position, cleared at the daily reset. */
   private readonly tpAlerted = new Map<string, number>()
 
+  /** Ledger evidence about the candle pattern that opened a position —
+   *  reviewed at take-profit time so the "bank or hold" call is informed by
+   *  the pattern's own record, not a hunch. Hold-through base rate comes from
+   *  MFE capture and is labeled with its sample size; per-pattern MFE slices
+   *  take over automatically once a pattern holds 10+ measured trades. */
+  private patternExitEvidence(signalId: string | number | null): string | null {
+    if (signalId == null) return null
+    try {
+      const sig = this.db.prepare('SELECT pattern_type FROM signals WHERE id = ?')
+        .get(signalId) as { pattern_type?: string | null } | undefined
+      const pat = sig?.pattern_type
+      if (!pat) return null
+      const { patterns } = this.computeStrategyLoop()
+      const row = patterns.find((p) => p.pattern === pat)
+      if (!row || row.n === 0) return null
+      const patTxt = `Entered on ${pat.replace(/_/g, ' ')} — confidence ${row.confidence}, ${row.netR >= 0 ? '+' : ''}${row.netR.toFixed(2)}R over ${row.n} resolved.`
+      const perPat = this.db.prepare(`
+        SELECT COUNT(*) n, SUM(CASE WHEN t.mfe >= 1.9 THEN 1 ELSE 0 END) held
+        FROM shadow_trades t JOIN signals s ON s.id = t.signal_id
+        WHERE t.pnl IS NOT NULL AND t.mfe IS NOT NULL AND t.mfe >= 1.0 AND s.pattern_type = ?
+      `).get(pat) as { n: number; held: number }
+      const global = this.db.prepare(
+        'SELECT COUNT(*) n, SUM(CASE WHEN mfe >= 1.9 THEN 1 ELSE 0 END) held FROM shadow_trades WHERE pnl IS NOT NULL AND mfe IS NOT NULL AND mfe >= 1.0',
+      ).get() as { n: number; held: number }
+      const basis = perPat.n >= 10 ? { ...perPat, label: `this pattern's` } : { ...global, label: 'system-wide' }
+      const holdTxt = basis.n >= 15
+        ? ` Of ${basis.label} trades that reached +1R, ${Math.round((basis.held / basis.n) * 100)}% went on to the 2R bracket (n=${basis.n}, early MFE data).`
+        : ''
+      return patTxt + holdTxt
+    } catch {
+      return null
+    }
+  }
+
   /** Take-profit advisor (PRD §2.3.1): when an open position's NET R crosses
    *  1.0R / 1.5R, tell the human — advisory only, brackets untouched. The 2R
-   *  hard exit is the broker TP leg (exit-study-validated), so no 2R alert. */
+   *  hard exit is the broker TP leg (exit-study-validated), so no 2R alert.
+   *  Each alert carries the entry pattern's ledger evidence (see above). */
   private checkTakeProfitAlerts(pos: Position, price: number): void {
     const r = currentRNet(pos, price)
     if (r == null) return
@@ -396,11 +434,12 @@ export class FlowTradeModule {
     const tier = r >= 1.5 && prev < 1.5 ? 1.5 : r >= 1.0 && prev < 1.0 ? 1.0 : null
     if (tier == null) return
     this.tpAlerted.set(pos.id, tier)
-    const strong = tier >= 1.5
-    const rTxt   = r.toFixed(2)
+    const strong   = tier >= 1.5
+    const rTxt     = r.toFixed(2)
+    const evidence = this.patternExitEvidence(pos.signal_id ?? null)
     this.hub.emit({
       type: 'tp_opportunity',
-      data: { positionId: pos.id, symbol: pos.symbol, r: Number(rTxt), tier, strong },
+      data: { positionId: pos.id, symbol: pos.symbol, r: Number(rTxt), tier, strong, evidence },
     })
     this.notifier?.({
       eventType: 'flow_trade_tp_opportunity',
@@ -408,9 +447,10 @@ export class FlowTradeModule {
       title:     strong
         ? `${pos.symbol}: strong take-profit zone — +${rTxt}R`
         : `${pos.symbol}: take-profit opportunity — +${rTxt}R`,
-      body:      strong
+      body:      (strong
         ? `${pos.symbol} ${pos.direction} is at +${rTxt}R net of costs. Consider banking at least part — the Take Profit button closes it at market; the 2R bracket stays working if you hold.`
-        : `${pos.symbol} ${pos.direction} crossed +1R net of costs. A solid win is on the table; the Take Profit button locks it in, or hold for the 2R bracket.`,
+        : `${pos.symbol} ${pos.direction} crossed +1R net of costs. A solid win is on the table; the Take Profit button locks it in, or hold for the 2R bracket.`)
+        + (evidence ? ` ${evidence}` : ''),
       sourceLabel: 'Flow Trade',
       deepLink:  '/flow-trade',
     })
@@ -874,12 +914,18 @@ export class FlowTradeModule {
       }
     }
 
-    // Time-of-day loop: a session window with a proven losing record (n ≥ 15,
-    // net R ≤ 0) blocks REAL fills only — shadows keep trading through it so
-    // the window's ledger keeps filling and it can earn its way back.
+    // Time-of-day loop, at asset-group granularity: the symbol's own
+    // (window × group) record decides — a losing index power-hour no longer
+    // silences a winning oil one, and dead-era symbols gate nothing. Thin
+    // cells inherit their window's verdict. REAL fills only; shadows continue.
     const nowSession = sessionOf(new Date().toISOString())
-    if (this.benchedSessions.has(nowSession)) {
-      const reason = `Time-of-day benched — ${nowSession.replace(/_/g, ' ')} has a losing record; shadows only`
+    const symGroup   = correlationGroup(signal.symbol)
+    const windowBenched = this.benchedSessions.has(nowSession)
+    const benchedHere = symGroup != null
+      ? (this.benchedSessionCells.get(`${nowSession}|${symGroup}`) ?? windowBenched)
+      : windowBenched
+    if (benchedHere) {
+      const reason = `Time-of-day benched — ${symGroup ? `${symGroup.replace(/_/g, ' ')} in the ` : ''}${nowSession.replace(/_/g, ' ')} window has a losing record; shadows only`
       console.log(`[flow-trade] autopilot shadow ${signal.symbol} (${signal.setup_type}/${regime}): ${reason}`)
       this.hub.emit({ type: 'autopilot_shadow', data: { symbol: signal.symbol, strategy: signal.setup_type, regime, reason } })
       if (regime !== 'news_distorted') this.openShadowTrade(signal, regime)
@@ -1449,27 +1495,53 @@ export class FlowTradeModule {
     // window it was OPENED in (SQLite can't do the timezone math; JS can),
     // newest first for the rolling last-N window per session.
     const tradeRows = this.db.prepare(`
-      SELECT opened_at, pnl, risk, is_real FROM (
-        SELECT opened_at, closed_at, pnl, quantity * ABS(entry_price - stop_level) AS risk, 0 AS is_real
+      SELECT symbol, opened_at, pnl, risk, is_real FROM (
+        SELECT symbol, opened_at, closed_at, pnl, quantity * ABS(entry_price - stop_level) AS risk, 0 AS is_real
           FROM shadow_trades WHERE pnl IS NOT NULL
         UNION ALL
-        SELECT opened_at, closed_at, pnl, quantity * ABS(entry_price - stop_level) AS risk, 1 AS is_real
+        SELECT symbol, opened_at, closed_at, pnl, quantity * ABS(entry_price - stop_level) AS risk, 1 AS is_real
           FROM positions WHERE pnl IS NOT NULL
       ) ORDER BY closed_at DESC
-    `).all() as Array<{ opened_at: string; pnl: number; risk: number; is_real: number }>
+    `).all() as Array<{ symbol: string; opened_at: string; pnl: number; risk: number; is_real: number }>
     const sessAgg = new Map<SessionWindow, { all: SliceAgg; recent: { n: number; netR: number } }>()
+    const cellAgg = new Map<string, { all: { n: number; netR: number }; recent: { n: number; netR: number } }>()
     for (const t of tradeRows) {
       const s = sessionOf(t.opened_at)
       if (s === 'off_hours') continue
+      // Gating ledgers count only the TRADEABLE universe (grouped symbols).
+      // Retired-era symbols were poisoning the composite verdicts — e.g. −49R
+      // of "morning" losses on names the engine can no longer trade, benching
+      // a window whose index record is +24R over 40. Dead symbols gate nothing.
+      const g = correlationGroup(t.symbol)
+      if (g == null) continue
       const e = sessAgg.get(s) ?? { all: newSliceAgg(), recent: { n: 0, netR: 0 } }
       const r = t.risk > 0 ? t.pnl / t.risk : 0
       tallySlice(e.all, t.pnl, r, t.is_real === 1)
       if (e.recent.n < ROLLING_WINDOW.session) { e.recent.n++; e.recent.netR += r }
       sessAgg.set(s, e)
+      const ck = `${s}|${g}`
+      const c = cellAgg.get(ck) ?? { all: { n: 0, netR: 0 }, recent: { n: 0, netR: 0 } }
+      c.all.n++
+      c.all.netR += r
+      if (c.recent.n < ROLLING_WINDOW.sessionGroup) { c.recent.n++; c.recent.netR += r }
+      cellAgg.set(ck, c)
     }
+    const SESSION_GROUPS = ['us_index', 'gold', 'oil', 'bitcoin'] as const
     const sessions = SESSION_ORDER.map((s) => {
       const e = sessAgg.get(s)
-      return sessionVerdict({ session: s, ...(e?.all ?? newSliceAgg()) }, e?.recent)
+      const v = sessionVerdict({ session: s, ...(e?.all ?? newSliceAgg()) }, e?.recent)
+      const groups: Record<string, SessionGroupCell> = {}
+      for (const g of SESSION_GROUPS) {
+        const c = cellAgg.get(`${s}|${g}`)
+        groups[g] = {
+          n:          c?.all.n ?? 0,
+          netR:       Math.round((c?.all.netR ?? 0) * 100) / 100,
+          recentN:    c?.recent.n ?? 0,
+          recentNetR: Math.round((c?.recent.netR ?? 0) * 100) / 100,
+          status:     sessionBenchForGroup(c?.all, c?.recent, v.status === 'benched'),
+        }
+      }
+      return { ...v, groups }
     })
 
     return { strategies, patterns, sessions, patternPrior }
@@ -1508,10 +1580,21 @@ export class FlowTradeModule {
 
       this.retiredStrategies = retired
       this.benchedSessions   = benchedSess
+      // Cell-level bench map (session × asset group). The gate consults the
+      // symbol's own cell; thin cells inherited the window verdict when the
+      // cells were computed, so every lookup here is definitive.
+      const cellBench = new Map<string, boolean>()
+      for (const s of sessions) {
+        for (const [g, cell] of Object.entries(s.groups ?? {})) {
+          cellBench.set(`${s.session}|${g}`, cell.status === 'benched')
+        }
+      }
+      this.benchedSessionCells = cellBench
       this.scanner.setRetiredStrategies(retired)
       this.scanner.setBenchedPatterns(benched)
-      if (retired.size > 0 || benched.size > 0 || benchedSess.size > 0) {
-        console.log(`[flow-trade] evidence loop: retired = ${[...retired].join(', ') || 'none'}; benched patterns = ${[...benched].join(', ') || 'none'}; benched hours = ${[...benchedSess].join(', ') || 'none'}`)
+      const cellSummary = [...cellBench.entries()].filter(([, b]) => b).map(([k]) => k).join(', ')
+      if (retired.size > 0 || benched.size > 0 || benchedSess.size > 0 || cellSummary) {
+        console.log(`[flow-trade] evidence loop: retired = ${[...retired].join(', ') || 'none'}; benched patterns = ${[...benched].join(', ') || 'none'}; benched cells = ${cellSummary || 'none'}`)
       }
     } catch (e: any) {
       console.warn('[flow-trade] strategy-loop refresh failed:', e?.message)

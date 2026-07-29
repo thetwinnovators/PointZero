@@ -82,7 +82,7 @@ export interface PatternRecordRow {
 /** Rolling-window sizes: the verdict's basis once the window has enough
  *  samples, so ancient (often retired-era) history can't dominate forever —
  *  a pattern or hour that starts working un-benches on RECENT results. */
-export const ROLLING_WINDOW = { pattern: 20, session: 50 }
+export const ROLLING_WINDOW = { pattern: 20, session: 50, sessionGroup: 30 }
 
 export interface RecentRecord { n: number; netR: number }
 
@@ -185,6 +185,27 @@ export function minutesSinceOpenET(iso: string): number {
 
 export const SESSION_BENCH_RULE = { minSample: 15, maxNetR: 0 }
 
+/** Session × asset-group benching: the clock rule at the granularity where
+ *  the evidence actually lives. A composite window verdict punished gold and
+ *  oil for index losses (and everything for retired-era symbols that can no
+ *  longer trade at all). Each (window, correlation-group) cell earns its own
+ *  verdict once it holds SESSION_BENCH_RULE.minSample trades — preferring its
+ *  rolling window — and a thin cell INHERITS the whole window's verdict until
+ *  it has a record of its own. Capital gated, never data, as always. */
+export function sessionBenchForGroup(
+  cell:          { n: number; netR: number } | undefined,
+  cellRecent:    RecentRecord | undefined,
+  windowBenched: boolean,
+): 'active' | 'benched' {
+  const basis = cellRecent && cellRecent.n >= SESSION_BENCH_RULE.minSample
+    ? cellRecent
+    : cell
+  if (basis && basis.n >= SESSION_BENCH_RULE.minSample) {
+    return basis.netR <= SESSION_BENCH_RULE.maxNetR ? 'benched' : 'active'
+  }
+  return windowBenched ? 'benched' : 'active'
+}
+
 export interface SessionRecordRow {
   session: SessionWindow
   n:       number
@@ -200,11 +221,21 @@ export interface SessionRecordRow {
   realNetR?:   number
 }
 
+export interface SessionGroupCell {
+  n:          number
+  netR:       number
+  recentN:    number
+  recentNetR: number
+  status:     'active' | 'benched'
+}
+
 export interface SessionVerdict extends SessionRecordRow {
   status: 'active' | 'benched'
   /** Last-N window (most recent resolved trades) when available. */
   recentN?:    number
   recentNetR?: number
+  /** Per-asset-group verdicts inside this window (sessionBenchForGroup). */
+  groups?:     Record<string, SessionGroupCell>
 }
 
 export function sessionVerdict(row: SessionRecordRow, recent?: RecentRecord): SessionVerdict {

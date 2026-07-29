@@ -26,9 +26,10 @@ function AlertsFeed({ armedTp, closing, onTakeProfit }) {
         id: `tp-${d.positionId}-${d.tier}`, kind: 'tp', symbol: d.symbol, at: Date.now(),
         source: 'AI Advisor',
         title: `${d.strong ? 'Strong take-profit' : 'Take-profit'} — ${d.symbol} +${d.r}R`,
-        body:  d.strong
+        body:  (d.strong
           ? 'Deep in the profit zone. Bank at least part, or hold for the 2R bracket.'
-          : 'Crossed +1R net of costs — a solid win is on the table.',
+          : 'Crossed +1R net of costs — a solid win is on the table.')
+          + (d.evidence ? ` ${d.evidence}` : ''),
       })
     } else if (ev?.type === 'autopilot_blocked') {
       push({
