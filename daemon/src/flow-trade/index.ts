@@ -2546,10 +2546,18 @@ export class FlowTradeModule {
       // daily_loss_limit is the daemon's actual breaker line (equity captured at
       // the daily reset × the configured pct) — the UI must display this number
       // rather than re-deriving its own from a hardcoded 2%.
+      // r_used / r_allowed express the same budget in R (PRD §7.2): one R is
+      // the configured per-trade risk on today's equity base; only realized
+      // LOSSES consume the budget.
       const row = this.riskEngine.getDailyRisk()
+      const rBudget = this.riskEngine.perTradeRiskDollars(this.accountBalance)
       return {
         ...row,
         daily_loss_limit: Math.round(this.riskEngine.dailyLossLimit(this.accountBalance) * 100) / 100,
+        r_used:    rBudget > 0 ? Math.round(Math.max(0, -(row.realized_pnl ?? 0)) / rBudget * 100) / 100 : null,
+        r_allowed: this.riskEngine.maxDailyLossRConfigured(),
+        trades_today:       this.riskEngine.realTradesToday(),
+        max_trades_per_day: this.riskEngine.maxTradesPerDayConfigured(),
       }
     })
 

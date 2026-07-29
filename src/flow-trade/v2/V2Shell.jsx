@@ -33,6 +33,92 @@ const NAV = [
   { id: 'settings',    label: 'Settings',     icon: SettingsIcon },
 ]
 
+// ── Mode switch — Manual | Assisted | Autopilot (PRD §7.2 / §7.4) ────────────
+// PRD names over the existing modes: analyst = Manual (advise only),
+// approval = Assisted (confirm each trade), autopilot = Autopilot. Switching
+// INTO autopilot always goes through the Settings consent gate (risk limits
+// summarized, explicit confirm) — the header never bypasses it.
+const MODE_SEGMENTS = [
+  { id: 'analyst',   label: 'Manual',    title: 'AI advises only — signals and alerts, no orders' },
+  { id: 'approval',  label: 'Assisted',  title: 'AI proposes; you confirm each trade before it executes' },
+  { id: 'autopilot', label: 'Autopilot', title: 'AI trades automatically inside the risk envelope — switching on requires the Settings consent step' },
+]
+function ModeSwitch({ onNeedConsent }) {
+  const { aiMode, setAiMode } = useV2()
+  return (
+    <div
+      className="flex items-center rounded-full flex-shrink-0"
+      style={{ padding: 2, background: 'rgba(255,255,255,0.05)', border: '0.5px solid rgba(255,255,255,0.10)' }}
+    >
+      {MODE_SEGMENTS.map(({ id, label, title }) => {
+        const active = aiMode === id
+        return (
+          <button
+            key={id}
+            title={title}
+            onClick={() => {
+              if (id === aiMode) return
+              if (id === 'autopilot') { onNeedConsent() ; return }
+              setAiMode(id)
+            }}
+            style={{
+              fontSize: 10, fontWeight: 600, letterSpacing: '0.02em',
+              padding: '2px 9px', borderRadius: 999, border: 'none', cursor: 'pointer',
+              color: active ? (id === 'autopilot' ? '#0f172a' : '#e2e8f0') : 'rgba(255,255,255,0.40)',
+              background: active ? (id === 'autopilot' ? '#2dd4bf' : 'rgba(255,255,255,0.12)') : 'transparent',
+              transition: 'background 120ms, color 120ms',
+            }}
+          >
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+// ── Day P&L chip (UX spec §4.1): realized + unrealized, always visible ───────
+function DayPnlChip() {
+  const { risk } = useV2()
+  if (!risk?.accountLoaded) return null
+  const total = risk.dailyPL ?? 0
+  const pos   = total >= 0
+  return (
+    <div
+      className="flex items-center gap-1.5 rounded-full flex-shrink-0"
+      style={{ padding: '3px 10px', fontSize: 11, background: pos ? 'rgba(45,212,191,0.08)' : 'rgba(248,113,113,0.08)', border: `0.5px solid ${pos ? 'rgba(45,212,191,0.25)' : 'rgba(248,113,113,0.25)'}` }}
+      title={`Today's P&L: realized ${(risk.breakerRealizedPL ?? 0) >= 0 ? '+' : ''}$${(risk.breakerRealizedPL ?? 0).toFixed(2)} + unrealized ${(risk.unrealizedPL ?? 0) >= 0 ? '+' : ''}$${(risk.unrealizedPL ?? 0).toFixed(2)} on open positions`}
+    >
+      <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 500 }}>Today</span>
+      <span style={{ fontFamily: 'monospace', fontWeight: 600, color: pos ? '#2dd4bf' : '#f87171' }}>
+        {pos ? '+' : ''}${total.toFixed(0)}
+      </span>
+    </div>
+  )
+}
+
+// ── Daily R budget chip (PRD §7.2 / UX spec §4): risk used vs allowed ────────
+// Orange past 70% of the daily budget, red at/after Risk_Lock.
+function RiskBudgetChip() {
+  const { risk } = useV2()
+  if (!risk?.riskLoaded || risk.rAllowed == null) return null
+  const used = risk.rUsed ?? 0
+  const frac = risk.rAllowed > 0 ? used / risk.rAllowed : 0
+  const color = risk.circuitBreakerTripped || frac >= 1 ? '#f87171' : frac >= 0.7 ? '#fbbf24' : 'rgba(255,255,255,0.55)'
+  return (
+    <div
+      className="flex items-center gap-1.5 rounded-full flex-shrink-0"
+      style={{ padding: '3px 10px', fontSize: 11, background: 'rgba(255,255,255,0.04)', border: '0.5px solid rgba(255,255,255,0.10)' }}
+      title={`Daily risk budget: ${used.toFixed(2)}R of ${risk.rAllowed}R consumed (1R = the per-trade risk on today's equity). The breaker locks the day (Risk_Lock) at the closer of ${risk.rAllowed}R or the % cap.${risk.maxTradesPerDay != null ? ` Trades today: ${risk.tradesToday ?? 0}/${risk.maxTradesPerDay}.` : ''} Exposure: ${(risk.totalExposure ?? 0).toFixed(1)}% of equity.`}
+    >
+      <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 500 }}>Risk</span>
+      <span style={{ fontFamily: 'monospace', fontWeight: 600, color }}>
+        {used.toFixed(1)} / {risk.rAllowed}R
+      </span>
+    </div>
+  )
+}
+
 // ── Autopilot learning progress chip ─────────────────────────────────────────
 // Shows the current tier + how far along the validation ladder we are.
 // Shadow → Limited (20 trades) → Full (50 trades + PF≥1.3) × 4 stock classes.
@@ -157,6 +243,15 @@ export function V2Shell() {
               </span>
             </div>
           )}
+
+          {/* Mode: Manual | Assisted | Autopilot (autopilot via Settings consent) */}
+          {!offline && <ModeSwitch onNeedConsent={() => navTo('settings')} />}
+
+          {/* Day P&L (realized + unrealized on hover) */}
+          {!offline && <DayPnlChip />}
+
+          {/* Daily risk budget in R */}
+          {!offline && <RiskBudgetChip />}
 
           {/* Autopilot learning progress */}
           {!offline && <AutopilotProgressBadge onClick={() => navTo('strategies')} />}

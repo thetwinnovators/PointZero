@@ -1,11 +1,68 @@
 // src/flow-trade/v2/Risk.jsx
 // §6.3 — Risk — account-level exposure, limits, open positions, P&L
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, TrendingUp, TrendingDown, X } from 'lucide-react'
 import { T, useT, MetricCard, SectionLabel } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { flowTradeApi } from '../api.js'
 import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
+
+// ── Daily scoreboard (PRD §7.2.4) — W/L, realized, best & worst pattern ──────
+// Pattern lines come from the evidence loop's rolling window (recent record),
+// labeled as such — a single day rarely has enough resolutions to rank alone.
+function DailyScoreboard({ risk }) {
+  const [loop, setLoop] = useState(null)
+  useEffect(() => {
+    let alive = true
+    const load = () => flowTradeApi.getStrategyLoop()
+      .then(r => { if (alive) setLoop(r) })
+      .catch(() => { if (alive) setLoop(null) })
+    load()
+    const t = setInterval(load, 60_000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+
+  const withData = (loop?.patterns ?? []).filter(p => p.n > 0)
+  const byRecent = [...withData].sort((a, b) => (b.recentNetR ?? b.netR) - (a.recentNetR ?? a.netR))
+  const best = byRecent[0], worst = byRecent.at(-1)
+  const realized = risk.breakerRealizedPL ?? 0
+  const patLine = (p) => `${p.pattern.replace(/_/g, ' ')} ${(p.recentNetR ?? p.netR) >= 0 ? '+' : ''}${(p.recentNetR ?? p.netR).toFixed(2)}R`
+
+  return (
+    <div className="rounded-lg p-3" style={{ background: 'rgba(255,255,255,0.02)', border: '0.5px solid rgba(255,255,255,0.07)' }}>
+      <div style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.10em', marginBottom: 7 }}>
+        Daily scoreboard
+      </div>
+      <div className="flex items-center justify-between" style={{ fontSize: 11 }}>
+        <span style={{ color: T.fgTertiary }}>Closed trades</span>
+        <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>
+          <span style={{ color: '#2dd4bf' }}>{risk.winsToday ?? 0}W</span>
+          <span style={{ color: T.fgTertiary }}> / </span>
+          <span style={{ color: '#f87171' }}>{risk.lossesToday ?? 0}L</span>
+        </span>
+      </div>
+      <div className="flex items-center justify-between" style={{ fontSize: 11, marginTop: 4 }}>
+        <span style={{ color: T.fgTertiary }}>Realized</span>
+        <span style={{ fontFamily: 'monospace', fontWeight: 600, color: realized > 0 ? '#2dd4bf' : realized < 0 ? '#f87171' : T.fgTertiary }}>
+          {realized >= 0 ? '+' : ''}${realized.toFixed(2)}
+        </span>
+      </div>
+      {best && worst && (
+        <>
+          <div style={{ height: 0.5, background: 'rgba(255,255,255,0.08)', margin: '7px 0' }} />
+          <div className="flex items-center justify-between" style={{ fontSize: 10.5 }} title="From the pattern ledger's rolling recent window — see Strategies → Evidence loop">
+            <span style={{ color: T.fgTertiary }}>Best pattern</span>
+            <span style={{ fontFamily: 'monospace', color: '#2dd4bf' }}>{patLine(best)}</span>
+          </div>
+          <div className="flex items-center justify-between" style={{ fontSize: 10.5, marginTop: 3 }}>
+            <span style={{ color: T.fgTertiary }}>Worst pattern</span>
+            <span style={{ fontFamily: 'monospace', color: '#f87171' }}>{patLine(worst)}</span>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
 
 // MoneyCard-style surfaces (mirrors AddSymbols.jsx / MoneyCard.jsx)
 const SURFACE_SHEEN = 'linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0) 62%)'
@@ -392,12 +449,21 @@ export function RiskSidebar() {
         </div>
       )}
 
+      {/* Daily scoreboard (PRD §7.2.4) */}
+      <DailyScoreboard risk={r} />
+
       {/* Open positions */}
       <div>
         <div style={{ fontSize: 9, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
           Open positions
         </div>
         <div className="flex flex-col gap-2">
+          {MOCK_POSITIONS.filter(pos => !optimisticClosed.has(pos.symbol)).length === 0 && (
+            <div style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.55 }}>
+              None open. Each position shows its live R (profit ÷ risk taken at entry, net of costs)
+              and a <span style={{ color: '#2dd4bf', fontWeight: 600 }}>Take profit</span> button once it reaches +1R.
+            </div>
+          )}
           {MOCK_POSITIONS.filter(pos => !optimisticClosed.has(pos.symbol)).map((pos) => {
             const isLong   = pos.direction === 'long'
             const plPos    = pos.pl >= 0
@@ -441,12 +507,25 @@ export function RiskSidebar() {
 
                 {/* Text content */}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  {/* Row 1: Symbol + direction */}
+                  {/* Row 1: Symbol + direction + origin badge (UX spec §8.2) */}
                   <div className="flex items-center gap-2">
                     <span style={{ fontSize: 13, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary }}>{pos.symbol}</span>
                     <span style={{ fontSize: 10, fontWeight: 600, color: isLong ? T.long : T.short }}>
                       {isLong ? 'LONG' : 'SHORT'}
                     </span>
+                    {pos.originMode && pos.originMode !== 'external' && (
+                      <span
+                        title={pos.originMode === 'autopilot' ? 'Opened by the AI from a strategy signal' : 'Opened manually'}
+                        style={{
+                          fontSize: 8.5, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase',
+                          padding: '1px 5px', borderRadius: 3,
+                          color:      pos.originMode === 'autopilot' ? '#c4b5fd' : 'rgba(255,255,255,0.55)',
+                          background: pos.originMode === 'autopilot' ? 'rgba(139,92,246,0.15)' : 'rgba(255,255,255,0.07)',
+                        }}
+                      >
+                        {pos.originMode}
+                      </span>
+                    )}
                   </div>
                   {/* Row 2: Entry → Current + P&L */}
                   <div className="flex justify-between">

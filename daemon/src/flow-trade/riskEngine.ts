@@ -137,6 +137,15 @@ export class RiskEngine {
     return Math.min(pctCap, rCap)
   }
 
+  /** One R in dollars: the configured per-trade risk on today's equity base. */
+  perTradeRiskDollars(accountBalance: number): number {
+    const base = this.ensureToday().equity_open ?? accountBalance
+    return base * this.config.riskPerTradePct
+  }
+
+  maxDailyLossRConfigured(): number { return this.config.maxDailyLossR }
+  maxTradesPerDayConfigured(): number { return this.config.maxTradesPerDay }
+
   /** Record the equity base for today's daily-loss limit. COALESCE keeps the
    *  earliest snapshot of the day (a mid-session daemon restart must not move
    *  the breaker line). */

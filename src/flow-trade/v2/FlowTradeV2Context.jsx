@@ -56,6 +56,9 @@ function buildPositions(alpacaPos = [], localPos = [], signals = []) {
       currentR:    currentR != null ? Math.round(currentR * 100) / 100 : null,
       netPl:       Math.round((pl + partial - allowance) * 100) / 100,
       tpEligible:  currentR != null && currentR >= 1 && pl + partial - allowance > 0,
+      // Who opened it (UX spec §8.2): signal-born rows are AI entries;
+      // rows without a signal came from the manual order path (or externally).
+      originMode:  loc == null ? 'external' : loc.signal_id ? 'autopilot' : 'manual',
     }
   })
 }
@@ -77,13 +80,14 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = [], 
   // even though trades closed today are visible in the calendar.
   const _now = new Date()
   const _y = _now.getFullYear(), _m = _now.getMonth(), _d = _now.getDate()
-  const realized = localPos
-    .filter(p => {
-      if (!CLOSED_STATUSES.includes(p.status)) return false
-      const cd = new Date(p.closed_at ?? p.opened_at)
-      return cd.getFullYear() === _y && cd.getMonth() === _m && cd.getDate() === _d
-    })
-    .reduce((s, p) => s + (p.pnl ?? 0), 0)
+  const closedToday = localPos.filter(p => {
+    if (!CLOSED_STATUSES.includes(p.status)) return false
+    const cd = new Date(p.closed_at ?? p.opened_at)
+    return cd.getFullYear() === _y && cd.getMonth() === _m && cd.getDate() === _d
+  })
+  const realized    = closedToday.reduce((s, p) => s + (p.pnl ?? 0), 0)
+  const winsToday   = closedToday.filter(p => (p.pnl ?? 0) > 0).length
+  const lossesToday = closedToday.filter(p => (p.pnl ?? 0) < 0).length
 
   // Today's P&L = daemon's realized ledger (resets to 0 at each day start)
   // plus current unrealized on open positions. This reads $0.00 at the start
@@ -124,6 +128,14 @@ function buildRisk(account = {}, dailyRisk = {}, positions = [], localPos = [], 
     breakerRealizedPL:    dailyRisk.realized_pnl ?? 0,
     realizedPL:           realized,
     unrealizedPL:         unrealized,
+    // Daily risk budget in R (PRD §7.2) — computed by the daemon on the same
+    // equity base the breaker uses; null until the daily-risk row loads.
+    rUsed:                dailyRisk.r_used ?? null,
+    rAllowed:             dailyRisk.r_allowed ?? null,
+    tradesToday:          dailyRisk.trades_today ?? null,
+    maxTradesPerDay:      dailyRisk.max_trades_per_day ?? null,
+    winsToday,
+    lossesToday,
   }
 }
 
