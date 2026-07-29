@@ -55,13 +55,13 @@ const NODE_INFO = {
     'A stock breaks above a key resistance level on strong volume — a sign of real buying conviction. Flow Trade buys the breakout expecting the price to continue running higher.',
 
   etf:
-    'Exchange-Traded Funds that track baskets of stocks: SPY tracks the whole S&P 500, QQQ tracks the Nasdaq 100 tech index, IWM tracks smaller US companies. More predictable than individual stocks because they represent hundreds of companies at once.',
+    'The big-four index ETFs: SPY (S&P 500), QQQ (Nasdaq 100), IWM (small caps), DIA (Dow). The core of the current tradeable universe — deep liquidity, tight spreads, predictable behaviour.',
   mega_cap:
-    'The largest US companies by market value — Apple, Nvidia, Microsoft, Meta, and similar. Massive daily trading volume means tighter bid-ask spreads, cleaner setups, and easier fills. The most reliable bucket to learn on.',
+    'The largest US companies by market value — Apple, Nvidia, Microsoft. DORMANT: no mega-cap symbols are in the current tradeable universe (restricted mode trades approved ETFs only), so this lane collects no new data.',
   high_beta:
-    'Volatile stocks that move much more aggressively than the market — Tesla, Robinhood (HOOD), ASTS. Higher potential profit but higher risk. Flow Trade uses smaller position sizes here.',
+    'Volatile single stocks that move far more than the market — Tesla, HOOD. DORMANT: no high-beta symbols are in the current tradeable universe, so this lane collects no new data.',
   other:
-    'Mid-cap and small-cap stocks that don\'t fit the above groups. More varied and less predictable behaviour, but can produce large moves. Treated conservatively until more data is collected.',
+    'The approved ETF universe beyond the big four: VOO/IVV/QQQM index funds, gold (GLD, IAU, GLDM), oil (USO, UCO), and bitcoin (IBIT, FBTC, BITB, ARKB). Each family is risk-capped as its own correlation group.',
 }
 
 const T_LIMITED = 20
@@ -320,6 +320,7 @@ export function MLProgress() {
   const rafRef       = useRef(null)
 
   const [entries, setEntries] = useState([])
+  const [uni,     setUni]     = useState(null)   // current-era universe stats + ladder (null on older daemons)
   const [loop,    setLoop]    = useState(null)   // evidence-loop verdicts (null on older daemons)
   const [loading, setLoading] = useState(true)
   const [size,    setSize]    = useState({ W: 0, H: 0 })
@@ -340,6 +341,9 @@ export function MLProgress() {
         try { data = await flowTradeApi.getScorecardEffective() } catch { /* old daemon build */ }
         if (!Array.isArray(data)) data = await flowTradeApi.getScorecard()
         if (!cancelled) { setEntries(Array.isArray(data) ? data : []); setLoading(false) }
+        // Current-era universe stats + qualification ladder — card numbers
+        // come from here so this page reports only what the engine can trade.
+        try { const u = await flowTradeApi.getMlProgress(); if (!cancelled) setUni(u) } catch { /* older daemon */ }
         // Evidence-loop verdicts — retired strategies render frozen, not climbing.
         try { const lp = await flowTradeApi.getStrategyLoop(); if (!cancelled) setLoop(lp) } catch { /* older daemon */ }
       } catch { if (!cancelled) setLoading(false) }
@@ -362,42 +366,80 @@ export function MLProgress() {
   }, [])
 
   // ── Graph data ──────────────────────────────────────────────────────────────
+  // Tier chips always come from the enforcement rows (`entries`). Card
+  // STATISTICS prefer the current-era universe payload — the same
+  // dead-symbols-gate-nothing rule as the time-of-day ledger — falling back to
+  // raw scorecard aggregates only on older daemons without the route.
   const graph = useMemo(() => {
     if (!entries.length) return null
-    function agg(keyFn) {
+    function entriesBy(keyFn) {
       const m = {}
       for (const e of entries) {
         const k = keyFn(e)
-        if (!m[k]) m[k] = { entries: [], sample: 0, pnl: 0, wins: 0, v5: 0 }
-        m[k].entries.push(e); m[k].sample += e.sample_size
-        m[k].pnl += e.total_pnl; m[k].wins += e.wins
+        if (!m[k]) m[k] = { entries: [], v5: 0 }
+        m[k].entries.push(e)
         if (e.version === 'v5') m[k].v5++
       }
       return m
     }
-    const regimeData = agg(e => e.regime)
-    const stratData  = agg(e => e.strategy)
-    const bucketData = agg(e => e.symbol_bucket)
-
-    const rsEdges = [], sbEdges = []
-    for (const r of REGIMES) for (const s of STRATEGIES) {
-      const es = entries.filter(e => e.regime === r.id && e.strategy === s.id)
-      const sample = es.reduce((a, e) => a + e.sample_size, 0)
-      if (sample > 0) rsEdges.push({ from: r.id, to: s.id, sample,
-        avgPnl: es.reduce((a, e) => a + e.total_pnl, 0) / sample })
-    }
-    for (const s of STRATEGIES) for (const b of BUCKETS) {
-      const es = entries.filter(e => e.strategy === s.id && e.symbol_bucket === b.id)
-      const sample = es.reduce((a, e) => a + e.sample_size, 0)
-      if (sample > 0) sbEdges.push({ from: s.id, to: b.id, sample,
-        avgPnl: es.reduce((a, e) => a + e.total_pnl, 0) / sample })
+    const tiers = {
+      regime:   entriesBy(e => e.regime),
+      strategy: entriesBy(e => e.strategy),
+      bucket:   entriesBy(e => e.symbol_bucket),
     }
 
-    const totalSample = entries.reduce((a, e) => a + e.sample_size, 0)
+    function fromUniverse(dim, statMap) {
+      const out = {}
+      for (const [k, t] of Object.entries(tiers[dim])) {
+        const s = statMap?.[k]
+        out[k] = { ...t, sample: s?.sample ?? 0, pnl: s?.pnl ?? 0, wins: s?.wins ?? 0, dormant: (s?.sample ?? 0) === 0 }
+      }
+      return out
+    }
+    function fromEntries(dim, keyFn) {
+      const out = {}
+      for (const [k, t] of Object.entries(tiers[dim])) {
+        const es = t.entries
+        out[k] = {
+          ...t,
+          sample: es.reduce((a, e) => a + e.sample_size, 0),
+          pnl:    es.reduce((a, e) => a + e.total_pnl, 0),
+          wins:   es.reduce((a, e) => a + e.wins, 0),
+          dormant: false,
+        }
+      }
+      return out
+    }
+
+    const u = uni?.universe
+    const regimeData = u ? fromUniverse('regime',   u.regimes)    : fromEntries('regime')
+    const stratData  = u ? fromUniverse('strategy', u.strategies) : fromEntries('strategy')
+    const bucketData = u ? fromUniverse('bucket',   u.buckets)    : fromEntries('bucket')
+
+    let rsEdges = [], sbEdges = []
+    if (u) {
+      rsEdges = (u.rsEdges ?? []).filter(e => e.sample > 0)
+      sbEdges = (u.sbEdges ?? []).filter(e => e.sample > 0)
+    } else {
+      for (const r of REGIMES) for (const s of STRATEGIES) {
+        const es = entries.filter(e => e.regime === r.id && e.strategy === s.id)
+        const sample = es.reduce((a, e) => a + e.sample_size, 0)
+        if (sample > 0) rsEdges.push({ from: r.id, to: s.id, sample,
+          avgPnl: es.reduce((a, e) => a + e.total_pnl, 0) / sample })
+      }
+      for (const s of STRATEGIES) for (const b of BUCKETS) {
+        const es = entries.filter(e => e.strategy === s.id && e.symbol_bucket === b.id)
+        const sample = es.reduce((a, e) => a + e.sample_size, 0)
+        if (sample > 0) sbEdges.push({ from: s.id, to: b.id, sample,
+          avgPnl: es.reduce((a, e) => a + e.total_pnl, 0) / sample })
+      }
+    }
+
+    const totalSample = u?.totalSample ?? entries.reduce((a, e) => a + e.sample_size, 0)
     const allEdges    = [...rsEdges, ...sbEdges]
     const maxSample   = Math.max(1, ...allEdges.map(e => e.sample))
     return { regimeData, stratData, bucketData, rsEdges, sbEdges, allEdges, totalSample, maxSample }
-  }, [entries])
+  }, [entries, uni])
 
   // Node positions (recomputed on resize)
   const pos = useMemo(() => computePositions(size.W, size.H), [size])
@@ -469,8 +511,31 @@ export function MLProgress() {
 
   const hovNode = allNodes.find(n => n.id === hovered) ?? null
 
-  const totalTrades = entries.reduce((a, e) => a + e.sample_size, 0)
+  const totalTrades = uni?.universe?.totalSample ?? entries.reduce((a, e) => a + e.sample_size, 0)
   const qualified   = autopilot?.eligibleBuckets ?? 0
+
+  // "How close is real capital to coming back" — non-promoted combos ranked by
+  // distance to the Limited gate (the scorecard's own constants), plus combos
+  // locked behind the sticky auto-disable that need a manual re-enable first.
+  const nextUp = useMemo(() => {
+    const l = uni?.ladder ?? []
+    const live = l
+      .filter(c => !c.manualReenableRequired && c.status !== 'limited' && c.status !== 'full' && c.samples > 0)
+      .map(c => ({
+        ...c,
+        closeness: Math.min(1, c.samples / c.gate.minSample) * 0.7
+                 + Math.min(1, Math.max(0, c.expectancyR / c.gate.minExpectancyR)) * 0.3,
+      }))
+      .sort((a, b) => b.closeness - a.closeness)
+      .slice(0, 3)
+    const locked = l
+      .filter(c => c.manualReenableRequired && c.samples >= 10)
+      .sort((a, b) => b.samples - a.samples)
+      .slice(0, 2)
+    return { live, locked }
+  }, [uni])
+
+  const comboName = c => `${(STRATEGIES.find(s => s.id === c.strategy)?.label ?? c.strategy)} × ${c.bucket} × ${(REGIMES.find(r => r.id === c.regime)?.label ?? c.regime)}`
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', padding: '22px 20px 16px', position: 'relative' }}>
@@ -498,6 +563,39 @@ export function MLProgress() {
         </div>
       </div>
 
+      {/* Next to qualify — the page's actual question: how close is real capital? */}
+      {uni && (nextUp.live.length > 0 || nextUp.locked.length > 0) && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 12, flexShrink: 0, fontSize: 10.5, color: Th.fgTertiary }}>
+          <span style={{ fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: 9, color: 'rgba(255,255,255,0.35)' }}>
+            Next to qualify
+          </span>
+          {nextUp.live.map(c => (
+            <span
+              key={`${c.strategy}|${c.bucket}|${c.regime}`}
+              title={`Limited tier (0.35× size) needs ${c.gate.minSample}+ R-scored trades, expectancy ≥ +${c.gate.minExpectancyR}R, drawdown ≤ ${c.gate.maxDDR}R. Now: ${c.samples} samples, ${c.expectancyR >= 0 ? '+' : ''}${c.expectancyR}R expectancy, ${c.maxDdR}R max drawdown.`}
+              style={{ padding: '2px 8px', borderRadius: 4, background: 'rgba(255,255,255,0.04)', border: '0.5px solid rgba(255,255,255,0.10)' }}
+            >
+              <span style={{ color: Th.fgSecondary, fontWeight: 600 }}>{comboName(c)}</span>
+              {' '}·{' '}
+              <span style={{ fontFamily: 'monospace', color: c.gates.samples ? '#2dd4bf' : Th.fgSecondary }}>{c.samples}/{c.gate.minSample}</span>
+              {' '}·{' '}
+              <span style={{ fontFamily: 'monospace', color: c.gates.expectancy ? '#2dd4bf' : '#fbbf24' }}>
+                {c.expectancyR >= 0 ? '+' : ''}{c.expectancyR}R
+              </span>
+            </span>
+          ))}
+          {nextUp.locked.map(c => (
+            <span
+              key={`lk-${c.strategy}|${c.bucket}|${c.regime}`}
+              title={`Auto-disabled after a losing record (PF < 0.7 at 10+ trades). Auto-disable is sticky by design — this combo cannot re-promote on new data until it is manually re-enabled, no matter how its shadows perform.`}
+              style={{ padding: '2px 8px', borderRadius: 4, background: 'rgba(248,113,113,0.06)', border: '0.5px solid rgba(248,113,113,0.25)', color: 'rgba(252,165,165,0.75)' }}
+            >
+              🔒 {comboName(c)} — manual re-enable required
+            </span>
+          ))}
+        </div>
+      )}
+
       {/* Graph area */}
       <div ref={containerRef} style={{ flex: 1, position: 'relative', minHeight: 0 }}>
 
@@ -516,7 +614,11 @@ export function MLProgress() {
           if (!p) return null
           const d      = n.data
           const tier   = bestTier(d?.entries)
-          const color  = tierColor(tier)
+          // Dormant: this lane exists in the ladder but has ZERO trades in the
+          // current tradeable universe (e.g. mega-cap under ETF-only mode) — a
+          // red DISABLED chip over dead-era stats misrepresents the system.
+          const dormant = !!d?.dormant
+          const color  = dormant ? '#4b5563' : tierColor(tier)
           // Evidence loop: a retired strategy's lane is frozen history — no new
           // samples flow, so its card must stop reading as "climbing".
           const isRetired = n.layer === 1 && (loop?.retired ?? []).includes(n.id)
@@ -524,7 +626,7 @@ export function MLProgress() {
           const wr     = d?.sample > 0 ? Math.round(d.wins / d.sample * 100) : null
           const avgPnl = d?.sample > 0 ? d.pnl / d.sample : null
           const isHov  = hovered === n.id
-          const prog   = n.layer === 2 && d ? bucketProgress(tier, d.sample) : null
+          const prog   = n.layer === 2 && d && !dormant ? bucketProgress(tier, d.sample) : null
 
           return (
             <div
@@ -532,7 +634,11 @@ export function MLProgress() {
               className="glass-panel relative overflow-hidden"
               onMouseEnter={() => setHovered(n.id)}
               onMouseLeave={() => setHovered(null)}
-              title={isRetired ? 'Retired by the evidence loop — losing record; no signals, no shadows, frozen until reinstated' : undefined}
+              title={isRetired
+                ? 'Retired by the evidence loop — losing record; no signals, no shadows, frozen until reinstated'
+                : dormant
+                  ? 'Dormant — no symbols in the current tradeable universe, so this lane collects no data and gates nothing'
+                  : undefined}
               style={{
                 position: 'absolute',
                 left: p.x, top: p.y,
@@ -542,7 +648,7 @@ export function MLProgress() {
                 zIndex: isHov ? 10 : 1,
                 cursor: 'default',
                 transition: 'border-color 0.2s',
-                opacity: isRetired ? 0.45 : 1,
+                opacity: isRetired || dormant ? 0.45 : 1,
                 backgroundImage: 'linear-gradient(135deg,rgba(255,255,255,0.05),rgba(255,255,255,0) 62%)',
               }}
             >
@@ -552,7 +658,7 @@ export function MLProgress() {
               {/* Tier badge + scoring basis (R-ledger v5 vs legacy $ v4) */}
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 3 }}>
                 <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', color: hex, opacity: 0.9 }}>
-                  {isRetired ? 'RETIRED' : tier.toUpperCase()}
+                  {isRetired ? 'RETIRED' : dormant ? 'DORMANT' : tier.toUpperCase()}
                 </span>
                 {d && (
                   <span
@@ -718,7 +824,7 @@ export function MLProgress() {
           ◈ Edge Lab
         </button>
         <span style={{ marginLeft: 'auto', color: Th.fgTertiary, fontStyle: 'italic' }}>
-          Ring = win rate · Arc = progress to next tier
+          Ring = win rate · Arc = progress to next tier · stats count the tradeable universe only (same rule as the time-of-day ledger)
         </span>
       </div>
 

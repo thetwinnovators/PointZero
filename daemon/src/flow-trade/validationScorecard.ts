@@ -264,6 +264,40 @@ export class ValidationScorecard {
     return out
   }
 
+  /** How close each combo is to earning real capital back — computed with the
+   *  SAME gate constants refreshStatus enforces, so any page showing this can
+   *  never disagree with eligibility. v5 (R-ledger) rows only: that is the
+   *  ladder new-era qualification runs on. A disabled combo reports its gates
+   *  too, but `manualReenableRequired` is the honest headline — auto-disable
+   *  is sticky by design and promotion math never runs on it. */
+  getQualificationProgress(): Array<{
+    strategy: string; bucket: string; regime: string; status: string
+    samples: number; expectancyR: number; maxDdR: number
+    gate: { minSample: number; minExpectancyR: number; maxDDR: number }
+    gates: { samples: boolean; expectancy: boolean; drawdown: boolean }
+    manualReenableRequired: boolean
+  }> {
+    const rows = this.db.prepare(
+      `SELECT strategy, symbol_bucket, regime, status, sample_size, total_r, max_dd_r FROM scorecard WHERE version = 'v5'`,
+    ).all() as Array<{ strategy: string; symbol_bucket: string; regime: string; status: string; sample_size: number; total_r: number; max_dd_r: number | null }>
+    return rows.map((e) => {
+      const expectancyR = e.sample_size > 0 ? e.total_r / e.sample_size : 0
+      return {
+        strategy: e.strategy, bucket: e.symbol_bucket, regime: e.regime, status: e.status,
+        samples:     e.sample_size,
+        expectancyR: Math.round(expectancyR * 1000) / 1000,
+        maxDdR:      Math.round((e.max_dd_r ?? 0) * 100) / 100,
+        gate:        { ...LTD_V5 },
+        gates: {
+          samples:    e.sample_size >= LTD_V5.minSample,
+          expectancy: expectancyR >= LTD_V5.minExpectancyR,
+          drawdown:   (e.max_dd_r ?? 0) <= LTD_V5.maxDDR,
+        },
+        manualReenableRequired: e.status === 'disabled',
+      }
+    })
+  }
+
   /** Manual override — set a bucket to a specific status (both versions, so the
    *  override survives the v4→v5 eligibility preference). */
   setStatus(strategy: SetupType, bucket: SymbolBucket, regime: Regime, status: AutopilotTier): void {

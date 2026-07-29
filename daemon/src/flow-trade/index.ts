@@ -2102,6 +2102,61 @@ export class FlowTradeModule {
       return this.scorecard.getEffectiveEntries()
     })
 
+    // ── ML Progress — current-era stats + qualification distance ───────────
+    // Card statistics aggregate ROW-LEVEL outcomes restricted to the tradeable
+    // universe (grouped symbols) — the same rule as the time-of-day ledger, so
+    // no page in the app reports on symbols the engine can no longer trade.
+    // Tier truth stays with scorecard-effective; qualification distance comes
+    // from the scorecard's own gate constants (getQualificationProgress).
+    app.get('/flow-trade/ml-progress', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const rows = this.db.prepare(`
+        SELECT t.symbol, t.pnl, t.risk, COALESCE(t.setup, s.setup_type) AS strategy,
+               COALESCE(NULLIF(t.regime, ''), s.regime) AS regime
+        FROM (
+          SELECT symbol, pnl, quantity * ABS(entry_price - stop_level) AS risk, setup_type AS setup, regime, signal_id
+            FROM shadow_trades WHERE pnl IS NOT NULL
+          UNION ALL
+          SELECT symbol, pnl, quantity * ABS(entry_price - stop_level) AS risk, NULL AS setup, regime, signal_id
+            FROM positions WHERE pnl IS NOT NULL
+        ) t LEFT JOIN signals s ON s.id = t.signal_id
+      `).all() as Array<{ symbol: string; pnl: number; risk: number; strategy: string | null; regime: string | null }>
+
+      type Agg = { sample: number; wins: number; pnl: number; netR: number }
+      const mk = (): Agg => ({ sample: 0, wins: 0, pnl: 0, netR: 0 })
+      const regimes = new Map<string, Agg>(), strategies = new Map<string, Agg>(), buckets = new Map<string, Agg>()
+      const rsEdges = new Map<string, Agg>(), sbEdges = new Map<string, Agg>()
+      const tally = (m: Map<string, Agg>, k: string, t: { pnl: number; risk: number }) => {
+        const a = m.get(k) ?? mk()
+        a.sample++; a.pnl += t.pnl; a.netR += t.risk > 0 ? t.pnl / t.risk : 0
+        if (t.pnl > 0) a.wins++
+        m.set(k, a)
+      }
+      for (const t of rows) {
+        if (correlationGroup(t.symbol) == null) continue  // dead-era symbols report nothing
+        const bucket = symbolBucket(t.symbol)
+        if (t.regime)   tally(regimes, t.regime, t)
+        if (t.strategy) tally(strategies, t.strategy, t)
+        tally(buckets, bucket, t)
+        if (t.regime && t.strategy) tally(rsEdges, `${t.regime}|${t.strategy}`, t)
+        if (t.strategy) tally(sbEdges, `${t.strategy}|${bucket}`, t)
+      }
+      const objOf = (m: Map<string, Agg>) => Object.fromEntries(
+        [...m.entries()].map(([k, a]) => [k, { ...a, pnl: Math.round(a.pnl * 100) / 100, netR: Math.round(a.netR * 100) / 100 }]))
+      const edgeList = (m: Map<string, Agg>) => [...m.entries()].map(([k, a]) => {
+        const [from, to] = k.split('|')
+        return { from, to, sample: a.sample, avgPnl: a.sample > 0 ? a.pnl / a.sample : 0 }
+      })
+      return {
+        universe: {
+          regimes: objOf(regimes), strategies: objOf(strategies), buckets: objOf(buckets),
+          rsEdges: edgeList(rsEdges), sbEdges: edgeList(sbEdges),
+          totalSample: [...buckets.values()].reduce((s, a) => s + a.sample, 0),
+        },
+        ladder: this.scorecard.getQualificationProgress(),
+      }
+    })
+
     // ── Edge Lab — dimensional slicing of realized outcomes ───────────────
     // Honest by construction: only realized entry/stop/target outcomes are
     // sliced (no price paths exist in history, so alternate-exit hypotheticals
