@@ -339,6 +339,7 @@ export function WatchlistManager({ onSelectSymbol }) {
                       <span
                         title={`AI chart read: "${pr.type.replace(/_/g, ' ')}" (${pr.isBullish ? 'bullish' : 'bearish'}${pr.confirmed ? ', confirmation candle aligned' : ', unconfirmed'})${pr.streak >= 2 ? ` — ${pr.streak} ${pr.isBullish ? 'bullish' : 'bearish'} reads in a row (continuation structure)` : pr.kind === 'reversal' ? ' — direction flipped from the prior read (reversal structure)' : ''}${pr.seq ? `. Sequence: ${pr.seq.split('>').join(' → ').replace(/_/g, ' ')}` : ''}. Context only — entries still require the full 5-criteria gate.`}
                         style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: '0.04em', padding: '1px 6px', borderRadius: 3,
+                                 display: 'inline-block', maxWidth: 132, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                                  color: pr.isBullish ? '#2dd4bf' : '#fb7185',
                                  background: pr.isBullish ? 'rgba(45,212,191,0.10)' : 'rgba(251,113,133,0.10)',
                                  border: `0.5px solid ${pr.isBullish ? 'rgba(45,212,191,0.30)' : 'rgba(251,113,133,0.30)'}` }}

@@ -641,7 +641,9 @@ export function SymbolCard({
       <div className="flex gap-3 flex-1">
         <span className="w-0.5 shrink-0 self-stretch rounded-full transition-colors duration-200" style={{ background: accent }} />
         <div className="min-w-0 flex-1 flex flex-col gap-2.5">
-          <div className="flex items-center gap-2">
+          {/* flex-wrap: long pattern chips drop to their own row instead of
+              overlapping the ticker on narrow cards */}
+          <div className="flex items-center gap-2 flex-wrap" style={{ rowGap: 6 }}>
             <div className="flex flex-col gap-0.5 min-w-0">
               <span style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>{ticker}</span>
               {name && (
@@ -651,11 +653,13 @@ export function SymbolCard({
             {badge && <span style={{ marginLeft: 'auto', marginRight: onRemove ? 26 : 0, flexShrink: 0 }}>{badge}</span>}
             {showToggle && (
               <div
-                className="w-7 h-4 rounded-full relative cursor-pointer flex-shrink-0"
+                className="w-7 h-4 rounded-full cursor-pointer flex-shrink-0"
                 onClick={e => { e.stopPropagation(); setActive(v => !v) }}
                 title={active ? 'Pause scan' : 'Resume scan'}
                 style={{
-                  marginLeft: badge ? 0 : 'auto', marginRight: 32,
+                  // Pinned top-center of the card — out of the header row, so
+                  // ticker + pattern chips keep the full width.
+                  position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 1,
                   transition: 'background 0.2s, border-color 0.2s',
                   background: active ? 'rgba(45,212,191,0.45)' : 'rgba(255,255,255,0.12)',
                   border: `0.5px solid ${active ? 'rgba(45,212,191,0.55)' : 'rgba(255,255,255,0.18)'}`,

@@ -114,7 +114,7 @@ function StatusBar({ watchlist = [], onSymbolCount = 0, posCount = 0, maxPos = 3
 }
 
 // ── Triage card (8-row structured layout) ────────────────────────────────────
-function TriageCard({ sym, onSelect, isTopPick = false, isDisabledLeader = false, placeOrder, inPosition = false, feedBaseline = null, risk = null }) {
+function TriageCard({ sym, onSelect, isTopPick = false, isShadowLeader = false, isDisabledLeader = false, placeOrder, inPosition = false, feedBaseline = null, risk = null }) {
   const T = useT()
   const { aiMode } = useV2()
   const showTier   = (aiMode === 'autopilot' || aiMode === 'approval') && !!sym.autopilotTier
@@ -212,10 +212,19 @@ function TriageCard({ sym, onSelect, isTopPick = false, isDisabledLeader = false
         {isTopPick && (
           <span
             className="inline-flex items-center rounded flex-shrink-0"
-            title="Best actionable setup — ranked by validation tier (Full > Limited > Shadow), then confirmation × R/R. Signals from disabled strategies never take the star."
+            title="Best actionable setup from a lane that EARNED capital (Limited/Full tier) — the engine itself would fund this trade. Ranked by validation tier, then confirmation × R/R."
             style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', color: '#fbbf24', background: 'rgba(251,191,36,0.12)' }}
           >
             ★ Top pick
+          </span>
+        )}
+        {isShadowLeader && (
+          <span
+            className="inline-flex items-center rounded flex-shrink-0"
+            title="Ranked #1 by confirmation × R/R, but this strategy hasn't earned capital yet — the engine records it as a shadow trade and buys nothing. The star only appears when a proven lane would take the trade."
+            style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', color: 'rgba(255,255,255,0.55)', background: 'rgba(255,255,255,0.06)' }}
+          >
+            Best setup · unproven
           </span>
         )}
         {isDisabledLeader && (
@@ -316,21 +325,28 @@ function TriageCard({ sym, onSelect, isTopPick = false, isDisabledLeader = false
         </div>
       )}
 
-      {/* ── Row 6b: Lane record — the evidence behind a Disabled verdict, on
-             the card face so the warning is as loud as the order button. ── */}
-      {sym.autopilotTier === 'disabled' && sym.lane && (
-        <div
-          className="flex items-center gap-2 px-3 py-2"
-          style={{ borderBottom: `0.5px solid ${T.borderDefault}`, background: 'rgba(248,113,113,0.06)' }}
-        >
-          <AlertTriangle size={11} style={{ color: T.danger, flexShrink: 0 }} />
-          <span style={{ fontSize: 11, color: T.fgPrimary, lineHeight: 1.45 }}>
-            Lane record <strong style={{ fontFamily: 'monospace' }}>{sym.lane.expectancy_r >= 0 ? '+' : ''}{sym.lane.expectancy_r.toFixed(2)}R</strong>/trade
-            over <strong style={{ fontFamily: 'monospace' }}>{sym.lane.samples}</strong> trades — capital gated, shadows still scoring
-            {sym.lane.locked ? '; re-enable is manual' : ''}.
-          </span>
-        </div>
-      )}
+      {/* ── Row 6b: Lane record — the evidence behind the verdict, on the
+             card face so it's as loud as the order button. Red for a
+             disabled (gated) lane; neutral for the unproven leader. ── */}
+      {sym.lane && (sym.autopilotTier === 'disabled' || isShadowLeader) && (() => {
+        const gated = sym.autopilotTier === 'disabled'
+        return (
+          <div
+            className="flex items-center gap-2 px-3 py-2"
+            style={{ borderBottom: `0.5px solid ${T.borderDefault}`, background: gated ? 'rgba(248,113,113,0.06)' : 'rgba(255,255,255,0.03)' }}
+          >
+            <AlertTriangle size={11} style={{ color: gated ? T.danger : T.fgTertiary, flexShrink: 0 }} />
+            <span style={{ fontSize: 11, color: T.fgPrimary, lineHeight: 1.45 }}>
+              {gated ? 'Lane record ' : 'Unproven lane — record '}
+              <strong style={{ fontFamily: 'monospace' }}>{sym.lane.expectancy_r >= 0 ? '+' : ''}{sym.lane.expectancy_r.toFixed(2)}R</strong>/trade
+              over <strong style={{ fontFamily: 'monospace' }}>{sym.lane.samples}</strong> trade{sym.lane.samples === 1 ? '' : 's'}
+              {gated
+                ? <> — capital gated, shadows still scoring{sym.lane.locked ? '; re-enable is manual' : ''}.</>
+                : <> — the engine scores it, no capital until promoted.</>}
+            </span>
+          </div>
+        )
+      })()}
 
       {/* ── Row 7: Confirmation-score dots + feed badge ── */}
       {/* Null = no score at all (no live signal / legacy row) — hide the meter
@@ -641,10 +657,11 @@ export function Dashboard({ onSelectSymbol }) {
   // Cards suppress their feed badge when it matches this strip-level aggregate
   const feedBaseline = aggregateFeedStatus(watchlist)
 
-  // Top pick — best actionable signal whose strategy isn't disabled. When every
-  // actionable signal is from a disabled bucket, the leader gets an honest
-  // "best chart, disabled strategy" label instead of the star.
-  const { topPick, disabledLeader } = pickTop(actionable)
+  // Top pick — the star is an endorsement: only a signal the engine would
+  // actually fund (Limited/Full lane) wears it. The best unproven-lane signal
+  // gets "Best setup · unproven"; when every actionable signal is from a
+  // disabled bucket, the leader gets "best chart, disabled strategy".
+  const { topPick, shadowLeader, disabledLeader } = pickTop(actionable)
 
   return (
     <div className="flex flex-col flex-1 min-w-0">
@@ -738,7 +755,7 @@ export function Dashboard({ onSelectSymbol }) {
             ) : (
               <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
                 {actionable.map(sym => (
-                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} isDisabledLeader={sym.ticker === disabledLeader?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
+                  <TriageCard key={sym.ticker} sym={sym} onSelect={onSelectSymbol} isTopPick={sym.ticker === topPick?.ticker} isShadowLeader={sym.ticker === shadowLeader?.ticker} isDisabledLeader={sym.ticker === disabledLeader?.ticker} placeOrder={placeOrder} inPosition={positions.some(p => p.symbol === sym.ticker)} feedBaseline={feedBaseline} risk={risk} />
                 ))}
               </div>
             )}
