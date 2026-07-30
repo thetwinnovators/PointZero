@@ -19,6 +19,7 @@ import { ActivityLog }  from './ActivityLog.jsx'
 import { Settings }     from './Settings.jsx'
 import { Strategies }   from './Strategies.jsx'
 import { MLProgress }   from './MLProgress.jsx'
+import { Patterns }     from './Patterns.jsx'
 import { RiskSidebar }  from './Risk.jsx'
 
 // ── Nav items ─────────────────────────────────────────────────────────────────
@@ -27,6 +28,7 @@ const NAV = [
   { id: 'journal',     label: 'Trade journal',icon: BookOpen     },
   { id: 'activity',    label: 'Activity log', icon: ScrollText   },
   { id: 'strategies',   label: 'Strategies',   icon: BookMarked   },
+  { id: 'patterns',     label: 'Patterns',     icon: BookOpen     },
   { id: 'ml-progress', label: 'ML Progress',  icon: Network      },
   { id: 'settings',    label: 'Settings',     icon: SettingsIcon },
 ]
@@ -402,6 +404,7 @@ export function V2Shell() {
           {screen === 'journal'          && <Journal />}
           {screen === 'activity'         && <ActivityLog />}
           {screen === 'strategies'       && <Strategies />}
+          {screen === 'patterns'         && <Patterns />}
           {screen === 'ml-progress'     && <MLProgress />}
           {screen === 'settings'         && <Settings />}
         </div>
