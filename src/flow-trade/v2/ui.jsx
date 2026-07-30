@@ -657,9 +657,9 @@ export function SymbolCard({
                 onClick={e => { e.stopPropagation(); setActive(v => !v) }}
                 title={active ? 'Pause scan' : 'Resume scan'}
                 style={{
-                  // Pinned top-center of the card — out of the header row, so
-                  // ticker + pattern chips keep the full width.
-                  position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 1,
+                  // Pinned top-right, just left of the remove button — out of
+                  // the header row, so ticker + pattern chips keep the width.
+                  position: 'absolute', top: 10, right: onRemove ? 34 : 8, zIndex: 1,
                   transition: 'background 0.2s, border-color 0.2s',
                   background: active ? 'rgba(45,212,191,0.45)' : 'rgba(255,255,255,0.12)',
                   border: `0.5px solid ${active ? 'rgba(45,212,191,0.55)' : 'rgba(255,255,255,0.18)'}`,
