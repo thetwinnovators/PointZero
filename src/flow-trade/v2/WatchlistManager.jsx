@@ -138,16 +138,52 @@ export function WatchlistManager({ onSelectSymbol }) {
     return () => { alive = false }
   }, [tab, benchScan])
 
-  // Ranked by today's move, high to low — the day's winners float to the top
-  // of the grid and re-order live as prices tick. No price data sorts last.
+  // Live pattern-ledger confidences — the weights behind the engine-interest
+  // ranking below. Refreshed every 5 min; on failure ranking degrades to
+  // price-move only (older daemons).
+  const [patternLedger, setPatternLedger] = useState({})
+  useEffect(() => {
+    let alive = true
+    const load = () => flowTradeApi.getStrategyLoop()
+      .then(r => {
+        if (!alive || !r?.patterns) return
+        const m = {}
+        for (const p of r.patterns) m[p.pattern] = { confidence: p.confidence ?? 0, n: p.n ?? 0 }
+        setPatternLedger(m)
+      })
+      .catch(() => {})
+    load()
+    const id = setInterval(load, 5 * 60_000)
+    return () => { alive = false; clearInterval(id) }
+  }, [])
+
+  // Engine-interest ranking — "what the engine cares about" floats up, not
+  // just "what moved": live signal ≫ fresh confirmed pattern (weighted by its
+  // ledger confidence, big bonus once it clears the Plan B bar) ≫ forming
+  // pattern ≫ today's move. No data sorts last.
+  const liveSignalSyms = new Set(
+    signals.filter(s => s.status === 'active' && s.expires_at && new Date(s.expires_at).getTime() > Date.now()).map(s => s.symbol),
+  )
+  const interestScore = (ticker) => {
+    const e = enriched.find(x => x.ticker === ticker)
+    if (!e) return -1
+    let score = 0
+    if (liveSignalSyms.has(ticker)) score += 1000
+    const pr = e.patternRead
+    if (pr && Date.now() - pr.at < 20 * 60_000) {
+      const led  = patternLedger[pr.type]
+      const conf = led?.confidence ?? 25
+      const proven = (led?.confidence ?? 0) >= 55 && (led?.n ?? 0) >= 5
+      score += pr.confirmed ? conf + (proven ? 60 : 0) : conf * 0.4
+      if ((pr.streak ?? 0) >= 2) score += 8
+    }
+    if (e.changePct != null) score += Math.min(30, Math.abs(e.changePct) * 3)
+    return score
+  }
   const symbols = rawWatchlist.filter(isActive).map(w => w.symbol)
     .sort((a, b) => {
-      const ca = enriched.find(e => e.ticker === a)?.changePct
-      const cb = enriched.find(e => e.ticker === b)?.changePct
-      if (ca == null && cb == null) return a.localeCompare(b)
-      if (ca == null) return 1
-      if (cb == null) return -1
-      return cb - ca
+      const d = interestScore(b) - interestScore(a)
+      return d !== 0 ? d : a.localeCompare(b)
     })
   const symbolSet  = new Set(symbols)
   const watchlistFull = symbols.length >= 30  // Alpaca free feed drops ALL symbols above 30 subscriptions
@@ -283,6 +319,20 @@ export function WatchlistManager({ onSelectSymbol }) {
                 const e = getEnriched(ticker)
                 const pr = e.patternRead
                 const prFresh = pr && Date.now() - pr.at < 20 * 60_000
+                // Why-line: what the engine sees on this symbol RIGHT NOW and
+                // what that's worth per the ledger — replaces the mute "In scan".
+                const led    = pr ? patternLedger[pr.type] : null
+                const proven = led != null && led.confidence >= 55 && led.n >= 5
+                const prettyType = pr ? pr.type.replace(/_/g, ' ') : null
+                const footerNote = liveSignalSyms.has(ticker)
+                  ? '⚡ Signal live — see Actionable now'
+                  : prFresh
+                    ? (pr.confirmed
+                        ? (proven
+                            ? `${prettyType} confirmed · proven ${led.confidence}% — Plan B eligible`
+                            : `${prettyType} confirmed · unproven${led ? ` ${led.confidence}%` : ''} — measuring`)
+                        : `${prettyType} forming — awaiting confirmation`)
+                    : 'No fresh read — measuring'
                 const badge = (
                   <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
                     {prFresh && (
@@ -312,6 +362,7 @@ export function WatchlistManager({ onSelectSymbol }) {
                     onRemove={handleRemove}
                     onClick={onSelectSymbol ? () => onSelectSymbol(ticker) : undefined}
                     badge={badge}
+                    footerNote={footerNote}
                     chartId="wl"
                   />
                 )

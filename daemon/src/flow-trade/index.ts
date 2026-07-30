@@ -2079,13 +2079,24 @@ export class FlowTradeModule {
       if (!requireAuth(req, reply)) return
       const rows = this.db.prepare('SELECT * FROM signals ORDER BY fired_at DESC LIMIT 50').all() as Signal[]
       const fallbackRegime = this.regimeClassifier.getRegime()
+      // Lane records — the scorecard's measured expectancy for each strategy ×
+      // bucket × regime. Attached so a gated card can show the RECORD behind
+      // the verdict ("−1.60R over 16"), not just a Disabled chip.
+      const lanes = new Map<string, { samples: number; expectancy_r: number; status: string; locked: boolean }>()
+      for (const l of this.scorecard.getQualificationProgress()) {
+        lanes.set(`${l.strategy}|${l.bucket}|${l.regime}`, {
+          samples: l.samples, expectancy_r: l.expectancyR, status: l.status, locked: l.manualReenableRequired,
+        })
+      }
       // Attach the live autopilot tier so the UI can show why a setup is / isn't auto-placed.
-      return rows.map(s => ({
-        ...s,
-        autopilot_tier: this.autopilotTierFor(
-          s.setup_type as SetupType, s.symbol, (s.regime ?? fallbackRegime) as Regime,
-        ),
-      }))
+      return rows.map(s => {
+        const regime = (s.regime ?? fallbackRegime) as Regime
+        return {
+          ...s,
+          autopilot_tier: this.autopilotTierFor(s.setup_type as SetupType, s.symbol, regime),
+          lane: lanes.get(`${s.setup_type}|${symbolBucket(s.symbol)}|${regime}`) ?? null,
+        }
+      })
     })
 
     app.get('/flow-trade/alpaca/account', async (req, reply) => {

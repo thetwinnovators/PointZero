@@ -316,6 +316,22 @@ function TriageCard({ sym, onSelect, isTopPick = false, isDisabledLeader = false
         </div>
       )}
 
+      {/* ── Row 6b: Lane record — the evidence behind a Disabled verdict, on
+             the card face so the warning is as loud as the order button. ── */}
+      {sym.autopilotTier === 'disabled' && sym.lane && (
+        <div
+          className="flex items-center gap-2 px-3 py-2"
+          style={{ borderBottom: `0.5px solid ${T.borderDefault}`, background: 'rgba(248,113,113,0.06)' }}
+        >
+          <AlertTriangle size={11} style={{ color: T.danger, flexShrink: 0 }} />
+          <span style={{ fontSize: 11, color: T.danger, lineHeight: 1.45 }}>
+            Lane record <strong style={{ fontFamily: 'monospace' }}>{sym.lane.expectancy_r >= 0 ? '+' : ''}{sym.lane.expectancy_r.toFixed(2)}R</strong>/trade
+            over <strong style={{ fontFamily: 'monospace' }}>{sym.lane.samples}</strong> trades — capital gated, shadows still scoring
+            {sym.lane.locked ? '; re-enable is manual' : ''}.
+          </span>
+        </div>
+      )}
+
       {/* ── Row 7: Confirmation-score dots + feed badge ── */}
       {/* Null = no score at all (no live signal / legacy row) — hide the meter
           rather than render a fabricated 0/5. */}

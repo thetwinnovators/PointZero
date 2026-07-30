@@ -209,6 +209,10 @@ function buildWatchlist(rawList = [], signals = [], quotes = {}, barsMap = {}, f
         firedAt:       signal?.fired_at         ?? null,
         expiresAt:     signal?.expires_at      ?? null,
         autopilotTier: signal?.autopilot_tier  ?? null,   // shadow|limited|full|disabled (from daemon eligibility)
+        // Scorecard record for this signal's strategy × bucket × regime lane
+        // ({samples, expectancy_r, status, locked}) — the evidence behind a
+        // Disabled chip, shown on the card face.
+        lane:          signal?.lane            ?? null,
         // What the engine DID with this signal: filled|rejected|unknown, null =
         // not acted on. Cards swap the order button for an honest outcome chip.
         attemptStatus: signal?.attempt_status  ?? null,
