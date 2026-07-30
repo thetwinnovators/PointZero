@@ -3,7 +3,8 @@
 // standalone "Candlestick Suite" prototype, restyled to the FlowAgent design
 // system and fused with the LIVE evidence loop: every textbook card also
 // shows the pattern's real record (confidence, W/L, net R) from the ledger.
-// Patterns gate trades here — they never trigger them — and the cards say so.
+// Patterns gate every strategy's trades; ledger-proven ones (confidence ≥ 55,
+// n ≥ 5) can also trigger directly via Pattern Rejection (Plan B) — the cards say so.
 import { useEffect, useMemo, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { T, useT } from './ui.jsx'
@@ -314,7 +315,9 @@ export function Patterns() {
         <h2 style={{ fontSize: 18, fontWeight: 500, color: T.fgPrimary, marginBottom: 2 }}>Candlestick patterns</h2>
         <p style={{ fontSize: 12, color: T.fgSecondary, maxWidth: 640, lineHeight: 1.6 }}>
           The textbook next to the ledger: every pattern the engine detects, what it looks like, what it means —
-          and its live record from the evidence loop. Patterns gate trades in Flow Trade; they never trigger them.
+          and its live record from the evidence loop. Every pattern gates trades; a pattern that has <em>earned</em> its
+          record (confidence ≥ 55 over 5+ resolved trades) can also trigger one directly via Pattern Rejection (Plan B),
+          shadow-first like every strategy.
         </p>
       </div>
 
@@ -409,7 +412,7 @@ export function Patterns() {
                 <p style={{ fontSize: 11, color: T.fgSecondary, lineHeight: 1.6, margin: '8px 0 0' }}>
                   {l?.status === 'benched'
                     ? 'This pattern is currently benched: its record is negative at 10+ resolved trades, so it earns no confirmation credit until the rolling window recovers. It is still detected and recorded on every signal.'
-                    : 'In Flow Trade this pattern never fires a trade by itself — an aligned read at a key level earns confirmation credit inside the 5-criteria gate, and its ledger record sets its confidence score.'}
+                    : 'An aligned read at a key level earns confirmation credit inside the 5-criteria gate, and this ledger record sets the confidence score. At confidence ≥ 55 over 5+ resolved trades, the pattern also unlocks Pattern Rejection (Plan B): a confirmed read at a key level can fire its own trade — shadow-first until the strategy earns promotion.'}
                 </p>
               </div>
             </div>

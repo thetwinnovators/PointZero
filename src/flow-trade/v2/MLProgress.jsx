@@ -21,6 +21,8 @@ const STRATEGIES = [
   { id: 'vwap_reclaim',          label: 'VWAP Rcl', full: 'VWAP Reclaim' },
   { id: 'vwap_failure',          label: 'VWAP Fail',full: 'VWAP Failure' },
   { id: 'momentum_breakout',     label: 'Mom BK',   full: 'Momentum Breakout' },
+  { id: 'orb',                   label: 'ORB',      full: 'Opening Range Breakout' },
+  { id: 'pattern_rejection',     label: 'Pattern',  full: 'Pattern Rejection (Plan B)' },
 ]
 const BUCKETS = [
   { id: 'etf',       label: 'ETF',     full: 'ETFs (SPY · QQQ · IWM)' },
@@ -107,6 +109,11 @@ const PAD_X = 0.14
 const PAD_Y_TOP = 90
 const PAD_Y_BOT = 100
 const COLS_PCT = [PAD_X, 0.5, 1 - PAD_X]
+// Minimum vertical center-to-center distance between cards in a column —
+// cards are ~146px tall, so anything under this overlaps. When the tallest
+// column needs more room than the viewport gives, the stage grows and the
+// graph area scrolls instead of stacking cards on top of each other.
+const MIN_ROW_SPACING = 158
 
 function computePositions(W, H) {
   if (!W || !H) return {}
@@ -441,8 +448,16 @@ export function MLProgress() {
     return { regimeData, stratData, bucketData, rsEdges, sbEdges, allEdges, totalSample, maxSample }
   }, [entries, uni])
 
+  // Stage height: the measured viewport, or taller when the biggest column
+  // (7 strategies since Plan B) needs the room — the graph area then scrolls.
+  const stageH = useMemo(() => {
+    const maxLen = Math.max(REGIMES.length, STRATEGIES.length, BUCKETS.length)
+    const needed = PAD_Y_TOP + PAD_Y_BOT + (maxLen - 1) * MIN_ROW_SPACING
+    return Math.max(size.H || 0, needed)
+  }, [size])
+
   // Node positions (recomputed on resize)
-  const pos = useMemo(() => computePositions(size.W, size.H), [size])
+  const pos = useMemo(() => computePositions(size.W, stageH), [size, stageH])
 
   // Sync pos into stateRef so canvas draw reads it without re-creating the effect
   useEffect(() => { stateRef.current.pos = pos }, [pos])
@@ -451,10 +466,10 @@ export function MLProgress() {
   const draw = useCallback(() => {
     const canvas = canvasRef.current
     if (!canvas || !graph) return
-    const { W, H } = size
+    const W = size.W, H = stageH
     if (!W || !H) return
     const dpr = window.devicePixelRatio || 1
-    if (canvas.width !== Math.round(W * dpr)) {
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
       canvas.width  = Math.round(W * dpr)
       canvas.height = Math.round(H * dpr)
       canvas.style.width  = `${W}px`
@@ -492,7 +507,7 @@ export function MLProgress() {
     ctx.fillStyle    = 'rgba(255,255,255,0.18)'
     ;[['REGIME', COLS_PCT[0]], ['STRATEGY', COLS_PCT[1]], ['BUCKET', COLS_PCT[2]]]
       .forEach(([lbl, pct]) => ctx.fillText(lbl, pct * W, 10))
-  }, [graph, size])
+  }, [graph, size, stageH])
 
   useEffect(() => {
     rafRef.current = requestAnimationFrame(draw)
@@ -596,8 +611,8 @@ export function MLProgress() {
         </div>
       )}
 
-      {/* Graph area */}
-      <div ref={containerRef} style={{ flex: 1, position: 'relative', minHeight: 0 }}>
+      {/* Graph area — scrolls when the tallest column outgrows the viewport */}
+      <div ref={containerRef} style={{ flex: 1, position: 'relative', minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
 
         {loading && (
           <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: Th.fgTertiary, fontSize: 12, zIndex: 2 }}>
@@ -605,8 +620,11 @@ export function MLProgress() {
           </div>
         )}
 
+        {/* Stage — full computed height; cards + edges position inside it */}
+        <div style={{ position: 'relative', width: '100%', height: stageH }}>
+
         {/* Canvas — edges + particles only */}
-        <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, display: 'block', width: '100%', height: '100%' }} />
+        <canvas ref={canvasRef} style={{ position: 'absolute', left: 0, top: 0, display: 'block' }} />
 
         {/* Node cards — glass-panel with corner FlowRing */}
         {allNodes.map(n => {
@@ -784,6 +802,7 @@ export function MLProgress() {
             </div>
           )
         })()}
+        </div>
       </div>
 
       {/* Legend */}

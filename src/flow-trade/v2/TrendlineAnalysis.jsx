@@ -122,7 +122,7 @@ function TrendlineCard({ sym }) {
         style={{ borderBottom: `0.5px solid ${T.borderDefault}`, background: headerBg, gap: '6px 8px' }}
       >
         <span style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, letterSpacing: '0.10em', textTransform: 'uppercase', flexShrink: 0 }}>
-          AI Trendline
+          Trendline read
         </span>
         <span style={{ fontSize: 14, fontWeight: 700, color: T.fgPrimary, fontFamily: 'monospace', flexShrink: 0 }}>
           {sym.ticker}

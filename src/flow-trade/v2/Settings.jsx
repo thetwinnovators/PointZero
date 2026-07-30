@@ -8,9 +8,9 @@ import { useV2 } from './FlowTradeV2Context.jsx'
 // ── AI Mode selector ──────────────────────────────────────────────────────────
 const AI_MODES = [
   { id: 'off',       label: 'Off',             consequence: 'Scanner is paused. No analysis.' },
-  { id: 'analyst',   label: 'Analyst',         consequence: 'AI reads and scores setups. No orders placed.' },
-  { id: 'approval',  label: 'Approval-gated',  consequence: 'AI finds setups; you approve each trade before it executes.' },
-  { id: 'autopilot', label: 'Autopilot',       consequence: 'AI places trades automatically. No confirmation required.' },
+  { id: 'analyst',   label: 'Analyst',         consequence: 'Engine reads and scores setups. No orders placed.' },
+  { id: 'approval',  label: 'Approval-gated',  consequence: 'Engine finds setups; you approve each trade before it executes.' },
+  { id: 'autopilot', label: 'Autopilot',       consequence: 'Engine places trades automatically. No confirmation required.' },
 ]
 
 function ModeCard({ mode, active, onSelect, isLast }) {
@@ -142,7 +142,7 @@ export function Settings() {
 
         {/* ── Left: AI Mode (fixed width) ── */}
         <div className="flex flex-col gap-3" style={{ width: 260, flexShrink: 0 }}>
-          <SectionLabel>AI mode</SectionLabel>
+          <SectionLabel>Trading mode</SectionLabel>
           <div className="rounded-lg overflow-hidden" style={{ border: `0.5px solid ${T.borderDefault}` }}>
             {AI_MODES.map((m, i) => (
               <ModeCard key={m.id} mode={m} active={mode === m.id} onSelect={selectMode} isLast={i === AI_MODES.length - 1} />
@@ -155,7 +155,7 @@ export function Settings() {
               <div className="flex items-start gap-2">
                 <AlertTriangle size={13} style={{ color: T.danger, marginTop: 1, flexShrink: 0 }} />
                 <span style={{ fontSize: 12, color: T.danger, lineHeight: 1.55 }}>
-                  <strong>Enable Autopilot?</strong> The AI will place trades automatically with no per-trade confirmation. Make sure your risk settings and kill switch are where you want them.
+                  <strong>Enable Autopilot?</strong> The engine will place trades automatically with no per-trade confirmation. Make sure your risk settings and kill switch are where you want them.
                 </span>
               </div>
               <div className="flex gap-2">

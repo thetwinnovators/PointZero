@@ -454,7 +454,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, isDisabledLeader = false
                 </button>
               )
             })()}
-            {/* No live window — show the AI's stance as a label, not an order button */}
+            {/* No live window — show the engine's stance as a label, not an order button */}
             {!signalLive && sym.direction && (
               <span
                 className="flex-shrink-0 rounded"
@@ -466,7 +466,7 @@ function TriageCard({ sym, onSelect, isTopPick = false, isDisabledLeader = false
                   background: isLong ? 'rgba(45,212,191,0.08)' : 'rgba(251,113,133,0.08)',
                 }}
               >
-                AI: {isLong ? '↑ BUY' : '↓ SELL'}
+                Engine: {isLong ? '↑ BUY' : '↓ SELL'}
               </span>
             )}
           </>

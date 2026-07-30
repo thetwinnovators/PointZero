@@ -14,6 +14,8 @@ const PROTOCOL_LABEL = {
   vwap_reclaim:          'VWAP Rcl',
   vwap_failure:          'VWAP Fail',
   momentum_breakout:     'Mom BK',
+  orb:                   'ORB',
+  pattern_rejection:     'Pattern Rej',
 }
 
 function readCache() {

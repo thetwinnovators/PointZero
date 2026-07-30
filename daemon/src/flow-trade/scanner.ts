@@ -6,6 +6,7 @@ import { VwapFamilyRule } from './rules/vwapFamily.js'
 import { OrbDetectorRule } from './rules/orbDetector.js'
 import { PullbackContinuationRule } from './rules/pullbackContinuation.js'
 import { FailedBreakoutFadeRule } from './rules/failedBreakoutFade.js'
+import { PatternRejectionRule } from './rules/patternRejection.js'
 import { passesPreTradeFilters, passesStopDistanceFloor } from './preTradeFilters.js'
 import { isMarketOpen } from './marketTime.js'
 import type { SipVolumeCache } from './sipVolumeCache.js'
@@ -16,21 +17,23 @@ import { confirmSignal } from './signalConfirmationFilter.js'
 import { classifyPattern } from './candlePatternEngine.js'
 import { patternContext, type PatternRead } from './patternContext.js'
 import { volumeProfile } from './volumeProfile.js'
+import { buildZones } from './levelZoneManager.js'
 
 /**
- * v4 Scanner — orchestrates 5 parallel strategies, passes live regime to each,
- * and delegates dedup + correlation filtering to signalArbiter.
+ * v4 Scanner — orchestrates 6 parallel strategy rules (7 setup types; the
+ * VWAP family emits reclaim + failure), passes live regime to each, and
+ * delegates dedup + correlation filtering to signalArbiter.
  *
  * Strategy dispatch per regime:
- *   trend_expansion      → breakout (primary), orb, vwap-family, pullback
- *   trend_pullback       → pullback (primary), vwap-family (selective), breakout (selective)
- *   range_mean_reversion → fade (primary), vwap-family (selective)
- *   open_drive           → orb (primary), breakout (selective)
+ *   trend_expansion      → breakout (primary), orb, vwap-family, pullback, pattern-rejection
+ *   trend_pullback       → pullback (primary), vwap-family (selective), breakout (selective), pattern-rejection
+ *   range_mean_reversion → fade (primary), vwap-family (selective), pattern-rejection
+ *   open_drive           → orb (primary), breakout (selective), pattern-rejection
  *   news_distorted       → all suppressed (signalArbiter returns [])
- *   no_trade_chop        → fade only (for paper logging)
+ *   no_trade_chop        → fade (ETF bucket), pattern-rejection (for paper logging)
  *
  * Each strategy enforces its own ALLOWED_REGIMES gate, so the scanner just
- * runs all 5 and lets them self-select.
+ * runs them all and lets them self-select.
  */
 export class Scanner {
   private readonly bars     = new BarAggregator()
@@ -40,6 +43,7 @@ export class Scanner {
   private readonly orb      = new OrbDetectorRule()
   private readonly pullback = new PullbackContinuationRule()
   private readonly fade     = new FailedBreakoutFadeRule()
+  private readonly patternRej = new PatternRejectionRule()
 
   private readonly prevLastBarTs = new Map<string, number>()
 
@@ -53,6 +57,9 @@ export class Scanner {
    *  being stamped but earn no confirmation credit. */
   private retiredStrategies: ReadonlySet<string> = new Set()
   private benchedPatterns:   ReadonlySet<string> = new Set()
+  /** Live pattern-ledger records (confidence + sample) — the Pattern Rejection
+   *  rule's earned-trust gate. Refreshed alongside the bench sets. */
+  private patternLedger: ReadonlyMap<string, { confidence: number; n: number }> = new Map()
 
   setSipVolumeCache(cache: SipVolumeCache):       void { this.sipCache          = cache }
   setRegimeClassifier(rc: RegimeClassifier):       void { this.regimeClassifier  = rc }
@@ -61,6 +68,7 @@ export class Scanner {
   setOpenSymbols(symbols: Set<string>):            void { this.openSymbols       = symbols }
   setRetiredStrategies(s: ReadonlySet<string>):    void { this.retiredStrategies = s }
   setBenchedPatterns(s: ReadonlySet<string>):      void { this.benchedPatterns   = s }
+  setPatternLedger(m: ReadonlyMap<string, { confidence: number; n: number }>): void { this.patternLedger = m }
 
   /** Expose the opening range for a symbol (used by confirmation filter). */
   getOrbRange(symbol: string): { high: number; low: number } | null {
@@ -102,7 +110,8 @@ export class Scanner {
     // Live pattern read — the SAME 35-pattern engine that gates entries runs
     // on every completed bar; each symbol keeps its latest read AND a rolling
     // sequence, so structure (continuation streaks, reversals) is measurable.
-    // Context only, never a trigger.
+    // This stored read is context only (cards, sequence stamps) — the Pattern
+    // Rejection rule re-runs the engine itself at evaluation time.
     if (completedBars.length >= 4) {
       const readAtr = atr(completedBars)
       if (readAtr > 0) {
@@ -151,6 +160,31 @@ export class Scanner {
 
     const f = this.fade.evaluate(evalBars, vwap, nowMs, regime)
     if (f) candidates.push({ ...f, regime })
+
+    // Plan B — Pattern Rejection: trades ledger-proven patterns at structure
+    // directly. Zones are built lazily (only after its cheap gates pass) from
+    // the same sources the confirmation filter uses, so the rule and the
+    // 5-criteria scorer see identical structure.
+    const pr = this.patternRej.evaluate(evalBars, vwap, nowMs, regime, {
+      benchedPatterns: this.benchedPatterns,
+      ledger:          this.patternLedger,
+      getZones: () => {
+        const levels = this.levelDataSvc?.getLevels(tick.symbol) ?? null
+        const pm     = this.levelDataSvc?.getPremarket(tick.symbol) ?? null
+        const range  = this.orb.getRange(tick.symbol)
+        const prof   = volumeProfile(evalBars)
+        return buildZones({
+          pdh: levels?.pdh, pdl: levels?.pdl, pdc: levels?.pdc,
+          pmh: pm?.pmh, pml: pm?.pml,
+          vwap,
+          orh: range?.high, orl: range?.low,
+          poc: prof?.poc, vah: prof?.vah, val: prof?.val,
+          bars: evalBars,
+          currentPrice: evalBars.at(-1)!.close,
+        })
+      },
+    })
+    if (pr) candidates.push({ ...pr, regime })
 
     // ── 7b. Evidence loop: retired strategies emit nothing at all ────────────
     const surviving = candidates.filter((c) => !this.retiredStrategies.has(c.setup_type))
@@ -261,6 +295,7 @@ export class Scanner {
     this.orb.resetCooldowns()
     this.pullback.resetCooldowns()
     this.fade.resetCooldowns()
+    this.patternRej.resetCooldowns()
     this.regimeClassifier?.reset()
     this.lastPatterns.clear()
     this.recentPatterns.clear()

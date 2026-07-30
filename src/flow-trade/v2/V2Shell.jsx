@@ -39,9 +39,9 @@ const NAV = [
 // INTO autopilot always goes through the Settings consent gate (risk limits
 // summarized, explicit confirm) — the header never bypasses it.
 const MODE_SEGMENTS = [
-  { id: 'analyst',   label: 'Manual',    title: 'AI advises only — signals and alerts, no orders' },
-  { id: 'approval',  label: 'Assisted',  title: 'AI proposes; you confirm each trade before it executes' },
-  { id: 'autopilot', label: 'Autopilot', title: 'AI trades automatically inside the risk envelope — switching on requires the Settings consent step' },
+  { id: 'analyst',   label: 'Manual',    title: 'Engine advises only — signals and alerts, no orders' },
+  { id: 'approval',  label: 'Assisted',  title: 'Engine proposes; you confirm each trade before it executes' },
+  { id: 'autopilot', label: 'Autopilot', title: 'Engine trades automatically inside the risk envelope — switching on requires the Settings consent step' },
 ]
 const MODE_PILL = {
   analyst:   { bg: 'rgba(255,255,255,0.14)', fg: '#e2e8f0' },  // Manual — neutral grey

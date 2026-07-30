@@ -113,7 +113,7 @@ function Anatomy() {
   const parts = [
     { n:'1', label:'Setup badge',          desc:'Strategy name colour-coded by type. Orange = Breakout, Sky = VWAP, Purple = ORB.' },
     { n:'2', label:'Ticker + direction',   desc:'Symbol, LONG / SHORT chip (teal / coral), live price, and % change from open.' },
-    { n:'3', label:'AI Analysis',          desc:'Plain-English reason the setup fired — volume multiple, key level broken, candle quality.' },
+    { n:'3', label:'Signal rationale',     desc:'Plain-English reason the setup fired — volume multiple, key level broken, candle quality. Written by the rule that fired, not an LLM.' },
     { n:'4', label:'E / SL / TP / R:R',   desc:'Entry zone midpoint · Stop-loss · Take-profit target · Risk:reward ratio.' },
     { n:'5', label:'Confirmation dots',    desc:'0–5 pattern-confirmation score. Score ≥ 4 is required before autopilot places a real order; below 4 the signal runs paper-only. Position size comes from the risk engine (equity × risk %), not from this score.' },
     { n:'6', label:'Action',               desc:'Autopilot: fires automatically. Approval mode: confirm before the bracket reaches Alpaca.' },
@@ -187,7 +187,7 @@ function Anatomy() {
 // ── Nav sections ────────────────────────────────────────────────────────────────
 const NAV = [
   { id: 'overview',     label: 'Overview' },
-  { id: 'ai-pipeline',  label: 'How the AI decides' },
+  { id: 'ai-pipeline',  label: 'Engine & AI advisor' },
   { id: 'filters',      label: 'Filters' },
   { id: 'strategies',   label: 'Strategies' },
   { id: 'entry-logic',  label: 'Entry examples' },
@@ -205,6 +205,7 @@ const STRAT_COLOR = {
   orb:                   '#a78bfa',
   pullback_continuation: '#34d399',
   failed_breakout_fade:  '#fb7185',
+  pattern_rejection:     '#f472b6',
 }
 const STRAT_BADGE = {
   momentum_breakout:     'BREAKOUT',
@@ -212,6 +213,7 @@ const STRAT_BADGE = {
   orb:                   'ORB',
   pullback_continuation: 'PULLBACK',
   failed_breakout_fade:  'FADE',
+  pattern_rejection:     'PLAN B',
 }
 
 const REGIME_LABEL = {
@@ -221,6 +223,62 @@ const REGIME_LABEL = {
   range_mean_reversion: 'range / mean-reversion',
   no_trade_chop:        'chop (no trade)',
   news_distorted:       'news-distorted (no trade)',
+}
+
+// ── AI brief — the strategy-aware LLM advisor ──────────────────────────────────
+// One button, one grounded read. The daemon hands the local LLM the complete
+// live strategy state (all defs, verdicts, pattern ledger, session cells,
+// qualification ladder, today's risk) and returns its brief. Advisory only —
+// a bridge failure shows the error, never invented prose.
+function AiBriefCard() {
+  const T = useT()
+  const [state, setState] = useState({ status: 'idle' }) // idle | loading | done | error
+
+  const generate = async () => {
+    setState({ status: 'loading' })
+    try {
+      const res = await flowTradeApi.generateAiBrief()
+      setState({ status: 'done', brief: res })
+    } catch (e) {
+      setState({ status: 'error', error: String(e?.message ?? e) })
+    }
+  }
+
+  return (
+    <div style={{ marginTop:20, maxWidth:680, background:T.bgSecondary, border:`0.5px solid ${T.borderDefault}`, borderRadius:10, padding:'16px 18px' }}>
+      <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
+        <span style={{ fontSize:12, fontWeight:700, letterSpacing:'0.05em', textTransform:'uppercase', color:'#f9a8d4' }}>AI brief</span>
+        <span style={{ fontSize:11, color:T.fgTertiary }}>
+          The LLM reads the full live strategy state and reports. Advisory only — it cannot move a gate.
+        </span>
+        <button
+          onClick={generate}
+          disabled={state.status === 'loading'}
+          style={{
+            marginLeft:'auto', fontSize:11, fontWeight:600, padding:'5px 12px', borderRadius:7,
+            border:`0.5px solid ${T.borderDefault}`, cursor: state.status === 'loading' ? 'wait' : 'pointer',
+            background:'rgba(249,168,212,0.10)', color:'#f9a8d4',
+          }}
+        >
+          {state.status === 'loading' ? 'Reading the ledgers…' : state.status === 'done' ? 'Regenerate' : 'Generate brief'}
+        </button>
+      </div>
+      {state.status === 'done' && (
+        <>
+          <p style={{ fontSize:12.5, color:T.fgSecondary, lineHeight:1.7, margin:'12px 0 8px', whiteSpace:'pre-wrap' }}>{state.brief.text}</p>
+          <div style={{ fontSize:10, color:T.fgTertiary }}>
+            {state.brief.model} · {new Date(state.brief.generatedAt).toLocaleTimeString()} ·
+            grounded on {state.brief.grounding?.defs ?? '?'} strategy defs, {state.brief.grounding?.patterns ?? '?'} pattern records, {state.brief.grounding?.sessions ?? '?'} session windows
+          </div>
+        </>
+      )}
+      {state.status === 'error' && (
+        <p style={{ fontSize:12, color:'#f87171', margin:'12px 0 0' }}>
+          AI bridge unavailable: {state.error}. The evidence tables below stay authoritative — the brief is garnish, never the source.
+        </p>
+      )}
+    </div>
+  )
 }
 
 function StrategyDefCard({ def, verdict }) {
@@ -297,12 +355,12 @@ const VERDICT_CHIP = {
 const STRAT_LABEL = {
   failed_breakout_fade: 'Failed Breakout Fade', pullback_continuation: 'Pullback Continuation',
   momentum_breakout: 'Momentum Breakout', vwap_reclaim: 'VWAP Reclaim', vwap_failure: 'VWAP Failure',
-  orb: 'Opening Range Breakout',
+  orb: 'Opening Range Breakout', pattern_rejection: 'Pattern Rejection (Plan B)',
 }
-// Which side of the tape each detected pattern argues for. Patterns don't fire
-// trades — they GATE them: a long needs an aligned bullish pattern at a key
-// level for confirmation credit, a short needs a bearish one. Doji is neutral
-// (indecision — context decides).
+// Which side of the tape each detected pattern argues for. Patterns GATE every
+// strategy's trades (a long needs an aligned bullish pattern at a key level for
+// confirmation credit, a short a bearish one) and, once ledger-proven, can also
+// TRIGGER via Pattern Rejection. Doji is neutral (indecision — context decides).
 const PATTERN_SIDE = {
   hammer: 'bullish', inverted_hammer: 'bullish', marubozu_bull: 'bullish', inside_bar_bull: 'bullish',
   bullish_engulfing: 'bullish', tweezer_bottom: 'bullish', morning_star: 'bullish', three_white_soldiers: 'bullish',
@@ -403,9 +461,11 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
             Candlestick pattern ledger
           </div>
           <p style={{ fontSize:12, color:T.fgSecondary, lineHeight:1.6, margin:'0 0 10px', maxWidth:580 }}>
-            Patterns don't fire trades — they gate them. Every strategy signal needs an <em>aligned</em> pattern
-            for its confirmation credit: bullish patterns validate longs, bearish patterns validate shorts.
+            Patterns gate every strategy's signals: a signal needs an <em>aligned</em> pattern
+            for its confirmation credit — bullish patterns validate longs, bearish patterns validate shorts.
             Each side keeps its own ledger — the same family can earn credit in one direction and lose it in the other.
+            And once a pattern <em>earns</em> its record (confidence ≥ 55 over 5+ resolved trades), it can also
+            trigger directly through Pattern Rejection — the Plan&nbsp;B strategy — when it confirms at a key level.
           </p>
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>
@@ -688,11 +748,20 @@ export function Strategies() {
         <EvidenceLoopSection T={T} TH={TH} TD={TD} Sec={Sec} />
 
         {/* ── Filters ─────────────────────────────────────────────────────────── */}
-        <Sec id="ai-pipeline" title="How the AI decides">
-          <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 18px', maxWidth:620 }}>
-            Every trade idea travels the same six-stage pipeline. The strategies below are only stage 2 —
-            the intelligence is the judging, gating, and learning wrapped around them. Nothing here is a
-            black box: every stage reads a ledger you can inspect on this page or ML&nbsp;Progress.
+        <Sec id="ai-pipeline" title="Engine & AI advisor — who decides, who advises">
+          <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 12px', maxWidth:620 }}>
+            Every trade idea travels the same six-stage pipeline. Two kinds of intelligence run it, and
+            honesty requires naming them separately. <strong style={{ color:T.fgPrimary }}>Decisions</strong> are
+            made by the <strong style={{ color:T.fgPrimary }}>learning engine</strong> — statistics measured
+            from this system's own resolved trades (learned pattern confidence, evidence verdicts, the
+            qualification ladder). No large language model sits in the capital path, ever.
+            The <strong style={{ color:T.fgPrimary }}>LLM</strong> (local Ollama) is
+            the <strong style={{ color:T.fgPrimary }}>advisor</strong>: on demand it reads the complete live
+            strategy state — all seven setups, verdicts, ledger records, session cells, ladder, today's risk —
+            and writes the brief at the end of this section. It advises; it never decides.
+          </p>
+          <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:'0 0 18px', maxWidth:620 }}>
+            Nothing here is a black box: every stage reads a ledger you can inspect on this page or ML&nbsp;Progress.
           </p>
           {[
             { n: 1, name: 'Watch', tone: '#5eead4',
@@ -706,7 +775,7 @@ export function Strategies() {
             { n: 5, name: 'Learn', tone: '#2dd4bf',
               body: 'Every resolved trade — real or shadow — feeds the ledgers: pattern confidence (learned baseline, no hand-set numbers), time-of-day × group records, strategy retirement (tradeable-universe evidence only; dead symbols convict nothing), ladder qualification in R-expectancy, and MFE capture for exit science. Rolling windows let benched patterns and hours earn their way back automatically; retiring, benching, and promoting need no human — reinstatement is one click.' },
             { n: 6, name: 'Advise', tone: '#f9a8d4',
-              body: 'The AI talks back instead of just acting: take-profit alerts at +1R / +1.5R carry the entry pattern’s own ledger record and the hold-through base rate, the alerts feed offers one-click actions, the bench flags symbols moving with volume behind them, and every card shows the engine’s latest chart read.' },
+              body: 'The system talks back instead of just acting: take-profit alerts at +1R / +1.5R carry the entry pattern’s own ledger record and the hold-through base rate, the alerts feed offers one-click actions, the bench flags symbols moving with volume behind them, and every card shows the engine’s latest chart read. On demand, the LLM advisor below reads the full strategy state and writes a grounded brief.' },
           ].map(s => (
             <div key={s.n} style={{ display:'flex', gap:14, marginBottom:14, maxWidth:680 }}>
               <div style={{ flexShrink:0, width:26, height:26, borderRadius:8, display:'grid', placeItems:'center',
@@ -723,6 +792,7 @@ export function Strategies() {
             Every stage is auditable: the Evidence loop below shows the live records stages 2, 4, and 5 read,
             and ML&nbsp;Progress shows how close each combination is to earning real capital back.
           </p>
+          <AiBriefCard />
         </Sec>
 
         <Sec id="filters" title="Active filters">

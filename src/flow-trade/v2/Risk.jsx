@@ -24,7 +24,7 @@ function AlertsFeed({ armedTp, closing, onTakeProfit }) {
     if (ev?.type === 'tp_opportunity') {
       push({
         id: `tp-${d.positionId}-${d.tier}`, kind: 'tp', symbol: d.symbol, at: Date.now(),
-        source: 'AI Advisor',
+        source: 'Engine',
         title: `${d.strong ? 'Strong take-profit' : 'Take-profit'} — ${d.symbol} +${d.r}R`,
         body:  (d.strong
           ? 'Deep in the profit zone. Bank at least part, or hold for the 2R bracket.'
@@ -632,7 +632,7 @@ export function RiskSidebar() {
                     </span>
                     {pos.originMode && pos.originMode !== 'external' && (
                       <span
-                        title={pos.originMode === 'autopilot' ? 'Opened by the AI from a strategy signal' : 'Opened manually'}
+                        title={pos.originMode === 'autopilot' ? 'Opened by the engine from a strategy signal' : 'Opened manually'}
                         style={{
                           fontSize: 8.5, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase',
                           padding: '1px 5px', borderRadius: 3,

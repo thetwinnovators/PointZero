@@ -728,7 +728,7 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
           {findings.length > 0 && (
             <div className="rounded-lg p-4" style={{ background: T.bgSecondary, border: `0.5px solid ${T.borderDefault}` }}>
               <div style={{ fontSize: 10, fontWeight: 500, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-                {expert ? 'Signal rationale' : 'What the AI found'}
+                {expert ? 'Signal rationale' : 'What the engine found'}
               </div>
               {findings.map(f => (
                 <FindingItem key={f.id} finding={f} hovered={hovered} onHover={setHovered} />

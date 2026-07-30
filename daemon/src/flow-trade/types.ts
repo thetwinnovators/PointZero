@@ -13,6 +13,7 @@ export type SetupType =
   | 'orb'
   | 'pullback_continuation'
   | 'failed_breakout_fade'
+  | 'pattern_rejection'
 
 export type Regime =
   | 'trend_expansion'

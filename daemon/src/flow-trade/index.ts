@@ -28,6 +28,7 @@ import { STRATEGY_DEF as VWAP_FAMILY_DEF } from './rules/vwapFamily.js'
 import { STRATEGY_DEF as ORB_DEF } from './rules/orbDetector.js'
 import { STRATEGY_DEF as PULLBACK_DEF } from './rules/pullbackContinuation.js'
 import { STRATEGY_DEF as FADE_DEF } from './rules/failedBreakoutFade.js'
+import { STRATEGY_DEF as PATTERN_REJECTION_DEF } from './rules/patternRejection.js'
 import { VOLATILITY_FLOOR, tapePace, isThinTape } from './preTradeFilters.js'
 import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus, AutopilotTier, ShadowTrade, ShadowTradeStatus } from './types.js'
 import type { Bar } from './indicators.js'
@@ -1451,7 +1452,7 @@ export class FlowTradeModule {
       else           a.grossLosses += Math.abs(t.pnl)
       stratAgg.set(t.strategy, a)
     }
-    const strategies = ['momentum_breakout', 'vwap_reclaim', 'vwap_failure', 'orb', 'pullback_continuation', 'failed_breakout_fade']
+    const strategies = ['momentum_breakout', 'vwap_reclaim', 'vwap_failure', 'orb', 'pullback_continuation', 'failed_breakout_fade', 'pattern_rejection']
       .map((strategy) => {
         const a = stratAgg.get(strategy) ?? { n: 0, grossWins: 0, grossLosses: 0 }
         return strategyVerdict(
@@ -1617,6 +1618,9 @@ export class FlowTradeModule {
       this.benchedSessionCells = cellBench
       this.scanner.setRetiredStrategies(retired)
       this.scanner.setBenchedPatterns(benched)
+      // Pattern Rejection's earned-trust gate: live confidence + sample per
+      // pattern, same rows the Patterns page renders.
+      this.scanner.setPatternLedger(new Map(patterns.map((p) => [p.pattern, { confidence: p.confidence ?? 0, n: p.n ?? 0 }])))
       const cellSummary = [...cellBench.entries()].filter(([, b]) => b).map(([k]) => k).join(', ')
       if (retired.size > 0 || benched.size > 0 || benchedSess.size > 0 || cellSummary) {
         console.log(`[flow-trade] evidence loop: retired = ${[...retired].join(', ') || 'none'}; benched patterns = ${[...benched].join(', ') || 'none'}; benched cells = ${cellSummary || 'none'}`)
@@ -2257,13 +2261,92 @@ export class FlowTradeModule {
       }
     })
 
+    // ── AI brief — the LLM with FULL strategy awareness (advisory only) ────
+    // On demand, Ollama receives the complete live picture: all strategy
+    // definitions, evidence-loop verdicts, pattern ledger, session cells,
+    // qualification ladder, and today's risk state — then writes a grounded
+    // brief. It advises; it never decides. Capital gates stay evidence-based
+    // and cannot be moved by anything the model says. Bridge failure = 502,
+    // never invented prose.
+    app.post('/flow-trade/ai-brief', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const loop   = this.computeStrategyLoop()
+      const ladder = this.scorecard.getQualificationProgress()
+      const risk   = this.riskEngine.getDailyRisk()
+      const rBudget = this.riskEngine.perTradeRiskDollars(this.accountBalance)
+      const openPositions = (this.db.prepare(`SELECT COUNT(*) AS c FROM positions WHERE status = 'open'`).get() as { c: number }).c
+
+      const defs = [MOMENTUM_BREAKOUT_DEF, VWAP_FAMILY_DEF, ORB_DEF, PULLBACK_DEF, FADE_DEF, PATTERN_REJECTION_DEF]
+        .map((d) => `- ${d.id} ("${d.label}", ${d.direction}, regimes: ${d.regimes.join('/')}): ` +
+          `entry = ${d.entry.all.map((c) => c.desc).join('; ')}. Stop: ${d.stop.desc}. Target: ${d.target.desc}.`)
+
+      const stratLines = loop.strategies.map((s: any) =>
+        `- ${s.strategy}: ${s.verdict}${s.promoted ? ` (${s.promoted} promoted)` : ''}, n=${s.n}, PF=${s.pf ?? 'n/a'}`)
+
+      const patLines = loop.patterns
+        .filter((p: any) => (p.n ?? 0) >= 3)
+        .sort((a: any, b: any) => (b.confidence ?? 0) - (a.confidence ?? 0))
+        .slice(0, 12)
+        .map((p: any) => `- ${p.pattern}: confidence ${p.confidence}%, n=${p.n}, netR=${p.netR}${p.status === 'benched' ? ' [BENCHED]' : ''}`)
+
+      const sessLines = loop.sessions.map((s: any) => {
+        const cells = Object.entries(s.groups ?? {})
+          .map(([g, c]: [string, any]) => `${g}:${c.status}${c.n ? `(${c.netR}R/${c.n})` : ''}`)
+          .join(' ')
+        return `- ${s.session}: window ${s.status}; cells ${cells || 'none'}`
+      })
+
+      const ladderLines = [...ladder]
+        .sort((a, b) => b.samples - a.samples)
+        .slice(0, 10)
+        .map((l) =>
+          `- ${l.strategy} x ${l.bucket} x ${l.regime}: ${l.status}, n=${l.samples}/${l.gate.minSample}, ` +
+          `expectancy ${l.expectancyR >= 0 ? '+' : ''}${l.expectancyR}R (need +${l.gate.minExpectancyR}R), maxDD ${l.maxDdR}R` +
+          (l.manualReenableRequired ? ' [auto-disabled, manual re-enable required]' : ''))
+
+      const prompt =
+        `You are the strategy advisor for Flow Trade, a prove-first PAPER trading system with one operator. ` +
+        `You see the system's complete live state below. You ADVISE ONLY — capital gates are evidence-based ` +
+        `and nothing you write changes them.\n\n` +
+        `STRATEGY DEFINITIONS (all 7 setups; the VWAP family emits reclaim and failure):\n${defs.join('\n')}\n\n` +
+        `EVIDENCE-LOOP VERDICTS (live; 'retired' = emits nothing, 'proving' = shadows only):\n${stratLines.join('\n')}\n\n` +
+        `PATTERN LEDGER (learned confidence, top records with n >= 3):\n${patLines.join('\n') || '- no patterns with n >= 3 yet'}\n\n` +
+        `SESSION WINDOWS x ASSET GROUPS (benched = real capital blocked, shadows continue):\n${sessLines.join('\n')}\n\n` +
+        `QUALIFICATION LADDER (route to real capital):\n${ladderLines.join('\n') || '- no buckets qualified yet'}\n\n` +
+        `TODAY: realized P&L $${(risk.realized_pnl ?? 0).toFixed(2)}, ` +
+        `risk budget used ${rBudget > 0 ? (Math.max(0, -(risk.realized_pnl ?? 0)) / rBudget).toFixed(2) : '?'}R of ${this.riskEngine.maxDailyLossRConfigured()}R, ` +
+        `trades ${this.riskEngine.realTradesToday()}/${this.riskEngine.maxTradesPerDayConfigured()}, open positions ${openPositions}.\n\n` +
+        `Write the operator's brief in under 250 words, plain English, no lists of caveats:\n` +
+        `1) Where the measured edge is right now (cite n and R numbers).\n` +
+        `2) What the proving strategies (especially pattern_rejection, the Plan B) still need before promotion.\n` +
+        `3) What to avoid today (benched cells, weak patterns).\n` +
+        `4) One concrete next action.\n` +
+        `Use ONLY the data above. Never invent numbers. No generic trading advice, no disclaimers.`
+
+      try {
+        const res = await ollamaClient.generate(prompt, { temperature: 0.4, timeoutMs: 120_000 })
+        return {
+          text: res.text, model: res.model, ms: res.ms,
+          generatedAt: new Date().toISOString(),
+          grounding: {
+            strategies: loop.strategies.length,
+            patterns:   patLines.length,
+            sessions:   loop.sessions.length,
+            defs:       defs.length,
+          },
+        }
+      } catch (e: any) {
+        return reply.code(502).send({ error: String(e?.message ?? e) })
+      }
+    })
+
     // ── Machine-readable strategy definitions (spec §3.5) ─────────────────
     // One source of truth for what the rules actually do — the Strategies page
     // renders from this instead of hand-maintained copy, killing UI drift.
     app.get('/flow-trade/strategy-defs', (req, reply) => {
       if (!requireAuth(req, reply)) return
       return {
-        strategies: [MOMENTUM_BREAKOUT_DEF, VWAP_FAMILY_DEF, ORB_DEF, PULLBACK_DEF, FADE_DEF],
+        strategies: [MOMENTUM_BREAKOUT_DEF, VWAP_FAMILY_DEF, ORB_DEF, PULLBACK_DEF, FADE_DEF, PATTERN_REJECTION_DEF],
         // Pipeline-wide gates every signal passes regardless of rule.
         gates: {
           min_rr:           2.0,
