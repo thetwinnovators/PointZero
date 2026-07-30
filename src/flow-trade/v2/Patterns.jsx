@@ -261,11 +261,21 @@ export function Patterns() {
     return m
   }, [loop])
 
+  // Ranked by the live record, high to low: confidence first (the learned
+  // composite the pattern ledger also ranks by), then net R, then sample
+  // size. Before the ledger loads, library order holds (stable sort).
   const filtered = PATTERN_LIBRARY.filter(p => {
     const q = search.toLowerCase()
     return (p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q))
       && (bias === 'all' || p.bias === bias)
       && (count === 'all' || String(p.candles) === count)
+  }).sort((a, b) => {
+    const la = ledgerByPattern[a.id], lb = ledgerByPattern[b.id]
+    const dc = (lb?.confidence ?? -1) - (la?.confidence ?? -1)
+    if (dc !== 0) return dc
+    const dr = (lb?.netR ?? 0) - (la?.netR ?? 0)
+    if (dr !== 0) return dr
+    return (lb?.n ?? 0) - (la?.n ?? 0)
   })
 
   const LedgerStrip = ({ id }) => {
@@ -337,7 +347,9 @@ export function Patterns() {
           <option value="2">2 candles</option>
           <option value="3">3 candles</option>
         </select>
-        <span style={{ fontSize: 11, color: T.fgTertiary, marginLeft: 'auto' }}>{filtered.length} of {PATTERN_LIBRARY.length}</span>
+        <span style={{ fontSize: 11, color: T.fgTertiary, marginLeft: 'auto' }}>
+          {filtered.length} of {PATTERN_LIBRARY.length} · ranked by live record
+        </span>
       </div>
 
       {/* Library grid */}
