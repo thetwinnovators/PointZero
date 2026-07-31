@@ -679,7 +679,9 @@ export function SymbolCard({
           ) : (
             <span style={{ fontSize: 11, color: T.fgTertiary }}>No price data</span>
           )}
-          <span style={{ fontSize: 10, color: active ? T.fgTertiary : 'rgba(255,255,255,0.25)', transition: 'color 0.2s' }}>
+          {/* paddingRight clears the 80px chart overlay in the bottom-right
+              corner so long why-lines wrap instead of running under it */}
+          <span style={{ fontSize: 10, color: active ? T.fgTertiary : 'rgba(255,255,255,0.25)', transition: 'color 0.2s', paddingRight: 78, lineHeight: 1.45 }}>
             {footerNote ?? (active ? 'In scan' : 'Paused')}
           </span>
         </div>
