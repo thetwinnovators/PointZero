@@ -2075,6 +2075,37 @@ export class FlowTradeModule {
       })
     })
 
+    // Shadow work per day — the journal calendar's second story: what the
+    // engine DID on days when capital never moved. SQL-aggregated by close
+    // date × setup so a full month never hits the row-capped list route.
+    app.get('/flow-trade/shadow-days', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const month = String((req.query as any)?.month ?? '')
+      if (!/^\d{4}-\d{2}$/.test(month)) return reply.code(400).send({ error: 'month must be YYYY-MM' })
+      const rows = this.db.prepare(`
+        SELECT date(closed_at) AS day, setup_type AS setup,
+               COUNT(*) AS n,
+               SUM(CASE WHEN pnl > 0 THEN 1 ELSE 0 END) AS wins,
+               SUM(CASE WHEN risk > 0 THEN pnl / risk ELSE 0 END) AS net_r
+        FROM (
+          SELECT closed_at, pnl, setup_type, quantity * ABS(entry_price - stop_level) AS risk
+            FROM shadow_trades
+           WHERE pnl IS NOT NULL AND closed_at IS NOT NULL AND date(closed_at) LIKE ?
+        )
+        GROUP BY date(closed_at), setup_type
+      `).all(`${month}%`) as Array<{ day: string; setup: string; n: number; wins: number; net_r: number }>
+      const days: Record<string, { n: number; wins: number; losses: number; netR: number; bySetup: Record<string, { n: number; netR: number }> }> = {}
+      for (const r of rows) {
+        const d = days[r.day] ?? (days[r.day] = { n: 0, wins: 0, losses: 0, netR: 0, bySetup: {} })
+        d.n += r.n
+        d.wins += r.wins
+        d.losses += r.n - r.wins
+        d.netR = Math.round((d.netR + r.net_r) * 100) / 100
+        d.bySetup[r.setup] = { n: r.n, netR: Math.round(r.net_r * 100) / 100 }
+      }
+      return { month, days }
+    })
+
     app.get('/flow-trade/signals', (req, reply) => {
       if (!requireAuth(req, reply)) return
       const rows = this.db.prepare('SELECT * FROM signals ORDER BY fired_at DESC LIMIT 50').all() as Signal[]

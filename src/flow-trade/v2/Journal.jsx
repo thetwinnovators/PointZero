@@ -406,6 +406,18 @@ function DayReceipt({ date, onClose }) {
     return () => { alive = false }
   }, [date])
 
+  // Shadow work for this day — what the gated strategies did without capital.
+  // false = loaded, nothing to show (older daemon or a truly quiet day).
+  const [shadow, setShadow] = useState(false)
+  useEffect(() => {
+    let alive = true
+    setShadow(false)
+    flowTradeApi.getShadowDays(date.slice(0, 7))
+      .then(r => { if (alive) setShadow(r?.days?.[date] ?? false) })
+      .catch(() => { if (alive) setShadow(false) })
+    return () => { alive = false }
+  }, [date])
+
   const isToday  = date === new Date().toLocaleDateString('en-CA')
   const fmtTime  = iso => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
   const fmtQty   = q => Number.isInteger(q) ? q : parseFloat(q.toFixed(4))
@@ -503,6 +515,33 @@ function DayReceipt({ date, onClose }) {
           </div>
         </>
       )}
+
+      {/* Shadow work — the day's second ledger. Losses here cost nothing;
+          they are the evidence that kept (or will re-open) the capital gates. */}
+      {shadow && shadow.n > 0 && (
+        <div className="px-3 py-2.5" style={{ borderTop: `0.5px solid ${T.borderDefault}` }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ fontSize: 10, fontWeight: 600, color: T.fgSecondary, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Shadow work — no capital</span>
+            <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700, color: shadow.netR >= 0 ? T.success : T.danger }}>
+              {shadow.netR >= 0 ? '+' : ''}{shadow.netR.toFixed(1)}R
+            </span>
+          </div>
+          <div style={{ fontSize: 9, color: T.fgTertiary, marginTop: 3, lineHeight: 1.5 }}>
+            {shadow.n} paper trade{shadow.n !== 1 ? 's' : ''} · {shadow.wins}W / {shadow.losses}L — what the gated strategies
+            would have done. These losses cost nothing and feed the evidence loop.
+          </div>
+          {Object.entries(shadow.bySetup ?? {})
+            .sort((a, b) => b[1].n - a[1].n)
+            .map(([setup, s]) => (
+              <div key={setup} className="flex items-center justify-between gap-2 mt-1">
+                <span style={{ fontSize: 10, color: T.fgTertiary }}>{setup.replace(/_/g, ' ')}</span>
+                <span style={{ fontSize: 10, fontFamily: 'monospace', color: s.netR >= 0 ? T.success : T.danger }}>
+                  {s.n} · {s.netR >= 0 ? '+' : ''}{s.netR.toFixed(1)}R
+                </span>
+              </div>
+            ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -524,6 +563,19 @@ function CalendarView({ trades, onSelectDay, selectedDay }) {
     flowTradeApi.getMonthAudit(`${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`)
       .then(r => { if (alive) setFillDays(r?.days ?? {}) })
       .catch(() => { if (alive) setFillDays(null) })
+    return () => { alive = false }
+  }, [viewYear, viewMonth])
+
+  // Shadow work per day — a quiet day with 24 shadow resolutions is the
+  // opposite story from a day where nothing fired; the muted line keeps the
+  // two distinguishable at a glance. Missing on older daemons → line hidden.
+  const [shadowDays, setShadowDays] = useState(null)
+  useEffect(() => {
+    let alive = true
+    setShadowDays(null)
+    flowTradeApi.getShadowDays(`${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`)
+      .then(r => { if (alive) setShadowDays(r?.days ?? {}) })
+      .catch(() => { if (alive) setShadowDays(null) })
     return () => { alive = false }
   }, [viewYear, viewMonth])
 
@@ -687,6 +739,15 @@ function CalendarView({ trades, onSelectDay, selectedDay }) {
                   </span>
                 </>
               )}
+              {(() => {
+                const sd = shadowDays?.[dayKey]
+                if (!sd || sd.n === 0) return null
+                return (
+                  <span style={{ fontSize: 9.5, fontFamily: 'monospace', color: T.fgTertiary, marginTop: data ? 2 : 4 }}>
+                    {sd.n} shadow{sd.n !== 1 ? 's' : ''} · {sd.netR >= 0 ? '+' : ''}{sd.netR.toFixed(1)}R
+                  </span>
+                )
+              })()}
             </div>
           )
         })}
@@ -706,6 +767,9 @@ function CalendarView({ trades, onSelectDay, selectedDay }) {
           <div className="w-2 h-2 rounded-sm" style={{ background: 'rgba(99,102,241,0.20)', border: '0.5px solid rgba(99,102,241,0.35)' }} />
           <span style={{ fontSize: 11, color: T.fgTertiary }}>Today</span>
         </div>
+        <span style={{ fontSize: 11, color: T.fgTertiary }}>
+          Muted line = shadow work (no capital moved — gated strategies still measured)
+        </span>
       </div>
     </div>
   )

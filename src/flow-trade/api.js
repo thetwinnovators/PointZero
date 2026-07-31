@@ -118,6 +118,10 @@ export const flowTradeApi = {
   // r_multiple (pnl ÷ initial risk). 404 on pre-2026-07-24 daemons: callers
   // hide the panel rather than showing an error.
   getShadowTrades:     (limit = 60)  => req('GET',    `/flow-trade/shadow-trades?limit=${limit}`),
+  // Per-day shadow aggregates for a month — { days: { 'YYYY-MM-DD': { n,
+  // wins, losses, netR, bySetup } } }. Powers the journal calendar's muted
+  // shadow line + the day receipt's shadow section.
+  getShadowDays:       (month)       => req('GET',    `/flow-trade/shadow-days?month=${month}`),
   // AI brief — the local LLM with FULL strategy awareness (defs, verdicts,
   // pattern ledger, session cells, ladder, risk state). Advisory only; 502
   // when the bridge is down. { text, model, ms, generatedAt, grounding }.
