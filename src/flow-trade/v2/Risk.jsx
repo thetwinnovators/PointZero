@@ -12,7 +12,7 @@ import FlowRing from '../../components/moneyFlow/v2/FlowRing.jsx'
 // Streams from the daemon SSE hub: take-profit opportunities carry a Take
 // Profit action wired to the same serialized human close as the card button;
 // risk blocks carry the reason. Closed-position notices auto-expire.
-function AlertsFeed({ armedTp, closing, onTakeProfit }) {
+function AlertsFeed({ armedTp, closing, onTakeProfit, openSymbols }) {
   const [alerts, setAlerts]   = useState([])
   const [leaving, setLeaving] = useState(() => new Set())
 
@@ -23,7 +23,12 @@ function AlertsFeed({ armedTp, closing, onTakeProfit }) {
     const d = ev?.data ?? {}
     if (ev?.type === 'tp_opportunity') {
       push({
+        // A take-profit offer is perishable: TTL'd so it can never linger as
+        // a live-looking action after its moment passed (missed close events,
+        // reconnect replays). The close event + openSymbols filter below
+        // retire it sooner when the position actually closes.
         id: `tp-${d.positionId}-${d.tier}`, kind: 'tp', symbol: d.symbol, at: Date.now(),
+        expiresAt: Date.now() + 30 * 60_000,
         source: 'Engine',
         title: `${d.strong ? 'Strong take-profit' : 'Take-profit'} — ${d.symbol} +${d.r}R`,
         body:  (d.strong
@@ -38,8 +43,11 @@ function AlertsFeed({ armedTp, closing, onTakeProfit }) {
         title: `Blocked — ${d.symbol ?? 'account'}`,
         body:  String(d.reason ?? ''),
       })
-    } else if (ev?.type === 'position_closed' && d.pnl != null) {
-      push({
+    } else if (ev?.type === 'position_closed') {
+      // The offer dies with the position — drop any tp alerts for this symbol
+      // (the Closed notice below explains the disappearance).
+      if (d.symbol) setAlerts(prev => prev.filter(a => !(a.kind === 'tp' && a.symbol === d.symbol)))
+      if (d.pnl != null) push({
         id: `pc-${d.positionId}`, kind: 'closed', at: Date.now(), expiresAt: Date.now() + 10_000,
         source: 'System',
         title: `Closed ${d.symbol} ${d.pnl >= 0 ? '+' : ''}$${Number(d.pnl).toFixed(2)}`,
@@ -63,14 +71,20 @@ function AlertsFeed({ armedTp, closing, onTakeProfit }) {
     }, 200)
   }
 
-  if (alerts.length === 0) return null
+  // Truth filter: a take-profit action only renders while its position is
+  // actually open — covers every staleness path (missed events, replays)
+  // regardless of how the alert got here.
+  const visible = alerts.filter(a =>
+    a.kind !== 'tp' || !openSymbols || openSymbols.has(a.symbol))
+
+  if (visible.length === 0) return null
   const tone = { tp: '#2dd4bf', risk: '#fbbf24', closed: 'rgba(255,255,255,0.45)' }
   return (
     <div className="flex flex-col gap-1.5">
       <div style={{ fontSize: 9, fontWeight: 600, color: T.fgTertiary, textTransform: 'uppercase', letterSpacing: '0.10em' }}>
         Alerts
       </div>
-      {alerts.map(a => (
+      {visible.map(a => (
         <div
           key={a.id}
           className="rounded-lg p-2.5 ft-motion"
@@ -564,7 +578,7 @@ export function RiskSidebar() {
       )}
 
       {/* Alerts feed (UX spec §5) — TP opportunities, risk blocks, closes */}
-      <AlertsFeed armedTp={armedTp} closing={closing} onTakeProfit={handleTakeProfit} />
+      <AlertsFeed armedTp={armedTp} closing={closing} onTakeProfit={handleTakeProfit} openSymbols={new Set(MOCK_POSITIONS.map(p => p.symbol))} />
 
       {/* Daily scoreboard (PRD §7.2.4) */}
       <DailyScoreboard risk={r} />
