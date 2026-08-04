@@ -262,9 +262,10 @@ export function Patterns() {
     return m
   }, [loop])
 
-  // Ranked by the live record, high to low: confidence first (the learned
-  // composite the pattern ledger also ranks by), then net R, then sample
-  // size. Before the ledger loads, library order holds (stable sort).
+  // Ranked by the live record, high to low: Plan B patterns first (they can
+  // fire their own trades), then confidence (the learned composite the pattern
+  // ledger also ranks by), then net R, then sample size. Before the ledger
+  // loads, library order holds (stable sort).
   const filtered = PATTERN_LIBRARY.filter(p => {
     const q = search.toLowerCase()
     return (p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q))
@@ -272,6 +273,8 @@ export function Patterns() {
       && (count === 'all' || String(p.candles) === count)
   }).sort((a, b) => {
     const la = ledgerByPattern[a.id], lb = ledgerByPattern[b.id]
+    const dp = (lb?.planB ? 1 : 0) - (la?.planB ? 1 : 0)
+    if (dp !== 0) return dp
     const dc = (lb?.confidence ?? -1) - (la?.confidence ?? -1)
     if (dc !== 0) return dc
     const dr = (lb?.netR ?? 0) - (la?.netR ?? 0)
@@ -305,6 +308,14 @@ export function Patterns() {
         {l.status === 'benched' && (
           <span style={{ color: '#f87171', fontWeight: 700, fontFamily: 'inherit', fontSize: 9 }}>BENCHED</span>
         )}
+        {l.planB && (
+          <span
+            title="Cleared to trigger the Pattern Rejection strategy (Plan B) on its own: beats the system's learned baseline by the rule's margin, positive net R, enough samples, not benched. Capital is still gated — Plan B trades start as shadows."
+            style={{ color: '#f472b6', fontWeight: 700, fontFamily: 'inherit', fontSize: 9 }}
+          >
+            PLAN B
+          </span>
+        )}
       </div>
     )
   }
@@ -316,8 +327,14 @@ export function Patterns() {
         <p style={{ fontSize: 12, color: T.fgSecondary, maxWidth: 640, lineHeight: 1.6 }}>
           The textbook next to the ledger: every pattern the engine detects, what it looks like, what it means —
           and its live record from the evidence loop. Every pattern gates trades; a pattern that has <em>earned</em> its
-          record (confidence ≥ 55 over 5+ resolved trades) can also trigger one directly via Pattern Rejection (Plan B),
-          shadow-first like every strategy.
+          record can also trigger one directly via Pattern Rejection (Plan B), shadow-first like every strategy.
+          {loop?.patternPrior && (
+            <> The bar is relative, not fixed: beat the system's own learned baseline
+              ({loop.patternPrior.confidence}%) by {loop.patternPrior.planBRule?.minConfidenceLift ?? 12} points
+              — <strong style={{ color: T.fgPrimary }}>{loop.patternPrior.planBBar}% today</strong> — over at least
+              {' '}{loop.patternPrior.planBRule?.minSample ?? 5} resolved trades with positive net R. It moves with the
+              baseline, so a strong pattern still earns its shot when the system as a whole is struggling.</>
+          )}
         </p>
       </div>
 
@@ -412,7 +429,9 @@ export function Patterns() {
                 <p style={{ fontSize: 11, color: T.fgSecondary, lineHeight: 1.6, margin: '8px 0 0' }}>
                   {l?.status === 'benched'
                     ? 'This pattern is currently benched: its record is negative at 10+ resolved trades, so it earns no confirmation credit until the rolling window recovers. It is still detected and recorded on every signal.'
-                    : 'An aligned read at a key level earns confirmation credit inside the 5-criteria gate, and this ledger record sets the confidence score. At confidence ≥ 55 over 5+ resolved trades, the pattern also unlocks Pattern Rejection (Plan B): a confirmed read at a key level can fire its own trade — shadow-first until the strategy earns promotion.'}
+                    : l?.planB
+                      ? `This pattern has earned Plan B: it beats the system's learned baseline${loop?.patternPrior ? ` (${loop.patternPrior.confidence}%)` : ''} by the required margin on a positive record, so a confirmed read at a key level can fire its own trade through Pattern Rejection — shadow-first until that strategy earns promotion.`
+                      : `An aligned read at a key level earns confirmation credit inside the 5-criteria gate, and this ledger record sets the confidence score. Clear ${loop?.patternPrior ? `${loop.patternPrior.planBBar}% (the learned baseline plus ${loop.patternPrior.planBRule?.minConfidenceLift ?? 12} points)` : 'the live Plan B bar'} over ${loop?.patternPrior?.planBRule?.minSample ?? 5}+ resolved trades with positive net R, and the pattern also unlocks Pattern Rejection (Plan B): a confirmed read at a key level can fire its own trade — shadow-first until the strategy earns promotion.`}
                 </p>
               </div>
             </div>

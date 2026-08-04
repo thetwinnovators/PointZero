@@ -14,7 +14,7 @@ import { canRequestClose, type CloseGuardRow, type CloseSource } from './positio
 import { checkPositionExit } from './exitManager.js'
 import { classifyBracketCloseReason, isSyncCloseCandidate, shadowResolution } from './positionClose.js'
 import { getNextRecapMs, getNextResetMs, getNextSweepMs, getTradeDateNY, isMarketOpen, isTradingDayNY } from './marketTime.js'
-import { learnedPatternPrior, minutesSinceOpenET, patternVerdict, sessionBenchForGroup, sessionOf, sessionVerdict, strategyVerdict, ROLLING_WINDOW, SESSION_ORDER, type PatternVerdict, type SessionGroupCell, type SessionVerdict, type SessionWindow, type StrategyVerdict } from './strategyLoop.js'
+import { learnedPatternPrior, minutesSinceOpenET, patternVerdict, planBEligible, sessionBenchForGroup, sessionOf, sessionVerdict, strategyVerdict, PLAN_B_RULE, ROLLING_WINDOW, SESSION_ORDER, type PatternVerdict, type SessionGroupCell, type SessionVerdict, type SessionWindow, type StrategyVerdict } from './strategyLoop.js'
 import { DETECTABLE_PATTERNS } from './candlePatternEngine.js'
 import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
@@ -1515,7 +1515,14 @@ export class FlowTradeModule {
       n:          patTradeRows.length,
       avgR:       Math.round(priorAvgR * 1000) / 1000,
       confidence: Math.round(Math.max(0, Math.min(1, 0.5 + priorAvgR / 2)) * 100),
+      // The live Plan B bar, published so every surface can state the number
+      // a pattern must reach instead of hardcoding its own copy of it.
+      planBBar:   Math.round(Math.max(0, Math.min(1, 0.5 + priorAvgR / 2)) * 100) + PLAN_B_RULE.minConfidenceLift,
+      planBRule:  { ...PLAN_B_RULE },
     }
+    // Plan B eligibility — decided once, here, then read by the engine (the
+    // Pattern Rejection rule), this API, and every page. One verdict, no drift.
+    for (const p of patterns) p.planB = planBEligible(p, patternPrior.confidence)
 
     // Time-of-day ledger — every resolved trade bucketed by the ET session
     // window it was OPENED in (SQLite can't do the timezone math; JS can),
@@ -1618,9 +1625,10 @@ export class FlowTradeModule {
       this.benchedSessionCells = cellBench
       this.scanner.setRetiredStrategies(retired)
       this.scanner.setBenchedPatterns(benched)
-      // Pattern Rejection's earned-trust gate: live confidence + sample per
-      // pattern, same rows the Patterns page renders.
-      this.scanner.setPatternLedger(new Map(patterns.map((p) => [p.pattern, { confidence: p.confidence ?? 0, n: p.n ?? 0 }])))
+      // Pattern Rejection's earned-trust gate — the SAME stamped verdict the
+      // Patterns page renders, so the engine can never trade a pattern the UI
+      // calls unproven (or refuse one it calls eligible).
+      this.scanner.setPatternLedger(new Map(patterns.map((p) => [p.pattern, { planB: !!p.planB, confidence: p.confidence ?? 0, n: p.n ?? 0 }])))
       const cellSummary = [...cellBench.entries()].filter(([, b]) => b).map(([k]) => k).join(', ')
       if (retired.size > 0 || benched.size > 0 || benchedSess.size > 0 || cellSummary) {
         console.log(`[flow-trade] evidence loop: retired = ${[...retired].join(', ') || 'none'}; benched patterns = ${[...benched].join(', ') || 'none'}; benched cells = ${cellSummary || 'none'}`)

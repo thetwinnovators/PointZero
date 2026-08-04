@@ -57,9 +57,9 @@ export class Scanner {
    *  being stamped but earn no confirmation credit. */
   private retiredStrategies: ReadonlySet<string> = new Set()
   private benchedPatterns:   ReadonlySet<string> = new Set()
-  /** Live pattern-ledger records (confidence + sample) — the Pattern Rejection
-   *  rule's earned-trust gate. Refreshed alongside the bench sets. */
-  private patternLedger: ReadonlyMap<string, { confidence: number; n: number }> = new Map()
+  /** Live pattern-ledger records with their stamped Plan B verdict — the
+   *  Pattern Rejection rule's earned-trust gate. Refreshed with the bench sets. */
+  private patternLedger: ReadonlyMap<string, { planB: boolean; confidence: number; n: number }> = new Map()
 
   setSipVolumeCache(cache: SipVolumeCache):       void { this.sipCache          = cache }
   setRegimeClassifier(rc: RegimeClassifier):       void { this.regimeClassifier  = rc }
@@ -68,7 +68,7 @@ export class Scanner {
   setOpenSymbols(symbols: Set<string>):            void { this.openSymbols       = symbols }
   setRetiredStrategies(s: ReadonlySet<string>):    void { this.retiredStrategies = s }
   setBenchedPatterns(s: ReadonlySet<string>):      void { this.benchedPatterns   = s }
-  setPatternLedger(m: ReadonlyMap<string, { confidence: number; n: number }>): void { this.patternLedger = m }
+  setPatternLedger(m: ReadonlyMap<string, { planB: boolean; confidence: number; n: number }>): void { this.patternLedger = m }
 
   /** Expose the opening range for a symbol (used by confirmation filter). */
   getOrbRange(symbol: string): { high: number; low: number } | null {

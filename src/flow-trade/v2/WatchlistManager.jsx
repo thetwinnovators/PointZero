@@ -148,7 +148,9 @@ export function WatchlistManager({ onSelectSymbol }) {
       .then(r => {
         if (!alive || !r?.patterns) return
         const m = {}
-        for (const p of r.patterns) m[p.pattern] = { confidence: p.confidence ?? 0, n: p.n ?? 0 }
+        // planB is stamped by the daemon (planBEligible) — the same verdict
+        // the engine's Pattern Rejection rule reads, never re-derived here.
+        for (const p of r.patterns) m[p.pattern] = { confidence: p.confidence ?? 0, n: p.n ?? 0, planB: !!p.planB }
         setPatternLedger(m)
       })
       .catch(() => {})
@@ -173,8 +175,7 @@ export function WatchlistManager({ onSelectSymbol }) {
     if (pr && Date.now() - pr.at < 20 * 60_000) {
       const led  = patternLedger[pr.type]
       const conf = led?.confidence ?? 25
-      const proven = (led?.confidence ?? 0) >= 55 && (led?.n ?? 0) >= 5
-      score += pr.confirmed ? conf + (proven ? 60 : 0) : conf * 0.4
+      score += pr.confirmed ? conf + (led?.planB ? 60 : 0) : conf * 0.4
       if ((pr.streak ?? 0) >= 2) score += 8
     }
     if (e.changePct != null) score += Math.min(30, Math.abs(e.changePct) * 3)
@@ -322,7 +323,7 @@ export function WatchlistManager({ onSelectSymbol }) {
                 // Why-line: what the engine sees on this symbol RIGHT NOW and
                 // what that's worth per the ledger — replaces the mute "In scan".
                 const led    = pr ? patternLedger[pr.type] : null
-                const proven = led != null && led.confidence >= 55 && led.n >= 5
+                const proven = !!led?.planB
                 const prettyType = pr ? pr.type.replace(/_/g, ' ') : null
                 const footerNote = liveSignalSyms.has(ticker)
                   ? '⚡ Signal live — see Actionable now'

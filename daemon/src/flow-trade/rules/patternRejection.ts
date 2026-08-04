@@ -4,19 +4,19 @@ import type { Bar } from '../indicators.js'
 import { atr, nextResistance, nextSupport } from '../indicators.js'
 import { classifyPattern } from '../candlePatternEngine.js'
 import { nearestZoneForBar, type LevelZone } from '../levelZoneManager.js'
+import { PLAN_B_RULE } from '../strategyLoop.js'
 
 const COOLDOWN_MS = 30 * 60 * 1000
 const EXPIRY_MS   = 30 * 60 * 1000
 const MIN_RR      = 2.0
 
-/** Ledger gates — the pattern must have EARNED its seat before it can trigger:
- *  confidence is the learned empirical-Bayes score from the live pattern
- *  ledger (prior = the system's own measured expectancy, never hand-set), and
- *  the sample floor keeps a lucky 2-trade pattern from firing capital paths.
- *  Below either bar the pattern still gets stamped on other strategies'
- *  signals and keeps accruing evidence — it just can't be the trigger. */
-export const MIN_CONFIDENCE    = 55
-export const MIN_LEDGER_TRADES = 5
+/** Ledger gate — the pattern must have EARNED its seat before it can trigger.
+ *  Eligibility is decided ONCE per refresh by planBEligible() in
+ *  strategyLoop.ts (record beats the learned baseline by PLAN_B_RULE's margin,
+ *  positive net R, enough samples, not benched) and arrives here stamped, so
+ *  the engine, the API and every page read the same verdict — no drift.
+ *  A pattern below the bar still gets stamped on other strategies' signals and
+ *  keeps accruing evidence; it just can't be the trigger. */
 
 /** Regime-agnostic by hypothesis: a proven rejection pattern at structure is
  *  the trade, whatever the tape looks like. Born shadow-only, so the per-
@@ -32,7 +32,7 @@ const ALLOWED_REGIMES: Regime[] = [
  *  ledger) pass, since zone construction runs volume-profile + swing scans. */
 export interface PatternRejectionCtx {
   benchedPatterns: ReadonlySet<string>
-  ledger:          ReadonlyMap<string, { confidence: number; n: number }>
+  ledger:          ReadonlyMap<string, { planB: boolean; confidence: number; n: number }>
   getZones:        () => LevelZone[]
 }
 
@@ -46,8 +46,9 @@ export interface PatternRejectionCtx {
  * Fires when, on bar close:
  *   1. The 35-pattern engine reads a pattern with its confirmation candle
  *      closed in the pattern's direction (engine `confirmed`).
- *   2. That pattern is not benched, and its ledger record has earned
- *      confidence ≥ 55 on ≥ 5 resolved trades.
+ *   2. That pattern is Plan B eligible: not benched, positive net R, and a
+ *      confidence record that beats the system's learned baseline by the
+ *      PLAN_B_RULE margin over enough samples.
  *   3. A pattern candle interacted with a key-level zone (±0.3%, wick touches
  *      count) — rejection means nothing in the middle of nowhere.
  *
@@ -78,7 +79,7 @@ export class PatternRejectionRule {
     if (ctx.benchedPatterns.has(read.type)) return null
 
     const record = ctx.ledger.get(read.type)
-    if (!record || record.n < MIN_LEDGER_TRADES || record.confidence < MIN_CONFIDENCE) return null
+    if (!record?.planB) return null
 
     // Structure gate: any candle of the pattern (not the confirmation bar)
     // must have touched a key-level zone. First pattern candle checked first —
@@ -160,8 +161,8 @@ export const STRATEGY_DEF: StrategyDef = {
     all: [
       { ind: 'pattern', op: 'confirmed', ref: 'candle_engine',
         desc: 'The 35-pattern engine reads a pattern whose confirmation candle closed in the pattern direction' },
-      { ind: 'pattern_ledger', op: '>=', value: MIN_CONFIDENCE,
-        desc: `Ledger confidence ≥ ${MIN_CONFIDENCE}% earned over ≥ ${MIN_LEDGER_TRADES} resolved trades, and the pattern is not benched` },
+      { ind: 'pattern_ledger', op: '>=', value: PLAN_B_RULE.minConfidenceLift,
+        desc: `Ledger confidence ≥ ${PLAN_B_RULE.minConfidenceLift} points above the system's learned baseline, over ≥ ${PLAN_B_RULE.minSample} resolved trades with positive net R, and the pattern is not benched` },
       { ind: 'pattern_candle', op: 'at_zone', ref: 'key_level',
         desc: 'A pattern candle touched a key-level zone (PDH/PDL/PDC, PMH/PML, VWAP, ORH/ORL, POC/VAH/VAL, swings; ±0.3%, wicks count)' },
     ],

@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { PatternRejectionRule, MIN_CONFIDENCE, MIN_LEDGER_TRADES } from '../rules/patternRejection.js'
+import { PatternRejectionRule } from '../rules/patternRejection.js'
 import { classifyPattern } from '../candlePatternEngine.js'
 import { atr } from '../indicators.js'
 import type { Bar } from '../indicators.js'
@@ -41,16 +41,20 @@ function readType(bars: Bar[]): string {
   return read!.type
 }
 
-function ctx(over: Partial<{ benched: string[]; ledger: Map<string, { confidence: number; n: number }>; zones: LevelZone[] }> = {}) {
+type LedgerRow = { planB: boolean; confidence: number; n: number }
+
+function ctx(over: Partial<{ benched: string[]; ledger: Map<string, LedgerRow>; zones: LevelZone[] }> = {}) {
   return {
     benchedPatterns: new Set(over.benched ?? []),
-    ledger:          over.ledger ?? new Map(),
+    ledger:          over.ledger ?? new Map<string, LedgerRow>(),
     getZones:        () => over.zones ?? SUPPORT_ZONE,
   }
 }
 
+/** Eligibility is stamped upstream by planBEligible() — see strategyLoop.test.ts
+ *  for the rule itself. Here the rule under test only honours the verdict. */
 function provenLedger(type: string) {
-  return new Map([[type, { confidence: 62, n: 8 }]])
+  return new Map([[type, { planB: true, confidence: 62, n: 8 }]])
 }
 
 describe('PatternRejectionRule — fixture sanity', () => {
@@ -111,24 +115,13 @@ describe('PatternRejectionRule — earned-trust gates', () => {
     )
   })
 
-  it(`confidence below ${MIN_CONFIDENCE} does not fire`, () => {
+  it('a pattern the evidence loop has NOT cleared does not fire, however good it looks', () => {
     const bars = hammerAtSupportBars()
     const type = readType(bars)
     const rule = new PatternRejectionRule()
     assert.equal(
       rule.evaluate(bars, 100.5, T0 + 10 * 60_000, 'range_mean_reversion',
-        ctx({ ledger: new Map([[type, { confidence: MIN_CONFIDENCE - 1, n: 20 }]]) })),
-      null,
-    )
-  })
-
-  it(`fewer than ${MIN_LEDGER_TRADES} resolved trades does not fire, even at high confidence`, () => {
-    const bars = hammerAtSupportBars()
-    const type = readType(bars)
-    const rule = new PatternRejectionRule()
-    assert.equal(
-      rule.evaluate(bars, 100.5, T0 + 10 * 60_000, 'range_mean_reversion',
-        ctx({ ledger: new Map([[type, { confidence: 90, n: MIN_LEDGER_TRADES - 1 }]]) })),
+        ctx({ ledger: new Map([[type, { planB: false, confidence: 90, n: 40 }]]) })),
       null,
     )
   })

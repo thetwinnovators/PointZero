@@ -130,6 +130,40 @@ export interface PatternVerdict extends PatternRecordRow {
   /** Last-N window (most recent resolved trades) when available. */
   recentN?:    number
   recentNetR?: number
+  /** Cleared to trigger the Pattern Rejection strategy directly (planBEligible). */
+  planB?: boolean
+}
+
+// ── Plan B activation ────────────────────────────────────────────────────────
+// The pattern-native strategy (Pattern Rejection) trades a pattern DIRECTLY,
+// so a pattern must earn that seat. The bar is expressed as lift ABOVE the
+// system's own learned baseline, never as an absolute score.
+//
+// Why relative: confidence is shrunk toward the population prior, so an
+// absolute threshold silently drifts with the population. Live proof — with
+// the prior at 34% (system expectancy −0.33R), `spinning_top` returned
+// +1.39R/trade, the maximum the raw score can express, and still scored 53%
+// against a fixed 55% bar. The better the pattern, the more obviously the
+// gate was measuring the population rather than the pattern; and the bar rose
+// exactly when the system needed its best pattern most. Lift is stable under
+// that drift, and the shrinkage still does its job: a thin sample can't
+// produce much lift, while more evidence earns the same lift at a calmer
+// per-trade edge (≈ +0.39R at n=5, ≈ +0.15R at n=10).
+
+export const PLAN_B_RULE = { minSample: 5, minConfidenceLift: 12 } as const
+
+/** Is this pattern cleared to fire its own trades? Benched patterns never are,
+ *  a losing net R never is, and the record must beat the learned baseline by
+ *  the rule's margin. Capital is still gated afterwards: Pattern Rejection is
+ *  born shadow-only and climbs the same ladder as every other strategy. */
+export function planBEligible(
+  row:                { confidence?: number; n?: number; netR?: number; status?: string } | null | undefined,
+  baselineConfidence: number,
+): boolean {
+  if (!row || row.status === 'benched') return false
+  return (row.n ?? 0)  >= PLAN_B_RULE.minSample
+    &&   (row.netR ?? 0) > 0
+    &&   (row.confidence ?? 0) >= baselineConfidence + PLAN_B_RULE.minConfidenceLift
 }
 
 export function patternVerdict(row: PatternRecordRow, recent?: RecentRecord, priorAvgR = 0): PatternVerdict {

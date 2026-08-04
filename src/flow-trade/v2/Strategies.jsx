@@ -464,8 +464,14 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
             Patterns gate every strategy's signals: a signal needs an <em>aligned</em> pattern
             for its confirmation credit — bullish patterns validate longs, bearish patterns validate shorts.
             Each side keeps its own ledger — the same family can earn credit in one direction and lose it in the other.
-            And once a pattern <em>earns</em> its record (confidence ≥ 55 over 5+ resolved trades), it can also
-            trigger directly through Pattern Rejection — the Plan&nbsp;B strategy — when it confirms at a key level.
+            And once a pattern <em>earns</em> its record, it can also trigger directly through Pattern
+            Rejection — the Plan&nbsp;B strategy — when it confirms at a key level. That bar is measured
+            against the system's own baseline rather than a fixed number:
+            {loop?.patternPrior
+              ? ` beat ${loop.patternPrior.confidence}% by ${loop.patternPrior.planBRule?.minConfidenceLift ?? 12} points (${loop.patternPrior.planBBar}% today) over ${loop.patternPrior.planBRule?.minSample ?? 5}+ resolved trades with positive net R.`
+              : ' a set margin above the learned baseline, over enough resolved trades with positive net R.'}
+            {' '}A fixed threshold would drift with the population and raise the bar exactly when the system
+            most needs its best pattern.
           </p>
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>

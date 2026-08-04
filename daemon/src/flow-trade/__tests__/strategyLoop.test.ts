@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest'
 import assert from 'node:assert/strict'
-import { learnedPatternPrior, patternConfidence, patternVerdict, sessionBenchForGroup, sessionOf, sessionVerdict, strategyVerdict } from '../strategyLoop.js'
+import { learnedPatternPrior, patternConfidence, patternVerdict, planBEligible, sessionBenchForGroup, sessionOf, sessionVerdict, strategyVerdict, PLAN_B_RULE } from '../strategyLoop.js'
 
 // Strategy rows below are the LIVE ledger as of 2026-07-27 (v4 + v5 summed) —
 // the verdicts the loop must deliver on real evidence, not invented cases.
@@ -185,6 +185,52 @@ describe('rolling windows — recent results outrank ancient history', () => {
   it('sessions: the morning un-benches on a strong last-50 despite −29R lifetime', () => {
     const v = sessionVerdict({ session: 'morning', n: 316, wins: 100, netR: -29 }, { n: 30, netR: 8 })
     assert.equal(v.status, 'active')
+  })
+})
+
+// Plan B rows below are the LIVE ledger as of 2026-07-31, when the fixed 55%
+// gate was found to be measuring the population rather than the pattern:
+// the learned prior sat at 34% (system expectancy −0.33R), and the best
+// pattern in the book — spinning_top at +1.39R/trade, a maxed raw score —
+// scored 53% and could not activate.
+describe('planBEligible — the bar moves with the baseline, not against it', () => {
+  const BASELINE = 34   // live learned prior, 2026-07-31
+
+  it('spinning_top activates on its own record once it reaches the sample floor', () => {
+    const row = patternVerdict({ pattern: 'spinning_top', n: 5, wins: 4, netR: 6.95 }, undefined, -0.328)
+    assert.equal(row.confidence >= BASELINE + PLAN_B_RULE.minConfidenceLift, true)
+    assert.equal(planBEligible(row, BASELINE), true)
+  })
+
+  it('the same record is still short at n=4 — thin samples cannot buy lift', () => {
+    const row = patternVerdict({ pattern: 'spinning_top', n: 4, wins: 3, netR: 5.56 }, undefined, -0.328)
+    assert.equal(planBEligible(row, BASELINE), false)
+  })
+
+  it('a benched pattern never activates, whatever its confidence', () => {
+    assert.equal(planBEligible({ confidence: 90, n: 40, netR: 12, status: 'benched' }, BASELINE), false)
+  })
+
+  it('a losing net R never activates', () => {
+    assert.equal(planBEligible({ confidence: 80, n: 30, netR: -0.5, status: 'active' }, BASELINE), false)
+  })
+
+  it('a merely average pattern stays out — it must BEAT the baseline by the margin', () => {
+    assert.equal(planBEligible({ confidence: BASELINE + 3, n: 20, netR: 1, status: 'active' }, BASELINE), false)
+  })
+
+  it('the bar tracks the population: a qualifying pattern survives a falling baseline', () => {
+    const row = { confidence: 50, n: 12, netR: 4, status: 'active' as const }
+    assert.equal(planBEligible(row, 34), true)   // system losing — best pattern still gets its shot
+    assert.equal(planBEligible(row, 50), false)  // system thriving — 50% is now merely average
+  })
+
+  it('more evidence earns the same lift at a calmer per-trade edge', () => {
+    // +0.30R over 20 trades clears; the identical edge over 5 does not.
+    const many = patternVerdict({ pattern: 'doji', n: 20, wins: 12, netR: 6 }, undefined, -0.328)
+    const few  = patternVerdict({ pattern: 'doji', n: 5,  wins: 3,  netR: 1.5 }, undefined, -0.328)
+    assert.equal(planBEligible(many, BASELINE), true)
+    assert.equal(planBEligible(few,  BASELINE), false)
   })
 })
 
