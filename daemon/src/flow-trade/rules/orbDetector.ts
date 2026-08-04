@@ -30,20 +30,20 @@ export class OrbDetectorRule {
   private cooldowns = new Map<string, number>()
 
   evaluate(bars: Bar[], _vwap: number, nowMs: number, regime: Regime = 'trend_expansion'): RawSignal | null {
-    if (!ALLOWED_REGIMES.includes(regime)) return null
     if (bars.length === 0) return null
 
     const lastBar = bars.at(-1)!
     const sym     = lastBar.symbol
-
-    // ── Cooldown ──────────────────────────────────────────────────────────────
-    if ((this.cooldowns.get(sym) ?? 0) + COOLDOWN_MS > nowMs) return null
-
-    const inOrb = isOrbWindow(new Date(nowMs))
-    let range   = this.ranges.get(sym)
+    const inOrb   = isOrbWindow(new Date(nowMs))
+    let range     = this.ranges.get(sym)
 
     if (inOrb) {
       // ── Building phase: track each completed bar's high/low ────────────────
+      // Recording the opening range is bookkeeping, not trading, so it runs on
+      // every bar in the window whatever the regime says. It used to sit behind
+      // the regime gate, which meant that on any morning the classifier called
+      // chop — in practice every morning — the range was never recorded, and
+      // nothing could break out of it later even once the tape turned.
       if (!range) {
         this.ranges.set(sym, { high: lastBar.high, low: lastBar.low, locked: false })
       } else if (!range.locked) {
@@ -52,6 +52,12 @@ export class OrbDetectorRule {
       }
       return null
     }
+
+    // ── Firing IS regime-gated ────────────────────────────────────────────────
+    if (!ALLOWED_REGIMES.includes(regime)) return null
+
+    // ── Cooldown ──────────────────────────────────────────────────────────────
+    if ((this.cooldowns.get(sym) ?? 0) + COOLDOWN_MS > nowMs) return null
 
     // ── Outside ORB window — range must exist ─────────────────────────────────
     if (!range) return null

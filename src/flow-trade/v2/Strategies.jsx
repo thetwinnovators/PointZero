@@ -819,7 +819,7 @@ export function Strategies() {
                 {
                   label:'Market regime',
                   rule:'SPY 5-min classifier',
-                  note:'SPY bars classify the tape as open_drive, trend_expansion, trend_pullback, range_mean_reversion, or no_trade_chop. Each strategy only evaluates in the regimes it was designed for — there is no single on/off ADX line.',
+                  note:'SPY bars classify the tape as open_drive, trend_expansion, trend_pullback, range_mean_reversion, or no_trade_chop. Each strategy only evaluates in the regimes it was designed for — there is no single on/off ADX line. Open drive is judged inside the 9:30–10:00 window on the young session\'s own bars (directional efficiency ≥ 0.5 plus a move of at least one bar\'s range); the ADX-based regimes need ~28 five-minute bars, so they cannot appear before late morning.',
                   s: regime == null ? 'warming' : 'pass',
                   statusText: regime == null ? 'Warming' : (REGIME_LABEL[regime] ?? regime),
                 },

@@ -66,6 +66,25 @@ function normalizedSlope(bars: Bar[], lookback = 10): number {
   return atrVal <= 0 ? 0 : (current.close - past.close) / atrVal
 }
 
+/**
+ * Kaufman efficiency ratio over the supplied bars: net directional progress
+ * divided by the total path travelled. 1.0 is a straight line (a drive),
+ * near 0 is churn. Computable from three bars, which is what the opening
+ * range actually has.
+ */
+function efficiencyRatio(bars: Bar[]): number {
+  if (bars.length < 3) return 0
+  let path = 0
+  for (let i = 1; i < bars.length; i++) path += Math.abs(bars[i]!.close - bars[i - 1]!.close)
+  if (path === 0) return 0
+  return Math.abs(bars.at(-1)!.close - bars[0]!.close) / path
+}
+
+/** Open-drive thresholds. A drive needs BOTH qualities: it goes somewhere
+ *  (net move ≥ one bar's typical range) and it goes there directly
+ *  (efficiency ≥ 0.5). Either alone admits a flat tape or a violent chop. */
+const OPEN_DRIVE = { minBars: 3, minEfficiency: 0.5, minNetAtr: 1.0 }
+
 function quickAtr(bars: Bar[], period = 5): number {
   const slice = bars.slice(-(period + 1))
   if (slice.length < 2) return 0
@@ -138,6 +157,23 @@ export class RegimeClassifier {
 
   private classify(bars: Bar[], nowMs: number): Regime {
     if (this.newsFlag) return 'news_distorted'
+
+    // Open drive is tested BEFORE the 10-bar history guard. The guard exists
+    // for ADX/slope/crossings, which genuinely need history — but the ORB
+    // window (9:30–10:00) is only six 5-minute bars long, so requiring ten
+    // made this branch unreachable: open_drive was never once stamped in
+    // production, and ORB, which requires it, produced zero signals in the
+    // entire regime-gated era. Drive is now measured with what the young
+    // session actually has — direction and distance — instead of a
+    // recent-vs-session volatility ratio the first half hour cannot supply.
+    if (isOrbWindow(new Date(nowMs)) && bars.length >= OPEN_DRIVE.minBars) {
+      const atrVal = quickAtr(bars, Math.min(bars.length - 1, 6))
+      const net    = Math.abs(bars.at(-1)!.close - bars[0]!.close)
+      if (atrVal > 0 &&
+          efficiencyRatio(bars) >= OPEN_DRIVE.minEfficiency &&
+          net >= OPEN_DRIVE.minNetAtr * atrVal) return 'open_drive'
+    }
+
     if (bars.length < 10) return 'no_trade_chop'
 
     const vwap   = this.spyVwap.get()
@@ -145,13 +181,6 @@ export class RegimeClassifier {
     const adx    = adxRes?.adx ?? 0
     const cross  = vwapCrossings(bars, vwap, 20)
     const slope  = normalizedSlope(bars, 10)
-
-    // Open drive: within the ORB window with elevated recent volatility
-    if (isOrbWindow(new Date(nowMs))) {
-      const rAtr = quickAtr(bars, 3)
-      const sAtr = quickAtr(bars, Math.min(bars.length - 1, 30))
-      if (sAtr > 0 && rAtr / sAtr > 1.4) return 'open_drive'
-    }
 
     if (adx >= 25 && Math.abs(slope) >= 1.0) return 'trend_expansion'
     if (adx >= 18 && Math.abs(slope) >= 0.4 && cross <= 3) return 'trend_pullback'
