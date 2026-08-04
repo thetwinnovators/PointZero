@@ -1,7 +1,7 @@
 // src/flow-trade/v2/WatchlistManager.jsx
 // Watchlist management + discovery, embedded IN the Dashboard (the separate
 // Add Symbols page was folded in here — one surface, no duplicate views).
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Plus, X, CheckCircle2, AlertTriangle, Search, ListChecks, BookMarked, Sparkles } from 'lucide-react'
 import { T, useT, SectionLabel, MiniLineChart, SymbolCard, RejectionBadge } from './ui.jsx'
 import { useV2, isActive } from './FlowTradeV2Context.jsx'
@@ -122,7 +122,7 @@ function BenchCard({ ticker, inWatchlist, onAdd, watchlistFull, scan }) {
 
 export function WatchlistManager({ onSelectSymbol }) {
   const T = useT()
-  const { rawWatchlist, watchlist: enriched, addSymbol, removeSymbol, signals = [] } = useV2()
+  const { rawWatchlist, watchlist: enriched, addSymbol, removeSymbol, signals = [], refresh } = useV2()
   const [tab,      setTab]      = useState('watchlist') // 'watchlist' | 'bench'
   const [input,    setInput]    = useState('')
   const [feedback, setFeedback] = useState(null)
@@ -158,6 +158,56 @@ export function WatchlistManager({ onSelectSymbol }) {
     const id = setInterval(load, 5 * 60_000)
     return () => { alive = false; clearInterval(id) }
   }, [])
+
+  // ── Swap proposals ────────────────────────────────────────────────────────
+  // The engine may RECOMMEND trading a dormant watchlist seat for a symbol
+  // that is moving with participation. It may not apply one: every swap needs
+  // an explicit two-click human approval. An auto-applied swap could drop a
+  // symbol the operator is deliberately watching, and the daemon separately
+  // refuses to drop any symbol holding an open position.
+  const [swaps, setSwaps]                 = useState([])
+  const [dismissedSwaps, setDismissedSwaps] = useState(() => new Set())
+  const [armedSwap, setArmedSwap]         = useState(null)
+  const [swapBusy, setSwapBusy]           = useState(null)
+  const [swapError, setSwapError]         = useState(null)
+  const [swapErrorMsg, setSwapErrorMsg]   = useState('')
+
+  const loadSwaps = useCallback(() => {
+    flowTradeApi.getWatchlistSwaps(BENCH_POOL)
+      .then(r => setSwaps(Array.isArray(r?.proposals) ? r.proposals : []))
+      .catch(() => setSwaps([]))     // older daemon / market closed — no panel
+  }, [])
+
+  useEffect(() => {
+    loadSwaps()
+    const id = setInterval(loadSwaps, 10 * 60_000)
+    return () => clearInterval(id)
+  }, [loadSwaps])
+
+  const visibleSwaps = swaps.filter(p => !dismissedSwaps.has(`${p.remove.symbol}->${p.add.symbol}`))
+
+  async function handleApproveSwap(p) {
+    const id = `${p.remove.symbol}->${p.add.symbol}`
+    if (swapBusy) return
+    if (armedSwap !== id) {                      // first click only arms it
+      setArmedSwap(id)
+      setTimeout(() => setArmedSwap(a => (a === id ? null : a)), 5_000)
+      return
+    }
+    setArmedSwap(null); setSwapBusy(id); setSwapError(null)
+    try {
+      await flowTradeApi.applyWatchlistSwap(p.remove.symbol, p.add.symbol)
+      setDismissedSwaps(prev => new Set([...prev, id]))
+      refresh?.()
+      loadSwaps()
+    } catch (e) {
+      setSwapError(id)
+      setSwapErrorMsg(e?.message ?? 'Swap failed')
+      setTimeout(() => setSwapError(null), 6_000)
+    } finally {
+      setSwapBusy(null)
+    }
+  }
 
   // Engine-interest ranking — "what the engine cares about" floats up, not
   // just "what moved": live signal ≫ fresh confirmed pattern (weighted by its
@@ -306,6 +356,68 @@ export function WatchlistManager({ onSelectSymbol }) {
           ))}
         </div>
       </div>
+
+      {/* ── Swap proposals (human approval required) ── */}
+      {tab === 'watchlist' && visibleSwaps.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-1.5">
+            <Sparkles size={11} style={{ color: '#fbbf24' }} />
+            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.fgTertiary }}>
+              Suggested swaps — your approval required
+            </span>
+          </div>
+          <p style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.5, margin: 0, maxWidth: 620 }}>
+            The feed caps the watchlist at 30, so every seat counts. These are seats the engine believes are
+            being wasted — nothing changes unless you approve it.
+          </p>
+          {visibleSwaps.map(p => {
+            const id = `${p.remove.symbol}->${p.add.symbol}`
+            const armed = armedSwap === id
+            return (
+              <div
+                key={id}
+                className="rounded-lg px-3 py-2.5 flex items-center justify-between gap-3 flex-wrap"
+                style={{ background: 'rgba(251,191,36,0.05)', border: '0.5px solid rgba(251,191,36,0.25)' }}
+              >
+                <div style={{ minWidth: 0, flex: '1 1 320px' }}>
+                  <div style={{ fontSize: 12, color: T.fgPrimary, fontWeight: 600 }}>
+                    Drop <span style={{ fontFamily: 'monospace', color: '#fb7185' }}>{p.remove.symbol}</span>
+                    {' '}for <span style={{ fontFamily: 'monospace', color: '#2dd4bf' }}>{p.add.symbol}</span>
+                  </div>
+                  <div style={{ fontSize: 11, color: T.fgTertiary, lineHeight: 1.55, marginTop: 3 }}>
+                    <strong style={{ color: T.fgSecondary }}>{p.remove.symbol}</strong>: {p.remove.reason}.{' '}
+                    <strong style={{ color: T.fgSecondary }}>{p.add.symbol}</strong>: {p.add.reason}.
+                  </div>
+                  {swapError === id && (
+                    <div style={{ fontSize: 11, color: T.danger, marginTop: 4 }}>{swapErrorMsg}</div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <button
+                    onClick={() => setDismissedSwaps(prev => new Set([...prev, id]))}
+                    style={{ fontSize: 11, fontWeight: 600, color: T.fgTertiary, background: 'transparent',
+                             border: `0.5px solid ${T.borderDefault}`, borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}
+                  >
+                    Dismiss
+                  </button>
+                  <button
+                    onClick={() => handleApproveSwap(p)}
+                    disabled={swapBusy != null}
+                    className="ft-press"
+                    style={{ fontSize: 11, fontWeight: 700,
+                             color: armed ? '#0f172a' : '#fbbf24',
+                             background: armed ? '#fbbf24' : 'rgba(251,191,36,0.12)',
+                             border: '0.5px solid rgba(251,191,36,0.45)', borderRadius: 6, padding: '4px 10px',
+                             cursor: swapBusy ? 'default' : 'pointer', opacity: swapBusy && swapBusy !== id ? 0.4 : 1 }}
+                  >
+                    {swapBusy === id ? 'Swapping…' : armed ? 'Confirm swap?' : 'Approve'}
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       {/* ── Watchlist tab ── */}
       {tab === 'watchlist' && (

@@ -30,6 +30,7 @@ import { STRATEGY_DEF as PULLBACK_DEF } from './rules/pullbackContinuation.js'
 import { STRATEGY_DEF as FADE_DEF } from './rules/failedBreakoutFade.js'
 import { STRATEGY_DEF as PATTERN_REJECTION_DEF } from './rules/patternRejection.js'
 import { VOLATILITY_FLOOR, tapePace, isThinTape } from './preTradeFilters.js'
+import { proposeSwaps, SWAP_RULE } from './watchlistSwaps.js'
 import type { RawSignal, Signal, Position, SetupType, Regime, PositionStatus, AutopilotTier, ShadowTrade, ShadowTradeStatus } from './types.js'
 import type { Bar } from './indicators.js'
 import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderIntent.js'
@@ -38,6 +39,11 @@ import type { CanonicalOrderIntent } from './execution/models/CanonicalOrderInte
 // feed is delayed/backlogged — its price is not safe to trade on. Connection
 // liveness is a separate concern handled by the bridge's stale timer.
 const FRESH_TRADE_MS = 20_000
+
+/** The free market-data feed drops ALL subscriptions above this count (live
+ *  incident 2026-07-29: 32 active → WS 405 "symbol limit exceeded"). Every
+ *  path that can add a symbol enforces it. */
+const WATCHLIST_CAP = 30
 
 export class FlowTradeModule {
   private readonly db:              Database.Database
@@ -260,6 +266,52 @@ export class FlowTradeModule {
    *  revert to a made-up number). The first successful fetch of a trade date
    *  also anchors that day's breaker base via setEquityOpen (COALESCE — a
    *  mid-session restart must not move the breaker line). */
+
+  /** Tape scan for an arbitrary symbol list: today's move plus volume running
+   *  against the symbol's OWN 20-day pace, time-adjusted for how much of the
+   *  session has elapsed (same idea as the thin-tape guard). IEX volume is
+   *  compared to an IEX average, so the ratio is apples-to-apples.
+   *  One definition, shared by the bench scan and swap proposals — both sides
+   *  of a proposed swap must be judged on identical arithmetic. */
+  private async scanTape(symbols: string[]): Promise<Record<string, {
+    price: number | null; changePct: number | null; relVol: number | null
+    recommended: boolean; reason: string
+  }>> {
+    const key = symbols.join(',')
+    const [snaps, daily] = await Promise.all([
+      this.alpacaFetch(`/v2/stocks/snapshots?symbols=${key}&feed=iex`, { base: 'https://data.alpaca.markets' }),
+      this.alpacaFetch(
+        `/v2/stocks/bars?symbols=${key}&timeframe=1Day&start=${new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10)}&limit=10000&feed=iex`,
+        { base: 'https://data.alpaca.markets' },
+      ),
+    ])
+    const today   = new Date().toISOString().slice(0, 10)
+    const minutes = minutesSinceOpenET(new Date().toISOString())
+    const out: Record<string, any> = {}
+    for (const sym of symbols) {
+      const s: any    = (snaps as any)?.[sym]
+      const prevC     = s?.prevDailyBar?.c
+      const price     = s?.latestTrade?.p ?? s?.dailyBar?.c ?? null
+      const changePct = prevC > 0 && price != null ? ((price - prevC) / prevC) * 100 : null
+      const bars: any[] = ((daily as any)?.bars?.[sym] ?? []).filter((b: any) => String(b?.t ?? '').slice(0, 10) !== today && b?.v > 0).slice(-20)
+      const avgVol = bars.length >= 10 ? bars.reduce((a: number, b: any) => a + b.v, 0) / bars.length : null
+      const dayVol = s?.dailyBar?.v ?? null
+      const relVol = avgVol && dayVol != null && minutes >= 30
+        ? dayVol / (avgVol * Math.min(1, Math.max(minutes, 1) / 390))
+        : null
+      out[sym] = {
+        price,
+        changePct: changePct != null ? Math.round(changePct * 100) / 100 : null,
+        relVol:    relVol != null ? Math.round(relVol * 10) / 10 : null,
+        recommended: relVol != null && changePct != null && relVol >= 1.3 && Math.abs(changePct) >= 1.5,
+        reason: relVol != null && changePct != null
+          ? `${relVol.toFixed(1)}× volume pace · ${changePct >= 0 ? '+' : ''}${changePct.toFixed(1)}% today`
+          : 'insufficient data',
+      }
+    }
+    return out
+  }
+
   private async refreshAccountBalance(): Promise<void> {
     if (Date.now() - this.lastEquityFetchAt < 60_000) return
     try {
@@ -1980,9 +2032,9 @@ export class FlowTradeModule {
       // limit exceeded", degraded feed). Enforce where adds happen.
       const activeCount = (this.db.prepare('SELECT COUNT(*) AS n FROM watchlist WHERE active = 1').get() as { n: number }).n
       const alreadyActive = (this.db.prepare('SELECT active FROM watchlist WHERE symbol = ?').get(sym) as { active: number } | undefined)?.active === 1
-      if (!alreadyActive && activeCount >= 30) {
+      if (!alreadyActive && activeCount >= WATCHLIST_CAP) {
         return reply.code(409).send({
-          error: 'Watchlist cap reached (30) — the free market-data feed drops every symbol above 30. Remove one first.',
+          error: `Watchlist cap reached (${WATCHLIST_CAP}) — the free market-data feed drops every symbol above ${WATCHLIST_CAP}. Remove one first.`,
         })
       }
 
@@ -2441,45 +2493,104 @@ export class FlowTradeModule {
       if (benchScanCache.key === key && Date.now() - benchScanCache.at < 5 * 60_000) return benchScanCache.data
 
       try {
-        const [snaps, daily] = await Promise.all([
-          this.alpacaFetch(`/v2/stocks/snapshots?symbols=${key}&feed=iex`, { base: 'https://data.alpaca.markets' }),
-          this.alpacaFetch(
-            `/v2/stocks/bars?symbols=${key}&timeframe=1Day&start=${new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10)}&limit=10000&feed=iex`,
-            { base: 'https://data.alpaca.markets' },
-          ),
-        ])
-        const today   = new Date().toISOString().slice(0, 10)
-        const minutes = minutesSinceOpenET(new Date().toISOString())
-        const results: Record<string, unknown> = {}
-        for (const sym of symbols) {
-          const s: any  = (snaps as any)?.[sym]
-          const prevC   = s?.prevDailyBar?.c
-          const price   = s?.latestTrade?.p ?? s?.dailyBar?.c ?? null
-          const changePct = prevC > 0 && price != null ? ((price - prevC) / prevC) * 100 : null
-          const bars: any[] = ((daily as any)?.bars?.[sym] ?? []).filter((b: any) => String(b?.t ?? '').slice(0, 10) !== today && b?.v > 0).slice(-20)
-          const avgVol = bars.length >= 10 ? bars.reduce((a: number, b: any) => a + b.v, 0) / bars.length : null
-          const dayVol = s?.dailyBar?.v ?? null
-          // Time-adjusted pace: partial-day volume vs the average scaled to
-          // how much of the session has elapsed (same idea as tapePace).
-          const relVol = avgVol && dayVol != null && minutes >= 30
-            ? dayVol / (avgVol * Math.min(1, Math.max(minutes, 1) / 390))
-            : null
-          const recommended = relVol != null && changePct != null && relVol >= 1.3 && Math.abs(changePct) >= 1.5
-          results[sym] = {
-            price, changePct: changePct != null ? Math.round(changePct * 100) / 100 : null,
-            relVol: relVol != null ? Math.round(relVol * 10) / 10 : null,
-            recommended,
-            reason: relVol != null && changePct != null
-              ? `${relVol.toFixed(1)}× volume pace · ${changePct >= 0 ? '+' : ''}${changePct.toFixed(1)}% today`
-              : 'insufficient data',
-          }
-        }
-        const data = { generatedAt: new Date().toISOString(), results }
+        const data = { generatedAt: new Date().toISOString(), results: await this.scanTape(symbols) }
         benchScanCache.key = key; benchScanCache.at = Date.now(); benchScanCache.data = data
         return data
       } catch (e: any) {
         return reply.code(502).send({ error: String(e?.message ?? 'scan failed') })
       }
+    })
+
+    // ── Watchlist swap proposals (human-approval gated) ──────────────────────
+    // The feed is capped at 30 symbols, so every addition costs a seat. The
+    // engine measures BOTH sides on the same tape scan and proposes trades of
+    // one seat for another — it never applies them. Approval is a separate,
+    // explicit call from the human (POST .../apply), which is the whole point:
+    // an automated watchlist rewrite could silently drop a symbol the operator
+    // is watching, or one the exit manager still needs.
+    app.get('/flow-trade/watchlist-swaps', async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      if (this.setupRequired) return reply.code(503).send({ error: 'Alpaca not configured' })
+      const candidates = String((req.query as any)?.candidates ?? '')
+        .split(',').map((s) => s.trim().toUpperCase())
+        .filter((s) => /^[A-Z.]{1,10}$/.test(s)).slice(0, 60)
+
+      const held = new Set(
+        (this.db.prepare(`SELECT DISTINCT symbol FROM positions WHERE status = 'open'`).all() as Array<{ symbol: string }>)
+          .map((r) => r.symbol),
+      )
+      const watch = this.db.prepare(
+        `SELECT symbol, added_at, pinned FROM watchlist WHERE active = 1`,
+      ).all() as Array<{ symbol: string; added_at: string; pinned: number }>
+      const watchSyms = watch.map((w) => w.symbol)
+      const fresh = candidates.filter((c) => !watchSyms.includes(c))
+      if (watchSyms.length === 0) return { generatedAt: new Date().toISOString(), proposals: [], seats: { used: 0, cap: WATCHLIST_CAP } }
+
+      // Engagement: has this symbol given the engine anything to work with?
+      const since = new Date(Date.now() - SWAP_RULE.lookbackDays * 86_400_000).toISOString()
+      const sigN = new Map((this.db.prepare(
+        `SELECT symbol, COUNT(*) n FROM signals WHERE fired_at >= ? GROUP BY symbol`,
+      ).all(since) as Array<{ symbol: string; n: number }>).map((r) => [r.symbol, r.n] as const))
+      const shadowN = new Map((this.db.prepare(
+        `SELECT symbol, COUNT(*) n FROM shadow_trades WHERE opened_at >= ? GROUP BY symbol`,
+      ).all(since) as Array<{ symbol: string; n: number }>).map((r) => [r.symbol, r.n] as const))
+
+      let scan: Record<string, any> = {}
+      try { scan = await this.scanTape([...watchSyms, ...fresh]) }
+      catch (e: any) { return reply.code(502).send({ error: String(e?.message ?? 'scan failed') }) }
+
+      const proposals = proposeSwaps({
+        watch, candidates: fresh, held, signals: sigN, shadows: shadowN, scan, nowMs: Date.now(),
+      })
+      return {
+        generatedAt: new Date().toISOString(),
+        proposals,
+        seats: { used: watchSyms.length, cap: WATCHLIST_CAP },
+        rule: { ...SWAP_RULE },
+      }
+    })
+
+    // Apply one swap — the approval step. Only ever reached by explicit human
+    // action; the engine has no path to this route.
+    app.post('/flow-trade/watchlist-swaps/apply', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      const body   = (req.body ?? {}) as Record<string, unknown>
+      const remove = String(body.remove ?? '').trim().toUpperCase()
+      const add    = String(body.add ?? '').trim().toUpperCase()
+      if (!/^[A-Z.]{1,10}$/.test(remove) || !/^[A-Z.]{1,10}$/.test(add))
+        return reply.code(400).send({ error: 'remove and add must both be symbols' })
+      if (remove === add) return reply.code(400).send({ error: 'remove and add are the same symbol' })
+
+      const outRow = this.db.prepare(`SELECT symbol FROM watchlist WHERE symbol = ? AND active = 1`).get(remove)
+      if (!outRow) return reply.code(409).send({ error: `${remove} is not on the active watchlist` })
+
+      // Never drop a symbol the exit manager still needs: removing it stops its
+      // tick feed, which blinds the trailing stop on an open position.
+      const open = this.db.prepare(`SELECT COUNT(*) c FROM positions WHERE symbol = ? AND status = 'open'`).get(remove) as { c: number }
+      if (open.c > 0) return reply.code(409).send({ error: `${remove} has an open position — close it first` })
+
+      const already = this.db.prepare(`SELECT active FROM watchlist WHERE symbol = ?`).get(add) as { active: number } | undefined
+      if (already?.active === 1) return reply.code(409).send({ error: `${add} is already on the watchlist` })
+
+      const swap = this.db.transaction(() => {
+        this.db.prepare(`UPDATE watchlist SET active = 0 WHERE symbol = ?`).run(remove)
+        this.db.prepare(
+          `INSERT INTO watchlist (symbol, active, pinned, added_at) VALUES (?, 1, 0, ?)
+             ON CONFLICT(symbol) DO UPDATE SET active = 1, added_at = excluded.added_at`,
+        ).run(add, new Date().toISOString())
+      })
+      swap()
+
+      const used = (this.db.prepare(`SELECT COUNT(*) c FROM watchlist WHERE active = 1`).get() as { c: number }).c
+      if (used > WATCHLIST_CAP) {
+        // Should be impossible (one out, one in) — but the feed drops ALL
+        // subscriptions above the cap, so never leave it breached silently.
+        this.db.prepare(`UPDATE watchlist SET active = 0 WHERE symbol = ?`).run(add)
+        this.db.prepare(`UPDATE watchlist SET active = 1 WHERE symbol = ?`).run(remove)
+        return reply.code(409).send({ error: `swap would exceed the ${WATCHLIST_CAP}-symbol feed cap — rolled back` })
+      }
+      console.log(`[flow-trade] watchlist swap approved by human: −${remove} +${add} (${used}/${WATCHLIST_CAP})`)
+      return { ok: true, removed: remove, added: add, seats: { used, cap: WATCHLIST_CAP } }
     })
 
     // ── Asset names — batch fetch from Alpaca assets endpoint ────────────────

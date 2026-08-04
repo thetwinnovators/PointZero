@@ -72,6 +72,11 @@ export const flowTradeApi = {
   getScorecardEffective: ()          => req('GET',    '/flow-trade/scorecard-effective'),
   getMlProgress:       ()            => req('GET',    '/flow-trade/ml-progress'),
   getBenchScan:        (symbols)     => req('GET',    `/flow-trade/bench-scan?symbols=${encodeURIComponent(symbols.join(','))}`),
+  // Swap proposals — the engine recommends trading a dormant watchlist seat
+  // for a symbol moving with participation. ADVISORY ONLY: nothing changes
+  // until applyWatchlistSwap is called from an explicit human approval.
+  getWatchlistSwaps:   (candidates)  => req('GET',    `/flow-trade/watchlist-swaps?candidates=${encodeURIComponent(candidates.join(','))}`),
+  applyWatchlistSwap:  (remove, add) => req('POST',   '/flow-trade/watchlist-swaps/apply', { remove, add }),
   getPatternReads:     ()            => req('GET',    '/flow-trade/pattern-reads'),
   // Machine-readable strategy definitions — { strategies: [...], gates: {...} }.
   // 404s on daemon builds older than the JSON-schema redesign; callers must
