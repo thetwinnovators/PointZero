@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Bell } from 'lucide-react'
 import { T, useT, ConvictionMeter, FeedHealthBadge, DirectionChip, ScoreBreakdown } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { detectTrendline, detectCandlePattern, buildConfluence } from './TrendlineAnalysis.jsx'
+import { computeLiveRead, triggerLevels, READ_TONE } from './liveRead.js'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function fmtScanned(iso) {
@@ -342,6 +343,11 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
 
   const isLong = sym.direction === 'long'
 
+  // Trigger, risk and reward — shared derivation (see liveRead.js). The entry
+  // zone is a band around the trigger bar's close and which END is the trigger
+  // depends on side, so this must never be re-derived per component.
+  const { trigger, risk: riskPS, reward: rewardPS } = triggerLevels(sym)
+
   // Derive findings from signal data — up to 3 items, each mapped to a chart level
   const findings = [
     sym.structure && {
@@ -354,8 +360,8 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
       id: 2,
       label: 'Risk level',
       detail: [
-        `Stop at $${sym.stop.toFixed(2)} — thesis is invalidated if price closes below this.`,
-        sym.entry != null ? ` Risk: $${(sym.entry - sym.stop).toFixed(2)}/share.` : '',
+        `Stop at $${sym.stop.toFixed(2)} — thesis is invalidated if price closes ${isLong ? 'below' : 'above'} this.`,
+        riskPS != null ? ` Risk: $${riskPS.toFixed(2)}/share.` : '',
       ].join(''),
       priceLabel: 'stop',
     },
@@ -365,24 +371,16 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
       detail: [
         `Target $${sym.target.toFixed(2)}`,
         sym.rr != null ? ` · ${sym.rr}:1 R/R` : '',
-        sym.entry != null && sym.stop != null
-          ? ` · $${(sym.target - sym.entry).toFixed(2)} reward vs $${(sym.entry - sym.stop).toFixed(2)} risk.`
+        riskPS != null && rewardPS != null
+          ? ` · $${rewardPS.toFixed(2)} reward vs $${riskPS.toFixed(2)} risk.`
           : '.',
       ].join(''),
       priceLabel: 'target',
     },
   ].filter(Boolean)
 
-  // AI recommendation sentence (displayed as a banner)
-  const aiRec = sym.entry != null && sym.stop != null && sym.target != null
-    ? [
-        `Enter a ${sym.direction || 'long'} position`,
-        sym.entryZoneHigh && sym.entryZoneHigh !== sym.entry
-          ? ` with entry between $${sym.entry.toFixed(2)} and $${sym.entryZoneHigh.toFixed(2)}`
-          : ` at $${sym.entry.toFixed(2)}`,
-        `, setting a stop at $${sym.stop.toFixed(2)} and a target at $${sym.target.toFixed(2)}.`,
-      ].join('')
-    : null
+  // Live read: the action, re-derived from the current price (liveRead.js).
+  const aiRec = computeLiveRead(sym)
 
   // "Why you should buy/sell" — plain-language reasoning derived from signal data
   const whyPoints = (() => {
@@ -408,12 +406,8 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
       pts.push(`The move came on ${volMatch[1]}× normal volume — real participation behind it, not a quiet drift that fades.`)
     }
     // 3. The risk math
-    if (sym.stop != null && sym.target != null) {
-      const risk   = Math.abs(sym.entry - sym.stop)
-      const reward = Math.abs(sym.target - sym.entry)
-      if (risk > 0) {
-        pts.push(`The risk is defined before entry: lose $${risk.toFixed(2)}/share if the stop is hit, make $${reward.toFixed(2)}/share at the target — risking $1 to make $${(reward / risk).toFixed(2)}.`)
-      }
+    if (riskPS != null && rewardPS != null && riskPS > 0) {
+      pts.push(`The risk is defined before entry: lose $${riskPS.toFixed(2)}/share if the stop is hit, make $${rewardPS.toFixed(2)}/share at the target — risking $1 to make $${(rewardPS / riskPS).toFixed(2)}.`)
     }
     // 4. Scoring context — pattern-confirmation score (the real ≥4 entry gate)
     if (sym.conviction >= 4) {
@@ -617,9 +611,7 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
                 {
                   label: 'Stop Loss',
                   value: sym.stop   != null ? `$${sym.stop.toFixed(2)}`   : '—',
-                  sub:   sym.entry  != null && sym.stop != null
-                           ? `Max risk / share`
-                           : null,
+                  sub:   riskPS != null ? `$${riskPS.toFixed(2)} max risk / share` : null,
                   color: T.danger,
                 },
                 {
@@ -648,16 +640,22 @@ export function StockDetail({ ticker = 'AAPL', onBack }) {
             </div>
           )}
 
-          {/* ── AI recommendation banner ── */}
-          {aiRec && (
-            <div
-              className="flex items-start gap-2.5 rounded-lg p-4"
-              style={{ background: 'rgba(167,139,250,0.07)', border: '0.5px solid rgba(167,139,250,0.22)' }}
-            >
-              <span style={{ fontSize: 14, flexShrink: 0, marginTop: 1 }}>✦</span>
-              <span style={{ fontSize: 13, color: 'rgba(167,139,250,0.95)', lineHeight: 1.6 }}>{aiRec}</span>
-            </div>
-          )}
+          {/* ── Live read: the action, re-derived from the current price ── */}
+          {aiRec && (() => {
+            const tone = READ_TONE[aiRec.verdict] ?? READ_TONE.wait
+            return (
+              <div
+                className="flex items-start gap-2.5 rounded-lg p-4"
+                style={{ background: tone.bg, border: `0.5px solid ${tone.br}` }}
+              >
+                <span style={{ fontSize: 14, flexShrink: 0, marginTop: 1 }}>{tone.icon}</span>
+                <div className="flex flex-col gap-1 min-w-0">
+                  <span style={{ fontSize: 13, fontWeight: 600, color: tone.fg, lineHeight: 1.5 }}>{aiRec.headline}</span>
+                  <span style={{ fontSize: 12, color: T.fgSecondary, lineHeight: 1.6 }}>{aiRec.detail}</span>
+                </div>
+              </div>
+            )
+          })()}
 
           {/* ── Why you should buy / sell ── */}
           {whyPoints.length > 0 && (

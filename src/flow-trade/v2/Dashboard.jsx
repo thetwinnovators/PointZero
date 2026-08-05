@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, Zap, CheckCircle2, XCircle, X, AlertTriangle } 
 import { T, useT, ConvictionMeter, MiniLineChart, FeedHealthBadge, DirectionChip, ModeBadge, AutopilotTierBadge } from './ui.jsx'
 import { WatchlistManager } from './WatchlistManager.jsx'
 import { bySignalRank, pickTop } from './topPick.js'
+import { computeLiveRead, READ_TONE } from './liveRead.js'
 import { useV2 } from './FlowTradeV2Context.jsx'
 import { ProviderStatusBadge } from '../ProviderStatusBadge.jsx'
 
@@ -119,6 +120,10 @@ function TriageCard({ sym, onSelect, isTopPick = false, isShadowLeader = false, 
   const { aiMode } = useV2()
   const showTier   = (aiMode === 'autopilot' || aiMode === 'approval') && !!sym.autopilotTier
   const isLong     = sym.direction === 'long'
+  // Same computation the detail page shows — one source, so the card and the
+  // detail view can never recommend different things.
+  const liveRead   = computeLiveRead(sym)
+  const readTone   = READ_TONE[liveRead?.verdict] ?? READ_TONE.wait
   const priceUp    = sym.changePct != null ? sym.changePct >= 0 : isLong
   // Signal is only live if it exists and hasn't passed its 30-min expiry window
   const signalLive = !!(sym.signalId && sym.expiresAt && new Date(sym.expiresAt).getTime() > Date.now())
@@ -273,21 +278,40 @@ function TriageCard({ sym, onSelect, isTopPick = false, isShadowLeader = false, 
         )}
       </div>
 
-      {/* ── Row 4: AI Analysis ── */}
-      {sym.structure && (
+      {/* ── Row 4: what to do now — live read against the current price ──
+           Replaces the rule's raw trigger string, which restated numbers the
+           card already shows and never changed as price moved. */}
+      {(liveRead || sym.structure) && (
         <div
           className="px-3 pb-2.5 pt-2"
           style={{ borderTop: `0.5px solid ${T.borderDefault}` }}
         >
-          <span
-            style={{
-              fontSize: 12, color: T.fgSecondary, lineHeight: 1.5,
-              display: '-webkit-box', overflow: 'hidden',
-              WebkitBoxOrient: 'vertical', WebkitLineClamp: 2,
-            }}
-          >
-            {sym.structure}
-          </span>
+          {liveRead ? (
+            <>
+              <div style={{ fontSize: 12, fontWeight: 600, color: readTone.fg, lineHeight: 1.45 }}>
+                {readTone.icon} {liveRead.headline}
+              </div>
+              <div
+                style={{
+                  fontSize: 11, color: T.fgTertiary, lineHeight: 1.5, marginTop: 2,
+                  display: '-webkit-box', overflow: 'hidden',
+                  WebkitBoxOrient: 'vertical', WebkitLineClamp: 2,
+                }}
+              >
+                {liveRead.brief}
+              </div>
+            </>
+          ) : (
+            <span
+              style={{
+                fontSize: 12, color: T.fgSecondary, lineHeight: 1.5,
+                display: '-webkit-box', overflow: 'hidden',
+                WebkitBoxOrient: 'vertical', WebkitLineClamp: 2,
+              }}
+            >
+              {sym.structure}
+            </span>
+          )}
         </div>
       )}
 
