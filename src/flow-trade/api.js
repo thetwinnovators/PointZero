@@ -46,6 +46,9 @@ export const flowTradeApi = {
   enrichWatchlistNames:()            => req('POST',   '/flow-trade/watchlist/enrich-names', {}),
   addSymbol:           (symbol)      => req('POST',   '/flow-trade/watchlist', { symbol }),
   removeSymbol:        (symbol)      => req('DELETE', `/flow-trade/watchlist/${symbol}`),
+  // Server-side TOGGLE (not a set): flips pinned and returns the new state.
+  // A pinned symbol keeps its seat however quiet it goes — swap proposals
+  // never offer it for eviction.
   pinSymbol:           (symbol)      => req('PATCH',  `/flow-trade/watchlist/${symbol}/pin`),
   getSignals:          ()            => req('GET',    '/flow-trade/signals'),
   getPositions:        ()            => req('GET',    '/flow-trade/positions'),

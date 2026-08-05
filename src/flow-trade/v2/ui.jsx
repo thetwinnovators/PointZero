@@ -4,7 +4,7 @@
 // Theme-aware: call useT() inside any component to get the current token set.
 
 import { createContext, useContext, useState, useRef } from 'react'
-import { TrendingUp, TrendingDown, CheckCircle2, XCircle, Minus } from 'lucide-react'
+import { TrendingUp, TrendingDown, CheckCircle2, XCircle, Minus, Pin } from 'lucide-react'
 
 // ── Color tokens — dark (§4.1 / §4.2) ───────────────────────────────────────
 export const DARK_T = {
@@ -604,6 +604,8 @@ export function SymbolCard({
   footerNote,              // overrides the default scan-state line
   showToggle = true,       // Add Symbols keeps its pause toggle; the dashboard hides it
   chartId = 'sc',          // unique per page so SVG gradient ids never collide
+  pinned = false,          // seat is protected — swap proposals skip it
+  onTogglePin,             // omit to hide the pin control entirely
 }) {
   const T = useT()
   const [active, setActive] = useState(true)
@@ -645,7 +647,27 @@ export function SymbolCard({
               overlapping the ticker on narrow cards */}
           <div className="flex items-center gap-2 flex-wrap" style={{ rowGap: 6 }}>
             <div className="flex flex-col gap-0.5 min-w-0">
-              <span style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>{ticker}</span>
+              <span className="flex items-center gap-1.5">
+                <span style={{ fontSize: 17, fontWeight: 600, fontFamily: 'monospace', color: T.fgPrimary, lineHeight: 1 }}>{ticker}</span>
+                {onTogglePin && (
+                  <button
+                    onClick={e => { e.stopPropagation(); onTogglePin(ticker) }}
+                    title={pinned
+                      ? `${ticker} is pinned — it keeps its watchlist seat however quiet it goes, and swap suggestions never offer it for removal. Click to unpin.`
+                      : `${ticker} is unpinned — if it stops producing signals it can be suggested for removal (you still approve every swap). Click to pin.`}
+                    style={{
+                      background: 'transparent', border: 'none', padding: 0, lineHeight: 0,
+                      cursor: 'pointer', flexShrink: 0,
+                      color: pinned ? '#2dd4bf' : 'rgba(255,255,255,0.22)',
+                      transition: 'color 0.15s',
+                    }}
+                    onMouseEnter={e => { e.currentTarget.style.color = pinned ? '#5eead4' : 'rgba(255,255,255,0.5)' }}
+                    onMouseLeave={e => { e.currentTarget.style.color = pinned ? '#2dd4bf' : 'rgba(255,255,255,0.22)' }}
+                  >
+                    <Pin size={11} fill={pinned ? '#2dd4bf' : 'none'} />
+                  </button>
+                )}
+              </span>
               {name && (
                 <span style={{ fontSize: 10, color: T.fgTertiary, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>{name}</span>
               )}

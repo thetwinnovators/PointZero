@@ -186,6 +186,24 @@ export function WatchlistManager({ onSelectSymbol }) {
 
   const visibleSwaps = swaps.filter(p => !dismissedSwaps.has(`${p.remove.symbol}->${p.add.symbol}`))
 
+  // Pinned seats are exempt from swap suggestions. The flag lived only in the
+  // database until now, so half the watchlist was silently protected with no
+  // way to see or change it.
+  // Active rows only — a pinned row that has been deactivated holds no seat,
+  // so counting it would overstate how much of the watchlist is protected.
+  const pinnedSet = new Set(rawWatchlist.filter(w => w.pinned && isActive(w)).map(w => w.symbol))
+
+  async function handleTogglePin(symbol) {
+    try {
+      await flowTradeApi.pinSymbol(symbol)
+      refresh?.()
+      loadSwaps()                       // pinning changes what can be proposed
+    } catch (e) {
+      setFeedback('pinFailed')
+      setTimeout(() => setFeedback(null), 3_000)
+    }
+  }
+
   async function handleApproveSwap(p) {
     const id = `${p.remove.symbol}->${p.add.symbol}`
     if (swapBusy) return
@@ -276,6 +294,7 @@ export function WatchlistManager({ onSelectSymbol }) {
     invalid:   { text: `"${trimmed}" not found or rejected by broker`,      color: T.danger  },
     duplicate: { text: `${trimmed} is already in your watchlist`,           color: T.warning },
     full:      { text: 'Watchlist at capacity (30 — the market-data feed drops every symbol above that). Remove one first.', color: T.warning },
+    pinFailed: { text: 'Could not change the pin — the daemon rejected it.', color: T.danger },
   }
 
   return (
@@ -334,7 +353,7 @@ export function WatchlistManager({ onSelectSymbol }) {
       <div style={{ borderBottom: '0.5px solid rgba(255,255,255,0.07)' }}>
         <div className="flex gap-0">
           {[
-            { id: 'watchlist', label: `Watchlist — ${symbols.length}/30`, icon: <ListChecks size={12} /> },
+            { id: 'watchlist', label: `Watchlist — ${symbols.length}/30${pinnedSet.size ? ` · ${pinnedSet.size} pinned` : ''}`, icon: <ListChecks size={12} /> },
             { id: 'bench',     label: `Bench — ${benchAvailable} available`, icon: <BookMarked size={12} /> },
           ].map(({ id, label, icon }) => (
             <button
@@ -478,6 +497,8 @@ export function WatchlistManager({ onSelectSymbol }) {
                     badge={badge}
                     footerNote={footerNote}
                     chartId="wl"
+                    pinned={pinnedSet.has(ticker)}
+                    onTogglePin={handleTogglePin}
                   />
                 )
               })}
