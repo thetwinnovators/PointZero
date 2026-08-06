@@ -4,7 +4,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil, ChevronDown, ChevronRight,
   FileText, Download, LayoutDashboard, Lightbulb, SlidersHorizontal, Gauge, Zap,
-  Users, FileCode2, BookOpen, HelpCircle, MessageSquare, Swords, Compass,
+  Users, FileCode2, BookOpen, HelpCircle, MessageSquare, Swords, Compass, Presentation,
 } from 'lucide-react'
 import Breadcrumb from '../components/ui/Breadcrumb.jsx'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
@@ -31,6 +31,9 @@ import {
   discoverySections, discoveryPreamble,
 } from '../venture-flow/intentDiscovery.js'
 import { DiscoveryExercise, DiscoveryFraming } from '../venture-flow/IntentDiscoveryView.jsx'
+import { downloadDiscoveryHtml } from '../venture-flow/intentDiscoveryExport.js'
+import { downloadDiscoverySvg } from '../venture-flow/intentDiscoverySvg.js'
+import { downloadVentureFlowPptx } from '../venture-flow/ventureFlowPptx.js'
 import { debounce } from '../lib/util/debounce.js'
 import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 
@@ -215,7 +218,7 @@ function demoteHeadings(md) {
     .trim()
 }
 
-function buildMarkdownSummary(item) {
+export function buildMarkdownSummary(item) {
   const lines = []
   const title = item.conceptTitle || item.title
   lines.push(`# ${title}`)
@@ -559,6 +562,7 @@ export default function VentureFlowDetail() {
   const [editingProblem, setEditingProblem] = useState(false)
   const [editedProblem,  setEditedProblem]  = useState('')
   const [exporting, setExporting]     = useState(false)
+  const [exportingPptx, setExportingPptx] = useState(false)
   const abortRef = useRef(null)
   const [generatingField, setGeneratingField] = useState(null)
   /** Non-null after a generation fails: { field, message }. Rendered as a
@@ -940,6 +944,19 @@ export default function VentureFlowDetail() {
     }
   }
 
+  async function handleExportPptx() {
+    if (!item || exportingPptx) return
+    setExportingPptx(true)
+    try {
+      await downloadVentureFlowPptx(item, buildMarkdownSummary(item))
+      showToast({ kind: 'success', title: 'Deck ready', body: 'The PowerPoint report has been downloaded.' })
+    } catch (err) {
+      showToast({ kind: 'error', title: 'Deck export failed', body: err?.message ?? String(err) })
+    } finally {
+      setExportingPptx(false)
+    }
+  }
+
   async function handleExportPDF() {
     if (!item || exporting) return
     setExporting(true)
@@ -1195,6 +1212,16 @@ export default function VentureFlowDetail() {
               >
                 {exporting ? <RefreshCw size={12} className="animate-spin" /> : <Download size={12} />}
                 {exporting ? 'Exporting…' : 'Export PDF'}
+              </button>
+              <button
+                onClick={handleExportPptx}
+                disabled={exportingPptx}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium disabled:opacity-40 transition-opacity"
+                style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.75)', border: '1px solid rgba(255,255,255,0.15)' }}
+                title="Export this report as a PowerPoint deck — same content as the PDF, one section per slide"
+              >
+                {exportingPptx ? <RefreshCw size={12} className="animate-spin" /> : <Presentation size={12} />}
+                {exportingPptx ? 'Building…' : 'Export PPTX'}
               </button>
             </>
           )}
@@ -1690,19 +1717,41 @@ export default function VentureFlowDetail() {
                     </button>
                   </div>
                 ) : (
-                  <button
-                    onClick={generateIntentDiscovery}
-                    className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
-                    style={{
-                      background: 'linear-gradient(135deg, rgba(99,102,241,0.85) 0%, rgba(139,92,246,0.85) 100%)',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.18)',
-                    }}
-                  >
-                    <Compass size={12} aria-hidden="true" />
-                    {intentDiscovery ? 'Regenerate' : 'Run discovery'}
-                    <span className="opacity-60 font-normal">· 4 steps</span>
-                  </button>
+                  <div className="ml-auto flex items-center gap-2">
+                    {intentDiscovery?.trim() && (
+                      <button
+                        onClick={() => downloadDiscoveryHtml(item, intentDiscovery)}
+                        title="Download this analysis as a standalone HTML page — same layout, light theme for reading, sharing and printing"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors hover:bg-white/[0.06]"
+                        style={{ color: 'rgba(255,255,255,0.6)', border: '1px solid var(--color-border-subtle)', background: 'transparent' }}
+                      >
+                        <Download size={12} aria-hidden="true" /> Download HTML
+                      </button>
+                    )}
+                    {intentDiscovery?.trim() && (
+                      <button
+                        onClick={() => downloadDiscoverySvg(item, intentDiscovery)}
+                        title="Download as vector SVG — same layout, editable text, opens in Illustrator, Figma and any browser"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors hover:bg-white/[0.06]"
+                        style={{ color: 'rgba(255,255,255,0.6)', border: '1px solid var(--color-border-subtle)', background: 'transparent' }}
+                      >
+                        <Download size={12} aria-hidden="true" /> Download SVG
+                      </button>
+                    )}
+                    <button
+                      onClick={generateIntentDiscovery}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
+                      style={{
+                        background: 'linear-gradient(135deg, rgba(99,102,241,0.85) 0%, rgba(139,92,246,0.85) 100%)',
+                        color: '#fff',
+                        border: '1px solid rgba(255,255,255,0.18)',
+                      }}
+                    >
+                      <Compass size={12} aria-hidden="true" />
+                      {intentDiscovery ? 'Regenerate' : 'Run discovery'}
+                      <span className="opacity-60 font-normal">· {DISCOVERY_STAGES.length} steps</span>
+                    </button>
+                  </div>
                 )}
               </div>
               <p className="text-[10px] text-white/20 mb-3 italic">
