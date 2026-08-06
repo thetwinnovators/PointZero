@@ -271,25 +271,76 @@ export const DISCOVERY_STAGES = [
     }),
   },
   {
-    id: 'futures', label: 'Futures wheel',
+    id: 'futures', label: 'Futures wheel — first-order effects',
     payload: (item, prior) => ({
       systemOverride: `You run the futures-wheel step of an intent-driven discovery. ${SHARED_RULES}`,
       message:
         `${briefContext(item)}\n\n=== INTENT AND ANTI-GOALS FROM THE PREVIOUS STEPS ===\n${clip(prior, 2000)}\n\n` +
-        'Write exactly this one markdown section:\n\n' +
-        '## 3. Futures Wheel\n' +
-        'Project 6–18 months from the proposed solution. Nested bullets preserving causation:\n' +
-        '**Central change:** [the proposed solution in one plain sentence]\n' +
-        '- **1st:** [direct effect]\n  - **2nd:** [what it triggers, and WHO is affected]\n' +
-        '    - **3rd:** [where it leads in 12–18 months]\n\n' +
-        'Hard requirements: trace four branches to third order; at least one NEGATIVE second-order consequence ' +
-        'for every first-order effect; at least one branch must land on a team OUTSIDE the requesting one (name ' +
-        'the team); at least one COMMERCIAL consequence (unit cost, margin, pricing power, churn); at least one ' +
-        'OPERATIONAL consequence. Second-order effects that are just "the first effect, but more" are wasted — ' +
-        'each must name a different actor or system.\n\n' +
-        'Then:\n**Blind Spots Surfaced**\n' +
-        'Two or three consequences not visible from the original request. State explicitly whether any breaches ' +
-        'a numbered anti-goal above, naming its number.',
+        'Write this section with exactly these two ### sub-headings:\n\n' +
+        '## 3. Futures Wheel\n\n' +
+        '### Central Change\n' +
+        'The proposed solution in one plain sentence, as a markdown blockquote (a line starting with >). Then ' +
+        'one short paragraph saying the wheel covers 6–18 months and includes BOTH good and bad consequences, ' +
+        'because a successful first-order result can still produce harmful later effects.\n\n' +
+        '### First-Order Effects\n' +
+        'THREE first-order effects, each as a #### block:\n' +
+        '#### 1. [short title of the direct effect]\n' +
+        'One sentence of plain explanation.\n\n' +
+        '- **1st:** [the direct effect]\n' +
+        '  - **2nd:** [what it triggers, naming WHO is affected]\n' +
+        '    - **3rd:** [where that leads in 12–18 months]\n' +
+        '  - **2nd:** [a different consequence, a different actor]\n' +
+        '    - **3rd:** [where that leads]\n' +
+        '  - **2nd:** [a third consequence]\n' +
+        '    - **3rd:** [where that leads]\n\n' +
+        'Rules that make this exercise worth doing:\n' +
+        '- Each first-order effect gets THREE second-order branches, and they must NOT all point the same way. ' +
+        'At least one must be a genuine downside of that effect SUCCEEDING.\n' +
+        '- A second-order effect that is just the first one restated bigger is wasted. Each must name a ' +
+        'different actor, team or system.\n' +
+        '- Where a third-order consequence would breach one of the anti-goals above, say so inline in bold with ' +
+        'its identifier, for example: violating **AG-2: Overwhelming the review team**.\n' +
+        '- Across the three effects, cover at least one COMMERCIAL consequence (unit cost, margin, pricing ' +
+        'power, churn) and at least one OPERATIONAL consequence, and land at least one branch on a team OUTSIDE ' +
+        'the requesting one, naming that team.',
+    }),
+  },
+  {
+    id: 'futures2', label: 'Futures wheel — remaining effects',
+    payload: (item, prior) => ({
+      systemOverride: `You run the futures-wheel step of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `=== THE WHEEL SO FAR ===\n${clip(prior, 2200)}\n\n` +
+        'Continue the First-Order Effects list with THREE MORE effects, numbered 4, 5 and 6, in the same #### ' +
+        'format, with the same nesting and the same three-branch rule. Write only the #### blocks — no ### ' +
+        'heading, no ## heading, no repetition of the effects above.\n\n' +
+        'These three must break new ground rather than restate the first three. Between them, cover:\n' +
+        '- a CAPACITY effect: what becomes the constraint once the obvious problem is solved, and who absorbs ' +
+        'that work;\n' +
+        '- a DEMAND effect: what the people served start expecting once this exists, and which function outside ' +
+        'the requesting team has to answer for it;\n' +
+        '- a DEPENDENCE effect: what the organisation becomes reliant on, and what reversing it would cost.\n' +
+        'Keep flagging anti-goal breaches inline in bold with their identifiers.',
+    }),
+  },
+  {
+    id: 'futures3', label: 'Blind spots and consequence summary',
+    payload: (item, prior) => ({
+      systemOverride: `You run the futures-wheel step of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `=== THE COMPLETE WHEEL ===\n${clip(prior, 2600)}\n\n` +
+        'Continue that section. Write exactly these two ### sub-headings and nothing else.\n\n' +
+        '### Blind Spots Surfaced\n' +
+        'FOUR numbered consequences the original request does not account for. Each starts with a bold title, ' +
+        'then two sentences: what it is, and who it lands on. Where a blind spot connects to an anti-goal, name ' +
+        'that identifier in bold. Format:\n' +
+        '1. **Review capacity becomes the launch constraint.** [two sentences, naming **AG-2** if it applies]\n\n' +
+        '### Consequence Summary\n' +
+        'Two paragraphs. First: the credible upside path this change opens, and the secondary demands it ' +
+        'creates. Second, and this is the point of the whole exercise: state what the central change ACTUALLY ' +
+        'is, as opposed to how it was requested — it is rarely "add the requested thing", it is usually the ' +
+        'creation of a new system with consequences across several functions. Close by naming what the rollout ' +
+        'should therefore be measured by, instead of the obvious output count.',
     }),
   },
   {
@@ -739,6 +790,72 @@ export function parseAntiGoalCards(body) {
     .filter((l) => /^\d+\.\s+/.test(l))
     .map((l) => l.replace(/^\d+\.\s+/, '').trim())
   return rows.map((r, i) => ({ ...r, note: notes[i] ?? '' }))
+}
+
+/** Bare `- **1st:**` / `2nd` / `3rd` bullets into a causal tree. */
+function parseBranchTree(text) {
+  const branches = []
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    const m = raw.match(/^(\s*)[-*]\s*\*\*(1st|2nd|3rd)[:\s]*\*\*\s*(.*)$/i)
+    if (!m) continue
+    const order = m[2].toLowerCase()
+    const text2 = m[3].trim()
+    if (!text2) continue
+    if (order === '1st') branches.push({ first: text2, seconds: [] })
+    else if (order === '2nd' && branches.length) branches.at(-1).seconds.push({ second: text2, thirds: [] })
+    else if (order === '3rd' && branches.at(-1)?.seconds.length) branches.at(-1).seconds.at(-1).thirds.push(text2)
+  }
+  return branches
+}
+
+/** Anti-goal identifiers referenced anywhere in a string — a third-order
+ *  consequence naming AG-2 is claiming a guardrail breach, which the card
+ *  marks rather than leaving buried in prose. */
+export function breachedAntiGoals(text) {
+  return [...new Set(String(text ?? '').match(/\bAG-\d+/gi) ?? [])].map((s) => s.toUpperCase())
+}
+
+/**
+ * Full futures wheel: central change, named first-order effects each with
+ * their own branch tree, blind spots and the closing summary. Returns null
+ * when nothing parses, so the view falls back to markdown.
+ */
+export function parseFuturesExercise(body) {
+  if (!body) return null
+  const subs = parseSubsections(body)
+  const find = (re) => subs.find((s) => s.title && re.test(s.title))
+  const lead = subs.find((s) => !s.title)
+
+  const centralBody = find(/central change/i)?.body ?? lead?.body ?? ''
+  const central = (centralBody.match(/^>\s*(.+)$/m)?.[1]
+    ?? centralBody.match(/\*\*Central change:?\*\*\s*(.+)/i)?.[1]
+    ?? '').trim()
+  const centralNote = centralBody.split(/\r?\n/).filter((l) => l.trim() && !/^>/.test(l) && !/\*\*Central change/i.test(l)).join(' ').trim()
+
+  // Effects are #### blocks; they may sit under "First-Order Effects" or,
+  // when a later stage appends them, directly in the section.
+  const effectSource = [find(/first-order effects/i)?.body, lead?.body, body]
+    .filter(Boolean)
+    .find((t) => /^####\s+/m.test(t)) ?? ''
+  const effects = effectSource.split(/^####\s+/m).slice(1).map((blk) => {
+    const nl    = blk.indexOf('\n')
+    const title = (nl === -1 ? blk : blk.slice(0, nl)).replace(/^\d+\.\s*/, '').trim()
+    const rest  = nl === -1 ? '' : blk.slice(nl + 1)
+    const intro = rest.split(/\r?\n/).find((l) => l.trim() && !/^\s*[-*]/.test(l))?.trim() ?? ''
+    const branches = parseBranchTree(rest)
+    return { title, intro, branches }
+  }).filter((e) => e.title && e.branches.length)
+
+  const blindSpots = bulletsOf(find(/blind spot/i)?.body ?? '', 6)
+  const summary    = find(/consequence summary/i)?.body ?? ''
+
+  // Older single-block documents: flat bullets, no #### effects.
+  if (!effects.length) {
+    const flat = parseBranchTree(body.split(/\*\*Blind Spots Surfaced\*\*/i)[0] ?? body)
+    if (!flat.length && !blindSpots.length) return null
+    return { central, centralNote, effects: flat.map((b) => ({ title: '', intro: '', branches: [b] })), blindSpots: blindSpots.length ? blindSpots : bulletsOf(body.split(/\*\*Blind Spots Surfaced\*\*/i)[1] ?? '', 5), summary, legacy: true }
+  }
+  return { central, centralNote, effects, blindSpots, summary, legacy: false }
 }
 
 /** Nested 1st/2nd/3rd-order bullets, kept as a causal tree. */

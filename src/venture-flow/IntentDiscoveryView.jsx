@@ -14,8 +14,8 @@
 
 import ChatMessage from '../components/chat/ChatMessage.jsx'
 import {
-  parseLadder, parseAntiGoalCards, parseAntiGoalExercise, parseFutures, parseVerdict,
-  ladderIssues, descentIssues,
+  parseLadder, parseAntiGoalCards, parseAntiGoalExercise, parseFuturesExercise, parseVerdict,
+  ladderIssues, descentIssues, breachedAntiGoals,
 } from './intentDiscovery.js'
 
 const ACCENT = {
@@ -413,65 +413,119 @@ function AntiGoalCards({ body }) {
 
 // ── 3. Futures wheel ────────────────────────────────────────────────────────
 
+/** Strip markdown emphasis for plain rendering, keeping AG-n visible. */
+const plain = (s) => String(s ?? '').replace(/\*\*/g, '').trim()
+
+/** One second-order branch and everything it leads to. A branch whose
+ *  third-order consequence names an anti-goal is a claimed guardrail breach,
+ *  so it is marked rather than left buried in the prose. */
+function Branch({ s }) {
+  const breaches = breachedAntiGoals(`${s.second} ${s.thirds.join(' ')}`)
+  const breach = breaches.length > 0
+  return (
+    <div
+      className="mt-2 pl-3"
+      style={{ borderLeft: `1px solid ${breach ? 'rgba(251,146,60,0.35)' : 'rgba(56,189,248,0.20)'}` }}
+    >
+      <div className="flex items-start gap-2">
+        <span className="flex-shrink-0 rounded font-mono text-[9px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.45)' }}>2nd</span>
+        <p className="text-[11.5px] leading-relaxed text-white/62">{plain(s.second)}</p>
+      </div>
+      {s.thirds.map((t, k) => (
+        <div key={k} className="mt-1.5 ml-3 pl-3" style={{ borderLeft: '1px solid rgba(255,255,255,0.07)' }}>
+          <div className="flex items-start gap-2">
+            <span className="flex-shrink-0 rounded font-mono text-[9px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.32)' }}>3rd</span>
+            <p className="text-[11px] leading-relaxed text-white/48">{plain(t)}</p>
+          </div>
+        </div>
+      ))}
+      {breach && (
+        <div className="mt-1.5 ml-3 flex items-center gap-1.5">
+          <span className="text-[10px]" aria-hidden="true">⚠</span>
+          <span className="text-[10px] font-semibold" style={{ color: 'rgba(253,186,116,0.85)' }}>
+            Breaches {breaches.join(', ')}
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function FuturesCards({ body }) {
-  const d = parseFutures(body)
+  const d = parseFuturesExercise(body)
   if (!d) return <Fallback body={body} />
+
   return (
     <div className="space-y-4">
       {d.central && (
         <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(56,189,248,0.07)', border: '1px solid rgba(56,189,248,0.22)' }}>
           <Field label="Central change" tone="rgba(125,211,252,0.6)">
-            <p className="text-[12.5px] leading-relaxed text-white/80">{d.central}</p>
+            <p className="text-[12.5px] leading-relaxed text-white/85">{d.central}</p>
+            {d.centralNote && <p className="text-[11px] leading-relaxed text-white/40 mt-1.5">{plain(d.centralNote)}</p>}
           </Field>
         </div>
       )}
 
-      {d.branches.length > 0 && (
-        <div className="grid gap-3 lg:grid-cols-2">
-          {d.branches.map((b, i) => (
-            <article
-              key={i}
-              className="rounded-lg p-4"
-              style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}
-            >
-              <div className="flex items-start gap-2 mb-2">
-                <span className="flex-shrink-0 rounded font-mono text-[9px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(56,189,248,0.18)', color: '#7dd3fc' }}>1st</span>
-                <p className="text-[12px] leading-relaxed text-white/80">{b.first}</p>
-              </div>
-              {b.seconds.map((s, j) => (
-                <div key={j} className="mt-2 pl-3" style={{ borderLeft: '1px solid rgba(56,189,248,0.20)' }}>
-                  <div className="flex items-start gap-2">
-                    <span className="flex-shrink-0 rounded font-mono text-[9px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.45)' }}>2nd</span>
-                    <p className="text-[11.5px] leading-relaxed text-white/60">{s.second}</p>
+      {d.effects.length > 0 && (
+        <Field label={d.legacy ? 'Consequence branches' : `First-order effects (${d.effects.length})`}>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {d.effects.map((e, i) => (
+              <article key={i} className="rounded-lg overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                {e.title && (
+                  <div className="px-4 py-2.5" style={{ background: 'rgba(56,189,248,0.05)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-mono text-[10px] text-sky-300/50">{String(i + 1).padStart(2, '0')}</span>
+                      <h5 className="text-[12px] font-semibold text-white/80">{e.title}</h5>
+                    </div>
+                    {e.intro && <p className="text-[10.5px] leading-relaxed text-white/35 mt-1">{plain(e.intro)}</p>}
                   </div>
-                  {s.thirds.map((t, k) => (
-                    <div key={k} className="mt-1.5 ml-3 pl-3 flex items-start gap-2" style={{ borderLeft: '1px solid rgba(255,255,255,0.07)' }}>
-                      <span className="flex-shrink-0 rounded font-mono text-[9px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.32)' }}>3rd</span>
-                      <p className="text-[11px] leading-relaxed text-white/45">{t}</p>
+                )}
+                <div className="p-4">
+                  {e.branches.map((b, j) => (
+                    <div key={j} className={j > 0 ? 'mt-3 pt-3' : ''} style={j > 0 ? { borderTop: '1px solid rgba(255,255,255,0.05)' } : undefined}>
+                      <div className="flex items-start gap-2">
+                        <span className="flex-shrink-0 rounded font-mono text-[9px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(56,189,248,0.18)', color: '#7dd3fc' }}>1st</span>
+                        <p className="text-[12px] leading-relaxed text-white/80">{plain(b.first)}</p>
+                      </div>
+                      {b.seconds.map((s, k) => <Branch key={k} s={s} />)}
                     </div>
                   ))}
                 </div>
-              ))}
-            </article>
-          ))}
-        </div>
-      )}
-
-      {d.blindSpots.length > 0 && (
-        <Field label="Blind spots surfaced" tone="rgba(251,191,36,0.55)">
-          <div className="space-y-2">
-            {d.blindSpots.map((b, i) => (
-              <div
-                key={i}
-                className="rounded-lg px-3 py-2.5 flex items-start gap-2.5"
-                style={{ background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.20)' }}
-              >
-                <span className="flex-shrink-0 text-[11px] mt-px" aria-hidden="true">⚠</span>
-                <p className="text-[11.5px] leading-relaxed text-white/70">{b}</p>
-              </div>
+              </article>
             ))}
           </div>
         </Field>
+      )}
+
+      {d.blindSpots.length > 0 && (
+        <Field label={`Blind spots surfaced (${d.blindSpots.length})`} tone="rgba(251,191,36,0.55)">
+          <div className="grid gap-2 lg:grid-cols-2">
+            {d.blindSpots.map((b, i) => {
+              const breaches = breachedAntiGoals(b)
+              return (
+                <div key={i} className="rounded-lg px-3 py-2.5 flex items-start gap-2.5" style={{ background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.20)' }}>
+                  <span className="flex-shrink-0 text-[11px] mt-px" aria-hidden="true">⚠</span>
+                  <div className="min-w-0">
+                    <p className="text-[11.5px] leading-relaxed text-white/70">{plain(b)}</p>
+                    {breaches.length > 0 && (
+                      <div className="text-[10px] font-semibold mt-1" style={{ color: 'rgba(253,186,116,0.85)' }}>
+                        Connects to {breaches.join(', ')}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </Field>
+      )}
+
+      {d.summary && (
+        <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(56,189,248,0.05)', border: '1px solid rgba(56,189,248,0.18)' }}>
+          <Field label="What the change actually is" tone="rgba(125,211,252,0.6)">
+            <div className="dark-prose text-[12px]"><ChatMessage content={d.summary} /></div>
+          </Field>
+        </div>
       )}
     </div>
   )
