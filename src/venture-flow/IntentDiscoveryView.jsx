@@ -1,0 +1,316 @@
+// src/venture-flow/IntentDiscoveryView.jsx
+//
+// Card rendering for the Intent-Driven Discovery tab.
+//
+// The document is one continuous markdown stream, which reads as an
+// undifferentiated wall. Each exercise is parsed into its own shape and drawn
+// as discrete cards so the eye can find the boundaries: rungs on the ladder,
+// one card per anti-goal paired with its guardrail, one card per futures
+// branch with its causal chain indented inside it, and the verdict split from
+// the reframed request it produces.
+//
+// Every renderer falls back to plain markdown when parsing fails, so a
+// hand-edited document is never hidden.
+
+import ChatMessage from '../components/chat/ChatMessage.jsx'
+import {
+  parseLadder, parseAntiGoalCards, parseFutures, parseVerdict,
+} from './intentDiscovery.js'
+
+const ACCENT = {
+  ladder:    '#818cf8',
+  antigoals: '#fb7185',
+  futures:   '#38bdf8',
+  verdict:   '#34d399',
+}
+
+/** Section shell — number chip, title, caption, accent spine. */
+function Exercise({ n, title, caption, accent, children }) {
+  return (
+    <section
+      className="glass-panel overflow-hidden"
+      style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)', borderLeft: `2px solid ${accent}` }}
+    >
+      <header className="px-5 pt-4 pb-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+        <div className="flex items-baseline gap-2">
+          <span
+            className="flex-shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold font-mono"
+            style={{ background: `${accent}22`, color: accent }}
+          >
+            {n}
+          </span>
+          <h3 className="text-[13px] font-semibold text-white/85">{title}</h3>
+        </div>
+        <p className="text-[10px] text-white/25 italic mt-1">{caption}</p>
+      </header>
+      <div className="p-5">{children}</div>
+    </section>
+  )
+}
+
+/** Small labelled block used inside the exercise cards. */
+function Field({ label, children, tone }) {
+  return (
+    <div>
+      <div className="text-[9px] font-semibold uppercase tracking-[0.09em] mb-1.5" style={{ color: tone ?? 'rgba(255,255,255,0.28)' }}>
+        {label}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Fallback({ body }) {
+  return <div className="dark-prose"><ChatMessage content={body} /></div>
+}
+
+// ── 1. Intent ladder ────────────────────────────────────────────────────────
+
+function LadderCard({ body }) {
+  const d = parseLadder(body)
+  if (!d) return <Fallback body={body} />
+  return (
+    <div className="space-y-4">
+      {d.rungs.length > 0 && (
+        <div className="space-y-1.5">
+          {d.rungs.map((r) => {
+            const strategic = r.level === Math.max(...d.rungs.map((x) => x.level))
+            const request   = r.level === 0
+            return (
+              <div
+                key={r.level}
+                className="flex items-start gap-3 rounded-lg px-3 py-2.5"
+                style={{
+                  background: strategic ? 'rgba(129,140,248,0.10)' : request ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.035)',
+                  border: `1px solid ${strategic ? 'rgba(129,140,248,0.28)' : 'rgba(255,255,255,0.06)'}`,
+                  marginLeft: `${(d.rungs[0].level - r.level) * 14}px`,
+                }}
+              >
+                <span
+                  className="flex-shrink-0 font-mono text-[10px] font-bold rounded px-1.5 py-0.5"
+                  style={{
+                    background: strategic ? 'rgba(129,140,248,0.20)' : 'rgba(255,255,255,0.05)',
+                    color: strategic ? '#a5b4fc' : 'rgba(255,255,255,0.4)',
+                  }}
+                >
+                  L{r.level}
+                </span>
+                <div className="min-w-0">
+                  {r.tag && <div className="text-[9px] uppercase tracking-wider text-white/25 mb-0.5">{r.tag}</div>}
+                  <div className="text-[12px] leading-relaxed" style={{ color: strategic ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.62)' }}>
+                    {r.text}
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {d.coreIntent && (
+        <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(129,140,248,0.08)', border: '1px solid rgba(129,140,248,0.25)' }}>
+          <Field label="Core intent — solution-neutral" tone="rgba(165,180,252,0.6)">
+            <p className="text-[13px] leading-relaxed text-white/85">{d.coreIntent}</p>
+          </Field>
+        </div>
+      )}
+
+      {d.outcomeMeasures.length > 0 && (
+        <Field label="Outcome measures">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {d.outcomeMeasures.map((m, i) => (
+              <div key={i} className="rounded-lg px-3 py-2.5" style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                <div className="text-[10px] font-mono text-white/25 mb-1">{String(i + 1).padStart(2, '0')}</div>
+                <div className="text-[11.5px] leading-relaxed text-white/65">{m}</div>
+              </div>
+            ))}
+          </div>
+        </Field>
+      )}
+
+      {d.fit && (
+        <Field label="Fit assessment">
+          <p className="text-[12px] leading-relaxed text-white/60">{d.fit}</p>
+        </Field>
+      )}
+    </div>
+  )
+}
+
+// ── 2. Anti-goals and guardrails ────────────────────────────────────────────
+
+function AntiGoalCards({ body }) {
+  const rows = parseAntiGoalCards(body)
+  if (!rows) return <Fallback body={body} />
+  return (
+    <div className="space-y-3">
+      {rows.map((r, i) => (
+        <article
+          key={i}
+          className="rounded-lg overflow-hidden"
+          style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}
+        >
+          <div className="px-4 py-3" style={{ background: 'rgba(251,113,133,0.06)', borderBottom: '1px solid rgba(251,113,133,0.15)' }}>
+            <div className="flex items-start gap-2.5">
+              <span
+                className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5 mt-px"
+                style={{ background: 'rgba(251,113,133,0.18)', color: '#fda4af' }}
+              >
+                {r.n || i + 1}
+              </span>
+              <div className="min-w-0">
+                <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-rose-300/45 mb-1">Must not happen</div>
+                <p className="text-[12.5px] leading-relaxed text-white/80">{r.antiGoal}</p>
+              </div>
+            </div>
+          </div>
+          <div className="px-4 py-3">
+            <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-emerald-300/45 mb-1">Guardrail</div>
+            <p className="text-[12px] leading-relaxed text-white/65">{r.guardrail}</p>
+            {r.note && (
+              <p className="text-[11px] leading-relaxed text-white/35 mt-2 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                {r.note}
+              </p>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+// ── 3. Futures wheel ────────────────────────────────────────────────────────
+
+function FuturesCards({ body }) {
+  const d = parseFutures(body)
+  if (!d) return <Fallback body={body} />
+  return (
+    <div className="space-y-4">
+      {d.central && (
+        <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(56,189,248,0.07)', border: '1px solid rgba(56,189,248,0.22)' }}>
+          <Field label="Central change" tone="rgba(125,211,252,0.6)">
+            <p className="text-[12.5px] leading-relaxed text-white/80">{d.central}</p>
+          </Field>
+        </div>
+      )}
+
+      {d.branches.length > 0 && (
+        <div className="grid gap-3 lg:grid-cols-2">
+          {d.branches.map((b, i) => (
+            <article
+              key={i}
+              className="rounded-lg p-4"
+              style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}
+            >
+              <div className="flex items-start gap-2 mb-2">
+                <span className="flex-shrink-0 rounded font-mono text-[9px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(56,189,248,0.18)', color: '#7dd3fc' }}>1st</span>
+                <p className="text-[12px] leading-relaxed text-white/80">{b.first}</p>
+              </div>
+              {b.seconds.map((s, j) => (
+                <div key={j} className="mt-2 pl-3" style={{ borderLeft: '1px solid rgba(56,189,248,0.20)' }}>
+                  <div className="flex items-start gap-2">
+                    <span className="flex-shrink-0 rounded font-mono text-[9px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.45)' }}>2nd</span>
+                    <p className="text-[11.5px] leading-relaxed text-white/60">{s.second}</p>
+                  </div>
+                  {s.thirds.map((t, k) => (
+                    <div key={k} className="mt-1.5 ml-3 pl-3 flex items-start gap-2" style={{ borderLeft: '1px solid rgba(255,255,255,0.07)' }}>
+                      <span className="flex-shrink-0 rounded font-mono text-[9px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.32)' }}>3rd</span>
+                      <p className="text-[11px] leading-relaxed text-white/45">{t}</p>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </article>
+          ))}
+        </div>
+      )}
+
+      {d.blindSpots.length > 0 && (
+        <Field label="Blind spots surfaced" tone="rgba(251,191,36,0.55)">
+          <div className="space-y-2">
+            {d.blindSpots.map((b, i) => (
+              <div
+                key={i}
+                className="rounded-lg px-3 py-2.5 flex items-start gap-2.5"
+                style={{ background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.20)' }}
+              >
+                <span className="flex-shrink-0 text-[11px] mt-px" aria-hidden="true">⚠</span>
+                <p className="text-[11.5px] leading-relaxed text-white/70">{b}</p>
+              </div>
+            ))}
+          </div>
+        </Field>
+      )}
+    </div>
+  )
+}
+
+// ── 4. Verdict ──────────────────────────────────────────────────────────────
+
+function VerdictCard({ body }) {
+  const d = parseVerdict(body)
+  if (!d) return <Fallback body={body} />
+  return (
+    <div className="space-y-3">
+      {d.prose && (
+        <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
+          <Field label="Position">
+            <div className="dark-prose text-[12.5px]"><ChatMessage content={d.prose} /></div>
+          </Field>
+        </div>
+      )}
+      {d.reframed && (
+        <div className="rounded-lg px-4 py-3.5" style={{ background: 'rgba(52,211,153,0.08)', border: '1px solid rgba(52,211,153,0.28)' }}>
+          <Field label="Reframed request — what the Venture flow scopes" tone="rgba(110,231,183,0.65)">
+            <p className="text-[13px] leading-relaxed text-white/85">{d.reframed}</p>
+          </Field>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Public ──────────────────────────────────────────────────────────────────
+
+const RENDERERS = {
+  ladder:    LadderCard,
+  antigoals: AntiGoalCards,
+  futures:   FuturesCards,
+  verdict:   VerdictCard,
+}
+
+export function DiscoveryExercise({ section }) {
+  const Body = RENDERERS[section.id] ?? (({ body }) => <Fallback body={body} />)
+  return (
+    <Exercise n={section.n} title={section.title} caption={section.caption} accent={ACCENT[section.id] ?? '#818cf8'}>
+      <Body body={section.body} />
+    </Exercise>
+  )
+}
+
+/** Framing cards: the request restated, what was inferred, what is unknown. */
+export function DiscoveryFraming({ sections }) {
+  if (!sections.length) return null
+  const TONE = {
+    request:     { accent: 'rgba(255,255,255,0.18)', label: 'As stated' },
+    assumptions: { accent: 'rgba(251,191,36,0.35)',  label: 'Inferred, not verified' },
+    questions:   { accent: 'rgba(56,189,248,0.35)',  label: 'Still unknown' },
+  }
+  return (
+    <div className="grid gap-3 lg:grid-cols-3">
+      {sections.map((s) => (
+        <div
+          key={s.id}
+          className="glass-panel p-4"
+          style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)', borderTop: `2px solid ${TONE[s.id]?.accent ?? 'rgba(255,255,255,0.15)'}` }}
+        >
+          <div className="flex items-baseline justify-between gap-2 mb-2">
+            <h4 className="text-[11px] font-semibold text-white/70">{s.title}</h4>
+            <span className="text-[9px] uppercase tracking-wider text-white/20">{TONE[s.id]?.label}</span>
+          </div>
+          <div className="dark-prose text-[11.5px]"><ChatMessage content={s.body} /></div>
+        </div>
+      ))}
+    </div>
+  )
+}

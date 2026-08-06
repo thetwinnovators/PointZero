@@ -365,6 +365,72 @@ export function parseIntentDiscovery(md) {
   }
 }
 
+// ── Per-exercise structured parsing (drives the card layout) ────────────────
+// Each returns null when the section is missing or too malformed to render as
+// cards; the view then falls back to plain markdown for that exercise, so a
+// hand-edited document degrades gracefully instead of vanishing.
+
+/** `L3 — Strategic │ outcome` rungs, plus the three summary fields. */
+export function parseLadder(body) {
+  if (!body) return null
+  const rungs = []
+  for (const line of body.split(/\r?\n/)) {
+    const m = line.match(/^\s*L(\d)\s*[—–-]\s*([^│|]*)[│|]\s*(.+?)\s*$/)
+    if (m) rungs.push({ level: Number(m[1]), tag: m[2].trim(), text: m[3].trim() })
+  }
+  rungs.sort((a, b) => b.level - a.level)
+  const coreIntent = afterLabel(body, 'Core Intent Statement')
+  const fit        = afterLabel(body, 'Fit assessment')
+  const measures   = bulletsOf(body.split(/\*\*Outcome Measures\*\*/i)[1]?.split(/\*\*Fit assessment\*\*/i)[0] ?? '', 5)
+  if (!rungs.length && !coreIntent && !measures.length) return null
+  return { rungs, coreIntent, outcomeMeasures: measures, fit }
+}
+
+/** Table rows joined to the two-sentence expansion that follows the table. */
+export function parseAntiGoalCards(body) {
+  if (!body) return null
+  const rows = parseAntiGoals(body)
+  if (!rows.length) return null
+  // Expansions are a numbered list AFTER the table; match by position.
+  const afterTable = body.split(/\n(?!\s*\|)/).filter((b) => !b.trim().startsWith('|')).join('\n')
+  const notes = afterTable.split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => /^\d+\.\s+/.test(l))
+    .map((l) => l.replace(/^\d+\.\s+/, '').trim())
+  return rows.map((r, i) => ({ ...r, note: notes[i] ?? '' }))
+}
+
+/** Nested 1st/2nd/3rd-order bullets, kept as a causal tree. */
+export function parseFutures(body) {
+  if (!body) return null
+  const central = (body.match(/\*\*Central change:?\*\*\s*(.+)/i)?.[1] ?? '').trim()
+  const wheel   = body.split(/\*\*Blind Spots Surfaced\*\*/i)
+  const branches = []
+  for (const raw of (wheel[0] ?? '').split(/\r?\n/)) {
+    const m = raw.match(/^(\s*)[-*]\s*\*\*(1st|2nd|3rd)[:\s]*\*\*\s*(.*)$/i)
+    if (!m) continue
+    const order = m[2].toLowerCase()
+    const text  = m[3].trim()
+    if (!text) continue
+    if (order === '1st') branches.push({ first: text, seconds: [] })
+    else if (order === '2nd' && branches.length) branches.at(-1).seconds.push({ second: text, thirds: [] })
+    else if (order === '3rd' && branches.at(-1)?.seconds.length) branches.at(-1).seconds.at(-1).thirds.push(text)
+  }
+  const blindSpots = bulletsOf(wheel[1] ?? '', 5)
+  if (!branches.length && !blindSpots.length) return null
+  return { central, branches, blindSpots }
+}
+
+/** Verdict prose split from the reframed request it closes with. */
+export function parseVerdict(body) {
+  if (!body) return null
+  const [prose] = body.split(/[-*]?\s*\*\*Reframed Request\*\*/i)
+  const reframed = afterLabel(body, 'Reframed Request')
+  const cleaned = (prose ?? '').trim()
+  if (!cleaned && !reframed) return null
+  return { prose: cleaned, reframed }
+}
+
 /** The four exercise sections the tab renders as separate panels — the three
  *  framework steps in their mandatory order, then the position they produce.
  *  `body` is the raw markdown of that section so it renders with its own

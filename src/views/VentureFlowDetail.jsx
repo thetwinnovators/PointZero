@@ -30,17 +30,9 @@ import {
   DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext,
   discoverySections, discoveryPreamble,
 } from '../venture-flow/intentDiscovery.js'
+import { DiscoveryExercise, DiscoveryFraming } from '../venture-flow/IntentDiscoveryView.jsx'
 import { debounce } from '../lib/util/debounce.js'
 import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
-
-// One accent per discovery exercise, so the four sections read as a sequence
-// rather than four identical panels.
-const DISCOVERY_ACCENT = {
-  ladder:    '#818cf8',
-  antigoals: '#fb7185',
-  futures:   '#38bdf8',
-  verdict:   '#34d399',
-}
 
 const TABS = [
   { id: 'overview',    label: 'Overview'    },
@@ -1715,43 +1707,11 @@ export default function VentureFlowDetail() {
             )}
 
             {/* Framing — the request restated, what was inferred, what is still unknown */}
-            {!running && discoveryPreamble(intentDiscovery).length > 0 && (
-              <div className="grid gap-4 md:grid-cols-3">
-                {discoveryPreamble(intentDiscovery).map((s) => (
-                  <div key={s.id} className="glass-panel p-4" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-2">{s.title}</div>
-                    <div className="dark-prose text-[12px]">
-                      <ChatMessage content={s.body} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            {!running && <DiscoveryFraming sections={discoveryPreamble(intentDiscovery)} />}
 
-            {/* The four exercises, each in its own section, in framework order */}
+            {/* The four exercises, each parsed into its own card layout */}
             {!running && discoverySections(intentDiscovery).map((s) => (
-              <div
-                key={s.id}
-                className="glass-panel p-5"
-                style={{
-                  boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)',
-                  borderLeft: `2px solid ${DISCOVERY_ACCENT[s.id]}`,
-                }}
-              >
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span
-                    className="flex-shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold font-mono"
-                    style={{ background: `${DISCOVERY_ACCENT[s.id]}22`, color: DISCOVERY_ACCENT[s.id] }}
-                  >
-                    {s.n}
-                  </span>
-                  <span className="text-[13px] font-semibold text-white/85">{s.title}</span>
-                </div>
-                <p className="text-[10px] text-white/25 italic mb-3">{s.caption}</p>
-                <div className="dark-prose">
-                  <ChatMessage content={s.body} />
-                </div>
-              </div>
+              <DiscoveryExercise key={s.id} section={s} />
             ))}
           </div>
         )
