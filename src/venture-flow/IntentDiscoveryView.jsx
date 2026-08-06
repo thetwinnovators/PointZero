@@ -277,23 +277,24 @@ function LadderCard({ body }) {
 // ── 2. Anti-goals and guardrails ────────────────────────────────────────────
 
 /** Mechanism / trigger / verification, the three things that make a guardrail
- *  executable rather than aspirational. */
+ *  executable rather than aspirational. Stacked label/value rows, since this
+ *  sits inside the narrow right-hand column of the pair. */
 function SpecRow({ spec }) {
   const cells = [
-    ['Mechanism',    spec.mechanism],
-    ['Trigger',      spec.trigger],
-    ['Verified by',  spec.verification],
+    ['Mechanism',   spec.mechanism],
+    ['Trigger',     spec.trigger],
+    ['Verified by', spec.verification],
   ].filter(([, v]) => v)
   if (!cells.length) return null
   return (
-    <div className="grid gap-px sm:grid-cols-3 mt-2.5" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 6, overflow: 'hidden' }}>
+    <dl className="mt-2.5 space-y-1.5 pt-2.5" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
       {cells.map(([label, v]) => (
-        <div key={label} className="px-3 py-2" style={{ background: 'rgba(16,17,22,0.9)' }}>
-          <div className="text-[8.5px] font-semibold uppercase tracking-[0.09em] text-white/25 mb-1">{label}</div>
-          <div className="text-[11px] leading-relaxed text-white/60">{v}</div>
+        <div key={label} className="flex gap-2">
+          <dt className="flex-shrink-0 text-[8.5px] font-semibold uppercase tracking-[0.09em] text-white/25 pt-0.5" style={{ width: 62 }}>{label}</dt>
+          <dd className="text-[11px] leading-relaxed text-white/55 min-w-0">{v}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   )
 }
 
@@ -308,20 +309,31 @@ function AntiGoalCards({ body }) {
       <div className="space-y-3">
         {rows.map((r, i) => (
           <article key={i} className="rounded-lg overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
-            <div className="px-4 py-3" style={{ background: 'rgba(251,113,133,0.06)', borderBottom: '1px solid rgba(251,113,133,0.15)' }}>
-              <div className="flex items-start gap-2.5">
-                <span className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5 mt-px" style={{ background: 'rgba(251,113,133,0.18)', color: '#fda4af' }}>{r.n || i + 1}</span>
-                <div className="min-w-0">
-                  <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-rose-300/45 mb-1">Must not happen</div>
-                  <p className="text-[12.5px] leading-relaxed text-white/80">{r.antiGoal}</p>
+            <div className="grid md:grid-cols-2">
+              <div className="px-4 py-3.5" style={{ background: 'rgba(251,113,133,0.06)', borderRight: '1px solid rgba(255,255,255,0.07)' }}>
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(251,113,133,0.18)', color: '#fda4af' }}>
+                    AG-{r.n || i + 1}
+                  </span>
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.09em] text-rose-300/45">Must not happen</span>
                 </div>
+                <p className="text-[11.5px] leading-relaxed text-white/70">{r.antiGoal}</p>
+              </div>
+              <div className="px-4 py-3.5">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(52,211,153,0.15)', color: '#6ee7b7' }}>
+                    G-{r.n || i + 1}
+                  </span>
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.09em] text-emerald-300/45">Guardrail</span>
+                </div>
+                <p className="text-[11.5px] leading-relaxed text-white/65">{r.guardrail}</p>
               </div>
             </div>
-            <div className="px-4 py-3">
-              <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-emerald-300/45 mb-1">Guardrail</div>
-              <p className="text-[12px] leading-relaxed text-white/65">{r.guardrail}</p>
-              {r.note && <p className="text-[11px] leading-relaxed text-white/35 mt-2 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>{r.note}</p>}
-            </div>
+            {r.note && (
+              <div className="px-4 py-3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.012)' }}>
+                <p className="text-[11px] leading-relaxed text-white/40">{r.note}</p>
+              </div>
+            )}
           </article>
         ))}
       </div>
@@ -338,40 +350,45 @@ function AntiGoalCards({ body }) {
         </div>
       )}
 
+      {/* The shortcut and the control that stops it sit side by side — the
+          pairing IS the exercise, so they read as one statement rather than
+          two separate facts. Stacks below md. */}
       <div className="space-y-3">
         {ex.cards.map((c) => (
           <article key={c.agId} className="rounded-lg overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
-            {/* The shortcut */}
-            <div className="px-4 py-3" style={{ background: 'rgba(251,113,133,0.06)', borderBottom: '1px solid rgba(251,113,133,0.15)' }}>
-              <div className="flex items-start gap-2.5">
-                <span className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5 mt-px" style={{ background: 'rgba(251,113,133,0.18)', color: '#fda4af' }}>
-                  {c.agId}
-                </span>
-                <div className="min-w-0">
-                  {c.antiTitle && <h5 className="text-[12.5px] font-semibold text-white/85 mb-0.5">{c.antiTitle}</h5>}
-                  <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-rose-300/45 mb-1">Must not happen</div>
-                  <p className="text-[12px] leading-relaxed text-white/70">{c.antiGoal}</p>
+            <div className="grid md:grid-cols-2">
+              {/* Left — what must not happen */}
+              <div
+                className="px-4 py-3.5"
+                style={{ background: 'rgba(251,113,133,0.06)', borderRight: '1px solid rgba(255,255,255,0.07)' }}
+              >
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(251,113,133,0.18)', color: '#fda4af' }}>
+                    {c.agId}
+                  </span>
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.09em] text-rose-300/45">Must not happen</span>
                 </div>
+                {c.antiTitle && <h5 className="text-[12.5px] font-semibold text-white/85 mb-1">{c.antiTitle}</h5>}
+                <p className="text-[11.5px] leading-relaxed text-white/65">{c.antiGoal}</p>
+              </div>
+
+              {/* Right — the control that holds the line */}
+              <div className="px-4 py-3.5">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5" style={{ background: 'rgba(52,211,153,0.15)', color: '#6ee7b7' }}>
+                    {c.gId}
+                  </span>
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.09em] text-emerald-300/45">Guardrail</span>
+                </div>
+                {c.guardTitle && <h5 className="text-[12px] font-semibold text-emerald-200/80 mb-1">{c.guardTitle}</h5>}
+                <p className="text-[11.5px] leading-relaxed text-white/65">{c.guardrail}</p>
+                {c.spec && <SpecRow spec={c.spec} />}
               </div>
             </div>
 
-            {/* The control that holds the line */}
-            <div className="px-4 py-3" style={{ borderBottom: c.rationale || c.prevents ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
-              <div className="flex items-start gap-2.5">
-                <span className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5 mt-px" style={{ background: 'rgba(52,211,153,0.15)', color: '#6ee7b7' }}>
-                  {c.gId}
-                </span>
-                <div className="min-w-0 flex-1">
-                  {c.guardTitle && <h5 className="text-[12px] font-semibold text-emerald-200/80 mb-0.5">{c.guardTitle}</h5>}
-                  <p className="text-[12px] leading-relaxed text-white/65">{c.guardrail}</p>
-                  {c.spec && <SpecRow spec={c.spec} />}
-                </div>
-              </div>
-            </div>
-
-            {/* Why it is tempting, and what the control actually removes */}
+            {/* Full width beneath the pair: what it blocks, and why it tempts */}
             {(c.rationale || c.prevents) && (
-              <div className="px-4 py-3">
+              <div className="px-4 py-3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.012)' }}>
                 {c.prevents && (
                   <p className="text-[11.5px] leading-relaxed text-white/60 mb-2">
                     <span className="text-emerald-300/60 font-semibold">{c.gId} prevents </span>{c.prevents}
