@@ -12,6 +12,7 @@
 //   priorData — { stage1, stage2, ..., stage{n-1} } — parsed data objects
 
 import { SCORE_ANCHOR_PROMPT } from './ventureFlowShared.js'
+import { discoveryContextBlock } from './intentDiscovery.js'
 
 // ── Shared ────────────────────────────────────────────────────────────────────
 
@@ -53,8 +54,21 @@ function ctx5(s5) {
   return `\nScorecard composite: ${s5.compositeScore}\nPillar scores:\n${pillars}`
 }
 
+/**
+ * Every stage's opening context.
+ *
+ * When intent-driven discovery has been run, its output leads — the whole
+ * point of that framework is that the recorded problem statement is a proposed
+ * SOLUTION that survived a pressure-test only in reframed form. Stages are told
+ * explicitly that the reframed request and the guardrails outrank the original
+ * wording, so the sprint scopes what discovery concluded rather than what was
+ * first typed in. With no discovery on file this is unchanged.
+ */
 function problemContext(item) {
-  return `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}`
+  const base = `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}`
+  const discovery = discoveryContextBlock(item)
+  if (!discovery) return base
+  return `${base}\n\n${discovery}\n\nWhen the discovery block above conflicts with the original problem statement, follow the discovery. Never propose anything that breaches a listed anti-goal; if the strongest idea would, say so and name the guardrail it hits.\n=== end discovery ===`
 }
 
 /**

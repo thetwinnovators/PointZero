@@ -53,6 +53,10 @@ export interface VentureFlowItem {
   buildKit?:         any | null
   /** Competitive-research markdown (SearXNG-cited synthesis; user-editable). */
   competitiveResearch?: string | null
+  /** Intent-driven discovery markdown — the pressure-test that runs before the
+   *  venture stages (intent ladder, anti-goals + guardrails, futures wheel,
+   *  verdict). User-editable; the Venture flow reads its structured slice. */
+  intentDiscovery?: string | null
 }
 
 function rowToItem(row: any): VentureFlowItem {
@@ -103,6 +107,7 @@ function rowToItem(row: any): VentureFlowItem {
     verdictRationale:    row.verdict_rationale ?? null,
     buildKit:            parseJson(row.build_kit_json, null),
     competitiveResearch: row.competitive_research ?? null,
+    intentDiscovery:     row.intent_discovery ?? null,
   }
 }
 
@@ -142,8 +147,8 @@ export class VentureFlowService {
       composite_score, schema_version, deep_research_enabled, source,
       ai_concept, user_testing_notes, prd_notes, tech_spec_notes,
       followup_questions_json, problem_discovery, verdict, verdict_rationale, build_kit_json,
-      competitive_research
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      competitive_research, intent_discovery
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET
       title                 = excluded.title,
       problem_statement     = excluded.problem_statement,
@@ -180,7 +185,8 @@ export class VentureFlowService {
       verdict               = excluded.verdict,
       verdict_rationale     = excluded.verdict_rationale,
       build_kit_json        = excluded.build_kit_json,
-      competitive_research  = excluded.competitive_research`).run(
+      competitive_research  = excluded.competitive_research,
+      intent_discovery      = excluded.intent_discovery`).run(
       item.id,
       item.title,
       item.problemStatement,
@@ -219,6 +225,7 @@ export class VentureFlowService {
       item.verdictRationale  ?? null,
       item.buildKit == null ? null : JSON.stringify(item.buildKit),
       item.competitiveResearch ?? null,
+      item.intentDiscovery ?? null,
     )
     return this.getItem(item.id)!
   }

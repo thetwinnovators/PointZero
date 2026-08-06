@@ -4,7 +4,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   RefreshCw, Clock, Telescope, Clipboard, Check, Sparkles, Pencil, ChevronDown, ChevronRight,
   FileText, Download, LayoutDashboard, Lightbulb, SlidersHorizontal, Gauge, Zap,
-  Users, FileCode2, BookOpen, HelpCircle, MessageSquare, Swords,
+  Users, FileCode2, BookOpen, HelpCircle, MessageSquare, Swords, Compass,
 } from 'lucide-react'
 import Breadcrumb from '../components/ui/Breadcrumb.jsx'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
@@ -26,12 +26,26 @@ import {
   wedgeLabel, timeAgo, STATUS_BADGE, normalizeScoreEntry,
   pillarColor, computeVerdict, VERDICT_BADGE,
 } from '../venture-flow/ventureFlowShared.js'
+import {
+  buildIntentDiscoveryPayload, parseIntentDiscovery, hasResearchContext,
+  discoverySections, discoveryPreamble,
+} from '../venture-flow/intentDiscovery.js'
 import { debounce } from '../lib/util/debounce.js'
 import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
+
+// One accent per discovery exercise, so the four sections read as a sequence
+// rather than four identical panels.
+const DISCOVERY_ACCENT = {
+  ladder:    '#818cf8',
+  antigoals: '#fb7185',
+  futures:   '#38bdf8',
+  verdict:   '#34d399',
+}
 
 const TABS = [
   { id: 'overview',    label: 'Overview'    },
   { id: 'research',    label: 'Research'    },
+  { id: 'discovery',   label: 'Intent-Driven Discovery' },
   { id: 'solutions',   label: 'Ideation'    },
   { id: 'feasibility', label: 'Feasibility' },
   { id: 'scorecard',   label: 'Scorecard'   },
@@ -700,12 +714,14 @@ export default function VentureFlowDetail() {
   const [followUpQuestions,   setFollowUpQuestions  ] = useState('')
   const [problemDiscovery,    setProblemDiscovery   ] = useState('')
   const [competitiveResearch, setCompetitiveResearch] = useState('')
+  const [intentDiscovery,     setIntentDiscovery    ] = useState('')
 
   useEffect(() => {
     if (!item) return
     setFollowUpQuestions(item.followUpQuestions ?? '')
     setProblemDiscovery(item.problemDiscovery   ?? '')
     setCompetitiveResearch(item.competitiveResearch ?? '')
+    setIntentDiscovery(item.intentDiscovery ?? '')
   }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Competitive research: gather live SearXNG results first (best-effort —
@@ -731,6 +747,14 @@ export default function VentureFlowDetail() {
       }).slice(0, 10)
     } catch { /* SearXNG unreachable — labeled fallback */ }
     generateInto('competitiveResearch', setCompetitiveResearch, buildCompetitiveResearchPayload(item, results))
+  }
+
+  /** Intent-driven discovery: pressure-tests the request against the Overview
+   *  and Research already on file. Runs the framework in its mandatory order
+   *  (intent ladder → anti-goals → futures wheel) inside one document. */
+  function generateIntentDiscovery() {
+    if (!item) return
+    generateInto('intentDiscovery', setIntentDiscovery, buildIntentDiscoveryPayload(item))
   }
 
   // Staged-flow autostart: when opened via "Run Venture Flow" (?run=questions),
@@ -1054,7 +1078,7 @@ export default function VentureFlowDetail() {
 
       {/* ── Tab strip — non-overview tabs locked until Problem Discovery is done ── */}
       <TabBar
-        tabs={TABS.map(t => (t.id === 'overview' || t.id === 'research') ? t : { ...t, disabled: !tabsUnlocked })}
+        tabs={TABS.map(t => (t.id === 'overview' || t.id === 'research' || t.id === 'discovery') ? t : { ...t, disabled: !tabsUnlocked })}
         value={tab}
         onChange={setTab}
         className="mb-6"
@@ -1513,6 +1537,168 @@ export default function VentureFlowDetail() {
           )}
         </div>
       )}
+
+      {/* ── Intent-Driven Discovery — pressure-test before the venture stages ── */}
+      {tab === 'discovery' && (() => {
+        const parsed  = parseIntentDiscovery(intentDiscovery)
+        const running = generatingField === 'intentDiscovery'
+        return (
+          <div className="space-y-5">
+            <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+              <div className="flex items-center gap-2 mb-3">
+                <Compass size={11} className="text-indigo-300/60 flex-shrink-0" aria-hidden="true" />
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">Intent-Driven Discovery</span>
+                {running ? (
+                  <div className="ml-auto flex items-center gap-2">
+                    <RefreshCw size={11} className="animate-spin text-indigo-300/60" />
+                    <span className="text-[10px] text-white/35">
+                      {intentDiscovery ? 'Thinking…' : 'Reading the overview and research, then warming up the model — first words can take ~30s…'}
+                    </span>
+                    <button
+                      onClick={() => generateAbortRef.current?.abort()}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold"
+                      style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(252,165,165,0.85)' }}
+                    >
+                      Stop
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={generateIntentDiscovery}
+                    className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(99,102,241,0.85) 0%, rgba(139,92,246,0.85) 100%)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.18)',
+                    }}
+                  >
+                    <Compass size={12} aria-hidden="true" />
+                    {intentDiscovery ? 'Regenerate' : 'Run discovery'}
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] text-white/20 mb-3 italic">
+                Treats the idea as a proposed <em>solution</em>, not a confirmed problem. Climbs to the intent underneath it,
+                fixes the boundaries that must not be crossed, then projects what the solution sets in motion over 6–18 months.
+                Uses the Overview and Research as context without taking their conclusions on trust. Edit freely — everything persists.
+              </p>
+              {!hasResearchContext(item) && !intentDiscovery && (
+                <div className="mb-3 rounded-lg px-3 py-2 text-[11px]"
+                     style={{ background: 'rgba(251,191,36,0.07)', border: '1px solid rgba(251,191,36,0.22)', color: 'rgba(253,230,138,0.9)' }}>
+                  No competitive research or user interview on file yet. Discovery will run on the Overview alone — richer
+                  research makes the intent ladder and futures wheel considerably sharper.
+                </div>
+              )}
+              <textarea
+                value={intentDiscovery}
+                onChange={(e) => handleDiscoveryFieldChange('intentDiscovery', setIntentDiscovery, e.target.value)}
+                disabled={running}
+                rows={intentDiscovery ? 26 : 6}
+                placeholder="Click Run discovery — the request gets pressure-tested into an intent ladder, anti-goals with executable guardrails, a futures wheel of 6–18 month consequences, and a verdict with a reframed request the Venture flow can scope. Or paste your own."
+                className="w-full resize-y rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 text-[13px] leading-relaxed text-white/75 placeholder:text-white/25 outline-none transition-colors focus:border-white/20 disabled:opacity-60"
+              />
+            </div>
+
+            {/* Structured slice — exactly what the Venture flow will consume */}
+            {parsed && !running && (parsed.coreIntent || parsed.antiGoalPairs.length || parsed.reframedRequest) && (
+              <div className="glass-panel p-5" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+                <div className="flex items-center gap-2 mb-3">
+                  <Compass size={11} className="text-emerald-300/60 flex-shrink-0" aria-hidden="true" />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-white/25">
+                    Structured handoff — what the Venture flow reads
+                  </span>
+                </div>
+                <div className="space-y-3">
+                  {parsed.coreIntent && (
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">Core intent</div>
+                      <div className="text-[12px] text-white/70 leading-relaxed">{parsed.coreIntent}</div>
+                    </div>
+                  )}
+                  {parsed.reframedRequest && (
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">Reframed request</div>
+                      <div className="text-[12px] text-white/70 leading-relaxed">{parsed.reframedRequest}</div>
+                    </div>
+                  )}
+                  {parsed.antiGoalPairs.length > 0 && (
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">
+                        Anti-goals ({parsed.antiGoalPairs.length}) — every downstream stage is told not to breach these
+                      </div>
+                      <ul className="space-y-1">
+                        {parsed.antiGoalPairs.map((a, i) => (
+                          <li key={i} className="text-[12px] text-white/65 leading-relaxed">
+                            <span className="text-rose-300/70">✕ {a.antiGoal}</span>
+                            <span className="text-white/35"> → </span>
+                            <span className="text-emerald-300/70">{a.guardrail}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {parsed.openQuestions.length > 0 && (
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">
+                        Unanswered — carried forward as explicit uncertainty
+                      </div>
+                      <ul className="list-disc pl-4 space-y-0.5">
+                        {parsed.openQuestions.map((q, i) => (
+                          <li key={i} className="text-[12px] text-white/60 leading-relaxed">{q}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+                <p className="text-[10px] text-white/20 mt-3 italic">
+                  Ideation, Feasibility and the Report read this instead of the raw request — the reframed request and the
+                  guardrails become their starting constraints.
+                </p>
+              </div>
+            )}
+
+            {/* Framing — the request restated, what was inferred, what is still unknown */}
+            {!running && discoveryPreamble(intentDiscovery).length > 0 && (
+              <div className="grid gap-4 md:grid-cols-3">
+                {discoveryPreamble(intentDiscovery).map((s) => (
+                  <div key={s.id} className="glass-panel p-4" style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-2">{s.title}</div>
+                    <div className="dark-prose text-[12px]">
+                      <ChatMessage content={s.body} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* The four exercises, each in its own section, in framework order */}
+            {!running && discoverySections(intentDiscovery).map((s) => (
+              <div
+                key={s.id}
+                className="glass-panel p-5"
+                style={{
+                  boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)',
+                  borderLeft: `2px solid ${DISCOVERY_ACCENT[s.id]}`,
+                }}
+              >
+                <div className="flex items-baseline gap-2 mb-1">
+                  <span
+                    className="flex-shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold font-mono"
+                    style={{ background: `${DISCOVERY_ACCENT[s.id]}22`, color: DISCOVERY_ACCENT[s.id] }}
+                  >
+                    {s.n}
+                  </span>
+                  <span className="text-[13px] font-semibold text-white/85">{s.title}</span>
+                </div>
+                <p className="text-[10px] text-white/25 italic mb-3">{s.caption}</p>
+                <div className="dark-prose">
+                  <ChatMessage content={s.body} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      })()}
 
       {tab === 'solutions' && (() => {
         // Render the map whenever EITHER stage produced content, so a solutions

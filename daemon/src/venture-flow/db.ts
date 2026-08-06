@@ -71,6 +71,12 @@ export function initVentureFlowDb(db: Database.Database): void {
   // (model-memory claims labeled unverified). User-editable free text.
   addColumn(`ALTER TABLE venture_flow_items ADD COLUMN competitive_research TEXT`)
 
+  // ── Additive migrations: intent-driven discovery ──────────────────────
+  // The pressure-test that runs BEFORE the venture stages: intent ladder,
+  // anti-goals + guardrails, futures wheel, verdict. Markdown for the human;
+  // the parsed structured slice is what the Venture flow consumes.
+  addColumn(`ALTER TABLE venture_flow_items ADD COLUMN intent_discovery TEXT`)
+
   // ── Additive migrations: Build Kit state ──────────────────────────────
   // { generatedAt, documents: [ids], tasksCreated } — the launch-kit record
   // for BUILD/VALIDATE ideas. JSON blob; frontend currently falls back to

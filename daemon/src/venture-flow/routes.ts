@@ -20,7 +20,7 @@ const KNOWN_FIELDS = new Set([
   'aiConcept','userTestingNotes','prdNotes','techSpecNotes',
   'followUpQuestions','problemDiscovery',
   'verdict','verdictRationale',
-  'buildKit','competitiveResearch',
+  'buildKit','competitiveResearch','intentDiscovery',
 ])
 
 export function registerVentureFlowRoutes(
