@@ -348,21 +348,48 @@ export const DISCOVERY_STAGES = [
     }),
   },
   {
-    id: 'verdict', label: 'Verdict and open questions',
+    id: 'verdict', label: 'Verdict, reframed request and decision',
     payload: (item, prior) => ({
       systemOverride: `You write the closing position of an intent-driven discovery. ${SHARED_RULES}`,
       message:
         `${briefContext(item)}\n\n=== THE FULL ANALYSIS SO FAR ===\n${clip(prior, 2400)}\n\n` +
-        'Write exactly these two markdown sections:\n\n' +
-        '## Discovery Verdict\n' +
-        'Four to six sentences taking a CLEAR position on whether the request as stated serves the core intent. ' +
-        'Draw on the ladder, the anti-goals and the futures wheel specifically — cite what they showed. If the ' +
-        'request should be narrowed, say what to cut. If it should not be built, say so outright. Do not hedge ' +
-        'with "should be carefully managed" — that is a non-answer.\n\n' +
-        'Then, on its own line:\n' +
-        '- **Reframed Request**: a concrete scope that serves the core intent, respects the anti-goals, answers ' +
-        'the futures-wheel risks, and is specific enough to build against. It must differ materially from the ' +
-        'original request — if the only change is a caveat appended to the same scope, you have not reframed it.\n\n' +
+        'Write this section with exactly these three ### sub-headings:\n\n' +
+        '## Discovery Verdict\n\n' +
+        '### Position\n' +
+        'Five or six sentences taking a CLEAR position on whether the request as stated serves the core intent. ' +
+        'Open by naming the fit — partially serves it but too narrow to approve as stated, serves it, or does ' +
+        'not serve it. Then: what the request WOULD achieve, what it does not achieve by itself, the primary ' +
+        'risks drawn from the anti-goals and the futures wheel (name them), and therefore what the initiative ' +
+        'should become. Do not hedge with "should be carefully managed" — that is a non-answer.\n\n' +
+        '### Reframed Request\n' +
+        'A markdown blockquote (lines starting with >) giving a concrete scope that serves the core intent, ' +
+        'respects the anti-goals, answers the futures-wheel risks, and is specific enough to build against. It ' +
+        'must state what is done FIRST, what gates expansion, and what evidence must appear before scaling. If ' +
+        'the only change from the original request is a caveat appended to the same scope, you have not ' +
+        'reframed it — rewrite it.\n\n' +
+        '### Decision\n' +
+        'One bold blockquote line naming the decision in the form "**Proceed with X, not Y.**" — where Y is the ' +
+        'thing that was originally requested. Then one paragraph: what this first step must validate, and what ' +
+        'happens if the thresholds are NOT met — throttle, revise, change approach, or stop. Say the word stop ' +
+        'if stopping is a real option.',
+    }),
+  },
+  {
+    id: 'verdict2', label: 'Why this verdict, and open questions',
+    payload: (item, prior) => ({
+      systemOverride: `You write the closing position of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `=== THE ANALYSIS AND THE VERDICT ===\n${clip(prior, 2600)}\n\n` +
+        'Continue. Write one ### sub-heading, then one ## section, and nothing else.\n\n' +
+        '### Why This Is the Correct Verdict\n' +
+        'Two short paragraphs. First: name the assumption the ORIGINAL request was making that the discovery ' +
+        'work did not support — usually that the requested thing is the constraint, when the real constraint ' +
+        'lies elsewhere. Second: state what the reframed version preserves from the original idea and what it ' +
+        'adds that the intent requires.\n\n' +
+        'Then a bulleted list of the CONDITIONS the reframed request carries, each a bold label followed by one ' +
+        'sentence. Derive the labels from this analysis rather than copying these: trust, quality, operational ' +
+        'sustainability, commercial viability, flexibility, validation. Each condition must trace to an ' +
+        'anti-goal, an outcome measure or a futures-wheel consequence.\n\n' +
         '## Open Questions\n' +
         'The four questions that would most change this analysis, ordered by impact. Each is addressed to a ' +
         'named role or function and asks for a concrete fact or decision. Format: "1. [question] — [role]".',
@@ -973,14 +1000,43 @@ export function parseFutures(body) {
   return { central, branches, blindSpots }
 }
 
-/** Verdict prose split from the reframed request it closes with. */
+/** Blockquote lines, joined; falls back to the whole text when there are none. */
+function quotedText(body) {
+  const quoted = String(body ?? '').split(/\r?\n/)
+    .filter((l) => /^\s*>/.test(l))
+    .map((l) => l.replace(/^\s*>\s?/, '').trim())
+    .filter(Boolean)
+  return quoted.join(' ').trim()
+}
+
+/** Verdict exercise: the position, the reframed request, the decision, the
+ *  reasoning behind it and the conditions it carries. Old documents (a prose
+ *  block with an inline **Reframed Request** label) still parse. */
 export function parseVerdict(body) {
   if (!body) return null
-  const [prose] = body.split(/[-*]?\s*\*\*Reframed Request\*\*/i)
-  const reframed = afterLabel(body, 'Reframed Request')
-  const cleaned = (prose ?? '').trim()
-  if (!cleaned && !reframed) return null
-  return { prose: cleaned, reframed }
+  const subs = parseSubsections(body)
+  const find = (re) => subs.find((s) => s.title && re.test(s.title))
+  const lead = subs.find((s) => !s.title)
+
+  const posSub   = find(/^position$/i)
+  const reSub    = find(/reframed request/i)
+  const decSub   = find(/^decision$/i)
+  const whySub   = find(/why this is the correct/i)
+
+  // Legacy: everything before an inline "**Reframed Request**" label.
+  const legacyProse = (lead?.body ?? body).split(/[-*]?\s*\*\*Reframed Request\*\*/i)[0]?.trim() ?? ''
+
+  const prose    = posSub?.body ?? legacyProse
+  const reframed = reSub ? (quotedText(reSub.body) || reSub.body) : afterLabel(body, 'Reframed Request')
+  const decisionLine = decSub ? quotedText(decSub.body) : ''
+  const decisionNote = decSub
+    ? decSub.body.split(/\r?\n/).filter((l) => l.trim() && !/^\s*>/.test(l)).join(' ').trim()
+    : ''
+  const why        = whySub ? whySub.body.split(/\r?\n\s*[-*]\s/)[0].trim() : ''
+  const conditions = whySub ? bulletsOf(whySub.body, 8) : []
+
+  if (!prose && !reframed && !decisionLine) return null
+  return { prose, reframed, decisionLine, decisionNote, why, conditions }
 }
 
 /** The four exercise sections the tab renders as separate panels — the three

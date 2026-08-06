@@ -544,6 +544,18 @@ function VerdictCard({ body }) {
   if (!d) return <Fallback body={body} />
   return (
     <div className="space-y-3">
+      {/* The decision leads — it is the one line someone acts on. */}
+      {d.decisionLine && (
+        <div className="rounded-lg px-4 py-3.5" style={{ background: 'rgba(52,211,153,0.10)', border: '1px solid rgba(52,211,153,0.35)' }}>
+          <Field label="Decision" tone="rgba(110,231,183,0.7)">
+            <p className="text-[14px] font-semibold leading-relaxed text-white/90">{plain(d.decisionLine)}</p>
+            {d.decisionNote && (
+              <p className="text-[11.5px] leading-relaxed text-white/55 mt-1.5">{plain(d.decisionNote)}</p>
+            )}
+          </Field>
+        </div>
+      )}
+
       {d.prose && (
         <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
           <Field label="Position">
@@ -551,10 +563,38 @@ function VerdictCard({ body }) {
           </Field>
         </div>
       )}
+
       {d.reframed && (
         <div className="rounded-lg px-4 py-3.5" style={{ background: 'rgba(52,211,153,0.08)', border: '1px solid rgba(52,211,153,0.28)' }}>
           <Field label="Reframed request — what the Venture flow scopes" tone="rgba(110,231,183,0.65)">
-            <p className="text-[13px] leading-relaxed text-white/85">{d.reframed}</p>
+            <p className="text-[13px] leading-relaxed text-white/85">{plain(d.reframed)}</p>
+          </Field>
+        </div>
+      )}
+
+      {(d.why || d.conditions.length > 0) && (
+        <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
+          <Field label="Why this is the correct verdict">
+            {d.why && <div className="dark-prose text-[12px]"><ChatMessage content={d.why} /></div>}
+            {d.conditions.length > 0 && (
+              <div className="grid gap-2 sm:grid-cols-2 mt-2.5">
+                {d.conditions.map((c, i) => {
+                  const m = plain(c).match(/^([^:]{2,40}):\s*(.+)$/)
+                  return (
+                    <div key={i} className="rounded-md px-3 py-2" style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                      {m ? (
+                        <>
+                          <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-emerald-300/50 mb-0.5">{m[1].trim()}</div>
+                          <p className="text-[11px] leading-relaxed text-white/60">{m[2].trim()}</p>
+                        </>
+                      ) : (
+                        <p className="text-[11px] leading-relaxed text-white/60">{plain(c)}</p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </Field>
         </div>
       )}
