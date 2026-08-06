@@ -123,15 +123,30 @@ export const DISCOVERY_STAGES = [
         'Climb from the tactical request to the highest strategic outcome that STILL DISTINGUISHES between ' +
         'possible solutions. Reject tops like "increase revenue", "improve efficiency", "reduce errors" or ' +
         '"better reporting" — those fit any software and therefore rule nothing out. Ask what specifically ' +
-        'goes wrong in THIS domain if nothing is built. Exact shape:\n' +
+        'goes wrong in THIS domain, to whom, if nothing is built. Exact shape:\n' +
         'L3 — Strategic  │ ...\nL2 —            │ ...\nL1 —            │ ...\nL0 — Request    │ ...\n\n' +
+        'Each rung must be a genuinely DIFFERENT claim, not the rung below reworded. If you can swap two rungs ' +
+        'and the ladder still reads sensibly, they are the same rung — collapse them and climb higher.\n\n' +
         'Then:\n' +
-        '- **Core Intent Statement** — solution-neutral, one sentence. It MUST be satisfiable WITHOUT building ' +
-        'the requested system. If a competitor could satisfy it with a spreadsheet and a process change, it is ' +
-        'correct; if it only describes the requested software working, rewrite it.\n' +
-        '- **Outcome Measures** — three bullets, each contrasting genuine success against merely shipping the ' +
-        'request.\n' +
-        '- **Fit assessment** — good fit, partial fit, or poor fit, and why, in two sentences.',
+        '- **Core Intent Statement** — ONE sentence, and it must pass all three of these:\n' +
+        '  (a) It is NOT a copy or near-copy of any rung. If it repeats L3, you have not done this step — L3 is ' +
+        'an outcome on a ladder; the core intent is the underlying motive that ladder was climbing toward. Write ' +
+        'a different sentence.\n' +
+        '  (b) It contains NO solution vocabulary. Banned words and anything like them: automate, automated, ' +
+        'automatic, system, platform, software, tool, dashboard, portal, application, real-time, unified, ' +
+        'integrated, streamline, "without manual intervention", "end to end". If your sentence needs one of ' +
+        'those to make sense, you are describing the product, not the intent.\n' +
+        '  (c) It names WHO is harmed and WHAT they lose today. "Ensure accurate reporting" is not an intent; ' +
+        '"the finance team cannot evidence a regulatory position at the moment a regulator asks for it" is.\n' +
+        '  Self-check before writing: could a rival satisfy this sentence by changing a process, hiring someone, ' +
+        'or renegotiating a contract, with no software at all? If not, rewrite it. This is a test of YOUR ' +
+        'SENTENCE only — it is not an argument about whether the request is good, and must not appear in the ' +
+        'fit assessment.\n' +
+        '- **Outcome Measures** — three bullets. Each states an observable signal and contrasts genuine success ' +
+        'against merely shipping the request.\n' +
+        '- **Fit assessment** — does the REQUEST as stated serve that core intent? Answer good fit, partial fit, ' +
+        'or poor fit, then two sentences of why, naming what the request covers that the intent does not need, ' +
+        'or what the intent needs that the request misses. Do not mention spreadsheets.',
     }),
   },
   {
@@ -384,6 +399,62 @@ export function parseLadder(body) {
   const measures   = bulletsOf(body.split(/\*\*Outcome Measures\*\*/i)[1]?.split(/\*\*Fit assessment\*\*/i)[0] ?? '', 5)
   if (!rungs.length && !coreIntent && !measures.length) return null
   return { rungs, coreIntent, outcomeMeasures: measures, fit }
+}
+
+/** Vocabulary that describes a product rather than a motive. A core intent
+ *  containing any of these is describing the requested solution, which defeats
+ *  the point of the exercise. */
+const SOLUTION_WORDS = [
+  'automate', 'automated', 'automatic', 'automation', 'system', 'platform', 'software',
+  'tool', 'dashboard', 'portal', 'application', 'real-time', 'realtime', 'unified',
+  'integrated', 'streamline', 'without manual intervention', 'end to end', 'end-to-end',
+]
+
+function normalise(s) {
+  return String(s ?? '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+/** Word-overlap similarity, 0–1. Cheap and good enough to catch a restatement. */
+function similarity(a, b) {
+  const A = new Set(normalise(a).split(' ').filter((w) => w.length > 3))
+  const B = new Set(normalise(b).split(' ').filter((w) => w.length > 3))
+  if (!A.size || !B.size) return 0
+  let shared = 0
+  for (const w of A) if (B.has(w)) shared++
+  return shared / Math.min(A.size, B.size)
+}
+
+/**
+ * Quality checks on a parsed ladder. The local model can produce a ladder that
+ * violates the framework — copying L3 into the core intent, or writing a core
+ * intent full of product vocabulary. Surfacing that is more honest than
+ * rendering a broken ladder as though it were sound.
+ *
+ * @returns {Array<{ severity, text }>} — empty when the ladder is well-formed.
+ */
+export function ladderIssues(parsed) {
+  if (!parsed) return []
+  const issues = []
+  const intent = parsed.coreIntent ?? ''
+  if (!intent) return issues
+
+  const dup = (parsed.rungs ?? []).find((r) => similarity(intent, r.text) >= 0.8)
+  if (dup) {
+    issues.push({
+      severity: 'error',
+      text: `The core intent repeats rung L${dup.level} almost word for word. A rung is an outcome on the ladder; the core intent is the motive the ladder was climbing toward — they should not be the same sentence.`,
+    })
+  }
+
+  const found = SOLUTION_WORDS.filter((w) => normalise(intent).includes(normalise(w)))
+  if (found.length) {
+    issues.push({
+      severity: 'warn',
+      text: `The core intent is not solution-neutral — it contains ${found.map((w) => `“${w}”`).join(', ')}. That describes the product rather than what someone loses without it, so it cannot be satisfied any other way.`,
+    })
+  }
+
+  return issues
 }
 
 /** Table rows joined to the two-sentence expansion that follows the table. */

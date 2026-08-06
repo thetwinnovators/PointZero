@@ -14,7 +14,7 @@
 
 import ChatMessage from '../components/chat/ChatMessage.jsx'
 import {
-  parseLadder, parseAntiGoalCards, parseFutures, parseVerdict,
+  parseLadder, parseAntiGoalCards, parseFutures, parseVerdict, ladderIssues,
 } from './intentDiscovery.js'
 
 const ACCENT = {
@@ -107,13 +107,51 @@ function LadderCard({ body }) {
         </div>
       )}
 
-      {d.coreIntent && (
-        <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(129,140,248,0.08)', border: '1px solid rgba(129,140,248,0.25)' }}>
-          <Field label="Core intent — solution-neutral" tone="rgba(165,180,252,0.6)">
-            <p className="text-[13px] leading-relaxed text-white/85">{d.coreIntent}</p>
-          </Field>
-        </div>
-      )}
+      {d.coreIntent && (() => {
+        const issues = ladderIssues(d)
+        const broken = issues.some((i) => i.severity === 'error')
+        return (
+          <div>
+            <div
+              className="rounded-lg px-4 py-3"
+              style={{
+                background: broken ? 'rgba(251,146,60,0.07)' : 'rgba(129,140,248,0.08)',
+                border: `1px solid ${broken ? 'rgba(251,146,60,0.28)' : 'rgba(129,140,248,0.25)'}`,
+              }}
+            >
+              <Field
+                label="Core intent — solution-neutral"
+                tone={broken ? 'rgba(253,186,116,0.7)' : 'rgba(165,180,252,0.6)'}
+              >
+                <p className="text-[13px] leading-relaxed text-white/85">{d.coreIntent}</p>
+              </Field>
+            </div>
+            {/* The local model can violate the framework here — copying a rung, or
+                writing product vocabulary. Say so rather than presenting a broken
+                ladder as sound. */}
+            {issues.map((iss, i) => (
+              <div
+                key={i}
+                className="mt-2 rounded-lg px-3 py-2.5 flex items-start gap-2.5"
+                style={{
+                  background: iss.severity === 'error' ? 'rgba(251,146,60,0.07)' : 'rgba(255,255,255,0.025)',
+                  border: `1px solid ${iss.severity === 'error' ? 'rgba(251,146,60,0.22)' : 'rgba(255,255,255,0.07)'}`,
+                }}
+              >
+                <span className="flex-shrink-0 text-[11px] mt-px" aria-hidden="true">
+                  {iss.severity === 'error' ? '⚠' : '·'}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[9px] font-semibold uppercase tracking-[0.09em] mb-1" style={{ color: 'rgba(253,186,116,0.6)' }}>
+                    Framework check failed — regenerate this exercise
+                  </div>
+                  <p className="text-[11.5px] leading-relaxed text-white/60">{iss.text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      })()}
 
       {d.outcomeMeasures.length > 0 && (
         <Field label="Outcome measures">
