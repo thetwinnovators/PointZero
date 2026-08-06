@@ -205,19 +205,69 @@ export const DISCOVERY_STAGES = [
       systemOverride: `You run the anti-goals step of an intent-driven discovery. ${SHARED_RULES}`,
       message:
         `${briefContext(item)}\n\n=== INTENT ESTABLISHED IN THE PREVIOUS STEP ===\n${clip(prior, 1600)}\n\n` +
-        'Write exactly this one markdown section:\n\n' +
-        '## 2. Anti-Goals and Guardrails\n' +
-        'Four anti-goals. Each must be a TEMPTING SHORTCUT or a plausible side effect of chasing the core intent ' +
-        'above — something a competent team would actually be pulled toward, not a platitude. Banned as lazy: ' +
-        '"do not ship bugs", "do not miss the deadline", "do not compromise data integrity", "do not increase ' +
-        'manual workload", "do not create vendor lock-in". Name the specific behaviour, in this domain, that ' +
-        'would betray the intent while looking like progress.\n\n' +
-        'Table first, exactly:\n' +
-        '| # | Anti-Goal — What must not happen | Guardrail — How it is controlled |\n|---|---|---|\n\n' +
-        'Every guardrail states its control mechanism, its cadence/threshold/trigger/approval gate, WHO executes ' +
-        'it, and how it is verified. "Review regularly" is not a guardrail; "any parsed clause below 0.9 ' +
-        'confidence routes to a named reviewer, with 20 sampled weekly by the claims lead" is.\n\n' +
-        'Below the table, expand each anti-goal in two sentences: what would cause it, and what it would cost.',
+        'Write this section with exactly these two ### sub-headings:\n\n' +
+        '## 2. Anti-Goals and Guardrails\n\n' +
+        '### Context\n' +
+        'Quote the core intent from above as a markdown blockquote (a line starting with >). Then one paragraph ' +
+        'stating what these anti-goals defend and why each is a realistic shortcut that could make the project ' +
+        'LOOK successful in the short term while undermining the intent.\n\n' +
+        '### Anti-Goals and Guardrails\n' +
+        'FIVE anti-goals, in this table, using AG-n and G-n identifiers:\n' +
+        '| # | Anti-Goal — What must not happen | Guardrail — How it is controlled |\n|---|---|---|\n' +
+        '| **AG-1** | **Short title.** One or two sentences on what specifically must not be traded away. | ' +
+        '**G-1: Short title.** The mechanism, stated as an operating rule. |\n\n' +
+        'Each anti-goal must be a TEMPTING SHORTCUT a competent team would actually be pulled toward while ' +
+        'chasing the intent — something that shows up as progress on a dashboard. Banned as lazy: "do not ship ' +
+        'bugs", "do not miss the deadline", "do not compromise data integrity", "do not increase manual ' +
+        'workload", "do not neglect training", "do not overlook compliance". Those are hygiene, not shortcuts.\n' +
+        'Cover a spread of failure types across the five: quality traded for speed, capacity quietly overrun, ' +
+        'the wrong thing optimised because it is measurable, dependence created that is hard to reverse, and ' +
+        'cost growing in step with volume so the economics never improve.\n' +
+        'Each guardrail is an operating rule that can be applied BEFORE harm, not a metric watched afterwards. ' +
+        '"Review regularly" is not a guardrail; "cap weekly production at reviewer capacity and throttle when ' +
+        'the queue exceeds it" is.',
+    }),
+  },
+  {
+    // Continues section 2 with ### sub-headings only.
+    id: 'antigoals2', label: 'Anti-goal rationales',
+    payload: (item, prior) => ({
+      systemOverride: `You run the anti-goals step of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `=== THE ANTI-GOALS YOU JUST WROTE ===\n${clip(prior, 2200)}\n\n` +
+        'Continue that section. Write ONE ### sub-heading and nothing else — no ## heading, no repetition of the ' +
+        'table.\n\n' +
+        '### Anti-Goal Rationales\n' +
+        'One #### block per anti-goal, headed exactly `#### AG-n — Short title` matching the table.\n' +
+        'Each block is three short paragraphs:\n' +
+        '1. What would CAUSE this shortcut — the pressure or incentive that makes it attractive. Name the moment ' +
+        'it becomes tempting.\n' +
+        '2. Why it betrays the core intent, and why it can stay HIDDEN — what would still look fine on a report ' +
+        'while the harm accumulates.\n' +
+        '3. A paragraph starting `**Guardrail G-n**` explaining how that control removes the temptation rather ' +
+        'than merely detecting it afterwards.\n' +
+        'Where a control needs levels or criteria to be usable — review tiers, exit triggers — add a short ' +
+        'bulleted list inside the block. Invent no figures; where a threshold belongs, say it must be set and by ' +
+        'whom.',
+    }),
+  },
+  {
+    id: 'antigoals3', label: 'Guardrail specifications',
+    payload: (item, prior) => ({
+      systemOverride: `You run the anti-goals step of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `=== THE ANTI-GOALS AND GUARDRAILS SO FAR ===\n${clip(prior, 2200)}\n\n` +
+        'Continue that section. Write exactly these two ### sub-headings and nothing else.\n\n' +
+        '### Guardrail Specifications\n' +
+        'One row per guardrail, same identifiers:\n' +
+        '| Guardrail | Mechanism | Trigger or cadence | Verification |\n|---|---|---|---|\n' +
+        '| **G-1: Short title** | How it operates | What fires it, or how often it runs | The artefact that ' +
+        'proves it ran, and who produces it |\n\n' +
+        'Verification must name a CHECKABLE artefact — a report, an audit record, a scorecard, a sign-off log — ' +
+        'not "monitored" or "tracked". A guardrail nobody can prove ran is not a guardrail.\n\n' +
+        '### What These Controls Prevent\n' +
+        'One bullet per guardrail, each beginning `**G-n prevents**`, naming the specific shortcut it blocks. ' +
+        'These must read as prevention of a named behaviour, not as generic quality aspiration.',
     }),
   },
   {
@@ -589,6 +639,92 @@ export function descentIssues(parsed) {
     severity: 'error',
     text: 'Climbing down repeats climbing up rung for rung. Going up asks why the request matters; coming down asks how anyone would know the strategic outcome actually happened — the second ladder should name observable signals, not restate the first.',
   }]
+}
+
+/** Markdown table body rows as cell arrays.
+ *  The header is the row immediately before the `|---|---|` divider — matching
+ *  on cell TEXT is unreliable (the anti-goal table's first header cell is just
+ *  "#", which looks like data), so position is what identifies it. */
+function tableRows(text, minCols = 2) {
+  const rows = String(text ?? '').split(/\r?\n/)
+    .filter((l) => /^\s*\|.*\|\s*$/.test(l))
+    .map((l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim()))
+  const isDivider = (r) => !!r && r.every((c) => /^:?-{2,}:?$/.test(c) || c === '')
+  const out = []
+  for (let i = 0; i < rows.length; i++) {
+    if (isDivider(rows[i]) || isDivider(rows[i + 1])) continue   // divider, or the header above one
+    if (rows[i].length >= minCols) out.push(rows[i])
+  }
+  return out
+}
+
+const stripMd = (s) => String(s ?? '').replace(/\*\*/g, '').trim()
+/** `**AG-3**` / `G-2:` → `AG-3` / `G-2`. */
+const idOf = (s) => (String(s ?? '').match(/\b(AG|G)-(\d+)/i)?.[0] ?? '').toUpperCase()
+/** Leading `**Title.**` split from the sentences that follow it. */
+function splitTitled(cell) {
+  const m = String(cell ?? '').match(/^\s*\*\*(.+?)\*\*[.:]?\s*([\s\S]*)$/)
+  if (!m) return { title: '', text: stripMd(cell) }
+  return { title: m[1].replace(/^(AG|G)-\d+[:—–-]?\s*/i, '').replace(/[.:]$/, '').trim(), text: stripMd(m[2]) }
+}
+
+/**
+ * Full anti-goals exercise: the context, one card per anti-goal carrying its
+ * guardrail, rationale and specification, and the prevention mapping. Returns
+ * null when there is no usable table, so the view falls back to markdown.
+ */
+export function parseAntiGoalExercise(body) {
+  if (!body) return null
+  const subs = parseSubsections(body)
+  const find = (re) => subs.find((s) => s.title && re.test(s.title))
+  const lead = subs.find((s) => !s.title)
+
+  const tableSub = find(/^anti-goals and guardrails$/i)
+    ?? subs.find((s) => tableRows(s.body, 3).length > 0)
+    ?? lead
+  const rows = tableRows(tableSub?.body ?? '', 3)
+  if (!rows.length) return null
+
+  // Rationales: #### AG-n blocks inside the rationales sub-section.
+  const rationales = {}
+  const ratBody = find(/rationale/i)?.body ?? ''
+  for (const block of ratBody.split(/^####\s+/m).slice(1)) {
+    const nl = block.indexOf('\n')
+    const id = idOf(nl === -1 ? block : block.slice(0, nl))
+    if (id) rationales[id] = (nl === -1 ? '' : block.slice(nl + 1)).trim()
+  }
+
+  // Specifications: | Guardrail | Mechanism | Trigger | Verification |
+  const specs = {}
+  for (const cells of tableRows(find(/specification/i)?.body ?? '', 4)) {
+    const id = idOf(cells[0])
+    if (id) specs[id] = { mechanism: stripMd(cells[1]), trigger: stripMd(cells[2]), verification: stripMd(cells[3]) }
+  }
+
+  // Prevention mapping: one bullet per guardrail.
+  const prevents = {}
+  for (const b of bulletsOf(find(/prevent/i)?.body ?? '', 8)) {
+    const id = idOf(b)
+    if (id) prevents[id] = stripMd(b).replace(/^\s*(AG|G)-\d+\s*/i, '').replace(/^prevents\s*/i, '').trim()
+  }
+
+  const cards = rows.map((cells, i) => {
+    const agId = idOf(cells[0]) || `AG-${i + 1}`
+    const gId  = idOf(cells[2]) || `G-${agId.replace(/^AG-/, '')}`
+    const anti = splitTitled(cells[1])
+    const guard = splitTitled(cells[2])
+    return {
+      n: agId.replace(/^AG-/, ''),
+      agId, gId,
+      antiTitle: anti.title, antiGoal: anti.text || anti.title,
+      guardTitle: guard.title, guardrail: guard.text || guard.title,
+      rationale: rationales[agId] ?? '',
+      spec: specs[gId] ?? null,
+      prevents: prevents[gId] ?? '',
+    }
+  })
+
+  return { context: find(/^context$/i)?.body ?? '', cards }
 }
 
 /** Table rows joined to the two-sentence expansion that follows the table. */

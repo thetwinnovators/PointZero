@@ -14,7 +14,8 @@
 
 import ChatMessage from '../components/chat/ChatMessage.jsx'
 import {
-  parseLadder, parseAntiGoalCards, parseFutures, parseVerdict, ladderIssues, descentIssues,
+  parseLadder, parseAntiGoalCards, parseAntiGoalExercise, parseFutures, parseVerdict,
+  ladderIssues, descentIssues,
 } from './intentDiscovery.js'
 
 const ACCENT = {
@@ -275,42 +276,120 @@ function LadderCard({ body }) {
 
 // ── 2. Anti-goals and guardrails ────────────────────────────────────────────
 
-function AntiGoalCards({ body }) {
-  const rows = parseAntiGoalCards(body)
-  if (!rows) return <Fallback body={body} />
+/** Mechanism / trigger / verification, the three things that make a guardrail
+ *  executable rather than aspirational. */
+function SpecRow({ spec }) {
+  const cells = [
+    ['Mechanism',    spec.mechanism],
+    ['Trigger',      spec.trigger],
+    ['Verified by',  spec.verification],
+  ].filter(([, v]) => v)
+  if (!cells.length) return null
   return (
-    <div className="space-y-3">
-      {rows.map((r, i) => (
-        <article
-          key={i}
-          className="rounded-lg overflow-hidden"
-          style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}
-        >
-          <div className="px-4 py-3" style={{ background: 'rgba(251,113,133,0.06)', borderBottom: '1px solid rgba(251,113,133,0.15)' }}>
-            <div className="flex items-start gap-2.5">
-              <span
-                className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5 mt-px"
-                style={{ background: 'rgba(251,113,133,0.18)', color: '#fda4af' }}
-              >
-                {r.n || i + 1}
-              </span>
-              <div className="min-w-0">
-                <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-rose-300/45 mb-1">Must not happen</div>
-                <p className="text-[12.5px] leading-relaxed text-white/80">{r.antiGoal}</p>
+    <div className="grid gap-px sm:grid-cols-3 mt-2.5" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 6, overflow: 'hidden' }}>
+      {cells.map(([label, v]) => (
+        <div key={label} className="px-3 py-2" style={{ background: 'rgba(16,17,22,0.9)' }}>
+          <div className="text-[8.5px] font-semibold uppercase tracking-[0.09em] text-white/25 mb-1">{label}</div>
+          <div className="text-[11px] leading-relaxed text-white/60">{v}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function AntiGoalCards({ body }) {
+  const ex = parseAntiGoalExercise(body)
+
+  // Older documents: plain table plus a note, no identifiers or specifications.
+  if (!ex) {
+    const rows = parseAntiGoalCards(body)
+    if (!rows) return <Fallback body={body} />
+    return (
+      <div className="space-y-3">
+        {rows.map((r, i) => (
+          <article key={i} className="rounded-lg overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
+            <div className="px-4 py-3" style={{ background: 'rgba(251,113,133,0.06)', borderBottom: '1px solid rgba(251,113,133,0.15)' }}>
+              <div className="flex items-start gap-2.5">
+                <span className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5 mt-px" style={{ background: 'rgba(251,113,133,0.18)', color: '#fda4af' }}>{r.n || i + 1}</span>
+                <div className="min-w-0">
+                  <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-rose-300/45 mb-1">Must not happen</div>
+                  <p className="text-[12.5px] leading-relaxed text-white/80">{r.antiGoal}</p>
+                </div>
               </div>
             </div>
-          </div>
-          <div className="px-4 py-3">
-            <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-emerald-300/45 mb-1">Guardrail</div>
-            <p className="text-[12px] leading-relaxed text-white/65">{r.guardrail}</p>
-            {r.note && (
-              <p className="text-[11px] leading-relaxed text-white/35 mt-2 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                {r.note}
-              </p>
+            <div className="px-4 py-3">
+              <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-emerald-300/45 mb-1">Guardrail</div>
+              <p className="text-[12px] leading-relaxed text-white/65">{r.guardrail}</p>
+              {r.note && <p className="text-[11px] leading-relaxed text-white/35 mt-2 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>{r.note}</p>}
+            </div>
+          </article>
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      {ex.context && (
+        <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
+          <Field label="What these defend">
+            <div className="dark-prose text-[12px]"><ChatMessage content={ex.context} /></div>
+          </Field>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {ex.cards.map((c) => (
+          <article key={c.agId} className="rounded-lg overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
+            {/* The shortcut */}
+            <div className="px-4 py-3" style={{ background: 'rgba(251,113,133,0.06)', borderBottom: '1px solid rgba(251,113,133,0.15)' }}>
+              <div className="flex items-start gap-2.5">
+                <span className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5 mt-px" style={{ background: 'rgba(251,113,133,0.18)', color: '#fda4af' }}>
+                  {c.agId}
+                </span>
+                <div className="min-w-0">
+                  {c.antiTitle && <h5 className="text-[12.5px] font-semibold text-white/85 mb-0.5">{c.antiTitle}</h5>}
+                  <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-rose-300/45 mb-1">Must not happen</div>
+                  <p className="text-[12px] leading-relaxed text-white/70">{c.antiGoal}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* The control that holds the line */}
+            <div className="px-4 py-3" style={{ borderBottom: c.rationale || c.prevents ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
+              <div className="flex items-start gap-2.5">
+                <span className="flex-shrink-0 rounded font-mono text-[10px] font-bold px-1.5 py-0.5 mt-px" style={{ background: 'rgba(52,211,153,0.15)', color: '#6ee7b7' }}>
+                  {c.gId}
+                </span>
+                <div className="min-w-0 flex-1">
+                  {c.guardTitle && <h5 className="text-[12px] font-semibold text-emerald-200/80 mb-0.5">{c.guardTitle}</h5>}
+                  <p className="text-[12px] leading-relaxed text-white/65">{c.guardrail}</p>
+                  {c.spec && <SpecRow spec={c.spec} />}
+                </div>
+              </div>
+            </div>
+
+            {/* Why it is tempting, and what the control actually removes */}
+            {(c.rationale || c.prevents) && (
+              <div className="px-4 py-3">
+                {c.prevents && (
+                  <p className="text-[11.5px] leading-relaxed text-white/60 mb-2">
+                    <span className="text-emerald-300/60 font-semibold">{c.gId} prevents </span>{c.prevents}
+                  </p>
+                )}
+                {c.rationale && (
+                  <details>
+                    <summary className="text-[10px] font-semibold uppercase tracking-[0.09em] text-white/25 cursor-pointer select-none hover:text-white/45 transition-colors">
+                      Why this is tempting
+                    </summary>
+                    <div className="dark-prose text-[11.5px] mt-2"><ChatMessage content={c.rationale} /></div>
+                  </details>
+                )}
+              </div>
             )}
-          </div>
-        </article>
-      ))}
+          </article>
+        ))}
+      </div>
     </div>
   )
 }
