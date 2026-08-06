@@ -27,7 +27,7 @@ import {
   pillarColor, computeVerdict, VERDICT_BADGE,
 } from '../venture-flow/ventureFlowShared.js'
 import {
-  buildIntentDiscoveryPayload, parseIntentDiscovery, hasResearchContext,
+  DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext,
   discoverySections, discoveryPreamble,
 } from '../venture-flow/intentDiscovery.js'
 import { debounce } from '../lib/util/debounce.js'
@@ -749,12 +749,66 @@ export default function VentureFlowDetail() {
     generateInto('competitiveResearch', setCompetitiveResearch, buildCompetitiveResearchPayload(item, results))
   }
 
-  /** Intent-driven discovery: pressure-tests the request against the Overview
-   *  and Research already on file. Runs the framework in its mandatory order
-   *  (intent ladder → anti-goals → futures wheel) inside one document. */
-  function generateIntentDiscovery() {
+  /** Intent-driven discovery — four sequential calls, one per exercise.
+   *
+   *  A single call could not do this: the combined prompt measured 3,888 tokens
+   *  against the 4,096 ceiling, leaving ~200 for the answer, and Ollama evicts
+   *  the OLDEST tokens when the window fills — so the "never invent facts / no
+   *  generic anti-goals" rules were dropped before generation began. Splitting
+   *  gives each exercise its own instruction budget AND enforces the framework
+   *  order structurally: each stage receives the previous stage's output. */
+  const [discoveryStage, setDiscoveryStage] = useState(null)
+
+  async function generateIntentDiscovery() {
     if (!item) return
-    generateInto('intentDiscovery', setIntentDiscovery, buildIntentDiscoveryPayload(item))
+    generateAbortRef.current?.abort()
+    const ctrl = new AbortController()
+    generateAbortRef.current = ctrl
+    setGeneratingField('intentDiscovery')
+    setGenerateError(null)
+
+    const baseItem = item
+    const title = `# Intent-Driven Discovery: ${item.conceptTitle || item.title || 'Request'}\n\n`
+    let doc = title
+    setIntentDiscovery(doc)
+
+    try {
+      for (const [i, stage] of DISCOVERY_STAGES.entries()) {
+        if (ctrl.signal.aborted) break
+        setDiscoveryStage({ n: i + 1, of: DISCOVERY_STAGES.length, label: stage.label })
+
+        const priorMarkdown = doc.slice(title.length)
+        const { systemOverride, message } = stage.payload(baseItem, priorMarkdown)
+        const messages = [
+          { role: 'system', content: systemOverride },
+          { role: 'user',   content: message },
+        ]
+
+        let stageText = ''
+        for await (const chunk of streamChat(messages, { signal: ctrl.signal })) {
+          if (ctrl.signal.aborted) break
+          stageText += chunk
+          setIntentDiscovery(doc + stageText)
+        }
+        if (!stageText.trim() && !ctrl.signal.aborted) {
+          throw new Error(`No response from the local AI on the "${stage.label}" step — Ollama looks offline or the model failed to load`)
+        }
+        doc += `${stageText.trim()}\n\n`
+        setIntentDiscovery(doc)
+      }
+    } catch (err) {
+      if (!ctrl.signal.aborted) setGenerateError({ field: 'intentDiscovery', message: String(err?.message ?? err) })
+    } finally {
+      setGeneratingField(null)
+      setDiscoveryStage(null)
+      generateAbortRef.current = null
+      // Persist whatever completed — a stopped run keeps its finished exercises.
+      if (doc.trim() !== title.trim()) {
+        const saved = { ...baseItem, intentDiscovery: doc.trim(), updatedAt: new Date().toISOString() }
+        setItem(saved)
+        await saveItem(saved)
+      }
+    }
   }
 
   // Staged-flow autostart: when opened via "Run Venture Flow" (?run=questions),
@@ -1552,7 +1606,9 @@ export default function VentureFlowDetail() {
                   <div className="ml-auto flex items-center gap-2">
                     <RefreshCw size={11} className="animate-spin text-indigo-300/60" />
                     <span className="text-[10px] text-white/35">
-                      {intentDiscovery ? 'Thinking…' : 'Reading the overview and research, then warming up the model — first words can take ~30s…'}
+                      {discoveryStage
+                        ? `Step ${discoveryStage.n} of ${discoveryStage.of} — ${discoveryStage.label}…`
+                        : 'Warming up the model — first words can take ~30s…'}
                     </span>
                     <button
                       onClick={() => generateAbortRef.current?.abort()}
@@ -1574,6 +1630,7 @@ export default function VentureFlowDetail() {
                   >
                     <Compass size={12} aria-hidden="true" />
                     {intentDiscovery ? 'Regenerate' : 'Run discovery'}
+                    <span className="opacity-60 font-normal">· 4 steps</span>
                   </button>
                 )}
               </div>

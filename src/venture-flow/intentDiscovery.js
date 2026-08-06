@@ -60,6 +60,148 @@ export function hasResearchContext(item) {
   return !!(item?.competitiveResearch || item?.problemDiscovery)
 }
 
+// ── Staged generation ───────────────────────────────────────────────────────
+// One call cannot do this on a local model. Measured on the TAI item: the
+// single-call prompt was 3,888 tokens against the 4,096 ceiling, leaving ~208
+// for the answer — and because Ollama evicts the OLDEST tokens when the window
+// fills, the system prompt carrying "never invent facts" and "no generic
+// anti-goals" was the first thing dropped. The result was fluent boilerplate.
+//
+// So each exercise gets its own call with its own full instruction budget, and
+// receives the PREVIOUS exercise's output as context. That also enforces the
+// framework's mandatory order structurally rather than by asking politely:
+// anti-goals cannot be written before the intent exists, and the futures wheel
+// is handed both to test against.
+
+const SHARED_RULES =
+  'Rules that override everything else:\n' +
+  '1. The request is a PROPOSED SOLUTION, not the confirmed problem.\n' +
+  '2. NEVER invent facts — no market sizes, error rates, headcounts, timelines, revenue or performance ' +
+  'metrics unless they appear verbatim in the context. Where a number would go and you do not have one, name ' +
+  'the missing measurement instead.\n' +
+  '3. Do not stall or interrogate. Infer what a competent analyst would infer.\n' +
+  '4. Be concrete and specific to THIS domain. Generic business-speak is a failure.\n' +
+  'Output only the requested markdown — no preamble, no commentary, no closing summary.'
+
+/** Compact idea context — deliberately small so instructions never get evicted. */
+function briefContext(item) {
+  const s1 = item.stage1 ?? {}
+  return [
+    `Idea: ${item.conceptTitle || item.title || '(untitled)'}`,
+    `Problem as recorded: ${clip(item.problemStatement, 700)}`,
+    s1.rootCause ? `Recorded root cause: ${clip(typeof s1.rootCause === 'string' ? s1.rootCause : JSON.stringify(s1.rootCause), 300)}` : null,
+  ].filter(Boolean).join('\n')
+}
+
+/** Research context, hard-clipped — the earlier version passed up to 8k chars. */
+function briefResearch(item) {
+  const parts = []
+  if (item.problemDiscovery)    parts.push(`USER INTERVIEW (simulated persona — hypothesis, not field data):\n${clip(item.problemDiscovery, 1100)}`)
+  if (item.competitiveResearch) parts.push(`COMPETITIVE RESEARCH:\n${clip(item.competitiveResearch, 900)}`)
+  return parts.length ? parts.join('\n\n') : '(no research on file)'
+}
+
+/**
+ * The four calls, in mandatory order. Each returns { id, label, heading,
+ * payload(item, prior) } where `prior` is the markdown produced so far.
+ */
+export const DISCOVERY_STAGES = [
+  {
+    id: 'ladder', label: 'Intent ladder',
+    payload: (item) => ({
+      systemOverride: `You run the intent-ladder step of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `${briefContext(item)}\n\n${briefResearch(item)}\n\n` +
+        'Write exactly these three markdown sections and nothing else:\n\n' +
+        '## Request as Stated\n' +
+        "Two or three sentences in the requester's own framing, no editorialising. Then a bulleted list of the " +
+        'pain points that appear in the context above.\n\n' +
+        '## Assumptions\n' +
+        'Three to five numbered claims you are inferring rather than reading. Exact format:\n' +
+        '1. A1 (affects AG-2): Review capacity is fixed at current headcount.\n\n' +
+        '## 1. Intent Ladder\n' +
+        'Climb from the tactical request to the highest strategic outcome that STILL DISTINGUISHES between ' +
+        'possible solutions. Reject tops like "increase revenue", "improve efficiency", "reduce errors" or ' +
+        '"better reporting" — those fit any software and therefore rule nothing out. Ask what specifically ' +
+        'goes wrong in THIS domain if nothing is built. Exact shape:\n' +
+        'L3 — Strategic  │ ...\nL2 —            │ ...\nL1 —            │ ...\nL0 — Request    │ ...\n\n' +
+        'Then:\n' +
+        '- **Core Intent Statement** — solution-neutral, one sentence. It MUST be satisfiable WITHOUT building ' +
+        'the requested system. If a competitor could satisfy it with a spreadsheet and a process change, it is ' +
+        'correct; if it only describes the requested software working, rewrite it.\n' +
+        '- **Outcome Measures** — three bullets, each contrasting genuine success against merely shipping the ' +
+        'request.\n' +
+        '- **Fit assessment** — good fit, partial fit, or poor fit, and why, in two sentences.',
+    }),
+  },
+  {
+    id: 'antigoals', label: 'Anti-goals and guardrails',
+    payload: (item, prior) => ({
+      systemOverride: `You run the anti-goals step of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `${briefContext(item)}\n\n=== INTENT ESTABLISHED IN THE PREVIOUS STEP ===\n${clip(prior, 1600)}\n\n` +
+        'Write exactly this one markdown section:\n\n' +
+        '## 2. Anti-Goals and Guardrails\n' +
+        'Four anti-goals. Each must be a TEMPTING SHORTCUT or a plausible side effect of chasing the core intent ' +
+        'above — something a competent team would actually be pulled toward, not a platitude. Banned as lazy: ' +
+        '"do not ship bugs", "do not miss the deadline", "do not compromise data integrity", "do not increase ' +
+        'manual workload", "do not create vendor lock-in". Name the specific behaviour, in this domain, that ' +
+        'would betray the intent while looking like progress.\n\n' +
+        'Table first, exactly:\n' +
+        '| # | Anti-Goal — What must not happen | Guardrail — How it is controlled |\n|---|---|---|\n\n' +
+        'Every guardrail states its control mechanism, its cadence/threshold/trigger/approval gate, WHO executes ' +
+        'it, and how it is verified. "Review regularly" is not a guardrail; "any parsed clause below 0.9 ' +
+        'confidence routes to a named reviewer, with 20 sampled weekly by the claims lead" is.\n\n' +
+        'Below the table, expand each anti-goal in two sentences: what would cause it, and what it would cost.',
+    }),
+  },
+  {
+    id: 'futures', label: 'Futures wheel',
+    payload: (item, prior) => ({
+      systemOverride: `You run the futures-wheel step of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `${briefContext(item)}\n\n=== INTENT AND ANTI-GOALS FROM THE PREVIOUS STEPS ===\n${clip(prior, 2000)}\n\n` +
+        'Write exactly this one markdown section:\n\n' +
+        '## 3. Futures Wheel\n' +
+        'Project 6–18 months from the proposed solution. Nested bullets preserving causation:\n' +
+        '**Central change:** [the proposed solution in one plain sentence]\n' +
+        '- **1st:** [direct effect]\n  - **2nd:** [what it triggers, and WHO is affected]\n' +
+        '    - **3rd:** [where it leads in 12–18 months]\n\n' +
+        'Hard requirements: trace four branches to third order; at least one NEGATIVE second-order consequence ' +
+        'for every first-order effect; at least one branch must land on a team OUTSIDE the requesting one (name ' +
+        'the team); at least one COMMERCIAL consequence (unit cost, margin, pricing power, churn); at least one ' +
+        'OPERATIONAL consequence. Second-order effects that are just "the first effect, but more" are wasted — ' +
+        'each must name a different actor or system.\n\n' +
+        'Then:\n**Blind Spots Surfaced**\n' +
+        'Two or three consequences not visible from the original request. State explicitly whether any breaches ' +
+        'a numbered anti-goal above, naming its number.',
+    }),
+  },
+  {
+    id: 'verdict', label: 'Verdict and open questions',
+    payload: (item, prior) => ({
+      systemOverride: `You write the closing position of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `${briefContext(item)}\n\n=== THE FULL ANALYSIS SO FAR ===\n${clip(prior, 2400)}\n\n` +
+        'Write exactly these two markdown sections:\n\n' +
+        '## Discovery Verdict\n' +
+        'Four to six sentences taking a CLEAR position on whether the request as stated serves the core intent. ' +
+        'Draw on the ladder, the anti-goals and the futures wheel specifically — cite what they showed. If the ' +
+        'request should be narrowed, say what to cut. If it should not be built, say so outright. Do not hedge ' +
+        'with "should be carefully managed" — that is a non-answer.\n\n' +
+        'Then, on its own line:\n' +
+        '- **Reframed Request**: a concrete scope that serves the core intent, respects the anti-goals, answers ' +
+        'the futures-wheel risks, and is specific enough to build against. It must differ materially from the ' +
+        'original request — if the only change is a caveat appended to the same scope, you have not reframed it.\n\n' +
+        '## Open Questions\n' +
+        'The four questions that would most change this analysis, ordered by impact. Each is addressed to a ' +
+        'named role or function and asks for a concrete fact or decision. Format: "1. [question] — [role]".',
+    }),
+  },
+]
+
+/** Legacy single-call payload — kept for the parser tests and any caller that
+ *  still wants one shot. The tab uses DISCOVERY_STAGES. */
 export function buildIntentDiscoveryPayload(item) {
   const name = item.conceptTitle || item.title || 'this request'
   return {
