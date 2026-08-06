@@ -66,45 +66,106 @@ function Fallback({ body }) {
 
 // ── 1. Intent ladder ────────────────────────────────────────────────────────
 
+/** A ladder block. `direction` only changes the emphasis: climbing up
+ *  highlights the strategic top, climbing down highlights the observable
+ *  bottom, because that is the rung each half of the exercise is arguing for. */
+function Rungs({ rungs, direction = 'up' }) {
+  if (!rungs.length) return null
+  const top     = Math.max(...rungs.map((r) => r.level))
+  const bottom  = Math.min(...rungs.map((r) => r.level))
+  const focus   = direction === 'up' ? top : bottom
+  return (
+    <div className="space-y-1.5">
+      {rungs.map((r) => {
+        const lead = r.level === focus
+        return (
+          <div
+            key={`${direction}-${r.level}`}
+            className="flex items-start gap-3 rounded-lg px-3 py-2.5"
+            style={{
+              background: lead ? 'rgba(129,140,248,0.10)' : 'rgba(255,255,255,0.03)',
+              border: `1px solid ${lead ? 'rgba(129,140,248,0.28)' : 'rgba(255,255,255,0.06)'}`,
+              marginLeft: `${(direction === 'up' ? top - r.level : r.level - bottom) * 12}px`,
+            }}
+          >
+            <span
+              className="flex-shrink-0 font-mono text-[10px] font-bold rounded px-1.5 py-0.5"
+              style={{
+                background: lead ? 'rgba(129,140,248,0.20)' : 'rgba(255,255,255,0.05)',
+                color: lead ? '#a5b4fc' : 'rgba(255,255,255,0.4)',
+              }}
+            >
+              L{r.level}
+            </span>
+            <div className="min-w-0">
+              {r.tag && <div className="text-[9px] uppercase tracking-wider text-white/25 mb-0.5">{r.tag}</div>}
+              <div className="text-[12px] leading-relaxed" style={{ color: lead ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.62)' }}>
+                {r.text}
+              </div>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Genuine success vs merely shipping, side by side — the contrast is the
+ *  measure, so splitting the columns is what makes it readable. */
+function MeasureCard({ m, n }) {
+  return (
+    <article className="rounded-lg overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      <div className="px-4 py-2.5 flex items-baseline gap-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+        <span className="font-mono text-[10px] text-white/25">{String(n).padStart(2, '0')}</span>
+        <h5 className="text-[12px] font-semibold text-white/75">{m.title}</h5>
+      </div>
+      <div className="grid sm:grid-cols-2">
+        <div className="px-4 py-3" style={{ background: 'rgba(52,211,153,0.04)' }}>
+          <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-emerald-300/50 mb-1.5">Genuine success</div>
+          <ul className="space-y-1">
+            {m.genuine.map((b, i) => (
+              <li key={i} className="text-[11px] leading-relaxed text-white/60 flex gap-1.5">
+                <span className="text-emerald-300/40 flex-shrink-0">✓</span>{b}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="px-4 py-3" style={{ background: 'rgba(251,146,60,0.04)', borderLeft: '1px solid rgba(255,255,255,0.05)' }}>
+          <div className="text-[9px] font-semibold uppercase tracking-[0.09em] text-orange-300/50 mb-1.5">Merely shipping</div>
+          <ul className="space-y-1">
+            {m.merely.map((b, i) => (
+              <li key={i} className="text-[11px] leading-relaxed text-white/50 flex gap-1.5">
+                <span className="text-orange-300/40 flex-shrink-0">○</span>{b}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </article>
+  )
+}
+
 function LadderCard({ body }) {
   const d = parseLadder(body)
   if (!d) return <Fallback body={body} />
   return (
     <div className="space-y-4">
       {d.rungs.length > 0 && (
-        <div className="space-y-1.5">
-          {d.rungs.map((r) => {
-            const strategic = r.level === Math.max(...d.rungs.map((x) => x.level))
-            const request   = r.level === 0
-            return (
-              <div
-                key={r.level}
-                className="flex items-start gap-3 rounded-lg px-3 py-2.5"
-                style={{
-                  background: strategic ? 'rgba(129,140,248,0.10)' : request ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.035)',
-                  border: `1px solid ${strategic ? 'rgba(129,140,248,0.28)' : 'rgba(255,255,255,0.06)'}`,
-                  marginLeft: `${(d.rungs[0].level - r.level) * 14}px`,
-                }}
-              >
-                <span
-                  className="flex-shrink-0 font-mono text-[10px] font-bold rounded px-1.5 py-0.5"
-                  style={{
-                    background: strategic ? 'rgba(129,140,248,0.20)' : 'rgba(255,255,255,0.05)',
-                    color: strategic ? '#a5b4fc' : 'rgba(255,255,255,0.4)',
-                  }}
-                >
-                  L{r.level}
-                </span>
-                <div className="min-w-0">
-                  {r.tag && <div className="text-[9px] uppercase tracking-wider text-white/25 mb-0.5">{r.tag}</div>}
-                  <div className="text-[12px] leading-relaxed" style={{ color: strategic ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.62)' }}>
-                    {r.text}
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
+        <Field label="Climbing up — why does the request matter?">
+          <Rungs rungs={d.rungs} direction="up" />
+        </Field>
+      )}
+
+      {d.topRung && (
+        <Field label="Choosing the correct top rung">
+          <div className="dark-prose text-[12px]"><ChatMessage content={d.topRung} /></div>
+        </Field>
+      )}
+
+      {d.down.length > 0 && (
+        <Field label="Climbing down — how would we know it happened?">
+          <Rungs rungs={d.down} direction="down" />
+        </Field>
       )}
 
       {d.coreIntent && (() => {
@@ -124,6 +185,11 @@ function LadderCard({ body }) {
                 tone={broken ? 'rgba(253,186,116,0.7)' : 'rgba(165,180,252,0.6)'}
               >
                 <p className="text-[13px] leading-relaxed text-white/85">{d.coreIntent}</p>
+                {d.intentRationale && (
+                  <div className="dark-prose text-[11.5px] mt-2 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+                    <ChatMessage content={d.intentRationale} />
+                  </div>
+                )}
               </Field>
             </div>
             {/* The local model can violate the framework here — copying a rung, or
@@ -153,7 +219,16 @@ function LadderCard({ body }) {
         )
       })()}
 
-      {d.outcomeMeasures.length > 0 && (
+      {d.measures.length > 0 && (
+        <Field label={`Outcome measures — what success actually looks like (${d.measures.length})`}>
+          <div className="space-y-2.5">
+            {d.measures.map((m, i) => <MeasureCard key={i} m={m} n={i + 1} />)}
+          </div>
+        </Field>
+      )}
+
+      {/* Older documents wrote outcome measures as flat bullets. */}
+      {d.measures.length === 0 && d.outcomeMeasures.length > 0 && (
         <Field label="Outcome measures">
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {d.outcomeMeasures.map((m, i) => (
@@ -167,9 +242,17 @@ function LadderCard({ body }) {
       )}
 
       {d.fit && (
-        <Field label="Fit assessment">
-          <p className="text-[12px] leading-relaxed text-white/60">{d.fit}</p>
+        <Field label="Intent fit assessment">
+          <div className="dark-prose text-[12px]"><ChatMessage content={d.fit} /></div>
         </Field>
+      )}
+
+      {d.summary && (
+        <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(129,140,248,0.06)', border: '1px solid rgba(129,140,248,0.20)' }}>
+          <Field label="In one line" tone="rgba(165,180,252,0.55)">
+            <div className="dark-prose text-[12.5px]"><ChatMessage content={d.summary} /></div>
+          </Field>
+        </div>
       )}
     </div>
   )

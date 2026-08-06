@@ -107,46 +107,91 @@ function briefResearch(item) {
  */
 export const DISCOVERY_STAGES = [
   {
-    id: 'ladder', label: 'Intent ladder',
+    id: 'ladder', label: 'Intent ladder — climbing up and down',
     payload: (item) => ({
       systemOverride: `You run the intent-ladder step of an intent-driven discovery. ${SHARED_RULES}`,
       message:
         `${briefContext(item)}\n\n${briefResearch(item)}\n\n` +
-        'Write exactly these three markdown sections and nothing else:\n\n' +
+        'Write exactly these markdown sections and nothing else. Use ## for the numbered headings and ### for ' +
+        'the sub-headings shown.\n\n' +
+
         '## Request as Stated\n' +
-        "Two or three sentences in the requester's own framing, no editorialising. Then a bulleted list of the " +
-        'pain points that appear in the context above.\n\n' +
+        "Two or three sentences in the requester's own framing, no editorialising, including what they appear " +
+        'to expect it will get them. Then a bulleted list of the pain points that appear in the context above.\n\n' +
+
         '## Assumptions\n' +
         'Three to five numbered claims you are inferring rather than reading. Exact format:\n' +
         '1. A1 (affects AG-2): Review capacity is fixed at current headcount.\n\n' +
-        '## 1. Intent Ladder\n' +
-        'Climb from the tactical request to the highest strategic outcome that STILL DISTINGUISHES between ' +
-        'possible solutions. Reject tops like "increase revenue", "improve efficiency", "reduce errors" or ' +
-        '"better reporting" — those fit any software and therefore rule nothing out. Ask what specifically ' +
-        'goes wrong in THIS domain, to whom, if nothing is built. Exact shape:\n' +
-        'L3 — Strategic  │ ...\nL2 —            │ ...\nL1 —            │ ...\nL0 — Request    │ ...\n\n' +
-        'Each rung must be a genuinely DIFFERENT claim, not the rung below reworded. If you can swap two rungs ' +
-        'and the ladder still reads sensibly, they are the same rung — collapse them and climb higher.\n\n' +
-        'Then:\n' +
-        '- **Core Intent Statement** — ONE sentence, and it must pass all three of these:\n' +
-        '  (a) It is NOT a copy or near-copy of any rung. If it repeats L3, you have not done this step — L3 is ' +
-        'an outcome on a ladder; the core intent is the underlying motive that ladder was climbing toward. Write ' +
-        'a different sentence.\n' +
-        '  (b) It contains NO solution vocabulary. Banned words and anything like them: automate, automated, ' +
-        'automatic, system, platform, software, tool, dashboard, portal, application, real-time, unified, ' +
-        'integrated, streamline, "without manual intervention", "end to end". If your sentence needs one of ' +
-        'those to make sense, you are describing the product, not the intent.\n' +
-        '  (c) It names WHO is harmed and WHAT they lose today. "Ensure accurate reporting" is not an intent; ' +
-        '"the finance team cannot evidence a regulatory position at the moment a regulator asks for it" is.\n' +
-        '  Self-check before writing: could a rival satisfy this sentence by changing a process, hiring someone, ' +
-        'or renegotiating a contract, with no software at all? If not, rewrite it. This is a test of YOUR ' +
-        'SENTENCE only — it is not an argument about whether the request is good, and must not appear in the ' +
-        'fit assessment.\n' +
-        '- **Outcome Measures** — three bullets. Each states an observable signal and contrasts genuine success ' +
-        'against merely shipping the request.\n' +
-        '- **Fit assessment** — does the REQUEST as stated serve that core intent? Answer good fit, partial fit, ' +
-        'or poor fit, then two sentences of why, naming what the request covers that the intent does not need, ' +
-        'or what the intent needs that the request misses. Do not mention spreadsheets.',
+
+        '## 1. Intent Ladder\n\n' +
+        '### Climbing Up\n' +
+        'Climb from the request to the strategic outcome. FIVE rungs, each with a NAMED role, in a fenced code ' +
+        'block. Name the roles for this domain rather than reusing these words:\n' +
+        '```\n' +
+        'L0 — Request            │ [the request as stated]\n' +
+        'L1 — Immediate Outcome  │ [what the request directly produces]\n' +
+        'L2 — Business Outcome   │ [what that makes possible commercially or operationally]\n' +
+        'L3 — Value Outcome      │ [the value someone actually receives]\n' +
+        'L4 — Strategic Outcome  │ [the durable position it creates]\n' +
+        '```\n' +
+        'Each rung is a genuinely different claim. If two can be swapped and the ladder still reads, they are ' +
+        'one rung — collapse and climb higher.\n\n' +
+
+        '### Choosing the Correct Top Rung\n' +
+        'Two short paragraphs. First: name two candidate top rungs you REJECTED and why — one too broad (it ' +
+        'would apply to nearly any initiative) and one that describes an action rather than the value created. ' +
+        'Second: state the rung you chose and prove it still differentiates, by listing at least four genuinely ' +
+        'different ways it could be pursued. If you cannot list four, the rung is an implementation, not an ' +
+        'intent — climb higher.\n\n' +
+
+        '### Climbing Down\n' +
+        'Now descend from that strategic outcome into what would be OBSERVABLE if it were true. Five rungs, ' +
+        'named for what is being observed at each level, in a fenced code block, L4 down to L0. This is not the ' +
+        'first ladder reversed — going up asks "why", coming down asks "how would we know".\n\n' +
+
+        '### One-Line Ladder Summary\n' +
+        'One sentence: "The request is not fundamentally about X; it is about Y." Y must be the intent, not a ' +
+        'restatement of the product.',
+    }),
+  },
+  {
+    // Emits only ### sub-headings, so its output lands inside the
+    // "## 1. Intent Ladder" section the previous stage opened.
+    id: 'ladder2', label: 'Core intent and outcome measures',
+    payload: (item, prior) => ({
+      systemOverride: `You run the intent-ladder step of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `${briefContext(item)}\n\n=== THE LADDER YOU JUST BUILT ===\n${clip(prior, 1800)}\n\n` +
+        'Continue that section. Write exactly these three ### sub-headings and nothing else — no ## heading, no ' +
+        'repetition of the ladder.\n\n' +
+
+        '### Core Intent Statement\n' +
+        'One sentence, then a justifying paragraph.\n' +
+        'The sentence must pass all three tests:\n' +
+        '  (a) It is NOT a copy or near-copy of any rung. A rung is an outcome on the ladder; the core intent is ' +
+        'the motive the ladder was climbing toward.\n' +
+        '  (b) It contains NO solution vocabulary. Banned, and anything like them: automate, automated, system, ' +
+        'platform, software, tool, dashboard, portal, application, real-time, unified, integrated, streamline, ' +
+        '"without manual intervention", "end to end".\n' +
+        '  (c) It names WHO is affected and WHAT is at stake for them.\n' +
+        'The paragraph must state which genuinely different approaches could satisfy it (at least three, one of ' +
+        'them involving no new software), and then the failure mode in this form: "if the team builds the ' +
+        'requested thing but [consequence], the request has shipped without satisfying the intent."\n\n' +
+
+        '### Outcome Measures\n' +
+        'FOUR measures. Each gets a #### heading naming what is being measured, then two labelled lists:\n' +
+        '#### 1. [name of the measure]\n' +
+        '**Genuine success**\n- three bullets describing what would actually be true\n' +
+        '**Merely shipping**\n- three bullets describing what it looks like when the thing is delivered but the ' +
+        'intent is not met — the plausible, comfortable-looking failure\n\n' +
+        'The merely-shipping bullets are the point of this exercise: they must be things a team could honestly ' +
+        'report as progress. "It failed" is not one of them. Use no invented figures — describe the signal, not ' +
+        'a number you do not have.\n\n' +
+
+        '### Intent Fit Assessment\n' +
+        'Does the REQUEST as stated serve that core intent? Open with good fit, partial fit, or poor fit. Then a ' +
+        'paragraph: what the request does achieve, what the intent needs that it does not reach, and therefore ' +
+        'what the request should become. Do not mention spreadsheets.',
     }),
   },
   {
@@ -388,17 +433,80 @@ export function parseIntentDiscovery(md) {
 /** `L3 — Strategic │ outcome` rungs, plus the three summary fields. */
 export function parseLadder(body) {
   if (!body) return null
+  const subs = parseSubsections(body)
+  const find = (re) => subs.find((s) => s.title && re.test(s.title))
+
+  // The core intent may be a `### Core Intent Statement` sub-section (current
+  // format) or an inline `**Core Intent Statement** —` label (older documents).
+  const intentSub = find(/core intent/i)
+  const intentRaw = intentSub?.body ?? ''
+  const firstSentence = intentRaw.split(/\n\s*\n/)[0]?.trim() ?? ''
+  const coreIntent = (intentSub ? firstSentence : afterLabel(body, 'Core Intent Statement')).trim()
+
+  const rungs = parseRungs(find(/climbing up/i)?.body ?? body).sort((a, b) => b.level - a.level)
+  const down  = parseRungs(find(/climbing down/i)?.body ?? '').sort((a, b) => b.level - a.level)
+
+  const measuresSub = find(/outcome measures/i)
+  const measures    = parseMeasures(measuresSub?.body ?? '')
+  const fitSub      = find(/fit assessment/i)
+
+  const legacyMeasures = measures.length ? [] : bulletsOf(
+    body.split(/\*\*Outcome Measures\*\*/i)[1]?.split(/\*\*Fit assessment\*\*/i)[0] ?? '', 5)
+
+  if (!rungs.length && !coreIntent && !measures.length && !legacyMeasures.length) return null
+  return {
+    subs, rungs, down,
+    coreIntent,
+    intentRationale: intentSub ? intentRaw.slice(firstSentence.length).trim() : '',
+    topRung:  find(/top rung/i)?.body ?? '',
+    summary:  find(/one-line|one line/i)?.body ?? '',
+    measures,
+    outcomeMeasures: legacyMeasures,   // legacy flat bullets
+    fit: fitSub?.body ?? afterLabel(body, 'Fit assessment'),
+  }
+}
+
+/** Split an exercise body into its `###` sub-sections, preserving order.
+ *  Text before the first sub-heading is returned as an untitled lead block. */
+export function parseSubsections(body) {
+  if (!body) return []
+  const out = []
+  const parts = String(body).split(/^###\s+(?!#)/m)
+  const lead = parts.shift()?.trim()
+  if (lead) out.push({ title: null, body: lead })
+  for (const p of parts) {
+    const nl = p.indexOf('\n')
+    out.push({
+      title: (nl === -1 ? p : p.slice(0, nl)).trim(),
+      body:  (nl === -1 ? '' : p.slice(nl + 1)).trim(),
+    })
+  }
+  return out
+}
+
+/** `L4 — Strategic Outcome │ text` rungs from a block, fenced or not. */
+export function parseRungs(body) {
+  if (!body) return []
   const rungs = []
-  for (const line of body.split(/\r?\n/)) {
+  for (const line of String(body).split(/\r?\n/)) {
     const m = line.match(/^\s*L(\d)\s*[—–-]\s*([^│|]*)[│|]\s*(.+?)\s*$/)
     if (m) rungs.push({ level: Number(m[1]), tag: m[2].trim(), text: m[3].trim() })
   }
-  rungs.sort((a, b) => b.level - a.level)
-  const coreIntent = afterLabel(body, 'Core Intent Statement')
-  const fit        = afterLabel(body, 'Fit assessment')
-  const measures   = bulletsOf(body.split(/\*\*Outcome Measures\*\*/i)[1]?.split(/\*\*Fit assessment\*\*/i)[0] ?? '', 5)
-  if (!rungs.length && !coreIntent && !measures.length) return null
-  return { rungs, coreIntent, outcomeMeasures: measures, fit }
+  return rungs
+}
+
+/** Outcome measures: `#### n. Name` each with genuine-success vs merely-shipping. */
+export function parseMeasures(body) {
+  if (!body) return []
+  const blocks = String(body).split(/^####\s+/m).slice(1)
+  return blocks.map((b) => {
+    const nl    = b.indexOf('\n')
+    const title = (nl === -1 ? b : b.slice(0, nl)).replace(/^\d+\.\s*/, '').trim()
+    const rest  = nl === -1 ? '' : b.slice(nl + 1)
+    const [beforeFail, afterFail] = rest.split(/\*\*Merely shipping\*\*:?/i)
+    const genuineSrc = (beforeFail ?? '').split(/\*\*Genuine success\*\*:?/i).pop() ?? ''
+    return { title, genuine: bulletsOf(genuineSrc, 6), merely: bulletsOf(afterFail ?? '', 6) }
+  }).filter((m) => m.title && (m.genuine.length || m.merely.length))
 }
 
 /** Vocabulary that describes a product rather than a motive. A core intent
