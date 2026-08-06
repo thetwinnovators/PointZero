@@ -124,6 +124,7 @@ export const DISCOVERY_STAGES = [
         '1. A1 (affects AG-2): Review capacity is fixed at current headcount.\n\n' +
 
         '## 1. Intent Ladder\n\n' +
+        'Emit all four ### sub-headings below, spelled exactly as shown. Do not merge or omit any of them.\n\n' +
         '### Climbing Up\n' +
         'Climb from the request to the strategic outcome. FIVE rungs, each with a NAMED role, in a fenced code ' +
         'block. Name the roles for this domain rather than reusing these words:\n' +
@@ -145,9 +146,13 @@ export const DISCOVERY_STAGES = [
         'intent — climb higher.\n\n' +
 
         '### Climbing Down\n' +
-        'Now descend from that strategic outcome into what would be OBSERVABLE if it were true. Five rungs, ' +
-        'named for what is being observed at each level, in a fenced code block, L4 down to L0. This is not the ' +
-        'first ladder reversed — going up asks "why", coming down asks "how would we know".\n\n' +
+        'Now descend from that strategic outcome into what would be OBSERVABLE if it were true. Five rungs in a ' +
+        'fenced code block, L4 down to L0, each named for what is being OBSERVED at that level (for example: ' +
+        'behaviour, perceived value, capability, delivery).\n' +
+        'This ladder must NOT reuse the wording of the first one. Going up asks "why does this matter"; coming ' +
+        'down asks "what would we see if it were true". Every rung here names something a person could check — ' +
+        'a behaviour, a judgement someone forms, a thing that gets produced. If a rung reads the same as its ' +
+        'counterpart above, you have copied rather than descended: rewrite it as the evidence for that rung.\n\n' +
 
         '### One-Line Ladder Summary\n' +
         'One sentence: "The request is not fundamentally about X; it is about Y." Y must be the intent, not a ' +
@@ -443,8 +448,14 @@ export function parseLadder(body) {
   const firstSentence = intentRaw.split(/\n\s*\n/)[0]?.trim() ?? ''
   const coreIntent = (intentSub ? firstSentence : afterLabel(body, 'Core Intent Statement')).trim()
 
-  const rungs = parseRungs(find(/climbing up/i)?.body ?? body).sort((a, b) => b.level - a.level)
-  const down  = parseRungs(find(/climbing down/i)?.body ?? '').sort((a, b) => b.level - a.level)
+  // Climbing-up rungs come from that sub-section, or — when the model omits
+  // the heading and writes the ladder straight under the section, which it
+  // does — from the untitled lead block. NEVER from the whole body: that also
+  // sweeps in the climbing-down ladder and every rung renders twice.
+  const lead   = subs.find((s) => !s.title)
+  const upBody = find(/climbing up/i)?.body ?? lead?.body ?? ''
+  const rungs  = parseRungs(upBody).sort((a, b) => b.level - a.level)
+  const down   = parseRungs(find(/climbing down/i)?.body ?? '').sort((a, b) => b.level - a.level)
 
   const measuresSub = find(/outcome measures/i)
   const measures    = parseMeasures(measuresSub?.body ?? '')
@@ -563,6 +574,21 @@ export function ladderIssues(parsed) {
   }
 
   return issues
+}
+
+/** Climbing down must answer a different question from climbing up. When the
+ *  model returns a copy, the second ladder is decoration. */
+export function descentIssues(parsed) {
+  if (!parsed?.down?.length || !parsed?.rungs?.length) return []
+  const same = parsed.down.filter((d) => {
+    const up = parsed.rungs.find((u) => u.level === d.level)
+    return up && similarity(up.text, d.text) >= 0.85
+  })
+  if (same.length < Math.min(parsed.down.length, parsed.rungs.length)) return []
+  return [{
+    severity: 'error',
+    text: 'Climbing down repeats climbing up rung for rung. Going up asks why the request matters; coming down asks how anyone would know the strategic outcome actually happened — the second ladder should name observable signals, not restate the first.',
+  }]
 }
 
 /** Table rows joined to the two-sentence expansion that follows the table. */

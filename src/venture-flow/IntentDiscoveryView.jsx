@@ -14,7 +14,7 @@
 
 import ChatMessage from '../components/chat/ChatMessage.jsx'
 import {
-  parseLadder, parseAntiGoalCards, parseFutures, parseVerdict, ladderIssues,
+  parseLadder, parseAntiGoalCards, parseFutures, parseVerdict, ladderIssues, descentIssues,
 } from './intentDiscovery.js'
 
 const ACCENT = {
@@ -165,6 +165,21 @@ function LadderCard({ body }) {
       {d.down.length > 0 && (
         <Field label="Climbing down — how would we know it happened?">
           <Rungs rungs={d.down} direction="down" />
+          {descentIssues(d).map((iss, i) => (
+            <div
+              key={i}
+              className="mt-2 rounded-lg px-3 py-2.5 flex items-start gap-2.5"
+              style={{ background: 'rgba(251,146,60,0.07)', border: '1px solid rgba(251,146,60,0.22)' }}
+            >
+              <span className="flex-shrink-0 text-[11px] mt-px" aria-hidden="true">⚠</span>
+              <div className="min-w-0">
+                <div className="text-[9px] font-semibold uppercase tracking-[0.09em] mb-1" style={{ color: 'rgba(253,186,116,0.6)' }}>
+                  Framework check failed — regenerate this exercise
+                </div>
+                <p className="text-[11.5px] leading-relaxed text-white/60">{iss.text}</p>
+              </div>
+            </div>
+          ))}
         </Field>
       )}
 
