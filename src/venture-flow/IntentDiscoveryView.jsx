@@ -25,6 +25,15 @@ const ACCENT = {
   verdict:   '#34d399',
 }
 
+/** Plain text from a markdown fragment. These cards render into styled
+ *  elements rather than through a markdown renderer, so emphasis markers would
+ *  otherwise print as literal asterisks. */
+const plain = (s) => String(s ?? '')
+  .replace(/\*\*(.+?)\*\*/g, '$1')
+  .replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|$)/g, '$1$2')
+  .replace(/`(.+?)`/g, '$1')
+  .trim()
+
 /** Section shell — number chip, title, caption, accent spine. */
 function Exercise({ n, title, caption, accent, children }) {
   return (
@@ -118,7 +127,7 @@ function MeasureCard({ m, n }) {
     <article className="rounded-lg overflow-hidden" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
       <div className="px-4 py-2.5 flex items-baseline gap-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
         <span className="font-mono text-[10px] text-white/25">{String(n).padStart(2, '0')}</span>
-        <h5 className="text-[12px] font-semibold text-white/75">{m.title}</h5>
+        <h5 className="text-[12px] font-semibold text-white/75">{plain(m.title)}</h5>
       </div>
       <div className="grid sm:grid-cols-2">
         <div className="px-4 py-3" style={{ background: 'rgba(52,211,153,0.04)' }}>
@@ -200,7 +209,7 @@ function LadderCard({ body }) {
                 label="Core intent — solution-neutral"
                 tone={broken ? 'rgba(253,186,116,0.7)' : 'rgba(165,180,252,0.6)'}
               >
-                <p className="text-[13px] leading-relaxed text-white/85">{d.coreIntent}</p>
+                <p className="text-[13px] leading-relaxed text-white/85">{plain(d.coreIntent)}</p>
                 {d.intentRationale && (
                   <div className="dark-prose text-[11.5px] mt-2 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
                     <ChatMessage content={d.intentRationale} />
@@ -317,7 +326,7 @@ function AntiGoalCards({ body }) {
                   </span>
                   <span className="text-[9px] font-semibold uppercase tracking-[0.09em] text-rose-300/45">Must not happen</span>
                 </div>
-                <p className="text-[11.5px] leading-relaxed text-white/70">{r.antiGoal}</p>
+                <p className="text-[11.5px] leading-relaxed text-white/70">{plain(r.antiGoal)}</p>
               </div>
               <div className="px-4 py-3.5">
                 <div className="flex items-center gap-2 mb-1.5">
@@ -326,12 +335,12 @@ function AntiGoalCards({ body }) {
                   </span>
                   <span className="text-[9px] font-semibold uppercase tracking-[0.09em] text-emerald-300/45">Guardrail</span>
                 </div>
-                <p className="text-[11.5px] leading-relaxed text-white/65">{r.guardrail}</p>
+                <p className="text-[11.5px] leading-relaxed text-white/65">{plain(r.guardrail)}</p>
               </div>
             </div>
             {r.note && (
               <div className="px-4 py-3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.012)' }}>
-                <p className="text-[11px] leading-relaxed text-white/40">{r.note}</p>
+                <p className="text-[11px] leading-relaxed text-white/40">{plain(r.note)}</p>
               </div>
             )}
           </article>
@@ -368,8 +377,8 @@ function AntiGoalCards({ body }) {
                   </span>
                   <span className="text-[9px] font-semibold uppercase tracking-[0.09em] text-rose-300/45">Must not happen</span>
                 </div>
-                {c.antiTitle && <h5 className="text-[12.5px] font-semibold text-white/85 mb-1">{c.antiTitle}</h5>}
-                <p className="text-[11.5px] leading-relaxed text-white/65">{c.antiGoal}</p>
+                {c.antiTitle && <h5 className="text-[12.5px] font-semibold text-white/85 mb-1">{plain(c.antiTitle)}</h5>}
+                <p className="text-[11.5px] leading-relaxed text-white/65">{plain(c.antiGoal)}</p>
               </div>
 
               {/* Right — the control that holds the line */}
@@ -380,8 +389,8 @@ function AntiGoalCards({ body }) {
                   </span>
                   <span className="text-[9px] font-semibold uppercase tracking-[0.09em] text-emerald-300/45">Guardrail</span>
                 </div>
-                {c.guardTitle && <h5 className="text-[12px] font-semibold text-emerald-200/80 mb-1">{c.guardTitle}</h5>}
-                <p className="text-[11.5px] leading-relaxed text-white/65">{c.guardrail}</p>
+                {c.guardTitle && <h5 className="text-[12px] font-semibold text-emerald-200/80 mb-1">{plain(c.guardTitle)}</h5>}
+                <p className="text-[11.5px] leading-relaxed text-white/65">{plain(c.guardrail)}</p>
                 {c.spec && <SpecRow spec={c.spec} />}
               </div>
             </div>
@@ -412,9 +421,6 @@ function AntiGoalCards({ body }) {
 }
 
 // ── 3. Futures wheel ────────────────────────────────────────────────────────
-
-/** Strip markdown emphasis for plain rendering, keeping AG-n visible. */
-const plain = (s) => String(s ?? '').replace(/\*\*/g, '').trim()
 
 /** One second-order branch and everything it leads to. A branch whose
  *  third-order consequence names an anti-goal is a claimed guardrail breach,
@@ -460,7 +466,7 @@ function FuturesCards({ body }) {
       {d.central && (
         <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(56,189,248,0.07)', border: '1px solid rgba(56,189,248,0.22)' }}>
           <Field label="Central change" tone="rgba(125,211,252,0.6)">
-            <p className="text-[12.5px] leading-relaxed text-white/85">{d.central}</p>
+            <p className="text-[12.5px] leading-relaxed text-white/85">{plain(d.central)}</p>
             {d.centralNote && <p className="text-[11px] leading-relaxed text-white/40 mt-1.5">{plain(d.centralNote)}</p>}
           </Field>
         </div>
@@ -475,7 +481,7 @@ function FuturesCards({ body }) {
                   <div className="px-4 py-2.5" style={{ background: 'rgba(56,189,248,0.05)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
                     <div className="flex items-baseline gap-2">
                       <span className="font-mono text-[10px] text-sky-300/50">{String(i + 1).padStart(2, '0')}</span>
-                      <h5 className="text-[12px] font-semibold text-white/80">{e.title}</h5>
+                      <h5 className="text-[12px] font-semibold text-white/80">{plain(e.title)}</h5>
                     </div>
                     {e.intro && <p className="text-[10.5px] leading-relaxed text-white/35 mt-1">{plain(e.intro)}</p>}
                   </div>

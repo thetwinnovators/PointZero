@@ -192,6 +192,17 @@ function PillarCylindersChart({ pillars }) {
 
 // ── Markdown summary builder (for the Report tab copy button) ────────────────────
 
+/** Plain text from a markdown fragment — these panels render into <p>, not a
+ *  markdown renderer, so emphasis markers would otherwise show as literal
+ *  asterisks. */
+function mdText(s) {
+  return String(s ?? '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|$)/g, '$1$2')
+    .replace(/`(.+?)`/g, '$1')
+    .trim()
+}
+
 /** Push a standalone markdown document one level down the heading tree so it
  *  nests under the report's own `##` sections. Its `# Title` line is dropped —
  *  the report already names the section. */
@@ -1729,29 +1740,42 @@ export default function VentureFlowDetail() {
                   {parsed.coreIntent && (
                     <div>
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">Core intent</div>
-                      <div className="text-[12px] text-white/70 leading-relaxed">{parsed.coreIntent}</div>
+                      <div className="text-[12px] text-white/70 leading-relaxed">{mdText(parsed.coreIntent)}</div>
                     </div>
                   )}
                   {parsed.reframedRequest && (
                     <div>
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">Reframed request</div>
-                      <div className="text-[12px] text-white/70 leading-relaxed">{parsed.reframedRequest}</div>
+                      <div className="text-[12px] text-white/70 leading-relaxed">{mdText(parsed.reframedRequest)}</div>
                     </div>
                   )}
                   {parsed.antiGoalPairs.length > 0 && (
                     <div>
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-white/25 mb-1.5">
                         Anti-goals ({parsed.antiGoalPairs.length}) — every downstream stage is told not to breach these
                       </div>
-                      <ul className="space-y-1">
+                      {/* Two columns: the shortcut and the control that stops
+                          it. On one line they run together and neither reads. */}
+                      <div className="space-y-1.5">
                         {parsed.antiGoalPairs.map((a, i) => (
-                          <li key={i} className="text-[12px] text-white/65 leading-relaxed">
-                            <span className="text-rose-300/70">✕ {a.antiGoal}</span>
-                            <span className="text-white/35"> → </span>
-                            <span className="text-emerald-300/70">{a.guardrail}</span>
-                          </li>
+                          <div
+                            key={i}
+                            className="grid md:grid-cols-2 rounded-md overflow-hidden"
+                            style={{ border: '1px solid rgba(255,255,255,0.06)' }}
+                          >
+                            <div className="px-3 py-2" style={{ background: 'rgba(251,113,133,0.05)', borderRight: '1px solid rgba(255,255,255,0.06)' }}>
+                              <div className="text-[8.5px] font-semibold uppercase tracking-[0.09em] text-rose-300/45 mb-0.5">
+                                {a.n && /^AG-/i.test(a.n) ? a.n : `AG-${i + 1}`} · must not happen
+                              </div>
+                              <p className="text-[11.5px] leading-relaxed text-white/65">{mdText(a.antiGoal)}</p>
+                            </div>
+                            <div className="px-3 py-2">
+                              <div className="text-[8.5px] font-semibold uppercase tracking-[0.09em] text-emerald-300/45 mb-0.5">Guardrail</div>
+                              <p className="text-[11.5px] leading-relaxed text-white/60">{mdText(a.guardrail)}</p>
+                            </div>
+                          </div>
                         ))}
-                      </ul>
+                      </div>
                     </div>
                   )}
                   {parsed.openQuestions.length > 0 && (
@@ -1761,7 +1785,7 @@ export default function VentureFlowDetail() {
                       </div>
                       <ul className="list-disc pl-4 space-y-0.5">
                         {parsed.openQuestions.map((q, i) => (
-                          <li key={i} className="text-[12px] text-white/60 leading-relaxed">{q}</li>
+                          <li key={i} className="text-[12px] text-white/60 leading-relaxed">{mdText(q)}</li>
                         ))}
                       </ul>
                     </div>

@@ -81,6 +81,10 @@ const SHARED_RULES =
   'the missing measurement instead.\n' +
   '3. Do not stall or interrogate. Infer what a competent analyst would infer.\n' +
   '4. Be concrete and specific to THIS domain. Generic business-speak is a failure.\n' +
+  '5. NEVER restate, quote or paraphrase these instructions in your answer. The reader sees only your output ' +
+  'and must never see the brief. Write the finished content directly under each heading — no "Here is", no ' +
+  'restating what the section is for, no describing what you are about to do.\n' +
+  '6. Do NOT wrap prose in code fences. Fences are only for the ladder diagrams that explicitly ask for one.\n' +
   'Output only the requested markdown — no preamble, no commentary, no closing summary.'
 
 /** Compact idea context — deliberately small so instructions never get evicted. */
@@ -472,6 +476,9 @@ function sectionBody(md, heading) {
   return ''
 }
 
+/** Sub-section body with any echoed brief removed (see stripInstructionEcho). */
+const cleanBody = (s) => stripInstructionEcho(s)
+
 function bulletsOf(body, limit = 12) {
   return body.split(/\r?\n/)
     .map((l) => l.trim())
@@ -481,12 +488,12 @@ function bulletsOf(body, limit = 12) {
     .slice(0, limit)
 }
 
-/** Anti-goal / guardrail pairs from the markdown table. */
+/** Anti-goal / guardrail pairs from the markdown table. Rows are taken from
+ *  the FIRST table only, so a later specifications table cannot leak in. */
 function parseAntiGoals(body) {
-  return body.split(/\r?\n/)
-    .filter((l) => l.trim().startsWith('|'))
-    .map((l) => l.split('|').map((c) => c.trim()).filter((c, i, a) => !(i === 0 && !c) && !(i === a.length - 1 && !c)))
-    .filter((cells) => cells.length >= 3 && !/^-+$/.test(cells[1] ?? '') && !/what must not happen/i.test(cells[1] ?? ''))
+  const firstTable = String(body ?? '').split(/\n(?=\s*(?:###|####|[^|\s]))/)
+    .find((chunk) => /^\s*\|/m.test(chunk)) ?? body
+  return tableRows(firstTable, 3)
     .map((cells) => ({ n: cells[0], antiGoal: cells[1], guardrail: cells[2] }))
     .filter((r) => r.antiGoal && r.guardrail)
     .slice(0, 8)
@@ -508,7 +515,18 @@ export function parseIntentDiscovery(md) {
   const antiBody   = sectionBody(md, '2. Anti-Goals and Guardrails')
   const futures    = sectionBody(md, '3. Futures Wheel')
   const verdictRaw = sectionBody(md, 'Discovery Verdict')
-  const antiGoals  = parseAntiGoals(antiBody)
+  // Prefer the structured exercise: it reads ONLY the anti-goal table. The
+  // legacy scan swept every 3+ column table in the section, so the guardrail
+  // SPECIFICATIONS table leaked in as extra "anti-goals" (7 instead of 5,
+  // including a header row rendered as "Mechanism → Trigger or Cadence").
+  const exercise   = parseAntiGoalExercise(antiBody)
+  const antiGoals  = exercise
+    ? exercise.cards.map((c) => ({
+        n: c.agId,
+        antiGoal:  [c.antiTitle, c.antiGoal].filter(Boolean).join(' — '),
+        guardrail: [c.guardTitle, c.guardrail].filter(Boolean).join(' — '),
+      }))
+    : parseAntiGoals(antiBody)
   // The reframed request lives inside the verdict section; split it out so the
   // two are not repeated back-to-back in the downstream context block.
   const [verdictProse] = verdictRaw.split(/\*\*Reframed Request\*\*/i)
@@ -578,19 +596,81 @@ export function parseLadder(body) {
   }
 }
 
+// ── Instruction echo ────────────────────────────────────────────────────────
+// Small models restate the brief before answering — "One sentence, then a
+// justifying paragraph. The sentence must pass all three tests…" rendered as
+// if it were the core intent — and sometimes fence the real answer beneath it.
+// The reader must never see the brief, so it is stripped on the way in.
+
+/** Phrases that only ever appear in OUR prompt, never in a finished answer. */
+const ECHO_MARKERS = [
+  /\bmust pass all three tests\b/i,
+  /\bone sentence, then a justifying paragraph\b/i,
+  /\btwo short paragraphs\b/i,
+  /\bbanned,? and anything like\b/i,
+  /\bno solution vocabulary\b/i,
+  /\bcontinue that section\b/i,
+  /\bno ##+ heading\b/i,
+  /\bwrite (only )?(exactly )?(these|this|the following)\b/i,
+  /\bin the same #+ format\b/i,
+  /\bemit all\b/i,
+  /\brules that make this exercise\b/i,
+  /^\s*(FOUR|FIVE|THREE|SIX)\b.{0,60}\b(anti-goals|effects|measures|rungs|consequences|questions)\b/i,
+  // Scoped to the exercise's own nouns — a bare "each X must be Y" is ordinary
+  // prose and a real answer is allowed to say it.
+  /\beach (anti-goal|guardrail|rung|outcome measure|first-order effect|blind spot|branch) must\b/i,
+  /\bthe (sentence|paragraph) must\b/i,
+]
+
+const looksLikeInstruction = (s) => ECHO_MARKERS.some((re) => re.test(s))
+
+/** Fenced block contents, in order. */
+function fencedBlocks(text) {
+  return [...String(text ?? '').matchAll(/```[a-z]*\n([\s\S]*?)```/gi)].map((m) => m[1].trim())
+}
+
+/**
+ * Remove echoed brief text from a model answer.
+ *  - If the prose outside a code fence reads as instructions while the fence
+ *    holds real content, the fence WAS the answer — unwrap it.
+ *  - Otherwise drop leading paragraphs that read as instructions.
+ * Returns the text unchanged when nothing matches, so real answers that happen
+ * to contain a directive word are never mangled.
+ */
+export function stripInstructionEcho(text) {
+  const src = String(text ?? '')
+  if (!src.trim()) return ''
+
+  const fences = fencedBlocks(src)
+  if (fences.length) {
+    const outside = src.replace(/```[a-z]*\n[\s\S]*?```/gi, ' ').trim()
+    // A ladder diagram is legitimate fenced content — leave those alone.
+    const isLadder = fences.some((f) => /^\s*L\d\s*[—–-]/m.test(f))
+    if (!isLadder && looksLikeInstruction(outside) && fences.join('\n').length > 40) {
+      return fences.join('\n\n').trim()
+    }
+  }
+
+  const paras = src.split(/\n\s*\n/)
+  let i = 0
+  while (i < paras.length && looksLikeInstruction(paras[i])) i++
+  const kept = paras.slice(i).join('\n\n').trim()
+  return kept || src.trim()
+}
+
 /** Split an exercise body into its `###` sub-sections, preserving order.
  *  Text before the first sub-heading is returned as an untitled lead block. */
 export function parseSubsections(body) {
   if (!body) return []
   const out = []
   const parts = String(body).split(/^###\s+(?!#)/m)
-  const lead = parts.shift()?.trim()
+  const lead = cleanBody(parts.shift())
   if (lead) out.push({ title: null, body: lead })
   for (const p of parts) {
     const nl = p.indexOf('\n')
     out.push({
       title: (nl === -1 ? p : p.slice(0, nl)).trim(),
-      body:  (nl === -1 ? '' : p.slice(nl + 1)).trim(),
+      body:  cleanBody(nl === -1 ? '' : p.slice(nl + 1)),
     })
   }
   return out
@@ -830,7 +910,21 @@ export function parseFuturesExercise(body) {
   const central = (centralBody.match(/^>\s*(.+)$/m)?.[1]
     ?? centralBody.match(/\*\*Central change:?\*\*\s*(.+)/i)?.[1]
     ?? '').trim()
-  const centralNote = centralBody.split(/\r?\n/).filter((l) => l.trim() && !/^>/.test(l) && !/\*\*Central change/i.test(l)).join(' ').trim()
+  // Only the prose BETWEEN the central-change line and the first branch. A
+  // plain filter swallowed the whole legacy document — which has no Central
+  // Change sub-heading — into one unreadable paragraph.
+  const centralNote = (() => {
+    const out = []
+    let seenCentral = false
+    for (const l of centralBody.split(/\r?\n/)) {
+      if (/^\s*>/.test(l) || /\*\*Central change/i.test(l)) { seenCentral = true; continue }
+      if (!seenCentral) continue
+      if (/^\s*([-*]|\d+\.)\s/.test(l) || /^\s*#/.test(l)) break   // the branches start here
+      if (l.trim()) out.push(l.trim())
+      else if (out.length) break                                    // blank line ends the note
+    }
+    return out.join(' ').trim()
+  })()
 
   // Effects are #### blocks; they may sit under "First-Order Effects" or,
   // when a later stage appends them, directly in the section.
