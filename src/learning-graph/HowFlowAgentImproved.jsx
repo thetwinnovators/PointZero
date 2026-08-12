@@ -48,15 +48,41 @@ function countSince(collection, sinceMs) {
   return dated === 0 ? null : hits
 }
 
-function Metric({ icon: Icon, label, value, detail, tone = 'rgba(255,255,255,0.55)' }) {
+/** Most recent entries, newest first, for naming what actually changed. */
+function recent(collection, sinceMs, limit = 3) {
+  const items = Array.isArray(collection) ? collection : Object.values(collection ?? {})
+  return items
+    .map((it) => ({ it: it?.item ?? it, t: timeOf(it) || timeOf(it?.item) }))
+    .filter((x) => Number.isFinite(x.t) && x.t >= sinceMs)
+    .sort((a, b) => b.t - a.t)
+    .slice(0, limit)
+    .map((x) => x.it)
+}
+
+const nameOf = (o) =>
+  o?.title ?? o?.name ?? o?.label ?? o?.query ?? o?.content?.slice?.(0, 60) ?? null
+
+/** Trim at a word boundary — "the practice of designin…" reads like a bug. */
+const clip = (s, n = 52) => {
+  if (!s || s.length <= n) return s
+  const cut = s.slice(0, n)
+  const lastSpace = cut.lastIndexOf(' ')
+  return `${(lastSpace > n * 0.6 ? cut.slice(0, lastSpace) : cut).trim()}…`
+}
+
+/**
+ * One capability statement: what FlowAgent can do now that it could not, and
+ * why. A count on its own ("1 document added") describes what the USER did —
+ * the improvement is what became possible as a result.
+ */
+function Gain({ icon: Icon, tone, can, because }) {
   return (
-    <div className="flex items-start gap-2.5 py-1.5">
-      <Icon size={12} className="flex-shrink-0 mt-0.5" style={{ color: tone }} aria-hidden="true" />
+    <div className="flex items-start gap-2.5 py-2">
+      <Icon size={12} className="flex-shrink-0 mt-[3px]" style={{ color: tone }} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <span className="text-[12px] text-white/75">{label}</span>
-        {detail && <span className="text-[11px] text-white/35 block leading-relaxed">{detail}</span>}
+        <p className="text-[12px] text-white/80 leading-snug">{can}</p>
+        <p className="text-[10.5px] text-white/35 leading-relaxed mt-0.5">{because}</p>
       </div>
-      <span className="text-[13px] font-semibold flex-shrink-0" style={{ color: tone }}>{value}</span>
     </div>
   )
 }
@@ -110,34 +136,75 @@ export default function HowFlowAgentImproved({ saves, follows, userTopics, searc
   const b = remote?.brief
   const rows = []
 
-  // Each row carries its own singular/plural phrasing. De-pluralising a label
-  // mechanically produces "1 New connection discovered"; writing both forms is
-  // duller to author and correct to read.
-  const row = (icon, n, one, many, tone, detail) =>
-    ({ icon, value: n, label: n === 1 ? one : many, phrase: n === 1 ? one.toLowerCase() : many.toLowerCase(), tone, detail })
+  // Each entry is a capability, not a count: what FlowAgent can do now, and
+  // what made it true. Named wherever the data allows, because "a document was
+  // added" describes what YOU did — the improvement is what became possible.
+  const newDocs   = recent(documents, sinceMs)
+  const newTopics = recent(userTopics, sinceMs)
+  const newSaves  = recent(saves, sinceMs)
+  const plural = (n, s, p) => (n === 1 ? s : p)
 
-  if (b?.counts) {
-    if (b.counts.newNodes)         rows.push(row(Sparkles, b.counts.newNodes, 'New thing FlowAgent knows about', 'New things FlowAgent knows about', '#34d399'))
-    if (b.counts.newRelationships) rows.push(row(Link2, b.counts.newRelationships, 'New connection discovered', 'New connections discovered', '#38bdf8'))
-    if (b.counts.strengthened)     rows.push(row(TrendingUp, b.counts.strengthened, 'Belief that gained evidence', 'Beliefs that gained evidence', '#6ee7b7'))
-    if (b.counts.contradicted)     rows.push(row(AlertTriangle, b.counts.contradicted, 'Belief contradicted by new evidence', 'Beliefs contradicted by new evidence', '#fb7185', 'Being wrong in a way you can see is an improvement.'))
+  if (b?.counts?.newNodes) rows.push({
+    icon: Sparkles, tone: '#34d399',
+    can: `Recognises ${b.counts.newNodes} ${plural(b.counts.newNodes, 'subject', 'subjects')} it had never seen before`,
+    because: 'They entered the learning graph, so they can now be connected to what you already have.',
+  })
+  if (b?.counts?.newRelationships) rows.push({
+    icon: Link2, tone: '#38bdf8',
+    can: `Can explain ${b.counts.newRelationships} new ${plural(b.counts.newRelationships, 'connection', 'connections')} between things you care about`,
+    because: 'Each carries the evidence that justified it, so the reasoning is checkable rather than taken on trust.',
+  })
+  if (b?.counts?.strengthened) rows.push({
+    icon: TrendingUp, tone: '#6ee7b7',
+    can: `Is surer about ${b.counts.strengthened} ${plural(b.counts.strengthened, 'thing', 'things')} it already suspected`,
+    because: 'Independent sources agreed, moving those links out of guesswork and into what gets surfaced.',
+  })
+  if (b?.counts?.contradicted) rows.push({
+    icon: AlertTriangle, tone: '#fb7185',
+    can: `Stopped believing ${b.counts.contradicted} ${plural(b.counts.contradicted, 'thing', 'things')} newer evidence disagrees with`,
+    because: 'Being wrong where you can see it is the improvement — those links are flagged instead of quietly shaping answers.',
+  })
+  if (remote?.memory?.active) rows.push({
+    icon: Brain, tone: '#a78bfa',
+    can: `Carries ${remote.memory.active} approved ${plural(remote.memory.active, 'memory', 'memories')} into every new session`,
+    because: 'You approved them, so it no longer has to be told those things again.',
+  })
+  if (newDocs.length) {
+    const named = newDocs.map(nameOf).filter(Boolean).map((t) => `\u201C${clip(t)}\u201D`)
+    rows.push({
+      icon: BookOpen, tone: '#7dd3fc',
+      can: named.length
+        ? `Can answer from ${named[0]}${named.length > 1 ? ` and ${named.length - 1} more` : ''}`
+        : `Can answer from ${newDocs.length} more of your own ${plural(newDocs.length, 'document', 'documents')}`,
+      because: `Searchable alongside your other ${Math.max(0, local.totals.documents - newDocs.length)} documents, not just the open web.`,
+    })
   }
-  if (remote?.memory?.active)     rows.push(row(Brain, remote.memory.active, 'Approved memory in use', 'Approved memories in use', '#a78bfa'))
-  if (local.documents)            rows.push(row(BookOpen, local.documents, 'Document added', 'Documents added', '#7dd3fc'))
-  if (local.topics)               rows.push(row(Telescope, local.topics, 'Topic started', 'Topics started', '#fbbf24'))
-  if (local.saves)                rows.push(row(BookOpen, local.saves, 'Item saved', 'Items saved', '#7dd3fc'))
+  if (newTopics.length) {
+    const named = newTopics.map(nameOf).filter(Boolean).map((t) => `\u201C${clip(t, 30)}\u201D`)
+    rows.push({
+      icon: Telescope, tone: '#fbbf24',
+      can: named.length ? `Now watches ${named.join(', ')}` : `Now watches ${newTopics.length} more ${plural(newTopics.length, 'subject', 'subjects')}`,
+      because: 'New material on these surfaces without you going looking for it.',
+    })
+  }
+  if (newSaves.length && !newDocs.length) rows.push({
+    icon: BookOpen, tone: '#7dd3fc',
+    can: `Learned what you count as worth keeping, ${newSaves.length} more ${plural(newSaves.length, 'time', 'times')}`,
+    because: 'Saved items feed the ranking, so results like these move up next time you search.',
+  })
 
   const improved = rows.length > 0
   const needsReview = (b?.counts?.needsReview ?? 0) + (remote?.memory?.pendingSuggestions ?? 0)
 
   const headline = (() => {
     if (remoteState === 'loading' && !rows.length) return 'Measuring…'
-    if (b?.headline && b.headline !== 'Nothing new today. The graph is unchanged.') return b.headline
+    const when = windowHours <= 24 ? 'yesterday' : `${Math.round(windowHours / 24)} days ago`
     if (!improved) {
-      return `Nothing measurably changed in the last ${windowHours} hours. FlowAgent knows what it knew yesterday.`
+      return `FlowAgent can do exactly what it could ${when}. Nothing was added, connected or corrected.`
     }
-    const lead = rows[0]
-    return `${lead.value} ${lead.label.toLowerCase()} in the last ${windowHours} hours.`
+    // Frames the list without repeating its first item — the specifics belong
+    // in the rows, where each one carries its own reason.
+    return `${rows.length} thing${rows.length === 1 ? '' : 's'} it can do now that it couldn’t ${when}:`
   })()
 
   return (
@@ -170,16 +237,15 @@ export default function HowFlowAgentImproved({ saves, follows, userTopics, searc
 
       {rows.length > 0 && (
         <div className="divide-y" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
-          {rows.slice(0, 6).map((r) => <Metric key={r.label} {...r} />)}
+          {rows.slice(0, 6).map((r) => <Gain key={r.can} {...r} />)}
         </div>
       )}
 
       {!improved && remoteState === 'ok' && (
         <p className="text-[11.5px] text-white/35 leading-relaxed">
-          It currently holds {local.totals.documents} document{local.totals.documents === 1 ? '' : 's'},
-          {' '}{local.totals.topics} topic{local.totals.topics === 1 ? '' : 's'} and
-          {' '}{local.totals.saves} saved item{local.totals.saves === 1 ? '' : 's'}.
-          Improvement shows up here when something is added, connected, corroborated or contradicted.
+          It still answers from {local.totals.documents} document{local.totals.documents === 1 ? '' : 's'} and
+          watches {local.totals.topics} topic{local.totals.topics === 1 ? '' : 's'} — a capable position, just not
+          a changed one. This fills in when it gains material, finds a connection, gets corroborated, or is corrected.
         </p>
       )}
 
