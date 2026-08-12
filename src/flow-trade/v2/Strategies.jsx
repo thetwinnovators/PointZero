@@ -493,7 +493,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
           </p>
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead><tr>
-              <th style={TH}>Pattern</th><th style={TH}>Side</th><th style={TH}>Resolved trades</th>
+              <th style={TH}>Pattern</th><th style={TH}>Side</th><th style={TH} title="Resolved trades — every trade that reached an exit, real or shadow.">Resolved</th>
               <th style={TH} title="Wins / losses — profitable vs losing resolved trades. Both sides feed the score: Net R and Confidence already net every loss against every win. Hover any row's W/L numbers for that pattern's real-vs-shadow split.">W / L</th>
               <th style={TH} title="The shadow subset of W / L — simulated trades that were never credited to your balance. W / L to the left is the combined record; whatever is not shown here was a real fill. While nothing has earned its way up the validation ladder, almost the entire record is shadow, which is the system working as designed.">SH W / L</th>
               <th style={TH}>Net R</th>
