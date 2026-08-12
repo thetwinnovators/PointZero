@@ -32,6 +32,8 @@ import { ACTIONS, looksLikeActionCommand, detectActionPlan } from '../../lib/flo
 import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../../lib/chat/daemonTools.js'
 import { localMCPStorage } from '../../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../chat/ToolMentionPicker.jsx'
+import MemoryPermissionInbox from '../../flow-memory/MemoryPermissionInbox.jsx'
+import { usePendingMemoryCount } from '../../flow-memory/usePendingMemoryCount.js'
 
 // Persistent AudioContext for chime playback.
 // MUST be created inside a user-gesture frame (the send() click), not after
@@ -177,6 +179,7 @@ export default function QuickChatLauncher() {
   const [voicePresetId,  setVoicePresetId]  = useState(VOICE_CONFIG.voiceId)
   const [silenceMs,      setSilenceMsState] = useState(VOICE_CONFIG.silenceMs)
   const [minimized, setMinimized] = useState(false)
+  const pendingMemoryCount = usePendingMemoryCount()
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false)
   const [panelMode, setPanelMode] = useState('side') // 'floating' | 'side' — defaults docked
   const [sideWidth, setSideWidth] = useState(() => {
@@ -1275,6 +1278,17 @@ export default function QuickChatLauncher() {
         {minimized && messages.length > 0 && (
           <span className="text-[11px] text-white/30 ml-1">· {messages.length} message{messages.length !== 1 ? 's' : ''}</span>
         )}
+        {/* Minimising asks to stop reading the panel; it does not grant
+            permission to hide a question FlowAI is waiting on. */}
+        {minimized && pendingMemoryCount > 0 && (
+          <span
+            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full ml-1"
+            style={{ background: 'rgba(251,191,36,0.18)', color: 'rgb(252,211,77)' }}
+            title={`${pendingMemoryCount} memory permission request${pendingMemoryCount !== 1 ? 's' : ''} waiting — click to open`}
+          >
+            {pendingMemoryCount} to approve
+          </span>
+        )}
         <span className="ml-auto inline-flex items-center gap-1">
           {messages.length > 0 ? (
             <button
@@ -1552,6 +1566,9 @@ export default function QuickChatLauncher() {
             <Loader2 size={11} className="animate-spin" /> thinking…
           </div>
         ) : null}
+        {/* Permission requests sit at the foot of the conversation — asking in
+            a room the user is not standing in is the same as not asking. */}
+        <MemoryPermissionInbox compact max={2} />
       </div>}
 
       {/* ── Apply to concept banner ───────────────────────────────────── */}

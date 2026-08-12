@@ -18,6 +18,9 @@ export default function MemoryPermissionCard({
   onMuteCategory,
   onEnableAutosave,
   busy = false,
+  /** Narrow surfaces (the side chat panel) get tighter padding and hide the
+   *  validation metric row — the decision is the same, the room is not. */
+  compact = false,
 }) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle]     = useState(suggestion.title)
@@ -27,6 +30,10 @@ export default function MemoryPermissionCard({
   const isTrade = suggestion.domain === 'flow_trade'
   const accent  = isTrade ? '#38bdf8' : '#a78bfa'
   const edited  = title !== suggestion.title || content !== suggestion.content
+  const pad     = compact ? 'px-3' : 'px-4'
+  // Conflicts may arrive on the suggestion itself (from the queue) or as a
+  // prop (when the caller has already resolved them).
+  const conflictIds = conflicts.length ? conflicts : (suggestion.conflictsWith ?? [])
 
   return (
     <div
@@ -35,7 +42,7 @@ export default function MemoryPermissionCard({
     >
       {/* Header — what area of memory this would join */}
       <div
-        className="flex items-center gap-2 px-4 py-2.5"
+        className={`flex items-center gap-2 ${pad} py-2.5`}
         style={{ background: `${accent}14`, borderBottom: '1px solid rgba(255,255,255,0.07)' }}
       >
         <Brain size={13} style={{ color: accent }} aria-hidden="true" />
@@ -50,7 +57,7 @@ export default function MemoryPermissionCard({
         </span>
       </div>
 
-      <div className="px-4 py-3.5 space-y-3">
+      <div className={`${pad} py-3.5 space-y-3`}>
         <div>
           <div className="text-[9.5px] font-semibold uppercase tracking-[0.09em] text-white/30 mb-1">
             {CATEGORY_LABEL[suggestion.category] ?? suggestion.category}
@@ -96,7 +103,7 @@ export default function MemoryPermissionCard({
             <p className="text-[11.5px] text-white/60 leading-relaxed">
               {suggestion.evidenceSummary || suggestion.confidence?.explanation}
             </p>
-            {suggestion.validation && (
+            {suggestion.validation && !compact && (
               <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5">
                 {[
                   ['Samples',       suggestion.validation.sampleSize],
@@ -114,7 +121,7 @@ export default function MemoryPermissionCard({
         )}
 
         {/* A contradiction is never resolved silently — the user picks. */}
-        {conflicts.length > 0 && (
+        {conflictIds.length > 0 && (
           <div
             className="rounded-lg px-3 py-2"
             style={{ background: 'rgba(251,191,36,0.07)', border: '1px solid rgba(251,191,36,0.25)' }}
@@ -122,7 +129,7 @@ export default function MemoryPermissionCard({
             <div className="flex items-center gap-1.5 mb-1">
               <AlertTriangle size={11} className="text-amber-300/80" aria-hidden="true" />
               <span className="text-[9.5px] font-semibold uppercase tracking-[0.09em] text-amber-300/80">
-                Conflicts with saved memory
+                Conflicts with {conflictIds.length === 1 ? 'a saved memory' : `${conflictIds.length} saved memories`}
               </span>
             </div>
             {conflicts.map((c) => (
@@ -138,7 +145,7 @@ export default function MemoryPermissionCard({
       {/* Saving a trading insight is not an execution decision. Stating that on
           the card is the point where the confusion would otherwise start. */}
       {isTrade && (
-        <div className="px-4 pb-3 -mt-1">
+        <div className={`${pad} pb-3 -mt-1`}>
           <p className="text-[11px] text-white/40 leading-relaxed">
             Saving this records what FlowAI has learned. It does <span className="text-white/65 font-medium">not</span> grant
             Autopilot permission — a strategy still has to earn its place on the validation ladder and be
@@ -148,7 +155,7 @@ export default function MemoryPermissionCard({
       )}
 
       {/* Actions — every option the spec requires, and no default that saves. */}
-      <div className="px-4 py-3 flex flex-wrap items-center gap-2" style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+      <div className={`${pad} py-3 flex flex-wrap items-center gap-2`} style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
         <button
           onClick={() => onSave?.(edited ? { title, content } : undefined)}
           disabled={busy}

@@ -35,6 +35,7 @@ import { localMCPStorage } from '../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../components/chat/ToolMentionPicker.jsx'
 import { mark, measure } from '../lib/perf.js'
 import { addDocumentDirect } from '../store/directDocumentStorage.js'
+import MemoryPermissionInbox from '../flow-memory/MemoryPermissionInbox.jsx'
 
 function relativeDate(iso) {
   if (!iso) return ''
@@ -1996,6 +1997,12 @@ Be concrete, not generic. Reference the actual feature name.`
                 </p>
               </div>
 
+              {/* Permission requests sit directly above the input, in BOTH
+                  chat modes. Rendering them only in conversation mode meant a
+                  request was invisible until the user happened to start a
+                  conversation — which is the same as never having asked. */}
+              <div className="w-full mb-3"><MemoryPermissionInbox max={3} /></div>
+
               {/* Composer — centered */}
               <div className="w-full">
                 <Composer
@@ -2119,6 +2126,7 @@ Be concrete, not generic. Reference the actual feature name.`
             </div>
 
             <div className="max-w-3xl mx-auto w-full">
+              <div className="mb-3 px-6"><MemoryPermissionInbox max={3} /></div>
               <Composer
                 onSend={handleSend}
                 onStop={stopAll}
