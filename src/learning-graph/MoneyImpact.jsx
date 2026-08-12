@@ -14,7 +14,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   TrendingUp, TrendingDown, AlertTriangle, RefreshCw, ArrowRight,
-  Wallet, Target, Lightbulb, Construction, Flag,
+  Wallet, Target, Lightbulb, Flag, Activity,
 } from 'lucide-react'
 import { flowTradeApi } from '../flow-trade/api.js'
 import { loadItems } from '../venture-flow/ventureFlowStorage.js'
@@ -67,13 +67,30 @@ function closestLane(rows) {
   return best
 }
 
-function Row({ icon: Icon, label, value, detail, tone, to }) {
+/** The three targets. Stated up front so every number below is read as
+ *  distance-to-goal rather than as a bare fact. */
+export const GOALS = {
+  paperResult:  { target: 100_000, label: '+$100,000' },
+  lanesLive:    { target: 1,       label: 'first strategy cleared' },
+  ideasClearing:{ target: 1,       label: 'first idea at 85+' },
+}
+
+function Row({ icon: Icon, label, value, detail, tone, to, progress, target }) {
   const body = (
     <div className="flex items-start gap-2.5 py-2">
       <Icon size={13} className="flex-shrink-0 mt-0.5" style={{ color: tone }} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <span className="text-[12px] text-white/80">{label}</span>
+        <div className="flex items-baseline gap-2">
+          <span className="text-[12px] text-white/80">{label}</span>
+          {target && <span className="text-[10px] text-white/25">target {target}</span>}
+        </div>
         {detail && <span className="text-[10.5px] text-white/35 block leading-relaxed mt-0.5">{detail}</span>}
+        {progress != null && (
+          <div className="h-[3px] rounded-full overflow-hidden mt-1.5" style={{ background: 'rgba(255,255,255,0.06)' }}>
+            <div className="h-full rounded-full"
+                 style={{ width: `${Math.max(0, Math.min(100, progress * 100))}%`, background: tone }} />
+          </div>
+        )}
       </div>
       {value && <span className="text-[13px] font-semibold tabular-nums flex-shrink-0" style={{ color: tone }}>{value}</span>}
     </div>
@@ -92,7 +109,8 @@ export default function MoneyImpact() {
       flowTradeApi.getPositions(),
       flowTradeApi.getScorecardEffective().catch(() => flowTradeApi.getScorecard()),
       loadItems(),
-    ]).then(([pos, sc, items]) => {
+      flowTradeApi.getShadowTrades ? flowTradeApi.getShadowTrades() : Promise.reject(new Error("no shadow endpoint")),
+    ]).then(([pos, sc, items, shadows]) => {
       if (pos.status !== 'fulfilled') {
         setError(pos.reason?.message ?? 'daemon unavailable')
         setState('error')
@@ -114,6 +132,13 @@ export default function MoneyImpact() {
         ideaCount: ideas.length,
         bestScore: scores.length ? Math.max(...scores) : null,
         above85: scores.filter((s) => s >= 85).length,
+        resolvedThisWeek: shadows.status === 'fulfilled'
+          ? (() => {
+              const list = Array.isArray(shadows.value) ? shadows.value : (shadows.value?.trades ?? [])
+              const cut = Date.now() - 7 * 86_400_000
+              return list.filter((t) => t.closed_at && Date.parse(t.closed_at) >= cut).length
+            })()
+          : null,
       })
       setState('ok')
     })
@@ -159,16 +184,21 @@ export default function MoneyImpact() {
         <div className="divide-y" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
           <Row
             icon={earning >= 0 ? TrendingUp : TrendingDown}
-            label="Paper result, all closed trades"
+            label="Paper result"
+            target={GOALS.paperResult.label}
             value={money(earning)}
-            detail={`${d.wins} of ${d.closedCount} closed profitably · simulated money, never your balance`}
+            detail={earning < 0
+              ? `${money(Math.abs(earning))} below zero, ${money(GOALS.paperResult.target - earning)} short of target · ${d.wins} of ${d.closedCount} closed profitably`
+              : `${d.wins} of ${d.closedCount} closed profitably · simulated money, never your balance`}
             tone={tone}
+            progress={earning > 0 ? earning / GOALS.paperResult.target : 0}
             to="/flow-trade?tab=journal"
           />
 
           <Row
             icon={Target}
             label="Strategies cleared to trade real capital"
+            target={GOALS.lanesLive.label}
             value={`${d.promoted} / ${d.laneCount}`}
             detail={d.promoted === 0
               ? (d.closest
@@ -176,28 +206,42 @@ export default function MoneyImpact() {
                   : 'No lane is close to clearing the validation ladder.')
               : 'Promoted lanes may place real orders at reduced size.'}
             tone={d.promoted === 0 ? '#fb7185' : '#34d399'}
+            progress={Math.min(1, d.promoted / GOALS.lanesLive.target)}
             to="/flow-trade?tab=strategies"
           />
 
           <Row
             icon={Lightbulb}
-            label="Ideas clearing your 85 bar"
+            label="Ideas clearing 85"
+            target={GOALS.ideasClearing.label}
             value={`${d.above85} / ${d.ideaCount}`}
             detail={d.above85 === 0 && d.bestScore != null
-              ? `Best scores ${d.bestScore}. Nothing yet is worth your build time on the current scoring.`
+              ? `Best scores ${d.bestScore} — ${85 - d.bestScore} points short across ${d.ideaCount} ideas.`
               : 'Ideas scored above your threshold.'}
             tone={d.above85 === 0 ? '#fb7185' : '#34d399'}
+            progress={d.above85 > 0 ? 1 : (d.bestScore ? Math.max(0, (d.bestScore - 50) / 35) : 0)}
             to="/venture-flow"
           />
+        </div>
+      )}
 
-          {/* Said plainly rather than shown as a savings opportunity. */}
-          <Row
-            icon={Construction}
-            label="Money Flow"
-            detail="Not production-ready, so no saving is claimed from it here."
-            tone="#6b7280"
-            to="/money-flow"
-          />
+      {/* What is actually running toward these targets right now. Naming the
+          count keeps it a fact rather than reassurance — 144 resolutions is
+          real ladder progress; zero would have been worth knowing too. */}
+      {state === 'ok' && d.resolvedThisWeek != null && (
+        <div className="mt-3 rounded-lg px-3 py-2"
+             style={{ background: 'rgba(52,211,153,0.05)', border: '1px solid rgba(52,211,153,0.18)' }}>
+          <div className="flex items-center gap-1.5 mb-1">
+            <Activity size={11} className="text-emerald-300/80" aria-hidden="true" />
+            <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-emerald-300/80">
+              Working on it now
+            </span>
+          </div>
+          <p className="text-[11.5px] text-white/60 leading-relaxed">
+            {d.resolvedThisWeek > 0
+              ? `${d.resolvedThisWeek} shadow trades resolved in the last 7 days, each one evidence the ladder needs before any strategy can touch real capital.`
+              : 'No shadow trades resolved in the last 7 days — the ladder is not advancing, so no lane is getting closer.'}
+          </p>
         </div>
       )}
 

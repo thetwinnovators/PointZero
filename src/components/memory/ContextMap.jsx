@@ -208,8 +208,12 @@ function CenterSphere({ totalItems }) {
           <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.84)', letterSpacing: '0.01em' }}>
             Flow AI
           </div>
+          {/* "N context items" read as though all N reach the model. They
+              cannot: retrieval takes the top 5 documents per query and the
+              model runs at a 4096-token window, so the pool and what is
+              actually sent are different numbers and both belong here. */}
           <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', marginTop: 2 }}>
-            {totalItems} context items · updates live
+            {totalItems} available · top 5 retrieved per question
           </div>
         </div>
 
