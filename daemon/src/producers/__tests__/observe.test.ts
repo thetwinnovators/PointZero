@@ -92,7 +92,14 @@ describe('observeTradePerformance', () => {
   it('records a losing cell as underperformance', () => {
     const { graph } = observeTradePerformance([row({ expectancy_r: -0.3 })])
     expect(graph[0]!.input.relatesTo?.relation).toBe('underperforms_in')
-    expect(graph[0]!.input.evidence.stance).toBe('contradicts')
+  })
+
+  // The relation is chosen from the measurement, so the measurement always
+  // supports it. Filing a loss as a contradiction drove these edges to zero
+  // strength and hid every one of them from the graph.
+  it('treats a loss as evidence FOR underperformance, not against it', () => {
+    const { graph } = observeTradePerformance([row({ expectancy_r: -0.3 })])
+    expect(graph[0]!.input.evidence.stance).toBe('supports')
   })
 
   it('will not build an edge on too few trades', () => {
@@ -111,6 +118,33 @@ describe('observeTradePerformance', () => {
     expect(observeTradePerformance([row({ expectancy_r: -0.4 })]).intel[0]!.input.severity).toBe('high')
     expect(observeTradePerformance([row({ expectancy_r: -0.15 })]).intel[0]!.input.severity).toBe('medium')
     expect(observeTradePerformance([row({ expectancy_r: -0.02 })]).intel[0]!.input.severity).toBe('low')
+  })
+
+  // Live data caught this: the scorecard keeps a row per symbol bucket, so
+  // three buckets wrote three different verdicts onto the same edge and
+  // whichever ran last won.
+  it('collapses symbol buckets into one verdict per strategy and regime', () => {
+    const { graph } = observeTradePerformance([
+      row({ symbol_bucket: 'etf',   sample_size: 90, expectancy_r: -0.30, max_dd_r: 32 }),
+      row({ symbol_bucket: 'stock', sample_size: 10, expectancy_r: 0.50,  max_dd_r: 2 }),
+    ])
+    expect(graph).toHaveLength(1)
+    const obs = graph[0]!
+    // 90 trades at -0.30 and 10 at +0.50 is -0.22 overall, not the +0.10 a
+    // flat average of the two buckets would claim.
+    expect(obs.input.evidence.detail).toMatch(/100 trades, expectancy -0\.22R/)
+    expect(obs.input.relatesTo?.relation).toBe('underperforms_in')
+    // Worst drawdown, not the average — that is the risk actually taken.
+    expect(obs.input.evidence.detail).toMatch(/max drawdown 32\.00R/)
+  })
+
+  it('gives different regimes their own edges', () => {
+    const { graph } = observeTradePerformance([
+      row({ regime: 'trend_expansion' }),
+      row({ regime: 'range_mean_reversion' }),
+    ])
+    expect(graph).toHaveLength(2)
+    expect(new Set(graph.map((g) => g.key)).size).toBe(2)
   })
 
   // Re-recording an edge because the fourth decimal moved is churn, not
