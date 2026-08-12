@@ -694,8 +694,8 @@ function SignalPulse({ signals, clusters = [] }) {
   if (!signals.length) return (
     <div className="py-6 text-center">
       <span className="text-[12px] text-white/40 block mb-3">No signals captured yet.</span>
-      <Link to="/radar" className="btn text-[11px] inline-flex items-center gap-1">
-        <Plus size={11} /> Run your first scan
+      <Link to="/venture-flow" className="btn text-[11px] inline-flex items-center gap-1">
+        <Plus size={11} /> Open Venture Flow
       </Link>
     </div>
   )
@@ -713,7 +713,7 @@ function SignalPulse({ signals, clusters = [] }) {
         {highCount > 0 && (
           <span>{highCount} high-intensity</span>
         )}
-        <Link to="/radar" className="ml-auto text-[11px] text-white/30 hover:text-white/60 transition-colors">
+        <Link to="/venture-flow" className="ml-auto text-[11px] text-white/30 hover:text-white/60 transition-colors">
           Scan →
         </Link>
       </div>
@@ -801,7 +801,7 @@ function SignalPulse({ signals, clusters = [] }) {
       <div className="flex items-center justify-between pt-2 mt-1 border-t text-[11px]"
         style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
         <span className="text-white/25">{signals.length} total signals</span>
-        <Link to="/radar" className="text-white/35 hover:text-white/60 transition-colors inline-flex items-center gap-1">
+        <Link to="/venture-flow" className="text-white/35 hover:text-white/60 transition-colors inline-flex items-center gap-1">
           Open Opportunity Radar <ExternalLink size={10} />
         </Link>
       </div>

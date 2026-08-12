@@ -20,6 +20,10 @@ import { TaskScheduler } from './flowtask/taskScheduler.js'
 import { registerFlowTaskRoutes } from './flowtask/routes.js'
 import { MemoryService } from './flow-memory/memoryService.js'
 import { registerFlowMemoryRoutes } from './flow-memory/routes.js'
+import { VentureIntelService } from './venture-intel/intelService.js'
+import { registerVentureIntelRoutes } from './venture-intel/routes.js'
+import { LearningGraphService } from './learning-graph/graphService.js'
+import { registerLearningGraphRoutes } from './learning-graph/routes.js'
 import { MediaService } from './media/mediaService.js'
 import { registerMediaRoutes } from './media/routes.js'
 import { WorkflowService } from './workflows/workflowService.js'
@@ -178,6 +182,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // "delete all my memory" can never take scheduler or workflow rows with it.
   const flowMemorySvc = new MemoryService(join(CONFIG_DIR, 'flow-memory.db'))
   registerFlowMemoryRoutes(app, flowMemorySvc, requireAuth)
+
+  // ── Venture Flow intelligence loop ────────────────────────────────────────
+  const ventureIntelSvc = new VentureIntelService(join(CONFIG_DIR, 'venture-intel.db'))
+  registerVentureIntelRoutes(app, ventureIntelSvc, requireAuth)
+
+  // ── Persistent learning graph ─────────────────────────────────────────────
+  const learningGraphSvc = new LearningGraphService(join(CONFIG_DIR, 'learning-graph.db'))
+  registerLearningGraphRoutes(app, learningGraphSvc, requireAuth)
 
   // ── Workflows ─────────────────────────────────────────────────────────────
   const workflowSvc = new WorkflowService(opts.dbPath)
@@ -630,6 +642,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     flowTaskScheduler.stop()
     flowTaskSvc.close()
     flowMemorySvc.close()
+    ventureIntelSvc.close()
+    learningGraphSvc.close()
     workflowScheduler.stop()
     workflowExecutor.stop()
     workflowSvc.close()

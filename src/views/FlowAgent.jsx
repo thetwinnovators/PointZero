@@ -2,6 +2,7 @@
 import { useNavigate } from 'react-router-dom'
 import { Maximize2, Minimize2, LayoutDashboard } from 'lucide-react'
 import FlowGraph from '../components/flow/FlowGraph.jsx'
+import WhatFlowAILearned from '../learning-graph/WhatFlowAILearned.jsx'
 import PipelineStrip from '../components/flow/PipelineStrip.jsx'
 import GlassSidebar from '../components/flow/GlassSidebar.jsx'
 import KpiRow from '../components/flow/KpiRow.jsx'
@@ -224,6 +225,13 @@ export default function FlowAgent() {
             />
           </div>
         </div>
+      </div>
+
+      {/* The graph shows what FlowAgent believes; this shows what it learned.
+          Both belong on this page — a knowledge view with no record of change
+          cannot demonstrate that anything is being learned at all. */}
+      <div className="mt-4">
+        <WhatFlowAILearned onFocusNode={(id) => setSelectedNodeId(id)} />
       </div>
 
       <PipelineStrip counts={{ discover: followedCount, parse: totalContent, classify: edges.length, retain: retainCount }} />
