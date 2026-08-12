@@ -37,7 +37,6 @@ const NAV_GROUPS = [
     { to: '/education',    label: 'Flow Academy', icon: GraduationCap },
     { to: '/code-academy', label: 'Flow Code',    icon: Code2         },
     { to: '/chat',         label: 'Ask Flow.AI',  icon: Bot           },
-    { to: '/memory-center', label: 'Memory Center', icon: Brain        },
   ],
   [
     { to: '/signals', label: 'Latest Signals', icon: Activity },

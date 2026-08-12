@@ -13,10 +13,14 @@ import ContextMap from '../components/memory/ContextMap.jsx'
 import UrlIngestModal from '../components/ingest/UrlIngestModal.jsx'
 import { useConfirm } from '../components/ui/ConfirmProvider.jsx'
 import TabBar from '../components/ui/TabBar.jsx'
+import MemoryCenterPanel from '../flow-memory/MemoryCenterPanel.jsx'
 import { Button } from '../components/ui/Button.jsx'
 import { usePublishFocus, usePublishViewState } from '../context/RouteContextProvider.jsx'
 import { useInViewCards } from '../hooks/useInViewCards.js'
 
+// Two kinds of context sit here. Everything except `flowai` is what the human
+// saved; `flowai` is what FlowAI asked to keep and the human approved. Same
+// shelf, different author — which is exactly why they belong together.
 const TABS = [
   { id: 'overview', label: 'Overview'          },
   { id: 'context',  label: 'Context' },
@@ -25,6 +29,7 @@ const TABS = [
   { id: 'followed', label: 'Followed topics'   },
   { id: 'memory',   label: 'Memory entries'    },
   { id: 'sources',  label: 'Source preferences' },
+  { id: 'flowai',   label: 'Memory Center'     },
 ]
 
 const CATEGORY_FILTERS = [
@@ -50,7 +55,17 @@ export default function Memory() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') || 'overview'
   function setTab(value) {
-    setSearchParams({ tab: value }, { replace: true })
+    // Preserve the Memory Center's own sub-tab and focus params so a deep link
+    // into a specific memory survives a tab change.
+    setSearchParams((prev) => {
+      const next = new URLSearchParams()
+      next.set('tab', value)
+      for (const key of ['mtab', 'focus']) {
+        const v = prev.get(key)
+        if (v && value === 'flowai') next.set(key, v)
+      }
+      return next
+    }, { replace: true })
   }
 
   usePublishFocus({
@@ -161,6 +176,8 @@ export default function Memory() {
         onChange={setTab}
         className="mb-6 flex-wrap -mx-6 px-6 flex-shrink-0"
       />
+
+      {tab === 'flowai' && <MemoryCenterPanel />}
 
       {tab === 'overview' && <KnowledgeOverview />}
 

@@ -159,7 +159,8 @@ export async function showAutosaveToast(memory, { showToast, navigate, onUndone 
       {
         label: 'View Memory',
         onClick: (toastId) => {
-          navigate?.(`/memory-center?focus=${memory.id}`)
+          // Memory Center is a section of the Knowledge Base, not its own page.
+          navigate?.(`/memory?tab=flowai&mtab=${memory.domain}&focus=${memory.id}`)
           import('../notifications/toastStore.js').then((m) => m.dismissToast(toastId))
         },
       },
