@@ -49,6 +49,7 @@ const Topic                  = lazy(() => import('./views/Topic.jsx'))
 const FlowAgent                = lazy(() => import('./views/FlowAgent.jsx'))
 const Education              = lazy(() => import('./views/Education.jsx'))
 const Memory                 = lazy(() => import('./views/Memory.jsx'))
+const MemoryCenter           = lazy(() => import('./views/MemoryCenter.jsx'))
 const Documents              = lazy(() => import('./views/Documents.jsx'))
 const Document               = lazy(() => import('./views/Document.jsx'))
 const Chat                   = lazy(() => import('./views/Chat.jsx'))
@@ -186,6 +187,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/flow-trade"                    element={<FlowTradeV2 />} />
           <Route path="/globe"                         element={<GlobeView />} />
           <Route path="/memory"                        element={<Memory />} />
+          <Route path="/memory-center"                 element={<MemoryCenter />} />
           <Route path="/connections"                   element={<MCPIntegrationsPage />} />
           <Route path="/connections/tools"             element={<MCPToolCatalogPage />} />
           <Route path="/connections/tools/:toolId"     element={<MCPToolDetailPage />} />

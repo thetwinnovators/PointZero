@@ -18,6 +18,8 @@ import { registerNotificationRoutes } from './notifications/routes.js'
 import { TaskService } from './flowtask/taskService.js'
 import { TaskScheduler } from './flowtask/taskScheduler.js'
 import { registerFlowTaskRoutes } from './flowtask/routes.js'
+import { MemoryService } from './flow-memory/memoryService.js'
+import { registerFlowMemoryRoutes } from './flow-memory/routes.js'
 import { MediaService } from './media/mediaService.js'
 import { registerMediaRoutes } from './media/routes.js'
 import { WorkflowService } from './workflows/workflowService.js'
@@ -170,6 +172,12 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const flowTaskScheduler = new TaskScheduler(flowTaskSvc, notifSvc)
   flowTaskScheduler.start()
   registerFlowTaskRoutes(app, flowTaskSvc, requireAuth)
+
+  // ── FlowAI permissioned memory ────────────────────────────────────────────
+  // Durable user memory sits in its own database, apart from job state, so
+  // "delete all my memory" can never take scheduler or workflow rows with it.
+  const flowMemorySvc = new MemoryService(join(CONFIG_DIR, 'flow-memory.db'))
+  registerFlowMemoryRoutes(app, flowMemorySvc, requireAuth)
 
   // ── Workflows ─────────────────────────────────────────────────────────────
   const workflowSvc = new WorkflowService(opts.dbPath)
@@ -621,6 +629,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     ollamaWatchdog.stop()
     flowTaskScheduler.stop()
     flowTaskSvc.close()
+    flowMemorySvc.close()
     workflowScheduler.stop()
     workflowExecutor.stop()
     workflowSvc.close()

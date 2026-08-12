@@ -13,11 +13,18 @@ function _notify() {
 
 /**
  * Show a toast. Returns the toast ID. Auto-dismisses after durationMs.
- * @param {{ severity: string, title: string, body?: string, durationMs?: number }} toast
+ *
+ * `actions` renders inline buttons — the autosave confirmation needs Undo and
+ * View Memory, and a save the user cannot reverse from where they were told
+ * about it is not really a confirmation. Each action receives the toast id so
+ * it can dismiss itself after running.
+ *
+ * @param {{ severity: string, title: string, body?: string, durationMs?: number,
+ *           actions?: Array<{ label: string, onClick: (id: string) => void }> }} toast
  */
-export function showToast({ severity, title, body, durationMs = 5_000 }) {
+export function showToast({ severity, title, body, durationMs = 5_000, actions }) {
   const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-  _toasts.push({ id, severity, title, body: body ?? null, durationMs })
+  _toasts.push({ id, severity, title, body: body ?? null, durationMs, actions: actions ?? null })
   _notify()
   setTimeout(() => dismissToast(id), durationMs)
   return id

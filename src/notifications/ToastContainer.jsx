@@ -35,6 +35,19 @@ export default function ToastContainer() {
             {t.body && (
               <p className="text-[11px] opacity-70 mt-0.5 line-clamp-2">{t.body}</p>
             )}
+            {t.actions?.length > 0 && (
+              <div className="flex items-center gap-2 mt-1.5">
+                {t.actions.map((a) => (
+                  <button
+                    key={a.label}
+                    onClick={() => a.onClick(t.id)}
+                    className="text-[11px] font-semibold underline underline-offset-2 opacity-80 hover:opacity-100 transition-opacity"
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <button
             onClick={() => dismissToast(t.id)}
