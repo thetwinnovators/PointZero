@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  MIN_SAMPLE_FOR_EDGE, MIN_SAMPLE_FOR_PROBLEM, MAX_TAGS_PER_DOC,
+  MIN_SAMPLE_FOR_EDGE, MIN_SAMPLE_FOR_PROBLEM, MAX_TAGS_PER_DOC, MIN_VENTURE_SCORE,
   humanise, observeDocuments, observeTradePerformance, observeVentureItems,
 } from '../observe.js'
 
@@ -54,14 +54,27 @@ describe('observeDocuments', () => {
 })
 
 describe('observeVentureItems', () => {
-  it('records analysed ideas', () => {
+  it('records analysed ideas that cleared the bar', () => {
     const { graph } = observeVentureItems([
-      { id: 'v1', title: 'Audit Kit', problemStatement: 'Teams cannot show what an agent did after the fact.', verdict: 'build', compositeScore: 72 },
+      { id: 'v1', title: 'Audit Kit', problemStatement: 'Teams cannot show what an agent did after the fact.', verdict: 'build', compositeScore: 88 },
     ])
     expect(graph).toHaveLength(1)
     expect(graph[0]!.input.node.type).toBe('venture_opportunity')
     expect(graph[0]!.input.relatesTo?.relation).toBe('solves')
     expect(graph[0]!.input.evidence.detail).toMatch(/BUILD/)
+  })
+
+  // An idea its own scoring rejected must not come back as a decision to make.
+  it('ignores an idea that scored below the bar', () => {
+    const under = observeVentureItems([{ id: 'v9', title: 'Weak', verdict: 'build', compositeScore: MIN_VENTURE_SCORE - 1 }])
+    expect(under.graph).toHaveLength(0)
+    const at = observeVentureItems([{ id: 'v10', title: 'Exactly at the bar', verdict: 'build', compositeScore: MIN_VENTURE_SCORE }])
+    expect(at.graph).toHaveLength(1)
+  })
+
+  it('ignores an idea with a verdict but no score at all', () => {
+    // Unscored means unevaluated, which cannot have cleared anything.
+    expect(observeVentureItems([{ id: 'v11', title: 'Verdict only', verdict: 'build' }]).graph).toHaveLength(0)
   })
 
   it('ignores drafts nobody has evaluated', () => {

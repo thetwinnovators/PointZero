@@ -23,9 +23,26 @@ const TYPE_LABEL = {
 }
 const label = (t) => TYPE_LABEL[t] ?? String(t ?? '').replace(/_/g, ' ')
 
+/** Names what was filtered out and how close it came. "Nothing cleared 85, the
+ *  best was 76" tells you the bar is working and the pipeline is short; a bare
+ *  empty queue tells you nothing. */
+function HeldNote({ held, inline = false }) {
+  return (
+    <div className={inline ? 'rounded-lg px-3 py-2' : 'rounded-lg px-3 py-2.5'}
+         style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      <p className="text-[11.5px] text-white/50 leading-relaxed">
+        <span className="text-white/70">{held.count} idea{held.count === 1 ? '' : 's'} held below your {held.bar} bar.</span>{' '}
+        {held.bestScore > 0 && <>The best scored {held.bestScore}. </>}
+        They stay in Venture Flow — FlowAgent will not ask you to approve an idea its own scoring rejected.
+      </p>
+    </div>
+  )
+}
+
 export default function GraphPendingCards({ onCountChange }) {
   const [state, setState] = useState('loading')
   const [nodes, setNodes] = useState([])
+  const [held, setHeld] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -33,6 +50,7 @@ export default function GraphPendingCards({ onCountChange }) {
     try {
       const d = await learningGraphApi.getPending()
       setNodes(d.nodes ?? [])
+      setHeld(d.heldBelowBar ?? null)
       setState('ok')
       onCountChange?.(d.total ?? (d.nodes ?? []).length)
     } catch (e) {
@@ -61,7 +79,10 @@ export default function GraphPendingCards({ onCountChange }) {
       </p>
     )
   }
-  if (!nodes.length) return null
+  // Nothing to decide, but something is being withheld — say so. A queue that
+  // silently shrinks looks broken, and "no ideas cleared the bar" is a real
+  // finding about the pipeline, not an empty state.
+  if (!nodes.length) return held?.count > 0 ? <HeldNote held={held} /> : null
 
   return (
     <div className="space-y-2">
@@ -71,6 +92,7 @@ export default function GraphPendingCards({ onCountChange }) {
           From the learning graph ({nodes.length})
         </span>
       </div>
+      {held?.count > 0 && <HeldNote held={held} inline />}
       <p className="text-[11.5px] text-white/40 leading-relaxed max-w-[680px]">
         FlowAgent recorded these but no autosave category covers them, so they are held here.
         Approving one lets it inform answers; dismissing removes it from the graph.

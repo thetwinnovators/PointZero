@@ -147,6 +147,13 @@ export function bandOf(confidence: number): ConfidenceBand {
   return 'candidate'
 }
 
+/** The bar a scored venture idea must clear before FlowAgent asks you to keep
+ *  it. Below this the scoring has already rejected it, and putting it in the
+ *  review queue spends your attention twice on the same rejection. Lives here
+ *  rather than in the producer because the queue enforces it too — an idea
+ *  ingested before the bar existed must not keep asking. */
+export const MIN_VENTURE_SCORE = 85
+
 /** Node kinds and provenance that must never decay or be auto-touched. */
 export const NON_DECAYING_ORIGINS: ProvenanceOrigin[] = ['user']
 export const NON_DECAYING_TYPES: GraphNodeType[] = ['user_preference', 'user', 'project']

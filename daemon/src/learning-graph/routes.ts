@@ -2,7 +2,7 @@
 import type { FastifyInstance } from 'fastify'
 import type { LearningGraphService } from './graphService.js'
 import { buildBrief, buildWeeklyBrief } from './brief.js'
-import { GRAPH_AUTOSAVE_CATEGORIES, bandOf, type GraphAutosaveCategory } from './types.js'
+import { GRAPH_AUTOSAVE_CATEGORIES, MIN_VENTURE_SCORE, bandOf, type GraphAutosaveCategory } from './types.js'
 
 export function registerLearningGraphRoutes(
   app: FastifyInstance,
@@ -83,7 +83,18 @@ export function registerLearningGraphRoutes(
    *  made "35 items waiting for your decision" lead to an empty page. */
   app.get('/learning-graph/pending', async (req, reply) => {
     if (!requireAuth(req, reply)) return
-    const nodes = svc.listNodes({ status: ['pending_review'] })
+    const all = svc.listNodes({ status: ['pending_review'] })
+
+    // A scored idea below the bar has already been rejected by its own
+    // evaluation. Asking again is asking twice. Held, not deleted — and
+    // counted, because a queue that silently shrinks is untrustworthy.
+    const belowBar = all.filter((n) =>
+      n.type === 'venture_opportunity'
+      && typeof (n.metadata as any)?.score === 'number'
+      && (n.metadata as any).score < MIN_VENTURE_SCORE)
+    const held = new Set(belowBar.map((n) => n.id))
+    const nodes = all.filter((n) => !held.has(n.id))
+
     return {
       nodes: nodes.map((n) => ({
         ...n,
@@ -91,6 +102,12 @@ export function registerLearningGraphRoutes(
         evidence: svc.evidenceFor(n.id).slice(0, 3),
       })),
       total: nodes.length,
+      heldBelowBar: {
+        count: belowBar.length,
+        bar: MIN_VENTURE_SCORE,
+        bestScore: belowBar.reduce((m, n) => Math.max(m, Number((n.metadata as any)?.score ?? 0)), 0),
+        reason: `Venture ideas scoring under ${MIN_VENTURE_SCORE} are not put up for approval. They remain in Venture Flow.`,
+      },
     }
   })
 
