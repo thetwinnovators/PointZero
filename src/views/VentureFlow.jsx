@@ -7,6 +7,7 @@ import { useContextMenu } from '../hooks/useContextMenu.js'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
 import { scoutIdeas } from '../venture-flow/ventureFlowApi.js'
 import { loadSignals, loadClusters } from '../opportunity-radar/storage/radarStorage.js'
+import IntelligenceTab from '../venture-intel/IntelligenceTab.jsx'
 import { showToast } from '../notifications/toastStore.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
 import DaemonStatusPill from '../components/DaemonStatusPill.jsx'
@@ -611,6 +612,7 @@ export default function VentureFlow() {
     { id: 'ideas',   label: 'Venture Ideas', count: items.length },
     { id: 'compare', label: 'Compare',       count: compareRows(items).length },
     { id: 'submit',  label: 'New Analysis' },
+    { id: 'intel',   label: 'Problem Intelligence' },
   ]
 
   return (
@@ -697,6 +699,10 @@ export default function VentureFlow() {
       )}
 
       {/* ── Compare tab — portfolio table across scored ideas ── */}
+      {/* The intelligence loop sits beside the existing tabs — it feeds Venture
+          Flow evidence-backed problems rather than replacing how ideas work. */}
+      {tab === 'intel' && <IntelligenceTab />}
+
       {tab === 'compare' && (
         <div className="px-6 py-6 flex-1">
           <CompareTable items={items} onOpen={(it) => navigate(`/venture-flow/${it.id}`)} />
