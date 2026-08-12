@@ -13,6 +13,8 @@ import { useStoreSelector, pullSyncedState, subscribeSyncStatus, syncState } fro
 import { useSeed } from '../../store/useSeed.js'
 import { Link } from 'react-router-dom'
 import { loadSignals, loadClusters } from '../../opportunity-radar/storage/radarStorage.js'
+import HowFlowAgentImproved from '../../learning-graph/HowFlowAgentImproved.jsx'
+import MoneyImpact from '../../learning-graph/MoneyImpact.jsx'
 import { OLLAMA_CONFIG, setOllamaModel, setOllamaEnabled, getTokenUsage, getTokenHistory, get7DayUsage } from '../../lib/llm/ollamaConfig.js'
 import { Tip } from '../ui/Tip.jsx'
 
@@ -1670,6 +1672,7 @@ export default function KnowledgeOverview() {
   const follows       = useStoreSelector(s => s.follows)
   const userTopics    = useStoreSelector(s => s.userTopics)
   const searches      = useStoreSelector(s => s.searches)
+  const documents     = useStoreSelector(s => s.documents)
   const memoryEntries   = useStoreSelector(s => s.memoryEntries)
   const manualContent   = useStoreSelector(s => s.manualContent)
   const memoryDismisses = useStoreSelector(s => s.memoryDismisses)
@@ -1786,7 +1789,10 @@ export default function KnowledgeOverview() {
           <SectionHead title="Top searches" sub="your most frequent queries" />
           <TopSearches searches={searches || {}} />
         </div>
-        <StorageDonut />
+        {/* Was StorageDonut, which reported 0% of a 5.5 GB browser quota and
+            would keep reporting 0% for years. This slot now answers the two
+            questions that decide whether the app is worth running. */}
+        <MoneyImpact />
       </div>
 
       {/* ── Recent captures + Signal pulse ───────────────────────────────── */}
@@ -1795,10 +1801,18 @@ export default function KnowledgeOverview() {
           <SectionHead title="Recent captures" sub="what you've been saving" />
           <RecentCaptures saves={saves} contentById={contentById} />
         </div>
-        <div className="glass-panel p-5">
-          <SectionHead title="Signal pulse" sub="latest from radar scans" />
-          <SignalPulse signals={signals} clusters={clusters} />
-        </div>
+        {/* Was "Signal pulse", which could only ever offer a link because the
+            scan that fills it is unreachable. This answers the question the
+            slot is actually good for: is FlowAgent getting better, and how do
+            I know? */}
+        <HowFlowAgentImproved
+          saves={saves}
+          follows={follows}
+          userTopics={userTopics}
+          searches={searches}
+          documents={documents}
+          memoryEntries={memoryEntries}
+        />
       </div>
 
       {/* ── AI engine + AI context health (side-by-side) ─────────────────── */}
