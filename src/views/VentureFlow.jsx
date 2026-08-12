@@ -493,26 +493,44 @@ export default function VentureFlow() {
         clusters = (loadClusters() ?? []).slice(0, 10).map(c => ({ clusterName: c.clusterName, signalCount: c.signalCount, opportunityScore: c.opportunityScore }))
       } catch { /* radar storage unavailable — scout runs on knowledge evidence alone */ }
       const res = await scoutIdeas({ signals, clusters })
+      // The Scout button sits in the page header and is clickable from every
+      // tab, but its result — new drafts — only appears on the Ideas tab. Run
+      // it from anywhere else and the screen does not change, which reads as
+      // "nothing happened". So every outcome now raises a toast, and a
+      // successful run moves you to where the drafts actually are.
       if (res.state === 'saved') {
-        setScoutMsg(`${res.saved} new draft${res.saved === 1 ? '' : 's'}: ${res.titles.join(' · ')}`)
+        const msg = `${res.saved} new draft${res.saved === 1 ? '' : 's'}: ${res.titles.join(' · ')}`
+        setScoutMsg(msg)
+        showToast({ severity: 'success', title: `Scout drafted ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: res.titles.join(' · '), durationMs: 8_000 })
         await refresh()
+        setTab('ideas')
       } else if (res.state === 'insufficient-evidence') {
-        setScoutMsg(res.message ?? 'Not enough research to scout from yet.')
+        const msg = res.message ?? 'Not enough research to scout from yet.'
+        setScoutMsg(msg)
+        showToast({ severity: 'info', title: 'Nothing to scout from', body: msg })
       } else if (res.state === 'llm-failed') {
-        setScoutMsg(`Flow.AI failed: ${res.message ?? 'unknown error'} — is Ollama running?`)
+        const msg = `Flow.AI failed: ${res.message ?? 'unknown error'} — is Ollama running?`
+        setScoutMsg(msg)
+        showToast({ severity: 'warning', title: 'Scout could not run', body: msg })
       } else if (res.skippedDuplicates > 0) {
-        setScoutMsg(`No new ideas — ${res.skippedDuplicates} candidate${res.skippedDuplicates === 1 ? '' : 's'} duplicated existing ones.`)
+        const msg = `No new ideas — ${res.skippedDuplicates} candidate${res.skippedDuplicates === 1 ? '' : 's'} duplicated existing ones.`
+        setScoutMsg(msg)
+        showToast({ severity: 'info', title: 'No new ideas', body: msg })
       } else {
-        setScoutMsg('No grounded candidates this run — scout again after more research or a Radar scan.')
+        const msg = 'No grounded candidates this run — scout again after more research or a Radar scan.'
+        setScoutMsg(msg)
+        showToast({ severity: 'info', title: 'No new ideas', body: msg })
       }
     } catch (e) {
-      setScoutMsg(String(e?.message ?? e).includes('404')
+      const msg = String(e?.message ?? e).includes('404')
         ? 'Scout needs the updated daemon — restart the daemon first.'
-        : `Scout failed: ${e?.message ?? e}`)
+        : `Scout failed: ${e?.message ?? e}`
+      setScoutMsg(msg)
+      showToast({ severity: 'warning', title: 'Scout failed', body: msg })
     } finally {
       setScouting(false)
     }
-  }, [refresh])
+  }, [refresh, setTab])
 
   // Initial load + zombie recovery
   useEffect(() => {
@@ -674,7 +692,12 @@ export default function VentureFlow() {
               color: 'rgba(165,180,252,0.95)',
             }}
           >
-            <Telescope size={12} aria-hidden="true" />
+            {/* A scout run is a local-model call and takes the better part of
+                ten seconds. A static label through that reads as a dead
+                button, so the icon spins while it works. */}
+            {scouting
+              ? <RefreshCw size={12} className="animate-spin" aria-hidden="true" />
+              : <Telescope size={12} aria-hidden="true" />}
             {scouting ? 'Scouting…' : 'Scout ideas'}
           </button>
         </div>
