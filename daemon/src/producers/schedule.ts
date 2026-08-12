@@ -157,9 +157,19 @@ export class DurableScheduler {
 
   private load(): Record<string, JobState> {
     try {
-      const raw = JSON.parse(readFileSync(this.statePath, 'utf8'))
+      // Strip a UTF-8 BOM before parsing. Every Windows tool that touches this
+      // file writes one — PowerShell's Out-File does by default — and
+      // JSON.parse rejects it, which would silently reset every schedule the
+      // first time someone looked at the file with the wrong editor.
+      const text = readFileSync(this.statePath, 'utf8').replace(/^﻿/, '')
+      const raw = JSON.parse(text)
       return raw && typeof raw === 'object' ? raw : {}
-    } catch {
+    } catch (e: any) {
+      // Losing the schedule silently is how a job quietly stops running, so
+      // say it out loud. A missing file on first boot is not an error.
+      if (e?.code !== 'ENOENT') {
+        console.warn('[scheduler] could not read state, treating every job as never run:', e?.message ?? e)
+      }
       return {}
     }
   }

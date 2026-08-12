@@ -108,10 +108,23 @@ describe('DurableScheduler', () => {
     clock += HOUR
     await s.tick()
     expect(attempts).toBe(1)
-    const st = s.status()[0]
+    const st = s.status()[0]!
     expect(st.failures).toBe(1)
     expect(st.lastError).toMatch(/nope/)
     expect(st.lastOkAt).toBeNull()
+  })
+
+  // Found live: PowerShell's Out-File writes UTF-8 with a BOM, JSON.parse
+  // rejected it, and every schedule silently reset to "never run".
+  it('reads a state file written with a UTF-8 BOM', async () => {
+    writeFileSync(statePath, '﻿' + JSON.stringify({
+      j: { lastRunAt: new Date(clock).toISOString(), lastOkAt: null, lastError: null, runs: 1, failures: 0 },
+    }), 'utf8')
+    const s = make()
+    let runs = 0
+    s.register({ id: 'j', intervalMs: DAY, run: async () => { runs++ } })
+    await s.tick()
+    expect(runs).toBe(0)          // the stored run was honoured, not discarded
   })
 
   it('treats an unreadable state file as nothing having run', async () => {
@@ -138,9 +151,9 @@ describe('DurableScheduler', () => {
   it('reports when each job is next due', async () => {
     const s = make()
     s.register({ id: 'j', intervalMs: DAY, run: async () => {} })
-    expect(s.status()[0].nextDueAt).toBeNull()
+    expect(s.status()[0]!.nextDueAt).toBeNull()
     await s.tick()
-    expect(s.status()[0].nextDueAt).toBe(new Date(clock + DAY).toISOString())
+    expect(s.status()[0]!.nextDueAt).toBe(new Date(clock + DAY).toISOString())
   })
 
   it('counts a manual run against the schedule', async () => {

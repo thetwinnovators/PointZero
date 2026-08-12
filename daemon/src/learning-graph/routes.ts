@@ -24,9 +24,23 @@ export function registerLearningGraphRoutes(
     const q = req.query as any
     const showInferred = q.showInferred === 'true' ? true : q.showInferred === 'false' ? false : undefined
     const edges = svc.listEdges({ showInferred })
+    // "edges: 0" has two very different meanings: nothing has been related
+    // yet, or everything related is still below the confidence needed to draw
+    // it. A first observation scores in the candidate band by design, so a
+    // freshly-populated graph looks empty unless the caller is told what is
+    // being withheld and why.
+    const all = svc.listEdges({ includeHidden: true })
+    const shown = new Set(edges.map((e) => e.id))
+    const withheld = all.filter((e) => !shown.has(e.id))
     return {
       nodes: svc.listNodes({ limit: q.limit ? Number(q.limit) : undefined }),
       edges: edges.map((e) => ({ ...e, band: bandOf(e.confidence) })),
+      withheldEdges: {
+        total: withheld.length,
+        candidate: withheld.filter((e) => bandOf(e.confidence) === 'candidate').length,
+        inferred: withheld.filter((e) => bandOf(e.confidence) === 'inferred').length,
+        reason: 'Below the confidence needed to draw. Inferred links appear when "show inferred" is on; candidates need more evidence.',
+      },
       settings: svc.getSettings(),
     }
   })

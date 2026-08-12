@@ -13,6 +13,7 @@ import {
   Clock, TrendingUp, GitMerge,
 } from 'lucide-react'
 import { learningGraphApi, EVENT_STYLE, relativeTime } from './api.js'
+import IngestStatus from './IngestStatus.jsx'
 import { showToast } from '../notifications/toastStore.js'
 
 const WINDOWS = [
@@ -155,6 +156,12 @@ export default function WhatFlowAILearned({ onFocusNode, compact = false }) {
       </div>
 
       <div className="px-4 py-3 space-y-3">
+        {/* Above everything: whether the loop that fills this panel is even
+            running. Without it, "nothing new today" is ambiguous. */}
+        <div className="pb-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+          <IngestStatus />
+        </div>
+
         {state === 'loading' && <p className="text-[12px] text-white/30 py-4 text-center">Reading the graph…</p>}
 
         {state === 'ok' && brief && (

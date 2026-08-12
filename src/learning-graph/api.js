@@ -64,6 +64,11 @@ export const learningGraphApi = {
   keepSeparate: (aId, bId) => req('POST', '/learning-graph/keep-separate', { aId, bId }),
   runMaintenance: ()    => req('POST', '/learning-graph/maintenance', {}),
 
+  /** What runs on its own, when it last ran, and what it found. Separate from
+   *  the graph itself: an empty graph and a stopped ingest loop look identical
+   *  from the outside, and they call for completely different responses. */
+  getProducerStatus: () => req('GET', '/producers/status'),
+
   getSettings:()        => req('GET', '/learning-graph/settings'),
   patchSettings: (p)    => req('PATCH', '/learning-graph/settings', p),
   setAutosave: (category, enabled) => req('POST', '/learning-graph/settings/autosave', { category, enabled }),
