@@ -1482,11 +1482,19 @@ export class FlowTradeModule {
     // symbols the engine can still trade — a conviction of a system that no
     // longer exists. Dead symbols convict nothing; promoted tier counts still
     // come from the scorecard (that is where promotion lives).
+    // Count promotions from the rows ELIGIBILITY acts on, not from every row
+    // in the table. Each bucket keeps both a v4 and a v5 row through the
+    // cutover, and the gate takes the v5 one once it holds a real R sample.
+    // Summing across both versions let a superseded v4 row vote: after the
+    // cutover pattern_rejection x other x no_trade_chop read `limited` on v4
+    // and `disabled` on v5, so the page announced "Proven — real capital,
+    // 1 promoted bucket" for a strategy the gate would not place a single
+    // order for. getEffectiveEntries applies the same version preference as
+    // getEntry, so the verdict and the gate now read the same row.
     const promotedByStrat = new Map<string, number>()
-    for (const r of this.db.prepare(
-      `SELECT strategy, SUM(CASE WHEN status IN ('limited','full') THEN 1 ELSE 0 END) AS promoted FROM scorecard GROUP BY strategy`,
-    ).all() as Array<{ strategy: string; promoted: number }>) {
-      promotedByStrat.set(r.strategy, r.promoted)
+    for (const e of this.scorecard.getEffectiveEntries()) {
+      if (e.status !== 'limited' && e.status !== 'full') continue
+      promotedByStrat.set(e.strategy, (promotedByStrat.get(e.strategy) ?? 0) + 1)
     }
     const stratTradeRows = this.db.prepare(`
       SELECT t.symbol, t.pnl, COALESCE(t.setup, s.setup_type) AS strategy FROM (
@@ -1915,7 +1923,10 @@ export class FlowTradeModule {
       // Autopilot eligibility summary. Sim and live both run the prove-first
       // ladder (the sim bypass is gone) — count scorecard-promoted buckets.
       const cfg = this.executionRouter.getConfig()
-      const scEntries = this.scorecard.getAllEntries()
+      // Effective rows, not getAllEntries() — that defaults to v4 alone, so a
+      // bucket superseded by a disabled v5 row still counted as eligible here
+      // and the status badge promised capital the gate would never place.
+      const scEntries = this.scorecard.getEffectiveEntries()
       const eligibleBuckets = scEntries.filter(e => e.status === 'limited' || e.status === 'full').length
       const bestSample = scEntries.reduce((m, e) => Math.max(m, e.sample_size), 0)
       const shadowOpen = (this.db.prepare("SELECT COUNT(*) AS c FROM shadow_trades WHERE status = 'open'").get() as { c: number }).c
