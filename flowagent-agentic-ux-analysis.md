@@ -530,88 +530,502 @@ Item 4 is the thesis of this whole document. **FlowAgent computes far more than 
 
 ---
 
+# 3.5 Surface deep-dives
+
+*Per-surface analysis of the five areas carrying the most recurring work. Recommendations here
+are additional to Groups 1–3 and use the same eleven fields.*
+
+---
+
+## 3.5.1 Flow Trade
+
+**What exists.** Dashboard, watchlist manager with bench scan and swap proposals, trade journal,
+activity log, Strategies (evidence loop), Patterns, ML Progress, Settings. Prove-first validation
+ladder (shadow → limited 0.35× → full) per strategy × bucket × regime. Scorecard v4/v5, shadow
+trade ledger (1,022 rows), Edge Lab, risk stack, kill switch, Alpaca paper execution.
+
+**Friction observed (live data, 11 Aug 2026).**
+
+- The ladder is invisible as a forecast — covered by **QW-1**.
+- **The watchlist is structurally frozen.** 30/30 seats used, 15 pinned (SPY, QQQ, IWM, VOO, IVV,
+  QQQM, GLD, IAU, GLDM, USO, UCO, IBIT, FBTC, BITB, ARKB). Swaps can only touch the 15 unpinned
+  equity seats, and all 15 fired signals in the last 14 days. The swap engine cannot produce a
+  proposal — not because the market is quiet, but because the seat budget is fully committed.
+- **Regimes are unevenly fed.** Last 30 days of shadows: `range_mean_reversion` 123,
+  `no_trade_chop` 94, `trend_expansion` 41, `trend_pullback` 23, `open_drive` **3**. A lane in
+  `open_drive` needs 20 samples and is accruing ~3 per month — roughly six months to a verdict.
+  Nothing on screen says so.
+- **A lane is permanently ineligible.** `momentum_breakout × other × trend_expansion` has +0.405R
+  expectancy but `max_dd_r` 5.31 against a 5R ceiling, and that metric only ratchets upward.
+
+### FT-1 · Seat Ledger
+
+1. **Experience name** — Seat Ledger
+2. **Problem** — Every watchlist seat is scarce (30 hard cap, feed dies above it), but seat
+   *productivity* is invisible. Half the seats are pinned indefinitely with no review prompt.
+3. **AI/automation behaviour** — Deterministic. Per seat: signals/30d, shadows/30d, real fills,
+   tenure, pinned state, and a productivity rank. Flag pinned seats that have produced nothing for
+   90 days as review candidates — never auto-unpin.
+4. **Trigger / response** — Watchlist header: *"30/30 seats · 15 pinned · 1 seat produced nothing
+   in 90 days (BITB). Review?"*
+5. **Inputs** — `watchlist`, `signals`, `shadow_trades`, `positions`. All local.
+6. **Human review** — Unpinning is always manual. The pin exists precisely to express intent the
+   engine cannot infer.
+7. **UI/UX** — Sortable seat table with a productivity column; pinned rows visually distinct and
+   exempt from ranking pressure.
+8. **Value** — Makes the binding constraint of the whole trading system visible. Explains *why*
+   swap proposals are empty, which currently reads as breakage.
+9. **Risk** — Productivity is not value: a hedge or benchmark seat legitimately produces no
+   signals. Never frame low productivity as waste; frame it as "held for a reason — still true?"
+10. **Effort** — **Low**
+11. **Priority** — **Now**
+
+### FT-2 · Sample-Velocity Forecast
+
+1. **Experience name** — Time-to-Verdict
+2. **Problem** — Lanes in starved regimes can never realistically reach 20 samples, and nothing
+   surfaces that. `open_drive` accrues ~3 shadows/month.
+3. **AI/automation behaviour** — Deterministic. Per lane, compute observed sample velocity over 30
+   and 90 days, project time-to-20, and flag any lane whose projection exceeds 6 months as
+   *structurally starved* — with the cause (regime rarely classified / few symbols in bucket /
+   strategy rarely fires).
+4. **Trigger / response** — Strategies page, beside each proving lane: *"~3 samples/month —
+   about 6 months to a verdict. Cause: open_drive classified on 3 of 284 shadows."*
+5. **Inputs** — `shadow_trades` timestamps by lane, regime classification history.
+6. **Human review** — Informational. Any response (widen the regime window, add symbols, retire
+   the lane) is a human decision.
+7. **UI/UX** — Extends the QW-1 Ladder Forecast panel; starved lanes get an amber marker rather
+   than a misleadingly precise ETA.
+8. **Value** — Distinguishes "proving" from "will never prove". Prevents indefinite waiting on
+   lanes that cannot mathematically arrive.
+9. **Risk** — Velocity is noisy on small samples and bursty in practice (13 samples landed in one
+   day). Always show a range and the observation window.
+10. **Effort** — **Low** (extends QW-1)
+11. **Priority** — **Now**
+
+### FT-3 · Journal Lesson Extraction
+
+1. **Experience name** — What This Week Taught
+2. **Problem** — The journal records what happened; converting it into a transferable lesson is
+   manual and therefore rarely done.
+3. **AI/automation behaviour** — Deterministic aggregation first (best/worst lanes, regime hit
+   rate, MFE capture gap, exit efficiency), then one budgeted LLM call (≤600 tokens in) to phrase
+   the two or three findings the numbers support.
+4. **Trigger / response** — Weekly, or on demand: *"Stops were hit within 0.3R of the low on 6 of
+   9 losers — stop placement, not direction, cost the week."*
+5. **Inputs** — `shadow_trades` with MFE/MAE, `positions`, scorecard deltas.
+6. **Human review** — Draft only; the user edits before it is saved to the journal.
+7. **UI/UX** — Weekly card in the journal with every claim linked to the trades that produced it.
+8. **Value** — Turns an append-only log into compounding insight — the stated purpose of Edge Lab,
+   currently under-used.
+9. **Risk** — A 7B model will over-generalise from small samples. Require a minimum n per claim and
+   attach the supporting trades so any claim is checkable.
+10. **Effort** — **Medium**
+11. **Priority** — **Next**
+
+---
+
+## 3.5.2 Venture Flow
+
+**What exists.** 12 ideas. Six-stage pipeline (Problem Deconstruction → Pain Point Map → Solution
+Concepts → Feasibility Matrix → Idea Scorecard → Sprint Report), plus a ten-stage Intent-Driven
+Discovery (intent ladder, anti-goals, futures wheel, verdict), competitive research via SearXNG,
+virtual user testing, PRD, tech spec, Build Kit, and HTML/SVG/PPTX/PDF export.
+
+**Friction observed.**
+
+- **Long generative runs with no resume.** Discovery is ten sequential model calls. A failure at
+  stage 8 costs the whole run. The 4096-token ceiling makes staging mandatory, which makes
+  checkpointing valuable — the two are the same design problem.
+- **Artifacts drift from the verdict.** Discovery produces a reframed request that supersedes the
+  original problem statement, but a PRD generated earlier keeps the superseded framing with
+  nothing marking it stale.
+- **Evidence ages silently.** Competitive research is a point-in-time SearXNG snapshot;
+  assumptions are captured and never revisited.
+
+### VF-1 · Resumable Stage Runs
+
+1. **Experience name** — Resume Where It Broke
+2. **Problem** — A ten-stage run that fails at stage 8 restarts from zero, wasting the whole
+   generation and discouraging re-runs.
+3. **AI/automation behaviour** — Persist each stage output on completion with a content hash of
+   its inputs. On re-run, replay unchanged stages from cache and regenerate only from the first
+   changed or failed stage forward.
+4. **Trigger / response** — Re-run after a failure: *"Stages 1–7 unchanged, reusing. Regenerating
+   from 8."*
+5. **Inputs** — Existing per-stage outputs; add a stage-checkpoint table.
+6. **Human review** — Explicit "regenerate all" always available; caching must never be silent.
+7. **UI/UX** — The existing stage progress strip gains cached/fresh state per stage.
+8. **Value** — Removes the largest single cost in the product's heaviest workflow, and makes
+   iterating on one stage cheap — which is what actually improves output quality.
+9. **Risk** — Stale cache producing an incoherent document. Hash inputs including the prompt
+   version so any prompt change invalidates downstream stages.
+10. **Effort** — **Medium**
+11. **Priority** — **Now**
+
+### VF-2 · Artifact Coherence Check
+
+1. **Experience name** — Still True?
+2. **Problem** — PRD, tech spec and Build Kit are generated from a snapshot. When discovery later
+   reframes the request or adds anti-goals, downstream artifacts silently contradict it.
+3. **AI/automation behaviour** — Deterministic staleness first (artifact generated before the
+   discovery/verdict timestamp), then one cheap LLM check per artifact: does it breach any stated
+   anti-goal or contradict the reframed request?
+4. **Trigger / response** — Report tab: *"PRD predates the discovery verdict. It scopes automated
+   ingestion, which AG-2 (review-team overload) forbids. Regenerate?"*
+5. **Inputs** — Artifact + discovery timestamps, anti-goal list, reframed request.
+6. **Human review** — Flag only; regeneration is a click, never automatic.
+7. **UI/UX** — Staleness badge on each artifact card naming what changed underneath it.
+8. **Value** — Prevents building from a superseded brief — the exact failure the Intent-Driven
+   Discovery feature exists to prevent, currently reintroduced downstream.
+9. **Risk** — False positives on cosmetic edits. Compare against semantic fields (verdict,
+   anti-goals, reframed request) only, not the whole document.
+10. **Effort** — **Medium**
+11. **Priority** — **Next**
+
+### VF-3 · Evidence Freshness and Assumption Review
+
+1. **Experience name** — Ageing Evidence
+2. **Problem** — Competitive research and assumptions are captured once and never revisited, yet
+   scores and verdicts continue to rest on them.
+3. **AI/automation behaviour** — Track evidence age per idea. Past a threshold (say 60 days for an
+   active idea), re-run the competitive research query and diff the landscape: new entrants,
+   dead links, changed positioning. Assumptions surface as an explicit review checklist.
+4. **Trigger / response** — *"Research is 74 days old. Re-running found 2 new competitors and 1
+   dead link. 3 assumptions have never been tested."*
+5. **Inputs** — SearXNG, stored prior research, assumption list, idea status.
+6. **Human review** — The diff is presented; incorporating it and re-scoring is the user's call.
+7. **UI/UX** — Evidence-age chip on the idea card; diff view showing added/removed/changed.
+8. **Value** — Keeps scores honest. A BUILD verdict resting on year-old evidence is worse than
+   no verdict.
+9. **Risk** — Re-running research costs time and may return noise. Cap frequency; only for ideas
+   in an active state.
+10. **Effort** — **Medium**
+11. **Priority** — **Next**
+
+---
+
+## 3.5.3 Search — FlowAgent and web
+
+**What exists.** Two modes behind one box (`TopBar.jsx:311`). **Web mode** aggregates 13 sources
+(SearXNG, Jina web, Hacker News, Reddit, Wikipedia, YouTube, GitHub, Stack Overflow, Dailymotion,
+news, site search) and ranks with six weighted signals — base 0.30, freshness 0.10, intent 0.15,
+authority 0.10, feedback 0.15, topicFit 0.20 — plus per-source priors, a diversity penalty, query
+intent classification, caching, and a clean article reader. **FlowAgent mode** filters topics and
+documents by substring.
+
+**The central finding.** *All* of that intelligence serves external content. The user's own
+corpus — 41 documents, 12 venture ideas, the trade journal, workflows, tasks — is searched with a
+substring match, and mostly not searched at all. **The learning loop (saves, views, dismisses) and
+the topic-fit signal exist and are wasted on the half of the product where relevance matters least.**
+
+### SR-1 · One Ranker, Both Corpora
+
+1. **Experience name** — Rank My Own Work
+2. **Problem** — FlowAgent-mode search is a substring filter. A document whose title does not
+   contain the query term is invisible, no matter how relevant.
+3. **AI/automation behaviour** — Reuse `rank.js` over local records. Map existing signals onto
+   local equivalents: base (title/excerpt/tags/content overlap), freshness (updated_at), intent
+   (existing classifier), authority → *record type prior*, feedback (opens, edits, saves),
+   topicFit (already built). No new model, no new infrastructure.
+4. **Trigger / response** — FlowAgent-mode query returns ranked results across documents, topics,
+   venture ideas, journal entries and workflows, each labelled by type.
+5. **Inputs** — `knowledge.db`, venture items, journal, `flow_tasks`, `workflows`, existing
+   ranking config.
+6. **Human review** — None; read-only.
+7. **UI/UX** — Type-grouped results with the existing tab pattern (Documents / Topics / Ideas /
+   Journal). Keep the "why this ranked" affordance the web side already earns.
+8. **Value** — The highest-leverage search change available: it makes the accumulated corpus
+   findable using machinery that already exists and is already tuned.
+9. **Risk** — Weights tuned for web content may misrank local records (freshness matters less; a
+   two-year-old spec can be canonical). Expect to re-tune per corpus — keep separate weight sets.
+10. **Effort** — **Medium**
+11. **Priority** — **Now**
+
+### SR-2 · Corpus Coverage
+
+1. **Experience name** — Search Everything I Own
+2. **Problem** — FlowAgent search covers topics and documents only. Venture ideas, the trade
+   journal, workflows and tasks — the records carrying the most decision history — are unreachable
+   from the search box.
+3. **AI/automation behaviour** — A unified local index with a typed record adapter per source, so
+   adding a record type is a small registration rather than a rewrite.
+4. **Trigger / response** — Query returns hits across every record type with counts per type.
+5. **Inputs** — All local stores.
+6. **Human review** — None.
+7. **UI/UX** — Type filter chips; empty types hidden rather than shown as zero.
+8. **Value** — Turns the archive into an asset. Prerequisite for HV-1 (compare) and HV-7 (synthesis).
+9. **Risk** — Index staleness. Rebuild on write rather than on a schedule; the corpus is small
+   enough (41 documents) that full reindex is cheap.
+10. **Effort** — **Medium**
+11. **Priority** — **Now**
+
+### SR-3 · Search-to-Save with Provenance
+
+1. **Experience name** — Capture in One Click
+2. **Problem** — A useful web result must be manually transcribed into a document or topic, so
+   most are lost. The feedback signal only learns from saves, so weak capture also starves the ranker.
+3. **AI/automation behaviour** — One click saves a result as a document with the clean article
+   text (the reader already extracts it), auto-suggested folder and tags from the existing topic
+   vocabulary, and the query that found it recorded as provenance.
+4. **Trigger / response** — Save on a result → document created, folder and tags proposed, source
+   URL and originating query stored.
+5. **Inputs** — `articleReader.js`, folder/tag vocabulary, current topic context.
+6. **Human review** — Folder and tags are suggestions, confirmed on save.
+7. **UI/UX** — Inline save with a compact folder/tag confirm, not a modal.
+8. **Value** — Closes research→corpus, the loop that makes every other search improvement compound.
+   Also feeds the feedback signal, improving ranking over time.
+9. **Risk** — Corpus bloat. Encourage saving the extract rather than the whole page, and dedupe on URL.
+10. **Effort** — **Low**
+11. **Priority** — **Now**
+
+---
+
+## 3.5.4 My Documents
+
+**What exists.** 41 documents across 7 folders. Upload or paste, folders, multi-select move,
+tags (`tags_json`), share, and per-document **on-demand LLM summary** with a `summaryStatus`
+pending state. Search over title, excerpt and tags.
+
+**Friction observed.** Summarisation is manual and per-document, so most documents have none.
+Tags are hand-typed, so vocabulary drifts and tag search decays. Filing is manual. There is no
+synthesis across documents — 41 related documents cannot answer a question jointly.
+
+### DOC-1 · Ingest Enrichment
+
+1. **Experience name** — Enrich on Arrival
+2. **Problem** — Summary, tags and folder are all manual and therefore usually skipped, which
+   degrades every later retrieval.
+3. **AI/automation behaviour** — On ingest, run a budgeted chain: extract text (existing libs) →
+   propose folder (nearest-neighbour over existing folders) → propose tags from the **controlled
+   vocabulary already present in the corpus** → generate summary in one ≤800-token call. Each
+   field carries a confidence.
+4. **Trigger / response** — Drop a file → *"Filed under Research · tags: local-models, evaluation ·
+   summary generated. Confirm."*
+5. **Inputs** — Document text, existing folders and tag vocabulary, Ollama.
+6. **Human review** — One confirm step covering all three proposals; nothing is written unconfirmed.
+7. **UI/UX** — Single confirm strip on the upload card, each field individually editable.
+8. **Value** — Makes enrichment the default instead of the exception. Directly improves SR-1/SR-2
+   retrieval quality, since tags and summaries are ranking inputs.
+9. **Risk** — Tag drift if the model invents new tags freely. Constrain to the existing vocabulary
+   plus at most one new tag per document, requiring confirmation.
+10. **Effort** — **Medium**
+11. **Priority** — **Now**
+
+### DOC-2 · Multi-Document Synthesis
+
+1. **Experience name** — Answer From My Folder
+2. **Problem** — Questions spanning several documents require reading all of them.
+3. **AI/automation behaviour** — Select a folder or a document set → retrieve the most relevant
+   passages under a strict token budget → one synthesis call with mandatory per-claim citation.
+   Refuse to answer when retrieval is thin rather than guessing.
+4. **Trigger / response** — *"What do these 6 documents agree and disagree on?"* → thesis, points
+   of agreement, contradictions, each citing document and passage.
+5. **Inputs** — Document text, local embeddings or lexical retrieval, Ollama.
+6. **Human review** — Read-only; citations mandatory.
+7. **UI/UX** — Answer, then per-claim citation chips that scroll to the source passage.
+8. **Value** — The highest-value use of an accumulated corpus, and the reason to keep enriching it.
+9. **Risk** — Classic RAG over-confidence with a 7B model. Require ≥2 sources per claim; present
+   passages without a conclusion when that bar is not met.
+10. **Effort** — **High**
+11. **Priority** — **Later**
+
+---
+
+## 3.5.5 My Topics
+
+**What exists.** Topic pages with tabs (All / Videos / Articles / PDFs / Posts / Saved), generated
+covers, seeded topics carrying `relatedTopicIds`, `toolIds` and `conceptIds`, saved content per
+topic, and `topicContext.js` — which derives per-topic search preferences from the search log,
+saved content and the seed graph, feeding the ranker's `topicFit` signal (weight 0.20).
+
+**Friction observed.** A topic is a *container* the user must fill and revisit. It does not report
+what changed, does not connect to documents or venture ideas as first-class edges, and goes stale
+without saying so. The `topicContext` learning is real but invisible — the user cannot see what
+the system has learned about a topic or correct it.
+
+### TOP-1 · Topics as Living Briefs
+
+1. **Experience name** — What Changed Here
+2. **Problem** — Returning to a topic after weeks means re-reading everything to find what is new
+   or what one previously concluded.
+3. **AI/automation behaviour** — Maintain a per-topic brief: what was added since last visit, what
+   the saved content collectively says, and open questions. Deterministic change detection; one
+   budgeted LLM call to phrase the "state of this topic" paragraph.
+4. **Trigger / response** — Opening a topic unvisited for 14+ days: *"9 items added. Two argue the
+   opposite of the three you saved in June. Unresolved: which applies at 7B scale."*
+5. **Inputs** — Topic content, save/view timestamps, prior brief.
+6. **Human review** — Read-only; the user may pin a correction to the brief.
+7. **UI/UX** — Brief header above the content tabs, collapsible, with "since 14 June" explicit.
+8. **Value** — Converts topics from storage into a maintained position, which is the difference
+   between a bookmark folder and an intelligence product.
+9. **Risk** — Summarising a contradictory corpus into false consensus. Surface disagreement
+   explicitly rather than averaging it away.
+10. **Effort** — **Medium**
+11. **Priority** — **Next**
+
+### TOP-2 · Typed Links Across Records
+
+1. **Experience name** — Connected Records
+2. **Problem** — Topics, documents and venture ideas are separate islands. A document informing an
+   idea, or a topic that spawned it, is recorded nowhere — despite the product's stated intent
+   that edges carry typed semantics, weight, evidence and recency.
+3. **AI/automation behaviour** — Propose typed edges (`informs`, `contradicts`, `supersedes`,
+   `spawned`) from co-occurrence, shared tags and citation, each with evidence and a confidence.
+   Deterministic proposal; LLM only to label the relationship type.
+4. **Trigger / response** — *"3 documents in Research are cited by the 'Reinsurance Lifecycle'
+   idea. Link them as evidence?"*
+5. **Inputs** — Documents, topics, venture ideas, tags, search log.
+6. **Human review** — Every edge is confirmed before it is stored. Wrong edges poison the graph
+   and are expensive to unwind.
+7. **UI/UX** — Related strip on each record; edges are removable with one click.
+8. **Value** — This is the substrate the Flow Map and the learning loop were designed for. Without
+   typed edges the graph is decoration.
+9. **Risk** — Automatic linking at scale produces a hairball. Cap proposals, require confirmation,
+   and weight edges by evidence rather than mere co-occurrence.
+10. **Effort** — **High**
+11. **Priority** — **Later**
+
+### TOP-3 · Visible Learned Preferences
+
+1. **Experience name** — What This Topic Learned
+2. **Problem** — `topicContext` silently biases ranking per topic. The user cannot see, verify or
+   correct what has been inferred — a black-box personalisation loop in a product whose stated
+   principle is explainability.
+3. **AI/automation behaviour** — Expose the derived context: preferred sources, source types,
+   freshness sensitivity, dominant intents — with the evidence count behind each, and allow
+   overrides.
+4. **Trigger / response** — Topic settings: *"Learned: prefers long-form articles (14 saves),
+   deprioritises video (6 dismissals), freshness-sensitive. Override."*
+5. **Inputs** — `topicContext.js` output, search log, saves and dismissals.
+6. **Human review** — Overrides are user-set and persist over inference.
+7. **UI/UX** — Plain-language preference list with counts, each individually resettable.
+8. **Value** — Makes the learning loop trustworthy and correctable, matching the product's
+   explainable-not-black-box principle.
+9. **Risk** — Over-exposing internals can confuse. Show conclusions and evidence counts, not raw
+   weights.
+10. **Effort** — **Low**
+11. **Priority** — **Next**
+
+---
+
 # 4. Prioritised roadmap — the five highest-impact items
 
 Ranked by *impact ÷ effort*, weighted toward unblocking trust, because in a decision-support
 product every later feature inherits the credibility of the ones before it.
 
+**Ranking revised after the surface deep-dives (§3.5).** Two findings changed the order. First,
+Search already contains a tuned six-signal ranker and a working feedback loop that are applied
+only to web content — the largest capability unlock in the product is wiring existing machinery
+to the local corpus, not building anything new. Second, Venture Flow's ten-stage discovery has no
+resume, which makes the product's heaviest workflow expensive to iterate on. Both outrank
+Quick-Fill, which drops to sixth. The trust items (QW-2, QW-3) stay at the top: they are cheap,
+and every item below inherits their credibility.
+
+### First move per surface
+
+| Surface | First thing to build | Why this one | Effort |
+|---|---|---|---|
+| **Search** | SR-1 + SR-2 — run the existing ranker over the local corpus | The ranker, intent classifier and feedback loop already exist and are tuned; only the corpus adapter is missing | Medium |
+| **Flow Trade** | QW-1 + FT-2 — ladder forecast with sample velocity | Answers the question the user had to ask a human; maths already computed | Low |
+| **Venture Flow** | VF-1 — resumable stage runs | Removes the largest cost in the heaviest workflow and makes per-stage iteration cheap | Medium |
+| **My Documents** | DOC-1 — enrich on ingest | Summaries and tags are ranking inputs; without them SR-1 underperforms on documents | Medium |
+| **My Topics** | TOP-3 — show what the topic learned | Lowest-effort item in the document, and it makes an already-running black-box loop honest | Low |
+
 ---
 
-### 1. Ladder Forecast (QW-1) — **Now**
+### 1. Honest Empty States (QW-2) — **Now**
 
-**Why first.** It answers the exact question the user had to ask a human. The data is already
-computed and the maths already exists; only presentation is missing. Best value-to-effort ratio
-in the document.
+**Why first.** The trust foundation, and it now gates more than it did. While a failed fetch and a
+genuine zero look the same, every automation below is unfalsifiable — the user cannot tell whether
+the agent did nothing because there was nothing to do, or because it broke. Four confirmed
+instances, and the Flow Trade swap panel is currently a live example: it is empty for a legitimate
+structural reason (§3.5.1), and the screen cannot say so.
 
-**Validate first.** That the ETA is honest. All 13 samples in the front-runner lane landed on a
-single day — if the projection implies a smooth rate it will be wrong and will destroy trust
-faster than showing nothing.
+**Validate first.** That the API layer can distinguish the states at all. `.catch(() => setX([]))`
+discards the error — confirm status codes survive to the component before designing the UI.
 
-**First experiment.** Static panel on Strategies rendering `getQualificationProgress()` sorted by
-blocker count, with the eviction-style funnel and a *range* ("3 weeks at the 45-day rate, or one
-active range session"). No LLM. Half a day. Then check after two weeks whether the forecast
-matched reality.
-
----
-
-### 2. Honest Empty States (QW-2) — **Now**
-
-**Why.** This is the trust foundation. While a failed fetch and a genuine zero look the same,
-every future automation is unfalsifiable — the user cannot tell whether the agent did nothing
-because there was nothing to do, or because it broke. Fixing this is a prerequisite for Groups 2
-and 3, not a parallel nicety.
-
-**Validate first.** That the API layer can actually distinguish the states. `.catch(() => setX([]))`
-discards the error; confirm status codes survive to the component.
-
-**First experiment.** Fix `WatchlistManager.jsx:178` alone. Force a 502, confirm the panel says
+**First experiment.** Fix `WatchlistManager.jsx:178` alone. Force a 502 and confirm the panel says
 "could not reach the daemon" rather than rendering empty. Then sweep the remaining sites.
 
 ---
 
-### 3. Exception Inbox (HV-3) — **Now**
+### 2. One Ranker, Both Corpora (SR-1 + SR-2) — **Now**
 
-**Why.** It converts scattered latent defects into a worked queue, and the notification substrate
-(`notification_alerts`, `notification_policies`, delivery channels) already exists. It would have
-surfaced the permanently-locked `momentum_breakout` lane and the 11-day autopilot gap.
+**Why.** The largest capability unlock available, and almost none of it is new construction. A
+tuned six-signal ranker, an intent classifier, a diversity penalty and a live saves/views/dismisses
+feedback loop already exist — and serve only web results. The user's own 41 documents, 12 venture
+ideas, trade journal and workflows are searched with a substring match, or not at all. This is the
+clearest instance of the document's thesis: the capability is present, the wiring is not.
 
-**Validate first.** Whether recommended actions can be genuinely precomputed. An inbox of
-un-actionable observations becomes a graveyard within two weeks.
+**Validate first.** Whether the web-tuned weights transfer. Freshness at 0.10 and the source-prior
+table are meaningless for local records, and a two-year-old spec may be canonical rather than
+stale. Assume a separate weight set per corpus and confirm on real queries before shipping.
 
-**First experiment.** Ship with exactly three exception types drawn from real confirmed defects:
-lane-can-never-promote, strategy-produced-no-signals-in-30-days, workflow-run-failed. Each with a
-concrete next action. Measure: are items resolved or ignored?
-
----
-
-### 4. Single-Source Derived State (QW-3) — **Now**
-
-**Why.** The v4/v5 contradiction had the user believing autopilot was live for 11 days while it
-placed nothing. Confident wrongness is the most damaging failure a decision-support product can
-have, and this class of bug is structural — it recurs wherever a derived number is computed twice.
-
-**Validate first.** How many gating numbers are currently computed in more than one place. Audit
-before building.
-
-**First experiment.** A parity test asserting that for every strategy, the Strategies-page
-promoted count equals the count derived from `getEffectiveEntries()`. Extend to every ladder and
-risk number. Cheap, and it fails loudly.
+**First experiment.** Adapter for one record type only — documents — feeding the existing
+`rank.js`. Run twenty real historical queries against both the current substring filter and the
+ranked version, and score which surfaces the intended document higher. If ranking does not beat
+substring on a 41-document corpus, the corpus is too small to rank and SR-3 (capture) should come
+first instead.
 
 ---
 
-### 5. Quick-Fill (QW-4) — **Next**
+### 3. Ladder Forecast (QW-1 + FT-2) — **Now**
 
-**Why.** The highest-volume manual-effort saving, and it improves *consistency* — which is the
-input quality that HV-1 (compare), HV-7 (search) and AG-3 (pipeline) all depend on. Deterministic
-retrieval delivers most of the value with no LLM cost, so it sidesteps the 4096-token ceiling
-entirely.
+**Why.** It answers the exact question the user had to ask a human, using data the product already
+holds. Adding sample-velocity (FT-2) also separates "proving" from "will never prove" — an
+`open_drive` lane accruing 3 samples a month needs six months to a verdict, and nothing says so.
 
-**Validate first.** Whether nearest-record retrieval is accurate enough on a corpus this small.
-With ~12 venture items, similarity may be too noisy to be useful — test before building UI.
+**Validate first.** That the ETA is honest. All 13 samples in the front-runner lane landed on a
+single day; a projection implying a smooth rate will be wrong and will cost more trust than
+showing nothing.
 
-**First experiment.** Offline: for each existing venture idea, retrieve its 3 nearest neighbours
-and manually score whether their field values would have been correct prefills. If hit rate is
-below ~60%, defer — the anchoring risk outweighs the keystroke saving.
+**First experiment.** Static panel on Strategies rendering `getQualificationProgress()` sorted by
+blocker count, with the funnel and a *range* ("3 weeks at the 45-day rate, or one active range
+session"). No LLM. Half a day. Check after two weeks whether the forecast matched reality.
+
+---
+
+### 4. Resumable Stage Runs (VF-1) — **Now**
+
+**Why.** Venture Flow is the heaviest workflow in the product — six pipeline stages plus ten
+discovery stages, each a separate model call because the 4096-token ceiling forces staging. A
+failure at stage 8 currently discards all of it. Beyond recovery, checkpointing makes iterating on
+a *single* stage cheap, which is the mechanism by which output quality actually improves.
+
+**Validate first.** What correctly invalidates a cached stage. Get the hash inputs wrong and the
+system either never reuses anything (no benefit) or serves an incoherent mixed-vintage document
+(worse than no caching).
+
+**First experiment.** Checkpoint the ten discovery stages only, keyed on a hash of
+(prior stage output + prompt version + item fields). Re-run a completed discovery and confirm all
+ten replay from cache; then edit one field and confirm exactly the affected stages regenerate.
+
+---
+
+### 5. Ingest Enrichment (DOC-1) — **Now**
+
+**Why.** Summaries and tags are ranking inputs, so this compounds directly with item 2 — SR-1 will
+underperform on documents that have neither. It is also the highest-volume manual data-entry cost
+in the product, and enrichment at ingest is the only point where the user has context to confirm
+it cheaply.
+
+**Validate first.** Whether the 7B model produces a usable summary within the token budget for a
+long document. Chunked summarisation at 4096 tokens degrades badly on long inputs — test on the
+largest documents in the corpus, not the average.
+
+**First experiment.** Auto-tagging alone, constrained to the existing tag vocabulary, on the 41
+documents already stored. Compare proposed tags against the hand-applied ones and measure
+precision. Tagging is the cheapest of the three enrichments and the one that most improves
+retrieval, so it is the right first test of whether the chain is worth building.
+
+---
+
+**Immediately below the line**, and both still **Now** because they are cheap: Single-Source
+Derived State (QW-3) — the parity test that would have caught the v4/v5 drift — and Search-to-Save
+(SR-3), which is Low effort and feeds the ranking feedback signal. Quick-Fill (QW-4) drops to
+sixth: valuable, but its kill criterion (nearest-neighbour accuracy on ~12 records) is unresolved,
+and SR-1 improves retrieval for the same corpus with less anchoring risk.
 
 ---
 
