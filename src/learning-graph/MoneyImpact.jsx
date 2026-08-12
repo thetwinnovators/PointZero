@@ -1,36 +1,71 @@
 // src/learning-graph/MoneyImpact.jsx
 //
-// "Money impact" — replaces the Local storage donut, which reported 0% of a
-// 5.5 GB quota and could never say anything else.
+// "Money impact" — the two questions that decide whether the app is worth
+// running: is it saving me money, is it making me money.
 //
-// This slot answers the only two questions that make the app worth running:
-// is it saving me money, and is it making me money? Both halves are drawn
-// from real records, and where a number is paper, an estimate, or simply not
-// known, it says so on the face of the panel. A money figure that flatters is
-// worse than no money figure at all.
+// Today the answer to both is no, and the panel says so. An earlier version of
+// this file listed "Opportunities in flight → Venture Flow" and "Spending you
+// could cut → Money Flow", which were links dressed as value: one points at
+// ideas that do not clear the user's bar, the other at a module that is not
+// finished. A panel that implies progress it cannot evidence is the same
+// failure as the empty one it replaced.
 
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  PiggyBank, TrendingUp, TrendingDown, AlertTriangle, RefreshCw,
-  ArrowRight, Cpu, Wallet, Telescope,
+  TrendingUp, TrendingDown, AlertTriangle, RefreshCw, ArrowRight,
+  Wallet, Target, Lightbulb, Construction, Flag,
 } from 'lucide-react'
 import { flowTradeApi } from '../flow-trade/api.js'
+import { loadItems } from '../venture-flow/ventureFlowStorage.js'
 
 const money = (n) => {
   if (n == null || !Number.isFinite(n)) return '—'
-  const sign = n < 0 ? '−' : ''
   const v = Math.abs(n)
-  return `${sign}$${v >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : v.toFixed(2)}`
+  return `${n < 0 ? '−' : ''}$${v >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : v.toFixed(2)}`
 }
 
+// Mirrors the daemon's LTD_V5 gate, so "how close" here means the same thing
+// the engine means when it decides whether a lane may place real orders.
+const LTD = { minSample: 20, minExpectancyR: 0.05, maxDDR: 5 }
+
 /**
- * What the same local-model work would have cost on a hosted API.
+ * The lane with the fewest blockers between it and real capital.
  *
- * The rate is stated on screen because an unlabelled "you saved $X" built on a
- * private assumption is a made-up number wearing a dollar sign.
+ * `scorecard-effective` already returns the version-preferred row per lane —
+ * the exact rows the gate acts on — so filtering by version here would discard
+ * most of them and wrongly report that nothing is close.
  */
-const CLOUD_RATE_PER_CALL = 0.012   // ≈ mid-size hosted model, few-thousand-token call
+function closestLane(rows) {
+  const live = rows.filter((r) => {
+    if (r.status === 'disabled') return false
+    // A lane with no R ledger reports expectancy 0.00, which looks like "one
+    // blocker away" when it actually has no evidence at all. Exclude it rather
+    // than let an absence of data masquerade as near-success.
+    const hasR = (r.total_r ?? 0) !== 0 || (r.max_dd_r ?? 0) !== 0
+    return (r.sample_size ?? 0) > 0 && hasR
+  })
+
+  let best = null
+  for (const r of live) {
+    const n = r.sample_size ?? 0
+    const exp = n ? (r.total_r ?? 0) / n : 0
+    const dd = r.max_dd_r ?? 0
+
+    const blockers = []
+    // Sample count is a waiting problem — time fixes it. Expectancy and
+    // drawdown are edge problems, and no amount of patience fixes those, so
+    // they are weighted far heavier when picking what is genuinely closest.
+    let weight = 0
+    if (n < LTD.minSample) { blockers.push(`${LTD.minSample - n} more trades`); weight += 1 }
+    if (exp < LTD.minExpectancyR) { blockers.push(`its edge to turn positive (now ${exp.toFixed(2)}R)`); weight += 10 }
+    if (dd > LTD.maxDDR) { blockers.push(`drawdown back under ${LTD.maxDDR}R (now ${dd.toFixed(1)}R, and it only ratchets up)`); weight += 20 }
+
+    const cand = { name: `${r.strategy} · ${r.regime}`.replace(/_/g, ' '), blockers, weight, n, exp, dd }
+    if (!best || cand.weight < best.weight || (cand.weight === best.weight && cand.n > best.n)) best = cand
+  }
+  return best
+}
 
 function Row({ icon: Icon, label, value, detail, tone, to }) {
   const body = (
@@ -40,7 +75,7 @@ function Row({ icon: Icon, label, value, detail, tone, to }) {
         <span className="text-[12px] text-white/80">{label}</span>
         {detail && <span className="text-[10.5px] text-white/35 block leading-relaxed mt-0.5">{detail}</span>}
       </div>
-      <span className="text-[13.5px] font-semibold tabular-nums flex-shrink-0" style={{ color: tone }}>{value}</span>
+      {value && <span className="text-[13px] font-semibold tabular-nums flex-shrink-0" style={{ color: tone }}>{value}</span>}
     </div>
   )
   return to ? <Link to={to} className="block hover:bg-white/[0.02] rounded-lg -mx-1 px-1 transition-colors">{body}</Link> : body
@@ -48,15 +83,16 @@ function Row({ icon: Icon, label, value, detail, tone, to }) {
 
 export default function MoneyImpact() {
   const [state, setState] = useState('loading')
-  const [data, setData] = useState(null)
+  const [d, setD] = useState(null)
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
     setState('loading')
     Promise.allSettled([
       flowTradeApi.getPositions(),
-      flowTradeApi.getStatus(),
-    ]).then(([pos, status]) => {
+      flowTradeApi.getScorecardEffective().catch(() => flowTradeApi.getScorecard()),
+      loadItems(),
+    ]).then(([pos, sc, items]) => {
       if (pos.status !== 'fulfilled') {
         setError(pos.reason?.message ?? 'daemon unavailable')
         setState('error')
@@ -64,14 +100,20 @@ export default function MoneyImpact() {
       }
       const positions = Array.isArray(pos.value) ? pos.value : (pos.value?.positions ?? [])
       const closed = positions.filter((p) => p.pnl != null)
-      const realised = closed.reduce((s, p) => s + Number(p.pnl ?? 0), 0)
-      const wins = closed.filter((p) => Number(p.pnl) > 0).length
-      setData({
+      const rows = sc.status === 'fulfilled' ? (Array.isArray(sc.value) ? sc.value : (sc.value?.entries ?? [])) : []
+      const ideas = items.status === 'fulfilled' ? (items.value ?? []) : []
+      const scores = ideas.map((i) => i.compositeScore).filter((n) => typeof n === 'number')
+
+      setD({
         closedCount: closed.length,
-        realised,
-        wins,
-        openCount: positions.filter((p) => p.status === 'open').length,
-        environment: status.status === 'fulfilled' ? (status.value?.environment ?? 'paper') : 'paper',
+        realised: closed.reduce((s, p) => s + Number(p.pnl ?? 0), 0),
+        wins: closed.filter((p) => Number(p.pnl) > 0).length,
+        laneCount: rows.length,
+        promoted: rows.filter((r) => r.status === 'limited' || r.status === 'full').length,
+        closest: closestLane(rows),
+        ideaCount: ideas.length,
+        bestScore: scores.length ? Math.max(...scores) : null,
+        above85: scores.filter((s) => s >= 85).length,
       })
       setState('ok')
     })
@@ -79,22 +121,9 @@ export default function MoneyImpact() {
 
   useEffect(() => { load() }, [load])
 
-  // Local-model usage is a genuine avoided cost, but only if it is counted
-  // rather than guessed. Until a call ledger exists this stays absent instead
-  // of inventing a figure.
-  const llmCalls = null
-
-  const earning = data?.realised ?? null
-  const earningTone = earning == null ? 'rgba(255,255,255,0.45)' : earning >= 0 ? '#34d399' : '#fb7185'
-  const isPaper = (data?.environment ?? 'paper') !== 'live'
-
-  const headline = (() => {
-    if (state === 'error') return 'Can’t read the trading record right now.'
-    if (state === 'loading') return 'Checking…'
-    if (!data?.closedCount) return 'No closed trades yet, so there is no money result to report.'
-    const verb = earning >= 0 ? 'ahead' : 'down'
-    return `${isPaper ? 'On paper, ' : ''}Flow Trade is ${verb} ${money(Math.abs(earning))} across ${data.closedCount} closed trades.`
-  })()
+  const earning = d?.realised ?? null
+  const tone = earning == null ? 'rgba(255,255,255,0.45)' : earning >= 0 ? '#34d399' : '#fb7185'
+  const nothingWorking = d && d.promoted === 0 && d.above85 === 0
 
   return (
     <div className="glass-panel p-5">
@@ -111,14 +140,18 @@ export default function MoneyImpact() {
         </div>
       </div>
 
-      <p className="text-[12.5px] leading-relaxed mb-1" style={{ color: earningTone }}>{headline}</p>
+      {/* The verdict, not a hint of one. */}
+      {state === 'ok' && (
+        <p className="text-[12.5px] leading-relaxed mb-1" style={{ color: nothingWorking ? '#fb7185' : tone }}>
+          {nothingWorking
+            ? 'Neither goal is being served yet. Nothing here has made or saved you money.'
+            : `Flow Trade is ${earning >= 0 ? 'ahead' : 'down'} ${money(Math.abs(earning))} across ${d.closedCount} closed trades.`}
+        </p>
+      )}
 
-      {/* Paper is not money. Saying so once, plainly, beats a footnote nobody
-          reads — and this number is currently a loss. */}
-      {isPaper && data?.closedCount > 0 && (
+      {state === 'ok' && nothingWorking && (
         <p className="text-[11px] text-white/40 leading-relaxed mb-3">
-          This is simulated money. Nothing here has touched your balance, and a paper loss is
-          the cheapest possible place to find out a strategy does not work.
+          That is the honest position, and it is worth more than an encouraging one — you can act on it.
         </p>
       )}
 
@@ -126,50 +159,65 @@ export default function MoneyImpact() {
         <div className="divide-y" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
           <Row
             icon={earning >= 0 ? TrendingUp : TrendingDown}
-            label={isPaper ? 'Paper result, all closed trades' : 'Realised result'}
+            label="Paper result, all closed trades"
             value={money(earning)}
-            detail={`${data.wins} of ${data.closedCount} closed profitably${data.openCount ? ` · ${data.openCount} open` : ''}`}
-            tone={earningTone}
+            detail={`${d.wins} of ${d.closedCount} closed profitably · simulated money, never your balance`}
+            tone={tone}
             to="/flow-trade?tab=journal"
           />
 
           <Row
-            icon={Telescope}
-            label="Opportunities in flight"
-            value="Venture Flow"
-            detail="Ideas scored for build-worthiness before you spend time on them"
-            tone="#a78bfa"
-            to="/venture-flow"
+            icon={Target}
+            label="Strategies cleared to trade real capital"
+            value={`${d.promoted} / ${d.laneCount}`}
+            detail={d.promoted === 0
+              ? (d.closest
+                  ? `Closest is ${d.closest.name} — needs ${d.closest.blockers.join(' and ')}.`
+                  : 'No lane is close to clearing the validation ladder.')
+              : 'Promoted lanes may place real orders at reduced size.'}
+            tone={d.promoted === 0 ? '#fb7185' : '#34d399'}
+            to="/flow-trade?tab=strategies"
           />
 
           <Row
-            icon={PiggyBank}
-            label="Spending you could cut"
-            value="Money Flow"
-            detail="Recurring charges and habits, from your imported transactions"
-            tone="#7dd3fc"
-            to="/money-flow"
+            icon={Lightbulb}
+            label="Ideas clearing your 85 bar"
+            value={`${d.above85} / ${d.ideaCount}`}
+            detail={d.above85 === 0 && d.bestScore != null
+              ? `Best scores ${d.bestScore}. Nothing yet is worth your build time on the current scoring.`
+              : 'Ideas scored above your threshold.'}
+            tone={d.above85 === 0 ? '#fb7185' : '#34d399'}
+            to="/venture-flow"
           />
 
-          {/* Only shown once there is something real to count. */}
-          {llmCalls != null && (
-            <Row
-              icon={Cpu}
-              label="Avoided AI subscription cost"
-              value={money(llmCalls * CLOUD_RATE_PER_CALL)}
-              detail={`${llmCalls} local model runs · estimated at $${CLOUD_RATE_PER_CALL.toFixed(3)} per hosted call`}
-              tone="#34d399"
-            />
-          )}
+          {/* Said plainly rather than shown as a savings opportunity. */}
+          <Row
+            icon={Construction}
+            label="Money Flow"
+            detail="Not production-ready, so no saving is claimed from it here."
+            tone="#6b7280"
+            to="/money-flow"
+          />
         </div>
       )}
 
-      {state === 'ok' && llmCalls == null && (
-        <p className="text-[10.5px] text-white/25 leading-relaxed mt-2">
-          FlowAgent runs its model locally, so there is no per-call bill. That saving is not shown
-          as a figure because nothing counts the runs yet — an estimate with no measurement behind
-          it would just be a number with a dollar sign on it.
-        </p>
+      {/* One action, chosen because it is the shortest path to the first lane
+          that can actually trade — not a list of everything that could be done. */}
+      {state === 'ok' && nothingWorking && d.closest && (
+        <div className="mt-3 rounded-lg px-3 py-2"
+             style={{ background: 'rgba(56,189,248,0.06)', border: '1px solid rgba(56,189,248,0.22)' }}>
+          <div className="flex items-center gap-1.5 mb-1">
+            <Flag size={11} className="text-sky-300/80" aria-hidden="true" />
+            <span className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-sky-300/80">
+              Highest-leverage next move
+            </span>
+          </div>
+          <p className="text-[11.5px] text-white/65 leading-relaxed">
+            Get <span className="text-white/85">{d.closest.name}</span> over the line — it needs{' '}
+            {d.closest.blockers.join(' and ')}. Until one lane is promoted, the trading half of
+            FlowAgent cannot earn anything, however good the research gets.
+          </p>
+        </div>
       )}
 
       {state === 'error' && (
@@ -177,17 +225,15 @@ export default function MoneyImpact() {
              style={{ background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.2)' }}>
           <AlertTriangle size={11} className="text-amber-300/70 flex-shrink-0 mt-0.5" aria-hidden="true" />
           <span className="text-[11px] text-white/55 leading-relaxed">
-            The trading record lives on the daemon and it is not reachable ({error}). No result is
-            being reported because none can be read — not because there isn’t one.
+            The record lives on the daemon and it is not reachable ({error}). No result is reported
+            because none can be read — not because there isn’t one.
           </span>
         </div>
       )}
 
-      <Link
-        to="/flow-trade?tab=strategies"
-        className="mt-3 flex items-center gap-1.5 text-[11px] text-white/30 hover:text-white/60 transition-colors"
-      >
-        See which strategies earned their place
+      <Link to="/flow-trade?tab=strategies"
+            className="mt-3 flex items-center gap-1.5 text-[11px] text-white/30 hover:text-white/60 transition-colors">
+        See the full validation ladder
         <ArrowRight size={10} aria-hidden="true" />
       </Link>
     </div>
