@@ -76,6 +76,24 @@ export function registerLearningGraphRoutes(
     }
   })
 
+  /** Everything the graph is holding for a decision, with the evidence that
+   *  put it there. Deliberately NOT part of the daily brief: the brief is
+   *  scoped to a window, but something learned three days ago is still waiting
+   *  today. Counting these in the brief while listing them nowhere is what
+   *  made "35 items waiting for your decision" lead to an empty page. */
+  app.get('/learning-graph/pending', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const nodes = svc.listNodes({ status: ['pending_review'] })
+    return {
+      nodes: nodes.map((n) => ({
+        ...n,
+        // The card cannot ask for a decision without showing the basis for it.
+        evidence: svc.evidenceFor(n.id).slice(0, 3),
+      })),
+      total: nodes.length,
+    }
+  })
+
   app.post('/learning-graph/nodes/:id/confirm', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     try { return { node: svc.confirmNode((req.params as any).id) } }

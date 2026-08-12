@@ -44,6 +44,11 @@ export const learningGraphApi = {
   getGraph:   (q = {})  => req('GET', `/learning-graph/graph?${new URLSearchParams(q)}`),
   learn:      (input)   => req('POST', '/learning-graph/learn', input),
 
+  /** Everything held for a decision, regardless of when it was learned. Not
+   *  the brief's needsReview, which is window-scoped and only ever contained
+   *  contradictions. */
+  getPending: ()        => req('GET', '/learning-graph/pending'),
+
   getNode:    (id)      => req('GET', `/learning-graph/nodes/${id}`),
   confirmNode:(id)      => req('POST', `/learning-graph/nodes/${id}/confirm`, {}),
   setNodeStatus: (id, status, reason) => req('POST', `/learning-graph/nodes/${id}/status`, { status, reason }),

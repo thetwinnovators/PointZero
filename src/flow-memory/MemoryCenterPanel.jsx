@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import TabBar from '../components/ui/TabBar.jsx'
 import MemoryPermissionCard from './MemoryPermissionCard.jsx'
+import GraphPendingCards from '../learning-graph/GraphPendingCards.jsx'
 import { flowMemoryApi, CATEGORY_LABEL, CONFIDENCE_STYLE, STATUS_STYLE } from './api.js'
 import { showToast } from '../notifications/toastStore.js'
 
@@ -169,6 +170,9 @@ export default function MemoryCenterPanel() {
     [sub],
   )
   const pending = useResource(() => flowMemoryApi.getSuggestions().then((r) => r.suggestions), [])
+  // Lets the memory queue tell "genuinely empty" from "empty here, but the
+  // graph has items above" — the empty state must not contradict the screen.
+  const [graphPendingCount, setGraphPendingCount] = useState(0)
   const topics  = useResource(() => flowMemoryApi.getTopics().then((r) => r.topics), [])
   const trends  = useResource(() => flowMemoryApi.getTrends().then((r) => r.trends), [])
   const audit   = useResource(() => flowMemoryApi.getAudit({ limit: 200 }).then((r) => r.events), [])
@@ -285,8 +289,17 @@ export default function MemoryCenterPanel() {
         )}
 
         {sub === 'pending' && (
+          <>
+          {/* The graph holds its own queue. Both are "things FlowAgent wants to
+              keep, pending your decision", so they belong on one screen —
+              splitting them is how 35 items ended up counted here and listed
+              nowhere. */}
+          <GraphPendingCards onCountChange={setGraphPendingCount} />
+
           <Resource
-            state={pending.state === 'ok' && pending.data.length === 0 ? 'empty' : pending.state}
+            state={pending.state === 'ok' && pending.data.length === 0
+              ? (graphPendingCount > 0 ? 'ok' : 'empty')
+              : pending.state}
             error={pending.error}
             onRetry={pending.reload}
             empty="Nothing waiting on you. FlowAI files suggestions here instead of saving them."
@@ -308,6 +321,7 @@ export default function MemoryCenterPanel() {
               />
             ))}
           </Resource>
+          </>
         )}
 
         {sub === 'topics' && (
