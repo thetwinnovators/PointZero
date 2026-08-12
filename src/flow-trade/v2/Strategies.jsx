@@ -385,13 +385,31 @@ const SIDE_STYLE = {
   bearish: { label: 'Bearish', color: '#fb7185' },
   neutral: { label: 'Neutral', color: 'rgba(255,255,255,0.45)' },
 }
-// Hover proof for a W/L cell: how much of the record is real fills vs shadows.
 const fmtR = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}R`
+
+/** Real vs shadow split of one row's record. The daemon reports the REAL
+ *  subset, so shadows are the remainder — and a row with no resolved trades
+ *  omits the real fields entirely, hence the fallbacks. One helper feeds both
+ *  the SH W/L column and the hover proof, so the two can never disagree. */
+function splitWL(row) {
+  const losses     = row.losses ?? (row.n - row.wins)
+  const realN      = row.realN ?? 0
+  const realWins   = row.realWins ?? 0
+  const realLosses = row.realLosses ?? 0
+  const realNetR   = row.realNetR ?? 0
+  return {
+    losses, realN, realWins, realLosses, realNetR,
+    shN:      row.n - realN,
+    shWins:   row.wins - realWins,
+    shLosses: losses - realLosses,
+    shNetR:   (row.netR ?? 0) - realNetR,
+  }
+}
+
+// Hover proof for a W/L cell: how much of the record is real fills vs shadows.
 function wlTitle(row) {
   if (!row.n) return undefined
-  const losses = row.losses ?? (row.n - row.wins)
-  const realN = row.realN ?? 0, realWins = row.realWins ?? 0, realLosses = row.realLosses ?? 0, realNetR = row.realNetR ?? 0
-  const shN = row.n - realN, shWins = row.wins - realWins, shLosses = losses - realLosses, shNetR = row.netR - realNetR
+  const { realN, realWins, realLosses, realNetR, shN, shWins, shLosses, shNetR } = splitWL(row)
   const real = realN > 0
     ? `Real trades (credited to balance): ${realN} — ${realWins}W/${realLosses}L, ${fmtR(realNetR)}`
     : 'Real trades (credited to balance): none yet'
@@ -477,6 +495,7 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
             <thead><tr>
               <th style={TH}>Pattern</th><th style={TH}>Side</th><th style={TH}>Resolved trades</th>
               <th style={TH} title="Wins / losses — profitable vs losing resolved trades. Both sides feed the score: Net R and Confidence already net every loss against every win. Hover any row's W/L numbers for that pattern's real-vs-shadow split.">W / L</th>
+              <th style={TH} title="The shadow subset of W / L — simulated trades that were never credited to your balance. W / L to the left is the combined record; whatever is not shown here was a real fill. While nothing has earned its way up the validation ladder, almost the entire record is shadow, which is the system working as designed.">SH W / L</th>
               <th style={TH}>Net R</th>
               <th style={TH} title="Rolling last-20 window — the verdict's basis once it holds 10+ trades; all-time applies before that">Last 20</th>
               <th style={TH} title="Learned 0–100 score, re-estimated from the ledger on every refresh. Baseline = the system's own average R per trade across ALL resolved pattern trades; each pattern's average R (rolling last-20 once it holds 10+) pulls it away from that baseline in proportion to its evidence — a couple of trades barely move it, a real record moves it a lot. Nothing is hand-set.">Confidence</th>
@@ -499,6 +518,21 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
                       <span style={{ color:'#f87171' }}>{p.losses ?? (p.n - p.wins)}</span>
                     </>)}
                   </td>
+                  {/* Shadow subset. Dimmed against the combined W/L beside it —
+                      these never touched the balance, so they should not read
+                      with the same weight as a real fill. */}
+                  {(() => {
+                    const { shN, shWins, shLosses } = splitWL(p)
+                    return (
+                      <td style={{ ...TD, fontFamily:'monospace' }} title={wlTitle(p)}>
+                        {shN === 0 ? <span style={{ color:T.fgTertiary }}>—</span> : (<>
+                          <span style={{ color:'rgba(45,212,191,0.62)' }}>{shWins}</span>
+                          <span style={{ color:T.fgTertiary }}> / </span>
+                          <span style={{ color:'rgba(248,113,113,0.62)' }}>{shLosses}</span>
+                        </>)}
+                      </td>
+                    )
+                  })()}
                   <td style={{ ...TD, fontFamily:'monospace', color: p.netR > 0 ? '#2dd4bf' : p.netR < 0 ? '#f87171' : T.fgTertiary }}>
                     {p.netR > 0 ? '+' : ''}{p.netR.toFixed(2)}R
                   </td>
