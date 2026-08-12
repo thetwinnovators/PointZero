@@ -5,7 +5,10 @@ import type { VentureFlowService } from './ventureFlowService.js'
 // Matches the client's lifecycle: runtime statuses (draft/running/complete/
 // failed/partial), the migration sentinel ('legacy'), and the post-verdict
 // statuses from the evaluation redesign ('validated'/'parked'/'dropped').
+// 'proposed' precedes 'draft': a scouted idea FlowAgent wants to add, which
+// waits for the user's approval and is excluded from the Ideas list until then.
 const VALID_STATUS = new Set([
+  'proposed',
   'draft', 'running', 'complete', 'failed', 'partial',
   'legacy', 'validated', 'parked', 'dropped',
 ])

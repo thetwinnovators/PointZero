@@ -7,7 +7,7 @@ export interface VentureFlowItem {
   title: string
   problemStatement: string
   status:
-    | 'draft' | 'running' | 'complete' | 'failed' | 'partial'
+    | 'proposed' | 'draft' | 'running' | 'complete' | 'failed' | 'partial'
     | 'legacy' | 'validated' | 'parked' | 'dropped'
   wedge: string | null
   ideaScore: number | null

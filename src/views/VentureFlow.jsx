@@ -5,6 +5,7 @@ import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText
 import { ContextMenu } from '../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../hooks/useContextMenu.js'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
+import ScoutProposals from '../venture-flow/ScoutProposals.jsx'
 import { scoutIdeas } from '../venture-flow/ventureFlowApi.js'
 import { loadSignals, loadClusters } from '../opportunity-radar/storage/radarStorage.js'
 import IntelligenceTab from '../venture-intel/IntelligenceTab.jsx'
@@ -481,6 +482,41 @@ export default function VentureFlow() {
   // ── Idea Scout — daemon agent proposing cited drafts from your research ──
   const [scouting, setScouting] = useState(false)
   const [scoutMsg, setScoutMsg] = useState('')
+  const [proposalBusy, setProposalBusy] = useState(false)
+  // Deferred proposals stay out of the way for this session without being
+  // discarded — "not now" is not "no".
+  const [deferred, setDeferred] = useState(() => new Set())
+
+  // A proposal is a scouted idea awaiting approval; it is never part of the
+  // list the rest of the page treats as the user's ideas.
+  const proposals = items.filter((i) => i.status === 'proposed' && !deferred.has(i.id))
+  const approvedItems = items.filter((i) => i.status !== 'proposed')
+
+  const approveProposal = useCallback(async (item, edits) => {
+    setProposalBusy(true)
+    try {
+      await saveItem({ ...item, ...edits, status: 'draft', updatedAt: new Date().toISOString() })
+      showToast({ severity: 'success', title: 'Added to Venture Flow', body: edits?.title ?? item.title, durationMs: 4_000 })
+      await refresh()
+    } catch (e) {
+      showToast({ severity: 'warning', title: 'Could not add it', body: e?.message ?? String(e) })
+    } finally { setProposalBusy(false) }
+  }, [refresh])
+
+  const rejectProposal = useCallback(async (item) => {
+    setProposalBusy(true)
+    try {
+      await deleteItem(item.id)
+      showToast({ severity: 'info', title: 'Discarded', body: item.title, durationMs: 3_000 })
+      await refresh()
+    } catch (e) {
+      showToast({ severity: 'warning', title: 'Could not discard it', body: e?.message ?? String(e) })
+    } finally { setProposalBusy(false) }
+  }, [refresh])
+
+  const deferProposal = useCallback((item) => {
+    setDeferred((prev) => new Set([...prev, item.id]))
+  }, [])
 
   const runScout = useCallback(async () => {
     setScouting(true)
@@ -499,9 +535,9 @@ export default function VentureFlow() {
       // "nothing happened". So every outcome now raises a toast, and a
       // successful run moves you to where the drafts actually are.
       if (res.state === 'saved') {
-        const msg = `${res.saved} new draft${res.saved === 1 ? '' : 's'}: ${res.titles.join(' · ')}`
+        const msg = `${res.saved} idea${res.saved === 1 ? '' : 's'} to review: ${res.titles.join(' · ')}`
         setScoutMsg(msg)
-        showToast({ severity: 'success', title: `Scout drafted ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: res.titles.join(' · '), durationMs: 8_000 })
+        showToast({ severity: 'success', title: `Scout found ${res.saved} idea${res.saved === 1 ? '' : 's'} — approve to keep`, body: res.titles.join(' · '), durationMs: 8_000 })
         await refresh()
         setTab('ideas')
       } else if (res.state === 'insufficient-evidence') {
@@ -706,9 +742,18 @@ export default function VentureFlow() {
       {/* ── Venture Ideas tab ── */}
       {tab === 'ideas' && (
         <div className="px-6 py-6 flex-1">
+          {/* Scouted ideas wait above the grid until approved — FlowAgent does
+              not get to add to this list on its own. */}
+          <ScoutProposals
+            proposals={proposals}
+            busy={proposalBusy}
+            onApprove={approveProposal}
+            onReject={rejectProposal}
+            onDefer={deferProposal}
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             <SubmitCard onSubmit={() => setTab('submit')} />
-            {items.map((item) => (
+            {approvedItems.map((item) => (
               <VentureCard
                 key={item.id}
                 item={item}

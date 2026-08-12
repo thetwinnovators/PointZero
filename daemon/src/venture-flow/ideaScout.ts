@@ -280,7 +280,10 @@ export class IdeaScout {
           c.wedge ? `Wedge: ${c.wedge}` : null,
         ].filter(Boolean).join('\n\n'),
         shortSummary: c.why_now ? String(c.why_now).slice(0, 200) : null,
-        status: 'draft',
+        // Proposed, not draft. A scouted idea is FlowAgent putting something
+        // into the user's workspace unasked; it waits for approval the same
+        // way a suggested memory does, and the Ideas grid never shows it.
+        status: 'proposed',
         source: 'idea_scout',
         evidenceSummary: cited,
         schemaVersion: 2,
