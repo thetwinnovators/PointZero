@@ -82,6 +82,19 @@ export default function WhatFlowAILearned({ onFocusNode, compact = false }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [dups, setDups] = useState([])
+  // Collapsed by default. A busy day puts a hundred rows in here, and the
+  // counts above already say what happened — the detail is for when you go
+  // looking for it, not something to scroll past every visit.
+  const [openGroups, setOpenGroups] = useState(() => new Set())
+
+  const toggleGroup = useCallback((label) => {
+    setOpenGroups((prev) => {
+      const next = new Set(prev)
+      if (next.has(label)) next.delete(label)
+      else next.add(label)
+      return next
+    })
+  }, [])
 
   const load = useCallback(() => {
     const w = WINDOWS.find((x) => x.id === windowId) ?? WINDOWS[0]
@@ -219,27 +232,42 @@ export default function WhatFlowAILearned({ onFocusNode, compact = false }) {
                 No graph activity in this window. That is the honest answer, not an empty panel.
               </p>
             ) : (
-              brief.groups.slice(0, compact ? 2 : 6).map((g) => (
-                <div key={g.label}>
-                  <div className="flex items-center gap-1.5 mb-1.5">
-                    <ChevronRight size={10} className="text-white/25" aria-hidden="true" />
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-white/30">
-                      {g.label} ({g.events.length})
-                    </span>
-                  </div>
-                  <div className="space-y-1.5">
-                    {g.events.slice(0, compact ? 2 : 5).map((ev) => (
-                      <EventRow
-                        key={ev.id}
-                        ev={ev}
-                        busy={busy}
-                        onFocus={onFocusNode}
-                        onAcknowledge={(id) => act(() => learningGraphApi.acknowledge(id), 'Marked as read')}
+              brief.groups.slice(0, compact ? 2 : 6).map((g) => {
+                const open = openGroups.has(g.label)
+                return (
+                  <div key={g.label}>
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(g.label)}
+                      aria-expanded={open}
+                      className="flex items-center gap-1.5 mb-1.5 w-full text-left group"
+                    >
+                      <ChevronRight
+                        size={10}
+                        className="text-white/25 group-hover:text-white/50 transition-transform"
+                        style={{ transform: open ? 'rotate(90deg)' : 'none' }}
+                        aria-hidden="true"
                       />
-                    ))}
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-white/30 group-hover:text-white/50">
+                        {g.label} ({g.events.length})
+                      </span>
+                    </button>
+                    {open && (
+                      <div className="space-y-1.5">
+                        {g.events.slice(0, compact ? 2 : 5).map((ev) => (
+                          <EventRow
+                            key={ev.id}
+                            ev={ev}
+                            busy={busy}
+                            onFocus={onFocusNode}
+                            onAcknowledge={(id) => act(() => learningGraphApi.acknowledge(id), 'Marked as read')}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))
+                )
+              })
             )}
 
             {brief.risingTopics?.length > 0 && (
