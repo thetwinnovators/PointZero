@@ -24,6 +24,8 @@ import { VentureIntelService } from './venture-intel/intelService.js'
 import { registerVentureIntelRoutes } from './venture-intel/routes.js'
 import { LearningGraphService } from './learning-graph/graphService.js'
 import { registerLearningGraphRoutes } from './learning-graph/routes.js'
+import { DurableScheduler } from './producers/schedule.js'
+import { ProducerService } from './producers/producerService.js'
 import { MediaService } from './media/mediaService.js'
 import { registerMediaRoutes } from './media/routes.js'
 import { WorkflowService } from './workflows/workflowService.js'
@@ -620,9 +622,56 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     saveItem: (item) => { ventureFlowSvc.upsertItem(item as any) },
     notify: (n) => { notifSvc.emit(n).catch(() => {}) },
   })
+  // ── The ingest loop ───────────────────────────────────────────────────────
+  // Everything above this line could learn but was never asked to. The
+  // producer reads what the daemon already holds and writes it through the
+  // same guarded entrances a human action uses; the scheduler makes both it
+  // and Idea Scout run on a clock that survives a restart.
+  const producers = new ProducerService(join(CONFIG_DIR, 'producers.db'), {
+    listDocuments:    () => knowledgeSvc.listDocuments({ light: true }) as any[],
+    listVentureItems: () => ventureFlowSvc.listItems({ limit: 500 }) as any[],
+    listScorecard:    () => flowTrade.getScorecardEntries() as any[],
+    learn:  (input) => learningGraphSvc.learn(input),
+    ingest: (input) => ventureIntelSvc.ingest(input),
+  })
+
+  const scheduler = new DurableScheduler(join(CONFIG_DIR, 'schedules.json'))
+  scheduler.register({
+    id: 'ingest',
+    intervalMs: 30 * 60_000,
+    // Long enough for Flow Trade to connect and the DBs to settle.
+    bootDelayMs: 90_000,
+    run: async () => { producers.runOnce() },
+  })
+
   getEnv('IDEA_SCOUT')
-    .then((v) => { if (v !== 'off') ideaScout.start() })
-    .catch(() => ideaScout.start())
+    .then((v) => v !== 'off')
+    .catch(() => true)
+    .then((scoutEnabled) => {
+      if (scoutEnabled) {
+        scheduler.register({
+          id: 'idea-scout',
+          intervalMs: 7 * 24 * 3600_000,
+          bootDelayMs: 5 * 60_000,
+          run: async () => { await ideaScout.runOnce() },
+        })
+      }
+      scheduler.start()
+    })
+
+  /** What runs on its own, when it last ran, and what it found. The honest
+   *  answer to "is FlowAgent actually doing anything?". */
+  app.get('/producers/status', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return { jobs: scheduler.status(), lastIngest: producers.lastResult() }
+  })
+
+  /** Manual sweep — same path as the scheduled run, so what you see on demand
+   *  is what the clock does. */
+  app.post('/producers/run', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return producers.runOnce()
+  })
 
   // Manual trigger — the frontend passes radar signals/clusters (localStorage-
   // only data the daemon can't reach) in the body.
@@ -637,6 +686,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   })
 
   app.addHook('onClose', async () => {
+    scheduler.stop()
+    producers.close()
     ideaScout.stop()
     ollamaWatchdog.stop()
     flowTaskScheduler.stop()

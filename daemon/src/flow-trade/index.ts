@@ -261,6 +261,13 @@ export class FlowTradeModule {
     if (this.closeSyncTimer)  { clearInterval(this.closeSyncTimer);  this.closeSyncTimer  = null }
   }
 
+  /** Version-preferred scorecard rows, for readers outside the module. Same
+   *  rows the verdict and the promotion gate use — a second reader computing
+   *  its own view is how the v4/v5 contradiction happened. */
+  getScorecardEntries() {
+    return this.scorecard.getEffectiveEntries()
+  }
+
   /** Refresh broker equity — it drives position sizing and the daily-loss
    *  breaker. Cached 60 s; on failure the last known value stands (never
    *  revert to a made-up number). The first successful fetch of a trade date

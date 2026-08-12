@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildRegistry, ToolRegistry } from '../../src/tools/registry.js'
+import { CAPABILITY_GROUPS } from '../../src/types.js'
 
 describe('tools registry', () => {
   let root: string
@@ -21,9 +22,13 @@ describe('tools registry', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it('lists all 21 tool definitions', () => {
+  // No hardcoded total: the registry gains tools regularly, and a magic number
+  // turns every addition into a red suite. The invariants worth holding are
+  // that it is populated and that ids are unique.
+  it('lists well-formed tool definitions', () => {
     const defs = registry.list()
-    expect(defs).toHaveLength(21)
+    expect(defs.length).toBeGreaterThanOrEqual(21)
+    expect(new Set(defs.map((d) => d.id)).size).toBe(defs.length)
     expect(defs.find((d) => d.id === 'file.read')?.risk).toBe('read')
     expect(defs.find((d) => d.id === 'file.delete')?.risk).toBe('publish')
     expect(defs.find((d) => d.id === 'system.exec_inline')?.risk).toBe('publish')
@@ -54,7 +59,7 @@ describe('tools registry', () => {
 
   it('includes group on every tool with valid CapabilityGroup', () => {
     const defs = registry.list()
-    const validGroups = ['file', 'system', 'browser', 'git', 'code', 'docker_mcp']
+    const validGroups = [...CAPABILITY_GROUPS]
     for (const d of defs) {
       expect(d.group, `tool ${d.id} missing group`).toBeDefined()
       expect(validGroups).toContain(d.group)
