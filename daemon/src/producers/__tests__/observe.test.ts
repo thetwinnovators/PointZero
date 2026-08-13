@@ -119,18 +119,14 @@ describe('observeTradePerformance', () => {
     expect(observeTradePerformance([row({ sample_size: MIN_SAMPLE_FOR_EDGE - 1 })]).graph).toHaveLength(0)
   })
 
-  it('raises a problem only for a measured, sustained loss', () => {
-    expect(observeTradePerformance([row({ expectancy_r: -0.3 })]).intel).toHaveLength(1)
-    // Losing, but not on enough trades to call it a problem.
-    expect(observeTradePerformance([row({ expectancy_r: -0.3, sample_size: MIN_SAMPLE_FOR_PROBLEM - 1 })]).intel).toHaveLength(0)
-    // Winning cells are never problems.
+  // A losing strategy is not a venture problem. Worse, it can never become
+  // one: `validated` needs two independent source families and Flow Trade is
+  // permanently one, so the card would sit under "held below your threshold"
+  // forever. It belongs in the graph and in memory, both of which resolve.
+  it('never files a trading loss as a venture problem', () => {
+    expect(observeTradePerformance([row({ expectancy_r: -0.3 })]).intel).toHaveLength(0)
+    expect(observeTradePerformance([row({ expectancy_r: -0.3, sample_size: 500 })]).intel).toHaveLength(0)
     expect(observeTradePerformance([row()]).intel).toHaveLength(0)
-  })
-
-  it('scales severity with the size of the loss', () => {
-    expect(observeTradePerformance([row({ expectancy_r: -0.4 })]).intel[0]!.input.severity).toBe('high')
-    expect(observeTradePerformance([row({ expectancy_r: -0.15 })]).intel[0]!.input.severity).toBe('medium')
-    expect(observeTradePerformance([row({ expectancy_r: -0.02 })]).intel[0]!.input.severity).toBe('low')
   })
 
   // Live data caught this: the scorecard keeps a row per symbol bucket, so

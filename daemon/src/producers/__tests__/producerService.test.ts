@@ -11,6 +11,7 @@ describe('ProducerService', () => {
   let dir: string
   let learned: any[]
   let signals: any[]
+  let proposed: any[]
 
   const deps = (over: Partial<ProducerDeps> = {}): ProducerDeps => ({
     listDocuments: () => [{ id: 'd1', title: 'Loop engineering', tags: ['agents'] }],
@@ -18,6 +19,7 @@ describe('ProducerService', () => {
     listScorecard: () => [],
     learn: (i) => { learned.push(i); return i },
     ingest: (i) => { signals.push(i); return i },
+    suggestMemory: (i) => { proposed.push(i); return i },
     ...over,
   })
 
@@ -25,6 +27,7 @@ describe('ProducerService', () => {
     dir = mkdtempSync(join(tmpdir(), 'prod-'))
     learned = []
     signals = []
+    proposed = []
   })
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -77,16 +80,46 @@ describe('ProducerService', () => {
     s.close()
   })
 
-  it('raises trade signals through the intel loop, not the graph', () => {
+  // A losing strategy goes to the graph and to memory, never to the venture
+  // problem detector — that ladder needs two independent source families and
+  // Flow Trade is permanently one, so such a card could never resolve.
+  it('sends a losing strategy to the graph and memory, never to venture intel', () => {
     const s = svc(deps({
+      listDocuments: () => [],
       listScorecard: () => [{ strategy: 'failed_breakout_fade', regime: 'no_trade_chop', sample_size: 43, expectancy_r: -0.31, max_dd_r: 4.2 }],
     }))
     const r = s.runOnce()
-    expect(r.signals).toBe(1)
-    expect(signals[0].source).toBe('flow_trade')
-    expect(signals[0].raw).toMatch(/loses money/)
-    // The same row is also a fact about the strategy, so it lands in both.
-    expect(r.learned).toBe(2)
+    expect(r.signals).toBe(0)
+    expect(signals).toHaveLength(0)
+    expect(r.learned).toBe(1)
+    // Sample 43 clears the memory floor, and 4.2R drawdown is under the alarm,
+    // so exactly one pattern_performance memory and no risk rule.
+    expect(r.memories).toBe(1)
+    expect(proposed[0].category).toBe('pattern_performance')
+    expect(proposed[0].validation.sampleSize).toBe(43)
+    s.close()
+  })
+
+  it('proposes a standing risk rule when drawdown passes the ceiling', () => {
+    const s = svc(deps({
+      listDocuments: () => [],
+      listScorecard: () => [{ strategy: 'momentum_breakout', regime: 'trend_expansion', sample_size: 60, expectancy_r: 0.1, max_dd_r: 31 }],
+    }))
+    s.runOnce()
+    expect(proposed.map((p) => p.category).sort()).toEqual(['pattern_performance', 'risk_rule'])
+    expect(proposed.find((p) => p.category === 'risk_rule').content).toMatch(/ratchets up/)
+    s.close()
+  })
+
+  it('will not propose a memory from too few trades to mean anything', () => {
+    const s = svc(deps({
+      listDocuments: () => [],
+      listScorecard: () => [{ strategy: 'vwap_reclaim', regime: 'trend_pullback', sample_size: 12, expectancy_r: -0.4 }],
+    }))
+    const r = s.runOnce()
+    expect(r.memories).toBe(0)
+    // Still a graph edge — 12 trades is enough to relate, not to codify.
+    expect(r.learned).toBe(1)
     s.close()
   })
 
@@ -117,7 +150,7 @@ describe('ProducerService', () => {
   it('reports per-source counts', () => {
     const s = svc(deps())
     const r = s.runOnce()
-    expect(r.sources.map((x) => x.source)).toEqual(['documents', 'venture_flow', 'flow_trade'])
+    expect(r.sources.map((x) => x.source)).toEqual(['documents', 'venture_flow', 'flow_trade', 'memory'])
     expect(r.sources[0]!.written).toBe(1)
     expect(s.lastResult()?.learned).toBe(1)
     s.close()

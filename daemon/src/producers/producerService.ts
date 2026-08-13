@@ -18,6 +18,8 @@ import {
   type ObservableDocument, type ObservableScorecardRow, type ObservableVentureItem,
   type ObservationSet,
 } from './observe.js'
+import { observeMemories, type MemoryObservation } from './memoryObserve.js'
+import type { SuggestInput } from '../flow-memory/memoryService.js'
 
 /** Ceiling on writes per run. The first run over a large library would
  *  otherwise do everything at once; the rest is picked up on the next tick.
@@ -30,6 +32,9 @@ export interface ProducerDeps {
   listScorecard: () => ObservableScorecardRow[]
   learn: (input: LearnInput) => unknown
   ingest: (input: IngestInput) => unknown
+  /** Routed through suggest() so a proposed memory still obeys the permission
+   *  gate — this producer creates suggestions, never saved memories. */
+  suggestMemory: (input: SuggestInput) => unknown
 }
 
 export interface SourceReport {
@@ -48,6 +53,7 @@ export interface ProducerRunResult {
   sources: SourceReport[]
   learned: number
   signals: number
+  memories: number
   unchanged: number
   deferred: number
   failed: number
@@ -94,18 +100,20 @@ export class ProducerService {
 
   /** Each source is read behind its own guard. One module throwing must not
    *  cost the run everything the other modules had to offer. */
-  private collect(): { sets: Array<{ source: string; set: ObservationSet; error?: string }> } {
-    const sets: Array<{ source: string; set: ObservationSet; error?: string }> = []
-    const attempt = (source: string, fn: () => ObservationSet) => {
+  private collect(): { sets: Array<{ source: string; set: ObservationSet; memory: MemoryObservation[]; error?: string }> } {
+    const sets: Array<{ source: string; set: ObservationSet; memory: MemoryObservation[]; error?: string }> = []
+    const attempt = (source: string, fn: () => { set?: ObservationSet; memory?: MemoryObservation[] }) => {
       try {
-        sets.push({ source, set: fn() })
+        const r = fn()
+        sets.push({ source, set: r.set ?? { graph: [], intel: [] }, memory: r.memory ?? [] })
       } catch (e: any) {
-        sets.push({ source, set: { graph: [], intel: [] }, error: String(e?.message ?? e).slice(0, 300) })
+        sets.push({ source, set: { graph: [], intel: [] }, memory: [], error: String(e?.message ?? e).slice(0, 300) })
       }
     }
-    attempt('documents', () => observeDocuments(this.deps.listDocuments()))
-    attempt('venture_flow', () => observeVentureItems(this.deps.listVentureItems()))
-    attempt('flow_trade', () => observeTradePerformance(this.deps.listScorecard()))
+    attempt('documents', () => ({ set: observeDocuments(this.deps.listDocuments()) }))
+    attempt('venture_flow', () => ({ set: observeVentureItems(this.deps.listVentureItems()) }))
+    attempt('flow_trade', () => ({ set: observeTradePerformance(this.deps.listScorecard()) }))
+    attempt('memory', () => ({ memory: observeMemories(this.deps.listScorecard(), this.deps.listDocuments()) }))
     return { sets }
   }
 
@@ -114,16 +122,16 @@ export class ProducerService {
     const { sets } = this.collect()
     const reports: SourceReport[] = []
     let budget = MAX_WRITES_PER_RUN
-    let learned = 0, signals = 0, unchanged = 0, deferred = 0, failed = 0
+    let learned = 0, signals = 0, memories = 0, unchanged = 0, deferred = 0, failed = 0
 
-    for (const { source, set, error } of sets) {
+    for (const { source, set, memory, error } of sets) {
       const merged = mergeSets(set)
       const report: SourceReport = {
-        source, observed: merged.graph.length + merged.intel.length,
+        source, observed: merged.graph.length + merged.intel.length + memory.length,
         written: 0, unchanged: 0, deferred: 0, failed: 0, error,
       }
 
-      const apply = (key: string, hash: string, kind: 'graph' | 'intel', write: () => void) => {
+      const apply = (key: string, hash: string, kind: 'graph' | 'intel' | 'memory', write: () => void) => {
         if (!this.isNew(key, hash)) { report.unchanged++; unchanged++; return }
         if (budget <= 0) { report.deferred++; deferred++; return }
         budget--
@@ -133,7 +141,9 @@ export class ProducerService {
           // retried next run rather than being remembered as done.
           this.markSeen(key, hash, kind)
           report.written++
-          if (kind === 'graph') learned++; else signals++
+          if (kind === 'graph') learned++
+          else if (kind === 'intel') signals++
+          else memories++
         } catch (e: any) {
           report.failed++; failed++
           console.warn(`[producers] ${source} ${key} failed:`, e?.message ?? e)
@@ -142,6 +152,7 @@ export class ProducerService {
 
       for (const obs of merged.graph) apply(obs.key, obs.hash, 'graph', () => this.deps.learn(obs.input))
       for (const obs of merged.intel) apply(obs.key, obs.hash, 'intel', () => this.deps.ingest(obs.input))
+      for (const obs of memory) apply(obs.key, obs.hash, 'memory', () => this.deps.suggestMemory(obs.input))
 
       reports.push(report)
     }
@@ -149,6 +160,7 @@ export class ProducerService {
     const parts: string[] = []
     if (learned) parts.push(`${learned} thing${learned === 1 ? '' : 's'} learned`)
     if (signals) parts.push(`${signals} signal${signals === 1 ? '' : 's'} raised`)
+    if (memories) parts.push(`${memories} memor${memories === 1 ? 'y' : 'ies'} proposed`)
     if (deferred) parts.push(`${deferred} held for the next run`)
     if (failed) parts.push(`${failed} failed`)
     const summary = parts.length
@@ -157,7 +169,7 @@ export class ProducerService {
 
     this.last = {
       startedAt, finishedAt: now(), sources: reports,
-      learned, signals, unchanged, deferred, failed, summary,
+      learned, signals, memories, unchanged, deferred, failed, summary,
     }
     console.log(`[producers] ${summary}`)
     return this.last

@@ -2,6 +2,7 @@ import Fastify, { FastifyInstance } from 'fastify'
 import cors from '@fastify/cors'
 import { randomBytes } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadOrCreateConfig, saveActualPort, CONFIG_DIR } from './config.js'
 import { FlowTradeModule } from './flow-trade/index.js'
@@ -26,6 +27,8 @@ import { LearningGraphService } from './learning-graph/graphService.js'
 import { registerLearningGraphRoutes } from './learning-graph/routes.js'
 import { DurableScheduler } from './producers/schedule.js'
 import { ProducerService } from './producers/producerService.js'
+import { ResearchService } from './producers/research.js'
+import { SearxngClient } from './producers/searxng.js'
 import { MediaService } from './media/mediaService.js'
 import { registerMediaRoutes } from './media/routes.js'
 import { WorkflowService } from './workflows/workflowService.js'
@@ -633,6 +636,47 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     listScorecard:    () => flowTrade.getScorecardEntries() as any[],
     learn:  (input) => learningGraphSvc.learn(input),
     ingest: (input) => ventureIntelSvc.ingest(input),
+    // suggest() throws on a memory that fails its own floor (too few samples,
+    // muted category). That is the gate doing its job, so it is logged and
+    // skipped rather than failing the run.
+    suggestMemory: (input) => {
+      try { return flowMemorySvc.suggest(input) }
+      catch (e: any) { console.log(`[producers] memory declined: ${e?.message ?? e}`); return null }
+    },
+  })
+
+  // Research — the only job that brings in material FlowAgent did not already
+  // have. Everything else re-reads the user's own library.
+  const searxUrl = (await getEnv('SEARXNG_URL').catch(() => null)) || 'http://127.0.0.1:8888'
+  const searx = new SearxngClient(searxUrl)
+
+  /** Followed topics from the synced state blob — the same source Idea Scout
+   *  reads. FlowAgent researches the user's declared interests; it does not
+   *  pick its own subjects. Read fresh each run so following a new topic takes
+   *  effect without a restart. */
+  const followedTopics = (): string[] => {
+    try {
+      const raw = JSON.parse(readFileSync(join(CONFIG_DIR, 'state.json'), 'utf8'))
+      const st = raw?.state ?? raw ?? {}
+      const topics: any[] = Array.isArray(st.userTopics) ? st.userTopics : []
+      return topics
+        .map((t) => String(t?.query ?? t?.name ?? t?.slug ?? '').trim())
+        .filter(Boolean)
+    } catch { return [] }
+  }
+
+  const research = new ResearchService(join(CONFIG_DIR, 'research.db'), {
+    listTopics: followedTopics,
+    listDocuments: () => knowledgeSvc.listDocuments({ light: true }) as any[],
+    ensureFolder: (name) => {
+      const found = knowledgeSvc.listFolders().find((f) => f.name === name)
+      if (found) return found.id
+      const id = `folder_flowagent_research`
+      knowledgeSvc.upsertFolder({ id, name })
+      return id
+    },
+    saveDocument: (doc) => { knowledgeSvc.upsertDocument(doc as any) },
+    search: (q) => searx.search(q),
   })
 
   const scheduler = new DurableScheduler(join(CONFIG_DIR, 'schedules.json'))
@@ -642,6 +686,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     // Long enough for Flow Trade to connect and the DBs to settle.
     bootDelayMs: 90_000,
     run: async () => { producers.runOnce() },
+  })
+  scheduler.register({
+    id: 'research',
+    // Slower than ingest on purpose: this one leaves the machine, and a
+    // handful of good findings a day beats a firehose of near-duplicates.
+    intervalMs: 6 * 3600_000,
+    bootDelayMs: 3 * 60_000,
+    run: async () => { await research.runOnce() },
   })
 
   getEnv('IDEA_SCOUT')
@@ -663,7 +715,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
    *  answer to "is FlowAgent actually doing anything?". */
   app.get('/producers/status', async (req, reply) => {
     if (!requireAuth(req, reply)) return
-    return { jobs: scheduler.status(), lastIngest: producers.lastResult() }
+    return {
+      jobs: scheduler.status(),
+      lastIngest: producers.lastResult(),
+      lastResearch: research.lastResult(),
+      // Surfaced so a misconfigured or blocked search instance is diagnosable
+      // as a setup problem rather than looking like an empty internet.
+      search: { url: searxUrl },
+    }
   })
 
   /** Manual sweep — same path as the scheduled run, so what you see on demand
@@ -688,6 +747,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   app.addHook('onClose', async () => {
     scheduler.stop()
     producers.close()
+    research.close()
     ideaScout.stop()
     ollamaWatchdog.stop()
     flowTaskScheduler.stop()
