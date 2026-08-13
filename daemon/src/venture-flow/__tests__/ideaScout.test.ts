@@ -50,6 +50,22 @@ describe('buildEvidence', () => {
     }
   })
 
+  // The real state.json keys userTopics by topic id. This fixture used an
+  // array, so an Array.isArray guard passed every test while silently
+  // dropping all 22 of the user's followed topics in production.
+  it('reads userTopics keyed by id, the shape the app actually writes', () => {
+    const ev = buildEvidence({
+      userTopics: {
+        utopic_a: { id: 'utopic_a', name: 'Agentic AI', slug: 'agentic-ai', query: 'agentic AI', followed: true },
+        utopic_b: { id: 'utopic_b', name: 'UX Design', slug: 'ux-design', query: 'UX Design', followed: true },
+      },
+    }, [])
+    const topics = ev.filter(e => e.kind === 'topic').map(e => e.text)
+    assert.equal(topics.length, 2)
+    assert.ok(topics.some(t => t.includes('Agentic AI')), 'Agentic AI missing')
+    assert.ok(topics.some(t => t.includes('query: UX Design')), 'query missing')
+  })
+
   it('handles a null/empty state without throwing', () => {
     assert.deepEqual(buildEvidence(null, []), [])
   })

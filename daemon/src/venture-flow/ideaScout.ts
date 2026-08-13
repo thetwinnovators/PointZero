@@ -70,7 +70,12 @@ export function buildEvidence(
   const out: ScoutEvidence[] = []
   const st = state ?? {}
 
-  const topics: any[] = Array.isArray(st.userTopics) ? st.userTopics : []
+  // userTopics is an object keyed by topic id, not an array. Reading it with
+  // Array.isArray alone quietly yielded nothing, so Scout has been drafting
+  // ideas without a single one of the user's followed topics in its evidence.
+  const topics: any[] = Array.isArray(st.userTopics)
+    ? st.userTopics
+    : (st.userTopics && typeof st.userTopics === 'object' ? Object.values(st.userTopics) : [])
   for (const t of take(topics, CAPS.topic)) {
     const name = t?.name ?? t?.slug
     if (name) out.push({ kind: 'topic', text: `Followed topic: ${name}${t?.query ? ` (query: ${t.query})` : ''}` })

@@ -9,7 +9,7 @@
 // the two, so silence can be trusted.
 
 import { useEffect, useState } from 'react'
-import { Activity, AlertTriangle, PauseCircle } from 'lucide-react'
+import { Activity, AlertTriangle, Globe, PauseCircle } from 'lucide-react'
 import { learningGraphApi, relativeTime } from './api.js'
 
 /** "in 24 minutes" / "any moment now". Due-in-the-past means the tick simply
@@ -61,7 +61,9 @@ export default function IngestStatus() {
   const jobs = state.jobs ?? []
   const ingest = jobs.find((j) => j.id === 'ingest')
   const scout = jobs.find((j) => j.id === 'idea-scout')
+  const researchJob = jobs.find((j) => j.id === 'research')
   const last = state.lastIngest
+  const lastResearch = state.lastResearch
 
   if (!ingest) {
     return <Row icon={PauseCircle} tone="#9ca3af">Nothing is scheduled to run on its own.</Row>
@@ -91,6 +93,29 @@ export default function IngestStatus() {
 
       {failing && ingest.lastError && (
         <p className="text-[11px] text-red-300/70 pl-[18px]">{ingest.lastError}</p>
+      )}
+
+      {researchJob && (
+        <>
+          <Row icon={lastResearch?.searchBroken ? AlertTriangle : Globe}
+               tone={lastResearch?.searchBroken ? '#f87171' : '#7dd3fc'}>
+            {researchJob.lastRunAt ? (
+              <>
+                Searched the web <span className="text-white/70">{relativeTime(researchJob.lastRunAt)}</span>
+                {researchJob.nextDueAt && <span className="text-white/30"> · next {dueIn(researchJob.nextDueAt)}</span>}
+              </>
+            ) : (
+              <>Web research scheduled, first pass shortly after launch</>
+            )}
+          </Row>
+          {lastResearch && (
+            // A broken search must never read as a quiet week — that is the
+            // whole reason the service reports the two states separately.
+            <p className={`text-[11px] pl-[18px] ${lastResearch.searchBroken ? 'text-red-300/70' : 'text-white/40'}`}>
+              {lastResearch.summary}
+            </p>
+          )}
+        </>
       )}
 
       {scout && (

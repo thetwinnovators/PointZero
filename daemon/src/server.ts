@@ -658,8 +658,15 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     try {
       const raw = JSON.parse(readFileSync(join(CONFIG_DIR, 'state.json'), 'utf8'))
       const st = raw?.state ?? raw ?? {}
-      const topics: any[] = Array.isArray(st.userTopics) ? st.userTopics : []
+      // userTopics is an object keyed by topic id, not an array. Reading it
+      // with Array.isArray silently yields nothing, which is exactly how the
+      // research job reported "no followed topics" against 22 of them.
+      const raw_topics = st.userTopics
+      const topics: any[] = Array.isArray(raw_topics)
+        ? raw_topics
+        : (raw_topics && typeof raw_topics === 'object' ? Object.values(raw_topics) : [])
       return topics
+        .filter((t) => t?.followed !== false)
         .map((t) => String(t?.query ?? t?.name ?? t?.slug ?? '').trim())
         .filter(Boolean)
     } catch { return [] }
