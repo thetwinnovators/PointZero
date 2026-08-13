@@ -13,6 +13,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Check, X, Quote, Network } from 'lucide-react'
 import { learningGraphApi } from './api.js'
 import { showToast } from '../notifications/toastStore.js'
+import Pagination from '../components/ui/Pagination.jsx'
+import { usePaged } from '../hooks/usePaged.js'
+
+/** Cards are tall and each one asks for a decision. A short page keeps the
+ *  queue a task you can finish rather than a wall you scroll past. */
+const PAGE_SIZE = 5
 
 const TYPE_LABEL = {
   venture_opportunity: 'Venture opportunity',
@@ -45,6 +51,7 @@ export default function GraphPendingCards({ onCountChange }) {
   const [held, setHeld] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const paged = usePaged(nodes, PAGE_SIZE)
 
   const load = useCallback(async () => {
     try {
@@ -93,12 +100,17 @@ export default function GraphPendingCards({ onCountChange }) {
         </span>
       </div>
       {held?.count > 0 && <HeldNote held={held} inline />}
+      {paged.needsPaging && (
+        <p className="text-[11px] text-white/30">
+          Showing {paged.slice.length} of {paged.total} — decide these, then the next page.
+        </p>
+      )}
       <p className="text-[11.5px] text-white/40 leading-relaxed max-w-[680px]">
         FlowAgent recorded these but no autosave category covers them, so they are held here.
         Approving one lets it inform answers; dismissing removes it from the graph.
       </p>
 
-      {nodes.map((n) => (
+      {paged.slice.map((n) => (
         <div key={n.id} className="rounded-xl overflow-hidden"
              style={{ background: 'rgba(56,189,248,0.03)', border: '1px solid rgba(56,189,248,0.18)' }}>
           <div className="px-4 py-2 flex items-center gap-2"
@@ -151,6 +163,16 @@ export default function GraphPendingCards({ onCountChange }) {
           </div>
         </div>
       ))}
+
+      {paged.needsPaging && (
+        <Pagination
+          page={paged.page}
+          pageCount={paged.pageCount}
+          total={paged.total}
+          pageSize={PAGE_SIZE}
+          onChange={paged.setPage}
+        />
+      )}
     </div>
   )
 }

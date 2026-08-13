@@ -86,8 +86,8 @@ function Row({ icon: Icon, label, value, detail, tone, to, progress, target }) {
         </div>
         {detail && <span className="text-[10.5px] text-white/35 block leading-relaxed mt-0.5">{detail}</span>}
         {progress != null && (
-          <div className="h-[3px] rounded-full overflow-hidden mt-1.5" style={{ background: 'rgba(255,255,255,0.06)' }}>
-            <div className="h-full rounded-full"
+          <div className="h-[3px] overflow-hidden mt-1.5" style={{ background: 'rgba(255,255,255,0.2)' }}>
+            <div className="h-full"
                  style={{ width: `${Math.max(0, Math.min(100, progress * 100))}%`, background: tone }} />
           </div>
         )}

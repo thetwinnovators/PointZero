@@ -19,6 +19,12 @@ import {
 import TabBar from '../components/ui/TabBar.jsx'
 import MemoryPermissionCard from './MemoryPermissionCard.jsx'
 import GraphPendingCards from '../learning-graph/GraphPendingCards.jsx'
+import Pagination from '../components/ui/Pagination.jsx'
+import { usePaged } from '../hooks/usePaged.js'
+
+// Page sizes by how much room a row needs and how much thought it asks for.
+// A suggestion is a tall card carrying a decision; an audit line is one row.
+const PAGE = { memories: 10, pending: 5, topics: 10, trends: 8, audit: 25 }
 import { flowMemoryApi, CATEGORY_LABEL, CONFIDENCE_STYLE, STATUS_STYLE } from './api.js'
 import { showToast } from '../notifications/toastStore.js'
 
@@ -173,9 +179,19 @@ export default function MemoryCenterPanel() {
   // Lets the memory queue tell "genuinely empty" from "empty here, but the
   // graph has items above" — the empty state must not contradict the screen.
   const [graphPendingCount, setGraphPendingCount] = useState(0)
+
   const topics  = useResource(() => flowMemoryApi.getTopics().then((r) => r.topics), [])
   const trends  = useResource(() => flowMemoryApi.getTrends().then((r) => r.trends), [])
   const audit   = useResource(() => flowMemoryApi.getAudit({ limit: 200 }).then((r) => r.events), [])
+
+  // Paged so these panels stay a readable task instead of an endless scroll.
+  // Each clamps its own page when the list shrinks under an approve or reject.
+  // Declared after every resource above — these read their data.
+  const pagedMemories = usePaged(memories.data ?? [], PAGE.memories)
+  const pagedPending  = usePaged(pending.data ?? [],  PAGE.pending)
+  const pagedTopics   = usePaged(topics.data ?? [],   PAGE.topics)
+  const pagedTrends   = usePaged(trends.data ?? [],   PAGE.trends)
+  const pagedAudit    = usePaged(audit.data ?? [],    PAGE.audit)
 
   useEffect(() => {
     if (!focusId) return
@@ -282,9 +298,13 @@ export default function MemoryCenterPanel() {
                 : `No ${sub === 'flow_trade' ? 'Flow Trade' : 'research'} memories yet — FlowAI will ask before saving the first one.`
             }
           >
-            {(memories.data ?? []).map((m) => (
+            {pagedMemories.slice.map((m) => (
               <MemoryRow key={m.id} m={m} onAction={onMemoryAction} focused={m.id === focusId} />
             ))}
+            {pagedMemories.needsPaging && (
+              <Pagination page={pagedMemories.page} pageCount={pagedMemories.pageCount} total={pagedMemories.total}
+                          pageSize={PAGE.memories} onChange={pagedMemories.setPage} />
+            )}
           </Resource>
         )}
 
@@ -304,7 +324,7 @@ export default function MemoryCenterPanel() {
             onRetry={pending.reload}
             empty="Nothing waiting on you. FlowAI files suggestions here instead of saving them."
           >
-            {(pending.data ?? []).map((sug) => (
+            {pagedPending.slice.map((sug) => (
               <MemoryPermissionCard
                 key={sug.id}
                 suggestion={sug}
@@ -320,6 +340,10 @@ export default function MemoryCenterPanel() {
                 )}
               />
             ))}
+                    {pagedPending.needsPaging && (
+            <Pagination page={pagedPending.page} pageCount={pagedPending.pageCount} total={pagedPending.total}
+                        pageSize={PAGE.pending} onChange={pagedPending.setPage} />
+          )}
           </Resource>
           </>
         )}
@@ -331,7 +355,7 @@ export default function MemoryCenterPanel() {
             onRetry={topics.reload}
             empty="No research topics yet."
           >
-            {(topics.data ?? []).map((t) => (
+            {pagedTopics.slice.map((t) => (
               <div key={t.id} className="rounded-lg px-4 py-3 flex items-start gap-3" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -363,6 +387,10 @@ export default function MemoryCenterPanel() {
                 </button>
               </div>
             ))}
+                    {pagedTopics.needsPaging && (
+            <Pagination page={pagedTopics.page} pageCount={pagedTopics.pageCount} total={pagedTopics.total}
+                        pageSize={PAGE.topics} onChange={pagedTopics.setPage} />
+          )}
           </Resource>
         )}
 
@@ -379,7 +407,7 @@ export default function MemoryCenterPanel() {
               onRetry={trends.reload}
               empty="No trends detected yet. FlowAI needs to see a subject recur before suggesting it."
             >
-              {(trends.data ?? []).map((t) => (
+              {pagedTrends.slice.map((t) => (
                 <div key={t.subject} className="rounded-lg px-4 py-3" style={{ background: 'rgba(52,211,153,0.05)', border: '1px solid rgba(52,211,153,0.22)' }}>
                   <div className="flex items-center gap-2">
                     <TrendingUp size={13} className="text-emerald-300/70" aria-hidden="true" />
@@ -423,6 +451,10 @@ export default function MemoryCenterPanel() {
                   </div>
                 </div>
               ))}
+                        {pagedTrends.needsPaging && (
+              <Pagination page={pagedTrends.page} pageCount={pagedTrends.pageCount} total={pagedTrends.total}
+                          pageSize={PAGE.trends} onChange={pagedTrends.setPage} />
+            )}
             </Resource>
           </>
         )}
@@ -554,7 +586,7 @@ export default function MemoryCenterPanel() {
             empty="No memory activity yet."
           >
             <div className="rounded-lg overflow-hidden" style={{ border: '1px solid rgba(255,255,255,0.07)' }}>
-              {(audit.data ?? []).map((e, i) => (
+              {pagedAudit.slice.map((e, i) => (
                 <div key={e.id} className="flex items-start gap-3 px-4 py-2" style={{ background: i % 2 ? 'rgba(255,255,255,0.015)' : 'transparent' }}>
                   <span className="text-[10.5px] text-white/30 w-[92px] flex-shrink-0 pt-0.5">{relative(e.timestamp)}</span>
                   <span
@@ -573,6 +605,10 @@ export default function MemoryCenterPanel() {
                 </div>
               ))}
             </div>
+                    {pagedAudit.needsPaging && (
+            <Pagination page={pagedAudit.page} pageCount={pagedAudit.pageCount} total={pagedAudit.total}
+                        pageSize={PAGE.audit} onChange={pagedAudit.setPage} />
+          )}
           </Resource>
         )}
       </div>
