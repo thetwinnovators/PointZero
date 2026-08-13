@@ -111,6 +111,25 @@ describe('ProducerService', () => {
     s.close()
   })
 
+  // Counting tags and sourceTypes produced cards that failed the only question
+  // that matters — what would FlowAgent do differently if this were saved?
+  // "Upload is a main source" names which button was pressed; "Actively
+  // researching One pager" names a document format. Neither improves an answer.
+  it('proposes nothing from document counts alone', () => {
+    const s = svc(deps({
+      listScorecard: () => [],
+      listDocuments: () => Array.from({ length: 40 }, (_, i) => ({
+        id: `d${i}`, title: `Doc ${i}`, sourceType: 'upload', tags: ['one-pager', 'build-kit'],
+      })),
+    }))
+    const r = s.runOnce()
+    expect(r.memories).toBe(0)
+    expect(proposed).toHaveLength(0)
+    // The documents are still learned as graph nodes — that part was fine.
+    expect(r.learned).toBeGreaterThan(0)
+    s.close()
+  })
+
   it('will not propose a memory from too few trades to mean anything', () => {
     const s = svc(deps({
       listDocuments: () => [],

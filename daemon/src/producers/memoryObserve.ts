@@ -23,11 +23,25 @@ export type MemoryObservation = Observation<SuggestInput>
 export const MIN_SAMPLE_FOR_MEMORY = 25
 /** Drawdown in R past which a cell is a standing risk note, not a stat. */
 export const DRAWDOWN_R_ALARM = 5
-/** Documents on one subject before it counts as something being researched. */
-export const MIN_DOCS_FOR_TOPIC = 3
-/** Documents from one source before a preference is real rather than a habit
- *  of a single afternoon. */
-export const MIN_DOCS_FOR_SOURCE = 5
+// There are deliberately no library observers here any more.
+//
+// The first version counted document tags and sourceTypes. Both produced cards
+// that could not survive the question "what would FlowAgent do differently if
+// this were saved?".
+//
+// sourceType only ever holds an ingestion mechanism — upload, workflow,
+// pasted, ai_summary. "Upload is a main source" describes which button was
+// pressed, not where an idea came from, and no answer improves by knowing it.
+//
+// Tags mix real subjects with document formats and internal markers, so
+// counting them proposed "Actively researching One pager" beside "Actively
+// researching Agentic AI" with no way to tell them apart. And the honest
+// version of the good half is already known: followed topics are declared
+// explicitly, so a memory restating them adds nothing.
+//
+// What survives is what is both measured and not otherwise durable: trading
+// outcomes. If library memories return, they need a real subject taxonomy
+// behind them, not a tag histogram.
 
 /** Measured trading outcomes → pattern performance and risk rules. */
 export function observeTradeMemories(rows: ObservableScorecardRow[]): MemoryObservation[] {
@@ -50,7 +64,9 @@ export function observeTradeMemories(rows: ObservableScorecardRow[]): MemoryObse
         title: `${strategy} in ${regime}`,
         content: `${strategy} ${verdict} in ${regime}: ${expR.toFixed(2)}R expectancy over ${sample} resolved trades.`,
         category: 'pattern_performance',
-        rationale: 'Measured from resolved trades in the validation scorecard, not from a model opinion.',
+        // The card heads this "Why this is useful", so it has to answer that
+        // and not describe where the number came from.
+        rationale: `Saving this lets FlowAgent answer "how does ${strategy} do in ${regime}?" straight from the record, and give the same answer every time instead of re-deriving it.`,
         evidenceSummary: `${sample} resolved trades · expectancy ${expR.toFixed(2)}R · max drawdown ${ddR.toFixed(2)}R`,
         validation: { sampleSize: sample },
         source: { type: 'trade_history' },
@@ -69,7 +85,7 @@ export function observeTradeMemories(rows: ObservableScorecardRow[]): MemoryObse
           title: `${strategy} × ${regime} cannot clear the drawdown ceiling`,
           content: `${strategy} in ${regime} has drawn down ${ddR.toFixed(2)}R against a ceiling of ${DRAWDOWN_R_ALARM}R. Peak drawdown only ratchets up, so this pairing cannot be promoted on its current record however its expectancy moves.`,
           category: 'risk_rule',
-          rationale: 'Recorded peak drawdown against the promotion ceiling.',
+          rationale: `Saving this explains why ${strategy} × ${regime} stays out of autopilot, so asking "why isn't this trading?" gets the real constraint rather than a fresh guess.`,
           evidenceSummary: `${sample} trades · peak drawdown ${ddR.toFixed(2)}R · ceiling ${DRAWDOWN_R_ALARM}R`,
           validation: { sampleSize: sample },
           source: { type: 'trade_history' },
@@ -82,68 +98,12 @@ export function observeTradeMemories(rows: ObservableScorecardRow[]): MemoryObse
   return out
 }
 
-/** What the library says is actually being researched, and where it comes
- *  from. Both are counts over documents the user chose to keep. */
-export function observeLibraryMemories(docs: ObservableDocument[]): MemoryObservation[] {
-  const out: MemoryObservation[] = []
-  const byTag = new Map<string, number>()
-  const bySource = new Map<string, number>()
-
-  for (const d of docs ?? []) {
-    if (!d?.id) continue
-    for (const t of d.tags ?? []) {
-      const tag = String(t ?? '').trim()
-      if (tag) byTag.set(tag, (byTag.get(tag) ?? 0) + 1)
-    }
-    const src = String(d.sourceType ?? '').trim()
-    if (src && src !== 'auto_research') bySource.set(src, (bySource.get(src) ?? 0) + 1)
-  }
-
-  for (const [tag, n] of byTag) {
-    if (n < MIN_DOCS_FOR_TOPIC) continue
-    out.push({
-      key: `mem:topic:${tag.toLowerCase()}`,
-      // Bucket the count so one new document does not re-propose the memory.
-      hash: hashOf(Math.floor(n / 5)),
-      input: {
-        title: `Actively researching ${humanise(tag)}`,
-        content: `${n} documents in the library are filed under ${humanise(tag)}.`,
-        category: 'research_topic',
-        rationale: 'Counted from documents you saved, not inferred from browsing.',
-        evidenceSummary: `${n} saved documents tagged ${tag}`,
-        validation: { sampleSize: n },
-        source: { type: 'research' },
-        tags: [tag],
-      },
-    })
-  }
-
-  const totalSourced = [...bySource.values()].reduce((a, b) => a + b, 0)
-  for (const [src, n] of bySource) {
-    if (n < MIN_DOCS_FOR_SOURCE) continue
-    const share = totalSourced > 0 ? Math.round((n / totalSourced) * 100) : 0
-    out.push({
-      key: `mem:source:${src.toLowerCase()}`,
-      hash: hashOf(Math.floor(n / 5)),
-      input: {
-        title: `${humanise(src)} is a main source`,
-        content: `${n} of ${totalSourced} saved documents (${share}%) come from ${humanise(src)}.`,
-        category: 'source_preference',
-        rationale: 'Counted from the source of documents you kept.',
-        evidenceSummary: `${n}/${totalSourced} documents · ${share}%`,
-        validation: { sampleSize: n },
-        source: { type: 'research' },
-        tags: [src],
-      },
-    })
-  }
-
-  return out
-}
-
+/** `docs` is accepted and unused: the signature is the producer's contract and
+ *  a real subject taxonomy would use it. Dropping the parameter now would only
+ *  have to be added back. */
 export function observeMemories(
   rows: ObservableScorecardRow[],
-  docs: ObservableDocument[],
+  _docs: ObservableDocument[],
 ): MemoryObservation[] {
-  return [...observeTradeMemories(rows), ...observeLibraryMemories(docs)]
+  return observeTradeMemories(rows)
 }
