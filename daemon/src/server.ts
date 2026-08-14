@@ -688,7 +688,12 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     // page to discover it is in Chinese, though the body is checked too —
     // search language hints are advisory.
     search: (q) => searx.search(q, { language: 'en' }),
-    readArticle: (url) => fetchArticle(url),
+    // Fetches and extracts locally. Anonymous Jina Reader is refused from
+    // this network, and local-first is the point — set JINA_API_KEY only if
+    // you want their extraction instead.
+    readArticle: async (url) => fetchArticle(url, {
+      jinaKey: (await getEnv('JINA_API_KEY').catch(() => null)) || undefined,
+    }),
   })
 
   const scheduler = new DurableScheduler(join(CONFIG_DIR, 'schedules.json'))

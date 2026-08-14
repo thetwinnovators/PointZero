@@ -4,8 +4,8 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import {
-  MIN_ARTICLE_WORDS, fetchArticle, hostOf, isAllowedSource, isEnglish,
-  judgeArticle, nonLatinRatio, parseJina, wordCount,
+  MIN_ARTICLE_WORDS, fetchArticle, hostOf, htmlToText, isAllowedSource, isEnglish,
+  judgeArticle, nonLatinRatio, parseJina, titleFromHtml, wordCount,
 } from '../extract.js'
 
 const words = (n: number, w = 'engineering') => Array(n).fill(w).join(' ')
@@ -98,17 +98,66 @@ describe('judgeArticle', () => {
   })
 })
 
+describe('htmlToText', () => {
+  it('drops scripts, styles and navigation furniture', () => {
+    const out = htmlToText(`
+      <html><head><title>T</title><style>.a{color:red}</style></head>
+      <body><nav>Home About Pricing</nav><script>track()</script>
+      <p>The actual sentence.</p><footer>© 2026</footer></body></html>`)
+    expect(out).toContain('The actual sentence.')
+    expect(out).not.toMatch(/track\(\)|color:red|Home About|© 2026/)
+  })
+
+  it('prefers the article container when it holds the substance', () => {
+    const body = words(400)
+    const out = htmlToText(`<body><div>sidebar</div><article><p>${body}</p></article></body>`)
+    expect(out).toContain('engineering')
+    expect(out).not.toContain('sidebar')
+  })
+
+  it('keeps the whole body when the article tag is a stub', () => {
+    const out = htmlToText(`<body><article>tiny</article><p>${words(300)}</p></body>`)
+    expect(wordCount(out)).toBeGreaterThan(200)
+  })
+
+  it('turns block ends into paragraph breaks rather than welding words', () => {
+    expect(htmlToText('<p>One</p><p>Two</p>')).toBe('One\n\nTwo')
+    expect(htmlToText('<li>A</li><li>B</li>')).toContain('• A')
+  })
+
+  it('decodes entities so text reads as written', () => {
+    expect(htmlToText('<p>Tom &amp; Jerry &mdash; &quot;hi&quot; &#65;</p>')).toBe('Tom & Jerry — "hi" A')
+  })
+})
+
+describe('titleFromHtml', () => {
+  it('prefers the open-graph title', () => {
+    expect(titleFromHtml('<meta property="og:title" content="Real Title"><title>Site — Real Title</title>'))
+      .toBe('Real Title')
+  })
+  it('falls back to the title tag', () => {
+    expect(titleFromHtml('<title>Just This &amp; That</title>')).toBe('Just This & That')
+  })
+})
+
 describe('fetchArticle', () => {
-  const reply = (text: string, status = 200) => vi.fn().mockResolvedValue({
+  const reply = (text: string, status = 200, type = 'text/html') => vi.fn().mockResolvedValue({
     ok: status < 400, status, text: async () => text,
+    headers: { get: () => type },
   } as any)
 
-  it('returns the parsed body with a word count', async () => {
+  it('fetches the page directly and extracts the body', async () => {
     const a = await fetchArticle('https://e.com/a', {
-      fetchImpl: reply(`Title: Real Article\n\nMarkdown Content:\n${words(500)}`) as any,
+      fetchImpl: reply(`<html><head><title>Real Article</title></head><body><p>${words(500)}</p></body></html>`) as any,
     })
     expect(a.title).toBe('Real Article')
     expect(a.wordCount).toBe(500)
+  })
+
+  it('refuses a PDF or image rather than extracting binary noise', async () => {
+    await expect(fetchArticle('https://e.com/a.pdf', {
+      fetchImpl: reply('%PDF-1.7 binary', 200, 'application/pdf') as any,
+    })).rejects.toThrow(/not a readable page/)
   })
 
   it('reports a fetch failure instead of returning something empty', async () => {
@@ -117,5 +166,16 @@ describe('fetchArticle', () => {
     await expect(fetchArticle('https://e.com/a', {
       fetchImpl: vi.fn().mockRejectedValue(new Error('timeout')) as any,
     })).rejects.toThrow(/could not fetch/)
+  })
+
+  // Anonymous Jina is refused from this network, so the key path stays opt-in.
+  it('uses Jina only when a key is supplied', async () => {
+    const direct = reply('<body><p>direct</p></body>')
+    await fetchArticle('https://e.com/a', { fetchImpl: direct as any })
+    expect(String(direct.mock.calls[0]![0])).toBe('https://e.com/a')
+
+    const viaJina = reply('Title: J\n\nMarkdown Content:\nfrom jina')
+    await fetchArticle('https://e.com/a', { fetchImpl: viaJina as any, jinaKey: 'k' })
+    expect(String(viaJina.mock.calls[0]![0])).toContain('r.jina.ai')
   })
 })

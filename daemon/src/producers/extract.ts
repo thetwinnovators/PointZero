@@ -90,7 +90,8 @@ export function wordCount(text: string): number {
 }
 
 /** Jina prefixes its output with a small header block. Strip it so the stored
- *  document starts at the prose rather than at metadata. */
+ *  document starts at the prose rather than at metadata. Kept because Jina is
+ *  still used when a key is configured. */
 export function parseJina(raw: string): { title: string; text: string } {
   const s = String(raw ?? '')
   const title = s.match(/^Title:\s*(.+)$/m)?.[1]?.trim() ?? ''
@@ -99,11 +100,78 @@ export function parseJina(raw: string): { title: string; text: string } {
   return { title, text: body.trim() }
 }
 
+// ── Local reader mode ────────────────────────────────────────────────────────
+//
+// Anonymous Jina Reader is refused from this network ("blocked from performing
+// anonymous queries due to bad network reputation"), and the app's own promise
+// is local-first with no cloud required. So the default path fetches the page
+// and extracts it here. No DOM library is needed for the job at hand: find the
+// article container, drop the furniture, keep the prose.
+
+const DROP_ELEMENTS = ['script', 'style', 'noscript', 'svg', 'head', 'nav', 'header', 'footer', 'aside', 'form', 'iframe', 'template']
+
+const ENTITIES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  mdash: '—', ndash: '–', hellip: '…', rsquo: '’', lsquo: '‘',
+  ldquo: '“', rdquo: '”', middot: '·', bull: '•',
+}
+
+export function decodeEntities(s: string): string {
+  return String(s ?? '')
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&([a-z]+);/gi, (m, name) => ENTITIES[String(name).toLowerCase()] ?? m)
+}
+
+export function titleFromHtml(html: string): string {
+  const og = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)?.[1]
+  const t = og ?? html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? ''
+  return decodeEntities(t).replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * HTML to readable text. Prefers <article> or <main> when one holds most of
+ * the page, because that is where publishers put the piece; falls back to the
+ * whole body with the furniture removed.
+ */
+export function htmlToText(html: string): string {
+  let s = String(html ?? '')
+
+  s = s.replace(/<!--[\s\S]*?-->/g, '')
+  for (const tag of DROP_ELEMENTS) {
+    s = s.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, 'gi'), ' ')
+    s = s.replace(new RegExp(`<${tag}\\b[^>]*\\/?>`, 'gi'), ' ')
+  }
+
+  // Prefer the article container when it carries the substance. A tiny
+  // <article> on an index page should not win over the real body.
+  const container = s.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1]
+    ?? s.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]
+  if (container && container.length > s.length * 0.25) s = container
+
+  s = s
+    .replace(/<(br|hr)\b[^>]*\/?>/gi, '\n')
+    .replace(/<\/(p|div|section|li|tr|h[1-6]|blockquote|pre)\s*>/gi, '\n\n')
+    .replace(/<li\b[^>]*>/gi, '\n• ')
+    .replace(/<[^>]+>/g, ' ')
+
+  return decodeEntities(s)
+    .replace(/[ \t ]+/g, ' ')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 export interface FetchDeps {
   fetchImpl?: typeof fetch
-  baseUrl?: string
   timeoutMs?: number
+  /** Set to route through Jina Reader instead of fetching directly. Anonymous
+   *  use is refused from many networks, so this is opt-in via JINA_API_KEY. */
+  jinaKey?: string
 }
+
+/** Sent so publishers return the article rather than a bot challenge. */
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 FlowAgent/1.0'
 
 /**
  * Fetch a URL as readable text. Throws with a stated reason rather than
@@ -112,23 +180,40 @@ export interface FetchDeps {
  */
 export async function fetchArticle(url: string, deps: FetchDeps = {}): Promise<Article> {
   const f = deps.fetchImpl ?? fetch
-  const base = (deps.baseUrl ?? 'https://r.jina.ai').replace(/\/+$/, '')
   const timeoutMs = deps.timeoutMs ?? 30_000
+
+  if (deps.jinaKey) {
+    const res = await f(`https://r.jina.ai/${url}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { accept: 'text/plain', authorization: `Bearer ${deps.jinaKey}` },
+    }).catch((e: any) => { throw new Error(`could not fetch: ${e?.message ?? e}`) })
+    if (!res.ok) throw new Error(`reader returned ${res.status}`)
+    const { title, text } = parseJina((await res.text()).slice(0, MAX_ARTICLE_CHARS))
+    return { url, title, text, wordCount: wordCount(text) }
+  }
 
   let res: Response
   try {
-    res = await f(`${base}/${url}`, {
+    res = await f(url, {
       signal: AbortSignal.timeout(timeoutMs),
-      headers: { accept: 'text/plain', 'x-no-cache': 'false' },
+      redirect: 'follow',
+      headers: { accept: 'text/html,application/xhtml+xml', 'user-agent': UA, 'accept-language': 'en' },
     })
   } catch (e: any) {
     throw new Error(`could not fetch: ${e?.message ?? e}`)
   }
-  if (!res.ok) throw new Error(`reader returned ${res.status}`)
+  if (!res.ok) throw new Error(`site returned ${res.status}`)
 
-  const raw = (await res.text()).slice(0, MAX_ARTICLE_CHARS)
-  const { title, text } = parseJina(raw)
-  return { url, title, text, wordCount: wordCount(text) }
+  // A PDF or image would otherwise be "extracted" into binary noise that
+  // passes a word count.
+  const type = res.headers?.get?.('content-type') ?? ''
+  if (type && !/text\/html|application\/xhtml|text\/plain/i.test(type)) {
+    throw new Error(`not a readable page (${type.split(';')[0]})`)
+  }
+
+  const html = (await res.text()).slice(0, MAX_ARTICLE_CHARS * 4)
+  const text = htmlToText(html).slice(0, MAX_ARTICLE_CHARS)
+  return { url, title: titleFromHtml(html), text, wordCount: wordCount(text) }
 }
 
 /** The full quality decision for one candidate, in one place so the reasons
