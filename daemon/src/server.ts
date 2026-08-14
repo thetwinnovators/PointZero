@@ -29,6 +29,7 @@ import { DurableScheduler } from './producers/schedule.js'
 import { ProducerService } from './producers/producerService.js'
 import { ResearchService } from './producers/research.js'
 import { SearxngClient } from './producers/searxng.js'
+import { fetchArticle } from './producers/extract.js'
 import { MediaService } from './media/mediaService.js'
 import { registerMediaRoutes } from './media/routes.js'
 import { WorkflowService } from './workflows/workflowService.js'
@@ -683,7 +684,11 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       return id
     },
     saveDocument: (doc) => { knowledgeSvc.upsertDocument(doc as any) },
-    search: (q) => searx.search(q),
+    // English results only. Filtering at the source is cheaper than fetching a
+    // page to discover it is in Chinese, though the body is checked too —
+    // search language hints are advisory.
+    search: (q) => searx.search(q, { language: 'en' }),
+    readArticle: (url) => fetchArticle(url),
   })
 
   const scheduler = new DurableScheduler(join(CONFIG_DIR, 'schedules.json'))

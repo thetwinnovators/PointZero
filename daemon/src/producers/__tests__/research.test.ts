@@ -4,6 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ResearchService, MAX_TOPICS_PER_RUN, MAX_RESULTS_PER_TOPIC, type ResearchDeps } from '../research.js'
 import type { SearxResponse } from '../searxng.js'
+import { MIN_ARTICLE_WORDS } from '../extract.js'
+
+/** A body that clears the length and language bar. */
+const goodBody = Array(MIN_ARTICLE_WORDS + 50).fill('engineering').join(' ')
 
 const hit = (url: string, title = 'A finding') => ({
   title, url, content: 'A summary long enough to be worth filing as a document.', engine: 'bing',
@@ -22,6 +26,7 @@ describe('ResearchService', () => {
     ensureFolder: () => 'folder_1',
     saveDocument: (d) => { saved.push(d) },
     search: async () => ok([hit('https://example.com/one'), hit('https://example.com/two')]),
+    readArticle: async (url) => ({ url, title: 'A finding', text: goodBody, wordCount: MIN_ARTICLE_WORDS + 50 }),
     ...over,
   })
 
@@ -76,7 +81,7 @@ describe('ResearchService', () => {
   })
 
   it('caps how much one topic contributes to a single run', async () => {
-    const many = Array.from({ length: 20 }, (_, i) => hit(`https://example.com/${i}`))
+    const many = Array.from({ length: 20 }, (_, i) => hit(`https://example.com/a${i}`))
     const s = svc(deps({ search: async () => ok(many) }))
     expect((await s.runOnce()).saved).toBe(MAX_RESULTS_PER_TOPIC)
     s.close()
@@ -146,6 +151,97 @@ describe('ResearchService', () => {
     expect(r.saved).toBe(0)
     expect(r.searchBroken).toBe(false)
     expect(r.summary).toMatch(/follow a topic/i)
+    s.close()
+  })
+
+  // What the first version saved: a snippet, from a profile page, in Chinese.
+  // Each of those is now its own gate.
+  it('stores the fetched article body, not the search snippet', async () => {
+    const s = svc(deps())
+    await s.runOnce()
+    expect(saved[0].content.plainText).toContain(goodBody)
+    expect(saved[0].content.plainText).toContain('Source: https://example.com/one')
+    expect(saved[0].excerpt.length).toBeGreaterThan(100)
+    s.close()
+  })
+
+  it('never fetches a social profile, and says why it skipped it', async () => {
+    const fetched: string[] = []
+    const s = svc(deps({
+      search: async () => ok([hit('https://www.threads.com/@codingluka', '程式柴 Luka • Threads')]),
+      readArticle: async (url) => { fetched.push(url); throw new Error('should not be fetched') },
+    }))
+    const r = await s.runOnce()
+    expect(r.saved).toBe(0)
+    expect(fetched).toHaveLength(0)          // rejected before spending a fetch
+    expect(r.topics[0]!.rejected[0]!.reason).toMatch(/profile or feed/)
+    s.close()
+  })
+
+  it('discards a page that is not in English', async () => {
+    const s = svc(deps({
+      search: async () => ok([hit('https://example.com/cn')]),
+      readArticle: async (url) => {
+        const text = Array(400).fill('程式').join(' ')
+        return { url, title: '程式柴', text, wordCount: 400 }
+      },
+    }))
+    const r = await s.runOnce()
+    expect(r.saved).toBe(0)
+    expect(r.topics[0]!.rejected[0]!.reason).toMatch(/not written in English/)
+    s.close()
+  })
+
+  it('discards a page too thin to be research', async () => {
+    const s = svc(deps({
+      search: async () => ok([hit('https://example.com/stub')]),
+      readArticle: async (url) => ({ url, title: 'Stub', text: 'Two words', wordCount: 2 }),
+    }))
+    const r = await s.runOnce()
+    expect(r.saved).toBe(0)
+    expect(r.topics[0]!.rejected[0]!.reason).toMatch(/only 2 words/)
+    s.close()
+  })
+
+  // A strict bar that returns nothing must not look like a broken search.
+  it('reports a run where the bar rejected everything', async () => {
+    const s = svc(deps({
+      search: async () => ok([hit('https://example.com/stub')]),
+      readArticle: async (url) => ({ url, title: 'Stub', text: 'Two words', wordCount: 2 }),
+    }))
+    const r = await s.runOnce()
+    expect(r.searchBroken).toBe(false)
+    expect(r.summary).toMatch(/Nothing cleared the bar/)
+    expect(r.summary).toMatch(/1 candidate\(s\) rejected/)
+    s.close()
+  })
+
+  it('does not re-fetch a page it already rejected', async () => {
+    let fetches = 0
+    const s = svc(deps({
+      search: async () => ok([hit('https://example.com/stub')]),
+      readArticle: async (url) => { fetches++; return { url, title: 'Stub', text: 'Two words', wordCount: 2 } },
+    }))
+    await s.runOnce()
+    await s.runOnce()
+    expect(fetches).toBe(1)
+    s.close()
+  })
+
+  it('keeps filling the quota when early candidates fail', async () => {
+    const results = [
+      hit('https://example.com/bad1'), hit('https://example.com/bad2'),
+      hit('https://example.com/good1'), hit('https://example.com/good2'),
+    ]
+    const s = svc(deps({
+      search: async () => ok(results),
+      readArticle: async (url) => url.includes('bad')
+        ? { url, title: 'Thin', text: 'nope', wordCount: 1 }
+        : { url, title: 'Good', text: goodBody, wordCount: MIN_ARTICLE_WORDS + 50 },
+    }))
+    const r = await s.runOnce()
+    expect(r.saved).toBe(2)
+    expect(r.topics[0]!.rejected).toHaveLength(2)
     s.close()
   })
 

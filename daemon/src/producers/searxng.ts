@@ -35,8 +35,13 @@ export interface SearxResponse {
 /** Engines verified to answer on this instance. google, duckduckgo, brave,
  *  startpage, wikipedia, qwant, mojeek and reddit were all measured returning
  *  zero or refusing outright, so asking them costs latency and adds noise to
- *  the failure list. Override per-call when a topic needs something else. */
-export const DEFAULT_ENGINES = ['bing', 'github', 'hackernews', 'arxiv']
+ *  the failure list. Override per-call when a topic needs something else.
+ *
+ *  github and hackernews were dropped after review: they return repository
+ *  and discussion index pages, which extract into link lists rather than
+ *  articles. bing surfaces publications and arxiv surfaces papers — both are
+ *  documents someone wrote to be read. */
+export const DEFAULT_ENGINES = ['bing', 'arxiv']
 
 export interface SearxOptions {
   engines?: string[]

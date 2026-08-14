@@ -17,6 +17,7 @@
 import Database from 'better-sqlite3'
 import { createHash } from 'node:crypto'
 import type { SearxResponse } from './searxng.js'
+import { isAllowedSource, judgeArticle, type Article } from './extract.js'
 
 /** Topics searched per run. All topics are covered over successive runs by
  *  taking the least-recently-searched first, so a long follow list does not
@@ -25,8 +26,12 @@ export const MAX_TOPICS_PER_RUN = 4
 /** Findings kept per topic per run. The point is a steady trickle of relevant
  *  material, not to bury the library on the first pass. */
 export const MAX_RESULTS_PER_TOPIC = 5
-/** A result with almost no summary text is a bare link — not worth filing. */
+/** A result with almost no summary text is a bare link — not worth fetching. */
 export const MIN_SNIPPET_CHARS = 40
+/** Candidates fetched per topic before giving up on filling the quota. Most
+ *  search hits fail the quality bar, so the pool must be wider than the quota
+ *  or a run returns almost nothing. */
+export const MAX_FETCH_ATTEMPTS_PER_TOPIC = 14
 
 export const RESEARCH_FOLDER = 'FlowAgent Research'
 
@@ -50,6 +55,9 @@ export interface ResearchDeps {
   ensureFolder: (name: string) => string
   saveDocument: (doc: ResearchDocument) => void
   search: (query: string) => Promise<SearxResponse>
+  /** Reads the page itself. Without this the job files search snippets, which
+   *  is what produced two-line "documents" with no body. */
+  readArticle: (url: string) => Promise<Article>
   now?: () => Date
 }
 
@@ -58,6 +66,9 @@ export interface TopicReport {
   found: number
   fresh: number
   saved: number
+  /** Candidates that were fetched and then rejected, with the reason. Kept
+   *  visible so a strict bar never looks like a broken search. */
+  rejected: Array<{ url: string; reason: string }>
   /** Set when the search itself failed, as opposed to finding nothing. */
   failed?: string
   enginesDown?: string[]
@@ -162,7 +173,7 @@ export class ResearchService {
     let saved = 0, searched = 0, workingSearches = 0
 
     for (const topic of this.pickTopics(topics)) {
-      const report: TopicReport = { topic, found: 0, fresh: 0, saved: 0 }
+      const report: TopicReport = { topic, found: 0, fresh: 0, saved: 0, rejected: [] }
       let res: SearxResponse
       try {
         res = await this.deps.search(topic)
@@ -186,38 +197,70 @@ export class ResearchService {
       workingSearches++
       this.markTopic(topic, now().toISOString())
 
-      const fresh = res.results.filter((r) => {
+      // Candidates: unseen, with a real snippet, from a source worth reading.
+      // Source is judged before fetching so a profile page costs nothing.
+      const candidates: typeof res.results = []
+      for (const r of res.results) {
         const key = normaliseUrl(r.url)
-        if (!key || known.has(key)) return false
-        if (r.content.length < MIN_SNIPPET_CHARS) return false
+        if (!key || known.has(key)) continue
+        if (r.content.length < MIN_SNIPPET_CHARS) continue
+        const allowed = isAllowedSource(r.url)
+        if (!allowed.ok) {
+          known.add(key)   // do not reconsider it every run
+          report.rejected.push({ url: r.url, reason: allowed.reason ?? 'source not allowed' })
+          continue
+        }
+        candidates.push(r)
+        if (candidates.length >= MAX_FETCH_ATTEMPTS_PER_TOPIC) break
+      }
+      report.fresh = candidates.length
+
+      for (const r of candidates) {
+        if (report.saved >= MAX_RESULTS_PER_TOPIC) break
+        const key = normaliseUrl(r.url)
         known.add(key)     // within-run dedup too: engines overlap heavily
-        return true
-      }).slice(0, MAX_RESULTS_PER_TOPIC)
 
-      report.fresh = fresh.length
+        let article: Article
+        try {
+          article = await this.deps.readArticle(r.url)
+        } catch (e: any) {
+          report.rejected.push({ url: r.url, reason: String(e?.message ?? e).slice(0, 120) })
+          continue
+        }
 
-      for (const r of fresh) {
-        const key = normaliseUrl(r.url)
+        // Length and language are judged on the fetched body, not the snippet.
+        const verdict = judgeArticle(article)
+        if (!verdict.keep) {
+          // Remembered as seen: a page that is short or not in English will
+          // still be short and not in English tomorrow.
+          this.db.prepare(
+            'INSERT OR REPLACE INTO research_seen (url_key, topic, title, saved_at) VALUES (?, ?, ?, ?)',
+          ).run(key, topic, r.title, now().toISOString())
+          report.rejected.push({ url: r.url, reason: verdict.reason ?? 'failed the quality bar' })
+          continue
+        }
+
+        const title = article.title || r.title
         const id = `doc_research_${createHash('sha1').update(key).digest('hex').slice(0, 16)}`
         try {
           this.deps.saveDocument({
             id,
-            title: r.title,
+            title,
             folderId,
             tags: [topic, 'auto-research'],
-            excerpt: r.content.slice(0, 400),
+            excerpt: article.text.replace(/\s+/g, ' ').slice(0, 400),
             sourceType: 'auto_research',
             url: r.url,
             createdAt: now().toISOString(),
-            content: { plainText: `${r.title}\n\n${r.content}\n\nSource: ${r.url} (via ${r.engine})` },
+            content: { plainText: `${article.text}\n\n---\nSource: ${r.url} (found via ${r.engine})` },
           })
           this.db.prepare(
             'INSERT OR REPLACE INTO research_seen (url_key, topic, title, saved_at) VALUES (?, ?, ?, ?)',
-          ).run(key, topic, r.title, now().toISOString())
+          ).run(key, topic, title, now().toISOString())
           report.saved++
           saved++
         } catch (e: any) {
-          console.warn(`[research] could not save "${r.title}":`, e?.message ?? e)
+          console.warn(`[research] could not save "${title}":`, e?.message ?? e)
         }
       }
 
@@ -226,11 +269,16 @@ export class ResearchService {
 
     // Zero saves with zero working searches is a broken pipe, not a quiet week.
     const searchBroken = reports.length > 0 && workingSearches === 0
+    const rejected = reports.reduce((n, r) => n + r.rejected.length, 0)
     const summary = searchBroken
       ? `Search is not working — ${reports.length} topic(s) attempted, every engine refused. Nothing was learned; this is not a quiet day.`
       : saved > 0
-        ? `${saved} new finding(s) across ${workingSearches} topic(s).`
-        : `Nothing new across ${workingSearches} topic(s) — everything found was already in your library.`
+        ? `${saved} new finding(s) across ${workingSearches} topic(s)${rejected ? `, ${rejected} rejected as thin, non-English or not a publication` : ''}.`
+        : rejected > 0
+          // The bar did its job. Saying "nothing new" would hide that work
+          // happened and that the filter, not the search, is the constraint.
+          ? `Nothing cleared the bar across ${workingSearches} topic(s) — ${rejected} candidate(s) rejected as thin, non-English or not a publication.`
+          : `Nothing new across ${workingSearches} topic(s) — everything found was already in your library.`
 
     this.last = {
       startedAt, finishedAt: now().toISOString(),
