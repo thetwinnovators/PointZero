@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest'
 import {
-  buildResearchPlan, opportunityQueries, summarisePillars, tradingQueries, ventureQueries,
+  buildResearchPlan, opportunityQueries, splitPillarName, summarisePillars, tradingQueries, ventureQueries,
 } from '../researchGoals.js'
 
 const cell = (over: Record<string, unknown> = {}) => ({
@@ -82,6 +82,20 @@ describe('ventureQueries', () => {
   it('leaves a strong pillar alone', () => {
     const qs = ventureQueries(ideas)
     expect(qs.some((q) => /validating demand/i.test(q.query))).toBe(false)   // Desirability averages 8.5
+  })
+
+  // The live plan asked for "improving willingnesstopay in a software venture".
+  // The scorer invents pillar names, and a run-together word is unsearchable.
+  it('never emits a run-together pillar name as a query', () => {
+    const qs = ventureQueries([idea(60, { WillingnessToPay: 4 }), idea(58, { WillingnessToPay: 4 })])
+    expect(qs.some((q) => /willingnesstopay/i.test(q.query))).toBe(false)
+    expect(qs.some((q) => /pay/i.test(q.query))).toBe(true)
+  })
+
+  it('splits an unknown camel-case pillar into words', () => {
+    expect(splitPillarName('WillingnessToPay')).toBe('willingness to pay')
+    expect(splitPillarName('Time_To_Market')).toBe('time to market')
+    expect(splitPillarName('Feasibility')).toBe('feasibility')
   })
 
   it('names the distance from the bar for the best idea so far', () => {

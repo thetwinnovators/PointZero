@@ -121,11 +121,26 @@ export function summarisePillars(items: ObservableVentureItem[]): PillarSummary[
 }
 
 const PILLAR_QUERY: Record<string, string> = {
-  Feasibility:    'what makes an AI product technically feasible to build and ship solo',
-  Defensibility:  'building a durable moat for a small AI software product',
-  Viability:      'pricing and unit economics for small B2B AI software',
-  Desirability:   'validating demand for a B2B software product before building',
-  Responsibility: 'responsible AI product design and compliance for small vendors',
+  Feasibility:       'what makes an AI product technically feasible to build and ship solo',
+  Defensibility:     'building a durable moat for a small AI software product',
+  Viability:         'pricing and unit economics for small B2B AI software',
+  Desirability:      'validating demand for a B2B software product before building',
+  Responsibility:    'responsible AI product design and compliance for small vendors',
+  WillingnessToPay:  'getting business customers to pay for software and pricing research',
+  ProblemSeverity:   'finding severe expensive business problems worth solving',
+  CompetitivePressure: 'competing against incumbents as a small software vendor',
+}
+
+/** `WillingnessToPay` -> `willingness to pay`. The scorer invents pillar names,
+ *  and a run-together word is an unsearchable query — the first live plan asked
+ *  for "improving willingnesstopay in a software venture". */
+export function splitPillarName(name: string): string {
+  return String(name ?? '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
 }
 
 export function ventureQueries(items: ObservableVentureItem[]): ResearchGoal[] {
@@ -135,7 +150,7 @@ export function ventureQueries(items: ObservableVentureItem[]): ResearchGoal[] {
   for (const p of pillars.filter((x) => x.average < WEAK_PILLAR).slice(0, 2)) {
     out.push({
       goal: 'ventures',
-      query: PILLAR_QUERY[p.name] ?? `improving ${p.name.toLowerCase()} in a software venture`,
+      query: PILLAR_QUERY[p.name] ?? `improving ${splitPillarName(p.name)} for a small software business`,
       why: `${p.name} averages ${p.average}/10 across your scored ideas and has never beaten ${p.best} — it is a main reason none reach 85.`,
     })
   }
