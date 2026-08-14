@@ -151,6 +151,20 @@ export class KnowledgeService {
         ? next.content.plainText
         : null
 
+    // A machine-written research document with no body is not a document —
+    // it renders as "Content unavailable" and there is nothing to read, cite
+    // or learn from. This happens when a client re-syncs its metadata-only
+    // copy of a row that no longer exists, which resurrects deleted research
+    // as an empty shell. Refuse the write rather than create the shell.
+    //
+    // Skipped rather than thrown: this arrives inside the client's bulk sync
+    // transaction, and one invalid row must not roll back the user's own
+    // documents alongside it.
+    if (!contentText?.trim() && next.sourceType === 'auto_research') {
+      console.warn(`[knowledge] refused blank research document "${next.title ?? next.id}" — no body to store`)
+      return next
+    }
+
     this.db.prepare(`INSERT INTO documents (
       id, title, folder_id, content, excerpt, tags_json, source, url,
       created_at, updated_at, raw_json

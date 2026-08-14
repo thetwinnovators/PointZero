@@ -18,6 +18,7 @@ import Database from 'better-sqlite3'
 import { createHash } from 'node:crypto'
 import type { SearxResponse } from './searxng.js'
 import { isAllowedSource, judgeArticle, type Article } from './extract.js'
+import { GOAL_LABEL, type ResearchGoal } from './researchGoals.js'
 
 /** Topics searched per run. All topics are covered over successive runs by
  *  taking the least-recently-searched first, so a long follow list does not
@@ -48,9 +49,10 @@ export interface ResearchDocument {
 }
 
 export interface ResearchDeps {
-  /** Topics the user follows. These drive what gets searched — FlowAgent
-   *  researches the user's interests, not its own. */
-  listTopics: () => string[]
+  /** The reading list, each entry carrying the measured gap it should close.
+   *  Searching followed topics produced interesting reading that moved neither
+   *  money goal; every query now comes from a number that is short. */
+  listPlan: () => ResearchGoal[]
   listDocuments: () => Array<{ id: string; url?: string | null; title?: string }>
   ensureFolder: (name: string) => string
   saveDocument: (doc: ResearchDocument) => void
@@ -63,6 +65,8 @@ export interface ResearchDeps {
 
 export interface TopicReport {
   topic: string
+  goal?: string
+  why?: string
   found: number
   fresh: number
   saved: number
@@ -146,15 +150,15 @@ export class ResearchService {
     const now = this.deps.now ?? (() => new Date())
     const startedAt = now().toISOString()
 
-    const topics = (this.deps.listTopics() ?? [])
-      .map((t) => String(t ?? '').trim())
-      .filter(Boolean)
+    const plan = (this.deps.listPlan() ?? []).filter((g) => g?.query?.trim())
+    const byQuery = new Map(plan.map((g) => [g.query, g]))
+    const topics = plan.map((g) => g.query)
 
     if (!topics.length) {
       this.last = {
         startedAt, finishedAt: now().toISOString(), topics: [], saved: 0, searched: 0,
         searchBroken: false,
-        summary: 'No followed topics to research. FlowAgent searches your interests, so follow a topic to give it something to look for.',
+        summary: 'Nothing to research yet — the reading list is built from trading results and idea scores, and neither has enough on record to point at a gap.',
       }
       return this.last
     }
@@ -173,7 +177,11 @@ export class ResearchService {
     let saved = 0, searched = 0, workingSearches = 0
 
     for (const topic of this.pickTopics(topics)) {
-      const report: TopicReport = { topic, found: 0, fresh: 0, saved: 0, rejected: [] }
+      const goal = byQuery.get(topic)
+      const report: TopicReport = {
+        topic, goal: goal?.goal, why: goal?.why,
+        found: 0, fresh: 0, saved: 0, rejected: [],
+      }
       let res: SearxResponse
       try {
         res = await this.deps.search(topic)
@@ -247,12 +255,16 @@ export class ResearchService {
             id,
             title,
             folderId,
-            tags: [topic, 'auto-research'],
+            tags: [goal ? GOAL_LABEL[goal.goal] : topic, 'auto-research'],
             excerpt: article.text.replace(/\s+/g, ' ').slice(0, 400),
             sourceType: 'auto_research',
             url: r.url,
             createdAt: now().toISOString(),
-            content: { plainText: `${article.text}\n\n---\nSource: ${r.url} (found via ${r.engine})` },
+            // The document states its own purpose. "Why is this in my
+            // library?" should never need an archaeologist.
+            content: { plainText:
+              (goal ? `Read for: ${GOAL_LABEL[goal.goal]}\nWhy: ${goal.why}\nSearched: ${topic}\n\n---\n\n` : '')
+              + `${article.text}\n\n---\nSource: ${r.url} (found via ${r.engine})` },
           })
           this.db.prepare(
             'INSERT OR REPLACE INTO research_seen (url_key, topic, title, saved_at) VALUES (?, ?, ?, ?)',

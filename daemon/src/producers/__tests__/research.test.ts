@@ -5,6 +5,11 @@ import { join } from 'node:path'
 import { ResearchService, MAX_TOPICS_PER_RUN, MAX_RESULTS_PER_TOPIC, type ResearchDeps } from '../research.js'
 import type { SearxResponse } from '../searxng.js'
 import { MIN_ARTICLE_WORDS } from '../extract.js'
+import type { ResearchGoal } from '../researchGoals.js'
+
+/** The reading list is goal-driven now; a plain query becomes one entry. */
+const plan = (...queries: string[]): ResearchGoal[] =>
+  queries.map((query) => ({ goal: 'trading', query, why: 'a measured gap' }))
 
 /** A body that clears the length and language bar. */
 const goodBody = Array(MIN_ARTICLE_WORDS + 50).fill('engineering').join(' ')
@@ -21,7 +26,7 @@ describe('ResearchService', () => {
   let saved: any[]
 
   const deps = (over: Partial<ResearchDeps> = {}): ResearchDeps => ({
-    listTopics: () => ['agent observability'],
+    listPlan: () => plan('agent observability'),
     listDocuments: () => [],
     ensureFolder: () => 'folder_1',
     saveDocument: (d) => { saved.push(d) },
@@ -40,7 +45,7 @@ describe('ResearchService', () => {
     const r = await s.runOnce()
     expect(r.saved).toBe(2)
     expect(saved[0].sourceType).toBe('auto_research')
-    expect(saved[0].tags).toContain('agent observability')
+    expect(saved[0].tags).toContain('Trading edge')   // tagged by the goal it serves
     expect(saved[0].url).toBe('https://example.com/one')
     s.close()
   })
@@ -92,7 +97,7 @@ describe('ResearchService', () => {
     const topics = ['a', 'b', 'c', 'd', 'e', 'f']
     const asked: string[] = []
     const s = svc(deps({
-      listTopics: () => topics,
+      listPlan: () => plan(...topics),
       search: async (q) => { asked.push(q); return ok([]) },
     }))
     await s.runOnce()
@@ -130,7 +135,7 @@ describe('ResearchService', () => {
     let fail = true
     const asked: string[] = []
     const s = svc(deps({
-      listTopics: () => ['a', 'b', 'c', 'd', 'e'],
+      listPlan: () => plan('a', 'b', 'c', 'd', 'e'),
       search: async (q) => {
         asked.push(q)
         if (fail && q === 'a') throw new Error('network down')
@@ -146,11 +151,11 @@ describe('ResearchService', () => {
   })
 
   it('says plainly when there is nothing to research', async () => {
-    const s = svc(deps({ listTopics: () => [] }))
+    const s = svc(deps({ listPlan: () => [] }))
     const r = await s.runOnce()
     expect(r.saved).toBe(0)
     expect(r.searchBroken).toBe(false)
-    expect(r.summary).toMatch(/follow a topic/i)
+    expect(r.summary).toMatch(/reading list is built from/i)
     s.close()
   })
 
@@ -161,6 +166,8 @@ describe('ResearchService', () => {
     await s.runOnce()
     expect(saved[0].content.plainText).toContain(goodBody)
     expect(saved[0].content.plainText).toContain('Source: https://example.com/one')
+    // The document states its own purpose.
+    expect(saved[0].content.plainText).toMatch(/^Read for: Trading edge\nWhy: a measured gap/)
     expect(saved[0].excerpt.length).toBeGreaterThan(100)
     s.close()
   })

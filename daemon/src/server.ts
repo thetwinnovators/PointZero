@@ -30,6 +30,7 @@ import { ProducerService } from './producers/producerService.js'
 import { ResearchService } from './producers/research.js'
 import { SearxngClient } from './producers/searxng.js'
 import { fetchArticle } from './producers/extract.js'
+import { buildResearchPlan } from './producers/researchGoals.js'
 import { MediaService } from './media/mediaService.js'
 import { registerMediaRoutes } from './media/routes.js'
 import { WorkflowService } from './workflows/workflowService.js'
@@ -674,7 +675,13 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   }
 
   const research = new ResearchService(join(CONFIG_DIR, 'research.db'), {
-    listTopics: followedTopics,
+    // Built fresh each run from live numbers, so the reading list follows the
+    // gap rather than a list written once at boot.
+    listPlan: () => buildResearchPlan(
+      flowTrade.getScorecardEntries() as any[],
+      ventureFlowSvc.listItems({ limit: 500 }) as any[],
+      followedTopics(),
+    ),
     listDocuments: () => knowledgeSvc.listDocuments({ light: true }) as any[],
     ensureFolder: (name) => {
       const found = knowledgeSvc.listFolders().find((f) => f.name === name)

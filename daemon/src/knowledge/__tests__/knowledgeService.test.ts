@@ -153,6 +153,45 @@ describe('KnowledgeService (in-memory SQLite)', () => {
     expect(s.folders).toBe(1)
   })
 
+  // A research document with no body renders as "Content unavailable" — there
+  // is nothing to read, cite or learn from. These appeared when a client
+  // re-synced its metadata-only copy of a row that had been deleted, which
+  // resurrected the document as an empty shell.
+  it('refuses to store a research document with no body', () => {
+    svc.upsertDocument({
+      id: 'doc_blank', title: 'Some page', sourceType: 'auto_research',
+      excerpt: 'a snippet', url: 'https://e.com/a',
+    } as any)
+    expect(svc.getDocument('doc_blank')).toBeNull()
+  })
+
+  it('stores a research document that has a body', () => {
+    svc.upsertDocument({
+      id: 'doc_real', title: 'Real research', sourceType: 'auto_research',
+      url: 'https://e.com/a', content: { plainText: 'A full article body.' },
+    } as any)
+    expect(svc.getDocument('doc_real')?.content?.plainText).toBe('A full article body.')
+  })
+
+  // The user's own documents are theirs — an empty note they made is still a
+  // note, and only machine-written research is held to the body requirement.
+  it('still accepts a user document with no body', () => {
+    svc.upsertDocument({ id: 'doc_mine', title: 'Empty note', sourceType: 'pasted' } as any)
+    expect(svc.getDocument('doc_mine')).toBeTruthy()
+  })
+
+  // Metadata-only updates must not wipe a body that is already stored.
+  it('keeps an existing body when a metadata-only update arrives', () => {
+    svc.upsertDocument({
+      id: 'doc_keep', title: 'Research', sourceType: 'auto_research',
+      content: { plainText: 'The body.' },
+    } as any)
+    svc.upsertDocument({ id: 'doc_keep', title: 'Research renamed', sourceType: 'auto_research' } as any)
+    const back = svc.getDocument('doc_keep')!
+    expect(back.title).toBe('Research renamed')
+    expect(back.content?.plainText).toBe('The body.')
+  })
+
   it('schema init is idempotent across reopen (same :memory: db is per-instance, so exercise upsert twice)', () => {
     // Second service on its own :memory: db — CREATE IF NOT EXISTS paths run again cleanly.
     const svc2 = new KnowledgeService(':memory:')
