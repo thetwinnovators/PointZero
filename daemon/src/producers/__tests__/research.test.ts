@@ -13,7 +13,7 @@ const plan = (...queries: string[]): ResearchGoal[] =>
 
 /** A body that clears the length, language AND relevance bars — a real result
  *  is about the thing that was searched for, so the fixture has to be too. */
-const goodBody = 'Agent observability in practice. ' + Array.from({ length: MIN_ARTICLE_WORDS + 50 }, (_, i) =>
+const goodBody = 'Agent observability in practice for an ai agent built on an llm. ' + Array.from({ length: MIN_ARTICLE_WORDS + 50 }, (_, i) =>
   'The system reads the page and stores it so that you can find it later with your notes'.split(' ')[i % 17]).join(' ')
 
 const hit = (url: string, title = 'A finding') => ({

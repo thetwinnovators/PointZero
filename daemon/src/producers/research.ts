@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto'
 import type { SearxResponse } from './searxng.js'
 import { isAllowedSource, judgeArticle, type Article } from './extract.js'
 import { GOAL_LABEL, type ResearchGoal } from './researchGoals.js'
+import { judgeMission } from './mission.js'
 
 /** Topics searched per run. All topics are covered over successive runs by
  *  taking the least-recently-searched first, so a long follow list does not
@@ -241,15 +242,17 @@ export class ResearchService {
           continue
         }
 
-        // Length and language are judged on the fetched body, not the snippet.
+        // Relevance, length and language are judged on the fetched body, not
+        // the snippet. Then the last question: is it about the work at all?
         const verdict = judgeArticle(article, topic)
-        if (!verdict.keep) {
+        const mission = verdict.keep ? judgeMission(article.title || r.title, article.text) : { ok: true }
+        if (!verdict.keep || !mission.ok) {
           // Remembered as seen: a page that is short or not in English will
           // still be short and not in English tomorrow.
           this.db.prepare(
             'INSERT OR REPLACE INTO research_seen (url_key, topic, title, saved_at) VALUES (?, ?, ?, ?)',
           ).run(key, topic, r.title, now().toISOString())
-          report.rejected.push({ url: r.url, reason: verdict.reason ?? 'failed the quality bar' })
+          report.rejected.push({ url: r.url, reason: verdict.reason ?? (mission as any).reason ?? 'failed the quality bar' })
           continue
         }
 
