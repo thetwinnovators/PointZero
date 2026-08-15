@@ -69,6 +69,19 @@ describe('KnowledgeService (in-memory SQLite)', () => {
     expect(full!.content?.plainText).toContain('sequence transduction')
   })
 
+  // Cards count words from the body they were handed, and the light list has
+  // no body — so a library of real articles displayed "0 words" on every card,
+  // which reads exactly like the blank-document bug.
+  it('gives a light row a word count when the document has none of its own', () => {
+    svc.upsertDocument({
+      id: 'doc_research', title: 'Research', sourceType: 'auto_research',
+      content: { plainText: 'one two three four five' },
+    } as any)
+    const light = svc.listDocuments({ light: true }).find((d) => d.id === 'doc_research')!
+    expect(light.content).toBeUndefined()
+    expect(light.wordCount).toBe(5)
+  })
+
   it('meta-only upsert preserves the existing content body (merge semantics)', () => {
     svc.upsertDocument(sampleDoc('doc_merge'))
     // Simulate a client whose localStorage copy quota-dropped the body:

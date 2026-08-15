@@ -20,6 +20,20 @@ export const BLOCKED_HOSTS = [
   'instagram.com', 'tiktok.com', 'pinterest.com', 'linkedin.com',
   'quora.com', 'reddit.com', 'youtube.com', 'youtu.be',
   'medium.com/tag', 'news.ycombinator.com',
+
+  // Dictionaries and word-reference sites. A query like "profitable small
+  // software businesses" makes search engines match the single word
+  // "profitable", and back came "profitable — Wiktionary" and "existing —
+  // WordReference". A definition is never the research being asked for.
+  'wiktionary.org', 'wordreference.com', 'dictionary.com', 'thesaurus.com',
+  'merriam-webster.com', 'collinsdictionary.com', 'vocabulary.com',
+  'thefreedictionary.com', 'urbandictionary.com', 'dictionary.cambridge.org',
+  'ldoceonline.com', 'lexico.com', 'wordnik.com', 'yourdictionary.com',
+  'translate.google.com', 'deepl.com',
+
+  // Stores, aggregators and job boards: listings by construction.
+  'amazon.com', 'ebay.com', 'etsy.com', 'indeed.com', 'glassdoor.com',
+  'producthunt.com', 'crunchbase.com', 'g2.com', 'capterra.com',
 ]
 
 /** Paths that are listings rather than articles, on otherwise fine hosts. */
@@ -36,7 +50,11 @@ export const MAX_ARTICLE_CHARS = 60_000
 export interface Article {
   url: string
   title: string
+  /** Plain text — what search, retrieval and the language check read. */
   text: string
+  /** The same body as Markdown: headings, links, lists and code preserved.
+   *  The document view renders this when present and exports it as .md. */
+  markdown: string
   wordCount: number
 }
 
@@ -197,6 +215,71 @@ export function htmlToText(html: string): string {
     .trim()
 }
 
+/**
+ * HTML to Markdown. Structure is what makes a saved article re-readable — flat
+ * text loses the headings that say what a section is about, the links that say
+ * where a claim came from, and the code that is often the whole point.
+ *
+ * Inline elements are converted before tags are stripped, so their text
+ * survives instead of being swallowed along with the tag.
+ */
+export function htmlToMarkdown(html: string): string {
+  let s = String(html ?? '').replace(/<!--[\s\S]*?-->/g, '')
+  for (const tag of DROP_ELEMENTS) {
+    s = s.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, 'gi'), ' ')
+    s = s.replace(new RegExp(`<${tag}\\b[^>]*\\/?>`, 'gi'), ' ')
+  }
+  const container = s.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1]
+    ?? s.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]
+  if (container && container.length > s.length * 0.25) s = container
+
+  const inner = (body: unknown) => String(body ?? '').replace(/<[^>]+>/g, '').trim()
+
+  // Code first — its contents must not be read as markup.
+  s = s
+    .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, b) => {
+      const t = decodeEntities(inner(b))
+      return t ? `\n\n\`\`\`\n${t}\n\`\`\`\n\n` : ''
+    })
+    .replace(/<code\b[^>]*>([\s\S]*?)<\/code>/gi, (_, b) => {
+      const t = decodeEntities(inner(b))
+      return t ? `\`${t}\`` : ''
+    })
+
+  for (let level = 6; level >= 1; level--) {
+    s = s.replace(
+      new RegExp(`<h${level}\\b[^>]*>([\\s\\S]*?)<\\/h${level}>`, 'gi'),
+      (_, b) => { const t = inner(b); return t ? `\n\n${'#'.repeat(level)} ${t}\n\n` : '' },
+    )
+  }
+
+  s = s
+    .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, b) => { const t = inner(b); return t ? `**${t}**` : '' })
+    .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, __, b) => { const t = inner(b); return t ? `*${t}*` : '' })
+    // Links carry the citation, which is most of why a research document is
+    // worth keeping. In-page anchors and mailto are not citations.
+    .replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, b) => {
+      const t = inner(b)
+      if (!t) return ''
+      const h = String(href).trim()
+      return /^(#|javascript:|mailto:)/i.test(h) ? t : `[${t}](${h})`
+    })
+    .replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi, (_, b) => {
+      const t = inner(b)
+      return t ? `\n\n> ${t.replace(/\n+/g, '\n> ')}\n\n` : ''
+    })
+    .replace(/<li\b[^>]*>([\s\S]*?)<\/li>/gi, (_, b) => { const t = inner(b); return t ? `\n- ${t}` : '' })
+    .replace(/<(br|hr)\b[^>]*\/?>/gi, '\n')
+    .replace(/<\/(p|div|section|tr|table|ul|ol)\s*>/gi, '\n\n')
+    .replace(/<[^>]+>/g, ' ')
+
+  return decodeEntities(s)
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 export interface FetchDeps {
   fetchImpl?: typeof fetch
   timeoutMs?: number
@@ -223,8 +306,9 @@ export async function fetchArticle(url: string, deps: FetchDeps = {}): Promise<A
       headers: { accept: 'text/plain', authorization: `Bearer ${deps.jinaKey}` },
     }).catch((e: any) => { throw new Error(`could not fetch: ${e?.message ?? e}`) })
     if (!res.ok) throw new Error(`reader returned ${res.status}`)
+    // Jina already returns Markdown, so it serves as both forms.
     const { title, text } = parseJina((await res.text()).slice(0, MAX_ARTICLE_CHARS))
-    return { url, title, text, wordCount: wordCount(text) }
+    return { url, title, text, markdown: text, wordCount: wordCount(text) }
   }
 
   let res: Response
@@ -248,7 +332,8 @@ export async function fetchArticle(url: string, deps: FetchDeps = {}): Promise<A
 
   const html = (await res.text()).slice(0, MAX_ARTICLE_CHARS * 4)
   const text = htmlToText(html).slice(0, MAX_ARTICLE_CHARS)
-  return { url, title: titleFromHtml(html), text, wordCount: wordCount(text) }
+  const markdown = htmlToMarkdown(html).slice(0, MAX_ARTICLE_CHARS)
+  return { url, title: titleFromHtml(html), text, markdown, wordCount: wordCount(text) }
 }
 
 /** The full quality decision for one candidate, in one place so the reasons

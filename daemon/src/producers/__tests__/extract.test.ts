@@ -117,7 +117,7 @@ describe('parseJina', () => {
 })
 
 describe('judgeArticle', () => {
-  const article = (text: string) => ({ url: 'https://e.com/a', title: 'T', text, wordCount: wordCount(text) })
+  const article = (text: string) => ({ url: 'https://e.com/a', title: 'T', text, markdown: text, wordCount: wordCount(text) })
 
   it('keeps a long English article', () => {
     expect(judgeArticle(article(prose(MIN_ARTICLE_WORDS + 10))).keep).toBe(true)

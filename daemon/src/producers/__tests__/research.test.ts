@@ -32,7 +32,9 @@ describe('ResearchService', () => {
     ensureFolder: () => 'folder_1',
     saveDocument: (d) => { saved.push(d) },
     search: async () => ok([hit('https://example.com/one'), hit('https://example.com/two')]),
-    readArticle: async (url) => ({ url, title: 'A finding', text: goodBody, wordCount: MIN_ARTICLE_WORDS + 50 }),
+    readArticle: async (url) => ({ url, title: 'A finding', text: goodBody, markdown: `# A finding
+
+${goodBody}`, wordCount: MIN_ARTICLE_WORDS + 50 }),
     ...over,
   })
 
@@ -191,7 +193,7 @@ describe('ResearchService', () => {
       search: async () => ok([hit('https://example.com/cn')]),
       readArticle: async (url) => {
         const text = Array(400).fill('程式').join(' ')
-        return { url, title: '程式柴', text, wordCount: 400 }
+        return { url, title: '程式柴', text, markdown: text, wordCount: 400 }
       },
     }))
     const r = await s.runOnce()
@@ -203,7 +205,7 @@ describe('ResearchService', () => {
   it('discards a page too thin to be research', async () => {
     const s = svc(deps({
       search: async () => ok([hit('https://example.com/stub')]),
-      readArticle: async (url) => ({ url, title: 'Stub', text: 'Two words', wordCount: 2 }),
+      readArticle: async (url) => ({ url, title: 'Stub', text: 'Two words', markdown: 'Two words', wordCount: 2 }),
     }))
     const r = await s.runOnce()
     expect(r.saved).toBe(0)
@@ -215,7 +217,7 @@ describe('ResearchService', () => {
   it('reports a run where the bar rejected everything', async () => {
     const s = svc(deps({
       search: async () => ok([hit('https://example.com/stub')]),
-      readArticle: async (url) => ({ url, title: 'Stub', text: 'Two words', wordCount: 2 }),
+      readArticle: async (url) => ({ url, title: 'Stub', text: 'Two words', markdown: 'Two words', wordCount: 2 }),
     }))
     const r = await s.runOnce()
     expect(r.searchBroken).toBe(false)
@@ -228,7 +230,7 @@ describe('ResearchService', () => {
     let fetches = 0
     const s = svc(deps({
       search: async () => ok([hit('https://example.com/stub')]),
-      readArticle: async (url) => { fetches++; return { url, title: 'Stub', text: 'Two words', wordCount: 2 } },
+      readArticle: async (url) => { fetches++; return { url, title: 'Stub', text: 'Two words', markdown: 'Two words', wordCount: 2 } },
     }))
     await s.runOnce()
     await s.runOnce()
@@ -244,8 +246,8 @@ describe('ResearchService', () => {
     const s = svc(deps({
       search: async () => ok(results),
       readArticle: async (url) => url.includes('bad')
-        ? { url, title: 'Thin', text: 'nope', wordCount: 1 }
-        : { url, title: 'Good', text: goodBody, wordCount: MIN_ARTICLE_WORDS + 50 },
+        ? { url, title: 'Thin', text: 'nope', markdown: 'nope', wordCount: 1 }
+        : { url, title: 'Good', text: goodBody, markdown: goodBody, wordCount: MIN_ARTICLE_WORDS + 50 },
     }))
     const r = await s.runOnce()
     expect(r.saved).toBe(2)

@@ -54,12 +54,22 @@ function backupStamp(d = new Date()): string {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
 }
 
+const countWords = (text: unknown): number =>
+  (String(text ?? '').trim().match(/\S+/g) ?? []).length
+
 function rowToDocument(row: any, light: boolean): KnowledgeDocument {
   const raw = parseJson(row.raw_json, null)
   if (raw && typeof raw === 'object' && raw.id) {
     if (!light) return raw as KnowledgeDocument
-    // Light rows carry the full meta but never the content body.
+    // Light rows carry the full meta but never the content body — except for
+    // its size. The document cards count words from the body they were given,
+    // so omitting it made every card read "0 words" on a library full of
+    // real articles, which looks exactly like the blank-document bug.
     const { content: _omit, ...meta } = raw
+    // A document the user created carries its own wordCount and keeps it —
+    // only fill the gap for one that never had a count, which is every
+    // research document the daemon wrote.
+    if (typeof meta.wordCount !== 'number') meta.wordCount = countWords(row.content)
     return meta as KnowledgeDocument
   }
   // Corrupt/absent raw_json — rebuild what we can from the promoted columns.
@@ -75,6 +85,7 @@ function rowToDocument(row: any, light: boolean): KnowledgeDocument {
     updatedAt:  row.updated_at ?? null,
   }
   if (!light && row.content != null) doc.content = { id: row.id, plainText: row.content } as any
+  if (light) (doc as any).wordCount = countWords(row.content)
   return doc
 }
 

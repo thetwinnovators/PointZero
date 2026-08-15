@@ -45,7 +45,12 @@ export interface ResearchDocument {
   sourceType: string
   url: string
   createdAt: string
-  content: { plainText: string }
+  content: {
+    /** What search, retrieval and the language check read. */
+    plainText: string
+    /** What the reader renders and the Download button exports as .md. */
+    normalizedMarkdown?: string
+  }
 }
 
 export interface ResearchDeps {
@@ -260,11 +265,21 @@ export class ResearchService {
             sourceType: 'auto_research',
             url: r.url,
             createdAt: now().toISOString(),
-            // The document states its own purpose. "Why is this in my
+            // Both forms. plainText is what search, retrieval and the language
+            // check read; normalizedMarkdown is what the reader renders and
+            // what the Download button exports as .md.
+            //
+            // Each opens by stating its own purpose — "why is this in my
             // library?" should never need an archaeologist.
-            content: { plainText:
-              (goal ? `Read for: ${GOAL_LABEL[goal.goal]}\nWhy: ${goal.why}\nSearched: ${topic}\n\n---\n\n` : '')
-              + `${article.text}\n\n---\nSource: ${r.url} (found via ${r.engine})` },
+            content: {
+              plainText: (goal ? `Read for: ${GOAL_LABEL[goal.goal]}\nWhy: ${goal.why}\nSearched: ${topic}\n\n---\n\n` : '')
+                + `${article.text}\n\n---\nSource: ${r.url} (found via ${r.engine})`,
+              normalizedMarkdown: `# ${title}\n\n`
+                + (goal
+                  ? `> **Read for:** ${GOAL_LABEL[goal.goal]}  \n> **Why:** ${goal.why}  \n> **Searched:** ${topic}\n\n`
+                  : '')
+                + `---\n\n${article.markdown || article.text}\n\n---\n\n*Source: [${r.url}](${r.url}) — found via ${r.engine}*\n`,
+            },
           })
           this.db.prepare(
             'INSERT OR REPLACE INTO research_seen (url_key, topic, title, saved_at) VALUES (?, ?, ?, ?)',
