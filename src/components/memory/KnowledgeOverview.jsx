@@ -1789,18 +1789,18 @@ export default function KnowledgeOverview() {
           <SectionHead title="Top searches" sub="your most frequent queries" />
           <TopSearches searches={searches || {}} />
         </div>
-        {/* Was StorageDonut, which reported 0% of a 5.5 GB browser quota and
-            would keep reporting 0% for years. This slot now answers the two
-            questions that decide whether the app is worth running. */}
-        <MoneyImpact />
-      </div>
-
-      {/* ── Recent captures + Signal pulse ───────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 fm-fade-up" style={{ '--fm-delay': '220ms' }}>
         <div className="glass-panel p-5">
           <SectionHead title="Recent captures" sub="what you've been saving" />
           <RecentCaptures saves={saves} contentById={contentById} />
         </div>
+      </div>
+
+      {/* ── Money impact + how FlowAgent improved ─────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 fm-fade-up" style={{ '--fm-delay': '220ms' }}>
+        {/* Money impact reads better in the wider slot: its rows carry a
+            target, a distance and a next move, which the narrow column was
+            wrapping onto three lines each. */}
+        <MoneyImpact />
         {/* Was "Signal pulse", which could only ever offer a link because the
             scan that fills it is unreachable. This answers the question the
             slot is actually good for: is FlowAgent getting better, and how do
