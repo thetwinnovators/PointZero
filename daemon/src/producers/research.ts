@@ -242,7 +242,7 @@ export class ResearchService {
         }
 
         // Length and language are judged on the fetched body, not the snippet.
-        const verdict = judgeArticle(article)
+        const verdict = judgeArticle(article, topic)
         if (!verdict.keep) {
           // Remembered as seen: a page that is short or not in English will
           // still be short and not in English tomorrow.

@@ -336,9 +336,61 @@ export async function fetchArticle(url: string, deps: FetchDeps = {}): Promise<A
   return { url, title: titleFromHtml(html), text, markdown, wordCount: wordCount(text) }
 }
 
+/** Words too common to identify a subject. Dropped before relevance scoring so
+ *  a match on "and" cannot stand in for a match on "breakout". */
+const QUERY_STOPWORDS = new Set([
+  'the', 'and', 'of', 'to', 'for', 'in', 'on', 'a', 'an', 'is', 'are', 'with',
+  'how', 'what', 'why', 'that', 'this', 'from', 'by', 'at', 'or', 'as', 'it',
+  'be', 'can', 'do', 'does', 'improving', 'improve', 'reducing', 'reduce',
+  'existing', 'new', 'best', 'good', 'small', 'big', 'more', 'most', 'other',
+  'using', 'use', 'make', 'making', 'get', 'getting', 'people', 'year', 'this',
+])
+
+/** The words that actually identify what was asked for. */
+export function queryTerms(query: string): string[] {
+  return [...new Set(
+    String(query ?? '').toLowerCase().match(/[a-z][a-z'-]{2,}/g) ?? [],
+  )].filter((w) => !QUERY_STOPWORDS.has(w))
+}
+
+/** Share of the query's distinctive terms that appear in the article. The
+ *  title counts double: a page whose title carries the subject is about it,
+ *  whereas a passing mention in the body may be an aside. */
+export function relevanceScore(query: string, a: Pick<Article, 'title' | 'text'>): number {
+  const terms = queryTerms(query)
+  if (!terms.length) return 1
+  const title = String(a.title ?? '').toLowerCase()
+  const body = String(a.text ?? '').toLowerCase().slice(0, 20_000)
+  let score = 0
+  for (const t of terms) {
+    if (title.includes(t)) score += 1
+    else if (body.includes(t)) score += 0.5
+  }
+  return score / terms.length
+}
+
+/** Below this the page is about something else. A grammar lesson matched on
+ *  the single word "existing", and a chemistry article on "reducing" — both
+ *  from queries where those were incidental words. */
+export const MIN_RELEVANCE = 0.34
+
 /** The full quality decision for one candidate, in one place so the reasons
- *  can be reported rather than silently applied. */
-export function judgeArticle(a: Article): { keep: boolean; reason?: string } {
+ *  can be reported rather than silently applied. `query` is optional so the
+ *  length and language checks stay usable on their own. */
+export function judgeArticle(a: Article, query?: string): { keep: boolean; reason?: string } {
+  if (query) {
+    const rel = relevanceScore(query, a)
+    if (rel < MIN_RELEVANCE) {
+      return {
+        keep: false,
+        reason: `only ${Math.round(rel * 100)}% of "${query.slice(0, 40)}…" appears in it — a different subject`,
+      }
+    }
+  }
+  return judgeQuality(a)
+}
+
+function judgeQuality(a: Article): { keep: boolean; reason?: string } {
   if (a.wordCount < MIN_ARTICLE_WORDS) {
     return { keep: false, reason: `only ${a.wordCount} words — a stub or a link list` }
   }

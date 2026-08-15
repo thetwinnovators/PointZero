@@ -11,8 +11,9 @@ import type { ResearchGoal } from '../researchGoals.js'
 const plan = (...queries: string[]): ResearchGoal[] =>
   queries.map((query) => ({ goal: 'trading', query, why: 'a measured gap' }))
 
-/** A body that clears the length and language bar. */
-const goodBody = Array.from({ length: MIN_ARTICLE_WORDS + 50 }, (_, i) =>
+/** A body that clears the length, language AND relevance bars — a real result
+ *  is about the thing that was searched for, so the fixture has to be too. */
+const goodBody = 'Agent observability in practice. ' + Array.from({ length: MIN_ARTICLE_WORDS + 50 }, (_, i) =>
   'The system reads the page and stores it so that you can find it later with your notes'.split(' ')[i % 17]).join(' ')
 
 const hit = (url: string, title = 'A finding') => ({
@@ -32,7 +33,7 @@ describe('ResearchService', () => {
     ensureFolder: () => 'folder_1',
     saveDocument: (d) => { saved.push(d) },
     search: async () => ok([hit('https://example.com/one'), hit('https://example.com/two')]),
-    readArticle: async (url) => ({ url, title: 'A finding', text: goodBody, markdown: `# A finding
+    readArticle: async (url) => ({ url, title: 'Agent observability, a finding', text: goodBody, markdown: `# Agent observability
 
 ${goodBody}`, wordCount: MIN_ARTICLE_WORDS + 50 }),
     ...over,
@@ -193,7 +194,8 @@ ${goodBody}`, wordCount: MIN_ARTICLE_WORDS + 50 }),
       search: async () => ok([hit('https://example.com/cn')]),
       readArticle: async (url) => {
         const text = Array(400).fill('程式').join(' ')
-        return { url, title: '程式柴', text, markdown: text, wordCount: 400 }
+        // On-topic title so relevance passes and the language gate is what fires.
+        return { url, title: 'Agent observability', text, markdown: text, wordCount: 400 }
       },
     }))
     const r = await s.runOnce()
@@ -205,7 +207,7 @@ ${goodBody}`, wordCount: MIN_ARTICLE_WORDS + 50 }),
   it('discards a page too thin to be research', async () => {
     const s = svc(deps({
       search: async () => ok([hit('https://example.com/stub')]),
-      readArticle: async (url) => ({ url, title: 'Stub', text: 'Two words', markdown: 'Two words', wordCount: 2 }),
+      readArticle: async (url) => ({ url, title: 'Agent observability', text: 'Two words', markdown: 'Two words', wordCount: 2 }),
     }))
     const r = await s.runOnce()
     expect(r.saved).toBe(0)
@@ -217,7 +219,7 @@ ${goodBody}`, wordCount: MIN_ARTICLE_WORDS + 50 }),
   it('reports a run where the bar rejected everything', async () => {
     const s = svc(deps({
       search: async () => ok([hit('https://example.com/stub')]),
-      readArticle: async (url) => ({ url, title: 'Stub', text: 'Two words', markdown: 'Two words', wordCount: 2 }),
+      readArticle: async (url) => ({ url, title: 'Agent observability', text: 'Two words', markdown: 'Two words', wordCount: 2 }),
     }))
     const r = await s.runOnce()
     expect(r.searchBroken).toBe(false)
@@ -230,7 +232,7 @@ ${goodBody}`, wordCount: MIN_ARTICLE_WORDS + 50 }),
     let fetches = 0
     const s = svc(deps({
       search: async () => ok([hit('https://example.com/stub')]),
-      readArticle: async (url) => { fetches++; return { url, title: 'Stub', text: 'Two words', markdown: 'Two words', wordCount: 2 } },
+      readArticle: async (url) => { fetches++; return { url, title: 'Agent observability', text: 'Two words', markdown: 'Two words', wordCount: 2 } },
     }))
     await s.runOnce()
     await s.runOnce()
@@ -246,8 +248,8 @@ ${goodBody}`, wordCount: MIN_ARTICLE_WORDS + 50 }),
     const s = svc(deps({
       search: async () => ok(results),
       readArticle: async (url) => url.includes('bad')
-        ? { url, title: 'Thin', text: 'nope', markdown: 'nope', wordCount: 1 }
-        : { url, title: 'Good', text: goodBody, markdown: goodBody, wordCount: MIN_ARTICLE_WORDS + 50 },
+        ? { url, title: 'Agent observability', text: 'nope', markdown: 'nope', wordCount: 1 }
+        : { url, title: 'Agent observability, good', text: goodBody, markdown: goodBody, wordCount: MIN_ARTICLE_WORDS + 50 },
     }))
     const r = await s.runOnce()
     expect(r.saved).toBe(2)

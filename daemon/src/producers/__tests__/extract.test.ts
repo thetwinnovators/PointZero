@@ -4,7 +4,7 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import {
-  MIN_ARTICLE_WORDS, MIN_ENGLISH_RATIO, englishWordRatio, fetchArticle, hostOf, htmlToText, isAllowedSource, isEnglish,
+  MIN_ARTICLE_WORDS, MIN_ENGLISH_RATIO, MIN_RELEVANCE, englishWordRatio, fetchArticle, hostOf, htmlToMarkdown, htmlToText, isAllowedSource, isEnglish, queryTerms, relevanceScore,
   judgeArticle, nonLatinRatio, parseJina, titleFromHtml, wordCount,
 } from '../extract.js'
 
@@ -133,6 +133,59 @@ describe('judgeArticle', () => {
     const v = judgeArticle(article(Array(400).fill('程式').join(' ')))
     expect(v.keep).toBe(false)
     expect(v.reason).toMatch(/not written in English/)
+  })
+})
+
+// The search engine matches single words out of a long query, so "reducing
+// maximum drawdown in intraday trading" returned a chemistry article about
+// reducing agents, and "existing products and market size" returned an English
+// grammar lesson about the word "existing". A blocklist cannot catch that —
+// the result has to be about what was asked.
+describe('relevance', () => {
+  it('drops words too common to identify a subject', () => {
+    expect(queryTerms('how to improve the existing breakout strategy')).toEqual(['breakout', 'strategy'])
+  })
+
+  it('scores a page that is genuinely about the query', () => {
+    const q = 'failed breakout fade strategy in range mean reversion conditions'
+    const a = {
+      title: 'Trading the failed breakout fade',
+      text: 'This strategy works in range conditions where mean reversion dominates. The fade sets up after a breakout fails.',
+    }
+    expect(relevanceScore(q, a)).toBeGreaterThan(MIN_RELEVANCE)
+  })
+
+  it('rejects the grammar lesson and the chemistry article', () => {
+    const grammar = {
+      title: 'Exisiting or Existing — Which is Correct?',
+      text: 'Many learners confuse these two spellings when writing. The correct form is existing.',
+    }
+    expect(relevanceScore('existing products and market size for a reinsurance tool', grammar))
+      .toBeLessThan(MIN_RELEVANCE)
+
+    const chemistry = {
+      title: 'Reducing agent - Wikipedia',
+      text: 'A reducing agent is an element or compound that loses an electron in a redox chemical reaction.',
+    }
+    expect(relevanceScore('reducing maximum drawdown in intraday breakout trading', chemistry))
+      .toBeLessThan(MIN_RELEVANCE)
+  })
+
+  it('weights the title above a passing mention in the body', () => {
+    const inTitle = { title: 'Drawdown control for breakout traders', text: 'x' }
+    const inBody = { title: 'Unrelated', text: 'a single mention of drawdown and breakout somewhere' }
+    expect(relevanceScore('drawdown breakout', inTitle)).toBeGreaterThan(relevanceScore('drawdown breakout', inBody))
+  })
+
+  it('judges relevance before length or language, and says which failed', () => {
+    const off = { url: 'https://e.com/a', title: 'Reducing agent', text: prose(400), markdown: '', wordCount: 400 }
+    const v = judgeArticle(off, 'intraday breakout drawdown control')
+    expect(v.keep).toBe(false)
+    expect(v.reason).toMatch(/a different subject/)
+  })
+
+  it('keeps judging length and language when no query is given', () => {
+    expect(judgeArticle({ url: 'u', title: 't', text: prose(400), markdown: '', wordCount: 400 }).keep).toBe(true)
   })
 })
 
