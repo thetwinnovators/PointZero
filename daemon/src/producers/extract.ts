@@ -78,11 +78,46 @@ export function nonLatinRatio(text: string): number {
   return total === 0 ? 0 : nonLatin / total
 }
 
-/** English enough to be worth keeping. The threshold is deliberately low:
- *  a genuine English article quoting a Chinese product name stays, a page
- *  written in Chinese does not. */
+/** Function words that carry English sentences. Chosen for low collision with
+ *  other Latin-script languages: "the", "of", "and", "to", "that", "with" are
+ *  everywhere in English prose and almost absent from Portuguese, Spanish,
+ *  French, German or Italian. Content words would not work — those are shared
+ *  across languages through loanwords and proper nouns. */
+const ENGLISH_FUNCTION_WORDS = new Set([
+  'the', 'and', 'of', 'to', 'that', 'with', 'this', 'from', 'which', 'would',
+  'there', 'their', 'what', 'when', 'have', 'has', 'had', 'been', 'were', 'they',
+  'about', 'into', 'than', 'them', 'these', 'through', 'where', 'while',
+  'because', 'should', 'could', 'you', 'your', 'it', 'its', 'is', 'are', 'was',
+  'be', 'for', 'on', 'as', 'by', 'at', 'or', 'an', 'not', 'but', 'we', 'can',
+  'will', 'all', 'more', 'if', 'how', 'each', 'other', 'some', 'any', 'also',
+])
+
+/** Share of words that are English function words. English prose runs high on
+ *  these — typically a third of all tokens. */
+export function englishWordRatio(text: string): number {
+  const words = String(text ?? '').toLowerCase().match(/[a-z']+/g) ?? []
+  if (words.length < 20) return 0
+  const hits = words.filter((w) => ENGLISH_FUNCTION_WORDS.has(w)).length
+  return hits / words.length
+}
+
+/** Below this, the page is written in something else. A Portuguese weather
+ *  forecast scores near zero here while sailing through a script check,
+ *  which is exactly how one got into the library. */
+export const MIN_ENGLISH_RATIO = 0.10
+
+/**
+ * English enough to be worth keeping. Two independent checks, because each
+ * misses what the other catches: the script check rejects Chinese, Japanese,
+ * Korean, Cyrillic, Arabic and Thai; the function-word check rejects
+ * Portuguese, Spanish, French, German and Italian, which are all Latin script.
+ *
+ * Both are deliberately loose — an English article quoting a Chinese product
+ * name or a Spanish place name stays.
+ */
 export function isEnglish(text: string, threshold = 0.12): boolean {
-  return nonLatinRatio(text) < threshold
+  if (nonLatinRatio(text) >= threshold) return false
+  return englishWordRatio(text) >= MIN_ENGLISH_RATIO
 }
 
 export function wordCount(text: string): number {
@@ -223,7 +258,13 @@ export function judgeArticle(a: Article): { keep: boolean; reason?: string } {
     return { keep: false, reason: `only ${a.wordCount} words — a stub or a link list` }
   }
   if (!isEnglish(a.text)) {
-    return { keep: false, reason: `not written in English (${Math.round(nonLatinRatio(a.text) * 100)}% non-Latin)` }
+    const script = Math.round(nonLatinRatio(a.text) * 100)
+    return {
+      keep: false,
+      reason: script >= 12
+        ? `not written in English (${script}% non-Latin script)`
+        : `not written in English (only ${Math.round(englishWordRatio(a.text) * 100)}% English function words)`,
+    }
   }
   return { keep: true }
 }

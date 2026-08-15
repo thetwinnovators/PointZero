@@ -154,6 +154,16 @@ export function bandOf(confidence: number): ConfidenceBand {
  *  ingested before the bar existed must not keep asking. */
 export const MIN_VENTURE_SCORE = 85
 
+/** Whether a node is held below the bar rather than awaiting a decision.
+ *  Defined once and used by BOTH the review queue and the count beside it —
+ *  those two disagreeing is precisely how "12 items waiting for your decision"
+ *  came to sit above an empty queue. */
+export function isHeldBelowBar(node: { type: string; metadata?: Record<string, unknown> | null }): boolean {
+  if (node.type !== 'venture_opportunity') return false
+  const score = (node.metadata as any)?.score
+  return typeof score === 'number' && score < MIN_VENTURE_SCORE
+}
+
 /** Node kinds and provenance that must never decay or be auto-touched. */
 export const NON_DECAYING_ORIGINS: ProvenanceOrigin[] = ['user']
 export const NON_DECAYING_TYPES: GraphNodeType[] = ['user_preference', 'user', 'project']

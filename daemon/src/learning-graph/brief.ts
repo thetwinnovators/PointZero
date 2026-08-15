@@ -9,6 +9,7 @@
 
 import type { LearningGraphService } from './graphService.js'
 import type { GraphEvent, GraphEventType } from './types.js'
+import { isHeldBelowBar } from './types.js'
 
 export interface LearningBrief {
   since: string
@@ -54,7 +55,12 @@ export function buildBrief(
   const events = svc.listEvents({ since, limit: 1000 })
 
   const count = (types: GraphEventType[]) => events.filter((e) => types.includes(e.type)).length
+  // Held-below-the-bar items are NOT waiting on the user — FlowAgent has
+  // already decided not to ask about them. Counting them produced "12 items
+  // waiting for your decision" above a queue showing zero, which is the same
+  // dead-end the review queue was built to remove, one layer up.
   const pendingNodes = svc.listNodes({ status: ['pending_review', 'needs_revalidation'] })
+    .filter((n) => !isHeldBelowBar(n))
 
   const counts = {
     newNodes: count(NEW_NODE),

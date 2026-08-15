@@ -4,11 +4,20 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import {
-  MIN_ARTICLE_WORDS, fetchArticle, hostOf, htmlToText, isAllowedSource, isEnglish,
+  MIN_ARTICLE_WORDS, MIN_ENGLISH_RATIO, englishWordRatio, fetchArticle, hostOf, htmlToText, isAllowedSource, isEnglish,
   judgeArticle, nonLatinRatio, parseJina, titleFromHtml, wordCount,
 } from '../extract.js'
 
 const words = (n: number, w = 'engineering') => Array(n).fill(w).join(' ')
+
+/** Realistic English of a given length. Repeated filler words carry no
+ *  function words at all, so they read as "not English" to the language gate —
+ *  correctly, but it makes them useless for testing anything else. */
+const prose = (n: number) => {
+  const sentence = 'The system reads the page and stores it so that you can find it later with the rest of your notes'
+  const src = sentence.split(' ')
+  return Array.from({ length: n }, (_, i) => src[i % src.length]).join(' ')
+}
 
 describe('isAllowedSource', () => {
   it('rejects the social profiles that started this', () => {
@@ -55,12 +64,41 @@ describe('language', () => {
   })
 
   it('keeps English prose that happens to quote a foreign name', () => {
-    expect(isEnglish(`${words(200)} the product is called 程式柴 and ships weekly`)).toBe(true)
+    expect(isEnglish(`${prose(200)} the product is called 程式柴 and ships weekly`)).toBe(true)
   })
 
   it('rejects a page actually written in another language', () => {
     expect(isEnglish('天生我柴必有用 經營程式柴 Youtube 頻道 最近在玩 Vibe Coding')).toBe(false)
     expect(isEnglish('Программная инженерия и наблюдаемость систем')).toBe(false)
+  })
+
+  // A Portuguese weather forecast reached the library because a script check
+  // cannot see it — Portuguese, Spanish, French and German are all Latin.
+  it('rejects Latin-script languages that a script check waves through', () => {
+    const portuguese = `Clima e Previsão do Tempo para 15 Dias em Serra Negra São Paulo.
+      A previsão do tempo para os próximos dias mostra chuva e temperaturas amenas
+      durante toda a semana na região, com ventos fracos e umidade elevada em quase
+      todos os períodos do dia conforme os modelos meteorológicos mais recentes.`
+    expect(nonLatinRatio(portuguese)).toBeLessThan(0.12)   // a script check passes it
+    expect(isEnglish(portuguese)).toBe(false)              // this does not
+
+    const spanish = `Cómo crear una aplicación de inteligencia artificial desde cero
+      con herramientas modernas para desarrolladores que buscan mejorar su
+      productividad diaria en proyectos de software complejos y distribuidos.`
+    expect(isEnglish(spanish)).toBe(false)
+  })
+
+  it('keeps ordinary English prose', () => {
+    const english = `Claude Code is an AI coding assistant that runs in your terminal.
+      It understands the whole of your codebase and can make changes across many
+      files at once, which is what separates it from tools that only complete a
+      line at a time. This guide walks through how to install and configure it.`
+    expect(isEnglish(english)).toBe(true)
+    expect(englishWordRatio(english)).toBeGreaterThan(MIN_ENGLISH_RATIO)
+  })
+
+  it('does not judge a fragment too short to measure', () => {
+    expect(englishWordRatio('three short words')).toBe(0)
   })
 })
 
@@ -82,7 +120,7 @@ describe('judgeArticle', () => {
   const article = (text: string) => ({ url: 'https://e.com/a', title: 'T', text, wordCount: wordCount(text) })
 
   it('keeps a long English article', () => {
-    expect(judgeArticle(article(words(MIN_ARTICLE_WORDS + 10))).keep).toBe(true)
+    expect(judgeArticle(article(prose(MIN_ARTICLE_WORDS + 10))).keep).toBe(true)
   })
 
   it('rejects a stub, and says how short it was', () => {
@@ -148,7 +186,7 @@ describe('fetchArticle', () => {
 
   it('fetches the page directly and extracts the body', async () => {
     const a = await fetchArticle('https://e.com/a', {
-      fetchImpl: reply(`<html><head><title>Real Article</title></head><body><p>${words(500)}</p></body></html>`) as any,
+      fetchImpl: reply(`<html><head><title>Real Article</title></head><body><p>${prose(500)}</p></body></html>`) as any,
     })
     expect(a.title).toBe('Real Article')
     expect(a.wordCount).toBe(500)

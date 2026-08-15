@@ -2,7 +2,7 @@
 import type { FastifyInstance } from 'fastify'
 import type { LearningGraphService } from './graphService.js'
 import { buildBrief, buildWeeklyBrief } from './brief.js'
-import { GRAPH_AUTOSAVE_CATEGORIES, MIN_VENTURE_SCORE, bandOf, type GraphAutosaveCategory } from './types.js'
+import { GRAPH_AUTOSAVE_CATEGORIES, MIN_VENTURE_SCORE, bandOf, isHeldBelowBar, type GraphAutosaveCategory } from './types.js'
 
 export function registerLearningGraphRoutes(
   app: FastifyInstance,
@@ -88,10 +88,7 @@ export function registerLearningGraphRoutes(
     // A scored idea below the bar has already been rejected by its own
     // evaluation. Asking again is asking twice. Held, not deleted — and
     // counted, because a queue that silently shrinks is untrustworthy.
-    const belowBar = all.filter((n) =>
-      n.type === 'venture_opportunity'
-      && typeof (n.metadata as any)?.score === 'number'
-      && (n.metadata as any).score < MIN_VENTURE_SCORE)
+    const belowBar = all.filter(isHeldBelowBar)
     const held = new Set(belowBar.map((n) => n.id))
     const nodes = all.filter((n) => !held.has(n.id))
 

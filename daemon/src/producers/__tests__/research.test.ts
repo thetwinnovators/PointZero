@@ -12,7 +12,8 @@ const plan = (...queries: string[]): ResearchGoal[] =>
   queries.map((query) => ({ goal: 'trading', query, why: 'a measured gap' }))
 
 /** A body that clears the length and language bar. */
-const goodBody = Array(MIN_ARTICLE_WORDS + 50).fill('engineering').join(' ')
+const goodBody = Array.from({ length: MIN_ARTICLE_WORDS + 50 }, (_, i) =>
+  'The system reads the page and stores it so that you can find it later with your notes'.split(' ')[i % 17]).join(' ')
 
 const hit = (url: string, title = 'A finding') => ({
   title, url, content: 'A summary long enough to be worth filing as a document.', engine: 'bing',
