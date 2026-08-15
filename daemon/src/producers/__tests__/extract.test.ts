@@ -184,6 +184,32 @@ describe('relevance', () => {
     expect(v.reason).toMatch(/a different subject/)
   })
 
+  // One common word is not a subject match. "Jacksonville Building Company"
+  // scored a hit against "building a durable moat" and survived.
+  it('will not let a single generic word carry the match', () => {
+    expect(queryTerms('building a durable moat for a small software product'))
+      .toEqual(['durable', 'moat', 'software', 'product'])
+
+    const jacksonville = {
+      url: 'https://e.com/a', title: 'Jacksonville, Florida | Gilbane Building Company',
+      text: prose(400) + ' commercial construction and product delivery for the region',
+      markdown: '', wordCount: 420,
+    }
+    expect(judgeArticle(jacksonville, 'building a durable moat for a small software product').keep).toBe(false)
+  })
+
+  it('requires the subject to reach the title, not just the body', () => {
+    const bodyOnly = {
+      url: 'https://e.com/a', title: 'An unrelated headline',
+      text: `${prose(300)} moat durable software product`,
+      markdown: '', wordCount: 320,
+    }
+    expect(judgeArticle(bodyOnly, 'building a durable moat for a small software product').keep).toBe(false)
+
+    const titled = { ...bodyOnly, title: 'How to build a durable software moat' }
+    expect(judgeArticle(titled, 'building a durable moat for a small software product').keep).toBe(true)
+  })
+
   it('keeps judging length and language when no query is given', () => {
     expect(judgeArticle({ url: 'u', title: 't', text: prose(400), markdown: '', wordCount: 400 }).keep).toBe(true)
   })

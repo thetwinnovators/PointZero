@@ -344,6 +344,14 @@ const QUERY_STOPWORDS = new Set([
   'be', 'can', 'do', 'does', 'improving', 'improve', 'reducing', 'reduce',
   'existing', 'new', 'best', 'good', 'small', 'big', 'more', 'most', 'other',
   'using', 'use', 'make', 'making', 'get', 'getting', 'people', 'year', 'this',
+  // Generic gerunds and nouns. Left in, they let an unrelated page match on a
+  // single common word: "Jacksonville Building Company" scored a hit against
+  // "building a durable moat", and "People (magazine)" against "how people
+  // are monetising design tools".
+  'building', 'build', 'creating', 'create', 'starting', 'start', 'started',
+  'finding', 'find', 'working', 'work', 'running', 'run', 'growing', 'grow',
+  'company', 'companies', 'guide', 'list', 'about', 'top', 'ways', 'way',
+  'tools', 'tool', 'services', 'service', 'things', 'stuff', 'one', 'two',
 ])
 
 /** The words that actually identify what was asked for. */
@@ -379,8 +387,15 @@ export const MIN_RELEVANCE = 0.34
  *  length and language checks stay usable on their own. */
 export function judgeArticle(a: Article, query?: string): { keep: boolean; reason?: string } {
   if (query) {
+    const terms = queryTerms(query)
+    const title = String(a.title ?? '').toLowerCase()
+    const inTitle = terms.filter((t) => title.includes(t)).length
     const rel = relevanceScore(query, a)
-    if (rel < MIN_RELEVANCE) {
+    // Two independent conditions. The score alone let a page through on one
+    // common word out of five; requiring the subject to reach the title as
+    // well is what separates an article about the thing from an article that
+    // merely contains the word.
+    if (rel < MIN_RELEVANCE || (terms.length > 1 && inTitle === 0 && rel < 0.6)) {
       return {
         keep: false,
         reason: `only ${Math.round(rel * 100)}% of "${query.slice(0, 40)}…" appears in it — a different subject`,
