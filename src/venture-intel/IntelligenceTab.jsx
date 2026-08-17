@@ -401,7 +401,15 @@ export default function IntelligenceTab() {
       {state === 'ok' && surfaceable.length === 0 && held.length === 0 && (
         <div className="rounded-lg px-4 py-6 text-center"
              style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
-          <p className="text-[12.5px] text-white/55">No signals yet — nothing has been reported to the loop.</p>
+          {/* "Signals seen: 12" above "No signals yet" is a contradiction on
+              one screen. Signals that were ingested and then dismissed are not
+              the same as none ever arriving, and the difference tells you
+              whether the loop has an input problem or a judgement problem. */}
+          <p className="text-[12.5px] text-white/55">
+            {data?.stats?.signals > 0
+              ? `Nothing on the ladder. All ${data.stats.signals} signal(s) reported so far were dismissed or withdrawn.`
+              : 'No signals yet — nothing has been reported to the loop.'}
+          </p>
           <p className="text-[11px] text-white/35 mt-1.5 leading-relaxed max-w-[520px] mx-auto">
             The loop watches app errors, workflow failures, your feedback, research and market sources.
             It stays empty until something is fed to it, which is honest: an empty ladder means no
