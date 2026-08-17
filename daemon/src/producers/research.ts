@@ -20,6 +20,7 @@ import type { SearxResponse } from './searxng.js'
 import { isAllowedSource, judgeArticle, type Article } from './extract.js'
 import { GOAL_LABEL, type ResearchGoal } from './researchGoals.js'
 import { judgeMission } from './mission.js'
+import { fromArticleComplaints } from './painSignals.js'
 
 /** Topics searched per run. All topics are covered over successive runs by
  *  taking the least-recently-searched first, so a long follow list does not
@@ -66,6 +67,10 @@ export interface ResearchDeps {
   /** Reads the page itself. Without this the job files search snippets, which
    *  is what produced two-line "documents" with no body. */
   readArticle: (url: string) => Promise<Article>
+  /** Pain stated inside a kept article, reported to the problem loop. This is
+   *  the research half of the two independent source families the maturity
+   *  ladder needs — without a second family nothing can ever reach validated. */
+  reportPain?: (input: unknown) => unknown
   now?: () => Date
 }
 
@@ -180,7 +185,7 @@ export class ResearchService {
 
     const folderId = this.deps.ensureFolder(RESEARCH_FOLDER)
     const reports: TopicReport[] = []
-    let saved = 0, searched = 0, workingSearches = 0
+    let saved = 0, searched = 0, workingSearches = 0, painFound = 0
 
     for (const topic of this.pickTopics(topics)) {
       const goal = byQuery.get(topic)
@@ -289,6 +294,13 @@ export class ResearchService {
           ).run(key, topic, title, now().toISOString())
           report.saved++
           saved++
+          // Only from articles good enough to keep: a page that failed the
+          // quality bar is not a witness worth citing.
+          if (this.deps.reportPain) {
+            for (const pain of fromArticleComplaints({ url: r.url, title, text: article.text })) {
+              try { this.deps.reportPain(pain); painFound++ } catch { /* the loop's own gate may decline it */ }
+            }
+          }
         } catch (e: any) {
           console.warn(`[research] could not save "${title}":`, e?.message ?? e)
         }
@@ -300,10 +312,11 @@ export class ResearchService {
     // Zero saves with zero working searches is a broken pipe, not a quiet week.
     const searchBroken = reports.length > 0 && workingSearches === 0
     const rejected = reports.reduce((n, r) => n + r.rejected.length, 0)
+    const painNote = painFound ? ` ${painFound} stated problem(s) reported to the loop.` : ''
     const summary = searchBroken
       ? `Search is not working — ${reports.length} topic(s) attempted, every engine refused. Nothing was learned; this is not a quiet day.`
       : saved > 0
-        ? `${saved} new finding(s) across ${workingSearches} topic(s)${rejected ? `, ${rejected} rejected as thin, non-English or not a publication` : ''}.`
+        ? `${saved} new finding(s) across ${workingSearches} topic(s)${rejected ? `, ${rejected} rejected as thin, non-English or not a publication` : ''}.${painNote}`
         : rejected > 0
           // The bar did its job. Saying "nothing new" would hide that work
           // happened and that the filter, not the search, is the constraint.

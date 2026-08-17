@@ -17,6 +17,7 @@ describe('ProducerService', () => {
     listDocuments: () => [{ id: 'd1', title: 'Loop engineering', tags: ['agents'] }],
     listVentureItems: () => [],
     listScorecard: () => [],
+    listSearches: () => [],
     learn: (i) => { learned.push(i); return i },
     ingest: (i) => { signals.push(i); return i },
     suggestMemory: (i) => { proposed.push(i); return i },
@@ -166,10 +167,39 @@ describe('ProducerService', () => {
     s.close()
   })
 
+  // The problem ladder needs two independent source families before anything
+  // can reach validated. Repeated searches are the telemetry half — a query
+  // asked twice is a need the answer did not meet.
+  it('raises a repeated search as an unmet need', () => {
+    const s = svc(deps({
+      listDocuments: () => [],
+      listSearches: () => [
+        { query: 'claude code tutorial', count: 3, lastAt: '2026-08-14T00:00:00Z' },
+        { query: 'anthropic', count: 1 },                       // once is curiosity
+        { query: 'best pizza in town', count: 5 },               // off-mission
+      ],
+    }))
+    const r = s.runOnce()
+    expect(r.signals).toBe(1)
+    expect(signals[0].source).toBe('usage_pattern')
+    expect(signals[0].raw).toMatch(/claude code tutorial.*3 times/)
+    s.close()
+  })
+
+  it('re-signals a need only when it is searched again', () => {
+    let count = 2
+    const s = svc(deps({ listDocuments: () => [], listSearches: () => [{ query: 'claude code hooks', count }] }))
+    expect(s.runOnce().signals).toBe(1)
+    expect(s.runOnce().signals).toBe(0)      // unchanged
+    count = 5
+    expect(s.runOnce().signals).toBe(1)      // asked again — climbs
+    s.close()
+  })
+
   it('reports per-source counts', () => {
     const s = svc(deps())
     const r = s.runOnce()
-    expect(r.sources.map((x) => x.source)).toEqual(['documents', 'venture_flow', 'flow_trade', 'memory'])
+    expect(r.sources.map((x) => x.source)).toEqual(['documents', 'venture_flow', 'flow_trade', 'memory', 'unmet_needs'])
     expect(r.sources[0]!.written).toBe(1)
     expect(s.lastResult()?.learned).toBe(1)
     s.close()

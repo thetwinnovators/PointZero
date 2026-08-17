@@ -632,10 +632,23 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // producer reads what the daemon already holds and writes it through the
   // same guarded entrances a human action uses; the scheduler makes both it
   // and Idea Scout run on a clock that survives a restart.
+  /** The user's own searches. A query repeated is a need the answer did not
+   *  meet the first time — observed, not reported. */
+  const recentSearches = () => {
+    try {
+      const raw = JSON.parse(readFileSync(join(CONFIG_DIR, 'state.json'), 'utf8'))
+      const st = raw?.state ?? raw ?? {}
+      const searches = st.searches && typeof st.searches === 'object' ? st.searches : {}
+      return Object.entries(searches as Record<string, any>)
+        .map(([query, d]) => ({ query, count: Number(d?.count ?? 1), lastAt: d?.lastAt }))
+    } catch { return [] }
+  }
+
   const producers = new ProducerService(join(CONFIG_DIR, 'producers.db'), {
     listDocuments:    () => knowledgeSvc.listDocuments({ light: true }) as any[],
     listVentureItems: () => ventureFlowSvc.listItems({ limit: 500 }) as any[],
     listScorecard:    () => flowTrade.getScorecardEntries() as any[],
+    listSearches:     recentSearches,
     learn:  (input) => learningGraphSvc.learn(input),
     ingest: (input) => ventureIntelSvc.ingest(input),
     // suggest() throws on a memory that fails its own floor (too few samples,
@@ -698,6 +711,10 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     // Fetches and extracts locally. Anonymous Jina Reader is refused from
     // this network, and local-first is the point — set JINA_API_KEY only if
     // you want their extraction instead.
+    reportPain: (input) => {
+      try { return ventureIntelSvc.ingest(input as any) }
+      catch (e: any) { console.log(`[research] pain signal declined: ${e?.message ?? e}`); return null }
+    },
     readArticle: async (url) => fetchArticle(url, {
       jinaKey: (await getEnv('JINA_API_KEY').catch(() => null)) || undefined,
     }),

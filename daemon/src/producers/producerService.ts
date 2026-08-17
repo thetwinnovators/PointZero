@@ -19,6 +19,8 @@ import {
   type ObservationSet,
 } from './observe.js'
 import { observeMemories, type MemoryObservation } from './memoryObserve.js'
+import { fromRepeatedSearches, type ObservedSearch } from './painSignals.js'
+import { hashOf } from './observe.js'
 import type { SuggestInput } from '../flow-memory/memoryService.js'
 
 /** Ceiling on writes per run. The first run over a large library would
@@ -30,6 +32,10 @@ export interface ProducerDeps {
   listDocuments: () => ObservableDocument[]
   listVentureItems: () => ObservableVentureItem[]
   listScorecard: () => ObservableScorecardRow[]
+  /** The user's own searches. A query repeated is a need not met — the
+   *  telemetry half of the two independent families the problem ladder needs
+   *  before it can mature anything. */
+  listSearches: () => ObservedSearch[]
   learn: (input: LearnInput) => unknown
   ingest: (input: IngestInput) => unknown
   /** Routed through suggest() so a proposed memory still obeys the permission
@@ -114,6 +120,17 @@ export class ProducerService {
     attempt('venture_flow', () => ({ set: observeVentureItems(this.deps.listVentureItems()) }))
     attempt('flow_trade', () => ({ set: observeTradePerformance(this.deps.listScorecard()) }))
     attempt('memory', () => ({ memory: observeMemories(this.deps.listScorecard(), this.deps.listDocuments()) }))
+    attempt('unmet_needs', () => ({
+      set: {
+        graph: [],
+        intel: fromRepeatedSearches(this.deps.listSearches()).map((input) => ({
+          key: `need:${input.sourceRef}`,
+          // Re-signals when the count moves, so a need searched again climbs.
+          hash: hashOf((input.metadata as any)?.searchCount),
+          input,
+        })),
+      },
+    }))
     return { sets }
   }
 
