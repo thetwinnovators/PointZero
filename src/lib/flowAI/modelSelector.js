@@ -2,12 +2,16 @@
 //
 // §4 — Model auto-switch (locked decision #1). On app boot, pick the most
 // capable installed Ollama model so Flow.AI follows its system prompt and
-// tool-calls reliably. llama3.2:3b is ONLY a hardware-constrained fallback — it
-// ignores prompt rules (the page-awareness / robotic-tone bugs trace directly
-// to running on 3b). We auto-switch AWAY from that small fallback only, so an
-// explicit gear-menu upgrade is never clobbered.
+// tool-calls reliably. Small models ignore prompt rules (the page-awareness and
+// robotic-tone bugs trace directly to running on 3b) and cannot sustain the
+// agent loop's JSON contract.
+//
+// We auto-switch away from ANY model not in PREFERRED, not just from one
+// hardcoded fallback tag — that earlier version corrected llama3.2:3b and
+// nothing else, so phi4-mini sat as the active model indefinitely. A model the
+// user picked themselves is recorded as pinned and never clobbered.
 
-import { OLLAMA_CONFIG, setOllamaModel } from '../llm/ollamaConfig.js'
+import { OLLAMA_CONFIG, setOllamaModel, isOllamaModelPinned } from '../llm/ollamaConfig.js'
 
 // Best-first. qwen2.5:7b-instruct is the strongest at structured tool-calling;
 // llama3.1:8b is the strong general fallback. Matched against exact Ollama tags.
@@ -19,9 +23,6 @@ const PREFERRED = [
   'llama3.1:8b-instruct-q8_0',
   'llama3.1:latest',
 ]
-
-// The small fallback we auto-upgrade away from when something better exists.
-const FALLBACK = 'llama3.2:3b'
 
 const UPGRADE_PROMPT_KEY = 'fm_model_upgrade_prompt_seen'
 
@@ -47,7 +48,16 @@ export async function selectDefaultModel() {
   const current = OLLAMA_CONFIG.model
 
   // Respect an explicit upgrade already in place.
-  if (current && current !== FALLBACK) {
+  // Leave the current model alone only when it is one we consider capable, or
+  // when a person picked it themselves.
+  //
+  // This used to read `current !== FALLBACK`, comparing against the single
+  // string 'llama3.2:3b'. So the auto-upgrade fired for exactly one model and
+  // no other: phi4-mini:latest is not in PREFERRED and is too small to drive
+  // the agent loop, but because it also was not that one hardcoded string, it
+  // was left in place indefinitely — the loop then failed at its first step and
+  // blamed the model, which was true but not the model's fault to fix.
+  if (current && (PREFERRED.includes(current) || isOllamaModelPinned())) {
     return { model: current, switched: false, recommendedInstalled: null }
   }
 

@@ -21,6 +21,9 @@
 const ENABLED_OVERRIDE_KEY = 'flowagent.ollama.enabled'
 const MODEL_OVERRIDE_KEY   = 'flowagent.ollama.model'
 const NUMCTX_OVERRIDE_KEY  = 'flowagent.ollama.numCtx'
+// Set when a person picks a model from a picker, so the auto-selector can tell a
+// deliberate choice from one it (or an older default) left behind.
+const MODEL_PINNED_KEY     = 'flowagent.ollama.modelPinned'
 
 function readBoolOverride(key) {
   try {
@@ -78,13 +81,29 @@ export function setOllamaEnabled(enabled) {
   } catch { /* runtime override still applies for this session */ }
 }
 
-export function setOllamaModel(model) {
+/**
+ * @param {string} model
+ * @param {{ explicit?: boolean }} [opts] `explicit: true` when a person chose
+ *   this model from a picker. That choice is recorded and the auto-selector
+ *   leaves it alone; without the marker, a model too weak for the agent loop
+ *   sticks forever because nothing knows whether to correct it.
+ */
+export function setOllamaModel(model, opts = {}) {
   OLLAMA_CONFIG.model = String(model || 'qwen2.5:7b-instruct')
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(MODEL_OVERRIDE_KEY, OLLAMA_CONFIG.model)
+      if (opts.explicit) localStorage.setItem(MODEL_PINNED_KEY, '1')
+      else localStorage.removeItem(MODEL_PINNED_KEY)
     }
   } catch { /* runtime override still applies for this session */ }
+}
+
+/** True when a person picked the current model themselves. */
+export function isOllamaModelPinned() {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(MODEL_PINNED_KEY) === '1'
+  } catch { return false }
 }
 
 export function setOllamaNumCtx(numCtx) {

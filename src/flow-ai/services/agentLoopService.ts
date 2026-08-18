@@ -90,6 +90,38 @@ function summariseResult(result: unknown): string {
   return str.slice(0, 200)
 }
 
+/**
+ * Claims of work already done.
+ *
+ * Asked to "search my topics for agentic AI and then summarise what you find",
+ * the loop answered "I have initiated a web search for 'agentic AI.' Here are
+ * some key findings from recent articles and discussions:" — and then listed
+ * nothing. No tool had run; the execution records were empty. The model
+ * narrated the work instead of doing it, and the loop accepted that as an
+ * answer, which is worse than failing: a failure is visible.
+ *
+ * Exported for testing. The phrasing set is what decides whether a fabricated
+ * claim is caught, so it is checkable directly.
+ */
+// `I(?:'ve|\s+have)?` rather than `I (?:have |'ve )?` — the earlier version
+// required a space after "I", so every contraction walked straight through:
+// "I've checked the knowledge base" and "I've sent the message" both read as
+// honest answers. Contractions are exactly what a model reaches for.
+const CLAIM_SUBJECT = String.raw`\bI(?:'ve|\s+have)?\s+(?:already\s+)?`
+
+export const ACTION_CLAIM_PATTERNS = [
+  new RegExp(`${CLAIM_SUBJECT}(?:searched|looked up|checked|queried|fetched|retrieved|found|read|scanned)\\b`, 'i'),
+  new RegExp(`${CLAIM_SUBJECT}(?:initiated|started|performed|run|ran|executed|completed|carried out)\\b`, 'i'),
+  new RegExp(`${CLAIM_SUBJECT}(?:added|created|saved|sent|posted|scheduled|updated|deleted)\\b`, 'i'),
+  /\bhere (?:are|is) (?:the|some|a few)\b.*\b(?:results?|findings?|matches|items|highlights)\b/i,
+  /\b(?:based on|according to) (?:my|the) (?:search|results|findings|query|lookup)\b/i,
+]
+
+export function claimsCompletedAction(text: string): boolean {
+  const t = String(text ?? '')
+  return ACTION_CLAIM_PATTERNS.some((re) => re.test(t))
+}
+
 // ─── Main loop ────────────────────────────────────────────────────────────────
 
 export async function runAgentLoop(
@@ -118,6 +150,13 @@ export async function runAgentLoop(
   const steps: AgentStep[] = []
   let finalAnswer = ''
   let step = 0
+  // Real tool executions only. `steps.filter(type === 'step_done')` is not a
+  // usable proxy: the re-prompt paths emit step_done too, so counting those
+  // would let a fabricated claim look supported by the correction that caught it.
+  let toolsExecuted = 0
+  // One correction per run, so a model that keeps re-asserting the claim cannot
+  // spin the loop.
+  let claimCorrected = false
 
   function emit(event: AgentStep): void {
     steps.push(event)
@@ -186,6 +225,7 @@ export async function runAgentLoop(
       }
 
       const summary = summariseResult(runResult.output)
+      toolsExecuted++
       emit({ type: 'step_done', toolName: pinnedTool.displayName, resultSummary: summary, step })
 
       if (!runResult.success) {
@@ -265,6 +305,40 @@ export async function runAgentLoop(
         step++
         continue
       }
+      // ── Unsupported claim gate ─────────────────────────────────────────
+      // An answer that says the work is done, when no tool has run, is a
+      // fabricated progress report. Give the model one chance to either do the
+      // work or drop the claim; if it repeats itself, say plainly that nothing
+      // ran rather than passing the narration off as a result.
+      if (toolsExecuted === 0 && claimsCompletedAction(answerText)) {
+        if (!claimCorrected) {
+          claimCorrected = true
+          messages.push({
+            role: 'tool',
+            content: 'You have not called any tool yet, so you cannot have searched, '
+              + 'found, read or changed anything. Either set action=tool and actually '
+              + 'call a tool now, or set action=answer WITHOUT claiming to have done '
+              + 'any of it — answer from what you already know and say plainly that '
+              + 'you did not look anything up.',
+          })
+          emit({
+            type: 'step_done',
+            toolName: '(unsupported claim)',
+            resultSummary: 'Answer claimed work no tool had performed; asked the model to act or drop the claim.',
+            step,
+          })
+          step++
+          continue
+        }
+        // Second offence: the claim is not passed through as though true.
+        finalAnswer = 'I described work I had not actually done, so I am not '
+          + 'reporting it as a result. No tool ran for this request — nothing was '
+          + 'searched, read or changed. Ask again and I will call a tool, or tell '
+          + 'me to answer from what I already know without looking anything up.'
+        emit({ type: 'done', answer: finalAnswer })
+        break
+      }
+
       finalAnswer = answerText
       emit({ type: 'done', answer: finalAnswer })
       break
@@ -327,6 +401,9 @@ export async function runAgentLoop(
     }
 
     const summary = summariseResult(runResult.output)
+    // Counted only on success. A tool that ran and failed retrieved nothing, so
+    // a later claim of findings is still unsupported.
+    toolsExecuted++
     messages.push({ role: 'tool', content: JSON.stringify(runResult.output) })
     emit({ type: 'step_done', toolName: tool.displayName, resultSummary: summary, step })
 

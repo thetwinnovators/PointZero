@@ -1262,7 +1262,7 @@ function OllamaModels() {
   }
 
   function handleSelectModel(id) {
-    setOllamaModel(id)
+    setOllamaModel(id, { explicit: true })
     setActiveModel(id)
     setTokenUsage(getTokenUsage())
     setTokenHistory(getTokenHistory())

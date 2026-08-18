@@ -324,7 +324,7 @@ export default function QuickChatLauncher() {
   }, [voiceMenuOpen])
 
   function onChangeModel(name) {
-    setOllamaModel(name)
+    setOllamaModel(name, { explicit: true })
     setModel(name)
     setModelPickerOpen(false)
   }

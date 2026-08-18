@@ -765,7 +765,7 @@ function Composer({
   useEffect(() => { setAllTools(localMCPStorage.listTools()) }, [])
 
   function onChangeModel(name) {
-    setOllamaModel(name)
+    setOllamaModel(name, { explicit: true })
     setModel(name)
   }
 
