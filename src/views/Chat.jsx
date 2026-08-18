@@ -11,7 +11,7 @@ import { useStore, useStoreSelector } from '../store/useStore.js'
 import { useSeed } from '../store/useSeed.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../lib/llm/ollamaConfig.js'
 import { streamChat, probeOllama } from '../lib/llm/ollama.js'
-import { retrieveDocuments, buildSystemMessage, classifyIntent, retrieveWithPipeline } from '../lib/chat/retrieve.js'
+import { retrieveDocuments, buildSystemMessage, classifyIntent, looksMultiStep, retrieveWithPipeline } from '../lib/chat/retrieve.js'
 import { getCurrentRouteContext } from '../context/RouteContextProvider.jsx'
 import { buildProductKnowledgeBlock } from '../lib/flowAI/flowAgentKnowledgeBase.js'
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
@@ -1445,6 +1445,12 @@ Be concrete, not generic. Reference the actual feature name.`
     const DOCKER_EXPLICIT = /\b(generate|create|make|produce)\s+(?:a\s+)?(?:short\s+)?video\b|\brun\s+(?:this\s+)?(?:python|script|code)\b|\bexecute\s+(?:this\s+)?(?:code|script)\b/i
     const resolvedIntent = (() => {
       const wordCount = text.split(/\s+/).filter(Boolean).length
+      // Work that needs more than one pass belongs in the agent loop whether or
+      // not it names a tool — and length must not disqualify it. The 60-word
+      // guard below exists because long analytical prompts can *coincidentally*
+      // contain an integration keyword; a request that explicitly describes
+      // sequenced or repeated work is not a coincidence, so it is checked first.
+      if (looksMultiStep(text)) return 'tool_use'
       if (wordCount > 60 && !DOCKER_EXPLICIT.test(text)) return 'task_request'
       if (intent === 'tool_use') return 'tool_use'
       const msgLower = text.toLowerCase()

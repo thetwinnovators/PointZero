@@ -212,6 +212,46 @@ const INTEGRATION_ACTION_PHRASES = /\b(telegram|daemon)\b.{0,40}\b(message|inbox
 const DOCKER_MCP_ACTION_PHRASES = /\b(generate|create|make|produce)\s+(?:a\s+)?(?:short\s+)?video\b|\brun\s+(?:this\s+)?(?:python|script|code)\b|\bexecute\s+(?:this\s+)?(?:code|script)\b/i
 
 // Returns: 'casual_chat' | 'task_request' | 'retrieval_request' | 'tool_use' | 'unclear'
+// Work that cannot be done in one pass.
+//
+// FlowAgent has a 15-step agent loop, and it almost never ran: the only way in
+// was naming an integration or a tool, and a message over 60 words was barred
+// outright. So the more carefully the user described a multi-step task, the
+// more certain it was to get a single-shot answer — "find the idea scoring
+// lowest, work out which pillar is weak, and research it" was answered from
+// one prompt and one reply.
+//
+// These are the markers of a request that needs to act, look at the result,
+// and decide again. Deliberately narrow: routing a simple question into a
+// 15-step loop is worse than answering it, because each step costs a model
+// call and the loop's own failure path says the local model struggles to
+// sustain many of them.
+const MULTI_STEP_MARKERS = [
+  // Sequenced work — one thing after another.
+  /\b(and then|then|after that|once you|followed by|and finally)\b/i,
+  // Repetition across a set.
+  /\b(for each|for every|one by one|all of my|every one of)\b/i,
+  // A result that depends on first finding something out.
+  /\b(figure out|work out|find out (which|what|why)|investigate|diagnose|trace)\b/i,
+  // Comparison, which needs at least two lookups.
+  /\b(compare|cross-?reference|reconcile|which of (my|the)|rank (my|the|them))\b/i,
+  // Explicit iteration to a standard.
+  /\b(keep (going|trying) until|until (it|they|you) (pass|score|reach)|then re-?(score|check|run|test))\b/i,
+]
+
+/** True when the message describes work that needs more than one pass. Such a
+ *  request belongs in the agent loop even when it names no tool, and even when
+ *  it is long — length is a sign of a rich task, not a disqualifier. */
+export function looksMultiStep(query) {
+  const q = String(query || '').trim()
+  if (!q) return false
+  // Two or more markers, or one marker plus an imperative verb, keeps single
+  // rhetorical uses of "then" from dragging a chat message into the loop.
+  const hits = MULTI_STEP_MARKERS.filter((re) => re.test(q)).length
+  if (hits >= 2) return true
+  return hits === 1 && /\b(find|check|search|look|read|score|add|update|run|build|list|review)\b/i.test(q)
+}
+
 // An explicit request to go outside. Asked "search the web for product design
 // ideas", the classifier used to fall through to retrieval_request, answer out
 // of the document library, and then close by advising the user to search the
