@@ -243,6 +243,38 @@ const MULTI_STEP_MARKERS = [
   /\b(above|at least|over|higher than|no less than|greater than)\s+\d+\s*%/i,
 ]
 
+/**
+ * Work that needs a tool, whatever its step count.
+ *
+ * The agent loop was gated on multi-step work, which was the wrong criterion.
+ * "Organize my C:\Users\JenoU\Downloads folder" is one step and needs a tool;
+ * it went to document retrieval instead, found nothing, and the model — never
+ * having been shown the file tools — answered "FlowAgent is designed for
+ * managing financial and personal data within its own ecosystem. Organizing
+ * your local file system isn't a feature we support directly."
+ *
+ * That is a policy the product does not have, invented to explain an empty
+ * retrieval. Desktop Commander exposes read_file, write_file and start_search,
+ * and the daemon's file adapter is rooted on the user's profile. Confabulating
+ * a refusal is worse than failing, because the user believes it.
+ */
+const TOOL_NEED_PATTERNS = [
+  // A Windows path, or a POSIX/home path. Unambiguous.
+  /[a-z]:[\\/]/i,
+  /(?:^|\s)(?:~|\.{0,2}\/)[\w.\-/]{2,}/,
+  // A file or folder operation, named as such.
+  /\b(organi[sz]e|rename|move|copy|delete|remove|clean ?up|tidy|sort|back ?up)\b[^.?!]{0,30}\b(file|files|folder|folders|directory|directories|downloads|desktop)\b/i,
+  /\b(list|show|read|open|write|save|create)\b[^.?!]{0,24}\b(file|files|folder|directory|\.\w{2,4}\b)/i,
+  // A named system folder, which is never the document library.
+  /\b(my|the)\s+(downloads|desktop|home)\s+folder\b/i,
+]
+
+export function needsTools(query) {
+  const q = String(query || '').trim()
+  if (!q) return false
+  return TOOL_NEED_PATTERNS.some((re) => re.test(q))
+}
+
 /** Verbs that name work, not conversation. Two of them in one request is the
  *  commonest shape of a multi-step task and the one the marker list missed:
  *  "find a product idea ... and add it to venture flow" carries no sequencing
@@ -380,18 +412,26 @@ function extractSnippet(query, text, len = 1800) {
 // promoted personal_stack entries), pinned entries always win on ordering.
 const _IDENTITY_CATEGORIES = new Set(['personal_stack', 'personal_fact', 'personal_rule'])
 
-export function buildIdentityBlock(memoryEntries) {
-  if (!memoryEntries || memoryEntries.length === 0) return ''
+/**
+ * The memory entries that actually reach the prompt.
+ *
+ * Split out so the Context panel can report the same set. That panel exists to
+ * answer "where did this answer come from?", and it was listing every active
+ * memory the app held — alongside topics and notes that buildSystemMessage
+ * never reads at all. Provenance that overstates itself is worse than none: it
+ * invites the user to blame context that was never sent.
+ */
+export function selectIdentityMemory(memoryEntries) {
+  if (!memoryEntries || memoryEntries.length === 0) return []
   const entries = memoryEntries.filter((m) =>
     (m.status || 'active') === 'active' &&
     m.content &&
     m.forgotten !== true &&
     (m.isIdentityPinned === true || _IDENTITY_CATEGORIES.has(m.category))
   )
-  if (entries.length === 0) return ''
   // personal_stack first (behaviour/address rules), then pinned, then by date.
-  // Cap raised to 12 so all personal_stack entries fit (user can have many).
-  const sorted = entries.sort((a, b) => {
+  // Cap at 12 so all personal_stack entries fit (user can have many).
+  return entries.sort((a, b) => {
     const aStack = a.category === 'personal_stack'
     const bStack = b.category === 'personal_stack'
     if (aStack !== bStack) return aStack ? -1 : 1
@@ -400,6 +440,11 @@ export function buildIdentityBlock(memoryEntries) {
     }
     return (b.addedAt || '').localeCompare(a.addedAt || '')
   }).slice(0, 12)
+}
+
+export function buildIdentityBlock(memoryEntries) {
+  const sorted = selectIdentityMemory(memoryEntries)
+  if (sorted.length === 0) return ''
   const lines = sorted.map((m) => `- ${String(m.content).slice(0, 200)}`)
   return `[IDENTITY] — stable personal facts. Treat as authoritative for questions about the user.\n${lines.join('\n')}\n\n`
 }

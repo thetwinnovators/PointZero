@@ -11,7 +11,7 @@ import { useStore, useStoreSelector } from '../store/useStore.js'
 import { useSeed } from '../store/useSeed.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../lib/llm/ollamaConfig.js'
 import { streamChat, probeOllama } from '../lib/llm/ollama.js'
-import { retrieveDocuments, buildSystemMessage, classifyIntent, looksMultiStep, retrieveWithPipeline } from '../lib/chat/retrieve.js'
+import { retrieveDocuments, buildSystemMessage, classifyIntent, looksMultiStep, needsTools, retrieveWithPipeline, selectIdentityMemory } from '../lib/chat/retrieve.js'
 import { getCurrentRouteContext } from '../context/RouteContextProvider.jsx'
 import { buildProductKnowledgeBlock } from '../lib/flowAI/flowAgentKnowledgeBase.js'
 import { localSignalsStorage } from '../signals/storage/localSignalsStorage.js'
@@ -29,7 +29,7 @@ import StarterPromptGrid from '../components/chat/StarterPromptGrid.jsx'
 import ChatMessage from '../components/chat/ChatMessage.jsx'
 import AgentRunTimeline from '../components/chat/AgentRunTimeline.jsx'
 import { runAgentLoop } from '../flow-ai/services/agentLoopService.js'
-import { getActiveMCPTools, buildToolSystemBlock, processToolCalls } from '../lib/chat/mcpTools.js'
+import { getActiveMCPTools, buildToolSystemBlock, processToolCalls, stripUnrunnableToolCalls } from '../lib/chat/mcpTools.js'
 import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../lib/chat/daemonTools.js'
 import { localMCPStorage } from '../mcp/storage/localMCPStorage.js'
 import ToolMentionPicker from '../components/chat/ToolMentionPicker.jsx'
@@ -58,17 +58,18 @@ function MessageContextPanel({ context }) {
   const [open, setOpen] = useState(false)
   if (!context) return null
   const retrieved = context.retrieved || []
-  const memory = context.memory || []
-  const topics = context.topics || []
-  const notes = context.notes || []
-  const total = retrieved.length + memory.length + topics.length + notes.length
+  // Only what buildSystemMessage actually injects. It ignores its topics and
+  // notes parameters entirely — they are named `_topics` and `_notes` — and it
+  // sends a filtered, capped subset of memory rather than every active entry.
+  // This panel answers "where did the answer come from?", so counting sources
+  // that were never sent points the user at the wrong culprit.
+  const memory = selectIdentityMemory(context.memory || [])
+  const total = retrieved.length + memory.length
   if (total === 0) return null
 
   const summary = [
     retrieved.length ? `${retrieved.length} excerpt${retrieved.length === 1 ? '' : 's'}` : null,
     memory.length ? `${memory.length} memory` : null,
-    topics.length ? `${topics.length} topic${topics.length === 1 ? '' : 's'}` : null,
-    notes.length ? `${notes.length} note${notes.length === 1 ? '' : 's'}` : null,
   ].filter(Boolean).join(' · ')
 
   return (
@@ -93,37 +94,6 @@ function MessageContextPanel({ context }) {
                   <li key={i} className="text-slate-600 leading-relaxed">
                     <span className="text-slate-400 mr-1">[{String(m.category || 'note').replace(/_/g, ' ')}]</span>
                     {m.content}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {topics.length ? (
-            <div>
-              <div className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide text-slate-400 font-semibold mb-1.5">
-                <Compass size={10} /> Topics
-              </div>
-              <ul className="space-y-1">
-                {topics.map((t, i) => (
-                  <li key={i} className="text-slate-600 leading-relaxed">
-                    <span className="font-medium text-slate-800">{t.name}</span>
-                    {t.isUser ? <span className="text-teal-600 text-[10px] ml-1.5">· saved</span> : t.followed ? <span className="text-teal-600 text-[10px] ml-1.5">· followed</span> : null}
-                    {t.summary ? <span className="text-slate-400"> — {t.summary}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {notes.length ? (
-            <div>
-              <div className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide text-slate-400 font-semibold mb-1.5">
-                <NotebookPen size={10} className="text-amber-500" /> My notes
-              </div>
-              <ul className="space-y-1">
-                {notes.map((n, i) => (
-                  <li key={i} className="text-slate-600 leading-relaxed">
-                    <span className="text-white/40 mr-1">on [{n.type ? `${n.type}: ` : ''}{n.title}]:</span>
-                    {n.content}
                   </li>
                 ))}
               </ul>
@@ -1450,7 +1420,7 @@ Be concrete, not generic. Reference the actual feature name.`
       // guard below exists because long analytical prompts can *coincidentally*
       // contain an integration keyword; a request that explicitly describes
       // sequenced or repeated work is not a coincidence, so it is checked first.
-      if (looksMultiStep(text)) return 'tool_use'
+      if (looksMultiStep(text) || needsTools(text)) return 'tool_use'
       if (wordCount > 60 && !DOCKER_EXPLICIT.test(text)) return 'task_request'
       if (intent === 'tool_use') return 'tool_use'
       const msgLower = text.toLowerCase()
@@ -1756,6 +1726,13 @@ Be concrete, not generic. Reference the actual feature name.`
               }
             } catch {}
             if (followUpText) assistantText = followUpText
+          } else {
+            // The tag was there but nothing runnable came out of it. Showing
+            // `<tool_call>{...}` to the user reads as an answer while nothing
+            // has been done, so it is removed rather than rendered.
+            const cleaned = stripUnrunnableToolCalls(assistantText)
+            assistantText = cleaned
+              || 'I started to call a tool but did not complete the call, so nothing was run. Ask again and I will retry.'
           }
         } catch { /* tool errors are non-fatal */ }
       }

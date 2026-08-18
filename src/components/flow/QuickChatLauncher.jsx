@@ -9,7 +9,7 @@ import { useSeed } from '../../store/useSeed.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { mark, measure } from '../../lib/perf.js'
-import { retrieveDocuments, buildSystemMessage, classifyIntent, looksMultiStep } from '../../lib/chat/retrieve.js'
+import { retrieveDocuments, buildSystemMessage, classifyIntent, looksMultiStep, needsTools } from '../../lib/chat/retrieve.js'
 import { fetchWebContext, webFailureMessage } from '../../lib/chat/webSearch.js'
 import { runAgentLoop } from '../../flow-ai/services/agentLoopService.js'
 import { getCurrentRouteContext, useRouteContext } from '../../context/RouteContextProvider.jsx'
@@ -28,7 +28,7 @@ import { getWakeWordStatus } from '../../lib/voice/useWakeWord.js'
 import { isWakeWordSupported } from '../../lib/voice/voiceCapability.js'
 import { playTtsForReply, stopVoice, subscribeVoicePlaying, unlockAudio } from '../../lib/voice/player.js'
 import { useMicTranscription } from '../../lib/voice/useMicTranscription.js'
-import { getActiveMCPTools, buildToolSystemBlock, processToolCalls } from '../../lib/chat/mcpTools.js'
+import { getActiveMCPTools, buildToolSystemBlock, processToolCalls, stripUnrunnableToolCalls } from '../../lib/chat/mcpTools.js'
 import { getFlowAIToolDescriptors, getFlowAIToolHandlers, isDataShapedQuestion, planAndRunFlowAITools } from '../../lib/chat/flowAITools.js'
 import { ACTIONS, looksLikeActionCommand, detectActionPlan } from '../../lib/flowAI/actions/index.js'
 import { fetchDaemonTools, buildDaemonToolMap, daemonToolToMCPShape } from '../../lib/chat/daemonTools.js'
@@ -529,7 +529,7 @@ export default function QuickChatLauncher() {
     // FlowAgent to invent the idea, not to file a named one — and the action's
     // own error string became the entire reply. One action cannot satisfy a
     // request whose first step is deciding what the action's argument is.
-    if (looksLikeActionCommand(text) && !looksMultiStep(text)) {
+    if (looksLikeActionCommand(text) && !looksMultiStep(text) && !needsTools(text)) {
       const ctrlA = new AbortController()
       abortRef.current = ctrlA
       setBusy(true)
@@ -654,7 +654,7 @@ export default function QuickChatLauncher() {
     // Write and publish tools still prompt for confirmation — the gate lives in
     // runTool, one layer below, and reaches the app-wide approval dialog that
     // already wraps this panel.
-    if (intent === 'tool_use' || looksMultiStep(text)) {
+    if (intent === 'tool_use' || looksMultiStep(text) || needsTools(text)) {
       try {
         const { steps, finalAnswer } = await runAgentLoop(text, {
           ctrl,
@@ -789,6 +789,12 @@ export default function QuickChatLauncher() {
             }
           } catch {}
           assistantText = followUpText || processedText
+        } else {
+          // Same guard as the main Chat view: a tag that produced no runnable
+          // call is machinery leaking into prose, not an answer.
+          const cleaned = stripUnrunnableToolCalls(assistantText)
+          assistantText = cleaned
+            || 'I started to call a tool but did not complete the call, so nothing was run. Ask again and I will retry.'
         }
       } catch { /* tool execution errors are non-fatal */ }
     }
