@@ -9,23 +9,38 @@ import { writeAgentResult } from '../../mcp/services/mcpMemoryService.js'
 import { buildAgentSystemPrompt } from './agentSystemPrompt.js'
 import { captureError } from '../../diagnostics/errorStore.js'
 
-// ─── Docker MCP auto-refresh ──────────────────────────────────────────────────
-// Docker MCP tools are only cached when the user visits Connections → Docker MCP.
-// Refresh them silently before every agent run so InVideo and other Docker tools
-// are always in the catalog without requiring a manual reconnect.
-async function refreshDockerMCPTools(): Promise<void> {
-  const integ = localMCPStorage.listIntegrations().find((i) => i.type === 'docker-mcp')
-  if (!integ) return
-  try {
-    await Promise.race([
-      discoverTools({ ...integ, status: 'connected' }).then(() => {
-        // If discover succeeded, mark integration as connected so tools pass the
-        // connectedIds filter inside buildAgentSystemPrompt.
-        localMCPStorage.updateIntegration(integ.id, { status: 'connected' })
-      }),
-      new Promise<void>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
-    ])
-  } catch { /* daemon not running or timed out — fall back to cached tools */ }
+// ─── Tool auto-refresh ────────────────────────────────────────────────────────
+// Tools are only cached when the user visits Connections and reconnects the
+// integration by hand. Refresh them before every agent run so the catalog is
+// current without a manual step.
+//
+// This used to refresh docker-mcp alone. FlowAgent's OWN provider was never
+// discovered, so integ_flowagent sat marked "connected" with zero tools while
+// Docker MCP contributed 91 — the agent could search the open web but could not
+// read the user's topics, saved articles or memory. In a research workspace that
+// is exactly backwards, and it presented as the model claiming a capability was
+// missing when the capability was implemented and simply never registered.
+const AUTO_REFRESH_TYPES = ['flowagent', 'docker-mcp']
+
+async function refreshAgentTools(): Promise<void> {
+  const integrations = localMCPStorage
+    .listIntegrations()
+    .filter((i) => AUTO_REFRESH_TYPES.includes(i.type))
+
+  // Independently, so a stalled daemon cannot cost us the local provider —
+  // flowagent's listTools is a static array and always resolves immediately.
+  await Promise.all(integrations.map(async (integ) => {
+    try {
+      await Promise.race([
+        discoverTools({ ...integ, status: 'connected' }).then(() => {
+          // Mark connected so the tools pass the connectedIds filter inside
+          // buildAgentSystemPrompt.
+          localMCPStorage.updateIntegration(integ.id, { status: 'connected' })
+        }),
+        new Promise<void>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
+      ])
+    } catch { /* unreachable or timed out — fall back to cached tools */ }
+  }))
 }
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -84,10 +99,43 @@ function isValidResponse(v: unknown): v is ModelResponse {
   return typeof r.thought === 'string' && (r.action === 'tool' || r.action === 'answer')
 }
 
-function summariseResult(result: unknown): string {
+/**
+ * A one-line description of what a tool returned, for the step timeline.
+ *
+ * This is display only — the model receives the full JSON separately — so it
+ * should read like a status line, not like a payload. Slicing raw JSON to 200
+ * characters put `[{"savedAt":"2026-04-29T06:33:09.350Z","item":{"id":"searxng…`
+ * in front of the user while they waited, which is noise at exactly the moment
+ * they are trying to tell whether anything is happening.
+ */
+export function summariseResult(result: unknown): string {
   if (result === undefined || result === null) return 'No output'
-  const str = typeof result === 'string' ? result : JSON.stringify(result)
-  return str.slice(0, 200)
+  if (typeof result === 'string') {
+    const s = result.trim()
+    return s.length > 160 ? `${s.slice(0, 160)}…` : (s || 'Empty result')
+  }
+  if (Array.isArray(result)) {
+    if (!result.length) return 'No matches'
+    const label = (v: unknown): string | null => {
+      if (!v || typeof v !== 'object') return null
+      const o = v as Record<string, any>
+      const t = o.title ?? o.name ?? o.label ?? o.item?.title ?? o.item?.name
+      return typeof t === 'string' && t.trim() ? t.trim() : null
+    }
+    const first = label(result[0])
+    const noun = `${result.length} item${result.length === 1 ? '' : 's'}`
+    return first
+      ? `${noun} — first: ${first.length > 90 ? `${first.slice(0, 90)}…` : first}`
+      : noun
+  }
+  if (typeof result === 'object') {
+    const o = result as Record<string, any>
+    const t = o.title ?? o.name ?? o.message ?? o.status
+    if (typeof t === 'string' && t.trim()) return t.trim().slice(0, 160)
+    const keys = Object.keys(o)
+    return keys.length ? `Returned ${keys.slice(0, 5).join(', ')}` : 'Empty result'
+  }
+  return String(result).slice(0, 160)
 }
 
 /**
@@ -130,9 +178,9 @@ export async function runAgentLoop(
 ): Promise<{ steps: AgentStep[]; finalAnswer: string }> {
   const { ctrl, memoryContext = [], pinnedToolIds = [], onEvent } = options
 
-  // Refresh Docker MCP tools before building the system prompt so InVideo and
-  // other Docker tools are always in the catalog without a manual reconnect.
-  await refreshDockerMCPTools()
+  // Refresh before building the system prompt so both FlowAgent's own data
+  // tools and the Docker MCP tools are in the catalog without a manual reconnect.
+  await refreshAgentTools()
 
   // API-key tools (Buffer, Higgsfield) live outside localMCPStorage — fetch the
   // available set so Flow.AI is aware of them and can select + execute them.
