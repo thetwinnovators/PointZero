@@ -53,15 +53,121 @@ WHAT YOU CAN DO:
 - Run code and query databases via Docker MCP (when connected)
 `.trim()
 
+/** Tools listed in the catalog for one request. The loop is allowed 15 steps,
+ *  and every step re-sends this prompt — so an uncapped catalog spends the
+ *  window that the steps need. Listing every tool is what made a 15-step loop
+ *  unable to finish, and made its failure look like a weak model. */
+export const MAX_CATALOG_TOOLS = 14
+/**
+ * Characters kept from each tool's description.
+ *
+ * Capping the tool *count* alone was not enough, and the numbers are the reason:
+ * 91 connected tools listed in full came to roughly 18,300 tokens — 448% of the
+ * 4,096-token window, so the prompt was truncated mid-catalog before the user's
+ * message was even appended. Cutting to 14 tools still cost ~5,800 tokens, still
+ * 143% over. The descriptions average ~200 tokens each, so length has to be
+ * capped too or the count cap just overflows more slowly.
+ */
+export const MAX_TOOL_DESC_CHARS = 160
+
+/** First sentence where possible, else a clean word-boundary cut. The model
+ *  needs to know what a tool is for, not read its manual. */
+export function shortDescription(text: string): string {
+  const d = String(text ?? '').replace(/\s+/g, ' ').trim()
+  if (d.length <= MAX_TOOL_DESC_CHARS) return d
+  const firstSentence = d.slice(0, MAX_TOOL_DESC_CHARS).match(/^(.*?[.!?])\s/)
+  if (firstSentence) return firstSentence[1]
+  const cut = d.slice(0, MAX_TOOL_DESC_CHARS)
+  const lastSpace = cut.lastIndexOf(' ')
+  return `${(lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`
+}
+
+const CATALOG_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'you', 'your',
+  'can', 'get', 'all', 'any', 'are', 'was', 'has', 'have', 'what', 'which',
+  'when', 'how', 'why', 'please', 'would', 'could', 'should', 'about', 'then',
+  'there', 'their', 'them', 'some', 'more', 'most', 'also', 'like', 'want',
+])
+
+const requestTerms = (text: string): string[] =>
+  [...new Set(
+    String(text || '').toLowerCase().match(/[a-z][a-z0-9]{2,}/g) ?? [],
+  )].filter((t) => !CATALOG_STOPWORDS.has(t))
+
+/**
+ * Pick the tools worth listing for this request.
+ *
+ * Pinned tools are always kept — the user chose them explicitly. The rest are
+ * ranked by how much of the request their name and description account for,
+ * with a name match weighted above a description match. When too few score,
+ * the list is topped up in stable order rather than left nearly empty.
+ *
+ * Exported for testing: the ranking is the part that decides whether the agent
+ * can see the tool it needs, so it must be checkable directly.
+ */
+export function selectRelevantTools(
+  tools: MCPToolDefinition[],
+  requestText: string,
+  pinnedToolIds: string[] = [],
+): { listed: MCPToolDefinition[]; omitted: number } {
+  if (tools.length <= MAX_CATALOG_TOOLS) return { listed: tools, omitted: 0 }
+
+  const terms = requestTerms(requestText)
+  const pinned = tools.filter((t) => pinnedToolIds.includes(t.id))
+  const rest = tools.filter((t) => !pinnedToolIds.includes(t.id))
+
+  const score = (t: MCPToolDefinition): number => {
+    if (!terms.length) return 0
+    const name = `${t.displayName ?? ''} ${t.toolName ?? ''}`.toLowerCase()
+    const desc = String(t.description ?? '').toLowerCase()
+    let s = 0
+    for (const term of terms) {
+      if (name.includes(term)) s += 3
+      else if (desc.includes(term)) s += 1
+    }
+    return s
+  }
+
+  // Stable sort: equal scores keep their original order, so the catalog does
+  // not reshuffle between steps of the same run and invalidate nothing.
+  const ranked = rest
+    .map((t, i) => ({ t, s: score(t), i }))
+    .sort((a, b) => (b.s - a.s) || (a.i - b.i))
+
+  const room = Math.max(MAX_CATALOG_TOOLS - pinned.length, 0)
+
+  // Scored tools first, in score order. Then fill the remaining slots with
+  // unscored ones in their original order — appended, never merged and
+  // re-sorted, because sorting the combined list by original index would throw
+  // away the ranking that was the whole point of scoring.
+  const scored = ranked.filter((r) => r.s > 0).slice(0, room)
+  const chosen = [...scored]
+  if (chosen.length < room) {
+    const taken = new Set(scored.map((r) => r.i))
+    for (const r of ranked) {
+      if (chosen.length >= room) break
+      if (!taken.has(r.i)) chosen.push(r)
+    }
+  }
+
+  const listed = [...pinned, ...chosen.map((r) => r.t)]
+  return { listed, omitted: tools.length - listed.length }
+}
+
 /**
  * Builds the system message for tool-use mode.
  * Only includes tools whose parent integration has status === 'connected'.
  * Completely separate from buildSystemMessage in retrieve.js — never mixed.
+ *
+ * `requestText` narrows the tool catalog to what this request plausibly needs.
+ * Pass it — without it every connected tool is listed and the loop runs out of
+ * context before it runs out of steps.
  */
 export function buildAgentSystemPrompt(
   memoryContext: MemoryContextEntry[] = [],
   pinnedToolIds: string[] = [],
   extraTools: MCPToolDefinition[] = [],
+  requestText = '',
 ): string {
   const integrations = localMCPStorage.listIntegrations()
   const connectedIds = new Set(
@@ -84,14 +190,24 @@ export function buildAgentSystemPrompt(
     ...extraNames,
   ].join(', ')
 
-  const toolCatalog = tools.length
-    ? tools
+  const { listed, omitted } = selectRelevantTools(tools, requestText, pinnedToolIds)
+
+  const toolCatalog = listed.length
+    ? listed
         .map(
           (t) =>
             `- id: "${t.id}" | name: "${t.displayName}" | ` +
-            `description: "${t.description ?? ''}" | risk: "${t.riskLevel ?? 'read'}"`,
+            `description: "${shortDescription(t.description ?? '')}" | risk: "${t.riskLevel ?? 'read'}"`,
         )
         .join('\n')
+      // A filtered catalog must never read as an absent capability. The
+      // constraint below tells the model to explain what it would need when no
+      // listed tool fits — without this line it would report the capability
+      // does not exist, when in fact it was simply not listed this time.
+      + (omitted > 0
+        ? `\n(${omitted} further connected tool${omitted === 1 ? '' : 's'} exist but were not listed for this request. `
+          + 'If none of the above fits, say what kind of tool you would need — do not state that the capability is missing.)'
+        : '')
     : '(no tools connected — you can still answer questions using your own knowledge)'
 
   const memoryBlock =

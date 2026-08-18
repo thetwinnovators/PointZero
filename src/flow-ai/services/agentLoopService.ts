@@ -110,7 +110,7 @@ export async function runAgentLoop(
     apiKeyTools.find((t) => t.id === id) ??
     null
 
-  const systemPrompt = buildAgentSystemPrompt(memoryContext, pinnedToolIds, apiKeyTools)
+  const systemPrompt = buildAgentSystemPrompt(memoryContext, pinnedToolIds, apiKeyTools, text)
   const messages: Array<{ role: string; content: string }> = [
     { role: 'user', content: text },
   ]

@@ -9,8 +9,9 @@ import { useSeed } from '../../store/useSeed.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { mark, measure } from '../../lib/perf.js'
-import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
+import { retrieveDocuments, buildSystemMessage, classifyIntent, looksMultiStep } from '../../lib/chat/retrieve.js'
 import { fetchWebContext, webFailureMessage } from '../../lib/chat/webSearch.js'
+import { runAgentLoop } from '../../flow-ai/services/agentLoopService.js'
 import { getCurrentRouteContext, useRouteContext } from '../../context/RouteContextProvider.jsx'
 import { getConversation, replaceConversation, getLastMessagePageKey } from '../../lib/flowAI/chatHistoryStore.js'
 import { getAgentProfile, getAgentPersonaBlock } from '../../lib/flowAI/agentProfiles.js'
@@ -420,12 +421,6 @@ export default function QuickChatLauncher() {
     setPinnedTools((prev) => prev.filter((t) => t.id !== toolId))
   }
 
-  // Docker MCP tools (e.g. InVideo generate-video-from-script) need the full
-  // agent loop which only runs in the main Chat view. Quick Chat uses streamChat
-  // and can't execute tool calls or show approval dialogs. Intercept early and
-  // redirect so the model never gets a chance to hallucinate a navigate action.
-  const DOCKER_MCP_PHRASES = /\b(generate|create|make|produce)\s+(?:a\s+)?(?:short\s+)?video\b|\brun\s+(?:this\s+)?(?:python|script|code)\b|\bexecute\s+(?:this\s+)?(?:code|script)\b/i
-
   // Pure greeting ("hi", "hey", "hello", "yo", "sup", "good morning/evening/day").
   // Local models ignore any system prompt for 1-word greetings — their RLHF
   // training fires the generic "Hello! How can I assist you?" regardless of
@@ -442,14 +437,12 @@ export default function QuickChatLauncher() {
     unlockAudio()
     warmChimeCtx()
 
-    if (DOCKER_MCP_PHRASES.test(text)) {
-      setMessages((m) => [...m,
-        { role: 'user', content: text },
-        { role: 'assistant', content: 'To generate a video (or run code), open the [main Chat](/chat) — that\'s where the agent loop runs and can call InVideo and other Docker MCP tools directly. Quick Chat doesn\'t have access to those tools.' },
-      ])
-      setDraft('')
-      return
-    }
+    // (A redirect used to sit here, refusing video and code requests with "open
+    // the main Chat — Quick Chat doesn't have access to those tools". It fired
+    // before anything else and so caught exactly the requests that most need
+    // the loop. This panel now runs the loop itself, so the refusal was false
+    // and is gone; classifyIntent routes these to tool_use and the agent path
+    // below picks them up.)
 
     // Identity: answer "what's your name / who are you" deterministically as
     // Flow.AI. Local models confabulate "I'm Claude" regardless of the system
@@ -641,6 +634,52 @@ export default function QuickChatLauncher() {
 
     const ctrl = new AbortController()
     abortRef.current = ctrl
+
+    // ── Agent loop ─────────────────────────────────────────────────────────
+    // Work that needs more than one pass goes to the 15-step loop, the same one
+    // the full Chat view uses. This panel previously could not: it ran a single
+    // stream plus one follow-up whose prompt said "please answer using the tool
+    // results above", so it was told to conclude rather than continue and could
+    // never act on what a tool returned.
+    //
+    // Write and publish tools still prompt for confirmation — the gate lives in
+    // runTool, one layer below, and reaches the app-wide approval dialog that
+    // already wraps this panel.
+    if (intent === 'tool_use' || looksMultiStep(text)) {
+      try {
+        const { steps, finalAnswer } = await runAgentLoop(text, {
+          ctrl,
+          memoryContext: allMemory
+            .filter((m) => (m.status || 'active') === 'active' && m.content)
+            .map((m) => ({ category: String(m.category || 'note'), content: String(m.content) })),
+          pinnedToolIds: sentPinnedTools.map((t) => t.id).filter(Boolean),
+          // Show each step as it happens. A loop that works silently for a
+          // minute is indistinguishable from a hang.
+          onEvent: (event) => {
+            if (event.type === 'tool_selected') setStreaming(`Using ${event.toolName}…`)
+            else if (event.type === 'step_done') setStreaming(`${event.toolName}: ${event.resultSummary}`)
+            else if (event.type === 'denied') setStreaming(`${event.toolName} — declined`)
+          },
+        })
+        setMessages((prev) => [...prev, {
+          role: 'assistant',
+          content: finalAnswer || 'The agent finished without producing an answer.',
+          agentSteps: steps,
+        }])
+      } catch (err) {
+        // A failed run says so. Falling through to a one-shot answer here would
+        // present a guess as though the work had been done.
+        setMessages((prev) => [...prev, {
+          role: 'assistant',
+          content: `The agent run failed: ${err?.message ?? err}. Nothing was completed, so I have not answered from memory instead.`,
+        }])
+      } finally {
+        setBusy(false)
+        setStreaming('')
+        abortRef.current = null
+      }
+      return
+    }
 
     // Asked for the web, go to the web. Previously this fell through to
     // document retrieval, answered from local notes, and closed by suggesting
