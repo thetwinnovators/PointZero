@@ -74,3 +74,38 @@ describe('looksMultiStep — stays out of the way', () => {
     expect(looksMultiStep(null)).toBe(false)
   })
 })
+
+// The request that exposed the gap: no sequencing word at all, just two
+// imperatives joined by a plain "and", plus a bar the result must clear.
+// It was classified single-step, grabbed by the single-action detector, and
+// answered with the raw string "an idea needs a title".
+describe('looksMultiStep — two imperatives joined by "and"', () => {
+  it('catches the venture request verbatim', () => {
+    expect(looksMultiStep(
+      "Find a product idea that doesn't involve AI but would be useful for the masses "
+      + 'and add it to venture flow. The idea has to score above 80%',
+    )).toBe(true)
+  })
+
+  it('catches two distinct pieces of work with no sequencing word', () => {
+    expect(looksMultiStep('find a good article and save it to my documents')).toBe(true)
+    expect(looksMultiStep('list my topics and rank them by signal count')).toBe(true)
+  })
+
+  it('catches a bar the result has to clear', () => {
+    expect(looksMultiStep('write me an idea that must score above 80%')).toBe(true)
+    expect(looksMultiStep('it has to score at least 85')).toBe(true)
+  })
+
+  // Counted distinct, so repetition of one verb is still one piece of work.
+  it('is not fooled by the same verb twice', () => {
+    expect(looksMultiStep('search and search again')).toBe(false)
+  })
+
+  // Single-verb requests must stay on their existing paths.
+  it('leaves single-action requests where they were', () => {
+    expect(looksMultiStep('add "The Autonomous Financial Advisor" in venture flow')).toBe(false)
+    expect(looksMultiStep('search the web for product design ideas')).toBe(false)
+    expect(looksMultiStep('what do my documents say about loop engineering')).toBe(false)
+  })
+})

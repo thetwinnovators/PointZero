@@ -1,5 +1,11 @@
 import type { MCPIntegrationProvider } from './types.js'
 import type { MCPToolDefinition } from '../types.js'
+import {
+  loadItems as loadVentureItems,
+  saveItem as saveVentureItem,
+  createItem as createVentureItem,
+} from '../../venture-flow/ventureFlowStorage.js'
+import { runVentureFlow } from '../../venture-flow/ventureFlowRunner.js'
 
 const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
   // ── Topics ─────────────────────────────────────────────────────────────
@@ -159,6 +165,50 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
     },
     tags: ['flowagent', 'topics', 'export', 'read'],
   },
+  // ── Venture Flow ───────────────────────────────────────────────────────
+  // Venture Flow was reachable only through a Flow.AI *action* — a separate,
+  // approval-gated registry the agent loop cannot see. So "find an idea and add
+  // it to Venture Flow, it has to score above 80" was impossible: the loop had
+  // no way to add an idea, and no way to read a score to know whether the bar
+  // was met. These three make the loop able to do the work and then check it.
+  {
+    id: 'flowagent_venture_list',
+    toolName: 'venture_list_ideas',
+    displayName: 'List Venture Ideas',
+    description: 'List ideas in Venture Flow with their composite score out of 100 and status. Call this to check whether an idea already exists, or to read a score after scoring one.',
+    riskLevel: 'read',
+    permissionMode: 'read_only',
+    inputSchema: {
+      minScore: { type: 'number', description: 'Only return ideas scoring at or above this (0-100)' },
+      limit:    { type: 'number', description: 'Max ideas to return (default 20)' },
+    },
+    tags: ['flowagent', 'venture', 'read'],
+  },
+  {
+    id: 'flowagent_venture_add',
+    toolName: 'venture_add_idea',
+    displayName: 'Add Venture Idea',
+    description: 'STEP 1 of adding a scored idea. Adds a product or business idea to Venture Flow and returns its id. Call this BEFORE venture_score_idea — an idea must exist before it can be scored.',
+    riskLevel: 'write',
+    permissionMode: 'approval_required',
+    inputSchema: {
+      title:   { type: 'string', description: 'REQUIRED. Short name of the idea, e.g. "Household water filter". Aliases accepted: idea, name.' },
+      problem: { type: 'string', description: 'The problem it solves, one or two sentences' },
+    },
+    tags: ['flowagent', 'venture', 'write'],
+  },
+  {
+    id: 'flowagent_venture_score',
+    toolName: 'venture_score_idea',
+    displayName: 'Score Venture Idea',
+    description: 'STEP 2, after venture_add_idea. Scores an existing idea and returns its composite score out of 100 plus each pillar. Requires the ideaId returned by venture_add_idea. Slow multi-stage analysis — call once per idea and read the score it returns.',
+    riskLevel: 'write',
+    permissionMode: 'approval_required',
+    inputSchema: {
+      ideaId: { type: 'string', description: 'id of the idea to score, from venture_add_idea or venture_list_ideas' },
+    },
+    tags: ['flowagent', 'venture', 'score', 'write'],
+  },
 ]
 
 export const flowagentProvider: MCPIntegrationProvider = {
@@ -224,6 +274,115 @@ export const flowagentProvider: MCPIntegrationProvider = {
             .slice(0, limit)
           const summary = `# ${topic.name ?? 'Topic'} — Export\n\n${saves.length} saved items.`
           return { success: true, output: summary }
+        }
+        // ── Venture Flow ───────────────────────────────────────────────
+        case 'flowagent_venture_list': {
+          const items = await loadVentureItems()
+          const min = Number(input.minScore)
+          const limit = (input.limit as number) ?? 20
+          const filtered = Number.isFinite(min)
+            ? items.filter((i) => typeof i.compositeScore === 'number' && i.compositeScore >= min)
+            : items
+          return {
+            success: true,
+            output: filtered.slice(0, limit).map((i) => ({
+              id: i.id,
+              title: i.title,
+              status: i.status,
+              // Distinguish "not scored yet" from "scored badly" — they call for
+              // different next steps, and null renders the same as zero if the
+              // caller is careless.
+              compositeScore: typeof i.compositeScore === 'number' ? i.compositeScore : null,
+              scored: typeof i.compositeScore === 'number',
+            })),
+          }
+        }
+        case 'flowagent_venture_add': {
+          // Accept the names a model actually reaches for. Asked to invent an
+          // idea, qwen2.5 called this with {"idea": "A universal, high-quality
+          // water filter for households..."} — a perfectly sensible key that the
+          // schema did not declare, so the call failed twice and the run died on
+          // a parameter-name mismatch rather than on anything real.
+          const rawTitle = String(
+            (input.title as string) ?? (input.idea as string) ??
+            (input.name as string) ?? (input.ideaTitle as string) ?? '',
+          ).trim()
+          if (!rawTitle) {
+            // Name the parameter and show what did arrive, so a retry can fix
+            // itself instead of guessing again.
+            return {
+              success: false,
+              error: 'venture_add_idea needs the idea itself. Pass it as "title" '
+                + `(a short name) and optionally "problem". Received keys: ${
+                  Object.keys(input).length ? Object.keys(input).join(', ') : '(none)'}.`,
+            }
+          }
+          // A model given one field often puts the whole pitch in it. Keep a
+          // short name for the card and the full text as the problem statement,
+          // rather than storing a paragraph as a title.
+          const firstClause = rawTitle.split(/(?<=[.!?])\s|\s[—–-]\s/)[0].trim()
+          const title = firstClause.length >= 8 && firstClause.length <= 80
+            ? firstClause
+            : rawTitle.slice(0, 80).trim()
+          const problem = String((input.problem as string) ?? (input.problemStatement as string) ?? '').trim()
+            || rawTitle
+          const item = createVentureItem(title, problem)
+          await saveVentureItem(item)
+          return {
+            success: true,
+            output: {
+              id: item.id,
+              title: item.title,
+              status: item.status,
+              compositeScore: null,
+              scored: false,
+              next: 'Call venture_score_idea with this id to score it.',
+            },
+          }
+        }
+        case 'flowagent_venture_score': {
+          const ideaId = String(
+            (input.ideaId as string) ?? (input.id as string) ??
+            (input.itemId as string) ?? (input.ideaID as string) ?? '',
+          ).trim()
+          const items = await loadVentureItems()
+          if (!ideaId) {
+            // Naming the tool was not enough — the model called this twice with
+            // no id, before the idea existed. An error has to say what to do
+            // NEXT, with the actual ids, or it just gets retried verbatim.
+            const unscored = items.filter((i) => typeof i.compositeScore !== 'number')
+            if (!items.length) {
+              return { success: false, error: 'There are no ideas in Venture Flow yet. Call venture_add_idea first, then pass the id it returns to this tool.' }
+            }
+            if (unscored.length) {
+              const list = unscored.slice(0, 5).map((i) => `"${i.id}" (${i.title})`).join(', ')
+              return { success: false, error: `No ideaId given. Unscored ideas you can score now: ${list}. Call this again with ideaId set to one of those.` }
+            }
+            return { success: false, error: 'No ideaId given, and every idea is already scored. Call venture_list_ideas to read their scores instead of scoring again.' }
+          }
+          const item = items.find((i) => i.id === ideaId)
+          if (!item) {
+            return {
+              success: false,
+              error: `No Venture Flow idea with id "${ideaId}". Call venture_list_ideas to see the ids that exist.`,
+            }
+          }
+          const scored = await runVentureFlow(item, () => {}, undefined)
+          const composite = typeof scored?.compositeScore === 'number' ? scored.compositeScore : null
+          await saveVentureItem(scored ?? item)
+          if (composite === null) {
+            // Scoring that produced no number is a failure, not a zero.
+            return { success: false, error: 'Scoring finished without producing a composite score. The idea was not scored.' }
+          }
+          return {
+            success: true,
+            output: {
+              id: item.id,
+              title: item.title,
+              compositeScore: composite,
+              pillars: scored?.stage5?.pillars ?? null,
+            },
+          }
         }
         default:
           return {

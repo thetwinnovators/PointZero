@@ -520,7 +520,16 @@ export default function QuickChatLauncher() {
 
     // §9: approval-gated commands. Detect "log $40 lunch", "start a vacation
     // goal", etc., propose the action, and only mutate after the user approves.
-    if (looksLikeActionCommand(text)) {
+    // Multi-step work skips the single-action detector, which sits earlier in
+    // this function and would otherwise claim the request first.
+    //
+    // "Find a product idea ... and add it to venture flow. It has to score above
+    // 80%" was grabbed here: the detector saw "add ... to venture flow", fired
+    // add_venture_idea immediately with no title — because the request asks
+    // FlowAgent to invent the idea, not to file a named one — and the action's
+    // own error string became the entire reply. One action cannot satisfy a
+    // request whose first step is deciding what the action's argument is.
+    if (looksLikeActionCommand(text) && !looksMultiStep(text)) {
       const ctrlA = new AbortController()
       abortRef.current = ctrlA
       setBusy(true)

@@ -237,7 +237,18 @@ const MULTI_STEP_MARKERS = [
   /\b(compare|cross-?reference|reconcile|which of (my|the)|rank (my|the|them))\b/i,
   // Explicit iteration to a standard.
   /\b(keep (going|trying) until|until (it|they|you) (pass|score|reach)|then re-?(score|check|run|test))\b/i,
+  // A bar the result must clear. "The idea has to score above 80%" is a second
+  // step — produce the thing, then check it — even with no sequencing word.
+  /\b(has to|have to|must|needs? to|should)\s+(?:\w+\s+){0,2}(score|rate|rank|come out|be|reach|exceed|hit)\b/i,
+  /\b(above|at least|over|higher than|no less than|greater than)\s+\d+\s*%/i,
 ]
+
+/** Verbs that name work, not conversation. Two of them in one request is the
+ *  commonest shape of a multi-step task and the one the marker list missed:
+ *  "find a product idea ... and add it to venture flow" carries no sequencing
+ *  word at all, just two imperatives joined by a plain "and". */
+const ACTION_VERBS =
+  /\b(find|search|look up|add|create|save|score|rate|check|verify|update|run|build|list|review|read|research|compare|rank|remove|delete|send|schedule|draft|generate)\b/gi
 
 /** True when the message describes work that needs more than one pass. Such a
  *  request belongs in the agent loop even when it names no tool, and even when
@@ -245,11 +256,17 @@ const MULTI_STEP_MARKERS = [
 export function looksMultiStep(query) {
   const q = String(query || '').trim()
   if (!q) return false
+
   // Two or more markers, or one marker plus an imperative verb, keeps single
   // rhetorical uses of "then" from dragging a chat message into the loop.
   const hits = MULTI_STEP_MARKERS.filter((re) => re.test(q)).length
   if (hits >= 2) return true
-  return hits === 1 && /\b(find|check|search|look|read|score|add|update|run|build|list|review)\b/i.test(q)
+  if (hits === 1 && /\b(find|check|search|look|read|score|add|update|run|build|list|review)\b/i.test(q)) return true
+
+  // Two DISTINCT pieces of work asked for at once. Counted distinct rather than
+  // total so "search ... and search again" is not mistaken for two steps.
+  const verbs = new Set((q.match(ACTION_VERBS) ?? []).map((v) => v.toLowerCase()))
+  return verbs.size >= 2
 }
 
 // An explicit request to go outside. Asked "search the web for product design
