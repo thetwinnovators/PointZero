@@ -212,9 +212,20 @@ const INTEGRATION_ACTION_PHRASES = /\b(telegram|daemon)\b.{0,40}\b(message|inbox
 const DOCKER_MCP_ACTION_PHRASES = /\b(generate|create|make|produce)\s+(?:a\s+)?(?:short\s+)?video\b|\brun\s+(?:this\s+)?(?:python|script|code)\b|\bexecute\s+(?:this\s+)?(?:code|script)\b/i
 
 // Returns: 'casual_chat' | 'task_request' | 'retrieval_request' | 'tool_use' | 'unclear'
+// An explicit request to go outside. Asked "search the web for product design
+// ideas", the classifier used to fall through to retrieval_request, answer out
+// of the document library, and then close by advising the user to search the
+// web — which was the request. Wanting the open web is not the same as wanting
+// your own notes, and the two must not be answered by the same path.
+const WEB_SEARCH_PHRASES =
+  /\b(search|look|find|check|browse|google)\b[^.?!]{0,30}\b(the )?(web|internet|online|web for)\b|\bweb search\b|\bsearch online\b|\bon the internet\b|\blatest news (on|about)\b|\bwhat'?s new (in|with|on)\b/i
+
 export function classifyIntent(query) {
   const q = String(query || '').trim()
   if (!q) return 'unclear'
+  // Checked before tool_use: "search the web" contains verbs that otherwise
+  // read as a tool invocation.
+  if (WEB_SEARCH_PHRASES.test(q)) return 'web_search'
   if (DOCKER_MCP_ACTION_PHRASES.test(q)) return 'tool_use'
   if (INTEGRATION_ACTION_PHRASES.test(q)) return 'tool_use'
   if (TOOL_USE_VERBS.test(q) && (INTEGRATION_NAMES.test(q) || TOOL_USE_PHRASES.test(q))) return 'tool_use'

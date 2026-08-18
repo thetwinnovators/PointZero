@@ -10,6 +10,7 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { mark, measure } from '../../lib/perf.js'
 import { retrieveDocuments, buildSystemMessage, classifyIntent } from '../../lib/chat/retrieve.js'
+import { fetchWebContext, webFailureMessage } from '../../lib/chat/webSearch.js'
 import { getCurrentRouteContext, useRouteContext } from '../../context/RouteContextProvider.jsx'
 import { getConversation, replaceConversation, getLastMessagePageKey } from '../../lib/flowAI/chatHistoryStore.js'
 import { getAgentProfile, getAgentPersonaBlock } from '../../lib/flowAI/agentProfiles.js'
@@ -640,6 +641,21 @@ export default function QuickChatLauncher() {
 
     const ctrl = new AbortController()
     abortRef.current = ctrl
+
+    // Asked for the web, go to the web. Previously this fell through to
+    // document retrieval, answered from local notes, and closed by suggesting
+    // the user search the web — which was the request.
+    if (intent === 'web_search') {
+      const web = await fetchWebContext(text, ctrl.signal)
+      if (web.ok) {
+        systemMessage += `\n\n${web.contextText}`
+      } else {
+        // A failed search is never dressed up as an answer from documents.
+        setMessages((prev) => [...prev, { role: 'assistant', content: webFailureMessage(web.reason) }])
+        setBusy(false)
+        return
+      }
+    }
 
     // §4: for data-shaped questions, force a tool-planning pass so the reply is
     // grounded in real numbers from the §3 registry. The model often won't emit

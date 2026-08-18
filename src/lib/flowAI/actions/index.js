@@ -14,6 +14,7 @@ import { globeApi } from '../../../flow-globe/globeApi.js'
 import { flowTradeApi } from '../../../flow-trade/api.js'
 import { addRoute } from '../../../flow-globe/savedRoutes.js'
 import { addGlobePlace } from '../../../store/useStore.js'
+import { saveItem as saveVentureItem } from '../../../venture-flow/ventureFlowStorage.js'
 
 // Geocode a free-text place name to coordinates via OpenStreetMap Nominatim
 // (same provider Flow Globe's MapSearch uses).
@@ -146,6 +147,34 @@ export const ACTIONS = {
       store.deleteMoneyFlowGoal(g.id)
     },
   },
+  // Without this, "add X in venture flow" had no action to match and the
+  // detector reached for the nearest thing it had — add_place — which sent
+  // "The Autonomous Financial Advisor" to a street-map geocoder and came back
+  // "place not found".
+  add_venture_idea: {
+    label: 'Add an idea to Venture Flow',
+    summarize: (p) => `Add “${p.title || 'that idea'}” to Venture Flow as a new idea.`,
+    run: async (p) => {
+      const title = String(p.title || '').trim()
+      if (!title) throw new Error('an idea needs a title')
+      const now = new Date().toISOString()
+      await saveVentureItem({
+        id: `vf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        title,
+        // The user typed this one, so it goes straight in as a draft. The
+        // `proposed` gate exists for ideas FlowAgent thought of on its own.
+        problemStatement: String(p.problem || '').trim() || title,
+        status: 'draft',
+        source: 'flow_ai',
+        createdAt: now,
+        updatedAt: now,
+      })
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('venture-flow:items-changed'))
+      }
+    },
+  },
+
   add_place: {
     label: 'Add a place to Flow Globe',
     summarize: (p) => `Add ${p.name || 'that place'} to your places on Flow Globe.`,
@@ -231,7 +260,7 @@ export function looksLikeActionCommand(msg) {
 const INTENT_PROMPT =
   'You decide whether the user is COMMANDING the app to take one or more actions right now, and return them as an ordered plan. ' +
   'Return ONLY JSON: {"steps":[{"type":<action>,"params":{}}],"confidence":0.0-1.0}. ' +
-  'Valid action types: log_expense, add_goal, contribute_goal, update_goal, delete_goal, add_watchlist, save_route, add_document, add_memory, add_place, navigate. ' +
+  'Valid action types: log_expense, add_goal, contribute_goal, update_goal, delete_goal, add_watchlist, save_route, add_document, add_memory, add_place, add_venture_idea, navigate. ' +
   'If the user is NOT commanding an action (e.g. asking a question), return {"steps":[],"confidence":0.0}. ' +
   'Put steps in the order they must run — e.g. create a goal BEFORE contributing to it.\n' +
   'log_expense params: {"amount": <number>, "category": <string>, "label": <string>}. Example step: {"type":"log_expense","params":{"amount":40,"category":"Food","label":"lunch"}}.\n' +
