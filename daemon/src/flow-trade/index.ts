@@ -2295,6 +2295,7 @@ export class FlowTradeModule {
       const killSwitch = this.executionRouter.killSwitch.isActive()
 
       const blocked = { disabled: 0, needSamples: 0, needExpectancy: 0, needDrawdown: 0 }
+      // needDrawdown is also the permanently-blocked count, since the gate is one-way.
       const ready: typeof lanes = []
       const waiting: Array<Record<string, unknown>> = []
 
@@ -2306,16 +2307,57 @@ export class FlowTradeModule {
         const needs: string[] = []
         if (!l.gates.samples)    { blocked.needSamples++;    needs.push(`${gate.minSample - l.samples} more closed trades`) }
         if (!l.gates.expectancy) { blocked.needExpectancy++; needs.push(`expectancy ${l.expectancyR.toFixed(3)}R → ${gate.minExpectancyR}R`) }
-        if (!l.gates.drawdown)   { blocked.needDrawdown++;   needs.push(`drawdown ${l.maxDdR.toFixed(1)}R → ${gate.maxDDR}R or less`) }
+        if (!l.gates.drawdown) {
+          blocked.needDrawdown++
+          // max_dd_r is a high-water mark: validationScorecard keeps it as
+          // Math.max(existing, peak - total) and nothing resets, decays or
+          // windows it. So a lane past the ceiling cannot come back, and
+          // phrasing this as "→ 5R or less" would describe a target that
+          // cannot be reached by trading well.
+          needs.push(`drawdown ${l.maxDdR.toFixed(1)}R exceeds the ${gate.maxDDR}R ceiling permanently`)
+        }
+
+        const gatesPassed = Number(l.gates.samples) + Number(l.gates.expectancy) + Number(l.gates.drawdown)
+        // A lane with enough trades and a negative expectancy is not "nearly
+        // there" — more trades at a losing average move it further away. The
+        // distinction matters more than the count.
+        const losingRecord = l.gates.samples && !l.gates.expectancy
+
+        // What a progress ring is allowed to claim.
+        //
+        // Sample count is the only gate that fills predictably: each closed
+        // trade moves it, and it cannot go backwards. Expectancy and drawdown
+        // can move either way, so showing them as a filling ring would promise
+        // arrival the record does not support — and for a losing lane it would
+        // fill while the lane gets further from qualifying, which is the
+        // opposite of the truth.
+        //
+        // So: when evidence is all that is missing, the ring tracks it directly.
+        // Otherwise it reports gates passed, and says so, rather than implying a
+        // countdown that nothing guarantees.
+        const onlySamplesMissing = !l.gates.samples && l.gates.expectancy && l.gates.drawdown
+        const progress = !l.gates.drawdown
+          ? 0                                   // no countdown toward an unreachable bar
+          : onlySamplesMissing
+            ? Math.min(1, l.samples / gate.minSample)
+            : gatesPassed / 3
 
         waiting.push({
           strategy: l.strategy, bucket: l.bucket, regime: l.regime,
           samples: l.samples, expectancyR: l.expectancyR, maxDdR: l.maxDdR,
           tradesRemaining: Math.max(0, gate.minSample - l.samples),
-          // A lane with enough trades and a negative expectancy is not "nearly
-          // there" — more trades at a losing average move it further away. The
-          // distinction matters more than the count.
-          losingRecord: l.gates.samples && !l.gates.expectancy,
+          losingRecord,
+          // Cannot qualify again without a policy change — the drawdown gate is
+          // a one-way door. Surfaced so the UI never shows a countdown toward a
+          // bar this lane can no longer clear.
+          permanentlyBlocked: !l.gates.drawdown,
+          gatesPassed,
+          gatesTotal: 3,
+          gates: { ...l.gates },
+          progress: Math.round(progress * 100) / 100,
+          // Tells the UI what the ring means, so it can label it honestly
+          // rather than presenting two different measures identically.
+          progressBasis: onlySamplesMissing ? 'samples' : 'gates',
           needs,
         })
       }
@@ -2334,7 +2376,12 @@ export class FlowTradeModule {
         gate,
         halts: { ...halts, killSwitch },
         blocked,
-        ready: ready.map((l) => ({ strategy: l.strategy, bucket: l.bucket, regime: l.regime, samples: l.samples, expectancyR: l.expectancyR })),
+        ready: ready.map((l) => ({
+          strategy: l.strategy, bucket: l.bucket, regime: l.regime,
+          samples: l.samples, expectancyR: l.expectancyR, maxDdR: l.maxDdR,
+          gatesPassed: 3, gatesTotal: 3, progress: 1, progressBasis: 'gates',
+          gates: { ...l.gates }, needs: [],
+        })),
         nearest: waiting.slice(0, 8),
         // Shadow trades only accrue when that regime actually occurs, so a
         // trade count is not a date and must not be presented as one.

@@ -14,11 +14,70 @@
 // panel cannot report "ready" while the engine still refuses to trade.
 
 import { useEffect, useState } from 'react'
-import { ShieldCheck, ShieldAlert, Clock, TrendingDown, AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react'
+import { ShieldCheck, ShieldAlert, Clock, TrendingDown, AlertTriangle, ChevronDown, ChevronRight, Check } from 'lucide-react'
 import { useT } from './ui.jsx'
 import { flowTradeApi } from '../api.js'
 
 const REFRESH_MS = 60_000
+
+
+/**
+ * Cleared, or how far off.
+ *
+ * A filled tick means the lane is placing real trades. Everything else gets a
+ * ring, and the ring is deliberately not a countdown: it fills with closed
+ * trades only while evidence is the single thing missing. When expectancy or
+ * drawdown is the blocker, it reports gates passed instead — those can move
+ * either way, and a ring creeping toward full while a losing lane drifts
+ * further from qualifying would be the opposite of the truth.
+ */
+function GateMark({ ready, progress = 0, basis = 'gates', gatesPassed = 0, gatesTotal = 3, losing = false, blocked = false }) {
+  if (blocked) {
+    // No ring: the drawdown high-water mark only rises, so this lane has no
+    // path back to the bar. A partial ring would imply one.
+    return (
+      <span
+        className="grid place-items-center rounded-full flex-shrink-0"
+        style={{ width: 22, height: 22, background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.4)' }}
+        title="Cannot qualify — drawdown ceiling is a one-way gate"
+        aria-label="Permanently blocked"
+      >
+        <span style={{ width: 9, height: 1.5, background: '#f87171', borderRadius: 1 }} />
+      </span>
+    )
+  }
+  if (ready) {
+    return (
+      <span
+        className="grid place-items-center rounded-full flex-shrink-0"
+        style={{ width: 22, height: 22, background: 'rgba(45,212,191,0.18)', border: '1px solid rgba(45,212,191,0.45)' }}
+        title="Cleared — placing real paper trades"
+        aria-label="Cleared"
+      >
+        <Check size={13} strokeWidth={3} style={{ color: '#2dd4bf' }} />
+      </span>
+    )
+  }
+  const R = 9, C = 2 * Math.PI * R
+  const pct = Math.max(0, Math.min(1, progress))
+  const stroke = losing ? '#f87171' : '#818cf8'
+  const label = basis === 'samples'
+    ? `${Math.round(pct * 100)}% of the trades needed`
+    : `${gatesPassed} of ${gatesTotal} requirements met`
+  return (
+    <span className="relative grid place-items-center flex-shrink-0" style={{ width: 22, height: 22 }} title={label} aria-label={label}>
+      <svg width="22" height="22" viewBox="0 0 22 22">
+        <circle cx="11" cy="11" r={R} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="2" />
+        {pct > 0 && (
+          <circle
+            cx="11" cy="11" r={R} fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round"
+            strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 11 11)"
+          />
+        )}
+      </svg>
+    </span>
+  )
+}
 
 export function AutopilotReadiness({ defaultOpen = false }) {
   const T = useT()
@@ -113,8 +172,8 @@ export function AutopilotReadiness({ defaultOpen = false }) {
               </span>
             )}
             {blocked.needDrawdown > 0 && (
-              <span className="inline-flex items-center gap-1">
-                <AlertTriangle size={11} /> {blocked.needDrawdown} over the drawdown ceiling
+              <span className="inline-flex items-center gap-1" style={{ color: '#f87171' }}>
+                <AlertTriangle size={11} /> {blocked.needDrawdown} permanently blocked by drawdown
               </span>
             )}
             {blocked.disabled > 0 && (
@@ -124,7 +183,9 @@ export function AutopilotReadiness({ defaultOpen = false }) {
             )}
           </div>
 
-          {nearest.length > 0 && (
+          {/* Counts ready lanes too — a fully-cleared board would otherwise
+              hide the list that proves it. */}
+          {(nearest.length > 0 || (data.ready ?? []).length > 0) && (
             <button
               type="button"
               onClick={() => setOpen((o) => !o)}
@@ -133,33 +194,63 @@ export function AutopilotReadiness({ defaultOpen = false }) {
               aria-expanded={open}
             >
               {open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-              {open ? 'Hide' : 'Show'} what each is waiting for
+              {open ? 'Hide' : 'Show'} each setup's status
             </button>
           )}
 
           {open && (
             <div className="mt-2 flex flex-col gap-1.5">
-              {nearest.map((l, i) => (
+              {[...(data.ready ?? []).map((l) => ({ ...l, isReady: true })),
+                ...nearest.map((l) => ({ ...l, isReady: false }))].map((l, i) => (
                 <div
                   key={`${l.strategy}|${l.regime}|${l.bucket}|${i}`}
-                  className="rounded-md px-2.5 py-1.5 text-[11px]"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: `0.5px solid ${T.borderDefault}` }}
+                  className="rounded-md px-2.5 py-2 text-[11px] flex items-start gap-2.5"
+                  style={l.isReady ? {
+                    // Cleared lanes read as cleared at a glance, before any text
+                    // is parsed — the gradient carries the state, the tick
+                    // confirms it.
+                    background: 'linear-gradient(90deg, rgba(45,212,191,0.16) 0%, rgba(45,212,191,0.05) 55%, rgba(45,212,191,0.02) 100%)',
+                    border: '0.5px solid rgba(45,212,191,0.35)',
+                  } : {
+                    background: 'rgba(255,255,255,0.03)',
+                    border: `0.5px solid ${T.borderDefault}`,
+                  }}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span style={{ color: T.fgPrimary }}>
-                      {l.strategy} · {l.regime} · {l.bucket}
-                    </span>
-                    <span style={{ color: l.expectancyR >= gate.minExpectancyR ? T.success : T.danger }}>
-                      {l.expectancyR >= 0 ? '+' : ''}{l.expectancyR}R over {l.samples}
-                    </span>
-                  </div>
-                  <div className="mt-0.5" style={{ color: T.fgSecondary }}>
-                    Needs: {l.needs.join(' · ')}
-                    {/* Enough evidence and still losing is not "nearly there" —
-                        more trades at a losing average move it further away. */}
-                    {l.losingRecord && (
-                      <span style={{ color: '#f87171' }}> — record is losing, more trades will not fix this on their own</span>
-                    )}
+                  <GateMark
+                    ready={l.isReady}
+                    progress={l.progress}
+                    basis={l.progressBasis}
+                    gatesPassed={l.gatesPassed}
+                    gatesTotal={l.gatesTotal}
+                    losing={l.losingRecord}
+                    blocked={l.permanentlyBlocked}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span style={{ color: T.fgPrimary }}>
+                        {l.strategy} · {l.regime} · {l.bucket}
+                      </span>
+                      <span style={{ color: l.expectancyR >= gate.minExpectancyR ? T.success : T.danger }}>
+                        {l.expectancyR >= 0 ? '+' : ''}{l.expectancyR}R over {l.samples}
+                      </span>
+                    </div>
+                    <div className="mt-0.5" style={{ color: T.fgSecondary }}>
+                      {l.isReady ? (
+                        <span style={{ color: T.success }}>Cleared — placing real paper trades.</span>
+                      ) : (
+                        <>
+                          Needs: {l.needs.join(' · ')}
+                          {/* Enough evidence and still losing is not "nearly there" —
+                              more trades at a losing average move it further away. */}
+                          {l.losingRecord && !l.permanentlyBlocked && (
+                            <span style={{ color: '#f87171' }}> — record is losing, more trades will not fix this on their own</span>
+                          )}
+                          {l.permanentlyBlocked && (
+                            <span style={{ color: '#f87171' }}> — the drawdown high-water mark never falls, so trading well cannot clear this</span>
+                          )}
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
