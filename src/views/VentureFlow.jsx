@@ -1,9 +1,10 @@
 // src/views/VentureFlow.jsx
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText, ExternalLink, RotateCcw, Copy, HelpCircle, Layers } from 'lucide-react'
+import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText, ExternalLink, RotateCcw, Copy, HelpCircle, Layers, LayoutGrid, List, ChevronLeft, ChevronRight } from 'lucide-react'
 import { ContextMenu } from '../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../hooks/useContextMenu.js'
+import { usePaged } from '../hooks/usePaged.js'
 import { loadItems, saveItem, deleteItem, createItem } from '../venture-flow/ventureFlowStorage.js'
 import ScoutProposals from '../venture-flow/ScoutProposals.jsx'
 import { scoutIdeas } from '../venture-flow/ventureFlowApi.js'
@@ -170,15 +171,125 @@ function scoreLabel(n) {
   return 'Needs rethinking'
 }
 
+
+// ── List view ─────────────────────────────────────────────────────────────────
+// The same idea as a row rather than a tile. A card is good for browsing; a row
+// is good for comparing, because the scores line up in a column and the eye can
+// run down them. Both read the same item — no second source of truth.
+function VentureRow({ item, onOpen, onDelete }) {
+  const s = item.compositeScore
+  return (
+    <div
+      onClick={() => onOpen(item)}
+      className="glass-panel group flex items-center gap-4 px-4 py-3 cursor-pointer transition-shadow hover:[box-shadow:0_4px_24px_rgba(0,0,0,0.4)]"
+      style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}
+      data-fm-entity="venture"
+      data-fm-entity-id={item.id}
+      data-fm-entity-label={item.conceptTitle || item.title}
+    >
+      {/* Score first: in a list the number is the column being scanned. */}
+      <div className="w-12 flex-shrink-0 text-center">
+        {s != null ? (
+          <>
+            <div className="text-[19px] font-bold leading-none" style={{ color: scoreColor(s) }}>{s}</div>
+            <div className="text-[9px] uppercase tracking-wider text-white/25 mt-0.5">score</div>
+          </>
+        ) : (
+          <div className="text-[11px] text-white/25">—</div>
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold text-[14px] text-white/90 truncate">
+          {item.conceptTitle || item.title}
+        </div>
+        {item.shortSummary && (
+          <p className="text-[11.5px] text-white/50 truncate mt-0.5">{item.shortSummary}</p>
+        )}
+      </div>
+
+      <div className="hidden sm:flex items-center gap-1.5 flex-shrink-0">
+        <StatusBadge status={item.status} />
+        <VerdictBadge verdictInfo={itemVerdict(item)} />
+      </div>
+
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={Trash2}
+        onClick={(e) => { e.stopPropagation(); onDelete(item.id) }}
+        className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+        title="Delete"
+      />
+    </div>
+  )
+}
+
+// ── View toggle ───────────────────────────────────────────────────────────────
+function ViewToggle({ view, onChange }) {
+  const opt = (key, Icon, label) => (
+    <button
+      key={key}
+      type="button"
+      onClick={() => onChange(key)}
+      aria-pressed={view === key}
+      title={`${label} view`}
+      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] transition-colors ${
+        view === key ? 'bg-white/[0.10] text-white/85' : 'text-white/40 hover:text-white/70'
+      }`}
+    >
+      <Icon size={13} />
+      <span className="hidden sm:inline">{label}</span>
+    </button>
+  )
+  return (
+    <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-black/25 border border-white/[0.06]">
+      {opt('card', LayoutGrid, 'Cards')}
+      {opt('list', List, 'List')}
+    </div>
+  )
+}
+
+// ── Pagination ────────────────────────────────────────────────────────────────
+// Rendered only when there is more than one page: a control that can never do
+// anything is furniture.
+function Pager({ page, pageCount, total, onPage }) {
+  if (pageCount <= 1) return null
+  return (
+    <div className="flex items-center justify-between gap-3 mt-5">
+      <span className="text-[11px] text-white/35">
+        Page {page} of {pageCount} · {total} idea{total === 1 ? '' : 's'}
+      </span>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="ghost" size="sm" icon={ChevronLeft}
+          onClick={() => onPage(page - 1)}
+          disabled={page <= 1}
+          title="Previous page"
+        />
+        <Button
+          variant="ghost" size="sm" icon={ChevronRight}
+          onClick={() => onPage(page + 1)}
+          disabled={page >= pageCount}
+          title="Next page"
+        />
+      </div>
+    </div>
+  )
+}
+
 // ── IsometricDiscScore ────────────────────────────────────────────────────────
 
 function IsometricDiscScore({ score, size = 80 }) {
   // Renders the Flow Ring (full variant) with the score overlaid. Larger sizes
   // get the large ring (idea card); smaller sizes get the small ring (overview).
   const s = Math.round(Math.max(0, Math.min(100, score ?? 0)))
-  const ringSize = size >= 130 ? 'lg' : 'sm'
+  // Three tiers, not two. The card used the 140px ring; a middle tier lets it
+  // drop to 96px — about 30% smaller — without falling all the way to the 64px
+  // ring the overview uses, which would have been a 55% cut.
+  const ringSize = size >= 130 ? 'lg' : size >= 90 ? 'md' : 'sm'
   const ringColor = s >= 75 ? 'teal' : s >= 60 ? 'lavender' : s >= 45 ? 'magenta' : 'rose'
-  const font = ringSize === 'lg' ? 'text-[34px]' : 'text-xl'
+  const font = ringSize === 'lg' ? 'text-[34px]' : ringSize === 'md' ? 'text-[24px]' : 'text-xl'
   return (
     <div className="relative grid place-items-center" style={{ flexShrink: 0 }}>
       <FlowRing variant="full" value={s} size={ringSize} color={ringColor} ariaLabel={`Score ${s} of 100`} />
@@ -260,7 +371,7 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
           {item.compositeScore != null && (
             <div className="flex flex-col items-center gap-1.5 flex-shrink-0">
               <span className="text-[10px] uppercase tracking-widest text-white/25 font-semibold">Idea Score</span>
-              <IsometricDiscScore score={item.compositeScore} size={156} />
+              <IsometricDiscScore score={item.compositeScore} size={110} />
               <span className="text-[11px] font-semibold" style={{ color: scoreColor(item.compositeScore) }}>
                 {scoreLabel(item.compositeScore)}
               </span>
@@ -491,6 +602,21 @@ export default function VentureFlow() {
   // list the rest of the page treats as the user's ideas.
   const proposals = items.filter((i) => i.status === 'proposed' && !deferred.has(i.id))
   const approvedItems = items.filter((i) => i.status !== 'proposed')
+
+  // 4 columns x 3 rows = 12 tiles at xl. The Submit tile is one of them and
+  // stays put on every page, so 11 ideas fill the rest and the grid is always
+  // exactly three rows rather than a ragged fourth.
+  const CARD_PAGE_SIZE = 11
+  const LIST_PAGE_SIZE = 12
+  const [view, setView] = useState(() => {
+    try { return localStorage.getItem('flowagent.venture.view') === 'list' ? 'list' : 'card' }
+    catch { return 'card' }
+  })
+  const changeView = useCallback((v) => {
+    setView(v)
+    try { localStorage.setItem('flowagent.venture.view', v) } catch { /* preference is per-session then */ }
+  }, [])
+  const paged = usePaged(approvedItems, view === 'list' ? LIST_PAGE_SIZE : CARD_PAGE_SIZE)
 
   const approveProposal = useCallback(async (item, edits) => {
     setProposalBusy(true)
@@ -751,18 +877,42 @@ export default function VentureFlow() {
             onReject={rejectProposal}
             onDefer={deferProposal}
           />
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            <SubmitCard onSubmit={() => setTab('submit')} />
-            {approvedItems.map((item) => (
-              <VentureCard
-                key={item.id}
-                item={item}
-                onOpen={(it) => navigate(`/venture-flow/${it.id}`)}
-                onDelete={handleDelete}
-                onRetry={handleRetry}
-              />
-            ))}
+          <div className="flex items-center justify-end mb-3">
+            <ViewToggle view={view} onChange={changeView} />
           </div>
+
+          {view === 'card' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              <SubmitCard onSubmit={() => setTab('submit')} />
+              {paged.slice.map((item) => (
+                <VentureCard
+                  key={item.id}
+                  item={item}
+                  onOpen={(it) => navigate(`/venture-flow/${it.id}`)}
+                  onDelete={handleDelete}
+                  onRetry={handleRetry}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {paged.slice.map((item) => (
+                <VentureRow
+                  key={item.id}
+                  item={item}
+                  onOpen={(it) => navigate(`/venture-flow/${it.id}`)}
+                  onDelete={handleDelete}
+                />
+              ))}
+            </div>
+          )}
+
+          <Pager
+            page={paged.page}
+            pageCount={paged.pageCount}
+            total={paged.total}
+            onPage={paged.setPage}
+          />
         </div>
       )}
 
