@@ -2295,7 +2295,6 @@ export class FlowTradeModule {
       const killSwitch = this.executionRouter.killSwitch.isActive()
 
       const blocked = { disabled: 0, needSamples: 0, needExpectancy: 0, needDrawdown: 0 }
-      // needDrawdown is also the permanently-blocked count, since the gate is one-way.
       const ready: typeof lanes = []
       const waiting: Array<Record<string, unknown>> = []
 
@@ -2309,12 +2308,15 @@ export class FlowTradeModule {
         if (!l.gates.expectancy) { blocked.needExpectancy++; needs.push(`expectancy ${l.expectancyR.toFixed(3)}R → ${gate.minExpectancyR}R`) }
         if (!l.gates.drawdown) {
           blocked.needDrawdown++
-          // max_dd_r is a high-water mark: validationScorecard keeps it as
-          // Math.max(existing, peak - total) and nothing resets, decays or
-          // windows it. So a lane past the ceiling cannot come back, and
-          // phrasing this as "→ 5R or less" would describe a target that
-          // cannot be reached by trading well.
-          needs.push(`drawdown ${l.maxDdR.toFixed(1)}R exceeds the ${gate.maxDDR}R ceiling permanently`)
+          // Measured over the last DD_WINDOW trades, not all time, so this can
+          // fall as old damage ages out of the window.
+          needs.push(l.ddWindowed
+            ? `drawdown ${l.maxDdR.toFixed(1)}R over the last ${l.ddLogged} trades → ${gate.maxDDR}R or less`
+            // Still on the all-time figure: say so, rather than implying a
+            // window is already ageing old damage out when it is not.
+            // ddWindow is the window LENGTH; ddWindowMin is the threshold at
+            // which it engages. Quoting the former overstated the wait by 30.
+            : `drawdown ${l.maxDdR.toFixed(1)}R all-time → ${gate.maxDDR}R or less (recent-window scoring begins after ${l.ddWindowMin} logged trades; ${l.ddLogged} so far)`)
         }
 
         const gatesPassed = Number(l.gates.samples) + Number(l.gates.expectancy) + Number(l.gates.drawdown)
@@ -2336,21 +2338,17 @@ export class FlowTradeModule {
         // Otherwise it reports gates passed, and says so, rather than implying a
         // countdown that nothing guarantees.
         const onlySamplesMissing = !l.gates.samples && l.gates.expectancy && l.gates.drawdown
-        const progress = !l.gates.drawdown
-          ? 0                                   // no countdown toward an unreachable bar
-          : onlySamplesMissing
-            ? Math.min(1, l.samples / gate.minSample)
-            : gatesPassed / 3
+        const progress = onlySamplesMissing
+          ? Math.min(1, l.samples / gate.minSample)
+          : gatesPassed / 3
 
         waiting.push({
           strategy: l.strategy, bucket: l.bucket, regime: l.regime,
           samples: l.samples, expectancyR: l.expectancyR, maxDdR: l.maxDdR,
+          maxDdRAllTime: l.maxDdRAllTime, ddWindow: l.ddWindow,
+          ddWindowed: l.ddWindowed, ddLogged: l.ddLogged, ddWindowMin: l.ddWindowMin,
           tradesRemaining: Math.max(0, gate.minSample - l.samples),
           losingRecord,
-          // Cannot qualify again without a policy change — the drawdown gate is
-          // a one-way door. Surfaced so the UI never shows a countdown toward a
-          // bar this lane can no longer clear.
-          permanentlyBlocked: !l.gates.drawdown,
           gatesPassed,
           gatesTotal: 3,
           gates: { ...l.gates },

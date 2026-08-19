@@ -48,6 +48,13 @@ const FULL = { minSample: 50, minExpectancy: 0.15, maxDDPct: 0.12, minPF: 1.3 }
 // v5 R-multiple thresholds. Expectancy is in R per trade; drawdown is the max
 // peak-to-trough drop of the cumulative-R curve — dimensionally consistent,
 // unlike v4's per-share-distance ÷ cumulative-dollars ratio.
+/** Trades the drawdown gate looks back over. Long enough that one bad run
+ *  still counts, short enough that a lane can trade its way clear. */
+export const DD_WINDOW = 50
+/** Logged trades required before the window replaces the all-time figure.
+ *  Below this the window would understate drawdown on thin evidence. */
+export const MIN_WINDOW_TRADES = 20
+
 const LTD_V5  = { minSample: 20, minExpectancyR: 0.05, maxDDR: 5 }
 const FULL_V5 = { minSample: 50, minExpectancyR: 0.10, maxDDR: 4, minPF: 1.3 }
 
@@ -124,6 +131,12 @@ export class ValidationScorecard {
         now,
       )
     }
+
+    // Same call, same population: the window and the sample/expectancy gates
+    // now judge exactly the same set of trades.
+    this.db.prepare(
+      `INSERT INTO scorecard_trades (strategy, symbol_bucket, regime, r, recorded_at) VALUES (?, ?, ?, ?, ?)`,
+    ).run(trade.strategy, bucket, trade.regime, r, now)
 
     // v5 drawdown: track the cumulative-R peak and the worst drop from it.
     const row = this.db.prepare(
@@ -243,6 +256,55 @@ export class ValidationScorecard {
    *  rows eligibility acts on: v5 once it has a meaningful R sample, else v4.
    *  The ML Progress page renders these so the display can never drift from
    *  the tiers the engine actually enforces. Each row carries its `version`. */
+
+  /**
+   * Max drawdown in R over a lane's most recent trades, rather than for all
+   * time.
+   *
+   * The stored max_dd_r is a high-water mark — Math.max(existing, peak - total)
+   * — so it only ever rises. As a *gate* that made the ladder a one-way door:
+   * a lane whose drawdown once passed the ceiling could never qualify again,
+   * however well it traded afterwards. On this install that permanently locked
+   * out the best-performing setup on the board, profitable over 43 trades and
+   * already past the sample and expectancy gates.
+   *
+   * A window fixes the direction without weakening the bar: the ceiling is
+   * unchanged, it is simply measured over recent behaviour. This matches how
+   * benched patterns and trading hours already earn their way back elsewhere in
+   * the engine; the drawdown gate was the only one with no path.
+   *
+   * All-time max_dd_r is still stored and still shown — it is the honest record
+   * of what a lane has done. It just no longer decides eligibility forever.
+   */
+  getWindowedDrawdownR(strategy: string, bucket: SymbolBucket, regime: string, window = DD_WINDOW): {
+    value: number; windowed: boolean; logged: number
+  } {
+    const rows = this.db.prepare(`
+      SELECT r FROM scorecard_trades
+       WHERE strategy = ? AND symbol_bucket = ? AND regime = ?
+       ORDER BY id DESC LIMIT ?
+    `).all(strategy, bucket, regime, window) as Array<{ r: number }>
+
+    // Too little logged history to judge on. Falling back to the all-time
+    // figure is the conservative direction: a window over three trades would
+    // understate drawdown and could promote a lane on almost no evidence. The
+    // log starts empty and fills as trades close, so this resolves itself.
+    if (rows.length < MIN_WINDOW_TRADES) {
+      const row = this.db.prepare(
+        `SELECT max_dd_r FROM scorecard WHERE strategy = ? AND symbol_bucket = ? AND regime = ? AND version = 'v5'`,
+      ).get(strategy, bucket, regime) as { max_dd_r: number | null } | undefined
+      return { value: Math.round((row?.max_dd_r ?? 0) * 100) / 100, windowed: false, logged: rows.length }
+    }
+
+    let cum = 0, peak = 0, maxDd = 0
+    for (const t of [...rows].reverse()) {          // oldest → newest
+      cum += t.r
+      peak = Math.max(peak, cum)
+      maxDd = Math.max(maxDd, peak - cum)
+    }
+    return { value: Math.round(maxDd * 100) / 100, windowed: true, logged: rows.length }
+  }
+
   getEffectiveEntries(): ScorecardEntry[] {
     const all = this.db.prepare(
       `SELECT *, ${WITH_COMPUTED} FROM scorecard WHERE version IN ('v4','v5') ORDER BY strategy, symbol_bucket, regime`,
@@ -257,9 +319,13 @@ export class ValidationScorecard {
     }
     const out: ScorecardEntry[] = []
     for (const { v4, v5 } of byKey.values()) {
-      if (v5 && v5.sample_size >= LTD_V5.minSample) out.push(v5)
-      else if (v4) out.push(v4)
-      else if (v5) out.push(v5)
+      const pick = (v5 && v5.sample_size >= LTD_V5.minSample) ? v5 : (v4 ?? v5)
+      if (!pick) continue
+      // Eligibility reads max_dd_r from this entry, so the windowed value is
+      // substituted here rather than at each call site — one place to change,
+      // and no way for the gate to disagree with what the UI shows.
+      const dd = this.getWindowedDrawdownR(pick.strategy, pick.symbol_bucket as SymbolBucket, pick.regime)
+      out.push({ ...pick, max_dd_r: dd.value } as ScorecardEntry)
     }
     return out
   }
@@ -273,6 +339,16 @@ export class ValidationScorecard {
   getQualificationProgress(): Array<{
     strategy: string; bucket: string; regime: string; status: string
     samples: number; expectancyR: number; maxDdR: number
+    /** All-time high-water mark — the honest record, no longer the gate. */
+    maxDdRAllTime: number
+    /** Trades the drawdown gate looks back over. */
+    ddWindow: number
+    /** Logged trades needed before the window replaces the all-time figure. */
+    ddWindowMin: number
+    /** True when the figure is the window; false when all-time is standing in. */
+    ddWindowed: boolean
+    /** Trades logged for this lane so far. */
+    ddLogged: number
     gate: { minSample: number; minExpectancyR: number; maxDDR: number }
     gates: { samples: boolean; expectancy: boolean; drawdown: boolean }
     manualReenableRequired: boolean
@@ -282,16 +358,26 @@ export class ValidationScorecard {
     ).all() as Array<{ strategy: string; symbol_bucket: string; regime: string; status: string; sample_size: number; total_r: number; max_dd_r: number | null }>
     return rows.map((e) => {
       const expectancyR = e.sample_size > 0 ? e.total_r / e.sample_size : 0
+      const dd = this.getWindowedDrawdownR(e.strategy, e.symbol_bucket as SymbolBucket, e.regime)
       return {
         strategy: e.strategy, bucket: e.symbol_bucket, regime: e.regime, status: e.status,
         samples:     e.sample_size,
         expectancyR: Math.round(expectancyR * 1000) / 1000,
-        maxDdR:      Math.round((e.max_dd_r ?? 0) * 100) / 100,
+        maxDdR:      dd.value,
+        // Kept visible: the all-time figure is the honest record of what this
+        // lane has done, even though it no longer gates forever.
+        maxDdRAllTime: Math.round((e.max_dd_r ?? 0) * 100) / 100,
+        ddWindow:    DD_WINDOW,
+        ddWindowMin: MIN_WINDOW_TRADES,
+        /** False while the lane has too little logged history and the all-time
+         *  figure is standing in — so the UI can say which it is showing. */
+        ddWindowed:  dd.windowed,
+        ddLogged:    dd.logged,
         gate:        { ...LTD_V5 },
         gates: {
           samples:    e.sample_size >= LTD_V5.minSample,
           expectancy: expectancyR >= LTD_V5.minExpectancyR,
-          drawdown:   (e.max_dd_r ?? 0) <= LTD_V5.maxDDR,
+          drawdown:   dd.value <= LTD_V5.maxDDR,
         },
         manualReenableRequired: e.status === 'disabled',
       }

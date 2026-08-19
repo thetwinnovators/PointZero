@@ -31,21 +31,7 @@ const REFRESH_MS = 60_000
  * either way, and a ring creeping toward full while a losing lane drifts
  * further from qualifying would be the opposite of the truth.
  */
-function GateMark({ ready, progress = 0, basis = 'gates', gatesPassed = 0, gatesTotal = 3, losing = false, blocked = false }) {
-  if (blocked) {
-    // No ring: the drawdown high-water mark only rises, so this lane has no
-    // path back to the bar. A partial ring would imply one.
-    return (
-      <span
-        className="grid place-items-center rounded-full flex-shrink-0"
-        style={{ width: 22, height: 22, background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.4)' }}
-        title="Cannot qualify — drawdown ceiling is a one-way gate"
-        aria-label="Permanently blocked"
-      >
-        <span style={{ width: 9, height: 1.5, background: '#f87171', borderRadius: 1 }} />
-      </span>
-    )
-  }
+function GateMark({ ready, progress = 0, basis = 'gates', gatesPassed = 0, gatesTotal = 3, losing = false }) {
   if (ready) {
     return (
       <span
@@ -155,7 +141,7 @@ export function AutopilotReadiness({ defaultOpen = false }) {
             A setup starts placing real paper trades once its own record passes all three:{' '}
             <strong style={{ color: T.fgPrimary }}>{gate.minSample}+ closed trades</strong>,{' '}
             <strong style={{ color: T.fgPrimary }}>expectancy ≥ {gate.minExpectancyR}R</strong>, and{' '}
-            <strong style={{ color: T.fgPrimary }}>drawdown ≤ {gate.maxDDR}R</strong>. Each
+            <strong style={{ color: T.fgPrimary }}>drawdown ≤ {gate.maxDDR}R</strong> over its most recent trades. Each
             strategy × regime × symbol-group earns this separately.
           </div>
 
@@ -172,8 +158,8 @@ export function AutopilotReadiness({ defaultOpen = false }) {
               </span>
             )}
             {blocked.needDrawdown > 0 && (
-              <span className="inline-flex items-center gap-1" style={{ color: '#f87171' }}>
-                <AlertTriangle size={11} /> {blocked.needDrawdown} permanently blocked by drawdown
+              <span className="inline-flex items-center gap-1">
+                <AlertTriangle size={11} /> {blocked.needDrawdown} over the drawdown ceiling
               </span>
             )}
             {blocked.disabled > 0 && (
@@ -223,7 +209,6 @@ export function AutopilotReadiness({ defaultOpen = false }) {
                     gatesPassed={l.gatesPassed}
                     gatesTotal={l.gatesTotal}
                     losing={l.losingRecord}
-                    blocked={l.permanentlyBlocked}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -242,11 +227,11 @@ export function AutopilotReadiness({ defaultOpen = false }) {
                           Needs: {l.needs.join(' · ')}
                           {/* Enough evidence and still losing is not "nearly there" —
                               more trades at a losing average move it further away. */}
-                          {l.losingRecord && !l.permanentlyBlocked && (
+                          {l.losingRecord && (
                             <span style={{ color: '#f87171' }}> — record is losing, more trades will not fix this on their own</span>
                           )}
-                          {l.permanentlyBlocked && (
-                            <span style={{ color: '#f87171' }}> — the drawdown high-water mark never falls, so trading well cannot clear this</span>
+                          {l.maxDdRAllTime > gate.maxDDR && l.maxDdR <= gate.maxDDR && (
+                            <span style={{ color: T.fgTertiary }}> · all-time worst was {l.maxDdRAllTime}R, now aged out of the window</span>
                           )}
                         </>
                       )}

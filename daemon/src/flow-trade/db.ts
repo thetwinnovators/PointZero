@@ -77,6 +77,25 @@ const SCHEMA = [
     created_at  TEXT NOT NULL,
     resolved_at TEXT
   )`,
+  // Per-trade R log, appended by validationScorecard.record().
+  //
+  // The scorecard keeps only aggregates, so a windowed drawdown had to be
+  // recomputed from shadow_trades and positions — a DIFFERENT population than
+  // the one the sample and expectancy gates use. On this install the tables
+  // held 40 trades for a lane the scorecard had recorded 2 of, so the three
+  // gates would have been judging different records. This log is written by the
+  // same call that updates the aggregates, so the window and the other gates
+  // can never disagree about which trades count.
+  `CREATE TABLE IF NOT EXISTS scorecard_trades (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    strategy      TEXT NOT NULL,
+    symbol_bucket TEXT NOT NULL,
+    regime        TEXT NOT NULL,
+    r             REAL NOT NULL,
+    recorded_at   TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_scorecard_trades_lane
+     ON scorecard_trades (strategy, symbol_bucket, regime, id)`,
   `CREATE TABLE IF NOT EXISTS scorecard (
     strategy      TEXT NOT NULL,
     symbol_bucket TEXT NOT NULL,
