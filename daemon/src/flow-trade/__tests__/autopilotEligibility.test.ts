@@ -228,13 +228,29 @@ describe('checkAutopilotEligibility v5 (R-multiple) thresholds', () => {
   })
 
   it('v5 entry with excessive cumulative-R drawdown stays shadow', () => {
+    // 16R, not the 6R this used to use. The ceiling moved from 5R to 14R after
+    // bootstrapping the engine's own results: over 50 trades the MEDIAN
+    // drawdown is 10R and 5R was breached in 96% of windows, so 6R described
+    // ordinary variance rather than an excessive one.
     const risky = entry({
       version: 'v5', sample_size: 30, expectancy_r: 0.20,
-      profit_factor_r: 1.4, max_dd_r: 6, status: 'shadow',
+      profit_factor_r: 1.4, max_dd_r: 16, status: 'shadow',
     })
     const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', risky, OK_GATES)
     assert.equal(res.tier, 'shadow')
     assert.equal(res.sizeMultiplier, 0)
+  })
+
+  // Guards the recalibration itself: a drawdown that is normal for this
+  // system must no longer be treated as disqualifying.
+  it('v5 entry with an ordinary drawdown is no longer blocked by it', () => {
+    const ordinary = entry({
+      version: 'v5', sample_size: 30, expectancy_r: 0.20,
+      profit_factor_r: 1.4, max_dd_r: 6, status: 'shadow',
+    })
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', ordinary, OK_GATES)
+    assert.equal(res.tier, 'limited')
+    assert.equal(res.sizeMultiplier, 0.35)
   })
 
   it('v4 entry is still judged on dollar thresholds (no-cliff fallback)', () => {
@@ -272,5 +288,75 @@ describe('correlationGroup — one macro bet per group', () => {
   it('ungrouped symbols return null (no cap applies)', () => {
     assert.equal(correlationGroup('AAPL'), null)
     assert.equal(correlationGroup('TSLA'), null)
+  })
+})
+
+// ── Aggregate-first promotion ────────────────────────────────────────────────
+// Proving one lane good needs ~933 trades at this system's signal-to-noise
+// (sd 1.594R against mean 0.052R); at 20 trades an average lane passed the old
+// expectancy bar 48% of the time — a coin flip reading as evidence. Permission
+// now starts from the system-wide record, and a lane's own record only takes it
+// away.
+describe('aggregate-first promotion', () => {
+  const EDGE_OK = { samples: 1174, meanR: 0.052, tStat: 1.12, qualifies: true, minSample: 900 }
+  const EDGE_THIN = { samples: 120, meanR: 0.052, tStat: 0.36, qualifies: false, minSample: 900 }
+  const noDisqualifier = () => null
+
+  it('an unproven lane trades at limited size once the system edge is established', () => {
+    const res = checkAutopilotEligibility(
+      STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES, 'live', EDGE_OK, noDisqualifier)
+    assert.equal(res.tier, 'limited')
+    assert.equal(res.sizeMultiplier, 0.35)
+  })
+
+  it('stays shadow while the system edge is not yet established', () => {
+    const res = checkAutopilotEligibility(
+      STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES, 'live', EDGE_THIN, noDisqualifier)
+    assert.equal(res.tier, 'shadow')
+    assert.equal(res.sizeMultiplier, 0)
+    assert.match(res.reason, /120\/900/)
+  })
+
+  // The point of the inversion: lanes subtract permission, they do not grant it.
+  it('a disqualified lane is pushed back to shadow despite the aggregate', () => {
+    const losing = entry({ version: 'v5', sample_size: 12, expectancy_r: -0.9, max_dd_r: 3 })
+    const res = checkAutopilotEligibility(
+      STRATEGY, SYMBOL, 'trend_expansion', losing, OK_GATES, 'live', EDGE_OK,
+      () => 'Expectancy -0.900R over 12 trades is losing beyond noise')
+    assert.equal(res.tier, 'shadow')
+    assert.equal(res.sizeMultiplier, 0)
+    assert.match(res.reason, /losing beyond noise/)
+  })
+
+  it('a lane that earns FULL still gets full size', () => {
+    const strong = entry({
+      version: 'v5', sample_size: 60, expectancy_r: 0.30,
+      profit_factor_r: 1.6, max_dd_r: 3, status: 'full',
+    })
+    const res = checkAutopilotEligibility(
+      STRATEGY, SYMBOL, 'trend_expansion', strong, OK_GATES, 'live', EDGE_OK, noDisqualifier)
+    assert.equal(res.tier, 'full')
+    assert.equal(res.sizeMultiplier, 1.0)
+  })
+
+  // Account halts and manual disables outrank the aggregate entirely.
+  it('an account halt still blocks everything', () => {
+    const res = checkAutopilotEligibility(
+      STRATEGY, SYMBOL, 'trend_expansion', null,
+      { dailyLossBlocked: true, consecLossBlocked: false }, 'live', EDGE_OK, noDisqualifier)
+    assert.equal(res.tier, 'disabled')
+    assert.equal(res.sizeMultiplier, 0)
+  })
+
+  it('a manually disabled lane stays disabled', () => {
+    const off = entry({ version: 'v5', sample_size: 40, expectancy_r: 0.4, status: 'disabled' })
+    const res = checkAutopilotEligibility(
+      STRATEGY, SYMBOL, 'trend_expansion', off, OK_GATES, 'live', EDGE_OK, noDisqualifier)
+    assert.equal(res.tier, 'disabled')
+  })
+
+  it('behaves as before when no aggregate is supplied', () => {
+    const res = checkAutopilotEligibility(STRATEGY, SYMBOL, 'trend_expansion', null, OK_GATES)
+    assert.equal(res.tier, 'shadow')
   })
 })

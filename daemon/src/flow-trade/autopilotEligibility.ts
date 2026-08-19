@@ -5,8 +5,10 @@ import type { ScorecardEntry } from './validationScorecard.js'
 const LTD = { minSample: 20, minExpectancy: 0.10, maxDrawdownPct: 0.15 }
 const FULL = { minSample: 50, minExpectancy: 0.15, maxDrawdownPct: 0.12, minPF: 1.3 }
 // v5 (R-multiple) thresholds — mirrors validationScorecard.ts
-const LTD_V5  = { minSample: 20, minExpectancyR: 0.05, maxDDR: 5 }
-const FULL_V5 = { minSample: 50, minExpectancyR: 0.10, maxDDR: 4, minPF: 1.3 }
+// Kept in step with validationScorecard.ts — see the derivation there. 5R
+// rejected 96% of ordinary 50-trade windows for this system's win-rate profile.
+const LTD_V5  = { minSample: 20, minExpectancyR: 0.05, maxDDR: 14 }
+const FULL_V5 = { minSample: 50, minExpectancyR: 0.10, maxDDR: 11, minPF: 1.3 }
 
 export interface EligibilityResult {
   tier: AutopilotTier
@@ -19,6 +21,20 @@ export interface AccountGates {
   dailyLossBlocked: boolean
   consecLossBlocked: boolean
 }
+
+/** The whole system's measured edge — see ValidationScorecard.getAggregateEdge. */
+export interface AggregateEdge {
+  samples: number
+  meanR: number
+  tStat: number
+  qualifies: boolean
+  minSample: number
+}
+
+/** A lane's record is only asked to DISQUALIFY. Proving a single lane good
+ *  takes ~933 trades at this system's signal-to-noise; proving one bad takes
+ *  far fewer, so that is the question the per-lane gates are given. */
+export type LaneDisqualifier = (entry: ScorecardEntry) => string | null
 
 /** Classify a symbol into its scorecard bucket. */
 export function symbolBucket(symbol: string): SymbolBucket {
@@ -92,6 +108,8 @@ export function checkAutopilotEligibility(
   entry: ScorecardEntry | null,
   gates: AccountGates,
   environment: 'sim' | 'live' = 'live',
+  aggregate?: AggregateEdge,
+  isLaneDisqualified?: LaneDisqualifier,
 ): EligibilityResult {
   // Account-level hard gates apply in every environment.
   if (gates.dailyLossBlocked || gates.consecLossBlocked) {
@@ -104,17 +122,45 @@ export function checkAutopilotEligibility(
     return { tier: 'shadow', sizeMultiplier: 0, reason: `Regime ${regime} — autopilot suppressed` }
   }
 
-  // Both sim and live go through the same prove-first validation ladder.
-  // The old sim bypass (always full, sizeMultiplier 1.0) let every signal
-  // trade at full size regardless of scorecard, which is why the paper
-  // account kept losing — bad strategies were never gated out.
-  // Live: prove-first validation ladder protects real capital.
-  if (!entry || entry.sample_size === 0) {
-    return { tier: 'shadow', sizeMultiplier: 0, reason: 'No scorecard data — shadow default' }
+  if (entry?.status === 'disabled') {
+    return { tier: 'disabled', sizeMultiplier: 0, reason: 'Scorecard manually disabled' }
   }
 
-  if (entry.status === 'disabled') {
-    return { tier: 'disabled', sizeMultiplier: 0, reason: 'Scorecard manually disabled' }
+  // ── Aggregate-first promotion ────────────────────────────────────────────
+  //
+  // The ladder used to demand each lane prove itself before placing anything.
+  // At this system's signal-to-noise — sd 1.594R against a mean of 0.052R —
+  // that needs about 933 trades in ONE lane, and at the 20-trade sample it
+  // actually asked for, an average lane passed 48% of the time. So the gate was
+  // deciding by coin flip while reading as evidence, and in practice nothing
+  // was ever promoted at all.
+  //
+  // The system-wide record is a different quantity: enough trades for the mean
+  // to carry information. So permission now starts from the aggregate, and a
+  // lane's own record can only take it away. Full size still has to be earned
+  // lane by lane — this changes what it takes to START, not what it takes to
+  // size up.
+  if (aggregate?.qualifies) {
+    const disqualified = entry && isLaneDisqualified ? isLaneDisqualified(entry) : null
+    if (disqualified) {
+      return { tier: 'shadow', sizeMultiplier: 0, reason: disqualified }
+    }
+    // A lane may still earn FULL on its own record — checked below.
+    if (!entry || entry.sample_size === 0) {
+      return {
+        tier: 'limited',
+        sizeMultiplier: 0.35,
+        reason: `System edge established (${aggregate.samples} trades, t=${aggregate.tStat}); lane unproven — limited size`,
+      }
+    }
+  } else if (!entry || entry.sample_size === 0) {
+    return {
+      tier: 'shadow',
+      sizeMultiplier: 0,
+      reason: aggregate
+        ? `System edge not yet established (${aggregate.samples}/${aggregate.minSample} trades) — shadow`
+        : 'No scorecard data — shadow default',
+    }
   }
 
   // v5 rows gate on R-multiple expectancy and cumulative-R drawdown; v4 rows on
@@ -136,6 +182,16 @@ export function checkAutopilotEligibility(
       entry.max_dd_r     <= LTD_V5.maxDDR
     ) {
       return { tier: 'limited', sizeMultiplier: 0.35, reason: 'Passed Limited thresholds (R)' }
+    }
+    // Not yet good enough for FULL. With the aggregate established and no
+    // disqualifier above, the lane still trades at limited size — that is the
+    // point of promoting on the aggregate.
+    if (aggregate?.qualifies) {
+      return {
+        tier: 'limited',
+        sizeMultiplier: 0.35,
+        reason: `System edge established; lane not disqualified (${entry.expectancy_r.toFixed(3)}R over ${entry.sample_size}) — limited size`,
+      }
     }
     return {
       tier: 'shadow',

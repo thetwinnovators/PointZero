@@ -1058,6 +1058,8 @@ export class FlowTradeModule {
             consecLossBlocked: this.riskEngine.consecutiveLossBlocked(),
           },
           this.executionRouter.getConfig().environment,
+          this.scorecard.getAggregateEdge(),
+          (e) => this.scorecard.isLaneDisqualified(e),
         )
       : { tier: 'shadow' as AutopilotTier, sizeMultiplier: 0, reason: 'Risk halt — shadow only' }
 
@@ -1384,7 +1386,10 @@ export class FlowTradeModule {
     return checkAutopilotEligibility(setupType, symbol, regime, entry, {
       dailyLossBlocked:  this.riskEngine.isDailyLossBlocked(),
       consecLossBlocked: this.riskEngine.consecutiveLossBlocked(),
-    }, this.executionRouter.getConfig().environment).tier
+    },
+    this.executionRouter.getConfig().environment,
+    this.scorecard.getAggregateEdge(),
+    (e) => this.scorecard.isLaneDisqualified(e)).tier
   }
 
   /** Reconnect the feed if no trade ticks have arrived for 90 s during market hours. */
@@ -2284,6 +2289,9 @@ export class FlowTradeModule {
       if (!requireAuth(req, reply)) return
 
       const lanes = this.scorecard.getQualificationProgress()
+      // Promotion now starts here, so this is the headline fact: whether the
+      // system as a whole has earned the right to place anything.
+      const aggregate = this.scorecard.getAggregateEdge()
       const gate = lanes[0]?.gate ?? { minSample: 20, minExpectancyR: 0.05, maxDDR: 5 }
 
       // Account-level halts outrank every lane: with one of these on, a lane
@@ -2367,6 +2375,7 @@ export class FlowTradeModule {
         (a.tradesRemaining as number) - (b.tradesRemaining as number))
 
       return {
+        aggregate,
         // The headline, in the user's terms.
         placingRealTrades: ready.length > 0 && !halts.dailyLossBlocked && !halts.consecLossBlocked && !killSwitch,
         readyLanes: ready.length,
