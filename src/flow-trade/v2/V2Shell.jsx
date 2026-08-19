@@ -5,7 +5,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import {
   LayoutGrid, BookOpen, ScrollText, Settings as SettingsIcon,
-  TrendingUp, RefreshCw, AlertTriangle, BookMarked, Network,
+  TrendingUp, RefreshCw, AlertTriangle, BookMarked, Network, ShieldAlert,
 } from 'lucide-react'
 import { T, useT } from './ui.jsx'
 import { useV2 } from './FlowTradeV2Context.jsx'
@@ -20,6 +20,7 @@ import { Settings }     from './Settings.jsx'
 import { Strategies }   from './Strategies.jsx'
 import { MLProgress }   from './MLProgress.jsx'
 import { Patterns }     from './Patterns.jsx'
+import { AutopilotReadinessScreen } from './AutopilotReadiness.jsx'
 import { RiskSidebar }  from './Risk.jsx'
 
 // ── Nav items ─────────────────────────────────────────────────────────────────
@@ -30,6 +31,7 @@ const NAV = [
   { id: 'strategies',   label: 'Strategies',   icon: BookMarked   },
   { id: 'patterns',     label: 'Patterns',     icon: BookOpen     },
   { id: 'ml-progress', label: 'ML Progress',  icon: Network      },
+  { id: 'readiness',   label: 'Readiness',    icon: ShieldAlert  },
   { id: 'settings',    label: 'Settings',     icon: SettingsIcon },
 ]
 
@@ -406,6 +408,7 @@ export function V2Shell() {
           {screen === 'strategies'       && <Strategies />}
           {screen === 'patterns'         && <Patterns />}
           {screen === 'ml-progress'     && <MLProgress />}
+          {screen === 'readiness'       && <AutopilotReadinessScreen />}
           {screen === 'settings'         && <Settings />}
         </div>
 

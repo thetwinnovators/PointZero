@@ -51,6 +51,9 @@ export const flowTradeApi = {
   // never offer it for eviction.
   pinSymbol:           (symbol)      => req('PATCH',  `/flow-trade/watchlist/${symbol}/pin`),
   getSignals:          ()            => req('GET',    '/flow-trade/signals'),
+  // Why autopilot is (or is not) placing real paper trades, and what each
+  // gated setup is still waiting for.
+  getAutopilotReadiness: ()          => req('GET',    '/flow-trade/autopilot-readiness'),
   getPositions:        ()            => req('GET',    '/flow-trade/positions'),
   getDailyRisk:        ()            => req('GET',    '/flow-trade/daily-risk'),
   getAlpacaPositions:  ()            => req('GET',    '/flow-trade/alpaca/positions'),

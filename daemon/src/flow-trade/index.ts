@@ -2269,6 +2269,79 @@ export class FlowTradeModule {
       return this.scorecard.getEffectiveEntries()
     })
 
+
+    // ── Autopilot readiness — "when will it place real paper trades again?" ──
+    // Shadow mode is deliberate: a setup trades only once its own record clears
+    // the ladder. But the ladder was invisible, so a quiet autopilot and a
+    // broken one looked identical, and there was no way to tell whether the
+    // wait was one more trade or a losing record that will never qualify.
+    //
+    // Gate numbers come from the scorecard's own constants via
+    // getQualificationProgress(), not from a copy kept here. A duplicated
+    // threshold is a future bug in which this panel reports "ready" while the
+    // engine still refuses to trade.
+    app.get('/flow-trade/autopilot-readiness', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+
+      const lanes = this.scorecard.getQualificationProgress()
+      const gate = lanes[0]?.gate ?? { minSample: 20, minExpectancyR: 0.05, maxDDR: 5 }
+
+      // Account-level halts outrank every lane: with one of these on, a lane
+      // that has passed its gate still will not place.
+      const halts = {
+        dailyLossBlocked:  this.riskEngine.isDailyLossBlocked(),
+        consecLossBlocked: this.riskEngine.consecutiveLossBlocked(),
+      }
+      const killSwitch = this.executionRouter.killSwitch.isActive()
+
+      const blocked = { disabled: 0, needSamples: 0, needExpectancy: 0, needDrawdown: 0 }
+      const ready: typeof lanes = []
+      const waiting: Array<Record<string, unknown>> = []
+
+      for (const l of lanes) {
+        if (l.manualReenableRequired) { blocked.disabled++; continue }
+        const passes = l.gates.samples && l.gates.expectancy && l.gates.drawdown
+        if (passes) { ready.push(l); continue }
+
+        const needs: string[] = []
+        if (!l.gates.samples)    { blocked.needSamples++;    needs.push(`${gate.minSample - l.samples} more closed trades`) }
+        if (!l.gates.expectancy) { blocked.needExpectancy++; needs.push(`expectancy ${l.expectancyR.toFixed(3)}R → ${gate.minExpectancyR}R`) }
+        if (!l.gates.drawdown)   { blocked.needDrawdown++;   needs.push(`drawdown ${l.maxDdR.toFixed(1)}R → ${gate.maxDDR}R or less`) }
+
+        waiting.push({
+          strategy: l.strategy, bucket: l.bucket, regime: l.regime,
+          samples: l.samples, expectancyR: l.expectancyR, maxDdR: l.maxDdR,
+          tradesRemaining: Math.max(0, gate.minSample - l.samples),
+          // A lane with enough trades and a negative expectancy is not "nearly
+          // there" — more trades at a losing average move it further away. The
+          // distinction matters more than the count.
+          losingRecord: l.gates.samples && !l.gates.expectancy,
+          needs,
+        })
+      }
+
+      // Sort by what is actually closest: lanes still gathering evidence first,
+      // fewest trades remaining; then lanes whose record must turn around.
+      waiting.sort((a, b) =>
+        Number(a.losingRecord) - Number(b.losingRecord) ||
+        (a.tradesRemaining as number) - (b.tradesRemaining as number))
+
+      return {
+        // The headline, in the user's terms.
+        placingRealTrades: ready.length > 0 && !halts.dailyLossBlocked && !halts.consecLossBlocked && !killSwitch,
+        readyLanes: ready.length,
+        totalLanes: lanes.length,
+        gate,
+        halts: { ...halts, killSwitch },
+        blocked,
+        ready: ready.map((l) => ({ strategy: l.strategy, bucket: l.bucket, regime: l.regime, samples: l.samples, expectancyR: l.expectancyR })),
+        nearest: waiting.slice(0, 8),
+        // Shadow trades only accrue when that regime actually occurs, so a
+        // trade count is not a date and must not be presented as one.
+        note: 'Counts are trades, not days — a lane only gathers evidence while its regime is live.',
+      }
+    })
+
     // ── ML Progress — current-era stats + qualification distance ───────────
     // Card statistics aggregate ROW-LEVEL outcomes restricted to the tradeable
     // universe (grouped symbols) — the same rule as the time-of-day ledger, so
