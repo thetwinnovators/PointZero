@@ -175,11 +175,12 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
     id: 'flowagent_venture_list',
     toolName: 'venture_list_ideas',
     displayName: 'List Venture Ideas',
-    description: 'List ideas in Venture Flow with their composite score out of 100 and status. Call this to check whether an idea already exists, or to read a score after scoring one.',
+    description: 'List ideas in Venture Flow with composite score out of 100, status, every pillar score, and which pillar is weakest. One call answers both "which ideas score below N" and "which pillar is weakest" — no follow-up scoring needed.',
     riskLevel: 'read',
     permissionMode: 'read_only',
     inputSchema: {
-      minScore: { type: 'number', description: 'Only return ideas scoring at or above this (0-100)' },
+      minScore: { type: 'number', description: 'Only ideas scoring AT OR ABOVE this (0-100). Use for "scoring above N".' },
+      maxScore: { type: 'number', description: 'Only ideas scoring AT OR BELOW this (0-100). Use for "scoring below N" — do NOT use minScore for that.' },
       limit:    { type: 'number', description: 'Max ideas to return (default 20)' },
     },
     tags: ['flowagent', 'venture', 'read'],
@@ -210,6 +211,24 @@ const TOOLS: Omit<MCPToolDefinition, 'integrationId'>[] = [
     tags: ['flowagent', 'venture', 'score', 'write'],
   },
 ]
+
+
+/** The pillar breakdown a caller needs to reason about a score, without
+ *  dumping five pillars and their sub-factors for every idea into a
+ *  4,096-token window. Weakest first, because that is what gets asked. */
+function summarisePillars(item: any): Record<string, unknown> {
+  const pillars = item?.stage5?.pillars ?? item?.pillars
+  if (!pillars || typeof pillars !== 'object') return {}
+  const entries = Object.entries(pillars as Record<string, any>)
+    .map(([name, v]) => ({ name, score: Number(v?.score) }))
+    .filter((p) => Number.isFinite(p.score))
+  if (!entries.length) return {}
+  const sorted = [...entries].sort((a, b) => a.score - b.score)
+  return {
+    weakestPillar: { name: sorted[0].name, score: sorted[0].score },
+    pillarScores: Object.fromEntries(entries.map((p) => [p.name, p.score])),
+  }
+}
 
 export const flowagentProvider: MCPIntegrationProvider = {
   async listTools(integration) {
@@ -278,11 +297,48 @@ export const flowagentProvider: MCPIntegrationProvider = {
         // ── Venture Flow ───────────────────────────────────────────────
         case 'flowagent_venture_list': {
           const items = await loadVentureItems()
-          const min = Number(input.minScore)
+          // Both directions. With only a floor, "ideas scoring BELOW 85" had no
+          // expressible form: the model passed minScore 85, got the ideas at or
+          // above 85 (none), and reported "there are no ideas below 85" — the
+          // exact opposite of the truth, from a tool result that read as valid.
+          const min = Number(input.minScore ?? input.minimumScore)
+          const max = Number(input.maxScore ?? input.belowScore ?? input.maximumScore)
           const limit = (input.limit as number) ?? 20
-          const filtered = Number.isFinite(min)
-            ? items.filter((i) => typeof i.compositeScore === 'number' && i.compositeScore >= min)
-            : items
+          const filtered = items.filter((i) => {
+            if (!Number.isFinite(min) && !Number.isFinite(max)) return true
+            if (typeof i.compositeScore !== 'number') return false
+            if (Number.isFinite(min) && i.compositeScore < min) return false
+            if (Number.isFinite(max) && i.compositeScore > max) return false
+            return true
+          })
+          // A bound that matched nothing is where this goes wrong silently.
+          // Telling the description "do NOT use minScore for below" did not
+          // work — the model passed {"minScore": 85} for "ideas below 85",
+          // got an empty list, and reported "there are no ideas below 85": the
+          // opposite of the truth, stated confidently, from a result that read
+          // as valid. An empty filter now reports the scores that DO exist and
+          // names the parameter that would have worked.
+          const bounded = Number.isFinite(min) || Number.isFinite(max)
+          if (bounded && filtered.length === 0) {
+            const scores = items
+              .map((i) => i.compositeScore)
+              .filter((v): v is number => typeof v === 'number')
+              .sort((a, b) => a - b)
+            if (!scores.length) {
+              return { success: false, error: 'No idea has been scored yet, so no idea can match a score filter. Call venture_score_idea first.' }
+            }
+            const range = `${scores[0]}–${scores[scores.length - 1]}`
+            const hint = Number.isFinite(min) && !Number.isFinite(max)
+              ? ` Every scored idea is below ${min}. If you wanted the ideas BELOW ${min}, call again with maxScore: ${min} instead of minScore.`
+              : Number.isFinite(max) && !Number.isFinite(min)
+                ? ` Every scored idea is above ${max}. If you wanted the ideas ABOVE ${max}, call again with minScore: ${max} instead of maxScore.`
+                : ''
+            return {
+              success: false,
+              error: `No idea matches that score filter. ${scores.length} scored idea(s) exist, ranging ${range}.${hint}`,
+            }
+          }
+
           return {
             success: true,
             output: filtered.slice(0, limit).map((i) => ({
@@ -294,6 +350,12 @@ export const flowagentProvider: MCPIntegrationProvider = {
               // caller is careless.
               compositeScore: typeof i.compositeScore === 'number' ? i.compositeScore : null,
               scored: typeof i.compositeScore === 'number',
+              // Asked "which ideas score below 85 and which pillar is weakest",
+              // the loop listed the ideas and then said it would need to analyse
+              // each one — because this tool returned a composite and nothing
+              // else. The pillars are already stored on every scored idea, so
+              // the second half of that question costs no extra call.
+              ...summarisePillars(i),
             })),
           }
         }

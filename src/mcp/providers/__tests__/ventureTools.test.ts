@@ -138,6 +138,88 @@ describe('venture_list_ideas', () => {
     expect(r.output[0].compositeScore).toBeNull()
   })
 
+  // Asked "which ideas score below 85 and which pillar is weakest", the loop
+  // listed the ideas then said it would need to analyse each one — because this
+  // tool returned a composite and nothing else. The pillars were already stored.
+  it('returns the weakest pillar, so one call answers both halves', async () => {
+    saved.push({
+      id: 'vf_x', title: 'Scored idea', status: 'complete', compositeScore: 64,
+      stage5: { pillars: {
+        Desirability:   { weight: 25, score: 8 },
+        Feasibility:    { weight: 25, score: 5 },
+        Viability:      { weight: 20, score: 7 },
+        Defensibility:  { weight: 15, score: 6 },
+        Responsibility: { weight: 15, score: 9 },
+      } },
+    })
+    const r: any = await call('flowagent_venture_list', {})
+    const row = r.output.find((i: any) => i.id === 'vf_x')
+    expect(row.weakestPillar).toEqual({ name: 'Feasibility', score: 5 })
+    expect(row.pillarScores.Responsibility).toBe(9)
+  })
+
+  it('omits pillar fields entirely for an unscored idea', async () => {
+    await call('flowagent_venture_add', { title: 'Unscored' })
+    const r: any = await call('flowagent_venture_list', {})
+    const row = r.output.find((i: any) => i.title === 'Unscored')
+    expect(row.weakestPillar).toBeUndefined()
+    expect(row.scored).toBe(false)
+  })
+
+  // With only a floor, "ideas scoring below 85" had no expressible form: the
+  // model passed minScore 85, got the ideas at or above 85 (none), and reported
+  // "there are no ideas below 85" — the opposite of the truth.
+  it('filters below a ceiling, the direction that was impossible', async () => {
+    saved.push(
+      { id: 'a', title: 'Low',  compositeScore: 64, status: 'complete' },
+      { id: 'b', title: 'High', compositeScore: 91, status: 'complete' },
+    )
+    const r: any = await call('flowagent_venture_list', { maxScore: 85 })
+    expect(r.output.map((i: any) => i.title)).toEqual(['Low'])
+  })
+
+  it('accepts belowScore as a synonym', async () => {
+    saved.push({ id: 'a', title: 'Low', compositeScore: 64, status: 'complete' })
+    const r: any = await call('flowagent_venture_list', { belowScore: 85 })
+    expect(r.output).toHaveLength(1)
+  })
+
+  it('supports a band when both bounds are given', async () => {
+    saved.push(
+      { id: 'a', title: 'Low',  compositeScore: 40, status: 'complete' },
+      { id: 'b', title: 'Mid',  compositeScore: 70, status: 'complete' },
+      { id: 'c', title: 'High', compositeScore: 95, status: 'complete' },
+    )
+    const r: any = await call('flowagent_venture_list', { minScore: 60, maxScore: 85 })
+    expect(r.output.map((i: any) => i.title)).toEqual(['Mid'])
+  })
+
+  // An unscored idea has no score to compare, so it belongs in neither band.
+  // With a bound set and nothing scored, the result is a steering error rather
+  // than an empty list — an empty list reads as "there are none", which is what
+  // made the model report the opposite of the truth.
+  it('tells the caller nothing is scored yet rather than returning an empty band', async () => {
+    await call('flowagent_venture_add', { title: 'Unscored' })
+    const bounded: any = await call('flowagent_venture_list', { maxScore: 85 })
+    expect(bounded.success).toBe(false)
+    expect(bounded.error).toMatch(/No idea has been scored yet/)
+    // Unbounded, the unscored idea is still listed.
+    expect((await call('flowagent_venture_list', {}) as any).output).toHaveLength(1)
+  })
+
+  // The case that caused the wrong answer: a floor that matches nothing, while
+  // scored ideas exist below it.
+  it('names the real score range and the parameter that would have worked', async () => {
+    saved.push(
+      { id: 'a', title: 'Low',  compositeScore: 61, status: 'complete' },
+      { id: 'b', title: 'Mid',  compositeScore: 73, status: 'complete' },
+    )
+    const r: any = await call('flowagent_venture_list', { minScore: 85 })
+    expect(r.success).toBe(false)
+    expect(r.error).toMatch(/61–73/)
+    expect(r.error).toMatch(/maxScore: 85/)
+  })
+
   it('filters by minScore so the loop can check a bar', async () => {
     await call('flowagent_venture_add', { title: 'Household water filter' })
     await call('flowagent_venture_score', { id: saved[0].id })
