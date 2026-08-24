@@ -15,12 +15,13 @@ export default function FlowGraph({
   onNodeClick,
   onNodeHover,
   voiceActive = false,
+  showLabels = true,
 }) {
   const canvasRef = useRef(null)
-  const propsRef = useRef({ nodes, edges, activeNodeIds, selectedNodeId, onNodeClick, onNodeHover, voiceActive })
+  const propsRef = useRef({ nodes, edges, activeNodeIds, selectedNodeId, onNodeClick, onNodeHover, voiceActive, showLabels })
 
   useEffect(() => {
-    propsRef.current = { nodes, edges, activeNodeIds, selectedNodeId, onNodeClick, onNodeHover, voiceActive }
+    propsRef.current = { nodes, edges, activeNodeIds, selectedNodeId, onNodeClick, onNodeHover, voiceActive, showLabels }
   })
 
   useEffect(() => {
@@ -198,7 +199,7 @@ export default function FlowGraph({
         lastSigSpawn = now
       }
 
-      const { nodes: nodes_, edges: edges_, selectedNodeId: selId, activeNodeIds: actIds } = propsRef.current
+      const { nodes: nodes_, edges: edges_, selectedNodeId: selId, activeNodeIds: actIds, showLabels: labelsOn } = propsRef.current
       const actSet = new Set(actIds)
       const neighbors = selId ? neighborsOf(selId) : null
 
@@ -392,11 +393,17 @@ export default function FlowGraph({
           ctx.beginPath(); ctx.arc(p.sx, p.sy, p.r + 6 * dpr, 0, Math.PI * 2); ctx.stroke()
         }
 
-        const fs = 10.5 * Math.max(0.65, 1 + p.depth * 0.13) * dpr
-        ctx.fillStyle = dim ? `rgba(${MUTED[0]},${MUTED[1]},${MUTED[2]},0.55)` : `rgba(255,255,255,${0.55 * dofAlpha})`
-        ctx.font = `500 ${fs}px Montserrat, system-ui, sans-serif`
-        ctx.textAlign = 'center'
-        ctx.fillText(p.label, p.sx, p.sy + p.r + fs * 1.35)
+        // With labels off, the selected node keeps its own. Hiding labels is
+        // meant to clear the field, not to anonymise the node you are looking
+        // at — and the hover tooltip, the other way to read a name, is
+        // suppressed while anything is selected.
+        if (labelsOn || p.id === selId) {
+          const fs = 10.5 * Math.max(0.65, 1 + p.depth * 0.13) * dpr
+          ctx.fillStyle = dim ? `rgba(${MUTED[0]},${MUTED[1]},${MUTED[2]},0.55)` : `rgba(255,255,255,${0.55 * dofAlpha})`
+          ctx.font = `500 ${fs}px Montserrat, system-ui, sans-serif`
+          ctx.textAlign = 'center'
+          ctx.fillText(p.label, p.sx, p.sy + p.r + fs * 1.35)
+        }
       }
 
       if (hoverId && !selId) {

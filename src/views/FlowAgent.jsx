@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Maximize2, Minimize2, LayoutDashboard } from 'lucide-react'
+import { Maximize2, Minimize2, LayoutDashboard, Tag } from 'lucide-react'
 import FlowGraph from '../components/flow/FlowGraph.jsx'
 import WhatFlowAILearned from '../learning-graph/WhatFlowAILearned.jsx'
 import PipelineStrip from '../components/flow/PipelineStrip.jsx'
@@ -15,6 +15,34 @@ import { useStoreSelector } from '../store/useStore.js'
 import { subscribeVoicePlaying } from '../lib/voice/player.js'
 
 
+const LABELS_KEY = 'flowagent.graph.showLabels'
+
+/**
+ * Compact on/off switch, sized for the network toolbar. Same teal-on /
+ * grey-off semantics and the same `role="switch"` contract as the settings
+ * toggles, at the scale of a 12-unit-tall bar.
+ */
+function MiniToggle({ on, onChange, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+      className={`relative h-[14px] w-[26px] shrink-0 rounded-full transition-colors ${
+        on ? 'bg-[rgba(45,212,191,0.55)]' : 'bg-[rgba(255,255,255,0.14)]'
+      }`}
+    >
+      <span
+        className={`absolute top-[2px] h-[10px] w-[10px] rounded-full bg-white transition-all ${
+          on ? 'left-[14px]' : 'left-[2px]'
+        }`}
+      />
+    </button>
+  )
+}
+
 export default function FlowAgent() {
   const navigate = useNavigate()
   const { nodes, edges } = useGraph()
@@ -28,6 +56,18 @@ export default function FlowAgent() {
 
   const [selectedNodeId, setSelectedNodeId] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
+
+  // A display preference, so it survives navigating away and back. Default
+  // off: at this node count the labels overlap into a solid block of text and
+  // hide the topology the graph exists to show. Nothing is lost by starting
+  // clean — the switch is in the toolbar and hovering any node still names it.
+  const [showLabels, setShowLabels] = useState(() => {
+    try { return localStorage.getItem(LABELS_KEY) === 'true' } catch { return false }
+  })
+  useEffect(() => {
+    try { localStorage.setItem(LABELS_KEY, String(showLabels)) } catch { /* private mode / quota */ }
+  }, [showLabels])
+
   const [openVideo, setOpenVideo] = useState(null)
   const [openArticle, setOpenArticle] = useState(null)
 
@@ -199,6 +239,11 @@ export default function FlowAgent() {
             <h2 className="text-[13px] font-semibold text-white/70 tracking-wide">Network</h2>
             <div className="flex items-center gap-3">
               <span className="text-[10px] text-white/30">Drag to rotate · Shift+drag to pan · Click a node to inspect</span>
+              <label className="flex items-center gap-1.5 cursor-pointer select-none" title={showLabels ? 'Hide node labels' : 'Show node labels'}>
+                <Tag size={11} className={showLabels ? 'text-white/55' : 'text-white/25'} />
+                <span className={`text-[10px] ${showLabels ? 'text-white/55' : 'text-white/25'}`}>Labels</span>
+                <MiniToggle on={showLabels} onChange={setShowLabels} label="Show node labels" />
+              </label>
               <button
                 onClick={isFs ? exitFullscreen : enterFullscreen}
                 className="text-white/40 hover:text-white/80 transition-colors p-1 rounded hover:bg-white/5"
@@ -215,6 +260,7 @@ export default function FlowAgent() {
               selectedNodeId={selectedNodeId}
               onNodeClick={onNodeClick}
               voiceActive={voiceActive}
+              showLabels={showLabels}
             />
             {/* Voice + closed-captions panel — appears on the right whenever
                 a node is selected. Auto-speaks if Voice responses are enabled. */}
