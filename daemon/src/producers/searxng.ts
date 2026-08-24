@@ -32,16 +32,38 @@ export interface SearxResponse {
   allEnginesFailed: boolean
 }
 
-/** Engines verified to answer on this instance. google, duckduckgo, brave,
- *  startpage, wikipedia, qwant, mojeek and reddit were all measured returning
- *  zero or refusing outright, so asking them costs latency and adds noise to
- *  the failure list. Override per-call when a topic needs something else.
+/**
+ * General web engines. All of them fail loudly — CAPTCHA, access denied,
+ * timeout — when they are blocked, which is the property that matters here.
  *
- *  github and hackernews were dropped after review: they return repository
- *  and discussion index pages, which extract into link lists rather than
- *  articles. bing surfaces publications and arxiv surfaces papers — both are
- *  documents someone wrote to be read. */
-export const DEFAULT_ENGINES = ['bing', 'arxiv']
+ * This list used to be `['bing', 'arxiv']`, chosen when the others were all
+ * measured refusing. That measurement went stale and the replacement was worse
+ * than nothing. Re-measured on 2026-08-24, over three real queries:
+ *
+ *   bing         0 of 30 results relevant     (  0%)
+ *   arxiv        6 of 30 results relevant     ( 20%)
+ *   duckduckgo  16 of 20 results relevant     ( 80%)
+ *
+ * bing is the important one, and not because it scored lowest. It ANSWERS.
+ * Asked "drawdown day trading" it returned ten Louisiana court records, then —
+ * for the identical query seconds later — Chrome help pages, then dog food
+ * reviews. Its scraper is broken in a way that yields a full page of unrelated
+ * results rather than an error, so it never appears in `unresponsive_engines`,
+ * and ten slots of every twenty went to noise that displaced real hits. An
+ * engine that fails is harmless: it is reported and the others cover for it.
+ * An engine that answers wrongly is not, because everything downstream treats
+ * it as a search that worked.
+ *
+ * arxiv is dropped for a milder version of the same problem: it is a physics
+ * preprint server, so every general query comes back with gravitational-wave
+ * papers. Both are why the loop rejected 21 of 21 candidates and reported the
+ * filter as the constraint.
+ *
+ * The rest are listed even though several are rate-limited right now. Being
+ * blocked is a transient state that reports itself, and one unblocked engine
+ * is enough for a run.
+ */
+export const DEFAULT_ENGINES = ['duckduckgo', 'brave', 'google', 'startpage', 'mojeek', 'qwant']
 
 export interface SearxOptions {
   engines?: string[]

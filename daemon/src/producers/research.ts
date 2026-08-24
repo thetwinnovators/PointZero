@@ -249,7 +249,13 @@ export class ResearchService {
 
         // Relevance, length and language are judged on the fetched body, not
         // the snippet. Then the last question: is it about the work at all?
-        const verdict = judgeArticle(article, topic)
+        //
+        // Judged against the goal's SUBJECT, not the query. The query is
+        // phrased for a search engine and can carry words no publisher uses;
+        // holding an article to it rejected ten good candidates at 0-7%
+        // overlap in a single run. The subject is what the article has to be
+        // about, which is the thing actually being asked.
+        const verdict = judgeArticle(article, goal?.subject || topic)
         const mission = verdict.keep ? judgeMission(article.title || r.title, article.text) : { ok: true }
         if (!verdict.keep || !mission.ok) {
           // Remembered as seen: a page that is short or not in English will
@@ -268,7 +274,17 @@ export class ResearchService {
             id,
             title,
             folderId,
-            tags: [goal ? GOAL_LABEL[goal.goal] : topic, 'auto-research'],
+            // The subject is tagged as well as the goal, and that is what
+            // makes the knowledge gap close rather than repeat. Filed under
+            // the goal label alone, a document read to cover "UX Design"
+            // leaves the library still holding nothing tagged UX Design — so
+            // the gap measures the same next run, and the loop researches the
+            // same subject forever while appearing to work.
+            tags: [...new Set([
+              goal ? GOAL_LABEL[goal.goal] : topic,
+              ...(goal?.subject ? [goal.subject] : []),
+              'auto-research',
+            ])],
             excerpt: article.text.replace(/\s+/g, ' ').slice(0, 400),
             sourceType: 'auto_research',
             url: r.url,

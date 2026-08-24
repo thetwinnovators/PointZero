@@ -690,11 +690,15 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const research = new ResearchService(join(CONFIG_DIR, 'research.db'), {
     // Built fresh each run from live numbers, so the reading list follows the
     // gap rather than a list written once at boot.
-    listPlan: () => buildResearchPlan(
-      flowTrade.getScorecardEntries() as any[],
-      ventureFlowSvc.listItems({ limit: 500 }) as any[],
-      followedTopics(),
-    ),
+    listPlan: () => buildResearchPlan({
+      scorecard: flowTrade.getScorecardEntries() as any[],
+      ventureItems: ventureFlowSvc.listItems({ limit: 500 }) as any[],
+      // The library is a research target in its own right, not just the
+      // already-seen list: subjects it holds thinly, or has not added to in
+      // weeks, are gaps the same way a losing strategy is.
+      documents: knowledgeSvc.listDocuments({ light: true }) as any[],
+      topics: followedTopics(),
+    }),
     listDocuments: () => knowledgeSvc.listDocuments({ light: true }) as any[],
     ensureFolder: (name) => {
       const found = knowledgeSvc.listFolders().find((f) => f.name === name)

@@ -65,10 +65,33 @@ describe('SearxngClient', () => {
   it('ignores failures from engines it never asked for', async () => {
     vi.stubGlobal('fetch', reply({
       results: [],
-      unresponsive_engines: [['startpage', 'CAPTCHA']],   // not in DEFAULT_ENGINES
+      unresponsive_engines: [['yandex', 'CAPTCHA']],   // not in DEFAULT_ENGINES
     }))
     const r = await client().search('agents')
     expect(r.allEnginesFailed).toBe(false)
+  })
+
+  // One engine blocked is the normal state of this instance, not a failure:
+  // duckduckgo alone answered 16 of 20 relevantly while five others were
+  // rate-limited. Reporting that as a broken search would stop the loop on
+  // its best day.
+  it('does not call the search broken while one asked engine still answered', async () => {
+    vi.stubGlobal('fetch', reply({
+      results: [{ title: 'x', url: 'https://e.com/x', content: 'c', engine: 'duckduckgo' }],
+      unresponsive_engines: DEFAULT_ENGINES.filter((e) => e !== 'duckduckgo').map((e) => [e, 'CAPTCHA']),
+    }))
+    const r = await client().search('agents')
+    expect(r.allEnginesFailed).toBe(false)
+    expect(r.results).toHaveLength(1)
+  })
+
+  // An engine that returns a full page of unrelated results never appears in
+  // unresponsive_engines, so nothing downstream can tell it apart from a
+  // working search. Keeping it out of the asked set is the only defence.
+  it('does not ask the engines measured returning noise', () => {
+    expect(DEFAULT_ENGINES).not.toContain('bing')
+    expect(DEFAULT_ENGINES).not.toContain('arxiv')
+    expect(DEFAULT_ENGINES).toContain('duckduckgo')
   })
 
   it('names the misconfiguration when the JSON API is off', async () => {

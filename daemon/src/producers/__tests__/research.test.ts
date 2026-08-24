@@ -7,9 +7,11 @@ import type { SearxResponse } from '../searxng.js'
 import { MIN_ARTICLE_WORDS } from '../extract.js'
 import type { ResearchGoal } from '../researchGoals.js'
 
-/** The reading list is goal-driven now; a plain query becomes one entry. */
+/** The reading list is goal-driven now; a plain query becomes one entry.
+ *  Subject defaults to the query, which is what a caller who has not thought
+ *  about the distinction would get. */
 const plan = (...queries: string[]): ResearchGoal[] =>
-  queries.map((query) => ({ goal: 'trading', query, why: 'a measured gap' }))
+  queries.map((query) => ({ goal: 'trading', query, subject: query, why: 'a measured gap' }))
 
 /** A body that clears the length, language AND relevance bars — a real result
  *  is about the thing that was searched for, so the fixture has to be too. */
@@ -173,6 +175,40 @@ ${goodBody}`, wordCount: MIN_ARTICLE_WORDS + 50 }),
     // The document states its own purpose.
     expect(saved[0].content.plainText).toMatch(/^Read for: Trading edge\nWhy: a measured gap/)
     expect(saved[0].excerpt.length).toBeGreaterThan(100)
+    s.close()
+  })
+
+  // What makes a knowledge gap close instead of repeat. Filed under the goal
+  // label alone, a document read to cover "UX Design" leaves the library still
+  // holding nothing tagged UX Design — so the gap measures identically next
+  // run and the loop re-reads the same subject forever while appearing busy.
+  it('tags a kept document with the subject it was read for', async () => {
+    const s = svc(deps({
+      listPlan: () => [{
+        goal: 'knowledge', query: 'introduction to Agent observability',
+        subject: 'Agent observability', why: 'the library holds nothing on it',
+      }],
+    }))
+    await s.runOnce()
+    expect(saved[0].tags).toContain('Agent observability')
+    expect(saved[0].tags).toContain('Knowledge base')
+    s.close()
+  })
+
+  it('does not repeat a tag when the subject is also the goal label', async () => {
+    const body = `Knowledge base design in practice. ${goodBody}`
+    const s = svc(deps({
+      listPlan: () => [{
+        goal: 'knowledge', query: 'knowledge base design',
+        subject: 'Knowledge base', why: 'a measured gap',
+      }],
+      readArticle: async (url) => ({
+        url, title: 'Knowledge base design', text: body, markdown: body,
+        wordCount: MIN_ARTICLE_WORDS + 50,
+      }),
+    }))
+    await s.runOnce()
+    expect(saved[0].tags.filter((t: string) => t === 'Knowledge base')).toHaveLength(1)
     s.close()
   })
 
