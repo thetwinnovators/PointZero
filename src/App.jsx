@@ -74,6 +74,7 @@ const TerminalControlView    = lazy(() => import('./views/TerminalControlView.js
 const OperatorSettings       = lazy(() => import('./views/OperatorSettings.jsx'))
 const FlowCreatePage         = lazy(() => import('./views/FlowCreate.jsx'))
 const SystemPanelPage        = lazy(() => import('./views/SystemPanel.jsx'))
+const AgentWatchPage         = lazy(() => import('./agent-watch/AgentWatch.jsx'))
 const SitemapPage            = lazy(() => import('./views/Sitemap.jsx'))
 const Alerts                 = lazy(() => import('./views/Alerts.jsx'))
 const FlowTask               = lazy(() => import('./views/FlowTask.jsx'))
@@ -196,6 +197,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/connections/:id"               element={<MCPIntegrationDetailPage />} />
           <Route path="/create"                        element={<FlowCreatePage />} />
           <Route path="/system"                        element={<SystemPanelPage />} />
+          <Route path="/agent-watch"                   element={<AgentWatchPage />} />
           <Route path="/sitemap"                       element={<SitemapPage />} />
           <Route path="/alerts"                        element={<Alerts />} />
           <Route path="/flowtask"                      element={<FlowTask />} />

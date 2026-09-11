@@ -1,0 +1,51 @@
+// Browser client for /os/* — the FlowAgent OS runtime.
+//
+// Follows the same shape as systemApi.js: proxy prefix, token from
+// /api/daemon/info, bearer header. Nothing here caches. Agent Watch has to
+// report what the runtime is doing right now, and a cached snapshot is the
+// mechanism by which a dashboard starts describing a system it is no longer
+// connected to.
+
+const BASE = '/api/daemon-proxy'
+
+async function getToken() {
+  const r = await fetch('/api/daemon/info')
+  if (!r.ok) throw new Error('daemon info unavailable')
+  const info = await r.json()
+  return info.token
+}
+
+async function call(path, method = 'GET', body) {
+  const token = await getToken()
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  })
+  if (!res.ok) {
+    // Carry the daemon's own message through. A refusal to retry, or an
+    // approval that was already answered, is a real answer the user needs to
+    // read — flattening it into "HTTP 409" hides what happened.
+    let detail = ''
+    try { detail = (await res.json())?.error ?? '' } catch { /* no body */ }
+    throw new Error(detail || `${path} failed: HTTP ${res.status}`)
+  }
+  return res.json()
+}
+
+export const getOsStatus     = () => call('/os/status')
+export const getOsAgents     = () => call('/os/agents')
+export const getOsAgent      = (id) => call(`/os/agents/${encodeURIComponent(id)}`)
+export const getOsTools      = () => call('/os/tools')
+export const refreshOsTools  = () => call('/os/tools/refresh', 'POST')
+export const getOsTasks      = (status) => call(`/os/tasks${status ? `?status=${encodeURIComponent(status)}` : ''}`)
+export const getOsTask       = (id) => call(`/os/tasks/${encodeURIComponent(id)}`)
+export const advanceOsTask   = (id) => call(`/os/tasks/${encodeURIComponent(id)}/advance`, 'POST')
+export const cancelOsTask    = (id, reason) => call(`/os/tasks/${encodeURIComponent(id)}/cancel`, 'POST', { reason })
+export const retryOsTask     = (id) => call(`/os/tasks/${encodeURIComponent(id)}/retry`, 'POST')
+export const getOsEvents     = (limit = 100) => call(`/os/events?limit=${limit}`)
+export const getOsApprovals  = (status) => call(`/os/approvals${status ? `?status=${encodeURIComponent(status)}` : ''}`)
+export const resolveApproval = (id, decision, note) =>
+  call(`/os/approvals/${encodeURIComponent(id)}`, 'POST', { decision, note })
+export const getOsLearning   = () => call('/os/learning')
+export const getOsGoals      = () => call('/os/goals')

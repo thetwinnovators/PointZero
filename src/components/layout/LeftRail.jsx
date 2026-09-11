@@ -10,7 +10,7 @@ import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
   TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, Zap, Map, Wand2, FileEdit,
-  Wallet,
+  Wallet, Radar,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -39,7 +39,8 @@ const NAV_GROUPS = [
     { to: '/chat',         label: 'Ask Flow.AI',  icon: Bot           },
   ],
   [
-    { to: '/signals', label: 'Latest Signals', icon: Activity },
+    { to: '/agent-watch', label: 'Agent Watch',    icon: Radar    },
+    { to: '/signals',     label: 'Latest Signals', icon: Activity },
   ],
 ]
 
