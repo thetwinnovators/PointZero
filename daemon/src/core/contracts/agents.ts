@@ -208,6 +208,18 @@ export interface AgentResult {
 export interface AgentContext {
   task: import('./tasks.js').AgentTask
 
+  /**
+   * What the whole task is for.
+   *
+   * While a plan step is running, `task.objective` carries that step's
+   * instruction instead — what to do now, which agents route on. The task's own
+   * objective is overwritten there and this is the only place it survives.
+   * The distinction matters: "Gather evidence about the opportunity space from
+   * approved sources" describes the job, and an agent that searches it is
+   * searching for a description of its own work.
+   */
+  taskObjective: string
+
   goals: import('./goals.js').FlowGoal[]
   plan?: import('./tasks.js').FlowPlan
 

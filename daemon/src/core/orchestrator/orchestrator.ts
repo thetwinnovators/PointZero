@@ -316,6 +316,10 @@ export class FlowOrchestrator {
 
     const context: AgentContext = {
       task: { ...running, objective },
+      // `objective` above is the step's when a plan is running. The task's own
+      // objective is the subject the work is actually about, and it would
+      // otherwise be lost to the agent entirely.
+      taskObjective: running.objective,
       goals: running.goalIds.map((id) => this.store.getGoal(id)).filter((g): g is FlowGoal => Boolean(g)),
       plan: running.planId ? this.store.getPlan(running.planId) ?? undefined : undefined,
       relevantMemoryIds: [],

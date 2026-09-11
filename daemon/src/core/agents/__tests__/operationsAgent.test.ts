@@ -31,6 +31,7 @@ const ctx = (): AgentContext => ({
     childTaskIds: [], goalIds: [], relatedEntityIds: [], inputs: {},
     requiredPermissions: [], dependencies: [], attempts: 1, createdAt: '', updatedAt: '',
   },
+  taskObjective: 'check scheduled task health',
   goals: [], relevantMemoryIds: [], relevantGraphEntityIds: [], relevantEvidenceIds: [],
   evidence: [], priorOutputs: {}, permissions: [], tools: [], constraints: [],
 })

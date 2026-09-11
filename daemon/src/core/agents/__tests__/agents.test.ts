@@ -10,7 +10,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   createFlowResearchAgent, stanceOf, reliabilityOf, claimFrom, subjectOf, looksLikeNavigation,
-  searchQueryFor,
+  searchQueryFor, subjectFor,
 } from '../flowResearchAgent.js'
 import { createVentureFlowAgent, assess, frameProblem } from '../ventureFlowAgent.js'
 import {
@@ -28,6 +28,7 @@ const ctx = (over: Partial<AgentContext> = {}): AgentContext => ({
     requiredPermissions: [], dependencies: [], attempts: 1,
     createdAt: '', updatedAt: '',
   },
+  taskObjective: 'gather evidence about moats',
   goals: [], relevantMemoryIds: [], relevantGraphEntityIds: [], relevantEvidenceIds: [],
   evidence: [], priorOutputs: {}, permissions: [], tools: [], constraints: [],
   ...over,
@@ -203,14 +204,13 @@ describe('Flow Research', () => {
   // Both pages existed and both were read correctly. The search had simply
   // been handed the agent's own instructions as the thing to look for.
   describe('searchQueryFor', () => {
-    it('searches the subject in the task title, not the step instruction', () => {
-      const q = searchQueryFor(
-        {
-          title: 'Find a practical AI-related income opportunity',
-          objective: 'Gather evidence about the opportunity space from approved sources',
-        },
-        ['Increase monthly income'],
-      )
+    it('searches the subject, not the step instruction', () => {
+      const q = searchQueryFor({
+        taskObjective: 'find and evaluate a practical AI-related income opportunity',
+        title: 'Find a practical AI-related income opportunity',
+        goalTitles: ['Increase monthly income'],
+        stepObjective: 'Gather evidence about the opportunity space from approved sources',
+      })
       expect(q).toMatch(/ai-related/i)
       expect(q).toMatch(/income/i)
       // None of the words that describe the act of researching.
@@ -219,11 +219,27 @@ describe('Flow Research', () => {
       expect(q).not.toMatch(/approved sources/i)
     })
 
-    it('falls back to the goal for context rather than to the instruction', () => {
-      const q = searchQueryFor(
-        { title: 'Driver proof', objective: 'Gather evidence about the opportunity space from approved sources' },
-        ['Increase monthly income'],
-      )
+    // Two live tasks are titled "Driver proof" — a placeholder that names no
+    // subject at all — while their objective says exactly what is wanted. The
+    // objective is tried first for precisely this case.
+    it('prefers the objective over a title that is only a placeholder', () => {
+      const q = searchQueryFor({
+        taskObjective: 'find and evaluate a practical income opportunity',
+        title: 'Driver proof',
+        stepObjective: 'Gather evidence about the opportunity space from approved sources',
+      })
+      expect(q).toMatch(/practical income opportunity/i)
+      expect(q).not.toMatch(/driver/i)
+      expect(q).not.toMatch(/proof/i)
+    })
+
+    it('falls back through title and goal before ever using the instruction', () => {
+      const q = searchQueryFor({
+        title: 'Driver proof',
+        goalTitles: ['Increase monthly income'],
+        stepObjective: 'Gather evidence about the opportunity space from approved sources',
+      })
+      // The title alone says too little, so the goal fills it out.
       expect(q).toMatch(/monthly income/i)
       expect(q).not.toMatch(/evidence/i)
     })
@@ -231,24 +247,50 @@ describe('Flow Research', () => {
     it('keeps "opportunity" when it is part of the subject', () => {
       // The phrase "the opportunity space" is boilerplate; the word on its own
       // is most of what the subject says.
-      const q = searchQueryFor({ title: 'Evaluate an AI-related income opportunity', objective: '' }, [])
+      const q = searchQueryFor({ taskObjective: 'Evaluate an AI-related income opportunity' })
       expect(q).toMatch(/opportunity/i)
     })
 
     it('never repeats a word, and never runs past ten', () => {
-      const q = searchQueryFor(
-        { title: 'income income income a b c d e f g h i j k', objective: '' },
-        ['income monthly'],
-      )
+      const q = searchQueryFor({
+        taskObjective: 'income income income alpha beta gamma delta epsilon zeta eta theta iota kappa',
+      })
       const words = q.split(' ')
       expect(words.length).toBeLessThanOrEqual(10)
       expect(new Set(words.map((w) => w.toLowerCase())).size).toBe(words.length)
     })
 
-    it('still returns something when the title and goal say nothing', () => {
-      const q = searchQueryFor({ title: '', objective: 'Gather evidence about pricing models' }, [])
+    it('still returns something when every source but the instruction is empty', () => {
+      const q = searchQueryFor({ stepObjective: 'Gather evidence about pricing models' })
       expect(q.length).toBeGreaterThan(0)
       expect(q).toMatch(/pricing models/i)
+    })
+  })
+
+  // The query and the relevance subject are different strings on purpose. A
+  // modifier narrows a search usefully and wrecks a lexical relevance test:
+  // judging against the whole of "practical AI-related income opportunity"
+  // admitted an AI accounting *course*, matched on "practical" and "AI", while
+  // rejecting nothing that mattered. Evidence feeds hypotheses, so a page let
+  // in wrongly costs more than one missed.
+  describe('subjectFor', () => {
+    it('drops the leading modifier and keeps the head of the phrase', () => {
+      expect(subjectFor('practical AI-related income opportunity')).toBe('AI-related income opportunity')
+    })
+
+    it('leaves a phrase that is already just a subject alone', () => {
+      expect(subjectFor('income opportunity')).toBe('income opportunity')
+      expect(subjectFor('practical income opportunity')).toBe('practical income opportunity')
+    })
+
+    it('is never the whole query once the query is long', () => {
+      const q = 'cheap reliable no-code workflow automation tooling for solo founders'
+      expect(subjectFor(q)).not.toBe(q)
+      expect(subjectFor(q).split(' ').length).toBeLessThanOrEqual(3)
+    })
+
+    it('survives an empty query without throwing', () => {
+      expect(subjectFor('')).toBe('')
     })
   })
 })

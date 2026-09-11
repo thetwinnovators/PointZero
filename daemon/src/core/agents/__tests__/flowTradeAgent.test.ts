@@ -27,6 +27,7 @@ const ctx = (): AgentContext => ({
     childTaskIds: [], goalIds: [], relatedEntityIds: [], inputs: {},
     requiredPermissions: [], dependencies: [], attempts: 1, createdAt: '', updatedAt: '',
   },
+  taskObjective: 'report on strategy performance',
   goals: [], relevantMemoryIds: [], relevantGraphEntityIds: [], relevantEvidenceIds: [],
   evidence: [], priorOutputs: {}, permissions: [], tools: [], constraints: [],
 })

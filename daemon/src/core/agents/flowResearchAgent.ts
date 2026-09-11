@@ -150,47 +150,110 @@ function contentPhrase(text: string): string {
   return s.replace(/\s+/g, ' ').trim()
 }
 
+/** Words that carry no subject. Articles and prepositions, plus the verbs that
+ *  describe the act of researching — a query is about a thing, not about the
+ *  fact that someone was told to look into it. */
+const STOPWORDS = new Set([
+  'a', 'an', 'the', 'and', 'or', 'of', 'for', 'to', 'from', 'with', 'about',
+  'into', 'on', 'in', 'at', 'by', 'is', 'are', 'be', 'it', 'this', 'that',
+  'find', 'finding', 'gather', 'collect', 'research', 'identify', 'evaluate',
+  'assess', 'investigate', 'explore', 'determine', 'review', 'compare',
+  'evidence', 'sources', 'source', 'approved', 'increase', 'improve',
+])
+
+function contentWords(text: string): string[] {
+  return contentPhrase(text)
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter((w) => !STOPWORDS.has(w.toLowerCase().replace(/[^a-z0-9-]/g, '')))
+}
+
+/** Enough words to be a query rather than a keyword. Below this a source has
+ *  not really said what the subject is, and the next one gets a turn. */
+const MIN_QUERY_WORDS = 3
+
+/**
+ * The subject a retrieved page is judged against — which is not the query.
+ *
+ * A search engine wants the rich phrase: modifiers narrow the result set and
+ * cost nothing. A relevance test wants the head of the noun phrase, because it
+ * scores by how many of the terms appear, and a modifier that rarely occurs
+ * literally drags every honest article down while letting a wrong one through
+ * on the modifier alone.
+ *
+ * Measured on "practical AI-related income opportunity" over twelve fetched
+ * pages: judging against the whole query admitted "AI Powered Practical
+ * Accounting Training Course" — an accounting course, matched on "practical"
+ * and "AI". Dropping the leading modifier rejected it and kept the article that
+ * was actually about the subject. Evidence feeds hypotheses, so a page admitted
+ * wrongly is worse than one missed.
+ *
+ * English puts the head last, so the tail of the phrase is the subject.
+ */
+export function subjectFor(query: string): string {
+  const words = String(query ?? '').split(/\s+/).filter(Boolean)
+  return words.length <= MIN_QUERY_WORDS ? words.join(' ') : words.slice(-MIN_QUERY_WORDS).join(' ')
+}
+
 /**
  * What to actually type into a search engine.
  *
- * The orchestrator hands each agent the *step's* objective as `task.objective`,
- * because that is the instruction for this step. Searching it directly is the
- * bug this exists to fix: "Gather evidence about the opportunity space from
- * approved sources" is a description of the job, so the web dutifully returned
- * a library guide on evaluating sources and a 2016 blog post titled "Finding
- * the Opportunity Space". Both were real pages. Neither had anything to do with
- * the work, and the hypothesis step downstream then reported, correctly, that
- * the evidence named nobody who had the problem.
+ * Searching the wrong string is the bug this exists to fix. The orchestrator
+ * hands each agent the *step's* objective as `task.objective`, so the agent was
+ * asking the web for "Gather evidence about the opportunity space from approved
+ * sources" — a description of its own job. The web answered, at full length: a
+ * library guide to spotting fake news, a 2016 blog post titled "Finding the
+ * Opportunity Space", Google Translate, Scotland's Housing Network. Twenty-five
+ * results, so nothing downstream could tell the search had gone wrong.
  *
- * The subject is in the task title, and the goal supplies the domain around it.
- * The step objective is used only as a last resort, when neither says anything.
+ * Sources are tried in the order that most reliably names a subject, and the
+ * first one that says enough wins:
  *
- * Capped at ten words: past roughly that, search engines start dropping terms,
- * and which ones they drop is not ours to choose.
+ *   taskObjective  what the task is for — usually the fullest statement
+ *   title          a label, and sometimes only a placeholder ("Driver proof")
+ *   goal           the domain around the work
+ *   stepObjective  the instruction; a poor query, and the last resort
+ *
+ * Ordering the objective ahead of the title is the point. Two live tasks are
+ * titled "Driver proof" and would have been searched under that name, while
+ * their objective — "find and evaluate a practical income opportunity" — said
+ * exactly what was wanted.
+ *
+ * Capped at ten words: past roughly that, engines start dropping terms, and
+ * which ones they drop is not ours to choose.
  */
-export function searchQueryFor(
-  task: { title?: string; objective?: string },
-  goalTitles: string[] = [],
-): string {
-  const parts = [contentPhrase(task.title ?? ''), contentPhrase(goalTitles[0] ?? '')]
+export function searchQueryFor(sources: {
+  taskObjective?: string
+  title?: string
+  goalTitles?: string[]
+  stepObjective?: string
+}): string {
+  const ordered = [
+    sources.taskObjective ?? '',
+    sources.title ?? '',
+    sources.goalTitles?.[0] ?? '',
+    sources.stepObjective ?? '',
+  ]
 
   const seen = new Set<string>()
   const words: string[] = []
-  for (const part of parts) {
-    for (const w of part.split(/\s+/).filter(Boolean)) {
+  for (const source of ordered) {
+    // Enough already. Pulling in a later source now would only dilute a query
+    // that has already named its subject.
+    if (words.length >= MIN_QUERY_WORDS) break
+    for (const w of contentWords(source)) {
       const key = w.toLowerCase().replace(/[^a-z0-9-]/g, '')
       if (!key || seen.has(key)) continue
       seen.add(key)
       words.push(w)
       if (words.length >= 10) break
     }
-    if (words.length >= 10) break
   }
 
-  // Nothing usable in the title or the goal. The step objective is a poor query
-  // but it is better than searching for an empty string, and the caller has to
-  // be given something.
-  if (words.length === 0) return contentPhrase(task.objective ?? '') || String(task.objective ?? '')
+  // Every source was boilerplate or empty. Hand back the step objective rather
+  // than an empty string — a bad query is still diagnosable, and the agent
+  // reports which one it used.
+  if (words.length === 0) return contentPhrase(sources.stepObjective ?? '') || String(sources.stepObjective ?? '')
   return words.join(' ')
 }
 
@@ -227,8 +290,14 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
       const objective = context.task.objective
       // What to search for, and what to judge the results against. Both come
       // from the subject of the work rather than from the step's instructions.
-      const query = searchQueryFor(context.task, context.goals.map((g) => g.title))
-      const subject = query || subjectOf(objective)
+      const query = searchQueryFor({
+        taskObjective: context.taskObjective,
+        title: context.task.title,
+        goalTitles: context.goals.map((g) => g.title),
+        stepObjective: objective,
+      })
+      // Not the same string as the query, deliberately — see subjectFor.
+      const subject = subjectFor(query) || subjectOf(objective)
 
       if (!deps.search || !deps.readArticle) {
         // Blocked, not failed: nothing was attempted, and the obstacle is
