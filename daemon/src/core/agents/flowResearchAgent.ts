@@ -66,11 +66,56 @@ export function reliabilityOf(url: string, wordCount: number): number {
   return Math.max(0.1, Math.min(0.95, Number(score.toFixed(2))))
 }
 
-/** The first sentence, as the claim. A whole article is not a claim. */
-export function claimFrom(article: FetchedArticle): string {
+/**
+ * Whether a candidate claim is really navigation chrome.
+ *
+ * Extractors do not always strip menus and tables of contents, and the first
+ * "sentence" of a badly-extracted page is often a link list. A live run
+ * produced this as an evidence claim:
+ *
+ *   "Suggested Searches • Climate Change • Artemis • Expedition 64 • Mars
+ *    perseverance • SpaceX Crew-2 • International Space Station • View All
+ *    Topics A-Z • Home • Missions"
+ *
+ * It became a hypothesis, then an experiment, and nothing downstream noticed —
+ * because everything downstream reasons about how WELL SUPPORTED a claim is,
+ * and none of it asks whether the claim is a sentence.
+ */
+export function looksLikeNavigation(text: string): boolean {
+  const t = String(text ?? '').trim()
+  if (!t) return true
+
+  // Bullet-separated lists are the common shape.
+  const separators = (t.match(/[•·|▸‣»]/g) ?? []).length
+  if (separators >= 2) return true
+
+  // A run of numbered section labels — a table of contents.
+  if ((t.match(/\b0\d\b/g) ?? []).length >= 2) return true
+
+  const words = t.split(/\s+/).filter(Boolean)
+  if (words.length < 5) return true
+
+  // Menus are mostly proper nouns with no verb between them. Prose is mostly
+  // lowercase; a fragment that is over half capitalised is a label list.
+  const capitalised = words.filter((w) => /^[A-Z]/.test(w)).length
+  if (capitalised / words.length > 0.55) return true
+
+  return false
+}
+
+/**
+ * The first sentence, as the claim. A whole article is not a claim.
+ *
+ * Returns null rather than a fallback when nothing usable can be extracted.
+ * Falling back to the title would manufacture a claim out of a page headline,
+ * and a confident-sounding claim nobody actually made is worse than one fewer
+ * evidence record.
+ */
+export function claimFrom(article: FetchedArticle): string | null {
   const clean = article.text.replace(/\s+/g, ' ').trim()
-  const sentence = clean.match(/^(.{30,220}?[.!?])\s/)?.[1] ?? clean.slice(0, 200)
-  return sentence.trim() || article.title
+  const sentence = (clean.match(/^(.{30,220}?[.!?])\s/)?.[1] ?? clean.slice(0, 200)).trim()
+  if (!sentence || looksLikeNavigation(sentence)) return null
+  return sentence
 }
 
 /** The searchable subject of an objective, used both to query and to judge. */
@@ -171,8 +216,15 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
         const verdict = deps.judgeArticle?.(article, subject) ?? { keep: true }
         if (!verdict.keep) { rejected.push({ url: hit.url, reason: verdict.reason ?? 'failed the quality bar' }); continue }
 
+        // Fewer, real records beat more records with a menu in them.
+        const claim = claimFrom(article)
+        if (!claim) {
+          rejected.push({ url: hit.url, reason: 'no readable claim — the page extracted as navigation or a link list' })
+          continue
+        }
+
         evidenceCandidates.push({
-          claim: claimFrom(article),
+          claim,
           stance: stanceOf(article.title, article.text),
           kind: 'web_source',
           sourceRef: hit.url,

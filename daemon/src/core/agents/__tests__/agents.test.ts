@@ -9,7 +9,7 @@
 
 import { describe, it, expect } from 'vitest'
 import {
-  createFlowResearchAgent, stanceOf, reliabilityOf, claimFrom, subjectOf,
+  createFlowResearchAgent, stanceOf, reliabilityOf, claimFrom, subjectOf, looksLikeNavigation,
 } from '../flowResearchAgent.js'
 import { createVentureFlowAgent, assess, frameProblem } from '../ventureFlowAgent.js'
 import {
@@ -34,7 +34,8 @@ const ctx = (over: Partial<AgentContext> = {}): AgentContext => ({
 
 const evidence = (over: Partial<FlowEvidence> = {}): FlowEvidence => ({
   id: `evd_${Math.random().toString(36).slice(2, 8)}`,
-  claim: 'A claim', stance: 'supports', kind: 'web_source',
+  claim: 'Small teams cannot afford compliance tooling, and most give up entirely.',
+  stance: 'supports', kind: 'web_source',
   sourceRef: 'https://example.com/a', reliability: 0.6,
   relatedEntityIds: [], goalIds: [], createdAt: '', ...over,
 })
@@ -137,6 +138,58 @@ describe('Flow Research', () => {
   it('takes the first sentence as the claim, not the whole article', () => {
     const claim = claimFrom(article({ text: 'Bootstrapped companies reach profitability sooner. Then a lot more text follows here.' }))
     expect(claim).toBe('Bootstrapped companies reach profitability sooner.')
+  })
+
+  // Every string here was produced by a live run and stored as an evidence
+  // claim. The first became a hypothesis and then an experiment, and nothing
+  // downstream noticed — every other check asks how well SUPPORTED a claim is,
+  // and none asked whether it was a sentence.
+  describe('navigation chrome is not a claim', () => {
+    const NAV = 'Suggested Searches • Climate Change • Artemis • Expedition 64 • Mars perseverance • SpaceX Crew-2 • International Space Station • View All Topics A-Z • Home • Missions'
+    const TOC = 'On this page 23 sections • 01 What a useful size should answer • 02 Market size and product opportunity are not the same'
+
+    it('rejects the menu that reached a live experiment', () => {
+      expect(looksLikeNavigation(NAV)).toBe(true)
+    })
+
+    it('rejects a table of contents', () => {
+      expect(looksLikeNavigation(TOC)).toBe(true)
+    })
+
+    it('accepts the real claims from the same run', () => {
+      expect(looksLikeNavigation('5.2 Researching Potential Business Opportunities Learning Objectives By the end of this section, you will be able to describe the process.')).toBe(false)
+      expect(looksLikeNavigation('Small teams cannot afford compliance tooling, and most give up on it entirely.')).toBe(false)
+    })
+
+    // Unbounded, both "2024" and "105" contain a zero followed by a digit.
+    it('does not mistake ordinary numbers for section labels', () => {
+      expect(looksLikeNavigation('In 2024 some 105 companies reported that their compliance spend had risen sharply.')).toBe(false)
+    })
+
+    it('rejects anything too short to be a statement', () => {
+      expect(looksLikeNavigation('Home About')).toBe(true)
+      expect(looksLikeNavigation('')).toBe(true)
+    })
+
+    // Falling back to the title would manufacture a claim nobody made.
+    it('returns null rather than inventing a claim from the headline', () => {
+      expect(claimFrom(article({ title: 'A Confident Headline', text: NAV + ' ' }))).toBeNull()
+    })
+
+    it('drops the source rather than storing an unreadable record', async () => {
+      const r = await createFlowResearchAgent({
+        search: async () => ({
+          results: [{ title: 'NASA', url: 'https://science.nasa.gov/x', content: 'A summary long enough to be a candidate for reading.', engine: 'duckduckgo' }],
+          unresponsive: [], allEnginesFailed: false,
+        }),
+        readArticle: async (url) => ({ url, title: 'NASA', text: NAV + ' ', markdown: '', wordCount: 900 }),
+        isAllowedSource: () => ({ ok: true }),
+        judgeArticle: () => ({ keep: true }),
+      }).execute(ctx())
+      expect(r.evidenceCandidates ?? []).toHaveLength(0)
+      expect(r.status).toBe('blocked')
+      expect((r.outputs.rejected as any[])[0].reason).toMatch(/no readable claim/)
+    })
   })
 
   it('reduces an objective to a searchable subject', () => {
@@ -272,6 +325,17 @@ describe('Flow Critic', () => {
 
     it('passes a well-supported conclusion', () => {
       expect(recommendationFrom(runChecks(threeDomains, 0.5))).toBe('proceed')
+    })
+
+    // Added after the live run: if the evidence is not intelligible, nothing
+    // measured about how well it is supported means anything.
+    it('sends back a well-sourced piece of nonsense', () => {
+      const nonsense = threeDomains.map((e) => ({
+        ...e, claim: 'Suggested Searches • Climate Change • Artemis • Home • Missions',
+      }))
+      const findings = runChecks(nonsense, 0.5)
+      expect(findings.find((f) => f.check === 'claims are readable')!.passed).toBe(false)
+      expect(recommendationFrom(findings)).toBe('research_more')
     })
 
     it('accepts a confidence right at the ceiling', () => {

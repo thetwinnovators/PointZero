@@ -13,6 +13,10 @@ import type { FlowOs } from './bootstrap.js'
 import { isLearningEvent, isFailureEvent, MATURITY_MEANING, type FlowEventType } from './contracts/index.js'
 import { computeMetrics, healthSummary } from './observability/metrics.js'
 
+/** History returned to the activity and learning feeds. Matches the page's
+ *  own ceiling, so the client never asks for more than this will give. */
+const ACTIVITY_LIMIT = 100
+
 export interface CoreRouteDeps {
   os: FlowOs
   requireAuth: (req: any, reply: any) => boolean
@@ -216,7 +220,7 @@ export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: Co
     return {
       events: store.listEvents({
         types: [...new Set(learningTypes)] as FlowEventType[],
-        limit: 100,
+        limit: ACTIVITY_LIMIT,
       }),
       memoryCandidates: store.listMemoryCandidates({ limit: 50 }),
       lessons: store.listLessons(50),

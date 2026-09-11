@@ -26,6 +26,11 @@ import {
 import AgentBot, { AgentProgress, AgentAvatar } from './AgentBot.jsx'
 import './agentBot.css'
 
+/** How much history the feed holds. One constant so the request, the render
+ *  and the label can never disagree about it — a list that asks for 100,
+ *  renders 30 and calls itself "the most recent" is three different claims. */
+export const ACTIVITY_LIMIT = 100
+
 const TABS = [
   { id: 'status',    label: 'System Status', icon: Activity },
   { id: 'work',      label: 'Active Work',   icon: GitBranch },
@@ -608,8 +613,11 @@ function Tools({ tools, onRefresh, refreshing }) {
 
 function ActivityFeed({ events, agents }) {
   if (!events.length) return <Empty>No activity recorded yet.</Empty>
+  // "70 most recent" reads as though 70 were a slice of something larger. When
+  // the feed is showing everything there is, it should say so.
+  const capped = events.length >= ACTIVITY_LIMIT
   return (
-    <Panel title={`${events.length} most recent`}>
+    <Panel title={capped ? `Most recent ${ACTIVITY_LIMIT}` : `${events.length} event${events.length === 1 ? '' : 's'}`}>
       <div className="space-y-0">
         {events.map((e) => (
           <div key={e.id} className="flex items-start gap-3 py-2 border-b last:border-0" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
@@ -779,8 +787,10 @@ function Learning({ learning, agents }) {
       )}
 
       {events.length > 0 && (
-        <Panel title="Learning events">
-          {events.slice(0, 30).map((e) => (
+        <Panel title={events.length >= ACTIVITY_LIMIT
+          ? `Learning events · most recent ${ACTIVITY_LIMIT}`
+          : `Learning events · ${events.length}`}>
+          {events.slice(0, ACTIVITY_LIMIT).map((e) => (
             <div key={e.id} className="flex items-start gap-2.5 py-1.5 border-b last:border-0" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
               <AgentAvatar actorId={e.actorId} agents={agents} size={20} />
               <div className="min-w-0">
@@ -942,7 +952,7 @@ export default function AgentWatch() {
     try {
       const [status, agents, tools, tasks, events, approvals, learning] = await Promise.all([
         getOsStatus(), getOsAgents(), getOsTools(), getOsTasks(),
-        getOsEvents(100), getOsApprovals(), getOsLearning(),
+        getOsEvents(ACTIVITY_LIMIT), getOsApprovals(), getOsLearning(),
       ])
       setData({ status, agents, tools, tasks, events, approvals, learning })
       setError(null)

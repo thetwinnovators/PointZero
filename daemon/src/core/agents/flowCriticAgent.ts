@@ -22,6 +22,7 @@ import type {
   AgentContext, AgentResult, FlowAgentCapability, AgentDefinition, AgentTask,
   CriticRecommendation, FlowEvidence,
 } from '../contracts/index.js'
+import { looksLikeNavigation } from './flowResearchAgent.js'
 
 /** Below this many independent sources, a conclusion is provisional whatever
  *  it claims. */
@@ -49,10 +50,23 @@ const domainOf = (url: string): string => {
  * against a critic that always says the same thing.
  */
 export function runChecks(
-  evidence: Array<Pick<FlowEvidence, 'stance' | 'reliability' | 'sourceRef'>>,
+  evidence: Array<Pick<FlowEvidence, 'stance' | 'reliability' | 'sourceRef' | 'claim'>>,
   claimedConfidence: number | undefined,
 ): CriticFinding[] {
   const findings: CriticFinding[] = []
+
+  // Added after a live run promoted a NASA navigation menu into a hypothesis
+  // and then an experiment. Every other check here asks how well supported a
+  // claim is; none of them asked whether it was a sentence, so a well-sourced
+  // piece of nonsense passed cleanly.
+  const unreadable = evidence.filter((e) => looksLikeNavigation(e.claim ?? ''))
+  findings.push({
+    check: 'claims are readable',
+    passed: unreadable.length === 0,
+    detail: unreadable.length
+      ? `${unreadable.length} record(s) are link lists or menus, not claims: "${(unreadable[0]!.claim ?? '').slice(0, 60)}…"`
+      : 'Every claim reads as a statement.',
+  })
 
   findings.push({
     check: 'sample size',
@@ -110,6 +124,9 @@ export function runChecks(
 export function recommendationFrom(findings: CriticFinding[]): CriticRecommendation {
   const failed = (name: string) => findings.find((f) => f.check === name && !f.passed)
 
+  // Ahead of everything else: if the evidence is not intelligible, nothing
+  // measured about how well it is supported means anything.
+  if (failed('claims are readable')) return 'research_more'
   if (failed('source diversity') && failed('sample size')) return 'research_more'
   if (failed('source diversity')) return 'research_more'
   if (failed('confidence calibration')) return 'revise'
