@@ -743,6 +743,28 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       judgeArticle: (a, subject) => judgeArticle(a as any, subject),
       listDocuments: () => knowledgeSvc.listDocuments({ light: true }) as any[],
       listVentureItems: () => ventureFlowSvc.listItems({ limit: 200 }) as any[],
+      // The existing task system, read-only. §22.4: Operations uses the shared
+      // task system rather than a database of its own.
+      listScheduledTasks: () => flowTaskSvc.listTasks({ limit: 200 }).map((t: any) => ({
+        id: t.id,
+        title: t.title,
+        enabled: Boolean(t.enabled),
+        scheduleType: t.scheduleType,
+        nextRunAt: t.nextRunAt ?? null,
+        runCount: t.runCount ?? 0,
+        latestRun: t.latestRun
+          ? {
+              status: t.latestRun.status,
+              completedAt: t.latestRun.completedAt ?? null,
+              errorMessage: t.latestRun.errorMessage ?? null,
+            }
+          : null,
+      })),
+      // The whole of Flow Trade's agent-facing surface. No order placement, no
+      // risk setter, no stop or target mutator is passed here or anywhere —
+      // §22.2's restrictions are all writes, so withholding every write is the
+      // enforcement.
+      listScorecard: () => flowTrade.getScorecardEntries() as any[],
     },
     // Proposals go through the graph's own review gate, which decides whether
     // a relationship lands or waits. Reusing it beats adding a second gate

@@ -11,12 +11,15 @@
 // registry throws otherwise, so the roster cannot drift into flattery without
 // the daemon failing to boot.
 //
-// Four capabilities are now implemented behind the contract — Research,
-// Venture, Critic and Lab — and are declared `prototype`: they run real work,
-// and have not yet been proven across enough real objectives to claim more.
-// Money, Trade, Operations and Watch remain `planned`, because their behaviour
-// still lives inside their own modules and registering a shim that forwards to
-// them would be exactly the "fabricated agent activity" the guardrails forbid.
+// Eight of nine capabilities are implemented behind the contract. Most are
+// `prototype` — they run real work and have not been proven across enough real
+// objectives to claim more. Flow Trade is `restricted`, which §10.2 defines as
+// "available only under strict permission, safety, or policy controls", and is
+// the honest label for something that reads a trading scorecard.
+//
+// Flow Money remains `planned`: its behaviour still lives inside its own
+// module, and registering a shim that forwards to it would be exactly the
+// "fabricated agent activity" the guardrails forbid.
 
 import { join } from 'node:path'
 import { FlowOsStore } from './store/flowOsStore.js'
@@ -32,6 +35,8 @@ import { createVentureFlowAgent, VENTURE_FLOW_DEFINITION } from './agents/ventur
 import { createFlowCriticAgent, FLOW_CRITIC_DEFINITION } from './agents/flowCriticAgent.js'
 import { createFlowLabAgent, FLOW_LAB_DEFINITION } from './agents/flowLabAgent.js'
 import { createFlowWatchAgent, FLOW_WATCH_DEFINITION } from './agents/flowWatchAgent.js'
+import { createOperationsAgent, OPERATIONS_DEFINITION } from './agents/operationsAgent.js'
+import { createFlowTradeAgent, FLOW_TRADE_DEFINITION } from './agents/flowTradeAgent.js'
 
 export interface FlowOs {
   store: FlowOsStore
@@ -82,35 +87,8 @@ export const AGENT_ROSTER: AgentDefinition[] = [
     toolIds: [], status: 'available',
     statusMessage: 'Money Flow works as a module; it has not been migrated onto the agent contract.',
   },
-  {
-    id: 'flow-trade', name: 'Flow Trade', shortName: 'Trade',
-    category: 'domain', maturity: 'planned',
-    description: 'Market analysis and paper-trade strategy evaluation. Paper only.',
-    capabilities: ['market analysis', 'setup identification', 'strategy performance tracking'],
-    readableScopes: ['flow_trade'],
-    // Deliberately empty. §22.2: this agent may not change risk policy, stops,
-    // targets or permissions, and the shortest way to guarantee that is to give
-    // it nothing it may write.
-    writableScopes: [],
-    requiredPermissionLevel: 'read_only',
-    supportsBackgroundExecution: false, canCreateChildTasks: false,
-    canCreateMemoryCandidates: false, canRequestApproval: false,
-    toolIds: [], status: 'available',
-    statusMessage: 'Flow Trade runs its own prove-first ladder. Read-only here; no agent may alter risk policy.',
-  },
-  {
-    id: 'operations', name: 'Operations', shortName: 'Ops',
-    category: 'domain', maturity: 'planned',
-    description: 'Tasks, projects, documents, reminders, workflows and checklists.',
-    capabilities: ['task management', 'checklists', 'status tracking'],
-    readableScopes: ['flowtask', 'documents'],
-    writableScopes: [],
-    requiredPermissionLevel: 'read_only',
-    supportsBackgroundExecution: true, canCreateChildTasks: true,
-    canCreateMemoryCandidates: false, canRequestApproval: false,
-    toolIds: ['task_system'], status: 'available',
-    statusMessage: 'The task system exists and is in use; it is not yet driven through this contract.',
-  },
+  FLOW_TRADE_DEFINITION,
+  OPERATIONS_DEFINITION,
   FLOW_WATCH_DEFINITION,
 ]
 
@@ -220,6 +198,8 @@ export function createFlowOs(configDir: string, deps: FlowOsOptions = {}): FlowO
     'flow-critic':   () => createFlowCriticAgent(),
     'flow-lab':      () => createFlowLabAgent(),
     'flow-watch':    () => createFlowWatchAgent(store),
+    'operations':    () => createOperationsAgent({ listTasks: agentDeps.listScheduledTasks }),
+    'flow-trade':    () => createFlowTradeAgent({ listScorecard: agentDeps.listScorecard }),
   }
 
   for (const def of AGENT_ROSTER) {

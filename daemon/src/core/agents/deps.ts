@@ -50,4 +50,30 @@ export interface AgentDeps {
 
   /** Context Graph. Returns the ids it created or updated. */
   learnGraph?: (input: unknown) => { nodeId?: string; edgeId?: string; pending?: boolean }
+
+  /** The user's scheduled jobs, from the existing task system. Read-only:
+   *  nothing here can enable, disable or reschedule one. */
+  listScheduledTasks?: () => Array<{
+    id: string
+    title: string
+    enabled: boolean
+    scheduleType: string
+    nextRunAt: number | null
+    runCount: number
+    latestRun: { status: string; completedAt: number | null; errorMessage: string | null } | null
+  }>
+
+  /** The trading scorecard. Deliberately the only trading surface exposed to
+   *  any agent — there is no order placement, no risk setter, and no stop or
+   *  target mutator anywhere in these deps. */
+  listScorecard?: () => Array<{
+    strategy: string
+    regime: string
+    symbol_bucket?: string
+    sample_size: number
+    expectancy_r?: number
+    max_dd_r?: number
+    profit_factor_r?: number
+    status?: string
+  }>
 }
