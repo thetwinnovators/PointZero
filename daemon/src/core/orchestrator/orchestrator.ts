@@ -176,8 +176,24 @@ export class FlowOrchestrator {
   }
 
   private async advancePlannedTask(task: AgentTask): Promise<AgentTask> {
-    const plan = this.store.getPlan(task.planId!)
+    let plan = this.store.getPlan(task.planId!)
     if (!plan) throw new OrchestratorError(`task ${task.id} references missing plan ${task.planId}`)
+
+    // Advancing a blocked task is an explicit retry, so its blocked steps go
+    // back to pending and become eligible again. Without this the backoff was
+    // decorative for planned work: a step marked `blocked` is never `ready`,
+    // so a retry would find nothing runnable and block again on a different
+    // message — which is exactly what the live driver did. Blocked means "could
+    // not be attempted", and the whole premise of retrying is that the obstacle
+    // may have cleared.
+    if (task.status === 'blocked') {
+      const stuck = plan.steps.filter((s) => s.status === 'blocked')
+      for (const step of stuck) this.store.updateStep(step.id, { status: 'pending' })
+      if (stuck.length > 0) {
+        plan = this.store.getPlan(task.planId!)!
+        this.store.revisePlan(task.planId!, `retrying ${stuck.length} blocked step(s)`, 'active')
+      }
+    }
 
     if (planIsComplete(plan)) {
       return this.completeTask(task.id, { planCompleted: true })

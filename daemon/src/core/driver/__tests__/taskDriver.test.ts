@@ -1,0 +1,454 @@
+// The driver is mostly restraint, so the tests are mostly about what it
+// declines to do.
+//
+// The one that matters most: a blocked task must not be retried every tick.
+// That is not hypothetical — Flow Research is blocked on this machine right now
+// because SearXNG's engines are CAPTCHA-blocked upstream, and a driver without
+// backoff would hammer an endpoint that is already refusing us.
+
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { FlowOsStore } from '../../store/flowOsStore.js'
+import { FlowEventBus } from '../../events/eventBus.js'
+import { AgentRegistry } from '../../registry/agentRegistry.js'
+import { ToolRegistry } from '../../registry/toolRegistry.js'
+import { FlowOrchestrator } from '../../orchestrator/orchestrator.js'
+import {
+  TaskDriver, DEFAULT_DRIVER_CONFIG, backoffFor, retryDue, progressFingerprint,
+  type DriverConfig,
+} from '../taskDriver.js'
+import type { AgentDefinition, AgentResult, FlowAgentCapability } from '../../contracts/index.js'
+
+/** The store stamps `updatedAt` with real wall-clock time, and backoff is
+ *  derived from it. An injected driver clock would disagree with the store's,
+ *  so these tests use real time with very small backoffs instead — which also
+ *  exercises the arithmetic the daemon actually runs. */
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+const definition = (over: Partial<AgentDefinition> = {}): AgentDefinition => ({
+  id: 'worker', name: 'Worker', shortName: 'W',
+  category: 'learning', maturity: 'active', description: '', capabilities: [],
+  readableScopes: [], writableScopes: [],
+  requiredPermissionLevel: 'recommendation',
+  supportsBackgroundExecution: true, canCreateChildTasks: false,
+  canCreateMemoryCandidates: false, canRequestApproval: true,
+  toolIds: [], status: 'available', ...over,
+})
+
+const cap = (result: () => AgentResult, def = definition()): FlowAgentCapability => ({
+  definition: def,
+  canHandle: () => true,
+  execute: async () => result(),
+})
+
+describe('backoff', () => {
+  const cfg = DEFAULT_DRIVER_CONFIG
+
+  it('grows with each attempt', () => {
+    expect(backoffFor(1, cfg)).toBe(cfg.baseBackoffMs)
+    expect(backoffFor(2, cfg)).toBe(cfg.baseBackoffMs * 2)
+    expect(backoffFor(3, cfg)).toBe(cfg.baseBackoffMs * 4)
+  })
+
+  it('stops at the ceiling rather than growing forever', () => {
+    expect(backoffFor(50, cfg)).toBe(cfg.maxBackoffMs)
+  })
+
+  it('treats a first attempt as the base wait, not zero', () => {
+    expect(backoffFor(0, cfg)).toBe(cfg.baseBackoffMs)
+  })
+
+  // Derived from persisted fields, so a restart during an outage does not come
+  // back and immediately hammer whatever was failing.
+  it('is due only once the wait has elapsed', () => {
+    const at = (iso: string) => ({ updatedAt: iso, attempts: 1 } as any)
+    const t0 = new Date('2026-01-01T00:00:00Z')
+    expect(retryDue(at('2026-01-01T00:00:00Z'), cfg, t0)).toBe(false)
+    expect(retryDue(at('2026-01-01T00:00:00Z'), cfg, new Date('2026-01-01T00:00:59Z'))).toBe(false)
+    expect(retryDue(at('2026-01-01T00:00:00Z'), cfg, new Date('2026-01-01T00:01:01Z'))).toBe(true)
+  })
+
+  it('does not fire on an unparseable timestamp', () => {
+    expect(retryDue({ updatedAt: 'nonsense', attempts: 1 } as any, cfg, new Date())).toBe(false)
+  })
+})
+
+describe('TaskDriver', () => {
+  let dir: string
+  let store: FlowOsStore
+  let orch: FlowOrchestrator
+  let agents: AgentRegistry
+
+  const cfg = (over: Partial<DriverConfig> = {}): DriverConfig => ({
+    ...DEFAULT_DRIVER_CONFIG, ...over,
+  })
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'driver-'))
+    store = new FlowOsStore(join(dir, 'flow-os.db'))
+    const bus = new FlowEventBus(store, () => {})
+    agents = new AgentRegistry(store)
+    orch = new FlowOrchestrator(store, bus, agents, new ToolRegistry())
+  })
+  afterEach(() => {
+    try { store.close() } catch { /* closed */ }
+    try { rmSync(dir, { recursive: true, force: true }) } catch { /* lock */ }
+  })
+
+  const driver = (c: Partial<DriverConfig> = {}) =>
+    new TaskDriver(store, orch, cfg(c))
+
+  const task = () => orch.submitRequest({ title: 'T', objective: 'do a thing', type: 'lookup' })
+
+  const completes = () => agents.register(definition(), cap(() => ({
+    status: 'completed', summary: 'done', outputs: {},
+  })))
+
+  it('advances a queued task without anyone clicking', async () => {
+    completes()
+    const t = await task()
+    const r = await driver().tick()
+    expect(r.advanced).toContain(t.id)
+    expect(store.getTask(t.id)!.status).toBe('completed')
+  })
+
+  it('does nothing when there is nothing to do', async () => {
+    const r = await driver().tick()
+    expect(r.advanced).toHaveLength(0)
+  })
+
+  // The failure this whole file exists to prevent.
+  describe('backing off blocked work', () => {
+    const blocks = () => agents.register(definition(), cap(() => ({
+      status: 'blocked', summary: 'every engine refused', outputs: {},
+    })))
+
+    it('does not retry a blocked task on the very next tick', async () => {
+      blocks()
+      const t = await task()
+      const d = driver()
+
+      await d.tick()
+      expect(store.getTask(t.id)!.status).toBe('blocked')
+
+      const second = await d.tick()
+      expect(second.advanced).not.toContain(t.id)
+      expect(second.skipped.find((s) => s.taskId === t.id)?.reason).toBe('backing_off')
+    })
+
+    it('retries once the backoff has elapsed', async () => {
+      blocks()
+      const t = await task()
+      const d = driver({ baseBackoffMs: 40 })
+      await d.tick()
+
+      await sleep(60)
+      const again = await d.tick()
+      expect(again.advanced).toContain(t.id)
+    })
+
+    // Retrying something that cannot succeed is a loop, not persistence.
+    it('never retries an unrecoverable failure', async () => {
+      const t = await task()
+      store.updateTaskStatus(t.id, 'running')
+      store.updateTaskStatus(t.id, 'failed', { error: { message: 'not permitted', recoverable: false } })
+
+      const r = await driver({ baseBackoffMs: 0 }).tick()
+      expect(r.advanced).not.toContain(t.id)
+      expect(r.skipped.find((s) => s.taskId === t.id)?.reason).toBe('unrecoverable')
+    })
+
+    it('does retry a recoverable failure once it is due', async () => {
+      let fail = true
+      agents.register(definition(), cap(() => (fail
+        ? { status: 'failed', summary: 'transient', outputs: {} }
+        : { status: 'completed', summary: 'done', outputs: {} })))
+      const t = await task()
+      const d = driver({ baseBackoffMs: 40 })
+      await d.tick()
+      expect(store.getTask(t.id)!.status).toBe('failed')
+
+      fail = false
+      await sleep(60)
+      await d.tick()
+      expect(store.getTask(t.id)!.status).toBe('completed')
+    })
+  })
+
+  describe('limits', () => {
+    it('never advances more than the per-tick budget', async () => {
+      completes()
+      for (let i = 0; i < 6; i++) await task()
+      const r = await driver({ maxAdvancesPerTick: 2 }).tick()
+      expect(r.advanced).toHaveLength(2)
+      expect(r.skipped.some((s) => s.reason === 'budget')).toBe(true)
+    })
+
+    it('leaves the rest for the next tick rather than dropping them', async () => {
+      completes()
+      for (let i = 0; i < 4; i++) await task()
+      const d = driver({ maxAdvancesPerTick: 2 })
+      await d.tick()
+      await d.tick()
+      expect(store.listTasks({ status: ['completed'], limit: 10 })).toHaveLength(4)
+    })
+
+    // A tick that overran its interval means the work is slower than the tick;
+    // starting a second pass would advance the same tasks twice.
+    it('refuses to run two passes at once', async () => {
+      let running = 0
+      let maxSeen = 0
+      agents.register(definition(), cap(() => {
+        running++
+        maxSeen = Math.max(maxSeen, running)
+        running--
+        return { status: 'completed', summary: 'done', outputs: {} }
+      }))
+      for (let i = 0; i < 3; i++) await task()
+      const d = driver()
+      await Promise.all([d.tick(), d.tick(), d.tick()])
+      expect(maxSeen).toBe(1)
+    })
+  })
+
+  describe('things it will not drive', () => {
+    it('leaves a task waiting on a person alone', async () => {
+      agents.register(definition(), cap(() => ({
+        status: 'completed', summary: 'x', outputs: {},
+        approvalRequests: [{ title: 'Send an email', actionType: 'external_communication' }],
+      })))
+      const t = await task()
+      const d = driver()
+      await d.tick()
+      expect(store.getTask(t.id)!.status).toBe('waiting_for_approval')
+
+      const second = await d.tick()
+      expect(second.advanced).not.toContain(t.id)
+      expect(second.skipped.find((s) => s.taskId === t.id)?.reason).toBe('waiting_for_approval')
+    })
+
+    it('leaves finished work alone', async () => {
+      completes()
+      const t = await task()
+      await driver().tick()
+      const r = await driver().tick()
+      expect(r.advanced).not.toContain(t.id)
+    })
+
+    // Advancing forever at zero yield is not progress, it is a loop with a
+    // longer period.
+    it('gives up on a task that stops making progress', async () => {
+      // Never settles and never moves: status stays queued, nothing changes.
+      agents.register(definition(), cap(() => ({
+        status: 'blocked', summary: 'stuck', outputs: {},
+      })))
+      const t = await task()
+      const d = driver({ baseBackoffMs: 0, maxStalledAdvances: 2 })
+
+      // Tick one moves it queued → blocked, which is real movement.
+      await d.tick()
+      // Ticks two and three retry and change nothing: two stalls, tolerated.
+      await sleep(10); await d.tick()
+      await sleep(10); await d.tick()
+      // By the fourth it has reached the limit and is left alone.
+      await sleep(10)
+      const fourth = await d.tick()
+
+      expect(fourth.skipped.find((s) => s.taskId === t.id)?.reason).toBe('stalled')
+      expect(fourth.advanced).not.toContain(t.id)
+      expect(d.status().stalled).toContain(t.id)
+    })
+
+    it('does not count real movement as a stall', async () => {
+      completes()
+      const t = await task()
+      const d = driver({ maxStalledAdvances: 1 })
+      await d.tick()
+      expect(d.status().stalled).not.toContain(t.id)
+    })
+  })
+
+  describe('the off switch', () => {
+    it('does nothing at all while paused', async () => {
+      completes()
+      const t = await task()
+      const d = driver()
+      d.pause()
+      const r = await d.tick()
+      expect(r.advanced).toHaveLength(0)
+      expect(store.getTask(t.id)!.status).toBe('queued')
+    })
+
+    it('picks back up when resumed', async () => {
+      completes()
+      const t = await task()
+      const d = driver()
+      d.pause()
+      await d.tick()
+      d.resume()
+      await d.tick()
+      expect(store.getTask(t.id)!.status).toBe('completed')
+    })
+
+    // Pausing and resuming is an explicit "try again", and honouring it beats
+    // making the user wonder why nothing happened.
+    it('forgives a stalled task on resume', async () => {
+      agents.register(definition(), cap(() => ({ status: 'blocked', summary: 'stuck', outputs: {} })))
+      const t = await task()
+      const d = driver({ baseBackoffMs: 0, maxStalledAdvances: 1 })
+      await d.tick()
+      await sleep(10)
+      await d.tick()
+      expect(d.status().stalled).toContain(t.id)
+
+      d.pause(); d.resume()
+      expect(d.status().stalled).not.toContain(t.id)
+    })
+
+    it('reports whether it is running', () => {
+      const d = driver()
+      expect(d.status().running).toBe(false)
+      d.start()
+      expect(d.status().running).toBe(true)
+      d.stop()
+      expect(d.status().running).toBe(false)
+    })
+  })
+
+  describe('resilience', () => {
+    // One bad task must not stop the tick for every other one.
+    it('keeps going when one task errors', async () => {
+      completes()
+      const good = await task()
+      const bad = await task()
+      // A task pointing at a plan that is not there makes advance throw.
+      store.updateTaskStatus(bad.id, 'queued', { planId: 'plan_missing' })
+
+      const r = await driver().tick()
+      expect(r.errors.some((e) => e.taskId === bad.id)).toBe(true)
+      expect(store.getTask(good.id)!.status).toBe('completed')
+    })
+  })
+
+  describe('progressFingerprint', () => {
+    // Including `attempts` here made every retry look like progress, so the
+    // stall guard never fired on the one thing it exists to catch: a task that
+    // blocks, retries, and blocks again.
+    it('does not count another attempt as progress', async () => {
+      const t = store.createTask({ title: 'T', type: 'x', objective: 'o', requestedBy: 'user' })
+      const before = progressFingerprint(store, t)
+      store.updateTaskStatus(t.id, 'running')
+      store.updateTaskStatus(t.id, 'blocked')
+      const blocked = store.getTask(t.id)!
+      const afterFirst = progressFingerprint(store, blocked)
+      // Second attempt, same outcome: more attempts, no movement.
+      store.updateTaskStatus(t.id, 'running')
+      store.updateTaskStatus(t.id, 'blocked')
+      expect(store.getTask(t.id)!.attempts).toBeGreaterThan(blocked.attempts)
+      expect(progressFingerprint(store, store.getTask(t.id)!)).toBe(afterFirst)
+      expect(afterFirst).not.toBe(before)
+    })
+
+    it('changes when the task moves', async () => {
+      completes()
+      const t = await task()
+      const before = progressFingerprint(store, t)
+      await driver().tick()
+      expect(progressFingerprint(store, store.getTask(t.id)!)).not.toBe(before)
+    })
+
+    // A task stays `running` across a whole plan, so status alone would read
+    // four genuine steps as four stalls.
+    it('notices a plan step completing even when the status does not change', async () => {
+      const t = store.createTask({ title: 'T', type: 'x', objective: 'o', requestedBy: 'user' })
+      const plan = store.createPlan(
+        { objective: 'o', goalIds: [], constraints: [], requiredApprovals: [], status: 'active' },
+        [
+          { order: 1, objective: 'a', requiredToolIds: [], dependsOnStepIds: [], completionCriteria: [], status: 'pending' },
+          { order: 2, objective: 'b', requiredToolIds: [], dependsOnStepIds: [], completionCriteria: [], status: 'pending' },
+        ],
+      )
+      const linked = store.updateTaskStatus(t.id, 'running', { planId: plan.id })
+      const before = progressFingerprint(store, linked)
+      store.updateStep(plan.steps[0]!.id, { status: 'completed' })
+      expect(progressFingerprint(store, store.getTask(t.id)!)).not.toBe(before)
+    })
+  })
+})
+
+// Found by running the driver against the live daemon while SearXNG was
+// blocked: the task backed off and retried correctly, but the plan never
+// recovered. A step marked `blocked` is never `ready`, so the retry found
+// nothing runnable and blocked again on a different message — which made the
+// whole backoff mechanism decorative for planned work.
+describe('a retry un-blocks the plan', () => {
+  let dir: string
+  let store: FlowOsStore
+  let orch: FlowOrchestrator
+  let agents: AgentRegistry
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'unblock-'))
+    store = new FlowOsStore(join(dir, 'flow-os.db'))
+    const bus = new FlowEventBus(store, () => {})
+    agents = new AgentRegistry(store)
+    // The venture template's first step requires web_research. Without it the
+    // step is refused for a missing tool, which is correct behaviour and would
+    // hide the thing this block is actually testing.
+    const tools = new ToolRegistry()
+    tools.register({
+      id: 'web_research', name: 'Web Research', description: 'search',
+      category: 'research', status: 'available', supportedActions: ['search'],
+      allowedAgentIds: ['flow-research', 'venture-flow'], requiresUserApprovalFor: [],
+    })
+    orch = new FlowOrchestrator(store, bus, agents, tools)
+  })
+  afterEach(() => {
+    try { store.close() } catch { /* closed */ }
+    try { rmSync(dir, { recursive: true, force: true }) } catch { /* lock */ }
+  })
+
+  it('re-attempts a step that blocked, once the obstacle clears', async () => {
+    let down = true
+    for (const id of ['flow-research', 'venture-flow', 'flow-critic', 'flow-lab']) {
+      const def = definition({ id, name: id })
+      agents.register(def, cap(() => (down
+        ? { status: 'blocked', summary: 'every engine refused', outputs: {} }
+        : { status: 'completed', summary: 'done', outputs: {} }), def))
+    }
+
+    const t = await orch.submitRequest({
+      title: 'T', objective: 'find and evaluate an opportunity',
+      type: 'venture_opportunity_evaluation',
+    })
+    await orch.advance(t.id)
+    expect(store.getTask(t.id)!.status).toBe('blocked')
+    expect(store.getPlan(t.planId!)!.steps[0]!.status).toBe('blocked')
+
+    // The obstacle clears.
+    down = false
+    await orch.advance(t.id)
+
+    const plan = store.getPlan(t.planId!)!
+    expect(plan.steps[0]!.status).toBe('completed')
+    expect(store.getTask(t.id)!.status).not.toBe('blocked')
+  })
+
+  // The retry is a real decision and belongs in the plan's history.
+  it('records why the plan was reopened', async () => {
+    const def = definition({ id: 'flow-research', name: 'r' })
+    agents.register(def, cap(() => ({ status: 'blocked', summary: 'down', outputs: {} }), def))
+
+    const t = await orch.submitRequest({
+      title: 'T', objective: 'find and evaluate an opportunity',
+      type: 'venture_opportunity_evaluation',
+    })
+    await orch.advance(t.id)
+    await orch.advance(t.id)
+
+    const reasons = store.getPlan(t.planId!)!.revisions.map((r) => r.reason).join(' ')
+    expect(reasons).toMatch(/retrying 1 blocked step/)
+  })
+})

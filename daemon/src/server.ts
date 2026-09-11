@@ -765,6 +765,12 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const expiredApprovals = flowOs.store.expireStaleApprovals()
   if (expiredApprovals > 0) console.log(`[os] expired ${expiredApprovals} stale approval request(s)`)
 
+  // The crank. Started here rather than inside createFlowOs, so that
+  // constructing the OS in a test or a script does not silently begin running
+  // work. Stopped on shutdown alongside everything else.
+  flowOs.driver.start()
+  console.log('[os] background driver started')
+
   const scheduler = new DurableScheduler(join(CONFIG_DIR, 'schedules.json'))
   scheduler.register({
     id: 'ingest',
@@ -780,6 +786,24 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     intervalMs: 6 * 3600_000,
     bootDelayMs: 3 * 60_000,
     run: async () => { await research.runOnce() },
+  })
+
+  // Flow Watch, on the durable scheduler rather than the fast driver tick: it
+  // looks at the whole system, and its own attention budget is a daily one, so
+  // asking hourly is already generous.
+  scheduler.register({
+    id: 'flow-watch',
+    intervalMs: 60 * 60_000,
+    bootDelayMs: 4 * 60_000,
+    run: async () => {
+      const task = await flowOs.orchestrator.submitRequest({
+        title: 'Check what needs attention',
+        objective: 'watch the system for anything that needs attention',
+        type: 'watch_sweep',
+        requestedBy: 'schedule',
+      })
+      await flowOs.orchestrator.advance(task.id)
+    },
   })
 
   getEnv('IDEA_SCOUT')
@@ -831,6 +855,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   })
 
   app.addHook('onClose', async () => {
+    flowOs.driver.stop()
     scheduler.stop()
     producers.close()
     research.close()

@@ -24,6 +24,7 @@ import { FlowEventBus } from './events/eventBus.js'
 import { AgentRegistry } from './registry/agentRegistry.js'
 import { ToolRegistry, type HealthCheck } from './registry/toolRegistry.js'
 import { FlowOrchestrator } from './orchestrator/orchestrator.js'
+import { TaskDriver, DEFAULT_DRIVER_CONFIG, type DriverConfig } from './driver/taskDriver.js'
 import type { AgentDefinition, ToolDefinition } from './contracts/index.js'
 import type { AgentDeps } from './agents/deps.js'
 import { createFlowResearchAgent, FLOW_RESEARCH_DEFINITION } from './agents/flowResearchAgent.js'
@@ -38,6 +39,8 @@ export interface FlowOs {
   agents: AgentRegistry
   tools: ToolRegistry
   orchestrator: FlowOrchestrator
+  /** Turns the crank. Created but NOT started — see `createFlowOs`. */
+  driver: TaskDriver
 }
 
 /**
@@ -198,6 +201,8 @@ export interface FlowOsOptions {
   agentDeps?: AgentDeps
   /** Context Graph writer. Optional for the same reason. */
   graph?: (input: unknown) => { nodeId?: string; edgeId?: string; pending?: boolean }
+  /** Overrides for the background driver's limits. */
+  driverConfig?: Partial<DriverConfig>
 }
 
 export function createFlowOs(configDir: string, deps: FlowOsOptions = {}): FlowOs {
@@ -248,5 +253,14 @@ export function createFlowOs(configDir: string, deps: FlowOsOptions = {}): FlowO
   }
 
   const orchestrator = new FlowOrchestrator(store, bus, agents, tools, deps.graph)
-  return { store, bus, agents, tools, orchestrator }
+
+  // Constructed, not started. Nothing autonomous should begin running as a
+  // side effect of wiring an object graph — the daemon starts it explicitly,
+  // and tests get one that sits still unless they call `tick`.
+  const driver = new TaskDriver(
+    store, orchestrator,
+    { ...DEFAULT_DRIVER_CONFIG, ...(deps.driverConfig ?? {}) },
+  )
+
+  return { store, bus, agents, tools, orchestrator, driver }
 }

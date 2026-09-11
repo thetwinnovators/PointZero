@@ -19,7 +19,7 @@ export interface CoreRouteDeps {
 }
 
 export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: CoreRouteDeps): void {
-  const { store, agents, tools, orchestrator } = os
+  const { store, agents, tools, orchestrator, driver } = os
 
   // ── System status ──────────────────────────────────────────────────────────
 
@@ -69,6 +69,7 @@ export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: Co
       // divide by — "no data" and "everything failed" must not render alike.
       metrics,
       health: healthSummary(metrics),
+      driver: driver.status(),
       // Stated so the page can explain what a maturity label means without
       // hardcoding a second copy of the vocabulary.
       maturityMeaning: MATURITY_MEANING,
@@ -222,6 +223,32 @@ export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: Co
       outcomes: store.listOutcomes(50),
       evidence: store.listEvidence({ limit: 50 }),
     }
+  })
+
+  // ── Background driver ──────────────────────────────────────────────────────
+
+  app.get('/os/driver', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return driver.status()
+  })
+
+  app.post('/os/driver/pause', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    driver.pause()
+    return driver.status()
+  })
+
+  app.post('/os/driver/resume', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    driver.resume()
+    return driver.status()
+  })
+
+  /** One pass, now. Useful when the user does not want to wait for the tick,
+   *  and the only way to see what the driver skipped and why. */
+  app.post('/os/driver/tick', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return driver.tick()
   })
 
   // ── Goals ──────────────────────────────────────────────────────────────────
