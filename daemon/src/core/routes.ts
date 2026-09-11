@@ -12,6 +12,7 @@ import type { FastifyInstance } from 'fastify'
 import type { FlowOs } from './bootstrap.js'
 import { isLearningEvent, isFailureEvent, MATURITY_MEANING, type FlowEventType } from './contracts/index.js'
 import { computeMetrics, healthSummary } from './observability/metrics.js'
+import { buildLandscape } from './landscape.js'
 
 /** History returned to the activity and learning feeds. Matches the page's
  *  own ceiling, so the client never asks for more than this will give. */
@@ -227,6 +228,18 @@ export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: Co
       outcomes: store.listOutcomes(50),
       evidence: store.listEvidence({ limit: 50 }),
     }
+  })
+
+  /**
+   * The whole scene in one read.
+   *
+   * One request so the landscape is assembled from a single moment — six
+   * separate reads would let it show an agent working on a task another
+   * response already reported finished.
+   */
+  app.get('/os/landscape', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return buildLandscape(os)
   })
 
   // ── Background driver ──────────────────────────────────────────────────────

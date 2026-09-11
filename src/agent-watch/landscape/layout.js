@@ -1,0 +1,164 @@
+// src/agent-watch/landscape/layout.js
+//
+// Where each agent stands, and the vocabulary the scene speaks.
+//
+// ── Why the browser lays this out, not arithmetic ────────────────────────────
+//
+// Two earlier attempts failed in instructive ways.
+//
+// The first projected workspaces onto an isometric grid and let the browser
+// scale one big SVG to the stage width. The labels scaled with it: a scene wide
+// enough to separate nine workspaces, squeezed into a 570px column, rendered
+// 12px text at 7px and put the cards on top of each other. Spacing them further
+// apart only traded overlap for illegibility.
+//
+// The second computed pixel positions here and placed cards absolutely. That
+// fixed the text size, and I checked 68,000 pairs of positions for overlap and
+// found none — but the check assumed a card height I had guessed rather than
+// measured. Real cards run 182-205px against an assumed 166, and at two columns
+// the half-column stagger is narrower than a card, so a tall card would have
+// landed on the row below. The arithmetic was sound; its input was wrong.
+//
+// So the cards are laid out by CSS Grid, which cannot overlap them whatever
+// they contain — no height assumption to get wrong. The isometric read comes
+// from diamond platforms and a per-column vertical step, and a per-column step
+// is safe by construction: it moves a whole column together, so it changes no
+// gap between any two cards.
+//
+// Route endpoints are then measured from the laid-out DOM rather than predicted,
+// so the drawn scene and the real scene cannot disagree.
+
+/** Minimum card width. The column count is derived from it, so a card can never
+ *  be squeezed below the width its text was designed for. */
+export const CARD_W = 172
+
+/** Gap between grid tracks, and the vertical step applied per column to give
+ *  the scene its isometric descent. */
+export const GRID_GAP_X = 20
+export const GRID_GAP_Y = 26
+export const COL_STEP_Y = 26
+
+const PAD_X = 16
+
+/**
+ * How many columns fit a container of this width.
+ *
+ * Capped at three: beyond that the routes between workspaces cross far enough
+ * to stop being readable, which is the thing they exist to be.
+ */
+export function columnsFor(width) {
+  const usable = Math.max(width - PAD_X * 2, CARD_W)
+  return Math.max(1, Math.min(3, Math.floor((usable + GRID_GAP_X) / (CARD_W + GRID_GAP_X))))
+}
+
+/** The roster, in draw order. Index decides placement; the grid decides where
+ *  that index lands, so the reading order is stable at every width — the user's
+ *  mental map of where Research sits has to survive a resize. */
+export const WORKSPACES = [
+  {
+    id: 'flow-watch',
+    workspace: 'Watchtower',
+    role: 'Detects meaningful signals, changes, and issues',
+    accent: '#c084fc',
+  },
+  {
+    id: 'flow-orchestrator',
+    workspace: 'Command Tower',
+    role: 'Plans, routes, and coordinates FlowAgent work',
+    accent: '#2dd4bf',
+  },
+  {
+    id: 'flow-research',
+    workspace: 'Research Studio',
+    role: 'Finds, compares, and verifies evidence',
+    accent: '#38bdf8',
+  },
+  {
+    id: 'venture-flow',
+    workspace: 'Innovation Lab',
+    role: 'Turns real problems into testable opportunities',
+    accent: '#a78bfa',
+  },
+  {
+    id: 'flow-critic',
+    workspace: 'Review Chamber',
+    role: 'Challenges evidence, assumptions, and risks',
+    accent: '#fbbf24',
+  },
+  {
+    id: 'flow-lab',
+    workspace: 'Experiment Workshop',
+    role: 'Designs and evaluates measurable experiments',
+    accent: '#f472b6',
+  },
+  {
+    id: 'flow-money',
+    workspace: 'Finance Desk',
+    role: 'Analyses financial goals, tradeoffs, and scenarios',
+    accent: '#34d399',
+  },
+  {
+    id: 'flow-trade',
+    workspace: 'Market Terminal',
+    role: 'Evaluates paper-trade strategies, context, and risk',
+    accent: '#22d3ee',
+  },
+  {
+    id: 'operations',
+    workspace: 'Operations Hub',
+    role: 'Organises tasks, projects, workflows, and execution',
+    accent: '#818cf8',
+  },
+]
+
+export const byId = Object.fromEntries(WORKSPACES.map((w) => [w.id, w]))
+
+// ── Status and maturity vocabulary ───────────────────────────────────────────
+//
+// Each carries a word as well as a colour, because status must never be
+// communicated by colour alone.
+
+export const STATUS = {
+  working:              { label: 'Working',         color: '#38bdf8', mark: '▶' },
+  available:            { label: 'Available',       color: '#94a3b8', mark: '•' },
+  waiting_for_approval: { label: 'Waiting for you', color: '#fbbf24', mark: '!' },
+  blocked:              { label: 'Blocked',         color: '#fb923c', mark: '⊘' },
+  error:                { label: 'Error',           color: '#fb7185', mark: '✕' },
+  disabled:             { label: 'Disabled',        color: '#64748b', mark: '–' },
+}
+
+export const MATURITY = {
+  planned:    { label: 'Planned',    color: '#94a3b8', note: 'Declared, not built' },
+  prototype:  { label: 'Prototype',  color: '#a78bfa', note: 'Works in limited paths' },
+  active:     { label: 'Active',     color: '#38bdf8', note: 'Supports real tasks' },
+  validated:  { label: 'Validated',  color: '#34d399', note: 'Tested and stable' },
+  restricted: { label: 'Restricted', color: '#fbbf24', note: 'Strict safety controls' },
+  deprecated: { label: 'Deprecated', color: '#64748b', note: 'No new work' },
+}
+
+export const TOOL_ACCESS = {
+  connected:           { label: 'Connected',        color: '#34d399' },
+  available:           { label: 'Available',        color: '#7dd3fc' },
+  requires_permission: { label: 'Needs permission', color: '#fbbf24' },
+  unavailable:         { label: 'Unavailable',      color: '#64748b' },
+}
+
+/** A short glyph per tool, so a tool row reads without a legend. */
+export const TOOL_GLYPH = {
+  web_research:   '🔎',
+  knowledge_base: '📚',
+  context_graph:  '🕸',
+  task_system:    '✅',
+  alpaca_paper:   '🛡',
+}
+
+/**
+ * Whether a workspace should be drawn as unbuilt.
+ *
+ * Keyed on the implementation, not the label: an agent with no capability
+ * registered is a blueprint whatever its definition claims, and this is the one
+ * place the scene decides that.
+ */
+export function isBlueprint(agent) {
+  return agent.maturity === 'planned' || !agent.hasImplementation
+}

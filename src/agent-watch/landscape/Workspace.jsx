@@ -1,0 +1,230 @@
+// src/agent-watch/landscape/Workspace.jsx
+//
+// One agent's place in the landscape: the bot, a progress bar above it while it
+// has work, and a card underneath saying what is happening.
+//
+// ── Everything here is a claim about the runtime ─────────────────────────────
+//
+// The bot's appearance is decided by AgentBot from the agent's real maturity,
+// implementation and status — an unbuilt agent is drawn powered down, not
+// styled differently. The progress bar reads from real plan steps and refuses
+// to show a number nobody counted. The tool chips show the Tool Registry's own
+// state. The approval badge exists only while a pending ApprovalRequest does.
+//
+// ── Nothing here may size itself ─────────────────────────────────────────────
+//
+// The workspace fills its grid cell and takes its height from its content. It
+// must never set its own width or push past its cell: CSS Grid is what
+// guarantees two cards cannot overlap, and a `min-width` or an unwrapped long
+// string is exactly how a card escapes its track and breaks that guarantee.
+// Every string below is clamped or truncated for that reason.
+
+import AgentBot, { progressReading } from '../AgentBot.jsx'
+import { STATUS, MATURITY, TOOL_ACCESS, TOOL_GLYPH, isBlueprint } from './layout.js'
+
+/**
+ * The bar above a working bot.
+ *
+ * Three states, and the middle one is why this is not a one-liner: a task that
+ * is running and reporting nothing has no percentage, so the bar sweeps and
+ * says "working" instead of filling to 0% and claiming nothing has happened.
+ */
+function ProgressBar({ reading, halted }) {
+  const { value, label, tone, caption } = reading
+  return (
+    <div className="w-full px-0.5" aria-label={`Progress: ${label}`}>
+      <div className="flex items-center justify-between gap-2 mb-[3px]">
+        <span className="text-[9px] text-white/40 truncate">{caption}</span>
+        <span className="text-[9px] tabular-nums flex-shrink-0" style={{ color: tone }}>{label}</span>
+      </div>
+      <div
+        className="h-[3px] rounded-full overflow-hidden relative"
+        style={{ background: 'rgba(255,255,255,0.09)' }}
+        role="progressbar"
+        aria-valuenow={value != null ? Math.round(value * 100) : undefined}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        {value != null ? (
+          <div
+            className="h-full rounded-full transition-[width] duration-700 ease-out"
+            style={{
+              width: `${Math.max(2, value * 100)}%`,
+              background: tone,
+              // A halted bar must not pulse like a moving one. The fill still
+              // shows how far the work got; the glow is what says "and it is
+              // still going", so it comes off when it isn't.
+              boxShadow: halted ? 'none' : `0 0 8px ${tone}`,
+              opacity: halted ? 0.55 : 1,
+            }}
+          />
+        ) : halted ? (
+          // Nothing is moving, so nothing sweeps. An empty track under a
+          // "blocked" label is the truth: no measurement, and no motion either.
+          <div className="h-full rounded-full" style={{ width: '100%', background: 'rgba(255,255,255,0.06)' }} />
+        ) : (
+          <div
+            className="agent-progress-sweep h-full rounded-full"
+            style={{ background: `linear-gradient(90deg, transparent, ${tone}, transparent)` }}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default function Workspace({
+  spec, agent, task, approvals, botRef,
+  onOpenAgent, onOpenApproval, onOpenTool, focused, dimmed,
+}) {
+  const blueprint = isBlueprint(agent)
+  const status = STATUS[agent.status] ?? STATUS.available
+  const maturity = MATURITY[agent.maturity] ?? MATURITY.planned
+  const accent = blueprint ? '#64748b' : spec.accent
+
+  const needsApproval = approvals.length > 0
+  const halted = agent.status === 'blocked' || agent.status === 'waiting_for_approval'
+    || agent.status === 'error'
+
+  /** The one line under the status. `known` is false when the runtime recorded
+   *  no reason, so the card can say that instead of filling the gap. */
+  const detail = (() => {
+    if (blueprint) {
+      return { known: true, text: agent.statusMessage ?? 'Declared in the architecture; not built.' }
+    }
+    const said = agent.currentStep?.objective
+      ?? agent.currentTaskTitle
+      ?? agent.lastError
+      ?? task?.statusMessage
+    if (said) return { known: true, text: said }
+    if (halted) return { known: false, text: `${status.label} — no reason recorded.` }
+    return { known: true, text: spec.role }
+  })()
+
+  // Plan steps are a real fraction even when the task itself reports no
+  // number, so the bar prefers the agent's own reading and falls back to them.
+  const reading = blueprint ? null : (
+    progressReading(agent)
+    ?? (task && task.stepsTotal > 0
+      ? {
+          value: task.progress,
+          label: `${task.stepsDone} of ${task.stepsTotal} steps`,
+          caption: task.title,
+          tone: accent,
+        }
+      : null)
+  )
+
+  return (
+    <div
+      className="landscape-workspace"
+      style={{ opacity: dimmed ? 0.32 : 1 }}
+      role="button"
+      tabIndex={0}
+      aria-label={`${agent.name}. ${maturity.label}. ${status.label}. ${agent.currentTaskTitle ?? 'No current task'}`}
+      onClick={(e) => { e.stopPropagation(); onOpenAgent(agent.id) }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenAgent(agent.id) }
+      }}
+    >
+      {/* ── Progress, above the bot ── */}
+      <div style={{ height: 26 }} className="flex items-end">
+        {reading && <ProgressBar reading={reading} halted={halted} />}
+      </div>
+
+      {/* ── The bot, with whatever is demanding attention pinned to it ── */}
+      <div ref={botRef} className="relative flex justify-center" style={{ height: 66 }}>
+        <AgentBot agent={agent} size={62} />
+
+        {needsApproval && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onOpenApproval(approvals[0].id) }}
+            className="landscape-beacon"
+            style={{ borderColor: '#fbbf24', color: '#fbbf24', background: 'rgba(251,191,36,0.14)' }}
+            aria-label={`${approvals.length} approval${approvals.length > 1 ? 's' : ''} waiting from ${agent.name}`}
+          >
+            {approvals.length > 1 ? approvals.length : '!'}
+          </button>
+        )}
+        {agent.recentLearningCount > 0 && (
+          <span
+            className="landscape-marker"
+            style={{ borderColor: '#34d399', color: '#34d399', background: 'rgba(52,211,153,0.14)' }}
+            title={`${agent.recentLearningCount} recent learning records`}
+          >
+            {agent.recentLearningCount}
+          </span>
+        )}
+      </div>
+
+      {/* ── The card ── */}
+      <div
+        className="landscape-card"
+        style={{
+          borderColor: focused ? accent : blueprint ? 'rgba(148,163,184,0.25)' : `${accent}3d`,
+          boxShadow: focused ? `0 0 0 1px ${accent}` : undefined,
+        }}
+      >
+        <div className="flex items-baseline justify-between gap-1.5">
+          <span className="text-[12px] font-semibold text-white/92 truncate">{agent.name}</span>
+          <span
+            title={maturity.note}
+            className="text-[8px] font-semibold rounded-full px-1.5 py-px flex-shrink-0 border"
+            style={{ color: maturity.color, borderColor: `${maturity.color}55` }}
+          >
+            {maturity.label}
+          </span>
+        </div>
+
+        {/* Status, as a word and a mark — never colour alone. */}
+        <div className="flex items-center gap-1 mt-1">
+          <span className="text-[9.5px] font-bold" style={{ color: status.color }}>{status.mark}</span>
+          <span className="text-[10px] font-semibold" style={{ color: status.color }}>{status.label}</span>
+        </div>
+
+        {/* What it is doing, or plainly that it is not. Two lines, clamped —
+            an unbounded line is how a card grows into its neighbour.
+
+            A halted agent must never fall back to its job description: an
+            agent reading "Blocked" above "Finds, compares and verifies
+            evidence" looks like it is doing exactly that. The reason lives on
+            the task, not the agent, so that is where this reads it — and when
+            nothing recorded one, it says so rather than filling the space. */}
+        <p
+          className="text-[9.5px] mt-1 landscape-clamp-2"
+          style={{ color: halted && !detail.known ? 'rgba(252,165,165,0.75)' : 'rgba(255,255,255,0.55)' }}
+        >
+          {detail.text}
+        </p>
+
+        {agent.currentGoalTitle && (
+          <p className="text-[9px] text-white/32 mt-0.5 truncate">for: {agent.currentGoalTitle}</p>
+        )}
+
+        {agent.tools.length > 0 && (
+          <div className="flex gap-1 mt-1.5 flex-wrap">
+            {agent.tools.map((t) => {
+              const tone = TOOL_ACCESS[t.access] ?? TOOL_ACCESS.unavailable
+              return (
+                <button
+                  key={t.toolId}
+                  onClick={(e) => { e.stopPropagation(); onOpenTool(t.toolId) }}
+                  title={`${t.label} — ${tone.label}${t.inUse ? ' · in use now' : ''}${t.error ? ` · ${t.error}` : ''}`}
+                  className="text-[9px] leading-none rounded px-1 py-[3px] border"
+                  style={{
+                    borderColor: `${tone.color}${t.inUse ? 'aa' : '33'}`,
+                    background: t.inUse ? `${tone.color}22` : 'transparent',
+                    opacity: t.access === 'unavailable' ? 0.45 : 1,
+                  }}
+                >
+                  {TOOL_GLYPH[t.toolId] ?? '🔧'}
+                  {t.inUse && <span style={{ color: tone.color, marginLeft: 2 }}>●</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

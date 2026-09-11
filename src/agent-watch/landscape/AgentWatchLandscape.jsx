@@ -1,0 +1,832 @@
+// src/agent-watch/landscape/AgentWatchLandscape.jsx
+//
+// One screen: every agent, what it is doing, what it is waiting on, and what
+// just happened.
+//
+// ── The rule the whole page is built around ──────────────────────────────────
+//
+// Nothing here animates, glows or advances unless a stored record says it is
+// happening. A packet moves only when a plan step finished and the next one
+// started. A tool chip lights only while a run that declared it is open. A
+// beacon exists only while a pending ApprovalRequest does. An operations
+// landscape full of motion is easy to build and tells the user nothing — worse,
+// it tells them something false.
+//
+// ── Two layers, and which one is in charge ───────────────────────────────────
+//
+// The cards are HTML laid out by CSS Grid. The platforms and handoff routes are
+// an SVG underneath, drawn at the positions the cards actually landed on —
+// measured after layout, never predicted. Grid decides; the SVG follows.
+//
+// That order matters. A scaled SVG holding everything shrank the labels to
+// nothing in a narrow column; computing pixel positions myself fixed the text
+// but rested on a card height I had guessed too small, which would have put a
+// tall card on the row below it. Letting the browser place the cards removes
+// the assumption entirely — and measuring the result means the drawn scene and
+// the real scene cannot disagree.
+//
+// ── Progressive disclosure instead of tabs ───────────────────────────────────
+//
+// Agents, tools, activity, approvals and learning all live on this surface.
+// Depth comes from drawers opened on demand, and the deep data (audit trails,
+// full run history, task timelines) is fetched only when a drawer opens — so
+// the landscape stays cheap no matter how much history accumulates.
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, Crosshair, Loader2, Pause, Play, RefreshCw, X } from 'lucide-react'
+import {
+  WORKSPACES, byId, columnsFor, CARD_W, COL_STEP_Y,
+  GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint,
+} from './layout.js'
+import Workspace from './Workspace.jsx'
+import {
+  getOsLandscape, getOsAgent, getOsTask, getOsTools,
+  resolveApproval, advanceOsTask, retryOsTask,
+  pauseOsDriver, resumeOsDriver,
+} from '../../lib/daemon/osApi.js'
+import { usePrefersReducedMotion, usePausedSvgTimeline } from './useReducedMotion.js'
+import '../agentBot.css'
+import './landscape.css'
+
+const POLL_MS = 6_000
+
+/** Size of the isometric plate under a bot. Purely the floor — it carries no
+ *  text, so it is free to be wider than the card. */
+const PLATE_W = 132
+const PLATE_H = 48
+
+const ago = (iso, now) => {
+  if (!iso) return '—'
+  const ms = (now ? Date.parse(now) : Date.now()) - Date.parse(iso)
+  if (!Number.isFinite(ms)) return '—'
+  const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24)
+  return d > 0 ? `${d}d ago` : h > 0 ? `${h}h ago` : m > 0 ? `${m}m ago` : 'just now'
+}
+
+const HEALTH = {
+  healthy: { color: '#34d399', label: 'System healthy' },
+  warning: { color: '#fbbf24', label: 'Needs attention' },
+  error:   { color: '#fb7185', label: 'Errors present' },
+  unknown: { color: '#94a3b8', label: 'Nothing has run' },
+}
+
+// ── Scene layers ─────────────────────────────────────────────────────────────
+
+/** The floor a bot stands on. A blueprint workspace gets a dashed, unpowered
+ *  plate — visibly a plan rather than a place. */
+function Platform({ cx, cy, accent, blueprint, dimmed }) {
+  const pts = `${cx},${cy - PLATE_H / 2} ${cx + PLATE_W / 2},${cy} ${cx},${cy + PLATE_H / 2} ${cx - PLATE_W / 2},${cy}`
+  return (
+    <g opacity={dimmed ? 0.3 : 1} style={{ transition: 'opacity 240ms ease' }}>
+      <polygon
+        points={pts}
+        fill={blueprint ? 'rgba(148,163,184,0.04)' : `${accent}12`}
+        stroke={blueprint ? 'rgba(148,163,184,0.3)' : `${accent}55`}
+        strokeWidth="1.2"
+        strokeDasharray={blueprint ? '5 4' : undefined}
+      />
+      {!blueprint && <polygon points={pts} fill="none" stroke={accent} strokeOpacity="0.14" strokeWidth="4" />}
+    </g>
+  )
+}
+
+/**
+ * A route between two workspaces.
+ *
+ * One route per agent pair. When several tasks share it the count is written
+ * once, in text; it is never expressed by drawing the line again, because a
+ * line drawn five times is five times darker and reads as five times busier for
+ * a reason the runtime never said.
+ *
+ * Inactive routes sit at low opacity so a full board does not become a web of
+ * lines. The packet exists only while `active`, which the server sets from the
+ * upstream step being complete and the downstream one running — not from two
+ * agents merely appearing in the same plan.
+ */
+function HandoffPath({ edge, from, to, onOpen, dimmed }) {
+  if (!from || !to) return null
+
+  const accent = byId[edge.fromAgentId]?.accent ?? '#94a3b8'
+  const x1 = from.x, y1 = from.y
+  const x2 = to.x,   y2 = to.y
+  const mx = (x1 + x2) / 2
+  // Bowed clear of the floor so the route reads as an arc over the scene rather
+  // than a chord through whatever workspace sits between its ends.
+  const my = (y1 + y2) / 2 - Math.max(40, Math.abs(x2 - x1) * 0.16)
+  const d = `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`
+  const shared = edge.taskIds.length
+
+  return (
+    <g opacity={dimmed ? 0.12 : 1} style={{ transition: 'opacity 240ms ease' }}>
+      <path
+        d={d} fill="none" stroke={accent}
+        strokeOpacity={edge.active ? 0.7 : 0.14}
+        strokeWidth={edge.active ? 2 : 1.1}
+        strokeDasharray={edge.active ? undefined : '4 5'}
+        style={{ cursor: 'pointer', pointerEvents: 'stroke' }}
+        onClick={(e) => { e.stopPropagation(); onOpen(edge.primaryTaskId) }}
+      >
+        <title>
+          {`${edge.label}: ${edge.fromAgentId} → ${edge.toAgentId}`}
+          {shared > 1 ? ` · ${shared} tasks` : ` · ${edge.primaryTaskTitle}`}
+          {edge.active ? ' · handing over now' : ''}
+        </title>
+      </path>
+      {edge.active && (
+        <circle r="4" fill={accent}>
+          <animateMotion dur="2.4s" repeatCount="indefinite" path={d} />
+        </circle>
+      )}
+      {/* Named when it is moving, or when enough tasks share it that the route
+          is worth naming at rest. */}
+      {(edge.active || shared > 1) && (
+        <text
+          fontSize="9.5" fill={accent} fillOpacity={edge.active ? 0.95 : 0.5}
+          textAnchor="middle" x={mx} y={my + 12} style={{ pointerEvents: 'none' }}
+        >
+          {edge.label}{shared > 1 ? ` ×${shared}` : ''}
+        </text>
+      )}
+    </g>
+  )
+}
+
+// ── Drawer shell ─────────────────────────────────────────────────────────────
+
+function Drawer({ title, subtitle, onClose, children }) {
+  return (
+    <div className="landscape-drawer" role="dialog" aria-label={title}>
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold text-white/90">{title}</h2>
+          {subtitle && <p className="text-[11.5px] text-white/45 mt-0.5">{subtitle}</p>}
+        </div>
+        <button onClick={onClose} className="text-white/40 hover:text-white p-1" aria-label="Close">
+          <X size={17} />
+        </button>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Section({ title, children }) {
+  return (
+    <section className="mb-3.5">
+      <h3 className="text-[10px] uppercase tracking-wide text-white/35 mb-1.5">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+const Row = ({ k, v, tone }) => (
+  <div className="flex items-start justify-between gap-3 py-[3px]">
+    <span className="text-[11px] text-white/45">{k}</span>
+    <span className="text-[11px] text-right" style={{ color: tone ?? 'rgba(255,255,255,0.78)' }}>{v}</span>
+  </div>
+)
+
+// ── Page ─────────────────────────────────────────────────────────────────────
+
+export default function AgentWatchLandscape() {
+  const [view, setView] = useState(null)
+  const [error, setError] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+
+  const [openAgent, setOpenAgent] = useState(null)
+  const [openTask, setOpenTask] = useState(null)
+  const [openApproval, setOpenApproval] = useState(null)
+  const [openTool, setOpenTool] = useState(null)
+  const [focusActive, setFocusActive] = useState(false)
+
+  const stageRef = useRef(null)
+  const sceneRef = useRef(null)
+  const svgRef = useRef(null)
+  /** One DOM node per workspace, so the platforms and routes can be drawn where
+   *  the cards actually are rather than where arithmetic predicted. */
+  const botRefs = useRef({})
+  const [stageW, setStageW] = useState(0)
+  const [scene, setScene] = useState({ w: 0, h: 0, centres: {} })
+
+  const reducedMotion = usePrefersReducedMotion()
+  // The scene's motion is SMIL, so stopping it is a timeline call, not a
+  // stylesheet rule.
+  usePausedSvgTimeline(svgRef, reducedMotion, [!!view])
+
+  useLayoutEffect(() => {
+    const el = stageRef.current
+    if (!el) return
+    const measure = () => setStageW(el.clientWidth)
+    measure()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure)
+      return () => window.removeEventListener('resize', measure)
+    }
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const load = useCallback(async () => {
+    try {
+      setView(await getOsLandscape())
+      setError(null)
+    } catch (e) {
+      // Never blanked to an empty scene. A failed fetch says nothing about what
+      // the runtime contains, and an empty landscape would claim it does.
+      setError(e?.message ?? String(e))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    load()
+    const t = setInterval(load, POLL_MS)
+    return () => clearInterval(t)
+  }, [load])
+
+  const act = async (fn) => {
+    setBusy(true)
+    try { await fn(); await load() }
+    catch (e) { setError(e?.message ?? String(e)) }
+    finally { setBusy(false) }
+  }
+
+  const agents = view?.agents ?? []
+
+  // Only the agents the runtime actually reports get a place. A workspace drawn
+  // for an agent the daemon has never heard of would be pure decoration.
+  const placed = useMemo(
+    () => WORKSPACES.map((spec) => ({ spec, agent: agents.find((a) => a.id === spec.id) }))
+      .filter((w) => w.agent),
+    [agents],
+  )
+
+  const cols = useMemo(() => columnsFor(stageW || CARD_W), [stageW])
+
+  /**
+   * Where each bot ended up, in scene coordinates.
+   *
+   * Measured after CSS Grid has placed the cards. Predicting these was the bug
+   * the grid rewrite removed — a position I calculate can be wrong about the
+   * page, but a position I read off the page cannot be.
+   */
+  useLayoutEffect(() => {
+    const root = sceneRef.current
+    if (!root) return
+    const base = root.getBoundingClientRect()
+    const centres = {}
+    for (const [id, node] of Object.entries(botRefs.current)) {
+      if (!node || !node.isConnected) continue
+      const b = node.getBoundingClientRect()
+      centres[id] = { x: b.left - base.left + b.width / 2, y: b.top - base.top + b.height / 2 }
+    }
+    setScene({ w: root.clientWidth, h: root.scrollHeight, centres })
+    // Re-measured whenever anything that can move a card changes. `view` is in
+    // here because a card's height follows its content: a task arriving gives an
+    // agent a progress bar and pushes its whole column down.
+  }, [stageW, cols, placed.length, view])
+
+  /**
+   * The one task each agent's card speaks for.
+   *
+   * An agent can have several open tasks — Research currently has four, all
+   * blocked on the same thing. Taking whichever the store returned last would
+   * make the card's reason change between polls for no reason the user could
+   * see, so the choice is explicit: the agent's own current task if it has
+   * one, otherwise the first, which is stable for a stable list.
+   */
+  const taskByAgent = useMemo(() => {
+    const m = {}
+    const currentOf = {}
+    for (const a of agents) if (a.currentTaskId) currentOf[a.id] = a.currentTaskId
+    for (const t of view?.activeTasks ?? []) {
+      const id = t.assignedAgentId
+      if (!id) continue
+      if (!m[id] || currentOf[id] === t.id) m[id] = t
+    }
+    return m
+  }, [view, agents])
+
+  const approvalsByAgent = useMemo(() => {
+    const m = {}
+    for (const a of view?.approvals ?? []) (m[a.requestedByAgentId] ??= []).push(a)
+    return m
+  }, [view])
+
+  /** Which workspaces are in play — Focus dims the rest rather than hiding
+   *  them, so the map stays recognisable. */
+  const activeIds = useMemo(() => new Set(
+    agents.filter((a) => ['working', 'waiting_for_approval', 'blocked', 'error'].includes(a.status))
+      .map((a) => a.id),
+  ), [agents])
+
+  const health = HEALTH[view?.system?.health?.state ?? 'unknown']
+  const sys = view?.system
+
+  return (
+    <div className="p-5 space-y-3">
+      {/* ── Command bar ── */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-white/92">FlowAgent Live Operations</h1>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-[11.5px]">
+            <span className="inline-flex items-center gap-1.5" style={{ color: health.color }}>
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: health.color }} />
+              {health.label}
+            </span>
+            {sys?.activeGoal && (
+              <span className="text-white/50">Goal: <span className="text-white/75">{sys.activeGoal.title}</span></span>
+            )}
+            <span className="text-white/50">{sys?.activeTaskCount ?? 0} active</span>
+            {sys?.pendingApprovalCount > 0 && (
+              <span style={{ color: '#fbbf24' }}>{sys.pendingApprovalCount} need you</span>
+            )}
+            {sys?.blockedCount > 0 && <span style={{ color: '#fb923c' }}>{sys.blockedCount} blocked</span>}
+            {sys?.learningEventCount > 0 && <span style={{ color: '#34d399' }}>{sys.learningEventCount} learned</span>}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setFocusActive((v) => !v)}
+            className="landscape-btn"
+            style={focusActive ? { borderColor: 'rgba(45,212,191,0.5)', color: '#2dd4bf' } : undefined}
+            aria-pressed={focusActive}
+          >
+            <Crosshair size={12} /> Focus active
+          </button>
+          <button
+            onClick={() => act(sys?.driver?.paused ? resumeOsDriver : pauseOsDriver)}
+            className="landscape-btn"
+            disabled={busy || !view}
+          >
+            {sys?.driver?.paused ? <Play size={12} /> : <Pause size={12} />}
+            {sys?.driver?.paused ? 'Resume all' : 'Pause all'}
+          </button>
+          <button onClick={load} className="landscape-btn">
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <div className="rounded-xl border p-3 flex items-start gap-2.5"
+          style={{ borderColor: 'rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.08)' }}>
+          <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" style={{ color: '#f59e0b' }} />
+          <div className="text-[11.5px] text-white/70">
+            Cannot reach the runtime — {error}. The landscape below is the last state it reported,
+            not an empty system.
+          </div>
+        </div>
+      )}
+
+      {sys?.nextAction && (
+        <div className="rounded-lg border px-3 py-2 text-[12px] text-white/80"
+          style={{ borderColor: 'var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.02)' }}>
+          <span className="text-white/40 mr-2">Next</span>{sys.nextAction.action}
+        </div>
+      )}
+
+      <div className="landscape-grid">
+        {/* ── The landscape ── */}
+        <div
+          ref={stageRef}
+          className="landscape-stage"
+          onClick={() => { setOpenAgent(null); setOpenTask(null) }}
+        >
+          {loading && !view && (
+            <div className="absolute inset-0 grid place-items-center text-[12px] text-white/40">
+              <span className="inline-flex items-center gap-2">
+                <Loader2 size={14} className="animate-spin" /> Reading the runtime…
+              </span>
+            </div>
+          )}
+
+          {view && (
+            <div
+              ref={sceneRef}
+              className="landscape-scene"
+              // The gaps come from the same constants `columnsFor` uses. Left
+              // in the stylesheet they were a second source of truth, and a
+              // column count computed from a gap the CSS no longer used would
+              // be wrong in exactly the way this rewrite exists to prevent.
+              style={{
+                '--landscape-cols': cols,
+                '--landscape-gap-x': `${GRID_GAP_X}px`,
+                '--landscape-gap-y': `${GRID_GAP_Y}px`,
+                '--landscape-min-col': `${CARD_W}px`,
+              }}
+            >
+              {/* Floor and routes, sized 1:1 to the scene so nothing is scaled,
+                  and drawn only once the cards have been measured. */}
+              {scene.w > 0 && (
+                <svg
+                  ref={svgRef}
+                  width={scene.w} height={scene.h}
+                  viewBox={`0 0 ${scene.w} ${scene.h}`}
+                  className="landscape-scene-svg"
+                  aria-hidden="true"
+                >
+                  {placed.map(({ spec, agent }) => {
+                    const p = scene.centres[spec.id]
+                    if (!p) return null
+                    return (
+                      <Platform
+                        key={spec.id}
+                        cx={p.x} cy={p.y + 16}
+                        accent={spec.accent}
+                        blueprint={isBlueprint(agent)}
+                        dimmed={focusActive && !activeIds.has(agent.id)}
+                      />
+                    )
+                  })}
+                  <g style={{ pointerEvents: 'auto' }}>
+                    {(view.handoffs ?? []).map((e, i) => (
+                      <HandoffPath
+                        key={`${e.fromAgentId}-${e.toAgentId}-${e.label}-${i}`}
+                        edge={e}
+                        from={scene.centres[e.fromAgentId]}
+                        to={scene.centres[e.toAgentId]}
+                        onOpen={setOpenTask}
+                        dimmed={focusActive && !e.active}
+                      />
+                    ))}
+                  </g>
+                </svg>
+              )}
+
+              {/* The cards. Grid places them; nothing here may position them. */}
+              {placed.map(({ spec, agent }, i) => (
+                <div
+                  key={spec.id}
+                  className="landscape-cell"
+                  // A per-column step, never a per-row one: it moves a whole
+                  // column together, so it cannot change the gap between any
+                  // two cards. That is what makes the isometric descent safe.
+                  style={{ transform: `translateY(${(i % cols) * COL_STEP_Y}px)` }}
+                >
+                  <Workspace
+                    spec={spec}
+                    agent={agent}
+                    task={taskByAgent[agent.id]}
+                    approvals={approvalsByAgent[agent.id] ?? []}
+                    botRef={(node) => { botRefs.current[spec.id] = node }}
+                    onOpenAgent={setOpenAgent}
+                    onOpenApproval={setOpenApproval}
+                    onOpenTool={setOpenTool}
+                    focused={openAgent === agent.id}
+                    dimmed={focusActive && !activeIds.has(agent.id)}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* ── Live activity rail ── */}
+        <aside className="landscape-rail" aria-label="Live activity">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-[10px] uppercase tracking-wide text-white/40">Live now</h2>
+            {view && <span className="text-[10px] text-white/25">{view.activity.length}</span>}
+          </div>
+          {!view?.activity?.length ? (
+            <p className="text-[11.5px] text-white/35 py-6 text-center">Nothing has happened yet.</p>
+          ) : (
+            <div className="landscape-rail-items">
+              {view.activity.slice(0, 30).map((e) => {
+                const accent = byId[e.actorId]?.accent ?? 'rgba(255,255,255,0.35)'
+                const tone = e.kind === 'failure' ? '#fb7185' : e.kind === 'learning' ? '#34d399' : accent
+                return (
+                  <button
+                    key={e.id}
+                    onClick={() => (e.taskId ? setOpenTask(e.taskId) : setOpenAgent(e.actorId))}
+                    className="w-full text-left py-1.5 px-1.5 rounded hover:bg-white/[0.04] transition-colors border-b"
+                    style={{ borderColor: 'var(--color-bg-glass-strong)' }}
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: tone }} />
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-white/80 leading-snug landscape-clamp-2">{e.title}</div>
+                        <div className="text-[9.5px] text-white/30 mt-0.5">
+                          {byId[e.actorId] ? e.actorId : e.actorType} · {ago(e.createdAt, view.now)}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {/* ── Drawers ── */}
+      {openAgent && (
+        <AgentDrawer agentId={openAgent} landscape={view} onClose={() => setOpenAgent(null)} onOpenTask={setOpenTask} />
+      )}
+      {openTask && (
+        <TaskDrawer taskId={openTask} onClose={() => setOpenTask(null)} onAct={act} busy={busy} />
+      )}
+      {openApproval && view && (
+        <ApprovalDrawer
+          approval={view.approvals.find((a) => a.id === openApproval)}
+          onClose={() => setOpenApproval(null)}
+          onDecide={async (decision) => {
+            await act(() => resolveApproval(openApproval, decision))
+            setOpenApproval(null)
+          }}
+          busy={busy}
+        />
+      )}
+      {openTool && <ToolDrawer toolId={openTool} onClose={() => setOpenTool(null)} now={view?.now} />}
+    </div>
+  )
+}
+
+// ── Agent drawer ─────────────────────────────────────────────────────────────
+
+function AgentDrawer({ agentId, landscape, onClose, onOpenTask }) {
+  const [detail, setDetail] = useState(null)
+  const summary = landscape?.agents.find((a) => a.id === agentId)
+  const spec = byId[agentId]
+
+  // Deep data only when the drawer opens.
+  useEffect(() => {
+    let alive = true
+    getOsAgent(agentId).then((d) => { if (alive) setDetail(d) }).catch(() => {})
+    return () => { alive = false }
+  }, [agentId])
+
+  if (!summary) return null
+  const status = STATUS[summary.status] ?? STATUS.available
+
+  return (
+    <Drawer
+      title={summary.name}
+      subtitle={`${spec?.workspace ?? summary.category} · ${spec?.role ?? summary.description}`}
+      onClose={onClose}
+    >
+      <div className="flex items-center gap-2 mb-3">
+        <span style={{ color: status.color }} className="text-[11.5px] font-medium">
+          {status.mark} {status.label}
+        </span>
+        <span className="text-[10px] px-1.5 py-0.5 rounded-full border text-white/55"
+          style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+          {summary.maturity}
+        </span>
+      </div>
+
+      {isBlueprint(summary) && (
+        <p className="text-[11.5px] text-white/55 mb-3 p-2 rounded border"
+          style={{ borderColor: 'rgba(148,163,184,0.3)' }}>
+          {summary.statusMessage
+            ?? 'Declared in the architecture; no implementation is registered, so no work is routed here.'}
+        </p>
+      )}
+
+      {summary.currentTaskId && (
+        <Section title="Working on">
+          <button onClick={() => onOpenTask(summary.currentTaskId)}
+            className="text-left text-[12px] text-white/80 hover:text-white">
+            {summary.currentTaskTitle}
+          </button>
+          {summary.currentStep && (
+            <div className="text-[11px] text-white/45 mt-1">
+              Step {summary.currentStep.order} of {summary.currentStep.total} — {summary.currentStep.objective}
+            </div>
+          )}
+          {summary.currentGoalTitle && (
+            <div className="text-[10.5px] text-white/35 mt-0.5">for: {summary.currentGoalTitle}</div>
+          )}
+        </Section>
+      )}
+
+      <Section title="Authority">
+        <Row k="Permission level" v={summary.requiredPermissionLevel.replace(/_/g, ' ')} />
+        <Row k="Can read" v={summary.readableScopes.join(', ') || 'nothing declared'} />
+        <Row
+          k="Can write"
+          v={summary.writableScopes.join(', ') || 'nothing — it cannot change anything'}
+          tone={summary.writableScopes.length ? undefined : '#34d399'}
+        />
+      </Section>
+
+      {summary.capabilities?.length > 0 && (
+        <Section title="Capabilities">
+          {summary.capabilities.map((c) => <div key={c} className="text-[11px] text-white/65">· {c}</div>)}
+        </Section>
+      )}
+
+      <Section title="Tools">
+        {summary.tools.length === 0
+          ? <p className="text-[11px] text-white/35">No tools available to this agent.</p>
+          : summary.tools.map((t) => {
+              const tone = TOOL_ACCESS[t.access] ?? TOOL_ACCESS.unavailable
+              return (
+                <div key={t.toolId} className="flex items-center justify-between gap-3 py-[3px]">
+                  <span className="text-[11px] text-white/70">{t.label}</span>
+                  <span className="text-[10px]" style={{ color: tone.color }}>
+                    {t.inUse ? 'in use now' : tone.label}
+                  </span>
+                </div>
+              )
+            })}
+      </Section>
+
+      <Section title="Recent runs">
+        {!detail ? (
+          <p className="text-[11px] text-white/30">Loading…</p>
+        ) : detail.recentRuns?.length ? (
+          detail.recentRuns.slice(0, 8).map((r) => (
+            <div key={r.id} className="py-1 border-b last:border-0" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] text-white/70 truncate">{r.outputSummary ?? r.inputSummary ?? r.id}</span>
+                <span className="text-[10px] flex-shrink-0" style={{
+                  color: r.status === 'completed' ? '#34d399'
+                    : r.status === 'failed' ? '#fb7185'
+                    : r.status === 'blocked' ? '#fb923c' : '#94a3b8',
+                }}>{r.status}</span>
+              </div>
+              {r.error && <div className="text-[10px]" style={{ color: '#fca5a5' }}>{r.error}</div>}
+            </div>
+          ))
+        ) : (
+          <p className="text-[11px] text-white/35">This agent has not run yet.</p>
+        )}
+      </Section>
+    </Drawer>
+  )
+}
+
+// ── Task flow drawer ─────────────────────────────────────────────────────────
+
+function TaskDrawer({ taskId, onClose, onAct, busy }) {
+  const [d, setD] = useState(null)
+  useEffect(() => {
+    let alive = true
+    getOsTask(taskId).then((x) => { if (alive) setD(x) }).catch(() => {})
+    return () => { alive = false }
+  }, [taskId])
+
+  if (!d) {
+    return <Drawer title="Task" onClose={onClose}><p className="text-[11px] text-white/30">Loading…</p></Drawer>
+  }
+  const t = d.task
+
+  return (
+    <Drawer title={t.title} subtitle={t.objective} onClose={onClose}>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-white/45 mb-3">
+        <span>{t.status.replace(/_/g, ' ')}</span>
+        {t.assignedAgentId && <span>{t.assignedAgentId}</span>}
+        {t.attempts > 0 && <span>attempt {t.attempts}</span>}
+      </div>
+
+      {t.statusMessage && (
+        <p className="text-[11.5px] mb-3 p-2 rounded border"
+          style={{
+            borderColor: 'var(--color-bg-glass-strong)',
+            color: ['blocked', 'failed'].includes(t.status) ? '#fca5a5' : 'rgba(255,255,255,0.65)',
+          }}>
+          {t.statusMessage}
+        </p>
+      )}
+
+      {d.plan && (
+        <Section title="Plan">
+          <p className="text-[11px] text-white/45 mb-2">{d.plan.expectedOutcome}</p>
+          {d.plan.steps.map((s) => (
+            <div key={s.id} className="flex items-start gap-2 py-[3px]">
+              <span className="text-[10px] text-white/30 w-4 pt-0.5">{s.order}.</span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] text-white/75">{s.objective}</div>
+                <div className="text-[9.5px] text-white/35">
+                  {s.status}{s.assignedAgentId ? ` · ${s.assignedAgentId}` : ''}
+                </div>
+                {s.resultSummary && <div className="text-[10px] text-white/50 mt-0.5">{s.resultSummary}</div>}
+              </div>
+            </div>
+          ))}
+        </Section>
+      )}
+
+      {d.evidence?.length > 0 && (
+        <Section title={`Evidence · ${d.evidence.length}`}>
+          {d.evidence.slice(0, 6).map((e) => (
+            <div key={e.id} className="py-1 border-b last:border-0" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+              <div className="text-[11px] text-white/70">{e.claim}</div>
+              <div className="text-[9.5px] text-white/30">{e.stance} · reliability {e.reliability}</div>
+            </div>
+          ))}
+        </Section>
+      )}
+
+      <div className="flex gap-1.5 mt-3">
+        {['queued', 'running', 'planning'].includes(t.status) && (
+          <button className="landscape-btn" disabled={busy} onClick={() => onAct(() => advanceOsTask(t.id))}>
+            Advance
+          </button>
+        )}
+        {t.status === 'failed' && (
+          <button className="landscape-btn" disabled={busy} onClick={() => onAct(() => retryOsTask(t.id))}>
+            Retry
+          </button>
+        )}
+      </div>
+    </Drawer>
+  )
+}
+
+// ── Approval drawer ──────────────────────────────────────────────────────────
+
+function ApprovalDrawer({ approval, onClose, onDecide, busy }) {
+  if (!approval) return null
+  return (
+    <Drawer title={approval.title} subtitle={`Requested by ${approval.requestedByAgentId}`} onClose={onClose}>
+      <p className="text-[12px] text-white/70 mb-3">{approval.description}</p>
+
+      {/* A prompt that cannot say why it is being shown trains the user to
+          click yes. */}
+      <p className="text-[11px] text-white/55 mb-3 border-l-2 pl-2" style={{ borderColor: 'rgba(251,191,36,0.5)' }}>
+        {approval.reasonRequired}
+      </p>
+
+      <Section title="If you approve">
+        <p className="text-[11px] text-white/65">{approval.expectedOutcome ?? 'The task continues.'}</p>
+      </Section>
+
+      {approval.risks?.length > 0 && (
+        <Section title="Risks">
+          {approval.risks.map((r, i) => <div key={i} className="text-[11px] text-white/55">· {r}</div>)}
+        </Section>
+      )}
+
+      <details className="mb-3">
+        <summary className="text-[10.5px] text-white/40 cursor-pointer hover:text-white/70">
+          Exactly what will happen
+        </summary>
+        <pre className="text-[10px] text-white/50 mt-1.5 overflow-x-auto p-2 rounded" style={{ background: 'rgba(0,0,0,0.3)' }}>
+          {JSON.stringify(approval.proposedAction, null, 2)}
+        </pre>
+      </details>
+
+      <div className="flex gap-2">
+        <button disabled={busy} onClick={() => onDecide('approved')}
+          className="text-[11.5px] px-3 py-1.5 rounded border font-medium disabled:opacity-40"
+          style={{ borderColor: 'rgba(52,211,153,0.45)', color: '#34d399', background: 'rgba(52,211,153,0.08)' }}>
+          Approve
+        </button>
+        <button disabled={busy} onClick={() => onDecide('denied')}
+          className="text-[11.5px] px-3 py-1.5 rounded border font-medium disabled:opacity-40"
+          style={{ borderColor: 'var(--color-bg-glass-strong)', color: 'rgba(255,255,255,0.6)' }}>
+          Decline
+        </button>
+      </div>
+    </Drawer>
+  )
+}
+
+// ── Tool drawer ──────────────────────────────────────────────────────────────
+
+function ToolDrawer({ toolId, onClose, now }) {
+  const [tools, setTools] = useState(null)
+  useEffect(() => {
+    let alive = true
+    getOsTools().then((t) => { if (alive) setTools(t) }).catch(() => {})
+    return () => { alive = false }
+  }, [toolId])
+
+  const tool = tools?.find((t) => t.id === toolId)
+  if (!tools) {
+    return <Drawer title="Tool" onClose={onClose}><p className="text-[11px] text-white/30">Loading…</p></Drawer>
+  }
+  if (!tool) {
+    return <Drawer title="Tool" onClose={onClose}><p className="text-[11px] text-white/40">No such tool.</p></Drawer>
+  }
+
+  return (
+    <Drawer title={tool.name} subtitle={tool.description} onClose={onClose}>
+      <Section title="State">
+        <Row k="Status" v={tool.status.replace(/_/g, ' ')} />
+        <Row k="Last used" v={tool.lastUsedAt ? ago(tool.lastUsedAt, now) : 'never'} />
+        {tool.lastCheckedAt && <Row k="Last checked" v={ago(tool.lastCheckedAt, now)} />}
+        {tool.lastError && <Row k="Last error" v={tool.lastError} tone="#fca5a5" />}
+      </Section>
+      <Section title="Available to">
+        <p className="text-[11px] text-white/65">
+          {tool.agentsWithAccess?.length ? tool.agentsWithAccess.join(', ') : 'no agent'}
+        </p>
+      </Section>
+      <Section title="Actions">
+        <p className="text-[11px] text-white/65">{tool.supportedActions.join(', ') || 'none'}</p>
+        {tool.requiresUserApprovalFor?.length > 0 && (
+          <p className="text-[10.5px] mt-1" style={{ color: '#fbbf24' }}>
+            Needs approval: {tool.requiresUserApprovalFor.join(', ')}
+          </p>
+        )}
+      </Section>
+    </Drawer>
+  )
+}

@@ -49,3 +49,12 @@ export const resolveApproval = (id, decision, note) =>
   call(`/os/approvals/${encodeURIComponent(id)}`, 'POST', { decision, note })
 export const getOsLearning   = () => call('/os/learning')
 export const getOsGoals      = () => call('/os/goals')
+
+// One assembled read for the operations landscape. Deliberately a single call:
+// a scene stitched from six responses shows six different moments, and an agent
+// can appear to be working on a task another response already reported finished.
+export const getOsLandscape  = () => call('/os/landscape')
+
+export const getOsDriver     = () => call('/os/driver')
+export const pauseOsDriver   = () => call('/os/driver/pause', 'POST')
+export const resumeOsDriver  = () => call('/os/driver/resume', 'POST')

@@ -1,0 +1,349 @@
+// daemon/src/core/landscape.ts
+//
+// One assembled view of the runtime, for the operations landscape.
+//
+// ── Why one endpoint ─────────────────────────────────────────────────────────
+//
+// The landscape shows every agent, its current work, its tools, the handoffs
+// between agents, pending approvals and recent activity — all at once. Fetching
+// those separately means six round trips whose results are from six slightly
+// different moments, and a scene assembled from those can show an agent working
+// on a task that another response already says finished. One read, one moment.
+//
+// It also keeps the page cheap: nothing here loads a task's full history, its
+// audit trail or its event log. Those are fetched when a drawer opens.
+
+import type { FlowOs } from './bootstrap.js'
+import { isLearningEvent, isFailureEvent, type AgentTask } from './contracts/index.js'
+import { computeMetrics, healthSummary } from './observability/metrics.js'
+
+export interface HandoffEdge {
+  fromAgentId: string
+  toAgentId: string
+  /** What passed between them, named for the step that produced it. */
+  label: string
+  /** True when any task on this route is mid-handoff right now — the upstream
+   *  step finished and the downstream one is running. The scene uses this to
+   *  decide whether a packet moves, and motion not tied to a real handoff is
+   *  the thing the spec forbids most clearly. */
+  active: boolean
+  /** Every task currently routing through this pair. One route per pair, not
+   *  one per task: five tasks sharing a route drew five identical curves, and
+   *  the overdraw made a shared route look busier than a private one for
+   *  reasons that had nothing to do with the runtime. */
+  taskIds: string[]
+  /** What opening this route shows — the task actually handing over if there
+   *  is one, otherwise the first. */
+  primaryTaskId: string
+  primaryTaskTitle: string
+}
+
+export interface LandscapeAgent {
+  id: string
+  name: string
+  shortName: string
+  category: string
+  maturity: string
+  description: string
+  statusMessage?: string
+  status: string
+  hasImplementation: boolean
+  requiredPermissionLevel: string
+  readableScopes: string[]
+  writableScopes: string[]
+  capabilities: string[]
+
+  currentTaskId?: string
+  currentTaskTitle?: string
+  currentTaskProgress?: number
+  currentStep?: { order: number; total: number; objective: string }
+  /** The goal the current work serves, resolved so the label can say why. */
+  currentGoalTitle?: string
+
+  completedTaskCount: number
+  lastActivityAt?: string
+  lastError?: string
+
+  /** Tools this agent may use, with their real state. */
+  tools: Array<{
+    toolId: string
+    label: string
+    description: string
+    access: string
+    actions: string[]
+    lastUsedAt?: string
+    error?: string
+    /** True while this agent has a run in flight that declared the tool. */
+    inUse: boolean
+  }>
+
+  pendingApprovalIds: string[]
+  /** Learning records this agent produced recently. */
+  recentLearningCount: number
+}
+
+export interface LandscapeView {
+  agents: LandscapeAgent[]
+  handoffs: HandoffEdge[]
+  approvals: Array<{
+    id: string
+    title: string
+    description: string
+    requestedByAgentId: string
+    relatedTaskId?: string
+    actionType: string
+    riskLevel: string
+    reasonRequired: string
+    expectedOutcome?: string
+    risks: string[]
+    proposedAction: Record<string, unknown>
+    requestedAt: string
+  }>
+  activity: Array<{
+    id: string
+    type: string
+    actorId: string
+    actorType: string
+    title: string
+    summary?: string
+    taskId?: string
+    createdAt: string
+    kind: 'learning' | 'failure' | 'normal'
+  }>
+  activeTasks: Array<{
+    id: string
+    title: string
+    objective: string
+    status: string
+    /** Why the task is in this state. For a blocked or failed task this is the
+     *  only place the reason is recorded — the agent snapshot does not carry
+     *  one, so a card that does not read this has nothing to say about why an
+     *  agent stopped. */
+    statusMessage?: string
+    assignedAgentId?: string
+    goalTitle?: string
+    planId?: string
+    stepsTotal: number
+    stepsDone: number
+    progress: number | null
+  }>
+  system: {
+    health: { state: 'healthy' | 'warning' | 'error' | 'unknown'; message: string }
+    activeGoal?: { id: string; title: string }
+    activeTaskCount: number
+    pendingApprovalCount: number
+    learningEventCount: number
+    blockedCount: number
+    failedCount: number
+    driver: { running: boolean; paused: boolean }
+    nextAction: { action: string; taskId?: string; approvalId?: string }
+  }
+  /** Server time, so the client can age timestamps without trusting its clock
+   *  to agree with the daemon's. */
+  now: string
+}
+
+/**
+ * Which step objective produced what, for handoff labels. Derived from the step
+ * text rather than invented, so a renamed plan step renames the label.
+ *
+ * Order matters, and it is specific-before-general. A review step reads
+ * "Review the hypothesis for evidence quality, assumptions and risks" — it
+ * mentions both evidence and hypothesis, but what it hands downstream is a
+ * review. Testing evidence first labelled every critic handoff "Evidence",
+ * which named the input instead of the output.
+ */
+export function handoffLabel(objective: string): string {
+  const t = objective.toLowerCase()
+  if (t.includes('review') || t.includes('critiqu') || t.includes('critic')) return 'Review'
+  if (t.includes('experiment') || t.includes('validat')) return 'Experiment'
+  if (t.includes('hypothes') || t.includes('frame the problem')) return 'Hypothesis'
+  if (t.includes('evidence') || t.includes('gather') || t.includes('research')) return 'Evidence'
+  return 'Result'
+}
+
+export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeView {
+  const { store, agents, tools, orchestrator, driver } = os
+
+  const snapshots = agents.snapshotAll()
+  const pending = store.listApprovals({ status: 'pending', limit: 100 })
+  const events = store.listEvents({ limit: 60 })
+  const goals = store.listGoals({ status: 'active' })
+  const metrics = computeMetrics(store, snapshots.map((a) => a.id), now)
+
+  const live = store.listTasks({
+    status: ['running', 'planning', 'queued', 'waiting_for_approval', 'blocked'],
+    limit: 100,
+  })
+
+  // Runs still open, so a tool can be shown in use only while one actually is.
+  const openRuns = store.listRuns({ limit: 100 }).filter((r) => r.status === 'running')
+  const toolsInUse = new Set(openRuns.flatMap((r) => r.permissionChecks ?? []))
+
+  const goalTitle = (t: AgentTask) =>
+    t.goalIds.map((id) => store.getGoal(id)?.title).filter(Boolean)[0] as string | undefined
+
+  const landscapeAgents: LandscapeAgent[] = snapshots.map((a) => {
+    const current = a.currentTaskId ? store.getTask(a.currentTaskId) : null
+    return {
+      id: a.id,
+      name: a.name,
+      shortName: a.shortName,
+      category: a.category,
+      maturity: a.maturity,
+      description: a.description,
+      statusMessage: a.statusMessage,
+      status: a.status,
+      hasImplementation: a.hasImplementation,
+      requiredPermissionLevel: a.requiredPermissionLevel,
+      readableScopes: a.readableScopes,
+      writableScopes: a.writableScopes,
+      capabilities: a.capabilities,
+      currentTaskId: a.currentTaskId,
+      currentTaskTitle: a.currentTaskTitle,
+      currentTaskProgress: a.currentTaskProgress,
+      currentStep: a.currentStep,
+      currentGoalTitle: current ? goalTitle(current) : undefined,
+      completedTaskCount: a.completedTaskCount,
+      lastActivityAt: a.lastActivityAt,
+      lastError: a.lastError,
+      tools: tools.accessFor(a.id).map((t) => ({
+        ...t,
+        // Only while a run of THIS agent declared it. A tool another agent is
+        // using must not light up here.
+        inUse: toolsInUse.has(t.toolId)
+          && openRuns.some((r) => r.agentId === a.id && (r.permissionChecks ?? []).includes(t.toolId)),
+      })),
+      pendingApprovalIds: pending.filter((p) => p.requestedByAgentId === a.id).map((p) => p.id),
+      recentLearningCount: events.filter((e) => isLearningEvent(e.type) && e.actorId === a.id).length,
+    }
+  })
+
+  // Handoffs come from plan steps, which is where a real sequence between
+  // agents is actually recorded. Nothing is inferred from proximity or from
+  // which agents happen to be busy.
+  //
+  // Collapsed to one edge per (from, to, label): five tasks running the same
+  // plan shape produced five identical curves stacked on each other, and the
+  // stroke that resulted was five times denser for a reason the user could not
+  // see and that said nothing about the work.
+  const edges = new Map<string, HandoffEdge>()
+  for (const task of live) {
+    if (!task.planId) continue
+    const plan = store.getPlan(task.planId)
+    if (!plan) continue
+    const ordered = [...plan.steps].sort((a, b) => a.order - b.order)
+    for (let i = 0; i < ordered.length - 1; i++) {
+      const from = ordered[i]!
+      const to = ordered[i + 1]!
+      if (!from.assignedAgentId || !to.assignedAgentId) continue
+      if (from.assignedAgentId === to.assignedAgentId) continue
+
+      const label = handoffLabel(from.objective)
+      // The packet moves only when the handoff is genuinely happening: the
+      // upstream step finished and the downstream one is running now.
+      const active = from.status === 'completed' && to.status === 'running'
+      const key = `${from.assignedAgentId}>${to.assignedAgentId}>${label}`
+
+      const existing = edges.get(key)
+      if (!existing) {
+        edges.set(key, {
+          fromAgentId: from.assignedAgentId,
+          toAgentId: to.assignedAgentId,
+          label,
+          active,
+          taskIds: [task.id],
+          primaryTaskId: task.id,
+          primaryTaskTitle: task.title,
+        })
+        continue
+      }
+      existing.taskIds.push(task.id)
+      // The first genuinely-handing-over task claims the route, so clicking a
+      // live packet opens the task that is moving, not whichever plan the
+      // store happened to return first.
+      if (active && !existing.active) {
+        existing.primaryTaskId = task.id
+        existing.primaryTaskTitle = task.title
+      }
+      existing.active ||= active
+    }
+  }
+  const handoffs: HandoffEdge[] = [...edges.values()]
+
+  const blocked = live.filter((t) => t.status === 'blocked')
+  const failedTasks = store.listTasks({ status: ['failed'], limit: 100 })
+
+  const health: LandscapeView['system']['health'] =
+    metrics.tasks.total === 0
+      ? { state: 'unknown', message: 'Nothing has run yet.' }
+      : failedTasks.length > 0
+        ? { state: 'error', message: healthSummary(metrics) }
+        : (blocked.length > 0 || pending.length > 0)
+          ? { state: 'warning', message: healthSummary(metrics) }
+          : { state: 'healthy', message: healthSummary(metrics) }
+
+  return {
+    agents: landscapeAgents,
+    handoffs,
+    approvals: pending.map((p) => ({
+      id: p.id,
+      title: p.title,
+      description: p.description,
+      requestedByAgentId: p.requestedByAgentId,
+      relatedTaskId: p.relatedTaskId,
+      actionType: p.actionType,
+      riskLevel: p.riskLevel,
+      reasonRequired: p.reasonRequired,
+      expectedOutcome: p.expectedOutcome,
+      risks: p.risks,
+      proposedAction: p.proposedAction,
+      requestedAt: p.requestedAt,
+    })),
+    activity: events.slice(0, 40).map((e) => ({
+      id: e.id,
+      type: e.type,
+      actorId: e.actorId,
+      actorType: e.actorType,
+      title: e.title,
+      summary: e.summary,
+      taskId: e.taskId,
+      createdAt: e.createdAt,
+      kind: isLearningEvent(e.type) ? 'learning' : isFailureEvent(e.type) ? 'failure' : 'normal',
+    })),
+    activeTasks: live.map((t) => {
+      const plan = t.planId ? store.getPlan(t.planId) : null
+      const stepsTotal = plan?.steps.length ?? 0
+      const stepsDone = plan?.steps.filter((s) => s.status === 'completed' || s.status === 'skipped').length ?? 0
+      return {
+        id: t.id,
+        title: t.title,
+        objective: t.objective,
+        status: t.status,
+        statusMessage: t.statusMessage,
+        assignedAgentId: t.assignedAgentId,
+        goalTitle: goalTitle(t),
+        planId: t.planId,
+        stepsTotal,
+        stepsDone,
+        // Null rather than 0 when there is nothing to measure — the same
+        // distinction the progress bar keeps.
+        progress: typeof t.progress === 'number'
+          ? t.progress
+          : stepsTotal > 0 ? stepsDone / stepsTotal : null,
+      }
+    }),
+    system: {
+      health,
+      activeGoal: goals[0] ? { id: goals[0].id, title: goals[0].title } : undefined,
+      activeTaskCount: live.filter((t) => t.status === 'running' || t.status === 'planning').length,
+      pendingApprovalCount: pending.length,
+      learningEventCount: events.filter((e) => isLearningEvent(e.type)).length,
+      blockedCount: blocked.length,
+      failedCount: failedTasks.length,
+      driver: { running: driver.status().running, paused: driver.status().paused },
+      nextAction: orchestrator.determineNextAction(),
+    },
+    now: now.toISOString(),
+  }
+}

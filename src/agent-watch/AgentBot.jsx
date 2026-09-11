@@ -244,9 +244,10 @@ export function AgentAvatar({ actorId, agents, size = 22, title }) {
  *   step-derived  — no task-level number, but the plan knows which step of how
  *                   many, which is a real fraction and better than nothing
  */
-export function AgentProgress({ agent }) {
-  const working = agent.status === 'working'
-  if (!working) return null
+export function progressReading(agent) {
+  // An agent with no task in hand has no progress to report — and an empty bar
+  // would claim it had made none.
+  if (!agent.currentTaskId && agent.status !== 'working') return null
 
   const explicit = typeof agent.currentTaskProgress === 'number'
     ? Math.max(0, Math.min(1, agent.currentTaskProgress))
@@ -257,20 +258,30 @@ export function AgentProgress({ agent }) {
   const fromStep = step && step.total > 0 ? (step.order - 1) / step.total : null
 
   const value = explicit ?? fromStep
-  const label = explicit != null
-    ? `${Math.round(explicit * 100)}%`
-    : step
-      ? `step ${step.order} of ${step.total}`
-      : 'working'
+  return {
+    value,
+    label: explicit != null
+      ? `${Math.round(explicit * 100)}%`
+      : step
+        ? `step ${step.order} of ${step.total}`
+        : 'working',
+    // What the bar is measuring, so it can never be read as pure progress when
+    // the work is in fact halted at that point.
+    caption: step?.objective ?? agent.currentTaskTitle ?? 'Working',
+    tone: PALETTE[agent.category]?.base ?? '#38bdf8',
+  }
+}
 
-  const tone = PALETTE[agent.category]?.base ?? '#38bdf8'
+export function AgentProgress({ agent }) {
+  if (agent.status !== 'working') return null
+  const reading = progressReading(agent)
+  if (!reading) return null
+  const { value, label, tone, caption } = reading
 
   return (
     <div className="w-full mb-1.5" aria-label={`Progress: ${label}`}>
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[9.5px] text-white/45 truncate pr-2">
-          {step?.objective ?? agent.currentTaskTitle ?? 'Working'}
-        </span>
+        <span className="text-[9.5px] text-white/45 truncate pr-2">{caption}</span>
         <span className="text-[9.5px] tabular-nums flex-shrink-0" style={{ color: tone }}>{label}</span>
       </div>
       <div
