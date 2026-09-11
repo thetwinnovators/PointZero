@@ -23,7 +23,7 @@ const hit = (url: string, title = 'A finding') => ({
 })
 
 const ok = (results: any[]): SearxResponse =>
-  ({ query: 'q', results, unresponsive: [], allEnginesFailed: false })
+  ({ query: 'q', results, unresponsive: [], enginesAnswered: ['yandex'], allEnginesFailed: false })
 
 describe('ResearchService', () => {
   let dir: string
@@ -118,7 +118,10 @@ ${goodBody}`, wordCount: MIN_ARTICLE_WORDS + 50 }),
 
   it('reports a broken search as broken, not as a quiet day', async () => {
     const s = svc(deps({
-      search: async () => ({ query: 'q', results: [], unresponsive: [{ engine: 'bing', reason: 'CAPTCHA' }], allEnginesFailed: true }),
+      search: async () => ({
+        query: 'q', results: [], unresponsive: [{ engine: 'bing', reason: 'CAPTCHA' }],
+        enginesAnswered: [], allEnginesFailed: true,
+      }),
     }))
     const r = await s.runOnce()
     expect(r.searchBroken).toBe(true)

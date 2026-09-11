@@ -65,7 +65,8 @@ describe('SearxngClient', () => {
   it('ignores failures from engines it never asked for', async () => {
     vi.stubGlobal('fetch', reply({
       results: [],
-      unresponsive_engines: [['yandex', 'CAPTCHA']],   // not in DEFAULT_ENGINES
+      // An engine this instance has but the asked set does not name.
+      unresponsive_engines: [['boardreader', 'CAPTCHA']],
     }))
     const r = await client().search('agents')
     expect(r.allEnginesFailed).toBe(false)
@@ -89,9 +90,48 @@ describe('SearxngClient', () => {
   // unresponsive_engines, so nothing downstream can tell it apart from a
   // working search. Keeping it out of the asked set is the only defence.
   it('does not ask the engines measured returning noise', () => {
-    expect(DEFAULT_ENGINES).not.toContain('bing')
-    expect(DEFAULT_ENGINES).not.toContain('arxiv')
-    expect(DEFAULT_ENGINES).toContain('duckduckgo')
+    // bing served ten Louisiana court records for a day-trading query; arxiv
+    // answers every general query with physics preprints; boardreader returns
+    // affiliate spam; 360search and quark return Chinese-language pages. All of
+    // them arrive looking like a successful search.
+    for (const noisy of ['bing', 'arxiv', 'boardreader', '360search', 'quark']) {
+      expect(DEFAULT_ENGINES, noisy).not.toContain(noisy)
+    }
+  })
+
+  // Two of the six engines named here were not enabled in the SearXNG build at
+  // all. SearXNG reported them as "Suspended: access denied", which reads as a
+  // blocked engine rather than an absent one, and that is most of why every
+  // search came back refused with nobody able to see why.
+  it('asks only for engines measured answering on this instance', () => {
+    expect(DEFAULT_ENGINES).toContain('yandex')
+    expect(DEFAULT_ENGINES).toContain('seznam')
+    for (const absent of ['mojeek', 'qwant']) {
+      expect(DEFAULT_ENGINES, absent).not.toContain(absent)
+    }
+  })
+
+  // google answers 200 with an empty list and never appears in
+  // unresponsive_engines, so "no engine reported a failure" is not evidence
+  // that a search ran. enginesAnswered is the positive signal.
+  it('reports which engines actually answered, so a silent zero is visible', async () => {
+    vi.stubGlobal('fetch', reply({
+      results: [
+        { title: 'x', url: 'https://e.com/x', content: 'c', engine: 'yandex' },
+        { title: 'y', url: 'https://e.com/y', content: 'c', engine: 'yandex' },
+        { title: 'z', url: 'https://e.com/z', content: 'c', engine: 'seznam' },
+      ],
+      unresponsive_engines: [],
+    }))
+    expect((await client().search('agents')).enginesAnswered).toEqual(['yandex', 'seznam'])
+
+    vi.stubGlobal('fetch', reply({ results: [], unresponsive_engines: [] }))
+    const silent = await client().search('agents')
+    // Not called "all engines failed" — none of them said so, and claiming a
+    // refusal nobody reported would name no engines. But nothing answered
+    // either, and that is the fact a caller needs.
+    expect(silent.allEnginesFailed).toBe(false)
+    expect(silent.enginesAnswered).toEqual([])
   })
 
   it('names the misconfiguration when the JSON API is off', async () => {

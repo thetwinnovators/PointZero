@@ -30,6 +30,9 @@ import { FlowOrchestrator } from './orchestrator/orchestrator.js'
 import { TaskDriver, DEFAULT_DRIVER_CONFIG, type DriverConfig } from './driver/taskDriver.js'
 import type { AgentDefinition, ToolDefinition } from './contracts/index.js'
 import type { AgentDeps } from './agents/deps.js'
+// The probe and the search have to ask for the same engines, or the health
+// check certifies a set nothing uses.
+import { DEFAULT_ENGINES } from '../producers/searxng.js'
 import { createFlowResearchAgent, FLOW_RESEARCH_DEFINITION } from './agents/flowResearchAgent.js'
 import { createVentureFlowAgent, VENTURE_FLOW_DEFINITION } from './agents/ventureFlowAgent.js'
 import { createFlowCriticAgent, FLOW_CRITIC_DEFINITION } from './agents/flowCriticAgent.js'
@@ -114,16 +117,29 @@ export function toolRoster(deps: {
       // A real probe, not a guess. SearXNG answering 200 with every engine
       // blocked is the failure mode this system has actually hit, so the check
       // asks for results rather than for a heartbeat.
+      //
+      // It asks for DEFAULT_ENGINES specifically. Without that parameter the
+      // probe used the instance's own default engine set, which is not the set
+      // the research agent searches with — so the health check was certifying
+      // something other than the thing it gates. On this instance those two
+      // sets disagree completely, and a green tool with a failing search is
+      // worse than a red one.
       healthCheck: deps.searxngUrl
         ? async () => {
-            const url = `${deps.searxngUrl!.replace(/\/+$/, '')}/search?q=test&format=json&language=en`
-            const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
+            const params = new URLSearchParams({
+              q: 'test', format: 'json', language: 'en', engines: DEFAULT_ENGINES.join(','),
+            })
+            const url = `${deps.searxngUrl!.replace(/\/+$/, '')}/search?${params}`
+            const res = await fetch(url, { signal: AbortSignal.timeout(12_000) })
             if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` }
             const body: any = await res.json()
             const down = (body?.unresponsive_engines ?? []).length
             const results = (body?.results ?? []).length
-            if (results === 0 && down > 0) {
-              return { ok: false, detail: `every engine refused (${down} unresponsive)` }
+            // Zero results is a failure however it arrived. A probe that passes
+            // only on a reported refusal would call a silently-empty instance
+            // healthy, which is the exact state this search was stuck in.
+            if (results === 0) {
+              return { ok: false, detail: `no engine returned a result (${down} unresponsive)` }
             }
             return { ok: true }
           }

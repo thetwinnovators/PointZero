@@ -22,6 +22,11 @@ export interface SearchResponse {
   results: SearchHit[]
   unresponsive: Array<{ engine: string; reason: string }>
   allEnginesFailed: boolean
+  /** Engines that actually contributed a result. An engine can answer 200,
+   *  report no failure and return nothing, so this is the only positive
+   *  evidence that the search ran at all. Optional because a caller that does
+   *  not know about it is safe: an empty result set is still handled. */
+  enginesAnswered?: string[]
 }
 
 export interface FetchedArticle {

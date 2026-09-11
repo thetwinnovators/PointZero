@@ -130,6 +130,70 @@ export function subjectOf(objective: string): string {
     .join(' ')
 }
 
+/** Phrases that describe the act of researching rather than the thing to
+ *  research. Removed as phrases, not as words: stripping "opportunity" on its
+ *  own would gut "AI-related income opportunity", which is the subject. */
+const PLAN_BOILERPLATE = [
+  /\bgather evidence\b/gi,
+  /\bfrom approved sources\b/gi,
+  /\bapproved sources\b/gi,
+  /\bthe opportunity space\b/gi,
+]
+const LEADING_VERB = /^\s*(find|gather|collect|research|identify|evaluate|assess|investigate|explore|determine|review|compare|increase|improve|build|create)\b\s*/i
+const LEADING_ARTICLE = /^\s*(a|an|the|some|any)\b\s*/i
+
+function contentPhrase(text: string): string {
+  let s = String(text ?? '')
+  for (const re of PLAN_BOILERPLATE) s = s.replace(re, ' ')
+  s = s.replace(/\s+/g, ' ').trim()
+  s = s.replace(LEADING_VERB, '').replace(LEADING_ARTICLE, '')
+  return s.replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * What to actually type into a search engine.
+ *
+ * The orchestrator hands each agent the *step's* objective as `task.objective`,
+ * because that is the instruction for this step. Searching it directly is the
+ * bug this exists to fix: "Gather evidence about the opportunity space from
+ * approved sources" is a description of the job, so the web dutifully returned
+ * a library guide on evaluating sources and a 2016 blog post titled "Finding
+ * the Opportunity Space". Both were real pages. Neither had anything to do with
+ * the work, and the hypothesis step downstream then reported, correctly, that
+ * the evidence named nobody who had the problem.
+ *
+ * The subject is in the task title, and the goal supplies the domain around it.
+ * The step objective is used only as a last resort, when neither says anything.
+ *
+ * Capped at ten words: past roughly that, search engines start dropping terms,
+ * and which ones they drop is not ours to choose.
+ */
+export function searchQueryFor(
+  task: { title?: string; objective?: string },
+  goalTitles: string[] = [],
+): string {
+  const parts = [contentPhrase(task.title ?? ''), contentPhrase(goalTitles[0] ?? '')]
+
+  const seen = new Set<string>()
+  const words: string[] = []
+  for (const part of parts) {
+    for (const w of part.split(/\s+/).filter(Boolean)) {
+      const key = w.toLowerCase().replace(/[^a-z0-9-]/g, '')
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      words.push(w)
+      if (words.length >= 10) break
+    }
+    if (words.length >= 10) break
+  }
+
+  // Nothing usable in the title or the goal. The step objective is a poor query
+  // but it is better than searching for an empty string, and the caller has to
+  // be given something.
+  if (words.length === 0) return contentPhrase(task.objective ?? '') || String(task.objective ?? '')
+  return words.join(' ')
+}
+
 export const FLOW_RESEARCH_DEFINITION: AgentDefinition = {
   id: 'flow-research',
   name: 'Flow Research',
@@ -161,7 +225,10 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
 
     async execute(context: AgentContext): Promise<AgentResult> {
       const objective = context.task.objective
-      const subject = subjectOf(objective)
+      // What to search for, and what to judge the results against. Both come
+      // from the subject of the work rather than from the step's instructions.
+      const query = searchQueryFor(context.task, context.goals.map((g) => g.title))
+      const subject = query || subjectOf(objective)
 
       if (!deps.search || !deps.readArticle) {
         // Blocked, not failed: nothing was attempted, and the obstacle is
@@ -176,7 +243,7 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
 
       let response
       try {
-        response = await deps.search(objective)
+        response = await deps.search(query)
       } catch (e: any) {
         return {
           status: 'blocked',
@@ -194,6 +261,22 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
           summary: `Search is not working — every engine refused (${response.unresponsive.map((u) => u.engine).join(', ')}). Nothing was learned; this is not a quiet result.`,
           outputs: { toolsUsed: ['web_research'], enginesDown: response.unresponsive },
           nextRecommendedAction: 'Retry later, or restart the SearXNG container to clear engine suspensions.',
+        }
+      }
+
+      // Zero results with nobody reporting a refusal. It reads like a working
+      // search that found nothing, and it is not distinguishable from one — but
+      // it must not fall through to the filter's "nothing cleared the bar"
+      // message below, which would blame the quality bar for rejecting sources
+      // that were never fetched, and send the next run off narrowing a subject
+      // that was never the problem.
+      if (response.results.length === 0) {
+        return {
+          status: 'blocked',
+          summary: `Search for "${query}" returned nothing at all — no engine answered and none reported `
+            + 'a refusal, so this is a silent failure rather than an empty web.',
+          outputs: { toolsUsed: ['web_research'], query, enginesAnswered: response.enginesAnswered },
+          nextRecommendedAction: 'Check the SearXNG engine list — an engine that returns 200 with an empty body never appears as unresponsive.',
         }
       }
 
@@ -243,8 +326,11 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
         // filter cannot be mistaken for an empty web.
         return {
           status: 'blocked',
-          summary: `Nothing cleared the bar — ${fetched} source(s) fetched, ${rejected.length} rejected as thin, off-subject or not a publication.`,
-          outputs: { toolsUsed: ['web_research'], rejected },
+          // Naming the query matters here: this message sends the next run off
+          // to narrow the subject, and if the query was wrong that is advice
+          // about the wrong thing entirely.
+          summary: `Nothing cleared the bar for "${query}" — ${fetched} source(s) fetched, ${rejected.length} rejected as thin, off-subject or not a publication.`,
+          outputs: { toolsUsed: ['web_research'], query, rejected },
           nextRecommendedAction: 'Try a narrower subject, or widen the source allow-list.',
         }
       }

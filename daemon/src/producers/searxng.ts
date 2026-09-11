@@ -30,40 +30,58 @@ export interface SearxResponse {
   /** True when every engine asked for failed — an empty result list here means
    *  "the search did not run", which is a different fact from "nothing found". */
   allEnginesFailed: boolean
+  /** Engines that actually contributed a result. The only positive evidence
+   *  that a search ran: an engine can return 200, report no failure, and hand
+   *  back nothing, and google does exactly that on this instance. Without this,
+   *  such a search is indistinguishable from an empty internet. */
+  enginesAnswered: string[]
 }
 
 /**
- * General web engines. All of them fail loudly — CAPTCHA, access denied,
- * timeout — when they are blocked, which is the property that matters here.
+ * General web engines, in the order they were measured rather than assumed.
  *
- * This list used to be `['bing', 'arxiv']`, chosen when the others were all
- * measured refusing. That measurement went stale and the replacement was worse
- * than nothing. Re-measured on 2026-08-24, over three real queries:
+ * ── The standing rule ───────────────────────────────────────────────────────
  *
- *   bing         0 of 30 results relevant     (  0%)
- *   arxiv        6 of 30 results relevant     ( 20%)
- *   duckduckgo  16 of 20 results relevant     ( 80%)
+ * An engine that FAILS is harmless: it appears in `unresponsive_engines`, the
+ * others cover for it, and the loop can tell that a search did not run. An
+ * engine that ANSWERS WRONGLY is not, because everything downstream treats it
+ * as a search that worked. Every entry below earns its place by returning
+ * on-subject results across several unrelated queries, not by having a good
+ * reputation.
  *
- * bing is the important one, and not because it scored lowest. It ANSWERS.
- * Asked "drawdown day trading" it returned ten Louisiana court records, then —
- * for the identical query seconds later — Chrome help pages, then dog food
- * reviews. Its scraper is broken in a way that yields a full page of unrelated
- * results rather than an error, so it never appears in `unresponsive_engines`,
- * and ten slots of every twenty went to noise that displaced real hits. An
- * engine that fails is harmless: it is reported and the others cover for it.
- * An engine that answers wrongly is not, because everything downstream treats
- * it as a search that worked.
+ * ── Re-measured 2026-09-11, four real research queries ──────────────────────
  *
- * arxiv is dropped for a milder version of the same problem: it is a physics
- * preprint server, so every general query comes back with gravitational-wave
- * papers. Both are why the loop rejected 21 of 21 candidates and reported the
- * filter as the constraint.
+ *   yandex     60 of 60 results, on subject every query
+ *   seznam     40 of 40 results, on subject every query
+ *   360search  25 results, half of them Chinese-language (bilibili, forums)
+ *   boardreader 20 results of affiliate spam — "Is It Safe, Legit or a Scam?"
+ *   quark      19 results, and 2 of the 4 queries crashed or hit a CAPTCHA
+ *   wiby       15 results, collapsing to 1 on the harder queries
+ *   mojeek / qwant                        0 — not enabled in this build at all
+ *   brave / duckduckgo / google / startpage  0 — see below
  *
- * The rest are listed even though several are rate-limited right now. Being
- * blocked is a transient state that reports itself, and one unblocked engine
- * is enough for a run.
+ * yandex and seznam are the two that actually work here, and they are first
+ * because of it. boardreader, 360search and quark are excluded despite
+ * returning results: that is the bing failure all over again — spam and
+ * off-language pages arrive looking exactly like a successful search and
+ * displace real hits.
+ *
+ * The four big western engines are kept even though all four return nothing
+ * today. brave, duckduckgo and startpage are CAPTCHA'd or rate-limited by IP
+ * reputation, which is transient and self-reporting, so the loop picks them
+ * back up automatically when the block lifts. google is the one to watch: it
+ * returns 200 with an empty list and never reports a failure, which is why the
+ * silent-zero case below is handled explicitly rather than trusted.
+ *
+ * The previous list named mojeek and qwant. Neither is enabled in this SearXNG
+ * build, so two of the six slots were asking for engines that do not exist —
+ * and SearXNG reported them as "Suspended: access denied", which reads like a
+ * blocked engine rather than an absent one. That is most of why every search
+ * came back refused.
  */
-export const DEFAULT_ENGINES = ['duckduckgo', 'brave', 'google', 'startpage', 'mojeek', 'qwant']
+export const DEFAULT_ENGINES = [
+  'yandex', 'seznam', 'duckduckgo', 'brave', 'google', 'startpage',
+]
 
 export interface SearxOptions {
   engines?: string[]
@@ -160,11 +178,19 @@ export class SearxngClient {
     // SearXNG reports failures for its whole configured set.
     const asked = new Set(engines)
     const askedFailures = unresponsive.filter((u) => asked.size === 0 || asked.has(u.engine))
+    const enginesAnswered = [...new Set(results.map((r) => r.engine))]
 
     return {
       query,
       results,
       unresponsive,
+      enginesAnswered,
+      // Deliberately narrow: engines were asked, and every one that reported
+      // anything reported a refusal. Widening this to "no results at all" would
+      // be tidier and wrong — a genuinely obscure query that every engine ran
+      // and found nothing for would be announced as a broken search, naming no
+      // engines. The quiet case is real too, but it is a different fact, and
+      // `enginesAnswered` is what lets a caller tell them apart.
       allEnginesFailed: results.length === 0 && askedFailures.length > 0,
     }
   }

@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   createFlowResearchAgent, stanceOf, reliabilityOf, claimFrom, subjectOf, looksLikeNavigation,
+  searchQueryFor,
 } from '../flowResearchAgent.js'
 import { createVentureFlowAgent, assess, frameProblem } from '../ventureFlowAgent.js'
 import {
@@ -194,6 +195,61 @@ describe('Flow Research', () => {
 
   it('reduces an objective to a searchable subject', () => {
     expect(subjectOf('gather evidence about the opportunity space').split(' ').length).toBeLessThanOrEqual(4)
+  })
+
+  // The bug this guards produced two real evidence records — a university
+  // library guide on spotting fake news, and a 2016 blog post called "Finding
+  // the Opportunity Space" — for a task about finding an income opportunity.
+  // Both pages existed and both were read correctly. The search had simply
+  // been handed the agent's own instructions as the thing to look for.
+  describe('searchQueryFor', () => {
+    it('searches the subject in the task title, not the step instruction', () => {
+      const q = searchQueryFor(
+        {
+          title: 'Find a practical AI-related income opportunity',
+          objective: 'Gather evidence about the opportunity space from approved sources',
+        },
+        ['Increase monthly income'],
+      )
+      expect(q).toMatch(/ai-related/i)
+      expect(q).toMatch(/income/i)
+      // None of the words that describe the act of researching.
+      expect(q).not.toMatch(/gather/i)
+      expect(q).not.toMatch(/evidence/i)
+      expect(q).not.toMatch(/approved sources/i)
+    })
+
+    it('falls back to the goal for context rather than to the instruction', () => {
+      const q = searchQueryFor(
+        { title: 'Driver proof', objective: 'Gather evidence about the opportunity space from approved sources' },
+        ['Increase monthly income'],
+      )
+      expect(q).toMatch(/monthly income/i)
+      expect(q).not.toMatch(/evidence/i)
+    })
+
+    it('keeps "opportunity" when it is part of the subject', () => {
+      // The phrase "the opportunity space" is boilerplate; the word on its own
+      // is most of what the subject says.
+      const q = searchQueryFor({ title: 'Evaluate an AI-related income opportunity', objective: '' }, [])
+      expect(q).toMatch(/opportunity/i)
+    })
+
+    it('never repeats a word, and never runs past ten', () => {
+      const q = searchQueryFor(
+        { title: 'income income income a b c d e f g h i j k', objective: '' },
+        ['income monthly'],
+      )
+      const words = q.split(' ')
+      expect(words.length).toBeLessThanOrEqual(10)
+      expect(new Set(words.map((w) => w.toLowerCase())).size).toBe(words.length)
+    })
+
+    it('still returns something when the title and goal say nothing', () => {
+      const q = searchQueryFor({ title: '', objective: 'Gather evidence about pricing models' }, [])
+      expect(q.length).toBeGreaterThan(0)
+      expect(q).toMatch(/pricing models/i)
+    })
   })
 })
 
