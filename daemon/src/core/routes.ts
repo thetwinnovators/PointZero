@@ -1,0 +1,248 @@
+// daemon/src/core/routes.ts
+//
+// What Agent Watch reads. Every number here is computed from stored records at
+// request time — there is no cached summary table, because a summary that can
+// go stale is the mechanism by which a dashboard starts lying about a system it
+// is meant to be reporting on.
+//
+// §25.1: "Agent Watch must use real runtime data. Do not use fake final
+// activity, static agent status, or mock tool connectivity."
+
+import type { FastifyInstance } from 'fastify'
+import type { FlowOs } from './bootstrap.js'
+import { isLearningEvent, isFailureEvent, MATURITY_MEANING, type FlowEventType } from './contracts/index.js'
+
+export interface CoreRouteDeps {
+  os: FlowOs
+  requireAuth: (req: any, reply: any) => boolean
+}
+
+export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: CoreRouteDeps): void {
+  const { store, agents, tools, orchestrator } = os
+
+  // ── System status ──────────────────────────────────────────────────────────
+
+  app.get('/os/status', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const snapshots = agents.snapshotAll()
+    const recent = store.listEvents({ limit: 200 })
+
+    const byStatus: Record<string, number> = {}
+    const byMaturity: Record<string, number> = {}
+    for (const a of snapshots) {
+      byStatus[a.status] = (byStatus[a.status] ?? 0) + 1
+      byMaturity[a.maturity] = (byMaturity[a.maturity] ?? 0) + 1
+    }
+
+    return {
+      agents: {
+        total: snapshots.length,
+        implemented: snapshots.filter((a) => a.hasImplementation).length,
+        byStatus,
+        byMaturity,
+      },
+      tasks: {
+        running: store.listTasks({ status: ['running'], limit: 500 }).length,
+        planning: store.listTasks({ status: ['planning'], limit: 500 }).length,
+        queued: store.listTasks({ status: ['queued'], limit: 500 }).length,
+        waitingForApproval: store.listTasks({ status: ['waiting_for_approval'], limit: 500 }).length,
+        blocked: store.listTasks({ status: ['blocked'], limit: 500 }).length,
+        failed: store.listTasks({ status: ['failed'], limit: 500 }).length,
+        completed: store.listTasks({ status: ['completed'], limit: 500 }).length,
+      },
+      approvals: {
+        pending: store.listApprovals({ status: 'pending', limit: 500 }).length,
+      },
+      tools: {
+        total: tools.list().length,
+        connected: tools.list().filter((t) => t.status === 'connected').length,
+        errored: tools.list().filter((t) => t.status === 'error').length,
+      },
+      recentErrors: recent.filter((e) => isFailureEvent(e.type)).slice(0, 10),
+      recentLearning: recent.filter((e) => isLearningEvent(e.type)).slice(0, 10),
+      nextAction: orchestrator.determineNextAction(),
+      // Stated so the page can explain what a maturity label means without
+      // hardcoding a second copy of the vocabulary.
+      maturityMeaning: MATURITY_MEANING,
+    }
+  })
+
+  // ── Agents ─────────────────────────────────────────────────────────────────
+
+  app.get('/os/agents', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return agents.snapshotAll().map((a) => ({
+      ...a,
+      tools: tools.accessFor(a.id),
+    }))
+  })
+
+  app.get<{ Params: { id: string } }>('/os/agents/:id', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const snapshot = agents.snapshot(req.params.id)
+    return {
+      ...snapshot,
+      tools: tools.accessFor(req.params.id),
+      recentRuns: store.listRuns({ agentId: req.params.id, limit: 20 }),
+      recentTasks: store.listTasks({ agentId: req.params.id, limit: 20 }),
+      audit: store.listAudit({ agentId: req.params.id, limit: 50 }),
+    }
+  })
+
+  // ── Tools ──────────────────────────────────────────────────────────────────
+
+  app.get('/os/tools', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return tools.list().map((t) => ({
+      ...t,
+      // Which agents may actually reach it, resolved from the allow-list so the
+      // page never has to guess.
+      agentsWithAccess: t.allowedAgentIds,
+    }))
+  })
+
+  app.post('/os/tools/refresh', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    await tools.refreshHealth()
+    return { tools: tools.list() }
+  })
+
+  // ── Tasks ──────────────────────────────────────────────────────────────────
+
+  app.get('/os/tasks', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const q = req.query as { status?: string; limit?: string }
+    const status = q.status ? (q.status.split(',') as any) : undefined
+    return store.listTasks({ status, limit: q.limit ? Number(q.limit) : 100 })
+  })
+
+  app.get<{ Params: { id: string } }>('/os/tasks/:id', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const timeline = orchestrator.getTaskTimeline(req.params.id)
+    if (!timeline.task) { reply.code(404); return { error: 'no such task' } }
+    return timeline
+  })
+
+  app.post('/os/tasks', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = req.body as any
+    if (!body?.title || !body?.objective) {
+      reply.code(400)
+      return { error: 'title and objective are required' }
+    }
+    return orchestrator.submitRequest({
+      title: String(body.title),
+      objective: String(body.objective),
+      type: String(body.type ?? 'lookup'),
+      goalIds: Array.isArray(body.goalIds) ? body.goalIds : [],
+      inputs: body.inputs ?? {},
+      priority: body.priority,
+    })
+  })
+
+  app.post<{ Params: { id: string } }>('/os/tasks/:id/advance', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return orchestrator.advance(req.params.id)
+  })
+
+  app.post<{ Params: { id: string } }>('/os/tasks/:id/cancel', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const reason = String((req.body as any)?.reason ?? 'cancelled by the user')
+    return orchestrator.cancelTask(req.params.id, reason)
+  })
+
+  app.post<{ Params: { id: string } }>('/os/tasks/:id/retry', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    try {
+      return await orchestrator.retryTask(req.params.id)
+    } catch (e: any) {
+      // A refusal to retry is a real answer, not a server fault — the user
+      // needs to see why rather than a 500.
+      reply.code(409)
+      return { error: String(e?.message ?? e) }
+    }
+  })
+
+  // ── Approvals ──────────────────────────────────────────────────────────────
+
+  app.get('/os/approvals', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const q = req.query as { status?: string }
+    return store.listApprovals({ status: q.status as any, limit: 200 })
+  })
+
+  app.post<{ Params: { id: string } }>('/os/approvals/:id', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = req.body as { decision?: string; note?: string }
+    if (body?.decision !== 'approved' && body?.decision !== 'denied') {
+      reply.code(400)
+      return { error: 'decision must be "approved" or "denied"' }
+    }
+    try {
+      const task = await orchestrator.resolveApproval(req.params.id, body.decision, body.note)
+      return { ok: true, task }
+    } catch (e: any) {
+      reply.code(409)
+      return { error: String(e?.message ?? e) }
+    }
+  })
+
+  // ── Activity and learning ──────────────────────────────────────────────────
+
+  app.get('/os/events', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const q = req.query as { types?: string; since?: string; limit?: string }
+    return store.listEvents({
+      types: q.types ? q.types.split(',') : undefined,
+      since: q.since,
+      limit: q.limit ? Number(q.limit) : 100,
+    })
+  })
+
+  app.get('/os/learning', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const learningTypes = store.listEvents({ limit: 500 })
+      .filter((e) => isLearningEvent(e.type))
+      .map((e) => e.type)
+    return {
+      events: store.listEvents({
+        types: [...new Set(learningTypes)] as FlowEventType[],
+        limit: 100,
+      }),
+      memoryCandidates: store.listMemoryCandidates({ limit: 50 }),
+      lessons: store.listLessons(50),
+      outcomes: store.listOutcomes(50),
+      evidence: store.listEvidence({ limit: 50 }),
+    }
+  })
+
+  // ── Goals ──────────────────────────────────────────────────────────────────
+
+  app.get('/os/goals', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return store.listGoals()
+  })
+
+  app.post('/os/goals', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const b = req.body as any
+    if (!b?.title || !b?.area) {
+      reply.code(400)
+      return { error: 'title and area are required' }
+    }
+    return store.createGoal({
+      title: String(b.title),
+      description: b.description,
+      area: b.area,
+      status: b.status ?? 'active',
+      priority: b.priority ?? 'medium',
+      targetMetric: b.targetMetric,
+      targetValue: b.targetValue,
+      currentValue: b.currentValue,
+      unit: b.unit,
+      linkedEntityIds: Array.isArray(b.linkedEntityIds) ? b.linkedEntityIds : [],
+      dueAt: b.dueAt,
+    })
+  })
+}

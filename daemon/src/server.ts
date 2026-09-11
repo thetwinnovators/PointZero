@@ -25,6 +25,8 @@ import { VentureIntelService } from './venture-intel/intelService.js'
 import { registerVentureIntelRoutes } from './venture-intel/routes.js'
 import { LearningGraphService } from './learning-graph/graphService.js'
 import { registerLearningGraphRoutes } from './learning-graph/routes.js'
+import { createFlowOs } from './core/bootstrap.js'
+import { registerCoreRoutes } from './core/routes.js'
 import { DurableScheduler } from './producers/schedule.js'
 import { ProducerService } from './producers/producerService.js'
 import { ResearchService } from './producers/research.js'
@@ -197,6 +199,22 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // ── Persistent learning graph ─────────────────────────────────────────────
   const learningGraphSvc = new LearningGraphService(join(CONFIG_DIR, 'learning-graph.db'))
   registerLearningGraphRoutes(app, learningGraphSvc, requireAuth)
+
+  // ── FlowAgent OS runtime ──────────────────────────────────────────────────
+  // Additive: nothing existing routes through this yet. It owns its own
+  // database and its own routes, so every module that worked before this
+  // existed still works exactly as it did.
+  const flowOs = createFlowOs(CONFIG_DIR, {
+    searxngUrl: (await getEnv('SEARXNG_URL').catch(() => null)) || 'http://127.0.0.1:8888',
+  })
+  registerCoreRoutes(app, { os: flowOs, requireAuth })
+  // A task left running by a process that no longer exists is not running.
+  void flowOs.orchestrator.recoverStrandedTasks().then((n) => {
+    if (n > 0) console.log(`[os] recovered ${n} task(s) stranded by a restart`)
+  })
+  // Pending approvals that nobody answered before their deadline.
+  const expired = flowOs.store.expireStaleApprovals()
+  if (expired > 0) console.log(`[os] expired ${expired} stale approval request(s)`)
 
   // ── Workflows ─────────────────────────────────────────────────────────────
   const workflowSvc = new WorkflowService(opts.dbPath)
