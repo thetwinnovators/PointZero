@@ -260,6 +260,14 @@ describe('Flow Research', () => {
       expect(new Set(words.map((w) => w.toLowerCase())).size).toBe(words.length)
     })
 
+    // "find out why…" left a query beginning "out why", because only the
+    // first word of the verb phrase was stripped.
+    it('strips a multi-word leading verb, not just its first word', () => {
+      const q = searchQueryFor({ taskObjective: 'find out why independent providers lose repeat clients' })
+      expect(q).not.toMatch(/^out/i)
+      expect(q).toMatch(/providers/i)
+    })
+
     it('still returns something when every source but the instruction is empty', () => {
       const q = searchQueryFor({ stepObjective: 'Gather evidence about pricing models' })
       expect(q.length).toBeGreaterThan(0)
@@ -274,22 +282,32 @@ describe('Flow Research', () => {
   // rejecting nothing that mattered. Evidence feeds hypotheses, so a page let
   // in wrongly costs more than one missed.
   describe('subjectFor', () => {
-    it('drops the leading modifier and keeps the head of the phrase', () => {
+    it('drops the describing words and keeps the naming ones', () => {
       expect(subjectFor('practical AI-related income opportunity')).toBe('AI-related income opportunity')
+    })
+
+    // The regression. Taking the last three words suits a noun phrase and
+    // collapses on a sentence: this objective ended up judged against "book
+    // once never", so every fetched page was rejected as a different subject
+    // and the task blocked before a hypothesis could be attempted.
+    it('names the subject of a sentence, not its tail', () => {
+      const s = subjectFor('why independent providers lose clients who book once never return')
+      expect(s).toMatch(/providers/i)
+      expect(s).not.toMatch(/never|once/i)
     })
 
     it('leaves a phrase that is already just a subject alone', () => {
       expect(subjectFor('income opportunity')).toBe('income opportunity')
-      expect(subjectFor('practical income opportunity')).toBe('practical income opportunity')
     })
 
     it('is never the whole query once the query is long', () => {
-      const q = 'cheap reliable no-code workflow automation tooling for solo founders'
+      const q = 'reliable no-code workflow automation tooling for solo founders'
       expect(subjectFor(q)).not.toBe(q)
       expect(subjectFor(q).split(' ').length).toBeLessThanOrEqual(3)
     })
 
-    it('survives an empty query without throwing', () => {
+    it('never returns nothing, which would switch the relevance check off', () => {
+      expect(subjectFor('best top new').length).toBeGreaterThan(0)
       expect(subjectFor('')).toBe('')
     })
   })

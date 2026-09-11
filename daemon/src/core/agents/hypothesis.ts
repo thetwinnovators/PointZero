@@ -35,8 +35,16 @@
 // identical-looking output. Most research lands in the second case, and a
 // system that cannot say so will keep manufacturing confident nonsense from it.
 
-/** Groups that can have a problem. A hypothesis about "the market" or "AI" is
- *  not testable, because there is nobody to go and ask. */
+/**
+ * Groups that can have a problem. A hypothesis about "the market" or "AI" is
+ * not testable, because there is nobody to go and ask.
+ *
+ * The list is the ceiling on what this can ever find: an actor missing here is
+ * invisible however clearly the evidence names it. "providers" was missing, and
+ * it is the central actor of a service marketplace — evidence reading
+ * "independent providers struggle to hold on to clients who book once" yielded
+ * no subject at all. Worth re-reading whenever a domain is added.
+ */
 const ACTORS = [
   'teams', 'team', 'businesses', 'business', 'startups', 'startup',
   'founders', 'founder', 'developers', 'engineers', 'designers',
@@ -44,6 +52,15 @@ const ACTORS = [
   'vendors', 'freelancers', 'agencies', 'enterprises', 'consultants',
   'operators', 'owners', 'managers', 'buyers', 'clients', 'merchants',
   'creators', 'researchers', 'students', 'employers', 'employees',
+  // Service businesses and the people who run them — the actors a booking or
+  // scheduling marketplace is actually about.
+  'providers', 'provider', 'practitioners', 'practitioner',
+  'contractors', 'contractor', 'suppliers', 'supplier',
+  'sellers', 'seller', 'retailers', 'retailer',
+  'hosts', 'host', 'tutors', 'tutor', 'therapists', 'therapist',
+  'coaches', 'coach', 'stylists', 'stylist', 'salons', 'salon',
+  'shops', 'shop', 'artists', 'artist', 'technicians', 'technician',
+  'patients', 'patient', 'members', 'member', 'subscribers', 'subscriber',
 ]
 
 /** Qualifiers that narrow an actor into a group you could actually sample.
@@ -69,6 +86,23 @@ const PAIN_PATTERNS: Array<{ re: RegExp; frame: (m: string) => string }> = [
   { re: /\b(?:manually|by hand)\b([^.;]{0,70})/i,                   frame: (m) => `still do it manually ${m}` },
   { re: /\b(?:fail(?:s|ed)? to)\b([^.;]{0,70})/i,                   frame: (m) => `fail to ${m}` },
   { re: /\b(?:give up on|abandon(?:s|ed)?)\b([^.;]{0,70})/i,        frame: (m) => `give up on ${m}` },
+
+  // ── Written to the reader, not about them ─────────────────────────────────
+  //
+  // The patterns above expect an article to describe a group in the third
+  // person: "providers struggle to…". Practical business writing does not. It
+  // addresses the reader — "you are already losing clients", "your clients
+  // cannot book you easily", "people who visited once never come back" — and a
+  // real, on-subject article about salons losing clients matched none of the
+  // ten patterns above. That blind spot covers most of the useful web.
+  //
+  // These are last so a third-person statement still wins when one exists: it
+  // names the group as well as the difficulty, which is strictly more.
+  { re: /\b(?:can(?:no|')?t)\s+([a-z][^.;]{4,60})/i,                frame: (m) => `cannot ${m}` },
+  { re: /\b(?:never (?:come|came|comes) back|do(?:es)? not (?:come back|return))\b([^.;]{0,60})/i,
+    frame: (m) => `do not come back ${m}` },
+  { re: /\b(?:los(?:e|es|ing))\s+([a-z][^.;]{4,60})/i,              frame: (m) => `are losing ${m}` },
+  { re: /\b(?:waiting (?:for|on)|back and forth)\b([^.;]{0,60})/i,  frame: (m) => `are left waiting ${m}` },
 ]
 
 export interface Hypothesis {
@@ -131,6 +165,32 @@ export function findSubject(claims: string[]): { subject: string; sources: numbe
     : { subject: '', sources: 0 }
 }
 
+/**
+ * Whether a captured phrase is prose or something else wearing its shape.
+ *
+ * The patterns capture a run of characters after a trigger word, and on a page
+ * with no full stop nearby that run keeps going into whatever came next. A live
+ * run produced "Clients are losing Clients Zenoti gives you tools for automated
+ * campaigns, email" — a vendor's feature list, captured because it followed the
+ * word "losing" and read as a sentence to a regular expression.
+ *
+ * The signal is a capital letter mid-clause, not the proportion of them: two
+ * capitals in ten words is a fifth of the phrase and reads as unremarkable to a
+ * ratio test, while "Clients Zenoti" in the middle of a sentence is decisive.
+ * Ordinary prose capitalises its first word and nothing else; a product name
+ * sitting inside a clause means the clause came from a page selling something.
+ */
+function looksLikeCopy(phrase: string): boolean {
+  const words = phrase.split(/\s+/).filter(Boolean)
+  if (words.length < 3) return true
+  // A capture that rambles has run past the end of its sentence.
+  if (words.length > 12) return true
+  // Position 0 is the frame's own word, supplied by this file.
+  const body = words.slice(1)
+  const capitalised = body.filter((w) => /^[A-Z]/.test(w)).length
+  return capitalised >= 2
+}
+
 /** The difficulty the evidence states, if it states one. */
 export function findPain(claims: string[]): { claim: string; sourceIndex: number } {
   for (let i = 0; i < claims.length; i++) {
@@ -141,7 +201,11 @@ export function findPain(claims: string[]): { claim: string; sourceIndex: number
         const phrase = clean(frame(clean(m[1] ?? '')))
         // A pain phrase with nothing after it says a difficulty exists without
         // saying what about — untestable, so not worth returning.
-        if (phrase.split(' ').length >= 3) return { claim: phrase, sourceIndex: i }
+        if (phrase.split(' ').length < 3) continue
+        // ...and one that is really product copy says nothing at all, however
+        // well it reads.
+        if (looksLikeCopy(phrase)) continue
+        return { claim: phrase, sourceIndex: i }
       }
     }
   }
@@ -157,12 +221,21 @@ export function findPain(claims: string[]): { claim: string; sourceIndex: number
  * is not allowed to carry a "pursue" verdict.
  */
 export function buildHypothesis(
-  evidence: Array<{ id: string; claim: string }>,
+  evidence: Array<{ id: string; claim: string; excerpt?: string }>,
   objective: string,
 ): Hypothesis {
-  const claims = evidence.map((e) => e.claim)
-  const { subject, sources } = findSubject(claims)
-  const { claim, sourceIndex } = findPain(claims)
+  // Read the passage, not just the headline sentence.
+  //
+  // This used to search `claim` alone — the first sentence of each article.
+  // An article's opening line is a hook, not a problem statement, so the
+  // search almost never found a group or a difficulty and every run ended at
+  // "the evidence never names a group who has this problem". Measured over
+  // real articles: claims alone yielded a subject in 0 of 3 and a pain in 0 of
+  // 3; claim plus the stored passage yielded both in 2 of 3. The evidence had
+  // been saying who and what all along, one paragraph further down.
+  const texts = evidence.map((e) => clean(`${e.claim ?? ''} ${e.excerpt ?? ''}`))
+  const { subject, sources } = findSubject(texts)
+  const { claim, sourceIndex } = findPain(texts)
 
   const gaps: string[] = []
   if (!subject) {

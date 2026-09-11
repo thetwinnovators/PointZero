@@ -158,4 +158,135 @@ describe('buildHypothesis', () => {
     const h = buildHypothesis(GOOD, 'x')
     expect(h.gaps.join(' ')).not.toMatch(/thin ground/)
   })
+
+  // The bug this file exists to prevent, in its most expensive form.
+  //
+  // buildHypothesis searched `claim` alone — the first sentence of each
+  // article. Opening lines are hooks, so it found no group and no difficulty,
+  // and every run ended "the evidence never names a group who has this
+  // problem". Six live tasks blocked there. The evidence had been saying who
+  // and what all along, one paragraph further down.
+  describe('reads the passage, not only the opening sentence', () => {
+    // Exactly the shape real evidence has: a hook for a claim, the substance
+    // in the stored excerpt.
+    const REAL_SHAPE = [
+      {
+        id: 'e1',
+        claim: 'Let me tell you something that still blows my mind.',
+        excerpt: 'Three years ago I ran a salon. Independent providers struggle to hold on to '
+          + 'clients who book once and never return, and most have no way to tell who is overdue.',
+      },
+      {
+        id: 'e2',
+        claim: 'Here is what the last decade taught us about scheduling.',
+        excerpt: 'Across the sector, independent providers lack a simple way to re-engage '
+          + 'customers, and the ones who try do it manually from a spreadsheet.',
+      },
+    ]
+
+    it('finds the group and the difficulty the excerpts state', () => {
+      const h = buildHypothesis(REAL_SHAPE, 'repeat bookings')
+      expect(h.testable).toBe(true)
+      expect(h.subject).toMatch(/providers/i)
+      expect(h.claim.length).toBeGreaterThan(0)
+      expect(h.falsifiedIf).toMatch(/providers/i)
+    })
+
+    it('finds nothing when given only the claims — the old behaviour', () => {
+      // Same evidence, excerpts withheld. This is what Venture Flow was
+      // actually working from, and why it always reported no testable claim.
+      const h = buildHypothesis(REAL_SHAPE.map(({ id, claim }) => ({ id, claim })), 'repeat bookings')
+      expect(h.testable).toBe(false)
+      expect(h.gaps[0]).toMatch(/never names a group/i)
+    })
+
+    it('still refuses when the passages genuinely say nothing', () => {
+      const h = buildHypothesis([
+        { id: 'e1', claim: 'A summary of the quarter.', excerpt: 'Revenue rose. Costs fell. The market moved.' },
+        { id: 'e2', claim: 'Another note.', excerpt: 'Growth continued through the period.' },
+      ], 'anything')
+      expect(h.testable).toBe(false)
+      // The refusal is the feature — more text must not become more license.
+      expect(h.statement).toMatch(/No testable hypothesis/i)
+    })
+
+    it('tolerates a missing excerpt without throwing', () => {
+      expect(() => buildHypothesis([{ id: 'e1', claim: 'x' }], 'y')).not.toThrow()
+    })
+  })
+
+  // A real article, in the voice real articles use.
+  //
+  // "Why salons lose clients" was fetched, judged on-subject and stored — and
+  // matched none of the ten third-person pain patterns, because it is written
+  // to the reader. Most practical business writing is.
+  describe('second-person writing', () => {
+    const SALON = 'You show up early. You are talented. Your clients love the results. And yet, your chairs '
+      + 'are not always full, your revenue is unpredictable, and somehow, people who visited once never '
+      + 'come back. Thousands of salon and beauty business owners experience the exact same thing.'
+
+    it('finds a difficulty stated as "you are losing…" rather than "they struggle to…"', () => {
+      expect(findPain([SALON]).claim.length).toBeGreaterThan(0)
+    })
+
+    it('reaches a testable hypothesis from two such articles', () => {
+      const h = buildHypothesis([
+        { id: 'e1', claim: 'You show up early.', excerpt: SALON },
+        {
+          id: 'e2',
+          claim: 'Booking should be simple.',
+          excerpt: 'Most salon owners cannot see which clients are overdue, so people who visited '
+            + 'once never come back and the owners never find out why.',
+        },
+      ], 'repeat bookings')
+      expect(h.testable).toBe(true)
+      expect(h.subject).toMatch(/salon|owners|clients/i)
+    })
+
+    it('still prefers a third-person statement, which names the group as well', () => {
+      const h = buildHypothesis([
+        {
+          id: 'e1', claim: 'A study of the sector.',
+          excerpt: 'Independent providers struggle to re-engage lapsed clients. You are losing revenue.',
+        },
+        {
+          id: 'e2', claim: 'Another look.',
+          excerpt: 'Independent providers struggle to keep a rebooking habit going.',
+        },
+      ], 'rebooking')
+      // "struggle to" is tried before the second-person patterns.
+      expect(h.claim).toMatch(/struggle to/i)
+    })
+  })
+
+  // A hypothesis reached Flow Lab reading "Clients are losing Clients Zenoti
+  // gives you tools for automated campaigns, email". Every stage behaved: the
+  // page was on subject, the pattern matched, the verdict weighed real
+  // evidence. The claim was a vendor's feature list, captured because it
+  // happened to follow the word "losing".
+  describe('product copy is not a problem statement', () => {
+    it('refuses a captured phrase that is really a feature list', () => {
+      const copy = 'Stop losing Clients Zenoti gives you tools for automated campaigns, email and SMS'
+      expect(findPain([copy]).claim).toBe('')
+    })
+
+    it('still accepts an ordinary sentence using the same words', () => {
+      const prose = 'Salon owners are losing clients who never rebook after a first visit.'
+      expect(findPain([prose]).claim.length).toBeGreaterThan(0)
+    })
+
+    it('does not let product copy become a testable hypothesis', () => {
+      const h = buildHypothesis([
+        {
+          id: 'e1', claim: 'Retention matters.',
+          excerpt: 'Salon owners know this. Stop losing Clients Zenoti Marketing Suite Automated Campaigns Email SMS',
+        },
+        {
+          id: 'e2', claim: 'More on retention.',
+          excerpt: 'Salon owners see the same thing. Zenoti Marketing Suite Automated Campaigns Email SMS Reports',
+        },
+      ], 'rebooking')
+      expect(h.testable).toBe(false)
+    })
+  })
 })

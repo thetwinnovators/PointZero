@@ -187,7 +187,9 @@ export function createVentureFlowAgent(deps: AgentDeps): FlowAgentCapability {
 
       const weighed = assess(available)
       const hypothesis = buildHypothesis(
-        available.map((e) => ({ id: e.id, claim: e.claim })),
+        // The excerpt goes through too. It is the passage the claim was drawn
+        // from, and it is where an article actually states who has a problem.
+        available.map((e) => ({ id: e.id, claim: e.claim, excerpt: e.excerpt })),
         context.task.objective,
       )
       // Two independent questions, and both have to pass. The evidence can be

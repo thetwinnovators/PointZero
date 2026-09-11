@@ -24,11 +24,33 @@ import type {
 import type { AgentDeps, FetchedArticle } from './deps.js'
 
 /** Sources fetched per run. Enough to find disagreement, few enough to finish. */
-export const MAX_FETCHES = 8
+/**
+ * How many candidate pages are opened per run.
+ *
+ * Sized against the filter, not against politeness. Roughly one page in eight
+ * survives the source allow-list, the relevance test and the quality bar, so
+ * eight fetches yields about one record — and a hypothesis needs its group
+ * named in at least two, which eight could not reach on a good day. A run that
+ * can only ever produce one record cannot produce a hypothesis, whatever else
+ * is fixed.
+ */
+export const MAX_FETCHES = 16
 /** Evidence records kept per run. */
 export const MAX_EVIDENCE = 5
 /** A snippet shorter than this is a bare link, not a candidate. */
 export const MIN_SNIPPET = 40
+
+/**
+ * How much of the article is kept with each evidence record.
+ *
+ * Not a display size. This passage is what Venture Flow reads to find who has
+ * the problem and what difficulty they have, so it has to be long enough to
+ * contain a problem statement — and articles put those in the body. Measured
+ * over real articles: the claim alone found a subject in 0 of 3 and a pain in
+ * 0 of 3; 400 characters found a pain in 1 of 3 and still no subject; 2000
+ * found both in 2 of 3, which is where it stops improving much.
+ */
+export const EXCERPT_CHARS = 2000
 
 /** Words that signal a source is arguing against the subject rather than for
  *  it. Crude on purpose — it flags a candidate for the Critic to weigh, and
@@ -139,7 +161,9 @@ const PLAN_BOILERPLATE = [
   /\bapproved sources\b/gi,
   /\bthe opportunity space\b/gi,
 ]
-const LEADING_VERB = /^\s*(find|gather|collect|research|identify|evaluate|assess|investigate|explore|determine|review|compare|increase|improve|build|create)\b\s*/i
+// Multi-word phrases first: stripping only "find" from "find out why…" leaves a
+// query beginning "out why", which is what the web was actually asked.
+const LEADING_VERB = /^\s*(find out|figure out|work out|look into|look at|dig into|check whether|check if|find|gather|collect|research|identify|evaluate|assess|investigate|explore|determine|review|compare|increase|improve|build|create)\b\s*/i
 const LEADING_ARTICLE = /^\s*(a|an|the|some|any)\b\s*/i
 
 function contentPhrase(text: string): string {
@@ -159,6 +183,19 @@ const STOPWORDS = new Set([
   'find', 'finding', 'gather', 'collect', 'research', 'identify', 'evaluate',
   'assess', 'investigate', 'explore', 'determine', 'review', 'compare',
   'evidence', 'sources', 'source', 'approved', 'increase', 'improve',
+  // Question and filler words. They carry the shape of a sentence and nothing
+  // a search engine can use — and worse, they match: "independent" pulled in
+  // The Independent, "book" a bookshop, "why…once…never" a Wikipedia article
+  // on net neutrality.
+  'why', 'how', 'what', 'who', 'whom', 'whose', 'when', 'where', 'which',
+  'never', 'once', 'always', 'still', 'just', 'really', 'very', 'some', 'any',
+  // Pronouns and the rest of the prepositions. With a six-word ceiling these
+  // are not merely useless, they are expensive: "new providers stop before
+  // their first" spent two of its six words on "before their" and ran out
+  // before reaching "booking", which was the subject.
+  'their', 'his', 'her', 'its', 'our', 'your', 'my', 'them', 'they', 'we',
+  'you', 'before', 'after', 'during', 'than', 'then', 'there', 'here', 'over',
+  'under', 'between', 'through', 'without', 'within',
 ])
 
 function contentWords(text: string): string[] {
@@ -172,27 +209,52 @@ function contentWords(text: string): string[] {
  *  not really said what the subject is, and the next one gets a turn. */
 const MIN_QUERY_WORDS = 3
 
+/** The ceiling on a search query. Six keywords, not a sentence — see
+ *  searchQueryFor for what a ten-word query actually retrieved. */
+const MAX_QUERY_WORDS = 6
+
+/**
+ * Words that describe rather than name. Dropped from the relevance subject and
+ * only from there — they earn their place in a search query, where a modifier
+ * usefully narrows the result set at no cost.
+ */
+const MODIFIERS = new Set([
+  'practical', 'best', 'top', 'good', 'better', 'cheap', 'cheapest', 'new',
+  'modern', 'simple', 'easy', 'common', 'popular', 'real', 'true', 'useful',
+  'independent', 'small', 'large', 'big', 'own', 'other', 'more', 'most',
+  'lose', 'losing', 'lost', 'stop', 'stopping', 'book', 'booked', 'return',
+  'returning', 'never', 'once', 'often', 'always', 'why', 'how', 'what',
+  'who', 'when', 'where', 'out', 'up', 'down', 'over', 'after', 'before',
+])
+
 /**
  * The subject a retrieved page is judged against — which is not the query.
  *
- * A search engine wants the rich phrase: modifiers narrow the result set and
- * cost nothing. A relevance test wants the head of the noun phrase, because it
- * scores by how many of the terms appear, and a modifier that rarely occurs
- * literally drags every honest article down while letting a wrong one through
- * on the modifier alone.
+ * A search engine wants the rich phrase. A relevance test does not: it scores
+ * by how many terms appear, so a word that rarely occurs literally drags every
+ * honest article down while letting a wrong one through on that word alone.
+ * Measured over twelve pages, judging against the whole of "practical
+ * AI-related income opportunity" admitted an AI *accounting course*, matched on
+ * "practical" and "AI". Evidence feeds hypotheses, so a page admitted wrongly
+ * costs more than one missed.
  *
- * Measured on "practical AI-related income opportunity" over twelve fetched
- * pages: judging against the whole query admitted "AI Powered Practical
- * Accounting Training Course" — an accounting course, matched on "practical"
- * and "AI". Dropping the leading modifier rejected it and kept the article that
- * was actually about the subject. Evidence feeds hypotheses, so a page admitted
- * wrongly is worse than one missed.
+ * Earlier this took the last three words, on the reasoning that English puts
+ * the head of a noun phrase last. That holds for "…income opportunity" and
+ * collapses for a sentence: "find out why independent providers lose clients
+ * who book once and never return" ended as "book once never", which is not what
+ * the page is about at all.
  *
- * English puts the head last, so the tail of the phrase is the subject.
+ * So it keeps the naming words and drops the describing ones, wherever they sit.
  */
 export function subjectFor(query: string): string {
-  const words = String(query ?? '').split(/\s+/).filter(Boolean)
-  return words.length <= MIN_QUERY_WORDS ? words.join(' ') : words.slice(-MIN_QUERY_WORDS).join(' ')
+  const words = String(query ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter((w) => !MODIFIERS.has(w.toLowerCase().replace(/[^a-z0-9-]/g, '')))
+  // Everything was a modifier — better the original than an empty subject,
+  // which would switch the relevance check off entirely.
+  if (words.length === 0) return String(query ?? '').trim()
+  return words.slice(0, MIN_QUERY_WORDS).join(' ')
 }
 
 /**
@@ -219,8 +281,14 @@ export function subjectFor(query: string): string {
  * their objective — "find and evaluate a practical income opportunity" — said
  * exactly what was wanted.
  *
- * Capped at ten words: past roughly that, engines start dropping terms, and
- * which ones they drop is not ours to choose.
+ * Capped short, and that cap is load-bearing. A ten-word query is a sentence,
+ * and engines answer sentences by matching scattered words out of them: asked
+ * "why independent providers lose clients who book once never return", yandex
+ * and seznam returned Universal Studios Hollywood, a Czech pump manufacturer
+ * and a Wikipedia article on net neutrality, and exactly one page on the
+ * subject. Measured against the same filter, the four-word keyword form
+ * "providers lose clients rebooking" kept twice as many and every one was
+ * about customer retention.
  */
 export function searchQueryFor(sources: {
   taskObjective?: string
@@ -246,7 +314,7 @@ export function searchQueryFor(sources: {
       if (!key || seen.has(key)) continue
       seen.add(key)
       words.push(w)
-      if (words.length >= 10) break
+      if (words.length >= MAX_QUERY_WORDS) break
     }
   }
 
@@ -380,7 +448,15 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
           stance: stanceOf(article.title, article.text),
           kind: 'web_source',
           sourceRef: hit.url,
-          excerpt: article.text.replace(/\s+/g, ' ').slice(0, 400),
+          // The passage behind the claim, not a preview of it.
+          //
+          // This was 400 characters, which is a reasonable size for a quote and
+          // far too small for its real job: Venture Flow reads these to find who
+          // has a problem and what difficulty they have, and an article states
+          // that in its body, not its opening line. Measured over real articles,
+          // the first sentence yielded a subject in 0 of 3 and a pain in 0 of 3;
+          // the first 2000 characters yielded both in 2 of 3.
+          excerpt: article.text.replace(/\s+/g, ' ').slice(0, EXCERPT_CHARS),
           reliability: reliabilityOf(hit.url, article.wordCount),
           relatedEntityIds: context.task.relatedEntityIds,
           goalIds: context.task.goalIds,
