@@ -134,6 +134,18 @@ export function createFlowLabAgent(): FlowAgentCapability {
         }
       }
 
+      // A hypothesis nothing could falsify gives an experiment nothing to
+      // measure. Designing one anyway produces a test that always passes.
+      const detail = context.priorOutputs?.hypothesisDetail as { testable?: boolean; gaps?: string[] } | undefined
+      if (detail && detail.testable === false) {
+        return {
+          status: 'blocked',
+          summary: 'The hypothesis is not testable, so there is nothing to design an experiment around.',
+          outputs: { gaps: detail.gaps ?? [] },
+          nextRecommendedAction: detail.gaps?.[0] ?? 'Form a hypothesis that names who has the problem.',
+        }
+      }
+
       // A review that said "do not proceed" is not a suggestion to design
       // around. Honouring it here is what makes the Critic worth running.
       const criticRec = (context.priorOutputs?.review as any)?.recommendation as string | undefined

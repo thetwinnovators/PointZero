@@ -22,6 +22,7 @@ import type {
   FlowEvidence,
 } from '../contracts/index.js'
 import type { AgentDeps } from './deps.js'
+import { buildHypothesis, type Hypothesis } from './hypothesis.js'
 
 /** Below this, there is not enough behind a hypothesis to state one. */
 export const MIN_EVIDENCE_FOR_HYPOTHESIS = 2
@@ -107,11 +108,37 @@ export function assess(evidence: Array<Pick<FlowEvidence, 'stance' | 'reliabilit
   }
 }
 
-/** A problem statement from the evidence, in the evidence's own words. */
+/** A problem statement from the evidence, in the evidence's own words. Kept for
+ *  display alongside the hypothesis: it shows what was read, where the
+ *  hypothesis shows what is being claimed. They are different things and the
+ *  old code used one as the other. */
 export function frameProblem(objective: string, evidence: Array<Pick<FlowEvidence, 'claim'>>): string {
   const first = evidence[0]?.claim?.trim()
   if (!first) return objective
   return first.length > 30 ? first : `${objective} — ${first}`
+}
+
+/**
+ * An untestable hypothesis cannot be pursued.
+ *
+ * The evidence can be plentiful, agreeing and from good sources, and still not
+ * add up to a claim about anyone in particular. That case used to reach
+ * `pursue` on the strength of the evidence weighting alone, which is how a pile
+ * of on-topic articles became a venture. Weight of evidence answers "is this
+ * well supported"; testability answers "is there a claim here at all", and only
+ * the second can be answered no while the first says yes.
+ */
+export function capVerdictByTestability(
+  assessment: VentureAssessment,
+  hypothesis: Hypothesis,
+): VentureAssessment {
+  if (hypothesis.testable || assessment.verdict === 'do_not_pursue') return assessment
+  return {
+    ...assessment,
+    verdict: 'monitor',
+    confidence: Math.min(assessment.confidence, 0.25),
+    reason: `${assessment.reason} But no testable claim came out of it: ${hypothesis.gaps[0]}`,
+  }
 }
 
 export const VENTURE_FLOW_DEFINITION: AgentDefinition = {
@@ -158,7 +185,14 @@ export function createVentureFlowAgent(deps: AgentDeps): FlowAgentCapability {
         }
       }
 
-      const assessment = assess(available)
+      const weighed = assess(available)
+      const hypothesis = buildHypothesis(
+        available.map((e) => ({ id: e.id, claim: e.claim })),
+        context.task.objective,
+      )
+      // Two independent questions, and both have to pass. The evidence can be
+      // strong and still not contain a claim about anybody.
+      const assessment = capVerdictByTestability(weighed, hypothesis)
       const existing = deps.listVentureItems?.() ?? []
       const similar = existing.filter((i) =>
         String(i.title ?? '').toLowerCase().split(' ').some((w) =>
@@ -180,31 +214,43 @@ export function createVentureFlowAgent(deps: AgentDeps): FlowAgentCapability {
         }
       }
 
-      const hypothesis = assessment.verdict === 'pursue'
-        ? `There is an addressable problem here: ${problem}`
-        : `There may be a problem here, but the evidence is mixed: ${problem}`
-
       return {
         status: 'completed',
-        summary: `${assessment.verdict === 'pursue' ? 'Hypothesis formed' : 'Held for monitoring'} — ${assessment.reason}`,
+        summary: hypothesis.testable
+          ? `Hypothesis: ${hypothesis.statement} — ${assessment.reason}`
+          : `No testable hypothesis — ${hypothesis.gaps[0]}`,
         outputs: {
           ...assessment,
-          hypothesis,
+          // A string for anything downstream that wants one sentence, and the
+          // structure for anything that needs to know whether it is testable.
+          hypothesis: hypothesis.statement,
+          hypothesisDetail: hypothesis,
           problem,
           similarExistingIdeas: similar.map((s) => s.title),
         },
         evidenceRefs: evidence,
-        graphProposals: [{
-          node: { type: 'problem', label: problem.slice(0, 90) },
+        // Only a testable claim earns a node. An untestable one would put
+        // "we read some articles" into the graph as though it were knowledge.
+        graphProposals: hypothesis.testable ? [{
+          node: { type: 'problem', label: hypothesis.statement.slice(0, 90) },
           relatesTo: context.task.goalIds.length
             ? undefined
-            : { type: 'venture_opportunity', label: context.task.title.slice(0, 90), relation: 'solves', explanation: hypothesis.slice(0, 200) },
+            : {
+                type: 'venture_opportunity',
+                label: context.task.title.slice(0, 90),
+                relation: 'solves',
+                // The edge explains itself with the claim AND what would
+                // disprove it, so a relationship in the graph carries the
+                // condition under which it should be reconsidered.
+                explanation: `${hypothesis.statement} · Falsified if: ${hypothesis.falsifiedIf}`.slice(0, 300),
+              },
           detail: `Framed from ${available.length} evidence record(s); verdict ${assessment.verdict}.`,
           stance: 'supports',
           reliability: assessment.confidence,
-        }],
+        }] : [],
         assumptions: [
           'The evidence gathered is representative of the problem space.',
+          ...hypothesis.gaps,
           similar.length > 0
             ? `${similar.length} similar idea(s) already exist in Venture Flow and may cover this.`
             : 'No similar existing idea was found, so this is treated as new.',
@@ -213,13 +259,17 @@ export function createVentureFlowAgent(deps: AgentDeps): FlowAgentCapability {
           ? [`${assessment.contradicting} source(s) disagree with the premise.`]
           : ['Only supporting evidence was found, which is itself a reason for caution.'],
         confidence: assessment.confidence,
-        memoryCandidates: [{
+        // Nothing to remember when there is no claim. Filing "we could not form
+        // a hypothesis" as durable memory is filing the absence of a finding.
+        memoryCandidates: hypothesis.testable ? [{
           type: 'hypothesis',
-          statement: hypothesis,
-          reason: `Formed from ${available.length} evidence record(s) during "${context.task.title}".`,
+          statement: hypothesis.statement,
+          reason: `Formed from ${available.length} evidence record(s) during "${context.task.title}". Falsified if: ${hypothesis.falsifiedIf}`,
           confidence: assessment.confidence,
-        }],
-        nextRecommendedAction: 'Have the Critic review this before designing an experiment.',
+        }] : [],
+        nextRecommendedAction: hypothesis.testable
+          ? 'Have the Critic review this before designing an experiment.'
+          : 'Research a narrower question — one that names who has the problem.',
       }
     },
   }

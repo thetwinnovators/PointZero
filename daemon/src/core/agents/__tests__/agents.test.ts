@@ -206,13 +206,18 @@ describe('Venture Flow', () => {
     expect(r.summary).toMatch(/No evidence/)
   })
 
-  it('forms a hypothesis when the evidence supports one', async () => {
+  // This used to assert the hypothesis contained "addressable problem", which
+  // was a prefix glued to someone else's sentence. Nothing about it could be
+  // observed to be false, so the experiment built from it tested nothing.
+  it('forms a hypothesis that names who has the problem', async () => {
     const r = await createVentureFlowAgent({}).execute(ctx({
       evidence: [evidence(), evidence({ sourceRef: 'https://b.com/y' }), evidence({ sourceRef: 'https://c.com/z' })],
     }))
     expect(r.status).toBe('completed')
     expect(r.outputs.verdict).toBe('pursue')
-    expect(String(r.outputs.hypothesis)).toMatch(/addressable problem/)
+    expect(String(r.outputs.hypothesis)).toMatch(/^Small teams cannot afford compliance tooling/)
+    expect((r.outputs.hypothesisDetail as any).testable).toBe(true)
+    expect((r.outputs.hypothesisDetail as any).falsifiedIf).toBeTruthy()
   })
 
   describe('assess', () => {
