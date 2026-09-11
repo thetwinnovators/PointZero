@@ -50,6 +50,13 @@ export const resolveApproval = (id, decision, note) =>
 export const getOsLearning   = () => call('/os/learning')
 export const getOsGoals      = () => call('/os/goals')
 
+// Giving the agents work. Until these existed the only way to start anything
+// was an API call by hand, so the runtime could be watched but not directed.
+export const createOsTask    = ({ title, objective, type, goalIds, priority }) =>
+  call('/os/tasks', 'POST', { title, objective, type, goalIds, priority })
+export const createOsGoal    = ({ title, area, description, priority }) =>
+  call('/os/goals', 'POST', { title, area, description, priority })
+
 // One assembled read for the operations landscape. Deliberately a single call:
 // a scene stitched from six responses shows six different moments, and an agent
 // can appear to be working on a task another response already reported finished.
@@ -58,3 +65,7 @@ export const getOsLandscape  = () => call('/os/landscape')
 export const getOsDriver     = () => call('/os/driver')
 export const pauseOsDriver   = () => call('/os/driver/pause', 'POST')
 export const resumeOsDriver  = () => call('/os/driver/resume', 'POST')
+
+// Asking about the runtime. Read-only by design on the daemon side: a question
+// never starts work, so the line between "tell me" and "go do" stays intact.
+export const askOs = (question) => call('/os/ask', 'POST', { question })

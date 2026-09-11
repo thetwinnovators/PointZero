@@ -33,12 +33,14 @@
 // the landscape stays cheap no matter how much history accumulates.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Crosshair, Loader2, Pause, Play, RefreshCw, X } from 'lucide-react'
+import { AlertTriangle, Crosshair, Loader2, MessageSquare, Pause, Play, Plus, RefreshCw, X } from 'lucide-react'
 import {
   WORKSPACES, byId, columnsFor, CARD_W, COL_STEP_Y,
   GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint,
 } from './layout.js'
 import Workspace from './Workspace.jsx'
+import NewWork from './NewWork.jsx'
+import AskPanel from './AskPanel.jsx'
 import {
   getOsLandscape, getOsAgent, getOsTask, getOsTools,
   resolveApproval, advanceOsTask, retryOsTask,
@@ -198,6 +200,8 @@ export default function AgentWatchLandscape() {
   const [openTask, setOpenTask] = useState(null)
   const [openApproval, setOpenApproval] = useState(null)
   const [openTool, setOpenTool] = useState(null)
+  const [composing, setComposing] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [focusActive, setFocusActive] = useState(false)
 
   const stageRef = useRef(null)
@@ -350,6 +354,19 @@ export default function AgentWatchLandscape() {
         </div>
 
         <div className="flex items-center gap-1.5">
+          {/* The only control on this page that starts something. Everything
+              else watches, and until this existed there was no way to direct
+              the runtime from the UI at all. */}
+          <button onClick={() => setAsking(true)} className="landscape-btn">
+            <MessageSquare size={12} /> Ask
+          </button>
+          <button
+            onClick={() => setComposing(true)}
+            className="landscape-btn"
+            style={{ borderColor: 'rgba(45,212,191,0.45)', color: '#2dd4bf' }}
+          >
+            <Plus size={12} /> New work
+          </button>
           <button
             onClick={() => setFocusActive((v) => !v)}
             className="landscape-btn"
@@ -524,6 +541,15 @@ export default function AgentWatchLandscape() {
       </div>
 
       {/* ── Drawers ── */}
+      {asking && <AskPanel onClose={() => setAsking(false)} onOpenTask={setOpenTask} />}
+      {composing && (
+        <NewWork
+          onClose={() => setComposing(false)}
+          // Straight to the new task's own drawer: the work exists now, and
+          // the most useful next thing is seeing what the Orchestrator planned.
+          onCreated={(task) => { load(); if (task?.id) setOpenTask(task.id) }}
+        />
+      )}
       {openAgent && (
         <AgentDrawer agentId={openAgent} landscape={view} onClose={() => setOpenAgent(null)} onOpenTask={setOpenTask} />
       )}

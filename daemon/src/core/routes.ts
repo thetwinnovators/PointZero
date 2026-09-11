@@ -13,6 +13,7 @@ import type { FlowOs } from './bootstrap.js'
 import { isLearningEvent, isFailureEvent, MATURITY_MEANING, type FlowEventType } from './contracts/index.js'
 import { computeMetrics, healthSummary } from './observability/metrics.js'
 import { buildLandscape } from './landscape.js'
+import { answerQuestion, ANSWERABLE } from './ask.js'
 
 /** History returned to the activity and learning feeds. Matches the page's
  *  own ceiling, so the client never asks for more than this will give. */
@@ -240,6 +241,24 @@ export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: Co
   app.get('/os/landscape', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     return buildLandscape(os)
+  })
+
+  /**
+   * Ask about the runtime in plain language.
+   *
+   * Read-only, and deliberately so: asking a question must never start work.
+   * The line between "tell me what is happening" and "go and do something"
+   * is the line the whole permission model rests on, and a question that
+   * quietly spawned four agents would erase it.
+   */
+  app.post('/os/ask', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const question = String((req.body as any)?.question ?? '').trim()
+    if (!question) {
+      reply.code(400)
+      return { error: 'question is required', answerable: ANSWERABLE }
+    }
+    return answerQuestion(os, question)
   })
 
   // ── Background driver ──────────────────────────────────────────────────────
