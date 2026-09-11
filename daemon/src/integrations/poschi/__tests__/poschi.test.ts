@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parsePoschiConfig, PoschiConfigError, isPrivateHost } from '../config.js'
 import { redact } from '../redact.js'
-import { createPoschiClient, PoschiError } from '../client.js'
+import { createPoschiClient, PoschiError, type PoschiAuditEntry } from '../client.js'
 
 const BASE = {
   baseUrl: 'https://api.poschi.app',
@@ -232,5 +232,133 @@ describe('poschi client', () => {
 
   it('lists the resources the operator declared', () => {
     expect(client(reply([])).resources()).toEqual([{ name: 'providers', description: undefined }])
+  })
+
+  // ── Structured errors ──────────────────────────────────────────────────────
+  //
+  // A message is for the person reading Agent Watch; the code is for the agent
+  // deciding whether to report a blocked run. Without it, "the credential was
+  // rejected" and "there are no providers" arrive identically.
+  describe('error codes', () => {
+    const cases: Array<[string, any, string]> = [
+      ['credential rejected', reply('nope', 401), 'credential_rejected'],
+      ['forbidden',           reply('nope', 403), 'credential_rejected'],
+      ['path missing',        reply('nope', 404), 'not_found'],
+      ['upstream broken',     reply('nope', 500), 'upstream_error'],
+      ['not JSON',            reply('<html>login</html>'), 'bad_response'],
+    ]
+    for (const [label, impl, code] of cases) {
+      it(`reports ${label} as ${code}`, async () => {
+        const c = createPoschiClient({
+          config: parsePoschiConfig(BASE), connectionsPath: withCredential(), fetchImpl: impl,
+        })!
+        const err = await c.read('providers').catch((e) => e)
+        expect(err).toBeInstanceOf(PoschiError)
+        expect(err.code).toBe(code)
+      })
+    }
+
+    it('reports an undeclared resource without making a request', async () => {
+      const spy = reply([])
+      const c = createPoschiClient({
+        config: parsePoschiConfig(BASE), connectionsPath: withCredential(), fetchImpl: spy,
+      })!
+      const err = await c.read('payouts').catch((e) => e)
+      expect(err.code).toBe('unknown_resource')
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('reports a missing credential without making a request', async () => {
+      const spy = reply([])
+      const dir = mkdtempSync(join(tmpdir(), 'poschi-none-'))
+      const c = createPoschiClient({
+        config: parsePoschiConfig(BASE), connectionsPath: join(dir, 'nothing.json'), fetchImpl: spy,
+      })!
+      const err = await c.read('providers').catch((e) => e)
+      expect(err.code).toBe('credential_missing')
+      expect(spy).not.toHaveBeenCalled()
+    })
+  })
+
+  // ── Host allow-list ────────────────────────────────────────────────────────
+  describe('allowed hosts', () => {
+    it('derives the allow-list from baseUrl, so nothing extra is reachable', async () => {
+      const spy = reply([])
+      const c = createPoschiClient({
+        config: parsePoschiConfig(BASE), connectionsPath: withCredential(), fetchImpl: spy,
+      })!
+      await c.read('providers')
+      expect(String(spy.mock.calls[0]![0])).toContain('api.poschi.app')
+    })
+
+    it('refuses a resource whose path escapes to another host', async () => {
+      const spy = reply([])
+      // parsePoschiConfig rejects a path carrying a host, so this is the state
+      // after a config was edited past validation — the last line of defence.
+      const config = parsePoschiConfig(BASE)
+      ;(config.resources as any).sneaky = { path: '/v1/x' }
+      config.baseUrl = 'https://api.poschi.app'
+      const c = createPoschiClient({ config, connectionsPath: withCredential(), fetchImpl: spy })!
+      ;(config.resources as any).sneaky.path = '/@evil.example/v1/x'
+      const err = await c.read('sneaky').catch((e) => e)
+      // Either it resolved off-host and was refused, or it stayed on-host and
+      // was fetched. Both are safe; what must never happen is a request to a
+      // host outside the list.
+      if (err instanceof PoschiError) {
+        expect(err.code).toBe('host_not_allowed')
+      } else {
+        expect(String(spy.mock.calls[0]![0])).toContain('api.poschi.app')
+      }
+    })
+  })
+
+  // ── Audit ──────────────────────────────────────────────────────────────────
+  //
+  // A connector that can reach provider and booking records must never do so
+  // invisibly.
+  describe('audit', () => {
+    const withAudit = (impl: any) => {
+      const entries: PoschiAuditEntry[] = []
+      const c = createPoschiClient({
+        config: parsePoschiConfig(BASE), connectionsPath: withCredential(),
+        fetchImpl: impl, onRead: (e) => entries.push(e),
+      })!
+      return { c, entries }
+    }
+
+    it('records a successful read with what came back', async () => {
+      const { c, entries } = withAudit(reply([{ id: 1, email: 'a@b.c' }, { id: 2, email: 'd@e.f' }]))
+      await c.read('providers')
+      expect(entries).toHaveLength(1)
+      expect(entries[0]).toMatchObject({
+        resource: 'providers', ok: true, status: 200, records: 2, redactedValues: 2,
+        host: 'api.poschi.app',
+      })
+      expect(entries[0]!.durationMs).toBeGreaterThanOrEqual(0)
+    })
+
+    it('records a failure with its code', async () => {
+      const { c, entries } = withAudit(reply('nope', 401))
+      await c.read('providers').catch(() => {})
+      expect(entries[0]).toMatchObject({ ok: false, status: 401, errorCode: 'credential_rejected' })
+    })
+
+    it('never carries the credential or the rows', async () => {
+      const { c, entries } = withAudit(reply([{ id: 1, email: 'someone@example.com' }]))
+      await c.read('providers')
+      const serialised = JSON.stringify(entries)
+      expect(serialised).not.toContain('secret-token-value')
+      expect(serialised).not.toContain('someone@example.com')
+    })
+
+    it('survives an audit sink that throws', async () => {
+      const c = createPoschiClient({
+        config: parsePoschiConfig(BASE), connectionsPath: withCredential(),
+        fetchImpl: reply([{ id: 1 }]),
+        onRead: () => { throw new Error('sink is down') },
+      })!
+      // The read is the thing that matters; describing it must not break it.
+      await expect(c.read('providers')).resolves.toMatchObject({ resource: 'providers' })
+    })
   })
 })

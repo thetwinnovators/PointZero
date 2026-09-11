@@ -47,6 +47,24 @@ export interface PoschiConfig {
   allowLocalBaseUrl?: boolean
   /** Field names to strip in addition to the built-in list. */
   redactFields?: string[]
+  /**
+   * Hosts this connector may reach, beyond the baseUrl's own.
+   *
+   * Almost always empty, and that is the point: the allowlist is derived from
+   * baseUrl by default, so a resource path cannot send a request anywhere else
+   * even if the config is edited carelessly. Listed here only when a backend
+   * genuinely splits analytics onto a second host.
+   */
+  allowedHosts?: string[]
+}
+
+/** Every host a configured connector may contact — the baseUrl's, plus any the
+ *  operator named. Computed rather than stored, so the two cannot disagree. */
+export function allowedHostsFor(config: PoschiConfig): string[] {
+  const hosts = new Set<string>()
+  try { hosts.add(new URL(config.baseUrl).host.toLowerCase()) } catch { /* validated already */ }
+  for (const h of config.allowedHosts ?? []) hosts.add(String(h).toLowerCase())
+  return [...hosts]
 }
 
 export class PoschiConfigError extends Error {}
@@ -120,6 +138,7 @@ export function parsePoschiConfig(raw: unknown): PoschiConfig {
     resources,
     allowLocalBaseUrl: Boolean(c.allowLocalBaseUrl),
     redactFields: Array.isArray(c.redactFields) ? c.redactFields.map(String) : [],
+    allowedHosts: Array.isArray(c.allowedHosts) ? c.allowedHosts.map((h) => String(h).toLowerCase()) : [],
   }
 }
 

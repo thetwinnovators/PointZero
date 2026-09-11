@@ -739,7 +739,19 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // correctly in Agent Watch.
   let poschi = null
   try {
-    poschi = createPoschiClient()
+    poschi = createPoschiClient({
+      // Every read of business data lands in the event log. A connector that
+      // can reach provider and booking records must never do so invisibly,
+      // and the entry carries what was asked for and what came back — never
+      // the credential, and never the rows.
+      onRead: (e) => {
+        console.log(
+          `[poschi] ${e.ok ? 'read' : 'FAILED'} ${e.resource} ${e.path} `
+          + `${e.ok ? `${e.records ?? '?'} record(s), ${e.redactedValues} value(s) redacted` : e.errorCode} `
+          + `(${e.durationMs}ms)`,
+        )
+      },
+    })
     if (poschi) console.log(`[poschi] connected config with ${poschi.resources().length} resource(s)`)
   } catch (e: any) {
     console.log(`[poschi] ignoring poschi.json: ${e instanceof PoschiConfigError ? e.message : String(e?.message ?? e)}`)
