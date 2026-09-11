@@ -193,13 +193,41 @@ describe('scope and shape', () => {
 // The distinction a regex could not hold: a phone number and a date are both
 // punctuated digit runs, and a rule loose enough for one catches the other.
 describe('telling a phone number from a figure', () => {
-  it('catches numbers as people write them', () => {
+  it('catches US numbers in every format people write them', () => {
     for (const n of [
-      '+44 7700 900123',
-      'call 020 7946 0958 for detail',
-      '(0161) 496 0123',
-      'reach them on 555-0100-9922',
+      '(555) 123-4567',
+      '555-123-4567',
+      '555.123.4567',
+      '555 123 4567',
+      '+1 (555) 123-4567',
+      '+1-555-123-4567',
+      '1-555-123-4567',
+      'call us at (212) 555-0147 for detail',
+      'reach 415-555-0100 during business hours',
+      '1 (800) 555-0199 ext 12',
     ]) {
+      expect(looksLikePhoneNumber(n), n).toBe(true)
+    }
+  })
+
+  // No punctuation to give it away, so only the shape is left. North American
+  // area codes never begin with 0 or 1, which is the whole rule.
+  it('catches an unformatted US number on shape alone', () => {
+    for (const n of ['5551234567', '15551234567', '+15551234567', '2125550147', 'order 8005551212 shipped']) {
+      expect(looksLikePhoneNumber(n), n).toBe(true)
+    }
+  })
+
+  it('leaves a ten-digit timestamp alone, because it starts with 1', () => {
+    // A Unix timestamp in seconds begins with 1 for the next two centuries, so
+    // it falls out of the area-code rule without being special-cased.
+    expect(looksLikePhoneNumber('unix timestamp 1789121470 recorded')).toBe(false)
+    expect(looksLikePhoneNumber('epoch ms 1789121470914')).toBe(false)
+    expect(looksLikePhoneNumber('0123456789')).toBe(false)
+  })
+
+  it('still catches international numbers', () => {
+    for (const n of ['+44 7700 900123', 'call 020 7946 0958 for detail', '(0161) 496 0123']) {
       expect(looksLikePhoneNumber(n), n).toBe(true)
     }
   })
@@ -210,6 +238,9 @@ describe('telling a phone number from a figure', () => {
       'Activation moved from 61% to 42% across 318 providers in 2026.',
       'Rate 0.42 against a baseline of 0.61 over 30 days.',
       '1,240 bookings in the period',
+      'revenue of $1,250,000 this quarter',
+      'cohort of 318 providers over 90 days',
+      '2026 Q3 saw 4500 bookings',
       'version 3 of report prep_1',
     ]) {
       // A guard that rejects ordinary reporting is a guard that gets removed.

@@ -98,15 +98,39 @@ const FORBIDDEN_KEYS = [
  * code, and a date is neither.
  */
 const ISO_DATE = /\b\d{4}-\d{2}-\d{2}\b/g
+
+/**
+ * A bare digit run that is shaped like a North American number.
+ *
+ * An unformatted run carries no punctuation to give it away, so the only thing
+ * left is its shape. North American area codes never begin with 0 or 1, and
+ * that single rule does most of the work: a ten-digit Unix timestamp in seconds
+ * begins with 1 for the next two centuries, so it falls out on its own rather
+ * than needing to be special-cased.
+ *
+ * The exchange rule — that the second group also cannot begin with 0 or 1 — is
+ * deliberately NOT applied. It would reject 555-123-4567, which is the number
+ * everybody writes when they mean "a phone number", and a guard that misses the
+ * commonest example is worse than one that occasionally over-reaches.
+ */
+function isNanpShaped(digits: string): boolean {
+  if (digits.length === 11 && digits.startsWith('1')) return /^[2-9]/.test(digits.slice(1))
+  if (digits.length === 10) return /^[2-9]/.test(digits)
+  return false
+}
+
 export function looksLikePhoneNumber(text: string): boolean {
   const withoutDates = String(text ?? '').replace(ISO_DATE, ' ')
   const candidates = withoutDates.match(/\+?\d[\d\s().-]{5,24}\d/g) ?? []
   for (const raw of candidates) {
-    const digits = raw.replace(/\D/g, '')
+    const trimmed = raw.trim()
+    const digits = trimmed.replace(/\D/g, '')
     if (digits.length < 7 || digits.length > 15) continue
-    // A bare run of digits is a figure. A separator or a country code is what
-    // makes it something someone wrote down to be called.
-    if (/^\+/.test(raw.trim()) || /[\s().-]/.test(raw.trim())) return true
+    // Punctuation or a country code is what makes a digit run something
+    // somebody wrote down to be called rather than a figure.
+    if (/^\+/.test(trimmed) || /[\s().-]/.test(trimmed)) return true
+    // Otherwise it has to earn it on shape alone.
+    if (isNanpShaped(digits)) return true
   }
   return false
 }
