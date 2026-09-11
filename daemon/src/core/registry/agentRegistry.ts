@@ -32,6 +32,13 @@ export interface AgentSnapshot extends AgentDefinition {
   status: AgentStatus
   currentTaskId?: string
   currentTaskTitle?: string
+  /** 0-1 on the task in hand. Undefined means the task is running but not
+   *  reporting progress, which is a different fact from 0 and must stay
+   *  distinguishable — a bar sitting at zero claims no progress has been made,
+   *  when the truth is that nobody is counting. */
+  currentTaskProgress?: number
+  /** Which plan step is in hand, when the task has a plan. */
+  currentStep?: { order: number; total: number; objective: string }
   completedTaskCount: number
   lastActivityAt?: string
   lastError?: string
@@ -126,11 +133,21 @@ export class AgentRegistry {
     else if (blocked) status = 'blocked'
     else status = 'available'
 
+    const current = active ?? waiting
+    // Step position comes from the plan rather than from a counter on the task,
+    // so it cannot disagree with the plan the user is reading.
+    const plan = current?.planId ? this.store.getPlan(current.planId) : null
+    const step = plan && current?.currentStepId
+      ? plan.steps.find((s) => s.id === current.currentStepId)
+      : undefined
+
     return {
       ...definition,
       status,
-      currentTaskId: active?.id ?? waiting?.id,
-      currentTaskTitle: active?.title ?? waiting?.title,
+      currentTaskId: current?.id,
+      currentTaskTitle: current?.title,
+      currentTaskProgress: current?.progress,
+      currentStep: step ? { order: step.order, total: plan!.steps.length, objective: step.objective } : undefined,
       completedTaskCount: completed,
       lastActivityAt: runs[0]?.startedAt,
       lastError: lastFailed?.error,

@@ -1,0 +1,42 @@
+/* Motion for the agent bots.
+ *
+ * Only a working bot moves. That is the point of the animation: movement on
+ * this page means work is happening, so an idle or unbuilt bot that drifted
+ * around would be saying something untrue.
+ *
+ * Everything here is suppressed under prefers-reduced-motion. The state is
+ * still fully readable without it — colour, eyes, chest light and the bar's
+ * own label all carry the meaning, and the motion is only reinforcement. */
+
+@keyframes agent-bot-bob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-2.5px); }
+}
+
+@keyframes agent-progress-sweep {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.agent-bot-working .agent-bot-body {
+  animation: agent-bot-bob 2.8s ease-in-out infinite;
+  /* Rotate about the feet rather than the centre, so the bob reads as the bot
+     lifting off its surface instead of the whole sprite sliding. */
+  transform-origin: 32px 56px;
+}
+
+.agent-progress-sweep {
+  width: 45%;
+  animation: agent-progress-sweep 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-bot-working .agent-bot-body { animation: none; }
+  .agent-progress-sweep {
+    animation: none;
+    /* Still visibly "in progress" rather than an empty track that reads as
+       stalled — a flat partial fill, with no claim about how far along. */
+    width: 100%;
+    opacity: 0.5;
+  }
+}

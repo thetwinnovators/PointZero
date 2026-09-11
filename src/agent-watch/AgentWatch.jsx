@@ -23,6 +23,8 @@ import {
   getOsEvents, getOsApprovals, getOsLearning,
   refreshOsTools, resolveApproval, advanceOsTask, retryOsTask, cancelOsTask,
 } from '../lib/daemon/osApi.js'
+import AgentBot, { AgentProgress } from './AgentBot.jsx'
+import './agentBot.css'
 
 const TABS = [
   { id: 'status',    label: 'System Status', icon: Activity },
@@ -298,20 +300,33 @@ function Agents({ agents, maturityMeaning }) {
         const connected = a.tools?.filter((t) => t.access === 'connected').length ?? 0
         return (
           <div key={a.id} className="rounded-xl border p-4" style={{ borderColor: 'var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.02)' }}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-[13.5px] font-semibold text-white/90">{a.name}</div>
-                <div className="text-[10.5px] text-white/40 capitalize">{a.category} agent</div>
+            <div className="flex items-start gap-3.5">
+              {/* The bar sits above the bot, so a working agent reads
+                  top-to-bottom as "this much done → by this one". */}
+              <div className="flex flex-col items-center flex-shrink-0" style={{ width: 64 }}>
+                <div className="w-full h-[22px] flex items-end">
+                  <AgentProgress agent={a} />
+                </div>
+                <AgentBot agent={a} size={56} />
               </div>
-              <Chip tone={mt} title={maturityMeaning?.[a.maturity]}>{a.maturity}</Chip>
-            </div>
 
-            <p className="text-[11.5px] text-white/55 mt-2 leading-relaxed">{a.description}</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-semibold text-white/90">{a.name}</div>
+                    <div className="text-[10.5px] text-white/40 capitalize">{a.category} agent</div>
+                  </div>
+                  <Chip tone={mt} title={maturityMeaning?.[a.maturity]}>{a.maturity}</Chip>
+                </div>
 
-            <div className="flex items-center gap-1.5 mt-2.5">
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: st.color }} />
-              <span className="text-[11px]" style={{ color: st.color }}>{st.label}</span>
-              {a.currentTaskTitle && <span className="text-[11px] text-white/45 truncate">— {a.currentTaskTitle}</span>}
+                <p className="text-[11.5px] text-white/55 mt-1.5 leading-relaxed">{a.description}</p>
+
+                <div className="flex items-center gap-1.5 mt-2">
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: st.color }} />
+                  <span className="text-[11px]" style={{ color: st.color }}>{st.label}</span>
+                  {a.currentTaskTitle && <span className="text-[11px] text-white/45 truncate">— {a.currentTaskTitle}</span>}
+                </div>
+              </div>
             </div>
 
             {/* The distinction that keeps the page honest. */}
