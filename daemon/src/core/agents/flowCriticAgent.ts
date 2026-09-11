@@ -23,6 +23,14 @@ import type {
   CriticRecommendation, FlowEvidence,
 } from '../contracts/index.js'
 import { looksLikeNavigation } from './flowResearchAgent.js'
+import {
+  assessCausality, mayClaimCause, containsCausalLanguage, reframe,
+  type CausalAssessment,
+} from './causal.js'
+import {
+  alternativeExplanationsFor, confoundersFor, dataQualityLimitsFor, nextBestTestFor,
+  type ReviewDetail,
+} from './reviewDetail.js'
 
 /** Below this many independent sources, a conclusion is provisional whatever
  *  it claims. */
@@ -50,8 +58,9 @@ const domainOf = (url: string): string => {
  * against a critic that always says the same thing.
  */
 export function runChecks(
-  evidence: Array<Pick<FlowEvidence, 'stance' | 'reliability' | 'sourceRef' | 'claim'>>,
+  evidence: Array<Pick<FlowEvidence, 'stance' | 'reliability' | 'sourceRef' | 'claim' | 'kind'>>,
   claimedConfidence: number | undefined,
+  opts: { claim?: string; hasControlledOutcome?: boolean } = {},
 ): CriticFinding[] {
   const findings: CriticFinding[] = []
 
@@ -111,6 +120,24 @@ export function runChecks(
       : `Stated confidence ${(claimedConfidence ?? 0).toFixed(2)} is within what the evidence supports.`,
   })
 
+  // The check every other one here assumes has already been asked. The rest
+  // measure how well supported a conclusion is; this asks what kind of claim
+  // the evidence design can support at all. Twelve clean sources observing the
+  // same association support an association twelve times over and a cause not
+  // at all — and business analytics is observational however much of it there
+  // is, so this is where a Poschi-derived recommendation gets its ceiling.
+  const causal = assessCausality(evidence, { hasControlledOutcome: opts.hasControlledOutcome })
+  const claimText = String(opts.claim ?? '')
+  const overreaches = containsCausalLanguage(claimText) && !mayClaimCause(causal)
+  findings.push({
+    check: 'causal claim is earned',
+    passed: !overreaches,
+    detail: overreaches
+      ? `The claim is worded as a cause, but the evidence is ${causal.confidence} — `
+        + `${causal.reasons[0]} It may be stated as an association, not as a cause.`
+      : `Evidence supports a ${causal.framing.replace(/_/g, ' ')} claim (${causal.confidence}).`,
+  })
+
   return findings
 }
 
@@ -127,6 +154,10 @@ export function recommendationFrom(findings: CriticFinding[]): CriticRecommendat
   // Ahead of everything else: if the evidence is not intelligible, nothing
   // measured about how well it is supported means anything.
   if (failed('claims are readable')) return 'research_more'
+  // Ranked here deliberately: a claim worded as a cause on observational data
+  // is wrong in a way that more sources cannot fix. Sending it to
+  // `research_more` would invite a bigger pile of the same kind of evidence.
+  if (failed('causal claim is earned')) return 'revise'
   if (failed('source diversity') && failed('sample size')) return 'research_more'
   if (failed('source diversity')) return 'research_more'
   if (failed('confidence calibration')) return 'revise'
@@ -179,20 +210,59 @@ export function createFlowCriticAgent(): FlowAgentCapability {
         }
       }
 
-      const findings = runChecks(evidence, claimedConfidence)
+      // Whether the experiment behind any evidence had a control group is a
+      // fact about how it was run, and nothing in the records recovers it. It
+      // has to be stated upstream; absent, this stays false, which understates
+      // a real finding rather than licensing a causal claim nobody earned.
+      const hasControlledOutcome = context.priorOutputs?.hasControlledOutcome === true
+      const causal = assessCausality(evidence, { hasControlledOutcome })
+
+      const findings = runChecks(evidence, claimedConfidence, { claim, hasControlledOutcome })
       const recommendation = recommendationFrom(findings)
       const failures = findings.filter((f) => !f.passed)
 
       const contradicting = evidence.filter((e) => e.stance === 'contradicts')
+      const fromProductData = evidence.some((e) => e.kind === 'application_data')
+      const redactedFields = Number(context.priorOutputs?.redactedValues ?? 0)
+
+      const detail: ReviewDetail = {
+        observed: claim,
+        // Stated by the step that gathered the data when it knows; otherwise
+        // named as unstated, because "all providers" assumed is a claim.
+        segment: String(context.priorOutputs?.segment ?? 'not stated — the review cannot tell who this covers'),
+        sampleSize: typeof context.priorOutputs?.sampleSize === 'number'
+          ? (context.priorOutputs.sampleSize as number)
+          : null,
+        baseline: context.priorOutputs?.baseline ? String(context.priorOutputs.baseline) : null,
+        dataQualityLimits: dataQualityLimitsFor({
+          causal: causal.confidence,
+          fromProductData,
+          redactedFields,
+          sampleSize: typeof context.priorOutputs?.sampleSize === 'number'
+            ? (context.priorOutputs.sampleSize as number)
+            : null,
+        }),
+        alternativeExplanations: alternativeExplanationsFor(claim, causal.confidence),
+        confounders: confoundersFor(claim, causal.confidence),
+        causalConfidence: causal.confidence,
+        nextBestTest: nextBestTestFor(causal.confidence, claim),
+      }
 
       return {
         status: 'completed',
-        summary: `Review: ${recommendation.replace(/_/g, ' ')} — ${failures.length} of ${findings.length} checks failed.`,
+        summary: `Review: ${recommendation.replace(/_/g, ' ')} — ${failures.length} of ${findings.length} checks failed`
+          + `; evidence supports ${causal.framing.replace(/_/g, ' ')} (${causal.confidence}).`,
         outputs: {
           review: {
             claim,
+            // The original claim stays exactly as written, beside a restatement
+            // at the strength the evidence carries. Softening it in place would
+            // leave the reader unable to tell it had been checked.
+            claimAsSupported: reframe(claim, causal),
             recommendation,
             findings,
+            detail,
+            causal,
             supportingEvidence: evidence.filter((e) => e.stance === 'supports').map((e) => e.id),
             contradictingEvidence: contradicting.map((e) => e.id),
           },
@@ -201,12 +271,16 @@ export function createFlowCriticAgent(): FlowAgentCapability {
         assumptions: [
           'Reliability is estimated from source shape, not verified.',
           'These checks test how well-supported a conclusion is, not whether it is true.',
+          'The confounders listed are prompts to answer, not confounders detected in the data.',
         ],
-        risks: failures.map((f) => `${f.check}: ${f.detail}`),
+        risks: [
+          ...failures.map((f) => `${f.check}: ${f.detail}`),
+          ...detail.dataQualityLimits,
+        ],
         // The Critic's own confidence is in its review, not in the claim.
         confidence: Math.max(0.3, 1 - failures.length / findings.length),
         nextRecommendedAction: recommendation === 'proceed'
-          ? 'Design a validation experiment.'
+          ? detail.nextBestTest
           : recommendation === 'research_more'
             ? 'Gather evidence from more, and more varied, sources.'
             : recommendation === 'revise'

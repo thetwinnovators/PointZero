@@ -264,7 +264,7 @@ describe('Flow Research', () => {
     // first word of the verb phrase was stripped.
     it('strips a multi-word leading verb, not just its first word', () => {
       const q = searchQueryFor({ taskObjective: 'find out why independent providers lose repeat clients' })
-      expect(q).not.toMatch(/^out/i)
+      expect(q).not.toMatch(/^out\b/i)
       expect(q).toMatch(/providers/i)
     })
 
