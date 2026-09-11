@@ -14,6 +14,7 @@ import { isLearningEvent, isFailureEvent, MATURITY_MEANING, type FlowEventType }
 import { computeMetrics, healthSummary } from './observability/metrics.js'
 import { buildLandscape } from './landscape.js'
 import { answerQuestion, ANSWERABLE } from './ask.js'
+import { SUPERSESSION_CODES, type SupersessionCode } from './contracts/index.js'
 
 /** History returned to the activity and learning feeds. Matches the page's
  *  own ceiling, so the client never asks for more than this will give. */
@@ -164,6 +165,46 @@ export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: Co
     if (!requireAuth(req, reply)) return
     const reason = String((req.body as any)?.reason ?? 'cancelled by the user')
     return orchestrator.cancelTask(req.params.id, reason)
+  })
+
+  /**
+   * Set a task aside, and optionally start its replacement.
+   *
+   * `replaceWith` is the whole point of calling this rather than cancel: the
+   * new task is created first and its id recorded on the old one, so the
+   * history reads as "this was superseded by that" rather than as work that
+   * stopped and unrelated work that started.
+   */
+  app.post<{ Params: { id: string } }>('/os/tasks/:id/supersede', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const b = (req.body ?? {}) as any
+    const code = String(b.code ?? 'withdrawn') as SupersessionCode
+    if (!SUPERSESSION_CODES.includes(code)) {
+      reply.code(400)
+      return { error: `code must be one of: ${SUPERSESSION_CODES.join(', ')}` }
+    }
+    try {
+      let replacementTaskId: string | undefined
+      if (b.replaceWith?.objective) {
+        const old = store.getTask(req.params.id)
+        const created = await orchestrator.submitRequest({
+          title: String(b.replaceWith.title ?? old?.title ?? 'Replacement task'),
+          objective: String(b.replaceWith.objective),
+          type: String(b.replaceWith.type ?? old?.type ?? 'lookup'),
+          goalIds: Array.isArray(b.replaceWith.goalIds) ? b.replaceWith.goalIds : (old?.goalIds ?? []),
+        })
+        replacementTaskId = created.id
+      }
+      const out = await orchestrator.supersedeTask(req.params.id, {
+        code,
+        detail: String(b.detail ?? 'superseded'),
+        replacementTaskId,
+      })
+      return { ...out, replacementTaskId }
+    } catch (e: any) {
+      reply.code(409)
+      return { error: String(e?.message ?? e) }
+    }
   })
 
   app.post<{ Params: { id: string } }>('/os/tasks/:id/retry', async (req, reply) => {

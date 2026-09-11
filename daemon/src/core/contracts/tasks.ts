@@ -83,6 +83,75 @@ export interface AgentTask {
   updatedAt: string
 
   error?: TaskError
+
+  /** Set aside rather than abandoned — see TaskSupersession. */
+  supersession?: TaskSupersession
+}
+
+// ── Supersession ─────────────────────────────────────────────────────────────
+
+/**
+ * Why a task was set aside.
+ *
+ * A code rather than a sentence, because one consumer of this is not a person:
+ * the learning chain has to decide whether the task's records may be reasoned
+ * from, and "superseded — evidence gathered by a search that queried the step
+ * instruction" is not a string anything can branch on.
+ */
+export type SupersessionCode =
+  /** A defect produced the work. Its records describe what the broken pipeline
+   *  did, not what is true, and nothing may be learned from them. */
+  | 'invalid_records'
+  /** The same work exists elsewhere. Records stay valid; they are just not the
+   *  copy to look at. */
+  | 'duplicate'
+  /** The question stopped mattering. What was found is still true. */
+  | 'obsolete'
+  /** The user decided to stop. No claim either way about the records. */
+  | 'withdrawn'
+
+export interface TaskSupersession {
+  code: SupersessionCode
+  /** What a person needs to read. Free text, and never the thing code branches
+   *  on — that is what `code` is for. */
+  detail: string
+  /**
+   * Whether the task's own outputs must be treated as unsound.
+   *
+   * Derived from the code rather than passed in, so "invalid_records" and
+   * "its evidence may still be learned from" cannot both be recorded.
+   */
+  invalidatesRecords: boolean
+  supersededAt: string
+  /** The task carrying the work forward, when one was created. The link is
+   *  what makes this supersession rather than deletion: the history stays
+   *  readable, and it says what happened next. */
+  replacementTaskId?: string
+}
+
+/** Every valid code, for validating what arrives over the wire. */
+export const SUPERSESSION_CODES: readonly SupersessionCode[] = [
+  'invalid_records', 'duplicate', 'obsolete', 'withdrawn',
+] as const
+
+/** Codes whose records must not feed the learning chain. */
+export const RECORD_INVALIDATING_CODES: readonly SupersessionCode[] = ['invalid_records'] as const
+
+export function supersessionInvalidatesRecords(code: SupersessionCode): boolean {
+  return RECORD_INVALIDATING_CODES.includes(code)
+}
+
+/**
+ * Whether anything may be learned from this task.
+ *
+ * The one gate every learning path checks. A task superseded for a defect has
+ * records describing a broken pipeline, and an outcome or lesson drawn from
+ * them would be a finding about the bug wearing the clothes of a finding about
+ * the world — which is worse than no finding, because it is indistinguishable
+ * from one downstream.
+ */
+export function mayLearnFrom(task: Pick<AgentTask, 'supersession'>): boolean {
+  return !task.supersession?.invalidatesRecords
 }
 
 // ── Status machine ───────────────────────────────────────────────────────────

@@ -326,7 +326,12 @@ const INDEXES = [
 
 /** Append only. Never edit or remove an entry — an applied migration that
  *  disappears from this list leaves databases in states nothing accounts for. */
-const MIGRATIONS: string[] = []
+const MIGRATIONS: string[] = [
+  // Supersession: why a task was set aside, and whether its records may still
+  // be learned from. A column rather than a flag inside status_message, because
+  // the learning chain branches on it.
+  `ALTER TABLE os_tasks ADD COLUMN supersession_json TEXT`,
+]
 
 export function initFlowOsDb(db: Database.Database): void {
   db.pragma('journal_mode = WAL')

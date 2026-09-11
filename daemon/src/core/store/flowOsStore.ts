@@ -148,12 +148,12 @@ export class FlowOsStore {
         assigned_agent_id, parent_task_id, goal_ids_json, related_entity_ids_json, inputs_json,
         outputs_json, required_permissions_json, approval_request_id, plan_id, current_step_id,
         progress, status_message, dependencies_json, attempts, started_at, completed_at,
-        created_at, updated_at, error_json)
+        created_at, updated_at, error_json, supersession_json)
       VALUES (@id, @title, @type, @objective, @requestedBy, @status, @priority,
         @assignedAgentId, @parentTaskId, @goalIds, @relatedEntityIds, @inputs,
         @outputs, @requiredPermissions, @approvalRequestId, @planId, @currentStepId,
         @progress, @statusMessage, @dependencies, @attempts, NULL, NULL,
-        @createdAt, @updatedAt, NULL)
+        @createdAt, @updatedAt, NULL, @supersession)
     `).run(this.taskParams(task))
     return task
   }
@@ -212,7 +212,33 @@ export class FlowOsStore {
         approval_request_id=@approvalRequestId, plan_id=@planId, current_step_id=@currentStepId,
         progress=@progress, status_message=@statusMessage, dependencies_json=@dependencies,
         attempts=@attempts, started_at=@startedAt, completed_at=@completedAt,
-        updated_at=@updatedAt, error_json=@error
+        updated_at=@updatedAt, error_json=@error, supersession_json=@supersession
+      WHERE id=@id
+    `).run(this.taskParams(next))
+    return next
+  }
+
+  /**
+   * Amend a task without moving it through the status machine.
+   *
+   * Deliberately cannot change `status`: every status change goes through
+   * `updateTaskStatus` and its transition check, and a second door into the
+   * same field would be a way to land a completed task back in `running`
+   * without anything noticing. This exists for facts recorded *about* a task —
+   * supersession, principally — which are not events in its lifecycle.
+   */
+  patchTask(id: string, patch: Omit<Partial<AgentTask>, 'id' | 'status'>): AgentTask {
+    const task = this.getTask(id)
+    if (!task) throw new Error(`no task ${id}`)
+    const next: AgentTask = { ...task, ...patch, id: task.id, status: task.status, updatedAt: nowIso() }
+    this.db.prepare(`
+      UPDATE os_tasks SET priority=@priority, assigned_agent_id=@assignedAgentId,
+        goal_ids_json=@goalIds, related_entity_ids_json=@relatedEntityIds, inputs_json=@inputs,
+        outputs_json=@outputs, required_permissions_json=@requiredPermissions,
+        approval_request_id=@approvalRequestId, plan_id=@planId, current_step_id=@currentStepId,
+        progress=@progress, status_message=@statusMessage, dependencies_json=@dependencies,
+        attempts=@attempts, updated_at=@updatedAt, error_json=@error,
+        supersession_json=@supersession
       WHERE id=@id
     `).run(this.taskParams(next))
     return next
@@ -255,6 +281,7 @@ export class FlowOsStore {
       completedAt: t.completedAt ?? null,
       createdAt: t.createdAt, updatedAt: t.updatedAt,
       error: t.error ? writeJson(t.error) : null,
+      supersession: t.supersession ? writeJson(t.supersession) : null,
     }
   }
 
@@ -281,6 +308,7 @@ export class FlowOsStore {
       completedAt: r.completed_at ?? undefined,
       createdAt: r.created_at, updatedAt: r.updated_at,
       error: r.error_json ? readJson(r.error_json, undefined as any) : undefined,
+      supersession: r.supersession_json ? readJson(r.supersession_json, undefined as any) : undefined,
     }
   }
 
@@ -770,6 +798,19 @@ export class FlowOsStore {
       measurements: writeJson(o.measurements), goalIds: writeJson(o.goalIds),
     })
     return o
+  }
+
+  /**
+   * Retire a lesson without deleting it.
+   *
+   * `superseded` rather than a delete, for the same reason the tasks that
+   * produced it are kept: a lesson the system once drew is part of the record
+   * of what it believed, and removing the row would leave the outcomes it was
+   * built on pointing at nothing.
+   */
+  setLessonStatus(id: string, status: FlowLesson['status']): void {
+    this.db.prepare('UPDATE flow_lessons SET status=?, updated_at=? WHERE id=?')
+      .run(status, nowIso(), id)
   }
 
   createLesson(input: Omit<FlowLesson, 'id' | 'createdAt' | 'updatedAt'>): FlowLesson {

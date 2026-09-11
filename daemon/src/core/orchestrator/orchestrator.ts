@@ -22,10 +22,11 @@ import {
   newId, nowIso,
   alwaysNeedsApproval, blocksTheTask, fingerprintAction, approvalStillValid,
   canTransition, isTerminal, readySteps, planIsComplete, findDependencyCycle,
-  mayAutosave,
+  mayAutosave, mayLearnFrom, supersessionInvalidatesRecords,
   type AgentTask, type TaskStatus, type TaskRequester, type TaskPriority,
   type AgentResult, type AgentContext, type FlowEventType,
   type ApprovalRequest, type ApprovalActionType, type RiskLevel,
+  type SupersessionCode, type TaskSupersession,
   type FlowGoal,
 } from '../contracts/index.js'
 import type { FlowOsStore } from '../store/flowOsStore.js'
@@ -509,6 +510,11 @@ export class FlowOrchestrator {
     // requires it, an approval request.
     for (const raw of result.memoryCandidates ?? []) {
       if (!this.agents.get(agentId)?.definition.canCreateMemoryCandidates) break
+      // Belt and braces. A superseded task is terminal and should never reach
+      // here — but a candidate from an invalidated run is the one artefact that
+      // survives to ask the user for approval on its own, so the gate is worth
+      // stating at the point of creation as well as at supersession.
+      if (!mayLearnFrom(task)) break
       const candidate = this.store.createMemoryCandidate({
         type: (raw.type as any) ?? 'knowledge',
         statement: String(raw.statement ?? ''),
@@ -828,6 +834,21 @@ export class FlowOrchestrator {
    * outcomes agree.
    */
   private async recordOutcomeAndLesson(task: AgentTask): Promise<void> {
+    // A task whose records were invalidated teaches nothing about the world.
+    // An outcome drawn from it would be a finding about a defect wearing the
+    // clothes of a finding about the subject, and downstream there is no way
+    // to tell those apart — `lessonIsSupported` counts outcomes, it does not
+    // ask where they came from.
+    if (!mayLearnFrom(task)) {
+      await this.emit('task_cancelled', {
+        actorType: 'system', actorId: 'flow-orchestrator', taskId: task.id,
+        title: 'No lesson drawn',
+        summary: `Records superseded as ${task.supersession!.code} — nothing is learned from this run.`,
+        metadata: { supersession: task.supersession },
+      })
+      return
+    }
+
     const plan = task.planId ? this.store.getPlan(task.planId) : null
     const evidence = this.store.listEvidence({ taskId: task.id })
     const runs = this.store.listRuns({ taskId: task.id })
@@ -895,6 +916,100 @@ export class FlowOrchestrator {
       actorType: 'user', actorId: 'user', taskId, title: task.title, summary: reason,
     })
     return cancelled
+  }
+
+  /**
+   * Set a task aside without pretending it never happened.
+   *
+   * Cancelling records that work stopped. This records *why*, in a form the
+   * learning chain can read: nine tasks are blocked here on evidence gathered
+   * by a search that was querying the agent's own instructions, and the
+   * difference between "we decided not to finish this" and "what this produced
+   * is unsound" is the whole question for everything downstream.
+   *
+   * Nothing is deleted. The task, its runs, its evidence and its audit trail
+   * stay exactly as they were — a record of what the system did while it was
+   * broken is worth keeping, and erasing it would make the same bug harder to
+   * recognise next time. What changes is that the records are marked unusable
+   * and anything already derived from them is withdrawn.
+   */
+  async supersedeTask(
+    taskId: string,
+    input: { code: SupersessionCode; detail: string; replacementTaskId?: string },
+  ): Promise<{ task: AgentTask; withdrawnCandidates: number; supersededLessons: number }> {
+    const task = this.store.getTask(taskId)
+    if (!task) throw new OrchestratorError(`no task ${taskId}`)
+    if (task.supersession) return { task, withdrawnCandidates: 0, supersededLessons: 0 }
+
+    const invalidatesRecords = supersessionInvalidatesRecords(input.code)
+    const supersession: TaskSupersession = {
+      code: input.code,
+      detail: input.detail,
+      invalidatesRecords,
+      supersededAt: nowIso(),
+      replacementTaskId: input.replacementTaskId,
+    }
+
+    // A task still in flight is stopped first; one already finished keeps the
+    // status it ended with, because superseding is a judgement about the work
+    // and not a new outcome for it.
+    const next = isTerminal(task.status)
+      ? this.store.patchTask(taskId, { supersession })
+      : this.store.updateTaskStatus(taskId, 'cancelled', {
+          supersession,
+          statusMessage: `Superseded (${input.code}): ${input.detail}`.slice(0, 400),
+        })
+
+    // Withdraw what was already derived. Stopping future derivation is not
+    // enough on its own: a candidate from an invalidated run still reaches the
+    // user asking for approval, and a lesson from one is already being counted
+    // toward promotion.
+    let withdrawnCandidates = 0
+    let supersededLessons = 0
+    if (invalidatesRecords) {
+      for (const c of this.store.listMemoryCandidates({ limit: 500 })) {
+        if (c.taskId !== taskId) continue
+        if (c.lifecycle !== 'candidate') continue
+        this.store.setMemoryLifecycle(c.id, 'rejected', 'policy')
+        withdrawnCandidates++
+      }
+
+      // A lesson reaches back to its task through the outcomes it rests on.
+      // Retired only when *every* supporting outcome came from invalidated
+      // work — a lesson that also rests on sound outcomes is weakened, not
+      // false, and silently deleting it would lose the sound half.
+      const invalidOutcomeIds = new Set(
+        this.store.listOutcomes(500).filter((o) => o.taskId === taskId).map((o) => o.id),
+      )
+      if (invalidOutcomeIds.size > 0) {
+        for (const lesson of this.store.listLessons(500)) {
+          if (lesson.status === 'superseded' || lesson.status === 'rejected') continue
+          if (lesson.outcomeIds.length === 0) continue
+          if (!lesson.outcomeIds.every((id) => invalidOutcomeIds.has(id))) continue
+          this.store.setLessonStatus(lesson.id, 'superseded')
+          supersededLessons++
+        }
+      }
+    }
+
+    this.store.appendAudit({
+      actorType: 'user', actorId: 'user', taskId,
+      action: 'task_superseded', contextRefs: [], toolsUsed: [],
+      result: 'success',
+      retries: task.attempts, memoryCandidateIds: [], graphUpdateIds: [],
+    })
+    await this.emit('task_cancelled', {
+      actorType: 'user', actorId: 'user', taskId, title: task.title,
+      summary: `Superseded (${input.code}): ${input.detail}`,
+      metadata: {
+        supersession,
+        withdrawnCandidates,
+        supersededLessons,
+        // Named so the event log says plainly that nothing may be learned here.
+        recordsUsable: !invalidatesRecords,
+      },
+    })
+    return { task: next, withdrawnCandidates, supersededLessons }
   }
 
   /**

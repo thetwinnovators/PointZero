@@ -131,4 +131,27 @@ describe('ask', () => {
     expect(a.intent).toBe('trading')
     expect(a.answer).toMatch(/cannot tell you/i)
   })
+
+  // A retired lesson is not something the system has learned. Reporting it
+  // alongside the sound ones is the exact failure supersession exists to stop.
+  it('does not report a retired lesson as something it learned', () => {
+    const outcome = os.store.createOutcome({
+      summary: 'x', actual: 'y', verdict: 'inconclusive', measurements: [], goalIds: [],
+    })
+    const mk = (statement: string) => os.store.createLesson({
+      statement, outcomeIds: [outcome.id], evidenceRefs: [], confidence: 0.4,
+      supportingOutcomeCount: 1, goalIds: [], relatedEntityIds: [], status: 'candidate',
+    })
+    const sound = mk('Providers do not rebook without a prompt')
+    const junk = mk('There is an addressable problem here: Suggested Searches Climate Change Artemis')
+    os.store.setLessonStatus(junk.id, 'superseded')
+
+    const a = answerQuestion(os, 'What have you learned?')
+    expect(a.answer).toContain('Providers do not rebook')
+    expect(a.answer).not.toContain('Suggested Searches')
+    // But the retirement is stated, not quietly omitted.
+    expect(a.answer).toMatch(/1 earlier lesson retired/i)
+    expect(a.sources.map((s) => s.id)).toContain(sound.id)
+    expect(a.sources.map((s) => s.id)).not.toContain(junk.id)
+  })
 })

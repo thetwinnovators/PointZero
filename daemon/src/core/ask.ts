@@ -137,7 +137,13 @@ export function answerQuestion(os: FlowOs, question: string, now: Date = new Dat
     }
 
     case 'learned': {
-      const lessons = store.listLessons(20)
+      const all = store.listLessons(50)
+      // A retired lesson is not something the system has learned. Reporting
+      // them together is the exact failure the supersession work exists to
+      // prevent: three of these were drawn from a navigation menu and a
+      // vendor's feature list, and were retired for it.
+      const lessons = all.filter((l) => l.status !== 'superseded' && l.status !== 'rejected')
+      const retired = all.length - lessons.length
       const candidates = store.listMemoryCandidates({ limit: 30 })
       const pending = candidates.filter((c) => c.lifecycle === 'candidate')
       for (const l of lessons) sources.push({ kind: 'lesson', id: l.id, label: l.statement })
@@ -168,7 +174,11 @@ export function answerQuestion(os: FlowOs, question: string, now: Date = new Dat
       return {
         intent,
         answer: `${plural(lessons.length, 'lesson')} recorded:\n${lines.join('\n')}`
-          + (pending.length ? `\n\n${plural(pending.length, 'further item')} waiting for your approval to be remembered.` : ''),
+          + (pending.length ? `\n\n${plural(pending.length, 'further item')} waiting for your approval to be remembered.` : '')
+          // Said out loud rather than quietly omitted. A lesson the system drew
+          // and then withdrew is part of its history, and dropping the count
+          // silently would make the shelf look tidier than it is.
+          + (retired ? `\n\n${plural(retired, 'earlier lesson')} retired as drawn from invalidated work.` : ''),
         sources,
         suggestions: ['What has actually finished?', 'What needs my approval?'],
       }
