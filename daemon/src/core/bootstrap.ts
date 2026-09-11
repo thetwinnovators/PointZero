@@ -33,6 +33,7 @@ import type { AgentDeps } from './agents/deps.js'
 // The probe and the search have to ask for the same engines, or the health
 // check certifies a set nothing uses.
 import { DEFAULT_ENGINES } from '../producers/searxng.js'
+import type { PoschiClient } from '../integrations/poschi/client.js'
 import { createFlowResearchAgent, FLOW_RESEARCH_DEFINITION } from './agents/flowResearchAgent.js'
 import { createVentureFlowAgent, VENTURE_FLOW_DEFINITION } from './agents/ventureFlowAgent.js'
 import { createFlowCriticAgent, FLOW_CRITIC_DEFINITION } from './agents/flowCriticAgent.js'
@@ -104,6 +105,9 @@ export const AGENT_ROSTER: AgentDefinition[] = [
  */
 export function toolRoster(deps: {
   searxngUrl?: string
+  /** The Poschi backend, when one is configured. Null means not set up, which
+   *  is a different state from unreachable and is reported as such. */
+  poschi?: PoschiClient | null
 }): Array<{ definition: ToolDefinition; healthCheck?: HealthCheck }> {
   return [
     {
@@ -173,6 +177,46 @@ export function toolRoster(deps: {
       },
     },
     {
+      /**
+       * The user's own Poschi backend.
+       *
+       * Read-only, and the definition says so in the only way that binds: the
+       * supported actions are reads, and the client behind it has no write verb
+       * to reach. An agent cannot change a booking, a payout or a provider
+       * policy because there is no code path by which it could.
+       *
+       * The allow-list is the three agents that reason about the business.
+       * Flow Critic and Flow Lab are deliberately absent — they work on what
+       * earlier steps found, and giving them their own data access would let a
+       * review quietly go and fetch different evidence than the one it is
+       * reviewing.
+       */
+      definition: {
+        id: 'poschi',
+        name: 'Poschi',
+        description: deps.poschi
+          ? `Read-only access to the Poschi backend: ${deps.poschi.resources().map((r) => r.name).join(', ')}.`
+          : 'The user\'s Poschi backend. Read-only.',
+        category: 'storage',
+        // Never `connected` from here. Only a health check that actually ran
+        // can grant that, which for a live business backend is the difference
+        // between "we think it works" and "it answered".
+        status: deps.poschi ? 'available' : 'not_configured',
+        supportedActions: deps.poschi ? ['list', 'read', 'search'] : [],
+        allowedAgentIds: deps.poschi ? ['flow-research', 'venture-flow', 'flow-watch'] : [],
+        requiresUserApprovalFor: [],
+        lastError: deps.poschi
+          ? undefined
+          : 'No poschi.json in ~/.flowagent — the connection has not been set up yet.',
+      },
+      healthCheck: deps.poschi
+        ? async () => {
+            const h = await deps.poschi!.health()
+            return { ok: h.ok, detail: h.detail }
+          }
+        : undefined,
+    },
+    {
       definition: {
         id: 'alpaca_paper', name: 'Alpaca Paper Trading', description: 'Paper-trading account. No agent may place an order.',
         category: 'trading', status: 'unavailable',
@@ -189,6 +233,9 @@ export function toolRoster(deps: {
 
 export interface FlowOsOptions {
   searxngUrl?: string
+  /** The Poschi backend. Absent or null when it has not been configured, which
+   *  the tool reports as `not_configured` rather than as an error. */
+  poschi?: PoschiClient | null
   /** Services the capabilities reach. Absent in tests and in a bare boot; a
    *  capability whose dependency is missing reports a blocked run rather than
    *  pretending it found nothing. */

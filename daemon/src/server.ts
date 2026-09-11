@@ -26,6 +26,8 @@ import { registerVentureIntelRoutes } from './venture-intel/routes.js'
 import { LearningGraphService } from './learning-graph/graphService.js'
 import { registerLearningGraphRoutes } from './learning-graph/routes.js'
 import { createFlowOs } from './core/bootstrap.js'
+import { createPoschiClient, PoschiError } from './integrations/poschi/client.js'
+import { PoschiConfigError } from './integrations/poschi/config.js'
 import { registerCoreRoutes } from './core/routes.js'
 import { DurableScheduler } from './producers/schedule.js'
 import { ProducerService } from './producers/producerService.js'
@@ -731,16 +733,45 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // existing module routes through it, so everything that worked before still
   // works unchanged. Placed after the search client and the domain services
   // exist, because the capabilities reach them.
+  // The user's own Poschi backend, when one is configured. A broken config is
+  // logged and treated as absent rather than thrown: a typo in poschi.json must
+  // not stop the whole daemon booting, and `not_configured` already reads
+  // correctly in Agent Watch.
+  let poschi = null
+  try {
+    poschi = createPoschiClient()
+    if (poschi) console.log(`[poschi] connected config with ${poschi.resources().length} resource(s)`)
+  } catch (e: any) {
+    console.log(`[poschi] ignoring poschi.json: ${e instanceof PoschiConfigError ? e.message : String(e?.message ?? e)}`)
+  }
+
   const flowOs = createFlowOs(CONFIG_DIR, {
     searxngUrl: searxUrl,
+    poschi,
     agentDeps: {
       search: async (q) => {
         const r = await searx.search(q, { language: 'en' })
-        return { results: r.results, unresponsive: r.unresponsive, allEnginesFailed: r.allEnginesFailed }
+        return {
+          results: r.results,
+          unresponsive: r.unresponsive,
+          allEnginesFailed: r.allEnginesFailed,
+          // Carried through deliberately: it is the only positive evidence that
+          // a search ran at all, and dropping it here left the agent unable to
+          // tell a silent engine from an empty web.
+          enginesAnswered: r.enginesAnswered,
+        }
       },
       readArticle: (url) => fetchArticle(url),
       isAllowedSource: (url) => isAllowedSource(url),
       judgeArticle: (a, subject) => judgeArticle(a as any, subject),
+      // Read-only, and absent entirely when Poschi is not configured — so an
+      // agent asked about providers reports a missing connection rather than
+      // reasoning from nothing.
+      ...(poschi ? {
+        readPoschi: (resource: string, params?: Record<string, string | number>) =>
+          poschi!.read(resource, params),
+        poschiResources: () => poschi!.resources(),
+      } : {}),
       listDocuments: () => knowledgeSvc.listDocuments({ light: true }) as any[],
       listVentureItems: () => ventureFlowSvc.listItems({ limit: 200 }) as any[],
       // The existing task system, read-only. §22.4: Operations uses the shared

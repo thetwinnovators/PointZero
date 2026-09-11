@@ -10,6 +10,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFlowOs, AGENT_ROSTER, toolRoster, type FlowOs } from '../bootstrap.js'
+import { createPoschiClient } from '../../integrations/poschi/client.js'
+import { parsePoschiConfig } from '../../integrations/poschi/config.js'
 import { IMPLEMENTED_MATURITIES } from '../contracts/index.js'
 
 describe('bootstrap', () => {
@@ -183,5 +185,69 @@ describe('bootstrap', () => {
     expect(tables).toContain('flow_events')
     expect(tables).not.toContain('flow_tasks')      // the existing task table
     expect(tables).not.toContain('scorecard')       // flow-trade's
+  })
+
+  // ── Poschi ────────────────────────────────────────────────────────────────
+  //
+  // The tool reads a live business backend, so the states that matter are the
+  // ones a user could misread: not-set-up must not look usable, and a
+  // configured connection must not look verified until something checked it.
+
+  describe('the Poschi tool', () => {
+    const client = () => createPoschiClient({
+      config: parsePoschiConfig({
+        baseUrl: 'https://api.poschi.app',
+        credentialName: 'poschi',
+        resources: { providers: { path: '/v1/providers' }, bookings: { path: '/v1/bookings' } },
+      }),
+      connectionsPath: join(tmpdir(), 'nope-does-not-exist.json'),
+      fetchImpl: (async () => ({ ok: true, status: 200, text: async () => '[]' })) as any,
+    })
+
+    it('is not_configured, reachable by nobody, when Poschi is not set up', () => {
+      const poschi = toolRoster({}).find((t) => t.definition.id === 'poschi')!
+      expect(poschi.definition.status).toBe('not_configured')
+      // An empty allow-list is the cheapest way to be certain: there is no
+      // agent for whom this resolves, whatever else drifts.
+      expect(poschi.definition.allowedAgentIds).toEqual([])
+      expect(poschi.definition.supportedActions).toEqual([])
+      expect(poschi.definition.lastError).toMatch(/not been set up/)
+      expect(poschi.healthCheck).toBeUndefined()
+    })
+
+    it('offers only reads, and never a write, once configured', () => {
+      const poschi = toolRoster({ poschi: client() }).find((t) => t.definition.id === 'poschi')!
+      expect(poschi.definition.supportedActions).toEqual(['list', 'read', 'search'])
+      for (const w of ['create', 'update', 'delete', 'write', 'post', 'cancel', 'refund', 'payout']) {
+        expect(poschi.definition.supportedActions, w).not.toContain(w)
+      }
+    })
+
+    it('is available but never connected before a health check has run', () => {
+      const poschi = toolRoster({ poschi: client() }).find((t) => t.definition.id === 'poschi')!
+      // "connected" is granted only by refreshHealth. Declaring it here would
+      // be the tool vouching for itself about a live business backend.
+      expect(poschi.definition.status).toBe('available')
+      expect(poschi.healthCheck).toBeDefined()
+    })
+
+    it('is reachable only by the agents that reason about the business', () => {
+      const poschi = toolRoster({ poschi: client() }).find((t) => t.definition.id === 'poschi')!
+      expect(poschi.definition.allowedAgentIds).toEqual(['flow-research', 'venture-flow', 'flow-watch'])
+      // Critic and Lab work on what earlier steps found. Their own data access
+      // would let a review fetch different evidence than the one it reviews.
+      expect(poschi.definition.allowedAgentIds).not.toContain('flow-critic')
+      expect(poschi.definition.allowedAgentIds).not.toContain('flow-lab')
+    })
+
+    it('names the resources it was given, so the description cannot overstate', () => {
+      const poschi = toolRoster({ poschi: client() }).find((t) => t.definition.id === 'poschi')!
+      expect(poschi.definition.description).toMatch(/providers, bookings/)
+    })
+
+    it('registers in a booted OS and is visible to Agent Watch', () => {
+      const ids = os.tools.list().map((t) => t.id)
+      expect(ids).toContain('poschi')
+    })
   })
 })

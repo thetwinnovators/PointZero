@@ -47,6 +47,27 @@ export interface AgentDeps {
   /** Whether a fetched article is worth keeping, judged against a subject. */
   judgeArticle?: (a: FetchedArticle, subject?: string) => { keep: boolean; reason?: string }
 
+  /**
+   * The user's own Poschi backend, read-only.
+   *
+   * Absent when Poschi is not configured — an agent that needs it then reports
+   * a blocked run naming the missing connection, rather than inferring
+   * anything about providers or bookings from nothing.
+   *
+   * `resource` is a key the operator declared, never a URL: an agent cannot
+   * reach an endpoint that was not written down. Personal fields are stripped
+   * before the data arrives, and `redaction` says what was withheld so an
+   * agent's "no contact details in this data" can never be read as a finding.
+   */
+  readPoschi?: (resource: string, params?: Record<string, string | number>) => Promise<{
+    resource: string
+    data: unknown
+    redaction: { removed: Record<string, number>; total: number }
+    path: string
+  }>
+  /** What Poschi resources exist, so an agent can ask for one that is there. */
+  poschiResources?: () => Array<{ name: string; description?: string }>
+
   /** The user's own documents. */
   listDocuments?: () => Array<{ id: string; title?: string; tags?: string[]; excerpt?: string | null; url?: string | null }>
 

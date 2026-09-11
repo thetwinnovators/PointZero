@@ -59,16 +59,25 @@ const ago = (iso: string | undefined, now: Date) => {
  * without adding a question it could newly answer.
  */
 const INTENTS: Array<{ id: string; test: RegExp }> = [
-  { id: 'working_on',   test: /\b(working on|doing (now|right now)|in progress|current (task|work)|what.*(busy|up to))\b/i },
-  { id: 'learned',      test: /\b(learn(ed|ing|t)?|lesson|insight|discover(ed|y)?|takeaway)\b/i },
-  { id: 'blocked',      test: /\b(blocked|stuck|waiting|held up|can'?t (finish|proceed)|why.*not)\b/i },
-  { id: 'approvals',    test: /\b(approv|need (me|you)|decision|sign off|permission)\b/i },
-  { id: 'agents',       test: /\b(agent|who is|which agent|team|roster)\b/i },
-  { id: 'outcomes',     test: /\b(outcome|result|finish(ed)?|complet(e|ed)|what (came|happened) of)\b/i },
-  { id: 'goals',        test: /\b(goal|objective|aiming|target|priorit)\b/i },
-  { id: 'trading',      test: /\b(trade|trading|strateg|market|position|autopilot)\b/i },
-  { id: 'poschi',       test: /\b(poschi|drop.?off|funnel|provider|booking|no.?show|churn|retention)\b/i },
-  { id: 'tools',        test: /\b(tool|connect|integration|search working|data source)\b/i },
+  // Each entry is a STEM with an explicit `\w*`, and no trailing `\b`.
+  //
+  // The first version wrapped stems as `\b(approv|tool|goal)\b`, and the
+  // closing `\b` requires the stem to end at a word boundary — so "approval",
+  // "tools", "agents" and "goals" matched nothing. Four of the six questions
+  // this file advertises as answerable fell through to "I cannot answer that",
+  // including one shown as a button. The tests below now assert that every
+  // advertised question resolves, which is the only check that would have
+  // caught it.
+  { id: 'working_on',   test: /\b(working on|doing (now|right now)|in progress|current (task|work)|what.*(busy|up to))/i },
+  { id: 'learned',      test: /\b(learn\w*|lesson\w*|insight\w*|discover\w*|takeaway\w*)/i },
+  { id: 'blocked',      test: /\b(block\w*|stuck|waiting|held up|can'?t (finish|proceed)|why.*not)/i },
+  { id: 'approvals',    test: /\b(approv\w*|need (me|you|my)|decision\w*|sign off|permission\w*)/i },
+  { id: 'agents',       test: /\b(agent\w*|who is|which agent|team\w*|roster)/i },
+  { id: 'outcomes',     test: /\b(outcome\w*|result\w*|finish\w*|complet\w*|what (came|happened) of)/i },
+  { id: 'goals',        test: /\b(goal\w*|objective\w*|aiming|target\w*|priorit\w*)/i },
+  { id: 'trading',      test: /\b(trade\w*|trading|strateg\w*|market\w*|position\w*|autopilot)/i },
+  { id: 'poschi',       test: /\b(poschi|drop.?off\w*|funnel\w*|provider\w*|booking\w*|no.?show\w*|churn|retention)/i },
+  { id: 'tools',        test: /\b(tool\w*|connect\w*|integration\w*|data source\w*)/i },
 ]
 
 function classify(question: string): string {
