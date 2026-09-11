@@ -1,0 +1,764 @@
+// daemon/src/core/orchestrator/orchestrator.ts
+//
+// Coordination: intake, planning, routing, authority, results, replanning.
+//
+// ── What this is not ─────────────────────────────────────────────────────────
+//
+// "The orchestrator must not become a giant agent containing all domain logic."
+// Nothing here knows what a venture is, how a trade works, or what makes a good
+// research source. It knows how to find something that does, check whether it
+// is allowed to, let it run, and record what happened.
+//
+// ── The rule that shapes the code ────────────────────────────────────────────
+//
+// §6.5: an agent must never silently change anything. So agents do not get the
+// store. They return an `AgentResult` describing what they would like to have
+// happen — tasks to create, memory to promote, approvals to request — and
+// `recordAgentResult` is the only thing that enacts any of it, through the
+// proper service, with an audit record. An agent that wants to promote memory
+// gets a candidate in `pending` and an approval request, not a durable memory.
+
+import {
+  newId, nowIso,
+  alwaysNeedsApproval, fingerprintAction, approvalStillValid,
+  canTransition, isTerminal, readySteps, planIsComplete, findDependencyCycle,
+  mayAutosave,
+  type AgentTask, type TaskStatus, type TaskRequester, type TaskPriority,
+  type AgentResult, type AgentContext, type FlowEventType,
+  type ApprovalRequest, type ApprovalActionType, type RiskLevel,
+  type FlowGoal,
+} from '../contracts/index.js'
+import type { FlowOsStore } from '../store/flowOsStore.js'
+import type { FlowEventBus } from '../events/eventBus.js'
+import type { AgentRegistry } from '../registry/agentRegistry.js'
+import type { ToolRegistry } from '../registry/toolRegistry.js'
+import { buildPlan, needsPlan, resolveDependencies } from '../planner/planner.js'
+
+export class OrchestratorError extends Error {}
+
+export interface SubmitRequest {
+  title: string
+  objective: string
+  type: string
+  requestedBy?: TaskRequester
+  priority?: TaskPriority
+  goalIds?: string[]
+  inputs?: Record<string, unknown>
+  parentTaskId?: string
+}
+
+/** How many times a task may be retried before it is left failed. Bounded
+ *  because an unrecoverable failure retried forever is indistinguishable from
+ *  work in progress. */
+export const MAX_ATTEMPTS = 3
+
+export class FlowOrchestrator {
+  constructor(
+    private readonly store: FlowOsStore,
+    private readonly bus: FlowEventBus,
+    private readonly agents: AgentRegistry,
+    private readonly tools: ToolRegistry,
+  ) {}
+
+  // ── Intake ─────────────────────────────────────────────────────────────────
+
+  /**
+   * Take in work and get it ready to run.
+   *
+   * Creates the task, plans it if the work warrants a plan, and stops. It does
+   * not execute: intake and execution are separated so that a request is
+   * recorded even if nothing can run right now, and so the user sees the plan
+   * before the work begins.
+   */
+  async submitRequest(req: SubmitRequest): Promise<AgentTask> {
+    let task = this.store.createTask({
+      title: req.title,
+      type: req.type,
+      objective: req.objective,
+      requestedBy: req.requestedBy ?? 'user',
+      priority: req.priority ?? 'medium',
+      goalIds: req.goalIds ?? [],
+      inputs: req.inputs ?? {},
+      parentTaskId: req.parentTaskId,
+    })
+
+    await this.emit('task_created', {
+      actorType: req.requestedBy === 'user' ? 'user' : 'system',
+      actorId: req.requestedBy ?? 'user',
+      taskId: task.id,
+      title: task.title,
+      summary: task.objective,
+    })
+
+    if (needsPlan(task)) {
+      task = await this.planTask(task)
+    }
+    return task
+  }
+
+  /** Build and attach a plan. Separated so `replan` can reuse it. */
+  private async planTask(task: AgentTask): Promise<AgentTask> {
+    const built = buildPlan(task)
+    if (!built) return task
+
+    const planning = this.store.updateTaskStatus(task.id, 'planning')
+
+    const plan = this.store.createPlan(
+      {
+        objective: built.objective,
+        goalIds: built.goalIds,
+        taskId: planning.id,
+        expectedOutcome: built.expectedOutcome,
+        constraints: built.constraints,
+        requiredApprovals: built.requiredApprovals,
+        status: built.status,
+      },
+      built.steps,
+    )
+
+    // Second pass: the store has assigned ids, so positional dependencies can
+    // become real references.
+    for (const { id, dependsOnStepIds } of resolveDependencies(plan.steps)) {
+      this.store.updateStep(id, { dependsOnStepIds })
+    }
+
+    const stored = this.store.getPlan(plan.id)!
+    const cycle = findDependencyCycle(stored.steps)
+    if (cycle) {
+      // A plan that cannot run must say so now. Left alone it presents as work
+      // that is merely taking a long time.
+      this.store.revisePlan(plan.id, `dependency cycle: ${cycle.join(' → ')}`, 'blocked')
+      const blocked = this.store.updateTaskStatus(task.id, 'blocked', {
+        planId: plan.id,
+        statusMessage: `plan has a dependency cycle: ${cycle.join(' → ')}`,
+      })
+      await this.emit('task_blocked', {
+        actorType: 'system', actorId: 'flow-orchestrator', taskId: task.id,
+        title: 'Plan could not run', summary: `dependency cycle: ${cycle.join(' → ')}`,
+      })
+      return blocked
+    }
+
+    await this.emit('plan_created', {
+      actorType: 'system', actorId: 'flow-orchestrator', taskId: task.id,
+      title: `Planned ${stored.steps.length} steps`,
+      summary: built.expectedOutcome,
+      metadata: { planId: plan.id },
+    })
+
+    return this.store.updateTaskStatus(task.id, 'queued', { planId: plan.id })
+  }
+
+  // ── Routing ────────────────────────────────────────────────────────────────
+
+  /**
+   * Run one unit of work and return the task as it now stands.
+   *
+   * For a planned task this advances exactly one ready step. One step per call
+   * keeps every transition observable and interruptible — a loop that ran a
+   * whole plan internally would make "waiting for approval" mid-plan
+   * impossible to represent.
+   */
+  async advance(taskId: string): Promise<AgentTask> {
+    const task = this.store.getTask(taskId)
+    if (!task) throw new OrchestratorError(`no task ${taskId}`)
+    if (isTerminal(task.status)) return task
+
+    if (task.status === 'waiting_for_approval') {
+      return task     // resumeAfterApproval drives this one
+    }
+
+    return task.planId ? this.advancePlannedTask(task) : this.runTask(task, task.objective)
+  }
+
+  private async advancePlannedTask(task: AgentTask): Promise<AgentTask> {
+    const plan = this.store.getPlan(task.planId!)
+    if (!plan) throw new OrchestratorError(`task ${task.id} references missing plan ${task.planId}`)
+
+    if (planIsComplete(plan)) {
+      return this.completeTask(task.id, { planCompleted: true })
+    }
+
+    const [next] = readySteps(plan)
+    if (!next) {
+      // Nothing ready and nothing complete: every remaining step is waiting on
+      // something that will not arrive. Blocked, not failed — no work was
+      // attempted and the obstacle may yet clear.
+      const blocked = this.store.updateTaskStatus(task.id, 'blocked', {
+        statusMessage: 'no plan step is ready — every remaining step is waiting on one that did not complete',
+      })
+      await this.emit('task_blocked', {
+        actorType: 'system', actorId: 'flow-orchestrator', taskId: task.id,
+        title: 'No step can run', summary: blocked.statusMessage,
+      })
+      return blocked
+    }
+
+    this.store.updateStep(next.id, { status: 'running' })
+    const withStep = this.store.updateTaskStatus(
+      task.status === 'running' ? task.id : task.id,
+      task.status === 'blocked' ? 'running' : (task.status === 'queued' || task.status === 'planning' ? 'running' : task.status),
+      { currentStepId: next.id },
+    )
+
+    const after = await this.runTask(withStep, next.objective, next.assignedAgentId, next.requiredToolIds)
+
+    // Reflect the outcome onto the step, so the plan reads back as a record of
+    // what happened rather than only what was intended.
+    if (after.status === 'running' || after.status === 'completed') {
+      this.store.updateStep(next.id, {
+        status: 'completed',
+        taskId: after.id,
+        resultSummary: after.statusMessage,
+      })
+      const refreshed = this.store.getPlan(task.planId!)!
+      if (planIsComplete(refreshed)) return this.completeTask(task.id, { planCompleted: true })
+      // More steps remain — leave the task running so the next call advances it.
+      return this.store.getTask(task.id)!
+    }
+
+    this.store.updateStep(next.id, {
+      status: after.status === 'waiting_for_approval' ? 'waiting_for_approval' : 'blocked',
+      taskId: after.id,
+    })
+    return after
+  }
+
+  /**
+   * Route one objective to an agent and record what it did.
+   *
+   * Every exit from here leaves the task in a settled state. There is no path
+   * that returns with the task still `running` because something threw — that
+   * is the "task must never remain indefinitely in running" rule, enforced by
+   * the try/catch rather than by hoping.
+   */
+  private async runTask(
+    task: AgentTask,
+    objective: string,
+    preferredAgentId?: string,
+    requiredToolIds: string[] = [],
+  ): Promise<AgentTask> {
+    const eligible = this.agents.selectEligible({ ...task, objective })
+    const chosen = preferredAgentId
+      ? eligible.find((a) => a.definition.id === preferredAgentId) ?? eligible[0]
+      : eligible[0]
+
+    if (!chosen) {
+      const blocked = this.store.updateTaskStatus(task.id, 'blocked', {
+        statusMessage: preferredAgentId
+          ? `no agent can take this step — "${preferredAgentId}" is not registered with a working implementation`
+          : 'no registered agent can handle this task',
+      })
+      await this.emit('task_blocked', {
+        actorType: 'system', actorId: 'flow-orchestrator', taskId: task.id,
+        title: 'No agent available', summary: blocked.statusMessage,
+      })
+      return blocked
+    }
+
+    const agentId = chosen.definition.id
+
+    // Authority is checked before the agent runs, not inside it.
+    const toolDenial = this.checkRequiredTools(agentId, requiredToolIds)
+    if (toolDenial) {
+      const blocked = this.store.updateTaskStatus(task.id, 'blocked', {
+        assignedAgentId: agentId, statusMessage: toolDenial,
+      })
+      this.store.appendAudit({
+        actorType: 'system', actorId: 'flow-orchestrator', agentId, taskId: task.id,
+        action: 'tool_access_check', contextRefs: [], toolsUsed: requiredToolIds,
+        permissionChecked: requiredToolIds.join(','), result: 'blocked',
+        error: toolDenial, retries: 0, memoryCandidateIds: [], graphUpdateIds: [],
+      })
+      await this.emit('task_blocked', {
+        actorType: 'system', actorId: 'flow-orchestrator', taskId: task.id,
+        title: 'Tool access refused', summary: toolDenial,
+      })
+      return blocked
+    }
+
+    const running = this.store.updateTaskStatus(task.id, 'running', { assignedAgentId: agentId })
+    const run = this.store.startRun({
+      agentId, taskId: task.id, toolsUsed: [], permissionChecks: requiredToolIds,
+      inputSummary: objective,
+    })
+    await this.emit('agent_run_started', {
+      actorType: 'agent', actorId: agentId, taskId: task.id,
+      title: `${chosen.definition.name} started`, summary: objective,
+      metadata: { runId: run.id },
+    })
+
+    const context: AgentContext = {
+      task: { ...running, objective },
+      goals: running.goalIds.map((id) => this.store.getGoal(id)).filter((g): g is FlowGoal => Boolean(g)),
+      plan: running.planId ? this.store.getPlan(running.planId) ?? undefined : undefined,
+      relevantMemoryIds: [],
+      relevantGraphEntityIds: running.relatedEntityIds,
+      relevantEvidenceIds: this.store.listEvidence({ taskId: running.id }).map((e) => e.id),
+      permissions: chosen.definition.writableScopes,
+      tools: this.tools.accessFor(agentId),
+      constraints: running.planId ? (this.store.getPlan(running.planId)?.constraints ?? []) : [],
+    }
+
+    try {
+      const result = await chosen.capability!.execute(context)
+      return await this.recordAgentResult(running.id, run.id, agentId, result)
+    } catch (err: any) {
+      const message = String(err?.message ?? err).slice(0, 500)
+      this.store.finishRun(run.id, { status: 'failed', error: message })
+      this.store.appendAudit({
+        actorType: 'agent', actorId: agentId, agentId, taskId: task.id, agentRunId: run.id,
+        action: 'agent_execute', contextRefs: [], toolsUsed: [],
+        result: 'failure', error: message, retries: running.attempts,
+        memoryCandidateIds: [], graphUpdateIds: [],
+      })
+      const failed = this.store.updateTaskStatus(task.id, 'failed', {
+        error: { message, recoverable: true },
+        statusMessage: message,
+      })
+      await this.emit('task_failed', {
+        actorType: 'agent', actorId: agentId, taskId: task.id,
+        title: 'Agent threw', summary: message,
+      })
+      return failed
+    }
+  }
+
+  private checkRequiredTools(agentId: string, toolIds: string[]): string | null {
+    for (const toolId of toolIds) {
+      // "use" is the generic action; a capability needing a narrower one checks
+      // it itself before calling.
+      const tool = this.tools.get(toolId)
+      const decision = this.tools.check(agentId, toolId, tool?.supportedActions[0] ?? 'use')
+      if (!decision.allowed) return decision.reason
+    }
+    return null
+  }
+
+  // ── Results ────────────────────────────────────────────────────────────────
+
+  /**
+   * Enact what an agent proposed.
+   *
+   * The only place an agent's proposals become real. Each kind goes through the
+   * service that owns it, and anything high-impact becomes an approval request
+   * rather than an action.
+   */
+  async recordAgentResult(
+    taskId: string,
+    runId: string,
+    agentId: string,
+    result: AgentResult,
+  ): Promise<AgentTask> {
+    const task = this.store.getTask(taskId)!
+    const memoryCandidateIds: string[] = []
+    const approvalIds: string[] = []
+
+    // Evidence first — later records reference it.
+    for (const ev of result.evidenceRefs ?? []) {
+      // Already-stored evidence, referenced by id. Nothing to create.
+      void ev
+    }
+
+    // Child tasks.
+    for (const child of result.createdTasks ?? []) {
+      if (!this.agents.get(agentId)?.definition.canCreateChildTasks) break
+      const created = this.store.createTask({
+        title: child.title ?? 'Follow-up',
+        type: child.type ?? task.type,
+        objective: child.objective ?? child.title ?? 'follow-up work',
+        requestedBy: 'agent',
+        parentTaskId: task.id,
+        goalIds: child.goalIds ?? task.goalIds,
+        inputs: child.inputs ?? {},
+        priority: child.priority ?? task.priority,
+      })
+      await this.emit('task_created', {
+        actorType: 'agent', actorId: agentId, taskId: created.id,
+        title: created.title, summary: created.objective,
+      })
+    }
+
+    // Memory candidates. Never durable memory — a candidate plus, where policy
+    // requires it, an approval request.
+    for (const raw of result.memoryCandidates ?? []) {
+      if (!this.agents.get(agentId)?.definition.canCreateMemoryCandidates) break
+      const candidate = this.store.createMemoryCandidate({
+        type: (raw.type as any) ?? 'knowledge',
+        statement: String(raw.statement ?? ''),
+        reason: String(raw.reason ?? 'proposed by an agent'),
+        evidenceRefs: (raw.evidenceRefs as string[]) ?? result.evidenceRefs ?? [],
+        createdByAgentId: agentId,
+        createdByActor: 'agent',
+        taskId: task.id,
+        confidence: Number(raw.confidence ?? result.confidence ?? 0.5),
+        goalIds: task.goalIds,
+        relatedEntityIds: task.relatedEntityIds,
+        decisionIds: [],
+        lifecycle: 'candidate',
+      })
+      memoryCandidateIds.push(candidate.id)
+      await this.emit('memory_candidate_created', {
+        actorType: 'agent', actorId: agentId, taskId: task.id,
+        title: 'Proposed something to remember', summary: candidate.statement,
+        metadata: { candidateId: candidate.id },
+      })
+
+      if (mayAutosave(candidate)) {
+        this.store.setMemoryLifecycle(candidate.id, 'approved', 'policy')
+        await this.emit('memory_approved', {
+          actorType: 'system', actorId: 'memory-policy', taskId: task.id,
+          title: 'Saved under policy', summary: candidate.statement,
+          metadata: { candidateId: candidate.id },
+        })
+      } else {
+        const approval = await this.requestApproval({
+          title: 'Save this to memory?',
+          description: candidate.statement,
+          requestedByAgentId: agentId,
+          relatedTaskId: task.id,
+          actionType: 'memory_promotion',
+          riskLevel: 'low',
+          proposedAction: { candidateId: candidate.id, statement: candidate.statement },
+          reasonRequired: 'durable memory is only written with approval outside the autosave policy',
+          evidenceRefs: candidate.evidenceRefs,
+        })
+        approvalIds.push(approval.id)
+      }
+    }
+
+    // Explicit approval requests from the agent.
+    for (const req of result.approvalRequests ?? []) {
+      if (!this.agents.get(agentId)?.definition.canRequestApproval) break
+      const approval = await this.requestApproval({
+        title: req.title ?? 'Approval required',
+        description: req.description ?? '',
+        requestedByAgentId: agentId,
+        relatedTaskId: task.id,
+        actionType: (req.actionType as ApprovalActionType) ?? 'restricted_action',
+        riskLevel: (req.riskLevel as RiskLevel) ?? 'medium',
+        proposedAction: req.proposedAction ?? {},
+        reasonRequired: req.reasonRequired ?? 'the agent asked for approval',
+        evidenceRefs: req.evidenceRefs ?? [],
+        risks: req.risks ?? result.risks ?? [],
+        expectedOutcome: req.expectedOutcome,
+      })
+      approvalIds.push(approval.id)
+    }
+
+    this.store.finishRun(runId, {
+      status: result.status === 'completed' ? 'completed'
+        : result.status === 'waiting_for_approval' ? 'waiting_for_approval' : 'failed',
+      outputSummary: result.summary,
+      toolsUsed: (result.outputs?.toolsUsed as string[]) ?? [],
+      error: result.status === 'failed' ? result.summary : undefined,
+    })
+
+    this.store.appendAudit({
+      actorType: 'agent', actorId: agentId, agentId, taskId: task.id, agentRunId: runId,
+      action: 'agent_result', target: task.type,
+      contextRefs: result.evidenceRefs ?? [],
+      toolsUsed: (result.outputs?.toolsUsed as string[]) ?? [],
+      approvalDecision: approvalIds.length ? undefined : 'not_required',
+      result: result.status === 'failed' ? 'failure' : result.status === 'blocked' ? 'blocked' : 'success',
+      error: result.status === 'failed' ? result.summary : undefined,
+      retries: task.attempts,
+      memoryCandidateIds, graphUpdateIds: [],
+    })
+
+    await this.emit('agent_run_completed', {
+      actorType: 'agent', actorId: agentId, taskId: task.id,
+      title: result.summary.slice(0, 120), summary: result.nextRecommendedAction,
+      metadata: { runId, confidence: result.confidence },
+    })
+
+    // An approval outstanding outranks a "completed" self-report: the work is
+    // not done until the thing it is waiting on is answered.
+    if (approvalIds.length > 0) {
+      return this.store.updateTaskStatus(task.id, 'waiting_for_approval', {
+        approvalRequestId: approvalIds[0],
+        outputs: result.outputs,
+        statusMessage: result.summary,
+      })
+    }
+
+    switch (result.status) {
+      case 'completed':
+        return this.store.updateTaskStatus(task.id, task.planId ? 'running' : 'completed', {
+          outputs: result.outputs, statusMessage: result.summary, progress: 1,
+        })
+      case 'blocked':
+        return this.store.updateTaskStatus(task.id, 'blocked', { statusMessage: result.summary })
+      case 'waiting_for_approval':
+        return this.store.updateTaskStatus(task.id, 'waiting_for_approval', { statusMessage: result.summary })
+      case 'failed':
+      default:
+        return this.store.updateTaskStatus(task.id, 'failed', {
+          statusMessage: result.summary,
+          error: { message: result.summary, recoverable: true },
+        })
+    }
+  }
+
+  // ── Approvals ──────────────────────────────────────────────────────────────
+
+  async requestApproval(input: {
+    title: string
+    description: string
+    requestedByAgentId: string
+    relatedTaskId?: string
+    actionType: ApprovalActionType
+    riskLevel: RiskLevel
+    proposedAction: Record<string, unknown>
+    reasonRequired: string
+    evidenceRefs?: string[]
+    risks?: string[]
+    expectedOutcome?: string
+    expiresAt?: string
+  }): Promise<ApprovalRequest> {
+    const approval = this.store.createApproval({
+      title: input.title,
+      description: input.description,
+      requestedByAgentId: input.requestedByAgentId,
+      relatedTaskId: input.relatedTaskId,
+      relatedGoalIds: input.relatedTaskId ? (this.store.getTask(input.relatedTaskId)?.goalIds ?? []) : [],
+      actionType: input.actionType,
+      riskLevel: input.riskLevel,
+      proposedAction: input.proposedAction,
+      actionFingerprint: fingerprintAction(input.proposedAction),
+      evidenceRefs: input.evidenceRefs ?? [],
+      expectedOutcome: input.expectedOutcome,
+      risks: input.risks ?? [],
+      reasonRequired: input.reasonRequired,
+      expiresAt: input.expiresAt,
+    })
+    await this.emit('approval_requested', {
+      actorType: 'agent', actorId: input.requestedByAgentId,
+      taskId: input.relatedTaskId,
+      title: approval.title, summary: approval.reasonRequired,
+      metadata: { approvalId: approval.id, riskLevel: approval.riskLevel },
+    })
+    return approval
+  }
+
+  /**
+   * Answer an approval and pick the work back up.
+   *
+   * The fingerprint is re-checked here even though nothing has had a chance to
+   * change the action yet, because this is the function that will still be
+   * called when something does.
+   */
+  async resolveApproval(
+    approvalId: string,
+    decision: 'approved' | 'denied',
+    userNote?: string,
+  ): Promise<AgentTask | null> {
+    const approval = this.store.getApproval(approvalId)
+    if (!approval) throw new OrchestratorError(`no approval ${approvalId}`)
+
+    this.store.resolveApproval(approvalId, decision, userNote)
+
+    this.store.appendAudit({
+      actorType: 'user', actorId: 'user',
+      agentId: approval.requestedByAgentId, taskId: approval.relatedTaskId,
+      action: 'approval_decision', target: approval.actionType,
+      contextRefs: approval.evidenceRefs, toolsUsed: [],
+      approvalDecision: decision === 'approved' ? 'granted' : 'denied',
+      result: 'success', retries: 0, memoryCandidateIds: [], graphUpdateIds: [],
+    })
+
+    await this.emit(decision === 'approved' ? 'approval_granted' : 'approval_denied', {
+      actorType: 'user', actorId: 'user', taskId: approval.relatedTaskId,
+      title: approval.title, summary: userNote,
+      metadata: { approvalId },
+    })
+
+    // A memory promotion is enacted here, after the answer, never before it.
+    if (approval.actionType === 'memory_promotion') {
+      const candidateId = String(approval.proposedAction.candidateId ?? '')
+      const check = approvalStillValid(
+        { ...approval, status: 'approved' },
+        approval.proposedAction,
+      )
+      if (decision === 'approved' && candidateId && check.ok) {
+        this.store.setMemoryLifecycle(candidateId, 'approved', 'user')
+        await this.emit('memory_approved', {
+          actorType: 'user', actorId: 'user', taskId: approval.relatedTaskId,
+          title: 'Saved to memory', summary: approval.description,
+          metadata: { candidateId },
+        })
+      } else if (candidateId) {
+        this.store.setMemoryLifecycle(candidateId, 'rejected')
+        await this.emit('memory_rejected', {
+          actorType: 'user', actorId: 'user', taskId: approval.relatedTaskId,
+          title: 'Not saved', summary: approval.description,
+          metadata: { candidateId },
+        })
+      }
+    }
+
+    if (!approval.relatedTaskId) return null
+    const task = this.store.getTask(approval.relatedTaskId)
+    if (!task || task.status !== 'waiting_for_approval') return task ?? null
+
+    if (decision === 'denied') {
+      // Denial settles the task rather than failing it: nothing went wrong, the
+      // user said no. Blocked keeps it recoverable if they change their mind.
+      return this.store.updateTaskStatus(task.id, 'blocked', {
+        statusMessage: `not approved${userNote ? `: ${userNote}` : ''}`,
+      })
+    }
+
+    // Approved — mark the waiting step done and let the next call advance.
+    if (task.currentStepId) {
+      this.store.updateStep(task.currentStepId, { status: 'completed', taskId: task.id })
+    }
+    const resumed = this.store.updateTaskStatus(task.id, 'running', { approvalRequestId: undefined })
+    const plan = task.planId ? this.store.getPlan(task.planId) : null
+    if (plan && planIsComplete(plan)) return this.completeTask(task.id, { planCompleted: true })
+    return resumed
+  }
+
+  // ── Lifecycle ──────────────────────────────────────────────────────────────
+
+  async completeTask(taskId: string, outputs: Record<string, unknown> = {}): Promise<AgentTask> {
+    const task = this.store.getTask(taskId)
+    if (!task) throw new OrchestratorError(`no task ${taskId}`)
+    if (isTerminal(task.status)) return task
+
+    const done = this.store.updateTaskStatus(taskId, 'completed', {
+      outputs: { ...(task.outputs ?? {}), ...outputs },
+      progress: 1,
+    })
+    if (task.planId) this.store.revisePlan(task.planId, 'completed', 'completed')
+    await this.emit('task_completed', {
+      actorType: 'system', actorId: 'flow-orchestrator', taskId,
+      title: task.title, summary: task.statusMessage,
+    })
+    return done
+  }
+
+  async cancelTask(taskId: string, reason: string): Promise<AgentTask> {
+    const task = this.store.getTask(taskId)
+    if (!task) throw new OrchestratorError(`no task ${taskId}`)
+    if (isTerminal(task.status)) return task
+    const cancelled = this.store.updateTaskStatus(taskId, 'cancelled', { statusMessage: reason })
+    await this.emit('task_cancelled', {
+      actorType: 'user', actorId: 'user', taskId, title: task.title, summary: reason,
+    })
+    return cancelled
+  }
+
+  /**
+   * Retry a failed task, if retrying could plausibly help.
+   *
+   * Refused for an unrecoverable error or past the attempt ceiling. Retrying a
+   * permission denial forever is not persistence, it is a loop.
+   */
+  async retryTask(taskId: string): Promise<AgentTask> {
+    const task = this.store.getTask(taskId)
+    if (!task) throw new OrchestratorError(`no task ${taskId}`)
+    if (task.status !== 'failed') return task
+    if (task.error && !task.error.recoverable) {
+      throw new OrchestratorError(`task ${taskId} failed unrecoverably: ${task.error.message}`)
+    }
+    if (task.attempts >= MAX_ATTEMPTS) {
+      throw new OrchestratorError(`task ${taskId} has already been attempted ${task.attempts} times`)
+    }
+    return this.store.updateTaskStatus(taskId, 'queued', { statusMessage: 'retrying' })
+  }
+
+  /**
+   * Rebuild a plan when the situation changed.
+   *
+   * Only reached deliberately. The reason is recorded on the old plan before
+   * the new one replaces it, so the history reads as a sequence of decisions
+   * rather than a plan that silently became a different plan.
+   */
+  async replan(taskId: string, reason: string): Promise<AgentTask> {
+    const task = this.store.getTask(taskId)
+    if (!task) throw new OrchestratorError(`no task ${taskId}`)
+    if (isTerminal(task.status)) return task
+    if (task.planId) this.store.revisePlan(task.planId, `superseded: ${reason}`, 'cancelled')
+
+    await this.emit('plan_updated', {
+      actorType: 'system', actorId: 'flow-orchestrator', taskId,
+      title: 'Replanned', summary: reason,
+    })
+
+    const reset = this.store.updateTaskStatus(taskId, 'queued', { planId: undefined, currentStepId: undefined })
+    return this.planTask(reset)
+  }
+
+  /**
+   * Bring tasks left mid-flight by a crash back to a truthful state.
+   *
+   * Run on boot. A task stuck in `running` from a process that no longer exists
+   * is not running, and leaving it that way makes the system look busy forever.
+   */
+  async recoverStrandedTasks(): Promise<number> {
+    const stranded = this.store.findStrandedTasks()
+    for (const task of stranded) {
+      this.store.updateTaskStatus(task.id, 'failed', {
+        statusMessage: 'interrupted — the daemon restarted while this was running',
+        error: { message: 'daemon restarted mid-task', recoverable: true },
+      })
+      await this.emit('task_failed', {
+        actorType: 'system', actorId: 'flow-orchestrator', taskId: task.id,
+        title: 'Interrupted by a restart',
+        summary: 'left running when the daemon stopped; marked failed so it can be retried',
+      })
+    }
+    return stranded.length
+  }
+
+  // ── Reading back ───────────────────────────────────────────────────────────
+
+  /** Everything that happened to a task, oldest first — what the detail view
+   *  renders. */
+  getTaskTimeline(taskId: string) {
+    return {
+      task: this.store.getTask(taskId),
+      plan: (() => {
+        const t = this.store.getTask(taskId)
+        return t?.planId ? this.store.getPlan(t.planId) : null
+      })(),
+      runs: this.store.listRuns({ taskId }),
+      events: this.store.listEvents({ taskId, limit: 200 }).reverse(),
+      audit: this.store.listAudit({ taskId, limit: 200 }),
+      evidence: this.store.listEvidence({ taskId }),
+      approvals: this.store.listApprovals({ limit: 200 }).filter((a) => a.relatedTaskId === taskId),
+      children: this.store.listTasks({ limit: 500 }).filter((t) => t.parentTaskId === taskId),
+    }
+  }
+
+  /**
+   * What the user should do next.
+   *
+   * Ordered by what actually blocks progress: a pending approval stops work
+   * dead, so it outranks a failure, which outranks work merely waiting to run.
+   */
+  determineNextAction(): { action: string; taskId?: string; approvalId?: string } {
+    const pending = this.store.listApprovals({ status: 'pending', limit: 1 })[0]
+    if (pending) {
+      return { action: `Answer: ${pending.title}`, taskId: pending.relatedTaskId, approvalId: pending.id }
+    }
+    const failed = this.store.listTasks({ status: ['failed'], limit: 1 })[0]
+    if (failed) return { action: `Review the failure on "${failed.title}"`, taskId: failed.id }
+
+    const blocked = this.store.listTasks({ status: ['blocked'], limit: 1 })[0]
+    if (blocked) return { action: `Unblock "${blocked.title}": ${blocked.statusMessage ?? ''}`.trim(), taskId: blocked.id }
+
+    const queued = this.store.listTasks({ status: ['queued'], limit: 1 })[0]
+    if (queued) return { action: `Run "${queued.title}"`, taskId: queued.id }
+
+    return { action: 'Nothing is waiting.' }
+  }
+
+  private emit(
+    type: FlowEventType,
+    rest: Omit<Parameters<FlowEventBus['emit']>[0], 'type'>,
+  ) {
+    return this.bus.emit({ type, ...rest })
+  }
+}

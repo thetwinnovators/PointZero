@@ -97,7 +97,9 @@ export interface AgentTask {
  */
 export const ALLOWED_TRANSITIONS: Readonly<Record<TaskStatus, readonly TaskStatus[]>> = {
   queued:               ['planning', 'running', 'blocked', 'cancelled', 'failed'],
-  planning:             ['running', 'waiting_for_approval', 'blocked', 'cancelled', 'failed'],
+  // Back to queued is the normal end of planning, not an anomaly: the plan is
+  // built and attached, and the work is now waiting for its turn to run.
+  planning:             ['queued', 'running', 'waiting_for_approval', 'blocked', 'cancelled', 'failed'],
   running:              ['waiting_for_approval', 'blocked', 'completed', 'failed', 'cancelled'],
   waiting_for_approval: ['running', 'blocked', 'cancelled', 'failed'],
   // Blocked is recoverable: the permission is granted, the dependency lands.

@@ -1,0 +1,144 @@
+// daemon/src/core/registry/agentRegistry.ts
+//
+// Which capabilities exist, what they may do, and what they are actually doing.
+//
+// The registry is the single place that decides an agent can take a task. That
+// matters because routing is where honesty is either enforced or lost: if a
+// capability can be routed work by any module that happens to know its name,
+// then "maturity" is decoration. Here it is a gate.
+//
+// `status` is derived, never stored. An agent is "working" because a task says
+// so, not because something remembered to set a flag — a stored status drifts
+// the moment a run crashes between setting it and clearing it, and then Agent
+// Watch shows an agent busy on work that ended hours ago.
+
+import {
+  assertRegistrable, acceptsNewWork,
+  type AgentDefinition, type AgentStatus, type AgentMaturity,
+  type FlowAgentCapability, type AgentTask,
+} from '../contracts/index.js'
+import type { FlowOsStore } from '../store/flowOsStore.js'
+
+export class AgentNotFoundError extends Error {}
+
+export interface RegisteredAgent {
+  definition: AgentDefinition
+  /** Absent for a `planned` agent — that is what planned means. */
+  capability?: FlowAgentCapability
+}
+
+export interface AgentSnapshot extends AgentDefinition {
+  /** Derived from live task state. */
+  status: AgentStatus
+  currentTaskId?: string
+  currentTaskTitle?: string
+  completedTaskCount: number
+  lastActivityAt?: string
+  lastError?: string
+  hasImplementation: boolean
+}
+
+export class AgentRegistry {
+  private agents = new Map<string, RegisteredAgent>()
+
+  constructor(private readonly store: FlowOsStore) {}
+
+  /**
+   * Register a capability.
+   *
+   * `capability` is optional, and whether it was supplied is what
+   * `assertRegistrable` checks the declared maturity against — not anything
+   * the definition says about itself.
+   */
+  register(definition: AgentDefinition, capability?: FlowAgentCapability): void {
+    assertRegistrable(definition, Boolean(capability))
+    if (this.agents.has(definition.id)) {
+      throw new Error(`agent ${definition.id} is already registered`)
+    }
+    this.agents.set(definition.id, { definition, capability })
+  }
+
+  get(id: string): RegisteredAgent | undefined {
+    return this.agents.get(id)
+  }
+
+  require(id: string): RegisteredAgent {
+    const found = this.agents.get(id)
+    if (!found) throw new AgentNotFoundError(`no agent registered as "${id}"`)
+    return found
+  }
+
+  list(): RegisteredAgent[] {
+    return [...this.agents.values()]
+  }
+
+  /**
+   * Agents that could take this task, best first.
+   *
+   * Three gates, in order: the agent must be able to take new work at all, it
+   * must have something to execute with, and it must say it can handle this
+   * particular task. A `planned` agent fails the first — which is the point of
+   * the maturity field having teeth.
+   */
+  selectEligible(task: AgentTask): RegisteredAgent[] {
+    const eligible = this.list().filter((a) => {
+      if (!acceptsNewWork(a.definition.maturity)) return false
+      if (!a.capability) return false
+      if (a.definition.status === 'disabled') return false
+      try {
+        return a.capability.canHandle(task)
+      } catch {
+        // A capability whose own matcher throws is not fit to be handed work.
+        return false
+      }
+    })
+
+    // Prefer the more proven capability when several match, so a prototype does
+    // not take work a validated agent could do.
+    const rank: Record<AgentMaturity, number> = {
+      validated: 0, active: 1, restricted: 2, prototype: 3, deprecated: 4, planned: 5,
+    }
+    return eligible.sort((a, b) => rank[a.definition.maturity] - rank[b.definition.maturity])
+  }
+
+  /**
+   * What to show the user, computed from live records.
+   *
+   * `error` beats `working`: an agent whose last run failed and which is now
+   * also mid-task should surface the failure, because that is the thing needing
+   * attention.
+   */
+  snapshot(id: string): AgentSnapshot {
+    const { definition, capability } = this.require(id)
+
+    const active = this.store.listTasks({ agentId: id, status: ['running', 'planning'], limit: 1 })[0]
+    const waiting = this.store.listTasks({ agentId: id, status: ['waiting_for_approval'], limit: 1 })[0]
+    const blocked = this.store.listTasks({ agentId: id, status: ['blocked'], limit: 1 })[0]
+    const runs = this.store.listRuns({ agentId: id, limit: 50 })
+    const completed = this.store.listTasks({ agentId: id, status: ['completed'], limit: 500 }).length
+    const lastFailed = runs.find((r) => r.status === 'failed')
+
+    let status: AgentStatus
+    if (definition.status === 'disabled') status = 'disabled'
+    else if (lastFailed && runs[0]?.id === lastFailed.id) status = 'error'
+    else if (active) status = 'working'
+    else if (waiting) status = 'waiting_for_approval'
+    else if (blocked) status = 'blocked'
+    else status = 'available'
+
+    return {
+      ...definition,
+      status,
+      currentTaskId: active?.id ?? waiting?.id,
+      currentTaskTitle: active?.title ?? waiting?.title,
+      completedTaskCount: completed,
+      lastActivityAt: runs[0]?.startedAt,
+      lastError: lastFailed?.error,
+      hasImplementation: Boolean(capability),
+    }
+  }
+
+  snapshotAll(): AgentSnapshot[] {
+    return this.list().map((a) => this.snapshot(a.definition.id))
+  }
+}

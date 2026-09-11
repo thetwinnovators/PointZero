@@ -30,6 +30,12 @@ describe('task transitions', () => {
     expect(canTransition('running', 'completed')).toBe(true)
   })
 
+  // Planning ends by handing the work back to the queue with a plan attached.
+  // Omitting this made every planned task throw the moment its plan was built.
+  it('lets planning finish by returning the work to the queue', () => {
+    expect(canTransition('planning', 'queued')).toBe(true)
+  })
+
   // A completed task that can be restarted is how the same side effect happens
   // twice — the external call, the memory promotion, the trade.
   it('will not reopen a settled task', () => {

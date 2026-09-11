@@ -495,8 +495,12 @@ export class FlowOsStore {
     const params: any[] = []
     if (opts.taskId) { where.push('task_id = ?'); params.push(opts.taskId) }
     if (opts.agentId) { where.push('agent_id = ?'); params.push(opts.agentId) }
+    // rowid breaks the tie. An ISO timestamp has millisecond resolution, so two
+    // runs started back-to-back can share one — and then "the most recent run"
+    // is whichever the query happened to return first, which is how an agent
+    // shows as errored after its retry already succeeded.
     const sql = `SELECT * FROM agent_runs ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`
-      + ' ORDER BY started_at DESC LIMIT ?'
+      + ' ORDER BY started_at DESC, rowid DESC LIMIT ?'
     params.push(opts.limit ?? 100)
     return (this.db.prepare(sql).all(...params) as Row[]).map((r) => ({
       id: r.id, agentId: r.agent_id, taskId: r.task_id,
