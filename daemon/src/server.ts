@@ -31,7 +31,7 @@ import { DurableScheduler } from './producers/schedule.js'
 import { ProducerService } from './producers/producerService.js'
 import { ResearchService } from './producers/research.js'
 import { SearxngClient } from './producers/searxng.js'
-import { fetchArticle } from './producers/extract.js'
+import { fetchArticle, isAllowedSource, judgeArticle } from './producers/extract.js'
 import { buildResearchPlan } from './producers/researchGoals.js'
 import { MediaService } from './media/mediaService.js'
 import { registerMediaRoutes } from './media/routes.js'
@@ -199,22 +199,6 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // ── Persistent learning graph ─────────────────────────────────────────────
   const learningGraphSvc = new LearningGraphService(join(CONFIG_DIR, 'learning-graph.db'))
   registerLearningGraphRoutes(app, learningGraphSvc, requireAuth)
-
-  // ── FlowAgent OS runtime ──────────────────────────────────────────────────
-  // Additive: nothing existing routes through this yet. It owns its own
-  // database and its own routes, so every module that worked before this
-  // existed still works exactly as it did.
-  const flowOs = createFlowOs(CONFIG_DIR, {
-    searxngUrl: (await getEnv('SEARXNG_URL').catch(() => null)) || 'http://127.0.0.1:8888',
-  })
-  registerCoreRoutes(app, { os: flowOs, requireAuth })
-  // A task left running by a process that no longer exists is not running.
-  void flowOs.orchestrator.recoverStrandedTasks().then((n) => {
-    if (n > 0) console.log(`[os] recovered ${n} task(s) stranded by a restart`)
-  })
-  // Pending approvals that nobody answered before their deadline.
-  const expired = flowOs.store.expireStaleApprovals()
-  if (expired > 0) console.log(`[os] expired ${expired} stale approval request(s)`)
 
   // ── Workflows ─────────────────────────────────────────────────────────────
   const workflowSvc = new WorkflowService(opts.dbPath)
@@ -741,6 +725,45 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       jinaKey: (await getEnv('JINA_API_KEY').catch(() => null)) || undefined,
     }),
   })
+
+  // ── FlowAgent OS runtime ──────────────────────────────────────────────────
+  // Additive: it owns its own database and its own /os/* routes, and no
+  // existing module routes through it, so everything that worked before still
+  // works unchanged. Placed after the search client and the domain services
+  // exist, because the capabilities reach them.
+  const flowOs = createFlowOs(CONFIG_DIR, {
+    searxngUrl: searxUrl,
+    agentDeps: {
+      search: async (q) => {
+        const r = await searx.search(q, { language: 'en' })
+        return { results: r.results, unresponsive: r.unresponsive, allEnginesFailed: r.allEnginesFailed }
+      },
+      readArticle: (url) => fetchArticle(url),
+      isAllowedSource: (url) => isAllowedSource(url),
+      judgeArticle: (a, subject) => judgeArticle(a as any, subject),
+      listDocuments: () => knowledgeSvc.listDocuments({ light: true }) as any[],
+      listVentureItems: () => ventureFlowSvc.listItems({ limit: 200 }) as any[],
+    },
+    // Proposals go through the graph's own review gate, which decides whether
+    // a relationship lands or waits. Reusing it beats adding a second gate
+    // that could disagree with the first.
+    graph: (input) => {
+      const out = learningGraphSvc.learn(input as any)
+      return {
+        nodeId: (out as any)?.node?.id,
+        edgeId: (out as any)?.edge?.id,
+        pending: (out as any)?.pending ?? false,
+      }
+    },
+  })
+  registerCoreRoutes(app, { os: flowOs, requireAuth })
+  // A task left running by a process that no longer exists is not running.
+  void flowOs.orchestrator.recoverStrandedTasks().then((n) => {
+    if (n > 0) console.log(`[os] recovered ${n} task(s) stranded by a restart`)
+  })
+  // Pending approvals that nobody answered before their deadline.
+  const expiredApprovals = flowOs.store.expireStaleApprovals()
+  if (expiredApprovals > 0) console.log(`[os] expired ${expiredApprovals} stale approval request(s)`)
 
   const scheduler = new DurableScheduler(join(CONFIG_DIR, 'schedules.json'))
   scheduler.register({

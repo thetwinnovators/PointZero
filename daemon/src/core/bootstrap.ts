@@ -11,9 +11,12 @@
 // registry throws otherwise, so the roster cannot drift into flattery without
 // the daemon failing to boot.
 //
-// Nothing below wraps an existing module yet. That is Phase 8 and Phase 10, and
-// claiming it now by registering a thin shim that forwards to Venture Flow
-// would produce exactly the "fabricated agent activity" the guardrails forbid.
+// Four capabilities are now implemented behind the contract — Research,
+// Venture, Critic and Lab — and are declared `prototype`: they run real work,
+// and have not yet been proven across enough real objectives to claim more.
+// Money, Trade, Operations and Watch remain `planned`, because their behaviour
+// still lives inside their own modules and registering a shim that forwards to
+// them would be exactly the "fabricated agent activity" the guardrails forbid.
 
 import { join } from 'node:path'
 import { FlowOsStore } from './store/flowOsStore.js'
@@ -22,6 +25,11 @@ import { AgentRegistry } from './registry/agentRegistry.js'
 import { ToolRegistry, type HealthCheck } from './registry/toolRegistry.js'
 import { FlowOrchestrator } from './orchestrator/orchestrator.js'
 import type { AgentDefinition, ToolDefinition } from './contracts/index.js'
+import type { AgentDeps } from './agents/deps.js'
+import { createFlowResearchAgent, FLOW_RESEARCH_DEFINITION } from './agents/flowResearchAgent.js'
+import { createVentureFlowAgent, VENTURE_FLOW_DEFINITION } from './agents/ventureFlowAgent.js'
+import { createFlowCriticAgent, FLOW_CRITIC_DEFINITION } from './agents/flowCriticAgent.js'
+import { createFlowLabAgent, FLOW_LAB_DEFINITION } from './agents/flowLabAgent.js'
 
 export interface FlowOs {
   store: FlowOsStore
@@ -53,62 +61,10 @@ export const AGENT_ROSTER: AgentDefinition[] = [
     toolIds: [], status: 'available',
     statusMessage: 'Runs real tasks end to end. Held at prototype until a domain agent is migrated onto it.',
   },
-  {
-    id: 'flow-research', name: 'Flow Research', shortName: 'Research',
-    category: 'learning', maturity: 'planned',
-    description: 'Retrieves and compares sources, extracts evidence, proposes candidate knowledge.',
-    capabilities: ['source retrieval', 'source comparison', 'evidence extraction', 'contradiction detection'],
-    readableScopes: ['knowledge', 'topics', 'graph'],
-    writableScopes: ['evidence', 'memory_candidates'],
-    requiredPermissionLevel: 'recommendation',
-    supportsBackgroundExecution: true, canCreateChildTasks: false,
-    canCreateMemoryCandidates: true, canRequestApproval: true,
-    toolIds: ['web_research', 'knowledge_base'], status: 'available',
-    statusMessage: 'The research loop runs as a scheduled producer, not yet behind the agent contract.',
-  },
-  {
-    id: 'venture-flow', name: 'Venture Flow', shortName: 'Venture',
-    category: 'domain', maturity: 'planned',
-    description: 'Problem discovery, opportunity analysis and innovation workflows.',
-    capabilities: ['pain detection', 'problem framing', 'opportunity scoring', 'readiness assessment'],
-    readableScopes: ['venture_items', 'signals', 'graph', 'knowledge'],
-    writableScopes: ['venture_items', 'memory_candidates'],
-    requiredPermissionLevel: 'user_approval',
-    supportsBackgroundExecution: true, canCreateChildTasks: true,
-    canCreateMemoryCandidates: true, canRequestApproval: true,
-    toolIds: ['knowledge_base', 'context_graph'], status: 'available',
-    statusMessage: 'Venture Flow works as a module; it has not been migrated onto the agent contract.',
-  },
-  {
-    id: 'flow-critic', name: 'Flow Critic', shortName: 'Critic',
-    category: 'learning', maturity: 'planned',
-    description: 'Challenges important conclusions before they affect high-impact decisions.',
-    capabilities: ['evidence review', 'assumption surfacing', 'risk identification', 'confidence calibration'],
-    readableScopes: ['evidence', 'decisions', 'experiments', 'graph'],
-    // It writes its own reviews and nothing else. "Recommendation" rather than
-    // "read_only" because §23.3 has it produce an independent review record —
-    // its restraint is that it never overwrites the conclusion it examined, not
-    // that it writes nothing at all.
-    writableScopes: ['critic_reviews'],
-    requiredPermissionLevel: 'recommendation',
-    supportsBackgroundExecution: true, canCreateChildTasks: false,
-    canCreateMemoryCandidates: false, canRequestApproval: false,
-    toolIds: [], status: 'available',
-    statusMessage: 'Not implemented. Declared so the plan templates that reference it are honest about what is missing.',
-  },
-  {
-    id: 'flow-lab', name: 'Flow Lab', shortName: 'Lab',
-    category: 'learning', maturity: 'planned',
-    description: 'Turns hypotheses into measurable experiments and evaluates results.',
-    capabilities: ['experiment design', 'measurement definition', 'result interpretation'],
-    readableScopes: ['hypotheses', 'outcomes', 'evidence'],
-    writableScopes: ['experiments'],
-    requiredPermissionLevel: 'user_approval',
-    supportsBackgroundExecution: false, canCreateChildTasks: false,
-    canCreateMemoryCandidates: true, canRequestApproval: true,
-    toolIds: [], status: 'available',
-    statusMessage: 'Not implemented.',
-  },
+  FLOW_RESEARCH_DEFINITION,
+  VENTURE_FLOW_DEFINITION,
+  FLOW_CRITIC_DEFINITION,
+  FLOW_LAB_DEFINITION,
   {
     id: 'flow-money', name: 'Flow Money', shortName: 'Money',
     category: 'domain', maturity: 'planned',
@@ -245,11 +201,31 @@ export function toolRoster(deps: {
   ]
 }
 
-export function createFlowOs(configDir: string, deps: { searxngUrl?: string } = {}): FlowOs {
+export interface FlowOsOptions {
+  searxngUrl?: string
+  /** Services the capabilities reach. Absent in tests and in a bare boot; a
+   *  capability whose dependency is missing reports a blocked run rather than
+   *  pretending it found nothing. */
+  agentDeps?: AgentDeps
+  /** Context Graph writer. Optional for the same reason. */
+  graph?: (input: unknown) => { nodeId?: string; edgeId?: string; pending?: boolean }
+}
+
+export function createFlowOs(configDir: string, deps: FlowOsOptions = {}): FlowOs {
   const store = new FlowOsStore(join(configDir, 'flow-os.db'))
   const bus = new FlowEventBus(store)
   const agents = new AgentRegistry(store)
   const tools = new ToolRegistry()
+  const agentDeps: AgentDeps = deps.agentDeps ?? {}
+
+  // The implementations, by id. Anything not here is `planned`, and
+  // `assertRegistrable` rejects a definition that claims otherwise.
+  const implementations: Record<string, () => any> = {
+    'flow-research': () => createFlowResearchAgent(agentDeps),
+    'venture-flow':  () => createVentureFlowAgent(agentDeps),
+    'flow-critic':   () => createFlowCriticAgent(),
+    'flow-lab':      () => createFlowLabAgent(),
+  }
 
   for (const def of AGENT_ROSTER) {
     if (def.id === 'flow-orchestrator') {
@@ -270,6 +246,8 @@ export function createFlowOs(configDir: string, deps: { searxngUrl?: string } = 
       })
       continue
     }
+    const make = implementations[def.id]
+    if (make) { agents.register(def, make()); continue }
     // Everything else is `planned`, and `assertRegistrable` rejects any entry
     // that claims more than it has.
     agents.register(def)
@@ -279,6 +257,6 @@ export function createFlowOs(configDir: string, deps: { searxngUrl?: string } = 
     tools.register(definition, healthCheck)
   }
 
-  const orchestrator = new FlowOrchestrator(store, bus, agents, tools)
+  const orchestrator = new FlowOrchestrator(store, bus, agents, tools, deps.graph)
   return { store, bus, agents, tools, orchestrator }
 }

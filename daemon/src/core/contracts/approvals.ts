@@ -94,6 +94,24 @@ export function alwaysNeedsApproval(action: ApprovalActionType): boolean {
 }
 
 /**
+ * Approvals that do NOT hold up the work that raised them.
+ *
+ * A memory promotion is a side-question: "would you like me to remember this?"
+ * The answer changes nothing about whether the next step can run, so stopping a
+ * four-step plan on it is wrong twice over — it stalls the work, and it spends
+ * the user's attention on a prompt that did not need answering now. §24.4 calls
+ * that attention budget, and the same logic applies to approvals.
+ *
+ * Everything else blocks, because for those the approval IS the next step:
+ * running the experiment, sending the message, spending the money.
+ */
+export const NON_BLOCKING_ACTION_TYPES: readonly ApprovalActionType[] = ['memory_promotion'] as const
+
+export function blocksTheTask(action: ApprovalActionType): boolean {
+  return !NON_BLOCKING_ACTION_TYPES.includes(action)
+}
+
+/**
  * A stable hash of the proposed action.
  *
  * Object keys are sorted before hashing so that a re-serialisation with a

@@ -19,7 +19,7 @@ import {
   Clock, GitBranch, Hammer, Loader2, RefreshCw, ShieldCheck, Sparkles, XCircle,
 } from 'lucide-react'
 import {
-  getOsStatus, getOsAgents, getOsTools, getOsTasks, getOsTask,
+  getOsStatus, getOsAgents, getOsAgent, getOsTools, getOsTasks, getOsTask,
   getOsEvents, getOsApprovals, getOsLearning,
   refreshOsTools, resolveApproval, advanceOsTask, retryOsTask, cancelOsTask,
 } from '../lib/daemon/osApi.js'
@@ -291,7 +291,7 @@ function ActionButton({ children, onClick, busy }) {
   )
 }
 
-function Agents({ agents, maturityMeaning }) {
+function Agents({ agents, maturityMeaning, onOpen }) {
   return (
     <div className="grid md:grid-cols-2 gap-3">
       {agents.map((a) => {
@@ -299,7 +299,12 @@ function Agents({ agents, maturityMeaning }) {
         const st = STATUS_TONE[a.status] ?? STATUS_TONE.available
         const connected = a.tools?.filter((t) => t.access === 'connected').length ?? 0
         return (
-          <div key={a.id} className="rounded-xl border p-4" style={{ borderColor: 'var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.02)' }}>
+          <button
+            key={a.id}
+            onClick={() => onOpen(a.id)}
+            className="rounded-xl border p-4 text-left w-full transition-colors hover:bg-white/[0.035]"
+            style={{ borderColor: 'var(--color-bg-glass-strong)', background: 'rgba(255,255,255,0.02)' }}
+          >
             <div className="flex items-start gap-3.5">
               {/* The bar sits above the bot, so a working agent reads
                   top-to-bottom as "this much done → by this one". */}
@@ -350,9 +355,142 @@ function Agents({ agents, maturityMeaning }) {
             {a.writableScopes?.length === 0 && (
               <p className="text-[10px] text-white/35 mt-2">Writes nothing — read and recommend only.</p>
             )}
-          </div>
+          </button>
         )
       })}
+    </div>
+  )
+}
+
+/**
+ * §26 Agent Detail.
+ *
+ * What the card cannot fit: authority in full, the tools with their real
+ * status, and the actual history of runs and audit records. Scopes are shown as
+ * two explicit lists because "what may this thing change" is the question a
+ * user most needs answered about an agent, and burying it behind a
+ * permission-level word answers it only for someone who already knows the
+ * vocabulary.
+ */
+function AgentDetail({ detail, onClose }) {
+  if (!detail) return null
+  const mt = MATURITY_TONE[detail.maturity] ?? MATURITY_TONE.planned
+  const st = STATUS_TONE[detail.status] ?? STATUS_TONE.available
+
+  return (
+    <div className="fixed inset-0 z-[9000] flex justify-end" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
+      <div
+        className="w-full max-w-2xl h-full overflow-y-auto border-l p-5"
+        style={{ borderColor: 'var(--color-bg-glass-strong)', background: 'var(--color-bg-base, #0a0c14)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <AgentBot agent={detail} size={52} />
+            <div className="min-w-0">
+              <h2 className="text-[16px] font-semibold text-white/90">{detail.name}</h2>
+              <p className="text-[11px] text-white/45 capitalize">{detail.category} agent</p>
+              <div className="flex items-center gap-2 mt-1.5">
+                <Chip tone={mt}>{detail.maturity}</Chip>
+                <span className="text-[11px]" style={{ color: st.color }}>{st.label}</span>
+              </div>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-white/40 hover:text-white p-1"><XCircle size={18} /></button>
+        </div>
+
+        <p className="text-[12px] text-white/60 mb-4">{detail.description}</p>
+
+        {!detail.hasImplementation && (
+          <p className="text-[11.5px] text-white/50 mb-4 p-2.5 rounded border" style={{ borderColor: 'rgba(156,163,175,0.3)' }}>
+            {detail.statusMessage ?? 'Declared in the architecture; no implementation is registered, so no work is routed here.'}
+          </p>
+        )}
+
+        <div className="space-y-4">
+          <Panel title="Authority">
+            <div className="text-[11.5px] text-white/60 mb-2">
+              Permission level: <strong className="text-white/85">{detail.requiredPermissionLevel.replace(/_/g, ' ')}</strong>
+            </div>
+            <div className="grid md:grid-cols-2 gap-3">
+              <div>
+                <div className="text-[10px] text-white/35 mb-1">Can read</div>
+                {detail.readableScopes?.length
+                  ? detail.readableScopes.map((x) => <div key={x} className="text-[11px] text-white/65">· {x}</div>)
+                  : <div className="text-[11px] text-white/35">nothing declared</div>}
+              </div>
+              <div>
+                <div className="text-[10px] text-white/35 mb-1">Can write</div>
+                {detail.writableScopes?.length
+                  ? detail.writableScopes.map((x) => <div key={x} className="text-[11px] text-white/65">· {x}</div>)
+                  : <div className="text-[11px]" style={{ color: '#34d399' }}>nothing — it cannot change anything</div>}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-[10px] text-white/40">
+              <span>child tasks: {detail.canCreateChildTasks ? 'yes' : 'no'}</span>
+              <span>memory candidates: {detail.canCreateMemoryCandidates ? 'yes' : 'no'}</span>
+              <span>can ask for approval: {detail.canRequestApproval ? 'yes' : 'no'}</span>
+              <span>background: {detail.supportsBackgroundExecution ? 'yes' : 'no'}</span>
+            </div>
+          </Panel>
+
+          {detail.capabilities?.length > 0 && (
+            <Panel title="Capabilities">
+              {detail.capabilities.map((c) => <div key={c} className="text-[11.5px] text-white/65">· {c}</div>)}
+            </Panel>
+          )}
+
+          <Panel title="Tools">
+            {detail.tools?.length
+              ? detail.tools.map((t) => (
+                  <div key={t.toolId} className="flex items-start justify-between gap-3 py-1.5 border-b last:border-0" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+                    <div className="min-w-0">
+                      <div className="text-[11.5px] text-white/75">{t.label}</div>
+                      <div className="text-[10px] text-white/35">{t.actions.join(', ') || 'no actions'}</div>
+                      {t.error && <div className="text-[10px]" style={{ color: '#fca5a5' }}>{t.error}</div>}
+                    </div>
+                    <span className="text-[10px] flex-shrink-0" style={{ color: (TOOL_TONE[t.access] ?? TOOL_TONE.unavailable).color }}>
+                      {(TOOL_TONE[t.access] ?? TOOL_TONE.unavailable).label}
+                    </span>
+                  </div>
+                ))
+              : <Empty>No tools are available to this agent.</Empty>}
+          </Panel>
+
+          <Panel title="Recent runs">
+            {detail.recentRuns?.length
+              ? detail.recentRuns.map((r) => (
+                  <div key={r.id} className="py-1.5 border-b last:border-0" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[11.5px] text-white/75 truncate">{r.outputSummary ?? r.inputSummary ?? r.id}</span>
+                      <span className="text-[10px] flex-shrink-0" style={{
+                        color: r.status === 'completed' ? '#34d399'
+                          : r.status === 'failed' ? '#fb7185'
+                          : r.status === 'blocked' ? '#fb923c' : '#9ca3af',
+                      }}>{r.status}</span>
+                    </div>
+                    {r.error && <div className="text-[10px]" style={{ color: '#fca5a5' }}>{r.error}</div>}
+                    <div className="text-[10px] text-white/30">
+                      {ago(r.startedAt)}{r.toolsUsed?.length > 0 && ` · ${r.toolsUsed.join(', ')}`}
+                    </div>
+                  </div>
+                ))
+              : <Empty>This agent has not run yet.</Empty>}
+          </Panel>
+
+          {detail.audit?.length > 0 && (
+            <Panel title="Audit">
+              {detail.audit.map((a) => (
+                <div key={a.id} className="py-1.5 border-b last:border-0 text-[10.5px]" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+                  <span className="text-white/70">{a.action}</span>
+                  <span className="text-white/35"> · {a.result} · {ago(a.at)}</span>
+                  {a.error && <div style={{ color: '#fca5a5' }}>{a.error}</div>}
+                </div>
+              ))}
+            </Panel>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -721,6 +859,7 @@ export default function AgentWatch() {
   const [busyId, setBusyId] = useState(null)
   const [refreshingTools, setRefreshingTools] = useState(false)
   const [openTask, setOpenTask] = useState(null)
+  const [openAgent, setOpenAgent] = useState(null)
 
   const load = useCallback(async () => {
     try {
@@ -780,6 +919,11 @@ export default function AgentWatch() {
 
   const openDetail = async (id) => {
     try { setOpenTask(await getOsTask(id)) }
+    catch (e) { setError(e?.message ?? String(e)) }
+  }
+
+  const openAgentDetail = async (id) => {
+    try { setOpenAgent(await getOsAgent(id)) }
     catch (e) { setError(e?.message ?? String(e)) }
   }
 
@@ -843,7 +987,7 @@ export default function AgentWatch() {
 
           {tab === 'status'    && <SystemStatus data={data.status} />}
           {tab === 'work'      && <ActiveWork tasks={data.tasks} onOpen={openDetail} onAction={act} busyId={busyId} />}
-          {tab === 'agents'    && <Agents agents={data.agents} maturityMeaning={data.status.maturityMeaning} />}
+          {tab === 'agents'    && <Agents agents={data.agents} maturityMeaning={data.status.maturityMeaning} onOpen={openAgentDetail} />}
           {tab === 'tools'     && <Tools tools={data.tools} onRefresh={checkTools} refreshing={refreshingTools} />}
           {tab === 'activity'  && <ActivityFeed events={data.events} />}
           {tab === 'approvals' && <Approvals approvals={data.approvals} onDecide={decide} busyId={busyId} />}
@@ -852,6 +996,7 @@ export default function AgentWatch() {
       )}
 
       {openTask && <TaskDetail detail={openTask} onClose={() => setOpenTask(null)} />}
+      {openAgent && <AgentDetail detail={openAgent} onClose={() => setOpenAgent(null)} />}
     </div>
   )
 }

@@ -1,0 +1,235 @@
+// daemon/src/core/agents/flowResearchAgent.ts
+//
+// Retrieves sources, compares them, extracts evidence, proposes candidate
+// knowledge. The first capability migrated onto the agent contract.
+//
+// ── What it does differently from the research producer ──────────────────────
+//
+// The scheduled producer files documents. This agent produces *evidence* —
+// claims with a stance, a source and a reliability — which is the thing the
+// rest of the loop can reason over. A document sitting in a folder cannot
+// support or contradict a hypothesis; an evidence record can.
+//
+// ── Contradiction is the point ───────────────────────────────────────────────
+//
+// §23.1 asks it to "detect contradictions". So this deliberately does not stop
+// at the first supporting source: it keeps reading past the point where it
+// could declare success, and records what disagrees. An agent that gathers only
+// confirmation is a search engine for a conclusion someone already reached, and
+// downstream the Critic would then have nothing to weigh.
+
+import type {
+  AgentContext, AgentResult, FlowAgentCapability, AgentDefinition, AgentTask,
+} from '../contracts/index.js'
+import type { AgentDeps, FetchedArticle } from './deps.js'
+
+/** Sources fetched per run. Enough to find disagreement, few enough to finish. */
+export const MAX_FETCHES = 8
+/** Evidence records kept per run. */
+export const MAX_EVIDENCE = 5
+/** A snippet shorter than this is a bare link, not a candidate. */
+export const MIN_SNIPPET = 40
+
+/** Words that signal a source is arguing against the subject rather than for
+ *  it. Crude on purpose — it flags a candidate for the Critic to weigh, and
+ *  does not decide the question itself. */
+const CONTRA_MARKERS = [
+  'myth', 'mistake', 'fails', 'failed', 'failure', 'downside', 'drawback',
+  'overrated', 'not worth', 'problem with', 'why you should not', "don't",
+  'risk of', 'pitfall', 'criticism', 'debunk',
+]
+
+export function stanceOf(title: string, text: string): 'supports' | 'contradicts' {
+  const hay = `${title} ${text.slice(0, 1200)}`.toLowerCase()
+  return CONTRA_MARKERS.some((m) => hay.includes(m)) ? 'contradicts' : 'supports'
+}
+
+/**
+ * Reliability of a source, from what can actually be known about it here.
+ *
+ * Deliberately narrow: domain shape and article length. It is not a judgement
+ * about truth, and it is not dressed up as one — an unknown blog with a long
+ * researched piece and a major publication with a stub should not be separated
+ * by a number this function has no way to justify.
+ */
+export function reliabilityOf(url: string, wordCount: number): number {
+  let score = 0.5
+  try {
+    const host = new URL(url).host.replace(/^www\./, '')
+    if (/\.(gov|edu)$/.test(host) || host.endsWith('.ac.uk')) score += 0.25
+    else if (/\.(org)$/.test(host)) score += 0.1
+    if (/blogspot|medium\.com|substack/.test(host)) score -= 0.05
+  } catch { /* a malformed URL tells us nothing either way */ }
+  // Length is weak evidence of depth, so it moves the number only a little.
+  if (wordCount > 1500) score += 0.1
+  else if (wordCount < 400) score -= 0.1
+  return Math.max(0.1, Math.min(0.95, Number(score.toFixed(2))))
+}
+
+/** The first sentence, as the claim. A whole article is not a claim. */
+export function claimFrom(article: FetchedArticle): string {
+  const clean = article.text.replace(/\s+/g, ' ').trim()
+  const sentence = clean.match(/^(.{30,220}?[.!?])\s/)?.[1] ?? clean.slice(0, 200)
+  return sentence.trim() || article.title
+}
+
+/** The searchable subject of an objective, used both to query and to judge. */
+export function subjectOf(objective: string): string {
+  return String(objective ?? '')
+    .replace(/^(gather|find|research|retrieve|compare)\b/i, '')
+    .replace(/\b(evidence|about|from approved sources|the opportunity space|for|and)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .slice(0, 4)
+    .join(' ')
+}
+
+export const FLOW_RESEARCH_DEFINITION: AgentDefinition = {
+  id: 'flow-research',
+  name: 'Flow Research',
+  shortName: 'Research',
+  category: 'learning',
+  maturity: 'prototype',
+  description: 'Retrieves and compares sources, extracts evidence, proposes candidate knowledge.',
+  capabilities: ['source retrieval', 'source comparison', 'evidence extraction', 'contradiction detection'],
+  readableScopes: ['knowledge', 'topics', 'graph'],
+  writableScopes: ['evidence', 'memory_candidates'],
+  requiredPermissionLevel: 'recommendation',
+  supportsBackgroundExecution: true,
+  canCreateChildTasks: false,
+  canCreateMemoryCandidates: true,
+  canRequestApproval: true,
+  toolIds: ['web_research', 'knowledge_base'],
+  status: 'available',
+  statusMessage: 'Gathers evidence from the web and the document library. Held at prototype until it has run against real objectives.',
+}
+
+export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
+  return {
+    definition: FLOW_RESEARCH_DEFINITION,
+
+    canHandle(task: AgentTask): boolean {
+      const text = `${task.type} ${task.objective}`.toLowerCase()
+      return /research|evidence|source|gather|compare|look up|find out|investigate/.test(text)
+    },
+
+    async execute(context: AgentContext): Promise<AgentResult> {
+      const objective = context.task.objective
+      const subject = subjectOf(objective)
+
+      if (!deps.search || !deps.readArticle) {
+        // Blocked, not failed: nothing was attempted, and the obstacle is
+        // configuration rather than anything about the work.
+        return {
+          status: 'blocked',
+          summary: 'No web search is configured, so no sources could be retrieved.',
+          outputs: {},
+          nextRecommendedAction: 'Configure SEARXNG_URL so Flow Research can reach the web.',
+        }
+      }
+
+      let response
+      try {
+        response = await deps.search(objective)
+      } catch (e: any) {
+        return {
+          status: 'blocked',
+          summary: `Search failed: ${String(e?.message ?? e).slice(0, 200)}`,
+          outputs: { toolsUsed: ['web_research'] },
+          nextRecommendedAction: 'Check the SearXNG instance.',
+        }
+      }
+
+      // An engine outage is not an empty internet, and must never be reported
+      // as "nothing found" — that is the failure this system has actually hit.
+      if (response.allEnginesFailed) {
+        return {
+          status: 'blocked',
+          summary: `Search is not working — every engine refused (${response.unresponsive.map((u) => u.engine).join(', ')}). Nothing was learned; this is not a quiet result.`,
+          outputs: { toolsUsed: ['web_research'], enginesDown: response.unresponsive },
+          nextRecommendedAction: 'Retry later, or restart the SearXNG container to clear engine suspensions.',
+        }
+      }
+
+      const evidenceCandidates: AgentResult['evidenceCandidates'] = []
+      const rejected: Array<{ url: string; reason: string }> = []
+      let fetched = 0
+
+      for (const hit of response.results) {
+        if (evidenceCandidates.length >= MAX_EVIDENCE || fetched >= MAX_FETCHES) break
+        if ((hit.content ?? '').length < MIN_SNIPPET) continue
+
+        const allowed = deps.isAllowedSource?.(hit.url) ?? { ok: true }
+        if (!allowed.ok) { rejected.push({ url: hit.url, reason: allowed.reason ?? 'source not allowed' }); continue }
+
+        fetched++
+        let article: FetchedArticle
+        try { article = await deps.readArticle(hit.url) }
+        catch (e: any) { rejected.push({ url: hit.url, reason: String(e?.message ?? e).slice(0, 120) }); continue }
+
+        const verdict = deps.judgeArticle?.(article, subject) ?? { keep: true }
+        if (!verdict.keep) { rejected.push({ url: hit.url, reason: verdict.reason ?? 'failed the quality bar' }); continue }
+
+        evidenceCandidates.push({
+          claim: claimFrom(article),
+          stance: stanceOf(article.title, article.text),
+          kind: 'web_source',
+          sourceRef: hit.url,
+          excerpt: article.text.replace(/\s+/g, ' ').slice(0, 400),
+          reliability: reliabilityOf(hit.url, article.wordCount),
+          relatedEntityIds: context.task.relatedEntityIds,
+          goalIds: context.task.goalIds,
+          createdByAgentId: FLOW_RESEARCH_DEFINITION.id,
+          taskId: context.task.id,
+        })
+      }
+
+      if (evidenceCandidates.length === 0) {
+        // Distinguished from a broken search above. This one really is "we
+        // looked and kept nothing", and it says how many it rejected so the
+        // filter cannot be mistaken for an empty web.
+        return {
+          status: 'blocked',
+          summary: `Nothing cleared the bar — ${fetched} source(s) fetched, ${rejected.length} rejected as thin, off-subject or not a publication.`,
+          outputs: { toolsUsed: ['web_research'], rejected },
+          nextRecommendedAction: 'Try a narrower subject, or widen the source allow-list.',
+        }
+      }
+
+      const supporting = evidenceCandidates.filter((e) => e.stance === 'supports').length
+      const contradicting = evidenceCandidates.length - supporting
+
+      return {
+        status: 'completed',
+        summary: `${evidenceCandidates.length} evidence record(s) from ${fetched} source(s)`
+          + `${contradicting ? `, ${contradicting} of them disagreeing` : ''}`
+          + `${rejected.length ? ` · ${rejected.length} rejected` : ''}.`,
+        outputs: { toolsUsed: ['web_research'], supporting, contradicting, rejected },
+        evidenceCandidates,
+        // The subject becomes a topic node, and each source is evidence for it.
+        graphProposals: [{
+          node: { type: 'topic', label: subject || objective.slice(0, 60) },
+          detail: `${evidenceCandidates.length} source(s) read while researching "${objective.slice(0, 80)}".`,
+          reliability: 0.7,
+        }],
+        assumptions: ['Source reliability is estimated from domain and length, not from any judgement about truth.'],
+        risks: contradicting > 0
+          ? [`${contradicting} source(s) argue against the premise — the Critic should weigh these before anything is built on them.`]
+          : ['No disagreeing source was found, which may mean the search only surfaced one side.'],
+        // Confidence tracks agreement, and is deliberately capped: five web
+        // sources is never strong evidence, however unanimous.
+        confidence: Math.min(0.7, 0.3 + (supporting / Math.max(1, evidenceCandidates.length)) * 0.4),
+        memoryCandidates: [{
+          type: 'evidence',
+          statement: `Research on "${subject || objective.slice(0, 60)}": ${supporting} supporting, ${contradicting} contradicting source(s).`,
+          reason: 'Summarises what a research run found, so the next run can tell whether the picture has changed.',
+          confidence: 0.5,
+        }],
+        nextRecommendedAction: contradicting > 0
+          ? 'Review the disagreeing sources before forming a hypothesis.'
+          : 'Frame the problem and form a hypothesis from this evidence.',
+      }
+    },
+  }
+}

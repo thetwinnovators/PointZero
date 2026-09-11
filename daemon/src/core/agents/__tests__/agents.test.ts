@@ -1,0 +1,357 @@
+// The capabilities, tested on their judgement rather than their plumbing.
+//
+// What is worth asserting here is where each one REFUSES: research reporting a
+// dead search as a dead search rather than an empty web, venture declining to
+// invent a hypothesis, the critic failing a conclusion that rests on one voice,
+// the lab refusing an experiment that cannot fail. Those are the behaviours
+// that would silently degrade into an agreeable system that always returns
+// something.
+
+import { describe, it, expect } from 'vitest'
+import {
+  createFlowResearchAgent, stanceOf, reliabilityOf, claimFrom, subjectOf,
+} from '../flowResearchAgent.js'
+import { createVentureFlowAgent, assess, frameProblem } from '../ventureFlowAgent.js'
+import {
+  createFlowCriticAgent, runChecks, recommendationFrom, MIN_SOURCES, OVERCONFIDENCE_CEILING,
+} from '../flowCriticAgent.js'
+import { createFlowLabAgent, draftExperiment, domainOf } from '../flowLabAgent.js'
+import { experimentIsWellFormed, type AgentContext, type FlowEvidence } from '../../contracts/index.js'
+import type { AgentDeps } from '../deps.js'
+
+const ctx = (over: Partial<AgentContext> = {}): AgentContext => ({
+  task: {
+    id: 'task_1', title: 'T', type: 'research_question', objective: 'gather evidence about moats',
+    requestedBy: 'user', status: 'running', priority: 'medium',
+    childTaskIds: [], goalIds: [], relatedEntityIds: [], inputs: {},
+    requiredPermissions: [], dependencies: [], attempts: 1,
+    createdAt: '', updatedAt: '',
+  },
+  goals: [], relevantMemoryIds: [], relevantGraphEntityIds: [], relevantEvidenceIds: [],
+  evidence: [], priorOutputs: {}, permissions: [], tools: [], constraints: [],
+  ...over,
+})
+
+const evidence = (over: Partial<FlowEvidence> = {}): FlowEvidence => ({
+  id: `evd_${Math.random().toString(36).slice(2, 8)}`,
+  claim: 'A claim', stance: 'supports', kind: 'web_source',
+  sourceRef: 'https://example.com/a', reliability: 0.6,
+  relatedEntityIds: [], goalIds: [], createdAt: '', ...over,
+})
+
+const article = (over: Record<string, any> = {}) => ({
+  url: 'https://example.com/a', title: 'A finding', text: 'Some body text. '.repeat(60),
+  markdown: '', wordCount: 800, ...over,
+})
+
+// ── Flow Research ────────────────────────────────────────────────────────────
+
+describe('Flow Research', () => {
+  const deps = (over: Partial<AgentDeps> = {}): AgentDeps => ({
+    search: async () => ({
+      results: [{ title: 'A finding', url: 'https://a.com/x', content: 'A summary long enough to be a candidate for reading.', engine: 'duckduckgo' }],
+      unresponsive: [], allEnginesFailed: false,
+    }),
+    readArticle: async (url) => article({ url }),
+    isAllowedSource: () => ({ ok: true }),
+    judgeArticle: () => ({ keep: true }),
+    ...over,
+  })
+
+  it('turns sources into evidence with provenance', async () => {
+    const r = await createFlowResearchAgent(deps()).execute(ctx())
+    expect(r.status).toBe('completed')
+    expect(r.evidenceCandidates).toHaveLength(1)
+    expect(r.evidenceCandidates![0]!.sourceRef).toBe('https://a.com/x')
+    expect(r.evidenceCandidates![0]!.reliability).toBeGreaterThan(0)
+  })
+
+  // The failure this system has actually hit: SearXNG answering 200 with every
+  // engine blocked. Reporting that as "nothing found" is the whole bug.
+  it('reports a dead search as broken, never as an empty web', async () => {
+    const r = await createFlowResearchAgent(deps({
+      search: async () => ({ results: [], unresponsive: [{ engine: 'duckduckgo', reason: 'CAPTCHA' }], allEnginesFailed: true }),
+    })).execute(ctx())
+    expect(r.status).toBe('blocked')
+    expect(r.summary).toMatch(/not working/i)
+    expect(r.summary).not.toMatch(/nothing found|no results/i)
+  })
+
+  it('distinguishes "we looked and kept nothing" from a dead search', async () => {
+    const r = await createFlowResearchAgent(deps({
+      judgeArticle: () => ({ keep: false, reason: 'off subject' }),
+    })).execute(ctx())
+    expect(r.status).toBe('blocked')
+    expect(r.summary).toMatch(/Nothing cleared the bar/)
+    expect(r.summary).toMatch(/rejected/)
+  })
+
+  it('blocks rather than fails when no search is configured', async () => {
+    const r = await createFlowResearchAgent({}).execute(ctx())
+    expect(r.status).toBe('blocked')
+    expect(r.nextRecommendedAction).toMatch(/SEARXNG_URL/)
+  })
+
+  it('never fetches a source the allow-list refused', async () => {
+    const fetched: string[] = []
+    const r = await createFlowResearchAgent(deps({
+      isAllowedSource: () => ({ ok: false, reason: 'profile, not a publication' }),
+      readArticle: async (url) => { fetched.push(url); return article({ url }) },
+    })).execute(ctx())
+    expect(fetched).toHaveLength(0)
+    expect(r.status).toBe('blocked')
+  })
+
+  // An agent that gathers only confirmation is a search engine for a
+  // conclusion someone already reached.
+  it('flags the absence of disagreement as a risk rather than a success', async () => {
+    const r = await createFlowResearchAgent(deps()).execute(ctx())
+    expect(r.risks!.join(' ')).toMatch(/only surfaced one side/)
+  })
+
+  it('caps confidence well below certainty however unanimous the sources', async () => {
+    const r = await createFlowResearchAgent(deps()).execute(ctx())
+    expect(r.confidence!).toBeLessThanOrEqual(0.7)
+  })
+
+  describe('stance detection', () => {
+    it('reads a critical piece as contradicting', () => {
+      expect(stanceOf('Why moats are a myth', 'x')).toBe('contradicts')
+      expect(stanceOf('The pitfalls of this approach', 'x')).toBe('contradicts')
+    })
+    it('reads an ordinary piece as supporting', () => {
+      expect(stanceOf('How software startups build a moat', 'x')).toBe('supports')
+    })
+  })
+
+  describe('reliability', () => {
+    it('ranks an academic domain above an unknown one', () => {
+      expect(reliabilityOf('https://mit.edu/a', 900)).toBeGreaterThan(reliabilityOf('https://blog.xyz/a', 900))
+    })
+    it('stays inside 0-1 at the extremes', () => {
+      expect(reliabilityOf('not a url', 10)).toBeGreaterThanOrEqual(0.1)
+      expect(reliabilityOf('https://nih.gov/a', 99999)).toBeLessThanOrEqual(0.95)
+    })
+  })
+
+  it('takes the first sentence as the claim, not the whole article', () => {
+    const claim = claimFrom(article({ text: 'Bootstrapped companies reach profitability sooner. Then a lot more text follows here.' }))
+    expect(claim).toBe('Bootstrapped companies reach profitability sooner.')
+  })
+
+  it('reduces an objective to a searchable subject', () => {
+    expect(subjectOf('gather evidence about the opportunity space').split(' ').length).toBeLessThanOrEqual(4)
+  })
+})
+
+// ── Venture Flow ─────────────────────────────────────────────────────────────
+
+describe('Venture Flow', () => {
+  it('refuses to form a hypothesis with no evidence', async () => {
+    const r = await createVentureFlowAgent({}).execute(ctx())
+    expect(r.status).toBe('blocked')
+    expect(r.summary).toMatch(/No evidence/)
+  })
+
+  it('forms a hypothesis when the evidence supports one', async () => {
+    const r = await createVentureFlowAgent({}).execute(ctx({
+      evidence: [evidence(), evidence({ sourceRef: 'https://b.com/y' }), evidence({ sourceRef: 'https://c.com/z' })],
+    }))
+    expect(r.status).toBe('completed')
+    expect(r.outputs.verdict).toBe('pursue')
+    expect(String(r.outputs.hypothesis)).toMatch(/addressable problem/)
+  })
+
+  describe('assess', () => {
+    // §22.3: recommend monitor or do_not_pursue when evidence is weak.
+    it('holds a thin case at monitor rather than pursuing it', () => {
+      expect(assess([evidence()]).verdict).toBe('monitor')
+    })
+
+    it('drops to do_not_pursue when the weight is against it', () => {
+      const a = assess([
+        evidence({ stance: 'contradicts', reliability: 0.9 }),
+        evidence({ stance: 'contradicts', reliability: 0.8 }),
+        evidence({ stance: 'supports', reliability: 0.2 }),
+      ])
+      expect(a.verdict).toBe('do_not_pursue')
+    })
+
+    // This fixture lands exactly on CONTRA_SHARE_FOR_MONITOR, which is the
+    // case binary floating point gets wrong: 0.6/1.5 is 0.39999999999999997.
+    it('drops to monitor on substantial disagreement, including exactly at the line', () => {
+      const a = assess([
+        evidence({ stance: 'supports', reliability: 0.6 }),
+        evidence({ stance: 'contradicts', reliability: 0.6 }),
+        evidence({ stance: 'supports', reliability: 0.3 }),
+      ])
+      expect(a.verdict).toBe('monitor')
+    })
+
+    // Weighted, not counted: three weak posts must not outvote one strong one.
+    it('weighs by reliability rather than counting heads', () => {
+      const byCount = assess([
+        evidence({ stance: 'contradicts', reliability: 0.95 }),
+        evidence({ stance: 'supports', reliability: 0.15 }),
+        evidence({ stance: 'supports', reliability: 0.15 }),
+        evidence({ stance: 'supports', reliability: 0.15 }),
+      ])
+      // Three supporters, one detractor — but the detractor carries the weight.
+      expect(byCount.verdict).not.toBe('pursue')
+    })
+
+    it('never claims more than 0.65 confidence from web sources', () => {
+      const a = assess(Array.from({ length: 20 }, () => evidence({ reliability: 0.95 })))
+      expect(a.confidence).toBeLessThanOrEqual(0.65)
+    })
+  })
+
+  it('states the problem in the evidence’s own words', () => {
+    expect(frameProblem('x', [{ claim: 'Small teams cannot afford compliance tooling.' }]))
+      .toBe('Small teams cannot afford compliance tooling.')
+  })
+})
+
+// ── Flow Critic ──────────────────────────────────────────────────────────────
+
+describe('Flow Critic', () => {
+  const threeDomains = [
+    evidence({ sourceRef: 'https://a.com/1' }),
+    evidence({ sourceRef: 'https://b.com/2' }),
+    evidence({ sourceRef: 'https://c.com/3', stance: 'contradicts' }),
+  ]
+
+  it('refuses to review nothing', async () => {
+    const r = await createFlowCriticAgent().execute(ctx())
+    expect(r.status).toBe('blocked')
+  })
+
+  it('produces a review rather than editing the conclusion', async () => {
+    const r = await createFlowCriticAgent().execute(ctx({ evidence: threeDomains }))
+    expect(r.status).toBe('completed')
+    expect((r.outputs.review as any).recommendation).toBeTruthy()
+    // Nothing about the examined claim is returned as changed.
+    expect(r.outputs.hypothesis).toBeUndefined()
+  })
+
+  describe('checks', () => {
+    it('fails a conclusion resting on one domain', () => {
+      const findings = runChecks([
+        evidence({ sourceRef: 'https://same.com/1' }),
+        evidence({ sourceRef: 'https://same.com/2' }),
+        evidence({ sourceRef: 'https://same.com/3' }),
+      ], 0.5)
+      expect(findings.find((f) => f.check === 'source diversity')!.passed).toBe(false)
+      expect(recommendationFrom(findings)).toBe('research_more')
+    })
+
+    it('fails too small a sample', () => {
+      const findings = runChecks([evidence()], 0.4)
+      expect(findings.find((f) => f.check === 'sample size')!.passed).toBe(false)
+      expect(findings.find((f) => f.check === 'sample size')!.detail).toMatch(String(MIN_SOURCES))
+    })
+
+    // Finding no disagreement usually means nobody looked.
+    it('treats unanimity as a reason to test first, not to proceed', () => {
+      const findings = runChecks([
+        evidence({ sourceRef: 'https://a.com/1' }),
+        evidence({ sourceRef: 'https://b.com/2' }),
+        evidence({ sourceRef: 'https://c.com/3' }),
+      ], 0.5)
+      expect(findings.find((f) => f.check === 'disagreement sought')!.passed).toBe(false)
+      expect(recommendationFrom(findings)).toBe('test_first')
+    })
+
+    it('fails a confidence higher than the evidence can carry', () => {
+      const findings = runChecks(threeDomains, 0.95)
+      const calib = findings.find((f) => f.check === 'confidence calibration')!
+      expect(calib.passed).toBe(false)
+      expect(calib.detail).toMatch(/higher than/)
+      expect(recommendationFrom(findings)).toBe('revise')
+    })
+
+    it('passes a well-supported conclusion', () => {
+      expect(recommendationFrom(runChecks(threeDomains, 0.5))).toBe('proceed')
+    })
+
+    it('accepts a confidence right at the ceiling', () => {
+      const findings = runChecks(threeDomains, OVERCONFIDENCE_CEILING)
+      expect(findings.find((f) => f.check === 'confidence calibration')!.passed).toBe(true)
+    })
+
+    // Passing four checks does not rescue a single-voice conclusion, because
+    // every other check is measuring that same voice.
+    it('does not let other passes outweigh a single-domain failure', () => {
+      const findings = runChecks([
+        evidence({ sourceRef: 'https://same.com/1', reliability: 0.95, stance: 'contradicts' }),
+        evidence({ sourceRef: 'https://same.com/2', reliability: 0.95 }),
+        evidence({ sourceRef: 'https://same.com/3', reliability: 0.95 }),
+      ], 0.4)
+      expect(recommendationFrom(findings)).toBe('research_more')
+    })
+  })
+
+  it('reports its own confidence in the review, not in the claim', async () => {
+    const good = await createFlowCriticAgent().execute(ctx({ evidence: threeDomains }))
+    const bad = await createFlowCriticAgent().execute(ctx({
+      evidence: [evidence({ sourceRef: 'https://one.com/a' })],
+    }))
+    expect(good.confidence!).toBeGreaterThan(bad.confidence!)
+  })
+})
+
+// ── Flow Lab ─────────────────────────────────────────────────────────────────
+
+describe('Flow Lab', () => {
+  it('refuses to design a test for nothing', async () => {
+    const r = await createFlowLabAgent().execute(ctx())
+    expect(r.status).toBe('blocked')
+    expect(r.summary).toMatch(/needs something that could be wrong/)
+  })
+
+  it('designs an experiment and asks before running it', async () => {
+    const r = await createFlowLabAgent().execute(ctx({
+      priorOutputs: { hypothesis: 'Small teams will pay for compliance tooling' },
+    }))
+    expect(r.status).toBe('waiting_for_approval')
+    expect(r.approvalRequests).toHaveLength(1)
+    expect(r.approvalRequests![0]!.actionType).toBe('experiment_execution')
+  })
+
+  // A review that said "do not proceed" is not a suggestion to design around.
+  it('honours a do_not_proceed review instead of designing around it', async () => {
+    const r = await createFlowLabAgent().execute(ctx({
+      priorOutputs: {
+        hypothesis: 'A claim',
+        review: { recommendation: 'do_not_proceed' },
+      },
+    }))
+    expect(r.status).toBe('blocked')
+    expect(r.summary).toMatch(/recommended against/)
+  })
+
+  // An experiment that can only succeed is not a test.
+  it('always states how the experiment could fail', () => {
+    const draft = draftExperiment('A claim', 'venture', 'T')
+    expect(draft.failureCriteria.length).toBeGreaterThan(0)
+    expect(experimentIsWellFormed(draft)).toBe(true)
+  })
+
+  it('keeps the first experiment cheap and reversible', () => {
+    const draft = draftExperiment('A claim', 'venture', 'T')
+    expect(draft.constraints.join(' ')).toMatch(/No money is spent/)
+    expect(draft.constraints.join(' ')).toMatch(/Reversible/)
+  })
+
+  it('picks a domain from what the task is about', () => {
+    expect(domainOf({ type: 'x', objective: 'improve the trading strategy' })).toBe('trade')
+    expect(domainOf({ type: 'x', objective: 'reduce monthly expenses' })).toBe('money')
+    expect(domainOf({ type: 'x', objective: 'evaluate a product opportunity' })).toBe('venture')
+    expect(domainOf({ type: 'x', objective: 'something else entirely' })).toBe('research')
+  })
+
+  it('says plainly that a cheap test narrows rather than settles', async () => {
+    const r = await createFlowLabAgent().execute(ctx({ priorOutputs: { hypothesis: 'A claim' } }))
+    expect(r.risks!.join(' ')).toMatch(/narrows the question, it does not settle it/)
+  })
+})

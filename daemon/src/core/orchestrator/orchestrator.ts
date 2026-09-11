@@ -20,7 +20,7 @@
 
 import {
   newId, nowIso,
-  alwaysNeedsApproval, fingerprintAction, approvalStillValid,
+  alwaysNeedsApproval, blocksTheTask, fingerprintAction, approvalStillValid,
   canTransition, isTerminal, readySteps, planIsComplete, findDependencyCycle,
   mayAutosave,
   type AgentTask, type TaskStatus, type TaskRequester, type TaskPriority,
@@ -58,6 +58,10 @@ export class FlowOrchestrator {
     private readonly bus: FlowEventBus,
     private readonly agents: AgentRegistry,
     private readonly tools: ToolRegistry,
+    /** Writes a proposal into the Context Graph. Optional: without it the OS
+     *  still runs, and graph proposals are simply not recorded rather than
+     *  failing the run that produced them. */
+    private readonly graph?: (input: unknown) => { nodeId?: string; edgeId?: string; pending?: boolean },
   ) {}
 
   // ── Intake ─────────────────────────────────────────────────────────────────
@@ -288,13 +292,21 @@ export class FlowOrchestrator {
       metadata: { runId: run.id },
     })
 
+    // Everything earlier steps of this task produced. Without these two fields
+    // a plan is four unrelated runs: the Critic would have no evidence to check
+    // and Flow Lab no hypothesis to test.
+    const evidence = this.store.listEvidence({ taskId: running.id })
+    const priorOutputs = (running.outputs ?? {}) as Record<string, unknown>
+
     const context: AgentContext = {
       task: { ...running, objective },
       goals: running.goalIds.map((id) => this.store.getGoal(id)).filter((g): g is FlowGoal => Boolean(g)),
       plan: running.planId ? this.store.getPlan(running.planId) ?? undefined : undefined,
       relevantMemoryIds: [],
       relevantGraphEntityIds: running.relatedEntityIds,
-      relevantEvidenceIds: this.store.listEvidence({ taskId: running.id }).map((e) => e.id),
+      relevantEvidenceIds: evidence.map((e) => e.id),
+      evidence,
+      priorOutputs,
       permissions: chosen.definition.writableScopes,
       tools: this.tools.accessFor(agentId),
       constraints: running.planId ? (this.store.getPlan(running.planId)?.constraints ?? []) : [],
@@ -353,11 +365,105 @@ export class FlowOrchestrator {
     const task = this.store.getTask(taskId)!
     const memoryCandidateIds: string[] = []
     const approvalIds: string[] = []
+    /** The subset that actually halts this task — see `blocksTheTask`. */
+    const blockingApprovalIds: string[] = []
+    const graphUpdateIds: string[] = []
 
-    // Evidence first — later records reference it.
-    for (const ev of result.evidenceRefs ?? []) {
-      // Already-stored evidence, referenced by id. Nothing to create.
-      void ev
+    // Evidence first — everything below can reference it.
+    const newEvidenceIds: string[] = []
+    for (const candidate of result.evidenceCandidates ?? []) {
+      if (!this.agents.get(agentId)?.definition.writableScopes.includes('evidence')) break
+      const stored = this.store.createEvidence({ ...candidate, taskId: task.id, createdByAgentId: agentId })
+      newEvidenceIds.push(stored.id)
+      await this.emit('research_evidence_created', {
+        actorType: 'agent', actorId: agentId, taskId: task.id,
+        title: stored.claim.slice(0, 120),
+        summary: `${stored.stance} · ${stored.sourceRef}`,
+        metadata: { evidenceId: stored.id, reliability: stored.reliability },
+      })
+    }
+
+    // Graph proposals go through the Context Graph's own gate, which decides
+    // for itself whether a relationship lands or waits for review. Adding a
+    // second gate here could only disagree with that one.
+    for (const proposal of result.graphProposals ?? []) {
+      try {
+        const out = this.graph?.({
+          node: proposal.node,
+          relatesTo: proposal.relatesTo,
+          evidence: {
+            sourceType: 'flowai',
+            sourceId: task.id,
+            detail: proposal.detail,
+            stance: proposal.stance ?? 'supports',
+            reliability: proposal.reliability ?? 0.6,
+          },
+          origin: 'flowai',
+          createdBy: 'flowai',
+        })
+        if (out?.nodeId) graphUpdateIds.push(out.nodeId)
+        if (out?.edgeId) {
+          graphUpdateIds.push(out.edgeId)
+          await this.emit('graph_edge_created', {
+            actorType: 'agent', actorId: agentId, taskId: task.id,
+            title: `${proposal.node.label} → ${proposal.relatesTo?.label ?? ''}`.trim(),
+            summary: proposal.relatesTo?.explanation ?? proposal.detail,
+            metadata: { edgeId: out.edgeId, pending: out.pending },
+          })
+        } else if (out?.nodeId) {
+          await this.emit('graph_node_created', {
+            actorType: 'agent', actorId: agentId, taskId: task.id,
+            title: proposal.node.label, summary: proposal.detail,
+            metadata: { nodeId: out.nodeId, pending: out.pending },
+          })
+        }
+      } catch (e: any) {
+        // A graph write failing must not lose the agent's actual work.
+        console.warn(`[os] graph proposal failed for ${agentId}:`, e?.message ?? e)
+      }
+    }
+
+    // A critic review is an independent record, never an edit of what it
+    // examined (§23.3).
+    const review = (result.outputs?.review as any) ?? null
+    if (review?.recommendation) {
+      const stored = this.store.createCriticReview({
+        claim: String(review.claim ?? task.objective),
+        supportingEvidence: review.supportingEvidence ?? [],
+        contradictingEvidence: review.contradictingEvidence ?? [],
+        assumptions: result.assumptions ?? [],
+        risks: result.risks ?? [],
+        alternativeExplanations: review.alternativeExplanations ?? [],
+        confidence: result.confidence ?? 0.5,
+        recommendation: review.recommendation,
+        recommendedNextTest: result.nextRecommendedAction,
+        subjectType: 'opportunity',
+        subjectId: task.id,
+      })
+      await this.emit('decision_created', {
+        actorType: 'agent', actorId: agentId, taskId: task.id,
+        title: `Review: ${review.recommendation.replace(/_/g, ' ')}`,
+        summary: result.summary,
+        metadata: { reviewId: stored.id },
+      })
+    }
+
+    // An experiment design becomes a record so its failure criteria survive
+    // past the approval prompt — otherwise "what would have counted as failure"
+    // is lost the moment the dialog closes.
+    const draft = (result.outputs?.experiment as any) ?? null
+    if (draft?.hypothesis) {
+      const stored = this.store.createExperiment({
+        ...draft,
+        status: 'awaiting_approval',
+        linkedGoalIds: task.goalIds,
+        linkedTaskIds: [task.id],
+      })
+      await this.emit('experiment_created', {
+        actorType: 'agent', actorId: agentId, taskId: task.id,
+        title: stored.title, summary: stored.hypothesis,
+        metadata: { experimentId: stored.id },
+      })
     }
 
     // Child tasks.
@@ -424,6 +530,7 @@ export class FlowOrchestrator {
           evidenceRefs: candidate.evidenceRefs,
         })
         approvalIds.push(approval.id)
+        if (blocksTheTask(approval.actionType)) blockingApprovalIds.push(approval.id)
       }
     }
 
@@ -444,11 +551,16 @@ export class FlowOrchestrator {
         expectedOutcome: req.expectedOutcome,
       })
       approvalIds.push(approval.id)
+      if (blocksTheTask(approval.actionType)) blockingApprovalIds.push(approval.id)
     }
 
     this.store.finishRun(runId, {
+      // Mirrors the agent's own verdict rather than collapsing everything that
+      // is not success into failure. A run blocked by a dead tool is not a
+      // failing agent.
       status: result.status === 'completed' ? 'completed'
-        : result.status === 'waiting_for_approval' ? 'waiting_for_approval' : 'failed',
+        : result.status === 'waiting_for_approval' ? 'waiting_for_approval'
+        : result.status === 'blocked' ? 'blocked' : 'failed',
       outputSummary: result.summary,
       toolsUsed: (result.outputs?.toolsUsed as string[]) ?? [],
       error: result.status === 'failed' ? result.summary : undefined,
@@ -463,7 +575,7 @@ export class FlowOrchestrator {
       result: result.status === 'failed' ? 'failure' : result.status === 'blocked' ? 'blocked' : 'success',
       error: result.status === 'failed' ? result.summary : undefined,
       retries: task.attempts,
-      memoryCandidateIds, graphUpdateIds: [],
+      memoryCandidateIds, graphUpdateIds,
     })
 
     await this.emit('agent_run_completed', {
@@ -472,12 +584,13 @@ export class FlowOrchestrator {
       metadata: { runId, confidence: result.confidence },
     })
 
-    // An approval outstanding outranks a "completed" self-report: the work is
-    // not done until the thing it is waiting on is answered.
-    if (approvalIds.length > 0) {
+    // Only a BLOCKING approval outranks a "completed" self-report. A memory
+    // promotion is a side-question — the user can answer it whenever, and the
+    // plan carries on meanwhile.
+    if (blockingApprovalIds.length > 0) {
       return this.store.updateTaskStatus(task.id, 'waiting_for_approval', {
-        approvalRequestId: approvalIds[0],
-        outputs: result.outputs,
+        approvalRequestId: blockingApprovalIds[0],
+        outputs: { ...(task.outputs ?? {}), ...result.outputs },
         statusMessage: result.summary,
       })
     }
@@ -485,7 +598,12 @@ export class FlowOrchestrator {
     switch (result.status) {
       case 'completed':
         return this.store.updateTaskStatus(task.id, task.planId ? 'running' : 'completed', {
-          outputs: result.outputs, statusMessage: result.summary, progress: 1,
+          // Merged, not replaced. A later step needs what earlier ones
+          // produced, and overwriting would silently drop the hypothesis
+          // between forming it and testing it.
+          outputs: { ...(task.outputs ?? {}), ...result.outputs },
+          statusMessage: result.summary,
+          progress: task.planId ? task.progress : 1,
         })
       case 'blocked':
         return this.store.updateTaskStatus(task.id, 'blocked', { statusMessage: result.summary })
@@ -597,6 +715,25 @@ export class FlowOrchestrator {
       }
     }
 
+    // An approved experiment becomes active; a declined one is cancelled. The
+    // record either way keeps its failure criteria, which is the part that
+    // would otherwise be lost the moment the prompt closed.
+    if (approval.actionType === 'experiment_execution') {
+      const draft = (approval.proposedAction as any)?.experiment
+      if (draft?.title) {
+        this.store.raw()
+          .prepare('UPDATE flow_experiments SET status = ?, updated_at = ? WHERE title = ?')
+          .run(decision === 'approved' ? 'active' : 'cancelled', nowIso(), draft.title)
+        if (decision === 'approved') {
+          await this.emit('experiment_completed', {
+            actorType: 'user', actorId: 'user', taskId: approval.relatedTaskId,
+            title: `Approved: ${draft.title}`,
+            summary: 'The experiment may now run. Its result is recorded when it does.',
+          })
+        }
+      }
+    }
+
     if (!approval.relatedTaskId) return null
     const task = this.store.getTask(approval.relatedTaskId)
     if (!task || task.status !== 'waiting_for_approval') return task ?? null
@@ -635,7 +772,82 @@ export class FlowOrchestrator {
       actorType: 'system', actorId: 'flow-orchestrator', taskId,
       title: task.title, summary: task.statusMessage,
     })
+
+    await this.recordOutcomeAndLesson(done)
     return done
+  }
+
+  /**
+   * Close the learning chain: what was expected, what happened, what it teaches.
+   *
+   * Recorded when the work finishes rather than when an experiment is approved,
+   * because approving an experiment is not a result — the experiment has not
+   * run. Writing an outcome at approval time would be recording a finding the
+   * system does not have.
+   *
+   * The lesson is always a `candidate` with a count of one. That is the same
+   * discipline the trading scorecard applies to strategy promotion: a single
+   * result is an anecdote, and a system that turns one into a rule will keep
+   * doing so. `lessonIsSupported` is what eventually promotes it, once more
+   * outcomes agree.
+   */
+  private async recordOutcomeAndLesson(task: AgentTask): Promise<void> {
+    const plan = task.planId ? this.store.getPlan(task.planId) : null
+    const evidence = this.store.listEvidence({ taskId: task.id })
+    const runs = this.store.listRuns({ taskId: task.id })
+    const outputs = (task.outputs ?? {}) as Record<string, any>
+
+    const expected = plan?.expectedOutcome
+    const actual = task.statusMessage
+      ?? `${runs.length} agent run(s), ${evidence.length} evidence record(s).`
+
+    // Compared against the plan's own stated expectation where there is one, so
+    // the verdict is a judgement about this work rather than a mood.
+    const verdict = plan
+      ? (plan.steps.every((st) => st.status === 'completed') ? 'as_expected' : 'worse_than_expected')
+      : 'inconclusive'
+
+    const outcome = this.store.createOutcome({
+      taskId: task.id,
+      summary: `"${task.title}" finished: ${actual}`.slice(0, 400),
+      expected,
+      actual,
+      verdict,
+      measurements: [
+        { name: 'evidence records', value: evidence.length },
+        { name: 'agent runs', value: runs.length },
+        { name: 'attempts', value: task.attempts },
+      ],
+      goalIds: task.goalIds,
+    })
+    await this.emit('outcome_recorded', {
+      actorType: 'system', actorId: 'flow-orchestrator', taskId: task.id,
+      title: outcome.summary.slice(0, 120), summary: `verdict: ${verdict}`,
+      metadata: { outcomeId: outcome.id },
+    })
+
+    // What the run appears to teach, stated at the confidence one run earns.
+    const statement = outputs.hypothesis
+      ? `On "${task.title}": ${String(outputs.hypothesis).slice(0, 200)}`
+      : `"${task.title}" produced ${evidence.length} evidence record(s) across ${runs.length} run(s).`
+
+    const lesson = this.store.createLesson({
+      statement,
+      outcomeIds: [outcome.id],
+      evidenceRefs: evidence.map((e) => e.id),
+      // Deliberately low. One outcome cannot earn more, whatever it showed.
+      confidence: Math.min(0.4, Number(outputs.confidence ?? 0.3)),
+      supportingOutcomeCount: 1,
+      goalIds: task.goalIds,
+      relatedEntityIds: task.relatedEntityIds,
+      status: 'candidate',
+    })
+    await this.emit('lesson_created', {
+      actorType: 'system', actorId: 'flow-orchestrator', taskId: task.id,
+      title: statement.slice(0, 120),
+      summary: 'From a single outcome — held as a candidate, not a rule.',
+      metadata: { lessonId: lesson.id, outcomeId: outcome.id },
+    })
   }
 
   async cancelTask(taskId: string, reason: string): Promise<AgentTask> {

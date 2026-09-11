@@ -291,14 +291,31 @@ describe('FlowOrchestrator', () => {
       expect(store.listApprovals({ status: 'pending' })[0]!.actionType).toBe('memory_promotion')
     })
 
-    // An approval outstanding outranks a "completed" self-report.
-    it('holds the task at waiting_for_approval even when the agent said completed', async () => {
+    // A BLOCKING approval outranks a "completed" self-report.
+    it('holds the task at waiting_for_approval when a blocking approval is raised', async () => {
+      agents.register(definition(), capability(ok({
+        status: 'completed',
+        approvalRequests: [{ title: 'Send an email', actionType: 'external_communication' }],
+      })))
+      const t = await simple()
+      expect((await orch.advance(t.id)).status).toBe('waiting_for_approval')
+    })
+
+    // A memory promotion is a side-question: "would you like me to remember
+    // this?" The answer changes nothing about whether the work can continue,
+    // and stopping a plan on it stalls the work and spends the user's
+    // attention on a prompt that did not need answering now.
+    it('does not stall the work on a memory-promotion approval', async () => {
       agents.register(definition(), capability(ok({
         status: 'completed',
         memoryCandidates: [{ type: 'knowledge', statement: 'x', confidence: 0.9 }],
       })))
       const t = await simple()
-      expect((await orch.advance(t.id)).status).toBe('waiting_for_approval')
+      const after = await orch.advance(t.id)
+      expect(after.status).toBe('completed')
+      // The question is still asked — it just does not hold anything up.
+      expect(store.listApprovals({ status: 'pending' })).toHaveLength(1)
+      expect(store.listMemoryCandidates({ lifecycle: 'approved' })).toHaveLength(0)
     })
 
     it('autosaves only what policy allows, without asking', async () => {

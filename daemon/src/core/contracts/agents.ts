@@ -111,7 +111,15 @@ export function assertRegistrable(def: AgentDefinition, hasImplementation: boole
 
 export type AgentRunStatus =
   | 'queued' | 'running' | 'waiting_for_approval'
-  | 'completed' | 'failed' | 'cancelled'
+  | 'completed' | 'failed' | 'blocked' | 'cancelled'
+
+/** Run statuses that mean the agent itself went wrong.
+ *
+ *  `blocked` is deliberately not among them. A run blocked because the web
+ *  search was down is not a failing agent, and recording it as one makes the
+ *  agent show as errored in Agent Watch while the actual fault sits in a tool.
+ *  The distinction is the same one tasks draw between blocked and failed. */
+export const FAILED_RUN_STATUSES: readonly AgentRunStatus[] = ['failed'] as const
 
 export interface AgentRun {
   id: string
@@ -165,7 +173,23 @@ export interface AgentResult {
 
   outputs: Record<string, unknown>
 
+  /** Ids of evidence already in the store. */
   evidenceRefs?: string[]
+  /** Evidence the agent gathered during this run, for the orchestrator to
+   *  persist. Proposed rather than written, like everything else here — an
+   *  agent holding the store is the hidden side effect §6.5 forbids. */
+  evidenceCandidates?: Array<Omit<import('./learning.js').FlowEvidence, 'id' | 'createdAt'>>
+  /** Relationships the agent believes it has observed. The orchestrator hands
+   *  these to the Context Graph, whose own autosave policy decides whether they
+   *  land or wait for review — reusing that gate rather than adding a second
+   *  one that could disagree with it. */
+  graphProposals?: Array<{
+    node: { type: string; label: string; description?: string; tags?: string[] }
+    relatesTo?: { type: string; label: string; relation: string; explanation: string }
+    detail: string
+    stance?: 'supports' | 'contradicts'
+    reliability?: number
+  }>
   assumptions?: string[]
   risks?: string[]
   /** 0-1. Omit rather than guess — a fabricated confidence is worse than none. */
@@ -190,6 +214,17 @@ export interface AgentContext {
   relevantMemoryIds: string[]
   relevantGraphEntityIds: string[]
   relevantEvidenceIds: string[]
+
+  /** The evidence records themselves, not just their ids. This is the join
+   *  that makes a plan a pipeline rather than four unrelated runs: step two
+   *  weighs what step one found. Passing ids alone would force every agent to
+   *  reach for the store, which is exactly what they are not given. */
+  evidence: import('./learning.js').FlowEvidence[]
+
+  /** What earlier steps of this task produced, merged newest-last. A later
+   *  step reads the hypothesis, the confidence and the critic's verdict from
+   *  here. */
+  priorOutputs: Record<string, unknown>
 
   permissions: string[]
 

@@ -49,13 +49,36 @@ describe('bootstrap', () => {
     }
   })
 
-  // The roster is mostly `planned` on purpose. If that changes, it should
-  // change because something was built.
-  it('does not route work to an agent that has not been built', () => {
+  // This used to assert that NOTHING could be routed, which passed only
+  // because the fixture objective happened to match no agent's matcher. Now
+  // that four capabilities exist, the rule worth asserting is the real one:
+  // work routes to built agents and never to declared ones.
+  it('routes research work to the research agent', () => {
     const task = os.store.createTask({
-      title: 'T', type: 'lookup', objective: 'o', requestedBy: 'user',
+      title: 'T', type: 'research_question', objective: 'gather evidence about moats',
+      requestedBy: 'user',
     })
-    expect(os.agents.selectEligible(task)).toHaveLength(0)
+    const ids = os.agents.selectEligible(task).map((a) => a.definition.id)
+    expect(ids).toContain('flow-research')
+  })
+
+  it('never routes to an agent that is only declared', () => {
+    const task = os.store.createTask({
+      title: 'T', type: 'money_question', objective: 'analyse my expenses and budget',
+      requestedBy: 'user',
+    })
+    const ids = os.agents.selectEligible(task).map((a) => a.definition.id)
+    for (const planned of ['flow-money', 'flow-trade', 'operations', 'flow-watch']) {
+      expect(ids, planned).not.toContain(planned)
+    }
+  })
+
+  it('keeps the orchestrator out of every routing decision', () => {
+    for (const objective of ['gather evidence', 'form a hypothesis', 'review the risks', 'design an experiment']) {
+      const task = os.store.createTask({ title: 'T', type: 'x', objective, requestedBy: 'user' })
+      expect(os.agents.selectEligible(task).map((a) => a.definition.id), objective)
+        .not.toContain('flow-orchestrator')
+    }
   })
 
   it('explains itself for every planned agent', () => {
@@ -72,9 +95,19 @@ describe('bootstrap', () => {
     const snap = os.agents.snapshot('flow-orchestrator')
     expect(snap.hasImplementation).toBe(true)
     const task = os.store.createTask({
-      title: 'T', type: 'lookup', objective: 'o', requestedBy: 'user',
+      title: 'T', type: 'research_question', objective: 'gather evidence', requestedBy: 'user',
     })
     expect(os.agents.selectEligible(task).map((a) => a.definition.id)).not.toContain('flow-orchestrator')
+  })
+
+  // Every implemented capability is held at prototype: they run real work and
+  // have not been proven across enough real objectives to claim more.
+  it('holds the newly built capabilities at prototype, not active', () => {
+    for (const id of ['flow-research', 'venture-flow', 'flow-critic', 'flow-lab']) {
+      const a = os.agents.get(id)!
+      expect(a.capability, id).toBeTruthy()
+      expect(a.definition.maturity, id).toBe('prototype')
+    }
   })
 
   describe('safety boundaries', () => {

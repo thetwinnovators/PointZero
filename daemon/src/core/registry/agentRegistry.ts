@@ -13,7 +13,7 @@
 // Watch shows an agent busy on work that ended hours ago.
 
 import {
-  assertRegistrable, acceptsNewWork,
+  assertRegistrable, acceptsNewWork, FAILED_RUN_STATUSES,
   type AgentDefinition, type AgentStatus, type AgentMaturity,
   type FlowAgentCapability, type AgentTask,
 } from '../contracts/index.js'
@@ -123,7 +123,7 @@ export class AgentRegistry {
     const blocked = this.store.listTasks({ agentId: id, status: ['blocked'], limit: 1 })[0]
     const runs = this.store.listRuns({ agentId: id, limit: 50 })
     const completed = this.store.listTasks({ agentId: id, status: ['completed'], limit: 500 }).length
-    const lastFailed = runs.find((r) => r.status === 'failed')
+    const lastFailed = runs.find((r) => FAILED_RUN_STATUSES.includes(r.status))
 
     let status: AgentStatus
     if (definition.status === 'disabled') status = 'disabled'

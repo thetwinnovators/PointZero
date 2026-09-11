@@ -280,3 +280,39 @@ describe('ToolRegistry', () => {
     })
   })
 })
+
+// A run blocked by a dead tool is not a failing agent. Recording it as one
+// makes Agent Watch point at the agent while the fault sits in the tool — which
+// is exactly what happened on the first live vertical-slice run, where the web
+// search was down and Flow Research showed as errored.
+describe('AgentRegistry — blocked is not failed', () => {
+  let dir: string
+  let store: FlowOsStore
+  let registry: AgentRegistry
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'reg2-'))
+    store = new FlowOsStore(join(dir, 'flow-os.db'))
+    registry = new AgentRegistry(store)
+    const def = definition()
+    registry.register(def, cap(def))
+  })
+  afterEach(() => {
+    try { store.close() } catch { /* closed */ }
+    try { rmSync(dir, { recursive: true, force: true }) } catch { /* lock */ }
+  })
+
+  it('does not show an agent as errored after a blocked run', () => {
+    const t = store.createTask({ title: 'T', type: 'lookup', objective: 'o', requestedBy: 'user' })
+    const run = store.startRun({ agentId: 'flow-research', taskId: t.id, toolsUsed: [], permissionChecks: [] })
+    store.finishRun(run.id, { status: 'blocked', error: 'every engine refused' })
+    expect(registry.snapshot('flow-research').status).not.toBe('error')
+  })
+
+  it('still shows an agent as errored after a genuinely failed run', () => {
+    const t = store.createTask({ title: 'T', type: 'lookup', objective: 'o', requestedBy: 'user' })
+    const run = store.startRun({ agentId: 'flow-research', taskId: t.id, toolsUsed: [], permissionChecks: [] })
+    store.finishRun(run.id, { status: 'failed', error: 'the agent threw' })
+    expect(registry.snapshot('flow-research').status).toBe('error')
+  })
+})
