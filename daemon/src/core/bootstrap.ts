@@ -30,6 +30,7 @@ import { createFlowResearchAgent, FLOW_RESEARCH_DEFINITION } from './agents/flow
 import { createVentureFlowAgent, VENTURE_FLOW_DEFINITION } from './agents/ventureFlowAgent.js'
 import { createFlowCriticAgent, FLOW_CRITIC_DEFINITION } from './agents/flowCriticAgent.js'
 import { createFlowLabAgent, FLOW_LAB_DEFINITION } from './agents/flowLabAgent.js'
+import { createFlowWatchAgent, FLOW_WATCH_DEFINITION } from './agents/flowWatchAgent.js'
 
 export interface FlowOs {
   store: FlowOsStore
@@ -107,19 +108,7 @@ export const AGENT_ROSTER: AgentDefinition[] = [
     toolIds: ['task_system'], status: 'available',
     statusMessage: 'The task system exists and is in use; it is not yet driven through this contract.',
   },
-  {
-    id: 'flow-watch', name: 'Flow Watch', shortName: 'Watch',
-    category: 'proactive', maturity: 'planned',
-    description: 'Monitors approved sources and signals, and proposes work. Never executes restricted actions.',
-    capabilities: ['signal detection', 'deduplication', 'proactive task creation'],
-    readableScopes: ['goals', 'signals', 'events'],
-    writableScopes: [],
-    requiredPermissionLevel: 'recommendation',
-    supportsBackgroundExecution: true, canCreateChildTasks: true,
-    canCreateMemoryCandidates: false, canRequestApproval: true,
-    toolIds: [], status: 'available',
-    statusMessage: 'Not implemented. §29 Phase 11 holds this until events, tasks, permissions and attention budgets are all real.',
-  },
+  FLOW_WATCH_DEFINITION,
 ]
 
 /**
@@ -225,6 +214,7 @@ export function createFlowOs(configDir: string, deps: FlowOsOptions = {}): FlowO
     'venture-flow':  () => createVentureFlowAgent(agentDeps),
     'flow-critic':   () => createFlowCriticAgent(),
     'flow-lab':      () => createFlowLabAgent(),
+    'flow-watch':    () => createFlowWatchAgent(store),
   }
 
   for (const def of AGENT_ROSTER) {

@@ -11,6 +11,7 @@
 import type { FastifyInstance } from 'fastify'
 import type { FlowOs } from './bootstrap.js'
 import { isLearningEvent, isFailureEvent, MATURITY_MEANING, type FlowEventType } from './contracts/index.js'
+import { computeMetrics, healthSummary } from './observability/metrics.js'
 
 export interface CoreRouteDeps {
   os: FlowOs
@@ -27,6 +28,7 @@ export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: Co
 
     const snapshots = agents.snapshotAll()
     const recent = store.listEvents({ limit: 200 })
+    const metrics = computeMetrics(store, snapshots.map((a) => a.id))
 
     const byStatus: Record<string, number> = {}
     const byMaturity: Record<string, number> = {}
@@ -62,6 +64,11 @@ export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: Co
       recentErrors: recent.filter((e) => isFailureEvent(e.type)).slice(0, 10),
       recentLearning: recent.filter((e) => isLearningEvent(e.type)).slice(0, 10),
       nextAction: orchestrator.determineNextAction(),
+      // §21.3, in words as well as numbers. Every rate carries the sample it
+      // came from, and is null rather than zero when there is nothing to
+      // divide by — "no data" and "everything failed" must not render alike.
+      metrics,
+      health: healthSummary(metrics),
       // Stated so the page can explain what a maturity label means without
       // hardcoding a second copy of the vocabulary.
       maturityMeaning: MATURITY_MEANING,

@@ -23,7 +23,7 @@ import {
   getOsEvents, getOsApprovals, getOsLearning,
   refreshOsTools, resolveApproval, advanceOsTask, retryOsTask, cancelOsTask,
 } from '../lib/daemon/osApi.js'
-import AgentBot, { AgentProgress } from './AgentBot.jsx'
+import AgentBot, { AgentProgress, AgentAvatar } from './AgentBot.jsx'
 import './agentBot.css'
 
 const TABS = [
@@ -148,8 +148,30 @@ function Unreachable({ error, onRetry }) {
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 
+/** A rate, or an honest blank. Null means "nothing to divide by" and must not
+ *  render as 0% — "no data" and "everything failed" are opposite facts. */
+function RateLine({ label, rate }) {
+  if (!rate) return null
+  return (
+    <div className="flex items-center justify-between gap-3 py-1">
+      <span className="text-[11px] text-white/50">{label}</span>
+      <span className="text-[11px] tabular-nums" style={{ color: rate.value == null ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.75)' }}>
+        {rate.label}
+      </span>
+    </div>
+  )
+}
+
+const duration = (ms) => {
+  if (ms == null) return '—'
+  if (ms < 1000) return `${ms}ms`
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
+  if (ms < 3600_000) return `${Math.round(ms / 60_000)}m`
+  return `${Math.round(ms / 3600_000)}h`
+}
+
 function SystemStatus({ data }) {
-  const { agents, tasks, approvals, tools, recentErrors, recentLearning, nextAction } = data
+  const { agents, tasks, approvals, tools, recentErrors, recentLearning, nextAction, metrics, health } = data
   const planned = agents.byMaturity?.planned ?? 0
 
   return (
@@ -157,6 +179,7 @@ function SystemStatus({ data }) {
       {/* The single most useful line on the page: what to do now. */}
       <Panel title="Next">
         <p className="text-[13px] text-white/80">{nextAction?.action ?? 'Nothing is waiting.'}</p>
+        {health && <p className="text-[11.5px] text-white/45 mt-1.5">{health}</p>}
       </Panel>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
@@ -187,6 +210,53 @@ function SystemStatus({ data }) {
         </Panel>
       )}
 
+      {metrics && (
+        <div className="grid md:grid-cols-2 gap-4">
+          <Panel title="How the work is going">
+            <RateLine label="Settled work that completed" rate={metrics.tasks.completionRate} />
+            <div className="flex items-center justify-between gap-3 py-1">
+              <span className="text-[11px] text-white/50">Typical task duration</span>
+              <span className="text-[11px] tabular-nums text-white/75">{duration(metrics.tasks.medianDurationMs)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-1">
+              <span className="text-[11px] text-white/50">Tasks retried</span>
+              <span className="text-[11px] tabular-nums text-white/75">{metrics.tasks.retriedCount}</span>
+            </div>
+            <RateLine label="Approvals declined" rate={metrics.approvals.denialRate} />
+            <div className="flex items-center justify-between gap-3 py-1">
+              <span className="text-[11px] text-white/50">Typical time to answer</span>
+              <span className="text-[11px] tabular-nums text-white/75">{duration(metrics.approvals.medianResponseMs)}</span>
+            </div>
+            {metrics.approvals.oldestPendingAgeMs != null && (
+              <div className="flex items-center justify-between gap-3 py-1">
+                <span className="text-[11px]" style={{ color: '#fbbf24' }}>Longest unanswered</span>
+                <span className="text-[11px] tabular-nums" style={{ color: '#fbbf24' }}>{duration(metrics.approvals.oldestPendingAgeMs)}</span>
+              </div>
+            )}
+          </Panel>
+
+          <Panel title="Per agent">
+            {metrics.agents.filter((a) => a.runs > 0).length === 0
+              ? <Empty>No agent has run yet.</Empty>
+              : metrics.agents.filter((a) => a.runs > 0).map((a) => (
+                  <div key={a.agentId} className="py-1.5 border-b last:border-0" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[11.5px] text-white/75">{a.agentId}</span>
+                      <span className="text-[11px] tabular-nums" style={{ color: a.successRate.value == null ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.75)' }}>
+                        {a.successRate.label}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-white/35">
+                      {a.runs} run(s)
+                      {a.blocked > 0 && ` · ${a.blocked} blocked by a tool, not counted against it`}
+                      {a.medianDurationMs != null && ` · typically ${duration(a.medianDurationMs)}`}
+                    </div>
+                  </div>
+                ))}
+          </Panel>
+        </div>
+      )}
+
       <div className="grid md:grid-cols-2 gap-4">
         <Panel title="Recent errors">
           {recentErrors?.length
@@ -213,7 +283,7 @@ function SystemStatus({ data }) {
   )
 }
 
-function ActiveWork({ tasks, onOpen, onAction, busyId }) {
+function ActiveWork({ tasks, agents, onOpen, onAction, busyId }) {
   const groups = [
     ['Waiting for approval', tasks.filter((t) => t.status === 'waiting_for_approval')],
     ['Running',              tasks.filter((t) => t.status === 'running' || t.status === 'planning')],
@@ -233,6 +303,8 @@ function ActiveWork({ tasks, onOpen, onAction, busyId }) {
             {list.map((t) => (
               <div key={t.id} className="rounded-lg border p-3" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
                 <div className="flex items-start justify-between gap-3">
+                  {/* Who is on it, at a glance, before the title. */}
+                  <AgentAvatar actorId={t.assignedAgentId} agents={agents} size={26} />
                   <button onClick={() => onOpen(t.id)} className="text-left min-w-0 flex-1 group">
                     <div className="text-[13px] font-medium text-white/85 group-hover:text-white transition-colors flex items-center gap-1.5">
                       {t.title}
@@ -534,7 +606,7 @@ function Tools({ tools, onRefresh, refreshing }) {
   )
 }
 
-function ActivityFeed({ events }) {
+function ActivityFeed({ events, agents }) {
   if (!events.length) return <Empty>No activity recorded yet.</Empty>
   return (
     <Panel title={`${events.length} most recent`}>
@@ -544,6 +616,7 @@ function ActivityFeed({ events }) {
             <span className="text-[10px] text-white/30 w-14 flex-shrink-0 pt-0.5 tabular-nums">
               {new Date(e.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
+            <AgentAvatar actorId={e.actorId} agents={agents} size={22} />
             <div className="min-w-0 flex-1">
               <div className="text-[12px] text-white/80">{e.title}</div>
               {e.summary && <div className="text-[11px] text-white/45 mt-0.5">{e.summary}</div>}
@@ -636,7 +709,7 @@ function Approvals({ approvals, onDecide, busyId }) {
   )
 }
 
-function Learning({ learning }) {
+function Learning({ learning, agents }) {
   const { events = [], memoryCandidates = [], lessons = [], outcomes = [], evidence = [] } = learning ?? {}
   const pending = memoryCandidates.filter((m) => m.lifecycle === 'candidate')
   const approved = memoryCandidates.filter((m) => m.lifecycle === 'approved')
@@ -708,9 +781,12 @@ function Learning({ learning }) {
       {events.length > 0 && (
         <Panel title="Learning events">
           {events.slice(0, 30).map((e) => (
-            <div key={e.id} className="py-1.5 border-b last:border-0" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
-              <div className="text-[11.5px] text-white/70">{e.title}</div>
-              <div className="text-[10px] text-white/35">{e.type} · {ago(e.createdAt)}</div>
+            <div key={e.id} className="flex items-start gap-2.5 py-1.5 border-b last:border-0" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+              <AgentAvatar actorId={e.actorId} agents={agents} size={20} />
+              <div className="min-w-0">
+                <div className="text-[11.5px] text-white/70">{e.title}</div>
+                <div className="text-[10px] text-white/35">{e.type} · {ago(e.createdAt)}</div>
+              </div>
             </div>
           ))}
         </Panel>
@@ -721,7 +797,7 @@ function Learning({ learning }) {
 
 // ── Task detail ──────────────────────────────────────────────────────────────
 
-function TaskDetail({ detail, onClose }) {
+function TaskDetail({ detail, agents, onClose }) {
   const { task, plan, runs, events, audit, approvals } = detail
   if (!task) return null
 
@@ -822,6 +898,7 @@ function TaskDetail({ detail, onClose }) {
                     <span className="text-[10px] text-white/30 w-12 flex-shrink-0 pt-0.5 tabular-nums">
                       {new Date(e.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
+                    <AgentAvatar actorId={e.actorId} agents={agents} size={20} />
                     <div className="min-w-0">
                       <div className="text-[11.5px] text-white/75">{e.title}</div>
                       {e.summary && <div className="text-[10.5px] text-white/45">{e.summary}</div>}
@@ -986,16 +1063,16 @@ export default function AgentWatch() {
           </nav>
 
           {tab === 'status'    && <SystemStatus data={data.status} />}
-          {tab === 'work'      && <ActiveWork tasks={data.tasks} onOpen={openDetail} onAction={act} busyId={busyId} />}
+          {tab === 'work'      && <ActiveWork tasks={data.tasks} agents={data.agents} onOpen={openDetail} onAction={act} busyId={busyId} />}
           {tab === 'agents'    && <Agents agents={data.agents} maturityMeaning={data.status.maturityMeaning} onOpen={openAgentDetail} />}
           {tab === 'tools'     && <Tools tools={data.tools} onRefresh={checkTools} refreshing={refreshingTools} />}
-          {tab === 'activity'  && <ActivityFeed events={data.events} />}
+          {tab === 'activity'  && <ActivityFeed events={data.events} agents={data.agents} />}
           {tab === 'approvals' && <Approvals approvals={data.approvals} onDecide={decide} busyId={busyId} />}
-          {tab === 'learning'  && <Learning learning={data.learning} />}
+          {tab === 'learning'  && <Learning learning={data.learning} agents={data.agents} />}
         </>
       )}
 
-      {openTask && <TaskDetail detail={openTask} onClose={() => setOpenTask(null)} />}
+      {openTask && <TaskDetail detail={openTask} agents={data?.agents} onClose={() => setOpenTask(null)} />}
       {openAgent && <AgentDetail detail={openAgent} onClose={() => setOpenAgent(null)} />}
     </div>
   )

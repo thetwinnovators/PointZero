@@ -554,6 +554,22 @@ export class FlowOrchestrator {
       if (blocksTheTask(approval.actionType)) blockingApprovalIds.push(approval.id)
     }
 
+    // Events the agent asked to have recorded. Emitted here rather than by the
+    // agent for the same reason as everything else on the result: an agent that
+    // writes to the log directly can write anything, including things that did
+    // not happen.
+    for (const proposed of result.emittedEvents ?? []) {
+      if (!proposed?.type || !proposed?.title) continue
+      await this.emit(proposed.type, {
+        actorType: proposed.actorType ?? 'agent',
+        actorId: proposed.actorId ?? agentId,
+        taskId: task.id,
+        title: proposed.title,
+        summary: proposed.summary,
+        metadata: proposed.metadata,
+      })
+    }
+
     this.store.finishRun(runId, {
       // Mirrors the agent's own verdict rather than collapsing everything that
       // is not success into failure. A run blocked by a dead tool is not a

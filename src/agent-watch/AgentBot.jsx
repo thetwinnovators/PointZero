@@ -43,7 +43,7 @@ function appearance({ status, hasImplementation, maturity }) {
   return { mood: status === 'working' ? 'working' : 'idle' }
 }
 
-export default function AgentBot({ agent, size = 56 }) {
+export default function AgentBot({ agent, size = 56, compact = false }) {
   const category = PALETTE[agent.category] ?? PALETTE.domain
   const look = appearance(agent)
   const base = look.base ?? category.base
@@ -51,7 +51,55 @@ export default function AgentBot({ agent, size = 56 }) {
 
   const working = look.mood === 'working'
   const dormant = look.mood === 'dormant'
-  const id = `bot-${agent.id}`
+  // Ids must be unique per rendered instance, not per agent: the same agent
+  // appears in a list and in its own card, and duplicate gradient ids make the
+  // second one inherit the first's fill.
+  const id = `bot-${agent.id}-${compact ? 'c' : 'f'}`
+
+  // At list size the body, arms and contact shadow collapse into mush. The
+  // compact form drops them and keeps what actually carries the state: colour,
+  // visor, eyes and the antenna light.
+  if (compact) {
+    return (
+      <svg
+        width={size} height={size} viewBox="0 0 40 40"
+        aria-hidden="true" style={{ overflow: 'visible', display: 'block', flexShrink: 0 }}
+        className={working ? 'agent-bot-working' : undefined}
+      >
+        <defs>
+          <linearGradient id={`${id}-body`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity={dormant ? 0.10 : 0.30} />
+            <stop offset="45%" stopColor={base} stopOpacity={dormant ? 0.26 : 0.8} />
+            <stop offset="100%" stopColor="#000000" stopOpacity={0.4} />
+          </linearGradient>
+        </defs>
+        <g className="agent-bot-body">
+          <circle cx="20" cy="5" r="2" fill={dormant ? '#374151' : base}>
+            {working && <animate attributeName="opacity" values="1;0.3;1" dur="1.4s" repeatCount="indefinite" />}
+          </circle>
+          <line x1="20" y1="8" x2="20" y2="11" stroke={base} strokeWidth="1.6" strokeOpacity={dormant ? 0.35 : 0.8} strokeLinecap="round" />
+          <rect x="5" y="11" width="30" height="24" rx="8" fill={`url(#${id}-body)`} stroke={base} strokeOpacity={dormant ? 0.28 : 0.55} strokeWidth="1.2" />
+          <rect x="10" y="16" width="20" height="12" rx="5" fill="#05070f" fillOpacity="0.95" />
+          {!dormant && look.mood !== 'error' && (
+            <>
+              <circle cx="16" cy="22" r="2.4" fill={base}>
+                {working && <animate attributeName="r" values="2.4;1;2.4" dur="2.6s" repeatCount="indefinite" />}
+              </circle>
+              <circle cx="24" cy="22" r="2.4" fill={base}>
+                {working && <animate attributeName="r" values="2.4;1;2.4" dur="2.6s" repeatCount="indefinite" />}
+              </circle>
+            </>
+          )}
+          {look.mood === 'error' && (
+            <>
+              <line x1="13" y1="22" x2="18.5" y2="22" stroke={base} strokeWidth="2.4" strokeLinecap="round" />
+              <line x1="21.5" y1="22" x2="27" y2="22" stroke={base} strokeWidth="2.4" strokeLinecap="round" />
+            </>
+          )}
+        </g>
+      </svg>
+    )
+  }
 
   return (
     <svg
@@ -146,6 +194,42 @@ export default function AgentBot({ agent, size = 56 }) {
         <rect x="46" y="40" width="7" height="4" rx="2" fill={base} fillOpacity={dormant ? 0.2 : 0.55} />
       </g>
     </svg>
+  )
+}
+
+
+/**
+ * The bot for whoever caused something, wherever an actor is named.
+ *
+ * Falls back to a neutral mark when the actor is not a registered agent — the
+ * user, the system, the scheduler. Giving those a robot would say an agent did
+ * something a person did, which is the sort of small untruth that makes a
+ * whole activity feed untrustworthy.
+ */
+export function AgentAvatar({ actorId, agents, size = 22, title }) {
+  const agent = agents?.find?.((a) => a.id === actorId)
+  if (agent) {
+    return (
+      <span title={title ?? agent.name} style={{ display: 'inline-flex' }}>
+        <AgentBot agent={agent} size={size} compact />
+      </span>
+    )
+  }
+  const human = actorId === 'user'
+  return (
+    <span
+      title={title ?? (human ? 'You' : actorId || 'system')}
+      className="grid place-items-center rounded-full flex-shrink-0"
+      style={{
+        width: size, height: size,
+        background: human ? 'rgba(167,139,250,0.16)' : 'rgba(255,255,255,0.06)',
+        border: `1px solid ${human ? 'rgba(167,139,250,0.4)' : 'rgba(255,255,255,0.12)'}`,
+        fontSize: Math.round(size * 0.42),
+        color: human ? '#a78bfa' : 'rgba(255,255,255,0.45)',
+      }}
+    >
+      {human ? 'You'.charAt(0) : '·'}
+    </span>
   )
 }
 

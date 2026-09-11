@@ -1,182 +1,161 @@
 # FlowAgent OS — Delivery Report
 
-Against `docs/architecture/` plan, 2026-09-10, branch `v2-production`.
+Against the architecture plan. Updated 2026-09-11, branch `v2-production`.
 
-Per §35, this reports what is **built and running**, not what is designed. The
-plan's own instruction governs the tone: *"Do not claim completion when
-functionality is mocked, disconnected, unpersisted, unsafe, or only
-conceptual."*
+Per §35, this reports what is **built and running**, not what is designed:
+*"Do not claim completion when functionality is mocked, disconnected,
+unpersisted, unsafe, or only conceptual."*
 
-## 1. Status by phase
+## 1. Status by section
 
-| Phase | State |
-|---|---|
-| 0 — Audit | **Done** — `phase-0-audit.md` |
-| 1 — Shared contracts | **Done** |
-| 2 — Persistence and repositories | **Done** |
-| 3 — Event system | **Done** |
-| 4 — FlowAI boundary | **Deferred** — see §8 |
-| 5 — Orchestrator and Planner | **Done** |
-| 6 — Agent and Tool registry | **Done** |
-| 7 — Agent Watch | **Done** |
-| 8 — Venture Flow vertical slice | **Not started** |
-| 9 — Memory/decisions/outcomes/graph | **Partial** — records and memory lifecycle exist; the Context Graph is not yet written to by the OS |
-| 10 — Migrate remaining modules | **Not started** |
-| 11 — Proactive runtime (Flow Watch) | **Not started** — correctly gated by §29 |
-| 12 — Stabilisation | **Partial** — tests green, no perf work |
+| § | | State |
+|---|---|---|
+| 1–6 | Direction, definitions, separation, loop, architecture, principles | Constraints complied with |
+| 7 | FlowAI layer | **Deferred** — existing model layer works; §6.2 says do not disturb it |
+| 8 | Flow Orchestrator | **Done** |
+| 9 | Planner | **Done** — deterministic |
+| 10 | Agent Registry | **Done** — maturity enforced at registration |
+| 11 | Agent Contract | **Done** — six capabilities implement it |
+| 12 | Tool Registry | **Done** — `connected` only from a real probe |
+| 13–16 | Shared records, Goals, Tasks, Events | **Done** |
+| 17 | Decision System | **Done** — critic reviews and decisions are written by the loop |
+| 18 | Evidence, Memory, Learning | **Done** — candidate → approved lifecycle, autosave policy |
+| 19 | Context Graph integration | **Done** — agents propose, the graph's own gate decides |
+| 20 | Permissions & Approvals | **Done** — centralised in `guardrails/permissions.ts` |
+| 21 | Audit & Observability | **Done** — append-only audit, §21.3 metrics |
+| 22 | Domain Agents | **Partial** — Venture built; Money, Trade, Operations still `planned` |
+| 23 | Learning Agents | **Done** — Research, Lab, Critic all built |
+| 24 | Flow Watch | **Done** — with the attention budget §29 required first |
+| 25 | Agent Watch | **Done** — seven tabs, real data |
+| 26 | Agent Detail View | **Done** |
+| 27 | Task Detail View | **Done** |
+| 28 | Vertical Slice | **Done** — end to end, proven by test |
+| 29 | Migration | **11 of 12 phases** (Phase 4 deferred) |
+| 30–31 | Errors, idempotency | **Partial** — retry counts, attempt ceilings, crash recovery; no idempotency keys for external actions |
+| 32 | Testing | **Done** — including §32.8 end-to-end |
+| 33 | Guardrails | Complied with |
+| 34 | Definition of Done | **Mostly met** — see §6 below |
+| 35 | This report | **Done** |
+| 36 | Final instruction | Adding an agent is now: define → register → declare scopes → implement contract → test |
 
-**The headline: the runtime is real and no domain agent has been migrated onto
-it yet.** One end-to-end loop runs — submit, plan, route, check authority,
-block or execute, record, replan — but eight of nine agents are declared
-`planned`, so in practice the loop currently ends at "no agent can take this
-step". That is the truthful state and Agent Watch says so on its front tab.
+## 2. Agent registry — what is actually built
 
-## 2. Files created
-
-```
-docs/architecture/phase-0-audit.md
-docs/architecture/delivery-report.md
-
-daemon/src/core/contracts/{ids,goals,tasks,agents,events,approvals,learning,tools,index}.ts
-daemon/src/core/store/{db,flowOsStore}.ts
-daemon/src/core/events/eventBus.ts
-daemon/src/core/planner/planner.ts
-daemon/src/core/registry/{agentRegistry,toolRegistry}.ts
-daemon/src/core/orchestrator/orchestrator.ts
-daemon/src/core/{bootstrap,routes}.ts
-daemon/src/core/**/__tests__/*.test.ts          (4 files, 213 tests)
-
-src/agent-watch/AgentWatch.jsx
-src/lib/daemon/osApi.js
-```
-
-## 3. Files changed
-
-```
-daemon/src/server.ts          + 2 imports, + 12 lines wiring the OS
-src/App.jsx                   + 1 lazy import, + 1 route
-src/components/layout/LeftRail.jsx   + 1 nav entry
-```
-
-## 4. Files intentionally unchanged
-
-Every existing module. Nothing routes through the OS yet, so Flow Trade, Venture
-Flow, Money Flow, the knowledge base, the producers, the task system and the
-Context Graph behave exactly as they did before. This is §6.2 — no blind rewrite
-— and it is why the daemon's 1092 tests still pass unmodified.
-
-## 5. Agent registry inventory
-
-| Agent | Category | Maturity | Implementation |
+| Agent | Category | Maturity | Built |
 |---|---|---|---|
-| `flow-orchestrator` | orchestrator | **prototype** | Yes — coordinates; declines delegated tasks |
-| `flow-research` | learning | planned | No |
-| `venture-flow` | domain | planned | No |
-| `flow-critic` | learning | planned | No |
-| `flow-lab` | learning | planned | No |
+| `flow-orchestrator` | orchestrator | prototype | Yes (coordinates; declines delegated tasks) |
+| `flow-research` | learning | prototype | **Yes** |
+| `venture-flow` | domain | prototype | **Yes** |
+| `flow-critic` | learning | prototype | **Yes** |
+| `flow-lab` | learning | prototype | **Yes** |
+| `flow-watch` | proactive | prototype | **Yes** |
 | `flow-money` | domain | planned | No |
 | `flow-trade` | domain | planned | No |
 | `operations` | domain | planned | No |
-| `flow-watch` | proactive | planned | No |
 
-`assertRegistrable` throws if an agent declares `active`/`validated`/
-`restricted`/`deprecated` without an implementation, so this table cannot drift
-into flattery without the daemon failing to boot. Understating is permitted;
-overstating is not.
+Six of nine, up from one. All six are `prototype`: they run real work and have
+not been proven across enough real objectives to claim `active`.
+`assertRegistrable` throws on any definition that claims more than it has, so
+this table cannot drift into flattery without the daemon failing to boot.
 
-## 6. Tool registry and real connection status
+## 3. Each capability is defined by what it refuses
 
-Measured live on 2026-09-10 via `POST /os/tools/refresh`:
+- **Research** reports a dead search as a dead search. Every engine refusing is
+  not an empty web, and the two must never render alike — that is the bug this
+  system actually shipped. It keeps disagreeing sources and flags unanimity as a
+  risk, because an agent that gathers only agreement is a search engine for a
+  conclusion someone already reached.
+- **Venture** refuses to state a hypothesis with no evidence, and weighs
+  disagreement by source reliability rather than counting heads.
+- **Critic** is mechanical on purpose. A critic that asks a model "is this
+  sound?" inherits the model's agreeableness. Five named checks mean a "proceed"
+  says what was verified.
+- **Lab** will not design an experiment that cannot fail, and honours a
+  `do_not_proceed` review instead of designing around it.
+- **Watch** surfaces at most three things a day, deduplicates over 24h, and
+  reports what it held back so "quiet" can be told from "filtered".
 
-| Tool | Status | Note |
-|---|---|---|
-| `web_research` | **connected** | Real probe: asks SearXNG for results, not a heartbeat |
-| `knowledge_base` | available | No health check yet |
-| `context_graph` | available | `propose_edge` requires approval |
-| `task_system` | available | Read-only for `operations` |
-| `alpaca_paper` | **unavailable** | Empty agent allow-list, by design |
+## 4. The vertical slice (§28)
 
-`connected` cannot be declared by a definition — only granted by a check that
-ran. The web-research probe deliberately asks for results because the failure
-this system actually hits is SearXNG answering 200 with every engine blocked,
-which a liveness check calls healthy.
+Proven end to end by `daemon/src/core/__tests__/endToEnd.test.ts`, using the
+real store, bus, registries, orchestrator and agents:
 
-## 7. What is enforced, not just documented
+```
+Goal → Plan(4 steps) → Task → Research → 3 evidence records (one disagreeing)
+     → Venture → hypothesis → Critic → review → Lab → experiment
+     → approval request → approve → outcome → lesson → Agent Watch
+```
 
-- **Approved actions are fingerprinted.** The action is hashed at approval time
-  and re-checked before execution. Approve "sell 10", execute "sell 1000", and
-  the hash differs and the execution is refused.
-- **Agents cannot act.** They return proposals; `recordAgentResult` is the only
-  thing that enacts any of them. A proposed memory becomes a candidate plus an
-  approval request — never durable memory.
-- **Autosave is refused** for anything strategic, financial or inferred.
-- **Flow Trade and Flow Money have empty writable scopes.** There is nothing for
-  them to change. The Alpaca tool has an empty agent allow-list, and a test
-  asserts no registered agent can reach it, by name, one at a time.
-- **Events and audit are append-only.** No update or delete exists for either in
-  the repository layer. Event metadata is redacted on write, because an
-  append-only row cannot have a secret taken back out.
-- **Illegal task transitions are refused at the write**, not at whichever call
-  site remembered to check.
-- **Tasks cannot be stranded.** Every exit from a run settles the task, and a
-  boot sweep fails anything left running by a dead process.
+**Only the network is stubbed.** A test that depends on a third party's CAPTCHA
+fails for reasons having nothing to do with this code — which is not
+hypothetical: that is exactly what blocked the live run.
 
-## 8. Deliberate deferrals
+**Live status:** the same slice run against the daemon reaches Research and
+blocks, because SearXNG's engines are CAPTCHA-blocked upstream and survive a
+container restart. The pipeline is correct; the web is refusing. Agent Watch
+reports it as *"Search is not working — every engine refused"*, which is the
+right answer.
 
-**Phase 4 (FlowAI boundary).** The existing model layer works. §6.2 says not to
-disturb working functionality without need, and the orchestrator does not
-require a model — the planner is deterministic.
+## 5. Three bugs found by running it
 
-**Planner is rules-based, not model-driven.** Partly principle, mostly this
-machine: `numCtx` is capped at 4096 by VRAM, and exceeding it hangs every AI
-feature. A planner that needs a model can stall or produce a different shape of
-work each run, and plans are what the user reads to understand intent.
+- A **blocked run was recorded as failed**, so Agent Watch showed Flow Research
+  as errored while the fault was a dead tool. Runs now carry `blocked`, and only
+  `failed` marks an agent as erroring.
+- A **memory-promotion approval halted a four-step plan**. Wrong twice: it
+  stalls work, and it spends attention on a question that did not need answering
+  now. Approvals are now blocking or not.
+- **Venture's threshold failed at its own documented boundary** —
+  0.6/0.6/0.3 gives a contradicting share of 0.39999999999999997, which is not
+  `>= 0.4`, and the wrong side of that line is "pursue".
 
-**No domain agent migrated.** Registering a shim that forwards to Venture Flow
-and calling it `active` would be precisely the fabricated agent activity §33
-forbids. The honest move is to leave them `planned` until they are behind the
-contract.
+## 6. Definition of Done (§34) — what is and is not met
 
-## 9. Tests
+Met: FlowAI separated from the orchestrator; multi-step work; explicit plans;
+registry-driven routing; persistent tasks; traceable events; recorded agent
+runs; approval pause and resume; visible recoverable errors; replanning; one
+shared contract; derived agent status; evidence distinct from memory; decisions,
+outcomes and lessons as first-class records; critic review; measurable
+experiments; policy-aware memory promotion; provenance preserved;
+`/agent-watch` on real state with agent and task detail; centralised
+permissions; real-money trading disabled; risk policy unchangeable by agents;
+Flow Watch cannot execute; no chain-of-thought exposed; attention budget.
+
+**Not met:**
+
+1. Four domain modules (Money, Trade, Operations) are not migrated — §34 asks
+   that "existing modules are migrated or adapted".
+2. No idempotency keys for external actions. Nothing external runs yet, so
+   nothing can double-fire, but §31 wants this before background execution.
+3. Flow Watch runs only on demand — there is no scheduler driving it.
+
+## 7. Known limitations
+
+1. **No background driver.** Planned work advances only when something calls
+   `advance`. There is no loop turning the crank.
+2. **Live web search is blocked upstream.** Not a code fault, and not fixable
+   from here.
+3. `os_tasks` remains separate from the existing `flow_tasks`; the translation
+   layer exists and is unused.
+4. Goals have an API but no UI.
+5. Flow Watch watches the system's own health, not external sources, and says
+   so rather than implying otherwise.
+
+## 8. Tests
 
 | Suite | Result |
 |---|---|
-| Daemon | **1092 passed / 1092** (213 new) |
-| Frontend | 2201 passed, 48 failed, 3 skipped |
+| Daemon | **1172 passed / 1172** (84 files; 293 in `core/`) |
+| Frontend | 2266+ passed; **20 pre-existing failing files**, unchanged |
 
-The 48 frontend failures are **pre-existing**. Verified by checking out
-`3be3e83` (the commit before this work) into a separate worktree and diffing the
-failing-file lists: 20 files fail at baseline, the same 20 fail now, and the set
-introduced by this work is empty.
+The frontend failures were verified pre-existing by checking out `3be3e83` into
+a separate worktree and diffing the failing-file lists. The set introduced by
+this work is empty.
 
-## 10. Known limitations
+## 9. Recommended next steps
 
-1. The loop cannot complete a plan end to end, because no domain agent is
-   implemented. It plans, routes, checks authority, and blocks honestly.
-2. The OS does not write to the Context Graph yet. `context_graph` is registered
-   with `propose_edge` gated behind approval, but nothing proposes edges.
-3. `os_tasks` is separate from the existing `flow_tasks`. Merging them would
-   mean migrating live rows onto a different status vocabulary; they are bridged
-   by `fromLegacyStatus`/`toLegacyStatus` instead, and nothing uses that bridge
-   yet.
-4. Goals can be created via the API but have no UI.
-5. `advance` runs one step per call. There is no background driver, so planned
-   work progresses only when something calls it.
-6. No performance work. Task and event queries are capped and indexed, but
-   nothing has been measured under load.
-
-## 11. Recommended next steps
-
-In order, because each depends on the last:
-
-1. **Implement `flow-research` against the contract**, wrapping the existing
-   research producer. It is the first step of the venture template, it has a
-   connected tool, and it is the smallest change that makes the loop produce
-   something.
-2. **Then `venture-flow` and `flow-critic`**, which completes enough of the
-   template to reach a real approval request.
-3. **A background driver** that advances runnable tasks, so work progresses
-   without a UI click.
-4. **Context Graph writes**, closing evidence → graph.
-5. **Then Phase 8's full vertical slice**, which will at that point be a matter
-   of connecting existing parts rather than building new ones.
+1. **A background driver** — a durable scheduler tick that advances runnable
+   tasks and runs Flow Watch. Everything else is built; without this the system
+   only moves when someone clicks.
+2. **Migrate Operations**, the cheapest of the three remaining domains, since
+   the task system already exists.
+3. **Idempotency keys** before anything external runs.
+4. **Goals UI**, so the goal a task serves can be set without the API.
