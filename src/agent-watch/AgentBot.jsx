@@ -43,7 +43,15 @@ function appearance({ status, hasImplementation, maturity }) {
   return { mood: status === 'working' ? 'working' : 'idle' }
 }
 
-export default function AgentBot({ agent, size = 56, compact = false }) {
+/**
+ * @param stalled  The agent's work has stopped and nothing will restart it
+ *                 without a person. Distinct from `dormant`: this bot is built
+ *                 and could work, it just has nothing live in front of it. So
+ *                 it keeps its status colour — hiding "blocked" would be worse
+ *                 than any of this — and loses the ambient glow, which is the
+ *                 part that reads as "there is energy in this thing right now".
+ */
+export default function AgentBot({ agent, size = 56, compact = false, stalled = false }) {
   const category = PALETTE[agent.category] ?? PALETTE.domain
   const look = appearance(agent)
   const base = look.base ?? category.base
@@ -51,6 +59,8 @@ export default function AgentBot({ agent, size = 56, compact = false }) {
 
   const working = look.mood === 'working'
   const dormant = look.mood === 'dormant'
+  /** Radiating. A dormant bot never is, and a stalled one has stopped. */
+  const lit = !dormant && !stalled
   // Ids must be unique per rendered instance, not per agent: the same agent
   // appears in a list and in its own card, and duplicate gradient ids make the
   // second one inherit the first's fill.
@@ -126,7 +136,7 @@ export default function AgentBot({ agent, size = 56, compact = false }) {
         </linearGradient>
 
         <radialGradient id={`${id}-glow`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%"   stopColor={base} stopOpacity={dormant ? 0 : 0.5} />
+          <stop offset="0%"   stopColor={base} stopOpacity={lit ? 0.5 : 0} />
           <stop offset="100%" stopColor={base} stopOpacity="0" />
         </radialGradient>
 
@@ -137,8 +147,9 @@ export default function AgentBot({ agent, size = 56, compact = false }) {
       </defs>
 
       {/* Ambient glow. Absent entirely when dormant — an unbuilt agent should
-          not appear to be radiating anything. */}
-      {!dormant && <circle cx="32" cy="30" r="26" fill={`url(#${id}-glow)`} />}
+          not appear to be radiating anything — and absent when stalled, where
+          it is the single thing that made a stopped agent read as a busy one. */}
+      {lit && <circle cx="32" cy="30" r="26" fill={`url(#${id}-glow)`} />}
 
       {/* Contact shadow. Grounds the bot so it reads as an object on a surface
           rather than a flat sticker. */}

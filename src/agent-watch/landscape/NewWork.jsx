@@ -27,6 +27,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Loader2, Plus, X } from 'lucide-react'
 import { createOsTask, createOsGoal, getOsGoals, getOsTools } from '../../lib/daemon/osApi.js'
 import { TOOL_GLYPH } from './layout.js'
+import Modal from './Modal.jsx'
 
 /**
  * The work shapes the planner actually knows.
@@ -144,7 +145,7 @@ export default function NewWork({ onClose, onCreated }) {
   }
 
   return (
-    <div className="landscape-drawer" role="dialog" aria-label="Give FlowAgent something to do">
+    <Modal label="Give FlowAgent something to do" onClose={onClose}>
       <div className="flex items-start justify-between gap-3 mb-4">
         <h2 className="text-[16px] font-semibold text-white/90">What should FlowAgent do?</h2>
         <button onClick={onClose} className="text-white/40 hover:text-white p-1" aria-label="Close">
@@ -330,6 +331,6 @@ export default function NewWork({ onClose, onCreated }) {
         <button onClick={onClose} className="landscape-btn">Cancel</button>
         {ready && !busy && <span className="text-[10px] text-white/25">⌘↵</span>}
       </div>
-    </div>
+    </Modal>
   )
 }

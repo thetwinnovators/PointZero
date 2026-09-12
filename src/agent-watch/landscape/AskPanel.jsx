@@ -24,6 +24,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CornerDownLeft, Loader2, MessageSquare, X } from 'lucide-react'
 import { askOs } from '../../lib/daemon/osApi.js'
+import Modal from './Modal.jsx'
 
 const STARTERS = [
   'What are you working on now?',
@@ -69,7 +70,7 @@ export default function AskPanel({ onClose, onOpenTask }) {
   }
 
   return (
-    <div className="landscape-drawer" role="dialog" aria-label="Ask FlowAgent">
+    <Modal label="Ask FlowAgent" onClose={onClose}>
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
           <h2 className="text-[15px] font-semibold text-white/90">Ask FlowAgent</h2>
@@ -178,6 +179,6 @@ export default function AskPanel({ onClose, onOpenTask }) {
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }

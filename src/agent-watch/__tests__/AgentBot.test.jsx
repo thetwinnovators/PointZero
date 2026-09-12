@@ -153,3 +153,43 @@ describe('AgentBot', () => {
     expect(domain.container.innerHTML).toContain('#38bdf8')
   })
 })
+
+// ── Stalled ──────────────────────────────────────────────────────────────────
+//
+// A blocked bot was drawn exactly like an idle one apart from its colour: same
+// ambient glow, same everything. On the live page that read as an agent busy
+// with something, when in fact its work had stopped and nothing was going to
+// restart it. The glow is the part that says "there is energy in this right
+// now", so that is the part that goes.
+//
+// It must NOT become the dormant treatment. Dormant means unbuilt, and a
+// stalled agent is built and could work — conflating them would be a new false
+// statement in the other direction.
+describe('a stalled bot', () => {
+  const glow = (c) => c.container.querySelector('circle[fill^="url(#"][fill*="glow"]')
+
+  it('stops radiating', () => {
+    const c = render(<AgentBot agent={agent({ status: 'blocked' })} stalled />)
+    expect(glow(c)).toBeNull()
+  })
+
+  it('still radiates when merely blocked, because that work can resume', () => {
+    const c = render(<AgentBot agent={agent({ status: 'blocked' })} />)
+    expect(glow(c)).not.toBeNull()
+  })
+
+  it('keeps its status colour, so "blocked" is still readable', () => {
+    const c = render(<AgentBot agent={agent({ status: 'blocked' })} stalled />)
+    const stops = [...c.container.querySelectorAll('stop')].map((s) => s.getAttribute('stop-color'))
+    // The blocked orange, not the dormant grey.
+    expect(stops).toContain('#fb923c')
+    expect(stops).not.toContain('#4b5563')
+  })
+
+  it('is not mistaken for an unbuilt agent', () => {
+    const stalledBot = render(<AgentBot agent={agent({ status: 'blocked' })} stalled />)
+    const unbuilt = render(<AgentBot agent={agent({ maturity: 'planned', hasImplementation: false })} />)
+    const colours = (c) => [...c.container.querySelectorAll('stop')].map((s) => s.getAttribute('stop-color')).join(',')
+    expect(colours(stalledBot)).not.toBe(colours(unbuilt))
+  })
+})

@@ -149,7 +149,7 @@ export default function Workspace({
 
       {/* ── The bot, with whatever is demanding attention pinned to it ── */}
       <div ref={botRef} className="relative flex justify-center" style={{ height: 66 }}>
-        <AgentBot agent={agent} size={62} />
+        <AgentBot agent={agent} size={62} stalled={stalled} />
 
         {/* The report, spoken by the agent making it. Clicking opens the whole
             thing — the bubble carries only the one line that decides whether

@@ -39,6 +39,7 @@ import {
   GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint,
 } from './layout.js'
 import Workspace from './Workspace.jsx'
+import Modal from './Modal.jsx'
 import NewWork from './NewWork.jsx'
 import AskPanel from './AskPanel.jsx'
 import {
@@ -51,6 +52,12 @@ import '../agentBot.css'
 import './landscape.css'
 
 const POLL_MS = 6_000
+
+/** How long a manual refresh spins for, at minimum. The fetch itself is local
+ *  and usually finishes inside 20ms, which is below the threshold at which a
+ *  person sees anything happen at all — so without a floor the button still
+ *  reads as dead however correctly it worked. */
+const MIN_SPIN_MS = 450
 
 /** Size of the isometric plate under a bot. Purely the floor — it carries no
  *  text, so it is free to be wider than the card. */
@@ -155,9 +162,21 @@ function HandoffPath({ edge, from, to, onOpen, dimmed }) {
 
 // ── Drawer shell ─────────────────────────────────────────────────────────────
 
+/**
+ * The detail dialog.
+ *
+ * A centred modal rather than the side panel this used to be. The panel was
+ * 430px against a full-width scene, so agent names, run summaries and status
+ * sentences — the content people actually open it to read — got the narrowest
+ * column on the page.
+ *
+ * Being modal brings obligations a side panel did not have. A scrim that
+ * dismisses on click and an Escape key are what make "this has taken over the
+ * screen" acceptable; without them the only way out is a 17px button.
+ */
 function Drawer({ title, subtitle, onClose, children }) {
   return (
-    <div className="landscape-drawer" role="dialog" aria-label={title}>
+    <Modal label={title} onClose={onClose}>
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold text-white/90">{title}</h2>
@@ -168,7 +187,7 @@ function Drawer({ title, subtitle, onClose, children }) {
         </button>
       </div>
       {children}
-    </div>
+    </Modal>
   )
 }
 
@@ -292,6 +311,7 @@ export default function AgentWatchLandscape() {
   const [view, setView] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const [openAgent, setOpenAgent] = useState(null)
@@ -346,6 +366,29 @@ export default function AgentWatchLandscape() {
       setLoading(false)
     }
   }, [])
+
+  /**
+   * Refresh, by hand.
+   *
+   * The button used to call `load` directly and looked broken, because it was
+   * silent in both directions. `loading` is set to false after the first fetch
+   * and never set back to true, so the spinner could not spin; and the
+   * background poll means the data was already current, so nothing on screen
+   * changed either. Clicking it did fetch — it just had no way of saying so.
+   *
+   * The floor matters as much as the flag. A local fetch returns in about
+   * 20ms, and a spinner shown for 20ms is not visible to a person: it would
+   * still read as a dead button. So the spin is held long enough to be seen,
+   * which is honest here — the work did happen, this only makes it perceptible.
+   */
+  const refresh = useCallback(async () => {
+    setRefreshing(true)
+    const started = Date.now()
+    await load()
+    const remaining = MIN_SPIN_MS - (Date.now() - started)
+    if (remaining > 0) await new Promise((r) => setTimeout(r, remaining))
+    setRefreshing(false)
+  }, [load])
 
   useEffect(() => {
     load()
@@ -422,12 +465,24 @@ export default function AgentWatchLandscape() {
     return m
   }, [view])
 
-  /** Which workspaces are in play — Focus dims the rest rather than hiding
-   *  them, so the map stays recognisable. */
+  /**
+   * Which workspaces are in play — Focus dims the rest rather than hiding them,
+   * so the map stays recognisable.
+   *
+   * A stalled agent is deliberately NOT in play, and leaving it in was the bug
+   * that made Focus actively misleading: every other workspace dropped to 0.3
+   * and the single thing left at full brightness was the one agent that had
+   * stopped for good. "Show me what is live" was highlighting the opposite.
+   *
+   * Blocked-but-resumable stays in. A search waiting out a CAPTCHA is genuinely
+   * still in play, and it is the thing you would want Focus to keep.
+   */
   const activeIds = useMemo(() => new Set(
-    agents.filter((a) => ['working', 'waiting_for_approval', 'blocked', 'error'].includes(a.status))
+    agents
+      .filter((a) => ['working', 'waiting_for_approval', 'blocked', 'error'].includes(a.status))
+      .filter((a) => !taskByAgent[a.id]?.stalled)
       .map((a) => a.id),
-  ), [agents])
+  ), [agents, taskByAgent])
 
   const health = HEALTH[view?.system?.health?.state ?? 'unknown']
   const sys = view?.system
@@ -515,8 +570,8 @@ export default function AgentWatchLandscape() {
             {sys?.driver?.paused ? <Play size={12} /> : <Pause size={12} />}
             {sys?.driver?.paused ? 'Resume all' : 'Pause all'}
           </button>
-          <button onClick={load} className="landscape-btn">
-            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Refresh
+          <button onClick={refresh} className="landscape-btn" disabled={refreshing}>
+            <RefreshCw size={12} className={loading || refreshing ? 'animate-spin' : ''} /> Refresh
           </button>
         </div>
       </header>
