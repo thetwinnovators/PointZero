@@ -130,6 +130,15 @@ export function createFlowLabAgent(): FlowAgentCapability {
           status: 'blocked',
           summary: 'No hypothesis to test — an experiment needs something that could be wrong.',
           outputs: {},
+          // Nothing upstream produced a hypothesis at all, and no amount of
+          // waiting will produce one, so the report says so rather than leaving
+          // the driver to discover it by retrying three times.
+          shortfall: {
+            kind: 'subject',
+            needed: 'A hypothesis from Venture Flow — something specific enough that a result could contradict it.',
+            had: 'no hypothesis in the prior step outputs',
+            selfClearing: false,
+          },
           nextRecommendedAction: 'Form a hypothesis first.',
         }
       }
@@ -142,6 +151,15 @@ export function createFlowLabAgent(): FlowAgentCapability {
           status: 'blocked',
           summary: 'The hypothesis is not testable, so there is nothing to design an experiment around.',
           outputs: { gaps: detail.gaps ?? [] },
+          // The gap is upstream and deterministic: nothing re-runs the research
+          // between attempts, so the same evidence produces the same
+          // untestable hypothesis every time this is retried.
+          shortfall: {
+            kind: 'subject',
+            needed: detail.gaps?.[0] ?? 'A hypothesis that names who has the problem.',
+            had: `a hypothesis with ${detail.gaps?.length ?? 0} unfilled gap(s)`,
+            selfClearing: false,
+          },
           nextRecommendedAction: detail.gaps?.[0] ?? 'Form a hypothesis that names who has the problem.',
         }
       }
@@ -154,6 +172,12 @@ export function createFlowLabAgent(): FlowAgentCapability {
           status: 'blocked',
           summary: 'The Critic recommended against proceeding, so no experiment was designed.',
           outputs: { criticRecommendation: criticRec },
+          shortfall: {
+            kind: 'evidence',
+            needed: 'Answers to the Critic\'s findings, or a different hypothesis.',
+            had: 'a review recommending against proceeding',
+            selfClearing: false,
+          },
           nextRecommendedAction: 'Address the Critic\'s findings, or drop the hypothesis.',
         }
       }

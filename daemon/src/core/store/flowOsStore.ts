@@ -507,13 +507,15 @@ export class FlowOsStore {
   finishRun(id: string, patch: Partial<AgentRun> & Pick<AgentRun, 'status'>): void {
     this.db.prepare(`
       UPDATE agent_runs SET status=@status, completed_at=@completedAt, tools_used_json=@toolsUsed,
-        permission_checks_json=@permissionChecks, output_summary=@outputSummary, error=@error
+        permission_checks_json=@permissionChecks, output_summary=@outputSummary,
+        shortfall_json=@shortfall, error=@error
       WHERE id=@id
     `).run({
       id, status: patch.status, completedAt: nowIso(),
       toolsUsed: writeJson(patch.toolsUsed ?? []),
       permissionChecks: writeJson(patch.permissionChecks ?? []),
       outputSummary: patch.outputSummary ?? null,
+      shortfall: patch.shortfall ? writeJson(patch.shortfall) : null,
       error: patch.error ?? null,
     })
   }
@@ -538,6 +540,7 @@ export class FlowOsStore {
       permissionChecks: readJson(r.permission_checks_json, [] as string[]),
       inputSummary: r.input_summary ?? undefined,
       outputSummary: r.output_summary ?? undefined,
+      shortfall: r.shortfall_json ? readJson(r.shortfall_json, undefined as any) : undefined,
       error: r.error ?? undefined,
     }))
   }

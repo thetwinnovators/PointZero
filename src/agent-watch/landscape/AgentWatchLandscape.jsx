@@ -188,6 +188,104 @@ const Row = ({ k, v, tone }) => (
   </div>
 )
 
+/**
+ * The Orchestrator's report on a blocked task.
+ *
+ * Ordered the way the question gets asked: what stopped, where it actually
+ * broke, the chain that got there, and what would move it. The chain is shown
+ * in full rather than summarised — the whole reason this exists is that the
+ * interesting row is not the last one, and a summary would pick a row for you.
+ */
+function ReportDrawer({ report, onClose, onOpenTask, onOpenAgent }) {
+  const brokeElsewhere = report.origin && report.origin.agentId !== report.stoppedAt?.agentId
+
+  return (
+    <Drawer
+      title="Orchestrator report"
+      subtitle={report.taskTitle}
+      onClose={onClose}
+    >
+      <p className="text-[12px] text-white/80 leading-relaxed mb-3.5">{report.headline}</p>
+
+      <Section title="Assessment">
+        <Row k="Stopped at" v={report.stoppedAt?.agentName ?? 'nothing ran'} />
+        <Row
+          k="Broke at"
+          v={brokeElsewhere ? report.origin.agentName : 'same agent'}
+          tone={brokeElsewhere ? '#fbbf24' : undefined}
+        />
+        {report.origin?.shortfall && (
+          <Row k="Short of" v={report.origin.shortfall.kind.replace(/_/g, ' ')} />
+        )}
+        <Row
+          k="Retrying helps"
+          v={report.selfClearing === null ? 'unknown' : report.selfClearing ? 'possibly' : 'no'}
+          tone={report.selfClearing === false ? '#fb7185' : undefined}
+        />
+      </Section>
+
+      <Section title={`The chain · ${report.chain.length} agent${report.chain.length === 1 ? '' : 's'}`}>
+        {report.chain.map((link) => {
+          const isOrigin = link.agentId === report.origin?.agentId && link.shortfall
+          return (
+            <button
+              key={link.agentId}
+              onClick={() => onOpenAgent(link.agentId)}
+              className="w-full text-left rounded-md px-2 py-1.5 mb-1 border hover:bg-white/[0.04] transition-colors"
+              style={{
+                borderColor: isOrigin ? 'rgba(251,191,36,0.45)' : 'var(--color-bg-glass-strong)',
+                background: isOrigin ? 'rgba(251,191,36,0.06)' : 'transparent',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] text-white/85">{link.agentName}</span>
+                <span
+                  className="text-[9.5px] font-semibold flex-shrink-0"
+                  style={{ color: link.status === 'blocked' ? '#fb923c' : 'rgba(255,255,255,0.4)' }}
+                >
+                  {link.status}
+                </span>
+              </div>
+              <p className="text-[10.5px] text-white/50 mt-0.5">{link.summary}</p>
+              {/* A run that COMPLETED and still ran short is the whole point —
+                  without this row it reads as a success and the chain looks
+                  like it broke at the end. */}
+              {link.shortfall && (
+                <div className="mt-1 text-[10px] leading-snug">
+                  <div className="text-white/60">
+                    <span className="text-white/35">had </span>{link.shortfall.had}
+                  </div>
+                  <div className="text-white/60">
+                    <span className="text-white/35">needed </span>{link.shortfall.needed}
+                  </div>
+                </div>
+              )}
+            </button>
+          )
+        })}
+      </Section>
+
+      {report.nextAction && (
+        <Section title="Recommendation">
+          <p className="text-[11.5px] text-white/75 leading-relaxed">{report.nextAction}</p>
+          {report.selfClearing === false && (
+            <p className="text-[10.5px] text-white/40 mt-1.5">
+              Nothing upstream re-runs between attempts, so retrying this produces the same result.
+            </p>
+          )}
+        </Section>
+      )}
+
+      <button
+        onClick={() => onOpenTask(report.taskId)}
+        className="landscape-btn w-full justify-center mt-1"
+      >
+        Open the task
+      </button>
+    </Drawer>
+  )
+}
+
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AgentWatchLandscape() {
@@ -200,9 +298,13 @@ export default function AgentWatchLandscape() {
   const [openTask, setOpenTask] = useState(null)
   const [openApproval, setOpenApproval] = useState(null)
   const [openTool, setOpenTool] = useState(null)
+  const [openReport, setOpenReport] = useState(false)
   const [composing, setComposing] = useState(false)
   const [asking, setAsking] = useState(false)
   const [focusActive, setFocusActive] = useState(false)
+  /** The last report headline that was shown, so the bubble animates in when
+   *  the Orchestrator says something NEW rather than on every poll. */
+  const seenReport = useRef(null)
 
   const stageRef = useRef(null)
   const sceneRef = useRef(null)
@@ -329,6 +431,36 @@ export default function AgentWatchLandscape() {
 
   const health = HEALTH[view?.system?.health?.state ?? 'unknown']
   const sys = view?.system
+
+  /**
+   * What the Orchestrator currently has to say, or null when it has nothing.
+   *
+   * Null is the common case and the important one. A bubble that is always
+   * there is scenery, and scenery is what the eye learns to skip — so this is
+   * rendered only when the runtime actually reported a blockage, and it
+   * disappears the moment the task moves.
+   */
+  const orchestratorReport = useMemo(() => {
+    const b = sys?.blockage
+    if (!b) return null
+    // Where it broke, when that is somewhere other than where it stopped.
+    // Otherwise the headline names the one agent involved, which the card
+    // already says — and repeating it in a bubble adds nothing.
+    const elsewhere = b.origin && b.origin.agentId !== b.stoppedAt?.agentId
+    return {
+      label: elsewhere ? 'Blocked upstream' : 'Blocked',
+      headline: elsewhere
+        ? `${b.stoppedAt?.agentName} stopped — ${b.origin.agentName} is where it broke.`
+        : (b.stoppedAt?.summary ?? b.headline),
+      tone: b.selfClearing === false ? '#fb7185' : '#fbbf24',
+      isNew: seenReport.current !== b.headline,
+      full: b,
+    }
+  }, [sys?.blockage])
+
+  useEffect(() => {
+    if (orchestratorReport) seenReport.current = orchestratorReport.full.headline
+  }, [orchestratorReport])
 
   return (
     <div className="p-5 space-y-3">
@@ -491,9 +623,13 @@ export default function AgentWatchLandscape() {
                     task={taskByAgent[agent.id]}
                     approvals={approvalsByAgent[agent.id] ?? []}
                     botRef={(node) => { botRefs.current[spec.id] = node }}
+                    // The Orchestrator speaks for the system, so its bubble is
+                    // the one that carries a report about another agent's work.
+                    report={agent.id === 'flow-orchestrator' ? orchestratorReport : null}
                     onOpenAgent={setOpenAgent}
                     onOpenApproval={setOpenApproval}
                     onOpenTool={setOpenTool}
+                    onOpenReport={() => setOpenReport(true)}
                     focused={openAgent === agent.id}
                     dimmed={focusActive && !activeIds.has(agent.id)}
                   />
@@ -568,6 +704,14 @@ export default function AgentWatchLandscape() {
         />
       )}
       {openTool && <ToolDrawer toolId={openTool} onClose={() => setOpenTool(null)} now={view?.now} />}
+      {openReport && orchestratorReport && (
+        <ReportDrawer
+          report={orchestratorReport.full}
+          onClose={() => setOpenReport(false)}
+          onOpenTask={(id) => { setOpenReport(false); setOpenTask(id) }}
+          onOpenAgent={(id) => { setOpenReport(false); setOpenAgent(id) }}
+        />
+      )}
     </div>
   )
 }

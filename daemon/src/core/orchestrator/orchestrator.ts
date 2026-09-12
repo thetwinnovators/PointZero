@@ -34,6 +34,7 @@ import type { FlowEventBus } from '../events/eventBus.js'
 import type { AgentRegistry } from '../registry/agentRegistry.js'
 import type { ToolRegistry } from '../registry/toolRegistry.js'
 import { buildPlan, needsPlan, resolveDependencies } from '../planner/planner.js'
+import { explainBlockage, type BlockageReport } from './blockage.js'
 
 export class OrchestratorError extends Error {}
 
@@ -605,6 +606,10 @@ export class FlowOrchestrator {
         : result.status === 'blocked' ? 'blocked' : 'failed',
       outputSummary: result.summary,
       toolsUsed: (result.outputs?.toolsUsed as string[]) ?? [],
+      // Kept on completed runs as well as blocked ones. A run that succeeded on
+      // one source out of twenty-five is where the trouble starts, and it never
+      // appears in the chain if only failures are allowed to record one.
+      shortfall: result.shortfall,
       error: result.status === 'failed' ? result.summary : undefined,
     })
 
@@ -647,8 +652,31 @@ export class FlowOrchestrator {
           statusMessage: result.summary,
           progress: task.planId ? task.progress : 1,
         })
-      case 'blocked':
-        return this.store.updateTaskStatus(task.id, 'blocked', { statusMessage: result.summary })
+      case 'blocked': {
+        const blocked = this.store.updateTaskStatus(task.id, 'blocked', { statusMessage: result.summary })
+        // An agent-returned block used to emit nothing at all — the status
+        // message went into a column and no event reached the rail, so the only
+        // way to discover it was to open that agent's drawer and read it. Every
+        // other kind of block (no agent, tool refused, no step ready) has
+        // announced itself since the beginning; this one was the gap.
+        //
+        // The summary carries the ORIGIN, not the agent that gave up. Reporting
+        // the last link is what sent people looking in the wrong place.
+        const report = this.blockageReport(task.id)
+        await this.emit('task_blocked', {
+          actorType: 'agent', actorId: agentId, taskId: task.id,
+          title: result.summary.slice(0, 120),
+          summary: report?.headline,
+          metadata: {
+            runId,
+            originAgentId: report?.origin?.agentId,
+            shortfallKind: report?.origin?.shortfall?.kind,
+            selfClearing: report?.selfClearing,
+            nextAction: report?.nextAction || result.nextRecommendedAction,
+          },
+        })
+        return blocked
+      }
       case 'waiting_for_approval':
         return this.store.updateTaskStatus(task.id, 'waiting_for_approval', { statusMessage: result.summary })
       case 'failed':
@@ -1096,6 +1124,29 @@ export class FlowOrchestrator {
   }
 
   /**
+   * Why a task stopped, and where the chain actually broke.
+   *
+   * Reads records only — runs and the task — so calling it is free of side
+   * effects and safe from anywhere, including inside the blocked branch that
+   * emits the event.
+   */
+  blockageReport(taskId: string): BlockageReport | null {
+    const task = this.store.getTask(taskId)
+    if (!task) return null
+    return explainBlockage(
+      { id: task.id, title: task.title, status: task.status, statusMessage: task.statusMessage },
+      // Reversed to oldest-first, which `chainOf` requires. `listRuns` returns
+      // newest-first and breaks same-millisecond ties on rowid; reversing keeps
+      // that ordering intact, and two runs started in the same millisecond is
+      // the normal case rather than an edge one.
+      this.store.listRuns({ taskId, limit: 200 }).reverse(),
+      // Display names, so the report reads "Flow Research" rather than
+      // "flow-research" in a sentence meant for a person.
+      (id) => this.agents.get(id)?.definition.name ?? id,
+    )
+  }
+
+  /**
    * What the user should do next.
    *
    * Ordered by what actually blocks progress: a pending approval stops work
@@ -1110,7 +1161,13 @@ export class FlowOrchestrator {
     if (failed) return { action: `Review the failure on "${failed.title}"`, taskId: failed.id }
 
     const blocked = this.store.listTasks({ status: ['blocked'], limit: 1 })[0]
-    if (blocked) return { action: `Unblock "${blocked.title}": ${blocked.statusMessage ?? ''}`.trim(), taskId: blocked.id }
+    if (blocked) {
+      // The shortfall's own `needed` where one was recorded: it names what would
+      // move the task, where the status message only names what stopped it.
+      const report = this.blockageReport(blocked.id)
+      const what = report?.nextAction || blocked.statusMessage || ''
+      return { action: `Unblock "${blocked.title}": ${what}`.trim(), taskId: blocked.id }
+    }
 
     const queued = this.store.listTasks({ status: ['queued'], limit: 1 })[0]
     if (queued) return { action: `Run "${queued.title}"`, taskId: queued.id }

@@ -331,6 +331,11 @@ const MIGRATIONS: string[] = [
   // be learned from. A column rather than a flag inside status_message, because
   // the learning chain branches on it.
   `ALTER TABLE os_tasks ADD COLUMN supersession_json TEXT`,
+  // What a run was short of, recorded on completed runs as well as blocked
+  // ones. Its own column rather than a note inside output_summary, because the
+  // blockage report reads it as data — parsing it back out of a human sentence
+  // would break the first time somebody reworded one.
+  `ALTER TABLE agent_runs ADD COLUMN shortfall_json TEXT`,
 ]
 
 export function initFlowOsDb(db: Database.Database): void {

@@ -22,6 +22,10 @@ import type {
   AgentContext, AgentResult, FlowAgentCapability, AgentDefinition, AgentTask,
 } from '../contracts/index.js'
 import type { AgentDeps, FetchedArticle } from './deps.js'
+// The Critic's floor, imported rather than restated. Both numbers answer "how
+// many sources is too few", and letting them drift apart would mean research
+// calls a run healthy that the Critic then fails.
+import { MIN_SOURCES } from './flowCriticAgent.js'
 
 /** Sources fetched per run. Enough to find disagreement, few enough to finish. */
 /**
@@ -476,6 +480,15 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
           // about the wrong thing entirely.
           summary: `Nothing cleared the bar for "${query}" — ${fetched} source(s) fetched, ${rejected.length} rejected as thin, off-subject or not a publication.`,
           outputs: { toolsUsed: ['web_research'], query, rejected },
+          shortfall: {
+            kind: 'evidence',
+            needed: `A query that reaches the right subject. "${query}" returned nothing usable.`,
+            had: `0 of ${fetched} fetched source(s) kept`,
+            // The web may answer differently later, and the engines themselves
+            // do recover — so this one genuinely can clear without anybody
+            // touching it, unlike a block on missing upstream output.
+            selfClearing: true,
+          },
           nextRecommendedAction: 'Try a narrower subject, or widen the source allow-list.',
         }
       }
@@ -489,6 +502,19 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
           + `${contradicting ? `, ${contradicting} of them disagreeing` : ''}`
           + `${rejected.length ? ` · ${rejected.length} rejected` : ''}.`,
         outputs: { toolsUsed: ['web_research'], supporting, contradicting, rejected },
+        // Completed, and still the origin of everything that goes wrong later.
+        // A run that keeps one source of twenty-five reads as a success on its
+        // own row, and two steps on it becomes "the hypothesis is not testable"
+        // with no thread back to here. MIN_SOURCES is the Critic's own floor
+        // rather than a second threshold invented here — two numbers that could
+        // disagree about what counts as thin would be worse than none.
+        shortfall: evidenceCandidates.length < MIN_SOURCES ? {
+          kind: 'evidence',
+          needed: `At least ${MIN_SOURCES} sources on the subject. The query was "${query}".`,
+          had: `kept ${evidenceCandidates.length} of ${fetched} fetched source(s)`
+            + `${rejected.length ? `, ${rejected.length} rejected` : ''}`,
+          selfClearing: true,
+        } : undefined,
         evidenceCandidates,
         // The subject becomes a topic node, and each source is evidence for it.
         graphProposals: [{

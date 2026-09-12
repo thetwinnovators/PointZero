@@ -191,6 +191,60 @@
   100% { transform: scale(2.1); opacity: 0; }
 }
 
+/* ── The Orchestrator's speech bubble ────────────────────────────────────────
+   Sits above the bot that is speaking, with a tail pointing down at it, so a
+   report is attached to whoever is making it rather than floating in the
+   scene. Only ever rendered when there is something real to say — an empty
+   bubble would be a decoration that taught the eye to ignore a full one. */
+.landscape-bubble {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: 190px;
+  min-width: 128px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid;
+  font-size: 10px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+/* The tail. Two triangles so the border reads as a border rather than the
+   fill leaking past it. */
+.landscape-bubble::before,
+.landscape-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 5px solid transparent;
+  border-top-color: inherit;
+}
+.landscape-bubble::before { margin-left: -5px; border-width: 6px; }
+.landscape-bubble::after  { margin-left: -4px; border-width: 5px; top: calc(100% - 1px); }
+
+.landscape-bubble:hover { filter: brightness(1.18); }
+.landscape-bubble:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* One soft breath so a new report catches the eye, and nothing more. A report
+   that is still unread half an hour later is not more urgent than it was, so
+   this does not keep pulsing like the approval beacon does. */
+.landscape-bubble-new { animation: landscape-bubble-in 420ms ease-out; }
+
+@keyframes landscape-bubble-in {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(5px) scale(0.94); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0)   scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landscape-bubble-new { animation: none; }
+}
+
 .landscape-btn {
   display: inline-flex;
   align-items: center;

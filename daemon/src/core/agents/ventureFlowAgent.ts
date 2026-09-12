@@ -221,6 +221,16 @@ export function createVentureFlowAgent(deps: AgentDeps): FlowAgentCapability {
         summary: hypothesis.testable
           ? `Hypothesis: ${hypothesis.statement} — ${assessment.reason}`
           : `No testable hypothesis — ${hypothesis.gaps[0]}`,
+        // `completed` and short at the same time, which is exactly the case the
+        // blockage report was built for. This run stops nothing — Flow Lab is
+        // what shows as blocked two steps later — but it is where the chain
+        // actually broke, and without this it has no way to say so.
+        shortfall: hypothesis.testable ? undefined : {
+          kind: 'subject',
+          needed: hypothesis.gaps[0] ?? 'Evidence that names who has the problem.',
+          had: `${available.length} evidence record(s), none naming a group with the problem`,
+          selfClearing: false,
+        },
         outputs: {
           ...assessment,
           // A string for anything downstream that wants one sentence, and the

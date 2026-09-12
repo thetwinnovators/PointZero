@@ -134,3 +134,91 @@ describe('buildLandscape handoffs', () => {
     expect(edge.active).toBe(true)
   })
 })
+
+// ── The Orchestrator's report ────────────────────────────────────────────────
+//
+// The landscape serves the blockage alongside `nextAction` so the speech bubble
+// has something to say. Both come from the same computed value on purpose: the
+// instruction at the top of the screen and the explanation behind it describing
+// two different tasks would be worse than showing neither.
+describe('buildLandscape blockage', () => {
+  let dir: string
+  let os: FlowOs
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'landscape-block-'))
+    os = createFlowOs(dir)
+  })
+  afterEach(() => {
+    try { os.store.close() } catch { /* closed */ }
+    try { rmSync(dir, { recursive: true, force: true }) } catch { /* windows lock */ }
+  })
+
+  it('is null when nothing is blocked', () => {
+    expect(buildLandscape(os).system.blockage).toBeNull()
+  })
+
+  it('reports the chain for the task nextAction points at', async () => {
+    const task = await os.orchestrator.submitRequest({
+      title: 'Find out why new providers stop before their first booking',
+      objective: 'find out why new providers stop before their first booking',
+      type: 'lookup',
+    })
+
+    const research = os.store.startRun({
+      agentId: 'flow-research', taskId: task.id, toolsUsed: [], permissionChecks: [],
+    })
+    os.store.finishRun(research.id, {
+      status: 'completed',
+      outputSummary: '1 evidence record(s) from 13 source(s) · 24 rejected.',
+      shortfall: {
+        kind: 'evidence',
+        needed: 'At least 3 sources on the subject.',
+        had: 'kept 1 of 13 fetched source(s), 24 rejected',
+        selfClearing: true,
+      },
+    })
+    const lab = os.store.startRun({
+      agentId: 'flow-lab', taskId: task.id, toolsUsed: [], permissionChecks: [],
+    })
+    os.store.finishRun(lab.id, {
+      status: 'blocked',
+      outputSummary: 'The hypothesis is not testable.',
+      shortfall: {
+        kind: 'subject',
+        needed: 'Form a hypothesis that names who has the problem.',
+        had: 'a hypothesis with 1 unfilled gap(s)',
+        selfClearing: false,
+      },
+    })
+    os.store.updateTaskStatus(task.id, 'running')
+    os.store.updateTaskStatus(task.id, 'blocked', { statusMessage: 'The hypothesis is not testable.' })
+
+    const view = buildLandscape(os)
+    expect(view.system.blockage).not.toBeNull()
+    // The two describe the same task — that is the reason they are derived
+    // from one call rather than two.
+    expect(view.system.blockage!.taskId).toBe(view.system.nextAction.taskId)
+    expect(view.system.blockage!.stoppedAt!.agentId).toBe('flow-lab')
+    expect(view.system.blockage!.origin!.agentId).toBe('flow-research')
+  })
+
+  it('stays null when nextAction points at something that is not blocked', async () => {
+    // A pending approval outranks a blocked task in determineNextAction, and
+    // the bubble must not then explain a task nobody is being pointed at.
+    const task = await os.orchestrator.submitRequest({
+      title: 'x', objective: 'find things out', type: 'lookup',
+    })
+    os.store.updateTaskStatus(task.id, 'running')
+    os.store.updateTaskStatus(task.id, 'blocked', { statusMessage: 'stuck' })
+    await os.orchestrator.requestApproval({
+      title: 'Do a thing', description: 'a thing', requestedByAgentId: 'flow-lab',
+      actionType: 'experiment_execution', riskLevel: 'low',
+      proposedAction: {}, reasonRequired: 'because',
+    })
+
+    const view = buildLandscape(os)
+    expect(view.system.nextAction.approvalId).toBeDefined()
+    expect(view.system.blockage).toBeNull()
+  })
+})

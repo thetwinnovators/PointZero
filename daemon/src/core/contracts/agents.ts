@@ -121,6 +121,61 @@ export type AgentRunStatus =
  *  The distinction is the same one tasks draw between blocked and failed. */
 export const FAILED_RUN_STATUSES: readonly AgentRunStatus[] = ['failed'] as const
 
+// ── What an agent was short of ───────────────────────────────────────────────
+//
+// A task reports where work *stopped*. That is almost never where it *broke*.
+//
+// Flow Lab blocks because the hypothesis is not testable. True, and useless:
+// the hypothesis is untestable because Venture Flow had one evidence record to
+// work from, and it had one because Flow Research kept one source out of
+// twenty-five. Three agents, and only the last one is blocked. Reading the
+// blocked agent tells you the least interesting fact in the chain.
+//
+// The fix is not for the orchestrator to be cleverer. Inferring "that run was
+// thin" from a summary string means parsing prose written for a human, which
+// breaks the first time someone rewords a sentence. So the agent that noticed
+// says so, in a shape that survives being read by code — including when it
+// COMPLETED. A run that completes having kept 1 of 25 sources is a success by
+// status and the origin of everything that goes wrong afterwards.
+
+/** What the shortfall was about. A closed set, because the report groups on it
+ *  and a free-text kind would splinter into synonyms within a month. */
+export type ShortfallKind =
+  /** Not enough sources, records or observations. */
+  | 'evidence'
+  /** Evidence exists but does not name who or what the claim is about. */
+  | 'subject'
+  /** A tool that was needed and was not reachable. */
+  | 'tool_access'
+  /** A connected source returned nothing usable. */
+  | 'data'
+  /** Waiting on a person. */
+  | 'approval'
+  /** No agent can do this kind of work yet. */
+  | 'capability'
+
+export interface AgentShortfall {
+  kind: ShortfallKind
+
+  /** What was needed, in one sentence somebody could act on. */
+  needed: string
+
+  /** What there actually was. Carries the counts where counts exist — "kept 1
+   *  of 25 sources" and "thin evidence" are the same fact, and only one of them
+   *  tells you whether to widen the search or fix the filter. */
+  had: string
+
+  /**
+   * Whether waiting could fix this.
+   *
+   * A CAPTCHA'd search clears on its own; an untestable hypothesis never does,
+   * because nothing re-runs upstream between attempts. The driver's backoff
+   * assumes the first case for everything, which is why a deterministic block
+   * burns three retry cycles proving it is still deterministic.
+   */
+  selfClearing: boolean
+}
+
 export interface AgentRun {
   id: string
 
@@ -138,6 +193,10 @@ export interface AgentRun {
 
   inputSummary?: string
   outputSummary?: string
+
+  /** Recorded on completed runs too — see AgentShortfall. This is the field the
+   *  blockage report walks backwards over. */
+  shortfall?: AgentShortfall
 
   error?: string
 }
@@ -194,6 +253,16 @@ export interface AgentResult {
   risks?: string[]
   /** 0-1. Omit rather than guess — a fabricated confidence is worse than none. */
   confidence?: number
+
+  /**
+   * What this run did not have enough of.
+   *
+   * Set it on a `blocked` result, and — the part that matters — on a
+   * `completed` one that only just managed. The orchestrator walks these to
+   * find where a chain actually broke, and a thin-but-successful run that stays
+   * quiet is invisible to that walk. See AgentShortfall.
+   */
+  shortfall?: AgentShortfall
 
   createdTasks?: Array<Partial<import('./tasks.js').AgentTask>>
   emittedEvents?: Array<Partial<import('./events.js').FlowEvent>>

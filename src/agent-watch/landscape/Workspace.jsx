@@ -74,8 +74,8 @@ function ProgressBar({ reading, halted }) {
 }
 
 export default function Workspace({
-  spec, agent, task, approvals, botRef,
-  onOpenAgent, onOpenApproval, onOpenTool, focused, dimmed,
+  spec, agent, task, approvals, botRef, report,
+  onOpenAgent, onOpenApproval, onOpenTool, onOpenReport, focused, dimmed,
 }) {
   const blueprint = isBlueprint(agent)
   const status = STATUS[agent.status] ?? STATUS.available
@@ -135,6 +135,27 @@ export default function Workspace({
       {/* ── The bot, with whatever is demanding attention pinned to it ── */}
       <div ref={botRef} className="relative flex justify-center" style={{ height: 66 }}>
         <AgentBot agent={agent} size={62} />
+
+        {/* The report, spoken by the agent making it. Clicking opens the whole
+            thing — the bubble carries only the one line that decides whether
+            you want to. */}
+        {report && (
+          <button
+            className={`landscape-bubble ${report.isNew ? 'landscape-bubble-new' : ''}`}
+            style={{
+              borderColor: report.tone,
+              color: report.tone,
+              background: 'rgba(9,12,20,0.94)',
+            }}
+            onClick={(e) => { e.stopPropagation(); onOpenReport?.() }}
+            aria-label={`${agent.name} has a report: ${report.headline}. Open it.`}
+          >
+            <span className="block text-[8.5px] uppercase tracking-wide opacity-70 mb-[2px]">
+              {report.label}
+            </span>
+            <span className="block text-white/85 landscape-clamp-2">{report.headline}</span>
+          </button>
+        )}
 
         {needsApproval && (
           <button

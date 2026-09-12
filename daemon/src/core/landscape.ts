@@ -16,6 +16,7 @@
 import type { FlowOs } from './bootstrap.js'
 import { isLearningEvent, isFailureEvent, type AgentTask } from './contracts/index.js'
 import { computeMetrics, healthSummary } from './observability/metrics.js'
+import type { BlockageReport } from './orchestrator/blockage.js'
 
 export interface HandoffEdge {
   fromAgentId: string
@@ -137,6 +138,15 @@ export interface LandscapeView {
     failedCount: number
     driver: { running: boolean; paused: boolean }
     nextAction: { action: string; taskId?: string; approvalId?: string }
+    /**
+     * Why the blocked task `nextAction` points at actually stopped.
+     *
+     * Null when nothing is blocked. Served alongside rather than folded into
+     * `nextAction` because the two answer different questions: `nextAction` is
+     * one line at the top of the screen, and this is the chain behind it —
+     * which agent ran short, of what, and whether waiting would help.
+     */
+    blockage: BlockageReport | null
   }
   /** Server time, so the client can age timestamps without trusting its clock
    *  to agree with the daemon's. */
@@ -274,6 +284,15 @@ export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeVie
   const blocked = live.filter((t) => t.status === 'blocked')
   const failedTasks = store.listTasks({ status: ['failed'], limit: 100 })
 
+  // Computed once and reused for the blockage below. Asking twice would let the
+  // two disagree if a task changed status between the calls, and the failure
+  // would be an explanation attached to the wrong instruction.
+  const nextAction = orchestrator.determineNextAction()
+  const nextActionBlockedId = nextAction.taskId
+    && store.getTask(nextAction.taskId)?.status === 'blocked'
+    ? nextAction.taskId
+    : null
+
   const health: LandscapeView['system']['health'] =
     metrics.tasks.total === 0
       ? { state: 'unknown', message: 'Nothing has run yet.' }
@@ -342,7 +361,12 @@ export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeVie
       blockedCount: blocked.length,
       failedCount: failedTasks.length,
       driver: { running: driver.status().running, paused: driver.status().paused },
-      nextAction: orchestrator.determineNextAction(),
+      nextAction,
+      // The chain behind whatever `nextAction` names, and only when that task
+      // is actually blocked — derived from the same computed value rather than
+      // by asking again, so the explanation and the instruction can never end
+      // up describing two different tasks.
+      blockage: nextActionBlockedId ? orchestrator.blockageReport(nextActionBlockedId) : null,
     },
     now: now.toISOString(),
   }
