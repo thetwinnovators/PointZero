@@ -127,6 +127,21 @@ export interface LandscapeView {
     stepsTotal: number
     stepsDone: number
     progress: number | null
+    /**
+     * Blocked, and nothing will change without somebody doing something.
+     *
+     * Distinct from `status === 'blocked'`, and the distinction is the point.
+     * A search blocked on a CAPTCHA is paused mid-flight and will resume, so
+     * its progress is still a live measurement. A task blocked because the
+     * evidence upstream cannot support a hypothesis is not paused — it is
+     * finished until someone intervenes, and a progress bar over it claims work
+     * is underway that nothing is going to continue.
+     *
+     * False when a shortfall said the block may clear, and false when nothing
+     * said either way: asserting a task is dead on missing information is the
+     * failure this whole chain of work exists to remove.
+     */
+    stalled: boolean
   }>
   system: {
     health: { state: 'healthy' | 'warning' | 'error' | 'unknown'; message: string }
@@ -350,6 +365,10 @@ export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeVie
         progress: typeof t.progress === 'number'
           ? t.progress
           : stepsTotal > 0 ? stepsDone / stepsTotal : null,
+        // Only computed for blocked tasks — for anything else the answer is no
+        // by definition, and walking the runs would be work done to learn that.
+        stalled: t.status === 'blocked'
+          && orchestrator.blockageReport(t.id)?.selfClearing === false,
       }
     }),
     system: {

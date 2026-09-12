@@ -86,6 +86,17 @@ export default function Workspace({
   const halted = agent.status === 'blocked' || agent.status === 'waiting_for_approval'
     || agent.status === 'error'
 
+  /**
+   * Blocked with nothing left to resume.
+   *
+   * `halted` covers everything that has stopped, including the kinds that start
+   * again on their own — a search waiting out a CAPTCHA is genuinely paused
+   * part-way through, and its bar is still measuring something real. This is
+   * the narrower case the runtime reports as `stalled`: no attempt will change
+   * the outcome until a person acts, so there is no work in flight to draw.
+   */
+  const stalled = Boolean(task?.stalled)
+
   /** The one line under the status. `known` is false when the runtime recorded
    *  no reason, so the card can say that instead of filling the gap. */
   const detail = (() => {
@@ -103,7 +114,11 @@ export default function Workspace({
 
   // Plan steps are a real fraction even when the task itself reports no
   // number, so the bar prefers the agent's own reading and falls back to them.
-  const reading = blueprint ? null : (
+  //
+  // A stalled agent gets none of it. A bar reading "step 3 of 4" over work that
+  // will never reach step 4 is a claim about the future, and the honest way to
+  // draw an agent with nothing in flight is the way it looks before it starts.
+  const reading = blueprint || stalled ? null : (
     progressReading(agent)
     ?? (task && task.stepsTotal > 0
       ? {

@@ -222,3 +222,70 @@ describe('buildLandscape blockage', () => {
     expect(view.system.blockage).toBeNull()
   })
 })
+
+// ── Stalled ──────────────────────────────────────────────────────────────────
+//
+// `stalled` is what lets a card stop drawing a progress bar over work that is
+// not going to continue. It has to be narrower than `blocked`: a search waiting
+// out a CAPTCHA is genuinely paused part-way through and its progress is still
+// a live measurement, so treating every block as dead would erase real state.
+describe('buildLandscape stalled', () => {
+  let dir: string
+  let os: FlowOs
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'landscape-stalled-'))
+    os = createFlowOs(dir)
+  })
+  afterEach(() => {
+    try { os.store.close() } catch { /* closed */ }
+    try { rmSync(dir, { recursive: true, force: true }) } catch { /* windows lock */ }
+  })
+
+  const blockTaskWith = async (selfClearing: boolean | null) => {
+    const task = await os.orchestrator.submitRequest({
+      title: 'Find out why new providers stop', objective: 'find out why', type: 'lookup',
+    })
+    const run = os.store.startRun({
+      agentId: 'flow-lab', taskId: task.id, toolsUsed: [], permissionChecks: [],
+    })
+    os.store.finishRun(run.id, {
+      status: 'blocked',
+      outputSummary: 'stopped',
+      shortfall: selfClearing === null ? undefined : {
+        kind: 'evidence', needed: 'more', had: 'not enough', selfClearing,
+      },
+    })
+    os.store.updateTaskStatus(task.id, 'running')
+    os.store.updateTaskStatus(task.id, 'blocked', { statusMessage: 'stopped' })
+    return task
+  }
+
+  it('is true when the block cannot clear on its own', async () => {
+    const task = await blockTaskWith(false)
+    const entry = buildLandscape(os).activeTasks.find((t) => t.id === task.id)!
+    expect(entry.stalled).toBe(true)
+  })
+
+  // The distinction that keeps this from erasing real progress.
+  it('is false when the block may clear by itself', async () => {
+    const task = await blockTaskWith(true)
+    const entry = buildLandscape(os).activeTasks.find((t) => t.id === task.id)!
+    expect(entry.status).toBe('blocked')
+    expect(entry.stalled).toBe(false)
+  })
+
+  it('is false when nothing said either way, rather than assumed dead', async () => {
+    const task = await blockTaskWith(null)
+    const entry = buildLandscape(os).activeTasks.find((t) => t.id === task.id)!
+    expect(entry.stalled).toBe(false)
+  })
+
+  it('is false for a task that is not blocked at all', async () => {
+    const task = await os.orchestrator.submitRequest({
+      title: 'x', objective: 'find things out', type: 'lookup',
+    })
+    const entry = buildLandscape(os).activeTasks.find((t) => t.id === task.id)!
+    expect(entry.stalled).toBe(false)
+  })
+})
