@@ -31,6 +31,8 @@ import {
   alternativeExplanationsFor, confoundersFor, dataQualityLimitsFor, nextBestTestFor,
   type ReviewDetail,
 } from './reviewDetail.js'
+import { reviewPoschiReport } from '../../integrations/poschi/review.js'
+import type { PoschiIntelligenceReport } from '../../integrations/poschi/reports/types.js'
 
 /** Below this many independent sources, a conclusion is provisional whatever
  *  it claims. */
@@ -187,6 +189,79 @@ export const FLOW_CRITIC_DEFINITION: AgentDefinition = {
   statusMessage: 'Runs mechanical checks — sample size, source diversity, disagreement, calibration — so a "proceed" means something specific was verified.',
 }
 
+/**
+ * Review a Poschi report draft and hand it to the owner.
+ *
+ * Kept beside the generic path rather than inside it: a report carries its own
+ * state machine, and the review has to be attached to the record that travels
+ * to the PDF. The judgement is identical — `reviewPoschiReport` calls the same
+ * `runChecks` and the same causal ladder.
+ *
+ * Blocking on no evidence matters more here than elsewhere. A Poschi report
+ * whose evidence never persisted would otherwise be reviewed against nothing,
+ * pass for lack of anything to fail, and reach the owner looking checked. That
+ * is not hypothetical — the evidence WAS silently dropped once, by a scope
+ * check that did not recognise a namespaced scope.
+ */
+function reviewDraft(
+  draft: PoschiIntelligenceReport,
+  evidence: AgentContext['evidence'],
+): AgentResult {
+  const records = evidence ?? []
+  if (records.length === 0) {
+    return {
+      status: 'blocked',
+      summary: 'Nothing to review — the Poschi draft has no evidence behind it.',
+      outputs: { poschiReportDraft: draft },
+      shortfall: {
+        kind: 'evidence',
+        needed: 'Evidence records from the analysis step, persisted against this task.',
+        had: '0 evidence records for a draft with '
+          + `${draft.observations.length} observation(s)`,
+        selfClearing: false,
+      },
+      nextRecommendedAction: 'Check that the analysis agent may write evidence in its own namespace.',
+    }
+  }
+
+  const reviewed = reviewPoschiReport({ report: draft, evidence: records })
+  if (!reviewed.ok) {
+    return {
+      status: 'blocked',
+      summary: `The Poschi draft could not be reviewed — ${reviewed.rejections[0]!.detail}`,
+      outputs: { poschiReportDraft: draft },
+      shortfall: {
+        kind: 'capability',
+        needed: reviewed.rejections.map((r) => r.detail).join('; '),
+        had: `a report in state "${draft.state}" with ${draft.observations.length} observation(s)`,
+        selfClearing: false,
+      },
+    }
+  }
+
+  const r = reviewed.review
+  const failed = r.checks.filter((c) => !c.passed)
+
+  return {
+    status: 'completed',
+    summary: `Review: ${r.recommendation.replace(/_/g, ' ')} — ${failed.length} of ${r.checks.length} checks `
+      + `failed; evidence supports ${r.framing.replace(/_/g, ' ')} (${r.causalConfidence}).`,
+    outputs: {
+      // The reviewed report replaces the draft under the name everything
+      // downstream reads, so an exporter cannot pick up the unreviewed one.
+      poschiReportDraft: reviewed.report,
+      poschiReport: reviewed.report,
+      poschiReviewRecommendation: r.recommendation,
+    },
+    assumptions: ['The checks measure how well supported a claim is, never whether it is true.'],
+    risks: failed.map((c) => `${c.name}: ${c.detail}`),
+    confidence: r.confidence,
+    nextRecommendedAction: r.recommendation === 'do_not_proceed'
+      ? 'Address the failed checks. This report may not be sent as it stands.'
+      : 'Read it, then approve an export if you want it delivered.',
+  }
+}
+
 export function createFlowCriticAgent(): FlowAgentCapability {
   return {
     definition: FLOW_CRITIC_DEFINITION,
@@ -198,6 +273,16 @@ export function createFlowCriticAgent(): FlowAgentCapability {
 
     async execute(context: AgentContext): Promise<AgentResult> {
       const evidence = context.evidence ?? []
+
+      // A Poschi report takes a different path, and the difference is the
+      // lifecycle rather than the judgement. The checks below are the same
+      // ones; what a report also needs is the state transition that lets it
+      // reach the owner, and `mayReachOwner` refuses any report that arrives
+      // there without a review attached. So the Critic is the only thing that
+      // can open that gate — which is the point of running it.
+      const draft = context.priorOutputs?.poschiReportDraft as PoschiIntelligenceReport | undefined
+      if (draft) return reviewDraft(draft, evidence)
+
       const claim = String(context.priorOutputs?.hypothesis ?? context.task.objective)
       const claimedConfidence = context.priorOutputs?.confidence as number | undefined
 

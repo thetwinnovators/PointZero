@@ -91,6 +91,39 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     ],
   },
   {
+    // Two steps, and the second is not optional. The analysis agent produces a
+    // report in `generated`; only the Critic can move it to owner review, and
+    // `mayReachOwner` refuses a report with no review attached. Without this
+    // plan the draft simply sat there — correct, and useless.
+    taskTypes: ['poschi_report_analysis'],
+    expectedOutcome: 'A Poschi intelligence report that has been reviewed, with its claim strength labelled, '
+      + 'sitting in owner review. Nothing is sent anywhere.',
+    constraints: [
+      'Everything stays inside the business:poschi namespace.',
+      'No email, no Drive upload, no publication happens here — those need their own approval.',
+      'A finding from product data is never worded as a cause.',
+    ],
+    steps: [
+      {
+        objective: 'Analyse the validated Poschi report and draft findings',
+        preferredAgentId: 'poschi-intelligence',
+        completionCriteria: [
+          'One observation per supplied metric',
+          'Evidence records with provenance back to the report and resource',
+        ],
+      },
+      {
+        objective: 'Review the Poschi report for claim strength, confounders and data quality',
+        preferredAgentId: 'flow-critic',
+        dependsOn: [0],
+        completionCriteria: [
+          'A causal ceiling the report may not be worded past',
+          'Confounders raised against the claim as written',
+        ],
+      },
+    ],
+  },
+  {
     taskTypes: ['research_question'],
     expectedOutcome: 'A researched answer with sources, contradictions surfaced, and candidate knowledge proposed rather than saved.',
     constraints: ['Research results are not promoted to durable memory without approval.'],
