@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { google } from 'googleapis'
+import { checkGoogleConnection, type GoogleHealth } from './googleConnectionHealth.js'
 import type { OAuth2Client } from 'google-auth-library'
 
 export interface GoogleOAuthTokens {
@@ -145,12 +146,31 @@ export function createGoogleDriveAdapter(configDir: string) {
       })
     },
 
+    /**
+     * What the stored file SAYS.
+     *
+     * Kept because a cheap synchronous answer is genuinely useful — but it is a
+     * claim, not a verdict. `status: 'connected'` here means consent completed
+     * once, at some point, and nothing has revisited it since. Use `verify()`
+     * before believing it.
+     */
     getStatus(): { status: string; hasCredentials: boolean } {
       const cfg = readOAuth(configDir)
       return {
         status: cfg.status,
         hasCredentials: !!(cfg.clientId && cfg.clientSecret),
       }
+    },
+
+    /**
+     * Whether the connection actually works.
+     *
+     * Uses the grant. A live grant for the wrong account, a grant missing a
+     * scope, and a grant Google has revoked all look identical to `getStatus`,
+     * and need different things done about them.
+     */
+    async verify(): Promise<GoogleHealth> {
+      return checkGoogleConnection(readOAuth(configDir))
     },
 
     disconnect(): void {

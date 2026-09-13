@@ -90,6 +90,17 @@ export function registerGoogleOAuthRoutes(
     return reply.send(adapter.getStatus())
   })
 
+  // GET /oauth/google/health — USE the grant rather than read a field.
+  //
+  // Separate from /status on purpose. /status is cheap and answers "has anyone
+  // ever connected"; this one costs a round trip to Google and answers "does it
+  // work right now". A live connection reported from a stored string is how a
+  // grant stays dead for three months without anyone noticing.
+  app.get('/oauth/google/health', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return reply.send(await adapter.verify())
+  })
+
   // DELETE /oauth/google/disconnect (authenticated)
   app.delete('/oauth/google/disconnect', async (req, reply) => {
     if (!requireAuth(req, reply)) return
