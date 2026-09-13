@@ -39,6 +39,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf
 import { createHash } from 'node:crypto'
 import { scanValue } from '../pii.js'
 import { POSCHI_SCOPE, type PoschiIntelligenceReport } from './types.js'
+import { buildHandoffs, handoffStrings, KIND_LABEL, type Handoff } from './handoff.js'
 
 // ── Page geometry ────────────────────────────────────────────────────────────
 
@@ -103,11 +104,30 @@ export function toWinAnsi(text: string): string {
 
 // ── Layout ───────────────────────────────────────────────────────────────────
 
-/** Break text to a width. pdf-lib has no layout engine, so this measures with
- *  the font itself rather than guessing at an average character width. */
-export function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
-  const clean = toWinAnsi(text).replace(/\s+/g, ' ').trim()
+/**
+ * Break text to a width. pdf-lib has no layout engine, so this measures with
+ * the font itself rather than guessing at an average character width.
+ *
+ * `preserveIndent` keeps leading whitespace and re-applies it to every
+ * continuation line. The handoff prompts are meant to be copied out and pasted,
+ * and their numbered steps and nested bullets carry meaning in their
+ * indentation — collapsing it would turn an instruction list into a paragraph.
+ */
+export function wrapText(
+  text: string,
+  font: PDFFont,
+  size: number,
+  maxWidth: number,
+  preserveIndent = false,
+): string[] {
+  const raw = toWinAnsi(text)
+  const indent = preserveIndent ? (raw.match(/^ */)?.[0] ?? '') : ''
+  const clean = raw.replace(/\s+/g, ' ').trim()
   if (!clean) return ['']
+  if (indent) {
+    const wrapped = wrapText(clean, font, size, maxWidth - font.widthOfTextAtSize(indent, size))
+    return wrapped.map((l) => indent + l)
+  }
   const lines: string[] = []
   let line = ''
   for (const word of clean.split(' ')) {
@@ -134,7 +154,7 @@ export function wrapText(text: string, font: PDFFont, size: number, maxWidth: nu
   return lines
 }
 
-interface Fonts { regular: PDFFont; bold: PDFFont; italic: PDFFont }
+interface Fonts { regular: PDFFont; bold: PDFFont; italic: PDFFont; mono: PDFFont }
 
 /** A cursor that adds pages when it runs out of room, so no caller has to
  *  track pagination. */
@@ -162,13 +182,13 @@ class Writer {
 
   text(value: string, opts: {
     size?: number; leading?: number; font?: PDFFont; colour?: ReturnType<typeof rgb>
-    indent?: number; gapAfter?: number
+    indent?: number; gapAfter?: number; preserveIndent?: boolean
   } = {}): void {
     const size = opts.size ?? SIZE.body
     const leading = opts.leading ?? LEADING.body
     const font = opts.font ?? this.fonts.regular
     const indent = opts.indent ?? 0
-    const lines = wrapText(value, font, size, CONTENT_WIDTH - indent)
+    const lines = wrapText(value, font, size, CONTENT_WIDTH - indent, opts.preserveIndent)
     for (const line of lines) {
       this.ensure(leading)
       this.page.drawText(line, {
@@ -269,6 +289,10 @@ function renderableStrings(report: PoschiIntelligenceReport): Array<[string, str
   if (report.criticReview?.nextBestTest) {
     out.push(['criticReview.nextBestTest', report.criticReview.nextBestTest])
   }
+  // The handoff text is generated here and goes onto the page like everything
+  // else, so it passes the same gate. A handoff that quoted an address would
+  // otherwise be the one section that reached the document unchecked.
+  out.push(...handoffStrings(buildHandoffs(report)))
   return out
 }
 
@@ -292,6 +316,48 @@ const CAUSAL_LABEL: Record<string, string> = {
 function valueText(v: number | string | null | undefined): string {
   if (v === null || v === undefined) return 'not stated'
   return typeof v === 'number' ? String(v) : v
+}
+
+const KIND_TONE: Record<string, ReturnType<typeof rgb>> = {
+  not_ready: INK.warn,
+  validation_experiment: rgb(0.55, 0.42, 0.05),
+  implementation_planning: rgb(0.13, 0.35, 0.55),
+  approved_implementation: rgb(0.08, 0.42, 0.28),
+}
+
+/**
+ * One handoff, as a copy-ready block.
+ *
+ * The prompt is drawn line by line, preserving its own line breaks, because it
+ * is meant to be copied out of the PDF and pasted somewhere. Reflowing it as
+ * prose would destroy the numbered steps and the indentation the instructions
+ * depend on.
+ */
+function writeHandoff(w: Writer, fonts: Fonts, h: Handoff, index: number): void {
+  const tone = KIND_TONE[h.readiness.kind] ?? INK.text
+  w.y -= 4
+  w.text(`${index}. ${h.recommendation}`, { font: fonts.bold, gapAfter: 1 })
+  w.text(KIND_LABEL[h.readiness.kind].toUpperCase(), {
+    size: SIZE.small, leading: LEADING.small, font: fonts.bold, colour: tone, indent: 6,
+  })
+  w.text(h.readiness.reason, {
+    size: SIZE.small, leading: LEADING.small, colour: INK.muted, indent: 6, gapAfter: 3,
+  })
+
+  // Monospaced, so the copied block looks like what it is: a prompt, not prose.
+  for (const line of h.prompt.split('\n')) {
+    if (!line.trim()) { w.y -= 4; continue }
+    w.text(line, {
+      size: 7.5,
+      leading: 10,
+      font: fonts.mono,
+      colour: INK.text,
+      indent: 6,
+      preserveIndent: true,
+    })
+  }
+  w.y -= 8
+  w.rule()
 }
 
 /**
@@ -345,6 +411,9 @@ export async function renderReportPdf(report: PoschiIntelligenceReport): Promise
     regular: await doc.embedFont(StandardFonts.Helvetica),
     bold: await doc.embedFont(StandardFonts.HelveticaBold),
     italic: await doc.embedFont(StandardFonts.HelveticaOblique),
+    // For the handoff prompts. Monospaced so the copied block reads as a
+    // prompt rather than as prose, and so its indentation survives visually.
+    mono: await doc.embedFont(StandardFonts.Courier),
   }
   const w = new Writer(doc, fonts)
 
@@ -481,6 +550,30 @@ export async function renderReportPdf(report: PoschiIntelligenceReport): Promise
       `priority: ${r.priority}   |   ${r.requiresApproval ? 'requires your approval before anything acts on it' : 'no approval required'}`,
       { size: SIZE.small, leading: LEADING.small, colour: INK.muted, indent: 12, gapAfter: 4 },
     )
+  }
+
+  // ── Claude Code handoff ──
+  //
+  // Last, and after the limitations rather than before them. A reader who
+  // scrolls to the actionable section without passing the caveats is exactly
+  // the reader this document is written for.
+  w.heading('Claude Code implementation handoff')
+  const handoffs = buildHandoffs(report)
+  if (handoffs.length === 0) {
+    w.text('No recommendations were made, so there is nothing to hand off.', {
+      font: fonts.italic, colour: INK.muted,
+    })
+  } else {
+    const ready = handoffs.filter((h) => h.readiness.kind !== 'not_ready').length
+    w.text(
+      `${handoffs.length} recommendation(s). ${ready} produced a handoff; ${handoffs.length - ready} did not, `
+      + 'because a handoff is persuasive enough that generating one from an association would end the argument '
+      + 'about whether the finding is true.',
+      { font: fonts.italic, colour: INK.muted, gapAfter: 4 },
+    )
+    for (const [i, h] of handoffs.entries()) {
+      writeHandoff(w, fonts, h, i + 1)
+    }
   }
 
   // ── Provenance ──
