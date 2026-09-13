@@ -186,12 +186,36 @@ export interface PoschiReportRecipient {
   allowedChannels: DeliveryChannel[]
 }
 
+/**
+ * The one Drive folder reports may be written to.
+ *
+ * A folder id rather than a name, and exactly one of them. An agent that could
+ * name a destination could name a shared folder, and "upload the report" would
+ * quietly become "publish the report" without any step in the chain looking
+ * different. The three `allow*` flags are false and there is no code path that
+ * honours any of them being true — they exist so a config that sets one fails
+ * loudly rather than silently widening what can be reached.
+ */
+export interface PoschiDriveDestination {
+  googleAccount: string
+  folderId: string
+  /** Shown at approval. An id is unreadable, and consent to a string of
+   *  characters nobody can interpret is not informed consent. */
+  label: string
+  allowArbitraryFolders: false
+  allowPublicSharing: false
+  allowExternalSharing: false
+}
+
 export interface PoschiDeliveryConfig {
   allowedRecipients: PoschiReportRecipient[]
   /** Off, and there is no code path that honours it being on — it exists so a
    *  config that sets it true fails loudly rather than silently widening. */
   allowExternalRecipients: boolean
   requireApprovalForSend: boolean
+  /** Absent when Drive delivery has not been set up. Null is a normal state and
+   *  is reported as such; it is not an error. */
+  driveDestination?: PoschiDriveDestination
 }
 
 /**
