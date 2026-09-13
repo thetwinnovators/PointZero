@@ -1,0 +1,325 @@
+// daemon/src/integrations/poschi/analysis.ts
+//
+// Turning a validated Poschi report into observations, evidence and a draft.
+//
+// ── Nothing here is generated ────────────────────────────────────────────────
+//
+// Every sentence this produces is assembled from figures that arrived in the
+// report. No model is called, and that is a decision rather than an omission.
+// The numbers are already numbers; the only thing a model would add is prose,
+// and prose is exactly where a finding acquires detail nobody measured. This
+// document gets emailed to the business it is about — the cost of one invented
+// clause is higher than the benefit of all the fluent ones.
+//
+// Where a figure is missing, the text says it is missing. It never rounds an
+// absence into a number.
+//
+// ── The ceiling is structural ────────────────────────────────────────────────
+//
+// A Poschi report is application data: it records what providers did, never
+// what they would have done otherwise. So every observation is `observation`
+// level, never `validated`, and confidence is capped well below certainty
+// however emphatic the sender's own `validity` field is. Reaching higher needs
+// a different kind of evidence, not a stronger adjective.
+
+import type { FlowEvidence } from '../../core/contracts/index.js'
+import {
+  POSCHI_SCOPE,
+  type PoschiIntelligenceReport, type ReportObservation, type ReportRecommendation,
+} from './reports/types.js'
+import type { MetricValidity, PoschiMetricInput, PoschiReportInput } from './ingest/schema.js'
+
+/**
+ * How much weight the sender's own validity rating earns.
+ *
+ * Capped at 0.65 at the top. "strong" is the sender's view of its own data, and
+ * a single system's self-report is not strong evidence about the world however
+ * clean the extract — the same reason the research agent caps web sources.
+ */
+const CONFIDENCE_FOR: Record<MetricValidity, number> = {
+  insufficient: 0.15,
+  limited: 0.35,
+  usable: 0.55,
+  strong: 0.65,
+}
+
+/** Keys a numeric headline plausibly hides behind. The schema leaves `overall`
+ *  and `comparison` as open objects, so this looks for the usual names and
+ *  reports honestly when it finds none rather than picking something. */
+const VALUE_KEYS = ['rate', 'value', 'percent', 'percentage', 'share', 'count', 'total', 'n', 'median', 'mean']
+
+export function numericValue(bag: Record<string, unknown> | undefined): number | null {
+  if (!bag) return null
+  for (const key of VALUE_KEYS) {
+    const v = bag[key]
+    if (typeof v === 'number' && Number.isFinite(v)) return v
+  }
+  // Fall back to a lone number, which is unambiguous. Two numbers and no
+  // recognised name is ambiguous, and a guess there would silently pick one.
+  const numbers = Object.values(bag).filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+  return numbers.length === 1 ? numbers[0]! : null
+}
+
+/** Present a rate as a percentage and a count as itself. Guessing wrong in
+ *  either direction misstates the finding, so the 0-1 test is the only rule. */
+export function formatValue(v: number | null): string {
+  if (v === null) return 'not stated'
+  if (v > 0 && v <= 1) return `${Math.round(v * 1000) / 10}%`
+  return String(Math.round(v * 100) / 100)
+}
+
+export type Trend = 'up' | 'down' | 'flat' | 'unknown'
+
+/** Movement between the period and its comparison. `unknown` when either side
+ *  is missing — which is different from "flat", and must not render as it. */
+export function trendOf(current: number | null, previous: number | null): Trend {
+  if (current === null || previous === null) return 'unknown'
+  if (previous === 0) return current === 0 ? 'flat' : 'up'
+  const change = (current - previous) / Math.abs(previous)
+  if (Math.abs(change) < 0.02) return 'flat'
+  return change > 0 ? 'up' : 'down'
+}
+
+export function observationFrom(metric: PoschiMetricInput): ReportObservation {
+  const current = numericValue(metric.overall)
+  const previous = numericValue(metric.comparison)
+  const trend = trendOf(current, previous)
+
+  const movement = trend === 'unknown'
+    ? `${formatValue(current)} this period; nothing comparable was supplied for the previous one.`
+    : trend === 'flat'
+      ? `${formatValue(current)}, materially unchanged from ${formatValue(previous)}.`
+      : `${formatValue(current)}, ${trend} from ${formatValue(previous)}.`
+
+  return {
+    title: `${metric.resource.replace(/_/g, ' ')}: ${trend === 'unknown' ? 'measured' : trend}`,
+    // The definition leads, because a number whose definition nobody read means
+    // whatever the reader assumes it means.
+    summary: `${metric.metricDefinition} ${movement}`,
+    confidence: CONFIDENCE_FOR[metric.validity],
+    // Never `validated`. Product data cannot validate anything — it records
+    // what happened, not what would have happened otherwise.
+    evidenceLevel: 'observation',
+    metric: metric.resource,
+    currentValue: current ?? undefined,
+    // Null rather than omitted: "nothing to compare against" is a fact about
+    // the finding, and dropping the field would hide it.
+    comparisonValue: previous,
+    trend,
+    sampleSize: metric.sampleSize,
+  }
+}
+
+/** One evidence record per metric.
+ *
+ *  `sourceRef` names the report AND the resource, because different resources
+ *  are different measurements. They are not independent — see the shared
+ *  instrumentation limitation below, which every report carries. */
+export function evidenceFrom(
+  report: PoschiReportInput,
+  metric: PoschiMetricInput,
+  agentId: string,
+  taskId?: string,
+): Omit<FlowEvidence, 'id' | 'createdAt'> {
+  const current = numericValue(metric.overall)
+  const previous = numericValue(metric.comparison)
+  return {
+    claim: `${metric.metricDefinition} Measured ${formatValue(current)} over ${report.period.from} to `
+      + `${report.period.to}, against ${formatValue(previous)} previously, across ${metric.sampleSize} record(s).`,
+    stance: 'supports',
+    // The kind that caps the causal ladder at correlational, whatever else is
+    // true of it.
+    kind: 'application_data',
+    sourceRef: `poschi:${report.reportId}:${metric.resource}`,
+    reliability: CONFIDENCE_FOR[metric.validity],
+    relatedEntityIds: [],
+    goalIds: [],
+    createdByAgentId: agentId,
+    taskId,
+  }
+}
+
+/**
+ * The summary, assembled from what actually moved.
+ *
+ * Ordered by size of movement rather than by the order the metrics arrived, so
+ * the first sentence is about the largest change rather than about whichever
+ * resource the sender happened to list first.
+ */
+export function executiveSummaryFrom(
+  observations: ReportObservation[],
+  period: PoschiReportInput['period'],
+): string {
+  if (observations.length === 0) {
+    return `No metrics were supplied for ${period.from} to ${period.to}, so there is nothing to report.`
+  }
+
+  const moved = observations.filter((o) => o.trend === 'up' || o.trend === 'down')
+  const flat = observations.filter((o) => o.trend === 'flat')
+  const unknown = observations.filter((o) => o.trend === 'unknown')
+
+  const parts: string[] = []
+  if (moved.length === 0) {
+    parts.push(`Nothing moved materially between ${period.from} and ${period.to}.`)
+  } else {
+    const named = moved
+      .slice(0, 3)
+      .map((o) => `${o.metric?.replace(/_/g, ' ')} ${o.trend} to ${formatValue(
+        typeof o.currentValue === 'number' ? o.currentValue : null,
+      )}`)
+    parts.push(
+      `Between ${period.from} and ${period.to}, ${named.join('; ')}`
+      + `${moved.length > 3 ? `, and ${moved.length - 3} other metric(s) moved` : ''}.`,
+    )
+  }
+  if (flat.length) parts.push(`${flat.length} metric(s) were materially unchanged.`)
+  // Stated rather than quietly excluded — a metric nobody could compare is not
+  // a metric that stayed the same.
+  if (unknown.length) {
+    parts.push(`${unknown.length} metric(s) arrived without a comparison period and cannot be called moved or flat.`)
+  }
+  parts.push('This describes what the data shows. It does not establish why, and nothing here was intervened in.')
+  return parts.join(' ')
+}
+
+/** What the report is about, in populations rather than people. */
+export function affectedGroupsFrom(report: PoschiReportInput): string[] {
+  return report.metrics.map((m) =>
+    `${m.resource.replace(/_/g, ' ')}: ${m.sampleSize} record(s) over ${report.period.from} to ${report.period.to}`
+    + `${m.segments.length ? `, across ${m.segments.length} segment(s)` : ''}`)
+}
+
+export function evidenceSummaryFrom(report: PoschiReportInput): string[] {
+  const total = report.metrics.reduce((n, m) => n + m.sampleSize, 0)
+  return [
+    `${report.metrics.length} metric(s) from one Poschi extract, ${total} record(s) in aggregate.`,
+    `Report ${report.reportId}, generated ${report.generatedAt}, schema ${report.schemaVersion}.`,
+    'No experimental evidence of any kind is present.',
+    ...report.metrics
+      .filter((m) => m.validity === 'insufficient' || m.validity === 'limited')
+      .map((m) => `${m.resource.replace(/_/g, ' ')} was marked "${m.validity}" by the sender.`),
+  ]
+}
+
+/** What the data could not see. The sender's own notes, plus the one limitation
+ *  that is true of every report of this shape. */
+export function dataQualityFrom(report: PoschiReportInput): string[] {
+  const notes: string[] = []
+  for (const m of report.metrics) {
+    const label = m.resource.replace(/_/g, ' ')
+    for (const n of m.dataQuality.missingDataNotes) notes.push(`${label}: ${n}`)
+    for (const n of m.dataQuality.trackingNotes) notes.push(`${label} (tracking): ${n}`)
+  }
+  if (notes.length === 0) {
+    notes.push('The sender recorded no data-quality notes. That is not the same as the data having none.')
+  }
+  return notes
+}
+
+export function limitationsFrom(report: PoschiReportInput): string[] {
+  const limitations = [
+    'Poschi records what providers and clients did, never what they would have done otherwise.',
+    // The one that matters most, and that assessCausality cannot know: several
+    // metrics agreeing is weaker corroboration than it looks when all of them
+    // come from one system and one instrumentation.
+    'Every metric here comes from a single system and a single instrumentation, so agreement between '
+      + 'them is weaker corroboration than agreement between independently gathered sources.',
+  ]
+  const unknownCompare = report.metrics.filter((m) => numericValue(m.comparison) === null)
+  if (unknownCompare.length) {
+    limitations.push(
+      `${unknownCompare.length} metric(s) arrived with no comparable previous figure, so no movement can be `
+      + 'stated for them at all.',
+    )
+  }
+  const thin = report.metrics.filter((m) => m.sampleSize < 30)
+  if (thin.length) {
+    limitations.push(
+      `${thin.length} metric(s) rest on fewer than 30 records, where ordinary variation is large enough to `
+      + 'produce a movement on its own.',
+    )
+  }
+  return limitations
+}
+
+/**
+ * Recommendations, and why there are so few.
+ *
+ * Only ever "find out", never "do". Recommending a change on observational data
+ * is the exact move the causal ladder exists to prevent, so what this proposes
+ * is always the measurement that would make a change decidable. Every one
+ * requires approval.
+ */
+export function recommendationsFrom(observations: ReportObservation[]): ReportRecommendation[] {
+  const out: ReportRecommendation[] = []
+  for (const o of observations.filter((x) => x.trend === 'down').slice(0, 3)) {
+    out.push({
+      action: `Establish why ${o.metric?.replace(/_/g, ' ')} fell by changing one thing for a randomly chosen `
+        + 'group and comparing against a group left alone. Nothing short of that separates the explanations.',
+      priority: 'high',
+      requiresApproval: true,
+    })
+  }
+  for (const o of observations.filter((x) => x.trend === 'unknown')) {
+    out.push({
+      action: `Supply a comparable previous figure for ${o.metric?.replace(/_/g, ' ')}, which currently cannot `
+        + 'be called moved or unchanged.',
+      priority: 'medium',
+      requiresApproval: true,
+    })
+  }
+  if (out.length === 0) {
+    out.push({
+      action: 'No action is recommended from this report. Nothing moved in a way the data can explain.',
+      priority: 'low',
+      requiresApproval: false,
+    })
+  }
+  return out
+}
+
+/**
+ * The draft.
+ *
+ * Emitted in `generated`, never in `ready_for_owner_review`: the Critic has not
+ * seen it yet, and a report that reaches the owner without review is the one
+ * outcome the lifecycle exists to prevent.
+ */
+export function buildReportDraft(input: {
+  report: PoschiReportInput
+  agentId: string
+  now?: Date
+  id?: string
+  version?: number
+}): PoschiIntelligenceReport {
+  const { report } = input
+  const now = input.now ?? new Date()
+  const iso = now.toISOString()
+  const observations = report.metrics.map(observationFrom)
+
+  return {
+    id: input.id ?? `prep_${report.reportId}`,
+    domainScope: POSCHI_SCOPE,
+    version: input.version ?? 1,
+    title: `Poschi Intelligence Report, ${report.period.from} to ${report.period.to}`,
+    period: { start: report.period.from, end: report.period.to, timezone: report.period.timezone },
+    classification: 'internal_business_intelligence',
+    privacyLevel: 'aggregate_only',
+    executiveSummary: executiveSummaryFrom(observations, report.period),
+    observations,
+    recommendations: recommendationsFrom(observations),
+    limitations: limitationsFrom(report),
+    // Left empty here on purpose. Confounders are raised by the Critic against
+    // the claim's own wording, and inventing them at draft time would put a
+    // list of suspicions into the report before anything had been reviewed.
+    possibleConfounders: [],
+    affectedGroups: affectedGroupsFrom(report),
+    evidenceSummary: evidenceSummaryFrom(report),
+    dataQuality: dataQualityFrom(report),
+    sourceResourceKeys: report.metrics.map((m) => m.resource),
+    state: 'generated',
+    createdByAgentId: input.agentId,
+    createdAt: iso,
+    updatedAt: iso,
+  }
+}

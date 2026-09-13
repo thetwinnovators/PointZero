@@ -540,3 +540,39 @@ describe('Flow Lab', () => {
     expect(r.risks!.join(' ')).toMatch(/narrows the question, it does not settle it/)
   })
 })
+
+// ── Navigation detection and dates ───────────────────────────────────────────
+//
+// The table-of-contents rule was `/\b0\d\b/`, which matches the month and day
+// of any ISO date. A claim saying "measured over 2026-09-06 to 2026-09-13"
+// carries three matches and was refused as a link list — and since
+// `recommendationFrom` ranks "claims are readable" first, that one false
+// positive overrode every other verdict the Critic reached. Every Poschi
+// evidence record states a period, so every one of them hit it.
+describe('looksLikeNavigation and dates', () => {
+  it('reads a claim stating a date range as prose', () => {
+    expect(looksLikeNavigation(
+      'Share of providers registering in the window who reached a first confirmed booking. '
+      + 'Measured 42% over 2026-09-06 to 2026-09-13, against 61% previously, across 318 record(s).',
+    )).toBe(false)
+  })
+
+  it('still catches a numbered table of contents', () => {
+    expect(looksLikeNavigation('01 Introduction 02 Background 03 Method 04 Results')).toBe(true)
+  })
+
+  it('still catches a bullet-separated menu', () => {
+    expect(looksLikeNavigation(
+      'Suggested Searches • Climate Change • Artemis • Expedition 64 • View All Topics',
+    )).toBe(true)
+  })
+
+  it('still catches a label list that is mostly capitalised', () => {
+    expect(looksLikeNavigation('Home About Us Contact Careers Privacy Policy Terms')).toBe(true)
+  })
+
+  it('still catches something too short to be a claim', () => {
+    expect(looksLikeNavigation('Read more')).toBe(true)
+    expect(looksLikeNavigation('')).toBe(true)
+  })
+})

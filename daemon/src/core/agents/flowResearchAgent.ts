@@ -115,8 +115,17 @@ export function looksLikeNavigation(text: string): boolean {
   const separators = (t.match(/[•·|▸‣»]/g) ?? []).length
   if (separators >= 2) return true
 
-  // A run of numbered section labels — a table of contents.
-  if ((t.match(/\b0\d\b/g) ?? []).length >= 2) return true
+  // A run of numbered section labels — a table of contents: "01 Introduction
+  // 02 Background".
+  //
+  // The label has to be followed by a word, and that is not fussiness. This was
+  // `/\b0\d\b/` alone, which matches the month and day of any ISO date: a claim
+  // saying "measured over 2026-09-06 to 2026-09-13" contains three of them and
+  // was refused as a link list. It hit every claim stating a date range —
+  // including every Poschi evidence record, all of which do — and because
+  // `recommendationFrom` ranks this check first, one false positive here
+  // overrode every other verdict the Critic reached.
+  if ((t.match(/\b0\d\s+[A-Z]/g) ?? []).length >= 2) return true
 
   const words = t.split(/\s+/).filter(Boolean)
   if (words.length < 5) return true

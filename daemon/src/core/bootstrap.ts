@@ -38,6 +38,9 @@ import { createFlowResearchAgent, FLOW_RESEARCH_DEFINITION } from './agents/flow
 import { createVentureFlowAgent, VENTURE_FLOW_DEFINITION } from './agents/ventureFlowAgent.js'
 import { createFlowCriticAgent, FLOW_CRITIC_DEFINITION } from './agents/flowCriticAgent.js'
 import { createFlowLabAgent, FLOW_LAB_DEFINITION } from './agents/flowLabAgent.js'
+import {
+  createPoschiIntelligenceAgent, POSCHI_INTELLIGENCE_DEFINITION,
+} from './agents/poschiIntelligenceAgent.js'
 import { createFlowWatchAgent, FLOW_WATCH_DEFINITION } from './agents/flowWatchAgent.js'
 import { createOperationsAgent, OPERATIONS_DEFINITION } from './agents/operationsAgent.js'
 import { createFlowTradeAgent, FLOW_TRADE_DEFINITION } from './agents/flowTradeAgent.js'
@@ -78,6 +81,7 @@ export const AGENT_ROSTER: AgentDefinition[] = [
   VENTURE_FLOW_DEFINITION,
   FLOW_CRITIC_DEFINITION,
   FLOW_LAB_DEFINITION,
+  POSCHI_INTELLIGENCE_DEFINITION,
   {
     id: 'flow-money', name: 'Flow Money', shortName: 'Money',
     category: 'domain', maturity: 'planned',
@@ -260,6 +264,7 @@ export function createFlowOs(configDir: string, deps: FlowOsOptions = {}): FlowO
     'venture-flow':  () => createVentureFlowAgent(agentDeps),
     'flow-critic':   () => createFlowCriticAgent(),
     'flow-lab':      () => createFlowLabAgent(),
+    'poschi-intelligence': () => createPoschiIntelligenceAgent(),
     'flow-watch':    () => createFlowWatchAgent(store),
     'operations':    () => createOperationsAgent({ listTasks: agentDeps.listScheduledTasks }),
     'flow-trade':    () => createFlowTradeAgent({ listScorecard: agentDeps.listScorecard }),
