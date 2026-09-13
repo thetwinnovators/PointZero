@@ -26,6 +26,7 @@ import {
   type ReportClassification, type PrivacyLevel,
   type ReportObservation, type ReportRecommendation,
 } from './types.js'
+import { looksLikePhoneNumber } from '../pii.js'
 
 export interface PoschiAdminReportPublication {
   reportId: string
@@ -65,7 +66,12 @@ export type PayloadCheck =
   | { ok: true; payload: PoschiAdminReportPublication }
   | { ok: false; rejections: PayloadRejection[] }
 
-/** Field names that carry personal data. Matched on the key, at any depth. */
+/** Field names that carry personal data. Matched on the key, at any depth.
+ *
+ *  Kept as the outbound list and checked against the shared one in `pii.ts` by
+ *  test, rather than imported outright: the two directions are allowed to
+ *  diverge deliberately, and a test that fails when they do is what makes the
+ *  divergence a decision instead of an accident. */
 const FORBIDDEN_KEYS = [
   'email', 'e_mail', 'phone', 'mobile', 'telephone', 'address', 'street',
   'postcode', 'zip', 'firstname', 'first_name', 'lastname', 'last_name',
@@ -97,43 +103,12 @@ const FORBIDDEN_KEYS = [
  * left: a phone number is 7 to 15 digits carrying a separator or a country
  * code, and a date is neither.
  */
-const ISO_DATE = /\b\d{4}-\d{2}-\d{2}\b/g
-
-/**
- * A bare digit run that is shaped like a North American number.
- *
- * An unformatted run carries no punctuation to give it away, so the only thing
- * left is its shape. North American area codes never begin with 0 or 1, and
- * that single rule does most of the work: a ten-digit Unix timestamp in seconds
- * begins with 1 for the next two centuries, so it falls out on its own rather
- * than needing to be special-cased.
- *
- * The exchange rule — that the second group also cannot begin with 0 or 1 — is
- * deliberately NOT applied. It would reject 555-123-4567, which is the number
- * everybody writes when they mean "a phone number", and a guard that misses the
- * commonest example is worse than one that occasionally over-reaches.
- */
-function isNanpShaped(digits: string): boolean {
-  if (digits.length === 11 && digits.startsWith('1')) return /^[2-9]/.test(digits.slice(1))
-  if (digits.length === 10) return /^[2-9]/.test(digits)
-  return false
-}
-
-export function looksLikePhoneNumber(text: string): boolean {
-  const withoutDates = String(text ?? '').replace(ISO_DATE, ' ')
-  const candidates = withoutDates.match(/\+?\d[\d\s().-]{5,24}\d/g) ?? []
-  for (const raw of candidates) {
-    const trimmed = raw.trim()
-    const digits = trimmed.replace(/\D/g, '')
-    if (digits.length < 7 || digits.length > 15) continue
-    // Punctuation or a country code is what makes a digit run something
-    // somebody wrote down to be called rather than a figure.
-    if (/^\+/.test(trimmed) || /[\s().-]/.test(trimmed)) return true
-    // Otherwise it has to earn it on shape alone.
-    if (isNanpShaped(digits)) return true
-  }
-  return false
-}
+// Imported rather than kept as a second copy. The duplicate carried a bug the
+// outbound tests never reached — see the ISO_DATE note in pii.ts — and a value
+// detector that exists twice is a detector that is wrong in one place.
+// Re-exported as well as imported, because this module is where callers already
+// get it from and a bare `export … from` would not bind it here.
+export { looksLikePhoneNumber }
 
 type ValueRule =
   | { code: PayloadRejectionCode; label: string; re: RegExp }

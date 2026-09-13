@@ -110,11 +110,20 @@ export function createGoogleDriveAdapter(configDir: string) {
       const client = makeClient(cfg, callbackUri(daemonPort))
       return client.generateAuthUrl({
         access_type: 'offline',
+        // Exactly three, and the list is the security boundary rather than a
+        // convenience. `gmail.compose` was here and is gone: it grants creating
+        // and altering drafts in the mailbox, and nothing in the Poschi
+        // workflow composes a draft — reports are sent directly, from a body
+        // that was fingerprinted at approval. A scope nothing uses is authority
+        // that only exists to be misused.
+        //
+        // `drive.file` is per-file rather than whole-drive: it can only see
+        // files this app created, so an upload path cannot read the rest of the
+        // Drive even if something downstream asked it to.
         scope: [
-          'https://www.googleapis.com/auth/drive.file',
-          'https://www.googleapis.com/auth/gmail.send',
-          'https://www.googleapis.com/auth/gmail.compose',
           'https://www.googleapis.com/auth/gmail.readonly',
+          'https://www.googleapis.com/auth/gmail.send',
+          'https://www.googleapis.com/auth/drive.file',
         ],
         prompt: 'consent',
       })
