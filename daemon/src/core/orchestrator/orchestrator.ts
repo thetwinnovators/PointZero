@@ -392,17 +392,43 @@ export class FlowOrchestrator {
     const graphUpdateIds: string[] = []
 
     // Evidence first — everything below can reference it.
+    //
+    // The permission check is hoisted and namespace-aware, and both of those
+    // are fixes. It read `writableScopes.includes('evidence')` inside the loop
+    // and `break` on failure, which meant a namespaced scope — `business:poschi
+    // .evidence`, exactly what domain isolation requires — was not recognised,
+    // and every candidate was dropped in silence. No event, no audit, no error:
+    // the agent reported proposing three evidence records, none existed, and
+    // the Critic downstream had nothing to review. Found by uploading a real
+    // report and counting the rows.
+    const writableScopes = this.agents.get(agentId)?.definition.writableScopes ?? []
+    const mayWriteEvidence = writableScopes.some((s) => s === 'evidence' || s.endsWith('.evidence'))
+    const proposedEvidence = result.evidenceCandidates ?? []
+
     const newEvidenceIds: string[] = []
-    for (const candidate of result.evidenceCandidates ?? []) {
-      if (!this.agents.get(agentId)?.definition.writableScopes.includes('evidence')) break
-      const stored = this.store.createEvidence({ ...candidate, taskId: task.id, createdByAgentId: agentId })
-      newEvidenceIds.push(stored.id)
-      await this.emit('research_evidence_created', {
-        actorType: 'agent', actorId: agentId, taskId: task.id,
-        title: stored.claim.slice(0, 120),
-        summary: `${stored.stance} · ${stored.sourceRef}`,
-        metadata: { evidenceId: stored.id, reliability: stored.reliability },
+    if (proposedEvidence.length > 0 && !mayWriteEvidence) {
+      // A refusal that leaves no trace is indistinguishable from an agent that
+      // proposed nothing, and the two need completely different fixes.
+      this.store.appendAudit({
+        actorType: 'system', actorId: 'flow-orchestrator', agentId, taskId: task.id, agentRunId: runId,
+        action: 'evidence_write_refused', contextRefs: [], toolsUsed: [],
+        permissionChecked: 'evidence', result: 'blocked',
+        error: `${agentId} proposed ${proposedEvidence.length} evidence record(s) but declares no evidence `
+          + `scope (has: ${writableScopes.join(', ') || 'none'})`,
+        retries: 0, memoryCandidateIds: [], graphUpdateIds: [],
       })
+    }
+    if (mayWriteEvidence) {
+      for (const candidate of proposedEvidence) {
+        const stored = this.store.createEvidence({ ...candidate, taskId: task.id, createdByAgentId: agentId })
+        newEvidenceIds.push(stored.id)
+        await this.emit('research_evidence_created', {
+          actorType: 'agent', actorId: agentId, taskId: task.id,
+          title: stored.claim.slice(0, 120),
+          summary: `${stored.stance} · ${stored.sourceRef}`,
+          metadata: { evidenceId: stored.id, reliability: stored.reliability },
+        })
+      }
     }
 
     // Graph proposals go through the Context Graph's own gate, which decides
