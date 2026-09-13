@@ -3,6 +3,7 @@
 // OAuth flow: caller requests start-url, opens browser, daemon handles callback.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { Readable } from 'node:stream'
 import { join } from 'node:path'
 import { google } from 'googleapis'
 import { checkGoogleConnection, type GoogleHealth } from './googleConnectionHealth.js'
@@ -203,7 +204,12 @@ export function createGoogleDriveAdapter(configDir: string) {
           mimeType: params.mimeType,
           parents: params.folderId ? [params.folderId] : undefined,
         },
-        media: { mimeType: params.mimeType, body: bodyBuffer },
+        // A Readable, not the Buffer itself. googleapis pipes whatever it is
+        // given, so a Buffer fails with "part.body.pipe is not a function" —
+        // at the API call, after the file has been built and approved. Found by
+        // the first real upload; every prior use of this adapter must have been
+        // a text body, where the same mistake happens to work.
+        media: { mimeType: params.mimeType, body: Readable.from(bodyBuffer) },
         fields: 'id,name,webViewLink,mimeType',
       })
       return {
