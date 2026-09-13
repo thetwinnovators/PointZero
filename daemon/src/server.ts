@@ -831,6 +831,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     requireAuth,
     drive: { upload: (p) => gdriveAdapt.upload(p) },
     mail: { sendEmail: (p) => createGmailAdapter(opts.configDir).sendEmail(p) },
+    // Three verbs, not the whole service: file a report into a folder, and
+    // nothing that could read or delete the user's other documents.
+    documents: {
+      listFolders: () => knowledgeSvc.listFolders(),
+      upsertFolder: (f) => knowledgeSvc.upsertFolder(f as any),
+      upsertDocument: (d) => knowledgeSvc.upsertDocument(d as any),
+    },
+    configDir: opts.configDir,
   })
   // A task left running by a process that no longer exists is not running.
   void flowOs.orchestrator.recoverStrandedTasks().then((n) => {

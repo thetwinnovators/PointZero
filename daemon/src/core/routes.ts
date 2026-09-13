@@ -25,6 +25,11 @@ import {
   type PoschiDeliveryPackage,
 } from '../integrations/poschi/reports/deliveryPackage.js'
 import { executeDelivery } from '../integrations/poschi/reports/deliveryExecutor.js'
+import {
+  fileReportToDocuments, resolveReportPath, POSCHI_FOLDER_NAME,
+  type DocumentStore,
+} from '../integrations/poschi/reports/fileToDocuments.js'
+import { readFileSync } from 'node:fs'
 
 /** History returned to the activity and learning feeds. Matches the page's
  *  own ceiling, so the client never asks for more than this will give. */
@@ -95,6 +100,10 @@ export interface CoreRouteDeps {
    *  are different answers. */
   drive?: import('../integrations/poschi/reports/deliveryExecutor.js').DriveTransport
   mail?: import('../integrations/poschi/reports/deliveryExecutor.js').MailTransport
+  /** The knowledge store, for filing finished reports into My Documents. */
+  documents?: DocumentStore
+  /** Where the PDFs are written and served from. */
+  configDir?: string
 }
 
 export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): void {
@@ -430,6 +439,54 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
 
     const task = await orchestrator.submitRequest(analysisTaskFor(result.record, result.report))
     return { accepted: true, import: result.record, task }
+  })
+
+  // ── Filing reports into My Documents ───────────────────────────────────────
+  //
+  // The document holds the report as markdown, because My Documents renders
+  // text — filed as bytes it would be a row with a download button and nothing
+  // to read, unsearchable and invisible to anything that looks at content. The
+  // PDF sits beside it and is served by the route below.
+
+  app.post<{ Params: { taskId: string } }>('/os/poschi/reports/:taskId/file', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    if (!deps.documents) { reply.code(503); return { error: 'the document store is not wired' } }
+
+    const task = store.getTask(req.params.taskId)
+    if (!task) { reply.code(404); return { error: 'no such task' } }
+    const report = (task.outputs as any)?.poschiReport
+    if (!report) {
+      reply.code(400)
+      return { error: 'this task carries no reviewed Poschi report' }
+    }
+
+    const result = await fileReportToDocuments({
+      report,
+      store: deps.documents,
+      configDir: deps.configDir ?? '',
+    })
+    if (!result.ok) { reply.code(400); return { error: 'the report could not be filed', rejections: result.rejections } }
+
+    await os.bus.emit({
+      type: 'task_completed',
+      actorType: 'agent', actorId: 'poschi-report-export', taskId: task.id,
+      title: `Filed ${result.filed.pdfFilename} to ${POSCHI_FOLDER_NAME}`,
+      summary: `Document ${result.filed.documentId}`,
+      metadata: { documentId: result.filed.documentId, pdfSha256: result.filed.pdfSha256 },
+    })
+    return result.filed
+  })
+
+  // The PDF itself. No bearer auth: the browser follows this as a plain link
+  // from the document view, and it cannot attach a header. The filename is the
+  // only input and it is validated against a strict pattern before touching the
+  // filesystem — it arrives from a URL, which makes it attacker-controlled.
+  app.get<{ Params: { filename: string } }>('/poschi/reports/:filename', async (req, reply) => {
+    const path = resolveReportPath(deps.configDir ?? '', req.params.filename)
+    if (!path) { reply.code(404); return { error: 'no such report' } }
+    reply.type('application/pdf')
+    reply.header('content-disposition', `inline; filename="${req.params.filename.replace(/[^A-Za-z0-9._-]/g, '')}"`)
+    return readFileSync(path)
   })
 
   // ── Poschi delivery ────────────────────────────────────────────────────────
