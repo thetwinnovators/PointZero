@@ -18,6 +18,13 @@ import { SUPERSESSION_CODES, type SupersessionCode } from './contracts/index.js'
 import {
   importPoschiReport, analysisTaskFor,
 } from '../integrations/poschi/ingest/import.js'
+import { exportReportPdf } from '../integrations/poschi/reports/export.js'
+import { loadDeliveryConfig } from '../integrations/poschi/reports/driveDestination.js'
+import {
+  buildDeliveryPackage, renderPackageForApproval, DRIVE_LINK_PLACEHOLDER,
+  type PoschiDeliveryPackage,
+} from '../integrations/poschi/reports/deliveryPackage.js'
+import { executeDelivery } from '../integrations/poschi/reports/deliveryExecutor.js'
 
 /** History returned to the activity and learning feeds. Matches the page's
  *  own ceiling, so the client never asks for more than this will give. */
@@ -48,12 +55,50 @@ function seenPoschiKeys(store: FlowOs['store']) {
   return { messageIds, reportIds, attachmentHashes }
 }
 
+/**
+ * The email body.
+ *
+ * Assembled from the report rather than written, and carrying the Critic's
+ * ceiling and every limitation. A covering note that summarised the report more
+ * confidently than the report itself does would be the one place all the care
+ * taken upstream could be quietly undone — the reader sees the email first, and
+ * many will read nothing else.
+ */
+function deliveryBody(report: any): string {
+  return [
+    `The Poschi intelligence report for ${report.period.start} to ${report.period.end} is ready.`,
+    '',
+    report.executiveSummary,
+    '',
+    `Claim strength: ${report.criticReview?.causalConfidence ?? 'not reviewed'} - `
+      + `${String(report.criticReview?.framing ?? 'no claim').replace(/_/g, ' ')}.`,
+    `Critic verdict: ${String(report.criticReview?.recommendation ?? 'none recorded').replace(/_/g, ' ')}.`,
+    '',
+    'Important limitations:',
+    ...(report.limitations ?? []).map((l: string) => `  - ${l}`),
+    '',
+    ...(report.recommendations?.length
+      ? ['Recommended next action:', `  ${report.recommendations[0].action}`, '']
+      : []),
+    `Report: ${DRIVE_LINK_PLACEHOLDER}`,
+    '',
+    `${String(report.classification).replace(/_/g, ' ')} - ${String(report.privacyLevel).replace(/_/g, ' ')}.`,
+    'This describes what the data shows. Nothing in it establishes a cause.',
+  ].join('\n')
+}
+
 export interface CoreRouteDeps {
   os: FlowOs
   requireAuth: (req: any, reply: any) => boolean
+  /** The two transports delivery needs. Absent when Google is not connected,
+   *  and absence is reported rather than throwing — "not set up" and "broken"
+   *  are different answers. */
+  drive?: import('../integrations/poschi/reports/deliveryExecutor.js').DriveTransport
+  mail?: import('../integrations/poschi/reports/deliveryExecutor.js').MailTransport
 }
 
-export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: CoreRouteDeps): void {
+export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): void {
+  const { os, requireAuth } = deps
   const { store, agents, tools, orchestrator, driver } = os
 
   // ── System status ──────────────────────────────────────────────────────────
@@ -385,6 +430,134 @@ export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: Co
 
     const task = await orchestrator.submitRequest(analysisTaskFor(result.record, result.report))
     return { accepted: true, import: result.record, task }
+  })
+
+  // ── Poschi delivery ────────────────────────────────────────────────────────
+  //
+  // Two routes, and the split is the safety property. `prepare` builds the
+  // package and raises an approval; it touches nothing outside FlowAgent.
+  // `execute` is the only thing that reaches Google, and it refuses without an
+  // approved request whose fingerprint still matches. Neither can do the
+  // other's job, so nothing that decides what to send can also send it.
+
+  app.post<{ Params: { taskId: string } }>('/os/poschi/reports/:taskId/prepare-delivery', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const task = store.getTask(req.params.taskId)
+    if (!task) { reply.code(404); return { error: 'no such task' } }
+
+    const report = (task.outputs as any)?.poschiReport
+    if (!report) {
+      reply.code(400)
+      return { error: 'this task carries no reviewed Poschi report — run the analysis and the Critic first' }
+    }
+
+    const config = loadDeliveryConfig()
+    if (!config) {
+      reply.code(400)
+      return { error: 'Poschi delivery is not configured — no Drive destination or recipient allow-list' }
+    }
+
+    const exported = await exportReportPdf({ report })
+    if (!exported.ok) {
+      reply.code(400)
+      return { error: 'the report cannot be exported', rejections: exported.rejections }
+    }
+
+    let pkg: PoschiDeliveryPackage
+    try {
+      pkg = buildDeliveryPackage({
+        report,
+        exportRecord: exported.record,
+        config,
+        recipientId: String((req.body as any)?.recipientId ?? 'poschi-report-sender'),
+        subject: `[FLOWAGENT ANALYSIS] Poschi Intelligence Report - ${report.period.end}`,
+        bodyTemplate: deliveryBody(report),
+      })
+    } catch (e: any) {
+      // Includes the Critic refusing a do_not_proceed report, which is a
+      // deliberate stop rather than a failure.
+      reply.code(400)
+      return { error: e?.message ?? String(e), code: e?.code }
+    }
+
+    const approval = await orchestrator.requestApproval({
+      title: `Send the Poschi report for ${report.period.start} to ${report.period.end}`,
+      description: renderPackageForApproval(pkg),
+      requestedByAgentId: 'poschi-report-delivery',
+      relatedTaskId: task.id,
+      actionType: 'external_communication',
+      riskLevel: 'high',
+      proposedAction: { package: pkg },
+      // Bound to the package's own named-field hash rather than to a hash of
+      // this whole object — see the note on requestApproval. Hashing the
+      // wrapper would give the delivery gates a fingerprint they could never
+      // match, and every send would be refused as "changed after approval".
+      actionFingerprint: pkg.actionFingerprint,
+      reasonRequired: 'This uploads a file to Drive and emails it outside FlowAgent. Both are irreversible '
+        + 'once done, and the recipient is a real inbox.',
+      expectedOutcome: `The PDF in ${pkg.drive.folderLabel}, and one email to ${pkg.email.recipientEmail}.`,
+      risks: [
+        'The report states an association, not a cause. A reader may act on it as though it were one.',
+        `Critic verdict: ${String(report.criticReview?.recommendation ?? 'none recorded').replace(/_/g, ' ')}.`,
+      ],
+    })
+
+    return { package: pkg, approval, prompt: renderPackageForApproval(pkg) }
+  })
+
+  app.post<{ Params: { approvalId: string } }>('/os/poschi/delivery/:approvalId/execute', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const approval = store.listApprovals({ limit: 500 }).find((a) => a.id === req.params.approvalId)
+    if (!approval) { reply.code(404); return { error: 'no such approval' } }
+
+    const pkg = (approval.proposedAction as any)?.package as PoschiDeliveryPackage | undefined
+    if (!pkg) { reply.code(400); return { error: 'this approval carries no delivery package' } }
+
+    const task = store.getTask(approval.relatedTaskId ?? '')
+    const report = (task?.outputs as any)?.poschiReport
+    if (!report) {
+      reply.code(400)
+      return { error: 'the report this approval refers to is no longer available' }
+    }
+
+    // Re-rendered rather than cached, and the executor hashes the bytes again
+    // before anything leaves. A re-render that differs from the approved hash
+    // is refused there, which is the point of rendering deterministically.
+    const exported = await exportReportPdf({ report })
+    if (!exported.ok) {
+      reply.code(400)
+      return { error: 're-export failed', rejections: exported.rejections }
+    }
+
+    if (!deps.drive || !deps.mail) {
+      reply.code(503)
+      return { error: 'Google is not connected, so nothing can be uploaded or sent' }
+    }
+
+    const result = await executeDelivery({
+      pkg,
+      approval,
+      bytes: exported.bytes,
+      drive: deps.drive,
+      mail: deps.mail,
+    })
+
+    for (const rec of [result.drive, result.email]) {
+      if (!rec) continue
+      await os.bus.emit({
+        type: rec.status === 'delivered' ? 'task_completed' : 'task_failed',
+        actorType: 'agent',
+        actorId: 'poschi-report-delivery',
+        taskId: approval.relatedTaskId,
+        title: `Poschi ${rec.channel === 'email' ? 'email' : 'Drive upload'} ${rec.status}`,
+        summary: rec.error ?? `to ${rec.destinationLabel}`,
+        metadata: { outcomeId: rec.id, reportId: rec.reportId, fingerprint: rec.actionFingerprint },
+      })
+    }
+
+    return result
   })
 
   // ── Background driver ──────────────────────────────────────────────────────

@@ -51,6 +51,7 @@ import { registerVentureFlowRoutes } from './venture-flow/routes.js'
 import { KnowledgeService } from './knowledge/knowledgeService.js'
 import { registerKnowledgeRoutes } from './knowledge/routes.js'
 import { createGoogleDriveAdapter } from './adapters/googleDriveOAuthAdapter.js'
+import { createGmailAdapter } from './adapters/gmailAdapter.js'
 import { registerGoogleOAuthRoutes } from './adapters/googleOAuthRoutes.js'
 import { GlobeService } from './globe/service.js'
 import { registerGlobeRoutes } from './globe/routes.js'
@@ -821,7 +822,16 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       }
     },
   })
-  registerCoreRoutes(app, { os: flowOs, requireAuth })
+  // The two transports Poschi delivery uses, and nothing more of either
+  // adapter. `upload` and `sendEmail` are the only verbs handed over, so the
+  // delivery path cannot list a Drive, read a mailbox or delete anything even
+  // if a future edit asked it to.
+  registerCoreRoutes(app, {
+    os: flowOs,
+    requireAuth,
+    drive: { upload: (p) => gdriveAdapt.upload(p) },
+    mail: { sendEmail: (p) => createGmailAdapter(opts.configDir).sendEmail(p) },
+  })
   // A task left running by a process that no longer exists is not running.
   void flowOs.orchestrator.recoverStrandedTasks().then((n) => {
     if (n > 0) console.log(`[os] recovered ${n} task(s) stranded by a restart`)

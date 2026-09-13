@@ -729,6 +729,18 @@ export class FlowOrchestrator {
     risks?: string[]
     expectedOutcome?: string
     expiresAt?: string
+    /**
+     * Bind the approval to a hash the caller computed.
+     *
+     * Default is a hash of the whole `proposedAction`, which is right when the
+     * proposal IS the action. It is wrong when the caller binds over a specific
+     * named field list — Poschi delivery hashes ten named fields and
+     * deliberately excludes the Drive link, which cannot exist yet. Hashing the
+     * whole object there would produce a fingerprint the delivery gates could
+     * never match, so every send would be refused as "changed after approval"
+     * however untouched it was.
+     */
+    actionFingerprint?: string
   }): Promise<ApprovalRequest> {
     const approval = this.store.createApproval({
       title: input.title,
@@ -739,7 +751,7 @@ export class FlowOrchestrator {
       actionType: input.actionType,
       riskLevel: input.riskLevel,
       proposedAction: input.proposedAction,
-      actionFingerprint: fingerprintAction(input.proposedAction),
+      actionFingerprint: input.actionFingerprint ?? fingerprintAction(input.proposedAction),
       evidenceRefs: input.evidenceRefs ?? [],
       expectedOutcome: input.expectedOutcome,
       risks: input.risks ?? [],
