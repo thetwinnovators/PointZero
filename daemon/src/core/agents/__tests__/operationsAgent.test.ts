@@ -8,7 +8,7 @@
 //
 // And the thing it must never do: change any of them.
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   createOperationsAgent, assessTasks, OPERATIONS_DEFINITION,
   OVERDUE_MS, type OpsTask,
@@ -95,7 +95,14 @@ describe('assessTasks', () => {
 })
 
 describe('Operations agent', () => {
-  const agent = (tasks: OpsTask[]) => createOperationsAgent({ listTasks: () => tasks })
+  // The clock is pinned to the same NOW the fixtures are built against.
+  // Without it these measured a fixed fixture against the real wall clock, so
+  // the suite passed on the evening of 2026-09-12 and failed on the 13th
+  // having changed nothing — a task placed an hour in the future had become two
+  // days overdue. Moving the fixture date forward would only reset the same
+  // bomb; pinning the clock removes it.
+  const agent = (tasks: OpsTask[]) =>
+    createOperationsAgent({ listTasks: () => tasks, now: () => NOW })
 
   it('blocks rather than reporting an empty board when the task system is unreachable', async () => {
     const r = await createOperationsAgent({}).execute(ctx())
@@ -107,6 +114,53 @@ describe('Operations agent', () => {
   it('tells an empty board apart from a healthy one', async () => {
     expect((await agent([]).execute(ctx())).summary).toMatch(/No scheduled tasks exist/)
     expect((await agent([task()]).execute(ctx())).summary).toMatch(/healthy/)
+  })
+
+  // The regression, and it has to be tested against the SYSTEM clock rather
+  // than the injected one.
+  //
+  // Moving the injected clock forward should make a task overdue — that is the
+  // agent working. The bug was that `execute` read the real wall clock while
+  // the fixtures were pinned to NOW, so the suite passed on the evening of
+  // 2026-09-12 and failed on the 13th having changed nothing.
+  //
+  // Passing today proves nothing; it passed the day before it broke too. So
+  // this moves the machine's own clock years ahead and requires the verdict to
+  // be unchanged. Before the fix this test fails.
+  it('ignores the system clock entirely, using only the injected one', async () => {
+    const realNow = Date.now()
+    try {
+      for (const systemTime of [
+        NOW + 5 * 365 * 24 * 3600_000,
+        NOW - 5 * 365 * 24 * 3600_000,
+        NOW + 36 * 3600_000,
+      ]) {
+        vi.useFakeTimers()
+        vi.setSystemTime(systemTime)
+        // Due an hour after the injected NOW, so healthy at NOW whatever the
+        // machine believes the date is.
+        const r = await agent([task({ nextRunAt: NOW + 3600_000 })]).execute(ctx())
+        expect(r.summary, `system clock at ${new Date(systemTime).toISOString()}`).toMatch(/healthy/)
+        vi.useRealTimers()
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(Math.abs(Date.now() - realNow)).toBeLessThan(60_000)
+  })
+
+  // The other direction: pinning the clock must not make everything healthy.
+  it('still reports a task that is genuinely overdue against the injected clock', async () => {
+    const r = await agent([task({ nextRunAt: NOW - 3 * OVERDUE_MS })]).execute(ctx())
+    expect(r.summary).toMatch(/overdue/)
+  })
+
+  it('tracks the injected clock, so a later clock makes a pending task overdue', async () => {
+    const later = createOperationsAgent({
+      listTasks: () => [task({ nextRunAt: NOW + 3600_000 })],
+      now: () => NOW + 3 * OVERDUE_MS,
+    })
+    expect((await later.execute(ctx())).summary).toMatch(/overdue/)
   })
 
   it('summarises what is wrong by kind', async () => {

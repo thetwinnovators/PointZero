@@ -35,6 +35,20 @@ export interface OpsTask {
 
 export interface OpsDeps {
   listTasks?: () => OpsTask[]
+  /**
+   * The clock, injectable.
+   *
+   * `assessTasks` has always taken a `now`, and `execute` called it without
+   * one — so the pure helper was testable and the agent around it was not. A
+   * test pinning a fixture date then measured it against the real wall clock,
+   * which works until the wall clock moves past the fixture. It did, on
+   * 2026-09-13: a task the fixture placed an hour in the future became two days
+   * overdue, "healthy" became "1 overdue", and a suite that had passed the
+   * previous evening failed having changed nothing.
+   *
+   * Defaults to the real clock, so production behaviour is untouched.
+   */
+  now?: () => number
 }
 
 /** Consecutive-failure count at which a job is worth raising rather than
@@ -157,7 +171,7 @@ export function createOperationsAgent(deps: OpsDeps): FlowAgentCapability {
       }
 
       const tasks = deps.listTasks()
-      const findings = assessTasks(tasks)
+      const findings = assessTasks(tasks, deps.now?.() ?? Date.now())
 
       if (tasks.length === 0) {
         return {
