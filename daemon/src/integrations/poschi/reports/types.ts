@@ -48,6 +48,26 @@ export interface ReportObservation {
   sampleSize?: number | null
 }
 
+/**
+ * The Critic's verdict, as it travels on the report.
+ *
+ * `causalConfidence` is imported from the agent layer rather than restated
+ * here. It is the vocabulary the whole system uses for what a claim is entitled
+ * to say, and a second copy that drifted would let a report be labelled
+ * "controlled" by an exporter while the Critic still called it correlational.
+ */
+export interface ReportCriticReview {
+  recommendation: 'proceed' | 'revise' | 'research_more' | 'do_not_proceed'
+  /** 0-1, about the review itself rather than about the finding. */
+  confidence: number
+  checks: Array<{ name: string; passed: boolean; detail: string }>
+  causalConfidence: import('../../../core/agents/causal.js').CausalConfidence
+  /** The strongest wording the evidence entitles the report to use. */
+  framing: import('../../../core/agents/causal.js').Framing
+  /** The cheapest thing that would settle it. */
+  nextBestTest?: string
+}
+
 export interface ReportRecommendation {
   action: string
   priority: 'low' | 'medium' | 'high' | 'critical'
@@ -122,6 +142,26 @@ export interface PoschiIntelligenceReport {
    *  with every export and every delivery. */
   limitations: string[]
   possibleConfounders: string[]
+
+  /** Which aggregate populations the findings are about — "providers who
+   *  registered in the last 30 days", not a list of providers. Named on the
+   *  report because "activation is down" is not a finding until you know among
+   *  whom. */
+  affectedGroups?: string[]
+
+  /** How the evidence was gathered, in counts. Not the evidence itself: a
+   *  reader needs to know it rests on three sources rather than one, and does
+   *  not need the sources pasted into a PDF. */
+  evidenceSummary?: string[]
+
+  /** What the data could not see, as distinct from what it showed. Absence of a
+   *  field is not absence of the thing. */
+  dataQuality?: string[]
+
+  /** The Critic's verdict, carried on the report so it travels with every
+   *  export. A report delivered without the review that qualified it is the
+   *  review not having happened, as far as the reader can tell. */
+  criticReview?: ReportCriticReview
 
   /** Which declared Poschi resources it was built from. Named, so a reader can
    *  check the report against its inputs. */
@@ -239,6 +279,14 @@ export interface PoschiReportExport {
   /** Server-generated. A filename built from user input is a path-traversal
    *  and header-injection surface for no benefit. */
   filename: string
+
+  /** SHA-256 of the rendered bytes.
+   *
+   *  What the approval fingerprint binds to, and what proves the file uploaded
+   *  to Drive is the file that was approved. Without it "the approved PDF" is a
+   *  description rather than a thing. */
+  sha256?: string
+  bytes?: number
 
   generatedAt?: string
   downloadedAt?: string
