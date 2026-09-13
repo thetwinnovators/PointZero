@@ -26,7 +26,7 @@ import {
   type ReportClassification, type PrivacyLevel,
   type ReportObservation, type ReportRecommendation,
 } from './types.js'
-import { looksLikePhoneNumber } from '../pii.js'
+import { looksLikePhoneNumber, isForbiddenKey, keyKind } from '../pii.js'
 
 export interface PoschiAdminReportPublication {
   reportId: string
@@ -66,25 +66,26 @@ export type PayloadCheck =
   | { ok: true; payload: PoschiAdminReportPublication }
   | { ok: false; rejections: PayloadRejection[] }
 
-/** Field names that carry personal data. Matched on the key, at any depth.
+/**
+ * Field names that carry personal data, shared with the inbound gate.
  *
- *  Kept as the outbound list and checked against the shared one in `pii.ts` by
- *  test, rather than imported outright: the two directions are allowed to
- *  diverge deliberately, and a test that fails when they do is what makes the
- *  divergence a decision instead of an accident. */
-const FORBIDDEN_KEYS = [
-  'email', 'e_mail', 'phone', 'mobile', 'telephone', 'address', 'street',
-  'postcode', 'zip', 'firstname', 'first_name', 'lastname', 'last_name',
-  'fullname', 'full_name', 'displayname', 'display_name', 'customername',
-  'customer_name', 'providername', 'provider_name', 'contact', 'avatar',
-  'dob', 'birthdate', 'birth_date', 'ssn', 'passport',
-  'message', 'messages', 'intake', 'intake_form', 'agreement', 'agreements',
-  'card', 'card_number', 'last4', 'iban', 'account_number', 'routing', 'cvv',
-  'payment', 'payments', 'payout', 'payouts',
-  'booking', 'bookings', 'raw', 'rows', 'records',
-  'token', 'secret', 'password', 'api_key', 'apikey', 'credential', 'credentials',
-  'authorization', 'auth',
-]
+ * This WAS a second copy, with a comment claiming the two directions were
+ * allowed to diverge deliberately. They diverged accidentally instead: bare
+ * `providers` and `customers` were added inbound and not here, so a report
+ * carrying a raw provider list would have been refused on the way in and
+ * published on the way out. The drift test caught it, which is the only reason
+ * the claim about deliberate divergence was ever checked.
+ *
+ * So they share now. Outbound may still be STRICTER — `OUTBOUND_ONLY` below is
+ * where that goes — but it can no longer be accidentally looser.
+ */
+const OUTBOUND_ONLY: readonly string[] = [] as const
+
+function refusedKey(key: string): boolean {
+  if (isForbiddenKey(key)) return true
+  const k = String(key ?? '').toLowerCase()
+  return OUTBOUND_ONLY.includes(k)
+}
 
 /**
  * Values that are personal whatever the field is called.
@@ -92,22 +93,13 @@ const FORBIDDEN_KEYS = [
  * Field-name matching misses a customer's email pasted into an executive
  * summary, which is exactly how one would actually get here — a human or a
  * model writing prose, not a mis-keyed export.
- */
-/**
- * A written phone number.
  *
- * Not a regular expression, because the two failure directions pull apart.
- * Loose enough to catch "+44 7700 900123" and it also catches "2026-09-04";
- * tight enough to spare ISO dates and it misses the numbers people actually
- * paste. So this finds digit runs, strips the punctuation and judges what is
- * left: a phone number is 7 to 15 digits carrying a separator or a country
- * code, and a date is neither.
+ * The phone predicate is imported rather than kept as a second copy: the
+ * duplicate carried a bug the outbound tests never reached (see the ISO_DATE
+ * note in pii.ts), and a value detector that exists twice is a detector that is
+ * wrong in one place. Re-exported as well as imported, because callers already
+ * get it from here and a bare `export … from` would not bind it locally.
  */
-// Imported rather than kept as a second copy. The duplicate carried a bug the
-// outbound tests never reached — see the ISO_DATE note in pii.ts — and a value
-// detector that exists twice is a detector that is wrong in one place.
-// Re-exported as well as imported, because this module is where callers already
-// get it from and a bare `export … from` would not bind it here.
 export { looksLikePhoneNumber }
 
 type ValueRule =
@@ -139,11 +131,9 @@ function walkKeys(value: unknown, path: string, out: PayloadRejection[], depth =
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
     const here = path ? `${path}.${k}` : k
     const key = k.toLowerCase()
-    const segments = key.split(/[_\-.]/).filter(Boolean)
-    if (FORBIDDEN_KEYS.some((f) => key === f || segments.includes(f))) {
+    if (refusedKey(key)) {
       out.push({
-        code: FORBIDDEN_KEYS.indexOf(key) >= 0 && /token|secret|password|key|credential|auth/.test(key)
-          ? 'credential' : 'personal_field',
+        code: keyKind(key) === 'credential' ? 'credential' : 'personal_field',
         path: here,
         detail: `"${k}" is not publishable — a report carries aggregates, never the records behind them.`,
       })

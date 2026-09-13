@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "report_type": "weekly_poschi_intelligence_input",
+  "report_id": "rep_2026w37",
+  "generated_at": "2026-09-13T02:00:00.000Z",
+  "period": { "from": "2026-09-06", "to": "2026-09-13", "timezone": "Europe/London" },
+  "privacy_level": "aggregate_only",
+  "source_system": "poschi",
+  "metrics": [
+    {
+      "resource": "provider_activation",
+      "metric_definition": "Share of providers registering in the window who reached a first confirmed booking.",
+      "sample_size": 318,
+      "validity": "usable",
+      "overall": { "rate": 0.42 },
+      "comparison": { "rate": 0.61 },
+      "segments": [
+        { "cohort": "last_30_days", "rate": 0.42, "n": 318 },
+        { "cohort": "previous_30_days", "rate": 0.61, "n": 294 }
+      ],
+      "data_quality": {
+        "missing_data_notes": ["Bookings arranged outside the app are not counted."],
+        "tracking_notes": ["The activation event was added on 2026-07-01; earlier cohorts are not comparable."],
+        "privacy_level": "aggregate_only"
+      }
+    },
+    {
+      "resource": "cancellations",
+      "metric_definition": "Share of confirmed bookings cancelled by the client within 24 hours of the slot.",
+      "sample_size": 1240,
+      "validity": "strong",
+      "overall": { "rate": 0.11 },
+      "comparison": { "rate": 0.11 },
+      "segments": [],
+      "data_quality": {
+        "missing_data_notes": [],
+        "tracking_notes": [],
+        "privacy_level": "aggregate_only"
+      }
+    },
+    {
+      "resource": "provider_retention",
+      "metric_definition": "Providers active in the window who were also active 90 days earlier.",
+      "sample_size": 22,
+      "validity": "limited",
+      "overall": { "rate": 0.58 },
+      "comparison": {},
+      "segments": [],
+      "data_quality": {
+        "missing_data_notes": ["Providers who deleted their account are absent from both sides."],
+        "tracking_notes": [],
+        "privacy_level": "aggregate_only"
+      }
+    }
+  ]
+}

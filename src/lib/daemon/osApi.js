@@ -69,3 +69,17 @@ export const resumeOsDriver  = () => call('/os/driver/resume', 'POST')
 // Asking about the runtime. Read-only by design on the daemon side: a question
 // never starts work, so the line between "tell me" and "go do" stays intact.
 export const askOs = (question) => call('/os/ask', 'POST', { question })
+
+// Handing FlowAgent a Poschi report by hand.
+//
+// The manual door onto the same gate the email path uses — same schema check,
+// same refusal of raw records, same dedupe. It exists because the Gmail grant
+// can be dead while the reports are not, and waiting on OAuth to look at a file
+// somebody already has is a poor reason to stop.
+//
+// Sends the file as text rather than multipart: the payload is a JSON document
+// measured in kilobytes, and multipart would add a parser to the daemon for no
+// gain. `content` is the raw file, unparsed, so the hash the daemon records
+// describes what was actually uploaded.
+export const importPoschiReport = ({ content, filename, uploadedBy }) =>
+  call('/os/poschi/reports/import', 'POST', { content, filename, uploadedBy })

@@ -126,6 +126,14 @@ export const FORBIDDEN_KEYS: readonly string[] = [
   'card', 'card_number', 'last4', 'iban', 'account_number', 'routing', 'cvv',
   'payment', 'payments', 'payout', 'payouts',
   'booking', 'bookings', 'raw', 'rows', 'records',
+  // The populations themselves. `bookings` was here and these were not, so a
+  // report carrying `providers: [...]` passed both gates — the exact "raw
+  // provider/customer list" the whole pipeline is supposed to refuse. Found by
+  // a test that ran the same payload through the email and manual doors and
+  // expected both to say no.
+  'provider', 'providers', 'customer', 'customers', 'client', 'clients',
+  'user', 'users', 'member', 'members', 'staff', 'employee', 'employees',
+  'appointment', 'appointments', 'invoice', 'invoices', 'transaction', 'transactions',
   'token', 'secret', 'password', 'api_key', 'apikey', 'credential', 'credentials',
   'authorization', 'auth',
 ] as const
@@ -134,8 +142,22 @@ export const FORBIDDEN_KEYS: readonly string[] = [
  *  words in the refusal: one is a privacy failure, the other a leak. */
 const CREDENTIAL_KEY = /token|secret|password|key|credential|auth/
 
+/**
+ * Shapes that are an aggregate OF a population rather than the population.
+ *
+ * `provider_count` and `providers` differ by one character and by everything
+ * that matters: one is a number, the other is a list of people. Adding the
+ * population nouns above without this exemption would have refused every
+ * legitimate count in every report — a guard that rejects ordinary reporting is
+ * a guard that gets switched off within a week.
+ *
+ * Mirrors the same rule in redact.ts, which had it from the start.
+ */
+const AGGREGATE_SHAPE = /(_count|_counts|_total|_totals|_rate|_rates|_share|_pct|_percent|_ids|_id)$|^(has_|is_|any_|num_|n_)/
+
 export function isForbiddenKey(key: string): boolean {
   const k = String(key ?? '').toLowerCase()
+  if (AGGREGATE_SHAPE.test(k)) return false
   const segments = k.split(/[_\-.]/).filter(Boolean)
   return FORBIDDEN_KEYS.some((f) => k === f || segments.includes(f))
 }

@@ -15,10 +15,38 @@ import { computeMetrics, healthSummary } from './observability/metrics.js'
 import { buildLandscape } from './landscape.js'
 import { answerQuestion, ANSWERABLE } from './ask.js'
 import { SUPERSESSION_CODES, type SupersessionCode } from './contracts/index.js'
+import {
+  importPoschiReport, analysisTaskFor,
+} from '../integrations/poschi/ingest/import.js'
 
 /** History returned to the activity and learning feeds. Matches the page's
  *  own ceiling, so the client never asks for more than this will give. */
 const ACTIVITY_LIMIT = 100
+
+/** A report of aggregates does not reach this size. Checked before the body is
+ *  parsed, so an oversized upload costs a length comparison rather than a parse. */
+const MAX_IMPORT_CHARS = 1_000_000
+
+/**
+ * What has already been imported.
+ *
+ * Read from the task store rather than from a table of its own: every accepted
+ * import creates exactly one analysis task carrying its report id and import
+ * id, so the tasks ARE the record of what has been seen. One less place for two
+ * sources of truth to disagree.
+ */
+function seenPoschiKeys(store: FlowOs['store']) {
+  const messageIds = new Set<string>()
+  const reportIds = new Set<string>()
+  const attachmentHashes = new Set<string>()
+  for (const task of store.listTasks({ limit: 500 })) {
+    if (task.type !== 'poschi_report_analysis') continue
+    const report = (task.inputs as any)?.poschiReport
+    const id = report?.report_id
+    if (typeof id === 'string' && id) reportIds.add(id)
+  }
+  return { messageIds, reportIds, attachmentHashes }
+}
 
 export interface CoreRouteDeps {
   os: FlowOs
@@ -300,6 +328,63 @@ export function registerCoreRoutes(app: FastifyInstance, { os, requireAuth }: Co
       return { error: 'question is required', answerable: ANSWERABLE }
     }
     return answerQuestion(os, question)
+  })
+
+  // ── Poschi report import ───────────────────────────────────────────────────
+  //
+  // The manual door. It reaches exactly the same gate as the email path — same
+  // schema check, same refusal of raw records, same dedupe keys — because a
+  // manual path with looser checks would not be a convenience, it would be the
+  // way in. What differs is provenance, and the record says so: a file somebody
+  // chose is a weaker claim about where a number came from than a message a
+  // verified sender sent, and the analysis inherits that.
+
+  app.post('/os/poschi/reports/import', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = req.body as any
+
+    const rawContent = typeof body?.content === 'string' ? body.content : null
+    if (!rawContent) {
+      reply.code(400)
+      return { error: 'content is required — the JSON report, as text' }
+    }
+    if (rawContent.length > MAX_IMPORT_CHARS) {
+      reply.code(413)
+      return { error: `the file is ${rawContent.length} characters, over the ${MAX_IMPORT_CHARS} limit` }
+    }
+
+    const result = importPoschiReport({
+      content: Buffer.from(rawContent, 'utf8'),
+      filename: String(body?.filename ?? 'poschi-intelligence-report.json'),
+      declaredMime: 'application/json',
+      source: {
+        kind: 'manual_upload',
+        filename: String(body?.filename ?? 'poschi-intelligence-report.json'),
+        uploadedAt: new Date().toISOString(),
+        uploadedBy: body?.uploadedBy ? String(body.uploadedBy) : undefined,
+      },
+      // Read from what has already been imported, so a second upload of the
+      // same week is recognised rather than analysed twice.
+      seen: seenPoschiKeys(store),
+    })
+
+    if (!result.ok) {
+      // 200 with a rejection, not an error status: a refused report is a
+      // recorded outcome the user needs to read, not a failed request.
+      await os.bus.emit({
+        type: 'task_blocked',
+        actorType: 'system', actorId: 'poschi-intelligence',
+        title: `Poschi import ${result.record.status}`,
+        summary: result.record.status === 'duplicate'
+          ? `Already imported (matched on ${result.record.duplicateOf}).`
+          : `Refused: ${(result.record.rejections ?? []).slice(0, 2).map((r) => r.detail).join(' ')}`,
+        metadata: { importId: result.record.id, reportId: result.record.reportId },
+      })
+      return { accepted: false, import: result.record }
+    }
+
+    const task = await orchestrator.submitRequest(analysisTaskFor(result.record, result.report))
+    return { accepted: true, import: result.record, task }
   })
 
   // ── Background driver ──────────────────────────────────────────────────────

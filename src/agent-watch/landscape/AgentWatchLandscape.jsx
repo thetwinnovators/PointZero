@@ -42,6 +42,7 @@ import Workspace from './Workspace.jsx'
 import Modal from './Modal.jsx'
 import NewWork from './NewWork.jsx'
 import AskPanel from './AskPanel.jsx'
+import PoschiUpload from './PoschiUpload.jsx'
 import {
   getOsLandscape, getOsAgent, getOsTask, getOsTools,
   resolveApproval, advanceOsTask, retryOsTask,
@@ -810,6 +811,16 @@ function AgentDrawer({ agentId, landscape, onClose, onOpenTask }) {
           {summary.statusMessage
             ?? 'Declared in the architecture; no implementation is registered, so no work is routed here.'}
         </p>
+      )}
+
+      {/* The Poschi agent is the one with a door of its own. Its intended input
+          arrives by email, and that path is dead whenever the Google grant is —
+          which can be for months without anything saying so. The reports exist
+          either way, so the agent that reads them accepts one by hand. */}
+      {agentId === 'poschi-intelligence' && (
+        <Section title="Give it a report">
+          <PoschiUpload onImported={(res) => { if (res?.task?.id) onOpenTask(res.task.id) }} />
+        </Section>
       )}
 
       {summary.currentTaskId && (

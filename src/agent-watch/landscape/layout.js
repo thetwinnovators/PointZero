@@ -92,6 +92,12 @@ export const WORKSPACES = [
     accent: '#f472b6',
   },
   {
+    id: 'poschi-intelligence',
+    workspace: 'Poschi Desk',
+    role: 'Reads verified Poschi reports. Cannot send anything',
+    accent: '#f59e0b',
+  },
+  {
     id: 'flow-money',
     workspace: 'Finance Desk',
     role: 'Analyses financial goals, tradeoffs, and scenarios',
