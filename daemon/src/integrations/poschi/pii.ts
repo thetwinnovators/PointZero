@@ -109,14 +109,16 @@ export function scanValue(text: string): PiiHit[] {
 }
 
 /**
- * Field names that carry personal data, matched on the whole key and on
- * snake_case / kebab-case / dotted segments.
+ * Keys that are personal whatever they hold.
+ *
+ * `email: "a@b.example"` is a leak and so is `email: [...]`. No value shape
+ * makes a field called `ssn` acceptable, so these refuse on the name alone.
  *
  * A name match rather than a value scan, because the two miss different things:
  * scanning values would also flag a support-ticket body quoting an address, and
  * would miss a field called `contact` holding a phone number.
  */
-export const FORBIDDEN_KEYS: readonly string[] = [
+export const PERSONAL_KEYS: readonly string[] = [
   'email', 'e_mail', 'phone', 'mobile', 'telephone', 'address', 'street',
   'postcode', 'zip', 'firstname', 'first_name', 'lastname', 'last_name',
   'fullname', 'full_name', 'displayname', 'display_name', 'customername',
@@ -124,42 +126,66 @@ export const FORBIDDEN_KEYS: readonly string[] = [
   'dob', 'birthdate', 'birth_date', 'ssn', 'passport',
   'message', 'messages', 'intake', 'intake_form', 'agreement', 'agreements',
   'card', 'card_number', 'last4', 'iban', 'account_number', 'routing', 'cvv',
-  'payment', 'payments', 'payout', 'payouts',
-  'booking', 'bookings', 'raw', 'rows', 'records',
-  // The populations themselves. `bookings` was here and these were not, so a
-  // report carrying `providers: [...]` passed both gates — the exact "raw
-  // provider/customer list" the whole pipeline is supposed to refuse. Found by
-  // a test that ran the same payload through the email and manual doors and
-  // expected both to say no.
-  'provider', 'providers', 'customer', 'customers', 'client', 'clients',
-  'user', 'users', 'member', 'members', 'staff', 'employee', 'employees',
-  'appointment', 'appointments', 'invoice', 'invoices', 'transaction', 'transactions',
   'token', 'secret', 'password', 'api_key', 'apikey', 'credential', 'credentials',
   'authorization', 'auth',
 ] as const
 
-/** Keys naming a credential rather than a person. The two want different
- *  words in the refusal: one is a privacy failure, the other a leak. */
+/**
+ * Names of populations, dangerous only when they actually hold one.
+ *
+ * `providers: [...]` is a list of people. `providers_created: 318` is a count
+ * of them, and a report full of counts is exactly what this pipeline is FOR.
+ *
+ * The first version refused both, by matching the word anywhere in the key, and
+ * it turned away a real report on `providers_created` within minutes. The fix
+ * is not a longer list of permitted suffixes — `_created`, `_activated`,
+ * `_retained`, `_returning` and the rest are unbounded, and every one missed is
+ * a legitimate report refused. What separates them is the SHAPE OF THE VALUE: a
+ * number cannot be a list of people, an array can. So these refuse only when
+ * the value could carry records.
+ *
+ * A guard that rejects ordinary reporting is a guard that gets switched off.
+ */
+export const COLLECTION_KEYS: readonly string[] = [
+  'payment', 'payments', 'payout', 'payouts',
+  'booking', 'bookings', 'raw', 'rows', 'records',
+  'provider', 'providers', 'customer', 'customers', 'client', 'clients',
+  'user', 'users', 'member', 'members', 'staff', 'employee', 'employees',
+  'appointment', 'appointments', 'invoice', 'invoices', 'transaction', 'transactions',
+] as const
+
+/** Both, for callers that only need to know a name is watched at all. */
+export const FORBIDDEN_KEYS: readonly string[] = [...PERSONAL_KEYS, ...COLLECTION_KEYS] as const
+
+/** Keys naming a credential rather than a person. The two want different words
+ *  in the refusal: one is a privacy failure, the other a leak. */
 const CREDENTIAL_KEY = /token|secret|password|key|credential|auth/
 
-/**
- * Shapes that are an aggregate OF a population rather than the population.
- *
- * `provider_count` and `providers` differ by one character and by everything
- * that matters: one is a number, the other is a list of people. Adding the
- * population nouns above without this exemption would have refused every
- * legitimate count in every report — a guard that rejects ordinary reporting is
- * a guard that gets switched off within a week.
- *
- * Mirrors the same rule in redact.ts, which had it from the start.
- */
-const AGGREGATE_SHAPE = /(_count|_counts|_total|_totals|_rate|_rates|_share|_pct|_percent|_ids|_id)$|^(has_|is_|any_|num_|n_)/
-
-export function isForbiddenKey(key: string): boolean {
-  const k = String(key ?? '').toLowerCase()
-  if (AGGREGATE_SHAPE.test(k)) return false
+function matches(key: string, list: readonly string[]): boolean {
+  const k = key.toLowerCase()
   const segments = k.split(/[_\-.]/).filter(Boolean)
-  return FORBIDDEN_KEYS.some((f) => k === f || segments.includes(f))
+  return list.some((f) => k === f || segments.includes(f))
+}
+
+/** Whether a value could hold records. An array can; so can an object. A
+ *  number, string or boolean is a measurement. */
+function couldHoldRecords(value: unknown): boolean {
+  if (Array.isArray(value)) return true
+  return !!value && typeof value === 'object'
+}
+
+/**
+ * Whether a key may not enter or leave.
+ *
+ * `value` is optional and its absence is treated as the dangerous case, so a
+ * caller that cannot supply it gets the strict answer rather than a quiet pass.
+ */
+export function isForbiddenKey(key: string, value?: unknown): boolean {
+  const k = String(key ?? '').toLowerCase()
+  if (matches(k, PERSONAL_KEYS)) return true
+  if (!matches(k, COLLECTION_KEYS)) return false
+  // A population name over a scalar is a count of that population.
+  return value === undefined ? true : couldHoldRecords(value)
 }
 
 export function keyKind(key: string): PiiKind {

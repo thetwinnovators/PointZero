@@ -81,8 +81,8 @@ export type PayloadCheck =
  */
 const OUTBOUND_ONLY: readonly string[] = [] as const
 
-function refusedKey(key: string): boolean {
-  if (isForbiddenKey(key)) return true
+function refusedKey(key: string, value: unknown): boolean {
+  if (isForbiddenKey(key, value)) return true
   const k = String(key ?? '').toLowerCase()
   return OUTBOUND_ONLY.includes(k)
 }
@@ -131,7 +131,7 @@ function walkKeys(value: unknown, path: string, out: PayloadRejection[], depth =
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
     const here = path ? `${path}.${k}` : k
     const key = k.toLowerCase()
-    if (refusedKey(key)) {
+    if (refusedKey(key, v)) {
       out.push({
         code: keyKind(key) === 'credential' ? 'credential' : 'personal_field',
         path: here,

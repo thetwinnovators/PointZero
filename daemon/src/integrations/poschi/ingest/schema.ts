@@ -124,7 +124,9 @@ function walkForPersonalKeys(value: unknown, path: string, out: IngestRejection[
   }
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
     const here = path ? `${path}.${k}` : k
-    if (isForbiddenKey(k)) {
+    // The value goes in too: a population name over a number is a count of
+    // that population, and refusing those turned away a real report.
+    if (isForbiddenKey(k, v)) {
       out.push({
         code: keyKind(k) === 'credential' ? 'credential' : 'personal_field',
         path: here,

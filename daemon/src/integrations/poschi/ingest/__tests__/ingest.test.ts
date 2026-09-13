@@ -13,7 +13,7 @@ import {
 } from '../envelope.js'
 import { checkAttachment, primaryStructured, MAX_ATTACHMENT_BYTES } from '../attachment.js'
 import { checkReportInput, MAX_REPORT_BYTES } from '../schema.js'
-import { FORBIDDEN_KEYS as SHARED_KEYS } from '../../pii.js'
+import { PERSONAL_KEYS, COLLECTION_KEYS } from '../../pii.js'
 
 // ── Envelope ─────────────────────────────────────────────────────────────────
 
@@ -449,25 +449,39 @@ describe('refusing raw records rather than stripping them', () => {
 })
 
 describe('the two directions agree about what is personal', () => {
-  // Inbound and outbound each keep their own list so they CAN diverge on
-  // purpose. This test makes a divergence a decision rather than an accident.
-  it('shares every key the outbound publication gate refuses', async () => {
+  // Inbound and outbound share one list now, after they diverged accidentally
+  // once. This proves the sharing holds through the outbound gate's own
+  // behaviour rather than by comparing two constants.
+  const publication = (extra: Record<string, unknown>) => ({
+    reportId: 'r', reportVersion: 1, title: 't',
+    period: { start: '2026-09-06', end: '2026-09-13', timezone: 'UTC' },
+    classification: 'internal_business_intelligence', privacyLevel: 'aggregate_only',
+    executiveSummary: 's', observations: [], recommendations: [],
+    limitations: [], possibleConfounders: [],
+    source: { system: 'flowagent', agentId: 'a', domainScope: 'business:poschi' },
+    approval: { approvalRequestId: 'x', actionFingerprint: 'y', approvedAt: '2026-09-13T00:00:00.000Z' },
+    publishedAt: '2026-09-13T00:00:00.000Z',
+    ...extra,
+  })
+
+  it('refuses every personal key on the way out, whatever it holds', async () => {
     const payload = await import('../../reports/payload.js')
-    // The outbound list is module-private, so this checks behaviour instead:
-    // every shared key must also be refused on the way out.
-    for (const key of SHARED_KEYS) {
-      const probe: any = {
-        reportId: 'r', reportVersion: 1, title: 't',
-        period: { start: '2026-09-06', end: '2026-09-13', timezone: 'UTC' },
-        classification: 'internal_business_intelligence', privacyLevel: 'aggregate_only',
-        executiveSummary: 's', observations: [], recommendations: [],
-        limitations: [], possibleConfounders: [],
-        source: { system: 'flowagent', agentId: 'a', domainScope: 'business:poschi' },
-        approval: { approvalRequestId: 'x', actionFingerprint: 'y', approvedAt: '2026-09-13T00:00:00.000Z' },
-        publishedAt: '2026-09-13T00:00:00.000Z',
-      }
-      probe[key] = 'anything'
-      expect(payload.checkPublicationPayload(probe).ok, `outbound should refuse "${key}"`).toBe(false)
+    for (const key of PERSONAL_KEYS) {
+      expect(payload.checkPublicationPayload(publication({ [key]: 'anything' })).ok,
+        `outbound should refuse "${key}"`).toBe(false)
+    }
+  })
+
+  // The distinction that a real report depends on: a population name over a
+  // number is a COUNT of that population, and refusing those turned away a
+  // genuine report carrying `providers_created`.
+  it('refuses a population that holds records, and allows a count of one', async () => {
+    const payload = await import('../../reports/payload.js')
+    for (const key of COLLECTION_KEYS) {
+      expect(payload.checkPublicationPayload(publication({ [key]: [{ id: 1 }] })).ok,
+        `outbound should refuse "${key}: [...]"`).toBe(false)
+      expect(payload.checkPublicationPayload(publication({ [`${key}_created`]: 318 })).ok,
+        `outbound should allow "${key}_created: 318"`).toBe(true)
     }
   })
 })
