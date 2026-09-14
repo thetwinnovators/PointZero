@@ -156,3 +156,85 @@ export function noiseCheck(metric: PoschiMetricInput): NoiseCheck {
         reason: `The movement is about ${multiple.toFixed(1)}x the variation ordinarily seen at this sample size.`,
       }
 }
+
+export type ExplanationKind = 'composition' | 'mechanism' | 'measurement' | 'noise' | 'external'
+
+/** Fixed order, so the section reads the same way every week. */
+export const EXPLANATION_ORDER: readonly ExplanationKind[] = [
+  'composition', 'mechanism', 'measurement', 'noise', 'external',
+] as const
+
+export const EXPLANATION_LABEL: Record<ExplanationKind, string> = {
+  composition: 'The population changed, not the thing',
+  mechanism: 'The thing genuinely got better or worse',
+  measurement: 'The instrumentation changed',
+  noise: 'Ordinary variation',
+  external: 'Something outside Poschi changed',
+}
+
+export interface Explanation {
+  kind: ExplanationKind
+  liveness: Liveness
+  /** Why it landed there, in a sentence somebody can argue with. */
+  reason: string
+  /** True only for an explanation the measurement design makes the leading one. */
+  isDefault: boolean
+}
+
+/**
+ * Base liveness, from the report alone.
+ *
+ * The context file may later sharpen one of these or add liveness to one. It
+ * may never remove it — see `sharpen` in decide.ts and the superset test.
+ */
+export function baseExplanations(metric: PoschiMetricInput): Explanation[] {
+  const cc = cohortComparisonOf(metric)
+  const noise = noiseCheck(metric)
+  const tracking = metric.dataQuality?.trackingNotes ?? []
+
+  return [
+    cc
+      ? {
+          kind: 'composition' as const,
+          liveness: 'live' as const,
+          reason: `The comparison is between "${cc.currentLabel}" and "${cc.previousLabel}" — two different `
+            + 'groups, not the same one measured twice. A change in who arrived is on its own enough to '
+            + 'produce this difference.',
+          isDefault: true,
+        }
+      : {
+          kind: 'composition' as const,
+          liveness: 'undetermined' as const,
+          reason: 'The report does not say whether the comparison is against the same population, so a change '
+            + 'in who was measured cannot be ruled out.',
+          isDefault: false,
+        },
+    {
+      kind: 'mechanism',
+      liveness: 'live',
+      reason: 'Something about the product or the process may have changed.',
+      isDefault: false,
+    },
+    tracking.length > 0
+      ? {
+          kind: 'measurement' as const,
+          liveness: 'live' as const,
+          reason: `The sender reported a tracking change: ${tracking[0]}`,
+          isDefault: false,
+        }
+      : {
+          kind: 'measurement' as const,
+          liveness: 'undetermined' as const,
+          reason: 'No instrumentation change was reported, which is not the same as none having happened.',
+          isDefault: false,
+        },
+    { kind: 'noise', liveness: noise.liveness, reason: noise.reason, isDefault: false },
+    {
+      kind: 'external',
+      liveness: 'live',
+      reason: 'Seasonality, a competitor or a channel could produce this, and product data cannot see outside '
+        + 'itself to check.',
+      isDefault: false,
+    },
+  ]
+}
