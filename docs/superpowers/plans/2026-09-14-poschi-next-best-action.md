@@ -2563,6 +2563,14 @@ export interface MetricDecision {
   /** Every action, grouped under the branch it belongs to, in EXPLANATION_ORDER. */
   actionsByBranch: Array<{ branch: ExplanationKind; actions: DecisionAction[] }>
   causalUpgrade: CausalUpgrade | null
+  /** Set when a context file loaded but named no lever for this metric.
+   *
+   *  The join is `lever.affects[]` against the report's `metric.resource`, and
+   *  a typo on either side produces a context that loads cleanly, warns about
+   *  nothing, and yields no remedial actions at all. Without this the reader
+   *  sees a thin section and no reason for it — the failure looks exactly like
+   *  "there is nothing to do". */
+  leverGapNote: string | null
 }
 
 export function decideFor(metric: PoschiMetricInput, ctx: ContextLoad, period: Period): MetricDecision {
@@ -2597,6 +2605,11 @@ export function decideFor(metric: PoschiMetricInput, ctx: ContextLoad, period: P
     bestDiagnostic: diagnostics[0] ?? null,
     actionsByBranch,
     causalUpgrade: causalUpgradeFor(metric.resource, ctx, period),
+    leverGapNote: ctx.state === 'loaded' && leversFor(ctx, metric.resource).length === 0
+      ? `No lever in the business context names "${metric.resource}" in its \`affects\` list, so nothing `
+        + 'here knows what could be changed about it. Either no lever touches this metric, or the identifier '
+        + 'does not match the one Poschi sends.'
+      : null,
   }
 }
 
@@ -2677,6 +2690,20 @@ describe('rendering the section', () => {
 
   it('still gives diagnostic actions with no context file', () => {
     expect(text(ABSENT)).toContain('Cheapest thing that separates')
+  })
+
+  // The quietest failure available: a context file that loads, warns about
+  // nothing, and produces no actions because an identifier does not match.
+  // Without this the section looks thin and gives no reason for it.
+  it('says when a loaded context names no lever for a metric', () => {
+    const ctx = CTX({ levers: [LEVER({ affects: ['provider_retention'] })] })
+    const t = text(ctx)
+    expect(t).toContain('provider_activation')
+    expect(t).toContain('does not match the one Poschi sends')
+  })
+
+  it('says nothing of the sort when a lever does match', () => {
+    expect(text(CTX())).not.toContain('does not match the one Poschi sends')
   })
 
   it('marks a business decision as the owner\'s call', () => {
@@ -2822,6 +2849,8 @@ export function renderDecisionLines(decisions: MetricDecision[], note: string[] 
     out.push(d.headline, '')
     out.push(...explanationLines(d.explanations), '')
 
+    if (d.leverGapNote) out.push(d.leverGapNote, '')
+
     if (d.causalUpgrade) {
       out.push(
         `A randomised rollout on ${d.causalUpgrade.changeDate} — "${d.causalUpgrade.changeWhat}" — makes this `
@@ -2863,6 +2892,7 @@ export function decisionStrings(decisions: MetricDecision[]): Array<[string, str
     [`decisions[${i}].headline`, d.headline] as [string, string],
     ...d.explanations.map((e, j) => [`decisions[${i}].explanation[${j}]`, e.reason] as [string, string]),
     ...(d.causalUpgrade ? [[`decisions[${i}].upgrade`, d.causalUpgrade.changeWhat] as [string, string]] : []),
+    ...(d.leverGapNote ? [[`decisions[${i}].leverGap`, d.leverGapNote] as [string, string]] : []),
     ...d.actionsByBranch.flatMap((g, j) => g.actions.flatMap((a, k) => [
       [`decisions[${i}].action[${j}.${k}]`, a.text] as [string, string],
       ...(a.priorAttempt?.outcome
