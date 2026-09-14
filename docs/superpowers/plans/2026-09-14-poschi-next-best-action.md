@@ -10,6 +10,12 @@
 
 **Spec:** [`docs/superpowers/specs/2026-09-14-poschi-next-best-action-design.md`](../specs/2026-09-14-poschi-next-best-action-design.md)
 
+**Context file schema:** 1.1, exactly as specified by
+[`docs/poschi/poschi-context-prompt.md`](../../poschi/poschi-context-prompt.md).
+The spec was written against a 1.0 draft that never shipped; §5 of it describes
+the smaller shape. Where the two differ, the prompt wins — it is what Poschi's
+Claude project actually produces.
+
 ---
 
 ## One correction to the spec
@@ -607,64 +613,191 @@ git commit -m "feat(poschi): the five candidate explanations, with only noise ev
 
 ## Task 4: Context file types and shape check
 
+The file is produced by Poschi's Claude project from
+[`docs/poschi/poschi-context-prompt.md`](../../poschi/poschi-context-prompt.md),
+which specifies **schema 1.1**. Several of its fields change what the engine is
+allowed to conclude, and the ones that matter most are the ones that say how
+sure the author was.
+
 **Files:**
 - Create: `daemon/src/integrations/poschi/decisions/context.ts`
 - Test: `daemon/src/integrations/poschi/decisions/__tests__/context.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **Step 1: Write the shared fixtures**
+
+Every test across `explanations`, `context`, `decide` and `render` needs the
+same two shapes. One module, so a schema change breaks in one place instead of
+four — and so no test can quietly keep asserting against a shape the loader no
+longer reads.
+
+```ts
+// daemon/src/integrations/poschi/decisions/__tests__/fixtures.ts
+//
+// Shared test shapes for the decision engine.
+//
+// The context fixture is schema 1.1 and mirrors docs/poschi/poschi-context-prompt.md
+// exactly. If the prompt changes shape, this file is where the tests find out.
+
+import type { PoschiMetricInput, PoschiReportInput } from '../../ingest/schema.js'
+import type { ContextLoad } from '../context.js'
+import { checkPoschiContext } from '../context.js'
+
+export const PERIOD = { from: '2026-09-06', to: '2026-09-13', timezone: 'Europe/London' }
+
+/** The real shape from docs/poschi/poschi-intelligence-report.example.json:
+ *  two cohorts, 0.42 against 0.61, 318 against 294. */
+export const METRIC = (over: Partial<PoschiMetricInput> = {}): PoschiMetricInput => ({
+  resource: 'provider_activation',
+  metricDefinition: 'Share of registering providers reaching a first booking.',
+  sampleSize: 318,
+  validity: 'usable',
+  overall: { rate: 0.42 },
+  comparison: { rate: 0.61 },
+  segments: [
+    { cohort: 'last_30_days', rate: 0.42, n: 318 },
+    { cohort: 'previous_30_days', rate: 0.61, n: 294 },
+  ],
+  dataQuality: { missingDataNotes: [], trackingNotes: [], privacyLevel: 'aggregate_only' },
+  ...over,
+})
+
+export const REPORT = (metrics: PoschiMetricInput[] = [METRIC()]): PoschiReportInput => ({
+  schemaVersion: '1.0', reportType: 'weekly_intelligence', reportId: 'w37',
+  generatedAt: '2026-09-14T00:00:00.000Z', period: PERIOD,
+  privacyLevel: 'aggregate_only', sourceSystem: 'poschi', metrics,
+})
+
+export const LEVER = (over: Record<string, unknown> = {}) => ({
+  id: 'provider_onboarding_flow', name: 'Provider onboarding flow', status: 'active',
+  what: 'Change the steps a provider goes through before listing services.',
+  kind: 'code', affects: ['provider_activation'], surfaces: ['provider_signup'],
+  repoPaths: ['apps/web/src/onboarding/**'],
+  effort: 'days', reversible: true, canStageRollout: true,
+  featureFlagOrConfig: 'provider_onboarding_v2', verification: 'verified', note: '',
+  ...over,
+})
+
+export const CHANGE = (over: Record<string, unknown> = {}) => ({
+  changeId: 'release_2026_09_02_provider_verification',
+  date: '2026-09-02', what: 'Provider signup now requires ID verification.',
+  levers: ['provider_onboarding_flow'], surfaces: ['provider_signup'],
+  scope: 'all_new_providers', rolloutMechanism: 'direct_release',
+  source: { type: 'release_tag', reference: 'git:v2.4.0' },
+  intended: 'Reduce no-show providers.', outcome: null,
+  verification: 'verified', correctsChangeId: null, note: '',
+  ...over,
+})
+
+export const SURFACE = (over: Record<string, unknown> = {}) => ({
+  id: 'provider_signup', name: 'Provider signup and onboarding', side: 'providers',
+  status: 'active', description: 'Registration through to first service listed.',
+  steps: [{
+    id: 'provider_account_created', name: 'Account created', instrumented: true,
+    event: 'provider_registered', eventLocation: 'apps/web/src/onboarding/register.ts',
+    platformCoverage: ['web'], note: '',
+  }],
+  repoPaths: ['apps/web/src/onboarding/**'], note: '',
+  ...over,
+})
+
+export const RAW_CONTEXT = (over: Record<string, unknown> = {}) => ({
+  schemaVersion: '1.1',
+  contextId: 'poschi_product_context',
+  contextVersion: '1.0',
+  generatedAt: '2026-09-14T09:00:00.000Z',
+  lastVerifiedAt: '2026-09-14T09:00:00.000Z',
+  // Spans the fixture period, so "nothing changed" is a usable inference by
+  // default. Narrow it in a test to check the opposite.
+  coverage: { repoHistoryReviewedFrom: '2026-03-14', repoHistoryReviewedTo: '2026-09-14', notes: [] },
+  business: {
+    summary: 'A marketplace connecting service providers with clients.',
+    sides: [
+      { id: 'providers', name: 'Providers', description: 'People selling a service.' },
+      { id: 'clients', name: 'Clients', description: 'People booking one.' },
+    ],
+    healthyWeekDefinition: ['Most registering providers reach a first booking.'],
+    note: '',
+  },
+  metricDefinitions: [{
+    id: 'provider_activation', name: 'Provider activation',
+    definition: 'Share of registering providers reaching a first booking.',
+    numerator: 'Providers with at least one accepted booking',
+    denominator: 'Providers who completed registration',
+    primarySide: 'providers',
+    knownLimitations: ['Offline bookings arranged outside Poschi are not counted.'],
+    note: '',
+  }],
+  surfaces: [SURFACE()],
+  levers: [LEVER()],
+  changes: [],
+  instrumentationGaps: [],
+  constraints: [{
+    id: 'team_capacity', description: 'One developer is available for Poschi work.',
+    source: 'repository documentation', note: '',
+  }],
+  ...over,
+})
+
+/** A loaded context. Overrides are applied to the raw object before checking,
+ *  so a test can express a malformed file as easily as a good one. */
+export const CTX = (over: Record<string, unknown> = {}): ContextLoad =>
+  checkPoschiContext(RAW_RAW_CONTEXT(over))
+
+export const ABSENT: ContextLoad = { state: 'absent', path: '/nowhere/poschi-context.json' }
+
+export const REFUSED: ContextLoad = {
+  state: 'refused', path: '/x/poschi-context.json',
+  rejections: [{ path: 'constraints[0].description', detail: 'contains what looks like an email address' }],
+}
+```
+
+- [ ] **Step 2: Write the failing test**
 
 ```ts
 // daemon/src/integrations/poschi/decisions/__tests__/context.test.ts
 //
-// The owner-supplied business context. Produced by Poschi's own Claude project
-// from docs/poschi/poschi-context-prompt.md, so it arrives as generated text
-// and gets the same gate as anything else that lands in a report.
+// The owner-supplied business context, schema 1.1. Produced by Poschi's own
+// Claude project against docs/poschi/poschi-context-prompt.md, so it arrives as
+// generated text and gets the same gate as anything else that lands in a report.
+//
+// Three fields carry more weight than the rest, because they say how sure the
+// author was rather than what they found: `verification`, `status`, and
+// `changes[].scope`. Reading any of them loosely would let the report claim
+// more than the file does.
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { checkPoschiContext, CONTEXT_SCHEMA_VERSIONS } from '../context.js'
-
-const CONTEXT = (over: Record<string, unknown> = {}) => ({
-  schemaVersion: '1.0',
-  generatedAt: '2026-09-14',
-  business: { summary: 'A marketplace connecting service providers with clients.', sides: ['providers', 'clients'], note: '' },
-  surfaces: [{
-    id: 'provider_signup', name: 'Provider signup and onboarding', side: 'providers',
-    steps: [
-      { name: 'Account created', instrumented: true, event: 'provider_registered' },
-      { name: 'Profile completed', instrumented: false, event: null },
-    ],
-    repoPaths: ['apps/web/src/onboarding/**'], note: '',
-  }],
-  levers: [{
-    id: 'onboarding_flow', name: 'Provider onboarding flow',
-    what: 'Change the steps a provider goes through before listing services.',
-    kind: 'code', affects: ['provider_activation'], surfaces: ['provider_signup'],
-    repoPaths: ['apps/web/src/onboarding/**'],
-    effort: 'days', reversible: true, canStageRollout: true, note: '',
-  }],
-  changes: [{
-    date: '2026-09-02', what: 'Provider signup now requires ID verification.',
-    levers: ['onboarding_flow'], surfaces: ['provider_signup'],
-    scope: 'all_new_providers', intended: 'Reduce no-show providers.', outcome: null, note: '',
-  }],
-  instrumentationGaps: ['No event between profile creation and first service listed.'],
-  constraints: ['One developer.'],
-  ...over,
-})
+import { RAW_CONTEXT } from './fixtures.js'
 
 describe('checking a context file', () => {
-  it('accepts a well-formed file', () => {
-    const r = checkPoschiContext(CONTEXT())
+  it('accepts a well-formed 1.1 file', () => {
+    const r = checkPoschiContext(RAW_CONTEXT())
     expect(r.state, r.state === 'loaded' ? '' : JSON.stringify(r)).toBe('loaded')
     if (r.state !== 'loaded') return
     expect(r.context.levers).toHaveLength(1)
-    expect(r.context.changes[0]!.scope).toBe('all_new_providers')
+    expect(r.context.metricDefinitions).toHaveLength(1)
+    expect(r.context.changes[0]!.changeId).toBe('release_2026_09_02_provider_verification')
+    expect(r.context.coverage.reviewedFrom).toBe('2026-03-14')
+  })
+
+  // The nested shapes are the trap. `sides`, `instrumentationGaps` and
+  // `constraints` are arrays of strings in no version of this schema, and a
+  // loader that filtered to strings would return empty arrays and no error —
+  // measurement liveness would silently stop firing and the Claude Code prompt
+  // would silently stop carrying the owner's constraints.
+  it('reads the nested object shapes rather than dropping them', () => {
+    const r = checkPoschiContext(RAW_CONTEXT())
+    expect(r.state).toBe('loaded')
+    if (r.state !== 'loaded') return
+    expect(r.context.business.sides.map((s) => s.id)).toEqual(['providers', 'clients'])
+    expect(r.context.instrumentationGaps[0]!.surfaceId).toBe('provider_signup')
+    expect(r.context.constraints[0]!.description).toContain('One developer')
   })
 
   it('refuses a schema version it does not know', () => {
-    const r = checkPoschiContext(CONTEXT({ schemaVersion: '9.9' }))
-    expect(r.state).toBe('malformed')
-    expect(CONTEXT_SCHEMA_VERSIONS).toContain('1.0')
+    expect(checkPoschiContext(RAW_CONTEXT({ schemaVersion: '9.9' })).state).toBe('malformed')
+    expect(checkPoschiContext(RAW_CONTEXT({ schemaVersion: '1.0' })).state).toBe('malformed')
+    expect(CONTEXT_SCHEMA_VERSIONS).toContain('1.1')
   })
 
   it('refuses something that is not an object', () => {
@@ -673,8 +806,8 @@ describe('checking a context file', () => {
   })
 
   it('drops a lever with no id rather than keeping a nameless one', () => {
-    const r = checkPoschiContext(CONTEXT({
-      levers: [{ id: '', name: 'Nameless', kind: 'code', affects: [], surfaces: [], repoPaths: [], effort: 'days', reversible: true, canStageRollout: false, what: 'x', note: '' }],
+    const r = checkPoschiContext(RAW_CONTEXT({
+      levers: [{ id: '', name: 'Nameless', kind: 'code', affects: [], surfaces: [], repoPaths: [], effort: 'days', reversible: true, canStageRollout: false, what: 'x', status: 'active', verification: 'verified', featureFlagOrConfig: null, note: '' }],
     }))
     expect(r.state).toBe('loaded')
     if (r.state !== 'loaded') return
@@ -682,10 +815,20 @@ describe('checking a context file', () => {
     expect(r.warnings.join(' ')).toContain('lever')
   })
 
+  it('drops a change with no changeId, because the merge is keyed on it', () => {
+    const r = checkPoschiContext(RAW_CONTEXT({
+      changes: [{ changeId: '', date: '2026-09-02', what: 'Something.', levers: [], surfaces: [], scope: 'all', rolloutMechanism: 'direct_release', source: { type: 'unknown', reference: '' }, intended: null, outcome: null, verification: 'verified', correctsChangeId: null, note: '' }],
+    }))
+    expect(r.state).toBe('loaded')
+    if (r.state !== 'loaded') return
+    expect(r.context.changes).toHaveLength(0)
+    expect(r.warnings.join(' ')).toContain('changeId')
+  })
+
   // A dangling reference is a fact worth surfacing, not a reason to refuse.
   it('keeps a change that names an unknown lever, and warns', () => {
-    const r = checkPoschiContext(CONTEXT({
-      changes: [{ date: '2026-09-02', what: 'Something.', levers: ['ghost'], surfaces: [], scope: 'all', intended: '', outcome: null, note: '' }],
+    const r = checkPoschiContext(RAW_CONTEXT({
+      changes: [{ changeId: 'c1', date: '2026-09-02', what: 'Something.', levers: ['ghost'], surfaces: [], scope: 'all', rolloutMechanism: 'direct_release', source: { type: 'unknown', reference: '' }, intended: null, outcome: null, verification: 'verified', correctsChangeId: null, note: '' }],
     }))
     expect(r.state).toBe('loaded')
     if (r.state !== 'loaded') return
@@ -694,26 +837,37 @@ describe('checking a context file', () => {
   })
 
   it('keeps an unknown date rather than discarding the change', () => {
-    const r = checkPoschiContext(CONTEXT({
-      changes: [{ date: 'unknown', what: 'Something.', levers: ['onboarding_flow'], surfaces: [], scope: 'unknown', intended: '', outcome: null, note: '' }],
+    const r = checkPoschiContext(RAW_CONTEXT({
+      changes: [{ changeId: 'c1', date: 'unknown', what: 'Something.', levers: ['provider_onboarding_flow'], surfaces: [], scope: 'unknown', rolloutMechanism: 'unknown', source: { type: 'unknown', reference: '' }, intended: null, outcome: null, verification: 'unknown', correctsChangeId: null, note: '' }],
     }))
     expect(r.state).toBe('loaded')
     if (r.state !== 'loaded') return
     expect(r.context.changes[0]!.date).toBe('unknown')
   })
 
-  it('normalises an unrecognised effort to unknown rather than guessing', () => {
-    const r = checkPoschiContext(CONTEXT({
-      levers: [{ id: 'l', name: 'L', what: 'x', kind: 'code', affects: [], surfaces: [], repoPaths: [], effort: 'a while', reversible: true, canStageRollout: false, note: '' }],
+  // Every enum normalises to its most cautious member rather than its most
+  // useful one, because an unreadable value means the author's intent is
+  // unknown and unknown must not read as confirmed.
+  it('normalises an unrecognised enum to its cautious default', () => {
+    const r = checkPoschiContext(RAW_CONTEXT({
+      levers: [{ id: 'l', name: 'L', what: 'x', kind: 'sorcery', affects: [], surfaces: [], repoPaths: [], effort: 'a while', reversible: true, canStageRollout: false, status: 'thriving', verification: 'pretty sure', featureFlagOrConfig: null, note: '' }],
+      changes: [{ changeId: 'c1', date: '2026-09-02', what: 'x', levers: [], surfaces: [], scope: 'everyone', rolloutMechanism: 'vibes', source: { type: 'unknown', reference: '' }, intended: null, outcome: null, verification: 'trust me', correctsChangeId: null, note: '' }],
     }))
     expect(r.state).toBe('loaded')
     if (r.state !== 'loaded') return
     expect(r.context.levers[0]!.effort).toBe('unknown')
+    expect(r.context.levers[0]!.status).toBe('unknown')
+    expect(r.context.levers[0]!.verification).toBe('unknown')
+    // A lever whose kind cannot be read is the owner's call, never Claude Code's.
+    expect(r.context.levers[0]!.kind).toBe('business')
+    expect(r.context.changes[0]!.scope).toBe('unknown')
+    expect(r.context.changes[0]!.rolloutMechanism).toBe('unknown')
+    expect(r.context.changes[0]!.verification).toBe('unknown')
   })
 })
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [ ] **Step 3: Run the test to verify it fails**
 
 ```bash
 cd daemon && npx vitest run src/integrations/poschi/decisions/__tests__/context.test.ts
@@ -721,7 +875,7 @@ cd daemon && npx vitest run src/integrations/poschi/decisions/__tests__/context.
 
 Expected: FAIL — `Failed to resolve import "../context.js"`.
 
-- [ ] **Step 3: Write the minimal implementation**
+- [ ] **Step 4: Write the minimal implementation**
 
 ```ts
 // daemon/src/integrations/poschi/decisions/context.ts
@@ -743,6 +897,13 @@ Expected: FAIL — `Failed to resolve import "../context.js"`.
 // confident than the evidence. So it may only make the report more specific or
 // more cautious — see `sharpen` in decide.ts.
 //
+// ── Every enum fails cautious ───────────────────────────────────────────────
+//
+// `verification`, `status`, `scope` and `rolloutMechanism` say how sure the
+// author was, not what they found. A value this build cannot read means the
+// author's intent is unknown, and unknown must never normalise to confirmed —
+// so each falls back to its most cautious member, not its most useful one.
+//
 // ── Same gate as inbound data ───────────────────────────────────────────────
 //
 // It is generated text that lands in a report which leaves the machine. One PII
@@ -754,7 +915,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { scanValue, isForbiddenKey } from '../pii.js'
 
-export const CONTEXT_SCHEMA_VERSIONS: readonly string[] = ['1.0'] as const
+/** 1.0 was drafted but never shipped; the prompt specifies 1.1. */
+export const CONTEXT_SCHEMA_VERSIONS: readonly string[] = ['1.1'] as const
 
 export const POSCHI_CONTEXT_PATH = join(homedir(), '.flowagent', 'poschi-context.json')
 
@@ -763,16 +925,59 @@ export const MAX_CONTEXT_BYTES = 512_000
 
 export type LeverKind = 'code' | 'business' | 'ops'
 export type Effort = 'hours' | 'days' | 'weeks' | 'months' | 'unknown'
+export type LifecycleStatus = 'active' | 'experimental' | 'deprecated' | 'disabled' | 'unknown'
+export type Verification = 'verified' | 'inferred' | 'corrected' | 'unknown'
+export type RolloutMechanism =
+  | 'feature_flag' | 'percentage_rollout' | 'segment_rollout' | 'direct_release'
+  | 'configuration_change' | 'database_migration' | 'manual_ops_change' | 'unknown'
 
 export const EFFORTS: readonly Effort[] = ['hours', 'days', 'weeks', 'months', 'unknown'] as const
 export const LEVER_KINDS: readonly LeverKind[] = ['code', 'business', 'ops'] as const
+export const LIFECYCLE_STATUSES: readonly LifecycleStatus[] =
+  ['active', 'experimental', 'deprecated', 'disabled', 'unknown'] as const
+export const VERIFICATIONS: readonly Verification[] =
+  ['verified', 'inferred', 'corrected', 'unknown'] as const
+export const ROLLOUT_MECHANISMS: readonly RolloutMechanism[] = [
+  'feature_flag', 'percentage_rollout', 'segment_rollout', 'direct_release',
+  'configuration_change', 'database_migration', 'manual_ops_change', 'unknown',
+] as const
 
-export interface PoschiSurfaceStep { name: string; instrumented: boolean; event: string | null }
+/** Scopes that never reached a real user, so they cannot explain a production
+ *  metric. Treating a staging release as a candidate cause would invent a
+ *  reason for a movement it could not have produced. */
+export const NON_PRODUCTION_SCOPES: readonly string[] = ['internal_only', 'staging_only', 'unknown'] as const
+
+export interface PoschiSide { id: string; name: string; description: string }
+
+export interface PoschiMetricDefinition {
+  id: string
+  name: string
+  definition: string
+  numerator: string
+  denominator: string
+  primarySide: string
+  /** Travels into the report's limitations. What this metric cannot see is a
+   *  property of the metric, not of any one week's figures. */
+  knownLimitations: string[]
+  note: string
+}
+
+export interface PoschiSurfaceStep {
+  id: string
+  name: string
+  instrumented: boolean
+  event: string | null
+  eventLocation: string | null
+  platformCoverage: string[]
+  note: string
+}
 
 export interface PoschiSurface {
   id: string
   name: string
   side: string
+  status: LifecycleStatus
+  description: string
   steps: PoschiSurfaceStep[]
   repoPaths: string[]
   note: string
@@ -781,6 +986,7 @@ export interface PoschiSurface {
 export interface PoschiLever {
   id: string
   name: string
+  status: LifecycleStatus
   what: string
   kind: LeverKind
   affects: string[]
@@ -789,30 +995,65 @@ export interface PoschiLever {
   effort: Effort
   reversible: boolean
   canStageRollout: boolean
+  featureFlagOrConfig: string | null
+  verification: Verification
   note: string
 }
 
 export interface PoschiChange {
+  /** Stable and unique. The merge is keyed on it, and corrections reference it. */
+  changeId: string
   /** ISO date, or the literal 'unknown'. An undatable change still matters. */
   date: string
   what: string
   levers: string[]
   surfaces: string[]
   scope: string
-  intended: string
+  rolloutMechanism: RolloutMechanism
+  source: { type: string; reference: string }
+  intended: string | null
   outcome: string | null
+  verification: Verification
+  /** Set when this entry corrects an earlier one. History is append-only. */
+  correctsChangeId: string | null
   note: string
+}
+
+export interface PoschiInstrumentationGap {
+  id: string
+  /** Links the gap to a surface, and through it to the levers and metrics it
+   *  affects. Precise, unlike matching on prose. */
+  surfaceId: string
+  description: string
+  impact: string
+  recommendedMeasurement: string
+  note: string
+}
+
+export interface PoschiConstraint { id: string; description: string; source: string; note: string }
+
+export interface PoschiCoverage {
+  /** How far back the repository history was actually reviewed. Absence of a
+   *  recorded change is only informative inside this range. */
+  reviewedFrom: string
+  reviewedTo: string
+  notes: string[]
 }
 
 export interface PoschiContext {
   schemaVersion: string
+  contextId: string
+  contextVersion: string
   generatedAt: string
-  business: { summary: string; sides: string[]; note: string }
+  lastVerifiedAt: string
+  coverage: PoschiCoverage
+  business: { summary: string; sides: PoschiSide[]; healthyWeekDefinition: string[]; note: string }
+  metricDefinitions: PoschiMetricDefinition[]
   surfaces: PoschiSurface[]
   levers: PoschiLever[]
   changes: PoschiChange[]
-  instrumentationGaps: string[]
-  constraints: string[]
+  instrumentationGaps: PoschiInstrumentationGap[]
+  constraints: PoschiConstraint[]
 }
 
 export type ContextLoad =
@@ -830,14 +1071,15 @@ function strList(v: unknown): string[] {
 function bool(v: unknown, fallback = false): boolean {
   return typeof v === 'boolean' ? v : fallback
 }
-
-function effortOf(v: unknown): Effort {
-  const s = str(v)
-  return (EFFORTS as readonly string[]).includes(s) ? (s as Effort) : 'unknown'
+function objList(v: unknown): Array<Record<string, unknown>> {
+  return Array.isArray(v)
+    ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x))
+    : []
 }
-function leverKindOf(v: unknown): LeverKind {
+/** Every enum reader falls back to the member that claims least. */
+function oneOf<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
   const s = str(v)
-  return (LEVER_KINDS as readonly string[]).includes(s) ? (s as LeverKind) : 'business'
+  return (allowed as readonly string[]).includes(s) ? (s as T) : fallback
 }
 
 /**
@@ -866,33 +1108,52 @@ export function checkPoschiContext(raw: unknown, path = POSCHI_CONTEXT_PATH): Co
 
   const warnings: string[] = []
 
+  const metricDefinitions: PoschiMetricDefinition[] = []
+  for (const [i, m] of objList(o.metricDefinitions).entries()) {
+    const id = str(m.id)
+    if (!id) { warnings.push(`metricDefinitions[${i}] has no id and was dropped`); continue }
+    metricDefinitions.push({
+      id,
+      name: str(m.name, id),
+      definition: str(m.definition),
+      numerator: str(m.numerator),
+      denominator: str(m.denominator),
+      primarySide: str(m.primarySide),
+      knownLimitations: strList(m.knownLimitations),
+      note: str(m.note),
+    })
+  }
+
   const surfaces: PoschiSurface[] = []
-  for (const [i, s] of (Array.isArray(o.surfaces) ? o.surfaces : []).entries()) {
-    const sv = (s ?? {}) as Record<string, unknown>
+  for (const [i, sv] of objList(o.surfaces).entries()) {
     const id = str(sv.id)
-    if (!id) { warnings.push(`surface[${i}] has no id and was dropped`); continue }
+    if (!id) { warnings.push(`surfaces[${i}] has no id and was dropped`); continue }
     surfaces.push({
       id,
       name: str(sv.name, id),
       side: str(sv.side),
-      steps: (Array.isArray(sv.steps) ? sv.steps : []).map((x) => {
-        const st = (x ?? {}) as Record<string, unknown>
-        return {
-          name: str(st.name),
-          instrumented: bool(st.instrumented),
-          event: typeof st.event === 'string' ? st.event : null,
-        }
-      }),
+      status: oneOf(sv.status, LIFECYCLE_STATUSES, 'unknown'),
+      description: str(sv.description),
+      steps: objList(sv.steps).map((st, j) => ({
+        id: str(st.id, `step_${j}`),
+        name: str(st.name),
+        // True only when an event is named. A step claiming instrumentation
+        // with no event is the blind spot the gaps list exists to surface.
+        instrumented: bool(st.instrumented) && typeof st.event === 'string' && st.event.length > 0,
+        event: typeof st.event === 'string' && st.event ? st.event : null,
+        eventLocation: typeof st.eventLocation === 'string' && st.eventLocation ? st.eventLocation : null,
+        platformCoverage: strList(st.platformCoverage),
+        note: str(st.note),
+      })),
       repoPaths: strList(sv.repoPaths),
       note: str(sv.note),
     })
   }
 
   const levers: PoschiLever[] = []
-  for (const [i, l] of (Array.isArray(o.levers) ? o.levers : []).entries()) {
-    const lv = (l ?? {}) as Record<string, unknown>
+  for (const [i, lv] of objList(o.levers).entries()) {
     const id = str(lv.id)
-    if (!id) { warnings.push(`lever[${i}] has no id and was dropped`); continue }
+    if (!id) { warnings.push(`levers[${i}] has no id and was dropped`); continue }
     const surfaceIds = strList(lv.surfaces)
     for (const sid of surfaceIds) {
       if (!surfaces.some((s) => s.id === sid)) warnings.push(`lever "${id}" names unknown surface "${sid}"`)
@@ -900,75 +1161,203 @@ export function checkPoschiContext(raw: unknown, path = POSCHI_CONTEXT_PATH): Co
     levers.push({
       id,
       name: str(lv.name, id),
+      // An unreadable status is not an active one. Acting on a lever that no
+      // longer exists is the failure this field prevents.
+      status: oneOf(lv.status, LIFECYCLE_STATUSES, 'unknown'),
       what: str(lv.what),
-      kind: leverKindOf(lv.kind),
+      // An unreadable kind is the owner's call, never Claude Code's: proposing
+      // a code change against something that is not code wastes a run at best.
+      kind: oneOf(lv.kind, LEVER_KINDS, 'business'),
       affects: strList(lv.affects),
       surfaces: surfaceIds,
       repoPaths: strList(lv.repoPaths),
-      effort: effortOf(lv.effort),
+      effort: oneOf(lv.effort, EFFORTS, 'unknown'),
       reversible: bool(lv.reversible),
       canStageRollout: bool(lv.canStageRollout),
+      featureFlagOrConfig: typeof lv.featureFlagOrConfig === 'string' && lv.featureFlagOrConfig
+        ? lv.featureFlagOrConfig
+        : null,
+      verification: oneOf(lv.verification, VERIFICATIONS, 'unknown'),
       note: str(lv.note),
     })
   }
 
   const changes: PoschiChange[] = []
-  for (const [i, c] of (Array.isArray(o.changes) ? o.changes : []).entries()) {
-    const cv = (c ?? {}) as Record<string, unknown>
+  for (const [i, cv] of objList(o.changes).entries()) {
+    const changeId = str(cv.changeId)
     const what = str(cv.what)
-    if (!what) { warnings.push(`change[${i}] says nothing and was dropped`); continue }
+    if (!changeId) { warnings.push(`changes[${i}] has no changeId and was dropped`); continue }
+    if (!what) { warnings.push(`change "${changeId}" says nothing and was dropped`); continue }
     const leverIds = strList(cv.levers)
     for (const lid of leverIds) {
-      if (!levers.some((l) => l.id === lid)) warnings.push(`change "${what.slice(0, 40)}" names unknown lever "${lid}"`)
+      if (!levers.some((l) => l.id === lid)) warnings.push(`change "${changeId}" names unknown lever "${lid}"`)
     }
+    const src = (cv.source ?? {}) as Record<string, unknown>
     changes.push({
+      changeId,
       date: str(cv.date, 'unknown'),
       what,
       levers: leverIds,
       surfaces: strList(cv.surfaces),
+      // Free text: the schema allows `segment:<name>` and `random_N_percent`,
+      // so it is kept verbatim and read by isProductionScope / isRandomisedScope.
       scope: str(cv.scope, 'unknown'),
-      intended: str(cv.intended),
+      rolloutMechanism: oneOf(cv.rolloutMechanism, ROLLOUT_MECHANISMS, 'unknown'),
+      source: { type: str(src.type, 'unknown'), reference: str(src.reference) },
+      intended: typeof cv.intended === 'string' && cv.intended.trim() ? cv.intended : null,
       outcome: typeof cv.outcome === 'string' && cv.outcome.trim() ? cv.outcome : null,
+      verification: oneOf(cv.verification, VERIFICATIONS, 'unknown'),
+      correctsChangeId: typeof cv.correctsChangeId === 'string' && cv.correctsChangeId
+        ? cv.correctsChangeId
+        : null,
       note: str(cv.note),
     })
   }
 
-  const b = (o.business ?? {}) as Record<string, unknown>
-  return {
-    state: 'loaded',
-    warnings,
-    context: {
-      schemaVersion: version,
-      generatedAt: str(o.generatedAt),
-      business: { summary: str(b.summary), sides: strList(b.sides), note: str(b.note) },
-      surfaces,
-      levers,
-      changes,
-      instrumentationGaps: strList(o.instrumentationGaps),
-      constraints: strList(o.constraints),
-    },
+  const instrumentationGaps: PoschiInstrumentationGap[] = []
+  for (const [i, g] of objList(o.instrumentationGaps).entries()) {
+    const description = str(g.description)
+    if (!description) { warnings.push(`instrumentationGaps[${i}] says nothing and was dropped`); continue }
+    const surfaceId = str(g.surfaceId)
+    if (surfaceId && !surfaces.some((s) => s.id === surfaceId)) {
+      warnings.push(`instrumentation gap "${str(g.id, String(i))}" names unknown surface "${surfaceId}"`)
+    }
+    instrumentationGaps.push({
+      id: str(g.id, `gap_${i}`),
+      surfaceId,
+      description,
+      impact: str(g.impact, 'unknown'),
+      recommendedMeasurement: str(g.recommendedMeasurement),
+      note: str(g.note),
+    })
   }
+
+  const constraints: PoschiConstraint[] = []
+  for (const [i, c] of objList(o.constraints).entries()) {
+    const description = str(c.description)
+    if (!description) { warnings.push(`constraints[${i}] says nothing and was dropped`); continue }
+    constraints.push({
+      id: str(c.id, `constraint_${i}`),
+      description,
+      source: str(c.source),
+      note: str(c.note),
+    })
+  }
+
+  const cov = (o.coverage ?? {}) as Record<string, unknown>
+  const b = (o.business ?? {}) as Record<string, unknown>
+
+  const context: PoschiContext = {
+    schemaVersion: version,
+    contextId: str(o.contextId, 'poschi_product_context'),
+    contextVersion: str(o.contextVersion),
+    generatedAt: str(o.generatedAt),
+    lastVerifiedAt: str(o.lastVerifiedAt),
+    coverage: {
+      reviewedFrom: str(cov.repoHistoryReviewedFrom, 'unknown'),
+      reviewedTo: str(cov.repoHistoryReviewedTo, 'unknown'),
+      notes: strList(cov.notes),
+    },
+    business: {
+      summary: str(b.summary),
+      sides: objList(b.sides).map((s, i) => ({
+        id: str(s.id, `side_${i}`), name: str(s.name), description: str(s.description),
+      })),
+      healthyWeekDefinition: strList(b.healthyWeekDefinition),
+      note: str(b.note),
+    },
+    metricDefinitions,
+    surfaces,
+    levers,
+    changes,
+    instrumentationGaps,
+    constraints,
+  }
+
+  // ── The gate ──
+  //
+  // Runs last, over the normalised structure, so it sees exactly the strings
+  // that will reach a report rather than whatever shape arrived.
+  const rejections: Array<{ path: string; detail: string }> = []
+
+  for (const key of Object.keys(o)) {
+    if (isForbiddenKey(key, o[key])) {
+      rejections.push({ path: key, detail: 'this key may hold personal records' })
+    }
+  }
+  for (const [p, text] of contextStrings(context)) {
+    for (const hit of scanValue(text)) {
+      rejections.push({ path: p, detail: `contains what looks like ${hit.label}` })
+    }
+  }
+  if (rejections.length > 0) return { state: 'refused', path, rejections }
+
+  return { state: 'loaded', warnings, context }
+}
+
+/** Every free-text string in the file, with a path a reader can act on.
+ *
+ *  One list, used by the gate here and available to anything else that needs to
+ *  know what prose the file contributes. A field added to the schema and not
+ *  added here is a field that never gets scanned. */
+export function contextStrings(c: PoschiContext): Array<[string, string]> {
+  return [
+    ['business.summary', c.business.summary],
+    ['business.note', c.business.note],
+    ...c.business.sides.flatMap((s, i) => [
+      [`business.sides[${i}].name`, s.name], [`business.sides[${i}].description`, s.description],
+    ] as Array<[string, string]>),
+    ...c.business.healthyWeekDefinition.map((h, i) => [`business.healthyWeekDefinition[${i}]`, h] as [string, string]),
+    ...c.coverage.notes.map((n, i) => [`coverage.notes[${i}]`, n] as [string, string]),
+    ...c.metricDefinitions.flatMap((m, i) => [
+      [`metricDefinitions[${i}].name`, m.name], [`metricDefinitions[${i}].definition`, m.definition],
+      [`metricDefinitions[${i}].numerator`, m.numerator], [`metricDefinitions[${i}].denominator`, m.denominator],
+      [`metricDefinitions[${i}].note`, m.note],
+      ...m.knownLimitations.map((k, j) => [`metricDefinitions[${i}].knownLimitations[${j}]`, k] as [string, string]),
+    ] as Array<[string, string]>),
+    ...c.surfaces.flatMap((s, i) => [
+      [`surfaces[${i}].name`, s.name], [`surfaces[${i}].description`, s.description], [`surfaces[${i}].note`, s.note],
+      ...s.steps.flatMap((st, j) => [
+        [`surfaces[${i}].steps[${j}].name`, st.name], [`surfaces[${i}].steps[${j}].note`, st.note],
+      ] as Array<[string, string]>),
+    ] as Array<[string, string]>),
+    ...c.levers.flatMap((l, i) => [
+      [`levers[${i}].name`, l.name], [`levers[${i}].what`, l.what], [`levers[${i}].note`, l.note],
+    ] as Array<[string, string]>),
+    ...c.changes.flatMap((ch, i) => [
+      [`changes[${i}].what`, ch.what], [`changes[${i}].intended`, ch.intended ?? ''],
+      [`changes[${i}].outcome`, ch.outcome ?? ''], [`changes[${i}].note`, ch.note],
+    ] as Array<[string, string]>),
+    ...c.instrumentationGaps.flatMap((g, i) => [
+      [`instrumentationGaps[${i}].description`, g.description],
+      [`instrumentationGaps[${i}].recommendedMeasurement`, g.recommendedMeasurement],
+      [`instrumentationGaps[${i}].note`, g.note],
+    ] as Array<[string, string]>),
+    ...c.constraints.flatMap((k, i) => [
+      [`constraints[${i}].description`, k.description], [`constraints[${i}].note`, k.note],
+    ] as Array<[string, string]>),
+  ]
 }
 ```
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [ ] **Step 5: Run the test to verify it passes**
 
 ```bash
 cd daemon && npx vitest run src/integrations/poschi/decisions/__tests__/context.test.ts
 ```
 
-Expected: PASS, 7 tests.
+Expected: PASS, 9 tests.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add daemon/src/integrations/poschi/decisions/
-git commit -m "feat(poschi): read an owner-supplied business context file"
+git commit -m "feat(poschi): read the schema 1.1 business context file"
 ```
 
 ---
 
-## Task 5: The context PII gate, loading, and change merge
+## Task 5: Loading, merging, and the four questions the file answers about certainty
 
 **Files:**
 - Modify: `daemon/src/integrations/poschi/decisions/context.ts`
@@ -982,34 +1371,53 @@ Append to the test file:
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadPoschiContext, mergeChanges, isRandomisedScope } from '../context.js'
+import {
+  loadPoschiContext, mergeChanges, activeChanges,
+  isRandomisedScope, isProductionScope, coversWindow,
+} from '../context.js'
+import { CHANGE } from './fixtures.js'
 
 describe('the PII gate on the context file', () => {
   it('refuses a file carrying an email address, and keeps nothing', () => {
-    const r = checkPoschiContext(CONTEXT({
-      constraints: ['Ask aisha@salon.example before touching pricing.'],
+    const r = checkPoschiContext(RAW_CONTEXT({
+      constraints: [{ id: 'c', description: 'Ask aisha@salon.example before touching pricing.', source: '', note: '' }],
     }))
     expect(r.state).toBe('refused')
     if (r.state !== 'refused') return
     expect(r.rejections[0]!.path).toContain('constraints')
   })
 
-  it('refuses a file carrying a phone number', () => {
-    const r = checkPoschiContext(CONTEXT({
-      instrumentationGaps: ['Call +44 7700 900123 for the tracking spec.'],
+  it('refuses a phone number hidden in a nested field', () => {
+    const r = checkPoschiContext(RAW_CONTEXT({
+      instrumentationGaps: [{
+        id: 'g', surfaceId: 'provider_signup', description: 'Call +44 7700 900123 for the spec.',
+        impact: 'low', recommendedMeasurement: '', note: '',
+      }],
+    }))
+    expect(r.state).toBe('refused')
+  })
+
+  it('refuses personal data in a metric definition', () => {
+    const r = checkPoschiContext(RAW_CONTEXT({
+      metricDefinitions: [{
+        id: 'm', name: 'M', definition: 'Owned by aisha@salon.example.', numerator: '', denominator: '',
+        primarySide: 'providers', knownLimitations: [], note: '',
+      }],
     }))
     expect(r.state).toBe('refused')
   })
 
   it('refuses a file with a forbidden key', () => {
-    const r = checkPoschiContext(CONTEXT({ customers: [{ x: 1 }] }))
-    expect(r.state).toBe('refused')
+    expect(checkPoschiContext(RAW_CONTEXT({ customers: [{ x: 1 }] })).state).toBe('refused')
   })
 
-  // Repo paths are wanted and must not trip the gate.
+  // Repo paths and env var names are wanted and must not trip the gate.
   it('accepts repository paths and environment variable names', () => {
-    const r = checkPoschiContext(CONTEXT({
-      constraints: ['Do not touch apps/web/src/billing/**. STRIPE_WEBHOOK_SECRET is set in prod.'],
+    const r = checkPoschiContext(RAW_CONTEXT({
+      constraints: [{
+        id: 'c', description: 'Do not touch apps/web/src/billing/**. STRIPE_WEBHOOK_SECRET is set in prod.',
+        source: '', note: '',
+      }],
     }))
     expect(r.state).toBe('loaded')
   })
@@ -1021,8 +1429,7 @@ describe('loading from disk', () => {
   afterEach(() => { try { rmSync(dir, { recursive: true, force: true }) } catch { /* windows lock */ } })
 
   it('reports an absent file as absent, not as an error', () => {
-    const r = loadPoschiContext(join(dir, 'nope.json'))
-    expect(r.state).toBe('absent')
+    expect(loadPoschiContext(join(dir, 'nope.json')).state).toBe('absent')
   })
 
   it('reports unparsable JSON as malformed, naming the problem', () => {
@@ -1036,13 +1443,13 @@ describe('loading from disk', () => {
 
   it('loads a good file', () => {
     const p = join(dir, 'ctx.json')
-    writeFileSync(p, JSON.stringify(CONTEXT()))
+    writeFileSync(p, JSON.stringify(RAW_CONTEXT()))
     expect(loadPoschiContext(p).state).toBe('loaded')
   })
 
   it('refuses a file larger than the cap without parsing it', () => {
     const p = join(dir, 'ctx.json')
-    writeFileSync(p, JSON.stringify({ schemaVersion: '1.0', pad: 'x'.repeat(600_000) }))
+    writeFileSync(p, JSON.stringify({ schemaVersion: '1.1', pad: 'x'.repeat(600_000) }))
     const r = loadPoschiContext(p)
     expect(r.state).toBe('malformed')
     if (r.state !== 'malformed') return
@@ -1051,44 +1458,99 @@ describe('loading from disk', () => {
 })
 
 describe('merging changes', () => {
-  const A = { date: '2026-09-02', what: 'ID verification.', levers: [], surfaces: [], scope: 'all', intended: '', outcome: null, note: '' }
-  const B = { date: '2026-08-01', what: 'New matching.', levers: [], surfaces: [], scope: 'random_10_percent', intended: '', outcome: null, note: '' }
+  const A = CHANGE({ changeId: 'c1', levers: [], scope: 'all' })
+  const B = CHANGE({ changeId: 'c2', date: '2026-08-01', what: 'New matching.', levers: [], scope: 'random_10_percent' })
 
   // Re-running the prompt must not erase accumulated history.
   it('keeps existing changes the incoming file does not mention', () => {
-    expect(mergeChanges([A, B], [A]).map((c) => c.what).sort()).toEqual(['ID verification.', 'New matching.'])
+    expect(mergeChanges([A, B], [A]).map((c) => c.changeId).sort()).toEqual(['c1', 'c2'])
   })
 
-  it('takes the incoming version when date and text match', () => {
-    const updated = { ...A, outcome: 'Activation fell 19 points.' }
-    const merged = mergeChanges([A], [updated])
+  it('takes the incoming version when the changeId matches', () => {
+    const merged = mergeChanges([A], [CHANGE({ outcome: 'Activation fell 19 points.' })])
     expect(merged).toHaveLength(1)
     expect(merged[0]!.outcome).toBe('Activation fell 19 points.')
   })
 
   it('orders newest first, with undated changes last', () => {
-    const undated = { ...A, date: 'unknown', what: 'Undatable.' }
+    const undated = CHANGE({ changeId: 'c3', date: 'unknown' })
     expect(mergeChanges([], [B, undated, A]).map((c) => c.date)).toEqual(['2026-09-02', '2026-08-01', 'unknown'])
   })
 })
 
-describe('recognising a randomised rollout', () => {
-  it('recognises a percentage rollout', () => {
-    expect(isRandomisedScope('random_10_percent')).toBe(true)
-    expect(isRandomisedScope('random_50_percent')).toBe(true)
+describe('corrections', () => {
+  // History is append-only: a correction is a new record, and the original
+  // stays in the file. Reasoning must use the correction and not both.
+  it('drops a change that a later entry corrects', () => {
+    const original = CHANGE({ changeId: 'c1', what: 'Shipped to everyone.', scope: 'all' })
+    const correction = CHANGE({
+      changeId: 'c1_correction', what: 'Shipped to a random tenth, not everyone.',
+      scope: 'random_10_percent', verification: 'corrected', correctsChangeId: 'c1',
+    })
+    const live = activeChanges([original, correction])
+    expect(live.map((c) => c.changeId)).toEqual(['c1_correction'])
   })
 
-  // A named subset is not randomly assigned, and treating it as one would let
-  // a finding claim strength it has not got.
+  it('keeps everything when nothing is corrected', () => {
+    expect(activeChanges([CHANGE(), CHANGE({ changeId: 'c2' })] as any)).toHaveLength(2)
+  })
+
+  it('ignores a correction pointing at a change that is not there', () => {
+    const orphan = CHANGE({ changeId: 'c9', correctsChangeId: 'never_existed' })
+    expect(activeChanges([orphan]).map((c) => c.changeId)).toEqual(['c9'])
+  })
+})
+
+describe('reading a rollout scope', () => {
+  it('recognises a randomised percentage rollout', () => {
+    expect(isRandomisedScope('random_10_percent')).toBe(true)
+    expect(isRandomisedScope('random_25_percent')).toBe(true)
+  })
+
+  // A named subset is not randomly assigned, and treating it as one would let a
+  // finding claim strength it has not got.
   it('does not treat a named segment or a full rollout as randomised', () => {
-    for (const s of ['all', 'all_new_providers', 'segment:uk_only', 'unknown', '']) {
+    for (const s of ['all', 'all_new_providers', 'segment:uk_only', 'internal_only', 'unknown', '']) {
       expect(isRandomisedScope(s), s).toBe(false)
     }
   })
+
+  // A staging release cannot have moved a production metric.
+  it('excludes scopes that never reached a real user', () => {
+    for (const s of ['internal_only', 'staging_only', 'unknown', '']) {
+      expect(isProductionScope(s), s).toBe(false)
+    }
+    for (const s of ['all', 'all_new_providers', 'all_clients', 'random_10_percent', 'segment:uk_only']) {
+      expect(isProductionScope(s), s).toBe(true)
+    }
+  })
+})
+
+describe('history coverage', () => {
+  // "No recorded change touches this metric" is only informative when the
+  // history was actually read across the window. Without that, absence of a
+  // record says nothing about absence of a change.
+  it('confirms a window inside the reviewed range', () => {
+    const cov = { reviewedFrom: '2026-03-14', reviewedTo: '2026-09-14', notes: [] }
+    expect(coversWindow(cov, '2026-09-06', '2026-09-13')).toBe(true)
+  })
+
+  it('refuses a window that starts before the review did', () => {
+    const cov = { reviewedFrom: '2026-09-10', reviewedTo: '2026-09-14', notes: [] }
+    expect(coversWindow(cov, '2026-09-06', '2026-09-13')).toBe(false)
+  })
+
+  it('refuses a window that ends after the review did', () => {
+    const cov = { reviewedFrom: '2026-03-14', reviewedTo: '2026-09-10', notes: [] }
+    expect(coversWindow(cov, '2026-09-06', '2026-09-13')).toBe(false)
+  })
+
+  it('refuses an unknown range rather than assuming it covers anything', () => {
+    expect(coversWindow({ reviewedFrom: 'unknown', reviewedTo: 'unknown', notes: [] }, '2026-09-06', '2026-09-13'))
+      .toBe(false)
+  })
 })
 ```
-
-Add `beforeEach, afterEach` to the existing vitest import at the top of the file.
 
 - [ ] **Step 2: Run the test to verify it fails**
 
@@ -1096,60 +1558,11 @@ Add `beforeEach, afterEach` to the existing vitest import at the top of the file
 cd daemon && npx vitest run src/integrations/poschi/decisions/__tests__/context.test.ts
 ```
 
-Expected: FAIL — `loadPoschiContext is not a function`, and the PII tests fail because no gate runs yet.
+Expected: FAIL — `loadPoschiContext is not a function`.
 
 - [ ] **Step 3: Write the implementation**
 
-Insert the gate into `checkPoschiContext`, immediately before its `return { state: 'loaded', ... }`:
-
-```ts
-  // ── The gate ──
-  //
-  // Runs last, over the normalised structure, so it sees exactly the strings
-  // that will reach a report rather than whatever shape arrived.
-  const rejections: Array<{ path: string; detail: string }> = []
-
-  for (const key of Object.keys(o)) {
-    if (isForbiddenKey(key, o[key])) {
-      rejections.push({ path: key, detail: 'this key may hold personal records' })
-    }
-  }
-  const scanned: Array<[string, string]> = [
-    ['business.summary', str(b.summary)],
-    ['business.note', str(b.note)],
-    ...surfaces.flatMap((s, i) => [
-      [`surfaces[${i}].name`, s.name], [`surfaces[${i}].note`, s.note],
-      ...s.steps.map((st, j) => [`surfaces[${i}].steps[${j}].name`, st.name] as [string, string]),
-    ] as Array<[string, string]>),
-    ...levers.flatMap((l, i) => [
-      [`levers[${i}].name`, l.name], [`levers[${i}].what`, l.what], [`levers[${i}].note`, l.note],
-    ] as Array<[string, string]>),
-    ...changes.flatMap((c, i) => [
-      [`changes[${i}].what`, c.what], [`changes[${i}].intended`, c.intended],
-      [`changes[${i}].outcome`, c.outcome ?? ''], [`changes[${i}].note`, c.note],
-    ] as Array<[string, string]>),
-    ...instrumentationGapsOf(o).map((g, i) => [`instrumentationGaps[${i}]`, g] as [string, string]),
-    ...strList(o.constraints).map((c, i) => [`constraints[${i}]`, c] as [string, string]),
-  ]
-  for (const [p, text] of scanned) {
-    for (const hit of scanValue(text)) {
-      rejections.push({ path: p, detail: `contains what looks like ${hit.label}` })
-    }
-  }
-  if (rejections.length > 0) return { state: 'refused', path, rejections }
-```
-
-Add this helper above `checkPoschiContext`:
-
-```ts
-function instrumentationGapsOf(o: Record<string, unknown>): string[] {
-  return Array.isArray(o.instrumentationGaps)
-    ? o.instrumentationGaps.filter((x): x is string => typeof x === 'string')
-    : []
-}
-```
-
-Then append to the file:
+Append to `context.ts`:
 
 ```ts
 /**
@@ -1190,25 +1603,52 @@ export function loadPoschiContext(path = POSCHI_CONTEXT_PATH): ContextLoad {
 /**
  * Merge an incoming change list onto the existing one.
  *
- * Keyed on date plus text, so re-running the prompt updates what it re-finds
- * and leaves everything else alone. Regenerating the file must not be able to
- * erase history the owner accumulated — a change from four months ago is what
- * makes a current movement interpretable.
+ * Keyed on `changeId`, which the schema requires to be stable and unique, so
+ * re-running the prompt updates what it re-finds and leaves everything else
+ * alone. Regenerating the file must not be able to erase history the owner
+ * accumulated — a change from four months ago is what makes a current movement
+ * interpretable.
  */
 export function mergeChanges(existing: PoschiChange[], incoming: PoschiChange[]): PoschiChange[] {
-  const keyOf = (c: PoschiChange) => `${c.date}::${c.what}`
-  const byKey = new Map<string, PoschiChange>()
-  for (const c of existing) byKey.set(keyOf(c), c)
-  for (const c of incoming) byKey.set(keyOf(c), c)
+  const byId = new Map<string, PoschiChange>()
+  for (const c of existing) byId.set(c.changeId, c)
+  for (const c of incoming) byId.set(c.changeId, c)
 
   // Newest first; undated last, because a change nobody could date cannot be
   // placed against a window and should not push a dated one down.
-  return [...byKey.values()].sort((a, b) => {
+  return [...byId.values()].sort((a, b) => {
     const ad = a.date === 'unknown', bd = b.date === 'unknown'
     if (ad !== bd) return ad ? 1 : -1
-    if (ad && bd) return a.what.localeCompare(b.what)
+    if (ad && bd) return a.changeId.localeCompare(b.changeId)
     return b.date.localeCompare(a.date)
   })
+}
+
+/**
+ * The changes that still describe reality.
+ *
+ * History is append-only: a correction is a new record and the original stays
+ * in the file. Reasoning has to use the correction and not both, or a rollout
+ * that was corrected from "everyone" to "a random tenth" would be counted
+ * twice, under two different scopes.
+ */
+export function activeChanges(changes: PoschiChange[]): PoschiChange[] {
+  const corrected = new Set(
+    changes.map((c) => c.correctsChangeId).filter((x): x is string => typeof x === 'string'),
+  )
+  return changes.filter((c) => !corrected.has(c.changeId))
+}
+
+/** Whether a rollout reached real users at all.
+ *
+ *  A staging or internal-only release cannot have moved a production metric, so
+ *  offering it as a candidate cause would invent a reason for a movement it
+ *  could not have produced. An unreadable scope is excluded for the same
+ *  reason: it is not known to have reached anyone. */
+export function isProductionScope(scope: string): boolean {
+  const s = String(scope ?? '').trim()
+  if (!s) return false
+  return !NON_PRODUCTION_SCOPES.includes(s)
 }
 
 /** Whether a rollout assigned people at random.
@@ -1220,6 +1660,24 @@ export function mergeChanges(existing: PoschiChange[], incoming: PoschiChange[])
 export function isRandomisedScope(scope: string): boolean {
   return /^random_\d+(?:_percent)?$/.test(String(scope ?? '').trim())
 }
+
+/**
+ * Whether the repository history was actually read across this window.
+ *
+ * Gates one specific inference. "No recorded change touches this metric" is
+ * informative — it makes composition and external likelier — but only when
+ * somebody looked. If the review started after the window began, absence of a
+ * record says nothing at all about absence of a change, and the report must not
+ * reason from it.
+ */
+export function coversWindow(coverage: PoschiCoverage, from: string, to: string): boolean {
+  const f = Date.parse(coverage.reviewedFrom)
+  const t = Date.parse(coverage.reviewedTo)
+  const wf = Date.parse(from)
+  const wt = Date.parse(to)
+  if (![f, t, wf, wt].every(Number.isFinite)) return false
+  return f <= wf && t >= wt
+}
 ```
 
 - [ ] **Step 4: Run the test to verify it passes**
@@ -1228,16 +1686,17 @@ export function isRandomisedScope(scope: string): boolean {
 cd daemon && npx vitest run src/integrations/poschi/decisions/__tests__/context.test.ts
 ```
 
-Expected: PASS, 20 tests.
+Expected: PASS, 27 tests.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add daemon/src/integrations/poschi/decisions/
-git commit -m "feat(poschi): gate, load and merge the business context file"
+git commit -m "feat(poschi): load and merge the context file, append-only with corrections"
 ```
 
 ---
+
 
 ## Task 6: Context sharpening, and the superset invariant
 
@@ -1262,48 +1721,7 @@ The safety property of the whole feature: a context file can make the report mor
 import { describe, it, expect } from 'vitest'
 import { sharpen, decideFor } from '../decide.js'
 import { baseExplanations } from '../explanations.js'
-import { checkPoschiContext, type ContextLoad } from '../context.js'
-import type { PoschiMetricInput, PoschiReportInput } from '../../ingest/schema.js'
-
-const METRIC = (over: Partial<PoschiMetricInput> = {}): PoschiMetricInput => ({
-  resource: 'provider_activation',
-  metricDefinition: 'Share of registering providers reaching a first booking.',
-  sampleSize: 318,
-  validity: 'usable',
-  overall: { rate: 0.42 },
-  comparison: { rate: 0.61 },
-  segments: [
-    { cohort: 'last_30_days', rate: 0.42, n: 318 },
-    { cohort: 'previous_30_days', rate: 0.61, n: 294 },
-  ],
-  dataQuality: { missingDataNotes: [], trackingNotes: [], privacyLevel: 'aggregate_only' },
-  ...over,
-})
-
-const PERIOD = { from: '2026-09-06', to: '2026-09-13', timezone: 'Europe/London' }
-
-const CTX = (over: Record<string, unknown> = {}): ContextLoad => checkPoschiContext({
-  schemaVersion: '1.0',
-  generatedAt: '2026-09-14',
-  business: { summary: 'A marketplace.', sides: ['providers'], note: '' },
-  surfaces: [{
-    id: 'provider_signup', name: 'Provider signup', side: 'providers',
-    steps: [{ name: 'Account created', instrumented: true, event: 'provider_registered' }],
-    repoPaths: ['apps/web/src/onboarding/**'], note: '',
-  }],
-  levers: [{
-    id: 'onboarding_flow', name: 'Provider onboarding flow', what: 'Change the signup steps.',
-    kind: 'code', affects: ['provider_activation'], surfaces: ['provider_signup'],
-    repoPaths: ['apps/web/src/onboarding/**'],
-    effort: 'days', reversible: true, canStageRollout: true, note: '',
-  }],
-  changes: [],
-  instrumentationGaps: [],
-  constraints: [],
-  ...over,
-})
-
-const ABSENT: ContextLoad = { state: 'absent', path: '/nowhere/poschi-context.json' }
+import { CTX, CHANGE, LEVER, METRIC, REPORT, PERIOD, ABSENT } from './fixtures.js'
 
 describe('context sharpening', () => {
   // The invariant, asserted directly.
@@ -1311,8 +1729,10 @@ describe('context sharpening', () => {
     const contexts: ContextLoad[] = [
       ABSENT,
       CTX(),
-      CTX({ changes: [{ date: '2026-09-09', what: 'Reworked signup.', levers: ['onboarding_flow'], surfaces: [], scope: 'all', intended: '', outcome: null, note: '' }] }),
-      CTX({ instrumentationGaps: ['No event between steps.'] }),
+      CTX({ changes: [CHANGE({ date: '2026-09-09', what: 'Reworked signup.' })] }),
+      CTX({ changes: [CHANGE({ scope: 'staging_only' })] }),
+      CTX({ coverage: { repoHistoryReviewedFrom: 'unknown', repoHistoryReviewedTo: 'unknown', notes: [] } }),
+      CTX({ instrumentationGaps: [{ id: 'g', surfaceId: 'provider_signup', description: 'No event between steps.', impact: 'medium', recommendedMeasurement: '', note: '' }] }),
       { state: 'malformed', path: '/x', detail: 'bad' },
       { state: 'refused', path: '/x', rejections: [{ path: 'constraints[0]', detail: 'email' }] },
     ]
@@ -1326,12 +1746,7 @@ describe('context sharpening', () => {
   })
 
   it('dates the mechanism branch when a change in the window touches the metric', () => {
-    const ctx = CTX({
-      changes: [{
-        date: '2026-09-09', what: 'Provider signup now requires ID verification.',
-        levers: ['onboarding_flow'], surfaces: [], scope: 'all', intended: '', outcome: null, note: '',
-      }],
-    })
+    const ctx = CTX({ changes: [CHANGE({ date: '2026-09-09' })] })
     const mechanism = sharpen(baseExplanations(METRIC()), METRIC(), ctx, PERIOD)
       .find((e) => e.kind === 'mechanism')!
     expect(mechanism.liveness).toBe('live')
@@ -1342,10 +1757,7 @@ describe('context sharpening', () => {
   // A change seven days before a seven-day window is still visible in it.
   it('counts a change one window-length before the window', () => {
     const ctx = CTX({
-      changes: [{
-        date: '2026-09-01', what: 'Reworked signup.', levers: ['onboarding_flow'],
-        surfaces: [], scope: 'all', intended: '', outcome: null, note: '',
-      }],
+      changes: [CHANGE({ date: '2026-09-01', what: 'Reworked signup.', levers: ['provider_onboarding_flow'], scope: 'all', outcome: null })],
     })
     expect(sharpen(baseExplanations(METRIC()), METRIC(), ctx, PERIOD)
       .find((e) => e.kind === 'mechanism')!.reason).toContain('2026-09-01')
@@ -1353,10 +1765,7 @@ describe('context sharpening', () => {
 
   it('ignores a change far outside the window', () => {
     const ctx = CTX({
-      changes: [{
-        date: '2026-04-01', what: 'Ancient rework.', levers: ['onboarding_flow'],
-        surfaces: [], scope: 'all', intended: '', outcome: null, note: '',
-      }],
+      changes: [CHANGE({ date: '2026-04-01', what: 'Ancient rework.', levers: ['provider_onboarding_flow'], scope: 'all', outcome: null })],
     })
     expect(sharpen(baseExplanations(METRIC()), METRIC(), ctx, PERIOD)
       .find((e) => e.kind === 'mechanism')!.reason).not.toContain('Ancient')
@@ -1421,7 +1830,10 @@ import {
   baseExplanations, cohortComparisonOf, EXPLANATION_ORDER,
   type Explanation, type ExplanationKind,
 } from './explanations.js'
-import { type ContextLoad, type PoschiChange, type PoschiLever } from './context.js'
+import {
+  activeChanges, coversWindow, isProductionScope,
+  type ContextLoad, type PoschiChange, type PoschiLever,
+} from './context.js'
 
 export type Period = PoschiReportInput['period']
 
@@ -1443,6 +1855,13 @@ export function leversFor(ctx: ContextLoad, metric: string): PoschiLever[] {
  *
  * Inside the window, or up to one window-length before it: a change seven days
  * before a seven-day window is still visible in that window's figures.
+ *
+ * Three filters, and each drops something that would otherwise be offered as a
+ * cause it cannot be. Corrected records, because the correction supersedes them
+ * and counting both would place one rollout under two scopes. Undated records,
+ * because they cannot be placed against a window. And non-production scopes —
+ * a staging or internal-only release never reached a user, so it cannot have
+ * moved a production metric.
  */
 export function changesInWindow(ctx: ContextLoad, metric: string, period: Period): PoschiChange[] {
   if (ctx.state !== 'loaded') return []
@@ -1450,8 +1869,9 @@ export function changesInWindow(ctx: ContextLoad, metric: string, period: Period
   if (leverIds.size === 0) return []
 
   const span = daysBetween(period.from, period.to) ?? 7
-  return ctx.context.changes.filter((c) => {
+  return activeChanges(ctx.context.changes).filter((c) => {
     if (c.date === 'unknown') return false
+    if (!isProductionScope(c.scope)) return false
     if (!c.levers.some((id) => leverIds.has(id))) return false
     const fromStart = daysBetween(period.from, c.date)
     const toEnd = daysBetween(c.date, period.to)
@@ -1461,20 +1881,33 @@ export function changesInWindow(ctx: ContextLoad, metric: string, period: Period
   })
 }
 
-/** Instrumentation gaps reachable from this metric, via its levers' surfaces. */
+/**
+ * Instrumentation gaps reachable from this metric.
+ *
+ * Linked by id — metric → levers → surfaces → `gap.surfaceId` — rather than by
+ * matching prose. A gap naming no surface is kept: the author recorded a blind
+ * spot and could not attribute it, which is still worth a reader knowing.
+ */
 export function gapsFor(ctx: ContextLoad, metric: string): string[] {
   if (ctx.state !== 'loaded') return []
   const surfaces = new Set(leversFor(ctx, metric).flatMap((l) => l.surfaces))
   if (surfaces.size === 0) return []
-  // A gap is free text; it is attributed to this metric when the context names
-  // at least one surface the metric can be reached from, plus the uninstrumented
-  // steps on those surfaces.
-  const uninstrumented = ctx.context.surfaces
+  return ctx.context.instrumentationGaps
+    .filter((g) => !g.surfaceId || surfaces.has(g.surfaceId))
+    .map((g) => g.description)
+}
+
+/** Uninstrumented steps on the surfaces this metric can be reached from.
+ *
+ *  A gap the author did not write down but the step list implies. A step that
+ *  exists in the UI and emits nothing is a blind spot whether or not anybody
+ *  listed it. */
+export function uninstrumentedStepsFor(ctx: ContextLoad, metric: string): string[] {
+  if (ctx.state !== 'loaded') return []
+  const surfaces = new Set(leversFor(ctx, metric).flatMap((l) => l.surfaces))
+  return ctx.context.surfaces
     .filter((s) => surfaces.has(s.id))
-    .some((s) => s.steps.some((st) => !st.instrumented))
-  return uninstrumented || ctx.context.instrumentationGaps.length > 0
-    ? ctx.context.instrumentationGaps
-    : []
+    .flatMap((s) => s.steps.filter((st) => !st.instrumented).map((st) => `${s.name}: ${st.name}`))
 }
 
 /**
@@ -1486,23 +1919,42 @@ export function sharpen(
   base: Explanation[], metric: PoschiMetricInput, ctx: ContextLoad, period: Period,
 ): Explanation[] {
   const changes = changesInWindow(ctx, metric.resource, period)
-  const gaps = gapsFor(ctx, metric.resource)
+  const gaps = [...gapsFor(ctx, metric.resource), ...uninstrumentedStepsFor(ctx, metric.resource)]
 
   return base.map((e) => {
     if (e.kind === 'mechanism') {
       if (changes.length > 0) {
         const c = changes[0]!
         const more = changes.length > 1 ? ` (and ${changes.length - 1} other recorded change(s))` : ''
+        const hedge = c.verification === 'verified'
+          ? ''
+          : ` This change is recorded as "${c.verification}" rather than verified.`
         return {
           ...e,
-          reason: `${c.date}: ${c.what}${more} This landed close enough to the window to show up in it.`,
+          reason: `${c.date}: ${c.what}${more} This landed close enough to the window to show up in it.${hedge}`,
         }
       }
-      if (ctx.state === 'loaded' && leversFor(ctx, metric.resource).length > 0) {
+      // Only say "nothing changed" when somebody actually looked. If the
+      // history review started after the window began, absence of a record says
+      // nothing about absence of a change, and reasoning from it would invent
+      // evidence out of the author having stopped reading.
+      if (
+        ctx.state === 'loaded'
+        && leversFor(ctx, metric.resource).length > 0
+        && coversWindow(ctx.context.coverage, period.from, period.to)
+      ) {
         return {
           ...e,
           reason: 'No recorded change in this window touches this metric, which makes a change in who was '
             + 'measured, or something outside Poschi, the likelier account.',
+        }
+      }
+      if (ctx.state === 'loaded' && !coversWindow(ctx.context.coverage, period.from, period.to)) {
+        return {
+          ...e,
+          reason: `Something about the product or the process may have changed. The change history was `
+            + `reviewed from ${ctx.context.coverage.reviewedFrom} to ${ctx.context.coverage.reviewedTo}, which `
+            + 'does not span this window, so nothing here can be read as evidence that nothing changed.',
         }
       }
       return e
@@ -1593,10 +2045,7 @@ describe('diagnostics', () => {
 
   it('dates the mechanism diagnostic when a change is known', () => {
     const ctx = CTX({
-      changes: [{
-        date: '2026-09-09', what: 'Reworked signup.', levers: ['onboarding_flow'],
-        surfaces: [], scope: 'all', intended: '', outcome: null, note: '',
-      }],
+      changes: [CHANGE({ date: '2026-09-09', what: 'Reworked signup.', levers: ['provider_onboarding_flow'], scope: 'all', outcome: null })],
     })
     const d = decideFor(METRIC(), ctx, PERIOD)
     const a = diagnosticsFor(d.explanations, METRIC(), ctx, PERIOD).find((x) => x.branch === 'mechanism')!
@@ -1606,10 +2055,7 @@ describe('diagnostics', () => {
   // The intervention already happened and the data already exists.
   it('raises measuring an unmeasured change as its own action', () => {
     const ctx = CTX({
-      changes: [{
-        date: '2026-09-09', what: 'Reworked signup.', levers: ['onboarding_flow'],
-        surfaces: [], scope: 'all', intended: 'Fewer no-shows.', outcome: null, note: '',
-      }],
+      changes: [CHANGE({ date: '2026-09-09', what: 'Reworked signup.', levers: ['provider_onboarding_flow'], scope: 'all', outcome: null })],
     })
     const d = decideFor(METRIC(), ctx, PERIOD)
     const a = diagnosticsFor(d.explanations, METRIC(), ctx, PERIOD).find((x) => x.kind === 'measure_unmeasured')
@@ -1619,10 +2065,7 @@ describe('diagnostics', () => {
 
   it('does not raise it when the change was already measured', () => {
     const ctx = CTX({
-      changes: [{
-        date: '2026-09-09', what: 'Reworked signup.', levers: ['onboarding_flow'],
-        surfaces: [], scope: 'all', intended: '', outcome: 'Activation fell 19 points.', note: '',
-      }],
+      changes: [CHANGE({ date: '2026-09-09', what: 'Reworked signup.', levers: ['provider_onboarding_flow'], scope: 'all', outcome: 'Activation fell 19 points.' })],
     })
     const d = decideFor(METRIC(), ctx, PERIOD)
     expect(diagnosticsFor(d.explanations, METRIC(), ctx, PERIOD)
@@ -1670,6 +2113,9 @@ export interface DecisionAction {
   reversible: boolean | null
   leverId: string | null
   repoPaths: string[]
+  /** The flag or config key that gates this lever, when the context names one.
+   *  What a staged rollout would actually be switched on with. */
+  featureFlag: string | null
   priorAttempt: { date: string; outcome: string | null } | null
 }
 
@@ -1708,6 +2154,7 @@ export function diagnosticsFor(
     reversible: null,
     leverId: null,
     repoPaths: [] as string[],
+    featureFlag: null,
     priorAttempt: null,
   }
 
@@ -1800,7 +2247,10 @@ export function diagnosticsFor(
 Add `Effort` to the `./context.js` import at the top of `decide.ts`:
 
 ```ts
-import { type ContextLoad, type Effort, type PoschiChange, type PoschiLever } from './context.js'
+import {
+  activeChanges, coversWindow, isProductionScope,
+  type ContextLoad, type Effort, type PoschiChange, type PoschiLever,
+} from './context.js'
 ```
 
 (`isRandomisedScope` joins this import in Task 8, where it is first used. Adding
@@ -1847,35 +2297,54 @@ describe('remedials', () => {
     expect(remedialsFor('provider_activation', ABSENT)).toEqual([])
   })
 
-  it('turns a lever into an action carrying its cost and repo paths', () => {
+  it('turns a lever into an action carrying its cost, repo paths and flag', () => {
     const a = remedialsFor('provider_activation', CTX())[0]!
     expect(a.kind).toBe('remedial')
-    expect(a.leverId).toBe('onboarding_flow')
+    expect(a.leverId).toBe('provider_onboarding_flow')
     expect(a.executor).toBe('claude_code')
     expect(a.effort).toBe('days')
     expect(a.repoPaths).toEqual(['apps/web/src/onboarding/**'])
+    expect(a.featureFlag).toBe('provider_onboarding_v2')
     expect(a.settles).toEqual([])
   })
 
-  it('marks a business lever as the owner\'s call and gives it no repo paths', () => {
+  it('marks a business lever as the owner's call and gives it no repo paths', () => {
     const ctx = CTX({
-      levers: [{
-        id: 'channel_mix', name: 'Paid acquisition channel mix', what: 'Change where providers come from.',
-        kind: 'business', affects: ['provider_activation'], surfaces: [], repoPaths: [],
-        effort: 'weeks', reversible: true, canStageRollout: false, note: '',
-      }],
+      levers: [LEVER({ id: 'channel_mix', name: 'Paid acquisition channel mix', kind: 'business',
+        surfaces: [], repoPaths: [], effort: 'weeks', canStageRollout: false, featureFlagOrConfig: null })],
     })
     const a = remedialsFor('provider_activation', ctx)[0]!
     expect(a.executor).toBe('owner')
     expect(a.repoPaths).toEqual([])
   })
 
+  // "Do not recommend changes against deprecated or disabled levers." Proposing
+  // work against something that no longer exists wastes a run at best and
+  // reintroduces removed behaviour at worst.
+  it('skips a lever that is deprecated or disabled', () => {
+    for (const status of ['deprecated', 'disabled']) {
+      expect(remedialsFor('provider_activation', CTX({ levers: [LEVER({ status })] })), status).toEqual([])
+    }
+  })
+
+  it('keeps an experimental or unknown lever, and says which it is', () => {
+    for (const status of ['experimental', 'unknown']) {
+      const a = remedialsFor('provider_activation', CTX({ levers: [LEVER({ status })] }))
+      expect(a, status).toHaveLength(1)
+      expect(a[0]!.text, status).toContain(status)
+    }
+  })
+
+  // A lever the author inferred from naming is not one they confirmed exists.
+  it('flags a lever that was inferred rather than verified', () => {
+    const a = remedialsFor('provider_activation', CTX({ levers: [LEVER({ verification: 'inferred' })] }))[0]!
+    expect(a.text).toContain('inferred')
+  })
+
   it('carries a prior attempt rather than hiding it', () => {
     const ctx = CTX({
-      changes: [{
-        date: '2026-06-01', what: 'Reworked onboarding.', levers: ['onboarding_flow'], surfaces: [],
-        scope: 'all', intended: '', outcome: 'No measurable change.', note: '',
-      }],
+      changes: [CHANGE({ changeId: 'c_old', date: '2026-06-01', what: 'Reworked onboarding.',
+        outcome: 'No measurable change.' })],
     })
     const a = remedialsFor('provider_activation', ctx)[0]!
     expect(a.priorAttempt).toEqual({ date: '2026-06-01', outcome: 'No measurable change.' })
@@ -1883,16 +2352,14 @@ describe('remedials', () => {
 })
 
 describe('the causal upgrade', () => {
+  const RANDOMISED = (over: Record<string, unknown> = {}) => CHANGE({
+    date: '2026-09-09', what: 'New onboarding to a random tenth of providers.',
+    scope: 'random_10_percent', rolloutMechanism: 'percentage_rollout', ...over,
+  })
+
   // The only route above correlation in this whole system.
-  it('lifts a metric to quasi-experimental for a randomised rollout in the window', () => {
-    const ctx = CTX({
-      changes: [{
-        date: '2026-09-09', what: 'New onboarding to a random tenth of providers.',
-        levers: ['onboarding_flow'], surfaces: [], scope: 'random_10_percent',
-        intended: '', outcome: null, note: '',
-      }],
-    })
-    const u = causalUpgradeFor('provider_activation', ctx, PERIOD)
+  it('lifts a metric to quasi-experimental for a verified randomised rollout in the window', () => {
+    const u = causalUpgradeFor('provider_activation', CTX({ changes: [RANDOMISED()] }), PERIOD)
     expect(u).not.toBeNull()
     expect(u!.to).toBe('quasi_experimental')
     expect(u!.changeDate).toBe('2026-09-09')
@@ -1900,24 +2367,50 @@ describe('the causal upgrade', () => {
     expect(u!.limits.join(' ')).toContain('not designed as an experiment')
   })
 
+  it('accepts a feature flag as the mechanism for a randomised rollout', () => {
+    expect(causalUpgradeFor('provider_activation',
+      CTX({ changes: [RANDOMISED({ rolloutMechanism: 'feature_flag' })] }), PERIOD)).not.toBeNull()
+  })
+
   it('does not lift a full rollout or a named segment', () => {
-    for (const scope of ['all', 'all_new_providers', 'segment:uk_only', 'unknown']) {
-      const ctx = CTX({
-        changes: [{
-          date: '2026-09-09', what: 'New onboarding.', levers: ['onboarding_flow'], surfaces: [],
-          scope, intended: '', outcome: null, note: '',
-        }],
-      })
+    for (const scope of ['all', 'all_new_providers', 'segment:uk_only', 'unknown', 'internal_only']) {
+      const ctx = CTX({ changes: [RANDOMISED({ scope })] })
       expect(causalUpgradeFor('provider_activation', ctx, PERIOD), scope).toBeNull()
     }
   })
 
+  // A scope claiming randomisation with a mechanism that cannot randomise is a
+  // contradiction in the file. The cautious reading is the one that claims less.
+  it('does not lift a randomised scope whose mechanism could not have randomised', () => {
+    for (const rolloutMechanism of ['direct_release', 'database_migration', 'manual_ops_change', 'unknown']) {
+      const ctx = CTX({ changes: [RANDOMISED({ rolloutMechanism })] })
+      expect(causalUpgradeFor('provider_activation', ctx, PERIOD), rolloutMechanism).toBeNull()
+    }
+  })
+
+  // Raising the ceiling on a change nobody confirmed would let an inference
+  // about the repository become a claim about causation.
+  it('does not lift a change that was not verified', () => {
+    for (const verification of ['inferred', 'unknown']) {
+      const ctx = CTX({ changes: [RANDOMISED({ verification })] })
+      expect(causalUpgradeFor('provider_activation', ctx, PERIOD), verification).toBeNull()
+    }
+  })
+
   it('does not lift a randomised rollout outside the window', () => {
+    const ctx = CTX({ changes: [RANDOMISED({ date: '2026-04-01' })] })
+    expect(causalUpgradeFor('provider_activation', ctx, PERIOD)).toBeNull()
+  })
+
+  // A correction that downgrades the scope must win over the original.
+  it('respects a correction that says the rollout was not randomised', () => {
     const ctx = CTX({
-      changes: [{
-        date: '2026-04-01', what: 'Old test.', levers: ['onboarding_flow'], surfaces: [],
-        scope: 'random_10_percent', intended: '', outcome: null, note: '',
-      }],
+      changes: [
+        RANDOMISED({ changeId: 'c_orig' }),
+        CHANGE({ changeId: 'c_fix', date: '2026-09-09', what: 'It went to everyone, not a random tenth.',
+          scope: 'all', rolloutMechanism: 'direct_release', verification: 'corrected',
+          correctsChangeId: 'c_orig' }),
+      ],
     })
     expect(causalUpgradeFor('provider_activation', ctx, PERIOD)).toBeNull()
   })
@@ -1932,7 +2425,7 @@ describe('deciding for a whole report', () => {
   it('groups remedials under the branch they act on', () => {
     const d = decideAll(REPORT([METRIC()]), CTX())[0]!
     const mechanism = d.actionsByBranch.find((g) => g.branch === 'mechanism')!
-    expect(mechanism.actions.some((a) => a.leverId === 'onboarding_flow')).toBe(true)
+    expect(mechanism.actions.some((a) => a.leverId === 'provider_onboarding_flow')).toBe(true)
   })
 
   it('surfaces one best diagnostic', () => {
@@ -1963,7 +2456,8 @@ First add `isRandomisedScope` to the `./context.js` import at the top of `decide
 
 ```ts
 import {
-  isRandomisedScope, type ContextLoad, type Effort, type PoschiChange, type PoschiLever,
+  activeChanges, coversWindow, isProductionScope, isRandomisedScope,
+  type ContextLoad, type Effort, type PoschiChange, type PoschiLever,
 } from './context.js'
 ```
 
@@ -1975,28 +2469,43 @@ Then append to `decide.ts`:
  *
  * Empty without a context file, and that is honest: FlowAgent does not know
  * what Poschi can change until somebody tells it.
+ *
+ * Deprecated and disabled levers are skipped outright. Everything else that is
+ * less than certain — an experimental lever, one the author only inferred — is
+ * kept and labelled, because a reader can weigh a caveat but cannot weigh a
+ * recommendation that hid one.
  */
 export function remedialsFor(metric: string, ctx: ContextLoad): DecisionAction[] {
   if (ctx.state !== 'loaded') return []
 
-  return leversFor(ctx, metric).map((lever) => {
-    const prior = ctx.context.changes
-      .filter((c) => c.levers.includes(lever.id) && c.outcome !== null)
-      .sort((a, b) => b.date.localeCompare(a.date))[0]
+  return leversFor(ctx, metric)
+    .filter((l) => l.status !== 'deprecated' && l.status !== 'disabled')
+    .map((lever) => {
+      const prior = activeChanges(ctx.context.changes)
+        .filter((c) => c.levers.includes(lever.id) && c.outcome !== null)
+        .sort((a, b) => b.date.localeCompare(a.date))[0]
 
-    return {
-      kind: 'remedial' as const,
-      branch: 'mechanism' as const,
-      settles: [],
-      text: `${lever.name}. ${lever.what}`.trim(),
-      executor: lever.kind === 'code' ? ('claude_code' as const) : ('owner' as const),
-      effort: lever.effort,
-      reversible: lever.reversible,
-      leverId: lever.id,
-      repoPaths: lever.kind === 'code' ? lever.repoPaths : [],
-      priorAttempt: prior ? { date: prior.date, outcome: prior.outcome } : null,
-    }
-  }).sort(compareActions)
+      const caveats: string[] = []
+      if (lever.status !== 'active') caveats.push(`this lever is recorded as ${lever.status}`)
+      if (lever.verification !== 'verified') {
+        caveats.push(`it was ${lever.verification} rather than verified in the repository`)
+      }
+
+      return {
+        kind: 'remedial' as const,
+        branch: 'mechanism' as const,
+        settles: [],
+        text: `${lever.name}. ${lever.what}`.trim()
+          + (caveats.length ? ` (Note: ${caveats.join('; ')}.)` : ''),
+        executor: lever.kind === 'code' ? ('claude_code' as const) : ('owner' as const),
+        effort: lever.effort,
+        reversible: lever.reversible,
+        leverId: lever.id,
+        repoPaths: lever.kind === 'code' ? lever.repoPaths : [],
+        featureFlag: lever.featureFlagOrConfig,
+        priorAttempt: prior ? { date: prior.date, outcome: prior.outcome } : null,
+      }
+    }).sort(compareActions)
 }
 
 export interface CausalUpgrade {
@@ -2016,7 +2525,16 @@ export interface CausalUpgrade {
  * verified, and no comparison was registered in advance.
  */
 export function causalUpgradeFor(metric: string, ctx: ContextLoad, period: Period): CausalUpgrade | null {
-  const change = changesInWindow(ctx, metric, period).find((c) => isRandomisedScope(c.scope))
+  const change = changesInWindow(ctx, metric, period).find((c) =>
+    // Three conditions, and all three have to hold. The scope has to say people
+    // were assigned at random. The mechanism has to be one that could actually
+    // do that — a scope reading "random_10_percent" against a direct release is
+    // a contradiction in the file, and the reading that claims less wins. And
+    // the record has to be verified, or an inference about the repository would
+    // become a claim about causation.
+    isRandomisedScope(c.scope)
+    && (c.rolloutMechanism === 'percentage_rollout' || c.rolloutMechanism === 'feature_flag')
+    && c.verification === 'verified')
   if (!change) return null
   return {
     to: 'quasi_experimental',
@@ -2025,8 +2543,8 @@ export function causalUpgradeFor(metric: string, ctx: ContextLoad, period: Perio
     limits: [
       'The rollout was not designed as an experiment, so nothing was decided in advance about what would '
         + 'count as a result.',
-      'Assignment was recorded as randomised in the context file but has not been verified against the '
-        + 'rollout itself.',
+      `Assignment was recorded in the context file as "${change.scope}" via ${change.rolloutMechanism}, but `
+        + 'has not been verified against the rollout itself.',
       'No comparison was registered before the change shipped, so the figures were chosen after seeing them.',
     ],
   }
@@ -2121,46 +2639,7 @@ git commit -m "feat(poschi): actions under each branch, and the one route above 
 import { describe, it, expect } from 'vitest'
 import { renderDecisionLines, decisionStrings, contextNote, NO_CONTEXT_NOTE } from '../render.js'
 import { decideAll } from '../decide.js'
-import { checkPoschiContext, type ContextLoad } from '../context.js'
-import type { PoschiMetricInput, PoschiReportInput } from '../../ingest/schema.js'
-
-const PERIOD = { from: '2026-09-06', to: '2026-09-13', timezone: 'Europe/London' }
-
-const METRIC = (over: Partial<PoschiMetricInput> = {}): PoschiMetricInput => ({
-  resource: 'provider_activation',
-  metricDefinition: 'Share of registering providers reaching a first booking.',
-  sampleSize: 318, validity: 'usable',
-  overall: { rate: 0.42 }, comparison: { rate: 0.61 },
-  segments: [
-    { cohort: 'last_30_days', rate: 0.42, n: 318 },
-    { cohort: 'previous_30_days', rate: 0.61, n: 294 },
-  ],
-  dataQuality: { missingDataNotes: [], trackingNotes: [], privacyLevel: 'aggregate_only' },
-  ...over,
-})
-
-const REPORT = (metrics = [METRIC()]): PoschiReportInput => ({
-  schemaVersion: '1.0', reportType: 'weekly_intelligence', reportId: 'w37',
-  generatedAt: '2026-09-14T00:00:00.000Z', period: PERIOD,
-  privacyLevel: 'aggregate_only', sourceSystem: 'poschi', metrics,
-})
-
-const ABSENT: ContextLoad = { state: 'absent', path: '/nowhere/poschi-context.json' }
-const REFUSED: ContextLoad = {
-  state: 'refused', path: '/x/poschi-context.json',
-  rejections: [{ path: 'constraints[0]', detail: 'contains what looks like an email address' }],
-}
-
-const CTX = checkPoschiContext({
-  schemaVersion: '1.0', generatedAt: '2026-09-14',
-  business: { summary: 'A marketplace.', sides: ['providers'], note: '' },
-  surfaces: [], changes: [], instrumentationGaps: [], constraints: [],
-  levers: [{
-    id: 'onboarding_flow', name: 'Provider onboarding flow', what: 'Change the signup steps.',
-    kind: 'code', affects: ['provider_activation'], surfaces: [], repoPaths: ['apps/web/src/onboarding/**'],
-    effort: 'days', reversible: true, canStageRollout: true, note: '',
-  }],
-})
+import { CTX, CHANGE, LEVER, METRIC, REPORT, ABSENT, REFUSED } from './fixtures.js'
 
 const text = (ctx: ContextLoad, metrics = [METRIC()]) =>
   renderDecisionLines(decideAll(REPORT(metrics), ctx), contextNote(ctx)).join('\n')
@@ -2201,34 +2680,12 @@ describe('rendering the section', () => {
   })
 
   it('marks a business decision as the owner\'s call', () => {
-    const ctx = checkPoschiContext({
-      schemaVersion: '1.0', generatedAt: '2026-09-14',
-      business: { summary: 'A marketplace.', sides: [], note: '' },
-      surfaces: [], changes: [], instrumentationGaps: [], constraints: [],
-      levers: [{
-        id: 'channel_mix', name: 'Paid channel mix', what: 'Change where providers come from.',
-        kind: 'business', affects: ['provider_activation'], surfaces: [], repoPaths: [],
-        effort: 'weeks', reversible: true, canStageRollout: false, note: '',
-      }],
-    })
+    const ctx = CTX({ levers: [LEVER({ id: 'channel_mix', name: 'Paid channel mix', kind: 'business', surfaces: [], repoPaths: [], effort: 'weeks', canStageRollout: false, featureFlagOrConfig: null })] })
     expect(text(ctx)).toContain('Your call')
   })
 
   it('shows a prior attempt next to the action', () => {
-    const ctx = checkPoschiContext({
-      schemaVersion: '1.0', generatedAt: '2026-09-14',
-      business: { summary: 'A marketplace.', sides: [], note: '' },
-      surfaces: [], instrumentationGaps: [], constraints: [],
-      levers: [{
-        id: 'onboarding_flow', name: 'Provider onboarding flow', what: 'Change the signup steps.',
-        kind: 'code', affects: ['provider_activation'], surfaces: [], repoPaths: [],
-        effort: 'days', reversible: true, canStageRollout: true, note: '',
-      }],
-      changes: [{
-        date: '2026-06-01', what: 'Reworked onboarding.', levers: ['onboarding_flow'], surfaces: [],
-        scope: 'all', intended: '', outcome: 'No measurable change.', note: '',
-      }],
-    })
+    const ctx = CTX({ changes: [CHANGE({ changeId: 'c_old', date: '2026-06-01', what: 'Reworked onboarding.', outcome: 'No measurable change.' })] })
     expect(text(ctx)).toContain('Tried 2026-06-01')
     expect(text(ctx)).toContain('No measurable change.')
   })
@@ -2449,6 +2906,7 @@ Append to `daemon/src/integrations/poschi/__tests__/analysis.test.ts`:
 ```ts
 import { recommendationsFromDecisions } from '../analysis.js'
 import { decideAll } from '../decisions/decide.js'
+import { CTX } from '../decisions/__tests__/fixtures.js'
 
 describe('recommendations now come from the decisions', () => {
   const METRIC_A = {
@@ -2505,6 +2963,25 @@ describe('recommendations now come from the decisions', () => {
     const draft = buildReportDraft({ report: INPUT as any, agentId: 'poschi-intelligence', context: ABSENT })
     expect(draft.decisionContextNote!.join(' ')).toContain('No business context is configured')
   })
+
+  // What a metric cannot see is true of every week it appears in, so it belongs
+  // on the report rather than being rediscovered each time.
+  it('carries a metric's known limitations into the report limitations', () => {
+    const draft = buildReportDraft({ report: INPUT as any, agentId: 'poschi-intelligence', context: CTX() })
+    expect(draft.limitations.join(' ')).toContain('Offline bookings arranged outside Poschi are not counted')
+  })
+
+  it('carries the owner constraints onto the draft', () => {
+    const draft = buildReportDraft({ report: INPUT as any, agentId: 'poschi-intelligence', context: CTX() })
+    expect(draft.decisionConstraints).toContain('One developer is available for Poschi work.')
+  })
+
+  it('gives a remedial recommendation the repo paths its lever named', () => {
+    const draft = buildReportDraft({ report: INPUT as any, agentId: 'poschi-intelligence', context: CTX() })
+    const remedial = draft.recommendations.find((r) => (r.repoPaths ?? []).length > 0)
+    expect(remedial!.repoPaths).toEqual(['apps/web/src/onboarding/**'])
+    expect(remedial!.featureFlag).toBe('provider_onboarding_v2')
+  })
 })
 ```
 
@@ -2531,6 +3008,22 @@ In `reports/types.ts`, add to `PoschiIntelligenceReport` immediately after `reco
    *  the file could describe a different file from the one these decisions were
    *  built from, and "no context is configured" must reach the page. */
   decisionContextNote?: string[]
+
+  /** What the owner said must not be proposed, flattened from the context
+   *  file's constraints. Carried so the Claude Code prompts can refuse work
+   *  that breaks them without the renderers reading the file. */
+  decisionConstraints?: string[]
+```
+
+And to `ReportRecommendation`, so a handoff knows where its own work would land:
+
+```ts
+  /** Where in the repository this would land, when a lever named it. Optional:
+   *  a recommendation derived without a context file has no repository. */
+  repoPaths?: string[]
+  /** The flag gating that area, when one is recorded. What a staged rollout
+   *  would actually be switched on with. */
+  featureFlag?: string | null
 ```
 
 In `analysis.ts`, **delete** `recommendationsFrom` (lines 245-279, including its doc comment) and add:
@@ -2563,6 +3056,8 @@ export function recommendationsFromDecisions(decisions: MetricDecision[]): Repor
           action: `If "${EXPLANATION_LABEL[group.branch].toLowerCase()}": ${a.text}`,
           priority: a.effort === 'hours' || a.effort === 'days' ? 'medium' : 'low',
           requiresApproval: true,
+          repoPaths: a.repoPaths,
+          featureFlag: a.featureFlag,
         })
       }
     }
@@ -2615,6 +3110,24 @@ and inside it, replace the `observations` line and the `recommendations` field:
     recommendations: recommendationsFromDecisions(decisions),
     decisions,
     decisionContextNote: contextNote(context),
+    decisionConstraints: context.state === 'loaded'
+      ? context.context.constraints.map((c) => c.description)
+      : [],
+```
+
+and extend `limitationsFrom`'s output with what the metrics themselves cannot
+see. A metric's blind spot is a property of the metric, not of any one week's
+figures, so it belongs on every report that carries that metric:
+
+```ts
+    limitations: [
+      ...limitationsFrom(report),
+      ...(context.state === 'loaded'
+        ? context.context.metricDefinitions
+            .filter((m) => report.metrics.some((x) => x.resource === m.id))
+            .flatMap((m) => m.knownLimitations.map((k) => `${m.name}: ${k}`))
+        : []),
+    ],
 ```
 
 Add the remaining imports:
@@ -2908,12 +3421,21 @@ Append to `daemon/src/integrations/poschi/reports/__tests__/handoff.test.ts`:
 describe('handoff prompts carry the repository context', () => {
   const OPTS = {
     repoPaths: ['apps/web/src/onboarding/**'],
+    featureFlag: 'provider_onboarding_v2',
+    // Already flattened to strings by the caller — handoff.ts takes text, not
+    // the context file's shape, so it stays independent of that schema.
     constraints: ['One developer.', 'No database migrations this quarter.'],
   }
 
   it('names the files to look at', () => {
     const h = buildHandoffs(REPORT(), OPTS)[0]!
     expect(h.prompt).toContain('apps/web/src/onboarding/**')
+  })
+
+  // A staged rollout is the only thing that can lift a finding above
+  // correlation, and it needs the flag to go through.
+  it('names the feature flag that would gate a staged rollout', () => {
+    expect(buildHandoffs(REPORT(), OPTS)[0]!.prompt).toContain('provider_onboarding_v2')
   })
 
   it('carries the owner constraints, so it cannot propose work they cannot do', () => {
@@ -2954,7 +3476,11 @@ export interface HandoffOptions {
   ownerApprovedScope?: boolean
   /** Files the change would touch, from the context file's lever. */
   repoPaths?: string[]
-  /** What the owner said must not be proposed. */
+  /** The flag or config key gating the lever, when one is recorded. */
+  featureFlag?: string | null
+  /** What the owner said must not be proposed. Plain strings: this module takes
+   *  text rather than the context file's shape, so it does not move when that
+   *  schema does. */
   constraints?: string[]
 }
 
@@ -2982,6 +3508,10 @@ function repositoryBlock(opts: HandoffOptions): string {
   if (opts.repoPaths?.length) {
     parts.push('Files this is expected to touch:', ...opts.repoPaths.map((p) => `- ${p}`))
   }
+  if (opts.featureFlag) {
+    parts.push('', `This area is gated by \`${opts.featureFlag}\`. A staged rollout goes through that flag, `
+      + 'which is what makes a controlled comparison possible here.')
+  }
   if (opts.constraints?.length) {
     parts.push('', 'Constraints the owner has set. Do not propose work that breaks these:',
       ...opts.constraints.map((c) => `- ${c}`))
@@ -2998,11 +3528,58 @@ cd daemon && npx vitest run src/integrations/poschi/reports/__tests__/handoff.te
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Pass the options in from both renderers**
+
+`buildHandoffs(report)` is called with no options today — `markdown.ts` and
+`pdf.ts` both call it bare, so nothing above would ever reach a prompt. Both
+call sites become:
+
+```ts
+buildHandoffs(report, { constraints: report.decisionConstraints ?? [] })
+```
+
+and `buildHandoff` takes the per-recommendation half off the recommendation
+itself, which is where Task 10 put it:
+
+```ts
+export function buildHandoff(
+  report: PoschiIntelligenceReport,
+  recommendation: ReportRecommendation,
+  opts: HandoffOptions = {},
+): Handoff {
+  // Repository detail travels on the recommendation, because it differs per
+  // recommendation — each came from a different lever. Constraints are the
+  // owner's and apply to all of them, so they arrive in `opts`.
+  const merged: HandoffOptions = {
+    ...opts,
+    repoPaths: opts.repoPaths ?? recommendation.repoPaths ?? [],
+    featureFlag: opts.featureFlag ?? recommendation.featureFlag ?? null,
+  }
+```
+
+and uses `merged` wherever it previously used `opts`.
+
+- [ ] **Step 6: Verify both renderers actually carry it**
+
+Add to `daemon/src/integrations/poschi/reports/__tests__/fileToDocuments.test.ts`:
+
+```ts
+  it('puts the owner constraints into the markdown handoff prompt', () => {
+    const r = renderReportMarkdown(REPORT({
+      decisionConstraints: ['No database migrations this quarter.'],
+    }))
+    expect(r.ok && r.markdown).toContain('No database migrations this quarter.')
+  })
+```
+
+Run: `cd daemon && npx vitest run src/integrations/poschi/reports/`
+Expected: PASS.
+
+- [ ] **Step 7: Commit**
 
 ```bash
 git add daemon/src/integrations/poschi/reports/
-git commit -m "feat(poschi): give the Claude Code prompt the files and the owner's constraints"
+git commit -m "feat(poschi): give the Claude Code prompt the files, the flag and the owner's constraints"
 ```
 
 ---
@@ -3183,6 +3760,32 @@ git push origin v2-production
 | §10 Error handling | 4, 5, 9 |
 | §11 Testing | throughout |
 
-**Deviation from the spec:** measurement-with-no-tracking-notes is `undetermined`, not `ruled_out` — see the note at the top of this plan. Only `noise` can be `ruled_out`, asserted in Task 3.
+**Deviations from the spec, and why:**
+
+1. Measurement-with-no-tracking-notes is `undetermined`, not `ruled_out` — see the
+   note at the top of this plan. Only `noise` can be `ruled_out`, asserted in Task 3.
+
+2. The context file is **schema 1.1**, not the 1.0 the spec's §5 describes. The
+   prompt the owner actually gave Poschi's Claude project specifies 1.1, and
+   several of its fields change what the engine may conclude:
+
+   | Field | Effect | Task |
+   |---|---|---|
+   | `coverage.repoHistoryReviewedFrom/To` | Gates the "nothing changed in this window" inference. Absence of a record is only informative where somebody looked. | 5, 6 |
+   | `changes[].scope` = `internal_only` / `staging_only` | Excluded as a cause — a staging release never reached a user. | 5, 6 |
+   | `changes[].rolloutMechanism` | Must be able to randomise before a randomised scope lifts the causal ceiling. | 8 |
+   | `changes[].verification` | Only a `verified` change lifts the ceiling. | 8 |
+   | `changes[].correctsChangeId` | History is append-only; a corrected record is superseded, not counted twice. | 5, 8 |
+   | `levers[].status` | `deprecated` / `disabled` levers generate no remedials. | 8 |
+   | `levers[].verification` | An inferred lever is labelled as such in the recommendation. | 8 |
+   | `levers[].featureFlagOrConfig` | Named in the Claude Code prompt — it is what a staged rollout switches on. | 8, 13 |
+   | `metricDefinitions[].knownLimitations` | Added to the report's limitations. | 10 |
+   | `instrumentationGaps[].surfaceId` | Gaps link to metrics by id rather than by matching prose. | 6 |
+
+   Three of these — `sides`, `instrumentationGaps` and `constraints` — are arrays
+   of **objects** in 1.1 where the 1.0 draft had strings. A loader that filtered
+   to strings would return empty arrays with no error: measurement liveness would
+   stop firing and the Claude Code prompt would stop carrying the owner's
+   constraints, both silently. Task 4 asserts the nested shapes are read.
 
 **Not covered here, and deliberately:** §12's out-of-scope list — model-written prose, automatic execution, cross-report trends, and editing the context file from the FlowAgent UI.
