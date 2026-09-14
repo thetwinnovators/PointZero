@@ -901,6 +901,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
         filename: outcome.deliveredFilename,
         documentId: outcome.documentId,
         recipient: gate.recipient,
+        configDir: opts.configDir,
         mail: createGmailAdapter(opts.configDir),
       })
       await flowOs.bus.emit({

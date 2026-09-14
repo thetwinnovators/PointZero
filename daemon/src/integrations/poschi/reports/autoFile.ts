@@ -33,14 +33,24 @@ import { isDeliverable, POSCHI_SCOPE, type PoschiIntelligenceReport } from './ty
 /** The task type whose completion means a report is ready to be filed. */
 export const ANALYSIS_TASK_TYPE = 'poschi_report_analysis'
 
-/** Who this module records its own outcomes as.
- *
- *  Also what stops it feeding itself: it reports filing with `task_completed`,
- *  which is the event it listens for, so without skipping its own actor it
- *  re-entered the bus until the depth guard cut it off — and filed five times
- *  for one report. Idempotent filing meant one document, so the only visible
- *  symptom was five identical entries in the activity feed. */
+/** Who this module records its own outcomes as. */
 export const FILING_ACTOR = 'poschi-report-filing'
+
+/**
+ * The only actor whose task_completed means a task actually finished.
+ *
+ * This is an allow-list on purpose, and the second attempt at the problem. The
+ * first was a deny-list — skip events from FILING_ACTOR — which held until a
+ * sibling subscriber started emitting task_completed too. That one re-triggered
+ * this module, which filed again and sent again: filing is idempotent so there
+ * was one document, but the email is not, and five copies went out.
+ *
+ * A deny-list has to be extended every time anything new emits into the bus,
+ * and nothing fails loudly when somebody forgets. A task genuinely completes
+ * once, and it is the orchestrator that says so, so reacting to that alone
+ * cannot be defeated by adding another emitter.
+ */
+export const TASK_COMPLETION_AUTHORITY = 'flow-orchestrator'
 
 export type AutoFileOutcome =
   | {
@@ -86,10 +96,13 @@ export function whatToFile(
   event: Pick<FlowEvent, 'type' | 'taskId' | 'actorId'>,
   task: { type?: string; outputs?: Record<string, unknown> } | null | undefined,
 ): { file: false; reason: string } | { file: true; report: PoschiIntelligenceReport } {
-  // Own-actor first, before anything else looks at the task. This module emits
-  // the same event type it subscribes to, so without this it triggers itself.
-  if (event.actorId === FILING_ACTOR) return { file: false, reason: 'this module emitted it' }
+  // Authority first, before anything else looks at the task. Several things
+  // emit task_completed, including this module and its siblings; only the
+  // orchestrator's means a task finished.
   if (event.type !== 'task_completed') return { file: false, reason: 'not a completion' }
+  if (event.actorId !== TASK_COMPLETION_AUTHORITY) {
+    return { file: false, reason: `emitted by "${event.actorId}", not the orchestrator` }
+  }
   if (!event.taskId) return { file: false, reason: 'the event names no task' }
   if (!task) return { file: false, reason: 'no such task' }
   if (task.type !== ANALYSIS_TASK_TYPE) return { file: false, reason: `task type is "${task.type}"` }

@@ -9,7 +9,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { autoFile, whatToFile, ANALYSIS_TASK_TYPE, FILING_ACTOR, type AutoFileDeps } from '../autoFile.js'
+import {
+  autoFile, whatToFile, ANALYSIS_TASK_TYPE, FILING_ACTOR, TASK_COMPLETION_AUTHORITY,
+  type AutoFileDeps,
+} from '../autoFile.js'
 import { POSCHI_SCOPE, type PoschiIntelligenceReport } from '../types.js'
 import type { FlowEvent } from '../../../../core/contracts/index.js'
 
@@ -44,7 +47,7 @@ const REPORT = (over: Partial<PoschiIntelligenceReport> = {}): PoschiIntelligenc
 })
 
 const EVENT = (over: Partial<FlowEvent> = {}): FlowEvent => ({
-  id: 'evt_1', type: 'task_completed', actorType: 'agent', actorId: 'flow-orchestrator',
+  id: 'evt_1', type: 'task_completed', actorType: 'agent', actorId: TASK_COMPLETION_AUTHORITY,
   taskId: 'task_1', entityIds: [], title: 'done', createdAt: '2026-09-14T00:00:00.000Z',
   ...over,
 } as FlowEvent)
@@ -186,25 +189,32 @@ describe('not feeding itself', () => {
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'poschi-loop-')) })
   afterEach(() => { try { rmSync(dir, { recursive: true, force: true }) } catch { /* windows lock */ } })
 
-  // It reports filing with task_completed, which is the event it subscribes to.
-  // Without skipping its own actor it re-entered the bus until the depth guard
-  // cut it off, filing five times for one report. Filing is idempotent so there
-  // was one document — the only symptom was five identical activity entries,
-  // which is precisely the kind of thing nobody notices.
-  it('ignores the event it emitted itself', () => {
-    const d = whatToFile(EVENT({ actorId: FILING_ACTOR }), TASK())
-    expect(d.file).toBe(false)
-    if (d.file) return
-    expect(d.reason).toContain('emitted it')
+  // Twice now. The first guard was a deny-list on this module's own actor,
+  // which held until a sibling subscriber also began emitting task_completed:
+  // that re-triggered this one, and because filing is idempotent but email is
+  // not, one report went out as five copies.
+  //
+  // So the rule is an allow-list. A task completes once and the orchestrator
+  // says so; anything else emitting task_completed is not a completion, whether
+  // it exists today or gets added next week.
+  it('reacts only to the orchestrator, not to any other emitter', () => {
+    for (const actorId of [FILING_ACTOR, 'poschi-report-autosend', 'something-invented-later']) {
+      const d = whatToFile(EVENT({ actorId }), TASK())
+      expect(d.file, actorId).toBe(false)
+      if (d.file) return
+      expect(d.reason, actorId).toContain('not the orchestrator')
+    }
   })
 
-  it('files exactly once when its own event is fed back in', async () => {
+  it('files exactly once when its own events are fed back in', async () => {
     const { deps, emitted, documents } = harness(dir)
     await autoFile(EVENT(), deps)
-    // Replay everything it emitted, the way the bus would.
+    // Replay everything it emitted, the way the bus does.
     for (const e of [...emitted]) {
       await autoFile(EVENT({ type: e.type, actorId: e.actorId }) as any, deps)
     }
+    // And a sibling's completion, which is what actually broke it.
+    await autoFile(EVENT({ actorId: 'poschi-report-autosend' }), deps)
     expect(documents).toHaveLength(1)
     expect(emitted).toHaveLength(1)
   })

@@ -5,8 +5,11 @@
 // flag, the review requirement, and the hash check on the bytes. What was
 // removed is a click, not a check.
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createHash } from 'node:crypto'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   maySendCopy, sendReportCopy, copySubject, copyBody, type PoschiAutoSendConfig,
 } from '../autoSend.js'
@@ -268,5 +271,64 @@ describe('the MIME encoding', () => {
     const b64Lines = m.split('\r\n').filter((l) => /^[A-Za-z0-9+/=]{20,}$/.test(l))
     expect(b64Lines.length).toBeGreaterThan(1)
     for (const l of b64Lines) expect(l.length).toBeLessThanOrEqual(76)
+  })
+})
+
+describe('never sending the same report version twice', () => {
+  const BYTES = Buffer.from('%PDF-1.7 pretend')
+  const SHA = createHash('sha256').update(BYTES).digest('hex')
+  const recipient = CONFIG().allowedRecipients[0]!
+  let dir: string
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'poschi-ledger-')) })
+  afterEach(() => { try { rmSync(dir, { recursive: true, force: true }) } catch { /* windows lock */ } })
+
+  const send = (mail: any) => sendReportCopy({
+    report: REPORT(), bytes: BYTES, expectedSha256: SHA,
+    filename: 'r.pdf', documentId: null, recipient, mail, configDir: dir,
+  })
+
+  // Filing is idempotent by document id, so a re-trigger costs nothing. An
+  // email is not, and a re-trigger costs a duplicate in somebody's inbox. That
+  // asymmetry is not hypothetical: one report went out as five copies.
+  it('sends once and refuses the repeat', async () => {
+    const sent: any[] = []
+    const mail = { sendEmail: async (p: any) => { sent.push(p); return { messageId: 'm' } } }
+    expect((await send(mail)).sent).toBe(true)
+    const second = await send(mail)
+    expect(second.sent).toBe(false)
+    expect(second.duplicate).toBe(true)
+    expect(sent).toHaveLength(1)
+  })
+
+  it('does not record a send that failed, so it can be retried', async () => {
+    const failing = { sendEmail: async () => { throw new Error('gmail said no') } }
+    expect((await send(failing)).sent).toBe(false)
+
+    const sent: any[] = []
+    const working = { sendEmail: async (p: any) => { sent.push(p); return { messageId: 'm' } } }
+    expect((await send(working)).sent).toBe(true)
+    expect(sent).toHaveLength(1)
+  })
+
+  // The reading that duplicates mail is "nothing has been sent", so an
+  // unreadable ledger must not produce it.
+  it('refuses rather than sends when the ledger cannot be read', async () => {
+    writeFileSync(join(dir, 'poschi-autosend-sent.json'), '{ not json')
+    const sent: any[] = []
+    const mail = { sendEmail: async (p: any) => { sent.push(p); return { messageId: 'm' } } }
+    expect((await send(mail)).sent).toBe(false)
+    expect(sent).toHaveLength(0)
+  })
+
+  it('tracks versions separately, so a regenerated report still goes out', async () => {
+    const sent: any[] = []
+    const mail = { sendEmail: async (p: any) => { sent.push(p); return { messageId: 'm' } } }
+    await send(mail)
+    const v2 = await sendReportCopy({
+      report: REPORT({ version: 2 }), bytes: BYTES, expectedSha256: SHA,
+      filename: 'r.pdf', documentId: null, recipient, mail, configDir: dir,
+    })
+    expect(v2.sent).toBe(true)
+    expect(sent).toHaveLength(2)
   })
 })

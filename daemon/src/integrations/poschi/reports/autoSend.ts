@@ -28,6 +28,8 @@
 // What was removed is a click, not a check.
 
 import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   isDeliverable, POSCHI_SCOPE,
   type PoschiDeliveryConfig, type PoschiReportRecipient,
@@ -170,6 +172,60 @@ export function copyBody(report: PoschiIntelligenceReport, documentId: string | 
 export interface SendCopyResult {
   sent: boolean
   outcome: PoschiReportDeliveryOutcome
+  /** True when this was stopped because the same report version had already
+   *  been emailed. Not a failure. */
+  duplicate?: boolean
+}
+
+/** Where sent report versions are remembered. */
+export function sentLedgerPath(configDir: string): string {
+  return join(configDir, 'poschi-autosend-sent.json')
+}
+
+/** The id a given report version sends under. Deterministic, so a repeat is
+ *  recognisable rather than merely likely. */
+export function outcomeIdFor(report: Pick<PoschiIntelligenceReport, 'id' | 'version'>): string {
+  return `pdo_${report.id}_v${report.version}_autosend`
+}
+
+/**
+ * Whether this report version has already gone out.
+ *
+ * Belt to the allow-list's braces, and the reason it exists is specific:
+ * filing is idempotent by document id, so a re-trigger costs nothing, while an
+ * email is not and a re-trigger costs a duplicate in somebody's inbox. That
+ * asymmetry showed up in practice — one report, five copies — so the
+ * irreversible half gets a guard the reversible half does not need.
+ *
+ * On disk rather than in memory: a restart must not make a sent report sendable
+ * again.
+ */
+export function alreadySent(outcomeId: string, configDir: string): boolean {
+  const p = sentLedgerPath(configDir)
+  if (!existsSync(p)) return false
+  try {
+    const ledger = JSON.parse(readFileSync(p, 'utf8'))
+    return Array.isArray(ledger?.sent) && ledger.sent.includes(outcomeId)
+  } catch {
+    // An unreadable ledger must not be read as "nothing has been sent" — that
+    // is the reading that duplicates mail. Treat it as already sent and let the
+    // refusal be visible.
+    return true
+  }
+}
+
+export function recordSent(outcomeId: string, configDir: string): void {
+  const p = sentLedgerPath(configDir)
+  let sent: string[] = []
+  try {
+    if (existsSync(p)) {
+      const ledger = JSON.parse(readFileSync(p, 'utf8'))
+      if (Array.isArray(ledger?.sent)) sent = ledger.sent
+    }
+  } catch { /* start a fresh ledger rather than lose the write */ }
+  if (!sent.includes(outcomeId)) sent.push(outcomeId)
+  // Bounded. A year of weekly reports is 52 entries; this is generous.
+  writeFileSync(p, JSON.stringify({ sent: sent.slice(-500) }, null, 2), 'utf8')
 }
 
 /**
@@ -186,6 +242,9 @@ export async function sendReportCopy(input: {
   filename: string
   documentId: string | null
   recipient: PoschiReportRecipient
+  /** Where the sent-ledger lives. Omit to skip the duplicate guard, which only
+   *  a test should do. */
+  configDir?: string
   mail: {
     sendEmail(p: {
       to: string; subject: string; body: string
@@ -199,7 +258,7 @@ export async function sendReportCopy(input: {
   const iso = now.toISOString()
 
   const base = {
-    id: `pdo_${report.id}_v${report.version}_autosend`,
+    id: outcomeIdFor(report),
     domainScope: POSCHI_SCOPE as typeof POSCHI_SCOPE,
     reportId: report.id,
     reportVersion: report.version,
@@ -211,6 +270,16 @@ export async function sendReportCopy(input: {
     approvalRequestId: 'auto_send_standing_config',
     actionFingerprint: expectedSha256,
     createdAt: iso,
+  }
+
+  // Already gone out? Checked before anything else, because the cost of the
+  // mistake this prevents is a duplicate in somebody's inbox.
+  if (input.configDir && alreadySent(base.id, input.configDir)) {
+    return {
+      sent: false,
+      duplicate: true,
+      outcome: { ...base, status: 'rejected', error: 'this report version has already been emailed' },
+    }
   }
 
   // The bytes have to be the bytes the record describes. Cheap, and the only
@@ -235,6 +304,7 @@ export async function sendReportCopy(input: {
       body: copyBody(report, documentId),
       attachments: [{ filename, contentType: 'application/pdf', bytes }],
     })
+    if (input.configDir) recordSent(base.id, input.configDir)
     return {
       sent: true,
       outcome: {
