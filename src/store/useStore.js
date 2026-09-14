@@ -520,6 +520,51 @@ function initKnowledgeSync() {
       console.warn('[knowledge] daemon sync unavailable this session:', err)
     }
   })()
+
+  startKnowledgeRefresh()
+}
+
+/**
+ * Pick up documents the daemon filed after this page loaded.
+ *
+ * Without this, fetchAll() ran once at startup and never again, so anything
+ * written server-side — a Poschi report filed when its review finished — stayed
+ * invisible until a manual reload. The pipeline worked, the document existed,
+ * the API served it, and My Documents showed nothing. A feature that only
+ * appears if you happen to refresh is one nobody can trust.
+ *
+ * On focus rather than on a timer: the daemon files while the user is elsewhere,
+ * and coming back to the tab is exactly when a stale list gets read. Throttled,
+ * because focus fires on every alt-tab.
+ */
+const KNOWLEDGE_REFRESH_MIN_MS = 15_000
+let _lastKnowledgeRefresh = 0
+
+async function refreshKnowledge(force = false) {
+  if (!daemonKnowledgeActive) return
+  const now = Date.now()
+  if (!force && now - _lastKnowledgeRefresh < KNOWLEDGE_REFRESH_MIN_MS) return
+  _lastKnowledgeRefresh = now
+  try {
+    const all = await knowledgeStorage.fetchAll()
+    if (all) applyKnowledgeFetch(all)
+  } catch {
+    // Offline or mid-restart. The next focus tries again; a failed refresh must
+    // not clear what is already on screen.
+  }
+}
+
+function startKnowledgeRefresh() {
+  if (typeof window === 'undefined') return
+  window.addEventListener('focus', () => { void refreshKnowledge() })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void refreshKnowledge()
+  })
+  // Embedded browsers do not always fire focus reliably — the same reason the
+  // synced-state poll below exists. Cheap: one light index fetch.
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void refreshKnowledge()
+  }, 30_000)
 }
 
 // Direct writers (workflowArtifacts → addDocumentDirect, generatedDocsFolder)

@@ -33,6 +33,15 @@ import { isDeliverable, POSCHI_SCOPE, type PoschiIntelligenceReport } from './ty
 /** The task type whose completion means a report is ready to be filed. */
 export const ANALYSIS_TASK_TYPE = 'poschi_report_analysis'
 
+/** Who this module records its own outcomes as.
+ *
+ *  Also what stops it feeding itself: it reports filing with `task_completed`,
+ *  which is the event it listens for, so without skipping its own actor it
+ *  re-entered the bus until the depth guard cut it off — and filed five times
+ *  for one report. Idempotent filing meant one document, so the only visible
+ *  symptom was five identical entries in the activity feed. */
+export const FILING_ACTOR = 'poschi-report-filing'
+
 export type AutoFileOutcome =
   | { action: 'filed'; documentId: string; pdfFilename: string }
   | { action: 'skipped'; reason: string }
@@ -63,9 +72,12 @@ export interface AutoFileDeps {
  * not Poschi analyses.
  */
 export function whatToFile(
-  event: Pick<FlowEvent, 'type' | 'taskId'>,
+  event: Pick<FlowEvent, 'type' | 'taskId' | 'actorId'>,
   task: { type?: string; outputs?: Record<string, unknown> } | null | undefined,
 ): { file: false; reason: string } | { file: true; report: PoschiIntelligenceReport } {
+  // Own-actor first, before anything else looks at the task. This module emits
+  // the same event type it subscribes to, so without this it triggers itself.
+  if (event.actorId === FILING_ACTOR) return { file: false, reason: 'this module emitted it' }
   if (event.type !== 'task_completed') return { file: false, reason: 'not a completion' }
   if (!event.taskId) return { file: false, reason: 'the event names no task' }
   if (!task) return { file: false, reason: 'no such task' }
@@ -113,7 +125,7 @@ export async function autoFile(event: FlowEvent, deps: AutoFileDeps): Promise<Au
       await deps.emit({
         type: 'task_blocked',
         actorType: 'system',
-        actorId: 'poschi-report-filing',
+        actorId: FILING_ACTOR,
         taskId: event.taskId,
         title: `Could not file ${report.id} to My Documents`,
         summary: result.rejections.slice(0, 3).map((r) => `${r.path}: ${r.detail}`).join('; '),
@@ -125,7 +137,7 @@ export async function autoFile(event: FlowEvent, deps: AutoFileDeps): Promise<Au
     await deps.emit({
       type: 'task_completed',
       actorType: 'system',
-      actorId: 'poschi-report-filing',
+      actorId: FILING_ACTOR,
       taskId: event.taskId,
       title: `Filed ${report.title} to My Documents`,
       summary: `Document ${result.filed.documentId}, reviewed as `
@@ -146,7 +158,7 @@ export async function autoFile(event: FlowEvent, deps: AutoFileDeps): Promise<Au
     await deps.emit({
       type: 'task_blocked',
       actorType: 'system',
-      actorId: 'poschi-report-filing',
+      actorId: FILING_ACTOR,
       taskId: event.taskId,
       title: `Filing ${report.id} to My Documents failed`,
       summary: detail,

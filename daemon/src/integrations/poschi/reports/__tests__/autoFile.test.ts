@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { autoFile, whatToFile, ANALYSIS_TASK_TYPE, type AutoFileDeps } from '../autoFile.js'
+import { autoFile, whatToFile, ANALYSIS_TASK_TYPE, FILING_ACTOR, type AutoFileDeps } from '../autoFile.js'
 import { POSCHI_SCOPE, type PoschiIntelligenceReport } from '../types.js'
 import type { FlowEvent } from '../../../../core/contracts/index.js'
 
@@ -178,5 +178,34 @@ describe('filing on completion', () => {
     deps.documents.upsertDocument = () => { throw new Error('store down') }
     deps.emit = async () => { throw new Error('bus down') }
     await expect(autoFile(EVENT(), deps)).resolves.toMatchObject({ action: 'errored' })
+  })
+})
+
+describe('not feeding itself', () => {
+  let dir: string
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'poschi-loop-')) })
+  afterEach(() => { try { rmSync(dir, { recursive: true, force: true }) } catch { /* windows lock */ } })
+
+  // It reports filing with task_completed, which is the event it subscribes to.
+  // Without skipping its own actor it re-entered the bus until the depth guard
+  // cut it off, filing five times for one report. Filing is idempotent so there
+  // was one document — the only symptom was five identical activity entries,
+  // which is precisely the kind of thing nobody notices.
+  it('ignores the event it emitted itself', () => {
+    const d = whatToFile(EVENT({ actorId: FILING_ACTOR }), TASK())
+    expect(d.file).toBe(false)
+    if (d.file) return
+    expect(d.reason).toContain('emitted it')
+  })
+
+  it('files exactly once when its own event is fed back in', async () => {
+    const { deps, emitted, documents } = harness(dir)
+    await autoFile(EVENT(), deps)
+    // Replay everything it emitted, the way the bus would.
+    for (const e of [...emitted]) {
+      await autoFile(EVENT({ type: e.type, actorId: e.actorId }) as any, deps)
+    }
+    expect(documents).toHaveLength(1)
+    expect(emitted).toHaveLength(1)
   })
 })
