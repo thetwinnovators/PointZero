@@ -311,3 +311,55 @@ describe('the PII gate sees the handoff text', () => {
     expect(strings.some(([k]) => k.endsWith('.prompt'))).toBe(true)
   })
 })
+
+describe('handoff prompts carry the repository context', () => {
+  const OPTS = {
+    repoPaths: ['apps/web/src/onboarding/**'],
+    featureFlag: 'provider_onboarding_v2',
+    constraints: ['One developer.', 'No database migrations this quarter.'],
+  }
+
+  it('names the files to look at', () => {
+    expect(buildHandoffs(REPORT(), OPTS)[0]!.prompt).toContain('apps/web/src/onboarding/**')
+  })
+
+  // A staged rollout is the only thing that can lift a finding above
+  // correlation, and it needs the flag to go through.
+  it('names the feature flag that would gate a staged rollout', () => {
+    expect(buildHandoffs(REPORT(), OPTS)[0]!.prompt).toContain('provider_onboarding_v2')
+  })
+
+  it('carries the owner constraints, so it cannot propose work they cannot do', () => {
+    expect(buildHandoffs(REPORT(), OPTS)[0]!.prompt).toContain('No database migrations this quarter.')
+  })
+
+  it('still builds a prompt with no repository context at all', () => {
+    const h = buildHandoffs(REPORT())[0]!
+    expect(h.prompt.length).toBeGreaterThan(100)
+    expect(h.prompt).not.toContain('undefined')
+  })
+
+  // Repository detail differs per recommendation, because each came from a
+  // different lever, so it travels on the recommendation itself.
+  it('takes the repo paths off the recommendation when none are passed', () => {
+    const report = REPORT({
+      recommendations: [{
+        action: 'Instrument the onboarding funnel', priority: 'high', requiresApproval: true,
+        repoPaths: ['apps/web/src/signup/**'], featureFlag: 'signup_v3',
+      }],
+    })
+    const h = buildHandoffs(report, { constraints: ['One developer.'] })[0]!
+    expect(h.prompt).toContain('apps/web/src/signup/**')
+    expect(h.prompt).toContain('signup_v3')
+    expect(h.prompt).toContain('One developer.')
+  })
+
+  // A not-ready handoff is a fixed refusal. Adding repository detail would make
+  // a refusal read like a brief.
+  it('leaves the not-ready block untouched', () => {
+    const h = buildHandoffs(REPORT({ criticReview: undefined }), OPTS)[0]!
+    expect(h.readiness.kind).toBe('not_ready')
+    expect(h.prompt).toContain('Not Ready for Implementation')
+    expect(h.prompt).not.toContain('apps/web/src/onboarding/**')
+  })
+})

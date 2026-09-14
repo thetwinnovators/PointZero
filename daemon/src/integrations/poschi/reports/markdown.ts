@@ -48,7 +48,7 @@ export function renderReportMarkdown(report: PoschiIntelligenceReport): Markdown
     rejections.push({ path: 'domainScope', detail: `report is scoped "${report.domainScope}"` })
   }
 
-  const handoffs = buildHandoffs(report)
+  const handoffs = buildHandoffs(report, { constraints: report.decisionConstraints ?? [] })
   const scanned: Array<[string, string]> = [
     ['title', report.title],
     ['executiveSummary', report.executiveSummary],

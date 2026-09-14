@@ -187,3 +187,33 @@ describe('with nothing usable', () => {
     expect(r.status).toBe('completed')
   })
 })
+
+describe('the agent and the business context', () => {
+  it('puts a decision on the draft for every metric', async () => {
+    const result = await agent.execute(ctx({ poschiReport: REPORT }))
+    expect(result.status).toBe('completed')
+    const draft = result.outputs!.poschiReportDraft as any
+    expect(Array.isArray(draft.decisions)).toBe(true)
+    expect(draft.decisions.length).toBe(REPORT.metrics.length)
+  })
+
+  it('carries the context note onto the draft', async () => {
+    const result = await agent.execute(ctx({ poschiReport: REPORT }))
+    const draft = result.outputs!.poschiReportDraft as any
+    expect(Array.isArray(draft.decisionContextNote)).toBe(true)
+  })
+
+  // Whether a context file exists on this machine is not something a test can
+  // assume, so this asserts the assumption is STATED either way rather than
+  // asserting which way it went.
+  it('says whether business context was configured, rather than staying silent', async () => {
+    const result = await agent.execute(ctx({ poschiReport: REPORT }))
+    expect(result.assumptions!.join(' ')).toContain('business context')
+  })
+
+  // The agent has no tools and reaches nothing off this machine. Reading its
+  // own config file is the same move the delivery config already makes.
+  it('still declares no tools', () => {
+    expect(POSCHI_INTELLIGENCE_DEFINITION.toolIds).toEqual([])
+  })
+})

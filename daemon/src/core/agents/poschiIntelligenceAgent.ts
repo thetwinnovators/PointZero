@@ -31,6 +31,7 @@ import {
   buildReportDraft, evidenceFrom,
 } from '../../integrations/poschi/analysis.js'
 import { POSCHI_SCOPE } from '../../integrations/poschi/reports/types.js'
+import { loadPoschiContext, POSCHI_CONTEXT_PATH } from '../../integrations/poschi/decisions/context.js'
 
 export const POSCHI_INTELLIGENCE_DEFINITION: AgentDefinition = {
   id: 'poschi-intelligence',
@@ -108,7 +109,13 @@ export function createPoschiIntelligenceAgent(): FlowAgentCapability {
         }
       }
 
-      const draft = buildReportDraft({ report, agentId: POSCHI_INTELLIGENCE_DEFINITION.id })
+      // Read the same way the delivery config is read: a local file the daemon
+      // owns, not a tool call. The agent still reaches nothing outside this
+      // machine, and `toolIds` stays empty.
+      const businessContext = loadPoschiContext()
+      const draft = buildReportDraft({
+        report, agentId: POSCHI_INTELLIGENCE_DEFINITION.id, context: businessContext,
+      })
       const evidence = report.metrics.map((m) =>
         evidenceFrom(report, m, POSCHI_INTELLIGENCE_DEFINITION.id, context.task.id))
 
@@ -126,6 +133,14 @@ export function createPoschiIntelligenceAgent(): FlowAgentCapability {
         },
         evidenceCandidates: evidence,
         assumptions: [
+          // Stated either way. A reader has to be able to tell a report built
+          // with business context from one built without it, and a thin section
+          // with no explanation reads as "nothing to suggest".
+          businessContext.state === 'loaded'
+            ? `Business context was read from ${POSCHI_CONTEXT_PATH}; its levers and changes are taken at `
+              + 'face value and nothing here verifies them.'
+            : `No business context was usable (${businessContext.state}), so only diagnostic actions could `
+              + 'be derived — nothing here knows what Poschi could change.',
           'The sender\'s own validity ratings are taken at face value; nothing here verifies them.',
           'Figures are read from the named metric fields. A metric whose headline number sits under an '
             + 'unrecognised key is reported as not stated rather than guessed at.',

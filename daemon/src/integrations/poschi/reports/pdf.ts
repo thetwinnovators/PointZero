@@ -293,7 +293,7 @@ function renderableStrings(report: PoschiIntelligenceReport): Array<[string, str
   // The handoff text is generated here and goes onto the page like everything
   // else, so it passes the same gate. A handoff that quoted an address would
   // otherwise be the one section that reached the document unchecked.
-  out.push(...handoffStrings(buildHandoffs(report)))
+  out.push(...handoffStrings(buildHandoffs(report, { constraints: report.decisionConstraints ?? [] })))
   // The decision section and the owner's context both reach this document, so
   // both get scanned here as well as at load. A lever name in a PDF is the same
   // exposure however it arrived.
@@ -587,7 +587,7 @@ export async function renderReportPdf(report: PoschiIntelligenceReport): Promise
   }
 
   w.heading('Claude Code implementation handoff')
-  const handoffs = buildHandoffs(report)
+  const handoffs = buildHandoffs(report, { constraints: report.decisionConstraints ?? [] })
   if (handoffs.length === 0) {
     w.text('No recommendations were made, so there is nothing to hand off.', {
       font: fonts.italic, colour: INK.muted,

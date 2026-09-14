@@ -354,6 +354,7 @@ function validationPrompt(
   report: PoschiIntelligenceReport,
   rec: ReportRecommendation,
   readiness: HandoffReadiness,
+  opts: HandoffOptions = {},
 ): string {
   const { area, groups } = areaFor(report.sourceResourceKeys, rec.action)
   return [
@@ -430,6 +431,7 @@ function validationPrompt(
     '  - Do not change the metric definition partway through.',
     '  - Do not act on the association as though it were a cause.',
     '',
+    ...repositoryBlock(opts),
     'CONSTRAINTS',
     '',
     HANDOFF_CONSTRAINTS,
@@ -442,6 +444,7 @@ function implementationPrompt(
   rec: ReportRecommendation,
   readiness: HandoffReadiness,
   approved: boolean,
+  opts: HandoffOptions = {},
 ): string {
   const { area, groups } = areaFor(report.sourceResourceKeys, rec.action)
   return [
@@ -554,6 +557,7 @@ function implementationPrompt(
     '  - Do not widen this beyond the single recommendation stated above.',
     ...(approved ? [] : ['  - Do not write production code before returning the plan.']),
     '',
+    ...repositoryBlock(opts),
     'CONSTRAINTS',
     '',
     HANDOFF_CONSTRAINTS,
@@ -561,11 +565,23 @@ function implementationPrompt(
   ].join('\n')
 }
 
+export interface HandoffOptions {
+  ownerApprovedScope?: boolean
+  /** Files the change would touch, from the context file's lever. */
+  repoPaths?: string[]
+  /** The flag or config key gating the lever, when one is recorded. */
+  featureFlag?: string | null
+  /** What the owner said must not be proposed. Plain strings: this module takes
+   *  text rather than the context file's shape, so it does not move when that
+   *  schema does. */
+  constraints?: string[]
+}
+
 /** Build the handoff for one recommendation. */
 export function buildHandoff(
   report: PoschiIntelligenceReport,
   recommendation: ReportRecommendation,
-  opts: { ownerApprovedScope?: boolean } = {},
+  opts: HandoffOptions = {},
 ): Handoff {
   const readiness = assessReadiness({
     report,
@@ -573,20 +589,64 @@ export function buildHandoff(
     ownerApprovedScope: opts.ownerApprovedScope,
   })
 
+  // Repository detail travels on the recommendation, because it differs per
+  // recommendation — each came from a different lever. Constraints are the
+  // owner's and apply to all of them, so they arrive in `opts`.
+  const merged: HandoffOptions = {
+    ...opts,
+    repoPaths: opts.repoPaths ?? recommendation.repoPaths ?? [],
+    featureFlag: opts.featureFlag ?? recommendation.featureFlag ?? null,
+  }
+
   const prompt = readiness.kind === 'not_ready'
     ? notReadyPrompt(readiness)
     : readiness.kind === 'validation_experiment'
-      ? validationPrompt(report, recommendation, readiness)
-      : implementationPrompt(report, recommendation, readiness, readiness.kind === 'approved_implementation')
+      ? validationPrompt(report, recommendation, readiness, merged)
+      : implementationPrompt(
+          report, recommendation, readiness, readiness.kind === 'approved_implementation', merged,
+        )
 
   return { recommendation: recommendation.action, readiness, prompt }
 }
 
 export function buildHandoffs(
   report: PoschiIntelligenceReport,
-  opts: { ownerApprovedScope?: boolean } = {},
+  opts: HandoffOptions = {},
 ): Handoff[] {
   return report.recommendations.map((r) => buildHandoff(report, r, opts))
+}
+
+/**
+ * What the repository actually looks like where this would land.
+ *
+ * Empty without a context file, which is why the prompts read as generic
+ * without one. A `not_ready` handoff never receives it: that block is a fixed
+ * refusal and adding repository detail would make a refusal look like a brief.
+ */
+function repositoryBlock(opts: HandoffOptions): string[] {
+  const parts: string[] = []
+  if (opts.repoPaths?.length) {
+    parts.push('FILES THIS IS EXPECTED TO TOUCH', '', ...opts.repoPaths.map((p) => `  - ${p}`), '')
+  }
+  if (opts.featureFlag) {
+    parts.push(
+      'FEATURE FLAG',
+      '',
+      `  This area is gated by \`${opts.featureFlag}\`. A staged rollout goes through that flag, which is`,
+      '  what makes a controlled comparison possible here rather than only an association.',
+      '',
+    )
+  }
+  if (opts.constraints?.length) {
+    parts.push(
+      'CONSTRAINTS THE OWNER HAS SET',
+      '',
+      '  Do not propose work that breaks these:',
+      ...opts.constraints.map((c) => `  - ${c}`),
+      '',
+    )
+  }
+  return parts
 }
 
 /** Every string a handoff would put into the PDF, for the PII gate to scan.
