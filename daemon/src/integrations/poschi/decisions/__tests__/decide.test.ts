@@ -342,3 +342,40 @@ describe('deciding for a whole report', () => {
     expect(decideAll(REPORT([METRIC()]), ABSENT)[0]!.leverGapNote).toBeNull()
   })
 })
+
+describe('which question to settle first', () => {
+  // Each of these can make the ones below it moot, so the order is a claim
+  // about precedence rather than a tidy-up. Before it existed, equal-effort
+  // diagnostics fell through to sorting on their own text and the headline was
+  // picked alphabetically.
+  it('puts measurement first when the sender reported a tracking change', () => {
+    const m = METRIC({
+      dataQuality: {
+        missingDataNotes: [],
+        trackingNotes: ['The activation event was added mid-period.'],
+        privacyLevel: 'aggregate_only',
+      },
+    })
+    expect(decideFor(m, ABSENT, PERIOD).bestDiagnostic!.branch).toBe('measurement')
+  })
+
+  it('puts noise before composition when the move is inside ordinary variation', () => {
+    const m = METRIC({
+      overall: { rate: 0.42 }, comparison: { rate: 0.44 },
+      segments: [
+        { cohort: 'last_30_days', rate: 0.42, n: 318 },
+        { cohort: 'previous_30_days', rate: 0.44, n: 294 },
+      ],
+    })
+    expect(decideFor(m, ABSENT, PERIOD).bestDiagnostic!.branch).toBe('noise')
+  })
+
+  it('falls to composition when the number is sound and the move is real', () => {
+    expect(decideFor(METRIC(), ABSENT, PERIOD).bestDiagnostic!.branch).toBe('composition')
+  })
+
+  it('reaches mechanism only when nothing upstream of it is live', () => {
+    const m = METRIC({ segments: [], comparison: {} })
+    expect(decideFor(m, ABSENT, PERIOD).bestDiagnostic!.branch).toBe('mechanism')
+  })
+})

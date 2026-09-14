@@ -183,11 +183,38 @@ export const EFFORT_RANK: Record<Effort, number> = {
   hours: 1, days: 2, weeks: 3, months: 4, unknown: 5,
 }
 
+/**
+ * Which question to settle first when two cost the same.
+ *
+ * Not arbitrary: each of these can make the ones below it moot. If the
+ * instrumentation changed, the figures are not comparable and nothing else is
+ * worth asking. If the movement is inside ordinary variation, there may be
+ * nothing to explain at all. Only once the number is real and the move is real
+ * does it matter who was measured, and only then why.
+ *
+ * Without this, equal-effort diagnostics fell through to sorting on their own
+ * text, and the headline "cheapest thing that separates them" was chosen
+ * alphabetically.
+ */
+export const DIAGNOSTIC_PRECEDENCE: Record<ExplanationKind, number> = {
+  measurement: 1,
+  noise: 2,
+  composition: 3,
+  mechanism: 4,
+  external: 5,
+}
+
 /** One comparator for both pools. Ordering is total, so a report rendered twice
  *  reads the same way — the approval fingerprint depends on it. */
 export function compareActions(a: DecisionAction, b: DecisionAction): number {
   if (a.settles.length !== b.settles.length) return b.settles.length - a.settles.length
   if (EFFORT_RANK[a.effort] !== EFFORT_RANK[b.effort]) return EFFORT_RANK[a.effort] - EFFORT_RANK[b.effort]
+  // Only meaningful between diagnostics; remedials all settle nothing and sit
+  // under one branch each, so this is a no-op among them.
+  if (a.settles.length > 0 && b.settles.length > 0) {
+    const ap = DIAGNOSTIC_PRECEDENCE[a.branch], bp = DIAGNOSTIC_PRECEDENCE[b.branch]
+    if (ap !== bp) return ap - bp
+  }
   const ar = a.reversible === false ? 1 : 0, br = b.reversible === false ? 1 : 0
   if (ar !== br) return ar - br
   const at = a.priorAttempt ? 1 : 0, bt = b.priorAttempt ? 1 : 0
