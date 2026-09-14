@@ -8,10 +8,11 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  fileReportToDocuments, resolveReportPath, reportsDir,
+  fileReportToDocuments, resolveReportPath, reportsDir, downloadNameFor, storedPdfName,
   POSCHI_FOLDER_ID, POSCHI_FOLDER_NAME, type DocumentStore,
 } from '../fileToDocuments.js'
 import { renderReportMarkdown } from '../markdown.js'
@@ -145,6 +146,53 @@ describe('filing a report', () => {
     expect(documents.map((d) => d.id)).toEqual(['doc_poschi_prep_w37_v1', 'doc_poschi_prep_w37_v2'])
   })
 
+  // Found by counting files against documents: three reports filed, two files
+  // on disk. `exportFilename` derives from the period end and the version, so
+  // two different reports covering periods that END on the same day produced
+  // the same name and one silently overwrote the other — after which its
+  // document linked to a DIFFERENT report's PDF. Nothing errored.
+  it('does not let two reports with the same period end overwrite each other', async () => {
+    const { store, documents } = fakeStore()
+    const a = await fileReportToDocuments({ report: REPORT({ id: 'prep_rep_2026w39' }), store, configDir: dir })
+    const b = await fileReportToDocuments({ report: REPORT({ id: 'prep_weekly_seed' }), store, configDir: dir })
+    expect(a.ok && b.ok).toBe(true)
+    if (!a.ok || !b.ok) return
+
+    // Same delivered name — that is correct, and is exactly why the stored
+    // name has to differ.
+    expect(a.filed.deliveredFilename).toBe(b.filed.deliveredFilename)
+    expect(a.filed.pdfFilename).not.toBe(b.filed.pdfFilename)
+    expect(a.filed.pdfPath).not.toBe(b.filed.pdfPath)
+    expect(existsSync(a.filed.pdfPath)).toBe(true)
+    expect(existsSync(b.filed.pdfPath)).toBe(true)
+
+    // The property that actually broke: each document points at its OWN bytes.
+    for (const [filed, doc] of [[a.filed, documents[0]!], [b.filed, documents[1]!]] as const) {
+      expect(doc.url).toBe(`/poschi/reports/${filed.pdfFilename}`)
+      expect(createHash('sha256').update(readFileSync(filed.pdfPath)).digest('hex')).toBe(filed.pdfSha256)
+    }
+  })
+
+  it('keeps the delivered name on the record, so a download is still named by period', async () => {
+    const { store, documents } = fakeStore()
+    const r = await fileReportToDocuments({ report: REPORT(), store, configDir: dir })
+    expect(r.ok && r.filed.deliveredFilename).toBe('poschi-intelligence-report-2026-09-13-v1.pdf')
+    expect(documents[0]!.poschi.pdfFilename).toBe('poschi-intelligence-report-2026-09-13-v1.pdf')
+    expect(r.ok && downloadNameFor(r.filed.pdfFilename)).toBe('poschi-intelligence-report-2026-09-13-v1.pdf')
+  })
+
+  it('writes a stored name the serving route will accept', async () => {
+    const { store } = fakeStore()
+    const r = await fileReportToDocuments({ report: REPORT({ id: 'prep/rep 2026w39..' }), store, configDir: dir })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    // A report id reaches a filesystem path here. It must not be able to carry
+    // `..` into one, and a file that cannot be served is as broken as one
+    // written in the wrong place.
+    expect(r.filed.pdfFilename).not.toContain('..')
+    expect(resolveReportPath(dir, r.filed.pdfFilename)).toBe(r.filed.pdfPath)
+  })
+
   it('refuses a report scoped somewhere other than Poschi', async () => {
     const { store, documents } = fakeStore()
     const r = await fileReportToDocuments({
@@ -202,6 +250,30 @@ describe('serving the PDF by filename', () => {
 
   it('returns null for a file that does not exist', () => {
     expect(resolveReportPath(dir, 'never-written.pdf')).toBeNull()
+  })
+
+  it('accepts a stored name, which is longer than a delivered one', () => {
+    const stored = storedPdfName('prep_rep_2026w39', 1, 'poschi-intelligence-report-2026-09-13-v1.pdf')
+    writeFileSync(join(reportsDir(dir), stored), '%PDF-1.7 x')
+    expect(resolveReportPath(dir, stored)).toBeTruthy()
+  })
+
+  // The download is named for the period, not for an internal report handle.
+  it('recovers the delivered name from the stored one', () => {
+    const stored = storedPdfName('prep_rep_2026w39', 1, 'poschi-intelligence-report-2026-09-13-v1.pdf')
+    expect(downloadNameFor(stored)).toBe('poschi-intelligence-report-2026-09-13-v1.pdf')
+  })
+
+  // Files written before the stored/delivered split existed carry no
+  // separator. They still download under a sensible name rather than none.
+  it('falls back to the stored name when there is no separator', () => {
+    expect(downloadNameFor('poschi-intelligence-report-2026-09-06-v1.pdf'))
+      .toBe('poschi-intelligence-report-2026-09-06-v1.pdf')
+  })
+
+  // A report id may contain one underscore; the separator is two.
+  it('splits on the separator, not on the first underscore', () => {
+    expect(downloadNameFor(storedPdfName('prep_rep_2026w39', 2, 'a.pdf'))).toBe('a.pdf')
   })
 })
 

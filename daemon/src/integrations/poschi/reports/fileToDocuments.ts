@@ -33,6 +33,30 @@ export function reportsDir(configDir: string): string {
   return join(configDir, 'poschi-reports')
 }
 
+/** Separates the report identity from the delivered filename inside one stored
+ *  name. Two underscores, because a report id may contain one. */
+const STORED_SEPARATOR = '__'
+
+/** The on-disk name: unique per report AND version, unlike the delivered one.
+ *
+ *  Dots are stripped from the id rather than kept, so no id can ever put `..`
+ *  in a path — the delivered half is already derived, never supplied. A file
+ *  that cannot be served is as broken as one written in the wrong place, and
+ *  `resolveReportPath` refuses `..` outright. */
+export function storedPdfName(reportId: string, version: number, deliveredName: string): string {
+  const safeId = String(reportId ?? '').replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 80) || 'report'
+  const safeVersion = Number.isFinite(version) ? Math.trunc(version) : 0
+  return `${safeId}_v${safeVersion}${STORED_SEPARATOR}${deliveredName}`
+}
+
+/** The name a browser should save it as — the delivered one, recovered from
+ *  the stored name. Falls back to the stored name when there is no separator,
+ *  so a file written before this existed still downloads sensibly. */
+export function downloadNameFor(storedName: string): string {
+  const at = storedName.indexOf(STORED_SEPARATOR)
+  return at >= 0 ? storedName.slice(at + STORED_SEPARATOR.length) : storedName
+}
+
 /** What the knowledge store needs, narrowed to the three calls this uses. */
 export interface DocumentStore {
   listFolders(): Array<{ id: string; name?: string }>
@@ -43,7 +67,10 @@ export interface DocumentStore {
 export interface FiledReport {
   documentId: string
   folderId: string
+  /** The name on disk and in the URL. Unique per report and version. */
   pdfFilename: string
+  /** The name a download should carry — what the spec fixes. */
+  deliveredFilename: string
   pdfPath: string
   pdfSha256: string
   markdownSha256: string
@@ -87,7 +114,19 @@ export async function fileReportToDocuments(input: {
 
   const dir = reportsDir(configDir)
   mkdirSync(dir, { recursive: true })
-  const pdfPath = join(dir, pdf.record.filename)
+  // The stored name is NOT the delivered name, and it has to differ.
+  //
+  // `exportFilename` derives from the period end and version, which is right
+  // for a file somebody is sent — it is what they want to see in a download —
+  // and wrong for a shared directory, because two different reports can cover
+  // periods ending on the same day. Filing three reports produced two files:
+  // one overwrote another, and its document then linked to a different
+  // report's PDF. Found by counting the files against the documents.
+  //
+  // So the report id goes in the stored name, and the route puts the delivered
+  // name back in the Content-Disposition, which is what the browser saves as.
+  const storedName = storedPdfName(report.id, report.version, pdf.record.filename)
+  const pdfPath = join(dir, storedName)
   writeFileSync(pdfPath, pdf.bytes)
 
   const existing = store.listFolders().some((f) => f.id === POSCHI_FOLDER_ID)
@@ -116,7 +155,7 @@ export async function fileReportToDocuments(input: {
     // The PDF, served by the daemon from the directory above. A path rather
     // than the bytes: the document store is for things that are read, and a
     // 13KB base64 blob in a text column is neither read nor searchable.
-    url: `/poschi/reports/${encodeURIComponent(pdf.record.filename)}`,
+    url: `/poschi/reports/${encodeURIComponent(storedName)}`,
     createdAt: report.createdAt,
     updatedAt: now.toISOString(),
     content: {
@@ -131,6 +170,7 @@ export async function fileReportToDocuments(input: {
       reportId: report.id,
       reportVersion: report.version,
       pdfFilename: pdf.record.filename,
+      storedFilename: storedName,
       pdfSha256: pdf.record.sha256,
       criticRecommendation: report.criticReview?.recommendation ?? null,
       causalConfidence: report.criticReview?.causalConfidence ?? null,
@@ -142,7 +182,8 @@ export async function fileReportToDocuments(input: {
     filed: {
       documentId,
       folderId: POSCHI_FOLDER_ID,
-      pdfFilename: pdf.record.filename,
+      pdfFilename: storedName,
+      deliveredFilename: pdf.record.filename,
       pdfPath,
       pdfSha256: pdf.record.sha256!,
       markdownSha256: md.sha256,

@@ -26,7 +26,7 @@ import {
 } from '../integrations/poschi/reports/deliveryPackage.js'
 import { executeDelivery } from '../integrations/poschi/reports/deliveryExecutor.js'
 import {
-  fileReportToDocuments, resolveReportPath, POSCHI_FOLDER_NAME,
+  fileReportToDocuments, resolveReportPath, downloadNameFor, POSCHI_FOLDER_NAME,
   type DocumentStore,
 } from '../integrations/poschi/reports/fileToDocuments.js'
 import { readFileSync } from 'node:fs'
@@ -485,7 +485,12 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     const path = resolveReportPath(deps.configDir ?? '', req.params.filename)
     if (!path) { reply.code(404); return { error: 'no such report' } }
     reply.type('application/pdf')
-    reply.header('content-disposition', `inline; filename="${req.params.filename.replace(/[^A-Za-z0-9._-]/g, '')}"`)
+    // Saved under the name the report is DELIVERED as, not the name it is
+    // stored as. The stored name carries the report id to keep two reports
+    // covering the same period from overwriting each other; that id is an
+    // internal handle and has no business in a download.
+    const saveAs = downloadNameFor(req.params.filename).replace(/[^A-Za-z0-9._-]/g, '')
+    reply.header('content-disposition', `inline; filename="${saveAs}"`)
     return readFileSync(path)
   })
 
