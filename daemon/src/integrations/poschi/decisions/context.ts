@@ -30,7 +30,7 @@
 // hit refuses the whole file, and the report says so rather than quietly
 // rendering without it.
 
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { scanValue, isForbiddenKey } from '../pii.js'
@@ -531,6 +531,61 @@ export function activeChanges(changes: PoschiChange[]): PoschiChange[] {
     changes.map((c) => c.correctsChangeId).filter((x): x is string => typeof x === 'string'),
   )
   return changes.filter((c) => !corrected.has(c.changeId))
+}
+
+export type ContextSave =
+  | { ok: true; context: PoschiContext; warnings: string[]; changesKept: number; changesAdded: number }
+  | { ok: false; state: 'malformed'; detail: string }
+  | { ok: false; state: 'refused'; rejections: Array<{ path: string; detail: string }> }
+
+/**
+ * Accept an uploaded context file and write it.
+ *
+ * Validated and gated exactly as a file read from disk would be — an upload is
+ * not a more trusted source than the filesystem, it is a less trusted one.
+ *
+ * History is merged rather than replaced. Re-running the prompt produces
+ * whatever the repository shows today, and a change from four months ago is
+ * what makes a current movement interpretable; letting an upload shorten the
+ * history would quietly cost the reports their context. The incoming version of
+ * a change wins on `changeId`, so corrections still land.
+ */
+export function savePoschiContext(raw: unknown, path = POSCHI_CONTEXT_PATH): ContextSave {
+  const checked = checkPoschiContext(raw, path)
+  if (checked.state === 'malformed') return { ok: false, state: 'malformed', detail: checked.detail }
+  if (checked.state === 'refused') return { ok: false, state: 'refused', rejections: checked.rejections }
+  if (checked.state === 'absent') return { ok: false, state: 'malformed', detail: 'nothing to save' }
+
+  const existing = loadPoschiContext(path)
+  const priorChanges = existing.state === 'loaded' ? existing.context.changes : []
+  const merged = mergeChanges(priorChanges, checked.context.changes)
+
+  const incomingIds = new Set(checked.context.changes.map((c) => c.changeId))
+  const context: PoschiContext = { ...checked.context, changes: merged }
+
+  writeFileSync(path, JSON.stringify(toFileShape(context), null, 2), 'utf8')
+  return {
+    ok: true,
+    context,
+    warnings: checked.warnings,
+    changesKept: merged.filter((c) => !incomingIds.has(c.changeId)).length,
+    changesAdded: merged.filter((c) => incomingIds.has(c.changeId)).length,
+  }
+}
+
+/** Back to the shape the prompt produces, so a file written here is one the
+ *  next run can be handed as its starting point. `coverage` is the only field
+ *  whose names differ between the file and the parsed form. */
+function toFileShape(c: PoschiContext): Record<string, unknown> {
+  const { coverage, ...rest } = c
+  return {
+    ...rest,
+    coverage: {
+      repoHistoryReviewedFrom: coverage.reviewedFrom,
+      repoHistoryReviewedTo: coverage.reviewedTo,
+      notes: coverage.notes,
+    },
+  }
 }
 
 /** Whether a rollout reached real users at all.

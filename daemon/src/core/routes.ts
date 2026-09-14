@@ -18,6 +18,8 @@ import { SUPERSESSION_CODES, type SupersessionCode } from './contracts/index.js'
 import {
   importPoschiReport, analysisTaskFor,
 } from '../integrations/poschi/ingest/import.js'
+import { classifyUpload } from '../integrations/poschi/ingest/classify.js'
+import { savePoschiContext } from '../integrations/poschi/decisions/context.js'
 import { exportReportPdf } from '../integrations/poschi/reports/export.js'
 import { loadDeliveryConfig } from '../integrations/poschi/reports/driveDestination.js'
 import {
@@ -30,6 +32,7 @@ import {
   type DocumentStore,
 } from '../integrations/poschi/reports/fileToDocuments.js'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 /** History returned to the activity and learning feeds. Matches the page's
  *  own ceiling, so the client never asks for more than this will give. */
@@ -405,6 +408,66 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     if (rawContent.length > MAX_IMPORT_CHARS) {
       reply.code(413)
       return { error: `the file is ${rawContent.length} characters, over the ${MAX_IMPORT_CHARS} limit` }
+    }
+
+    // ── One door, two documents ──
+    //
+    // A weekly report and the business context file arrive from different
+    // places and go to different destinations, and there is one upload button.
+    // Feeding the context file to the report path produced a list of seven
+    // missing report fields: accurate, and useless, because it described what
+    // the document was not and never named the door it wanted.
+    //
+    // Classified structurally, before either schema runs. A document matching
+    // neither shape, or both, is refused rather than routed on a guess.
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(rawContent)
+    } catch {
+      parsed = null
+    }
+    const kind = parsed === null ? null : classifyUpload(parsed)
+
+    if (kind && kind.kind === 'context') {
+      const saved = savePoschiContext(parsed, join(deps.configDir ?? '', 'poschi-context.json'))
+      if (!saved.ok) {
+        await os.bus.emit({
+          type: 'task_blocked',
+          actorType: 'system', actorId: 'poschi-context-import',
+          title: 'Business context file refused',
+          summary: saved.state === 'refused'
+            ? saved.rejections.slice(0, 3).map((r) => `${r.path}: ${r.detail}`).join('; ')
+            : saved.detail,
+        })
+        return { accepted: false, kind: 'context', contextError: saved }
+      }
+      await os.bus.emit({
+        type: 'task_completed',
+        actorType: 'system', actorId: 'poschi-context-import',
+        title: 'Business context updated',
+        summary: `${saved.context.levers.length} lever(s), ${saved.context.changes.length} change(s) `
+          + `(${saved.changesKept} kept from the previous file). Reports built from here on will use it.`,
+        metadata: { warnings: saved.warnings },
+      })
+      return {
+        accepted: true,
+        kind: 'context',
+        context: {
+          levers: saved.context.levers.length,
+          surfaces: saved.context.surfaces.length,
+          changes: saved.context.changes.length,
+          changesKept: saved.changesKept,
+          changesAdded: saved.changesAdded,
+          metricDefinitions: saved.context.metricDefinitions.length,
+          warnings: saved.warnings,
+        },
+      }
+    }
+
+    if (kind && kind.kind === null && kind.code !== 'not_an_object') {
+      // Recognised as neither, or as both. Say what each looks like rather than
+      // running one schema and reporting its fields as missing.
+      return { accepted: false, kind: null, classification: kind }
     }
 
     const result = importPoschiReport({
