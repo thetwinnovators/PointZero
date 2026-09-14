@@ -9,9 +9,14 @@
 import { describe, it, expect } from 'vitest'
 import {
   numericValue, formatValue, trendOf, observationFrom, evidenceFrom,
-  executiveSummaryFrom, limitationsFrom, dataQualityFrom, recommendationsFrom,
+  executiveSummaryFrom, limitationsFrom, dataQualityFrom, recommendationsFromDecisions,
   buildReportDraft,
 } from '../analysis.js'
+import { decideAll } from '../decisions/decide.js'
+import { CTX } from '../decisions/__tests__/fixtures.js'
+
+const ABSENT = { state: 'absent' as const, path: '/nowhere/poschi-context.json' }
+const recsFor = (r: PoschiReportInput) => recommendationsFromDecisions(decideAll(r, ABSENT))
 import { reviewPoschiReport, mayReachOwner, mayLeaveFlowAgent } from '../review.js'
 import { POSCHI_SCOPE } from '../reports/types.js'
 import type { PoschiMetricInput, PoschiReportInput } from '../ingest/schema.js'
@@ -207,23 +212,86 @@ describe('recommendations', () => {
   // Recommending a change on observational data is the exact move the causal
   // ladder exists to prevent.
   it('proposes a test, never a change', () => {
-    const r = recommendationsFrom([observationFrom(metric())])
-    expect(r[0]!.action).toContain('randomly chosen group')
-    expect(r[0]!.action).toContain('group left alone')
+    const r = recsFor(input())
+    const all = r.map((x) => x.action).join(' ')
+    expect(all).toMatch(/Recompute|Plot|Split the window|Confirm the event|Widen the window|independently gathered/)
     // Never an instruction to change the product on the strength of a
     // correlation — that is the move the ladder exists to prevent.
-    expect(r[0]!.action).not.toMatch(/\b(roll out|ship|launch|enable|switch on)\b/i)
+    expect(all).not.toMatch(/(roll out|ship|launch|enable|switch on)/i)
+  })
+
+  // Now derived from the metric rather than substituted into a template, so it
+  // names the cohorts the comparison was actually between. This report's own
+  // fixture carries one segment, so a two-cohort metric is used here — the
+  // whole point is that the text follows the data.
+  it('names what was compared rather than filling in a template', () => {
+    const twoCohorts = input({
+      metrics: [metric({
+        segments: [
+          { cohort: 'last_30_days', rate: 0.42, n: 318 },
+          { cohort: 'previous_30_days', rate: 0.61, n: 294 },
+        ],
+      })],
+    })
+    const r = recsFor(twoCohorts)
+    expect(r[0]!.action).toContain('provider activation')
+    expect(r[0]!.action).toContain('previous_30_days')
+  })
+
+  // And with one segment it says something different, because there is no
+  // cohort comparison to describe.
+  it('does not invent a cohort comparison the data does not carry', () => {
+    expect(recsFor(input())[0]!.action).not.toContain('previous_30_days')
   })
 
   it('requires approval for anything that would act', () => {
-    for (const rec of recommendationsFrom([observationFrom(metric())])) {
-      expect(rec.requiresApproval).toBe(true)
-    }
+    for (const rec of recsFor(input())) expect(rec.requiresApproval).toBe(true)
   })
 
-  it('says nothing is recommended when nothing moved', () => {
-    const flat = observationFrom(metric({ overall: { rate: 0.61 }, comparison: { rate: 0.61 } }))
-    expect(recommendationsFrom([flat])[0]!.action).toContain('No action is recommended')
+  it('says nothing is recommended rather than returning an empty list', () => {
+    // No metrics at all: nothing to explain and nothing known to change.
+    const r = recommendationsFromDecisions([])
+    expect(r).toHaveLength(1)
+    expect(r[0]!.action).toContain('No action is recommended')
+    expect(r[0]!.requiresApproval).toBe(false)
+  })
+
+  // One engine. A parallel recommendation path is the bug class that has
+  // already bitten this integration twice.
+  it('agrees with the decisions it was derived from', () => {
+    const draft = buildReportDraft({ report: input(), agentId: 'a', context: ABSENT })
+    expect(draft.recommendations.map((r) => r.action))
+      .toEqual(recommendationsFromDecisions(draft.decisions!).map((r) => r.action))
+  })
+
+  it('gives a remedial recommendation the repo paths its lever named', () => {
+    const draft = buildReportDraft({ report: input(), agentId: 'a', context: CTX() })
+    const remedial = draft.recommendations.find((r) => (r.repoPaths ?? []).length > 0)
+    expect(remedial!.repoPaths).toEqual(['apps/web/src/onboarding/**'])
+    expect(remedial!.featureFlag).toBe('provider_onboarding_v2')
+  })
+})
+
+describe('what the draft carries from the business context', () => {
+  it('records the context note, so "none configured" reaches a reader', () => {
+    const draft = buildReportDraft({ report: input(), agentId: 'a', context: ABSENT })
+    expect(draft.decisionContextNote!.join(' ')).toContain('No business context is configured')
+  })
+
+  it('puts a decision on the draft for every metric', () => {
+    const draft = buildReportDraft({ report: input(), agentId: 'a', context: ABSENT })
+    expect(draft.decisions).toHaveLength(input().metrics.length)
+  })
+
+  // What a metric cannot see is true of every week it appears in.
+  it('carries what a metric cannot see into the report limitations', () => {
+    const draft = buildReportDraft({ report: input(), agentId: 'a', context: CTX() })
+    expect(draft.limitations.join(' ')).toContain('Offline bookings arranged outside Poschi are not counted')
+  })
+
+  it('carries the owner constraints onto the draft', () => {
+    const draft = buildReportDraft({ report: input(), agentId: 'a', context: CTX() })
+    expect(draft.decisionConstraints).toContain('One developer is available for Poschi work.')
   })
 })
 

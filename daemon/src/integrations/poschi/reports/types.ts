@@ -74,6 +74,12 @@ export interface ReportRecommendation {
   /** Whether acting on it needs the user's say-so. Almost always true, and
    *  stated per recommendation so a report cannot imply otherwise. */
   requiresApproval: boolean
+  /** Where in the repository this would land, when a lever named it. Optional:
+   *  a recommendation derived without a context file has no repository. */
+  repoPaths?: string[]
+  /** The flag gating that area, when one is recorded. What a staged rollout
+   *  would actually be switched on with. */
+  featureFlag?: string | null
 }
 
 /**
@@ -137,6 +143,22 @@ export interface PoschiIntelligenceReport {
   executiveSummary: string
   observations: ReportObservation[]
   recommendations: ReportRecommendation[]
+
+  /** The decisions behind the recommendations — the explanations that fit, and
+   *  the actions under each. Carried on the record so both renderers stay pure
+   *  and neither has to re-read the context file. */
+  decisions?: import('../decisions/decide.js').MetricDecision[]
+
+  /** What to say about the business context file: absent, refused, or loaded
+   *  with warnings. On the record for the same reason — a renderer that re-read
+   *  the file could describe a different file from the one these decisions were
+   *  built from, and "no context is configured" must reach the page. */
+  decisionContextNote?: string[]
+
+  /** What the owner said must not be proposed, flattened from the context
+   *  file's constraints. Carried so the Claude Code prompts can refuse work
+   *  that breaks them without the renderers reading the file. */
+  decisionConstraints?: string[]
 
   /** What the data cannot tell you, carried on the report itself so it travels
    *  with every export and every delivery. */

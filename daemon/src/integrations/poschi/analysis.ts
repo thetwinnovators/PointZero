@@ -28,6 +28,10 @@ import {
   type PoschiIntelligenceReport, type ReportObservation, type ReportRecommendation,
 } from './reports/types.js'
 import type { MetricValidity, PoschiMetricInput, PoschiReportInput } from './ingest/schema.js'
+import { decideAll, type MetricDecision } from './decisions/decide.js'
+import { EXPLANATION_LABEL } from './decisions/explanations.js'
+import { POSCHI_CONTEXT_PATH, type ContextLoad } from './decisions/context.js'
+import { contextNote } from './decisions/render.js'
 
 /**
  * How much weight the sender's own validity rating earns.
@@ -243,34 +247,43 @@ export function limitationsFrom(report: PoschiReportInput): string[] {
 }
 
 /**
- * Recommendations, and why there are so few.
+ * Recommendations, flattened out of the decisions.
  *
- * Only ever "find out", never "do". Recommending a change on observational data
- * is the exact move the causal ladder exists to prevent, so what this proposes
- * is always the measurement that would make a change decidable. Every one
- * requires approval.
+ * One engine. The section and this list are derived from the same call, so they
+ * cannot drift — a parallel recommendation path is the bug class that has
+ * already bitten this integration twice.
+ *
+ * Still only ever "find out" or "consider", never "do". Recommending a change
+ * on observational data is the move the causal ladder exists to prevent.
  */
-export function recommendationsFrom(observations: ReportObservation[]): ReportRecommendation[] {
+export function recommendationsFromDecisions(decisions: MetricDecision[]): ReportRecommendation[] {
   const out: ReportRecommendation[] = []
-  for (const o of observations.filter((x) => x.trend === 'down').slice(0, 3)) {
-    out.push({
-      action: `Establish why ${o.metric?.replace(/_/g, ' ')} fell by changing one thing for a randomly chosen `
-        + 'group and comparing against a group left alone. Nothing short of that separates the explanations.',
-      priority: 'high',
-      requiresApproval: true,
-    })
+
+  for (const d of decisions) {
+    if (d.bestDiagnostic) {
+      out.push({
+        action: `${d.headline} — ${d.bestDiagnostic.text}`,
+        priority: d.causalUpgrade ? 'high' : 'medium',
+        requiresApproval: true,
+      })
+    }
+    for (const group of d.actionsByBranch) {
+      for (const a of group.actions.filter((x) => x.kind === 'remedial')) {
+        out.push({
+          action: `If "${EXPLANATION_LABEL[group.branch].toLowerCase()}": ${a.text}`,
+          priority: a.effort === 'hours' || a.effort === 'days' ? 'medium' : 'low',
+          requiresApproval: true,
+          repoPaths: a.repoPaths,
+          featureFlag: a.featureFlag,
+        })
+      }
+    }
   }
-  for (const o of observations.filter((x) => x.trend === 'unknown')) {
-    out.push({
-      action: `Supply a comparable previous figure for ${o.metric?.replace(/_/g, ' ')}, which currently cannot `
-        + 'be called moved or unchanged.',
-      priority: 'medium',
-      requiresApproval: true,
-    })
-  }
+
   if (out.length === 0) {
     out.push({
-      action: 'No action is recommended from this report. Nothing moved in a way the data can explain.',
+      action: 'No action is recommended from this report. Nothing here is left open in a way the data can '
+        + 'narrow, and nothing is known about what could be changed.',
       priority: 'low',
       requiresApproval: false,
     })
@@ -278,24 +291,22 @@ export function recommendationsFrom(observations: ReportObservation[]): ReportRe
   return out
 }
 
-/**
- * The draft.
- *
- * Emitted in `generated`, never in `ready_for_owner_review`: the Critic has not
- * seen it yet, and a report that reaches the owner without review is the one
- * outcome the lifecycle exists to prevent.
- */
 export function buildReportDraft(input: {
   report: PoschiReportInput
   agentId: string
   now?: Date
   id?: string
   version?: number
+  /** Absent when the caller has no context file. The draft says so rather than
+   *  rendering a thinner section with no explanation. */
+  context?: ContextLoad
 }): PoschiIntelligenceReport {
   const { report } = input
   const now = input.now ?? new Date()
   const iso = now.toISOString()
   const observations = report.metrics.map(observationFrom)
+  const context: ContextLoad = input.context ?? { state: 'absent', path: POSCHI_CONTEXT_PATH }
+  const decisions = decideAll(report, context)
 
   return {
     id: input.id ?? `prep_${report.reportId}`,
@@ -307,8 +318,22 @@ export function buildReportDraft(input: {
     privacyLevel: 'aggregate_only',
     executiveSummary: executiveSummaryFrom(observations, report.period),
     observations,
-    recommendations: recommendationsFrom(observations),
-    limitations: limitationsFrom(report),
+    recommendations: recommendationsFromDecisions(decisions),
+    decisions,
+    decisionContextNote: contextNote(context),
+    decisionConstraints: context.state === 'loaded'
+      ? context.context.constraints.map((c) => c.description)
+      : [],
+    // What a metric cannot see is a property of the metric, not of any one
+    // week's figures, so it belongs on every report that carries that metric.
+    limitations: [
+      ...limitationsFrom(report),
+      ...(context.state === 'loaded'
+        ? context.context.metricDefinitions
+            .filter((m) => report.metrics.some((x) => x.resource === m.id))
+            .flatMap((m) => m.knownLimitations.map((k) => `${m.name}: ${k}`))
+        : []),
+    ],
     // Left empty here on purpose. Confounders are raised by the Critic against
     // the claim's own wording, and inventing them at draft time would put a
     // list of suspicions into the report before anything had been reviewed.
