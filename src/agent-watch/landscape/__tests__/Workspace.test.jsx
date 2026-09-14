@@ -143,3 +143,86 @@ describe('the speech bubble', () => {
     expect(bubble.textContent).toContain('Flow Research is where it broke')
   })
 })
+
+// A task that will never clear on its own sits on the board reading "Blocked"
+// forever, and the agent reads blocked with it long after it has moved on to
+// other work. Poschi Intelligence showed Blocked while it was successfully
+// producing reports, because one abandoned task from days earlier was still
+// counted as its current state.
+describe('setting aside work that will not resume', () => {
+  const setAside = (c) => [...c.container.querySelectorAll('button')]
+    .find((b) => /set aside/i.test(b.textContent ?? ''))
+
+  it('offers to set aside a stalled task', () => {
+    const c = draw({ task: task({ stalled: true }), onDismissTask: noop })
+    expect(setAside(c)).toBeTruthy()
+  })
+
+  // A block that clears itself will. Offering to dismiss it would invite
+  // cancelling work that was about to continue.
+  it('does not offer it for a block that can still clear', () => {
+    const c = draw({ task: task({ stalled: false }), onDismissTask: noop })
+    expect(setAside(c)).toBeFalsy()
+  })
+
+  it('does not offer it when there is no task', () => {
+    const c = draw({ task: undefined, onDismissTask: noop })
+    expect(setAside(c)).toBeFalsy()
+  })
+
+  it('hands back the whole task, so the caller can name it in the reason', () => {
+    const seen = []
+    const t = task({ stalled: true })
+    const c = draw({ task: t, onDismissTask: (x) => seen.push(x) })
+    setAside(c).click()
+    expect(seen).toEqual([t])
+  })
+
+  // The control is a promise about what happens, and cancelling a task is not
+  // hiding a banner.
+  it('says the work stops rather than implying the banner goes away', () => {
+    const c = draw({ task: task({ stalled: true }), onDismissTask: noop })
+    expect(setAside(c).getAttribute('title')).toMatch(/history|cancelled/i)
+  })
+})
+
+describe('dismissing a report bubble', () => {
+  const report = (over = {}) => ({
+    label: 'Blocked',
+    headline: 'The hypothesis is not testable, so there is nothing to design an experiment around.',
+    tone: '#fb7185',
+    isNew: false,
+    full: { headline: 'x' },
+    ...over,
+  })
+  const closer = (c) => c.container.querySelector('.landscape-bubble-close')
+
+  it('offers a dismiss control on the bubble', () => {
+    const c = draw({ report: report(), onDismissReport: noop })
+    expect(closer(c)).toBeTruthy()
+  })
+
+  it('leaves the bubble alone when nothing can be dismissed', () => {
+    const c = draw({ report: report() })
+    expect(closer(c)).toBeFalsy()
+    // And the bubble itself still renders.
+    expect(c.container.querySelector('.landscape-bubble')).toBeTruthy()
+  })
+
+  it('does not open the report when the dismiss control is used', () => {
+    const opened = []
+    const dismissed = []
+    const c = draw({
+      report: report(), onOpenReport: () => opened.push(1), onDismissReport: (r) => dismissed.push(r),
+    })
+    closer(c).click()
+    expect(dismissed).toHaveLength(1)
+    expect(opened).toHaveLength(0)
+  })
+
+  // It is a notification, not the state, so it must not read as resolving one.
+  it('says it comes back if the situation changes', () => {
+    const c = draw({ report: report(), onDismissReport: noop })
+    expect(closer(c).getAttribute('aria-label')).toMatch(/returns if the situation changes/i)
+  })
+})

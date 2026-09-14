@@ -231,6 +231,48 @@
 .landscape-bubble:hover { filter: brightness(1.18); }
 .landscape-bubble:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
+/* The bubble plus its dismiss control.
+   The wrapper takes over the anchoring so the two stay together, and the bubble
+   goes static inside it — its tail is drawn relative to itself, so it still
+   points at the bot. */
+.landscape-bubble-wrap {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+}
+.landscape-bubble-wrap > .landscape-bubble {
+  position: static;
+  transform: none;
+  display: block;
+}
+
+/* Small, and outside the reading line. Dismissing is the rarer action: the
+   bubble exists to be opened, and a close control competing with it for the
+   eye would make the common case harder. */
+.landscape-bubble-close {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 16px;
+  height: 16px;
+  line-height: 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(9, 12, 20, 0.97);
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+  z-index: 7;
+}
+.landscape-bubble-close:hover {
+  color: rgba(255, 255, 255, 0.95);
+  border-color: rgba(148, 163, 184, 0.8);
+}
+.landscape-bubble-close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
 /* One soft breath so a new report catches the eye, and nothing more. A report
    that is still unread half an hour later is not more urgent than it was, so
    this does not keep pulsing like the approval beacon does. */

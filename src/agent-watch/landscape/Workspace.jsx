@@ -75,7 +75,8 @@ function ProgressBar({ reading, halted }) {
 
 export default function Workspace({
   spec, agent, task, approvals, botRef, report,
-  onOpenAgent, onOpenApproval, onOpenTool, onOpenReport, focused, dimmed,
+  onOpenAgent, onOpenApproval, onOpenTool, onOpenReport, onDismissTask, onDismissReport,
+  focused, dimmed,
 }) {
   const blueprint = isBlueprint(agent)
   const status = STATUS[agent.status] ?? STATUS.available
@@ -155,21 +156,36 @@ export default function Workspace({
             thing — the bubble carries only the one line that decides whether
             you want to. */}
         {report && (
-          <button
-            className={`landscape-bubble ${report.isNew ? 'landscape-bubble-new' : ''}`}
-            style={{
-              borderColor: report.tone,
-              color: report.tone,
-              background: 'rgba(9,12,20,0.94)',
-            }}
-            onClick={(e) => { e.stopPropagation(); onOpenReport?.() }}
-            aria-label={`${agent.name} has a report: ${report.headline}. Open it.`}
-          >
-            <span className="block text-[8.5px] uppercase tracking-wide opacity-70 mb-[2px]">
-              {report.label}
-            </span>
-            <span className="block text-white/85 landscape-clamp-2">{report.headline}</span>
-          </button>
+          <div className="landscape-bubble-wrap">
+            <button
+              className={`landscape-bubble ${report.isNew ? 'landscape-bubble-new' : ''}`}
+              style={{
+                borderColor: report.tone,
+                color: report.tone,
+                background: 'rgba(9,12,20,0.94)',
+              }}
+              onClick={(e) => { e.stopPropagation(); onOpenReport?.() }}
+              aria-label={`${agent.name} has a report: ${report.headline}. Open it.`}
+            >
+              <span className="block text-[8.5px] uppercase tracking-wide opacity-70 mb-[2px]">
+                {report.label}
+              </span>
+              <span className="block text-white/85 landscape-clamp-2">{report.headline}</span>
+            </button>
+            {/* The bubble is a notification, not the state itself, so dismissing
+                it changes nothing about the task — and it comes back the moment
+                the orchestrator reports something different. */}
+            {onDismissReport && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onDismissReport(report) }}
+                className="landscape-bubble-close"
+                aria-label="Dismiss this report. It returns if the situation changes."
+                title="Dismiss. It returns if the situation changes."
+              >
+                ×
+              </button>
+            )}
+          </div>
         )}
 
         {needsApproval && (
@@ -235,6 +251,27 @@ export default function Workspace({
 
         {agent.currentGoalTitle && (
           <p className="text-[9px] text-white/32 mt-0.5 truncate">for: {agent.currentGoalTitle}</p>
+        )}
+
+        {/* ── Setting a dead-ended task aside ──
+            Only for `stalled`: a block that clears itself will, and offering to
+            dismiss it would invite the user to cancel work that was about to
+            continue. A stalled one never will — no attempt changes the answer —
+            so it sits on the board reading "Blocked" forever, and the agent
+            reads blocked with it long after it has moved on to other work.
+
+            Cancels the task rather than hiding the banner. The reason is
+            recorded and the task keeps its history: this is "I have seen this
+            and I am not acting on it", not "this never happened". */}
+        {stalled && task?.id && onDismissTask && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onDismissTask(task) }}
+            className="mt-1.5 w-full text-[9px] leading-none rounded px-1.5 py-[4px] border transition-colors"
+            style={{ borderColor: 'rgba(148,163,184,0.3)', color: 'rgba(255,255,255,0.5)' }}
+            title={`Set aside "${task.title}". It stays in history as cancelled, with the reason recorded.`}
+          >
+            Set aside — this will not clear on its own
+          </button>
         )}
 
         {agent.tools.length > 0 && (

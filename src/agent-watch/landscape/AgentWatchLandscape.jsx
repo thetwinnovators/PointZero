@@ -45,7 +45,7 @@ import AskPanel from './AskPanel.jsx'
 import PoschiUpload from './PoschiUpload.jsx'
 import {
   getOsLandscape, getOsAgent, getOsTask, getOsTools,
-  resolveApproval, advanceOsTask, retryOsTask,
+  resolveApproval, advanceOsTask, retryOsTask, cancelOsTask,
   pauseOsDriver, resumeOsDriver,
 } from '../../lib/daemon/osApi.js'
 import { usePrefersReducedMotion, usePausedSvgTimeline } from './useReducedMotion.js'
@@ -404,6 +404,39 @@ export default function AgentWatchLandscape() {
     finally { setBusy(false) }
   }
 
+  /**
+   * Reports the user has waved away, by the line they were shown.
+   *
+   * Keyed on the headline rather than on a task id, because a report is about a
+   * situation and the situation is what changed. A different headline is a
+   * different thing to be told, so it comes back; the same one does not, until
+   * the blockage clears and returns.
+   *
+   * Session-scoped on purpose. Dismissing is "not now", and "not now" should
+   * not outlive the session and quietly hide a block that has been standing for
+   * a week.
+   */
+  const [dismissedReports, setDismissedReports] = useState(() => new Set())
+
+  const dismissReport = useCallback((r) => {
+    setDismissedReports((prev) => new Set(prev).add(r.full?.headline ?? r.headline))
+  }, [])
+
+  /**
+   * Set aside a task that will not clear on its own.
+   *
+   * Cancelled through the daemon rather than hidden here: the reason is
+   * recorded, the task keeps its history, and the board stops presenting
+   * abandoned work as current. Hiding it client-side would leave the agent
+   * reading "blocked" to everything except this one browser.
+   */
+  const dismissTask = useCallback((task) => {
+    return act(() => cancelOsTask(
+      task.id,
+      'Set aside from the live board: blocked, and no attempt would change the answer.',
+    ))
+  }, [])
+
   const agents = view?.agents ?? []
 
   // Only the agents the runtime actually reports get a place. A workspace drawn
@@ -513,6 +546,12 @@ export default function AgentWatchLandscape() {
       full: b,
     }
   }, [sys?.blockage])
+
+  // Dismissal is applied after the memo rather than inside it, so the report is
+  // still computed and still returns the moment its headline changes.
+  const visibleReport = orchestratorReport && !dismissedReports.has(orchestratorReport.full.headline)
+    ? orchestratorReport
+    : null
 
   useEffect(() => {
     if (orchestratorReport) seenReport.current = orchestratorReport.full.headline
@@ -681,7 +720,9 @@ export default function AgentWatchLandscape() {
                     botRef={(node) => { botRefs.current[spec.id] = node }}
                     // The Orchestrator speaks for the system, so its bubble is
                     // the one that carries a report about another agent's work.
-                    report={agent.id === 'flow-orchestrator' ? orchestratorReport : null}
+                    report={agent.id === 'flow-orchestrator' ? visibleReport : null}
+                    onDismissTask={dismissTask}
+                    onDismissReport={dismissReport}
                     onOpenAgent={setOpenAgent}
                     onOpenApproval={setOpenApproval}
                     onOpenTool={setOpenTool}
