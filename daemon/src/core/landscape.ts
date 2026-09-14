@@ -14,7 +14,7 @@
 // audit trail or its event log. Those are fetched when a drawer opens.
 
 import type { FlowOs } from './bootstrap.js'
-import { isLearningEvent, isFailureEvent, type AgentTask } from './contracts/index.js'
+import { LEARNING_EVENT_TYPES, isLearningEvent, isFailureEvent, type AgentTask } from './contracts/index.js'
 import { computeMetrics, healthSummary } from './observability/metrics.js'
 import type { BlockageReport } from './orchestrator/blockage.js'
 
@@ -38,6 +38,13 @@ export interface HandoffEdge {
   primaryTaskId: string
   primaryTaskTitle: string
 }
+
+/** How far back the learning counts look.
+ *
+ *  A day, because that is the unit somebody actually asks in — "what did it
+ *  learn today". Long enough that an idle afternoon does not blank the board,
+ *  short enough that the number still means something happened. */
+export const LEARNING_WINDOW_HOURS = 24
 
 export interface LandscapeAgent {
   id: string
@@ -79,7 +86,8 @@ export interface LandscapeAgent {
   }>
 
   pendingApprovalIds: string[]
-  /** Learning records this agent produced recently. */
+  /** Learning records this agent produced inside the window named by
+   *  `system.learningWindowHours`. */
   recentLearningCount: number
 }
 
@@ -149,6 +157,10 @@ export interface LandscapeView {
     activeTaskCount: number
     pendingApprovalCount: number
     learningEventCount: number
+    /** The window both learning counts are taken over. Stated rather than
+     *  assumed, so the page can say what the number means instead of calling
+     *  it "recent" and leaving a reader to guess. */
+    learningWindowHours: number
     blockedCount: number
     failedCount: number
     driver: { running: boolean; paused: boolean }
@@ -193,6 +205,26 @@ export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeVie
   const snapshots = agents.snapshotAll()
   const pending = store.listApprovals({ status: 'pending', limit: 100 })
   const events = store.listEvents({ limit: 60 })
+
+  // ── Learning, over a window somebody can interpret ──
+  //
+  // These counts used to be taken from the 60 most recent events system-wide,
+  // which is not a window at all. The badge decayed without the agent doing
+  // anything — another agent gets busy, older events fall out of the slice, and
+  // the number drops — and two agents with identical histories showed different
+  // numbers depending on how noisy their neighbours were. A reader cannot
+  // interpret "within the last 60 things that happened anywhere", and the label
+  // said "recent", which reads as time.
+  //
+  // Queried by type as well as by time, so unrelated traffic cannot crowd the
+  // count out. The limit is far above what a day of this produces; the window
+  // is what decides the number.
+  const learningSince = new Date(now.getTime() - LEARNING_WINDOW_HOURS * 3_600_000).toISOString()
+  const learningEvents = store.listEvents({
+    types: [...LEARNING_EVENT_TYPES],
+    since: learningSince,
+    limit: 1000,
+  })
   const goals = store.listGoals({ status: 'active' })
   const metrics = computeMetrics(store, snapshots.map((a) => a.id), now)
 
@@ -240,7 +272,7 @@ export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeVie
           && openRuns.some((r) => r.agentId === a.id && (r.permissionChecks ?? []).includes(t.toolId)),
       })),
       pendingApprovalIds: pending.filter((p) => p.requestedByAgentId === a.id).map((p) => p.id),
-      recentLearningCount: events.filter((e) => isLearningEvent(e.type) && e.actorId === a.id).length,
+      recentLearningCount: learningEvents.filter((e) => e.actorId === a.id).length,
     }
   })
 
@@ -376,7 +408,8 @@ export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeVie
       activeGoal: goals[0] ? { id: goals[0].id, title: goals[0].title } : undefined,
       activeTaskCount: live.filter((t) => t.status === 'running' || t.status === 'planning').length,
       pendingApprovalCount: pending.length,
-      learningEventCount: events.filter((e) => isLearningEvent(e.type)).length,
+      learningEventCount: learningEvents.length,
+      learningWindowHours: LEARNING_WINDOW_HOURS,
       blockedCount: blocked.length,
       failedCount: failedTasks.length,
       driver: { running: driver.status().running, paused: driver.status().paused },

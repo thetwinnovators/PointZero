@@ -76,7 +76,7 @@ function ProgressBar({ reading, halted }) {
 export default function Workspace({
   spec, agent, task, approvals, botRef, report,
   onOpenAgent, onOpenApproval, onOpenTool, onOpenReport, onDismissTask, onDismissReport,
-  focused, dimmed,
+  focused, dimmed, learningWindowHours = 24,
 }) {
   const blueprint = isBlueprint(agent)
   const status = STATUS[agent.status] ?? STATUS.available
@@ -202,7 +202,13 @@ export default function Workspace({
           <span
             className="landscape-marker"
             style={{ borderColor: '#34d399', color: '#34d399', background: 'rgba(52,211,153,0.14)' }}
-            title={`${agent.recentLearningCount} recent learning records`}
+            /* The window is named, not implied. "Recent" read as a time window
+               while the number was actually taken from the last 60 events
+               system-wide, so it moved when other agents got busy and meant
+               nothing a reader could act on. */
+            title={`${agent.recentLearningCount} learning record${agent.recentLearningCount === 1 ? '' : 's'}`
+              + ` in the last ${learningWindowHours} hours — evidence, outcomes, lessons and graph updates`
+              + ` this agent contributed`}
           >
             {agent.recentLearningCount}
           </span>

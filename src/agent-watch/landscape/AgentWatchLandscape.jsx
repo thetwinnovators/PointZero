@@ -576,7 +576,14 @@ export default function AgentWatchLandscape() {
               <span style={{ color: '#fbbf24' }}>{sys.pendingApprovalCount} need you</span>
             )}
             {sys?.blockedCount > 0 && <span style={{ color: '#fb923c' }}>{sys.blockedCount} blocked</span>}
-            {sys?.learningEventCount > 0 && <span style={{ color: '#34d399' }}>{sys.learningEventCount} learned</span>}
+            {sys?.learningEventCount > 0 && (
+              <span
+                style={{ color: '#34d399' }}
+                title={`Learning records across all agents in the last ${sys?.learningWindowHours ?? 24} hours`}
+              >
+                {sys.learningEventCount} learned in {sys?.learningWindowHours ?? 24}h
+              </span>
+            )}
           </div>
         </div>
 
@@ -721,6 +728,7 @@ export default function AgentWatchLandscape() {
                     // The Orchestrator speaks for the system, so its bubble is
                     // the one that carries a report about another agent's work.
                     report={agent.id === 'flow-orchestrator' ? visibleReport : null}
+                    learningWindowHours={sys?.learningWindowHours ?? 24}
                     onDismissTask={dismissTask}
                     onDismissReport={dismissReport}
                     onOpenAgent={setOpenAgent}
