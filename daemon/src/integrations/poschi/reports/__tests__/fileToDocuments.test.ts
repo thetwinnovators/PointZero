@@ -312,3 +312,65 @@ describe('the markdown rendering', () => {
     expect(a.ok && b.ok && a.sha256).toBe(b.ok ? b.sha256 : 'different')
   })
 })
+
+describe('the decision section in both formats', () => {
+  const DECISION = () => ({
+    metric: 'provider_activation',
+    headline: 'provider activation: 61% to 42% (previous_30_days n=294, last_30_days n=318)',
+    explanations: [
+      { kind: 'composition', liveness: 'live', isDefault: true, reason: 'The comparison is between two different groups, not the same one measured twice.' },
+      { kind: 'noise', liveness: 'ruled_out', isDefault: false, reason: 'The movement is about 4.8x the variation ordinarily seen at this sample size.' },
+    ],
+    bestDiagnostic: {
+      kind: 'diagnostic', branch: 'composition', settles: ['composition'],
+      text: 'Recompute for the earlier cohort restricted to the channels present in both windows.',
+      executor: 'claude_code', effort: 'hours', reversible: null,
+      leverId: null, repoPaths: [], featureFlag: null, priorAttempt: null,
+    },
+    actionsByBranch: [], causalUpgrade: null, leverGapNote: null,
+  })
+
+  it('renders the section in the markdown', () => {
+    const r = renderReportMarkdown(REPORT({ decisions: [DECISION()] as any }))
+    expect(r.ok, r.ok ? '' : JSON.stringify(r.rejections)).toBe(true)
+    if (!r.ok) return
+    expect(r.markdown).toContain('## What to consider next')
+    expect(r.markdown).toContain('previous_30_days')
+    expect(r.markdown).toContain('Cheapest thing that separates')
+  })
+
+  it('states the absence of a decision section rather than dropping it', () => {
+    const r = renderReportMarkdown(REPORT({ decisions: undefined }))
+    expect(r.ok && r.markdown).toContain('## What to consider next')
+    expect(r.ok && r.markdown).toContain('No decisions were derived')
+  })
+
+  // The note is written at draft time and carried on the record. If the
+  // renderer dropped it, "no business context is configured" would never reach
+  // a reader and the section would just look thin.
+  it('carries the context note off the record onto the page', () => {
+    const r = renderReportMarkdown(REPORT({
+      decisions: [DECISION()] as any,
+      decisionContextNote: ['No business context is configured, so only diagnostic actions could be derived.'],
+    }))
+    expect(r.ok && r.markdown).toContain('No business context is configured')
+  })
+
+  it('refuses personal data that arrived through the decision section', () => {
+    const r = renderReportMarkdown(REPORT({
+      decisions: [{
+        ...DECISION(),
+        explanations: [{ kind: 'mechanism', liveness: 'live', isDefault: false, reason: 'Ask aisha@salon.example.' }],
+      }] as any,
+    }))
+    expect(r.ok).toBe(false)
+  })
+
+  it('refuses personal data that arrived through the owner constraints', () => {
+    const r = renderReportMarkdown(REPORT({
+      decisions: [DECISION()] as any,
+      decisionConstraints: ['Clear it with aisha@salon.example first.'],
+    }))
+    expect(r.ok).toBe(false)
+  })
+})

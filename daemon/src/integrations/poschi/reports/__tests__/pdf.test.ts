@@ -9,6 +9,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { inflateSync } from 'node:zlib'
+import { renderReportMarkdown } from '../markdown.js'
 import { renderReportPdf, wrapText, toWinAnsi } from '../pdf.js'
 import { exportReportPdf, exportFilename, exportMatches } from '../export.js'
 import { POSCHI_SCOPE, type PoschiIntelligenceReport } from '../types.js'
@@ -387,5 +388,65 @@ describe('proving a file is the file that was approved', () => {
     const r = await exportReportPdf({ report: REPORT() })
     if (!r.ok) throw new Error('fixture failed')
     expect(exportMatches({ ...r.record, sha256: undefined }, r.bytes)).toBe(false)
+  })
+})
+
+describe('the decision section in the PDF', () => {
+  const DECISION = () => ({
+    metric: 'provider_activation',
+    headline: 'provider activation: 61% to 42% (previous_30_days n=294, last_30_days n=318)',
+    explanations: [
+      { kind: 'composition', liveness: 'live', isDefault: true, reason: 'The comparison is between two different groups, not the same one measured twice.' },
+    ],
+    bestDiagnostic: {
+      kind: 'diagnostic', branch: 'composition', settles: ['composition'],
+      text: 'Recompute for the earlier cohort restricted to the channels present in both windows.',
+      executor: 'claude_code', effort: 'hours', reversible: null,
+      leverId: null, repoPaths: [], featureFlag: null, priorAttempt: null,
+    },
+    actionsByBranch: [], causalUpgrade: null, leverGapNote: null,
+  })
+
+  it('renders the section', async () => {
+    const r = await renderReportPdf(REPORT({ decisions: [DECISION()] as any }))
+    expect(r.ok, r.ok ? '' : JSON.stringify(r.rejections)).toBe(true)
+    if (!r.ok) return
+    const t = textOf(r.bytes)
+    expect(t.toUpperCase()).toContain('WHAT TO CONSIDER NEXT')
+    expect(t).toContain('Cheapest thing that separates')
+  })
+
+  it('states the absence rather than dropping the heading', async () => {
+    const r = await renderReportPdf(REPORT({ decisions: undefined }))
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(textOf(r.bytes).toUpperCase()).toContain('WHAT TO CONSIDER NEXT')
+  })
+
+  // A property holding in one format and not the other holds in neither.
+  it('renders the same section headings as the markdown', async () => {
+    const report = REPORT({ decisions: [DECISION()] as any })
+    const md = renderReportMarkdown(report)
+    expect(md.ok).toBe(true)
+    if (!md.ok) return
+    // The PDF draws headings uppercased, so the comparison is on the words.
+    const headings = [...md.markdown.matchAll(/^## (.+)$/gm)].map((m) => m[1]!.toUpperCase())
+    const r = await renderReportPdf(report)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const t = textOf(r.bytes).toUpperCase()
+    for (const h of headings) expect(t, h).toContain(h)
+  })
+
+  it('refuses personal data that arrived through the decision section', async () => {
+    const r = await renderReportPdf(
+      REPORT({
+        decisions: [{
+          ...DECISION(),
+          explanations: [{ kind: 'mechanism', liveness: 'live', isDefault: false, reason: 'Ask aisha@salon.example.' }],
+        }] as any,
+      }),
+    )
+    expect(r.ok).toBe(false)
   })
 })

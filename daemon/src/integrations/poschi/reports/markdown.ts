@@ -23,6 +23,7 @@ import { createHash } from 'node:crypto'
 import { scanValue } from '../pii.js'
 import { POSCHI_SCOPE, type PoschiIntelligenceReport } from './types.js'
 import { buildHandoffs, handoffStrings, KIND_LABEL } from './handoff.js'
+import { renderDecisionLines, decisionStrings, SECTION_TITLE } from '../decisions/render.js'
 
 export interface MarkdownRejection { path: string; detail: string }
 
@@ -61,6 +62,9 @@ export function renderReportMarkdown(report: PoschiIntelligenceReport): Markdown
     ...(report.affectedGroups ?? []).map((g, i) => [`affectedGroups[${i}]`, g] as [string, string]),
     ...(report.evidenceSummary ?? []).map((e, i) => [`evidenceSummary[${i}]`, e] as [string, string]),
     ...handoffStrings(handoffs),
+    ...decisionStrings(report.decisions ?? []),
+    ...(report.decisionContextNote ?? []).map((n, i) => [`decisionContextNote[${i}]`, n] as [string, string]),
+    ...(report.decisionConstraints ?? []).map((c, i) => [`decisionConstraints[${i}]`, c] as [string, string]),
   ]
   for (const [path, text] of scanned) {
     for (const hit of scanValue(text)) {
@@ -174,6 +178,16 @@ export function renderReportMarkdown(report: PoschiIntelligenceReport): Markdown
       `- ${r.action}`,
       `  - priority: ${r.priority} · ${r.requiresApproval ? 'requires approval before anything acts on it' : 'no approval required'}`,
     )
+  }
+
+  out.push('', `## ${SECTION_TITLE}`, '')
+  if (!report.decisions || report.decisions.length === 0) {
+    out.push('_No decisions were derived for this report version._')
+  } else {
+    // The note came off the record, written when the context file was read at
+    // draft time. Nothing is re-read here — a renderer that opened the file
+    // could describe a different file from the one these decisions came from.
+    out.push(...renderDecisionLines(report.decisions, report.decisionContextNote ?? []))
   }
 
   out.push('', '## Claude Code implementation handoff', '')

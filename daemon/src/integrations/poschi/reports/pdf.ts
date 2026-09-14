@@ -40,6 +40,7 @@ import { createHash } from 'node:crypto'
 import { scanValue } from '../pii.js'
 import { POSCHI_SCOPE, type PoschiIntelligenceReport } from './types.js'
 import { buildHandoffs, handoffStrings, KIND_LABEL, type Handoff } from './handoff.js'
+import { renderDecisionLines, decisionStrings, SECTION_TITLE } from '../decisions/render.js'
 
 // ── Page geometry ────────────────────────────────────────────────────────────
 
@@ -293,6 +294,14 @@ function renderableStrings(report: PoschiIntelligenceReport): Array<[string, str
   // else, so it passes the same gate. A handoff that quoted an address would
   // otherwise be the one section that reached the document unchecked.
   out.push(...handoffStrings(buildHandoffs(report)))
+  // The decision section and the owner's context both reach this document, so
+  // both get scanned here as well as at load. A lever name in a PDF is the same
+  // exposure however it arrived.
+  out.push(...decisionStrings(report.decisions ?? []))
+  out.push(...(report.decisionContextNote ?? [])
+    .map((n, i) => [`decisionContextNote[${i}]`, n] as [string, string]))
+  out.push(...(report.decisionConstraints ?? [])
+    .map((c, i) => [`decisionConstraints[${i}]`, c] as [string, string]))
   return out
 }
 
@@ -557,6 +566,26 @@ export async function renderReportPdf(report: PoschiIntelligenceReport): Promise
   // Last, and after the limitations rather than before them. A reader who
   // scrolls to the actionable section without passing the caveats is exactly
   // the reader this document is written for.
+  // ── What to consider next ──
+  w.heading(SECTION_TITLE)
+  if (!report.decisions || report.decisions.length === 0) {
+    w.text('No decisions were derived for this report version.', { font: fonts.italic, colour: INK.muted })
+  } else {
+    for (const line of renderDecisionLines(report.decisions, report.decisionContextNote ?? [])) {
+      if (line === '') { w.text('', { gapAfter: 4 }); continue }
+      // Indentation in the shared renderer marks a line as subordinate — an
+      // action under its branch, or the cost under its action. The cost lines
+      // are the only metadata, and read as such.
+      const indented = line.startsWith('  ')
+      const isCost = indented && / · /.test(line)
+      w.text(line.trim(), {
+        font: indented ? fonts.regular : fonts.bold,
+        colour: isCost ? INK.muted : INK.text,
+        gapAfter: 2,
+      })
+    }
+  }
+
   w.heading('Claude Code implementation handoff')
   const handoffs = buildHandoffs(report)
   if (handoffs.length === 0) {
