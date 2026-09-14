@@ -43,7 +43,18 @@ export const ANALYSIS_TASK_TYPE = 'poschi_report_analysis'
 export const FILING_ACTOR = 'poschi-report-filing'
 
 export type AutoFileOutcome =
-  | { action: 'filed'; documentId: string; pdfFilename: string }
+  | {
+      action: 'filed'
+      documentId: string
+      /** The name on disk. */
+      pdfFilename: string
+      /** Everything a downstream copy needs, so the caller does not re-derive
+       *  it and risk sending bytes other than the ones that were filed. */
+      report: PoschiIntelligenceReport
+      pdfPath: string
+      pdfSha256: string
+      deliveredFilename: string
+    }
   | { action: 'skipped'; reason: string }
   | { action: 'refused'; rejections: Array<{ path: string; detail: string }> }
   | { action: 'errored'; detail: string }
@@ -152,6 +163,10 @@ export async function autoFile(event: FlowEvent, deps: AutoFileDeps): Promise<Au
       action: 'filed',
       documentId: result.filed.documentId,
       pdfFilename: result.filed.pdfFilename,
+      report,
+      pdfPath: result.filed.pdfPath,
+      pdfSha256: result.filed.pdfSha256,
+      deliveredFilename: result.filed.deliveredFilename,
     }
   } catch (e) {
     const detail = e instanceof Error ? e.message : String(e)

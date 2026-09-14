@@ -30,6 +30,8 @@ import { createPoschiClient, PoschiError } from './integrations/poschi/client.js
 import { PoschiConfigError } from './integrations/poschi/config.js'
 import { registerCoreRoutes } from './core/routes.js'
 import { autoFile } from './integrations/poschi/reports/autoFile.js'
+import { maySendCopy, sendReportCopy, AUTO_SEND_ACTOR } from './integrations/poschi/reports/autoSend.js'
+import { loadDeliveryConfig } from './integrations/poschi/reports/driveDestination.js'
 import { DurableScheduler } from './producers/schedule.js'
 import { ProducerService } from './producers/producerService.js'
 import { ResearchService } from './producers/research.js'
@@ -866,11 +868,55 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
         configDir: opts.configDir,
         emit: (e) => flowOs.bus.emit(e as any),
       })
-      if (outcome.action === 'filed') {
-        console.log(`[poschi] filed ${outcome.documentId} to My Documents`)
-      } else if (outcome.action !== 'skipped') {
-        console.warn(`[poschi] could not file a reviewed report: ${JSON.stringify(outcome)}`)
+      if (outcome.action !== 'filed') {
+        if (outcome.action !== 'skipped') {
+          console.warn(`[poschi] could not file a reviewed report: ${JSON.stringify(outcome)}`)
+        }
+        return
       }
+      console.log(`[poschi] filed ${outcome.documentId} to My Documents`)
+
+      // ── The copy to the owner's mailbox ──
+      //
+      // Sent from the filed bytes rather than a fresh render, so the attachment
+      // is the file the document links to. A send that fails is recorded and
+      // announced; a report that silently does not arrive is the failure this
+      // whole area keeps producing.
+      const deliveryConfig = loadDeliveryConfig()
+      if (!deliveryConfig) return
+      const gate = maySendCopy({
+        report: outcome.report, config: deliveryConfig, autoSend: deliveryConfig.autoSend,
+      })
+      if (!gate.ok) {
+        if (gate.code !== 'disabled') {
+          console.warn(`[poschi] not copying ${outcome.report.id} by email: ${gate.reason}`)
+        }
+        return
+      }
+
+      const result = await sendReportCopy({
+        report: outcome.report,
+        bytes: readFileSync(outcome.pdfPath),
+        expectedSha256: outcome.pdfSha256,
+        filename: outcome.deliveredFilename,
+        documentId: outcome.documentId,
+        recipient: gate.recipient,
+        mail: createGmailAdapter(opts.configDir),
+      })
+      await flowOs.bus.emit({
+        type: result.sent ? 'task_completed' : 'task_blocked',
+        actorType: 'system',
+        actorId: AUTO_SEND_ACTOR,
+        taskId: event.taskId,
+        title: result.sent
+          ? `Emailed ${outcome.report.title} to ${gate.recipient.email}`
+          : `Could not email ${outcome.report.id} to ${gate.recipient.email}`,
+        summary: result.outcome.error ?? `Delivery ${result.outcome.id}`,
+        metadata: { outcome: result.outcome },
+      })
+      console.log(result.sent
+        ? `[poschi] emailed ${outcome.report.id} to ${gate.recipient.email}`
+        : `[poschi] email failed for ${outcome.report.id}: ${result.outcome.error}`)
     },
   })
 

@@ -1,6 +1,7 @@
 // Gmail adapter — reuses the google_oauth tokens from googleDriveOAuthAdapter.
 // The OAuth grant must include gmail.send + gmail.compose + gmail.readonly scopes.
 
+import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { google } from 'googleapis'
@@ -35,26 +36,87 @@ async function ensureGmailClient(configDir: string) {
   return google.gmail({ version: 'v1', auth: client })
 }
 
-/** Encode a plain-text or HTML email as RFC 2822 base64url. */
-function buildRawMessage(params: {
+export interface MailAttachment {
+  filename: string
+  contentType: string
+  bytes: Buffer
+}
+
+/** Base64 wrapped at 76 characters. Gmail tolerates long lines; RFC 2045 does
+ *  not, and relays in between sometimes enforce it. */
+function base64Lines(bytes: Buffer): string {
+  return (bytes.toString('base64').match(/.{1,76}/g) ?? []).join('\r\n')
+}
+
+/**
+ * A filename safe to put in a MIME header.
+ *
+ * The name reaches a header, so a newline in it would end the header block and
+ * let whatever follows be read as headers of its own. Quotes and backslashes go
+ * for the same reason the quoting exists, non-printables become underscores,
+ * and the length is capped.
+ */
+export function safeFilename(name: string): string {
+  const cleaned = String(name ?? '')
+    .replace(/[\r\n"\\]/g, '')
+    .replace(/[^\x20-\x7e]/g, '_')
+    .slice(0, 200)
+    .trim()
+  return cleaned || 'attachment'
+}
+
+/** Encode an email as RFC 2822 base64url — multipart when it carries files. */
+export function buildRawMessage(params: {
   to: string
   subject: string
   body: string
   cc?: string
   bcc?: string
   isHtml?: boolean
+  attachments?: MailAttachment[]
 }): string {
   const mimeType = params.isHtml ? 'text/html' : 'text/plain'
-  const lines = [
+  const headers = [
     `To: ${params.to}`,
     `Subject: ${params.subject}`,
-    `Content-Type: ${mimeType}; charset="UTF-8"`,
     `MIME-Version: 1.0`,
   ]
-  if (params.cc) lines.push(`Cc: ${params.cc}`)
-  if (params.bcc) lines.push(`Bcc: ${params.bcc}`)
-  lines.push('', params.body)
-  const raw = lines.join('\r\n')
+  if (params.cc) headers.push(`Cc: ${params.cc}`)
+  if (params.bcc) headers.push(`Bcc: ${params.bcc}`)
+
+  const attachments = params.attachments ?? []
+  if (attachments.length === 0) {
+    const raw = [...headers, `Content-Type: ${mimeType}; charset="UTF-8"`, '', params.body].join('\r\n')
+    return Buffer.from(raw).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  }
+
+  // Random, so nothing inside the body or an attachment can close the boundary
+  // early and have the remainder read as headers.
+  const boundary = `flowagent_${randomBytes(16).toString('hex')}`
+  const parts: string[] = [
+    ...headers,
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    `Content-Type: ${mimeType}; charset="UTF-8"`,
+    `Content-Transfer-Encoding: 7bit`,
+    '',
+    params.body,
+  ]
+  for (const a of attachments) {
+    const filename = safeFilename(a.filename)
+    parts.push(
+      `--${boundary}`,
+      `Content-Type: ${a.contentType}; name="${filename}"`,
+      `Content-Transfer-Encoding: base64`,
+      `Content-Disposition: attachment; filename="${filename}"`,
+      '',
+      base64Lines(a.bytes),
+    )
+  }
+  parts.push(`--${boundary}--`, '')
+
+  const raw = parts.join('\r\n')
   return Buffer.from(raw).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
@@ -66,6 +128,7 @@ export function createGmailAdapter(configDir: string) {
       body: string
       cc?: string
       bcc?: string
+      attachments?: MailAttachment[]
     }) {
       const gmail = await ensureGmailClient(configDir)
       const isHtml = /<[a-z][\s\S]*>/i.test(params.body)

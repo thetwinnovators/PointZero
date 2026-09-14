@@ -238,6 +238,12 @@ export interface PoschiDeliveryConfig {
   /** Absent when Drive delivery has not been set up. Null is a normal state and
    *  is reported as such; it is not an error. */
   driveDestination?: PoschiDriveDestination
+
+  /** A standing instruction to copy every reviewed report to one allow-listed
+   *  mailbox. Names a recipient id, never an address — the address lives on the
+   *  allow-list and nowhere else, so enabling this cannot also introduce a
+   *  destination. Absent means off. */
+  autoSend?: { enabled: boolean; recipientId: string }
 }
 
 /**
