@@ -120,3 +120,26 @@ describe('rendering the section', () => {
     expect(text(CTX())).toBe(text(CTX()))
   })
 })
+
+describe('after a round trip through storage', () => {
+  // The decisions are written onto the report record and read back out of the
+  // task store, so a renderer never sees the objects decideAll built. Anything
+  // relying on reference equality holds in process and stops holding in
+  // production — which is exactly what happened: the headline diagnostic
+  // printed a second time under its own branch.
+  const roundTrip = (ctx: ContextLoad) =>
+    renderDecisionLines(JSON.parse(JSON.stringify(decideAll(REPORT(), ctx))), contextNote(ctx)).join('\n')
+
+  it('does not repeat the best diagnostic under its own branch', () => {
+    const t = roundTrip(ABSENT)
+    const best = t.split('Cheapest thing that separates them\n')[1]!.split('\n')[0]!.trim()
+    expect(best.length).toBeGreaterThan(20)
+    const occurrences = t.split(best).length - 1
+    expect(occurrences, `"${best.slice(0, 60)}..." appeared ${occurrences} times`).toBe(1)
+  })
+
+  it('reads the same before and after serialisation', () => {
+    expect(roundTrip(ABSENT)).toBe(text(ABSENT))
+    expect(roundTrip(CTX())).toBe(text(CTX()))
+  })
+})

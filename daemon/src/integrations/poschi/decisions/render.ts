@@ -51,6 +51,20 @@ export function contextNote(ctx: ContextLoad): string[] {
   }
 }
 
+/**
+ * Whether two actions are the same one.
+ *
+ * Compared on content, not by reference. The decisions are written onto the
+ * report record and read back out of storage, so by the time a renderer sees
+ * them `bestDiagnostic` and its twin inside `actionsByBranch` are separate
+ * objects that happen to be equal. Reference equality held in process and
+ * silently stopped holding after the round trip, which printed the headline
+ * diagnostic a second time under its own branch.
+ */
+function sameAction(a: DecisionAction, b: DecisionAction | null): boolean {
+  return !!b && a.kind === b.kind && a.branch === b.branch && a.text === b.text
+}
+
 function costOf(a: DecisionAction): string {
   const bits = [
     a.executor === 'claude_code' ? 'Claude Code' : 'Your call',
@@ -126,7 +140,7 @@ export function renderDecisionLines(decisions: MetricDecision[], note: string[] 
     }
 
     for (const group of d.actionsByBranch) {
-      const actions = group.actions.filter((a) => a !== d.bestDiagnostic)
+      const actions = group.actions.filter((a) => !sameAction(a, d.bestDiagnostic))
       if (actions.length === 0) continue
       out.push(`If "${EXPLANATION_LABEL[group.branch].toLowerCase()}"`)
       for (const a of actions) {
