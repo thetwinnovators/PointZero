@@ -29,6 +29,7 @@ import { createFlowOs } from './core/bootstrap.js'
 import { createPoschiClient, PoschiError } from './integrations/poschi/client.js'
 import { PoschiConfigError } from './integrations/poschi/config.js'
 import { registerCoreRoutes } from './core/routes.js'
+import { autoFile } from './integrations/poschi/reports/autoFile.js'
 import { DurableScheduler } from './producers/schedule.js'
 import { ProducerService } from './producers/producerService.js'
 import { ResearchService } from './producers/research.js'
@@ -840,6 +841,39 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     },
     configDir: opts.configDir,
   })
+
+  // ── Filing a reviewed Poschi report ────────────────────────────────────────
+  //
+  // The analysis plan drafts and reviews, then stops. Without this the report
+  // sat in the task outputs and the owner saw nothing — every step reported
+  // success and the outcome was invisible.
+  //
+  // A subscriber rather than a plan step, because writing documents is not
+  // analysis authority: the Intelligence agent declares no tools and must not
+  // gain one. The daemon files on the report's behalf once the Critic has
+  // qualified it.
+  const poschiDocuments = {
+    listFolders: () => knowledgeSvc.listFolders(),
+    upsertFolder: (f: any) => knowledgeSvc.upsertFolder(f),
+    upsertDocument: (d: any) => knowledgeSvc.upsertDocument(d),
+  }
+  flowOs.bus.subscribe({
+    label: 'poschi-report-filing',
+    handler: async (event) => {
+      const outcome = await autoFile(event, {
+        getTask: (id) => flowOs.store.getTask(id) as any,
+        documents: poschiDocuments,
+        configDir: opts.configDir,
+        emit: (e) => flowOs.bus.emit(e as any),
+      })
+      if (outcome.action === 'filed') {
+        console.log(`[poschi] filed ${outcome.documentId} to My Documents`)
+      } else if (outcome.action !== 'skipped') {
+        console.warn(`[poschi] could not file a reviewed report: ${JSON.stringify(outcome)}`)
+      }
+    },
+  })
+
   // A task left running by a process that no longer exists is not running.
   void flowOs.orchestrator.recoverStrandedTasks().then((n) => {
     if (n > 0) console.log(`[os] recovered ${n} task(s) stranded by a restart`)

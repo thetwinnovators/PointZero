@@ -123,8 +123,12 @@ export function createPoschiIntelligenceAgent(): FlowAgentCapability {
 
       return {
         status: 'completed',
+        // "Not reviewed yet" was true at the instant this ran and never got
+        // updated, so the agent's own drawer showed it against every completed
+        // run forever — a working pipeline reading as a stuck one. It states
+        // the handoff instead, which stays true.
         summary: `Drafted a Poschi report from ${report.metrics.length} metric(s) over `
-          + `${report.period.from} to ${report.period.to}. Not reviewed yet.`,
+          + `${report.period.from} to ${report.period.to}. Handing to the Critic for review.`,
         outputs: {
           // Named so the Critic step downstream can find them without guessing.
           poschiReportDraft: draft,

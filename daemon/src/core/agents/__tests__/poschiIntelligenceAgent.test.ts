@@ -129,7 +129,11 @@ describe('with a validated report', () => {
 
   it('says plainly that nothing has reviewed it yet', async () => {
     const r = await agent.execute(ctx({ poschiReport: REPORT }))
-    expect(r.summary).toContain('Not reviewed yet')
+    expect(r.summary).toContain('Handing to the Critic')
+    // This summary is shown against the run forever and never updated, so it
+    // must not assert a state that changes a second later. "Not reviewed yet"
+    // made every completed run look like a pipeline that never reviews.
+    expect(r.summary).not.toMatch(/not reviewed/i)
     expect(r.nextRecommendedAction).toContain('Critic')
   })
 
