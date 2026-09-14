@@ -75,3 +75,84 @@ export function cohortComparisonOf(metric: PoschiMetricInput): CohortComparison 
   }
   return null
 }
+
+export type Liveness = 'live' | 'ruled_out' | 'undetermined'
+
+/** Standard error of the difference of two proportions. Null when either side
+ *  is not a proportion or carries no usable sample size — an answer that does
+ *  not apply is worse than no answer. */
+export function standardErrorOfDifference(
+  p1: number | null, n1: number | null, p2: number | null, n2: number | null,
+): number | null {
+  if (p1 === null || p2 === null || n1 === null || n2 === null) return null
+  if (!Number.isFinite(p1) || !Number.isFinite(p2)) return null
+  if (p1 < 0 || p1 > 1 || p2 < 0 || p2 > 1) return null
+  if (!(n1 > 0) || !(n2 > 0)) return null
+  return Math.sqrt((p1 * (1 - p1)) / n1 + (p2 * (1 - p2)) / n2)
+}
+
+/** How many multiples of ordinary variation a move has to be before noise stops
+ *  being a live explanation. A magnitude threshold, deliberately not a
+ *  significance test — see the reporting note in `render.ts`. */
+export const NOISE_MULTIPLE = 2
+
+export interface NoiseCheck {
+  liveness: Liveness
+  /** The movement as a multiple of ordinary variation. Null when unassessable. */
+  multiple: number | null
+  reason: string
+}
+
+export function noiseCheck(metric: PoschiMetricInput): NoiseCheck {
+  const current = numericValue(metric.overall)
+  const previous = numericValue(metric.comparison)
+
+  if (current === null || previous === null) {
+    return {
+      liveness: 'undetermined',
+      multiple: null,
+      reason: 'No comparable previous figure was supplied, so no variation estimate is available.',
+    }
+  }
+  if (current < 0 || current > 1 || previous < 0 || previous > 1) {
+    return {
+      liveness: 'undetermined',
+      multiple: null,
+      reason: 'This is not a rate, so no variation estimate is available from the figures supplied.',
+    }
+  }
+
+  const cc = cohortComparisonOf(metric)
+  const n1 = cc?.currentN ?? (typeof metric.sampleSize === 'number' ? metric.sampleSize : null)
+  const n2 = cc?.previousN ?? (typeof metric.sampleSize === 'number' ? metric.sampleSize : null)
+
+  const se = standardErrorOfDifference(current, n1, previous, n2)
+  if (se === null) {
+    return {
+      liveness: 'undetermined',
+      multiple: null,
+      reason: 'No sample size was supplied, so no variation estimate is available.',
+    }
+  }
+  if (se === 0) {
+    return {
+      liveness: 'undetermined',
+      multiple: null,
+      reason: 'The figures leave no variation to estimate.',
+    }
+  }
+
+  const multiple = Math.abs(current - previous) / se
+  return multiple < NOISE_MULTIPLE
+    ? {
+        liveness: 'live',
+        multiple,
+        reason: `The movement is about ${multiple.toFixed(1)}x the variation ordinarily seen at this sample `
+          + 'size, which is within what chance alone produces.',
+      }
+    : {
+        liveness: 'ruled_out',
+        multiple,
+        reason: `The movement is about ${multiple.toFixed(1)}x the variation ordinarily seen at this sample size.`,
+      }
+}

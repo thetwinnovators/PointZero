@@ -4,7 +4,9 @@
 // how many there were.
 
 import { describe, it, expect } from 'vitest'
-import { cohortComparisonOf, DISCRIMINATOR_KEYS } from '../explanations.js'
+import {
+  cohortComparisonOf, DISCRIMINATOR_KEYS, standardErrorOfDifference, noiseCheck,
+} from '../explanations.js'
 import { METRIC } from './fixtures.js'
 
 describe('cohort comparison detection', () => {
@@ -55,5 +57,61 @@ describe('cohort comparison detection', () => {
     })
     expect(cohortComparisonOf(m)!.currentN).toBeNull()
     expect(cohortComparisonOf(m)!.previousN).toBe(294)
+  })
+})
+
+describe('the noise check', () => {
+  it('computes the standard error of a difference of two proportions', () => {
+    // sqrt(0.42*0.58/318 + 0.61*0.39/294) = 0.03969...
+    expect(standardErrorOfDifference(0.42, 318, 0.61, 294)).toBeCloseTo(0.03969, 4)
+  })
+
+  it('returns null when a sample size is missing or zero', () => {
+    expect(standardErrorOfDifference(0.42, 0, 0.61, 294)).toBeNull()
+    expect(standardErrorOfDifference(0.42, null, 0.61, 294)).toBeNull()
+  })
+
+  it('returns null for a value that is not a proportion', () => {
+    expect(standardErrorOfDifference(42, 318, 61, 294)).toBeNull()
+  })
+
+  it('handles the p=0 and p=1 edges without dividing by zero', () => {
+    expect(standardErrorOfDifference(0, 100, 1, 100)).toBe(0)
+  })
+
+  // 0.19 against se 0.0397 is about 4.8x. Not ordinary variation.
+  it('rules noise out for a movement large relative to the sample', () => {
+    const r = noiseCheck(METRIC())
+    expect(r.liveness).toBe('ruled_out')
+    expect(r.multiple).toBeCloseTo(4.79, 1)
+  })
+
+  it('leaves noise live for a movement within ordinary variation', () => {
+    const m = METRIC({
+      overall: { rate: 0.42 }, comparison: { rate: 0.44 },
+      segments: [
+        { cohort: 'last_30_days', rate: 0.42, n: 318 },
+        { cohort: 'previous_30_days', rate: 0.44, n: 294 },
+      ],
+    })
+    expect(noiseCheck(m).liveness).toBe('live')
+  })
+
+  it('cannot assess a metric that is not a rate', () => {
+    const m = METRIC({ overall: { count: 1240 }, comparison: { count: 1100 }, segments: [] })
+    const r = noiseCheck(m)
+    expect(r.liveness).toBe('undetermined')
+    expect(r.multiple).toBeNull()
+    expect(r.reason).toContain('not a rate')
+  })
+
+  it('cannot assess a metric with no comparable figure', () => {
+    const m = METRIC({ comparison: {}, segments: [] })
+    expect(noiseCheck(m).liveness).toBe('undetermined')
+  })
+
+  it('falls back to the metric sample size when segments carry none', () => {
+    const m = METRIC({ segments: [], sampleSize: 318 })
+    expect(noiseCheck(m).liveness).toBe('ruled_out')
   })
 })
