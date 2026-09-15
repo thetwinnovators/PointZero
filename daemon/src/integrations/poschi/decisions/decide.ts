@@ -149,8 +149,27 @@ export function sharpen(
       return e
     }
 
+    // A gap is named but does NOT make the branch live, and the distinction is
+    // the same one the note classifier draws. An instrumentation gap is a
+    // standing property: the step emitted no event last period and emits none
+    // this period. Something that was equally true on both sides of a
+    // comparison cannot be what moved it. Marking it live put "confirm the
+    // event definition did not change" at the top of the section on the
+    // strength of a step that was never instrumented in the first place —
+    // asking the reader to rule out a change to something that does not exist.
+    //
+    // It still belongs in the reason: a gap is why the metric cannot be taken
+    // at face value, which is worth reading even though it explains nothing.
+    // Nothing is lost by leaving the branch undetermined — gaps generate no
+    // actions of their own, and the only thing gated on this branch being live
+    // is the event-definition diagnostic.
     if (e.kind === 'measurement' && e.liveness !== 'live' && gaps.length > 0) {
-      return { ...e, liveness: 'live' as const, reason: `${gaps[0]} Movement inside that gap is invisible.` }
+      return {
+        ...e,
+        reason: `${gaps[0]} Movement inside that gap is invisible. That is a standing gap rather than `
+          + 'something that happened during this window, so it limits what this figure can settle rather '
+          + 'than explaining why it moved.',
+      }
     }
 
     return e

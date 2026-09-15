@@ -99,7 +99,21 @@ describe('context sharpening', () => {
     expect(mechanism.reason).toContain('does not span this window')
   })
 
-  it('makes measurement live from an instrumentation gap reachable from the metric', () => {
+  // This test used to assert that a gap made the branch LIVE. It was wrong, and
+  // the reason it was wrong is the reason the whole classification pass exists.
+  //
+  // The branch is rendered to the reader as "the instrumentation changed", and
+  // the one action gated on it being live says "confirm the event definition
+  // did not change during the window". A gap is a standing property: the step
+  // emitted no event before the window and emits none after it. Something
+  // equally true on both sides of a comparison cannot be what moved it, and
+  // asking someone to rule out a change to a step that was never instrumented
+  // is advice that cannot be followed.
+  //
+  // The gap is still worth reading — it is why the figure cannot be taken at
+  // face value — so it stays in the reason. It just stops being offered as a
+  // candidate cause.
+  it('names an instrumentation gap without calling it a change', () => {
     const ctx = CTX({
       instrumentationGaps: [{
         id: 'g', surfaceId: 'provider_signup',
@@ -109,8 +123,35 @@ describe('context sharpening', () => {
     })
     const measurement = sharpen(baseExplanations(METRIC()), METRIC(), ctx, PERIOD)
       .find((e) => e.kind === 'measurement')!
-    expect(measurement.liveness).toBe('live')
+    expect(measurement.liveness).toBe('undetermined')
     expect(measurement.reason).toContain('No event between profile creation')
+    expect(measurement.reason).toContain('standing gap')
+  })
+
+  it('does not raise the event-definition diagnostic off a standing gap', () => {
+    const ctx = CTX({
+      instrumentationGaps: [{
+        id: 'g', surfaceId: 'provider_signup',
+        description: 'No event between profile creation and first listing.',
+        impact: 'medium', recommendedMeasurement: '', note: '',
+      }],
+    })
+    const d = decideFor(METRIC(), ctx, PERIOD)
+    expect(d.bestDiagnostic?.text ?? '').not.toContain('Confirm the event definition')
+  })
+
+  // An asserted change still does everything it did before.
+  it('still goes live when the sender reports a real instrumentation change', () => {
+    const m = {
+      ...METRIC(),
+      dataQuality: {
+        missingDataNotes: [], privacyLevel: 'aggregate_only',
+        trackingNotes: ['Activation event added 2026-07-01.'],
+      },
+    } as ReturnType<typeof METRIC>
+    const measurement = sharpen(baseExplanations(m), m, CTX(), PERIOD)
+      .find((e) => e.kind === 'measurement')!
+    expect(measurement.liveness).toBe('live')
   })
 })
 
