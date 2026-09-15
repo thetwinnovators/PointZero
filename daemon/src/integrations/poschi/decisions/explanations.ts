@@ -18,7 +18,7 @@
 // is never dropped, because a reader must be able to tell a branch that was
 // checked and excluded from one that was never checkable.
 
-import { numericValue } from '../analysis.js'
+import { numericValue, headlineValues } from '../analysis.js'
 import type { PoschiMetricInput } from '../ingest/schema.js'
 
 /** Closed list. An unrecognised key yields no comparison rather than a guess:
@@ -52,8 +52,7 @@ export function cohortComparisonOf(metric: PoschiMetricInput): CohortComparison 
   const segments = metric.segments ?? []
   if (segments.length < 2) return null
 
-  const current = numericValue(metric.overall)
-  const previous = numericValue(metric.comparison)
+  const { current, previous } = headlineValues(metric)
   if (current === null || previous === null) return null
 
   for (const key of DISCRIMINATOR_KEYS) {
@@ -104,8 +103,7 @@ export interface NoiseCheck {
 }
 
 export function noiseCheck(metric: PoschiMetricInput): NoiseCheck {
-  const current = numericValue(metric.overall)
-  const previous = numericValue(metric.comparison)
+  const { current, previous } = headlineValues(metric)
 
   if (current === null || previous === null) {
     return {
@@ -187,10 +185,90 @@ export interface Explanation {
  * The context file may later sharpen one of these or add liveness to one. It
  * may never remove it — see `sharpen` in decide.ts and the superset test.
  */
+// ── What a data-quality note is actually saying ──────────────────────────────
+//
+// `tracking_notes` is one field carrying four different kinds of statement, and
+// treating the whole field as "the sender reported a tracking change" made
+// `measurement` live on every metric in every report. That put "confirm the
+// event definition did not change" at the top of all five sections — the report
+// answering every question with the same sentence — and it did so on the
+// strength of notes like "profile views are a superset of visitors who intended
+// to book", which says nothing whatever about tracking having changed.
+//
+// Worse than noisy: it was a false claim. A standing limitation is a property
+// the metric has always had. An instrumentation change is an event inside the
+// comparison window, and only the second one is a candidate explanation for a
+// movement. Reading the first as the second invents a cause.
+//
+// So each note is classified, and only an asserted change makes the branch live.
+// The bar is deliberately high — a change verb, an instrumentation noun, and no
+// hedging. "Activation event added 2026-07-01" clears it. "A change in
+// client-side instrumentation CAN affect error-rate comparisons" does not: that
+// is a caution about what might matter, not a report of something that happened.
+
+export type NoteKind =
+  | 'comparison_design'
+  | 'instrumentation_changed'
+  | 'measurement_limitation'
+  | 'data_unavailable'
+
+const COMPARISON_DESIGN =
+  /\bseparate\s+\w*\s*cohorts?\b|\bdifferent\s+(cohorts?|populations?|groups?|segments?|windows?)\b|\bcross[-\s]cohort\b|\brather than repeated measurement\b|\bnot the same\s+(group|population|providers|clients|people)\b|\bsignup cohort\b|\bby cohort\b/i
+
+// `started` and `began` are deliberately absent. Funnel stages are named
+// "booking started" and "availability viewed", so a note explaining that
+// booking started is not instrumented contains the word "started" next to the
+// word "event" and looked exactly like a report of a change being made.
+const CHANGE_VERB =
+  /\b(added|introduced|removed|renamed|replaced|changed|standardi[sz]ed|migrated|deployed|stopped|switched|backfilled|enabled|disabled)\b/i
+const INSTRUMENTATION_NOUN =
+  /\b(events?|tracking|instrumentation|telemetry|logging|analytics|sdk|metric definition|definition)\b/i
+/** Hedged language describes a possibility, not something that happened. */
+const HEDGED = /\b(can|could|may|might|would|should|if|whether|possible|potentially)\b/i
+
+const DATA_UNAVAILABLE =
+  /\bnot instrumented\b|\bno event\b|\bneither (stage|step) (emits|fires)\b|\bdoes not emit\b|\b(is|are|was|were)\s+absent\b|\babsent rather than zero\b|\b(is|are|was|were)\s+unavailable\b|\bnot available\b|\bhas no source\b|\bdoes not exist\b|\bnot yet unified\b|\bcarries no\b|\bare not counted\b/i
+
+/**
+ * Which of the four things a data-quality note is saying.
+ *
+ * Defaults to `measurement_limitation`, which is the reading that claims least:
+ * it records the caveat without asserting that anything changed or that the
+ * populations differ. Being wrong in that direction costs a sharper report;
+ * being wrong in the other direction invents a cause for a movement.
+ */
+export function classifyNote(text: string): NoteKind {
+  const s = String(text ?? '')
+  if (COMPARISON_DESIGN.test(s)) return 'comparison_design'
+  // Absence is checked before change, and the order is load-bearing: a note
+  // explaining that a stage emits no event is about something that was never
+  // there, not about something that was altered.
+  if (DATA_UNAVAILABLE.test(s)) return 'data_unavailable'
+  if (!HEDGED.test(s) && CHANGE_VERB.test(s) && INSTRUMENTATION_NOUN.test(s)) {
+    return 'instrumentation_changed'
+  }
+  return 'measurement_limitation'
+}
+
+export interface ClassifiedNote { text: string; kind: NoteKind }
+
+/** Every note the sender attached to a metric, with what each one is saying. */
+export function classifyNotes(metric: PoschiMetricInput): ClassifiedNote[] {
+  return [
+    ...(metric.dataQuality?.trackingNotes ?? []),
+    ...(metric.dataQuality?.missingDataNotes ?? []),
+  ].map((text) => ({ text, kind: classifyNote(text) }))
+}
+
 export function baseExplanations(metric: PoschiMetricInput): Explanation[] {
   const cc = cohortComparisonOf(metric)
   const noise = noiseCheck(metric)
-  const tracking = metric.dataQuality?.trackingNotes ?? []
+  const notes = classifyNotes(metric)
+  const changed = notes.find((n) => n.kind === 'instrumentation_changed')
+  const design = notes.find((n) => n.kind === 'comparison_design')
+  const standing = notes.find(
+    (n) => n.kind === 'measurement_limitation' || n.kind === 'data_unavailable',
+  )
 
   return [
     cc
@@ -202,32 +280,52 @@ export function baseExplanations(metric: PoschiMetricInput): Explanation[] {
             + 'produce this difference.',
           isDefault: true,
         }
-      : {
-          kind: 'composition' as const,
-          liveness: 'undetermined' as const,
-          reason: 'The report does not say whether the comparison is against the same population, so a change '
-            + 'in who was measured cannot be ruled out.',
-          isDefault: false,
-        },
+      : design
+        ? {
+            // The segments did not show it, but the sender said it in words.
+            kind: 'composition' as const,
+            liveness: 'live' as const,
+            reason: `The sender described the comparison itself: ${design.text} That is a difference in who `
+              + 'was measured, not in what they did.',
+            isDefault: true,
+          }
+        : {
+            kind: 'composition' as const,
+            liveness: 'undetermined' as const,
+            reason: 'The report does not say whether the comparison is against the same population, so a change '
+              + 'in who was measured cannot be ruled out.',
+            isDefault: false,
+          },
     {
       kind: 'mechanism',
       liveness: 'live',
       reason: 'Something about the product or the process may have changed.',
       isDefault: false,
     },
-    tracking.length > 0
+    changed
       ? {
           kind: 'measurement' as const,
           liveness: 'live' as const,
-          reason: `The sender reported a tracking change: ${tracking[0]}`,
+          reason: `The sender reported an instrumentation change: ${changed.text}`,
           isDefault: false,
         }
-      : {
-          kind: 'measurement' as const,
-          liveness: 'undetermined' as const,
-          reason: 'No instrumentation change was reported, which is not the same as none having happened.',
-          isDefault: false,
-        },
+      : standing
+        ? {
+            // Recorded, but not live. A standing limitation was always true of
+            // this metric, so it cannot be what moved it during this window.
+            kind: 'measurement' as const,
+            liveness: 'undetermined' as const,
+            reason: 'No instrumentation change was reported. The sender described a standing limitation of '
+              + `this measurement — ${standing.text} — which is a property the metric always had rather than `
+              + 'something that happened during this window.',
+            isDefault: false,
+          }
+        : {
+            kind: 'measurement' as const,
+            liveness: 'undetermined' as const,
+            reason: 'No instrumentation change was reported, which is not the same as none having happened.',
+            isDefault: false,
+          },
     { kind: 'noise', liveness: noise.liveness, reason: noise.reason, isDefault: false },
     {
       kind: 'external',

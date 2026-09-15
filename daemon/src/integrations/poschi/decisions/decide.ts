@@ -13,7 +13,7 @@
 // context file is owner-written and will go stale; a stale file that could rule
 // things out would make the report more confident than the evidence.
 
-import { numericValue, formatValue } from '../analysis.js'
+import { headlineValues, formatValue } from '../analysis.js'
 import type { PoschiMetricInput, PoschiReportInput } from '../ingest/schema.js'
 import {
   baseExplanations, cohortComparisonOf, EXPLANATION_ORDER,
@@ -437,8 +437,7 @@ export interface MetricDecision {
 }
 
 export function decideFor(metric: PoschiMetricInput, ctx: ContextLoad, period: Period): MetricDecision {
-  const current = numericValue(metric.overall)
-  const previous = numericValue(metric.comparison)
+  const { current, previous } = headlineValues(metric)
   const cc = cohortComparisonOf(metric)
 
   const headline = previous === null

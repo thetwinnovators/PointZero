@@ -52,16 +52,133 @@ const CONFIDENCE_FOR: Record<MetricValidity, number> = {
  *  reports honestly when it finds none rather than picking something. */
 const VALUE_KEYS = ['rate', 'value', 'percent', 'percentage', 'share', 'count', 'total', 'n', 'median', 'mean']
 
-export function numericValue(bag: Record<string, unknown> | undefined): number | null {
+/** A value under one of the plain names, and nothing else. */
+function namedValue(bag: Record<string, unknown> | undefined): number | null {
   if (!bag) return null
   for (const key of VALUE_KEYS) {
     const v = bag[key]
     if (typeof v === 'number' && Number.isFinite(v)) return v
   }
+  return null
+}
+
+export function numericValue(bag: Record<string, unknown> | undefined): number | null {
+  if (!bag) return null
+  const named = namedValue(bag)
+  if (named !== null) return named
   // Fall back to a lone number, which is unambiguous. Two numbers and no
   // recognised name is ambiguous, and a guess there would silently pick one.
   const numbers = Object.values(bag).filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
   return numbers.length === 1 ? numbers[0]! : null
+}
+
+// ── Finding the headline figure when the keys are descriptive ────────────────
+//
+// `numericValue` alone read one bag at a time and matched key names exactly, so
+// a bag of `activation_rate, providers_created, providers_activated, …` matched
+// nothing and fell through to the lone-number rule, which cannot fire on seven
+// numbers. It returned null. Every report FlowAgent had produced said "not
+// stated, with nothing to compare it to" for every metric — and because
+// `cohortComparisonOf` and `noiseCheck` both open by requiring those two
+// numbers, the cross-cohort check and the variation estimate went dark with it.
+// One null, four symptoms, and no error anywhere.
+//
+// The fix is not a longer list of names, and not substring matching — `overall`
+// routinely holds two rates (`cancellation_rate` and `no_show_rate`), so
+// "contains rate" picks one by accident. The signal is already in the payload:
+// the comparison bag NAMES the figure it is the baseline of.
+// `previous_period_no_show_rate` says, unambiguously and in the sender's own
+// words, that the headline is `no_show_rate` and not the cancellation rate
+// sitting beside it. Reading that correspondence is not a guess.
+
+/** How an exporter marks a figure as the baseline of another one. */
+const BASELINE_PREFIXES = [
+  'previous_period_', 'prior_period_', 'last_period_', 'previous_', 'prior_', 'baseline_',
+]
+const BASELINE_SUFFIXES = ['_previous', '_prior', '_baseline']
+
+/** The figure a baseline key is the baseline OF, or null if it is not one. */
+export function baselineStem(key: string): string | null {
+  for (const p of BASELINE_PREFIXES) if (key.startsWith(p) && key.length > p.length) return key.slice(p.length)
+  for (const s of BASELINE_SUFFIXES) if (key.endsWith(s) && key.length > s.length) return key.slice(0, -s.length)
+  return null
+}
+
+interface Pair { stem: string; current: number; previous: number; namesPeriod: boolean }
+
+function pairsBetween(
+  overall: Record<string, unknown> | undefined,
+  comparison: Record<string, unknown> | undefined,
+): Pair[] {
+  const out: Pair[] = []
+  for (const [key, prev] of Object.entries(comparison ?? {})) {
+    if (typeof prev !== 'number' || !Number.isFinite(prev)) continue
+    const stem = baselineStem(key)
+    if (!stem) continue
+    const cur = overall?.[stem]
+    if (typeof cur !== 'number' || !Number.isFinite(cur)) continue
+    out.push({ stem, current: cur, previous: prev, namesPeriod: /^(previous|prior|last)_period_/.test(key) })
+  }
+  return out
+}
+
+export type HeadlineBasis = 'named' | 'paired' | 'lone' | 'ambiguous' | 'none'
+
+export interface HeadlineValues {
+  current: number | null
+  previous: number | null
+  /** The `overall` key the figures were read from, when a pair named it. */
+  key: string | null
+  basis: HeadlineBasis
+}
+
+/**
+ * The one figure a metric is about, and the one it is compared against.
+ *
+ * Tried in order of how much the sender actually said: a recognised plain name,
+ * then a baseline key naming its own stem, then a lone number. `ambiguous`
+ * returns nulls on purpose — two equally-good pairs mean the sender did not say
+ * which figure is the headline, and picking one would put a number in front of
+ * a reader that nobody chose.
+ */
+export function headlineValues(
+  metric: { overall?: Record<string, unknown>; comparison?: Record<string, unknown> },
+): HeadlineValues {
+  const plainCurrent = namedValue(metric.overall)
+  const plainPrevious = namedValue(metric.comparison)
+  if (plainCurrent !== null && plainPrevious !== null) {
+    return { current: plainCurrent, previous: plainPrevious, key: null, basis: 'named' }
+  }
+
+  let pairs = pairsBetween(metric.overall, metric.comparison)
+  // `previous_period_x` states the comparison it is making; `previous_x` only
+  // implies one. When both are present the explicit one is what was meant.
+  if (pairs.length > 1) {
+    const explicit = pairs.filter((p) => p.namesPeriod)
+    if (explicit.length > 0) pairs = explicit
+  }
+  // A proportion is the figure the rest of this engine can actually work with —
+  // the variation estimate is defined on proportions and on nothing else.
+  if (pairs.length > 1) {
+    const rates = pairs.filter((p) => p.current > 0 && p.current <= 1 && p.previous > 0 && p.previous <= 1)
+    if (rates.length > 0) pairs = rates
+  }
+  if (pairs.length === 1) {
+    const p = pairs[0]!
+    return { current: p.current, previous: p.previous, key: p.stem, basis: 'paired' }
+  }
+  if (pairs.length > 1) {
+    return { current: null, previous: null, key: null, basis: 'ambiguous' }
+  }
+
+  const current = numericValue(metric.overall)
+  const previous = numericValue(metric.comparison)
+  return {
+    current,
+    previous,
+    key: null,
+    basis: current === null && previous === null ? 'none' : 'lone',
+  }
 }
 
 /** Present a rate as a percentage and a count as itself. Guessing wrong in
@@ -85,8 +202,7 @@ export function trendOf(current: number | null, previous: number | null): Trend 
 }
 
 export function observationFrom(metric: PoschiMetricInput): ReportObservation {
-  const current = numericValue(metric.overall)
-  const previous = numericValue(metric.comparison)
+  const { current, previous } = headlineValues(metric)
   const trend = trendOf(current, previous)
 
   const movement = trend === 'unknown'
@@ -125,8 +241,7 @@ export function evidenceFrom(
   agentId: string,
   taskId?: string,
 ): Omit<FlowEvidence, 'id' | 'createdAt'> {
-  const current = numericValue(metric.overall)
-  const previous = numericValue(metric.comparison)
+  const { current, previous } = headlineValues(metric)
   return {
     claim: `${metric.metricDefinition} Measured ${formatValue(current)} over ${report.period.from} to `
       + `${report.period.to}, against ${formatValue(previous)} previously, across ${metric.sampleSize} record(s).`,
@@ -229,7 +344,7 @@ export function limitationsFrom(report: PoschiReportInput): string[] {
     'Every metric here comes from a single system and a single instrumentation, so agreement between '
       + 'them is weaker corroboration than agreement between independently gathered sources.',
   ]
-  const unknownCompare = report.metrics.filter((m) => numericValue(m.comparison) === null)
+  const unknownCompare = report.metrics.filter((m) => headlineValues(m).previous === null)
   if (unknownCompare.length) {
     limitations.push(
       `${unknownCompare.length} metric(s) arrived with no comparable previous figure, so no movement can be `
