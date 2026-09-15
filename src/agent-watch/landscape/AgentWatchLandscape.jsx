@@ -38,6 +38,8 @@ import {
   WORKSPACES, byId, columnsFor, CARD_W, COL_STEP_Y,
   GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint, PLATFORM_DROP, ago, collapseRuns,
 } from './layout.js'
+import { AgentAvatar } from '../AgentBot.jsx'
+import HistoryView from './HistoryView.jsx'
 import Workspace from './Workspace.jsx'
 import Modal from './Modal.jsx'
 import NewWork from './NewWork.jsx'
@@ -331,6 +333,7 @@ export default function AgentWatchLandscape() {
   const [refreshing, setRefreshing] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [openAgent, setOpenAgent] = useState(null)
   const [openTask, setOpenTask] = useState(null)
   const [openApproval, setOpenApproval] = useState(null)
@@ -770,7 +773,16 @@ export default function AgentWatchLandscape() {
         <aside className="landscape-rail" aria-label="Live activity">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-[10px] uppercase tracking-wide text-white/40">Live now</h2>
-            {view && <span className="text-[10px] text-white/25">{view.activity.length}</span>}
+            <span className="flex items-center gap-2">
+              {view && <span className="text-[10px] text-white/25">{view.activity.length}</span>}
+              {/* The rail holds the most recent 40. This is the rest of it. */}
+              <button
+                onClick={() => setHistoryOpen(true)}
+                className="text-[10px] text-white/45 hover:text-white/85 underline underline-offset-2"
+              >
+                View history
+              </button>
+            </span>
           </div>
           {!view?.activity?.length ? (
             <p className="text-[11.5px] text-white/35 py-6 text-center">Nothing has happened yet.</p>
@@ -786,9 +798,29 @@ export default function AgentWatchLandscape() {
                     className="w-full text-left py-1.5 px-1.5 rounded hover:bg-white/[0.04] transition-colors border-b"
                     style={{ borderColor: 'var(--color-bg-glass-strong)' }}
                   >
-                    <div className="flex items-start gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: tone }} />
-                      <div className="min-w-0">
+                    <div className="flex items-start gap-2.5">
+                      {/* The face says WHO. The badge says what kind of event,
+                          and only for the two kinds that are not ordinary — a
+                          badge on every row would teach the eye to skip it.
+                          An actor with no portrait gets a neutral mark rather
+                          than somebody else's face. */}
+                      <span className="relative flex-shrink-0">
+                        <AgentAvatar actorId={e.actorId} agents={view.agents} size={40} />
+                        {e.kind !== 'normal' && (
+                          <span
+                            title={e.kind === 'failure' ? 'Something failed' : 'Something was learned'}
+                            className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full grid place-items-center text-[8px] font-bold"
+                            style={{
+                              background: 'rgba(6,9,18,0.95)',
+                              border: `1.4px solid ${tone}`,
+                              color: tone,
+                            }}
+                          >
+                            {e.kind === 'failure' ? '✕' : '+'}
+                          </span>
+                        )}
+                      </span>
+                      <div className="min-w-0 pt-0.5">
                         <div className="text-[11px] text-white/80 leading-snug landscape-clamp-2">{e.title}</div>
                         <div className="text-[9.5px] text-white/30 mt-0.5">
                           {byId[e.actorId] ? e.actorId : e.actorType} · {ago(e.createdAt, view.now)}
@@ -811,6 +843,14 @@ export default function AgentWatchLandscape() {
           // Straight to the new task's own drawer: the work exists now, and
           // the most useful next thing is seeing what the Orchestrator planned.
           onCreated={(task) => { load(); if (task?.id) setOpenTask(task.id) }}
+        />
+      )}
+      {historyOpen && (
+        <HistoryView
+          onClose={() => setHistoryOpen(false)}
+          onOpenTask={setOpenTask}
+          agents={view?.agents ?? []}
+          now={view?.now}
         />
       )}
       {openAgent && (

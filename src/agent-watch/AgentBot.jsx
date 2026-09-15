@@ -176,21 +176,43 @@ export function AgentAvatar({ actorId, agents, size = 22, title }) {
       </span>
     )
   }
+  // A person is not FlowAgent. The bolt means "the system did this", so an
+  // action somebody took keeps a human mark — putting the product's own logo on
+  // it would quietly reassign authorship, which is the kind of small untruth an
+  // activity feed cannot afford.
   const human = actorId === 'user'
   return (
     <span
-      title={title ?? (human ? 'You' : actorId || 'system')}
+      title={title ?? (human ? 'You' : `FlowAgent · ${actorId || 'system'}`)}
       className="grid place-items-center rounded-full flex-shrink-0"
       style={{
         width: size, height: size,
-        background: human ? 'rgba(167,139,250,0.16)' : 'rgba(255,255,255,0.06)',
-        border: `1px solid ${human ? 'rgba(167,139,250,0.4)' : 'rgba(255,255,255,0.12)'}`,
+        background: human ? 'rgba(167,139,250,0.16)' : 'rgba(134,59,255,0.12)',
+        border: `1px solid ${human ? 'rgba(167,139,250,0.4)' : 'rgba(134,59,255,0.35)'}`,
         fontSize: Math.round(size * 0.42),
-        color: human ? '#a78bfa' : 'rgba(255,255,255,0.45)',
+        color: human ? '#a78bfa' : undefined,
       }}
     >
-      {human ? 'You'.charAt(0) : '·'}
+      {human ? 'You'.charAt(0) : <FlowAgentBolt size={Math.round(size * 0.46)} />}
     </span>
+  )
+}
+
+/** The FlowAgent mark, for anything the system itself did — a schedule firing,
+ *  an internal service, the orchestrator's own bookkeeping. */
+export function FlowAgentBolt({ size = 18 }) {
+  return (
+    <svg
+      width={size} height={Math.round((size * 46) / 48)} viewBox="0 0 48 46"
+      fill="none" aria-hidden="true" style={{ display: 'block' }}
+    >
+      <path
+        fill="#863bff"
+        d="M25.946 44.938c-.664.845-2.021.375-2.021-.698V33.937a2.26 2.26 0 0 0-2.262-2.262H10.287c-.92
+           0-1.456-1.04-.92-1.788l7.48-10.471c1.07-1.497 0-3.578-1.842-3.578H1.237c-.92 0-1.456-1.04-.92-1.788L10.013.474c.214-.297.556-.474.92-.474h28.894c.92
+           0 1.456 1.04.92 1.788l-7.48 10.471c-1.07 1.498 0 3.579 1.842 3.579h11.377c.943 0 1.473 1.088.89 1.83L25.947 44.94z"
+      />
+    </svg>
   )
 }
 

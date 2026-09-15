@@ -62,6 +62,11 @@ export const createOsGoal    = ({ title, area, description, priority }) =>
 // can appear to be working on a task another response already reported finished.
 export const getOsLandscape  = () => call('/os/landscape')
 
+/** Every recorded action, by day. `query` carries `day` and optionally a range.
+ *  The response includes the coverage window, so the page can tell a quiet day
+ *  from one before the record began. */
+export const getOsHistory    = (query = '') => call(`/os/history${query ? `?${query}` : ''}`)
+
 export const getOsDriver     = () => call('/os/driver')
 export const pauseOsDriver   = () => call('/os/driver/pause', 'POST')
 export const resumeOsDriver  = () => call('/os/driver/resume', 'POST')

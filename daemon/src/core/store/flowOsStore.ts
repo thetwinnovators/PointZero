@@ -461,6 +461,64 @@ export class FlowOsStore {
     return event
   }
 
+  /**
+   * How many events were recorded on each day, and when the record itself
+   * begins and ends.
+   *
+   * The coverage window is returned with the counts rather than left for the
+   * caller to infer, and that is the whole point of this method. A calendar
+   * that renders a day with no rows as "0 actions" says the system was quiet;
+   * for any day before the first record it actually means nobody was watching.
+   * Those two look identical once a count reaches a grid square, so the only
+   * place the distinction can survive is here, next to the numbers.
+   *
+   * Grouped in SQL on the date prefix of an ISO-8601 UTC timestamp, so a "day"
+   * here is a UTC day. Stated rather than assumed: a reader in New York sees
+   * their evening filed under tomorrow, and a caller that wants local days has
+   * to say so.
+   */
+  eventDayCounts(opts: { from?: string; to?: string } = {}): {
+    days: Array<{ date: string; count: number; actors: string[] }>
+    firstRecordedAt: string | null
+    lastRecordedAt: string | null
+  } {
+    const where: string[] = []
+    const params: any[] = []
+    if (opts.from) { where.push('created_at >= ?'); params.push(opts.from) }
+    if (opts.to) { where.push('created_at <= ?'); params.push(opts.to) }
+    const clause = where.length ? `WHERE ${where.join(' AND ')}` : ''
+
+    const rows = this.db.prepare(
+      `SELECT substr(created_at, 1, 10) AS date, COUNT(*) AS count
+       FROM flow_events ${clause} GROUP BY date ORDER BY date`,
+    ).all(...params) as Row[]
+
+    // Actors per day, so the calendar can say who was busy without a second
+    // round trip per square.
+    const actorRows = this.db.prepare(
+      `SELECT substr(created_at, 1, 10) AS date, actor_id AS actor, COUNT(*) AS n
+       FROM flow_events ${clause} GROUP BY date, actor ORDER BY date, n DESC`,
+    ).all(...params) as Row[]
+    const byDay = new Map<string, string[]>()
+    for (const r of actorRows) {
+      const list = byDay.get(r.date) ?? []
+      list.push(r.actor)
+      byDay.set(r.date, list)
+    }
+
+    // The bounds of the whole record, not of the filtered range: a caller
+    // asking about one month still needs to know the record began later.
+    const bounds = this.db.prepare(
+      'SELECT MIN(created_at) AS first, MAX(created_at) AS last FROM flow_events',
+    ).get() as Row
+
+    return {
+      days: rows.map((r) => ({ date: r.date, count: r.count, actors: byDay.get(r.date) ?? [] })),
+      firstRecordedAt: bounds?.first ?? null,
+      lastRecordedAt: bounds?.last ?? null,
+    }
+  }
+
   listEvents(
     opts: { taskId?: string; actorId?: string; types?: string[]; since?: string; limit?: number } = {},
   ): FlowEvent[] {

@@ -416,6 +416,47 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     })
   })
 
+  // ── History ────────────────────────────────────────────────────────────────
+  //
+  // The rail shows the last 40 events; this is everything, by day.
+  //
+  // `coverage` travels with the counts on purpose. A calendar square showing
+  // "0" says the system was quiet that day, and for any day before the record
+  // begins it actually means nobody was watching — the two are identical once a
+  // number reaches a grid square, so the page is given what it needs to draw
+  // them differently.
+  app.get('/os/history', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const q = req.query as { from?: string; to?: string; day?: string }
+
+    const counts = store.eventDayCounts({ from: q.from, to: q.to })
+
+    // One day's actions, when the page asks for one. A UTC day, matching how
+    // the counts are grouped — a mismatch here would show a square reading 12
+    // and a list holding 9.
+    const events = q.day
+      ? store.listEvents({ since: `${q.day}T00:00:00.000Z`, limit: 500 })
+          .filter((e) => e.createdAt.slice(0, 10) === q.day)
+      : []
+
+    return {
+      days: counts.days,
+      coverage: {
+        firstRecordedAt: counts.firstRecordedAt,
+        lastRecordedAt: counts.lastRecordedAt,
+        note: counts.firstRecordedAt
+          ? 'Days before the first recorded event are not empty days — nothing was being recorded yet.'
+          : 'Nothing has been recorded yet.',
+      },
+      day: q.day ?? null,
+      events: events.map((e) => ({
+        id: e.id, type: e.type, actorId: e.actorId, actorType: e.actorType,
+        title: e.title, summary: e.summary, taskId: e.taskId, createdAt: e.createdAt,
+      })),
+      totalInRange: counts.days.reduce((n, d) => n + d.count, 0),
+    }
+  })
+
   app.get('/os/learning', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const learningTypes = store.listEvents({ limit: 500 })
