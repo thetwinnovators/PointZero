@@ -190,3 +190,61 @@ export const TOOL_GLYPH = {
 export function isBlueprint(agent) {
   return agent.maturity === 'planned' || !agent.hasImplementation
 }
+
+/**
+ * How long ago something happened, against the runtime's clock.
+ *
+ * `now` is the server's timestamp rather than the browser's, and passing it is
+ * not optional politeness: these ages are computed from timestamps the daemon
+ * wrote, and a laptop whose clock is a few minutes out renders "3m ago" for
+ * something that just happened — or a negative interval, which floors to
+ * "just now" and hides the disagreement entirely.
+ *
+ * Returns an em dash for a missing timestamp rather than a number. A caller
+ * with something better to say about an absence should test for it and say so;
+ * this must never turn "no record" into "just now".
+ */
+export function ago(iso, now) {
+  if (!iso) return '—'
+  const ms = (now ? Date.parse(now) : Date.now()) - Date.parse(iso)
+  if (!Number.isFinite(ms)) return '—'
+  const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24)
+  return d > 0 ? `${d}d ago` : h > 0 ? `${h}h ago` : m > 0 ? `${m}m ago` : 'just now'
+}
+
+/**
+ * When this agent last did anything, as a phrase the card can print.
+ *
+ * Three cases, and they must not collapse into each other:
+ *
+ *   working    — active NOW. A duration would be stale the moment it rendered,
+ *                and "2h ago" beside a running agent reads as though it stopped.
+ *   never run  — no run has ever been recorded. This is not the same as having
+ *                run a very long time ago, and rendering it as a large age
+ *                would invent a history the agent does not have.
+ *   otherwise  — the age of the most recent run.
+ *
+ * The timestamp is when the activity STARTED, not when it ended — the registry
+ * takes the later of a run's start and an emitted event — so the title says so.
+ * "2h ago" next to a finished agent is naturally read as "finished 2h ago",
+ * which is a different claim and one nothing here records.
+ */
+export function lastActive(agent, now) {
+  if (agent?.status === 'working') {
+    return { text: 'active now', known: true, title: 'This agent has work open right now.' }
+  }
+  if (!agent?.lastActivityAt) {
+    return {
+      text: 'never run',
+      known: false,
+      title: 'This agent has never run and has never recorded anything.',
+    }
+  }
+  const age = ago(agent.lastActivityAt, now)
+  return {
+    text: age,
+    known: true,
+    title: `Last active ${age} (${agent.lastActivityAt}) — the most recent of its runs and the `
+      + 'events it recorded. That is when the activity began, not when it finished.',
+  }
+}

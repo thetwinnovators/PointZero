@@ -15,7 +15,7 @@
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
 import Workspace from '../Workspace.jsx'
-import { BOT_BOX_H, PORTRAIT_H, PLATFORM_DROP } from '../layout.js'
+import { BOT_BOX_H, PORTRAIT_H, PLATFORM_DROP, ago, lastActive } from '../layout.js'
 
 const spec = { id: 'flow-lab', accent: '#f472b6', role: 'Designs measurable experiments' }
 
@@ -94,6 +94,78 @@ describe('where the agent stands', () => {
   // drop, is where the feet are.
   it('puts the platform exactly at the feet', () => {
     expect(BOT_BOX_H / 2 + PLATFORM_DROP).toBe(PORTRAIT_H)
+  })
+})
+
+// ── When the agent last did anything ─────────────────────────────────────────
+//
+// Three cases that must not collapse into each other. An agent that has never
+// started is not an agent that ran a long time ago, and a board where every
+// card reads "just now" because the browser's clock drifted is worse than one
+// with no ages at all — it is confidently wrong about which agents are busy.
+describe('the last-active age', () => {
+  const NOW = '2026-09-15T12:00:00.000Z'
+  const age = (c) => [...c.container.querySelectorAll('span')]
+    .map((s) => s.textContent)
+    .find((t) => /ago|just now|never run|active now/.test(t ?? ''))
+
+  it('shows how long ago the most recent run started', () => {
+    const c = draw({
+      agent: agent({ status: 'available', lastActivityAt: '2026-09-15T09:00:00.000Z' }),
+      task: task(), now: NOW,
+    })
+    expect(age(c)).toBe('3h ago')
+  })
+
+  it('counts in minutes, hours and days as the gap grows', () => {
+    expect(ago('2026-09-15T11:58:00.000Z', NOW)).toBe('2m ago')
+    expect(ago('2026-09-15T07:00:00.000Z', NOW)).toBe('5h ago')
+    expect(ago('2026-09-13T12:00:00.000Z', NOW)).toBe('2d ago')
+    expect(ago('2026-09-15T11:59:40.000Z', NOW)).toBe('just now')
+  })
+
+  // The distinction the phrase exists for.
+  it('says an agent that has never run has never run', () => {
+    const c = draw({ agent: agent({ status: 'available' }), task: task(), now: NOW })
+    expect(age(c)).toBe('never run')
+  })
+
+  it('does not render a missing timestamp as a very old one', () => {
+    const missing = lastActive({ status: 'available' }, NOW)
+    expect(missing.text).toBe('never run')
+    expect(missing.known).toBe(false)
+    expect(missing.text).not.toMatch(/ago/)
+  })
+
+  // A duration beside a running agent reads as though it stopped.
+  it('says a working agent is active now rather than dating its start', () => {
+    const c = draw({
+      agent: agent({ status: 'working', lastActivityAt: '2026-09-15T09:00:00.000Z' }),
+      task: task({ status: 'running' }), now: NOW,
+    })
+    expect(age(c)).toBe('active now')
+  })
+
+  // "2h ago" beside a finished agent is naturally read as "finished 2h ago",
+  // which is a different claim and one nothing records.
+  it('says in the title that the time is when the run began', () => {
+    const c = draw({
+      agent: agent({ status: 'available', lastActivityAt: '2026-09-15T09:00:00.000Z' }),
+      task: task(), now: NOW,
+    })
+    const titled = [...c.container.querySelectorAll('[title]')]
+      .find((n) => /^Last active/.test(n.getAttribute('title') ?? ''))
+    expect(titled).toBeTruthy()
+    expect(titled.getAttribute('title')).toMatch(/when the activity began, not when it finished/)
+    // And it names what the figure is drawn from, because a run alone is not
+    // the whole of what an agent does.
+    expect(titled.getAttribute('title')).toMatch(/runs and the events it recorded/)
+  })
+
+  it('uses the runtime clock it was given, not the browser clock', () => {
+    // A browser an hour fast would otherwise report this as an hour older.
+    expect(ago('2026-09-15T11:00:00.000Z', NOW)).toBe('1h ago')
+    expect(ago('2026-09-15T11:00:00.000Z', '2026-09-15T13:00:00.000Z')).toBe('2h ago')
   })
 })
 

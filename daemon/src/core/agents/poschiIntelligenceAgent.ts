@@ -146,8 +146,10 @@ export function createPoschiIntelligenceAgent(): FlowAgentCapability {
             : `No business context was usable (${businessContext.state}), so only diagnostic actions could `
               + 'be derived — nothing here knows what Poschi could change.',
           'The sender\'s own validity ratings are taken at face value; nothing here verifies them.',
-          'Figures are read from the named metric fields. A metric whose headline number sits under an '
-            + 'unrecognised key is reported as not stated rather than guessed at.',
+          'Figures are read from a recognised field name, or from the correspondence between a baseline key '
+            + 'and the figure it names — previous_period_no_show_rate identifies no_show_rate. Where two '
+            + 'readings are equally good, or none is, the figure is reported as not stated rather than '
+            + 'guessed at.',
         ],
         risks: [
           'Every metric comes from one system and one instrumentation, so agreement between them is weaker '

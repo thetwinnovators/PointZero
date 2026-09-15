@@ -69,6 +69,8 @@ export interface LandscapeAgent {
   currentGoalTitle?: string
 
   completedTaskCount: number
+  /** The most recent of this agent's run starts and the events it emitted.
+   *  Undefined when it has done neither. */
   lastActivityAt?: string
   lastError?: string
 

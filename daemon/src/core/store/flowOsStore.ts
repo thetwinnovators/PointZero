@@ -461,10 +461,16 @@ export class FlowOsStore {
     return event
   }
 
-  listEvents(opts: { taskId?: string; types?: string[]; since?: string; limit?: number } = {}): FlowEvent[] {
+  listEvents(
+    opts: { taskId?: string; actorId?: string; types?: string[]; since?: string; limit?: number } = {},
+  ): FlowEvent[] {
     const where: string[] = []
     const params: any[] = []
     if (opts.taskId) { where.push('task_id = ?'); params.push(opts.taskId) }
+    // Who emitted it, not who it is about. An agent's own activity is the
+    // events it produced; a task_completed naming it was emitted by the
+    // orchestrator and says nothing about whether this agent did anything.
+    if (opts.actorId) { where.push('actor_id = ?'); params.push(opts.actorId) }
     if (opts.types?.length) {
       where.push(`type IN (${opts.types.map(() => '?').join(',')})`)
       params.push(...opts.types)

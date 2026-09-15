@@ -40,6 +40,9 @@ export interface AgentSnapshot extends AgentDefinition {
   /** Which plan step is in hand, when the task has a plan. */
   currentStep?: { order: number; total: number; objective: string }
   completedTaskCount: number
+  /** The most recent of this agent's run starts and the events it emitted.
+   *  Undefined when it has done neither, which is how a caller tells an
+   *  agent that has never run from one that ran a long time ago. */
   lastActivityAt?: string
   lastError?: string
   hasImplementation: boolean
@@ -125,6 +128,23 @@ export class AgentRegistry {
     const completed = this.store.listTasks({ agentId: id, status: ['completed'], limit: 500 }).length
     const lastFailed = runs.find((r) => FAILED_RUN_STATUSES.includes(r.status))
 
+    // ── When this agent last did anything ──
+    //
+    // The most recent of its runs and the events it emitted, because a run
+    // alone misses a whole class of agent. The orchestrator plans, routes and
+    // records outcomes without ever opening an agent_run for itself: it had 140
+    // events and zero runs, so the board reported the busiest actor on it as
+    // having never run while it was emitting events every few minutes.
+    //
+    // An agent with neither still gets `undefined`, which is what lets a card
+    // say "never run" rather than inventing an age. That distinction is the
+    // point — it separates an unbuilt agent from a quiet one.
+    const lastEventAt = this.store.listEvents({ actorId: id, limit: 1 })[0]?.createdAt
+    const lastActivity = [runs[0]?.startedAt, lastEventAt]
+      .filter((t): t is string => Boolean(t))
+      .sort()
+      .at(-1)
+
     let status: AgentStatus
     if (definition.status === 'disabled') status = 'disabled'
     else if (lastFailed && runs[0]?.id === lastFailed.id) status = 'error'
@@ -149,7 +169,7 @@ export class AgentRegistry {
       currentTaskProgress: current?.progress,
       currentStep: step ? { order: step.order, total: plan!.steps.length, objective: step.objective } : undefined,
       completedTaskCount: completed,
-      lastActivityAt: runs[0]?.startedAt,
+      lastActivityAt: lastActivity,
       lastError: lastFailed?.error,
       hasImplementation: Boolean(capability),
     }

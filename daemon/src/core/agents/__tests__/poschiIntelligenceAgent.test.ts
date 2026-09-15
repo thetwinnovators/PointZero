@@ -212,7 +212,10 @@ describe('the agent and the business context', () => {
   // asserting which way it went.
   it('says whether business context was configured, rather than staying silent', async () => {
     const result = await agent.execute(ctx({ poschiReport: REPORT }))
-    expect(result.assumptions!.join(' ')).toContain('business context')
+    // Case-insensitive: the sentence capitalises "Business context" when the
+    // file loaded and lowercases it when it did not, and the assertion is about
+    // the statement being made either way rather than about its first letter.
+    expect(result.assumptions!.join(' ').toLowerCase()).toContain('business context')
   })
 
   // The agent has no tools and reaches nothing off this machine. Reading its

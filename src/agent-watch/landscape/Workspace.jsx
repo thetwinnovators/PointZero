@@ -21,7 +21,7 @@
 
 import AgentBot, { progressReading } from '../AgentBot.jsx'
 import {
-  STATUS, MATURITY, TOOL_ACCESS, TOOL_GLYPH, isBlueprint, BOT_BOX_H, PORTRAIT_H,
+  STATUS, MATURITY, TOOL_ACCESS, TOOL_GLYPH, isBlueprint, BOT_BOX_H, PORTRAIT_H, lastActive,
 } from './layout.js'
 
 /**
@@ -78,7 +78,7 @@ function ProgressBar({ reading, halted }) {
 export default function Workspace({
   spec, agent, task, approvals, botRef, report,
   onOpenAgent, onOpenApproval, onOpenTool, onOpenReport, onDismissTask, onDismissReport,
-  focused, dimmed, learningWindowHours = 24,
+  focused, dimmed, learningWindowHours = 24, now,
 }) {
   const blueprint = isBlueprint(agent)
   const status = STATUS[agent.status] ?? STATUS.available
@@ -99,6 +99,10 @@ export default function Workspace({
    * the outcome until a person acts, so there is no work in flight to draw.
    */
   const stalled = Boolean(task?.stalled)
+
+  /** When this agent last did anything. Computed against the runtime's clock,
+   *  not the browser's — see `ago` in layout.js. */
+  const age = lastActive(agent, now)
 
   /** The one line under the status. `known` is false when the runtime recorded
    *  no reason, so the card can say that instead of filling the gap. */
@@ -239,10 +243,30 @@ export default function Workspace({
           </span>
         </div>
 
-        {/* Status, as a word and a mark — never colour alone. */}
-        <div className="flex items-center gap-1 mt-1">
-          <span className="text-[9.5px] font-bold" style={{ color: status.color }}>{status.mark}</span>
-          <span className="text-[10px] font-semibold" style={{ color: status.color }}>{status.label}</span>
+        {/* Status, as a word and a mark — never colour alone. The age sits at
+            the far end of the same line: status says what the agent is doing,
+            and this says when it last did anything, which is the pair a reader
+            needs to tell a busy board from a stopped one.
+
+            "never run" is deliberately a phrase rather than a dash. An agent
+            that has never started is not an agent whose age is unknown, and a
+            large number would invent a history it does not have. */}
+        <div className="flex items-baseline justify-between gap-1.5 mt-1">
+          <span className="flex items-center gap-1 min-w-0">
+            <span className="text-[9.5px] font-bold flex-shrink-0" style={{ color: status.color }}>
+              {status.mark}
+            </span>
+            <span className="text-[10px] font-semibold truncate" style={{ color: status.color }}>
+              {status.label}
+            </span>
+          </span>
+          <span
+            title={age.title}
+            className="text-[9px] tabular-nums flex-shrink-0"
+            style={{ color: age.known ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.3)' }}
+          >
+            {age.text}
+          </span>
         </div>
 
         {/* What it is doing, or plainly that it is not. Two lines, clamped —

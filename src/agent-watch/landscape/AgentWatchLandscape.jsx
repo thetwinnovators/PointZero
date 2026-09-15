@@ -36,7 +36,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AlertTriangle, Crosshair, Loader2, MessageSquare, Pause, Play, Plus, RefreshCw, X } from 'lucide-react'
 import {
   WORKSPACES, byId, columnsFor, CARD_W, COL_STEP_Y,
-  GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint, PLATFORM_DROP,
+  GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint, PLATFORM_DROP, ago,
 } from './layout.js'
 import Workspace from './Workspace.jsx'
 import Modal from './Modal.jsx'
@@ -64,14 +64,6 @@ const MIN_SPIN_MS = 450
  *  text, so it is free to be wider than the card. */
 const PLATE_W = 132
 const PLATE_H = 48
-
-const ago = (iso, now) => {
-  if (!iso) return '—'
-  const ms = (now ? Date.parse(now) : Date.now()) - Date.parse(iso)
-  if (!Number.isFinite(ms)) return '—'
-  const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24)
-  return d > 0 ? `${d}d ago` : h > 0 ? `${h}h ago` : m > 0 ? `${m}m ago` : 'just now'
-}
 
 const HEALTH = {
   healthy: { color: '#34d399', label: 'System healthy' },
@@ -756,6 +748,9 @@ export default function AgentWatchLandscape() {
                     // the one that carries a report about another agent's work.
                     report={agent.id === 'flow-orchestrator' ? visibleReport : null}
                     learningWindowHours={sys?.learningWindowHours ?? 24}
+                    // The runtime's clock, not the browser's: every age on the
+                    // card is computed from a timestamp the daemon wrote.
+                    now={view.now}
                     onDismissTask={dismissTask}
                     onDismissReport={dismissReport}
                     onOpenAgent={setOpenAgent}
