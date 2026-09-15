@@ -160,6 +160,93 @@ describe('TaskDriver', () => {
       expect(r.skipped.find((s) => s.taskId === t.id)?.reason).toBe('unrecoverable')
     })
 
+    // ── The 49-attempt task ──
+    //
+    // One task on the live machine reached 49 attempts and 177 identical
+    // blocked runs, one every thirty minutes for four days: Flow Lab being
+    // asked to design an experiment around a hypothesis already found
+    // untestable, which had not changed between any two attempts because
+    // nothing re-runs upstream.
+    //
+    // The in-memory stall counter was the only brake, and it is deliberately
+    // not persisted — so every daemon restart handed the dead task another
+    // three goes. Meanwhile the card had been reading "this will not clear on
+    // its own" the whole time, from the same judgement the driver never asked
+    // for.
+    const blocksForever = () => agents.register(definition(), cap(() => ({
+      status: 'blocked',
+      summary: 'The hypothesis is not testable, so there is nothing to design an experiment around.',
+      outputs: {},
+      shortfall: {
+        kind: 'evidence' as const,
+        needed: 'a hypothesis stated so that some observation could contradict it',
+        had: 'a hypothesis with no measurable claim',
+        selfClearing: false,
+      },
+    })))
+
+    it('stops driving a blockage an agent declared will not clear', async () => {
+      blocksForever()
+      const t = await task()
+      const d = driver({ baseBackoffMs: 20 })
+
+      await d.tick()
+      expect(store.getTask(t.id)!.status).toBe('blocked')
+
+      await sleep(40)
+      const again = await d.tick()
+      expect(again.advanced).not.toContain(t.id)
+      expect(again.skipped.find((s) => s.taskId === t.id)?.reason).toBe('unrecoverable')
+    })
+
+    it('keeps refusing it however many ticks pass', async () => {
+      blocksForever()
+      const t = await task()
+      const d = driver({ baseBackoffMs: 0 })
+      await d.tick()
+
+      for (let i = 0; i < 5; i++) {
+        const r = await d.tick()
+        expect(r.advanced, `tick ${i}`).not.toContain(t.id)
+      }
+      // One run for the first attempt, and nothing after it.
+      expect(store.listRuns({ taskId: t.id })).toHaveLength(1)
+      expect(store.getTask(t.id)!.attempts).toBe(1)
+    })
+
+    // A CAPTCHA'd search clears on its own. Writing that off would be the same
+    // mistake in the other direction.
+    it('still retries a blockage that may clear by itself', async () => {
+      agents.register(definition(), cap(() => ({
+        status: 'blocked', summary: 'every engine refused', outputs: {},
+        shortfall: {
+          kind: 'tool_access' as const,
+          needed: 'a search engine that answers',
+          had: 'every engine returned a CAPTCHA',
+          selfClearing: true,
+        },
+      })))
+      const t = await task()
+      const d = driver({ baseBackoffMs: 20 })
+      await d.tick()
+
+      await sleep(40)
+      expect((await d.tick()).advanced).toContain(t.id)
+    })
+
+    // Null is not false. A task nobody annotated keeps its retries, because
+    // writing one off on missing information is the failure the blockage report
+    // exists to avoid.
+    it('keeps retrying when no run said either way', async () => {
+      blocks()
+      const t = await task()
+      const d = driver({ baseBackoffMs: 20 })
+      await d.tick()
+
+      await sleep(40)
+      expect((await d.tick()).advanced).toContain(t.id)
+    })
+
     it('does retry a recoverable failure once it is due', async () => {
       let fail = true
       agents.register(definition(), cap(() => (fail

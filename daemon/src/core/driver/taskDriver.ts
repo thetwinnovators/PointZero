@@ -257,6 +257,32 @@ export class TaskDriver {
           result.skipped.push({ taskId: task.id, reason: 'unrecoverable' })
           continue
         }
+        // ── The same question, asked 49 times ──
+        //
+        // The in-memory stall counter above is the only thing that was stopping
+        // a blocked task from being driven forever, and it is deliberately not
+        // persisted — so every daemon restart handed the same dead task another
+        // three attempts. One task reached 49 attempts and 177 identical
+        // blocked runs that way, one every thirty minutes, each one Flow Lab
+        // being asked to design an experiment around a hypothesis that had
+        // already been found untestable and had not changed since.
+        //
+        // The system already knew. `selfClearing === false` means an agent
+        // declared this shortfall one that will not resolve on its own, and the
+        // card had been saying "this will not clear on its own" the whole time
+        // while the driver retried it on the half hour. Reading the same
+        // judgement here is what makes the two agree.
+        //
+        // Strictly `=== false`. Null means nothing said either way, and a task
+        // nobody annotated keeps its retries — writing one off on missing
+        // information is the failure the blockage report exists to avoid.
+        if (
+          task.status === 'blocked'
+          && this.orchestrator.blockageReport(task.id)?.selfClearing === false
+        ) {
+          result.skipped.push({ taskId: task.id, reason: 'unrecoverable' })
+          continue
+        }
         if (!retryDue(task, this.cfg, now)) {
           result.skipped.push({ taskId: task.id, reason: 'backing_off' })
           continue

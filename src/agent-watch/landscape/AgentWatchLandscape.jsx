@@ -36,7 +36,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AlertTriangle, Crosshair, Loader2, MessageSquare, Pause, Play, Plus, RefreshCw, X } from 'lucide-react'
 import {
   WORKSPACES, byId, columnsFor, CARD_W, COL_STEP_Y,
-  GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint, PLATFORM_DROP, ago,
+  GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint, PLATFORM_DROP, ago, collapseRuns,
 } from './layout.js'
 import Workspace from './Workspace.jsx'
 import Modal from './Modal.jsx'
@@ -947,16 +947,26 @@ function AgentDrawer({ agentId, landscape, onClose, onOpenTask }) {
         {!detail ? (
           <p className="text-[11px] text-white/30">Loading…</p>
         ) : detail.recentRuns?.length ? (
-          detail.recentRuns.slice(0, 8).map((r) => (
+          /* Folded, so a retried refusal reads as one outcome asked repeatedly
+             rather than as many different failures. */
+          collapseRuns(detail.recentRuns).slice(0, 8).map((r) => (
             <div key={r.id} className="py-1 border-b last:border-0" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] text-white/70 truncate">{r.outputSummary ?? r.inputSummary ?? r.id}</span>
+                <span className="text-[11px] text-white/70 truncate">{r.line}</span>
                 <span className="text-[10px] flex-shrink-0" style={{
                   color: r.status === 'completed' ? '#34d399'
                     : r.status === 'failed' ? '#fb7185'
                     : r.status === 'blocked' ? '#fb923c' : '#94a3b8',
                 }}>{r.status}</span>
               </div>
+              {r.count > 1 && (
+                <div className="text-[10px] text-white/35">
+                  {`the same outcome ${r.count} times`}
+                  {r.oldestAt && r.newestAt && r.oldestAt !== r.newestAt
+                    ? `, ${ago(r.newestAt, landscape?.now)} back to ${ago(r.oldestAt, landscape?.now)}`
+                    : ''}
+                </div>
+              )}
               {r.error && <div className="text-[10px]" style={{ color: '#fca5a5' }}>{r.error}</div>}
             </div>
           ))

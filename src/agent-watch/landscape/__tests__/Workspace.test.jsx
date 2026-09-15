@@ -15,7 +15,7 @@
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
 import Workspace from '../Workspace.jsx'
-import { BOT_BOX_H, PORTRAIT_H, PLATFORM_DROP, ago, lastActive } from '../layout.js'
+import { BOT_BOX_H, PORTRAIT_H, PLATFORM_DROP, ago, lastActive, collapseRuns } from '../layout.js'
 
 const spec = { id: 'flow-lab', accent: '#f472b6', role: 'Designs measurable experiments' }
 
@@ -166,6 +166,68 @@ describe('the last-active age', () => {
     // A browser an hour fast would otherwise report this as an hour older.
     expect(ago('2026-09-15T11:00:00.000Z', NOW)).toBe('1h ago')
     expect(ago('2026-09-15T11:00:00.000Z', '2026-09-15T13:00:00.000Z')).toBe('2h ago')
+  })
+})
+
+// ── Runs, folded ─────────────────────────────────────────────────────────────
+//
+// Flow Lab's drawer showed eight lines of "the hypothesis is not testable",
+// which reads as an agent failing eight different times. It was one refusal
+// asked again on a timer — 177 identical blocked runs across 49 attempts. The
+// reasonable conclusion from that screen was that the agent was useless; the
+// true one was that it had answered once and been asked repeatedly.
+describe('collapsing repeated runs', () => {
+  const run = (over = {}) => ({
+    id: Math.random().toString(36).slice(2),
+    status: 'blocked',
+    outputSummary: 'The hypothesis is not testable.',
+    startedAt: '2026-09-15T10:00:00.000Z',
+    ...over,
+  })
+
+  it('folds consecutive identical outcomes into one row with a count', () => {
+    const rows = collapseRuns([run(), run(), run(), run()])
+    expect(rows).toHaveLength(1)
+    expect(rows[0].count).toBe(4)
+    expect(rows[0].line).toBe('The hypothesis is not testable.')
+  })
+
+  it('keeps the span, so the repetition is dateable', () => {
+    const rows = collapseRuns([
+      run({ startedAt: '2026-09-15T11:00:00.000Z' }),
+      run({ startedAt: '2026-09-15T10:30:00.000Z' }),
+      run({ startedAt: '2026-09-15T10:00:00.000Z' }),
+    ])
+    expect(rows[0].newestAt).toBe('2026-09-15T11:00:00.000Z')
+    expect(rows[0].oldestAt).toBe('2026-09-15T10:00:00.000Z')
+  })
+
+  // Two separate stretches of the same failure are two facts. Merging them
+  // would hide that it came back.
+  it('does not fold across a different outcome in between', () => {
+    const rows = collapseRuns([
+      run(), run(),
+      run({ status: 'completed', outputSummary: 'Designed an experiment.' }),
+      run(), run(), run(),
+    ])
+    expect(rows.map((r) => r.count)).toEqual([2, 1, 3])
+  })
+
+  it('treats a different error as a different outcome', () => {
+    const rows = collapseRuns([run({ error: 'a' }), run({ error: 'b' })])
+    expect(rows).toHaveLength(2)
+  })
+
+  it('leaves genuinely distinct runs alone', () => {
+    const rows = collapseRuns([
+      run({ outputSummary: 'one' }), run({ outputSummary: 'two' }), run({ outputSummary: 'three' }),
+    ])
+    expect(rows.map((r) => r.count)).toEqual([1, 1, 1])
+  })
+
+  it('survives an empty or missing list', () => {
+    expect(collapseRuns([])).toEqual([])
+    expect(collapseRuns(undefined)).toEqual([])
   })
 })
 

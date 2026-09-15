@@ -213,6 +213,45 @@ export function ago(iso, now) {
 }
 
 /**
+ * Runs, with consecutive repeats folded into one row.
+ *
+ * A retried block produces the identical run over and over, and the drawer
+ * showed the last eight of them as eight separate lines. Flow Lab's read as
+ * eight copies of "the hypothesis is not testable" — which looks like an agent
+ * failing eight different times, and is actually one refusal asked again on a
+ * timer. The reasonable conclusion from that screen was that the agent was
+ * useless; the true one was that it had answered once and been asked 49 times.
+ *
+ * Only CONSECUTIVE identical outcomes fold. Two separate stretches of the same
+ * failure with something else between them are two facts, and merging them
+ * would hide that it recurred. Identity is the whole outcome — status, summary
+ * and error — so a run that differs in any of them starts a new row.
+ */
+export function collapseRuns(runs) {
+  const out = []
+  for (const run of runs ?? []) {
+    const line = run.outputSummary ?? run.inputSummary ?? run.id
+    const prev = out[out.length - 1]
+    if (prev && prev.status === run.status && prev.line === line && prev.error === run.error) {
+      prev.count += 1
+      // Runs arrive newest first, so each further match is older than the last.
+      prev.oldestAt = run.startedAt ?? prev.oldestAt
+      continue
+    }
+    out.push({
+      id: run.id,
+      line,
+      status: run.status,
+      error: run.error,
+      count: 1,
+      newestAt: run.startedAt,
+      oldestAt: run.startedAt,
+    })
+  }
+  return out
+}
+
+/**
  * When this agent last did anything, as a phrase the card can print.
  *
  * Three cases, and they must not collapse into each other:
