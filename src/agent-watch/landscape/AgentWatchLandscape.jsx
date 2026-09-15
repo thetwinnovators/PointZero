@@ -308,6 +308,30 @@ function ReportDrawer({ report, onClose, onOpenTask, onOpenAgent }) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
+/**
+ * How tall the scene's CONTENT is.
+ *
+ * Measured from the cells rather than from `scrollHeight`, and the difference
+ * is a bug rather than a preference. The floor-and-routes SVG is absolutely
+ * positioned inside this element, so its own height counts toward the
+ * element's `scrollHeight` — which is the number that was being used to size
+ * it. The SVG propped open the very box it measured, so the height could grow
+ * and never shrink: one narrow render laid the grid out in a single tall
+ * column, the SVG was sized to that, and it held the scene at 2231px
+ * afterwards while the real content was 980px. The page showed a screen and a
+ * half of empty floor and no way to get rid of it.
+ *
+ * The cells are the content. Nothing here reads a value the SVG can affect.
+ */
+export function sceneHeight(root, base) {
+  const cells = root.querySelectorAll('.landscape-cell')
+  if (cells.length === 0) return 0
+  let bottom = 0
+  for (const c of cells) bottom = Math.max(bottom, c.getBoundingClientRect().bottom - base.top)
+  const padBottom = parseFloat(getComputedStyle(root).paddingBottom) || 0
+  return Math.ceil(bottom + padBottom)
+}
+
 export default function AgentWatchLandscape() {
   const [view, setView] = useState(null)
   const [error, setError] = useState(null)
@@ -466,7 +490,7 @@ export default function AgentWatchLandscape() {
       const b = node.getBoundingClientRect()
       centres[id] = { x: b.left - base.left + b.width / 2, y: b.top - base.top + b.height / 2 }
     }
-    setScene({ w: root.clientWidth, h: root.scrollHeight, centres })
+    setScene({ w: root.clientWidth, h: sceneHeight(root, base), centres })
     // Re-measured whenever anything that can move a card changes. `view` is in
     // here because a card's height follows its content: a task arriving gives an
     // agent a progress bar and pushes its whole column down.
