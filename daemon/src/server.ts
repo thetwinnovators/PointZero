@@ -798,6 +798,18 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       // the tool governs whether a read happens; this governs what a read could
       // possibly be.
       searchMailbox: (params) => createGmailAdapter(opts.configDir).searchThreads(params) as any,
+      // Opening a message is a separate verb from listing what matched, so a
+      // build can have the list without the bodies. Both are reads; neither has
+      // a write counterpart anywhere in these deps.
+      readMailText: (params) => createGmailAdapter(opts.configDir).readThreadText(params),
+      // The local model, on this machine. A summary of the user's mail must not
+      // leave it, so this is deliberately Ollama and not a hosted API — and
+      // when no model is reachable the agent reports the summary as missing
+      // rather than sending the mail somewhere that would answer.
+      summarise: async (prompt) => {
+        const r = await ollamaClient.generate(prompt, { temperature: 0.2, timeoutMs: 45_000 })
+        return { text: r.text, model: r.model }
+      },
       // The existing task system, read-only. §22.4: Operations uses the shared
       // task system rather than a database of its own.
       listScheduledTasks: () => flowTaskSvc.listTasks({ limit: 200 }).map((t: any) => ({

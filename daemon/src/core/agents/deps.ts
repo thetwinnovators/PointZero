@@ -90,6 +90,30 @@ export interface AgentDeps {
     }>
   }>
 
+  /**
+   * The readable text of one message, to be summarised and dropped.
+   *
+   * A separate verb from the search on purpose: listing what matched is a much
+   * smaller intrusion than opening what it says, so a build can offer one
+   * without the other and an agent that only needs the list cannot open bodies
+   * by reaching for the wrong function. Attachments are not reachable here at
+   * all — only the message part tree is walked.
+   */
+  readMailText?: (params: { threadId: string; maxChars?: number }) => Promise<{
+    text: string
+    truncated?: boolean
+  }>
+
+  /**
+   * Writes a short summary of text, on this machine.
+   *
+   * Local by construction. A summary of the user's mail must not leave the
+   * machine to be written, so this is wired to the local model and there is no
+   * hosted fallback — when nothing is reachable the caller reports the summary
+   * as missing rather than finding somewhere else that would answer.
+   */
+  summarise?: (prompt: string) => Promise<{ text: string; model: string }>
+
   /** The user's own documents. */
   listDocuments?: () => Array<{ id: string; title?: string; tags?: string[]; excerpt?: string | null; url?: string | null }>
 

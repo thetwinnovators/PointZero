@@ -132,10 +132,12 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     // approval somewhere to land: step one is the request, step two is the read
     // that the approval unlocked.
     taskTypes: ['mailbox_lookup'],
-    expectedOutcome: 'What the mailbox holds for this question, read only after the user approved the search.',
+    expectedOutcome: 'What the mailbox holds for this question, with the first few messages summarised, '
+      + 'read only after the user approved the search.',
     constraints: [
       'Nothing is sent, drafted, deleted, or marked read.',
-      'Sender, subject, date and preview line only — message bodies are not opened.',
+      'Message text is opened only to summarise it, and is not stored. Attachments are never opened.',
+      'A summary is written by a model and is labelled as such, never presented as read from the message.',
       'The search does not run until the user approves the exact query.',
     ],
     steps: [

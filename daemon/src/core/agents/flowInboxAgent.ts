@@ -28,11 +28,25 @@
 //
 // ── What it reads, and what it cannot ────────────────────────────────────────
 //
-// Sender, subject, date and snippet. Not bodies, not attachments. The adapter
-// is called with Gmail's `metadata` format, so this is a property of the
-// request rather than a promise about what gets discarded afterwards — and
-// `writableScopes` is empty, so nothing here can send, draft, delete or even
-// mark a message read.
+// Sender, subject and date for everything that matched; the message text of the
+// first few, opened to be summarised and then dropped rather than stored. Never
+// attachments. `writableScopes` is empty, so nothing here can send, draft,
+// delete or even mark a message read.
+//
+// ── A summary is written, not read ───────────────────────────────────────────
+//
+// This is the distinction the whole result shape is built around. The sender
+// and subject are read off the message and are exactly right. The summary is
+// produced by a model from the text and can be wrong about what the mail said,
+// while sitting in the same row looking just as settled.
+//
+// So a summary is a `MailSummary` and not a string: it carries the model that
+// wrote it, and its absence has states — `unavailable` when no model could be
+// reached, `not_read` when the body was never opened. What it must never do is
+// fall back to the preview line, which is the opening words of the mail and
+// reads exactly like a summary of it. That substitution would make a
+// summarised message and an unsummarised one indistinguishable, which is the
+// one thing this file exists to prevent.
 
 import type {
   AgentContext, AgentResult, FlowAgentCapability, AgentDefinition, AgentTask,
@@ -47,10 +61,46 @@ export interface MailboxThread {
   snippet?: string | null
 }
 
+/**
+ * What a summary is, and what it is not.
+ *
+ * ── Why this is a shape rather than a string ────────────────────────────────
+ *
+ * Sender, subject and date are READ off the message: they are what is there.
+ * A summary is WRITTEN by a model from the message: it is a claim about what is
+ * there, and models get claims wrong. Rendered as one more line beside the
+ * others, a reader has no way to tell which parts of the row were observed and
+ * which were generated — and the generated one is the only part that can be
+ * false while looking exactly as confident.
+ *
+ * So a summary carries the model that produced it, and its absence is a state
+ * of its own. `unavailable` means no model could be reached; `not_read` means
+ * the body was never opened. Neither is allowed to degrade into the preview
+ * line wearing a summary's clothes — the snippet is the first few words of the
+ * mail, which reads like a summary and is not one.
+ */
+export type MailSummary =
+  | { state: 'written'; text: string; model: string; fromTruncated: boolean }
+  | { state: 'unavailable'; reason: string }
+  | { state: 'not_read'; reason: string }
+
 export interface InboxDeps {
   /** Metadata-only search over the user's mail. Absent when Google is not
    *  connected, which is reported as not set up rather than as no mail. */
   searchMailbox?: (params: { query: string; maxResults?: number }) => Promise<{ threads: MailboxThread[] }>
+
+  /** The readable text of one message. Deliberately a separate dep from the
+   *  search: listing what matched is a much smaller intrusion than opening what
+   *  it says, and a deployment can supply one without the other. */
+  readMailText?: (params: { threadId: string; maxChars?: number }) => Promise<{
+    text: string
+    truncated?: boolean
+  }>
+
+  /** Writes the summary. Absent when no local model is reachable — in which
+   *  case the mail is still listed and the summary is reported as missing,
+   *  never quietly replaced by the preview line. */
+  summarise?: (prompt: string) => Promise<{ text: string; model: string }>
 }
 
 export const FLOW_INBOX_DEFINITION: AgentDefinition = {
@@ -59,9 +109,14 @@ export const FLOW_INBOX_DEFINITION: AgentDefinition = {
   shortName: 'Inbox',
   category: 'domain',
   maturity: 'prototype',
-  description: 'Answers questions about your mailbox. Reads only what you approve, and never sends.',
-  capabilities: ['mailbox_lookup'],
-  readableScopes: ['mail:metadata'],
+  description: 'Answers questions about your mailbox and summarises what it finds. '
+    + 'Reads only what you approve, and never sends.',
+  capabilities: ['mailbox_lookup', 'mail_summary'],
+  // `mail:body` is listed because bodies are opened. The scope list is what a
+  // reader checks to find out what an agent can see, so leaving it at metadata
+  // while the agent summarises message text would make the honest-looking entry
+  // the misleading one.
+  readableScopes: ['mail:metadata', 'mail:body'],
   // Structural, not a promise: there is no writable scope for this agent to
   // reach, so "never sends" is enforced by the registry rather than by this
   // file remembering not to.
@@ -75,7 +130,89 @@ export const FLOW_INBOX_DEFINITION: AgentDefinition = {
   status: 'available',
 }
 
+/** One row of the answer: what was read, and what was written about it. */
+export interface MailboxRow extends MailboxThread {
+  line: string
+  summary: MailSummary
+}
+
 const MAX_THREADS = 20
+
+/** How many get opened and summarised. Each one costs a message fetch and a
+ *  model call, and reading forty emails to answer "did anything arrive from X"
+ *  is far more than the question asked for. */
+export const MAX_SUMMARIES = 5
+
+/** Enough of a newsletter to summarise; not so much that the model spends its
+ *  context on footers. */
+const BODY_CHARS = 6000
+
+/**
+ * The instruction given to the model.
+ *
+ * Two rules, and both are about the same failure. A model asked to summarise an
+ * email will cheerfully answer the question it thinks you meant — inferring
+ * what you should do about the mail, or stating as fact something the mail only
+ * implied. The summary has to describe the message and stop there, because
+ * anything else arrives in the record looking exactly as reliable as the
+ * subject line beside it.
+ */
+export function summaryPrompt(subject: string, body: string): string {
+  return [
+    'Summarise this email in at most two sentences.',
+    'Describe only what the message itself says. Do not infer intent, do not give advice,',
+    'and do not add anything that is not in the text. If the message is a newsletter, say what',
+    'it covers rather than repeating its headlines.',
+    '',
+    `Subject: ${subject || '(none)'}`,
+    '',
+    'Message:',
+    body,
+  ].join('\n')
+}
+
+/** One thread's summary, or an honest account of why there isn't one. */
+async function summaryFor(deps: InboxDeps, thread: MailboxThread): Promise<MailSummary> {
+  if (!deps.readMailText) {
+    return { state: 'not_read', reason: 'This build cannot open message text.' }
+  }
+  if (!deps.summarise) {
+    return { state: 'unavailable', reason: 'No local model is available to write a summary.' }
+  }
+  if (!thread.threadId) {
+    return { state: 'not_read', reason: 'The search returned no id for this thread.' }
+  }
+
+  let text: string
+  let truncated = false
+  try {
+    const read = await deps.readMailText({ threadId: thread.threadId, maxChars: BODY_CHARS })
+    text = String(read?.text ?? '').trim()
+    truncated = Boolean(read?.truncated)
+  } catch (e: any) {
+    return { state: 'unavailable', reason: `The message could not be opened: ${String(e?.message ?? e).slice(0, 100)}` }
+  }
+
+  // An empty body is not a summarisable message. Feeding the model nothing and
+  // printing whatever it says would be inventing the contents of an email.
+  if (!text) {
+    return { state: 'not_read', reason: 'The message has no readable text — it may be image-only.' }
+  }
+
+  try {
+    const out = await deps.summarise(summaryPrompt(String(thread.subject ?? ''), text))
+    const written = String(out?.text ?? '').trim()
+    if (!written) {
+      return { state: 'unavailable', reason: 'The model returned nothing.' }
+    }
+    return { state: 'written', text: written, model: out.model, fromTruncated: truncated }
+  } catch (e: any) {
+    // Never falls back to the snippet. The preview line is the first few words
+    // of the mail; presented where a summary goes, it reads as one, and the
+    // reader cannot tell a summarised message from an unsummarised one.
+    return { state: 'unavailable', reason: `The model failed: ${String(e?.message ?? e).slice(0, 100)}` }
+  }
+}
 
 /**
  * The search string, from the question.
@@ -163,8 +300,18 @@ export function createFlowInboxAgent(deps: InboxDeps = {}): FlowAgentCapability 
             // The exact query, because that is the thing being approved. A
             // request saying "search your mail" would be asking for a blank
             // cheque against the most personal thing here.
-            description: `Flow Inbox would run the search "${query}" and read the sender, subject, date `
-              + 'and preview line of up to 20 matching threads. It cannot open message bodies or '
+            // What it will actually do, in the order it will do it.
+            //
+            // This text is the thing being agreed to, so it changed the moment
+            // the agent started opening bodies. An approval that still said
+            // "cannot open message bodies" while the agent read them would be
+            // the worst failure available here: consent obtained for one thing
+            // and used for another.
+            description: `Flow Inbox would run the search "${query}" over up to ${MAX_THREADS} threads, `
+              + `then OPEN AND READ the message text of the first ${MAX_SUMMARIES} and write a short `
+              + 'summary of each using the local model on this machine — nothing is sent to any '
+              + 'outside service. Message text is summarised and discarded, not stored; the summaries '
+              + 'and the sender, subject and date are kept in this task\'s record. It does not open '
               + 'attachments, and it cannot send, draft, delete or mark anything read.',
             // `restricted_action`, not `data_share`: nothing leaves, but a
             // resource that is otherwise out of reach is being opened.
@@ -173,7 +320,11 @@ export function createFlowInboxAgent(deps: InboxDeps = {}): FlowAgentCapability 
             proposedAction: { tool: 'mailbox', action: 'search', query, maxResults: MAX_THREADS },
             reasonRequired: 'Reading your mailbox is asked for every time rather than granted once — '
               + 'what an agent sees there cannot be un-seen, and it ends up in the run record.',
-            risks: ['Subjects and preview lines of matching messages will appear in this task\'s record.'],
+            risks: [
+              `The message text of up to ${MAX_SUMMARIES} matching emails will be opened and read.`,
+              'Summaries of them, plus sender, subject and date, will appear in this task\'s record.',
+              'A summary is written by a model and can be wrong about what the message said.',
+            ],
           }],
           nextRecommendedAction: 'Approve to run the search, or decline and nothing is read.',
         }
@@ -237,16 +388,58 @@ export function createFlowInboxAgent(deps: InboxDeps = {}): FlowAgentCapability 
         }
       }
 
+      // Summaries for the first few, metadata for the rest.
+      //
+      // Capped because each one opens a message and runs a model over it, and
+      // "did I get anything from X" does not justify reading forty emails. Rows
+      // past the cap carry `not_read` rather than going quiet, so a missing
+      // summary reads as a limit that was applied rather than as an empty
+      // message.
+      const rows: MailboxRow[] = await Promise.all(threads.map(async (t, i) => {
+        const base = { ...t, line: describe(t) }
+        if (i >= MAX_SUMMARIES) {
+          return {
+            ...base,
+            summary: {
+              state: 'not_read' as const,
+              reason: `Only the first ${MAX_SUMMARIES} matches are opened and summarised.`,
+            },
+          }
+        }
+        return { ...base, summary: await summaryFor(deps, t) }
+      }))
+
+      const written = rows.filter((r) => r.summary.state === 'written').length
+      const unavailable = rows.some((r) => r.summary.state === 'unavailable')
+
       return {
         status: 'completed',
-        summary: `${threads.length} thread(s) match ${query}. Most recent: ${describe(threads[0]!)}`,
-        outputs: { query, matched: threads.length, threads, lines: threads.map(describe) },
+        summary: `${threads.length} thread(s) match ${query}. Most recent: ${describe(threads[0]!)}`
+          + (written ? ` — ${written} summarised.` : ''),
+        outputs: {
+          query,
+          matched: threads.length,
+          // The message text itself is deliberately NOT here. It was opened,
+          // summarised and dropped. Putting it in outputs would move the whole
+          // contents of the mail into a permanent record — far more than was
+          // asked for, and not removable once written.
+          threads: rows,
+        },
         confidence: 0.9,
         assumptions: [
-          'Sender, subject, date and preview only — no message body was opened.',
+          written > 0
+            ? 'Each summary is WRITTEN by the local model from the message text. The sender, subject and '
+              + 'date beside it are READ off the message — only the summary can be wrong about the mail.'
+            : 'Sender, subject, date and preview only — no message was summarised.',
           threads.length >= MAX_THREADS
             ? `Capped at ${MAX_THREADS} threads, so there may be more than this.`
             : 'Every matching thread the search returned is listed.',
+        ],
+        risks: [
+          ...(unavailable
+            ? ['A message could not be summarised and is shown without one. Its preview line is the first '
+              + 'few words of the mail, not a summary of it.']
+            : []),
         ],
       }
     },

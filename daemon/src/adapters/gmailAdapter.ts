@@ -191,5 +191,51 @@ export function createGmailAdapter(configDir: string) {
       )
       return { threads: summaries }
     },
+
+    /**
+     * The readable text of one thread's first message.
+     *
+     * Separate from `searchThreads` on purpose, and not folded into it: listing
+     * what matched is a far smaller intrusion than opening what it says, and
+     * keeping them apart means a caller that only needs the list cannot open
+     * bodies by accident. `text/plain` is preferred and HTML is stripped as a
+     * fallback, because a summariser fed markup summarises the markup.
+     *
+     * Attachments are never fetched — only the message part tree is walked.
+     */
+    async readThreadText(params: { threadId: string; maxChars?: number }) {
+      const gmail = await ensureGmailClient(configDir)
+      const detail = await gmail.users.threads.get({
+        userId: 'me', id: params.threadId, format: 'full',
+      })
+      const msg = detail.data.messages?.[0]
+      const parts: Array<{ mimeType?: string | null; body?: { data?: string | null } | null; parts?: any[] }> = []
+      const walk = (p: any) => {
+        if (!p) return
+        parts.push(p)
+        for (const child of p.parts ?? []) walk(child)
+      }
+      walk(msg?.payload)
+
+      const decode = (d?: string | null) =>
+        d ? Buffer.from(d.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8') : ''
+
+      const plain = parts.find((p) => p.mimeType === 'text/plain' && p.body?.data)
+      const html = parts.find((p) => p.mimeType === 'text/html' && p.body?.data)
+
+      let text = decode(plain?.body?.data)
+      if (!text && html) {
+        text = decode(html.body?.data)
+          .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/g, ' ')
+          .replace(/&amp;/g, '&')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+      }
+      text = text.replace(/\s+/g, ' ').trim()
+      const max = params.maxChars ?? 8000
+      return { threadId: params.threadId, text: text.slice(0, max), truncated: text.length > max }
+    },
   }
 }

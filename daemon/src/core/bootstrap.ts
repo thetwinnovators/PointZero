@@ -306,7 +306,11 @@ export function createFlowOs(configDir: string, deps: FlowOsOptions = {}): FlowO
     'flow-watch':    () => createFlowWatchAgent(store),
     'operations':    () => createOperationsAgent({ listTasks: agentDeps.listScheduledTasks }),
     'flow-trade':    () => createFlowTradeAgent({ listScorecard: agentDeps.listScorecard }),
-    'flow-inbox':    () => createFlowInboxAgent({ searchMailbox: agentDeps.searchMailbox }),
+    'flow-inbox':    () => createFlowInboxAgent({
+      searchMailbox: agentDeps.searchMailbox,
+      readMailText: agentDeps.readMailText,
+      summarise: agentDeps.summarise,
+    }),
   }
 
   for (const def of AGENT_ROSTER) {

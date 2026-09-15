@@ -16,7 +16,8 @@
 
 import { describe, it, expect } from 'vitest'
 import {
-  createFlowInboxAgent, mailQueryFor, FLOW_INBOX_DEFINITION,
+  createFlowInboxAgent, mailQueryFor, summaryPrompt,
+  FLOW_INBOX_DEFINITION, MAX_SUMMARIES,
 } from '../flowInboxAgent.js'
 import type { AgentContext } from '../../contracts/index.js'
 
@@ -48,8 +49,16 @@ const thread = (over: Record<string, unknown> = {}) => ({
   date: 'Tue, 15 Sep 2026 22:10:17 +0000', snippet: 'Math has a scandal', ...over,
 })
 
+/** Search only: no body reader, no model. The pre-summary shape. */
 const agent = (threads: any[] = [thread()]) =>
   createFlowInboxAgent({ searchMailbox: async () => ({ threads }) })
+
+/** The full thing: search, open, summarise. */
+const summarising = (over: Record<string, any> = {}) => createFlowInboxAgent({
+  searchMailbox: async () => ({ threads: over.threads ?? [thread()] }),
+  readMailText: over.readMailText ?? (async () => ({ text: 'A long newsletter about maths.', truncated: false })),
+  summarise: over.summarise ?? (async () => ({ text: 'A newsletter covering a maths result.', model: 'qwen3:8b' })),
+})
 
 // ── The query ────────────────────────────────────────────────────────────────
 
@@ -108,8 +117,8 @@ describe('the permission step', () => {
 
   it('says what it can and cannot see', async () => {
     const d = (await ask()).approvalRequests![0]!.description!
-    expect(d).toMatch(/sender, subject, date/i)
-    expect(d).toMatch(/cannot open message bodies/i)
+    expect(d).toMatch(/sender, subject and date/i)
+    expect(d).toMatch(/does not open attachments/i)
     expect(d).toMatch(/cannot send, draft, delete/i)
   })
 
@@ -169,9 +178,169 @@ describe('the read step', () => {
     expect(r.assumptions!.join(' ')).toMatch(/Capped at 20/)
   })
 
-  it('says it read no message body', async () => {
+  // The assumption line has to track what actually happened. This build has no
+  // body reader, so it says so rather than carrying the summarised wording.
+  it('says nothing was summarised when nothing was', async () => {
     const r = await agent().execute(ctx('emails from x@y.com'))
-    expect(r.assumptions!.join(' ')).toMatch(/no message body was opened/i)
+    expect(r.assumptions!.join(' ')).toMatch(/no message was summarised/i)
+    expect(r.assumptions!.join(' ')).not.toMatch(/WRITTEN by the local model/)
+  })
+})
+
+// ── Summaries ────────────────────────────────────────────────────────────────
+//
+// A summary is WRITTEN by a model from the message; the sender and subject
+// beside it are READ off the message. Only one of those can be wrong, and they
+// render identically unless something keeps them apart. Everything here is
+// about keeping them apart.
+
+describe('summarising what it found', () => {
+  const rowsOf = async (a: ReturnType<typeof summarising>) =>
+    (await a.execute(ctx('emails from x@y.com'))).outputs!.threads as any[]
+
+  it('writes a summary and names the model that wrote it', async () => {
+    const [row] = await rowsOf(summarising())
+    expect(row.summary).toMatchObject({
+      state: 'written',
+      text: 'A newsletter covering a maths result.',
+      model: 'qwen3:8b',
+    })
+  })
+
+  it('keeps the read facts beside the written one', async () => {
+    const [row] = await rowsOf(summarising())
+    expect(row.subject).toBe('Who solved Navier-Stokes?')
+    expect(row.from).toContain('hello@deeperlearning.producthunt.com')
+  })
+
+  // The substitution this whole shape exists to refuse. A snippet is the first
+  // few words of the mail; dropped where a summary goes it reads as one, and a
+  // summarised message becomes indistinguishable from an unsummarised one.
+  it('NEVER falls back to the preview line when the model fails', async () => {
+    const [row] = await rowsOf(summarising({
+      summarise: async () => { throw new Error('ollama is not running') },
+    }))
+    expect(row.summary.state).toBe('unavailable')
+    expect(row.summary.text).toBeUndefined()
+    expect(JSON.stringify(row.summary)).not.toContain('Math has a scandal')
+  })
+
+  it('says so when no model is configured at all', async () => {
+    const a = createFlowInboxAgent({
+      searchMailbox: async () => ({ threads: [thread()] }),
+      readMailText: async () => ({ text: 'body' }),
+    })
+    const rows = (await a.execute(ctx('emails from x@y.com'))).outputs!.threads as any[]
+    expect(rows[0].summary).toMatchObject({ state: 'unavailable' })
+  })
+
+  it('says so when the message could not be opened', async () => {
+    const [row] = await rowsOf(summarising({
+      readMailText: async () => { throw new Error('404') },
+    }))
+    expect(row.summary.state).toBe('unavailable')
+    expect(row.summary.reason).toMatch(/could not be opened/)
+  })
+
+  // Feeding a model nothing and printing what it says would be inventing the
+  // contents of an email.
+  it('does not summarise a message with no readable text', async () => {
+    const [row] = await rowsOf(summarising({ readMailText: async () => ({ text: '   ' }) }))
+    expect(row.summary).toMatchObject({ state: 'not_read' })
+    expect(row.summary.reason).toMatch(/no readable text/)
+  })
+
+  // Reading forty emails to answer "did anything arrive from X" is far more
+  // than the question asked. The rows past the cap say why they have none.
+  it('caps how many it opens, and says the rest were not opened', async () => {
+    const many = Array.from({ length: MAX_SUMMARIES + 3 }, (_, i) => thread({ threadId: `t${i}` }))
+    const rows = await rowsOf(summarising({ threads: many }))
+    expect(rows.filter((r) => r.summary.state === 'written')).toHaveLength(MAX_SUMMARIES)
+    const rest = rows.slice(MAX_SUMMARIES)
+    expect(rest.every((r) => r.summary.state === 'not_read')).toBe(true)
+    expect(rest[0].summary.reason).toMatch(new RegExp(`first ${MAX_SUMMARIES}`))
+  })
+
+  // The message text was opened, summarised and dropped. Writing it into
+  // outputs would move the whole contents of the mail into a permanent record.
+  it('does not keep the message text it read', async () => {
+    const out = (await summarising({
+      readMailText: async () => ({ text: 'SECRET BODY CONTENT' }),
+    }).execute(ctx('emails from x@y.com'))).outputs!
+    expect(JSON.stringify(out)).not.toContain('SECRET BODY CONTENT')
+  })
+
+  it('tells the reader which half can be wrong', async () => {
+    const r = await summarising().execute(ctx('emails from x@y.com'))
+    expect(r.assumptions!.join(' ')).toMatch(/WRITTEN by the local model/)
+    expect(r.assumptions!.join(' ')).toMatch(/READ off the message/)
+  })
+
+  it('warns when a summary is missing rather than letting it pass unremarked', async () => {
+    const r = await summarising({
+      summarise: async () => { throw new Error('down') },
+    }).execute(ctx('emails from x@y.com'))
+    expect(r.risks!.join(' ')).toMatch(/not a summary of it/)
+  })
+
+  // Search without a body reader is a valid deployment, and must still answer.
+  it('still lists the mail when nothing can open it', async () => {
+    const r = await agent().execute(ctx('emails from x@y.com'))
+    expect(r.status).toBe('completed')
+    expect((r.outputs!.threads as any[])[0].summary.state).toBe('not_read')
+  })
+})
+
+describe('the summary prompt', () => {
+  // A model asked to summarise an email will happily answer the question it
+  // thinks you meant. Advice and inference arrive in the record looking exactly
+  // as reliable as the subject line.
+  it('asks for description only, not inference or advice', () => {
+    const p = summaryPrompt('Invoice overdue', 'body text')
+    expect(p).toMatch(/Do not infer intent/)
+    expect(p).toMatch(/do not give advice/)
+    expect(p).toMatch(/not in the text/i)
+  })
+
+  it('gives the model the subject and the body', () => {
+    const p = summaryPrompt('Invoice overdue', 'the body')
+    expect(p).toContain('Invoice overdue')
+    expect(p).toContain('the body')
+  })
+})
+
+// ── The approval says what will happen ───────────────────────────────────────
+
+describe('the approval matches what the agent does', () => {
+  const req = async () =>
+    (await summarising().execute(ctx('emails from x@y.com', 1))).approvalRequests![0]!
+
+  // Consent obtained for one thing and used for another is the worst failure
+  // available here. The description said "cannot open message bodies" before
+  // the agent started opening them, and had to change with the behaviour.
+  it('says bodies will be opened, because they will', async () => {
+    const d = (await req()).description!
+    expect(d).toMatch(/OPEN AND READ/)
+    expect(d).not.toMatch(/cannot open message bodies/)
+  })
+
+  it('says the summarising happens on this machine', async () => {
+    expect((await req()).description!).toMatch(/local model on this machine/)
+    expect((await req()).description!).toMatch(/nothing is sent to any outside service/)
+  })
+
+  it('says the text is not stored', async () => {
+    expect((await req()).description!).toMatch(/summarised and discarded, not stored/)
+  })
+
+  it('still promises what it still cannot do', async () => {
+    const d = (await req()).description!
+    expect(d).toMatch(/does not open attachments/)
+    expect(d).toMatch(/cannot send, draft, delete/)
+  })
+
+  it('names the risk that a summary can be wrong', async () => {
+    expect((await req()).risks!.join(' ')).toMatch(/can be wrong about what the message said/)
   })
 })
 
