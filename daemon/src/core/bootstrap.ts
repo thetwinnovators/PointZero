@@ -35,6 +35,7 @@ import type { AgentDeps } from './agents/deps.js'
 import { DEFAULT_ENGINES } from '../producers/searxng.js'
 import type { PoschiClient } from '../integrations/poschi/client.js'
 import { createFlowResearchAgent, FLOW_RESEARCH_DEFINITION } from './agents/flowResearchAgent.js'
+import { createFlowInboxAgent, FLOW_INBOX_DEFINITION } from './agents/flowInboxAgent.js'
 import { createVentureFlowAgent, VENTURE_FLOW_DEFINITION } from './agents/ventureFlowAgent.js'
 import { createFlowCriticAgent, FLOW_CRITIC_DEFINITION } from './agents/flowCriticAgent.js'
 import { createFlowLabAgent, FLOW_LAB_DEFINITION } from './agents/flowLabAgent.js'
@@ -98,6 +99,7 @@ export const AGENT_ROSTER: AgentDefinition[] = [
   FLOW_TRADE_DEFINITION,
   OPERATIONS_DEFINITION,
   FLOW_WATCH_DEFINITION,
+  FLOW_INBOX_DEFINITION,
 ]
 
 /**
@@ -112,6 +114,8 @@ export function toolRoster(deps: {
   /** The Poschi backend, when one is configured. Null means not set up, which
    *  is a different state from unreachable and is reported as such. */
   poschi?: PoschiClient | null
+  /** Metadata-only mailbox search. Absent when Google is not connected. */
+  searchMailbox?: (p: { query: string; maxResults?: number }) => Promise<{ threads: unknown[] }>
 }): Array<{ definition: ToolDefinition; healthCheck?: HealthCheck }> {
   return [
     {
@@ -170,6 +174,40 @@ export function toolRoster(deps: {
         allowedAgentIds: ['flow-research', 'venture-flow'],
         requiresUserApprovalFor: ['propose_edge'],
       },
+    },
+    {
+      /**
+       * The user's mailbox, read-only and asked for every time.
+       *
+       * `requiresUserApprovalFor` lists the only action there is, which is the
+       * point: there is no unattended path to this tool. The mailbox is the
+       * most personal thing the system can reach and, unlike a web page, what
+       * an agent sees here cannot be un-seen — it enters runs and events.
+       *
+       * Read-only in the way that binds: `search` is the only supported action,
+       * and the adapter behind it has no send, draft or delete verb to reach.
+       */
+      definition: {
+        id: 'mailbox', name: 'Mailbox',
+        description: 'Searches your mail by sender, subject and date. Reads no message bodies and sends nothing.',
+        category: 'communication', status: 'available',
+        supportedActions: ['search'],
+        allowedAgentIds: ['flow-inbox'],
+        requiresUserApprovalFor: ['search'],
+      },
+      // Connected or not, asked of the thing itself. A tool that reports
+      // available while the token has expired sends an agent to find out the
+      // hard way, and the agent then reports it as a failed search.
+      healthCheck: deps.searchMailbox
+        ? async () => {
+            try {
+              await deps.searchMailbox!({ query: 'in:anywhere', maxResults: 1 })
+              return { ok: true }
+            } catch (e: any) {
+              return { ok: false, detail: String(e?.message ?? e).slice(0, 120) }
+            }
+          }
+        : undefined,
     },
     {
       definition: {
@@ -268,6 +306,7 @@ export function createFlowOs(configDir: string, deps: FlowOsOptions = {}): FlowO
     'flow-watch':    () => createFlowWatchAgent(store),
     'operations':    () => createOperationsAgent({ listTasks: agentDeps.listScheduledTasks }),
     'flow-trade':    () => createFlowTradeAgent({ listScorecard: agentDeps.listScorecard }),
+    'flow-inbox':    () => createFlowInboxAgent({ searchMailbox: agentDeps.searchMailbox }),
   }
 
   for (const def of AGENT_ROSTER) {
@@ -296,7 +335,7 @@ export function createFlowOs(configDir: string, deps: FlowOsOptions = {}): FlowO
     agents.register(def)
   }
 
-  for (const { definition, healthCheck } of toolRoster(deps)) {
+  for (const { definition, healthCheck } of toolRoster({ ...deps, searchMailbox: agentDeps.searchMailbox })) {
     tools.register(definition, healthCheck)
   }
 

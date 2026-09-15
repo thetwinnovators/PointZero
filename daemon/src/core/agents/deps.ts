@@ -68,6 +68,28 @@ export interface AgentDeps {
   /** What Poschi resources exist, so an agent can ask for one that is there. */
   poschiResources?: () => Array<{ name: string; description?: string }>
 
+  /**
+   * The user's mailbox, metadata only.
+   *
+   * Sender, subject, date and preview line — never a message body, never an
+   * attachment. The narrowness is the point: this is the single most personal
+   * surface the agents can reach, and there is deliberately no send, draft,
+   * reply or delete counterpart anywhere in these deps. Reading is gated on the
+   * user's approval per search; writing is not gated, it is absent.
+   *
+   * Absent entirely when Google is not connected, so an agent asked about mail
+   * reports a missing connection rather than an empty inbox.
+   */
+  searchMailbox?: (params: { query: string; maxResults?: number }) => Promise<{
+    threads: Array<{
+      threadId?: string | null
+      subject?: string | null
+      from?: string | null
+      date?: string | null
+      snippet?: string | null
+    }>
+  }>
+
   /** The user's own documents. */
   listDocuments?: () => Array<{ id: string; title?: string; tags?: string[]; excerpt?: string | null; url?: string | null }>
 

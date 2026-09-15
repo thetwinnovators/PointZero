@@ -790,6 +790,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       } : {}),
       listDocuments: () => knowledgeSvc.listDocuments({ light: true }) as any[],
       listVentureItems: () => ventureFlowSvc.listItems({ limit: 200 }) as any[],
+      // The mailbox, read-only and metadata-only.
+      //
+      // `searchThreads` is the only Gmail verb passed to any agent. The adapter
+      // beside it has sendEmail and draftEmail, and neither is here — the same
+      // enforcement-by-omission the trading surface uses. The approval gate on
+      // the tool governs whether a read happens; this governs what a read could
+      // possibly be.
+      searchMailbox: (params) => createGmailAdapter(opts.configDir).searchThreads(params) as any,
       // The existing task system, read-only. §22.4: Operations uses the shared
       // task system rather than a database of its own.
       listScheduledTasks: () => flowTaskSvc.listTasks({ limit: 200 }).map((t: any) => ({

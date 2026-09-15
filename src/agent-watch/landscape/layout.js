@@ -137,6 +137,15 @@ export const WORKSPACES = [
     role: 'Organises tasks, projects, workflows, and execution',
     accent: '#818cf8',
   },
+  {
+    id: 'flow-inbox',
+    workspace: 'Mail Room',
+    // Says what it cannot do, like the Poschi Desk above. For an agent that
+    // reaches the most personal thing here, the limit is the part worth
+    // reading at a glance.
+    role: 'Reads your mailbox with your approval. Never sends',
+    accent: '#fb7185',
+  },
 ]
 
 export const byId = Object.fromEntries(WORKSPACES.map((w) => [w.id, w]))

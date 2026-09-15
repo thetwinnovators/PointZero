@@ -124,6 +124,37 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     ],
   },
   {
+    // ── Two steps, and the first one only asks ──
+    //
+    // The orchestrator resumes an approved task by completing the step that was
+    // waiting and advancing to the next one. So a single-step "ask, then read"
+    // would come back to the top and ask again, forever. Splitting it gives the
+    // approval somewhere to land: step one is the request, step two is the read
+    // that the approval unlocked.
+    taskTypes: ['mailbox_lookup'],
+    expectedOutcome: 'What the mailbox holds for this question, read only after the user approved the search.',
+    constraints: [
+      'Nothing is sent, drafted, deleted, or marked read.',
+      'Sender, subject, date and preview line only — message bodies are not opened.',
+      'The search does not run until the user approves the exact query.',
+    ],
+    steps: [
+      {
+        objective: 'Ask permission to search the mailbox',
+        preferredAgentId: 'flow-inbox',
+        completionCriteria: ['The exact search is named in the request, not just "your mail"'],
+        requiresApprovalFor: ['mailbox_read'],
+      },
+      {
+        objective: 'Search the mailbox and report what is there',
+        preferredAgentId: 'flow-inbox',
+        dependsOn: [0],
+        requiredToolIds: ['mailbox'],
+        completionCriteria: ['No match is reported as an answer, not as a failure to look'],
+      },
+    ],
+  },
+  {
     taskTypes: ['research_question'],
     expectedOutcome: 'A researched answer with sources, contradictions surfaced, and candidate knowledge proposed rather than saved.',
     constraints: ['Research results are not promoted to durable memory without approval.'],

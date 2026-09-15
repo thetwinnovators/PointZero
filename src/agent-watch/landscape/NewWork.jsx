@@ -51,6 +51,13 @@ const SHAPES = [
     tools: ['web_research', 'knowledge_base'],
   },
   {
+    type: 'mailbox_lookup',
+    label: 'Check my mail',
+    sentence: 'I\'ll ask your permission, then search your mailbox and tell you what is there. Nothing is sent, and no message is opened.',
+    steps: ['Ask permission', 'Search and report'],
+    tools: ['mailbox'],
+  },
+  {
     type: 'lookup',
     label: 'Just do this',
     sentence: 'One step, handled by whichever agent can take it.',
@@ -72,12 +79,28 @@ const GOAL_AREAS = [
 
 /** Which shape the wording suggests. A suggestion the user can override, and
  *  one that always explains itself — never a silent reclassification. */
-function suggestShape(text) {
+export function suggestShape(text) {
   const s = String(text ?? '').toLowerCase()
   if (!s.trim()) return SHAPES[1]
+  // ── Mail first, before any of the wording rules ──
+  //
+  // "how many emails did I receive from X" trips the `how many` rule below and
+  // used to be routed to a venture evaluation, which sent a web-research agent
+  // to look on the open internet for the contents of a private inbox. It ran
+  // seven times and correctly found nothing each time. A question about the
+  // user's own mail is answered from the mailbox or not at all, so the subject
+  // decides before the phrasing gets a vote.
+  if (/\b(email|emails|e-mail|inbox|mailbox)\b/.test(s) && !/\b(send|draft|reply|forward|compose)\b/.test(s)) {
+    return SHAPES[2]
+  }
+  // An instruction, before the open-question rules get a vote. "Check whether
+  // any scheduled job has failed this week" is one of this form's own examples,
+  // offered as a one-step lookup — and it contains both "whether" and "fail",
+  // so with this rule last the form suggested a four-step venture evaluation
+  // for the example it had just described as a lookup.
+  if (/^(check|list|show|find the|get the|is there)\b/.test(s.trim())) return SHAPES[3]
   if (/\b(worth|should we|opportunit|viable|build|launch|market for|business case|pursue)\b/.test(s)) return SHAPES[0]
   if (/\b(why|whether|how many|what causes|drop.?off|lose|churn|stop|fail)\b/.test(s)) return SHAPES[0]
-  if (/^(check|list|show|find the|get the|is there)\b/.test(s.trim())) return SHAPES[2]
   return SHAPES[1]
 }
 
