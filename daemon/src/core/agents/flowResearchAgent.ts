@@ -387,6 +387,14 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
           status: 'blocked',
           summary: 'No web search is configured, so no sources could be retrieved.',
           outputs: {},
+          shortfall: {
+            kind: 'tool_access',
+            needed: 'a configured web search',
+            had: 'no SEARXNG_URL, so nothing was attempted',
+            // Configuration does not appear by itself. Retrying this on a
+            // backoff is a loop with a longer period.
+            selfClearing: false,
+          },
           nextRecommendedAction: 'Configure SEARXNG_URL so Flow Research can reach the web.',
         }
       }
@@ -399,6 +407,15 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
           status: 'blocked',
           summary: `Search failed: ${String(e?.message ?? e).slice(0, 200)}`,
           outputs: { toolsUsed: ['web_research'] },
+          shortfall: {
+            kind: 'tool_access',
+            needed: 'a search that completes',
+            had: `the call threw: ${String(e?.message ?? e).slice(0, 120)}`,
+            // A thrown call is a container down or a network blip far more
+            // often than a permanent fault, and the cap now bounds the retries
+            // either way.
+            selfClearing: true,
+          },
           nextRecommendedAction: 'Check the SearXNG instance.',
         }
       }
@@ -410,6 +427,16 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
           status: 'blocked',
           summary: `Search is not working — every engine refused (${response.unresponsive.map((u) => u.engine).join(', ')}). Nothing was learned; this is not a quiet result.`,
           outputs: { toolsUsed: ['web_research'], enginesDown: response.unresponsive },
+          shortfall: {
+            kind: 'tool_access',
+            needed: 'a search engine that answers',
+            had: `every engine refused (${response.unresponsive.map((u) => u.engine).join(', ')})`,
+            // The genuinely transient one, stated rather than left to a null.
+            // Engine suspensions lift and CAPTCHAs expire, so this is the case
+            // the backoff was built for — and the case the filter result below
+            // was wrongly borrowing its `true` from.
+            selfClearing: true,
+          },
           nextRecommendedAction: 'Retry later, or restart the SearXNG container to clear engine suspensions.',
         }
       }
@@ -493,10 +520,29 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
             kind: 'evidence',
             needed: `A query that reaches the right subject. "${query}" returned nothing usable.`,
             had: `0 of ${fetched} fetched source(s) kept`,
-            // The web may answer differently later, and the engines themselves
-            // do recover — so this one genuinely can clear without anybody
-            // touching it, unlike a block on missing upstream output.
-            selfClearing: true,
+            // ── Not self-clearing, and the branch above is why ──
+            //
+            // This said `true` on the reasoning that the web may answer
+            // differently later and engines recover. The second half is real
+            // and belongs to the branches above: a CAPTCHA, a refused engine,
+            // a search that threw. Those are transient and are retried.
+            //
+            // Reaching HERE means the opposite happened. The search worked.
+            // Engines answered, results came back, pages were fetched and read
+            // — and every one was judged thin, off-subject or not a
+            // publication. The engine is healthy; what failed is the match
+            // between this query and anything published, and the query is
+            // rebuilt from an objective that nothing re-runs between attempts.
+            // So the next attempt sends the identical string to a working
+            // search and gets the identical answer, which is what it did seven
+            // times for "many emails did I receive higgsfield?".
+            //
+            // The web changing is a real possibility on a timescale of weeks.
+            // The driver retries on a timescale of minutes, so it is not a
+            // reason to retry — it is a reason for a person to ask again later.
+            // `nextRecommendedAction` below names the two things that would
+            // actually change the outcome, and both need somebody to do them.
+            selfClearing: false,
           },
           nextRecommendedAction: 'Try a narrower subject, or widen the source allow-list.',
         }
@@ -522,7 +568,10 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
           needed: `At least ${MIN_SOURCES} sources on the subject. The query was "${query}".`,
           had: `kept ${evidenceCandidates.length} of ${fetched} fetched source(s)`
             + `${rejected.length ? `, ${rejected.length} rejected` : ''}`,
-          selfClearing: true,
+          // Same reasoning as the blocked case above, and for the same reason:
+          // the search worked and this is what it found. Running it again
+          // unchanged produces the same thin result.
+          selfClearing: false,
         } : undefined,
         evidenceCandidates,
         // The subject becomes a topic node, and each source is evidence for it.

@@ -95,6 +95,79 @@ describe('Flow Research', () => {
     expect(r.nextRecommendedAction).toMatch(/SEARXNG_URL/)
   })
 
+  // ── Which blocks are worth retrying ────────────────────────────────────────
+  //
+  // `selfClearing` is the only thing the driver consults before deciding to run
+  // a blocked task again, so getting it wrong is not a labelling mistake — it
+  // is the difference between waiting out a CAPTCHA and asking a working search
+  // the same unanswerable question until something stops you.
+  //
+  // The live case: "how many emails did I receive from higgsfield?" ran seven
+  // times. Every run fetched sources and rejected all of them, and every run
+  // declared itself self-clearing on the reasoning that the web might answer
+  // differently later. The engine was healthy throughout. What could not be
+  // fixed by waiting was the query.
+  describe('whether waiting could fix it', () => {
+    const shortfallOf = async (over: Partial<AgentDeps>) =>
+      (await createFlowResearchAgent(deps(over)).execute(ctx())).shortfall
+
+    it('says a refused engine will clear, because it will', async () => {
+      const s = await shortfallOf({
+        search: async () => ({
+          results: [], unresponsive: [{ engine: 'duckduckgo', reason: 'CAPTCHA' }], allEnginesFailed: true,
+        }),
+      })
+      expect(s?.selfClearing).toBe(true)
+    })
+
+    it('says a search that threw will clear', async () => {
+      const s = await shortfallOf({ search: async () => { throw new Error('ECONNREFUSED') } })
+      expect(s?.selfClearing).toBe(true)
+    })
+
+    // The fix. The search WORKED here — engines answered, pages were fetched
+    // and read. Only the judgement rejected them, and the judgement is a
+    // function of a query that nothing rebuilds between attempts.
+    it('says a working search that matched nothing will NOT clear', async () => {
+      const s = await shortfallOf({ judgeArticle: () => ({ keep: false, reason: 'off subject' }) })
+      expect(s?.selfClearing).toBe(false)
+    })
+
+    it('says the same when the allow-list is what rejected everything', async () => {
+      const s = await shortfallOf({
+        isAllowedSource: () => ({ ok: false, reason: 'profile, not a publication' }),
+      })
+      expect(s?.selfClearing).toBe(false)
+    })
+
+    it('says missing configuration will not clear, because config does not appear', async () => {
+      const r = await createFlowResearchAgent({}).execute(ctx())
+      expect(r.shortfall?.selfClearing).toBe(false)
+    })
+
+    // The distinction stated as one assertion: same agent, same everything but
+    // whether the engine answered, opposite verdicts.
+    it('separates a broken search from a search that found nothing', async () => {
+      const broken = await shortfallOf({
+        search: async () => ({
+          results: [], unresponsive: [{ engine: 'ddg', reason: 'CAPTCHA' }], allEnginesFailed: true,
+        }),
+      })
+      const fruitless = await shortfallOf({ judgeArticle: () => ({ keep: false, reason: 'off subject' }) })
+      expect(broken?.selfClearing).toBe(true)
+      expect(fruitless?.selfClearing).toBe(false)
+    })
+
+    // Carried on a COMPLETED run, where it feeds the Critic rather than the
+    // driver — but a thin result has the same cause as an empty one, and two
+    // answers to the same question would be worse than either.
+    it('says a thin result will not clear either', async () => {
+      const r = await createFlowResearchAgent(deps()).execute(ctx())
+      expect(r.status).toBe('completed')
+      expect(r.shortfall?.selfClearing).toBe(false)
+    })
+  })
+
   it('never fetches a source the allow-list refused', async () => {
     const fetched: string[] = []
     const r = await createFlowResearchAgent(deps({

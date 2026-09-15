@@ -19,6 +19,9 @@ import {
   TaskDriver, DEFAULT_DRIVER_CONFIG, backoffFor, retryDue, retriesExhausted, progressFingerprint,
   type DriverConfig,
 } from '../taskDriver.js'
+import {
+  createFlowResearchAgent, FLOW_RESEARCH_DEFINITION,
+} from '../../agents/flowResearchAgent.js'
 import type { AgentDefinition, AgentResult, FlowAgentCapability } from '../../contracts/index.js'
 
 /** The store stamps `updatedAt` with real wall-clock time, and backoff is
@@ -412,6 +415,89 @@ describe('TaskDriver', () => {
     // it has to be deliberate rather than incidental.
     it('is two everywhere, not just in the driver', () => {
       expect(MAX_ATTEMPTS).toBe(2)
+    })
+  })
+
+  // ── The real agent, through the real driver ────────────────────────────────
+  //
+  // Every piece of the higgsfield loop was individually correct. Flow Research
+  // refused to invent an answer; the driver honoured `selfClearing`; the
+  // blockage report carried it faithfully. The loop lived in the composition —
+  // one `true` that nothing else was in a position to question.
+  //
+  // So this drives the actual agent rather than a stand-in. A stand-in returning
+  // a hand-written shortfall tests my opinion of what the agent returns, which
+  // is exactly the thing that was wrong.
+  describe('Flow Research, driven for real', () => {
+    /** A healthy search whose results are all rejected — engines answering,
+     *  pages fetched and read, nothing about the subject. The live case. */
+    const searchWorksButNothingMatches = () => agents.register(
+      FLOW_RESEARCH_DEFINITION,
+      createFlowResearchAgent({
+        search: async () => ({
+          results: [{
+            title: 'Unrelated', url: 'https://a.com/x', engine: 'duckduckgo',
+            content: 'A summary long enough to be considered for reading by the filter.',
+          }],
+          unresponsive: [], allEnginesFailed: false,
+        }),
+        readArticle: async (url) => ({
+          url, title: 'Unrelated', text: 'Some body text. '.repeat(60), markdown: '', wordCount: 800,
+        }),
+        isAllowedSource: () => ({ ok: true }),
+        judgeArticle: () => ({ keep: false, reason: 'off subject' }),
+      }) as any,
+    )
+
+    /**
+     * A task Flow Research will actually take.
+     *
+     * `canHandle` matches on words like "find out" and "gather", and the first
+     * version of this fixture used the live task's bare wording — which the
+     * agent declines, so the orchestrator blocked it for having no agent at
+     * all and the test passed through a completely different branch. `lookup`
+     * keeps it plan-free, so the agent runs directly rather than through a
+     * template whose steps want tools this registry has not got.
+     */
+    const researchTask = () => orch.submitRequest({
+      title: 'how many emails did I receive from higgsfield?',
+      objective: 'find out how many emails arrived from higgsfield',
+      type: 'lookup',
+    })
+
+    it('runs it once and never again', async () => {
+      searchWorksButNothingMatches()
+      const t = await researchTask()
+      const d = driver({ baseBackoffMs: 0, maxAttempts: 99 })
+
+      await d.tick()
+      expect(store.getTask(t.id)!.status).toBe('blocked')
+
+      // maxAttempts is lifted deliberately: if the cap were what stopped this,
+      // the test would pass with `selfClearing` still wrong.
+      for (let i = 0; i < 5; i++) {
+        const r = await d.tick()
+        expect(r.advanced, `tick ${i}`).not.toContain(t.id)
+        expect(r.skipped.find((s) => s.taskId === t.id)?.reason, `tick ${i}`).toBe('unrecoverable')
+      }
+      expect(store.listRuns({ taskId: t.id })).toHaveLength(1)
+    })
+
+    it('keeps retrying when the engines are the problem', async () => {
+      agents.register(FLOW_RESEARCH_DEFINITION, createFlowResearchAgent({
+        search: async () => ({
+          results: [], unresponsive: [{ engine: 'duckduckgo', reason: 'CAPTCHA' }], allEnginesFailed: true,
+        }),
+        readArticle: async (url) => ({ url, title: '', text: '', markdown: '', wordCount: 0 }),
+      }) as any)
+      const t = await researchTask()
+      const d = driver({ baseBackoffMs: 20, maxAttempts: 99 })
+      await d.tick()
+
+      await sleep(40)
+      // The other half of the distinction. A CAPTCHA does clear, and writing
+      // this one off would be the same mistake pointing the other way.
+      expect((await d.tick()).advanced).toContain(t.id)
     })
   })
 
