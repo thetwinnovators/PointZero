@@ -20,7 +20,9 @@
 // Every string below is clamped or truncated for that reason.
 
 import AgentBot, { progressReading } from '../AgentBot.jsx'
-import { STATUS, MATURITY, TOOL_ACCESS, TOOL_GLYPH, isBlueprint } from './layout.js'
+import {
+  STATUS, MATURITY, TOOL_ACCESS, TOOL_GLYPH, isBlueprint, BOT_BOX_H, PORTRAIT_H,
+} from './layout.js'
 
 /**
  * The bar above a working bot.
@@ -148,9 +150,12 @@ export default function Workspace({
         {reading && <ProgressBar reading={reading} halted={halted} />}
       </div>
 
-      {/* ── The bot, with whatever is demanding attention pinned to it ── */}
-      <div ref={botRef} className="relative flex justify-center" style={{ height: 66 }}>
-        <AgentBot agent={agent} size={62} stalled={stalled} />
+      {/* ── The agent, with whatever is demanding attention pinned to it ──
+          The figure is anchored to the TOP of this box, not stretched through
+          it: the slack underneath is where the platform's front half is drawn,
+          and the scene locates the platform from this box's measured centre. */}
+      <div ref={botRef} className="relative flex justify-center items-start" style={{ height: BOT_BOX_H }}>
+        <AgentBot agent={agent} size={PORTRAIT_H} stalled={stalled} />
 
         {/* The report, spoken by the agent making it. Clicking opens the whole
             thing — the bubble carries only the one line that decides whether

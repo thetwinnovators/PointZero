@@ -15,6 +15,7 @@
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
 import Workspace from '../Workspace.jsx'
+import { BOT_BOX_H, PORTRAIT_H, PLATFORM_DROP } from '../layout.js'
 
 const spec = { id: 'flow-lab', accent: '#f472b6', role: 'Designs measurable experiments' }
 
@@ -68,6 +69,33 @@ const draw = (props) => render(
 )
 
 const bar = (c) => c.container.querySelector('[role="progressbar"]')
+
+// ── Standing on the floor ────────────────────────────────────────────────────
+//
+// The scene draws each platform from the MEASURED centre of the box a workspace
+// puts its figure in, dropped by a constant. The workspace renders the box; the
+// scene renders the floor; neither can see the other. Both heights used to be
+// literals here (66 and 62), which is exactly how a figure ends up hovering over
+// its own platform with nothing in either file looking wrong.
+describe('where the agent stands', () => {
+  it('sizes the figure box from the shared constant, not a literal', () => {
+    const c = draw({ task: task() })
+    const boxes = [...c.container.querySelectorAll('div')]
+      .filter((d) => d.style.height === `${BOT_BOX_H}px`)
+    expect(boxes).toHaveLength(1)
+  })
+
+  it('renders the figure at the height the platform offset was derived from', () => {
+    const c = draw({ task: task() })
+    expect(c.container.querySelector('.agent-bot').style.height).toBe(`${PORTRAIT_H}px`)
+  })
+
+  // The whole coupling in one line: half the box down from its centre, plus the
+  // drop, is where the feet are.
+  it('puts the platform exactly at the feet', () => {
+    expect(BOT_BOX_H / 2 + PLATFORM_DROP).toBe(PORTRAIT_H)
+  })
+})
 
 describe('a workspace whose work has stalled', () => {
   it('draws no progress bar at all', () => {

@@ -41,6 +41,28 @@ export const COL_STEP_Y = 26
 const PAD_X = 16
 
 /**
+ * Where the agent stands, and where its floor goes.
+ *
+ * These three belong together because they are one fact — the height of the
+ * figure's feet — and the two halves that need it live in different files. The
+ * workspace renders the portrait; the scene draws the platform from the
+ * measured centre of the box the workspace put it in. Kept apart, the figure
+ * ends up hovering over its own floor or sunk through it, and nothing in either
+ * file would look wrong.
+ */
+export const PORTRAIT_H = 78
+
+/** Room kept under the feet for the platform's front half, so the card that
+ *  follows does not cover it. */
+const PLATFORM_CLEARANCE = 18
+
+export const BOT_BOX_H = PORTRAIT_H + PLATFORM_CLEARANCE
+
+/** Drop from the measured centre of the bot box to the platform's centre.
+ *  Derived, never chosen: the floor goes where the feet are. */
+export const PLATFORM_DROP = PORTRAIT_H - BOT_BOX_H / 2
+
+/**
  * How many columns fit a container of this width.
  *
  * Capped at three: beyond that the routes between workspaces cross far enough

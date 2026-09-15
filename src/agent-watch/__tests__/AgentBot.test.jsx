@@ -1,11 +1,18 @@
-// The bot is the status indicator, so what it shows has to be driven by real
-// state — and the states worth testing are the ones nobody can currently see on
-// the live page, because no agent is implemented yet.
+// The agent's portrait is the status indicator, so what it shows has to be
+// driven by real state — and the states worth testing are the ones nobody can
+// currently see on the live page, because no agent is implemented yet.
 //
-// The one that matters most is the progress bar. A running task that reports no
-// progress has `currentTaskProgress === undefined`, which is not zero: zero
-// claims no progress has been made, when the truth is that nobody is counting.
-// A bar that renders those identically is lying about one of them.
+// These tests were written against a drawn robot, which said everything with its
+// own body: dark visor for unbuilt, flat-line eyes for errored, a glow for
+// "there is energy in this". A photograph cannot change its face, so each of
+// those moved to a layer around the portrait — and the point of keeping the
+// tests is that the DISTINCTIONS had to survive the swap even though none of
+// the markup did.
+//
+// The other half is the progress bar. A running task that reports no progress
+// has `currentTaskProgress === undefined`, which is not zero: zero claims no
+// progress has been made, when the truth is that nobody is counting. A bar that
+// renders those identically is lying about one of them.
 
 import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
@@ -100,63 +107,99 @@ describe('AgentProgress', () => {
 })
 
 describe('AgentBot', () => {
-  const svg = (c) => c.container.querySelector('svg')
+  const root = (c) => c.container.querySelector('.agent-bot')
+  const pip = (c) => c.container.querySelector('.agent-bot-pip')
+  const accent = (c) => root(c).style.getPropertyValue('--agent-accent')
 
   it('animates only while working', () => {
     const idle = render(<AgentBot agent={agent({ status: 'available' })} />)
-    expect(svg(idle).classList.contains('agent-bot-working')).toBe(false)
+    expect(root(idle).classList.contains('agent-bot-working')).toBe(false)
 
     const busy = render(<AgentBot agent={agent({ status: 'working' })} />)
-    expect(svg(busy).classList.contains('agent-bot-working')).toBe(true)
+    expect(root(busy).classList.contains('agent-bot-working')).toBe(true)
   })
 
   // An unbuilt agent must not read as an idle one that could pick up work.
+  // It gets no status pip at all: an agent that does not exist is not reporting
+  // a status, and a dot saying "idle" would be inventing one.
   it('powers a planned agent down rather than showing it idle', () => {
     const c = render(<AgentBot agent={agent({ maturity: 'planned', hasImplementation: false })} />)
-    // No eyes: the visor is simply dark.
-    expect(c.container.querySelectorAll('circle[cy="23"]')).toHaveLength(0)
+    expect(root(c).dataset.mood).toBe('dormant')
+    expect(pip(c)).toBeNull()
   })
 
-  it('gives a built idle agent its eyes', () => {
+  it('gives a built idle agent a status of its own', () => {
     const c = render(<AgentBot agent={agent({ status: 'available' })} />)
-    expect(c.container.querySelectorAll('circle[cy="23"]').length).toBeGreaterThan(0)
+    expect(root(c).dataset.mood).toBe('idle')
+    expect(pip(c)).not.toBeNull()
   })
 
-  // Flat lines rather than dots, so the error state survives colour-blindness
-  // instead of depending on red alone.
-  it('shows an errored agent shut-eyed, not merely recoloured', () => {
+  // A glyph rather than a red tint, so the error state survives colour-blindness
+  // instead of depending on hue alone — and so a face is not recoloured into
+  // looking like a mood rather than a fault.
+  it('shows an errored agent by a mark, not merely by colour', () => {
     const c = render(<AgentBot agent={agent({ status: 'error' })} />)
-    expect(c.container.querySelectorAll('circle[cy="23"]')).toHaveLength(0)
-    expect(c.container.querySelectorAll('line[y1="23"]')).toHaveLength(2)
+    expect(root(c).dataset.mood).toBe('error')
+    expect(pip(c).textContent).toBe('✕')
+  })
+
+  it('gives every live status its own mark', () => {
+    const marks = {}
+    for (const [status, mood] of Object.entries({
+      working: 'working',
+      available: 'idle',
+      waiting_for_approval: 'waiting',
+      blocked: 'blocked',
+      error: 'error',
+    })) {
+      const c = render(<AgentBot agent={agent({ status })} />)
+      expect(root(c).dataset.mood, status).toBe(mood)
+      marks[status] = pip(c).textContent
+      c.unmount()
+    }
+    // No two statuses may share a glyph, or the glyph carries nothing.
+    expect(new Set(Object.values(marks)).size).toBe(Object.keys(marks).length)
   })
 
   it('treats a missing implementation as dormant whatever the maturity claims', () => {
     const c = render(<AgentBot agent={agent({ maturity: 'active', hasImplementation: false })} />)
-    expect(c.container.querySelectorAll('circle[cy="23"]')).toHaveLength(0)
-  })
-
-  it('gives each agent its own gradient ids, so two bots cannot share a fill', () => {
-    const c = render(
-      <>
-        <AgentBot agent={agent({ id: 'a' })} />
-        <AgentBot agent={agent({ id: 'b' })} />
-      </>,
-    )
-    const ids = [...c.container.querySelectorAll('linearGradient, radialGradient')].map((n) => n.id)
-    expect(new Set(ids).size).toBe(ids.length)
+    expect(root(c).dataset.mood).toBe('dormant')
   })
 
   it('colours by category', () => {
     const learning = render(<AgentBot agent={agent({ category: 'learning' })} />)
-    const domain = render(<AgentBot agent={agent({ id: 'x', category: 'domain' })} />)
-    expect(learning.container.innerHTML).toContain('#34d399')
-    expect(domain.container.innerHTML).toContain('#38bdf8')
+    const domain = render(<AgentBot agent={agent({ id: 'flow-trade', category: 'domain' })} />)
+    expect(accent(learning)).toBe('#34d399')
+    expect(accent(domain)).toBe('#38bdf8')
+  })
+})
+
+// ── Whose face is on which agent ─────────────────────────────────────────────
+//
+// A portrait is a claim about identity, and this page does not make claims the
+// runtime did not. An agent with no portrait on file gets a plain mark: visibly
+// "no portrait", never somebody else's face on the wrong desk.
+describe('the portrait', () => {
+  it('gives each agent its own', () => {
+    const src = (id) => render(<AgentBot agent={agent({ id })} />)
+      .container.querySelector('img')?.getAttribute('src')
+    const ids = ['flow-watch', 'flow-orchestrator', 'flow-research', 'venture-flow', 'flow-critic',
+      'flow-lab', 'poschi-intelligence', 'flow-money', 'flow-trade', 'operations']
+    const seen = ids.map(src)
+    expect(seen.every(Boolean)).toBe(true)
+    expect(new Set(seen).size).toBe(ids.length)
+  })
+
+  it('draws a plain mark for an agent it has no portrait for', () => {
+    const c = render(<AgentBot agent={agent({ id: 'not-a-real-agent', name: 'Ghost Agent' })} />)
+    expect(c.container.querySelector('img')).toBeNull()
+    expect(c.container.querySelector('.agent-bot-anon').textContent).toBe('GA')
   })
 })
 
 // ── Stalled ──────────────────────────────────────────────────────────────────
 //
-// A blocked bot was drawn exactly like an idle one apart from its colour: same
+// A blocked agent was drawn exactly like an idle one apart from its colour: same
 // ambient glow, same everything. On the live page that read as an agent busy
 // with something, when in fact its work had stopped and nothing was going to
 // restart it. The glow is the part that says "there is energy in this right
@@ -165,31 +208,31 @@ describe('AgentBot', () => {
 // It must NOT become the dormant treatment. Dormant means unbuilt, and a
 // stalled agent is built and could work — conflating them would be a new false
 // statement in the other direction.
-describe('a stalled bot', () => {
-  const glow = (c) => c.container.querySelector('circle[fill^="url(#"][fill*="glow"]')
+describe('a stalled agent', () => {
+  const halo = (c) => c.container.querySelector('.agent-bot-halo')
+  const root = (c) => c.container.querySelector('.agent-bot')
 
   it('stops radiating', () => {
     const c = render(<AgentBot agent={agent({ status: 'blocked' })} stalled />)
-    expect(glow(c)).toBeNull()
+    expect(halo(c)).toBeNull()
   })
 
   it('still radiates when merely blocked, because that work can resume', () => {
     const c = render(<AgentBot agent={agent({ status: 'blocked' })} />)
-    expect(glow(c)).not.toBeNull()
+    expect(halo(c)).not.toBeNull()
   })
 
-  it('keeps its status colour, so "blocked" is still readable', () => {
+  it('keeps its status colour and mark, so "blocked" is still readable', () => {
     const c = render(<AgentBot agent={agent({ status: 'blocked' })} stalled />)
-    const stops = [...c.container.querySelectorAll('stop')].map((s) => s.getAttribute('stop-color'))
     // The blocked orange, not the dormant grey.
-    expect(stops).toContain('#fb923c')
-    expect(stops).not.toContain('#4b5563')
+    expect(root(c).style.getPropertyValue('--agent-accent')).toBe('#fb923c')
+    expect(c.container.querySelector('.agent-bot-pip').textContent).toBe('⊘')
   })
 
   it('is not mistaken for an unbuilt agent', () => {
-    const stalledBot = render(<AgentBot agent={agent({ status: 'blocked' })} stalled />)
+    const stalled = render(<AgentBot agent={agent({ status: 'blocked' })} stalled />)
     const unbuilt = render(<AgentBot agent={agent({ maturity: 'planned', hasImplementation: false })} />)
-    const colours = (c) => [...c.container.querySelectorAll('stop')].map((s) => s.getAttribute('stop-color')).join(',')
-    expect(colours(stalledBot)).not.toBe(colours(unbuilt))
+    expect(root(stalled).dataset.mood).toBe('blocked')
+    expect(root(unbuilt).dataset.mood).toBe('dormant')
   })
 })

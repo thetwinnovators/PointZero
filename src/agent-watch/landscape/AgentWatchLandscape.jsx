@@ -36,7 +36,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AlertTriangle, Crosshair, Loader2, MessageSquare, Pause, Play, Plus, RefreshCw, X } from 'lucide-react'
 import {
   WORKSPACES, byId, columnsFor, CARD_W, COL_STEP_Y,
-  GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint,
+  GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint, PLATFORM_DROP,
 } from './layout.js'
 import Workspace from './Workspace.jsx'
 import Modal from './Modal.jsx'
@@ -711,7 +711,10 @@ export default function AgentWatchLandscape() {
                     return (
                       <Platform
                         key={spec.id}
-                        cx={p.x} cy={p.y + 16}
+                        // The floor goes where the feet are, and that offset is
+                        // derived in layout.js from the figure's own height —
+                        // the two cannot drift apart into someone standing on air.
+                        cx={p.x} cy={p.y + PLATFORM_DROP}
                         accent={spec.accent}
                         blueprint={isBlueprint(agent)}
                         dimmed={focusActive && !activeIds.has(agent.id)}
