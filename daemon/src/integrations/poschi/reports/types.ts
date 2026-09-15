@@ -160,6 +160,15 @@ export interface PoschiIntelligenceReport {
    *  that breaks them without the renderers reading the file. */
   decisionConstraints?: string[]
 
+  /** What each metric earned the right to be drawn as, decided once from the
+   *  inbound payload and the context, and stored.
+   *
+   *  On the record for the same reason as the decisions, and one more: a chart
+   *  is the strongest claim in the document, so the PDF and the UI must draw
+   *  the same one. Two renderers each deciding for themselves is two chances to
+   *  join points that should not be joined, and only one of them gets tested. */
+  charts?: import('../charts/eligibility.js').ChartSpec[]
+
   /** What the data cannot tell you, carried on the report itself so it travels
    *  with every export and every delivery. */
   limitations: string[]

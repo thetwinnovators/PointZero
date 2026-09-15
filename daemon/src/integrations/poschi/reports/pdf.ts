@@ -41,6 +41,8 @@ import { scanValue } from '../pii.js'
 import { POSCHI_SCOPE, type PoschiIntelligenceReport } from './types.js'
 import { buildHandoffs, handoffStrings, KIND_LABEL, type Handoff } from './handoff.js'
 import { renderDecisionLines, decisionStrings, SECTION_TITLE } from '../decisions/render.js'
+import { chartStrings } from '../charts/eligibility.js'
+import { drawChart, provenanceLines } from './chartsPdf.js'
 
 // ── Page geometry ────────────────────────────────────────────────────────────
 
@@ -175,7 +177,9 @@ class Writer {
     return p
   }
 
-  private ensure(space: number): void {
+  /** Public because the chart renderer draws into this writer and has to be
+   *  able to keep a plot and its table on one page. */
+  ensure(space: number): void {
     if (this.y - space >= MARGIN.bottom) return
     this.page = this.newPage()
     this.y = PAGE.height - MARGIN.top
@@ -302,6 +306,10 @@ function renderableStrings(report: PoschiIntelligenceReport): Array<[string, str
     .map((n, i) => [`decisionContextNote[${i}]`, n] as [string, string]))
   out.push(...(report.decisionConstraints ?? [])
     .map((c, i) => [`decisionConstraints[${i}]`, c] as [string, string]))
+  // A chart is drawn from sender-supplied labels. Nothing else stops a segment
+  // called "someone@example.com" reaching a document that gets emailed, so the
+  // charts pass the gate every other section passes.
+  out.push(...chartStrings(report.charts ?? []))
   return out
 }
 
@@ -474,6 +482,23 @@ export async function renderReportPdf(report: PoschiIntelligenceReport): Promise
   }
 
   // ── Observations ──
+  // ── Charts ──
+  // Placed where a reader meets the figures, before the prose that interprets
+  // them. Every chart prints its own table and warnings; nothing here decides
+  // what may be drawn, which is settled in charts/eligibility.ts.
+  w.heading('Metric comparison')
+  const charts = report.charts ?? []
+  if (charts.length === 0) {
+    w.text(
+      'No charts were generated for this report version.',
+      { font: fonts.italic, colour: INK.muted },
+    )
+  } else {
+    for (const spec of charts) {
+      drawChart(w, fonts, spec, MARGIN.left, CONTENT_WIDTH)
+    }
+  }
+
   w.heading('Key observations')
   if (report.observations.length === 0) {
     w.text('No observations were recorded for this version.', { font: fonts.italic, colour: INK.muted })
@@ -606,6 +631,21 @@ export async function renderReportPdf(report: PoschiIntelligenceReport): Promise
   }
 
   // ── Provenance ──
+  if (charts.length > 0) {
+    w.heading('Chart provenance')
+    w.text(
+      'What each chart was drawn from, so a figure on a page can be traced back to the payload and the '
+      + 'context that produced it.',
+      { size: SIZE.small, leading: LEADING.small, font: fonts.italic, colour: INK.muted, gapAfter: 4 },
+    )
+    for (const spec of charts) {
+      for (const line of provenanceLines(spec)) {
+        w.text(line, { size: SIZE.footer, leading: 9, colour: INK.muted, gapAfter: 0 })
+      }
+      w.text('', { size: 4, leading: 4, gapAfter: 0 })
+    }
+  }
+
   w.heading('Provenance')
   w.keyValue('Produced by', `FlowAgent agent "${report.createdByAgentId}"`)
   w.keyValue('Domain scope', report.domainScope)

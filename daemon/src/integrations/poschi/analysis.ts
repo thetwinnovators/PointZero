@@ -32,6 +32,8 @@ import { decideAll, type MetricDecision } from './decisions/decide.js'
 import { EXPLANATION_LABEL } from './decisions/explanations.js'
 import { POSCHI_CONTEXT_PATH, type ContextLoad } from './decisions/context.js'
 import { contextNote } from './decisions/render.js'
+import { chartsFor } from './charts/eligibility.js'
+import type { AnalysisMode } from './charts/model.js'
 
 /**
  * How much weight the sender's own validity rating earns.
@@ -415,6 +417,9 @@ export function buildReportDraft(input: {
   /** Absent when the caller has no context file. The draft says so rather than
    *  rendering a thinner section with no explanation. */
   context?: ContextLoad
+  /** Which world this report describes. Reaches the charts, which carry it as a
+   *  banner, so a simulation can never be mistaken for a measurement. */
+  mode?: AnalysisMode
 }): PoschiIntelligenceReport {
   const { report } = input
   const now = input.now ?? new Date()
@@ -439,6 +444,9 @@ export function buildReportDraft(input: {
     decisionConstraints: context.state === 'loaded'
       ? context.context.constraints.map((c) => c.description)
       : [],
+    // Decided once, here, where both the payload and the context are in hand.
+    // Neither renderer gets to decide what a number may be drawn as.
+    charts: chartsFor(report, context, input.version ?? 1, { mode: input.mode, now }),
     // What a metric cannot see is a property of the metric, not of any one
     // week's figures, so it belongs on every report that carries that metric.
     limitations: [

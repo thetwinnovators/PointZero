@@ -99,7 +99,7 @@ const metricOf = (k: keyof typeof REAL) => {
     resource: k, metricDefinition: 'x', sampleSize: 1000, validity: 'strong' as const,
     overall: m.overall as Record<string, unknown>,
     comparison: m.comparison as Record<string, unknown>,
-    segments: m.segments as Array<Record<string, unknown>>,
+    segments: m.segments as unknown as Array<Record<string, unknown>>,
     dataQuality: { missingDataNotes: [], trackingNotes: [], privacyLevel: 'aggregate_only' },
   }
 }
