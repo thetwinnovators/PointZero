@@ -132,13 +132,53 @@ export function chartTable(spec: ChartSpec): string[][] {
   return rows
 }
 
+/** The change, its verdict and the precision either side of it — the three
+ *  things a reader needs after seeing which bar is longer. */
+export function changeLines(spec: ChartSpec): string[] {
+  const m = spec.metric
+  if (!m.baseline || !m.current) return []
+  const j = judge(m.directionality, m.baseline.value, m.current.value, m.movementExceedsNoise)
+  const out = [
+    `Change: ${pointChange(m.baseline.value, m.current.value)}`
+    + `  ${JUDGEMENT_MARK[j]} ${JUDGEMENT_WORD[j]}`,
+  ]
+  // Reported per side. One side having an interval and the other not is the
+  // normal case — a sender restates the current period's counts and rarely the
+  // baseline's — and calling the whole line "unavailable" throws away a real
+  // measurement, while calling it available implies a precision for the
+  // comparison that only one end of it has.
+  const ci = (p: typeof m.baseline) => p?.interval
+    ? `${formatValue(p.interval.low, m.unit)}-${formatValue(p.interval.high, m.unit)}`
+    : null
+  const lo = ci(m.baseline)
+  const hi = ci(m.current)
+  if (!lo && !hi) {
+    out.push('95% interval: unavailable — the sender supplied no counts behind either rate.')
+  } else {
+    out.push(
+      `95% interval: ${m.baseline.label} ${lo ?? 'unavailable'}; `
+      + `${m.current.label} ${hi ?? 'unavailable'}`,
+    )
+    if (!lo || !hi) {
+      out.push('The change itself has no interval: one side of the comparison supplied no counts.')
+    }
+  }
+  return out
+}
+
 /** Everything the chart says, as lines. Used by the PDF, the UI and the tests,
  *  so none of the three can drift from the others. */
 export function chartLines(spec: ChartSpec): string[] {
   const out: string[] = [spec.title, spec.subtitle, '', chartSummary(spec), '']
   for (const row of chartTable(spec)) out.push(row.join('  |  '))
+  const change = changeLines(spec)
+  if (change.length > 0) out.push('', ...change)
   out.push('')
   for (const w of spec.warnings) out.push(`! ${w.text}`)
+  // The sender's own notes about this metric, beside the picture rather than
+  // only in a limitations section pages away that never reaches the person
+  // looking at the chart.
+  for (const flag of spec.metric.dataQualityFlags) out.push(`· ${flag}`)
   out.push(spec.footnote)
   return out
 }

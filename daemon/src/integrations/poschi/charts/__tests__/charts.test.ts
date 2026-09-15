@@ -12,7 +12,8 @@
 import { describe, it, expect } from 'vitest'
 import { chartsFor, chartStrings, WARNING_TEXT, OBSERVATIONAL_FOOTNOTE } from '../eligibility.js'
 import { wilson95, deriveRatio, directionalityOf, toChartMetric, CHART_RENDERER_VERSION } from '../model.js'
-import { chartLines, chartTable, chartSummary, judge, pointChange, formatRate } from '../text.js'
+import { chartLines, chartTable, chartSummary, judge, pointChange, formatRate, changeLines } from '../text.js'
+import { barAxisMax } from '../../reports/chartsPdf.js'
 import { scanValue } from '../../pii.js'
 import type { ContextLoad } from '../../decisions/context.js'
 import type { PoschiMetricInput, PoschiReportInput } from '../../ingest/schema.js'
@@ -113,6 +114,38 @@ describe('fewer than three points and no baseline', () => {
     const spec = only(metric({ comparison: {}, segments: [] }))
     expect(spec.kind).toBe('table_only')
     expect(chartSummary(spec)).toContain('nothing could be drawn')
+  })
+})
+
+// ── The bar axis ─────────────────────────────────────────────────────────────
+//
+// Bars encode value as LENGTH, so where the axis starts is not a style choice.
+// An axis beginning at 44% draws 46.9% at a third the length of 59.5% and
+// asserts a collapse that did not happen — a chart lying with every number on
+// it correct.
+describe('the bar axis', () => {
+  it('starts at zero', () => {
+    // Nothing in the module offers a non-zero origin for bars: the only knob is
+    // the ceiling, and lengths are computed as value/max.
+    expect(barAxisMax([{ label: 'a', value: 0.5, n: null, numerator: null, interval: null }], 'rate'))
+      .toBeGreaterThan(0)
+  })
+
+  it('sizes itself to the metric rather than to a shared 0-100%', () => {
+    const point = (v: number) => ({ label: 'x', value: v, n: null, numerator: null, interval: null })
+    // An error rate near 2% must not be drawn on the same ceiling as a 59%
+    // activation rate, or both bars become invisible stubs.
+    expect(barAxisMax([point(0.0131), point(0.0205)], 'rate')).toBe(0.05)
+    expect(barAxisMax([point(0.4686), point(0.5947)], 'rate')).toBe(1)
+  })
+
+  it('leaves room for the interval, not just the value', () => {
+    const withCi = {
+      label: 'x', value: 0.019, n: 100, numerator: 2,
+      interval: { low: 0.01, high: 0.049, method: 'wilson_95' as const },
+    }
+    // The ceiling has to clear the whisker, or the interval is drawn off the end.
+    expect(barAxisMax([withCi], 'rate')).toBeGreaterThanOrEqual(0.049)
   })
 })
 
@@ -293,6 +326,45 @@ describe('text and table', () => {
   it('print every warning in the lines a reader gets', () => {
     const lines = chartLines(only(metric())).join('\n')
     expect(lines).toContain(WARNING_TEXT.different_cohorts)
+  })
+
+  it('state the change, its verdict and the precision either side', () => {
+    const lines = changeLines(only(metric()))
+    expect(lines[0]).toContain('-12.6 pp')
+    expect(lines[0]).toContain('unfavourable')
+    expect(lines[1]).toMatch(/^95% interval: previous_30_days .+; last_30_days /)
+  })
+
+  it('say plainly when there is no interval rather than omitting the line', () => {
+    const lines = changeLines(only(metric({ overall: { activation_rate: 0.4686 }, segments: [] })))
+    expect(lines[1]).toContain('unavailable')
+  })
+
+  // The usual case: a sender restates the current period's counts and not the
+  // baseline's. Declaring the whole line unavailable throws away a real
+  // measurement; declaring it available implies a precision the comparison
+  // does not have.
+  it('report the interval per side when only one side has counts', () => {
+    const oneSided = metric({
+      overall: { view_to_booking_rate: 0.1507, provider_profile_viewed: 52840, booking_completed: 7963 },
+      comparison: { previous_period_view_to_booking_rate: 0.1489 },
+      segments: [],
+      resource: 'booking_funnel',
+    })
+    const lines = changeLines(only(oneSided))
+    expect(lines[1]).toMatch(/Baseline unavailable/)
+    expect(lines[1]).toMatch(/Current \d/)
+    expect(lines[2]).toContain('The change itself has no interval')
+  })
+
+  it('put the sender notes about this metric beside the chart', () => {
+    const m = metric({
+      dataQuality: {
+        missingDataNotes: ['Acquisition channel is unavailable for 8 percent of new provider accounts.'],
+        trackingNotes: [], privacyLevel: 'aggregate_only',
+      },
+    })
+    expect(chartLines(only(m)).join(' ')).toContain('Acquisition channel is unavailable')
   })
 
   it('never claim causation in a chart annotation', () => {

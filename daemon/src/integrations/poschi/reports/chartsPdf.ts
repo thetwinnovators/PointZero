@@ -27,7 +27,7 @@ import { rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import type { ChartSpec } from '../charts/eligibility.js'
 import type { ChartPoint } from '../charts/model.js'
 import {
-  chartSummary, chartTable, formatValue, judge, JUDGEMENT_MARK, type Judgement,
+  chartSummary, chartTable, changeLines, formatValue, judge, JUDGEMENT_MARK, type Judgement,
 } from '../charts/text.js'
 
 /** Same palette the rest of the document uses, plus the three verdict tones.
@@ -80,51 +80,102 @@ function scaleOf(points: ChartPoint[]): { min: number; max: number } {
 }
 
 /**
- * Baseline against current, as two dots on one track.
+ * An axis that starts at zero and is only as tall as this metric needs.
  *
- * A dumbbell rather than two bars: bars from a non-zero axis exaggerate a small
- * difference, and bars from zero make a 1.3%-to-2.1% change invisible. The dots
- * show position, the connector shows distance, and the point change is printed
- * because that is the number that matters.
+ * Zero-origin is not a style choice for bars. A bar's LENGTH is what encodes
+ * the value, so an axis starting at 44% draws a 46.9% bar at a third the length
+ * of a 59.5% one and asserts a collapse that did not happen. Truncating a bar
+ * axis is the most common way a chart lies without any number on it being
+ * wrong.
+ *
+ * The top is per-metric rather than a shared 0-100%, which is the other half of
+ * the same problem: an error rate moving 1.3% to 2.1% on an axis sized for a
+ * 59% activation rate is two invisible stubs. Each metric gets its own panel
+ * and its own ceiling, and the ceiling is printed so the scale is never
+ * implicit.
+ */
+export function barAxisMax(points: ChartPoint[], unit: string): number {
+  const hi = Math.max(...points.map((p) => Math.max(p.value, p.interval?.high ?? 0)))
+  if (!Number.isFinite(hi) || hi <= 0) return unit === 'rate' ? 1 : 1
+  if (unit === 'rate') {
+    // Legible steps, so the bar fills a useful share of the track without the
+    // ceiling landing on an arbitrary number.
+    const steps = [0.02, 0.05, 0.1, 0.25, 0.5, 1]
+    return steps.find((s) => hi <= s * 0.85) ?? 1
+  }
+  const magnitude = Math.pow(10, Math.floor(Math.log10(hi)))
+  return Math.ceil((hi / magnitude) * 1.15) * magnitude
+}
+
+/**
+ * Baseline against current, as two labelled horizontal bars.
+ *
+ * Bars rather than a dumbbell because the evidence is two aggregates and
+ * nothing between them: two bars say "these are two measurements" where a track
+ * with two dots on it invites the eye to read the gap as a journey.
+ *
+ * Baseline is always neutral grey. Only the current bar carries a verdict, and
+ * only when there is one to carry — a movement inside ordinary variation stays
+ * grey however large it looks.
  */
 function drawPaired(
   w: ChartWriter, fonts: ChartFonts, spec: ChartSpec, left: number, width: number,
 ): void {
   const m = spec.metric
   if (!m.baseline || !m.current) return
-  const tone = TONE[judgementOf(spec)]
+  const judgement = judgementOf(spec)
   const track = { x: left + PLOT.labelWidth, w: width - PLOT.labelWidth - PLOT.valueWidth }
-  const { min, max } = scaleOf([m.baseline, m.current])
-  const at = (v: number) => track.x + ((v - min) / (max - min)) * track.w
-  const rowY = w.y - 16
+  const max = barAxisMax([m.baseline, m.current], m.unit)
+  const len = (v: number) => Math.max(1, (Math.min(v, max) / max) * track.w)
 
-  w.page.drawLine({
-    start: { x: track.x, y: rowY }, end: { x: track.x + track.w, y: rowY },
-    thickness: 0.6, color: CHART_INK.grid,
-  })
-  w.page.drawLine({
-    start: { x: at(m.baseline.value), y: rowY }, end: { x: at(m.current.value), y: rowY },
-    thickness: 2.4, color: tone, opacity: 0.45,
-  })
-  // Baseline hollow, current solid: the shape says which is which without
-  // relying on the two tones being distinguishable.
-  w.page.drawCircle({
-    x: at(m.baseline.value), y: rowY, size: 4,
-    borderColor: CHART_INK.muted, borderWidth: 1.2, color: rgb(1, 1, 1),
-  })
-  w.page.drawCircle({ x: at(m.current.value), y: rowY, size: 4.2, color: tone })
+  const rows: Array<{ point: ChartPoint; colour: ReturnType<typeof rgb>; mark: string }> = [
+    { point: m.baseline, colour: CHART_INK.neutral, mark: '-' },
+    { point: m.current, colour: TONE[judgement], mark: JUDGEMENT_MARK[judgement] },
+  ]
 
-  w.page.drawText(`${m.baseline.label} -> ${m.current.label}`, {
-    x: left, y: rowY - 3, size: 7.5, font: fonts.regular, color: CHART_INK.muted,
+  for (const row of rows) {
+    w.ensure(20)
+    const rowY = w.y - 12
+    w.page.drawRectangle({
+      x: track.x, y: rowY - 4, width: len(row.point.value), height: 9,
+      color: row.colour, opacity: row.colour === CHART_INK.neutral ? 0.45 : 0.85,
+    })
+    // The interval, drawn on the bar rather than beside it, so the precision of
+    // the measurement and its magnitude are read together.
+    if (row.point.interval) {
+      const lo = track.x + (row.point.interval.low / max) * track.w
+      const hi = track.x + (Math.min(row.point.interval.high, max) / max) * track.w
+      w.page.drawLine({
+        start: { x: lo, y: rowY + 0.5 }, end: { x: hi, y: rowY + 0.5 },
+        thickness: 1.2, color: CHART_INK.text, opacity: 0.55,
+      })
+      for (const x of [lo, hi]) {
+        w.page.drawLine({
+          start: { x, y: rowY - 2.5 }, end: { x, y: rowY + 3.5 },
+          thickness: 1.2, color: CHART_INK.text, opacity: 0.55,
+        })
+      }
+    }
+    w.page.drawText(`${row.mark} ${row.point.label}`.slice(0, 30), {
+      x: left, y: rowY - 2, size: 7.5, font: fonts.regular, color: CHART_INK.text,
+    })
+    w.page.drawText(
+      `${formatValue(row.point.value, m.unit)}${row.point.n === null ? '' : `  n=${row.point.n}`}`,
+      { x: track.x + track.w + 6, y: rowY - 2, size: 7.5, font: fonts.regular, color: CHART_INK.muted },
+    )
+    w.y = rowY - 8
+  }
+
+  // The axis, stated rather than implied.
+  w.page.drawLine({
+    start: { x: track.x, y: w.y + 3 }, end: { x: track.x + track.w, y: w.y + 3 },
+    thickness: 0.6, color: CHART_INK.rule,
   })
-  w.y = rowY - 12
-  w.text(
-    `${formatValue(m.baseline.value, m.unit)}  ->  ${formatValue(m.current.value, m.unit)}`
-    + `   ${JUDGEMENT_MARK[judgementOf(spec)]} `
-    + `${Math.round((m.current.value - m.baseline.value) * 1000) / 10} pp`
-    + `   (axis ${formatValue(min, m.unit)} to ${formatValue(max, m.unit)})`,
-    { size: 8, leading: 11, colour: CHART_INK.muted, indent: PLOT.labelWidth, gapAfter: 4 },
-  )
+  w.page.drawText('0', { x: track.x, y: w.y - 6, size: 6.5, font: fonts.regular, color: CHART_INK.muted })
+  w.page.drawText(formatValue(max, m.unit), {
+    x: track.x + track.w - 20, y: w.y - 6, size: 6.5, font: fonts.regular, color: CHART_INK.muted,
+  })
+  w.y -= 12
 }
 
 /** Bars, for groups that are groups. Never joined. */
@@ -233,6 +284,10 @@ export function drawChart(
 
   w.text(chartSummary(spec), { size: 8, leading: 11, gapAfter: 3 })
 
+  for (const line of changeLines(spec)) {
+    w.text(line, { size: 8, leading: 11, font: fonts.bold, indent: 4, gapAfter: 0 })
+  }
+
   // The accessible alternative, on the page rather than behind it.
   for (const row of chartTable(spec)) {
     w.text(row.join('   |   '), {
@@ -245,6 +300,14 @@ export function drawChart(
       size: 7.5, leading: 10, font: fonts.italic,
       colour: warning.tone === 'amber' ? CHART_INK.amber : CHART_INK.muted,
       indent: 4, gapAfter: 0,
+    })
+  }
+  // Metric-specific notes, from the sender rather than hard-coded here, so a
+  // funnel's missing stages and a no-show's recording dependency arrive beside
+  // the chart they qualify.
+  for (const flag of spec.metric.dataQualityFlags) {
+    w.text(`. ${flag}`, {
+      size: 7, leading: 9.5, colour: CHART_INK.muted, indent: 4, gapAfter: 0,
     })
   }
   w.text(spec.footnote, {
