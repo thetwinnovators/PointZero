@@ -17,6 +17,7 @@ import type { FlowOs } from './bootstrap.js'
 import { LEARNING_EVENT_TYPES, isLearningEvent, isFailureEvent, type AgentTask } from './contracts/index.js'
 import { computeMetrics, healthSummary } from './observability/metrics.js'
 import type { BlockageReport } from './orchestrator/blockage.js'
+import { retriesExhausted, RETRYABLE_STATUSES } from './driver/taskDriver.js'
 
 export interface HandoffEdge {
   fromAgentId: string
@@ -403,6 +404,19 @@ export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeVie
         // by definition, and walking the runs would be work done to learn that.
         stalled: t.status === 'blocked'
           && orchestrator.blockageReport(t.id)?.selfClearing === false,
+        // How many goes it has had, and whether the driver has stopped giving
+        // it more. Sent as well as the flag because "stopped" is a claim the
+        // reader should be able to check: 2 of 2 says why, where a bare
+        // "stopped" invites the question this field answers.
+        attempts: t.attempts,
+        maxAttempts: driver.status().config.maxAttempts,
+        // Deliberately NOT folded into `stalled`. That one means no attempt can
+        // change the answer; this one means we stopped attempting. The card
+        // says different things about them, because a person's options differ:
+        // a stalled task wants setting aside, this one might just want another
+        // go.
+        retriesExhausted: RETRYABLE_STATUSES.includes(t.status)
+          && retriesExhausted(t, driver.status().config),
       }
     }),
     system: {

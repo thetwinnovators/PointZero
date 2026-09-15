@@ -100,6 +100,21 @@ export default function Workspace({
    */
   const stalled = Boolean(task?.stalled)
 
+  /**
+   * Out of automatic attempts.
+   *
+   * Deliberately not the same thing as `stalled`. A stalled task cannot
+   * succeed however many times it is run; this one has simply had every go the
+   * driver is going to give it, and might well succeed if a person asks again.
+   * Collapsing them would put "this will not clear on its own" over work that
+   * might, which is the more damaging of the two errors — it tells you to give
+   * up on something that was only ever paused.
+   *
+   * `&& !stalled` because a task can be both, and the stalled banner says more:
+   * it names a reason, where this one only reports a count.
+   */
+  const exhausted = Boolean(task?.retriesExhausted) && !stalled
+
   /** When this agent last did anything. Computed against the runtime's clock,
    *  not the browser's — see `ago` in layout.js. */
   const age = lastActive(agent, now)
@@ -125,7 +140,7 @@ export default function Workspace({
   // A stalled agent gets none of it. A bar reading "step 3 of 4" over work that
   // will never reach step 4 is a claim about the future, and the honest way to
   // draw an agent with nothing in flight is the way it looks before it starts.
-  const reading = blueprint || stalled ? null : (
+  const reading = blueprint || stalled || exhausted ? null : (
     progressReading(agent)
     ?? (task && task.stepsTotal > 0
       ? {
@@ -298,6 +313,31 @@ export default function Workspace({
             Cancels the task rather than hiding the banner. The reason is
             recorded and the task keeps its history: this is "I have seen this
             and I am not acting on it", not "this never happened". */}
+        {/* ── Out of automatic attempts ──
+            The card has to say this, or a task the driver has quietly stopped
+            driving looks exactly like one still waiting out its backoff — the
+            same "Blocked", the same everything, forever. The count is shown
+            rather than the word alone so the claim can be checked.
+
+            No "try again" offered: the cap is a hard ceiling that the retry
+            path enforces too, so a button here would be one that refuses. The
+            honest thing is to say it has stopped and leave setting it aside to
+            the stalled case below. */}
+        {exhausted && task?.id && (
+          <p className="mt-1.5 text-[9px] leading-snug" style={{ color: 'rgba(255,255,255,0.45)' }}>
+            {/* "7 of 2" is two true numbers arranged into nonsense, and it was on
+                the live page the moment the cap shipped — tasks that ran up a
+                count under the old ceiling are over the new one on day one. A
+                reader sees a broken counter rather than a stopped task, so the
+                over-ceiling case says what actually happened instead of forcing
+                it into a ratio that cannot hold. */}
+            {task.attempts > task.maxAttempts
+              ? `Stopped after ${task.attempts} attempts, over the current limit of ${task.maxAttempts}.`
+              : `Stopped after ${task.attempts} of ${task.maxAttempts} attempts.`}
+            {' '}It will not run again.
+          </p>
+        )}
+
         {stalled && task?.id && onDismissTask && (
           <button
             onClick={(e) => { e.stopPropagation(); onDismissTask(task) }}

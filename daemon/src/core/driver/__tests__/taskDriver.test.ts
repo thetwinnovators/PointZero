@@ -14,9 +14,9 @@ import { FlowOsStore } from '../../store/flowOsStore.js'
 import { FlowEventBus } from '../../events/eventBus.js'
 import { AgentRegistry } from '../../registry/agentRegistry.js'
 import { ToolRegistry } from '../../registry/toolRegistry.js'
-import { FlowOrchestrator } from '../../orchestrator/orchestrator.js'
+import { FlowOrchestrator, MAX_ATTEMPTS } from '../../orchestrator/orchestrator.js'
 import {
-  TaskDriver, DEFAULT_DRIVER_CONFIG, backoffFor, retryDue, progressFingerprint,
+  TaskDriver, DEFAULT_DRIVER_CONFIG, backoffFor, retryDue, retriesExhausted, progressFingerprint,
   type DriverConfig,
 } from '../taskDriver.js'
 import type { AgentDefinition, AgentResult, FlowAgentCapability } from '../../contracts/index.js'
@@ -72,6 +72,24 @@ describe('backoff', () => {
 
   it('does not fire on an unparseable timestamp', () => {
     expect(retryDue({ updatedAt: 'nonsense', attempts: 1 } as any, cfg, new Date())).toBe(false)
+  })
+})
+
+describe('retriesExhausted', () => {
+  // A ceiling of 2 means two executions: the first, and one more in case the
+  // first hit something transient. The boundary is where an off-by-one would
+  // either allow a third go or refuse the second.
+  it('allows the second attempt and refuses the third', () => {
+    const cfg = { maxAttempts: 2 }
+    expect(retriesExhausted({ attempts: 0 }, cfg)).toBe(false)
+    expect(retriesExhausted({ attempts: 1 }, cfg)).toBe(false)
+    expect(retriesExhausted({ attempts: 2 }, cfg)).toBe(true)
+  })
+
+  // A task that ran up a count under an older, looser ceiling is over this one
+  // immediately rather than being granted the difference.
+  it('holds for a task already past the ceiling', () => {
+    expect(retriesExhausted({ attempts: 49 }, { maxAttempts: 2 })).toBe(true)
   })
 })
 
@@ -264,6 +282,139 @@ describe('TaskDriver', () => {
     })
   })
 
+  // ── The attempt cap ────────────────────────────────────────────────────────
+  //
+  // The stall guard already limited retries, and it was not enough twice, for
+  // the same reason both times: it lives in memory. One task reached 49
+  // attempts because each daemon restart handed it a fresh allowance, and a
+  // hopeless web search got two extra goes when the daemon was restarted for an
+  // unrelated reason mid-backoff.
+  //
+  // So the cap is counted from the task's persisted `attempts`, and the test
+  // that matters most is the one where the driver is thrown away and rebuilt.
+  describe('the attempt cap', () => {
+    const blocks = () => agents.register(definition(), cap(() => ({
+      status: 'blocked', summary: 'nothing cleared the bar', outputs: {},
+    })))
+
+    it('executes a failing task twice and then stops', async () => {
+      blocks()
+      const t = await task()
+      const d = driver({ baseBackoffMs: 10, maxAttempts: 2 })
+
+      await d.tick()
+      expect(store.getTask(t.id)!.attempts).toBe(1)
+
+      await sleep(30)
+      await d.tick()
+      expect(store.getTask(t.id)!.attempts).toBe(2)
+
+      await sleep(60)
+      const third = await d.tick()
+      expect(third.advanced).not.toContain(t.id)
+      expect(third.skipped.find((s) => s.taskId === t.id)?.reason).toBe('attempt_limit')
+      expect(store.listRuns({ taskId: t.id })).toHaveLength(2)
+    })
+
+    it('stays stopped however many ticks pass', async () => {
+      blocks()
+      const t = await task()
+      const d = driver({ baseBackoffMs: 0, maxAttempts: 2 })
+      await d.tick()
+      await d.tick()
+
+      for (let i = 0; i < 10; i++) await d.tick()
+      expect(store.getTask(t.id)!.attempts).toBe(2)
+      expect(store.listRuns({ taskId: t.id })).toHaveLength(2)
+    })
+
+    // The whole reason the count is read off the task. A restarted daemon
+    // builds a new driver with empty in-memory state; if the ceiling lived
+    // there, this is the moment it would silently reset.
+    it('survives a restart, because the count is on the task and not in memory', async () => {
+      blocks()
+      const t = await task()
+
+      const before = driver({ baseBackoffMs: 0, maxAttempts: 2 })
+      await before.tick()
+      await before.tick()
+      expect(store.getTask(t.id)!.attempts).toBe(2)
+
+      // The restart: everything the old driver remembered is gone.
+      const after = driver({ baseBackoffMs: 0, maxAttempts: 2 })
+      const r = await after.tick()
+      expect(r.advanced).not.toContain(t.id)
+      expect(r.skipped.find((s) => s.taskId === t.id)?.reason).toBe('attempt_limit')
+      expect(store.listRuns({ taskId: t.id })).toHaveLength(2)
+    })
+
+    it('does not stop a task that is getting somewhere', async () => {
+      completes()
+      const t = await task()
+      const r = await driver({ maxAttempts: 2 }).tick()
+      expect(r.advanced).toContain(t.id)
+      expect(store.getTask(t.id)!.status).toBe('completed')
+    })
+
+    // ── The cap must never cut off work in progress ──
+    //
+    // A plan runs many steps under ONE `attempts`, because the task stays
+    // `running` throughout and the store counts entries into that status, not
+    // advances. So the cap is checked only inside the retryable branch: a task
+    // that is still going is never a candidate for it, whatever its count.
+    //
+    // Had it been checked for every status instead, it would have cut off every
+    // task with more than two steps — which is most real work, and a far worse
+    // bug than the loop it was added to stop. Forced high here rather than
+    // built up over a long plan, because what is being tested is where the
+    // check sits, and a plan would test the planner as well.
+    it('never stops a task that is still going, whatever its count', async () => {
+      completes()
+      const t = await task()
+      store.updateTaskStatus(t.id, 'running')
+      store.raw().prepare('UPDATE os_tasks SET attempts = 99 WHERE id = ?').run(t.id)
+
+      const r = await driver({ maxAttempts: 2 }).tick()
+      expect(r.skipped.find((s) => s.taskId === t.id)?.reason).not.toBe('attempt_limit')
+      expect(r.advanced).toContain(t.id)
+    })
+
+    // One ceiling, not two. The driver stopping at a number the orchestrator
+    // would still say yes to — or the reverse — is the sort of disagreement
+    // nobody sees until a task stops at a figure nothing on screen mentions.
+    it('shares its ceiling with the orchestrator rather than declaring one', () => {
+      expect(DEFAULT_DRIVER_CONFIG.maxAttempts).toBe(MAX_ATTEMPTS)
+    })
+
+    // `unrecoverable` says the work cannot succeed; `attempt_limit` says only
+    // that we stopped asking. When both are true the first is the more useful
+    // answer, and a skip list that reported the vaguer one would be worse.
+    it('reports the more informative reason when a task is both', async () => {
+      agents.register(definition(), cap(() => ({
+        status: 'blocked', summary: 'not testable', outputs: {},
+        shortfall: {
+          kind: 'evidence' as const,
+          needed: 'a testable hypothesis', had: 'none',
+          selfClearing: false,
+        },
+      })))
+      const t = await task()
+      const d = driver({ baseBackoffMs: 0, maxAttempts: 1 })
+      await d.tick()
+      expect((await d.tick()).skipped.find((s) => s.taskId === t.id)?.reason).toBe('unrecoverable')
+    })
+
+    it('ships with a ceiling of two', () => {
+      expect(DEFAULT_DRIVER_CONFIG.maxAttempts).toBe(2)
+    })
+
+    // The number the user asked for, asserted where it is declared, so raising
+    // it has to be deliberate rather than incidental.
+    it('is two everywhere, not just in the driver', () => {
+      expect(MAX_ATTEMPTS).toBe(2)
+    })
+  })
+
   describe('limits', () => {
     it('never advances more than the per-tick budget', async () => {
       completes()
@@ -332,7 +483,12 @@ describe('TaskDriver', () => {
         status: 'blocked', summary: 'stuck', outputs: {},
       })))
       const t = await task()
-      const d = driver({ baseBackoffMs: 0, maxStalledAdvances: 2 })
+      // The attempt cap would otherwise stop this at two executions, before the
+      // stall guard ever counts to its limit. Lifted here because the stall
+      // guard is what is under test — it still earns its place, catching a task
+      // that advances while `running` without getting anywhere, which never
+      // increments `attempts` and so never reaches the cap at all.
+      const d = driver({ baseBackoffMs: 0, maxStalledAdvances: 2, maxAttempts: 99 })
 
       // Tick one moves it queued → blocked, which is real movement.
       await d.tick()

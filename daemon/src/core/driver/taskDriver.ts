@@ -22,6 +22,7 @@
 //                 machine and cost something
 //   tick budget   a bound on work per tick, so one busy moment cannot become a
 //                 stampede
+//   attempt cap   a hard ceiling on how many times one task is ever executed
 //   stall guard   a task that stops making progress stops being driven, rather
 //                 than being advanced forever at zero yield
 //   pause         an off switch, because the first thing you want from
@@ -40,7 +41,7 @@ import {
   type AgentTask, type TaskStatus,
 } from '../contracts/index.js'
 import type { FlowOsStore } from '../store/flowOsStore.js'
-import type { FlowOrchestrator } from '../orchestrator/orchestrator.js'
+import { MAX_ATTEMPTS, type FlowOrchestrator } from '../orchestrator/orchestrator.js'
 
 /** Statuses the driver will act on. Everything else is either finished, or
  *  waiting on a person — and driving those is a wasted cycle at best. */
@@ -67,6 +68,11 @@ export interface DriverConfig {
   /** Consecutive advances with no observable progress before the driver gives
    *  up on a task. */
   maxStalledAdvances: number
+  /** How many times one task may ever be executed. Counted from the task's own
+   *  persisted `attempts`, so this is a ceiling on the whole life of the task
+   *  rather than on one run of the daemon. Defaults to the orchestrator's
+   *  `MAX_ATTEMPTS` rather than to a number of its own — see there. */
+  maxAttempts: number
 }
 
 export const DEFAULT_DRIVER_CONFIG: DriverConfig = {
@@ -76,6 +82,38 @@ export const DEFAULT_DRIVER_CONFIG: DriverConfig = {
   baseBackoffMs: 60_000,        // a minute after the first block
   maxBackoffMs: 30 * 60_000,    // half an hour at the ceiling
   maxStalledAdvances: 3,
+  maxAttempts: MAX_ATTEMPTS,    // one ceiling, declared in the orchestrator
+}
+
+/**
+ * Whether this task has had every automatic execution it is going to get.
+ *
+ * ── Why this is counted from the task and not from the driver ────────────────
+ *
+ * The stall guard below already limits retries, and it was not enough, twice.
+ * It lives in memory, so every restart of the daemon handed a dead task a fresh
+ * allowance: one task reached 49 attempts that way, and while I was verifying
+ * an unrelated fix a restart of mine handed a hopeless web search two more goes
+ * on top of the three it had already spent.
+ *
+ * `attempts` is on the task, in the database, incremented by the store on each
+ * transition into `running`. Reading it here means the ceiling is a fact about
+ * the task rather than about how long this process happens to have been up, and
+ * a restart changes nothing — which is the only version of this limit that
+ * actually holds.
+ *
+ * It is the same ceiling `retryTask` enforces, imported rather than restated,
+ * so there is no number at which the driver stops and the orchestrator would
+ * still have said yes.
+ *
+ * The stall guard below is not redundant despite firing later: it catches a
+ * task that keeps advancing while `running` without getting anywhere, which
+ * never increments `attempts` and so never reaches this at all.
+ */
+export function retriesExhausted(
+  task: Pick<AgentTask, 'attempts'>, cfg: Pick<DriverConfig, 'maxAttempts'>,
+): boolean {
+  return task.attempts >= cfg.maxAttempts
 }
 
 /**
@@ -129,6 +167,11 @@ export type SkipReason =
   | 'unrecoverable'
   | 'stalled'
   | 'budget'
+  /** Out of automatic attempts. Distinct from `unrecoverable`, which says the
+   *  work cannot succeed, and from `stalled`, which says it stopped moving.
+   *  This one says only that the machine has stopped asking — the task may well
+   *  succeed if a person tries it again. */
+  | 'attempt_limit'
 
 export interface TickResult {
   advanced: string[]
@@ -281,6 +324,14 @@ export class TaskDriver {
           && this.orchestrator.blockageReport(task.id)?.selfClearing === false
         ) {
           result.skipped.push({ taskId: task.id, reason: 'unrecoverable' })
+          continue
+        }
+        // Checked after the two above, because both of those say something
+        // about the work itself and this one only says we have stopped asking.
+        // When a task is both, the more informative reason is the one to
+        // report.
+        if (retriesExhausted(task, this.cfg)) {
+          result.skipped.push({ taskId: task.id, reason: 'attempt_limit' })
           continue
         }
         if (!retryDue(task, this.cfg, now)) {

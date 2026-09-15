@@ -253,6 +253,84 @@ describe('a workspace whose work has stalled', () => {
   })
 })
 
+// ── Out of attempts ──────────────────────────────────────────────────────────
+//
+// The driver stops executing a task after its second attempt. Without a word on
+// the card that is indistinguishable from a task still waiting out a backoff:
+// same "Blocked", same everything, forever — and on the live page a task did
+// sit there looking busy while nothing was ever going to run again.
+//
+// It is NOT the stalled case. Stalled means no attempt could change the answer;
+// this means only that we stopped attempting. Conflating them would print "this
+// will not clear on its own" over work that might.
+describe('a workspace that has run out of attempts', () => {
+  const spent = (over = {}) =>
+    task({ retriesExhausted: true, attempts: 2, maxAttempts: 2, ...over })
+
+  it('says it has stopped, and shows the count behind the claim', () => {
+    const c = draw({ task: spent() })
+    expect(c.container.textContent).toContain('Stopped after 2 of 2 attempts')
+  })
+
+  it('says plainly that nothing more will happen', () => {
+    const c = draw({ task: spent() })
+    expect(c.container.textContent).toContain('will not run again')
+  })
+
+  // A bar over a task that will never run again claims the remaining step is
+  // still coming — the same lie the stalled case exists to stop.
+  it('draws no progress bar over work that has stopped', () => {
+    const c = draw({ task: spent() })
+    expect(bar(c)).toBeNull()
+    expect(c.container.textContent).not.toContain('3 of 4 steps')
+  })
+
+  it('keeps the reason the task gave', () => {
+    const c = draw({ task: spent() })
+    expect(c.container.textContent).toContain('The hypothesis is not testable')
+  })
+
+  // The stalled banner names a reason; this one only reports a count. When a
+  // task is both, the more informative line is the one to show — and showing
+  // both would read as two separate findings about one task.
+  it('defers to the stalled banner when a task is both', () => {
+    const c = draw({ task: spent({ stalled: true }), onDismissTask: noop })
+    expect(c.container.textContent).not.toContain('Stopped after')
+    expect(c.container.textContent).toContain('this will not clear on its own')
+  })
+
+  // ── The count can exceed the ceiling, and did on day one ──
+  //
+  // Every task that ran under the old limit of three was over the new limit of
+  // two the moment it shipped. The live page read "Stopped after 7 of 2
+  // attempts" — two true numbers in an arrangement that cannot be true, which
+  // reads as a broken counter rather than as a stopped task.
+  it('does not print a ratio that cannot hold', () => {
+    const c = draw({ task: spent({ attempts: 7 }) })
+    expect(c.container.textContent).not.toContain('7 of 2')
+  })
+
+  it('says plainly that it went over the limit instead', () => {
+    const c = draw({ task: spent({ attempts: 7 }) })
+    expect(c.container.textContent).toContain('Stopped after 7 attempts, over the current limit of 2')
+    expect(c.container.textContent).toContain('will not run again')
+  })
+
+  it('still uses the ratio when the ratio makes sense', () => {
+    const c = draw({ task: spent() })
+    expect(c.container.textContent).toContain('Stopped after 2 of 2 attempts')
+  })
+
+  // An older daemon sends no such field. Absent must read as "still going",
+  // never as stopped — announcing a halt that has not happened would be the
+  // same failure pointing the other way.
+  it('says nothing when the runtime did not mention attempts', () => {
+    const c = draw({ task: task() })
+    expect(c.container.textContent).not.toContain('Stopped after')
+    expect(bar(c)).not.toBeNull()
+  })
+})
+
 describe('a workspace that has merely paused', () => {
   // The distinction the whole thing turns on.
   it('keeps its progress when the block may clear by itself', () => {

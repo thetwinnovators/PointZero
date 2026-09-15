@@ -49,10 +49,17 @@ export interface SubmitRequest {
   parentTaskId?: string
 }
 
-/** How many times a task may be retried before it is left failed. Bounded
- *  because an unrecoverable failure retried forever is indistinguishable from
- *  work in progress. */
-export const MAX_ATTEMPTS = 3
+/**
+ * How many times a task may ever be executed. Bounded because an unrecoverable
+ * failure retried forever is indistinguishable from work in progress.
+ *
+ * This is the ONLY ceiling. The driver imports it as its own default rather
+ * than declaring a second one, because two limits on the same thing eventually
+ * disagree, and the one that loses is invisible — a task stopping at a number
+ * nothing on screen mentions. Two is deliberate: one go, and one more in case
+ * the first hit something transient.
+ */
+export const MAX_ATTEMPTS = 2
 
 export class FlowOrchestrator {
   constructor(
