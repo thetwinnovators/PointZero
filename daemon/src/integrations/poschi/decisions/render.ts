@@ -118,6 +118,11 @@ export function renderDecisionLines(decisions: MetricDecision[], note: string[] 
     out.push(d.headline, '')
     out.push(...explanationLines(d.explanations), '')
 
+    // Above the branches: a blind stage qualifies every explanation below it,
+    // and read afterwards it looks like one more thing to consider rather than
+    // the reason none of them can be settled.
+    for (const gap of d.measurementGaps ?? []) out.push(`! ${gap}`)
+    if ((d.measurementGaps ?? []).length > 0) out.push('')
     if (d.leverGapNote) out.push(d.leverGapNote, '')
 
     if (d.causalUpgrade) {
@@ -166,6 +171,7 @@ export function decisionStrings(decisions: MetricDecision[]): Array<[string, str
     ...d.explanations.map((e, j) => [`decisions[${i}].explanation[${j}]`, e.reason] as [string, string]),
     ...(d.causalUpgrade ? [[`decisions[${i}].upgrade`, d.causalUpgrade.changeWhat] as [string, string]] : []),
     ...(d.leverGapNote ? [[`decisions[${i}].leverGap`, d.leverGapNote] as [string, string]] : []),
+    ...(d.measurementGaps ?? []).map((g, j) => [`decisions[${i}].measurementGap[${j}]`, g] as [string, string]),
     ...d.actionsByBranch.flatMap((g, j) => g.actions.flatMap((a, k) => [
       [`decisions[${i}].action[${j}.${k}]`, a.text] as [string, string],
       ...(a.priorAttempt?.outcome

@@ -25,6 +25,7 @@ export const METRIC = (over: Partial<PoschiMetricInput> = {}): PoschiMetricInput
     { cohort: 'last_30_days', rate: 0.42, n: 318 },
     { cohort: 'previous_30_days', rate: 0.61, n: 294 },
   ],
+  stages: [], pages: [], stallDefinition: null,
   dataQuality: { missingDataNotes: [], trackingNotes: [], privacyLevel: 'aggregate_only' },
   ...over,
 })

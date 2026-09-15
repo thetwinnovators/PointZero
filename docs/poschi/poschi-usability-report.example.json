@@ -1,0 +1,176 @@
+{
+  "schema_version": "1.0",
+  "report_type": "weekly_poschi_intelligence_input",
+  "report_id": "poschi_usability_2026w38",
+  "generated_at": "2026-09-15T06:00:00.000Z",
+  "period": { "from": "2026-09-07", "to": "2026-09-13", "timezone": "America/New_York" },
+  "privacy_level": "aggregate_only",
+  "source_system": "poschi",
+  "metrics": [
+    {
+      "resource": "provider_signup_funnel",
+      "metric_definition": "Stylists who began the signup flow in the period, and how far each got. Counted from the first event of each stage, deduplicated per account.",
+      "sample_size": 1432,
+      "validity": "usable",
+      "overall": {
+        "signup_started": 1432,
+        "signup_completed": 604,
+        "signup_completion_rate": 0.4218
+      },
+      "comparison": {
+        "previous_period_signup_completion_rate": 0.5106,
+        "change_percentage_points": -8.88
+      },
+      "stages": [
+        { "id": "signup_started", "name": "Signup started", "reached": 1432, "instrumented": true, "event": "provider_signup_started" },
+        { "id": "email_submitted", "name": "Email submitted", "reached": 1187, "instrumented": true, "event": "provider_email_submitted" },
+        { "id": "otp_verified", "name": "Email code verified", "reached": 742, "instrumented": true, "event": "provider_otp_verified" },
+        { "id": "profile_basics", "name": "Name and photo entered", "reached": null, "instrumented": false, "event": null, "note": "No event fires on this screen." },
+        { "id": "signup_completed", "name": "Account created", "reached": 604, "instrumented": true, "event": "provider_account_created" }
+      ],
+      "segments": [
+        { "segment": "mobile_web", "rate": 0.3612, "n": 918 },
+        { "segment": "desktop_web", "rate": 0.5350, "n": 514 }
+      ],
+      "data_quality": {
+        "missing_data_notes": [
+          "The name-and-photo screen emits no event, so anyone lost there is counted against the code-verification step."
+        ],
+        "tracking_notes": [
+          "Signup funnel data is observational and cannot establish why anyone stopped."
+        ],
+        "privacy_level": "aggregate_only"
+      }
+    },
+    {
+      "resource": "provider_profile_setup_funnel",
+      "metric_definition": "Stylists with an account who began profile setup in the period, and how far each got before the profile became publishable.",
+      "sample_size": 604,
+      "validity": "usable",
+      "overall": {
+        "setup_started": 604,
+        "setup_completed": 188,
+        "setup_completion_rate": 0.3113
+      },
+      "comparison": {
+        "previous_period_setup_completion_rate": 0.3402,
+        "change_percentage_points": -2.89
+      },
+      "stages": [
+        { "id": "setup_started", "name": "Setup opened", "reached": 604, "instrumented": true, "event": "provider_setup_opened" },
+        { "id": "services_added", "name": "Services added", "reached": null, "instrumented": false, "event": null, "note": "No service entity exists; nothing records this." },
+        { "id": "availability_published", "name": "Availability published", "reached": null, "instrumented": false, "event": null, "note": "No availability entity exists; nothing records this." },
+        { "id": "profile_publishable", "name": "Profile publishable", "reached": 188, "instrumented": true, "event": "provider_profile_publishable" }
+      ],
+      "segments": [],
+      "data_quality": {
+        "missing_data_notes": [
+          "Services added and availability published are absent, not zero: neither step emits an event, so POSCHI cannot distinguish a stylist who added services from one who did not."
+        ],
+        "tracking_notes": [
+          "Setup completion is inferred from the publishable flag rather than from the steps that produce it."
+        ],
+        "privacy_level": "aggregate_only"
+      }
+    },
+    {
+      "resource": "booking_funnel",
+      "metric_definition": "Client sessions that reached a stylist profile in the period, and how many went on to a confirmed booking.",
+      "sample_size": 52840,
+      "validity": "strong",
+      "overall": {
+        "profile_viewed": 52840,
+        "booking_requested": 9104,
+        "booking_confirmed": 7402,
+        "view_to_booking_rate": 0.1401
+      },
+      "comparison": {
+        "previous_period_view_to_booking_rate": 0.1489,
+        "change_percentage_points": -0.88
+      },
+      "stages": [
+        { "id": "profile_viewed", "name": "Stylist profile viewed", "reached": 52840, "instrumented": true, "event": "stylist_profile_viewed" },
+        { "id": "availability_viewed", "name": "Availability opened", "reached": null, "instrumented": false, "event": null, "note": "Calendar open emits nothing." },
+        { "id": "booking_requested", "name": "Booking requested", "reached": 9104, "instrumented": true, "event": "booking_requested" },
+        { "id": "booking_confirmed", "name": "Booking confirmed by stylist", "reached": 7402, "instrumented": true, "event": "booking_confirmed" }
+      ],
+      "segments": [
+        { "segment": "invited_client", "rate": 0.2871, "n": 14120 },
+        { "segment": "self_serve_client", "rate": 0.0862, "n": 38720 }
+      ],
+      "data_quality": {
+        "missing_data_notes": [
+          "Availability opened emits no event, so the gap between viewing a profile and requesting a booking cannot be split."
+        ],
+        "tracking_notes": [
+          "Profile views are a superset of visitors who intended to book."
+        ],
+        "privacy_level": "aggregate_only"
+      }
+    },
+    {
+      "resource": "page_engagement",
+      "metric_definition": "Per-route aggregates for the period: visits, exits from the product on that route, sessions past the stall threshold, median dwell, and the share who followed the route's primary action.",
+      "sample_size": 52840,
+      "validity": "usable",
+      "overall": {
+        "routes_measured": 8,
+        "total_visits": 128740,
+        "overall_click_through_rate": 0.3918
+      },
+      "comparison": {
+        "previous_period_overall_click_through_rate": 0.4206,
+        "change_percentage_points": -2.88
+      },
+      "stall_definition": "A session that stayed on the route for more than 90 seconds with no click, keypress or navigation.",
+      "pages": [
+        { "path": "/provider/setup/services", "name": "Add services", "visits": 604, "exits": 287, "stalls": 194, "median_dwell_ms": 148000, "click_through_rate": 0.3113 },
+        { "path": "/signup/verify", "name": "Enter email code", "visits": 1187, "exits": 445, "stalls": 302, "median_dwell_ms": 96000, "click_through_rate": 0.6251 },
+        { "path": "/client/stylist/:id", "name": "Stylist profile", "visits": 52840, "exits": 12904, "stalls": 3180, "median_dwell_ms": 41000, "click_through_rate": 0.1723 },
+        { "path": "/client/stylists", "name": "Find a stylist", "visits": 38720, "exits": 9840, "stalls": 2210, "median_dwell_ms": 33000, "click_through_rate": 0.4012 },
+        { "path": "/provider/clients", "name": "My clients", "visits": 14208, "exits": 1120, "stalls": 402, "median_dwell_ms": 28000, "click_through_rate": 0.5840 },
+        { "path": "/provider/appointments", "name": "Appointments", "visits": 11960, "exits": 980, "stalls": 361, "median_dwell_ms": 26000, "click_through_rate": 0.6104 },
+        { "path": "/client/lookbooks", "name": "Lookbooks", "visits": 6140, "exits": 1980, "stalls": 508, "median_dwell_ms": 52000, "click_through_rate": 0.2284 },
+        { "path": "/invite/accept/:token", "name": "Accept invitation", "visits": 3081, "exits": 402, "stalls": 118, "median_dwell_ms": 18000, "click_through_rate": 0.8692 }
+      ],
+      "segments": [],
+      "data_quality": {
+        "missing_data_notes": [
+          "Routes with fewer than 50 visits in the period are excluded and are not represented above."
+        ],
+        "tracking_notes": [
+          "Dwell time ends at the last recorded interaction, so a session closed by shutting the tab is undercounted."
+        ],
+        "privacy_level": "aggregate_only"
+      }
+    },
+    {
+      "resource": "provider_usage",
+      "metric_definition": "Stylists with a publishable profile who took at least one recorded action in the period, over all stylists with a publishable profile.",
+      "sample_size": 2184,
+      "validity": "usable",
+      "overall": {
+        "providers_publishable": 2184,
+        "providers_active": 892,
+        "usage_rate": 0.4084
+      },
+      "comparison": {
+        "previous_period_usage_rate": 0.4471,
+        "change_percentage_points": -3.87
+      },
+      "segments": [
+        { "cohort": "signed_up_this_quarter", "rate": 0.5512, "n": 704 },
+        { "cohort": "signed_up_before_this_quarter", "rate": 0.3408, "n": 1480 }
+      ],
+      "data_quality": {
+        "missing_data_notes": [
+          "Work a stylist does outside the product is not counted."
+        ],
+        "tracking_notes": [
+          "The two rates compare separate signup cohorts rather than repeated measurement of the same stylists."
+        ],
+        "privacy_level": "aggregate_only"
+      }
+    }
+  ]
+}

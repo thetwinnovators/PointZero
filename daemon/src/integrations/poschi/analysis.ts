@@ -384,6 +384,12 @@ export function recommendationsFromDecisions(decisions: MetricDecision[]): Repor
         requiresApproval: true,
       })
     }
+    // Ranked above the diagnostics on purpose. "Plot it by day" is advice you
+    // can follow and learn nothing from while a stage in the middle of the
+    // funnel emits nothing.
+    for (const gap of d.measurementGaps ?? []) {
+      out.push({ action: `${d.metric.replace(/_/g, ' ')}: ${gap}`, priority: 'high', requiresApproval: true })
+    }
     for (const group of d.actionsByBranch) {
       for (const a of group.actions.filter((x) => x.kind === 'remedial')) {
         out.push({

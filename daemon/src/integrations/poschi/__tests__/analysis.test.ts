@@ -29,6 +29,7 @@ const metric = (over: Partial<PoschiMetricInput> = {}): PoschiMetricInput => ({
   overall: { rate: 0.42 },
   comparison: { rate: 0.61 },
   segments: [{ cohort: 'last_30_days', rate: 0.42 }],
+  stages: [], pages: [], stallDefinition: null,
   dataQuality: { missingDataNotes: [], trackingNotes: [], privacyLevel: 'aggregate_only' },
   ...over,
 })

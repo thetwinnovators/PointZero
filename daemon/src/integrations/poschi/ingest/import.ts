@@ -276,6 +276,21 @@ export function analysisTaskFor(record: PoschiReportImport, report: PoschiReport
           overall: m.overall,
           comparison: m.comparison,
           segments: m.segments,
+          // Carried in the shape the schema reads back, because the agent
+          // re-validates this payload rather than trusting it. A field listed
+          // here and not in that parser, or the reverse, is a field that
+          // silently does not exist by the time anything reasons about it —
+          // which is how the funnel stages arrived parsed and left dropped.
+          stages: m.stages.map((s) => ({
+            id: s.id, name: s.name, reached: s.reached,
+            instrumented: s.instrumented, event: s.event, note: s.note,
+          })),
+          pages: m.pages.map((p) => ({
+            path: p.path, name: p.name, visits: p.visits, exits: p.exits,
+            stalls: p.stalls, median_dwell_ms: p.medianDwellMs,
+            click_through_rate: p.clickThroughRate, note: p.note,
+          })),
+          stall_definition: m.stallDefinition,
           data_quality: {
             missing_data_notes: m.dataQuality.missingDataNotes,
             tracking_notes: m.dataQuality.trackingNotes,

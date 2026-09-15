@@ -14,6 +14,7 @@
 // things out would make the report more confident than the evidence.
 
 import { headlineValues, formatValue } from '../analysis.js'
+import { isFunnel, readFunnel } from './funnel.js'
 import type { PoschiMetricInput, PoschiReportInput } from '../ingest/schema.js'
 import {
   baseExplanations, cohortComparisonOf, EXPLANATION_ORDER,
@@ -453,6 +454,57 @@ export interface MetricDecision {
    *  sees a thin section and no reason for it — the failure looks exactly like
    *  "there is nothing to do". */
   leverGapNote: string | null
+
+  /**
+   * Stages of this funnel that emit nothing, and what that costs.
+   *
+   * Deliberately NOT an explanation-branch action. A blind stage is not a
+   * candidate reason the number moved — it is the reason no reason can be
+   * attributed, which outranks every branch and survives all of them being
+   * undetermined. Routed through a branch it was filtered out by liveness
+   * exactly when it mattered most: the report with the biggest holes in it
+   * showed none of them.
+   */
+  measurementGaps: string[]
+}
+
+
+/**
+ * What this metric cannot see, in the sender's own structure.
+ *
+ * Reads the funnel rather than the context file: the report says which stages
+ * emit an event, which is better evidence about today than an owner-written
+ * file that may be months old.
+ */
+export function measurementGapsFor(metric: PoschiMetricInput): string[] {
+  if (!isFunnel(metric)) return []
+  const funnel = readFunnel(metric)
+  const out: string[] = []
+  for (const blind of funnel.blindSegments) {
+    const names = blind.stageNames.map((n) => `"${n}"`).join(', ')
+    const where = blind.afterName && blind.beforeName
+      ? `between "${blind.afterName}" and "${blind.beforeName}"`
+      : blind.afterName ? `after "${blind.afterName}"`
+        : blind.beforeName ? `before "${blind.beforeName}"` : 'across the flow'
+    out.push(
+      `Instrument ${names} ${where}. ${blind.stageIds.length > 1 ? 'Those stages emit' : 'That stage emits'} `
+      + 'nothing, so anyone lost there is counted against the last step that does — and no drop-off in this '
+      + 'funnel can be attributed to a surface until it does.',
+    )
+  }
+  if (funnel.blindSegments.length > 0 && funnel.largestDrop) {
+    const d = funnel.largestDrop
+    out.push(
+      `The largest drop that can be seen is ${Math.round(d.dropRate * 1000) / 10}% between "${d.fromName}" `
+      + `and "${d.toName}". It is not necessarily the largest one: a stage that emits nothing cannot produce `
+      + 'a drop however many people leave there.',
+    )
+  } else if (funnel.stageCount >= 2 && !funnel.largestDrop) {
+    out.push(
+      'No two consecutive stages both emit events, so no drop-off can be measured anywhere in this funnel.',
+    )
+  }
+  return out
 }
 
 export function decideFor(metric: PoschiMetricInput, ctx: ContextLoad, period: Period): MetricDecision {
@@ -488,6 +540,7 @@ export function decideFor(metric: PoschiMetricInput, ctx: ContextLoad, period: P
     bestDiagnostic: diagnostics[0] ?? null,
     actionsByBranch,
     causalUpgrade: causalUpgradeFor(metric.resource, ctx, period),
+    measurementGaps: measurementGapsFor(metric),
     leverGapNote: ctx.state === 'loaded' && leversFor(ctx, metric.resource).length === 0
       ? `No lever in the business context names "${metric.resource}" in its \`affects\` list, so nothing `
         + 'here knows what could be changed about it. Either no lever touches this metric, or the identifier '

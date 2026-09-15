@@ -53,6 +53,13 @@ export interface PoschiMetricInput {
   overall: Record<string, unknown>
   comparison: Record<string, unknown>
   segments: Array<Record<string, unknown>>
+  /** Ordered funnel steps. Empty when the metric is not a funnel. */
+  stages: PoschiStageInput[]
+  /** Per-surface aggregates. Empty when the metric is not about pages. */
+  pages: PoschiPageInput[]
+  /** What the sender counts as a stall. Required once any page reports one —
+   *  "stalled" with no threshold means whatever the reader assumes. */
+  stallDefinition: string | null
   dataQuality: {
     missingDataNotes: string[]
     trackingNotes: string[]
@@ -101,6 +108,59 @@ export type SchemaCheck =
 export const MAX_REPORT_BYTES = 512 * 1024
 export const MAX_METRICS = 64
 export const MAX_SEGMENTS_PER_METRIC = 200
+export const MAX_STAGES_PER_METRIC = 40
+export const MAX_PAGES_PER_METRIC = 200
+
+// ── Usability data: stages and pages ─────────────────────────────────────────
+//
+// Click-through, drop-off, stalls and funnel completion are the questions the
+// owner actually wants answered, and none of them fit `overall` — a funnel is
+// ORDERED, and an ordering carried in an object's key order is an ordering
+// nobody promised to preserve.
+//
+// The rule that shapes both structures is the one this whole pipeline is built
+// on. A stage nobody instrumented must arrive as `reached: null` with
+// `instrumented: false`, and it must never arrive as `0`. Those two render
+// identically on a chart and mean opposite things: one says everybody dropped
+// out here, the other says nobody looked. Drop-off is therefore DERIVED between
+// adjacent instrumented stages and refused across an uninstrumented one, rather
+// than being a number the sender computes and FlowAgent trusts.
+//
+// The same reason `pages[].path` must be a route PATTERN. `/client/stylist/:id`
+// is a surface; `/client/stylist/7f3a91` is one provider's page, and a list of
+// those is a record list with a different column heading. The check below
+// refuses the second, because aggregate-only is a property this pipeline has to
+// enforce rather than request.
+
+/** One step of an ordered funnel. */
+export interface PoschiStageInput {
+  id: string
+  name: string
+  /** How many reached this stage. Null when the stage emits no event — which is
+   *  a different fact from nobody reaching it, and must stay different. */
+  reached: number | null
+  instrumented: boolean
+  /** The event name, when one fires. Null when the stage is not instrumented. */
+  event: string | null
+  note: string
+}
+
+/** One surface, aggregated. Never one visitor's path through it. */
+export interface PoschiPageInput {
+  /** A route pattern. Any concrete identifier in it is refused. */
+  path: string
+  name: string
+  visits: number | null
+  /** Visitors who left the product from this page. */
+  exits: number | null
+  /** Sessions that stayed past the sender's own stall threshold. Meaningless
+   *  without `stallDefinition`, so one is required when this is present. */
+  stalls: number | null
+  medianDwellMs: number | null
+  /** Share who followed the page's primary action. */
+  clickThroughRate: number | null
+  note: string
+}
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
@@ -175,6 +235,129 @@ function walkForPersonalValues(value: unknown, path: string, out: IngestRejectio
   }
 }
 
+/** A number the sender measured, or null because it did not. Never coerced to
+ *  zero: that is the substitution this whole schema exists to prevent. */
+function optionalCount(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null
+}
+
+/**
+ * Whether a route segment is a concrete identifier rather than a name.
+ *
+ * `:id`, `{id}` and `[id]` are parameters and fine. A uuid, a long hex string,
+ * or a segment that is mostly digits is one record — and a page list full of
+ * those is a record list with a different column heading.
+ */
+export function looksLikeIdentifierSegment(segment: string): boolean {
+  const s = segment.trim()
+  if (!s) return false
+  if (/^[:{[]/.test(s)) return false            // :id, {id}, [id]
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s)) return true          // uuid
+  if (/^[0-9a-f]{12,}$/i.test(s)) return true                    // long hex
+  if (/^\d{4,}$/.test(s)) return true                            // bare numeric id
+  const digits = (s.match(/\d/g) ?? []).length
+  return s.length >= 8 && digits / s.length >= 0.5
+}
+
+function checkStages(raw: unknown, path: string, out: IngestRejection[]): PoschiStageInput[] {
+  if (!Array.isArray(raw)) return []
+  if (raw.length > MAX_STAGES_PER_METRIC) {
+    out.push({
+      code: 'too_many_records', path: `${path}.stages`,
+      detail: `${raw.length} stages, over the ${MAX_STAGES_PER_METRIC} limit`,
+    })
+    return []
+  }
+  const stages: PoschiStageInput[] = []
+  for (const [i, s] of raw.entries()) {
+    const at = `${path}.stages[${i}]`
+    if (!isPlainObject(s)) {
+      out.push({ code: 'bad_metric', path: at, detail: 'each stage must be an object' })
+      continue
+    }
+    const id = String(s.id ?? '').trim()
+    if (!id) {
+      out.push({ code: 'missing_field', path: `${at}.id`, detail: 'stage id is required' })
+      continue
+    }
+    const instrumented = s.instrumented === true
+    const reached = optionalCount(s.reached)
+
+    // The substitution this structure exists to refuse.
+    if (!instrumented && typeof s.reached === 'number') {
+      out.push({
+        code: 'bad_metric', path: `${at}.reached`,
+        detail: `stage "${id}" is not instrumented but reports ${s.reached} — an uninstrumented stage has no `
+          + 'count, and zero would read as everybody dropping out here rather than as nobody looking',
+      })
+      continue
+    }
+    if (instrumented && reached === null) {
+      out.push({
+        code: 'missing_field', path: `${at}.reached`,
+        detail: `stage "${id}" says it is instrumented, so it must report how many reached it`,
+      })
+      continue
+    }
+    stages.push({
+      id,
+      name: String(s.name ?? id),
+      reached,
+      instrumented,
+      event: instrumented ? String(s.event ?? '') || null : null,
+      note: String(s.note ?? ''),
+    })
+  }
+  return stages
+}
+
+function checkPages(raw: unknown, path: string, out: IngestRejection[]): PoschiPageInput[] {
+  if (!Array.isArray(raw)) return []
+  if (raw.length > MAX_PAGES_PER_METRIC) {
+    out.push({
+      code: 'too_many_records', path: `${path}.pages`,
+      detail: `${raw.length} pages, over the ${MAX_PAGES_PER_METRIC} limit — a page list this long is a `
+        + 'record list wearing a different name',
+    })
+    return []
+  }
+  const pages: PoschiPageInput[] = []
+  for (const [i, p] of raw.entries()) {
+    const at = `${path}.pages[${i}]`
+    if (!isPlainObject(p)) {
+      out.push({ code: 'bad_metric', path: at, detail: 'each page must be an object' })
+      continue
+    }
+    const route = String(p.path ?? '').trim()
+    if (!route) {
+      out.push({ code: 'missing_field', path: `${at}.path`, detail: 'page path is required' })
+      continue
+    }
+    const offending = route.split('/').find(looksLikeIdentifierSegment)
+    if (offending) {
+      out.push({
+        code: 'personal_field', path: `${at}.path`,
+        detail: `"${route}" names one record, not a surface — send the route pattern (".../:id") so the row `
+          + 'is about a page rather than about whoever was on it',
+      })
+      continue
+    }
+    pages.push({
+      path: route,
+      name: String(p.name ?? route),
+      visits: optionalCount(p.visits),
+      exits: optionalCount(p.exits),
+      stalls: optionalCount(p.stalls),
+      medianDwellMs: optionalCount(p.median_dwell_ms),
+      clickThroughRate: typeof p.click_through_rate === 'number'
+        && p.click_through_rate >= 0 && p.click_through_rate <= 1
+        ? p.click_through_rate : null,
+      note: String(p.note ?? ''),
+    })
+  }
+  return pages
+}
+
 function checkMetric(raw: unknown, path: string, out: IngestRejection[]): PoschiMetricInput | null {
   if (!isPlainObject(raw)) {
     out.push({ code: 'bad_metric', path, detail: 'each metric must be an object' })
@@ -235,6 +418,21 @@ function checkMetric(raw: unknown, path: string, out: IngestRejection[]): Poschi
     })
   }
 
+  const stages = checkStages(raw.stages, path, out)
+  const pages = checkPages(raw.pages, path, out)
+
+  // A stall count with no threshold behind it means whatever the reader
+  // assumes — the same failure `metric_definition` exists to close.
+  const stallDefinition = String(raw.stall_definition ?? '').trim() || null
+  if (!stallDefinition && pages.some((p) => p.stalls !== null)) {
+    out.push({
+      code: 'missing_field',
+      path: `${path}.stall_definition`,
+      detail: 'pages report stalls but nothing says what a stall is — state the threshold, or the number '
+        + 'means whatever the reader assumes it means',
+    })
+  }
+
   if (out.length !== before) return null
 
   return {
@@ -245,6 +443,9 @@ function checkMetric(raw: unknown, path: string, out: IngestRejection[]): Poschi
     overall: isPlainObject(raw.overall) ? raw.overall : {},
     comparison: isPlainObject(raw.comparison) ? raw.comparison : {},
     segments: segments.filter(isPlainObject),
+    stages,
+    pages,
+    stallDefinition,
     dataQuality: {
       missingDataNotes: Array.isArray(dq.missing_data_notes) ? dq.missing_data_notes.map(String) : [],
       trackingNotes: Array.isArray(dq.tracking_notes) ? dq.tracking_notes.map(String) : [],
