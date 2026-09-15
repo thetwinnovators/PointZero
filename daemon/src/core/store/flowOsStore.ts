@@ -23,7 +23,7 @@ import {
   type FlowGoal, type FlowEvent, type FlowEventInput,
   type AgentRun, type ApprovalRequest, type AuditRecord,
   type FlowEvidence, type FlowDecision, type FlowOutcome, type FlowLesson,
-  type FlowExperiment, type CriticReview, type MemoryCandidate,
+  type FlowExperiment, type ExperimentStatus, type CriticReview, type MemoryCandidate,
   redact,
 } from '../contracts/index.js'
 
@@ -883,6 +883,105 @@ export class FlowOsStore {
       linkedGoalIds: writeJson(e.linkedGoalIds), linkedTaskIds: writeJson(e.linkedTaskIds),
     })
     return e
+  }
+
+  // ── Reading an experiment back, and closing it ─────────────────────────────
+  //
+  // There was an INSERT here and nothing else. No select, no update, no route,
+  // no screen — so Flow Lab designed five experiments, the owner approved all
+  // five, and every one of them sat at `active` with a null result for four
+  // days because there was nowhere for a result to go.
+  //
+  // That is why Flow Lab had never completed anything. Its design is to stop at
+  // approval on purpose — "the gap between designing and running is where the
+  // user sits" — but the far side of that gap was never built, so the work had
+  // no way to finish.
+
+  private readExperiment(r: Row): FlowExperiment {
+    return {
+      id: r.id, title: r.title, domain: r.domain, hypothesis: r.hypothesis,
+      expectedOutcome: r.expected_outcome,
+      variables: readJson(r.variables_json, [] as string[]),
+      constraints: readJson(r.constraints_json, [] as string[]),
+      successCriteria: readJson(r.success_criteria_json, [] as string[]),
+      failureCriteria: readJson(r.failure_criteria_json, [] as string[]),
+      executionPlan: readJson(r.execution_plan_json, [] as string[]),
+      measurements: readJson(r.measurements_json, [] as string[]),
+      status: r.status,
+      result: r.result ?? undefined,
+      interpretation: r.interpretation ?? undefined,
+      confidence: r.confidence ?? undefined,
+      outcomeId: r.outcome_id ?? undefined,
+      linkedGoalIds: readJson(r.linked_goal_ids_json, [] as string[]),
+      linkedTaskIds: readJson(r.linked_task_ids_json, [] as string[]),
+      createdAt: r.created_at, updatedAt: r.updated_at,
+    }
+  }
+
+  getExperiment(id: string): FlowExperiment | null {
+    const r = this.db.prepare('SELECT * FROM flow_experiments WHERE id = ?').get(id) as Row | undefined
+    return r ? this.readExperiment(r) : null
+  }
+
+  listExperiments(opts: { status?: ExperimentStatus[]; taskId?: string; limit?: number } = {}): FlowExperiment[] {
+    const where: string[] = []
+    const params: any[] = []
+    if (opts.status?.length) {
+      where.push(`status IN (${opts.status.map(() => '?').join(',')})`)
+      params.push(...opts.status)
+    }
+    params.push(opts.limit ?? 100)
+    const rows = this.db.prepare(
+      `SELECT * FROM flow_experiments ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`
+      + ' ORDER BY created_at DESC, rowid DESC LIMIT ?',
+    ).all(...params) as Row[]
+    const all = rows.map((r) => this.readExperiment(r))
+    // Filtered here rather than in SQL: the link is a JSON array, and a LIKE on
+    // it would match an id that is a prefix of another.
+    return opts.taskId ? all.filter((e) => e.linkedTaskIds.includes(opts.taskId!)) : all
+  }
+
+  /**
+   * Record what happened, and close the experiment.
+   *
+   * The verdict is the caller's, not this method's. The criteria were written
+   * down before the experiment ran precisely so that a person compares the
+   * result against them afterwards — a store that inferred "succeeded" from the
+   * prose would be doing the one thing the pre-declared criteria exist to
+   * prevent.
+   *
+   * Refuses to conclude an experiment twice. A second result overwriting the
+   * first is how an inconvenient outcome quietly becomes a convenient one, and
+   * the whole point of this record is that it is the thing nobody gets to edit
+   * after the fact.
+   */
+  concludeExperiment(
+    id: string,
+    input: { result: string; interpretation?: string; confidence?: number; outcomeId?: string },
+  ): FlowExperiment {
+    const existing = this.getExperiment(id)
+    if (!existing) throw new Error(`no experiment ${id}`)
+    if (existing.status === 'completed') {
+      throw new Error(`experiment ${id} already concluded — its result is not editable`)
+    }
+    if (existing.status === 'cancelled') {
+      throw new Error(`experiment ${id} was cancelled and cannot be concluded`)
+    }
+    const at = nowIso()
+    this.db.prepare(`
+      UPDATE flow_experiments
+      SET status = 'completed', result = @result, interpretation = @interpretation,
+          confidence = @confidence, outcome_id = @outcomeId, updated_at = @updatedAt
+      WHERE id = @id
+    `).run({
+      id,
+      result: input.result,
+      interpretation: input.interpretation ?? null,
+      confidence: input.confidence ?? null,
+      outcomeId: input.outcomeId ?? null,
+      updatedAt: at,
+    })
+    return this.getExperiment(id)!
   }
 
   createDecision(input: Omit<FlowDecision, 'id' | 'createdAt' | 'updatedAt'>): FlowDecision {

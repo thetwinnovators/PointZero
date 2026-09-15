@@ -192,6 +192,82 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
 
   // ── Tools ──────────────────────────────────────────────────────────────────
 
+  // ── Experiments ────────────────────────────────────────────────────────────
+  //
+  // Flow Lab designs an experiment and stops, on purpose: it never runs one.
+  // These are the far side of that gap, and until they existed the record was
+  // write-once — five experiments sat at `active` with a null result for four
+  // days because there was nowhere for a result to go, which is why Flow Lab
+  // had never completed anything.
+
+  app.get('/os/experiments', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const q = req.query as { status?: string; taskId?: string }
+    const status = q.status ? q.status.split(',') as any : undefined
+    return { experiments: store.listExperiments({ status, taskId: q.taskId, limit: 200 }) }
+  })
+
+  app.post<{ Params: { id: string } }>('/os/experiments/:id/conclude', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = (req.body ?? {}) as {
+      result?: string; interpretation?: string; confidence?: number; verdict?: string
+    }
+
+    const result = String(body.result ?? '').trim()
+    if (!result) {
+      reply.code(400)
+      return { error: 'result is required — what actually happened, in the words of whoever watched it' }
+    }
+    // The verdict is the observer's. The criteria were written down before the
+    // experiment ran precisely so a person compares the result against them;
+    // inferring "as_expected" from the prose here would defeat the one thing
+    // pre-declared criteria are for.
+    const VERDICTS = ['better_than_expected', 'as_expected', 'worse_than_expected', 'inconclusive']
+    const verdict = String(body.verdict ?? '')
+    if (!VERDICTS.includes(verdict)) {
+      reply.code(400)
+      return { error: `verdict must be one of ${VERDICTS.join(', ')} — the criteria were stated in advance` }
+    }
+
+    const experiment = store.getExperiment(req.params.id)
+    if (!experiment) { reply.code(404); return { error: `no experiment ${req.params.id}` } }
+
+    try {
+      // The outcome is written first and the experiment points at it, so an
+      // experiment marked concluded can never lack the record of what happened.
+      const outcome = store.createOutcome({
+        experimentId: experiment.id,
+        taskId: experiment.linkedTaskIds[0],
+        summary: `${experiment.title}: ${result.slice(0, 160)}`,
+        expected: experiment.expectedOutcome,
+        actual: result,
+        verdict: verdict as any,
+        measurements: [],
+        goalIds: experiment.linkedGoalIds,
+      })
+      const concluded = store.concludeExperiment(experiment.id, {
+        result,
+        interpretation: body.interpretation,
+        confidence: typeof body.confidence === 'number' ? body.confidence : undefined,
+        outcomeId: outcome.id,
+      })
+      await os.bus.emit({
+        type: 'outcome_recorded',
+        actorType: 'user', actorId: 'user',
+        taskId: experiment.linkedTaskIds[0],
+        title: `Experiment concluded: ${experiment.title}`,
+        summary: `${verdict.replace(/_/g, ' ')} — ${result.slice(0, 160)}`,
+        metadata: { experimentId: experiment.id, outcomeId: outcome.id },
+      })
+      return { experiment: concluded, outcome }
+    } catch (e: any) {
+      // Concluding twice is refused by the store. A second result overwriting
+      // the first is how an inconvenient outcome becomes a convenient one.
+      reply.code(409)
+      return { error: String(e?.message ?? e) }
+    }
+  })
+
   app.get('/os/tools', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     return tools.list().map((t) => ({
