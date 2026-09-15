@@ -519,6 +519,35 @@ export class FlowOsStore {
     }
   }
 
+  /**
+   * Everything recorded on one UTC day, and how many there were in total.
+   *
+   * This exists because the obvious composition is wrong in a way that is
+   * invisible until the record gets long. Asking `listEvents` for everything
+   * `since` the start of a day and filtering the result to that day reads
+   * correctly and is not: `since` has no upper bound, so the limit is spent on
+   * the NEWEST events in the record, and on any day but the last few the filter
+   * then throws all of them away. A calendar square reading 920 sat beside an
+   * empty list — and the page, being built to distinguish quiet days from
+   * unrecorded ones, confidently said the system had genuinely done nothing.
+   *
+   * The day is matched with the same `substr(created_at, 1, 10)` the counts are
+   * grouped on, so the square and the list cannot disagree about which day an
+   * event belongs to. `total` is the true count for the day rather than
+   * `events.length`, so a caller that asked for fewer than exist can say the
+   * list is capped instead of presenting a truncation as the whole day.
+   */
+  eventsOnDay(day: string, limit = 500): { events: FlowEvent[]; total: number } {
+    const counted = this.db.prepare(
+      'SELECT COUNT(*) AS n FROM flow_events WHERE substr(created_at, 1, 10) = ?',
+    ).get(day) as Row | undefined
+    const rows = this.db.prepare(
+      'SELECT * FROM flow_events WHERE substr(created_at, 1, 10) = ?'
+      + ' ORDER BY created_at DESC, rowid DESC LIMIT ?',
+    ).all(day, limit) as Row[]
+    return { events: rows.map((r) => this.toEvent(r)), total: counted?.n ?? 0 }
+  }
+
   listEvents(
     opts: { taskId?: string; actorId?: string; types?: string[]; since?: string; limit?: number } = {},
   ): FlowEvent[] {
@@ -537,14 +566,18 @@ export class FlowOsStore {
     const sql = `SELECT * FROM flow_events ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`
       + ' ORDER BY created_at DESC, rowid DESC LIMIT ?'
     params.push(opts.limit ?? 100)
-    return (this.db.prepare(sql).all(...params) as Row[]).map((r) => ({
+    return (this.db.prepare(sql).all(...params) as Row[]).map((r) => this.toEvent(r))
+  }
+
+  private toEvent(r: Row): FlowEvent {
+    return {
       id: r.id, type: r.type, actorType: r.actor_type, actorId: r.actor_id,
       taskId: r.task_id ?? undefined, goalId: r.goal_id ?? undefined,
       entityIds: readJson(r.entity_ids_json, [] as string[]),
       title: r.title, summary: r.summary ?? undefined,
       metadata: r.metadata_json ? readJson(r.metadata_json, undefined as any) : undefined,
       createdAt: r.created_at,
-    }))
+    }
   }
 
   // ── Agent runs ─────────────────────────────────────────────────────────────

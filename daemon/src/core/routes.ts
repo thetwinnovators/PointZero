@@ -38,6 +38,11 @@ import { join } from 'node:path'
  *  own ceiling, so the client never asks for more than this will give. */
 const ACTIVITY_LIMIT = 100
 
+/** How much of one day's audit is sent at a time. A busy day exceeds it, which
+ *  is why the response also carries the day's true total — the reader is told
+ *  the list is capped rather than shown a slice presented as the whole day. */
+const DAY_EVENT_LIMIT = 500
+
 /** A report of aggregates does not reach this size. Checked before the body is
  *  parsed, so an oversized upload costs a length comparison rather than a parse. */
 const MAX_IMPORT_CHARS = 1_000_000
@@ -431,13 +436,10 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
 
     const counts = store.eventDayCounts({ from: q.from, to: q.to })
 
-    // One day's actions, when the page asks for one. A UTC day, matching how
-    // the counts are grouped — a mismatch here would show a square reading 12
-    // and a list holding 9.
-    const events = q.day
-      ? store.listEvents({ since: `${q.day}T00:00:00.000Z`, limit: 500 })
-          .filter((e) => e.createdAt.slice(0, 10) === q.day)
-      : []
+    // One day's actions, when the page asks for one. A UTC day, matched by the
+    // same expression the counts are grouped on — a mismatch here would show a
+    // square reading 12 and a list holding 9.
+    const day = q.day ? store.eventsOnDay(q.day, DAY_EVENT_LIMIT) : { events: [], total: 0 }
 
     return {
       days: counts.days,
@@ -449,10 +451,15 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
           : 'Nothing has been recorded yet.',
       },
       day: q.day ?? null,
-      events: events.map((e) => ({
+      events: day.events.map((e) => ({
         id: e.id, type: e.type, actorId: e.actorId, actorType: e.actorType,
         title: e.title, summary: e.summary, taskId: e.taskId, createdAt: e.createdAt,
       })),
+      // The day's real total, alongside however many are being sent. A list of
+      // 500 drawn under a square reading 920 is the same lie as an empty one,
+      // told more quietly — so the page is given both and can say it is capped.
+      dayTotal: day.total,
+      dayTruncated: day.total > day.events.length,
       totalInRange: counts.days.reduce((n, d) => n + d.count, 0),
     }
   })

@@ -177,9 +177,19 @@ export default function HistoryView({ onClose, onOpenTask, agents, now }) {
 
       {/* ── The audit for the chosen day ── */}
       <section className="mt-4">
+        {/* The day's real total, not the number of rows sent. A list of 500
+            drawn under a square reading 920 is the same untruth as an empty
+            one, told more quietly. */}
         <h3 className="text-[10px] uppercase tracking-wide text-white/35 mb-1.5">
-          {selected} · {loading ? 'loading' : `${data?.events?.length ?? 0} action(s)`}
+          {selected} · {loading ? 'loading' : `${data?.dayTotal ?? 0} action(s)`}
         </h3>
+
+        {!loading && data?.dayTruncated && (
+          <p className="text-[9.5px] text-white/35 mb-1.5">
+            Showing the most recent {data.events.length} of {data.dayTotal}. The rest of this day is
+            recorded but not on screen.
+          </p>
+        )}
 
         {loading ? (
           <p className="text-[11px] text-white/30 py-4 flex items-center gap-2">
