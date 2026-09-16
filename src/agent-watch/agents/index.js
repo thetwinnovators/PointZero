@@ -22,6 +22,7 @@ import poschiIntelligence from './poschi-intelligence.png'
 import flowMoney from './flow-money.png'
 import flowTrade from './flow-trade.png'
 import operations from './operations.png'
+import flowInbox from './flow-inbox.png'
 
 export const AGENT_PORTRAITS = {
   'flow-watch': flowWatch,
@@ -34,6 +35,7 @@ export const AGENT_PORTRAITS = {
   'flow-money': flowMoney,
   'flow-trade': flowTrade,
   operations,
+  'flow-inbox': flowInbox,
 }
 
 export function portraitFor(agentId) {
