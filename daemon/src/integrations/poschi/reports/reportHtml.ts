@@ -127,7 +127,7 @@ html, body { margin: 0; padding: 0; }
    Square and flat throughout — their Admin cards carry a 1px border, no
    radius and no shadow, and copying that is what makes this look like their
    product rather than like a template with their colour in it. */
-body { font-family: 'Inter', system-ui, sans-serif; color: ${INK}; font-size: 9.5pt; line-height: 1.5; }
+body { font-family: 'Inter', system-ui, sans-serif; color: ${INK}; font-size: 9.5pt; line-height: 1.7; }
 h1, h2, .display { font-family: 'Nanum Myeongjo', Georgia, serif; font-weight: 700; }
 
 .sheet { width: 297mm; height: 210mm; padding: 15mm 17mm 13mm; position: relative;
@@ -143,7 +143,7 @@ h1, h2, .display { font-family: 'Nanum Myeongjo', Georgia, serif; font-weight: 7
   color: ${POSCHI_GREEN_ON_DARK}; margin: 30mm 0 5mm; font-weight: 600; }
 .cover h1 { font-size: 42pt; line-height: 1.04; margin: 0 0 5mm; letter-spacing: -.01em; color: #fff; }
 .cover .period { font-size: 11.5pt; color: rgba(255,255,255,.55); margin: 0 0 8mm; }
-.cover .standfirst { font-size: 11pt; line-height: 1.55; color: rgba(255,255,255,.80); max-width: 168mm; }
+.cover .standfirst { font-size: 11pt; line-height: 1.75; color: rgba(255,255,255,.80); max-width: 168mm; }
 .cover .meta { position: absolute; left: 17mm; right: 17mm; bottom: 25mm;
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
 .cover .meta > div { border: 1px solid ${BORDER_DARK}; background: ${SURFACE_DARK};
@@ -159,12 +159,12 @@ h1, h2, .display { font-family: 'Nanum Myeongjo', Georgia, serif; font-weight: 7
 /* ── Interior ── */
 .head { display: flex; justify-content: space-between; font-size: 6.5pt;
   letter-spacing: .14em; text-transform: uppercase; color: ${MUTED}; font-weight: 600; }
-.head-rule { height: 1px; background: ${BORDER_LIGHT}; margin: 2.5mm 0 7mm; }
+.head-rule { height: 1px; background: ${BORDER_LIGHT}; margin: 3mm 0 8mm; }
 .sec { font-size: 8pt; letter-spacing: .18em; text-transform: uppercase; font-weight: 700; color: ${INK}; }
 .sec .n { color: ${POSCHI_GREEN}; margin-right: 2.5mm; }
-h2 { font-size: 21pt; line-height: 1.14; margin: 4mm 0 2mm; letter-spacing: -.005em;
+h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.005em;
   max-width: 195mm; color: ${INK}; }
-.deck { font-size: 10pt; color: ${MUTED}; margin: 0 0 6mm; max-width: 180mm; }
+.deck { font-size: 10.5pt; color: ${MUTED}; margin: 0 0 9mm; max-width: 175mm; line-height: 1.6; }
 
 /* Their card: 1px border, no radius, no shadow. */
 .card { border: 1px solid ${BORDER_LIGHT}; background: #fff; padding: 5mm 6mm; }
@@ -177,7 +177,7 @@ h2 { font-size: 21pt; line-height: 1.14; margin: 4mm 0 2mm; letter-spacing: -.00
   background: #FAFAFA; padding: 4mm 5mm; display: flex; gap: 5mm; align-items: flex-start; }
 .band .k { display:flex; align-items:center; gap:1.6mm; font-size: 6.5pt; letter-spacing: .18em; text-transform: uppercase;
   font-weight: 700; color: ${POSCHI_GREEN}; white-space: nowrap; padding-top: .8mm; }
-.band .v { font-size: 9pt; color: ${INK}; }
+.band .v { font-size: 9.5pt; color: ${INK}; line-height: 1.65; }
 
 .foot { position: absolute; left: 17mm; right: 17mm; bottom: 8mm;
   display: flex; justify-content: space-between; align-items: center;
@@ -192,11 +192,11 @@ h2 { font-size: 21pt; line-height: 1.14; margin: 4mm 0 2mm; letter-spacing: -.00
   margin: 2.5mm 0 1mm; color: ${INK}; line-height: 1; }
 .tile .n { font-size: 8pt; color: ${MUTED}; }
 
-.finding { display: flex; gap: 4mm; margin-bottom: 5mm; }
+.finding { display: flex; gap: 4.5mm; margin-bottom: 7mm; }
 .finding .num { font-family: 'Nanum Myeongjo', serif; color: ${POSCHI_GREEN}; font-weight: 700;
   font-size: 11pt; padding-top: .5mm; }
 .finding h3 { font-family: 'Nanum Myeongjo', serif; margin: 0 0 1.5mm; font-size: 11.5pt; font-weight: 700; }
-.finding p { margin: 0; font-size: 9pt; color: #3C424E; }
+.finding p { margin: 0; font-size: 9.5pt; color: #2C313B; line-height: 1.7; max-width: 200mm; }
 .sev { display:inline-flex; align-items:center; gap:1mm; font-size: 6.5pt; letter-spacing: .16em; font-weight: 700; margin-left: 3mm;
   border: 1px solid currentColor; padding: .4mm 1.6mm; vertical-align: middle; }
 .sev-high { color: #B8352E; } .sev-med { color: #B87A1F; } .sev-low { color: ${MUTED}; }
@@ -206,25 +206,32 @@ h2 { font-size: 21pt; line-height: 1.14; margin: 4mm 0 2mm; letter-spacing: -.00
    nobody can track back from. */
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 9mm; align-items: start; }
 .two-wide { display: grid; grid-template-columns: 1.25fr 1fr; gap: 9mm; align-items: start; }
-.blk .k { display:flex; align-items:center; gap:1.6mm; font-size: 6.5pt; letter-spacing: .16em; text-transform: uppercase;
-  color: ${MUTED}; margin-bottom: 2.5mm; font-weight: 600; }
+.blk .k { display:flex; align-items:center; gap:1.6mm; font-size: 7pt; letter-spacing: .14em;
+  text-transform: uppercase; color: ${POSCHI_GREEN}; font-weight: 700;
+  margin-bottom: 3mm; padding-bottom: 1.5mm; border-bottom: 1px solid ${BORDER_LIGHT}; }
 .blk.warn .k { color: #B8352E; }
 .blk ul { margin: 0; padding-left: 4mm; }
-.blk li { font-size: 9pt; color: #3C424E; margin-bottom: 1.8mm; }
-.blk .none { font-size: 9pt; color: ${MUTED}; font-style: italic; }
+.blk li { font-size: 9pt; color: #2C313B; margin-bottom: 3mm; line-height: 1.7; padding-left: 1mm; }
+.blk .none { font-size: 9pt; color: ${MUTED}; font-style: italic; line-height: 1.7; margin: 0; }
 
-.rows .r { display: flex; gap: 4mm; margin-bottom: 4.5mm; }
+.rows .r { display: flex; gap: 4.5mm; margin-bottom: 6.5mm; }
 .rows .when { display:flex; align-items:center; gap:1.4mm; font-size: 7pt; letter-spacing: .16em; font-weight: 700; color: ${POSCHI_GREEN};
   white-space: nowrap; padding-top: 1mm; min-width: 21mm; }
 .rows h3 { font-family: 'Nanum Myeongjo', serif; margin: 0 0 1mm; font-size: 10.5pt; font-weight: 700; }
-.rows p { margin: 0; font-size: 9pt; color: #3C424E; }
+.rows p { margin: 0; font-size: 9.5pt; color: #2C313B; line-height: 1.7; max-width: 195mm; }
 .rows .owner { font-size: 7.5pt; color: ${MUTED}; margin-top: 1mm; }
 
-.record { column-count: 2; column-gap: 9mm; }
-.record > div { break-inside: avoid; margin-bottom: 4.5mm; }
-.record .k { font-size: 6.5pt; letter-spacing: .16em; text-transform: uppercase;
-  color: ${MUTED}; margin: 0 0 1.5mm; font-weight: 600; }
-.record .b { margin: 0; font-size: 8.5pt; color: #3C424E; line-height: 1.5; }
+.record { column-count: 2; column-gap: 11mm; }
+/* The whole block moves together or not at all. */
+.record .rec-item { break-inside: avoid; page-break-inside: avoid; margin: 0 0 6.5mm; }
+/* A rule under the heading, not just space: at this size a label and its body
+   are the same grey mass otherwise, and the eye has nothing to catch. */
+.record .k { font-size: 7pt; letter-spacing: .14em; text-transform: uppercase;
+  color: ${POSCHI_GREEN}; font-weight: 700; margin: 0 0 2mm; padding-bottom: 1.5mm;
+  border-bottom: 1px solid ${BORDER_LIGHT}; }
+.record .b { margin: 0; font-size: 9pt; color: #2C313B; line-height: 1.72; }
+.record .b p { margin: 0 0 2.2mm; }
+.record .b p:last-child { margin-bottom: 0; }
 .record .b.none { color: ${MUTED}; font-style: italic; }
 ${CHART_CSS}
 `
@@ -452,10 +459,18 @@ export function buildReportHtml(report: PoschiIntelligenceReport): ReportHtmlRes
       name: i === 0 ? 'Method notes' : 'Method notes (continued)',
       h2: i === 0 ? 'What this report can — and cannot — say.' : 'The record, continued.',
       deck: i === 0 ? 'Definitions, evidence and limits keep the conclusions at the right confidence.' : undefined,
-      body: `<div class="record">${slice.map((b) => `<div class="k">${esc(b.heading)}</div>`
+      // One element per block. They were flat siblings, so `break-inside:
+      // avoid` protected only the heading and a paragraph could split across
+      // the column boundary — leaving its tail stranded at the top of column
+      // two under no heading at all, which is how "Nothing here may be read as
+      // showing that one thing caused another" ended up looking like the start
+      // of a new section.
+      body: `<div class="record">${slice.map((b) => `<div class="rec-item">`
+        + `<div class="k">${esc(b.heading)}</div>`
         + (b.lines.length
-          ? `<p class="b">${b.lines.map(esc).join('<br>')}</p>`
-          : `<p class="b none">${esc(b.empty)}</p>`)).join('')}</div>`,
+          ? `<div class="b">${b.lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`
+          : `<p class="b none">${esc(b.empty)}</p>`)
+        + `</div>`).join('')}</div>`,
     }))
     sectionNo++
   }
