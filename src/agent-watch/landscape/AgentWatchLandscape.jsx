@@ -38,7 +38,7 @@ import {
   WORKSPACES, byId, columnsFor, CARD_W, COL_STEP_Y,
   GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint, PLATFORM_DROP, ago, collapseRuns,
 } from './layout.js'
-import { AgentAvatar } from '../AgentBot.jsx'
+import AgentBot, { AgentAvatar } from '../AgentBot.jsx'
 import HistoryView from './HistoryView.jsx'
 import Workspace from './Workspace.jsx'
 import Modal from './Modal.jsx'
@@ -169,13 +169,25 @@ function HandoffPath({ edge, from, to, onOpen, dimmed }) {
  * dismisses on click and an Escape key are what make "this has taken over the
  * screen" acceptable; without them the only way out is a 17px button.
  */
-function Drawer({ title, subtitle, onClose, children }) {
+/**
+ * @param avatar Optional face for the thing this drawer is about.
+ *
+ * A slot rather than something the drawer derives, because most of what opens
+ * one is not an agent — a tool, an approval, an orchestrator report. Putting a
+ * face on those would say an agent is the subject when the subject is a
+ * decision or a piece of equipment, which is the same borrowed-identity mistake
+ * `portraitFor` refuses by returning null.
+ */
+function Drawer({ title, subtitle, avatar, onClose, children }) {
   return (
     <Modal label={title} onClose={onClose}>
       <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold text-white/90">{title}</h2>
-          {subtitle && <p className="text-[11.5px] text-white/45 mt-0.5">{subtitle}</p>}
+        <div className="flex items-start gap-3 min-w-0">
+          {avatar}
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-white/90">{title}</h2>
+            {subtitle && <p className="text-[11.5px] text-white/45 mt-0.5">{subtitle}</p>}
+          </div>
         </div>
         <button onClick={onClose} className="text-white/40 hover:text-white p-1" aria-label="Close">
           <X size={17} />
@@ -857,11 +869,18 @@ export default function AgentWatchLandscape() {
         <AgentDrawer agentId={openAgent} landscape={view} onClose={() => setOpenAgent(null)} onOpenTask={setOpenTask} />
       )}
       {openTask && (
-        <TaskDrawer taskId={openTask} onClose={() => setOpenTask(null)} onAct={act} busy={busy} />
+        <TaskDrawer
+          taskId={openTask}
+          agents={agents}
+          onClose={() => setOpenTask(null)}
+          onAct={act}
+          busy={busy}
+        />
       )}
       {openApproval && view && (
         <ApprovalDrawer
           approval={view.approvals.find((a) => a.id === openApproval)}
+          agents={agents}
           onClose={() => setOpenApproval(null)}
           onDecide={async (decision) => {
             await act(() => resolveApproval(openApproval, decision))
@@ -904,6 +923,11 @@ function AgentDrawer({ agentId, landscape, onClose, onOpenTask }) {
     <Drawer
       title={summary.name}
       subtitle={`${spec?.workspace ?? summary.category} · ${spec?.role ?? summary.description}`}
+      // The same face the board and the feed use, so opening a card confirms
+      // which agent you clicked rather than asking you to match the name. It
+      // carries the status ring with it, which means the portrait and the
+      // "Available" line below cannot disagree — both read `summary.status`.
+      avatar={<AgentBot agent={summary} size={46} compact />}
       onClose={onClose}
     >
       <div className="flex items-center gap-2 mb-3">
@@ -1020,7 +1044,66 @@ function AgentDrawer({ agentId, landscape, onClose, onOpenTask }) {
 
 // ── Task flow drawer ─────────────────────────────────────────────────────────
 
-function TaskDrawer({ taskId, onClose, onAct, busy }) {
+/**
+ * What Flow Inbox found, when the task was a mailbox lookup.
+ *
+ * ── The summary has to look different from the facts ─────────────────────────
+ *
+ * Sender, subject and date are read off the message and are exactly right. The
+ * summary is written by a model and can be wrong about what the mail said. Set
+ * in the same type at the same weight they read as equally settled, so the
+ * summary is indented under its own attribution naming the model, and the
+ * heading says it out loud.
+ *
+ * ── A missing summary says why ───────────────────────────────────────────────
+ *
+ * `unavailable` (no model) and `not_read` (past the cap, or nothing readable)
+ * are drawn as the sentences they are, never as an empty line. A row that just
+ * stops looks like an empty email.
+ */
+function MailFindings({ outputs }) {
+  const threads = Array.isArray(outputs?.threads) ? outputs.threads : []
+  if (!threads.length || !threads.some((t) => t?.summary)) return null
+
+  const written = threads.filter((t) => t.summary?.state === 'written')
+  const model = written[0]?.summary?.model
+
+  return (
+    <Section title={`Mail · ${threads.length}${written.length ? ` · ${written.length} summarised` : ''}`}>
+      {model && (
+        <p className="text-[9.5px] text-white/35 mb-1.5">
+          Sender, subject and date are read from the message. Summaries are written by {model} and can be wrong.
+        </p>
+      )}
+      {threads.map((t, i) => (
+        <div
+          key={t.threadId ?? i}
+          className="py-1.5 border-b last:border-0"
+          style={{ borderColor: 'var(--color-bg-glass-strong)' }}
+        >
+          <div className="text-[11px] text-white/80 leading-snug">{t.subject || '(no subject)'}</div>
+          <div className="text-[9.5px] text-white/35 mt-0.5">
+            {t.from || 'unknown sender'}{t.date ? ` · ${t.date}` : ''}
+          </div>
+          {t.summary?.state === 'written' ? (
+            <p
+              className="text-[10.5px] text-white/60 leading-snug mt-1 pl-2 border-l"
+              style={{ borderColor: 'rgba(251,113,133,0.4)' }}
+            >
+              {t.summary.text}
+            </p>
+          ) : (
+            <p className="text-[9.5px] text-white/30 mt-1 pl-2">
+              {t.summary?.reason ?? 'No summary.'}
+            </p>
+          )}
+        </div>
+      ))}
+    </Section>
+  )
+}
+
+function TaskDrawer({ taskId, agents, onClose, onAct, busy }) {
   const [d, setD] = useState(null)
   useEffect(() => {
     let alive = true
@@ -1034,7 +1117,17 @@ function TaskDrawer({ taskId, onClose, onAct, busy }) {
   const t = d.task
 
   return (
-    <Drawer title={t.title} subtitle={t.objective} onClose={onClose}>
+    <Drawer
+      title={t.title}
+      subtitle={t.objective}
+      // Whoever is holding the task. `AgentAvatar` falls back to the FlowAgent
+      // mark for a scheduler or the system rather than borrowing a face, so an
+      // unassigned task never appears to have an agent on it.
+      avatar={t.assignedAgentId
+        ? <AgentAvatar actorId={t.assignedAgentId} agents={agents} size={46} />
+        : null}
+      onClose={onClose}
+    >
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-white/45 mb-3">
         <span>{t.status.replace(/_/g, ' ')}</span>
         {t.assignedAgentId && <span>{t.assignedAgentId}</span>}
@@ -1069,6 +1162,8 @@ function TaskDrawer({ taskId, onClose, onAct, busy }) {
         </Section>
       )}
 
+      <MailFindings outputs={t.outputs} />
+
       {d.evidence?.length > 0 && (
         <Section title={`Evidence · ${d.evidence.length}`}>
           {d.evidence.slice(0, 6).map((e) => (
@@ -1098,10 +1193,18 @@ function TaskDrawer({ taskId, onClose, onAct, busy }) {
 
 // ── Approval drawer ──────────────────────────────────────────────────────────
 
-function ApprovalDrawer({ approval, onClose, onDecide, busy }) {
+function ApprovalDrawer({ approval, agents, onClose, onDecide, busy }) {
   if (!approval) return null
   return (
-    <Drawer title={approval.title} subtitle={`Requested by ${approval.requestedByAgentId}`} onClose={onClose}>
+    <Drawer
+      title={approval.title}
+      subtitle={`Requested by ${approval.requestedByAgentId}`}
+      // Who is asking, shown rather than only named. This is the one dialog
+      // where the answer changes what the system does next, and an approval
+      // that cannot say plainly who wants it trains you to click yes.
+      avatar={<AgentAvatar actorId={approval.requestedByAgentId} agents={agents} size={46} />}
+      onClose={onClose}
+    >
       <p className="text-[12px] text-white/70 mb-3">{approval.description}</p>
 
       {/* A prompt that cannot say why it is being shown trains the user to
