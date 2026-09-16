@@ -75,6 +75,15 @@ function costOf(a: DecisionAction): string {
   return bits.join(' · ')
 }
 
+/** A kind the label table does not carry yet.
+ *
+ *  It used to print the word "undefined" against a real reason, and two lines
+ *  below it called `.toLowerCase()` on the same missing value and threw. Adding
+ *  an explanation kind should not be able to do either — the raw kind is worse
+ *  writing than the label and is still true. */
+const labelFor = (kind: string): string =>
+  EXPLANATION_LABEL[kind as keyof typeof EXPLANATION_LABEL] ?? String(kind).replace(/_/g, ' ')
+
 function explanationLines(explanations: Explanation[]): string[] {
   const live = explanations.filter((e) => e.liveness === 'live')
   const out: string[] = []
@@ -86,14 +95,14 @@ function explanationLines(explanations: Explanation[]): string[] {
 
   out.push(`${live.length} explanation(s) fit this data equally well. Nothing here separates them:`)
   for (const e of live) {
-    out.push(`  - ${EXPLANATION_LABEL[e.kind]}${e.isDefault ? ' (default)' : ''} — ${e.reason}`)
+    out.push(`  - ${labelFor(e.kind)}${e.isDefault ? ' (default)' : ''} — ${e.reason}`)
   }
 
   for (const e of explanations.filter((x) => x.liveness === 'ruled_out')) {
-    out.push(`Ruled out: ${EXPLANATION_LABEL[e.kind].toLowerCase()} — ${e.reason}`)
+    out.push(`Ruled out: ${labelFor(e.kind).toLowerCase()} — ${e.reason}`)
   }
   for (const e of explanations.filter((x) => x.liveness === 'undetermined')) {
-    out.push(`Cannot be assessed: ${EXPLANATION_LABEL[e.kind].toLowerCase()} — ${e.reason}`)
+    out.push(`Cannot be assessed: ${labelFor(e.kind).toLowerCase()} — ${e.reason}`)
   }
   return out
 }

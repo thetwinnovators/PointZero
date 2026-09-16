@@ -199,3 +199,146 @@ describe('icons', () => {
     expect(h).toMatch(/<svg[^>]*>[\s\S]*?<\/svg>\s*HIGH/)
   })
 })
+
+// ── The usability sections ───────────────────────────────────────────────────
+//
+// These were ingested, validated, scanned for personal fields and then read by
+// nothing, so a report about a product answered neither of the two questions
+// its owner asks. What matters in the drawing is the same thing that matters in
+// the data: an unmeasured step must not look like an empty one.
+
+const USABILITY = (over: Record<string, unknown> = {}) => ({
+  metricId: 'booking_funnel', title: 'Booking funnel',
+  steps: [
+    { id: 'a', name: 'Viewed', reached: 1000, instrumented: true, event: 'viewed', note: '',
+      shareOfEntry: 1, dropFromPrevious: null, afterBlind: false },
+    { id: 'b', name: 'Photo entered', reached: null, instrumented: false, event: null, note: '',
+      shareOfEntry: null, dropFromPrevious: null, afterBlind: false },
+    { id: 'c', name: 'Booked', reached: 400, instrumented: true, event: 'booked', note: '',
+      shareOfEntry: 0.4, dropFromPrevious: null, afterBlind: true },
+  ],
+  reading: {
+    drops: [], largestDrop: null,
+    blindSegments: [{ afterId: 'a', afterName: 'Viewed', stageIds: ['b'], stageNames: ['Photo entered'],
+      beforeId: 'c', beforeName: 'Booked' }],
+    instrumentedCount: 2, stageCount: 3, hasBlindSpot: true,
+  },
+  surfaces: [
+    { path: '/book/:id', name: 'Booking page', visits: 1000, exits: 300, exitRate: 0.3,
+      stalls: null, stallRate: null, medianDwellMs: 5000, clickThroughRate: 0.4, note: '' },
+    { path: '/book/:id/pay', name: 'Payment', visits: 400, exits: null, exitRate: null,
+      stalls: null, stallRate: null, medianDwellMs: null, clickThroughRate: null, note: '' },
+  ],
+  stallDefinition: null, hasBlindSpot: true,
+  ...over,
+})
+
+describe('the funnel says what it cannot see', () => {
+  it('draws an uninstrumented step as unmeasured rather than as zero', () => {
+    const h = html({ usability: [USABILITY()] })
+    expect(h).toContain('not tracked — this step sends back no data')
+    // The hatch, not a bar. A bar of any length is a count, and there is none.
+    expect(h).toContain('fill="url(#unmeasured)"')
+  })
+
+  it('refuses a drop across a blind step, in words', () => {
+    const h = html({ usability: [USABILITY()] })
+    expect(h).toContain('drop-off cannot be measured across an untracked step')
+    expect(h).toContain('No two steps in a row both send back data')
+  })
+
+  it('caps what the largest measured drop may be read as', () => {
+    const h = html({ usability: [USABILITY()] })
+    expect(h).toContain('among the steps being watched')
+  })
+
+  it('tells the reader to instrument before acting', () => {
+    expect(html({ usability: [USABILITY()] }))
+      .toContain('Add tracking to the untracked steps before acting on any of these numbers')
+  })
+})
+
+describe('the surfaces section', () => {
+  it('leaves a missing rate as missing', () => {
+    const h = html({ usability: [USABILITY()] })
+    expect(h).toContain('exit rate not tracked on this screen')
+    expect(h).toContain('main-action rate not tracked on this screen')
+  })
+
+  it('withholds stalls when nobody said what a stall is', () => {
+    const h = html({ usability: [USABILITY()] })
+    expect(h).toContain('Nobody said how long someone has to sit on a screen')
+  })
+
+  it('names the threshold when there is one', () => {
+    const h = html({ usability: [USABILITY({ stallDefinition: 'over 90 seconds without acting' })] })
+    expect(h).toContain('A visit counts as &quot;stalled&quot; when it is over 90 seconds without acting.')
+  })
+})
+
+describe('the document can be navigated', () => {
+  // "I don't see the recommendations" in a twenty-page document is a
+  // navigation failure before it is anything else.
+  it('carries a contents page naming every section', () => {
+    const h = html()
+    expect(h).toContain('Contents')
+    expect(h).toContain('What is in this report.')
+    for (const name of ['Executive readout', 'Business recommendations', 'What to consider next'])
+      expect(h, name).toContain(`class="toc-name">${name}`)
+  })
+
+  it('calls the recommendations what they are', () => {
+    expect(html()).toContain('BUSINESS RECOMMENDATIONS'.toLowerCase().replace(/^./, 'B'))
+    expect(html()).toContain('Business recommendations')
+  })
+})
+
+describe('nothing is silently dropped', () => {
+  // It used to be `recommendations.slice(0, 4)`, which threw the rest away
+  // without a word — the same failure as a sheet with `overflow: hidden`.
+  it('prints every recommendation, however many there are', () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({
+      action: `Recommendation number ${i}`, rationale: 'x', priority: 'medium', requiresApproval: true,
+    }))
+    const h = html({ recommendations: many })
+    for (const r of many) expect(h, r.action).toContain(r.action)
+    expect(h).toContain('Business recommendations (continued)')
+  })
+
+  it('says how many there are rather than leaving it to be counted', () => {
+    expect(html({ recommendations: [{ action: 'a' }, { action: 'b' }] }))
+      .toContain('2 recommendations')
+  })
+})
+
+describe('a pair of figures is labelled with what it is', () => {
+  const chart = (design: string) => ({
+    chartId: 'chart_booking_funnel', kind: 'grouped_bar', title: 'Booking',
+    subtitle: '', points: [
+      { label: 'Mobile web', value: 0.127, n: 100, numerator: 13, interval: null },
+      { label: 'Desktop web', value: 0.183, n: 100, numerator: 18, interval: null },
+    ],
+    metric: { metricId: 'booking_funnel', title: 'Booking', unit: 'rate',
+      directionality: 'higher_is_better', comparisonDesign: design },
+    connectPoints: false, breakAfterIndex: null, warnings: [], footnote: 'f', provenance: {},
+  })
+  const withChart = (design: string) => html({
+    charts: [chart(design)],
+    decisions: [{ metric: 'booking_funnel', headline: 'Held at 15.1%.', explanations: [],
+      bestDiagnostic: null, actionsByBranch: [], causalUpgrade: null, leverGapNote: null,
+      measurementGaps: [] }],
+  })
+
+  // The defect this replaced: two segments drawn as "before" and "now", under a
+  // headline saying the metric was flat.
+  it('refuses to call two segments a change over time', () => {
+    const h = withChart('different_segments')
+    expect(h).toContain('two different groups, not a change over time')
+    expect(h).toContain('Mobile web')
+    expect(h).not.toContain('than before')
+  })
+
+  it('calls a movement a movement when the design supports one', () => {
+    expect(withChart('same_population_over_time')).toContain('than before')
+  })
+})

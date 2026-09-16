@@ -147,7 +147,7 @@ describe('funnelLines', () => {
 
   it('opens with how much of the funnel is visible at all', () => {
     const lines = funnelLines(readFunnel({ stages: [seen('a', 100), blind('b'), seen('c', 40)] }))
-    expect(lines[0]).toBe('2 of 3 stage(s) emit an event.')
+    expect(lines[0]).toContain('Of the 3 steps in this flow, 2 report their own numbers and 1 does not')
   })
 
   // Order is the finding. A largest-drop sentence read first invites the
@@ -157,8 +157,8 @@ describe('funnelLines', () => {
     const lines = funnelLines(readFunnel({
       stages: [seen('a', 100, 'Started'), seen('b', 90, 'Email'), blind('c', 'Basics'), seen('d', 40, 'Done')],
     }))
-    const blindAt = lines.findIndex((l) => l.includes('Nobody can see'))
-    const dropAt = lines.findIndex((l) => l.includes('Largest measured drop'))
+    const blindAt = lines.findIndex((l) => l.includes('Nothing is tracked at'))
+    const dropAt = lines.findIndex((l) => l.includes('biggest drop we can measure'))
     expect(blindAt).toBeGreaterThanOrEqual(0)
     expect(dropAt).toBeGreaterThan(blindAt)
   })
@@ -173,7 +173,7 @@ describe('funnelLines', () => {
 
   it('explains what a blind stage does to the numbers either side', () => {
     const lines = funnelLines(readFunnel({ stages: [seen('a', 100), blind('b')] }))
-    expect(lines.join(' ')).toMatch(/counted against the last step that does emit/)
+    expect(lines.join(' ')).toMatch(/still counted in the total for/)
   })
 
   // The sentence that stops a measurement artefact being read as a finding.
@@ -181,27 +181,28 @@ describe('funnelLines', () => {
     const lines = funnelLines(readFunnel({
       stages: [seen('a', 100), seen('b', 60), blind('c')],
     }))
-    expect(lines.join(' ')).toContain('largest drop that CAN be seen')
+    expect(lines.join(' ')).toContain('biggest drop among the steps we can see')
   })
 
   it('does not qualify it when the whole funnel is instrumented', () => {
     const lines = funnelLines(readFunnel({ stages: [seen('a', 100), seen('b', 60)] }))
-    expect(lines.join(' ')).not.toContain('CAN be seen')
-    expect(lines.join(' ')).toContain('Largest measured drop: 40%')
+    expect(lines.join(' ')).not.toContain('among the steps we can see')
+    expect(lines.join(' ')).toContain('The biggest drop we can measure is')
+    expect(lines.join(' ')).toContain('40%')
   })
 
   it('says outright when nothing can be measured, rather than going quiet', () => {
     const lines = funnelLines(readFunnel({ stages: [seen('a', 100), blind('b'), seen('c', 40)] }))
-    expect(lines.join(' ')).toContain('no drop-off can be measured at all')
-    expect(lines.join(' ')).not.toContain('Largest measured drop')
+    expect(lines.join(' ')).toContain('drop-off cannot be measured anywhere in this flow')
+    expect(lines.join(' ')).not.toContain('biggest drop we can measure')
   })
 
   it('counts a single blind stage in words and several in a list', () => {
     const one = funnelLines(readFunnel({ stages: [seen('a', 10), blind('b', 'Basics')] })).join(' ')
-    expect(one).toContain('Nobody can see "Basics"')
+    expect(one).toContain('Nothing is tracked at "Basics"')
     const two = funnelLines(readFunnel({
       stages: [seen('a', 10), blind('b', 'Basics'), blind('c', 'Photo')],
     })).join(' ')
-    expect(two).toContain('2 stages ("Basics", "Photo")')
+    expect(two).toContain('2 steps ("Basics", "Photo")')
   })
 })

@@ -43,6 +43,113 @@ export interface HtmlPdfOptions {
   subject?: string
 }
 
+/**
+ * Move content out of any sheet that does not fit, into a copy of it.
+ *
+ * ── Measured, because estimating it kept being wrong ─────────────────────────
+ *
+ * The generator packs the record section against a height budget, and two
+ * successive attempts at that arithmetic were out by nearly a factor of two:
+ * the space BETWEEN items dominates when the items are short, and two-column
+ * wrapping is not predictable from string length. A report with 120 limitations
+ * produced eleven sheets that printed as nineteen pages.
+ *
+ * That matters beyond tidiness. A sheet carries the classification, the report
+ * id and the version in its footer; when one sheet becomes two printed pages,
+ * the second page carries none of them, and a page separated from the others
+ * then says nothing about what it is or how it may be handled.
+ *
+ * So the browser is asked. It already has the laid-out document, and the only
+ * honest measurement of whether something fits is the one the renderer makes.
+ * Overflowing items move into a clone of their own sheet — same header, same
+ * footer, marked "(continued)" — until every sheet is one page.
+ */
+export async function repaginate(page: import('playwright').Page): Promise<void> {
+  await page.evaluate(() => {
+    const PX_PER_MM = 96 / 25.4
+    const PAGE_H = 210 * PX_PER_MM
+    // Tolerance ABOVE the page height, not below it. Every sheet has
+    // `min-height: 210mm`, so a sheet that fits perfectly measures exactly one
+    // page — and a limit of "page minus two" made every one of them read as
+    // overflowing. The pass then split sheets that were already correct, each
+    // clone measured a full page again, and it made the document longer on
+    // every iteration.
+    const LIMIT = PAGE_H + 2
+
+    const fits = (el: HTMLElement) => el.getBoundingClientRect().height <= LIMIT
+
+    // Walk the sheets rather than repeatedly taking the first that overflows.
+    // Taking the first and bailing when it cannot be split meant a single
+    // unsplittable sheet stopped the pass before it reached the ones that
+    // needed it — the record stayed overflowing and nothing said so.
+    const done = new WeakSet<HTMLElement>()
+    for (let guard = 0; guard < 400; guard++) {
+      const over = [...document.querySelectorAll<HTMLElement>('.sheet')]
+        .find((s) => !fits(s) && !done.has(s))
+      if (!over) break
+
+      // Only the record flows. Every other section is authored to fit, and
+      // moving part of a chart or a scorecard would separate a figure from the
+      // sentence that qualifies it.
+      const record = over.querySelector<HTMLElement>('.record')
+      if (!record) { done.add(over); continue }
+      const itemsIn = (r: HTMLElement) => [...r.querySelectorAll<HTMLElement>(':scope > .rec-item')]
+      const linesIn = (it: HTMLElement) => [...it.querySelectorAll<HTMLElement>(':scope > .b > p')]
+      if (itemsIn(record).length === 0) { done.add(over); continue }
+
+      const next = over.cloneNode(true) as HTMLElement
+      const nextRecord = next.querySelector<HTMLElement>('.record')!
+      nextRecord.replaceChildren()
+      const h2 = next.querySelector('h2')
+      if (h2 && !/continued/i.test(h2.textContent ?? '')) h2.textContent = 'The record, continued.'
+      const deck = next.querySelector('.deck')
+      if (deck) deck.remove()
+      over.after(next)
+
+      // Move whole blocks from the end until the original fits, keeping order.
+      while (!fits(over) && itemsIn(record).length >= 2) {
+        nextRecord.prepend(itemsIn(record).at(-1)!)
+      }
+
+      // One block taller than a page. Moving it again cannot help — it has to
+      // be opened up. A block is a heading and its lines, and the lines are
+      // what flows: the tail of them moves into a copy of the block that keeps
+      // the same heading marked "(continued)", so no line lands under a heading
+      // that is not its own, and none is lost between the two.
+      //
+      // This is the case that produced the defect: 120 limitations arrived as a
+      // single block, four sheets each held exactly one of them, and each of
+      // those sheets printed as two pages with the classification on only the
+      // first.
+      const last = itemsIn(record).at(-1)
+      if (!fits(over) && last && linesIn(last).length >= 2) {
+        const tail = last.cloneNode(false) as HTMLElement
+        const head = last.querySelector<HTMLElement>(':scope > .k')
+        if (head) {
+          const h = head.cloneNode(true) as HTMLElement
+          if (!/continued/i.test(h.textContent ?? '')) h.textContent = `${h.textContent ?? ''} (continued)`
+          tail.append(h)
+        }
+        const body = document.createElement('div')
+        body.className = 'b'
+        tail.append(body)
+        nextRecord.prepend(tail)
+        while (!fits(over)) {
+          const rest = linesIn(last)
+          if (rest.length < 2) break
+          body.prepend(rest.at(-1)!)
+        }
+      }
+
+      // Nothing moved: an unsplittable block on its own sheet. Mark it so the
+      // pass moves on to the sheets it can still help instead of looping, and
+      // drop the empty clone rather than printing a blank page.
+      if (nextRecord.childElementCount === 0) next.remove()
+      if (!fits(over)) done.add(over)
+    }
+  })
+}
+
 export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer> {
   const b = await browser()
   const page = await b.newPage()
@@ -52,6 +159,7 @@ export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer
     // left a fallback face on a client's desk.
     await page.setContent(html, { waitUntil: 'load' })
     await page.emulateMedia({ media: 'print' })
+    await repaginate(page)
     const raw = await page.pdf({
       width: '297mm',
       height: '210mm',

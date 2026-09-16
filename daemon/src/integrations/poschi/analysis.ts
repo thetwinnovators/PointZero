@@ -33,6 +33,7 @@ import { EXPLANATION_LABEL } from './decisions/explanations.js'
 import { POSCHI_CONTEXT_PATH, type ContextLoad } from './decisions/context.js'
 import { contextNote } from './decisions/render.js'
 import { chartsFor } from './charts/eligibility.js'
+import { usabilityFor } from './charts/usability.js'
 import type { AnalysisMode } from './charts/model.js'
 
 /**
@@ -382,13 +383,17 @@ export function recommendationsFromDecisions(decisions: MetricDecision[]): Repor
         action: `${d.headline} — ${d.bestDiagnostic.text}`,
         priority: d.causalUpgrade ? 'high' : 'medium',
         requiresApproval: true,
+        metric: d.metric,
       })
     }
     // Ranked above the diagnostics on purpose. "Plot it by day" is advice you
     // can follow and learn nothing from while a stage in the middle of the
     // funnel emits nothing.
     for (const gap of d.measurementGaps ?? []) {
-      out.push({ action: `${d.metric.replace(/_/g, ' ')}: ${gap}`, priority: 'high', requiresApproval: true })
+      out.push({
+        action: `${d.metric.replace(/_/g, ' ')}: ${gap}`,
+        priority: 'high', requiresApproval: true, metric: d.metric,
+      })
     }
     for (const group of d.actionsByBranch) {
       for (const a of group.actions.filter((x) => x.kind === 'remedial')) {
@@ -398,6 +403,7 @@ export function recommendationsFromDecisions(decisions: MetricDecision[]): Repor
           requiresApproval: true,
           repoPaths: a.repoPaths,
           featureFlag: a.featureFlag,
+          metric: d.metric,
         })
       }
     }
@@ -453,6 +459,9 @@ export function buildReportDraft(input: {
     // Decided once, here, where both the payload and the context are in hand.
     // Neither renderer gets to decide what a number may be drawn as.
     charts: chartsFor(report, context, input.version ?? 1, { mode: input.mode, now }),
+    // Ordered stages and per-surface aggregates, read once here so the funnel
+    // in the picture is the same funnel the decisions were made from.
+    usability: usabilityFor(report),
     // What a metric cannot see is a property of the metric, not of any one
     // week's figures, so it belongs on every report that carries that metric.
     limitations: [

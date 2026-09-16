@@ -486,22 +486,31 @@ export function measurementGapsFor(metric: PoschiMetricInput): string[] {
       ? `between "${blind.afterName}" and "${blind.beforeName}"`
       : blind.afterName ? `after "${blind.afterName}"`
         : blind.beforeName ? `before "${blind.beforeName}"` : 'across the flow'
+    // Plain language, because this is read by the person who has to decide
+    // whether to pay for the tracking. "That stage emits nothing" is the fact;
+    // the reason it matters is that a number they already trust is wrong.
+    const blamed = blind.afterName ? `"${blind.afterName}"` : 'the step before it'
     out.push(
-      `Instrument ${names} ${where}. ${blind.stageIds.length > 1 ? 'Those stages emit' : 'That stage emits'} `
-      + 'nothing, so anyone lost there is counted against the last step that does — and no drop-off in this '
-      + 'funnel can be attributed to a surface until it does.',
+      `Add tracking to ${names}, ${where}. `
+      + `${blind.stageIds.length > 1 ? 'Those steps send' : 'That step sends'} back no data at all, so `
+      + `anyone who gives up there is still counted in the total for ${blamed}, the last step that does `
+      + `report. Two things follow: ${blamed} looks better than it really is, and nothing in this funnel `
+      + 'can be blamed on a specific screen until the missing steps start reporting.',
     )
   }
   if (funnel.blindSegments.length > 0 && funnel.largestDrop) {
     const d = funnel.largestDrop
     out.push(
-      `The largest drop that can be seen is ${Math.round(d.dropRate * 1000) / 10}% between "${d.fromName}" `
-      + `and "${d.toName}". It is not necessarily the largest one: a stage that emits nothing cannot produce `
-      + 'a drop however many people leave there.',
+      `The biggest drop we can currently see is ${Math.round(d.dropRate * 1000) / 10}% between `
+      + `"${d.fromName}" and "${d.toName}" — ${d.lost.toLocaleString('en-US')} of the `
+      + `${d.fromReached.toLocaleString('en-US')} people who got that far. Treat it as the biggest drop `
+      + 'among the steps being watched, not the biggest drop overall: a step that sends no data cannot '
+      + 'show a drop, however many people leave there.',
     )
   } else if (funnel.stageCount >= 2 && !funnel.largestDrop) {
     out.push(
-      'No two consecutive stages both emit events, so no drop-off can be measured anywhere in this funnel.',
+      'No two steps in a row both send back data, so drop-off cannot be measured anywhere in this funnel. '
+      + 'There is no number here to act on yet — the first piece of work is the tracking itself.',
     )
   }
   return out

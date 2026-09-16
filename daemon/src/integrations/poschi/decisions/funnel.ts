@@ -145,39 +145,66 @@ export function funnelLines(reading: FunnelReading): string[] {
   const out: string[] = []
   if (reading.stageCount === 0) return out
 
+  // ── Written to be understood, not to be precise-sounding ──
+  //
+  // This text is read by the business owner, not by an analyst. "4 of 5 stages
+  // emit an event" is accurate and tells them nothing: it does not say what an
+  // event is, why it matters, or what goes wrong when one is missing. Every
+  // sentence below states the fact and then what it means for the number the
+  // reader is about to look at.
+  const missing = reading.stageCount - reading.instrumentedCount
   out.push(
-    `${reading.instrumentedCount} of ${reading.stageCount} stage(s) emit an event.`,
+    missing === 0
+      ? `Every one of the ${reading.stageCount} steps in this flow reports its own numbers, so the `
+        + 'drop-off between any two of them is measured rather than estimated.'
+      : `Of the ${reading.stageCount} steps in this flow, ${reading.instrumentedCount} report their own `
+        + `numbers and ${missing} ${missing === 1 ? 'does' : 'do'} not. A step that reports nothing is `
+        + 'invisible here: we cannot say how many people reached it, and we cannot say how many gave '
+        + 'up on it.',
   )
 
   for (const b of reading.blindSegments) {
     const stages = b.stageNames.length === 1
       ? `"${b.stageNames[0]}"`
-      : `${b.stageNames.length} stages (${b.stageNames.map((n) => `"${n}"`).join(', ')})`
+      : `${b.stageNames.length} steps (${b.stageNames.map((n) => `"${n}"`).join(', ')})`
     const where = b.afterName && b.beforeName
-      ? `between "${b.afterName}" and "${b.beforeName}"`
-      : b.afterName ? `after "${b.afterName}"`
-        : b.beforeName ? `before "${b.beforeName}"` : 'across the whole flow'
+      ? `, which sits between "${b.afterName}" and "${b.beforeName}"`
+      : b.afterName ? `, which comes right after "${b.afterName}"`
+        : b.beforeName ? `, which comes right before "${b.beforeName}"` : ''
+    const blamed = b.afterName ? `"${b.afterName}"` : 'the step before it'
     out.push(
-      `Nobody can see ${stages} ${where} — those stages emit nothing, so anyone lost there is `
-      + 'counted against the last step that does emit.',
+      `Nothing is tracked at ${stages}${where}. Because no data comes back from there, anyone who gives `
+      + `up at that point is still counted in the total for ${blamed} — the last step that does report. `
+      + `That makes ${blamed} look better than it is, and it hides however many people are being lost at `
+      + `${stages} itself.`,
     )
   }
 
   if (!reading.largestDrop) {
-    out.push('No two consecutive stages both emit events, so no drop-off can be measured at all.')
+    out.push(
+      'No two steps in a row both report their numbers, so drop-off cannot be measured anywhere in this '
+      + 'flow. Any drop-off figure quoted for this funnel today would be measuring across a step nobody '
+      + 'is watching.',
+    )
     return out
   }
 
   const d = reading.largestDrop
+  const kept = d.fromReached - d.lost
   out.push(
-    `Largest measured drop: ${pct(d.dropRate)} between "${d.fromName}" and "${d.toName}" `
-    + `(${d.lost} of ${d.fromReached}).`,
+    `The biggest drop we can measure is between "${d.fromName}" and "${d.toName}". `
+    + `${d.fromReached.toLocaleString('en-US')} people reached "${d.fromName}"; `
+    + `${kept.toLocaleString('en-US')} of them went on to "${d.toName}", and `
+    + `${d.lost.toLocaleString('en-US')} did not. That is ${pct(d.dropRate)} of everyone who got that far.`,
   )
   if (reading.hasBlindSpot) {
     out.push(
-      'That is the largest drop that CAN be seen, not necessarily the largest one. A stage that emits '
-      + 'nothing cannot produce a drop however many people leave there.',
+      'Read that as the biggest drop among the steps we can see, which is not the same as the biggest '
+      + 'drop. A step that reports nothing can never show a drop, no matter how many people give up '
+      + 'there — so the worst step in this flow may simply be missing from the list above. Adding '
+      + 'tracking to those steps is what would settle it.',
     )
   }
   return out
 }
+

@@ -80,6 +80,11 @@ export interface ReportRecommendation {
   /** The flag gating that area, when one is recorded. What a staged rollout
    *  would actually be switched on with. */
   featureFlag?: string | null
+  /** Which metric this responds to, when it came from a decision about one.
+   *  Carried so a renderer can put the movement next to the recommendation
+   *  rather than leaving the reader to find it three sections earlier.
+   *  Optional: a fallback recommendation is about the report, not a metric. */
+  metric?: string
 }
 
 /**
@@ -168,6 +173,14 @@ export interface PoschiIntelligenceReport {
    *  the same one. Two renderers each deciding for themselves is two chances to
    *  join points that should not be joined, and only one of them gets tested. */
   charts?: import('../charts/eligibility.js').ChartSpec[]
+
+  /** Where people stop, and which screens they stall on — derived from the
+   *  ordered stages and per-surface aggregates in the inbound payload.
+   *
+   *  On the record for the same reason as the charts. It also answers the
+   *  owner's two plainest questions, and until it was carried here it was
+   *  ingested, checked for personal fields, and then read by nothing. */
+  usability?: import('../charts/usability.js').UsabilityReading[]
 
   /** What the data cannot tell you, carried on the report itself so it travels
    *  with every export and every delivery. */

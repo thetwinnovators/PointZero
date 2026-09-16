@@ -416,7 +416,7 @@ describe('the decision section in the PDF', () => {
     if (!r.ok) return
     const t = await textOf(r.bytes)
     expect(t.toUpperCase()).toContain('WHAT TO CONSIDER NEXT')
-    expect(t).toContain('Cheapest thing that separates')
+    expect(t).toContain('Cheapest way to find out which one it is')
   })
 
   it('states the absence rather than dropping the heading', async () => {
