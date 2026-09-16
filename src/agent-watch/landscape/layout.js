@@ -91,8 +91,12 @@ export const WORKSPACES = [
   },
   {
     id: 'flow-research',
-    workspace: 'Research Studio',
-    role: 'Finds, compares, and verifies evidence',
+    // Renamed from "Research Studio". The old name and role described a
+    // literature desk, and the board read as though its job were to fetch
+    // sources — which is how its examples ended up being about one product's
+    // customers rather than about any of the owner's goals.
+    workspace: 'Opportunity & Learning Studio',
+    role: 'Finds income opportunities, product and system improvements, and evidence',
     accent: '#38bdf8',
   },
   {
@@ -179,7 +183,25 @@ export const byId = Object.fromEntries(WORKSPACES.map((w) => [w.id, w]))
 //
 // `planned` agents get intentions rather than examples, and the tab says so —
 // offering a phrase that reaches nothing is the same failure in a quieter form.
-const lookup = (text) => ({ text, type: 'lookup' })
+const lookup = (text, goal) => ({ text, type: 'lookup', ...(goal ? { goal } : {}) })
+
+/** Plan-backed, so the template's `preferredAgentId` routes the work rather
+ *  than the wording — see the note above Flow Research's list. */
+const research = (text, goal) => ({ text, type: 'research_question', ...(goal ? { goal } : {}) })
+
+/**
+ * The goal a piece of work is for.
+ *
+ * Flow Research serves five of these and the others one or two, so a flat list
+ * of phrases reads as one undifferentiated job. Naming the goal on the row is
+ * what stops "find me opportunities" from meaning everything and therefore
+ * nothing — and it is the same vocabulary the Orchestrator should be attaching
+ * work to.
+ */
+export const GOAL_CATEGORIES = [
+  'Income', 'Product', 'Flow Trade', 'Knowledge', 'Agents',
+  'Wealth', 'Operations', 'Venture', 'Poschi',
+]
 
 export const USE_CASES = {
   'flow-watch': [
@@ -187,28 +209,70 @@ export const USE_CASES = {
     lookup('Monitor whether anything has gone quiet this week'),
     lookup('Watch for failures across the scheduled work'),
   ],
+  // ── Flow Research is not the Poschi research agent ────────────────────────
+  //
+  // The first version of this list was every example about salons, providers
+  // and booking software — one product's customers. That quietly redefined a
+  // cross-domain agent as a domain one, and the board would have taught it:
+  // the examples are where someone learns what an agent is FOR.
+  //
+  // Grouped by goal, because Flow Research serves five of them and a flat list
+  // reads as one. Poschi Intelligence remains the only Poschi-specific agent;
+  // Flow Research helps it only when the Orchestrator asks a cross-domain
+  // question, and does not take over its business-intelligence role.
+  // ── Why every one of these is `research_question` and not `lookup` ────────
+  //
+  // A lookup has no plan, so the orchestrator picks the agent by `canHandle` —
+  // and these phrases are full of other agents' trigger words by necessity.
+  // "Worth VALIDATING this month" belongs to Flow Lab's rule; "OPPORTUNITIES"
+  // belongs to Venture Flow's; "paper-TRADE evidence" to Flow Trade's. That is
+  // not a naming accident, it is what cross-domain research work sounds like:
+  // it names the domain it is researching.
+  //
+  // `research_question` has a plan template whose steps both name
+  // flow-research, so the plan routes the work and the wording cannot steal it.
+  // The alternative — rewording every line to dodge nine other regexes — would
+  // have produced stilted prompts nobody would type, which defeats their second
+  // job as examples.
   'flow-research': [
-    // The chain is the point here: research, then extract evidence. Both steps
-    // of that template prefer flow-research, so it stays with this agent.
-    { text: 'Find out what scheduling platforms charge providers for payments in 2026', type: 'research_question' },
-    { text: 'Gather evidence on why small salons stop using booking software', type: 'research_question' },
-    lookup('Compare sources on AI agent pricing models'),
+    research('Find practical revenue opportunities that fit my existing products and skills', 'Income'),
+    research('Find buyers already paying for a workflow FlowAgent could improve', 'Income'),
+    research('Compare credible ways to monetize one of my current applications', 'Income'),
+    research('Identify a small product or automation worth validating this month', 'Income'),
+
+    research('Identify the highest-leverage FlowAgent improvement from recent task outcomes', 'Product'),
+    research('Find where agent tasks fail, stall, repeat work, or need manual correction', 'Product'),
+    research('Compare agent-system patterns that would improve reliability', 'Product'),
+
+    // Research about trading, which is not the same as changing how it trades.
+    // Flow Trade keeps its own risk and execution boundaries; nothing here can
+    // reach them, and the card says so.
+    research('Identify strategies that lack adequate out-of-sample paper-trade evidence', 'Flow Trade'),
+    research('Find the market regimes where current strategies underperform', 'Flow Trade'),
+    research('Compare methods for evaluating expectancy and avoiding overfitting', 'Flow Trade'),
+
+    research('Audit the knowledge base for gaps, staleness, contradictions and duplicates', 'Knowledge'),
+    research('Find reusable lessons from completed tasks, decisions and experiments', 'Knowledge'),
+    research('Find recommendations that were made but never had an outcome recorded', 'Knowledge'),
+
+    research('Investigate recurring agent failure modes from recent agent runs', 'Agents'),
+    research('Compare agent recommendations against what actually happened', 'Agents'),
   ],
   'venture-flow': [
     // The only place the four-agent chain is genuinely wanted.
-    { text: 'Frame the opportunity in provider onboarding drop-off', type: 'venture_opportunity_evaluation' },
-    { text: 'Is there a real market for automated rota cover', type: 'venture_opportunity_evaluation' },
-    lookup('Turn this problem into a testable hypothesis: stylists abandon signup'),
+    { text: 'Is there a viable income opportunity in the tools I already own', type: 'venture_opportunity_evaluation' },
+    { text: 'Frame the opportunity behind a workflow people pay to avoid doing', type: 'venture_opportunity_evaluation' },
+    lookup('Turn this into a testable hypothesis: small teams will pay to automate reporting'),
   ],
   'flow-critic': [
-    lookup('Review the hypothesis about provider churn for weak assumptions'),
-    lookup('Challenge the evidence behind the onboarding claim'),
-    lookup('Assess quality of the sources gathered on booking abandonment'),
+    lookup('Challenge the willingness-to-pay evidence behind this opportunity'),
+    lookup('Review this hypothesis for weak assumptions and missing evidence'),
+    lookup('Assess quality of the sources gathered on this question'),
   ],
   'flow-lab': [
-    lookup('Design an experiment to validate that reminders reduce no-shows'),
-    lookup('Design a cheap test for the pricing hypothesis'),
-    lookup('Measure whether a shorter signup helps'),
+    lookup('Design a low-cost demand test for this opportunity'),
+    lookup('Design an experiment to validate this before any engineering work'),
+    lookup('Measure whether this change actually improved the outcome'),
   ],
   'poschi-intelligence': [
     lookup('Analyse the latest Poschi report'),

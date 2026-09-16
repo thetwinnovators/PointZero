@@ -103,3 +103,58 @@ describe('prewritten flows', () => {
     for (const id of Object.keys(USE_CASES)) expect(placed.has(id), id).toBe(true)
   })
 })
+
+// ── Flow Research is cross-domain, not the Poschi research agent ─────────────
+//
+// The first version of this list made every Flow Research example about salons,
+// providers and booking software — one product's customers. That is a quiet but
+// complete redefinition: the examples are where a person learns what an agent is
+// FOR, so a cross-domain agent advertised with one domain's questions becomes a
+// domain agent in practice, whatever its description says.
+//
+// Poschi Intelligence stays the only Poschi-specific agent.
+describe('Flow Research covers the whole system', () => {
+  const research = useCasesFor('flow-research')
+  const goals = new Set(research.map((c) => c.goal).filter(Boolean))
+
+  it('serves income, the product, trading research, knowledge and the agents', () => {
+    for (const g of ['Income', 'Product', 'Flow Trade', 'Knowledge', 'Agents']) {
+      expect(goals.has(g), g).toBe(true)
+    }
+  })
+
+  it('leads with income rather than burying it', () => {
+    expect(research[0].goal).toBe('Income')
+  })
+
+  // The regression, stated as the thing it is: no Flow Research example may be
+  // about one product's customers.
+  it('has no Poschi-domain examples', () => {
+    const domain = /salon|stylist|provider|booking|no.?show|rota|poschi/i
+    for (const c of research) {
+      expect(domain.test(c.text), `"${c.text}"`).toBe(false)
+    }
+  })
+
+  // The other half: the domain agent keeps its domain.
+  it('leaves Poschi to Poschi Intelligence', () => {
+    for (const c of useCasesFor('poschi-intelligence')) {
+      expect(/poschi/i.test(c.text), `"${c.text}"`).toBe(true)
+    }
+  })
+
+  // Venture, Critic and Lab are general-purpose too — they evaluate whatever
+  // Research brings, which is not always a booking product.
+  it('does not tie the downstream chain to one product either', () => {
+    const domain = /salon|stylist|provider onboarding|booking software|no.?show|rota/i
+    for (const id of ['venture-flow', 'flow-critic', 'flow-lab']) {
+      for (const c of useCasesFor(id)) {
+        expect(domain.test(c.text), `${id}: "${c.text}"`).toBe(false)
+      }
+    }
+  })
+
+  it('names a goal on every Flow Research example', () => {
+    for (const c of research) expect(c.goal, `"${c.text}"`).toBeTruthy()
+  })
+})

@@ -344,8 +344,14 @@ export const FLOW_RESEARCH_DEFINITION: AgentDefinition = {
   shortName: 'Research',
   category: 'learning',
   maturity: 'prototype',
-  description: 'Retrieves and compares sources, extracts evidence, proposes candidate knowledge.',
-  capabilities: ['source retrieval', 'source comparison', 'evidence extraction', 'contradiction detection'],
+  description: 'Finds evidence-backed income opportunities, product improvements, trading-research '
+    + 'inputs, knowledge gaps and system-improvement ideas. Learns from approved outcomes and proposes '
+    + 'reviewable knowledge. It does not change strategy, code, memory, permissions or financial '
+    + 'controls on its own.',
+  capabilities: [
+    'opportunity research', 'source retrieval', 'source comparison',
+    'evidence extraction', 'contradiction detection', 'knowledge gap analysis',
+  ],
   readableScopes: ['knowledge', 'topics', 'graph'],
   writableScopes: ['evidence', 'memory_candidates'],
   requiredPermissionLevel: 'recommendation',
@@ -355,7 +361,13 @@ export const FLOW_RESEARCH_DEFINITION: AgentDefinition = {
   canRequestApproval: true,
   toolIds: ['web_research', 'knowledge_base'],
   status: 'available',
-  statusMessage: 'Gathers evidence from the web and the document library. Held at prototype until it has run against real objectives.',
+  // Cross-domain on purpose. Poschi Intelligence is the only Poschi-specific
+  // agent; this one serves every goal the owner has — income, the FlowAgent
+  // product, Flow Trade research, knowledge quality, agent reliability. It can
+  // be asked a Poschi question by the Orchestrator, but it does not take over
+  // Poschi Intelligence's business-intelligence role.
+  statusMessage: 'Researches opportunities and evidence across every goal, not one product. '
+    + 'Held at prototype until it has run against real objectives.',
 }
 
 export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {

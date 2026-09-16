@@ -70,6 +70,19 @@ function typeFor(text) {
 
 const titleFrom = (s) => (s.length <= 60 ? s : `${s.slice(0, 57).trim()}…`)
 
+/** Keeps the authored order rather than sorting: the groups are written
+ *  income-first on purpose, and alphabetising would bury it under "Agents". */
+function groupByGoal(cases) {
+  const out = []
+  for (const c of cases) {
+    const key = c.goal ?? null
+    const last = out[out.length - 1]
+    if (last && last[0] === key) last[1].push(c)
+    else out.push([key, [c]])
+  }
+  return out
+}
+
 export default function UseCasesTab({ agents, onOpenTask }) {
   const [saved, setSaved] = useState(readSaved)
   const [draft, setDraft] = useState({ text: '', agentId: '' })
@@ -223,7 +236,19 @@ export default function UseCasesTab({ agents, onOpenTask }) {
                   : 'No prewritten flows for this agent yet.'}
               </p>
             ) : (
-              cases.map((c) => <Row key={c.text} text={c.text} type={c.type} agentId={w.id} />)
+              // Grouped by goal where an agent serves several. Flow Research
+              // covers income, the product, trading research, knowledge and the
+              // agents themselves; fifteen rows in one column read as a single
+              // undifferentiated job, which is the reading this whole change
+              // exists to correct.
+              groupByGoal(cases).map(([goal, rows]) => (
+                <div key={goal ?? '_'} className="mb-1.5">
+                  {goal && (
+                    <div className="text-[9px] uppercase tracking-wide text-white/25 pl-8 mt-1.5">{goal}</div>
+                  )}
+                  {rows.map((c) => <Row key={c.text} text={c.text} type={c.type} agentId={w.id} />)}
+                </div>
+              ))
             )}
           </section>
         )
