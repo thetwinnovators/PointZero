@@ -548,6 +548,77 @@ export class FlowOsStore {
     return { events: rows.map((r) => this.toEvent(r)), total: counted?.n ?? 0 }
   }
 
+  /**
+   * How each agent's work turned out, in three windows.
+   *
+   * ── What this deliberately does NOT say ──────────────────────────────────
+   *
+   * It counts outcomes; it does not rank effort or worth, and the difference
+   * matters because the numbers invite exactly that reading. Flow Watch settles
+   * a task every thirty minutes by design and Venture Flow settles one when a
+   * real opportunity turns up, so "most completed" puts the metronome above the
+   * work every time. The counts are true and the league table they suggest is
+   * not, which is why the caller is given `implemented` as well: an agent that
+   * has never been built has no record, and a zero next to a name reads as
+   * failure rather than as absence.
+   *
+   * `blocked` is not the opposite of `completed` either. Flow Research refusing
+   * to invent an answer is the system working, and this session added the
+   * behaviour deliberately. So blocked is returned beside completed rather than
+   * subtracted from it, and `selfClearingUnknown` is not guessed at here.
+   *
+   * Windows are measured on `completed_at` for settled work — when it finished,
+   * not when it was asked for. A task raised last week and finished today
+   * belongs to today, which is what "completed today" means to a reader.
+   */
+  agentScoreboard(now: Date = new Date()): {
+    agents: Array<{
+      agentId: string
+      completedToday: number
+      completedWeek: number
+      completedAll: number
+      blockedNow: number
+      failedAll: number
+      lastCompletedAt: string | null
+    }>
+    dayStart: string
+    weekStart: string
+  } {
+    // UTC day, matching how the history calendar groups. Stated rather than
+    // assumed: a reader in New York sees their evening counted under tomorrow.
+    const dayStart = new Date(Date.UTC(
+      now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(),
+    )).toISOString()
+    const weekStart = new Date(Date.parse(dayStart) - 6 * 86_400_000).toISOString()
+
+    const rows = this.db.prepare(`
+      SELECT assigned_agent_id AS agentId,
+        SUM(CASE WHEN status = 'completed' AND completed_at >= @dayStart  THEN 1 ELSE 0 END) AS completedToday,
+        SUM(CASE WHEN status = 'completed' AND completed_at >= @weekStart THEN 1 ELSE 0 END) AS completedWeek,
+        SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completedAll,
+        SUM(CASE WHEN status = 'blocked'   THEN 1 ELSE 0 END) AS blockedNow,
+        SUM(CASE WHEN status = 'failed'    THEN 1 ELSE 0 END) AS failedAll,
+        MAX(CASE WHEN status = 'completed' THEN completed_at END) AS lastCompletedAt
+      FROM os_tasks
+      WHERE assigned_agent_id IS NOT NULL
+      GROUP BY assigned_agent_id
+    `).all({ dayStart, weekStart }) as Row[]
+
+    return {
+      agents: rows.map((r) => ({
+        agentId: r.agentId,
+        completedToday: r.completedToday ?? 0,
+        completedWeek: r.completedWeek ?? 0,
+        completedAll: r.completedAll ?? 0,
+        blockedNow: r.blockedNow ?? 0,
+        failedAll: r.failedAll ?? 0,
+        lastCompletedAt: r.lastCompletedAt ?? null,
+      })),
+      dayStart,
+      weekStart,
+    }
+  }
+
   listEvents(
     opts: { taskId?: string; actorId?: string; types?: string[]; since?: string; limit?: number } = {},
   ): FlowEvent[] {

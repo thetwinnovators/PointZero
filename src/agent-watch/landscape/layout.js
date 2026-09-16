@@ -150,6 +150,101 @@ export const WORKSPACES = [
 
 export const byId = Object.fromEntries(WORKSPACES.map((w) => [w.id, w]))
 
+// ── What you can actually ask each agent ─────────────────────────────────────
+//
+// Eleven agents, and nothing on the board says what to type to reach any of
+// them. The card lists capabilities in the system's own words — "task health",
+// "mailbox_lookup" — which name the machinery rather than the request.
+//
+// Every line below was written against the agent's own `canHandle` regex in the
+// daemon, so each one routes to the agent it is listed under. That is the whole
+// value: a suggestion that gets handed to a different agent is worse than no
+// suggestion, because it teaches you the board is wrong about itself. If a
+// routing rule changes, these have to change with it.
+//
+// ── Why each one carries its `type` ─────────────────────────────────────────
+//
+// The first version inferred the task type from the wording, the way the New
+// Work form does, and that broke the guarantee above on the very first row.
+// "Monitor whether anything has gone quiet this week" is filed under Flow Watch
+// and matched the `whether` rule, so it ran as a venture evaluation — whose
+// plan template assigns every step to Research, Venture, Critic and Lab. The
+// phrase reached Flow Watch's routing rule and the plan sent the work
+// elsewhere, which is exactly the failure the list exists to avoid.
+//
+// So `lookup` is the default: it has no plan template, which leaves the
+// orchestrator to pick an agent by `canHandle` — the rule these phrases were
+// written against. A multi-step type is named only where the chain IS the
+// point, and there the steps' own `preferredAgentId`s are what route the work.
+//
+// `planned` agents get intentions rather than examples, and the tab says so —
+// offering a phrase that reaches nothing is the same failure in a quieter form.
+const lookup = (text) => ({ text, type: 'lookup' })
+
+export const USE_CASES = {
+  'flow-watch': [
+    lookup('Check what needs attention right now'),
+    lookup('Monitor whether anything has gone quiet this week'),
+    lookup('Watch for failures across the scheduled work'),
+  ],
+  'flow-research': [
+    // The chain is the point here: research, then extract evidence. Both steps
+    // of that template prefer flow-research, so it stays with this agent.
+    { text: 'Find out what scheduling platforms charge providers for payments in 2026', type: 'research_question' },
+    { text: 'Gather evidence on why small salons stop using booking software', type: 'research_question' },
+    lookup('Compare sources on AI agent pricing models'),
+  ],
+  'venture-flow': [
+    // The only place the four-agent chain is genuinely wanted.
+    { text: 'Frame the opportunity in provider onboarding drop-off', type: 'venture_opportunity_evaluation' },
+    { text: 'Is there a real market for automated rota cover', type: 'venture_opportunity_evaluation' },
+    lookup('Turn this problem into a testable hypothesis: stylists abandon signup'),
+  ],
+  'flow-critic': [
+    lookup('Review the hypothesis about provider churn for weak assumptions'),
+    lookup('Challenge the evidence behind the onboarding claim'),
+    lookup('Assess quality of the sources gathered on booking abandonment'),
+  ],
+  'flow-lab': [
+    lookup('Design an experiment to validate that reminders reduce no-shows'),
+    lookup('Design a cheap test for the pricing hypothesis'),
+    lookup('Measure whether a shorter signup helps'),
+  ],
+  'poschi-intelligence': [
+    lookup('Analyse the latest Poschi report'),
+    lookup('What does the Poschi data say about provider activation'),
+    lookup('Read the Poschi weekly and tell me what changed'),
+  ],
+  'flow-trade': [
+    lookup('Show the trading scorecard and expectancy by regime'),
+    lookup('Which trading setups are actually validated'),
+    lookup('What is the drawdown on the current strategies'),
+  ],
+  operations: [
+    lookup('Check whether any scheduled job has failed this week'),
+    lookup('Is anything overdue in the task system'),
+    lookup('Report on the health of my scheduled workflows'),
+  ],
+  'flow-inbox': [
+    { text: 'See if I got any emails from hello@deeperlearning.producthunt.com', type: 'mailbox_lookup' },
+    { text: 'Summarise the mail from my accountant this week', type: 'mailbox_lookup' },
+    // "Did anything arrive about the invoice" was here and reached Flow Inbox
+    // only through the `mailbox_lookup` type. Typed into New Work it names no
+    // mailbox and goes to web research — so as a line to copy it taught the
+    // wrong lesson. These are examples as much as buttons.
+    { text: 'Did any mail arrive about the invoice', type: 'mailbox_lookup' },
+  ],
+  // Coordinates rather than executes: its `canHandle` returns false for
+  // everything, so listing phrases that "reach" it would be inventing a door.
+  'flow-orchestrator': [],
+  // Declared in the architecture, not built. Intentions, clearly labelled.
+  'flow-money': [],
+}
+
+export function useCasesFor(agentId) {
+  return USE_CASES[agentId] ?? []
+}
+
 // ── Status and maturity vocabulary ───────────────────────────────────────────
 //
 // Each carries a word as well as a colour, because status must never be

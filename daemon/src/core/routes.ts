@@ -464,6 +464,40 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     }
   })
 
+  /**
+   * Outcomes per agent, for the scoreboard tabs.
+   *
+   * The registry is joined in here rather than left to the page, so an agent
+   * that was never built arrives marked `implemented: false` instead of as a
+   * row of zeroes. A zero beside a name reads as "tried and achieved nothing";
+   * for a blueprint agent the truth is that there was nothing to try with.
+   */
+  app.get('/os/scoreboard', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const board = store.agentScoreboard()
+    const snapshots = agents.snapshotAll()
+    const byAgent = new Map(board.agents.map((a) => [a.agentId, a]))
+
+    return {
+      dayStart: board.dayStart,
+      weekStart: board.weekStart,
+      agents: snapshots.map((a) => {
+        const s = byAgent.get(a.id)
+        return {
+          agentId: a.id,
+          name: a.name,
+          implemented: a.hasImplementation && a.maturity !== 'planned',
+          completedToday: s?.completedToday ?? 0,
+          completedWeek: s?.completedWeek ?? 0,
+          completedAll: s?.completedAll ?? 0,
+          blockedNow: s?.blockedNow ?? 0,
+          failedAll: s?.failedAll ?? 0,
+          lastCompletedAt: s?.lastCompletedAt ?? null,
+        }
+      }),
+    }
+  })
+
   app.get('/os/learning', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const learningTypes = store.listEvents({ limit: 500 })

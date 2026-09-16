@@ -39,6 +39,15 @@ import {
   GRID_GAP_X, GRID_GAP_Y, STATUS, TOOL_ACCESS, isBlueprint, PLATFORM_DROP, ago, collapseRuns,
 } from './layout.js'
 import AgentBot, { AgentAvatar } from '../AgentBot.jsx'
+import UseCasesTab from './UseCasesTab.jsx'
+import { OutcomesTab, ProductivityTab } from './ScoreboardTabs.jsx'
+
+const TABS = [
+  { key: 'watch', label: 'Agent Watch' },
+  { key: 'use-cases', label: 'Use cases' },
+  { key: 'outcomes', label: 'Complete vs Block' },
+  { key: 'productivity', label: 'Productivity' },
+]
 import HistoryView from './HistoryView.jsx'
 import Workspace from './Workspace.jsx'
 import Modal from './Modal.jsx'
@@ -346,6 +355,7 @@ export default function AgentWatchLandscape() {
   const [busy, setBusy] = useState(false)
 
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [tab, setTab] = useState('watch')
   const [openAgent, setOpenAgent] = useState(null)
   const [openTask, setOpenTask] = useState(null)
   const [openApproval, setOpenApproval] = useState(null)
@@ -654,6 +664,27 @@ export default function AgentWatchLandscape() {
         </div>
       </header>
 
+      {/* ── Tabs ──
+          The landscape stays first and stays the default: it is the only view
+          that shows what is happening now, and the other three are about what
+          already happened or what you could ask for. */}
+      <nav className="flex items-center gap-1 -mt-1" role="tablist" aria-label="Agent views">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className="text-[11.5px] px-2.5 py-1 rounded-t border-b-2 transition-colors"
+            style={tab === t.key
+              ? { borderColor: '#2dd4bf', color: 'rgba(255,255,255,0.9)' }
+              : { borderColor: 'transparent', color: 'rgba(255,255,255,0.45)' }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
       {error && (
         <div className="rounded-xl border p-3 flex items-start gap-2.5"
           style={{ borderColor: 'rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.08)' }}>
@@ -672,7 +703,15 @@ export default function AgentWatchLandscape() {
         </div>
       )}
 
-      <div className="landscape-grid">
+      {tab !== 'watch' && (
+        <div className="rounded-xl border p-4" style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
+          {tab === 'use-cases' && <UseCasesTab agents={agents} onOpenTask={setOpenTask} />}
+          {tab === 'outcomes' && <OutcomesTab />}
+          {tab === 'productivity' && <ProductivityTab />}
+        </div>
+      )}
+
+      <div className="landscape-grid" hidden={tab !== 'watch'}>
         {/* ── The landscape ── */}
         <div
           ref={stageRef}

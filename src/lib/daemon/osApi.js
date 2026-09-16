@@ -48,6 +48,7 @@ export const getOsApprovals  = (status) => call(`/os/approvals${status ? `?statu
 export const resolveApproval = (id, decision, note) =>
   call(`/os/approvals/${encodeURIComponent(id)}`, 'POST', { decision, note })
 export const getOsLearning   = () => call('/os/learning')
+export const getOsScoreboard = () => call('/os/scoreboard')
 export const getOsGoals      = () => call('/os/goals')
 
 // Giving the agents work. Until these existed the only way to start anything
