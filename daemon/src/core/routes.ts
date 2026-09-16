@@ -18,6 +18,7 @@ import { SUPERSESSION_CODES, type SupersessionCode } from './contracts/index.js'
 import {
   importPoschiReport, analysisTaskFor,
 } from '../integrations/poschi/ingest/import.js'
+import { checkReportInput } from '../integrations/poschi/ingest/schema.js'
 import { classifyUpload } from '../integrations/poschi/ingest/classify.js'
 import { savePoschiContext } from '../integrations/poschi/decisions/context.js'
 import { exportReportPdf } from '../integrations/poschi/reports/export.js'
@@ -661,6 +662,114 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     const task = await orchestrator.submitRequest(analysisTaskFor(result.record, result.report))
     return { accepted: true, import: result.record, task }
   })
+
+  // ── Regenerating a report from the payload it came from ───────────────────
+  //
+  // The analysis changes. Sections get added — the funnel and the per-screen
+  // aggregates were parsed, checked for personal fields and then read by
+  // nothing for months — and every report drafted before that change is
+  // missing them. The payload is still on the task that analysed it, so the
+  // report can be built again rather than the data being re-uploaded.
+  //
+  // ── It never overwrites ───────────────────────────────────────────────────
+  //
+  // A regenerated report is a NEW VERSION, produced by a new task, and the
+  // original is left exactly as it was. Two reasons, and both are the same
+  // reason:
+  //
+  //   An approval binds to a sha256 of the exported bytes. Rewriting a report
+  //   in place would leave that approval pointing at a document nobody
+  //   approved, and nothing downstream could tell.
+  //
+  //   The old report may already have been sent. What a client has on their
+  //   desk has to stay findable, and "v1, superseded by v2" is a record;
+  //   silently different bytes under the same id is not.
+  //
+  // It also runs the whole pipeline again, Critic included, rather than
+  // re-rendering the stored draft. A report that skipped review because it was
+  // "only a re-render" would be the one document in this system whose findings
+  // nobody checked.
+  app.post<{ Params: { taskId: string }; Body: { reason?: string } }>(
+    '/os/poschi/reports/:taskId/regenerate',
+    async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+
+      const task = store.getTask(req.params.taskId)
+      if (!task) { reply.code(404); return { error: 'no such task' } }
+      if (task.type !== 'poschi_report_analysis') {
+        reply.code(400)
+        return { error: 'that task is not a Poschi report analysis' }
+      }
+
+      const raw = (task.inputs as any)?.poschiReport
+      if (!raw) {
+        reply.code(400)
+        return {
+          error: 'this task carries no source payload, so its report cannot be rebuilt',
+          detail: 'Reports imported before the payload was retained on the task can only be regenerated '
+            + 'by uploading the original file again.',
+        }
+      }
+
+      // Re-validated, not trusted. It has been sitting in a database since it
+      // was written, the schema has moved on, and the one thing worse than
+      // refusing to regenerate is regenerating from something that no longer
+      // parses the way the analysis assumes.
+      const check = checkReportInput(raw)
+      if (!check.ok) {
+        reply.code(400)
+        return {
+          error: 'the stored payload no longer validates against the current schema',
+          rejections: check.rejections.slice(0, 5),
+        }
+      }
+
+      // The next version is one past the highest this report has reached,
+      // across every task that has analysed it. Counting regenerations would
+      // give the same number twice if one of them failed.
+      const reportId = check.report.reportId
+      let highest = 0
+      for (const t of store.listTasks({ limit: 500 })) {
+        if (t.type !== 'poschi_report_analysis') continue
+        if ((t.inputs as any)?.poschiReport?.report_id !== reportId) continue
+        const v = Number((t.outputs as any)?.poschiReport?.version ?? (t.inputs as any)?.reportVersion ?? 1)
+        if (Number.isFinite(v) && v > highest) highest = v
+      }
+
+      const nextVersion = Math.max(1, highest) + 1
+      const submitted = await orchestrator.submitRequest(analysisTaskFor(
+        {
+          id: `regen_${task.id}`,
+          reportId,
+          status: 'accepted',
+          receivedAt: new Date().toISOString(),
+        } as any,
+        check.report,
+        {
+          version: nextVersion,
+          regeneratedFromTaskId: task.id,
+          reason: req.body?.reason ? String(req.body.reason).slice(0, 400) : undefined,
+        },
+      ))
+
+      await os.bus.emit({
+        type: 'task_started',
+        actorType: 'system', actorId: 'poschi-intelligence',
+        title: `Regenerating ${reportId} at v${nextVersion}`,
+        summary: `Rebuilding from the payload on ${task.id}. The existing report is untouched: this `
+          + 'produces a new version, reviewed by the Critic like any other.',
+        metadata: { fromTaskId: task.id, taskId: submitted.id, reportId, version: nextVersion },
+      })
+
+      return {
+        accepted: true,
+        reportId,
+        version: nextVersion,
+        regeneratedFromTaskId: task.id,
+        task: submitted,
+      }
+    },
+  )
 
   // ── Filing reports into My Documents ───────────────────────────────────────
   //

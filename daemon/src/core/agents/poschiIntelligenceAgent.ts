@@ -113,8 +113,15 @@ export function createPoschiIntelligenceAgent(): FlowAgentCapability {
       // owns, not a tool call. The agent still reaches nothing outside this
       // machine, and `toolIds` stays empty.
       const businessContext = loadPoschiContext()
+      // The version comes off the task when one was set, which is how a
+      // regeneration produces v2 of a report rather than a second v1 of it.
+      // A first analysis sets nothing and `buildReportDraft` defaults to 1.
+      const version = Number((context.task.inputs as any)?.reportVersion)
       const draft = buildReportDraft({
-        report, agentId: POSCHI_INTELLIGENCE_DEFINITION.id, context: businessContext,
+        report,
+        agentId: POSCHI_INTELLIGENCE_DEFINITION.id,
+        context: businessContext,
+        ...(Number.isFinite(version) && version >= 1 ? { version } : {}),
       })
       const evidence = report.metrics.map((m) =>
         evidenceFrom(report, m, POSCHI_INTELLIGENCE_DEFINITION.id, context.task.id))

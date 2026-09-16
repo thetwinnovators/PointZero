@@ -224,3 +224,65 @@ describe('the agent and the business context', () => {
     expect(POSCHI_INTELLIGENCE_DEFINITION.toolIds).toEqual([])
   })
 })
+
+// ── Regeneration ─────────────────────────────────────────────────────────────
+//
+// Rebuilding a report from the payload still attached to its task is how a
+// report drafted before a section existed gets that section. The version is
+// what makes it safe: an approval binds to a hash of the exported bytes, so a
+// rebuild that came back as v1 again would leave the old approval pointing at
+// a document nobody had read, with nothing downstream able to tell.
+describe('rebuilding a report from the payload it came from', () => {
+  it('drafts at the version the task carries', async () => {
+    const r = await agent.execute(ctx({}, task({
+      inputs: { poschiReport: REPORT, reportVersion: 4 },
+    })))
+    expect(r.status).toBe('completed')
+    expect((r.outputs?.poschiReportDraft as any).version).toBe(4)
+  })
+
+  it('drafts at version 1 when nothing says otherwise', async () => {
+    const r = await agent.execute(ctx({}, task({ inputs: { poschiReport: REPORT } })))
+    expect(r.status).toBe('completed')
+    expect((r.outputs?.poschiReportDraft as any).version).toBe(1)
+  })
+
+  // A version that arrived broken must not silently become something else.
+  it('ignores a version that is not one', async () => {
+    for (const bad of ['', 'two', 0, -3, null]) {
+      const r = await agent.execute(ctx({}, task({
+        inputs: { poschiReport: REPORT, reportVersion: bad },
+      })))
+      expect(r.status, String(bad)).toBe('completed')
+      expect((r.outputs?.poschiReportDraft as any).version, String(bad)).toBe(1)
+    }
+  })
+
+  // The whole point of rebuilding: the sections that did not exist when the
+  // original was drafted are present in the rebuild.
+  it('carries the usability sections the original could not have had', async () => {
+    const withFunnel = {
+      ...REPORT,
+      metrics: REPORT.metrics.map((m: any, i: number) => (i > 0 ? m : {
+        ...m,
+        stages: [
+          { id: 'a', name: 'Signed up', reached: 100, instrumented: true, event: 'e', note: '' },
+          { id: 'b', name: 'Photo', reached: null, instrumented: false, event: null, note: '' },
+        ],
+        pages: [{
+          path: '/book/:id', name: 'Booking', visits: 100, exits: 20, stalls: null,
+          median_dwell_ms: 1000, click_through_rate: 0.4, note: '',
+        }],
+        stall_definition: null,
+      })),
+    }
+    const r = await agent.execute(ctx({}, task({
+      inputs: { poschiReport: withFunnel, reportVersion: 2 },
+    })))
+    expect(r.status).toBe('completed')
+    const draft = r.outputs?.poschiReportDraft as any
+    expect(draft.usability).toHaveLength(1)
+    expect(draft.usability[0].steps[1].reached).toBeNull()
+    expect(draft.usability[0].surfaces[0].exitRate).toBeCloseTo(0.2)
+  })
+})

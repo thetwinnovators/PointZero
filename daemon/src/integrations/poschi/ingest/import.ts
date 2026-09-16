@@ -254,12 +254,36 @@ export function importPoschiReport(input: ImportInput): ImportResult {
 /** The task that analyses an accepted import. Shaped so the Poschi Intelligence
  *  agent finds the report where it looks for it, and so the provenance travels
  *  with the work rather than being left behind in the import record. */
-export function analysisTaskFor(record: PoschiReportImport, report: PoschiReportInput) {
+/**
+ * The analysis task for a validated report.
+ *
+ * `opts` exists for regeneration. Re-running the analysis on the same payload
+ * after the analysis itself has changed produces a DIFFERENT document, and
+ * without a version to build it at, that document would carry the same
+ * `report.id` and the same `version: 1` as the one it differs from. Two
+ * documents claiming to be the same version of the same report is the exact
+ * failure the version field exists to prevent — the approval binds to a hash of
+ * the bytes, so the older approval would silently come to refer to a file
+ * nobody had read.
+ */
+export function analysisTaskFor(
+  record: PoschiReportImport,
+  report: PoschiReportInput,
+  opts: { version?: number; regeneratedFromTaskId?: string; reason?: string } = {},
+) {
   return {
-    title: `Analyse Poschi report ${record.reportId}`,
+    title: opts.regeneratedFromTaskId
+      ? `Regenerate Poschi report ${record.reportId} at v${opts.version ?? 1}`
+      : `Analyse Poschi report ${record.reportId}`,
     objective: `analyse the poschi intelligence report for ${report.period.from} to ${report.period.to}`,
     type: 'poschi_report_analysis',
     inputs: {
+      // Read by the intelligence agent, which builds the draft at this version
+      // rather than always at 1. Absent for a first analysis, which is 1.
+      ...(opts.version ? { reportVersion: opts.version } : {}),
+      ...(opts.regeneratedFromTaskId
+        ? { regeneratedFromTaskId: opts.regeneratedFromTaskId, regenerationReason: opts.reason ?? null }
+        : {}),
       poschiReport: {
         schema_version: report.schemaVersion,
         report_type: report.reportType,

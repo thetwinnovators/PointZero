@@ -248,6 +248,44 @@ describe('the task handed to the agent', () => {
     expect((task.inputs as any).domainScope).toBe(POSCHI_SCOPE)
   })
 
+  // ── Regeneration ──
+  //
+  // The analysis changes, and a report drafted before that change is missing
+  // whatever was added. Rebuilding it from the payload still on its task is the
+  // answer, and the only thing that makes it safe is the version: without one,
+  // the rebuilt document carries the same `report.id` and the same `version: 1`
+  // as the one it differs from, and the approval bound to the old bytes comes
+  // to point at a file nobody read.
+  it('builds a regeneration at the version it was given', () => {
+    const r = manual(bytes(GOOD))
+    if (!r.ok) throw new Error('fixture failed')
+    const task = analysisTaskFor(r.record, r.report, { version: 3, regeneratedFromTaskId: 'task_old' })
+    expect((task.inputs as any).reportVersion).toBe(3)
+    expect((task.inputs as any).regeneratedFromTaskId).toBe('task_old')
+    expect(task.title).toContain('Regenerate')
+    expect(task.title).toContain('v3')
+  })
+
+  it('says in its own title that it is a rebuild, not a new week', () => {
+    const r = manual(bytes(GOOD))
+    if (!r.ok) throw new Error('fixture failed')
+    expect(analysisTaskFor(r.record, r.report).title).not.toContain('Regenerate')
+  })
+
+  it('leaves a first analysis without a version, so it defaults to 1', () => {
+    const r = manual(bytes(GOOD))
+    if (!r.ok) throw new Error('fixture failed')
+    expect((analysisTaskFor(r.record, r.report).inputs as any).reportVersion).toBeUndefined()
+  })
+
+  it('carries the same payload into a regeneration as into a first analysis', () => {
+    const r = manual(bytes(GOOD))
+    if (!r.ok) throw new Error('fixture failed')
+    const first = analysisTaskFor(r.record, r.report)
+    const again = analysisTaskFor(r.record, r.report, { version: 2, regeneratedFromTaskId: 't' })
+    expect((again.inputs as any).poschiReport).toEqual((first.inputs as any).poschiReport)
+  })
+
   it('round-trips through the agent gate it will actually face', async () => {
     const { checkReportInput } = await import('../schema.js')
     const r = manual(bytes(GOOD))
