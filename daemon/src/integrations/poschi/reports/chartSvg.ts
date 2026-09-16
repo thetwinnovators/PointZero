@@ -158,11 +158,30 @@ export function chartSvg(spec: ChartSpec, { width = 560 } = {}): string {
   }
 
   const labelW = 132
-  const rowH = 26
-  const gap = 8
   const padR = 56
+
+  // ── The chart has a height budget, like everything else on the sheet ──
+  //
+  // A fixed row height meant the chart grew with the number of segments, and a
+  // metric with eight of them pushed the blocks beside it under the band pinned
+  // to the foot of the sheet — where the text is in the file and invisible on
+  // the page. The rows share a budget instead: more of them means tighter rows.
+  //
+  // Below the floor a row cannot carry a readable label, so the chart stops
+  // drawing rows and SAYS how many it left out. Cropping silently and shrinking
+  // into a grey smear lose the same rows; only one of them tells you.
+  const BUDGET = 232
+  const FLOOR = 17
+  const shown = Math.min(pts.length, Math.max(1, Math.floor(BUDGET / FLOOR)))
+  const omitted = pts.length - shown
+  const drawn = pts.slice(0, shown)
+  const slot = Math.min(34, BUDGET / Math.max(1, shown))
+  const rowH = Math.round(slot * 0.76)
+  const gap = Math.round(slot * 0.24)
+  const barFont = Math.min(9.5, Math.max(6.5, slot * 0.34)).toFixed(1)
+  const nFont = Math.min(7.5, Math.max(5.5, slot * 0.26)).toFixed(1)
   const plotW = width - labelW - padR
-  const h = pts.length * (rowH + gap)
+  const h = shown * (rowH + gap)
   const max = axisMax(pts.map((p) => p.value), isRate)
   const x = (v: number) => (max > 0 ? Math.max(1, (v / max) * plotW) : 1)
 
@@ -170,21 +189,21 @@ export function chartSvg(spec: ChartSpec, { width = 560 } = {}): string {
   // the data in.
   const ticks = [0, max / 2, max]
 
-  const bars = pts.map((p, i) => {
+  const bars = drawn.map((p, i) => {
     const y = i * (rowH + gap)
     const w = x(p.value)
     const iv = p.interval
     const lo = iv ? x(Math.max(0, iv.low)) : null
     const hi = iv ? x(Math.min(max, iv.high)) : null
     return `
-      <text x="0" y="${y + rowH / 2 + 4}" font-size="9.5" fill="${INK}">${esc(p.label)}</text>
+      <text x="0" y="${y + rowH / 2 + 4}" font-size="${barFont}" fill="${INK}">${esc(p.label)}</text>
       <rect x="${labelW}" y="${y}" width="${w}" height="${rowH}" rx="1.5" fill="${POSCHI_GREEN}" opacity="0.92"/>
       ${iv ? `<line x1="${labelW + lo!}" x2="${labelW + hi!}" y1="${y + rowH / 2}" y2="${y + rowH / 2}"
               stroke="#10141C" stroke-opacity=".55" stroke-width="1.2"/>
              <line x1="${labelW + lo!}" x2="${labelW + lo!}" y1="${y + 6}" y2="${y + rowH - 6}" stroke="#10141C" stroke-opacity=".55" stroke-width="1.2"/>
              <line x1="${labelW + hi!}" x2="${labelW + hi!}" y1="${y + 6}" y2="${y + rowH - 6}" stroke="#10141C" stroke-opacity=".55" stroke-width="1.2"/>` : ''}
-      <text x="${labelW + w + 7}" y="${y + rowH / 2 + 4}" font-size="9.5" font-weight="700" fill="${INK}">${esc(fmt(p.value, isRate))}</text>
-      ${p.n != null ? `<text x="${labelW + w + 7}" y="${y + rowH / 2 + 15}" font-size="7.5" fill="${MUTED}">n=${p.n.toLocaleString('en-GB')}</text>` : ''}`
+      <text x="${labelW + w + 7}" y="${y + rowH / 2 + 4}" font-size="${barFont}" font-weight="700" fill="${INK}">${esc(fmt(p.value, isRate))}</text>
+      ${p.n != null ? `<text x="${labelW + w + 7}" y="${y + rowH / 2 + Number(barFont) + 3}" font-size="${nFont}" fill="${MUTED}">n=${p.n.toLocaleString('en-GB')}</text>` : ''}`
   }).join('')
 
   const grid = ticks.map((t) => `
@@ -201,6 +220,11 @@ export function chartSvg(spec: ChartSpec, { width = 560 } = {}): string {
          aria-label="${esc(spec.title)}">
       <g transform="translate(0,8)">${grid}${bars}</g>
     </svg>
+    ${omitted > 0
+      ? `<div class="chart-f" style="color:#B8352E">${omitted} further `
+        + `${omitted === 1 ? 'category is' : 'categories are'} not drawn here — there is no room to label `
+        + 'them legibly on one page. Every value is in the data this chart was built from.</div>'
+      : ''}
     ${warnText.length ? `<ul class="chart-w">${warnText.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     <div class="chart-f">${esc(spec.footnote)}</div>
   </div>`

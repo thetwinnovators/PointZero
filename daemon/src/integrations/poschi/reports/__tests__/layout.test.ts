@@ -20,6 +20,7 @@
 import { describe, it, expect, afterAll } from 'vitest'
 import { chromium, type Browser } from 'playwright'
 import { buildReportHtml } from '../reportHtml.js'
+import { repaginate } from '../htmlPdf.js'
 import { REPORT_WITH_EVERYTHING } from './fixtures.js'
 
 let browser: Browser | null = null
@@ -41,6 +42,12 @@ async function measure(html: string): Promise<SheetFit[]> {
   try {
     await page.setContent(html, { waitUntil: 'load' })
     await page.emulateMedia({ media: 'print' })
+    // The document that gets PRINTED, not the one the builder emitted. The fit
+    // happens in `repaginate` — sheets flow, charts tighten, and what still
+    // cannot fit is scaled — so measuring the raw HTML tests an artefact
+    // nobody ever sees. Skipping this step is why a fixture that overflows by
+    // 64px passed every assertion in this file.
+    await repaginate(page)
     return await page.evaluate(() => {
       const PAGE_H = 210 * (96 / 25.4)
       return [...document.querySelectorAll<HTMLElement>('.sheet')].map((s, index) => {
@@ -114,4 +121,61 @@ describe('every sheet shows everything on it', () => {
     const hidden = (await measure(buildReportHtml(many).html)).filter((s) => s.hiddenBy > 1)
     expect(hidden, JSON.stringify(hidden, null, 1)).toEqual([])
   }, 120_000)
+})
+
+// ── The case the sample fixture was too small to expose ──────────────────────
+//
+// Everything above passed against a report with two metrics and one funnel.
+// The first real one — five metrics, four funnels, eleven recommendations —
+// had nineteen of its fifty sheets running past the band pinned to their foot,
+// with the tail of each sitting underneath it: in the file, invisible on the
+// page. A fixture that cannot overflow cannot test the thing that stops
+// overflow.
+describe('a dense report still fits', () => {
+  const dense = () => {
+    const r = REPORT_WITH_EVERYTHING()
+    r.decisions = Array.from({ length: 5 }, (_, i) => ({
+      ...r.decisions[0],
+      metric: `metric_number_${i}`,
+      headline: `Metric number ${i} moved this period, and here is a headline long enough to wrap.`,
+      explanations: Array.from({ length: 6 }, (_, j) => ({
+        kind: 'mechanism', liveness: 'live', isDefault: false,
+        reason: `Explanation ${j} for metric ${i}, written at the length these actually arrive at when `
+          + 'the decision engine has a business context file to draw levers from.',
+      })),
+      measurementGaps: Array.from({ length: 5 }, (_, j) =>
+        `Gap ${j}: a step in this flow sends back no data, so anyone who gives up there is counted `
+        + 'against the last step that does report, which makes that step look better than it is.'),
+    }))
+    r.recommendations = Array.from({ length: 11 }, (_, i) => ({
+      action: `Recommendation number ${i}, phrased the way the decision engine phrases them`,
+      rationale: 'A rationale long enough to wrap onto a second line in the column it lands in.',
+      priority: i % 2 ? 'high' : 'medium', requiresApproval: true, owner: 'Product / Engineering',
+      metric: `metric_number_${i % 5}`,
+    }))
+    r.charts = Array.from({ length: 5 }, (_, i) => ({
+      ...r.charts[0],
+      chartId: `chart_metric_number_${i}`,
+      metric: { ...r.charts[0].metric, metricId: `metric_number_${i}`, title: `Metric number ${i}`,
+        comparisonDesign: 'same_population_over_time' },
+      points: Array.from({ length: 9 }, (_, j) => ({
+        label: `A category label number ${j}`, value: 0.5 - j * 0.04, n: 1000 - j * 50,
+        numerator: 400, interval: null,
+      })),
+    }))
+    return r
+  }
+
+  it('hides nothing, however much the report carries', async () => {
+    const sheets = await measure(buildReportHtml(dense()).html)
+    expect(sheets.length).toBeGreaterThan(10)
+    const hidden = sheets.filter((s) => s.hiddenBy > 1)
+    expect(hidden, JSON.stringify(hidden, null, 1)).toEqual([])
+  }, 180_000)
+
+  it('keeps a dense report to one printed page per sheet', async () => {
+    const sheets = await measure(buildReportHtml(dense()).html)
+    const tall = sheets.filter((s) => s.pageOverflow > 2)
+    expect(tall, JSON.stringify(tall, null, 1)).toEqual([])
+  }, 180_000)
 })

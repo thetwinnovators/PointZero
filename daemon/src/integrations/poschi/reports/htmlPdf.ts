@@ -65,6 +65,24 @@ export interface HtmlPdfOptions {
  * footer, marked "(continued)" — until every sheet is one page.
  */
 export async function repaginate(page: import('playwright').Page): Promise<void> {
+  // ── The helper esbuild adds, which the browser has never heard of ──
+  //
+  // The daemon runs this file through tsx, and esbuild preserves function names
+  // by wrapping every named function in a `__name(fn, "name")` call and
+  // defining `__name` once at the top of the MODULE. A function passed to
+  // `page.evaluate` is serialized and executed in the BROWSER, where that
+  // module scope does not exist — so the callback below threw
+  // "__name is not defined" on its first line, every time, in production.
+  //
+  // It never failed a test: vitest transforms this file differently and injects
+  // no such helper, so the whole repagination path passed under test and was
+  // dead the moment it ran for real. The live export returned a 500 and the
+  // report it was asked for never rendered.
+  //
+  // Defined from a STRING, because a string is not compiled and so cannot
+  // acquire the same problem it is here to fix.
+  await page.evaluate('globalThis.__name = globalThis.__name || function (f) { return f }')
+
   await page.evaluate(() => {
     const PX_PER_MM = 96 / 25.4
     const PAGE_H = 210 * PX_PER_MM
@@ -146,6 +164,80 @@ export async function repaginate(page: import('playwright').Page): Promise<void>
       // drop the empty clone rather than printing a blank page.
       if (nextRecord.childElementCount === 0) next.remove()
       if (!fits(over)) done.add(over)
+    }
+
+    // ── Everything that is not the record ────────────────────────────────────
+    //
+    // The pass above flows the record and nothing else, on the grounds that
+    // every other sheet is authored to fit. Against the sample report that was
+    // true. Against a real one — five metrics, four funnels, eleven
+    // recommendations — nineteen of fifty sheets ran past the band pinned to
+    // their foot, and the tail of each ran UNDER it: present in the file,
+    // invisible on the page.
+    //
+    // Those sheets cannot flow. A chart and the paragraph qualifying it must
+    // stay together, and there is no honest place to cut a scorecard. So they
+    // are scaled instead: the body is set fractionally smaller until it fits,
+    // which keeps every word on the page it belongs to and costs a little type
+    // size on the few sheets that need it.
+    //
+    // The floor is where the type stops being comfortable. A sheet still over
+    // at the floor keeps the floor and stays over — the layout test is what
+    // reports that, rather than this quietly cropping it.
+    // In whole percent. Counting down in 0.03 steps from 0.96 lands on
+    // 0.7799999999999999 at the last iteration, which is below 0.78 — so the
+    // loop exited one step early and every sheet that needed the floor stopped
+    // at 81%. Integers cannot do that.
+    const FLOOR_PCT = 72
+    for (const sheet of document.querySelectorAll<HTMLElement>('.sheet')) {
+      // Against the band and the footer, not against the page: those are pinned
+      // to the foot of the sheet, so content reaching them is already hidden
+      // even while the sheet itself measures exactly one page.
+      const ceilingOf = (el: HTMLElement) => {
+        const pinned = ['.band', '.foot']
+          .map((q) => el.querySelector<HTMLElement>(q)?.getBoundingClientRect().top)
+          .filter((v): v is number => typeof v === 'number')
+        return pinned.length ? Math.min(...pinned) : el.getBoundingClientRect().bottom
+      }
+      const spill = (el: HTMLElement) => {
+        const ceiling = ceilingOf(el)
+        let worst = 0
+        for (const child of el.querySelectorAll<HTMLElement>(
+          'h2, p, li, .blk, .chart, .rows, .record, .prios, .phase, svg, table')) {
+          if (child.closest('.band') || child.closest('.foot')) continue
+          const r = child.getBoundingClientRect()
+          if (r.height === 0) continue
+          worst = Math.max(worst, r.bottom - ceiling)
+        }
+        return Math.max(worst, el.getBoundingClientRect().height - LIMIT)
+      }
+
+      if (spill(sheet) <= 1) continue
+
+      // ── Scaled with `zoom`, not with `font-size` ──
+      //
+      // This stylesheet is written in points and millimetres. Those are
+      // absolute, so a percentage font-size on the sheet changes nothing at
+      // all — the first attempt at this reported exactly the same nineteen
+      // overflowing sheets afterwards. `zoom` is the one thing that scales a
+      // layout in absolute units and re-flows it.
+      //
+      // It is applied to a box holding the content, never to the sheet: the
+      // band and the footer are pinned to the foot of the sheet, and zooming
+      // the sheet would shrink the page itself along with them.
+      const chrome = ['head', 'head-rule', 'band', 'foot']
+      const content = [...sheet.children]
+        .filter((c) => !chrome.some((k) => c.classList.contains(k))) as HTMLElement[]
+      if (content.length === 0) continue
+      const box = document.createElement('div')
+      box.className = 'fitbox'
+      sheet.insertBefore(box, content[0]!)
+      for (const c of content) box.append(c)
+
+      for (let pct = 96; pct >= FLOOR_PCT; pct -= 3) {
+        box.style.zoom = String(pct / 100)
+        if (spill(sheet) <= 1) break
+      }
     }
   })
 }

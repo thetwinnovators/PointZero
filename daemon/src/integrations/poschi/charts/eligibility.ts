@@ -260,10 +260,14 @@ export function chartStrings(specs: ChartSpec[]): Array<[string, string]> {
     // to draw. A segment that today loses to a daily series still travels with
     // the stored record, and a renderer that starts drawing it later must not
     // be the first thing to notice what is in it.
-    ...s.metric.segments.map((p, j) => [`chart[${i}].segment[${j}].label`, p.label] as [string, string]),
-    ...s.metric.series.map((p, j) => [`chart[${i}].series[${j}].label`, p.label] as [string, string]),
-    ...s.points.map((p, j) => [`chart[${i}].point[${j}].label`, p.label] as [string, string]),
-    ...s.warnings.map((w, j) => [`chart[${i}].warning[${j}]`, w.text] as [string, string]),
-    ...s.metric.dataQualityFlags.map((f, j) => [`chart[${i}].dataQuality[${j}]`, f] as [string, string]),
+    // Defensive on every list. A chart spec is STORED, and a report filed
+    // before one of these fields existed still has to pass the gate rather
+    // than crash it — a scan that throws is a scan that ran on nothing, and
+    // the export would refuse a clean report while reporting a type error.
+    ...(s.metric.segments ?? []).map((p, j) => [`chart[${i}].segment[${j}].label`, p.label] as [string, string]),
+    ...(s.metric.series ?? []).map((p, j) => [`chart[${i}].series[${j}].label`, p.label] as [string, string]),
+    ...(s.points ?? []).map((p, j) => [`chart[${i}].point[${j}].label`, p.label] as [string, string]),
+    ...(s.warnings ?? []).map((w, j) => [`chart[${i}].warning[${j}]`, w.text] as [string, string]),
+    ...(s.metric.dataQualityFlags ?? []).map((f, j) => [`chart[${i}].dataQuality[${j}]`, f] as [string, string]),
   ])
 }

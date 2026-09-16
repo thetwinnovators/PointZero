@@ -363,6 +363,9 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
 .blk.warn .k { color: #B8352E; }
 .blk ul { margin: 0; padding-left: 4mm; }
 .blk li { font-size: 9pt; color: #2C313B; margin-bottom: 3mm; line-height: 1.7; padding-left: 1mm; }
+/* A count of what did not fit here, and where the rest of it is. Never a
+   silent truncation: a list that stops at five looks complete. */
+.blk li.more { font-size: 8pt; color: ${MUTED}; font-style: italic; }
 .blk .none { font-size: 9pt; color: ${MUTED}; font-style: italic; line-height: 1.7; margin: 0; }
 
 .rows .r { display: flex; gap: 4.5mm; margin-bottom: 6.5mm; }
@@ -624,13 +627,23 @@ export function buildReportHtml(report: PoschiIntelligenceReport): ReportHtmlRes
         <div>
         <div class="blk"><div class="k">${icon('listChecks', 10)} What could explain it</div>${
           expsOf(d).length
-            ? `<ul>${expsOf(d).slice(0, 5).map((e) => `<li>${esc(e.reason)}</li>`).join('')}</ul>`
+            ? `<ul>${expsOf(d).slice(0, 3).map((e) => `<li>${esc(e.reason)}</li>`).join('')}${
+                expsOf(d).length > 3
+                  ? `<li class="more">${expsOf(d).length - 3} further explanation`
+                    + `${expsOf(d).length - 3 === 1 ? '' : 's'} for this metric are listed in full under `
+                    + '&#8220;What the numbers support doing&#8221;.</li>'
+                  : ''}</ul>`
             : '<p class="none">No explanation branch stayed live once the data was checked.</p>'
         }</div>
         <div class="blk ${gaps.length ? 'warn' : ''}" style="margin-top:5mm"><div class="k">${
           gaps.length ? `${icon('eyeOff', 10)} What cannot be seen` : `${icon('info', 10)} Context`}</div>${
           gaps.length
-            ? `<ul>${gaps.slice(0, 5).map((g) => `<li>${esc(g)}</li>`).join('')}</ul>`
+            ? `<ul>${gaps.slice(0, 2).map((g) => `<li>${esc(g)}</li>`).join('')}${
+                gaps.length > 2
+                  ? `<li class="more">${gaps.length - 2} further gap`
+                    + `${gaps.length - 2 === 1 ? '' : 's'} in this metric are listed in the record at the `
+                    + 'back. None of them is drawn as a zero anywhere in this report.</li>'
+                  : ''}</ul>`
             : `<p class="none">${esc(d.leverGapNote ?? 'No measurement gaps were declared for this metric.')}</p>`
         }</div></div></div>`,
       band: d.bestDiagnostic
