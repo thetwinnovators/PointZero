@@ -43,6 +43,8 @@ import { buildHandoffs, handoffStrings, KIND_LABEL, type Handoff } from './hando
 import { renderDecisionLines, decisionStrings, SECTION_TITLE } from '../decisions/render.js'
 import { chartStrings } from '../charts/eligibility.js'
 import { drawChart, provenanceLines } from './chartsPdf.js'
+import { buildReportHtml } from './reportHtml.js'
+import { htmlToPdf } from './htmlPdf.js'
 
 // ── Page geometry ────────────────────────────────────────────────────────────
 
@@ -406,282 +408,35 @@ export async function renderReportPdf(report: PoschiIntelligenceReport): Promise
   }
   if (rejections.length > 0) return { ok: false, rejections }
 
-  const doc = await PDFDocument.create()
-  doc.setTitle(toWinAnsi(report.title))
-  doc.setSubject(toWinAnsi(`Poschi intelligence, ${report.period.start} to ${report.period.end}`))
-  doc.setProducer('FlowAgent')
-  doc.setCreator('FlowAgent Poschi Report Export')
-
-  // Stamped from the report, NOT from the clock.
+  // ── The document ──
   //
-  // pdf-lib writes CreationDate and ModDate as "now" by default, which makes
-  // the output bytes change every second. That is fatal here and quietly so:
-  // the approval binds to a hash of this file, and a document that re-renders
-  // to different bytes can never be shown to be the one that was approved. The
-  // report's own updatedAt is stable for a given version, which is exactly the
-  // granularity the hash is supposed to have.
-  const stamp = new Date(Date.parse(report.updatedAt) || 0)
-  doc.setCreationDate(stamp)
-  doc.setModificationDate(stamp)
-
-  const fonts: Fonts = {
-    regular: await doc.embedFont(StandardFonts.Helvetica),
-    bold: await doc.embedFont(StandardFonts.HelveticaBold),
-    italic: await doc.embedFont(StandardFonts.HelveticaOblique),
-    // For the handoff prompts. Monospaced so the copied block reads as a
-    // prompt rather than as prose, and so its indentation survives visually.
-    mono: await doc.embedFont(StandardFonts.Courier),
-  }
-  const w = new Writer(doc, fonts)
-
-  // ── Masthead ──
-  w.text(report.title, { size: SIZE.title, leading: LEADING.title, font: fonts.bold })
-  w.text(
-    `${report.classification.replace(/_/g, ' ')} - ${report.privacyLevel.replace(/_/g, ' ')}`,
-    { size: SIZE.small, leading: LEADING.small, colour: INK.muted, gapAfter: 6 },
-  )
-  w.rule()
-
-  w.keyValue('Report', `${report.id}  (version ${report.version})`)
-  w.keyValue('Period', `${report.period.start} to ${report.period.end}  (${report.period.timezone})`)
-  w.keyValue('State', report.state.replace(/_/g, ' '))
-  w.y -= 4
-
-  // ── Executive summary ──
-  w.heading('Executive summary')
-  w.text(report.executiveSummary || 'No executive summary was recorded for this version.', {
-    font: report.executiveSummary ? fonts.regular : fonts.italic,
-    colour: report.executiveSummary ? INK.text : INK.muted,
+  // Composed as HTML and printed by Chromium. The guards above stay here
+  // because they decide whether a document may exist at all; the layout decides
+  // only what it looks like, and the two must not be able to drift into each
+  // other.
+  //
+  // The stamp is the report's own `updatedAt`, never the clock. The approval
+  // binds to a hash of these bytes, so a document that re-renders differently
+  // every second could never be shown to be the one that was approved.
+  const { html } = buildReportHtml(report)
+  const bytes = await htmlToPdf(html, {
+    stamp: new Date(Date.parse(report.updatedAt) || 0),
+    title: report.title,
+    subject: `Poschi intelligence, ${report.period.start} to ${report.period.end}`,
   })
 
-  // ── Claim strength, up front ──
-  // Before the findings rather than after, because it governs how every one of
-  // them should be read. A ceiling stated in a footnote is a ceiling nobody
-  // applies to the thing they already believed.
-  w.heading('Claim strength')
-  if (report.criticReview) {
-    const r = report.criticReview
-    w.keyValue('Evidence design', CAUSAL_LABEL[r.causalConfidence] ?? r.causalConfidence)
-    w.keyValue('Strongest wording earned', FRAMING_LABEL[r.framing] ?? r.framing)
-    w.keyValue('Critic verdict', r.recommendation.replace(/_/g, ' '))
-    w.keyValue('Review confidence', `${Math.round(r.confidence * 100)}%`)
-    if (r.causalConfidence !== 'controlled') {
-      w.y -= 2
-      w.text(
-        'Nobody intervened in the data behind this report, so every explanation that fits the same numbers '
-        + 'is still open. Nothing here may be read as showing that one thing caused another.',
-        { font: fonts.italic, colour: INK.warn },
-      )
-    }
-  } else {
-    w.text(
-      'No Critic review is recorded for this report version. Nothing below has been checked for sample size, '
-      + 'source diversity, confounders or causal strength.',
-      { font: fonts.italic, colour: INK.warn },
-    )
-  }
-
-  // ── Observations ──
-  // ── Charts ──
-  // Placed where a reader meets the figures, before the prose that interprets
-  // them. Every chart prints its own table and warnings; nothing here decides
-  // what may be drawn, which is settled in charts/eligibility.ts.
-  w.heading('Metric comparison')
-  const charts = report.charts ?? []
-  if (charts.length === 0) {
-    w.text(
-      'No charts were generated for this report version.',
-      { font: fonts.italic, colour: INK.muted },
-    )
-  } else {
-    for (const spec of charts) {
-      drawChart(w, fonts, spec, MARGIN.left, CONTENT_WIDTH)
-    }
-  }
-
-  w.heading('Key observations')
-  if (report.observations.length === 0) {
-    w.text('No observations were recorded for this version.', { font: fonts.italic, colour: INK.muted })
-  }
-  for (const o of report.observations) {
-    w.text(o.title, { font: fonts.bold, gapAfter: 1 })
-    w.text(o.summary, { indent: 6 })
-    const facts = [
-      o.metric ? `metric: ${o.metric}` : null,
-      o.currentValue !== undefined ? `current: ${valueText(o.currentValue)}` : null,
-      // Null baseline is stated, not hidden. A number with nothing to compare
-      // it to is a number.
-      `baseline: ${valueText(o.comparisonValue)}`,
-      o.trend ? `trend: ${o.trend}` : null,
-      // Null sample size is "unstated", which is not zero and must not read
-      // as it.
-      `sample size: ${o.sampleSize === null || o.sampleSize === undefined ? 'not stated' : o.sampleSize}`,
-      `claim: ${o.evidenceLevel}`,
-      `confidence: ${Math.round(o.confidence * 100)}%`,
-    ].filter(Boolean) as string[]
-    w.text(facts.join('   |   '), { size: SIZE.small, leading: LEADING.small, colour: INK.muted, indent: 6, gapAfter: 5 })
-  }
-
-  // ── Who it is about ──
-  w.heading('Affected aggregate groups')
-  w.bullets(
-    report.affectedGroups ?? [],
-    'No affected groups were recorded. A finding without a population is not yet a finding about anyone.',
-  )
-
-  // ── Evidence and data quality ──
-  w.heading('Evidence summary')
-  w.bullets(report.evidenceSummary ?? [], 'No evidence summary was recorded for this version.')
-
-  w.heading('Data quality')
-  w.bullets(
-    report.dataQuality ?? [],
-    'No data-quality notes were recorded. Absence of a note is not evidence that the data is complete.',
-  )
-
-  // ── The review in detail ──
-  w.heading('Flow Critic review')
-  if (report.criticReview) {
-    for (const c of report.criticReview.checks) {
-      w.text(`${c.passed ? '[pass]' : '[FAIL]'} ${c.name}`, {
-        font: c.passed ? fonts.regular : fonts.bold,
-        colour: c.passed ? INK.text : INK.warn,
-        gapAfter: 1,
-      })
-      w.text(c.detail, { size: SIZE.small, leading: LEADING.small, colour: INK.muted, indent: 10, gapAfter: 3 })
-    }
-    if (report.criticReview.checks.length === 0) {
-      w.text('The review recorded no individual checks.', { font: fonts.italic, colour: INK.muted })
-    }
-    if (report.criticReview.nextBestTest) {
-      w.y -= 2
-      w.keyValue('Next best test', report.criticReview.nextBestTest)
-    }
-  } else {
-    w.text('No review is recorded for this report version.', { font: fonts.italic, colour: INK.warn })
-  }
-
-  // ── Confounders and limitations ──
-  w.heading('Possible confounders')
-  w.text(
-    'Raised as prompts to answer, not as detected facts. A confounder is a fact about the world; '
-    + 'this list is what is known to matter for claims of this kind.',
-    { size: SIZE.small, leading: LEADING.small, font: fonts.italic, colour: INK.muted, gapAfter: 3 },
-  )
-  w.bullets(report.possibleConfounders, 'No confounders were raised for this report.')
-
-  w.heading('Limitations')
-  w.bullets(report.limitations, 'No limitations were recorded. That is unusual and worth questioning.')
-
-  // ── Recommendations ──
-  w.heading('Recommendations')
-  if (report.recommendations.length === 0) {
-    w.text('No recommendations were made.', { font: fonts.italic, colour: INK.muted })
-  }
-  for (const r of report.recommendations) {
-    w.text(`- ${r.action}`, { indent: 6, gapAfter: 1 })
-    w.text(
-      `priority: ${r.priority}   |   ${r.requiresApproval ? 'requires your approval before anything acts on it' : 'no approval required'}`,
-      { size: SIZE.small, leading: LEADING.small, colour: INK.muted, indent: 12, gapAfter: 4 },
-    )
-  }
-
-  // ── Claude Code handoff ──
-  //
-  // Last, and after the limitations rather than before them. A reader who
-  // scrolls to the actionable section without passing the caveats is exactly
-  // the reader this document is written for.
-  // ── What to consider next ──
-  w.heading(SECTION_TITLE)
-  if (!report.decisions || report.decisions.length === 0) {
-    w.text('No decisions were derived for this report version.', { font: fonts.italic, colour: INK.muted })
-  } else {
-    for (const line of renderDecisionLines(report.decisions, report.decisionContextNote ?? [])) {
-      if (line === '') { w.text('', { gapAfter: 4 }); continue }
-      // Indentation in the shared renderer marks a line as subordinate — an
-      // action under its branch, or the cost under its action. The cost lines
-      // are the only metadata, and read as such.
-      const indented = line.startsWith('  ')
-      const isCost = indented && / · /.test(line)
-      w.text(line.trim(), {
-        font: indented ? fonts.regular : fonts.bold,
-        colour: isCost ? INK.muted : INK.text,
-        gapAfter: 2,
-      })
-    }
-  }
-
-  w.heading('Claude Code implementation handoff')
-  const handoffs = buildHandoffs(report, { constraints: report.decisionConstraints ?? [] })
-  if (handoffs.length === 0) {
-    w.text('No recommendations were made, so there is nothing to hand off.', {
-      font: fonts.italic, colour: INK.muted,
-    })
-  } else {
-    const ready = handoffs.filter((h) => h.readiness.kind !== 'not_ready').length
-    w.text(
-      `${handoffs.length} recommendation(s). ${ready} produced a handoff; ${handoffs.length - ready} did not, `
-      + 'because a handoff is persuasive enough that generating one from an association would end the argument '
-      + 'about whether the finding is true.',
-      { font: fonts.italic, colour: INK.muted, gapAfter: 4 },
-    )
-    for (const [i, h] of handoffs.entries()) {
-      writeHandoff(w, fonts, h, i + 1)
-    }
-  }
-
-  // ── Provenance ──
-  if (charts.length > 0) {
-    w.heading('Chart provenance')
-    w.text(
-      'What each chart was drawn from, so a figure on a page can be traced back to the payload and the '
-      + 'context that produced it.',
-      { size: SIZE.small, leading: LEADING.small, font: fonts.italic, colour: INK.muted, gapAfter: 4 },
-    )
-    for (const spec of charts) {
-      for (const line of provenanceLines(spec)) {
-        w.text(line, { size: SIZE.footer, leading: 9, colour: INK.muted, gapAfter: 0 })
-      }
-      w.text('', { size: 4, leading: 4, gapAfter: 0 })
-    }
-  }
-
-  w.heading('Provenance')
-  w.keyValue('Produced by', `FlowAgent agent "${report.createdByAgentId}"`)
-  w.keyValue('Domain scope', report.domainScope)
-  w.keyValue('Built from', report.sourceResourceKeys.join(', ') || 'no source resources recorded')
-  w.keyValue('Created', report.createdAt)
-  w.keyValue('Last updated', report.updatedAt)
-
-  // ── Footer on every page ──
-  // The classification belongs on each page because pages get separated from
-  // each other — printed, screenshotted, pasted into a deck.
-  const total = w.pages.length
-  w.pages.forEach((p, i) => {
-    const label = toWinAnsi(
-      `${report.classification.replace(/_/g, ' ')} - ${report.privacyLevel.replace(/_/g, ' ')}`
-      + `  |  ${report.id} v${report.version}  |  page ${i + 1} of ${total}`,
-    )
-    p.drawLine({
-      start: { x: MARGIN.left, y: MARGIN.bottom - 12 },
-      end: { x: PAGE.width - MARGIN.right, y: MARGIN.bottom - 12 },
-      thickness: 0.6,
-      color: INK.rule,
-    })
-    p.drawText(label, {
-      x: MARGIN.left,
-      y: MARGIN.bottom - 24,
-      size: SIZE.footer,
-      font: fonts.regular,
-      color: INK.muted,
-    })
-  })
-
-  const bytes = Buffer.from(await doc.save())
   return {
     ok: true,
     bytes,
     sha256: createHash('sha256').update(bytes).digest('hex'),
-    pages: total,
+    pages: await pageCountOf(bytes),
   }
+}
+
+/** How many pages the finished file has. Read back from the bytes rather than
+ *  counted while composing: the page count belongs to the artefact, and a
+ *  number carried along from the layout could disagree with it after a break
+ *  landed somewhere unexpected. */
+async function pageCountOf(bytes: Buffer): Promise<number> {
+  try { return (await PDFDocument.load(bytes)).getPageCount() } catch { return 0 }
 }

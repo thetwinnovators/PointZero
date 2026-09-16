@@ -8,7 +8,6 @@
 // unreviewed report from one whose review was quietly dropped.
 
 import { describe, it, expect } from 'vitest'
-import { inflateSync } from 'node:zlib'
 import { renderReportMarkdown } from '../markdown.js'
 import { renderReportPdf, wrapText, toWinAnsi } from '../pdf.js'
 import { exportReportPdf, exportFilename, exportMatches } from '../export.js'
@@ -62,36 +61,40 @@ const REPORT = (over: Partial<PoschiIntelligenceReport> = {}): PoschiIntelligenc
 /**
  * The text actually inside the document.
  *
- * pdf-lib Flate-compresses its content streams, so searching the raw bytes
- * finds nothing however much text the page holds — the first version of these
- * tests did exactly that and reported an empty document for a correct one. So
- * this inflates every stream and returns what the page operators contain, which
- * is the real artefact rather than a claim about it.
+ * ── Why a real PDF parser and not a byte scan ────────────────────────────────
+ *
+ * The previous helper looked for `stream`, sliced to the next `endstream`, and
+ * inflated. That worked while pdf-lib drew the pages and stopped working the
+ * moment Chromium did: compressed bytes can contain those nine characters, so
+ * the slice truncates, the inflate throws, and the page is silently skipped.
+ * It reported a six-page document as twenty-five characters of text — every
+ * assertion below then passing or failing on content it had never read, which
+ * is worse than no test at all.
+ *
+ * pdfjs reads the page objects the way a reader does. Slower, and it cannot be
+ * defeated by a byte pattern.
  */
-function textOf(bytes: Buffer): string {
-  const raw = bytes.toString('latin1')
-  const chunks: string[] = []
-  const re = /stream\r?\n/g
-  let m: RegExpExecArray | null
-  while ((m = re.exec(raw)) !== null) {
-    const start = m.index + m[0].length
-    const end = raw.indexOf('endstream', start)
-    if (end < 0) continue
-    const slice = Buffer.from(raw.slice(start, end), 'latin1')
-    try { chunks.push(inflateSync(slice).toString('latin1')) } catch { /* not a Flate stream */ }
+async function textOf(bytes: Buffer): Promise<string> {
+  const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const doc = await pdfjs.getDocument({
+    data: new Uint8Array(bytes), useSystemFonts: true,
+    // The report embeds every face it uses, so nothing should need fetching —
+    // and the tests must not reach the network to find out.
+    disableFontFace: true, isEvalSupported: false,
+  }).promise
+  const out: string[] = []
+  for (let i = 1; i <= doc.numPages; i++) {
+    const content = await (await doc.getPage(i)).getTextContent()
+    // `hasEOL` marks where a line ended. Joining items edge to edge without it
+    // welds the last word of one line to the first of the next — "fits the"
+    // plus "same numbers" becomes "fits thesame numbers", and an assertion
+    // about a sentence that IS in the document fails.
+    out.push(content.items.map((it: any) => (it.hasEOL ? `${it.str}\n` : it.str)).join(''))
   }
-  // pdf-lib writes drawn text as hex strings — `<5765656B6C79...> Tj` — so the
-  // prose is not present as characters anywhere in the stream until it is
-  // decoded. Both forms are handled: literal strings in case that ever changes.
-  const body = chunks.join('\n')
-  const decoded: string[] = []
-  for (const m of body.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)) {
-    decoded.push(Buffer.from(m[1]!, 'hex').toString('latin1'))
-  }
-  for (const m of body.matchAll(/\(((?:[^()\\]|\\.)*)\)\s*Tj/g)) {
-    decoded.push(m[1]!.replace(/\\([()\\])/g, '$1'))
-  }
-  return decoded.join('\n')
+  await doc.destroy()
+  // Where a line wraps is a layout decision, so a phrase has to match whether
+  // or not the renderer broke it across two lines.
+  return out.join('\n').replace(/\s+/g, ' ')
 }
 
 describe('rendering a finished report', () => {
@@ -125,7 +128,7 @@ describe('what the document has to contain', () => {
     const r = await renderReportPdf(REPORT())
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    const text = textOf(r.bytes)
+    const text = await textOf(r.bytes)
     for (const required of [
       'Weekly Poschi Intelligence Report',   // title
       'prep_1',                              // report id
@@ -152,7 +155,7 @@ describe('what the document has to contain', () => {
 
   it('states the sample size, and says "not stated" rather than zero', async () => {
     const withSize = await renderReportPdf(REPORT())
-    expect(withSize.ok && textOf(withSize.bytes)).toContain('318')
+    expect(withSize.ok && await textOf(withSize.bytes)).toContain('318')
 
     const without = await renderReportPdf(REPORT({
       observations: [{ ...REPORT().observations[0]!, sampleSize: null }],
@@ -160,8 +163,8 @@ describe('what the document has to contain', () => {
     expect(without.ok).toBe(true)
     // Null is unstated, which is not zero and must not render as it.
     if (without.ok) {
-      expect(textOf(without.bytes)).toContain('not stated')
-      expect(textOf(without.bytes)).not.toContain('sample size: 0')
+      expect(await textOf(without.bytes)).toContain('not stated')
+      expect(await textOf(without.bytes)).not.toContain('sample size: 0')
     }
   })
 
@@ -169,7 +172,7 @@ describe('what the document has to contain', () => {
     const r = await renderReportPdf(REPORT())
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    const text = textOf(r.bytes)
+    const text = await textOf(r.bytes)
     expect(text).toContain('Correlational')
     expect(text).toContain('not shown to cause')
     expect(text).toContain('Nobody intervened')
@@ -181,7 +184,7 @@ describe('what the document has to contain', () => {
     // test found its own input and reported a bug that was not there.
     const CAVEAT = 'every explanation that fits the same numbers'
     const correlational = await renderReportPdf(REPORT())
-    expect(correlational.ok && textOf(correlational.bytes)).toContain(CAVEAT)
+    expect(correlational.ok && await textOf(correlational.bytes)).toContain(CAVEAT)
 
     const controlled = await renderReportPdf(REPORT({
       criticReview: {
@@ -192,7 +195,7 @@ describe('what the document has to contain', () => {
       },
     }))
     expect(controlled.ok).toBe(true)
-    if (controlled.ok) expect(textOf(controlled.bytes)).not.toContain(CAVEAT)
+    if (controlled.ok) expect(await textOf(controlled.bytes)).not.toContain(CAVEAT)
   })
 
   it('puts the classification on every page', async () => {
@@ -205,7 +208,7 @@ describe('what the document has to contain', () => {
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.pages).toBeGreaterThan(1)
-    const marks = textOf(r.bytes).split('page ').length - 1
+    const marks = (await textOf(r.bytes)).split('page ').length - 1
     expect(marks).toBeGreaterThanOrEqual(r.pages)
   })
 })
@@ -216,7 +219,7 @@ describe('an empty section says so', () => {
     const r = await renderReportPdf(REPORT({ criticReview: undefined }))
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    const text = textOf(r.bytes)
+    const text = await textOf(r.bytes)
     // The heading survives...
     expect(text).toContain('FLOW CRITIC REVIEW')
     // ...and says what is missing, so an unreviewed report cannot pass for a
@@ -226,18 +229,18 @@ describe('an empty section says so', () => {
 
   it('says when there are no limitations, because that is unusual', async () => {
     const r = await renderReportPdf(REPORT({ limitations: [] }))
-    expect(r.ok && textOf(r.bytes)).toContain('No limitations were recorded')
+    expect(r.ok && await textOf(r.bytes)).toContain('No limitations were recorded')
   })
 
   it('says when no affected group was named', async () => {
     const r = await renderReportPdf(REPORT({ affectedGroups: undefined }))
-    expect(r.ok && textOf(r.bytes)).toContain('AFFECTED AGGREGATE GROUPS')
-    expect(r.ok && textOf(r.bytes)).toContain('not yet a finding about anyone')
+    expect(r.ok && await textOf(r.bytes)).toContain('AFFECTED AGGREGATE GROUPS')
+    expect(r.ok && await textOf(r.bytes)).toContain('not yet a finding about anyone')
   })
 
   it('says when data quality was not recorded', async () => {
     const r = await renderReportPdf(REPORT({ dataQuality: undefined }))
-    expect(r.ok && textOf(r.bytes)).toContain('not evidence that the data is complete')
+    expect(r.ok && await textOf(r.bytes)).toContain('not evidence that the data is complete')
   })
 })
 
@@ -411,7 +414,7 @@ describe('the decision section in the PDF', () => {
     const r = await renderReportPdf(REPORT({ decisions: [DECISION()] as any }))
     expect(r.ok, r.ok ? '' : JSON.stringify(r.rejections)).toBe(true)
     if (!r.ok) return
-    const t = textOf(r.bytes)
+    const t = await textOf(r.bytes)
     expect(t.toUpperCase()).toContain('WHAT TO CONSIDER NEXT')
     expect(t).toContain('Cheapest thing that separates')
   })
@@ -420,7 +423,7 @@ describe('the decision section in the PDF', () => {
     const r = await renderReportPdf(REPORT({ decisions: undefined }))
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(textOf(r.bytes).toUpperCase()).toContain('WHAT TO CONSIDER NEXT')
+    expect((await textOf(r.bytes)).toUpperCase()).toContain('WHAT TO CONSIDER NEXT')
   })
 
   // A property holding in one format and not the other holds in neither.
@@ -434,7 +437,7 @@ describe('the decision section in the PDF', () => {
     const r = await renderReportPdf(report)
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    const t = textOf(r.bytes).toUpperCase()
+    const t = (await textOf(r.bytes)).toUpperCase()
     for (const h of headings) expect(t, h).toContain(h)
   })
 

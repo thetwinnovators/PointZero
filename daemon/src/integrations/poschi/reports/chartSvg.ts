@@ -55,11 +55,86 @@ const fmt = (v: number, isRate: boolean) =>
   isRate ? `${(v * 100).toFixed(v < 0.1 ? 2 : 1)}%` : v.toLocaleString('en-GB')
 
 /**
+ * A trend line, for the one case that earns it.
+ *
+ * Only reached when the spec says `connectPoints` — which the eligibility layer
+ * sets solely for a `trend_line`, and only where the points are a real dated
+ * series. That gate is the whole point: a line between two period summaries
+ * draws a trajectory through time nobody observed, and it is the most
+ * persuasive thing you can put on a page. Two points get bars instead.
+ *
+ * `breakAfterIndex` breaks the line where the metric's definition changed. The
+ * segments either side are not the same measurement, so a continuous line
+ * across that date asserts a comparison that cannot be made — drawn as two
+ * runs with a gap, and the warning says why.
+ */
+function trendSvg(spec: ChartSpec, width: number, isRate: boolean): string {
+  const pts = spec.points
+  const padL = 46
+  const padR = 18
+  const padT = 10
+  const plotH = 132
+  const plotW = width - padL - padR
+  const max = axisMax(pts.map((p) => p.value), isRate)
+  const stepX = pts.length > 1 ? plotW / (pts.length - 1) : 0
+  const X = (i: number) => padL + i * stepX
+  // Zero origin, as for bars. A line chart cropped at the bottom exaggerates
+  // every movement in it while every label stays correct.
+  const Y = (v: number) => padT + plotH - (max > 0 ? (v / max) * plotH : 0)
+
+  const ticks = [0, max / 2, max]
+  const grid = ticks.map((t) => `
+      <line x1="${padL}" x2="${padL + plotW}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"
+            stroke="${GRID}" stroke-width="1"/>
+      <text x="${padL - 6}" y="${(Y(t) + 3).toFixed(1)}" font-size="7.5" fill="${MUTED}"
+            text-anchor="end">${esc(fmt(t, isRate))}</text>`).join('')
+
+  // One run per unbroken stretch.
+  const runs: Array<typeof pts> = []
+  let run: typeof pts = []
+  pts.forEach((p, i) => {
+    run.push(p)
+    if (spec.breakAfterIndex !== null && i === spec.breakAfterIndex) { runs.push(run); run = [] }
+  })
+  if (run.length) runs.push(run)
+
+  let offset = 0
+  const lines = runs.map((r) => {
+    const d = r.map((p, j) => `${X(offset + j).toFixed(1)},${Y(p.value).toFixed(1)}`).join(' ')
+    offset += r.length
+    return r.length > 1
+      ? `<polyline points="${d}" fill="none" stroke="${POSCHI_GREEN}" stroke-width="2"
+                   stroke-linejoin="round" stroke-linecap="round"/>`
+      : ''
+  }).join('')
+
+  const dots = pts.map((p, i) => `
+      <circle cx="${X(i).toFixed(1)}" cy="${Y(p.value).toFixed(1)}" r="3" fill="#fff"
+              stroke="${POSCHI_GREEN}" stroke-width="2"/>
+      <text x="${X(i).toFixed(1)}" y="${(Y(p.value) - 9).toFixed(1)}" font-size="8" font-weight="700"
+            fill="${INK}" text-anchor="middle">${esc(fmt(p.value, isRate))}</text>
+      <text x="${X(i).toFixed(1)}" y="${padT + plotH + 14}" font-size="7.5" fill="${MUTED}"
+            text-anchor="middle">${esc(p.label)}</text>`).join('')
+
+  const breakMark = spec.breakAfterIndex !== null && spec.breakAfterIndex < pts.length - 1
+    ? `<line x1="${((X(spec.breakAfterIndex) + X(spec.breakAfterIndex + 1)) / 2).toFixed(1)}"
+             x2="${((X(spec.breakAfterIndex) + X(spec.breakAfterIndex + 1)) / 2).toFixed(1)}"
+             y1="${padT}" y2="${padT + plotH}" stroke="#B8352E" stroke-width="1"
+             stroke-dasharray="3 3"/>`
+    : ''
+
+  return `<svg width="${width}" height="${padT + plotH + 26}" viewBox="0 0 ${width} ${padT + plotH + 26}"
+       role="img" aria-label="${esc(spec.title)}">${grid}${breakMark}${lines}${dots}</svg>`
+}
+
+/**
  * One chart.
  *
- * Horizontal bars: the labels here are phrases ("Deposit policy not enabled"),
- * and vertical bars would either truncate them or turn them on their side. A
- * chart whose categories cannot be read is decoration.
+ * Bars by default, and horizontal ones: the labels here are phrases ("Deposit
+ * policy not enabled"), and vertical bars would either truncate them or turn
+ * them on their side. A chart whose categories cannot be read is decoration.
+ *
+ * A line only when the spec earned one — see `trendSvg`.
  */
 export function chartSvg(spec: ChartSpec, { width = 560 } = {}): string {
   const isRate = spec.metric.unit === 'rate'
@@ -68,6 +143,18 @@ export function chartSvg(spec: ChartSpec, { width = 560 } = {}): string {
     return `<div class="chart"><div class="chart-t">${esc(spec.title)}</div>`
       + `<p class="chart-none">No points were supplied for this chart, so nothing is drawn. `
       + `An empty frame would suggest a measurement of zero.</p></div>`
+  }
+
+  if (spec.connectPoints && pts.length > 1) {
+    const warnsT = (spec.warnings ?? []) as ChartWarning[]
+    const warnTextT = warnsT.map((w: any) => WARNING_TEXT[w.code as keyof typeof WARNING_TEXT] ?? w.code)
+    return `<div class="chart">
+      <div class="chart-t">${esc(spec.title)}</div>
+      ${spec.subtitle ? `<div class="chart-s">${esc(spec.subtitle)}</div>` : ''}
+      ${trendSvg(spec, width, isRate)}
+      ${warnTextT.length ? `<ul class="chart-w">${warnTextT.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+      <div class="chart-f">${esc(spec.footnote)}</div>
+    </div>`
   }
 
   const labelW = 132

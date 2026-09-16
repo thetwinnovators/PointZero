@@ -40,6 +40,8 @@ import {
 } from './brand.js'
 import { chartSvg, CHART_CSS } from './chartSvg.js'
 import { icon, type IconName } from './icons.js'
+import { renderDecisionLines, SECTION_TITLE } from '../decisions/render.js'
+import { buildHandoffs, KIND_LABEL } from './handoff.js'
 import type { ChartSpec } from '../charts/eligibility.js'
 
 const esc = (v: unknown): string =>
@@ -86,6 +88,12 @@ function chartFor(report: PoschiIntelligenceReport, d: MetricDecision): string |
   const spec = specs.find((c) => c.metric?.metricId === d.metric || c.chartId.includes(d.metric))
   return spec ? chartSvg(spec, { width: 470 }) : null
 }
+
+/** Stored decisions outlive the shape they were written against: a report
+ *  filed before `measurementGaps` existed must still render, and an absent list
+ *  means none were declared rather than a crash. */
+const gapsOf = (d: MetricDecision): string[] => (Array.isArray(d?.measurementGaps) ? d.measurementGaps : [])
+const expsOf = (d: MetricDecision) => (Array.isArray(d?.explanations) ? d.explanations : [])
 
 function severityOf(r: any): { word: string; cls: string } | null {
   const p = String(r?.priority ?? r?.severity ?? '').toLowerCase()
@@ -160,7 +168,7 @@ h1, h2, .display { font-family: 'Nanum Myeongjo', Georgia, serif; font-weight: 7
 .head { display: flex; justify-content: space-between; font-size: 6.5pt;
   letter-spacing: .14em; text-transform: uppercase; color: ${MUTED}; font-weight: 600; }
 .head-rule { height: 1px; background: ${BORDER_LIGHT}; margin: 3mm 0 8mm; }
-.sec { font-size: 8pt; letter-spacing: .18em; text-transform: uppercase; font-weight: 700; color: ${INK}; }
+.sec { font-size: 8pt; letter-spacing: .04em; text-transform: uppercase; font-weight: 700; color: ${INK}; }
 .sec .n { color: ${POSCHI_GREEN}; margin-right: 2.5mm; }
 h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.005em;
   max-width: 195mm; color: ${INK}; }
@@ -175,7 +183,7 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
 .band { position: absolute; left: 17mm; right: 17mm; bottom: 19mm;
   border: 1px solid ${BORDER_LIGHT}; border-left: 3pt solid ${POSCHI_GREEN};
   background: #FAFAFA; padding: 4mm 5mm; display: flex; gap: 5mm; align-items: flex-start; }
-.band .k { display:flex; align-items:center; gap:1.6mm; font-size: 6.5pt; letter-spacing: .18em; text-transform: uppercase;
+.band .k { display:flex; align-items:center; gap:1.6mm; font-size: 6.5pt; letter-spacing: 0; text-transform: uppercase;
   font-weight: 700; color: ${POSCHI_GREEN}; white-space: nowrap; padding-top: .8mm; }
 .band .v { font-size: 9.5pt; color: ${INK}; line-height: 1.65; }
 
@@ -206,7 +214,7 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
    nobody can track back from. */
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 9mm; align-items: start; }
 .two-wide { display: grid; grid-template-columns: 1.25fr 1fr; gap: 9mm; align-items: start; }
-.blk .k { display:flex; align-items:center; gap:1.6mm; font-size: 7pt; letter-spacing: .14em;
+.blk .k { display:flex; align-items:center; gap:1.6mm; font-size: 7pt; letter-spacing: 0;
   text-transform: uppercase; color: ${POSCHI_GREEN}; font-weight: 700;
   margin-bottom: 3mm; padding-bottom: 1.5mm; border-bottom: 1px solid ${BORDER_LIGHT}; }
 .blk.warn .k { color: #B8352E; }
@@ -226,13 +234,23 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
 .record .rec-item { break-inside: avoid; page-break-inside: avoid; margin: 0 0 6.5mm; }
 /* A rule under the heading, not just space: at this size a label and its body
    are the same grey mass otherwise, and the eye has nothing to catch. */
-.record .k { font-size: 7pt; letter-spacing: .14em; text-transform: uppercase;
+/* No tracking on a content heading. Chromium writes letter-spaced text as one
+   positioned glyph at a time, and every PDF reader then extracts it with a
+   space between the letters — so Ctrl-F for "LIMITATIONS" finds nothing, and a
+   screen reader says it a letter at a time. Tracking stays on the wordmark,
+   the kicker and the running head, which nobody searches for. */
+.record .k { font-size: 7pt; letter-spacing: 0; text-transform: uppercase;
   color: ${POSCHI_GREEN}; font-weight: 700; margin: 0 0 2mm; padding-bottom: 1.5mm;
   border-bottom: 1px solid ${BORDER_LIGHT}; }
 .record .b { margin: 0; font-size: 9pt; color: #2C313B; line-height: 1.72; }
 .record .b p { margin: 0 0 2.2mm; }
 .record .b p:last-child { margin-bottom: 0; }
 .record .b.none { color: ${MUTED}; font-style: italic; }
+/* A prompt is meant to be copied, so it is set as one: monospaced, boxed, and
+   visibly not prose. */
+.prompt { font-family: 'Courier New', monospace; font-size: 7pt; line-height: 1.45;
+  white-space: pre-wrap; margin: 2.5mm 0 0; padding: 3mm; background: #FAFAFA;
+  border: 1px solid ${BORDER_LIGHT}; color: #2C313B; }
 ${CHART_CSS}
 `
 
@@ -287,7 +305,7 @@ export function buildReportHtml(report: PoschiIntelligenceReport): ReportHtmlRes
     </div>
     <div class="byline">
       <span class="who">${boltSvg(11, '#A98BFF')}<span>Prepared by FlowAgent</span></span>
-      <span>Prepared ${esc(dateLabel(report.updatedAt))} · ${esc(report.id)} v${esc(report.version)}</span>
+      <span>Prepared ${esc(dateLabel(report.updatedAt))} · ${handling} · page 1</span>
     </div>
   </section>`)
 
@@ -329,8 +347,8 @@ export function buildReportHtml(report: PoschiIntelligenceReport): ReportHtmlRes
         tiles.map((d, i) => `<div class="card tile${i === 0 ? ' invert' : ''}">
             <div class="k">${words(d.metric)}</div>
             <div class="v">${esc(firstNumber(d.headline) ?? '—')}</div>
-            <div class="n">${d.measurementGaps.length
-              ? `${d.measurementGaps.length} measurement gap${d.measurementGaps.length === 1 ? '' : 's'}`
+            <div class="n">${gapsOf(d).length
+              ? `${gapsOf(d).length} measurement gap${gapsOf(d).length === 1 ? '' : 's'}`
               : 'no declared gaps'}</div>
           </div>`).join('')
       }</div>
@@ -338,11 +356,11 @@ export function buildReportHtml(report: PoschiIntelligenceReport): ReportHtmlRes
         <div class="blk"><div class="k">${icon('chartColumn', 10)} Readout</div>
           <p style="font-size:9pt;color:#3C424E;margin:0">${
             esc(decisions.map((d) => d.headline).join(' '))}</p></div>
-        <div class="blk ${decisions.some((d) => d.measurementGaps.length) ? 'warn' : ''}">
-          <div class="k">${decisions.some((d) => d.measurementGaps.length)
+        <div class="blk ${decisions.some((d) => gapsOf(d).length) ? 'warn' : ''}">
+          <div class="k">${decisions.some((d) => gapsOf(d).length)
             ? `${icon('eyeOff', 10)} What cannot be seen` : `${icon('info', 10)} Declared gaps`}</div>${
-            decisions.some((d) => d.measurementGaps.length)
-              ? `<ul>${decisions.flatMap((d) => d.measurementGaps).slice(0, 4)
+            decisions.some((d) => gapsOf(d).length)
+              ? `<ul>${decisions.flatMap((d) => gapsOf(d)).slice(0, 4)
                   .map((g) => `<li>${esc(g)}</li>`).join('')}</ul>`
               : '<p class="none">No measurement gaps were declared for these metrics.</p>'}</div>
       </div>`,
@@ -356,17 +374,17 @@ export function buildReportHtml(report: PoschiIntelligenceReport): ReportHtmlRes
 
   // ── One page per metric ──
   decisions.slice(0, 6).forEach((d, i) => {
-    const gaps = d.measurementGaps
+    const gaps = gapsOf(d)
     pages.push(sheet({
       n: String(i + 3).padStart(2, '0'), name: words(d.metric).replace(/&amp;/g, '&'),
       h2: d.headline,
-      deck: d.explanations[0]?.reason,
+      deck: expsOf(d)[0]?.reason,
       body: `<div class="${chartFor(report, d) ? 'two-wide' : 'two'}">
         ${chartFor(report, d) ?? ''}
         <div>
         <div class="blk"><div class="k">${icon('listChecks', 10)} What could explain it</div>${
-          d.explanations.length
-            ? `<ul>${d.explanations.slice(0, 5).map((e) => `<li>${esc(e.reason)}</li>`).join('')}</ul>`
+          expsOf(d).length
+            ? `<ul>${expsOf(d).slice(0, 5).map((e) => `<li>${esc(e.reason)}</li>`).join('')}</ul>`
             : '<p class="none">No explanation branch stayed live once the data was checked.</p>'
         }</div>
         <div class="blk ${gaps.length ? 'warn' : ''}" style="margin-top:5mm"><div class="k">${
@@ -399,6 +417,47 @@ export function buildReportHtml(report: PoschiIntelligenceReport): ReportHtmlRes
     },
   }))
 
+  // ── What to consider next ──
+  //
+  // Restored from the renderer this replaced. It is the section that turns
+  // observations into candidate actions, and losing it in a redesign would have
+  // been losing the part of the report that is worth acting on.
+  {
+    const lines = renderDecisionLines(decisions, report.decisionContextNote ?? [])
+    pages.push(sheet({
+      n: String(Math.min(decisions.length, 6) + 4).padStart(2, '0'),
+      name: SECTION_TITLE,
+      h2: decisions.length ? 'What the numbers support doing.' : 'Nothing here to decide about yet.',
+      deck: 'Each branch, what would settle it, and the cheapest check that does.',
+      body: `<div class="record">${
+        lines.filter((l) => l.trim()).map((l) => `<div class="rec-item"><p class="b">${esc(l)}</p></div>`).join('')
+      }</div>`,
+    }))
+  }
+
+  // ── Claude Code implementation handoff ──
+  //
+  // Restored from the renderer this replaced. A `not_ready` handoff carries the
+  // fixed refusal rather than a prompt, and it is printed as such: the readiness
+  // is the finding, and a reader who sees only prompts cannot tell which
+  // recommendations were judged unsafe to hand over.
+  {
+    const handoffs = buildHandoffs(report)
+    pages.push(sheet({
+      n: String(Math.min(decisions.length, 6) + 5).padStart(2, '0'),
+      name: 'Claude Code implementation handoff',
+      h2: handoffs.length ? 'What can be handed over, and what cannot.' : 'Nothing is ready to hand over.',
+      deck: 'One block per recommendation, with the reason it is or is not ready.',
+      body: handoffs.length
+        ? `<div class="record">${handoffs.map((h) => `<div class="rec-item">`
+            + `<div class="k">${esc(h.recommendation)} — ${esc(KIND_LABEL[h.readiness.kind] ?? h.readiness.kind)}</div>`
+            + `<p class="b">${esc(h.readiness.reason)}</p>`
+            + `<pre class="prompt">${esc(h.prompt)}</pre>`
+            + `</div>`).join('')}</div>`
+        : '<p class="deck">No recommendation reached a handoff this period.</p>',
+    }))
+  }
+
   // ── The record ──
   //
   // Every named section, including the empty ones. Split across sheets by count
@@ -420,7 +479,9 @@ export function buildReportHtml(report: PoschiIntelligenceReport): ReportHtmlRes
     { heading: 'Key observations',
       lines: (report.observations ?? []).map((o: any) => {
         const n = o.sampleSize === null || o.sampleSize === undefined ? 'not stated' : String(o.sampleSize)
-        return `${o.statement ?? o.observation ?? ''} (sample size: ${n})`
+        const said = [o.title, o.summary].filter(Boolean).join(' — ')
+          || o.statement || o.observation || 'No statement was recorded for this observation.'
+        return `${said} (sample size: ${n})`
       }),
       empty: 'No observations were recorded.' },
     { heading: 'Affected aggregate groups', lines: report.affectedGroups ?? [],
@@ -451,7 +512,7 @@ export function buildReportHtml(report: PoschiIntelligenceReport): ReportHtmlRes
   ]
 
   const PER_SHEET = 4
-  let sectionNo = Math.min(decisions.length, 6) + 4
+  let sectionNo = Math.min(decisions.length, 6) + 6
   for (let i = 0; i < blocks.length; i += PER_SHEET) {
     const slice = blocks.slice(i, i + PER_SHEET)
     pages.push(sheet({
