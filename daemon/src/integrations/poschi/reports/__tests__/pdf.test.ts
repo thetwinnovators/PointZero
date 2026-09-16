@@ -453,3 +453,105 @@ describe('the decision section in the PDF', () => {
     expect(r.ok).toBe(false)
   })
 })
+
+// ── What the live export carries ─────────────────────────────────────────────
+//
+// The sections are built in `reportHtml`, and `renderReportPdf` is the only
+// path a client's copy comes down. A section that exists in the builder and
+// never reaches this function is a section nobody outside the test suite has
+// ever seen, so the wiring is asserted on the real bytes rather than on the
+// HTML string.
+
+describe('the exported document carries the plan and the usability sections', () => {
+  const FUNNEL = {
+    metricId: 'provider_activation', title: 'Provider activation',
+    steps: [
+      { id: 'a', name: 'Signed up', reached: 1000, instrumented: true, event: 'signed_up', note: '',
+        shareOfEntry: 1, dropFromPrevious: null, afterBlind: false },
+      { id: 'b', name: 'Photo entered', reached: null, instrumented: false, event: null, note: '',
+        shareOfEntry: null, dropFromPrevious: null, afterBlind: false },
+      { id: 'c', name: 'First booking', reached: 400, instrumented: true, event: 'booked', note: '',
+        shareOfEntry: 0.4, dropFromPrevious: null, afterBlind: true },
+    ],
+    reading: {
+      drops: [], largestDrop: null,
+      blindSegments: [{ afterId: 'a', afterName: 'Signed up', stageIds: ['b'],
+        stageNames: ['Photo entered'], beforeId: 'c', beforeName: 'First booking' }],
+      instrumentedCount: 2, stageCount: 3, hasBlindSpot: true,
+    },
+    surfaces: [{ path: '/book/:id', name: 'Booking page', visits: 900, exits: 300, exitRate: 0.33,
+      stalls: null, stallRate: null, medianDwellMs: 4000, clickThroughRate: 0.4, note: '' }],
+    stallDefinition: null, hasBlindSpot: true,
+  }
+
+  it('prints the recommended actions, the thirty days and the measures', async () => {
+    const r = await renderReportPdf(REPORT({ usability: [FUNNEL] } as any))
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const t = (await textOf(r.bytes)).toUpperCase()
+    for (const heading of [
+      'RECOMMENDED ACTIONS', 'PRIORITIES', 'THE NEXT THIRTY DAYS', 'HOW YOU WOULD KNOW IT WORKED',
+      'WHERE PEOPLE STOP', 'WHERE PEOPLE STALL', 'CONTENTS',
+    ]) expect(t, heading).toContain(heading)
+  }, 120_000)
+
+  it('draws the untracked step as untracked in the exported file', async () => {
+    const r = await renderReportPdf(REPORT({ usability: [FUNNEL] } as any))
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const t = await textOf(r.bytes)
+    expect(t).toContain('not tracked')
+    expect(t).toContain('Photo entered')
+  }, 120_000)
+
+  // The gate was written before these sections existed, so until it was told
+  // about them the step names, the screen names and the route patterns were
+  // the one part of the document reaching a client unchecked.
+  it('refuses personal data that arrived through a funnel step name', async () => {
+    const r = await renderReportPdf(REPORT({
+      usability: [{
+        ...FUNNEL,
+        steps: [{ ...FUNNEL.steps[0]!, name: 'Chased by aisha@salon.example' }, ...FUNNEL.steps.slice(1)],
+      }],
+    } as any))
+    expect(r.ok).toBe(false)
+    if (r.ok) return
+    expect(r.rejections.some((x) => x.path.includes('usability'))).toBe(true)
+  }, 120_000)
+
+  it('refuses an identifier that arrived through a screen route', async () => {
+    const r = await renderReportPdf(REPORT({
+      usability: [{
+        ...FUNNEL,
+        surfaces: [{ ...FUNNEL.surfaces[0]!, path: '/client/stylist/+447700900123' }],
+      }],
+    } as any))
+    expect(r.ok).toBe(false)
+  }, 120_000)
+
+  it('leaves an ordinary funnel alone', async () => {
+    const r = await renderReportPdf(REPORT({ usability: [FUNNEL] } as any))
+    expect(r.ok).toBe(true)
+  }, 120_000)
+})
+
+// A filed PDF is looked things up in. Letter-spacing makes Chromium write one
+// positioned glyph at a time, which every reader extracts with a space between
+// every letter — the heading is on the page and cannot be found by searching
+// for it. This locks the property for the words most likely to be searched.
+describe('the exported text can be searched', () => {
+  it('keeps section and chart headings as words, not as spaced glyphs', async () => {
+    const r = await renderReportPdf(REPORT())
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const t = await textOf(r.bytes)
+    // Section labels are set in caps by CSS, so they extract in caps. What
+    // matters is that they extract as words at all.
+    expect(t).toContain('EXECUTIVE SUMMARY')
+    expect(t).toContain('RECOMMENDED ACTIONS')
+    expect(t).not.toContain('E X E C U T I V E')
+    // And the running head, which is genuinely tracked, still is — so this
+    // test is checking the spacing rather than the extractor.
+    expect(t).toContain('P O S C H I')
+  }, 120_000)
+})

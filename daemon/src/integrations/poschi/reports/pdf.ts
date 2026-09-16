@@ -43,6 +43,8 @@ import { buildHandoffs, handoffStrings, KIND_LABEL, type Handoff } from './hando
 import { renderDecisionLines, decisionStrings, SECTION_TITLE } from '../decisions/render.js'
 import { chartStrings } from '../charts/eligibility.js'
 import { drawChart, provenanceLines } from './chartsPdf.js'
+import { usabilityStrings } from '../charts/usability.js'
+import { buildActionPlan, actionPlanStrings } from './actionPlan.js'
 import { buildReportHtml } from './reportHtml.js'
 import { htmlToPdf } from './htmlPdf.js'
 
@@ -312,6 +314,12 @@ function renderableStrings(report: PoschiIntelligenceReport): Array<[string, str
   // called "someone@example.com" reaching a document that gets emailed, so the
   // charts pass the gate every other section passes.
   out.push(...chartStrings(report.charts ?? []))
+  // The funnel steps and the screen list arrive from the sender and are printed
+  // verbatim, and a route is the field most likely to carry an identifier. The
+  // plan is assembled from those same strings, so it is scanned as well —
+  // derived text is not safe text.
+  out.push(...usabilityStrings(report.usability ?? []))
+  out.push(...actionPlanStrings(buildActionPlan(report)))
   return out
 }
 

@@ -24,6 +24,8 @@ import { scanValue } from '../pii.js'
 import { POSCHI_SCOPE, type PoschiIntelligenceReport } from './types.js'
 import { buildHandoffs, handoffStrings, KIND_LABEL } from './handoff.js'
 import { renderDecisionLines, decisionStrings, SECTION_TITLE } from '../decisions/render.js'
+import { buildActionPlan } from './actionPlan.js'
+import { funnelLines } from '../decisions/funnel.js'
 
 export interface MarkdownRejection { path: string; detail: string }
 
@@ -178,6 +180,104 @@ export function renderReportMarkdown(report: PoschiIntelligenceReport): Markdown
       `- ${r.action}`,
       `  - priority: ${r.priority} · ${r.requiresApproval ? 'requires approval before anything acts on it' : 'no approval required'}`,
     )
+  }
+
+  // ── The plan, and the usability sections ──
+  //
+  // The PDF and this file are two views of one record, and they are filed in
+  // different places: the PDF gets emailed, this gets written to the documents
+  // store and is what somebody greps six months later. A section that exists in
+  // one and not the other means the two artefacts disagree about what the week
+  // found, and the reader has no way to know which one is short.
+  {
+    const plan = buildActionPlan(report)
+    out.push('', '## Recommended actions', '', plan.recommendation, '', `_${plan.caveat}_`, '')
+
+    if (plan.priorities.length === 0) {
+      out.push('_No metric in this period carries both a movement and an action, so there is no priority '
+        + 'list. That is a statement about this week\u2019s evidence, not a finding that nothing needs '
+        + 'doing._')
+    }
+    for (const pr of plan.priorities) {
+      out.push(
+        `### ${pr.rank} — ${pr.title}`,
+        '',
+        pr.detail,
+        '',
+        `- What the business gets: ${pr.outcome}`,
+        `- Why here: ${pr.because}`,
+        ...(pr.owner ? [`- Owner: ${pr.owner}`] : ['- Owner: none recorded']),
+        '',
+      )
+    }
+
+    out.push('## The next thirty days', '')
+    for (const ph of plan.phases) {
+      out.push(`### ${ph.window} — ${ph.title}`, '')
+      if (ph.emptyReason) out.push(`_${ph.emptyReason}_`)
+      else for (const t of ph.steps) out.push(`- ${t}`)
+      out.push('', `By the end of it: ${ph.deliverable}`, '')
+    }
+
+    out.push('## How you would know it worked', '')
+    if (plan.measures.length === 0) {
+      out.push('_No metric in this report has a comparable figure from a previous period, so there is no '
+        + 'target to set. A target invented without a baseline would be a forecast._', '')
+    } else {
+      out.push('| Metric | Today | Target |', '| --- | --- | --- |')
+      for (const m of plan.measures) out.push(`| ${m.metric} | ${m.current} | ${m.target} |`)
+      out.push('')
+      for (const m of plan.measures) out.push(`- ${m.metric}: ${m.basis}`)
+      out.push('')
+    }
+    out.push('### What to ask for before funding this', '')
+    for (const a of plan.asks) out.push(`- **${a.title}.** ${a.detail}`)
+    out.push('', `**Bottom line.** ${plan.bottomLine}`, '')
+
+    for (const u of report.usability ?? []) {
+      if (u.steps.length > 0) {
+        out.push(`## Where people stop — ${u.title}`, '')
+        // The same reader the PDF draws from, so the prose and the picture
+        // cannot disagree about which drop is the biggest.
+        out.push(...funnelLines(u.reading).map((l) => l))
+        out.push('')
+        out.push('| Step | Reached | Share of everyone who started | Lost since the step before |',
+          '| --- | --- | --- | --- |')
+        for (const st of u.steps) {
+          const reached = st.reached === null ? 'not tracked' : st.reached.toLocaleString('en-US')
+          const share = st.shareOfEntry === null ? '—' : `${(st.shareOfEntry * 100).toFixed(1)}%`
+          const drop = st.dropFromPrevious
+            ? `${(st.dropFromPrevious.rate * 100).toFixed(1)}% (${st.dropFromPrevious.lost.toLocaleString('en-US')})`
+            : st.afterBlind ? 'cannot be measured across an untracked step' : '—'
+          out.push(`| ${st.name} | ${reached} | ${share} | ${drop} |`)
+        }
+        out.push('')
+      }
+
+      if (u.surfaces.length > 0) {
+        out.push(`## Where people stall — ${u.title}`, '')
+        out.push('| Screen | Route | Visits | Did the main action | Left from here | Typical visit |',
+          '| --- | --- | --- | --- | --- | --- |')
+        const rate = (v: number | null) => (v === null ? 'not tracked' : `${(v * 100).toFixed(1)}%`)
+        for (const sf of u.surfaces) {
+          const visits = sf.visits === null ? 'not stated' : sf.visits.toLocaleString('en-US')
+          const dwellMs = sf.medianDwellMs
+          const dwell = dwellMs === null ? 'not tracked'
+            : dwellMs < 60_000 ? `${(dwellMs / 1000).toFixed(1)} s`
+              : `${Math.floor(dwellMs / 60_000)}m ${Math.round((dwellMs % 60_000) / 1000)}s`
+          out.push(`| ${sf.name} | ${sf.path} | ${visits} | ${rate(sf.clickThroughRate)} `
+            + `| ${rate(sf.exitRate)} | ${dwell} |`)
+        }
+        out.push('',
+          u.stallDefinition
+            ? `A visit counts as "stalled" when it is ${u.stallDefinition}.`
+            : 'Nobody said how long someone has to sit on a screen before it counts as a stall, so stall '
+              + 'figures are left out entirely.',
+          'Each row is a type of screen, never one person\u2019s. A rate shown as "not tracked" is not a '
+            + 'zero — nobody is counting it.',
+          '')
+      }
+    }
   }
 
   out.push('', `## ${SECTION_TITLE}`, '')

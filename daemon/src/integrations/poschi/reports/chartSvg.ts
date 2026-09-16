@@ -208,7 +208,10 @@ export function chartSvg(spec: ChartSpec, { width = 560 } = {}): string {
 
 export const CHART_CSS = `
 .chart { margin: 0 0 6mm; }
-.chart-t { font-size: 8pt; letter-spacing: .13em; text-transform: uppercase; font-weight: 700; color: #6B7280; margin-bottom: 1mm; }
+/* No tracking. Chromium writes letter-spaced text one positioned glyph at a
+   time, and readers then extract it with a space between every letter — a
+   chart title nobody can search for is a chart title nobody can cite. */
+.chart-t { font-size: 8pt; letter-spacing: 0; text-transform: uppercase; font-weight: 700; color: #6B7280; margin-bottom: 1mm; }
 .chart-s { font-size: 9pt; color: #6B7280; margin-bottom: 3mm; }
 .chart svg { display: block; }
 .chart-w { margin: 2.5mm 0 0; padding-left: 4mm; }

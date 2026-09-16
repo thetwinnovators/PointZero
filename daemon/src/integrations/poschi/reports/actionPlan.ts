@@ -461,3 +461,40 @@ export function buildActionPlan(report: PoschiIntelligenceReport): ActionPlan {
     bottomLine,
   }
 }
+
+/**
+ * Every string the plan will print, for the PII scan.
+ *
+ * Derived text is not safe text. Each priority's `detail` is a diagnostic or a
+ * measurement gap written from the sender's own stage names, and the phases
+ * quote the same actions again — so a name that should never have reached a
+ * document would reach it here twice over, through a section the gate had
+ * never heard of.
+ */
+export function actionPlanStrings(plan: ActionPlan): Array<[string, string]> {
+  return [
+    ['plan.recommendation', plan.recommendation] as [string, string],
+    ['plan.bottomLine', plan.bottomLine] as [string, string],
+    ...plan.priorities.flatMap((p, i) => [
+      [`plan.priority[${i}].title`, p.title] as [string, string],
+      [`plan.priority[${i}].detail`, p.detail] as [string, string],
+      [`plan.priority[${i}].outcome`, p.outcome] as [string, string],
+      [`plan.priority[${i}].because`, p.because] as [string, string],
+      [`plan.priority[${i}].owner`, p.owner ?? ''] as [string, string],
+    ]),
+    ...plan.phases.flatMap((ph, i) => [
+      [`plan.phase[${i}].title`, ph.title] as [string, string],
+      [`plan.phase[${i}].deliverable`, ph.deliverable] as [string, string],
+      [`plan.phase[${i}].emptyReason`, ph.emptyReason ?? ''] as [string, string],
+      ...ph.steps.map((t, j) => [`plan.phase[${i}].step[${j}]`, t] as [string, string]),
+    ]),
+    ...plan.measures.flatMap((m, i) => [
+      [`plan.measure[${i}].metric`, m.metric] as [string, string],
+      [`plan.measure[${i}].basis`, m.basis] as [string, string],
+    ]),
+    ...plan.asks.flatMap((a, i) => [
+      [`plan.ask[${i}].title`, a.title] as [string, string],
+      [`plan.ask[${i}].detail`, a.detail] as [string, string],
+    ]),
+  ]
+}

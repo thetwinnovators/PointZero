@@ -154,3 +154,40 @@ export function usabilityFor(report: PoschiReportInput): UsabilityReading[] {
       }
     })
 }
+
+/**
+ * Every free-text string the usability sections will render, for the PII scan.
+ *
+ * Defence in depth, and the layer that matters most for this data. The ingest
+ * schema already refuses a concrete identifier inside a route — `/client/
+ * stylist/7f3a91` is one provider's page, and a list of those is a record list
+ * wearing a column heading. But the export gate is what stands between a
+ * string and a PDF that gets emailed, and it can only check the strings it is
+ * told about. These sections were added after that gate was written, so until
+ * this existed the step names, the screen names, the notes and the route
+ * patterns were the one part of the document reaching a client unchecked.
+ */
+export function usabilityStrings(readings: UsabilityReading[]): Array<[string, string]> {
+  return readings.flatMap((u, i) => [
+    [`usability[${i}].title`, u.title] as [string, string],
+    [`usability[${i}].stallDefinition`, u.stallDefinition ?? ''] as [string, string],
+    ...u.steps.flatMap((st, j) => [
+      [`usability[${i}].step[${j}].name`, st.name] as [string, string],
+      [`usability[${i}].step[${j}].event`, st.event ?? ''] as [string, string],
+      [`usability[${i}].step[${j}].note`, st.note] as [string, string],
+    ]),
+    ...u.surfaces.flatMap((sf, j) => [
+      [`usability[${i}].surface[${j}].name`, sf.name] as [string, string],
+      [`usability[${i}].surface[${j}].path`, sf.path] as [string, string],
+      [`usability[${i}].surface[${j}].note`, sf.note] as [string, string],
+    ]),
+    // The blind segments are named in prose on the page, and they are named
+    // from the same stage list, so they travel through the same gate.
+    ...u.reading.blindSegments.flatMap((b, j) => [
+      [`usability[${i}].blind[${j}].after`, b.afterName ?? ''] as [string, string],
+      [`usability[${i}].blind[${j}].before`, b.beforeName ?? ''] as [string, string],
+      ...b.stageNames.map((n, k) =>
+        [`usability[${i}].blind[${j}].stage[${k}]`, n] as [string, string]),
+    ]),
+  ])
+}

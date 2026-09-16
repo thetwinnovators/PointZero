@@ -348,7 +348,7 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
   font-size: 11pt; padding-top: .5mm; }
 .finding h3 { font-family: 'Nanum Myeongjo', serif; margin: 0 0 1.5mm; font-size: 11.5pt; font-weight: 700; }
 .finding p { margin: 0; font-size: 9.5pt; color: #2C313B; line-height: 1.7; max-width: 200mm; }
-.sev { display:inline-flex; align-items:center; gap:1mm; font-size: 6.5pt; letter-spacing: .16em; font-weight: 700; margin-left: 3mm;
+.sev { display:inline-flex; align-items:center; gap:1mm; font-size: 6.5pt; letter-spacing: 0; font-weight: 700; margin-left: 3mm;
   border: 1px solid currentColor; padding: .4mm 1.6mm; vertical-align: middle; }
 .sev-high { color: #B8352E; } .sev-med { color: #B87A1F; } .sev-low { color: ${MUTED}; }
 
@@ -412,7 +412,7 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
 .rec-lede { margin: 0; font-size: 10.5pt; line-height: 1.75; color: ${INK}; }
 .prios .prio { display: flex; gap: 5mm; margin-bottom: 7mm; break-inside: avoid; }
 .prios .rank { display: inline-flex; align-items: center; gap: 1.2mm; font-size: 7pt; font-weight: 700;
-  letter-spacing: .1em; padding: 1mm 2mm; border: 1px solid currentColor; white-space: nowrap;
+  letter-spacing: 0; padding: 1mm 2mm; border: 1px solid currentColor; white-space: nowrap;
   height: fit-content; min-width: 13mm; justify-content: center; }
 .rank-P0 { color: #B8352E; } .rank-P1 { color: #B87A1F; } .rank-P2 { color: ${MUTED}; }
 .prios h3 { font-family: 'Nanum Myeongjo', serif; margin: 0 0 1.5mm; font-size: 11pt; font-weight: 700; }
