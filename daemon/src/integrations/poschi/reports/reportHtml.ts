@@ -40,6 +40,7 @@ import {
 } from './brand.js'
 import { chartSvg, CHART_CSS } from './chartSvg.js'
 import { funnelSvg, surfaceSvg, deltaSvg, USABILITY_CSS, type DeltaPair } from './usabilitySvg.js'
+import { buildActionPlan } from './actionPlan.js'
 import { icon, type IconName } from './icons.js'
 import { SECTION_TITLE } from '../decisions/render.js'
 import { buildHandoffs, KIND_LABEL } from './handoff.js'
@@ -405,6 +406,41 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
 .toc-name { font-size: 9.5pt; color: #2C313B; }
 .toc-dots { flex: 1; border-bottom: 1px dotted #CFD4DB; transform: translateY(-1px); }
 .toc-p { font-size: 9pt; font-weight: 700; color: ${INK}; }
+
+/* Priorities. The rank is a word in a box, never a colour on its own — this is
+   the page most likely to be photocopied or read in greyscale. */
+.rec-lede { margin: 0; font-size: 10.5pt; line-height: 1.75; color: ${INK}; }
+.prios .prio { display: flex; gap: 5mm; margin-bottom: 7mm; break-inside: avoid; }
+.prios .rank { display: inline-flex; align-items: center; gap: 1.2mm; font-size: 7pt; font-weight: 700;
+  letter-spacing: .1em; padding: 1mm 2mm; border: 1px solid currentColor; white-space: nowrap;
+  height: fit-content; min-width: 13mm; justify-content: center; }
+.rank-P0 { color: #B8352E; } .rank-P1 { color: #B87A1F; } .rank-P2 { color: ${MUTED}; }
+.prios h3 { font-family: 'Nanum Myeongjo', serif; margin: 0 0 1.5mm; font-size: 11pt; font-weight: 700; }
+.prios p { margin: 0 0 1.8mm; font-size: 9.5pt; line-height: 1.7; color: #2C313B; }
+.prios .out { color: ${POSCHI_GREEN}; }
+.prios .why { color: ${MUTED}; font-size: 9pt; }
+.prios .owner { font-size: 7.5pt; color: ${MUTED}; display: flex; align-items: center; gap: 1.2mm; }
+
+/* The thirty days. */
+.phase .when { display: flex; align-items: center; gap: 1.4mm; font-size: 7pt; letter-spacing: .16em;
+  font-weight: 700; color: ${POSCHI_GREEN}; margin-bottom: 2mm; }
+.phase h3 { font-family: 'Nanum Myeongjo', serif; margin: 0 0 3mm; font-size: 12pt; font-weight: 700;
+  padding-bottom: 2mm; border-bottom: 1px solid ${BORDER_LIGHT}; }
+.phase ul { margin: 0 0 3mm; padding-left: 4mm; }
+.phase li { font-size: 9pt; line-height: 1.7; color: #2C313B; margin-bottom: 2.5mm; }
+.phase .deliv { margin: 0; font-size: 9pt; line-height: 1.7; color: ${POSCHI_GREEN}; }
+.phase .none { font-size: 9pt; line-height: 1.7; color: ${MUTED}; font-style: italic; margin: 0 0 3mm; }
+
+/* Measures. A target is a claim, so the basis for it sits under the metric it
+   belongs to rather than in a footnote three inches away. */
+.measures { width: 100%; border-collapse: collapse; }
+.measures th { text-align: left; font-size: 7pt; letter-spacing: .12em; text-transform: uppercase;
+  color: ${POSCHI_GREEN}; font-weight: 700; padding: 0 3mm 1.5mm 0; border-bottom: 1px solid ${BORDER_LIGHT}; }
+.measures td { vertical-align: top; padding: 2.5mm 3mm 2.5mm 0; font-size: 9.5pt; color: #2C313B;
+  border-bottom: 1px solid #EDEFF2; }
+.measures .basis { display: block; font-size: 7.5pt; color: ${MUTED}; line-height: 1.5; margin-top: .8mm; }
+.measures .nowrap { white-space: nowrap; font-weight: 700; }
+.measures .tgt { color: ${POSCHI_GREEN}; }
 .record .b.none { color: ${MUTED}; font-style: italic; }
 /* A prompt is meant to be copied, so it is set as one: monospaced, boxed, and
    visibly not prose. */
@@ -797,6 +833,152 @@ export function buildReportHtml(report: PoschiIntelligenceReport): ReportHtmlRes
           : undefined,
       }))
     })
+  }
+
+  // ── Recommended actions ──
+  //
+  // The report had findings and no plan. Every part of this was already on the
+  // record — the cheapest diagnostic per metric, the remedial actions, the
+  // measurement gaps, the effort on each, and the baseline each figure moved
+  // away from — and it was printed as a flat list with no order to work in, no
+  // window for any of it, and nothing to check at the end.
+  //
+  // The ranking rule is printed beside the ranking, so a reader can disagree
+  // with the order rather than having to guess at it.
+  {
+    const plan = buildActionPlan(report)
+    const RANK_ICON: Record<string, IconName> = {
+      P0: 'triangleAlert', P1: 'circleAlert', P2: 'info',
+    }
+
+    pages.push(sheet({
+      n: secNo(), name: 'Recommended actions',
+      h2: 'What to do about this week.',
+      deck: 'One recommendation, then the work behind it in priority order.',
+      body: `<div class="two">
+        <div>
+          <div class="blk"><div class="k">${icon('flag', 10)} The recommendation</div>
+            <p class="rec-lede">${esc(plan.recommendation)}</p>
+          </div>
+          <div class="blk warn" style="margin-top:6mm"><div class="k">${
+            icon('circleAlert', 10)} What this is, and is not</div>
+            <p class="none">${esc(plan.caveat)}</p>
+          </div>
+        </div>
+        <div>
+          <div class="blk"><div class="k">${icon('listChecks', 10)} How these are ranked</div>
+            <ul>
+              <li><b>P0</b> — a tracking gap, or a repair everything else depends on. It goes first
+                because until it is done, the numbers under it cannot be acted on. Not because it is the
+                biggest number.</li>
+              <li><b>P1</b> — the metrics that moved worst against the direction they are supposed to
+                move.</li>
+              <li><b>P2</b> — everything else that has an action attached to it.</li>
+            </ul>
+          </div>
+        </div>
+      </div>`,
+      band: { k: 'Bottom line', i: 'target', v: plan.bottomLine },
+    }))
+
+    // Priorities, flowed rather than truncated.
+    const PER = 3
+    const groups: typeof plan.priorities[] = []
+    for (let i = 0; i < plan.priorities.length; i += PER) groups.push(plan.priorities.slice(i, i + PER))
+    if (groups.length === 0) groups.push([])
+
+    groups.forEach((group, gi) => {
+      pages.push(sheet({
+        n: gi === 0 ? secNo() : String(section).padStart(2, '0'),
+        name: gi === 0 ? 'Priorities' : 'Priorities (continued)',
+        h2: gi === 0
+          ? (plan.priorities.length
+            ? `${plan.priorities.length} piece${plan.priorities.length === 1 ? '' : 's'} of work, in the order they should be done.`
+            : 'No priority work came out of this period.')
+          : 'The rest of the list.',
+        deck: gi === 0
+          ? 'Each one says what it is, what the business gets, and why it sits where it does.'
+          : undefined,
+        body: group.length
+          ? `<div class="prios">${group.map((pr) => `<div class="prio">
+              <span class="rank rank-${esc(pr.rank)}">${icon(RANK_ICON[pr.rank] ?? 'info', 10)} ${esc(pr.rank)}</span>
+              <div>
+                <h3>${esc(pr.title)}</h3>
+                <p>${esc(pr.detail)}</p>
+                <p class="out">${icon('target', 9)} <b>What the business gets:</b> ${esc(pr.outcome)}</p>
+                <p class="why">${icon('info', 9)} <b>Why here:</b> ${esc(pr.because)}</p>
+                ${pr.owner ? `<div class="owner">${icon('users', 9)} ${esc(pr.owner)}</div>` : ''}
+              </div>
+            </div>`).join('')}</div>`
+          : `<p class="none" style="font-size:10pt;color:${MUTED};font-style:italic">`
+            + 'No metric in this period carries both a movement and an action, so there is no priority '
+            + 'list to give. That is a statement about this week\u2019s evidence, not a finding that '
+            + 'nothing needs doing.</p>',
+      }))
+    })
+
+    // ── The next thirty days ──
+    const half = Math.ceil(plan.phases.length / 2)
+    const phaseHtml = (ph: typeof plan.phases[number]) => `<div class="phase">
+      <div class="when">${icon('clock', 9)} ${esc(ph.window)}</div>
+      <h3>${esc(ph.title)}</h3>
+      ${ph.emptyReason
+        ? `<p class="none">${esc(ph.emptyReason)}</p>`
+        : `<ul>${ph.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`}
+      <p class="deliv">${icon('fileText', 9)} <b>By the end of it:</b> ${esc(ph.deliverable)}</p>
+    </div>`
+
+    ;[plan.phases.slice(0, half), plan.phases.slice(half)].forEach((chunk, ci) => {
+      if (chunk.length === 0) return
+      pages.push(sheet({
+        n: ci === 0 ? secNo() : String(section).padStart(2, '0'),
+        name: ci === 0 ? 'The next thirty days' : 'The next thirty days (continued)',
+        h2: ci === 0 ? 'Diagnose, fix, test, then measure.' : 'And then check whether it worked.',
+        deck: ci === 0
+          ? 'A sequence rather than a schedule. A window with nothing in it says why, instead of being '
+            + 'filled to look busy.'
+          : undefined,
+        body: `<div class="two">${chunk.map(phaseHtml).join('')}</div>`,
+        band: ci === 1
+          ? { k: 'One owner', i: 'users',
+              v: 'This needs a single accountable owner and a weekly check against the measures on the '
+                + 'next page. Split across three teams with no one answerable, a thirty-day plan becomes '
+                + 'three separate backlogs.' }
+          : undefined,
+      }))
+    })
+
+    // ── Success measures, and what to ask for ──
+    pages.push(sheet({
+      n: secNo(), name: 'How you would know it worked',
+      h2: 'The numbers to check in thirty days.',
+      deck: 'Targets, not forecasts: each one is a level this business has already reached.',
+      body: `<div class="two">
+        <div>
+          ${plan.measures.length
+            ? `<table class="measures">
+                <thead><tr><th>Metric</th><th>Today</th><th>Target</th></tr></thead>
+                <tbody>${plan.measures.map((m) => `<tr>
+                  <td>${esc(m.metric)}<span class="basis">${esc(m.basis)}</span></td>
+                  <td class="nowrap">${esc(m.current)}</td>
+                  <td class="nowrap tgt">${esc(m.target)}</td>
+                </tr>`).join('')}</tbody>
+              </table>`
+            : '<p class="none">No metric in this report has a comparable figure from a previous period, '
+              + 'so there is no target to set. A target invented without a baseline would be a forecast, '
+              + 'and a forecast from one period of aggregates is a guess with a decimal point on it.</p>'}
+        </div>
+        <div>
+          <div class="blk"><div class="k">${icon('bookOpen', 10)} What to ask for before funding this</div>
+            <ul>${plan.asks.slice(0, 5).map((a) => `<li><b>${esc(a.title)}.</b> ${esc(a.detail)}</li>`).join('')}</ul>
+          </div>
+        </div>
+      </div>`,
+      band: { k: 'Read the targets this way', i: 'info',
+        v: 'Compare on the same population and the same length of window. Activation and retention need '
+          + 'cohorts old enough to have had the chance to convert, or a target will be met by measuring '
+          + 'a younger group.' },
+    }))
   }
 
   // ── What to consider next ──

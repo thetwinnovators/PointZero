@@ -107,7 +107,8 @@ export function REPORT_WITH_EVERYTHING(): any {
       {
         chartId: 'chart_provider_activation', kind: 'grouped_bar', title: 'Provider activation',
         subtitle: 'Share of new providers reaching a first confirmed booking',
-        metric: { metricId: 'provider_activation', title: 'Provider activation', unit: 'rate', directionality: 'higher_is_better' },
+        metric: { metricId: 'provider_activation', title: 'Provider activation', unit: 'rate',
+                 directionality: 'higher_is_better', comparisonDesign: 'different_cohorts' },
         points: [
           { label: 'Previous 30 days', value: 0.595, n: 1368, numerator: 814, interval: { low: 0.569, high: 0.621 } },
           { label: 'Last 30 days', value: 0.469, n: 1432, numerator: 671, interval: { low: 0.443, high: 0.495 } },
@@ -119,7 +120,8 @@ export function REPORT_WITH_EVERYTHING(): any {
       {
         chartId: 'chart_booking_funnel', kind: 'grouped_bar', title: 'Conversion by device',
         subtitle: 'View-to-booking, last 30 days',
-        metric: { metricId: 'booking_funnel', title: 'Conversion by device', unit: 'rate', directionality: 'higher_is_better' },
+        metric: { metricId: 'booking_funnel', title: 'Conversion by device', unit: 'rate',
+                 directionality: 'higher_is_better', comparisonDesign: 'different_segments' },
         points: [
           { label: 'Mobile web', value: 0.127, n: 31204, numerator: 3963, interval: { low: 0.123, high: 0.131 } },
           { label: 'Desktop web', value: 0.183, n: 21636, numerator: 3959, interval: { low: 0.178, high: 0.188 } },
