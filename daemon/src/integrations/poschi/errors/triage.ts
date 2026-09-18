@@ -290,9 +290,19 @@ export function triage(report: PoschiErrorReportInput): ErrorGroup[] {
       because,
       reading,
       actionable,
+      // Why it cannot be acted on, which is not one answer.
+      //
+      // A scheduled job has no browser and no bundle, so it never has frames —
+      // telling somebody to upload sourcemaps for a nightly job is advice about
+      // a JavaScript build for something that has none. Confident, specific,
+      // and impossible. Its evidence is in the runtime logs instead.
       blockedBy: actionable ? null
-        : 'The stack is minified, so no frame names a file anybody can open. Until this build uploads '
-          + 'sourcemaps, or symbolicates before export, this group can be counted and cannot be fixed.',
+        : kind === 'scheduled_job_failure'
+          ? 'There is no stack because a scheduled job has no browser to report from. This is not a '
+            + 'symbolication problem and sourcemaps would not help: the exception is in the runtime logs '
+            + 'for that job, and nowhere else.'
+          : 'The stack is minified, so no frame names a file anybody can open. Until this build uploads '
+            + 'sourcemaps, or symbolicates before export, this group can be counted and cannot be fixed.',
       frames: e.stack
         .filter((f) => f.symbol || e.symbolicated)
         .slice(0, 6)

@@ -113,6 +113,56 @@ export function buildErrorPrompt(g: ErrorGroup): ErrorPrompt {
     '',
   ]
 
+  // ── A scheduled job comes first, because its empty stack is not a defect ──
+  //
+  // This branch sits above the "no readable stack" one deliberately. A cron job
+  // has no browser and no bundle, so it never has frames — and the check below
+  // would therefore hand every failing job the sourcemaps prompt, which is
+  // advice about a JavaScript build for something that has none. Being sent to
+  // configure sourcemaps for a nightly job is worse than no prompt: it is
+  // confident, specific and impossible.
+  if (g.kind === 'scheduled_job_failure') {
+    return {
+      fingerprint: g.fingerprint,
+      kind: 'evidence_elsewhere',
+      title: `Find out why ${g.route} is failing`,
+      readiness: 'A scheduled job is failing silently. The exception behind it is not in this digest.',
+      prompt: [
+        ...head,
+        'WHAT THIS DIGEST CAN AND CANNOT SEE',
+        '',
+        '  It can see that the invocation returned an error. It cannot see the exception,',
+        '  because a scheduled job has no browser to report from — which is why the stack',
+        '  above is empty. The cause is in the runtime logs for that job and nowhere else.',
+        '',
+        '  Treat the empty stack as a fact about where the evidence lives, not as a sign',
+        '  that the failure is shallow.',
+        '',
+        INSPECTION_INSTRUCTION,
+        '',
+        'WHAT TO DO',
+        '',
+        '  1. Pull the runtime logs for this job across the failing window and find the',
+        '     actual exception. Start there, not in the code.',
+        '  2. Establish whether it fails every run or intermittently. Those are different',
+        '     defects and the second one is usually a timeout or a dependency.',
+        '  3. Work out what did not happen while it was failing. A job named',
+        `     "${g.route.replace(/^cron:/i, '')}" exists to do something; whatever that is, it has`,
+        '     not been happening, and there may be a backlog to work through as well as a',
+        '     bug to fix.',
+        '',
+        'AND SEPARATELY',
+        '',
+        '  Whatever the cause turns out to be, a scheduled job that fails silently is its',
+        '  own defect. It should raise something a person sees. Right now the only reason',
+        '  anybody knows is that it reached this report.',
+        '',
+        ...SCOPE_RULES,
+      ].join('\n'),
+    }
+  }
+
+
   // ── The stack names nothing ──
   //
   // No amount of care downstream turns a minified frame into a file. The only
@@ -185,48 +235,6 @@ export function buildErrorPrompt(g: ErrorGroup): ErrorPrompt {
         '  - Make the change to whichever half is wrong.',
         '  - Add the case to the test suite so the two halves cannot ship apart again.',
         '  - Say in the PR which half you changed and why the other one was right.',
-        '',
-        ...SCOPE_RULES,
-      ].join('\n'),
-    }
-  }
-
-  // ── A scheduled job, whose exception is not in this digest ──
-  if (g.kind === 'scheduled_job_failure') {
-    return {
-      fingerprint: g.fingerprint,
-      kind: 'evidence_elsewhere',
-      title: `Find out why ${g.route} is failing`,
-      readiness: 'A scheduled job is failing silently. The exception behind it is not in this digest.',
-      prompt: [
-        ...head,
-        'WHAT THIS DIGEST CAN AND CANNOT SEE',
-        '',
-        '  It can see that the invocation returned an error. It cannot see the exception,',
-        '  because a scheduled job has no browser to report from — which is why the stack',
-        '  above is empty. The cause is in the runtime logs for that job and nowhere else.',
-        '',
-        '  Treat the empty stack as a fact about where the evidence lives, not as a sign',
-        '  that the failure is shallow.',
-        '',
-        INSPECTION_INSTRUCTION,
-        '',
-        'WHAT TO DO',
-        '',
-        '  1. Pull the runtime logs for this job across the failing window and find the',
-        '     actual exception. Start there, not in the code.',
-        '  2. Establish whether it fails every run or intermittently. Those are different',
-        '     defects and the second one is usually a timeout or a dependency.',
-        '  3. Work out what did not happen while it was failing. A job named',
-        `     "${g.route.replace(/^cron:/i, '')}" exists to do something; whatever that is, it has`,
-        '     not been happening, and there may be a backlog to work through as well as a',
-        '     bug to fix.',
-        '',
-        'AND SEPARATELY',
-        '',
-        '  Whatever the cause turns out to be, a scheduled job that fails silently is its',
-        '  own defect. It should raise something a person sees. Right now the only reason',
-        '  anybody knows is that it reached this report.',
         '',
         ...SCOPE_RULES,
       ].join('\n'),

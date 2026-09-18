@@ -298,3 +298,45 @@ describe('the site map', () => {
     expect(h).toContain('1 of 6 screens reported an error')
   })
 })
+
+// A cron job has no browser and no bundle, so it never has frames. The
+// "unreadable stack" branch used to catch it first and hand it the sourcemaps
+// prompt — advice about a JavaScript build for something that has none, which
+// is worse than no prompt because it is confident, specific and impossible.
+describe('a scheduled job is not a symbolication problem', () => {
+  it('sends it to the runtime logs, not to the build config', () => {
+    const groups = triage(parsed(digest([
+      event({ route: 'cron:trial-billing-reminders', name: 'CronHttpFailure',
+        message: 'trial-billing-reminders returned HTTP 500', surface: 'scheduled',
+        platform: 'server', stack: [], symbolicated: false }),
+    ])))
+    expect(groups[0]!.actionable).toBe(false)
+    const [p] = buildErrorPrompts(groups)
+    expect(p!.kind).toBe('evidence_elsewhere')
+    expect(p!.prompt).not.toMatch(/sourcemap/i)
+    expect(p!.prompt).toMatch(/runtime logs/i)
+    expect(p!.prompt).toMatch(/no browser to report from/i)
+  })
+
+  // The same wrong advice reached the page through a second door: the text
+  // shown where a reader looks for the fix.
+  it('says the same thing in the blocked-by line', () => {
+    const groups = triage(parsed(digest([
+      event({ route: 'cron:trial-billing-reminders', name: 'CronHttpFailure',
+        message: 'returned HTTP 500', surface: 'scheduled', platform: 'server', stack: [] }),
+    ])))
+    // It names sourcemaps only to rule them out. A reader who saw the other
+    // rows would otherwise wonder whether this one needs them too, and the
+    // answer is worth a clause.
+    expect(groups[0]!.blockedBy).toMatch(/sourcemaps would not help/i)
+    expect(groups[0]!.blockedBy).toMatch(/runtime logs/i)
+    expect(groups[0]!.blockedBy).not.toMatch(/uploads sourcemaps|until this build/i)
+  })
+
+  it('still names sourcemaps for a minified browser stack', () => {
+    const groups = triage(parsed(digest([
+      event({ symbolicated: false, stack: [{ file: 'https://x/assets/index-fD.js', line: 29 }] }),
+    ])))
+    expect(groups[0]!.blockedBy).toMatch(/sourcemaps/i)
+  })
+})

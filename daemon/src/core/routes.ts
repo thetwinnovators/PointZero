@@ -24,6 +24,11 @@ import { POSCHI_SCOPE } from '../integrations/poschi/reports/types.js'
 import { checkErrorReportInput } from '../integrations/poschi/ingest/errorSchema.js'
 import { triage } from '../integrations/poschi/errors/triage.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
+import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
+import {
+  readChecklist, setChecklistState, entryFor, countStates,
+  CHECKLIST_STATES, type ChecklistState,
+} from '../integrations/poschi/errors/checklist.js'
 import { savePoschiContext } from '../integrations/poschi/decisions/context.js'
 import { exportReportPdf } from '../integrations/poschi/reports/export.js'
 import { loadDeliveryConfig } from '../integrations/poschi/reports/driveDestination.js'
@@ -893,6 +898,97 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     })
     return result.filed
   })
+
+  // ── The working list ───────────────────────────────────────────────────────
+  //
+  // Every error group from every digest, with what somebody has done about it.
+  // One row per fingerprint rather than per digest: the same failure appearing
+  // in three weeks running is one piece of work, and listing it three times
+  // would make the list longer every week while saying nothing new.
+  //
+  // The newest digest carrying a fingerprint supplies its detail, because that
+  // is the most recent thing known about it — but `firstSeenIn` keeps the
+  // oldest, so a row can say how long this has been going on. A bug that has
+  // survived four digests is a different conversation from one that arrived
+  // yesterday, and a list showing only the latest cannot tell them apart.
+  app.get('/os/poschi/errors', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const list = readChecklist(deps.configDir ?? '')
+
+    // Oldest first, so a later digest's detail overwrites an earlier one while
+    // the first-seen digest is the one recorded.
+    const digests = store.listTasks({ limit: 500 })
+      .filter((t) => t.type === 'poschi_error_digest')
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+
+    const byFingerprint = new Map<string, any>()
+    for (const t of digests) {
+      const groups = ((t.outputs as any)?.poschiErrorGroups ?? []) as any[]
+      const prompts = new Map(buildErrorPrompts(groups as any).map((x) => [x.fingerprint, x]))
+      const digestId = (t.inputs as any)?.poschiErrorDigest?.report_id ?? t.id
+      for (const g of groups) {
+        const prev = byFingerprint.get(g.fingerprint)
+        byFingerprint.set(g.fingerprint, {
+          ...g,
+          prompt: prompts.get(g.fingerprint) ?? null,
+          taskId: t.id,
+          digestId,
+          firstSeenIn: prev?.firstSeenIn ?? digestId,
+          digestCount: (prev?.digestCount ?? 0) + 1,
+        })
+      }
+    }
+
+    const rows = [...byFingerprint.values()].map((g) => ({
+      ...g,
+      checklist: entryFor(list, g.fingerprint),
+    }))
+
+    // Open work first, then by rank, then by what was measured. A row somebody
+    // has finished drops down the list rather than disappearing: "done" is a
+    // fact worth being able to check, and a vanishing row looks like a bug.
+    const STATE_ORDER: Record<ChecklistState, number> = { doing: 0, open: 1, wont_fix: 2, done: 3 }
+    const RANK_ORDER: Record<string, number> = { P0: 0, P1: 1, P2: 2 }
+    rows.sort((a, b) =>
+      STATE_ORDER[a.checklist.state as ChecklistState] - STATE_ORDER[b.checklist.state as ChecklistState]
+      || (RANK_ORDER[a.rank] ?? 9) - (RANK_ORDER[b.rank] ?? 9)
+      || (b.failureRate ?? -1) - (a.failureRate ?? -1)
+      || (b.count ?? -1) - (a.count ?? -1))
+
+    return {
+      rows,
+      counts: countStates(list, rows.map((r) => r.fingerprint)),
+      digests: digests.length,
+    }
+  })
+
+  // Moving a row. The state is kept against the FINGERPRINT, so it survives the
+  // next digest — a bug closed on Monday is not presented as new work the
+  // following Monday.
+  app.post<{ Params: { fingerprint: string }; Body: { state?: string; note?: string; ref?: string; by?: string } }>(
+    '/os/poschi/errors/checklist/:fingerprint',
+    async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+
+      const state = String(req.body?.state ?? '')
+      if (!CHECKLIST_STATES.includes(state as ChecklistState)) {
+        reply.code(400)
+        return { error: `state must be one of ${CHECKLIST_STATES.join(', ')}` }
+      }
+
+      const entry = setChecklistState({
+        configDir: deps.configDir ?? '',
+        fingerprint: decodeURIComponent(req.params.fingerprint),
+        state: state as ChecklistState,
+        note: req.body?.note === undefined ? undefined : String(req.body.note).slice(0, 600),
+        ref: req.body?.ref === undefined ? undefined : String(req.body.ref).slice(0, 400),
+        by: req.body?.by ? String(req.body.by).slice(0, 60) : undefined,
+      })
+
+      return { ok: true, fingerprint: decodeURIComponent(req.params.fingerprint), entry }
+    },
+  )
 
   // ── The error digest as a PDF ──────────────────────────────────────────────
   //
