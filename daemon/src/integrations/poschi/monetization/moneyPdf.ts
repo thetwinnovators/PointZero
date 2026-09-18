@@ -13,8 +13,8 @@
 // that trips it is refused rather than redacted.
 
 import { createHash } from 'node:crypto'
-import { scanValue } from '../pii.js'
 import { htmlToPdf } from '../reports/htmlPdf.js'
+import { documentStrings, screen } from '../reports/documentGate.js'
 import { buildMoneyReportHtml, type MoneyReportMeta } from './moneyReportHtml.js'
 import type { MonetizationReport } from './analyse.js'
 
@@ -35,6 +35,9 @@ export function moneyStrings(
   const out: Array<[string, string]> = [['root', meta.root]]
   for (const f of report.findings) {
     out.push([`${f.id}.title`, f.title], [`${f.id}.detail`, f.detail])
+    // Printed by the finding block and, until now, not listed.
+    out.push([`${f.id}.because`, f.because], [`${f.id}.next`, f.next])
+    out.push([`${f.id}.area`, f.area])
     f.files.forEach((p, i) => out.push([`${f.id}.files[${i}]`, p]))
   }
   const s = report.surfaces
@@ -57,22 +60,17 @@ export async function renderMoneyReportPdf(
   report: MonetizationReport,
   meta: MoneyReportMeta,
 ): Promise<MoneyPdfResult> {
-  const rejections: MoneyPdfRejection[] = []
+  const built = buildMoneyReportHtml(report, meta)
 
-  for (const [path, text] of moneyStrings(report, meta)) {
-    for (const hit of scanValue(text)) {
-      rejections.push({
-        path,
-        detail: `contains what looks like ${hit.label}. This inventory quotes lines from payment `
-          + 'code, which is where a test card, a support address or a customer reference tends to '
-          + 'sit next to the comment being quoted.',
-      })
-    }
-  }
+  const rejections = screen(
+    [...moneyStrings(report, meta), ...documentStrings(built.html)],
+    (label) => `contains what looks like ${label}. This inventory quotes lines from payment `
+      + 'code, which is where a test card, a support address or a customer reference tends to '
+      + 'sit next to the comment being quoted.',
+  )
 
   if (rejections.length > 0) return { ok: false, rejections }
 
-  const built = buildMoneyReportHtml(report, meta)
   const bytes = await htmlToPdf(built.html, {
     stamp: new Date(Date.parse(meta.analysedAt) || 0),
     title: 'POSCHI monetization inventory',

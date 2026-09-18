@@ -36,6 +36,7 @@
 import { createHash } from 'node:crypto'
 import { scanValue } from '../pii.js'
 import { dateLabel } from './reportHtml.js'
+import { findingsStrings } from './findingsPdf.js'
 import {
   severityLabel, confidenceLabel,
   type DocSpec, type DocSheet, type DocFinding,
@@ -123,32 +124,15 @@ function sheetLines(s: DocSheet): string[] {
   return out
 }
 
-/** Every string this document prints that came from the source tree. */
-export function docMarkdownStrings(spec: DocSpec): Array<[string, string]> {
-  const out: Array<[string, string]> = [
-    ['period', spec.period],
-    ['standfirst', spec.standfirst],
-    ['h1', spec.h1],
-    ...spec.meta.map((m, i) => [`meta[${i}]`, m.v] as [string, string]),
-  ]
-
-  // The diagrams' text forms carry route paths, file names and primitive names
-  // — the same source-derived material as a finding, and the reason this scan
-  // is not simply the PDF's.
-  for (const [i, s] of [...(spec.before ?? []), ...(spec.after ?? [])].entries()) {
-    for (const [j, line] of (s.md ?? []).entries()) {
-      out.push([`sheet[${i}].md[${j}]`, line])
-    }
-  }
-
-  for (const f of spec.findings) {
-    out.push([`${f.id}.title`, f.title], [`${f.id}.detail`, f.detail])
-    out.push([`${f.id}.because`, f.because], [`${f.id}.next`, f.next])
-    if (f.prompt) out.push([`${f.id}.prompt`, f.prompt])
-    f.files.forEach((p, i) => out.push([`${f.id}.files[${i}]`, p]))
-  }
-  return out
-}
+/**
+ * Every string this document prints that came from the source tree.
+ *
+ * The same walk the PDF gate uses, rather than a second one over the same spec.
+ * Two lists over one document is exactly the arrangement that let every diagram
+ * out unscanned, and a second list here would drift in its own direction — the
+ * likelier one, since Markdown is the easier format to paste elsewhere.
+ */
+export const docMarkdownStrings = findingsStrings
 
 export interface MarkdownMeta {
   /** Named in a refusal, so a reader knows which document was refused. */

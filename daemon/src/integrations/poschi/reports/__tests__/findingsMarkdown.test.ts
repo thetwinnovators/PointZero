@@ -120,8 +120,12 @@ describe('the gate', () => {
   it('scans a diagram’s text form, which the caller could otherwise smuggle past', () => {
     const keys = docMarkdownStrings(spec([finding()], {
       before: [{ name: 'S', h2: 'H', body: '', md: ['a line'] }],
+      after: [{ name: 'T', h2: 'H', body: '', md: ['another'] }],
     })).map(([k]) => k)
-    expect(keys).toContain('sheet[0].md[0]')
+    // Labelled by which end of the document the sheet sits at, so a refusal
+    // points at one sheet rather than at a list somebody has to count through.
+    expect(keys).toContain('before[0].md[0]')
+    expect(keys).toContain('after[0].md[0]')
   })
 
   it('refuses a document whose evidence carries an address', () => {

@@ -51,6 +51,48 @@ export const esc = (v: unknown): string =>
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
+/**
+ * The text of a rendered document, one element's worth at a time.
+ *
+ * The inverse of `esc`, and it lives here so a change to one is made next to
+ * the other. It exists for the PII gate: every other string a report prints is
+ * a field somebody remembered to add to a list, but a diagram is one string
+ * assembled from a dozen of them, and the lists drifted.
+ *
+ * ── Why runs, and not one flattened string ───────────────────────────────────
+ *
+ * Because flattening invents people. The phone heuristic treats digit groups
+ * separated by whitespace as a number somebody wrote down to be called, so a
+ * metric strip reading 148 / 24,123 / 0 becomes "148 24,123 0" — nine digits
+ * with punctuation — and the review refuses itself over a statistic. Each
+ * element is therefore scanned as its own string, which is also how a reader
+ * sees it: a number in one box is not adjacent to the number in the next.
+ *
+ * ── The three details that were wrong first ──────────────────────────────────
+ *
+ * `<style>` and `<script>` go entirely, content included. These documents embed
+ * their fonts as base64, and base64 carries long digit runs between non-word
+ * characters, which is the shape of a card number.
+ *
+ * Entities decode AFTER the tags are split out, or an escaped `&lt;script&gt;`
+ * in somebody's source would become a tag and take the text after it away.
+ *
+ * And `&amp;` decodes LAST, because `esc` escapes `&` FIRST. Reversing in the
+ * same order turns a literal `&lt;` that somebody typed into a `<`.
+ */
+export function htmlTextRuns(html: string): string[] {
+  return String(html ?? '')
+    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, '<>')
+    .split(/<[^>]*>/)
+    .map((run) => run
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&')
+      .replace(/\s+/g, ' ')
+      .trim())
+    .filter((run) => run.length > 0)
+}
+
 /** Lines of monospaced prompt that fit under a section header on one sheet.
  *  210mm tall, less ~46mm of header and ~22mm of footer, over a 7pt line at
  *  1.45 leading. Rounded down: spare white space is free, a dropped line is not. */

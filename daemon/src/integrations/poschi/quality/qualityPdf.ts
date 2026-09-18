@@ -15,8 +15,8 @@
 // redacted: a redacted security review is one somebody reads around.
 
 import { createHash } from 'node:crypto'
-import { scanValue } from '../pii.js'
 import { htmlToPdf } from '../reports/htmlPdf.js'
+import { documentStrings, screen } from '../reports/documentGate.js'
 import { buildQualityReportHtml, type QualityReportMeta } from './qualityReportHtml.js'
 import type { QualityReport } from './analyse.js'
 
@@ -37,6 +37,10 @@ export function qualityStrings(
   const out: Array<[string, string]> = [['root', meta.root]]
   for (const f of report.findings) {
     out.push([`${f.id}.title`, f.title], [`${f.id}.detail`, f.detail])
+    // Printed by the finding block and, until now, not listed. The reason a
+    // credential finding is only "indicated" quotes where it was seen.
+    out.push([`${f.id}.because`, f.because], [`${f.id}.next`, f.next])
+    out.push([`${f.id}.area`, f.area])
     f.files.forEach((p, i) => out.push([`${f.id}.files[${i}]`, p]))
   }
   for (const o of report.metrics.outliers) out.push([`outlier:${o.path}`, o.path])
@@ -53,21 +57,19 @@ export async function renderQualityReportPdf(
   report: QualityReport,
   meta: QualityReportMeta,
 ): Promise<QualityPdfResult> {
-  const rejections: QualityPdfRejection[] = []
+  // The staleness table and the metric strip carry file paths that reach the
+  // page without passing through the list above, so the document is screened
+  // with it.
+  const built = buildQualityReportHtml(report, meta)
 
-  for (const [path, text] of qualityStrings(report, meta)) {
-    for (const hit of scanValue(text)) {
-      rejections.push({
-        path,
-        detail: `contains what looks like ${hit.label}. This review is assembled from a source tree `
-          + 'and names files it flagged — the path is exactly where a name tends to be.',
-      })
-    }
-  }
+  const rejections = screen(
+    [...qualityStrings(report, meta), ...documentStrings(built.html)],
+    (label) => `contains what looks like ${label}. This review is assembled from a source tree `
+      + 'and names files it flagged — the path is exactly where a name tends to be.',
+  )
 
   if (rejections.length > 0) return { ok: false, rejections }
 
-  const built = buildQualityReportHtml(report, meta)
   const bytes = await htmlToPdf(built.html, {
     stamp: new Date(Date.parse(meta.analysedAt) || 0),
     title: 'POSCHI engineering quality',
