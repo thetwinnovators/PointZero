@@ -142,8 +142,38 @@ export const VENDOR_MARKERS = [
  * describes has not been built. The report ranks a declared-blind stage above
  * ordinary diagnostics, and a stage blind for want of a feature is a different
  * conversation from one blind for want of a line of code.
+ *
+ * ── Declarations, not words ─────────────────────────────────────────────────
+ *
+ * The first version matched the WORD, and reported that POSCHI had both
+ * entities. It has neither. The only match was `interface ServiceAgreement` —
+ * an agreement between two people, not a catalogue of services — and
+ * "availability" appeared in prose. That false positive would have removed two
+ * real product gaps from the roadmap, which is the most expensive kind of wrong
+ * a report of this sort can be: it does not add a task, it deletes one.
  */
-export const EXPECTED_ENTITIES = [
-  { name: 'service', patterns: [/\bservices?\b/i], why: 'services added' },
-  { name: 'availability', patterns: [/\bavailabilit(y|ies)\b/i], why: 'availability published' },
+export const EXPECTED_ENTITIES: Array<{
+  name: string
+  /** Shapes that DECLARE the entity. Not the word. */
+  patterns: RegExp[]
+  why: string
+}> = [
+  {
+    name: 'service',
+    patterns: [
+      /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:[\w"`]+\.)?"?services?\b/i,
+      /\.from\(\s*[\'"`]services?[\'"`]/i,
+      /\b(?:interface|type|class)\s+Services?\b/,
+    ],
+    why: 'services added',
+  },
+  {
+    name: 'availability',
+    patterns: [
+      /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:[\w"`]+\.)?"?availabilit(?:y|ies)\b/i,
+      /\.from\(\s*[\'"`]availabilit(?:y|ies)[\'"`]/i,
+      /\b(?:interface|type|class)\s+Availabilit(?:y|ies)\b/,
+    ],
+    why: 'availability published',
+  },
 ]

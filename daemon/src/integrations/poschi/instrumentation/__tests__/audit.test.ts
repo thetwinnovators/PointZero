@@ -137,9 +137,28 @@ describe('the plumbing', () => {
   })
 
   it('reports whether the entities two stages depend on exist', () => {
-    const r = auditAll([f('src/db.ts', 'create table availability (id uuid)')])
+    const r = auditAll([f('supabase/schema.sql', 'create table availability (id uuid)')])
     expect(r.entities.find((e) => e.name === 'availability')?.found).toBe(true)
     expect(r.entities.find((e) => e.name === 'service')?.found).toBe(false)
+  })
+
+  it('accepts a supabase query as a declaration of the table', () => {
+    const r = auditAll([f('src/api.ts', "supabase.from('services').select()")])
+    expect(r.entities.find((e) => e.name === 'service')?.found).toBe(true)
+  })
+
+  // The false positive this was rewritten for. A ServiceAgreement is an
+  // agreement between two people, not a catalogue of services, and reporting
+  // the entity as present would have deleted a real product gap from the
+  // roadmap rather than adding a phantom one.
+  it('does not read ServiceAgreement as a service entity', () => {
+    const r = auditAll([f('src/pages/Dashboard.tsx', 'interface ServiceAgreement { id: string }')])
+    expect(r.entities.find((e) => e.name === 'service')?.found).toBe(false)
+  })
+
+  it('does not read the bare word in prose as an entity', () => {
+    const r = auditAll([f('README.md.ts', '// availability is planned for a later release')])
+    expect(r.entities.find((e) => e.name === 'availability')?.found).toBe(false)
   })
 })
 

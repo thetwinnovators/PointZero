@@ -63,6 +63,9 @@ const PATH_ROLES: Array<[RegExp, string]> = [
   [/^\/super.?admin(\/|$)/i, 'super_admin'],
   [/^\/admin(\/|$)/i, 'admin'],
   [/^\/provider(\/|$)/i, 'provider'],
+  // This product calls its providers stylists, and the report should use the
+  // product's own word rather than the contract's.
+  [/^\/stylist(\/|$)/i, 'stylist'],
   [/^\/client(\/|$)/i, 'client'],
 ]
 
