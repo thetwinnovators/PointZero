@@ -162,6 +162,20 @@ export function GithubTokenInput({ onSaved }) {
         </span>
       </label>
 
+      {/* Shown where the decision is made, not buried in a doc. The rule is
+          enforced in the daemon (writePolicy.ts) rather than requested here —
+          this says what that enforcement will do, so turning the box on is not
+          a bigger grant than it looks. */}
+      {allowWrite && (
+        <p className="rounded border border-amber-400/25 bg-amber-400/5 px-2.5 py-2 text-[11px]
+          leading-relaxed text-amber-200/75">
+          Even with this on, FlowAgent will never push to <code className="font-mono">main</code>,{' '}
+          <code className="font-mono">master</code> or any other protected branch, and never to a
+          branch it did not create. It works on a <code className="font-mono">flowagent/…</code>{' '}
+          branch and a person merges it.
+        </p>
+      )}
+
       <p className="text-[11px] leading-relaxed text-white/30">
         Saved to <code className="font-mono text-white/45">~/.flowagent/connections.json</code>, which is
         where the daemon reads it. The card turns green only once the daemon has used the token and
