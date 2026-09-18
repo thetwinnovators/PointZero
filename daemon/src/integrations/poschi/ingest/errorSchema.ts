@@ -121,6 +121,32 @@ export interface PoschiRouteTrafficInput {
   requests: number | null
 }
 
+/**
+ * One screen of the product, so the report can show where errors sit.
+ *
+ * ── What this adds that the events cannot ────────────────────────────────────
+ *
+ * The events say which screens broke. They cannot say which screens did not,
+ * because a screen with no errors and a screen nobody has ever instrumented
+ * produce exactly the same thing here: nothing. A map drawn from the events
+ * alone is a map with only the broken parts on it, which reads as though the
+ * rest of the product does not exist.
+ *
+ * With the routes supplied, the quiet screens can be drawn as quiet — and the
+ * report can be explicit that quiet is not the same as working.
+ *
+ * Route patterns, like everything else here. `/client/stylist/:stylistId` is a
+ * surface; the concrete form is one provider's page.
+ */
+export interface PoschiSiteRouteInput {
+  route: string
+  /** What a person calls this screen. Falls back to the route. */
+  name: string
+  /** The area it belongs to, when the sender groups them. Null groups by the
+   *  first path segment instead. */
+  section: string | null
+}
+
 export interface PoschiErrorReportInput {
   schemaVersion: string
   reportType: string
@@ -132,6 +158,9 @@ export interface PoschiErrorReportInput {
   events: PoschiErrorEventInput[]
   /** Empty when the sender supplied none, which the report says outright. */
   traffic: PoschiRouteTrafficInput[]
+  /** The product's own screens. Empty when none were sent — the map is then
+   *  drawn from the routes that failed, and says that is all it can show. */
+  sitemap: PoschiSiteRouteInput[]
 }
 
 export type ErrorSchemaCheck =
@@ -370,6 +399,27 @@ export function checkErrorReportInput(raw: unknown, rawBytes?: number): ErrorSch
   // Traffic goes through the same route check as the events. A denominator
   // keyed by a concrete id would reintroduce through the back door exactly what
   // the events are checked for at the front.
+  // The sitemap goes through the same route check. A screen list keyed by
+  // concrete ids would be a record list wearing the word "sitemap".
+  const sitemap: PoschiSiteRouteInput[] = []
+  for (const [i, m] of (Array.isArray(raw.sitemap) ? raw.sitemap : []).entries()) {
+    if (!isPlainObject(m)) continue
+    const route = checkRoute(m.route, `sitemap[${i}].route`, out)
+    if (route === null) continue
+    const name = String(m.name ?? '').trim()
+    for (const hit of scanValue(name)) {
+      out.push({
+        code: 'personal_field', path: `sitemap[${i}].name`,
+        detail: `contains what looks like ${hit.label}`,
+      })
+    }
+    sitemap.push({
+      route,
+      name: name || route,
+      section: m.section === null || m.section === undefined ? null : String(m.section).trim() || null,
+    })
+  }
+
   const traffic: PoschiRouteTrafficInput[] = []
   for (const [i, t] of (Array.isArray(raw.traffic) ? raw.traffic : []).entries()) {
     if (!isPlainObject(t)) continue
@@ -397,6 +447,7 @@ export function checkErrorReportInput(raw: unknown, rawBytes?: number): ErrorSch
       sourceSystem: String(raw.source_system ?? 'poschi'),
       events,
       traffic,
+      sitemap,
     },
   }
 }

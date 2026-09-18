@@ -69,11 +69,11 @@ export function classifyUpload(raw: unknown): Classification {
     }
   }
   const o = raw as Record<string, unknown>
-  const found: Array<{ kind: UploadKind; matched: string[] }> = [
+  const found = ([
     { kind: 'report', matched: present(o, REPORT_MARKERS) },
     { kind: 'error_digest', matched: present(o, ERROR_MARKERS) },
     { kind: 'context', matched: present(o, CONTEXT_MARKERS) },
-  ].filter((f) => f.matched.length > 0)
+  ] as Array<{ kind: UploadKind; matched: string[] }>).filter((f) => f.matched.length > 0)
 
   if (found.length === 1) return { kind: found[0]!.kind, matched: found[0]!.matched }
 

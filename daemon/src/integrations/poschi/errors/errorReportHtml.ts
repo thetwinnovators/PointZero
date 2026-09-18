@@ -27,6 +27,7 @@ import type { PoschiErrorReportInput } from '../ingest/errorSchema.js'
 import type { ErrorGroup, ErrorClass, ErrorRank } from './triage.js'
 import { triage } from './triage.js'
 import { buildErrorPrompts, ERROR_PROMPT_LABEL, type ErrorPrompt } from './errorPrompts.js'
+import { siteCells, siteMapSvg } from './siteMapSvg.js'
 
 const RANK_ICON: Record<ErrorRank, IconName> = {
   P0: 'triangleAlert', P1: 'circleAlert', P2: 'info',
@@ -198,6 +199,62 @@ export function buildErrorReportHtml(report: PoschiErrorReportInput): ErrorRepor
             + 'nobody is watching.' }
       : undefined,
   }))
+
+  // ── Where in the product ──
+  //
+  // A list of failures says what broke; it cannot say whether that is three
+  // screens out of five or three out of forty. Against the product's own map
+  // the same failures become a shape — clustered in one area, or spread across
+  // all of it — and that is a different decision.
+  {
+    const cells = siteCells(groups, report.sitemap)
+    const hit = cells.filter((c) => c.rank)
+    const areas = new Map<string, number>()
+    for (const c of hit) areas.set(c.section, (areas.get(c.section) ?? 0) + 1)
+    const worstArea = [...areas.entries()].sort((a, b) => b[1] - a[1])[0]
+
+    pages.push(sheet({
+      n: secNo(), name: 'Where in the product',
+      h2: hit.length === 0
+        ? 'Nothing was reported against any screen.'
+        : worstArea && worstArea[1] > 1
+          ? `Most of it is in ${worstArea[0]}.`
+          : `${hit.length} screen${hit.length === 1 ? '' : 's'} reported an error.`,
+      deck: report.sitemap.length
+        ? 'Every screen the product has, with what was reported against each.'
+        : 'Only the screens that failed — no sitemap was supplied with this digest.',
+      body: `<div class="two">
+        ${siteMapSvg(cells, report.sitemap.length > 0, { width: 470 })}
+        <div>
+          <div class="blk"><div class="k">${icon('circleSlash', 10)} What an empty box does not mean</div>
+            <p class="none">It does not mean the screen works. A screen nobody visited reports nothing;
+              so does one whose errors never reach the reporter, and so does one that fails before the
+              reporter loads. This map shows where failures were <b>seen</b> — it cannot show where
+              there are none.</p>
+          </div>
+          ${report.sitemap.length === 0
+            ? `<div class="blk warn" style="margin-top:5mm"><div class="k">${
+                icon('eyeOff', 10)} No sitemap supplied</div><p class="none">Without the product's own
+                list of screens, this map can only draw the ones that broke — so it shows the failures
+                and not the proportion. Sending the route list alongside the digest would turn this into
+                a picture of the whole product.</p></div>`
+            : `<div class="blk" style="margin-top:5mm"><div class="k">${
+                icon('users', 10)} Coverage</div><p class="none">${
+                esc(`${hit.length} of ${cells.length} screens reported at least one error this period.`)}${
+                cells.some((c) => c.unlisted)
+                  ? ' Screens marked * failed on a route the sitemap does not list — they are drawn '
+                    + 'anyway, because dropping a failure for being unrecognised would hide the one '
+                    + 'nobody remembered was there.'
+                  : ''}</p></div>`}
+        </div>
+      </div>`,
+      band: worstArea && worstArea[1] > 1
+        ? { k: 'Read this way', i: 'compass',
+            v: `${worstArea[1]} of the ${hit.length} failing screens are in "${worstArea[0]}". A cluster `
+              + 'in one area usually points at one cause; failures spread evenly usually do not.' }
+        : undefined,
+    }))
+  }
 
   // ── One sheet per group ──
   for (const g of groups) {

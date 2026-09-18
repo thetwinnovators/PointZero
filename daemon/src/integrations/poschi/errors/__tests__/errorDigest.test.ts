@@ -227,3 +227,74 @@ describe('the document', () => {
     expect(html([event({ fingerprint: 'sender-key' })])).toMatch(/own fingerprint/)
   })
 })
+
+// ── The map ──────────────────────────────────────────────────────────────────
+//
+// A map of where failures are has one dangerous misreading, and it is the
+// obvious one: an empty box looks like a healthy screen. It is not. It may have
+// no traffic, no reporting, or errors that never reach the reporter. Everything
+// below is about keeping those two apart, and about never dropping a failure
+// for being on a route the sitemap forgot.
+describe('the site map', () => {
+  const route = (r: string, name = r) => ({ route: r, name, section: null })
+
+  // Prose in this document is written across several source lines, so the
+  // rendered HTML carries the indentation between them. A reader sees one
+  // sentence; the test should match the same thing.
+  const flat = (h: string) => h.replace(/\s+/g, ' ')
+
+  const withMap = (events: Array<Record<string, unknown>>, sitemap: unknown[]) =>
+    flat(buildErrorReportHtml(parsed({ ...digest(events), sitemap })).html)
+
+  it('counts the screens that reported nothing, not only the ones that broke', () => {
+    const h = withMap(
+      [event({ route: '/client/dashboard' })],
+      [route('/client/dashboard'), route('/client/profile'), route('/login'), route('/signup')],
+    )
+    expect(h).toContain('1 of 4 screens reported an error')
+  })
+
+  // The whole reason the sitemap is worth sending.
+  it('says it can only show the failures when no sitemap was sent', () => {
+    const h = flat(buildErrorReportHtml(parsed(digest([event()]))).html)
+    expect(h).toMatch(/No sitemap supplied/i)
+    expect(h).toMatch(/shows the failures and not the proportion/i)
+  })
+
+  // The misreading this chart exists to prevent.
+  it('never lets an empty box read as a working screen', () => {
+    const h = withMap([event({ route: '/a' })], [route('/a'), route('/b')])
+    expect(h).toContain('nothing reported')
+    expect(h).toMatch(/does not mean the screen works/i)
+    expect(h).toMatch(/cannot show where there are none/i)
+  })
+
+  // An out-of-date sitemap must not be able to hide a failure.
+  it('draws a failing route the sitemap does not list, and marks it', () => {
+    const h = withMap([event({ route: '/forgotten' })], [route('/login')])
+    expect(h).toContain('/forgotten')
+    expect(h).toMatch(/the sitemap does not list/i)
+  })
+
+  it('groups by area and names the one carrying most of the failures', () => {
+    const h = withMap(
+      [
+        event({ route: '/client/a', role: 'client' }),
+        event({ route: '/client/b', role: 'client' }),
+        event({ route: '/admin/c', role: 'super_admin' }),
+      ],
+      [route('/client/a'), route('/client/b'), route('/admin/c'), route('/login')],
+    )
+    expect(h).toContain('Most of it is in client.')
+    expect(h).toMatch(/A cluster in one area usually points at one cause/i)
+  })
+
+  it('folds one-screen quiet areas into a count rather than a heading each', () => {
+    const quiet = ['/login', '/signup', '/verify-email', '/forgot-password', '/setup-admin']
+    const h = withMap([event({ route: '/client/x', role: 'client' })],
+      [route('/client/x'), ...quiet.map((r) => route(r))])
+    expect(h).toMatch(/Nothing was reported on 5 more screens/)
+    // The folded areas keep their contribution to the denominator.
+    expect(h).toContain('1 of 6 screens reported an error')
+  })
+})
