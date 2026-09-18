@@ -275,7 +275,12 @@ function Row({ row, onSet }: {
   )
 }
 
-export default function ErrorChecklistPage() {
+/**
+ * @param embedded - true when this renders inside the POSCHI Reports tabs,
+ *   which already carry the page heading. A second title under the first reads
+ *   as a second page rather than as the same one.
+ */
+export default function ErrorChecklistPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { rows, counts, uploads, closed, feed, loading, reachable, setState, pull, pulling, pullError } =
     useErrorChecklist()
   const [showDone, setShowDone] = useState(false)
@@ -307,8 +312,8 @@ export default function ErrorChecklistPage() {
 
   return (
     <div className="p-6">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
+      <div className={`flex flex-wrap items-start justify-between gap-4 ${embedded ? 'mb-4' : 'mb-6'}`}>
+        <div className={embedded ? 'hidden' : undefined}>
           <h1 className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
             <Bug size={20} className="text-[color:var(--color-creator)]" />
             POSCHI.app error log

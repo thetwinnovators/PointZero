@@ -39,6 +39,9 @@ import {
 import { renderProductReportPdf } from '../integrations/poschi/product/productPdf.js'
 import { renderQualityReportPdf } from '../integrations/poschi/quality/qualityPdf.js'
 import { renderMoneyReportPdf } from '../integrations/poschi/monetization/moneyPdf.js'
+import { renderSeoReportPdf } from '../integrations/poschi/seo/seoPdf.js'
+import { renderMarketReportPdf } from '../integrations/poschi/marketplace/marketPdf.js'
+import { renderJourneyReportPdf } from '../integrations/poschi/journeys/journeyPdf.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
 import {
@@ -1161,15 +1164,25 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     // running `npx playwright install`, which is the wrong instruction: the
     // browser IS installed. So it is translated once, here, rather than being
     // rediscovered by whoever sees it.
-    let rendered
+    // The narrow shape all six renderers share. Their own results carry more
+    // than this; the route needs only the bytes and the refusal.
+    type Rendered =
+      | { ok: true; bytes: Buffer; sha256: string }
+      | { ok: false; rejections: Array<{ path: string; detail: string }> }
+
+    let rendered: Rendered | null
     try {
-      rendered = kind === 'product'
-        ? await renderProductReportPdf(stored.product, stored.opportunities, stored.roadmap)
-        : kind === 'quality'
-          ? await renderQualityReportPdf(stored.quality, { ...meta, newest: stored.newest })
-          : kind === 'monetization'
-            ? await renderMoneyReportPdf(stored.monetization, { ...meta, stale: stored.stale })
-            : null
+      // A table rather than a chain of ternaries: six of them nested reads as a
+      // puzzle, and a seventh report would make it worse.
+      const renderers: Record<string, () => Promise<Rendered>> = {
+        product: () => renderProductReportPdf(stored.product, stored.opportunities, stored.roadmap),
+        quality: () => renderQualityReportPdf(stored.quality, { ...meta, newest: stored.newest }),
+        monetization: () => renderMoneyReportPdf(stored.monetization, { ...meta, stale: stored.stale }),
+        seo: () => renderSeoReportPdf(stored.seo, meta),
+        marketplace: () => renderMarketReportPdf(stored.marketplace, meta),
+        journeys: () => renderJourneyReportPdf(stored.journeys, meta),
+      }
+      rendered = renderers[kind] ? await renderers[kind]!() : null
     } catch (err: any) {
       const message = String(err?.message ?? err)
       if (/browserType\.launch|Executable doesn't exist/i.test(message)) {
@@ -1190,7 +1203,10 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
 
     if (!rendered) {
       reply.code(400)
-      return { error: 'unknown report', detail: 'Expected product, quality or monetization.' }
+      return {
+        error: 'unknown report',
+        detail: 'Expected product, quality, monetization, seo, marketplace or journeys.',
+      }
     }
     if (!rendered.ok) {
       reply.code(422)

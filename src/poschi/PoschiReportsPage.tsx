@@ -29,6 +29,13 @@ import ErrorChecklistPage from './ErrorChecklistPage.js'
 
 type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys'
 
+/** Tab id -> the report kind the daemon renders. They differ where a tab is
+ *  named for what a reader calls it and the report for what it analyses. */
+const PDF_KIND: Partial<Record<TabId, string>> = {
+  money: 'monetization',
+  market: 'marketplace',
+}
+
 const TABS: Array<{ id: TabId; label: string; icon: typeof Bug }> = [
   { id: 'errors', label: 'Error log & reports', icon: Bug },
   { id: 'product', label: 'Product intel', icon: Layers },
@@ -335,7 +342,7 @@ export default function PoschiReportsPage() {
               </button>
               {analysed && (
                 <button
-                  onClick={() => download(tab === 'money' ? 'monetization' : tab)}
+                  onClick={() => download(PDF_KIND[tab] ?? tab)}
                   disabled={downloading !== null}
                   className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
                     text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
@@ -400,7 +407,7 @@ export default function PoschiReportsPage() {
         // The live tab. Its own page, unchanged — it has a different
         // provenance from the other three and should not borrow theirs.
         <div className="-mx-6 -mt-1">
-          <ErrorChecklistPage />
+          <ErrorChecklistPage embedded />
         </div>
       )}
 
