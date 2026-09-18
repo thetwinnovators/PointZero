@@ -54,21 +54,24 @@ export function useApiServices() {
   // from the repository somebody needs — so this one is verified by use.
   useEffect(() => {
     let cancelled = false
-    function check() {
-      fetchConnectionStatuses()
+    // A save re-checks from scratch; a focus or a first load takes the cache.
+    function check(fresh) {
+      fetchConnectionStatuses({ fresh: fresh === true })
         .then((rows) => {
           if (cancelled) return
           setGithubState(rows === null ? null : (rows.find((r) => r.type === 'github') ?? null))
         })
         .catch(() => { if (!cancelled) setGithubState(null) })
     }
-    check()
-    window.addEventListener('fm-connections-changed', check)
-    window.addEventListener('focus', check)
+    const onSaved = () => check(true)
+    const onFocus = () => check(false)
+    check(false)
+    window.addEventListener('fm-connections-changed', onSaved)
+    window.addEventListener('focus', onFocus)
     return () => {
       cancelled = true
-      window.removeEventListener('fm-connections-changed', check)
-      window.removeEventListener('focus', check)
+      window.removeEventListener('fm-connections-changed', onSaved)
+      window.removeEventListener('focus', onFocus)
     }
   }, [])
 

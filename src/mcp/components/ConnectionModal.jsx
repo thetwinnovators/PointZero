@@ -258,6 +258,22 @@ function AlpacaCredentialsInput({ onSaved }) {
   )
 }
 
+/**
+ * Services that take a credential inline, rather than through a detail page.
+ *
+ * Keyed rather than spelled out per branch. The chain of `item.key === …` this
+ * replaces lived only in the not-connected branch, so once a service WAS
+ * connected there was no way to rotate its credential from here — the form was
+ * on the one screen you could no longer reach.
+ */
+const CREDENTIAL_INPUTS = {
+  poschi_errors: PoschiFeedKeyInput,
+  github: GithubTokenInput,
+  massive: MassiveKeyInput,
+  tickblaze: TickblazeBridgeInput,
+  alpaca: AlpacaCredentialsInput,
+}
+
 export default function ConnectionModal({ item, onClose }) {
   const navigate = useNavigate()
   const [copied, setCopied] = useState(null)
@@ -292,6 +308,8 @@ export default function ConnectionModal({ item, onClose }) {
       <StatusBadge connected={connected} />
     </span>
   )
+
+  const CredentialInput = CREDENTIAL_INPUTS[item.key]
 
   return (
     <Modal open onClose={onClose} title={title} size="2xl">
@@ -330,6 +348,19 @@ export default function ConnectionModal({ item, onClose }) {
               </div>
             ))}
           </div>
+
+          {/* Rotating a credential is something you do while it still works —
+              an expiring token, a scope that turned out to be wrong. Folded
+              away because it is not what most people opened this for. */}
+          {CredentialInput ? (
+            <details className="mt-6 border-t border-[color:var(--color-border-faint)] pt-4">
+              <summary className="cursor-pointer list-none text-[12px] text-white/45
+                transition-colors hover:text-white/75">
+                Update or replace this credential
+              </summary>
+              <CredentialInput onSaved={onClose} />
+            </details>
+          ) : null}
         </div>
       ) : null}
 
@@ -357,26 +388,7 @@ export default function ConnectionModal({ item, onClose }) {
               </li>
             ))}
           </ol>
-          {/* Inline key input for Massive — saves to localStorage, no restart */}
-          {item.key === 'poschi_errors' ? (
-            <PoschiFeedKeyInput onSaved={onClose} />
-          ) : null}
-
-          {item.key === 'github' ? (
-            <GithubTokenInput onSaved={onClose} />
-          ) : null}
-
-          {item.key === 'massive' ? (
-            <MassiveKeyInput onSaved={onClose} />
-          ) : null}
-          {/* Inline bridge URL input for Tickblaze */}
-          {item.key === 'tickblaze' ? (
-            <TickblazeBridgeInput onSaved={onClose} />
-          ) : null}
-          {/* Inline credential input for Alpaca — posts to daemon, writes env.json */}
-          {item.key === 'alpaca' ? (
-            <AlpacaCredentialsInput onSaved={onClose} />
-          ) : null}
+          {CredentialInput ? <CredentialInput onSaved={onClose} /> : null}
 
           {content.connect.note ? (
             <p className="mt-5 rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-2.5 text-[12.5px] leading-relaxed text-white/45">

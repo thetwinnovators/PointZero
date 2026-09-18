@@ -59,7 +59,7 @@ import { createGmailAdapter } from './adapters/gmailAdapter.js'
 import { registerGoogleOAuthRoutes } from './adapters/googleOAuthRoutes.js'
 import { GlobeService } from './globe/service.js'
 import { registerGlobeRoutes } from './globe/routes.js'
-import { connectionStatuses } from './core/connectionStatus.js'
+import { connectionStatuses, resetConnectionStatusCache } from './core/connectionStatus.js'
 import { registerGmailImapRoutes } from './integrations/gmailImapRoutes.js'
 import { LiveSkyService } from './live-sky/service.js'
 import { registerLiveSkyRoutes } from './live-sky/routes.js'
@@ -313,8 +313,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // not a fault. `unknown` means the check could not run — which is what the
   // Google TLS failure was, and reporting it as "disconnected" sent the user to
   // reconnect an account that had never stopped working.
-  app.get('/os/connections/status', async (req, reply) => {
+  //
+  // `?fresh=1` drops the cached checks first. Saving a new credential and then
+  // reading a verdict computed from the old one is the same lie in miniature —
+  // the caches exist so that opening the page does not spend a token refresh
+  // per render, not so that a rotation takes half a minute to show up.
+  app.get<{ Querystring: { fresh?: string } }>('/os/connections/status', async (req, reply) => {
     if (!requireAuth(req, reply)) return
+    if (req.query?.fresh) resetConnectionStatusCache()
     return connectionStatuses({
       configDir: opts.configDir,
       dockerServers: () => mcpManager.listServers(),

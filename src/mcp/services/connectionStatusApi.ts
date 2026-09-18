@@ -46,12 +46,18 @@ async function daemonInfo(): Promise<{ port: number; token: string } | null> {
  * healthy daemon that manages nothing — and callers would have no way to know
  * to leave their stored values alone. A daemon that is down must not be able to
  * mark every connection as broken.
+ *
+ * `fresh` drops the daemon's cached checks first. Used straight after a
+ * credential is saved, where a verdict computed from the old one would be read
+ * as a verdict on the new one.
  */
-export async function fetchConnectionStatuses(): Promise<DaemonConnectionStatus[] | null> {
+export async function fetchConnectionStatuses(
+  opts: { fresh?: boolean } = {},
+): Promise<DaemonConnectionStatus[] | null> {
   try {
     const info = await daemonInfo()
     if (!info) return null
-    const r = await fetch('/api/daemon-proxy/os/connections/status', {
+    const r = await fetch(`/api/daemon-proxy/os/connections/status${opts.fresh ? '?fresh=1' : ''}`, {
       headers: { Authorization: `Bearer ${info.token}` },
     })
     if (!r.ok) return null
