@@ -225,9 +225,14 @@ function FindingCard({ f }: { f: Finding }) {
           {/* The prompt, where there is one. Findings whose next step is a
               decision or a credential rotation carry none, deliberately —
               handing over an implementation prompt for a question nobody has
-              answered is how the wrong thing gets built quickly. */}
+              answered is how the wrong thing gets built quickly.
+
+              Black, not the card's own tint: the prompt is the one thing on
+              this card meant to be taken somewhere else rather than read in
+              place, and a well darker than everything around it says so
+              before the label does. */}
           {f.prompt && (
-            <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-3">
+            <div className="rounded-lg border border-white/[0.08] bg-black p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-[10px] uppercase tracking-wide text-white/35">
                   Claude Code prompt
@@ -235,7 +240,7 @@ function FindingCard({ f }: { f: Finding }) {
                 <CopyPrompt text={f.prompt} />
               </div>
               <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-[10.5px]
-                leading-relaxed text-white/60">{f.prompt}</pre>
+                leading-relaxed text-white/70">{f.prompt}</pre>
             </div>
           )}
         </div>
