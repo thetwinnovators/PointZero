@@ -29,6 +29,9 @@ import { readGithubCredential, checkRepoAccess, listAccessibleRepos } from '../i
 import {
   deriveFromRepo, writeStoredSitemap, readStoredSitemap,
 } from '../integrations/poschi/sitemap/fromRepo.js'
+import {
+  auditRepo, writeStoredAudit, readStoredAudit, auditSummary,
+} from '../integrations/poschi/instrumentation/fromRepo.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
 import {
@@ -979,6 +982,76 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       return { error: 'the repository list could not be read', detail: list.reason }
     }
     return { repos: list.repos, count: list.repos.length }
+  })
+
+  // ── Which of the events we asked for actually exist ────────────────────────
+  //
+  // The weekly report's top recommendation is usually the instrumentation gap,
+  // and until now that was established by a digest arriving with a stage set to
+  // instrumented:false — a week after the fact, and only for stages POSCHI
+  // thought to declare. This reads the source and answers it directly.
+  //
+  // What it can establish is bounded and the answer says so: a name appearing
+  // in source is evidence, not proof that the event fires.
+  app.post<{ Body: { repo?: string; ref?: string; maxFiles?: number } }>(
+    '/os/poschi/instrumentation/audit',
+    async (req, reply) => {
+      if (!requireAuth(req, reply)) return
+
+      const cred = readGithubCredential(deps.configDir ?? '')
+      if (!cred.ok) {
+        reply.code(400)
+        return { error: 'no github token is configured', detail: cred.reason }
+      }
+
+      const repo = String(req.body?.repo ?? cred.credential.repos[0] ?? '').trim()
+      if (!repo) {
+        reply.code(400)
+        return {
+          error: 'repo is required',
+          detail: 'Pass it as owner/name, or record one on the GitHub connection.',
+        }
+      }
+
+      const r = await auditRepo(cred.credential, repo, {
+        ref: req.body?.ref,
+        maxFiles: req.body?.maxFiles,
+      })
+      if (!r.ok) {
+        reply.code(502)
+        return { error: 'the repository could not be audited', detail: r.reason, status: r.status ?? null }
+      }
+
+      writeStoredAudit(deps.configDir ?? '', r.stored)
+      return {
+        audited: true,
+        repo: r.stored.repo,
+        ref: r.stored.ref,
+        summary: auditSummary(r.stored),
+        filesScanned: r.stored.filesScanned,
+        filesTotal: r.stored.filesTotal,
+        complete: r.stored.complete,
+        caveat: r.stored.caveat,
+        funnels: r.stored.funnels.map((f) => ({
+          resource: f.resource,
+          measurable: f.measurable,
+          blind: f.blind,
+          blockedOnFeature: f.blockedOnFeature,
+          reading: f.reading,
+        })),
+        emitters: r.stored.emitters,
+        vendors: r.stored.vendors,
+        entities: r.stored.entities,
+      }
+    },
+  )
+
+  app.get('/os/poschi/instrumentation', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const stored = readStoredAudit(deps.configDir ?? '')
+    // Null rather than an empty audit: nobody has looked, which is not the same
+    // as nothing being instrumented.
+    return stored ? { ...stored, summary: auditSummary(stored) } : { audited: false }
   })
 
   // ── The sitemap and the roles, read out of the router ──────────────────────
