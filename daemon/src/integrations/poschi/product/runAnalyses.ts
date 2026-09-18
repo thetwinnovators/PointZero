@@ -1,0 +1,152 @@
+// daemon/src/integrations/poschi/product/runAnalyses.ts
+//
+// The three source-derived reviews, run and kept.
+//
+// ── Why they share one entry point ───────────────────────────────────────────
+//
+// All three read the same checkout. Running them separately meant reading 148
+// files three times and, worse, meant three answers that could disagree about
+// what they had read — a product review naming a file the quality review had
+// not seen would be two reports about two codebases.
+//
+// So the files are read once and handed to each. The provenance they report is
+// therefore identical by construction rather than by care.
+//
+// ── Where the checkout is ────────────────────────────────────────────────────
+//
+// Configurable, and stored with the result. A path baked into the code would
+// make every finding true of one machine, and a report whose provenance line
+// cannot be trusted is a report with no provenance line.
+
+import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
+import { join } from 'node:path'
+import { homedir } from 'node:os'
+import { readLocalSource } from './localRepo.js'
+import { analyseLocal, type LocalAnalysis } from './fromLocal.js'
+import { opportunitiesFrom, sortOpportunities, type Opportunity } from './opportunities.js'
+import { structuralOpportunities } from './structural.js'
+import { buildRoadmap, type Roadmap } from './roadmap.js'
+import { analyseQuality, type QualityReport } from '../quality/analyse.js'
+import { analyseMonetization, type MonetizationReport } from '../monetization/analyse.js'
+
+const FILE = 'poschi-analyses.json'
+
+/** Where the checkout is, unless told otherwise. */
+export const DEFAULT_ROOT = join(homedir(), 'Desktop', 'POSCHI')
+
+/**
+ * Capabilities the deployed product is known to have.
+ *
+ * Used to test whether the checkout is current. Both of these are things
+ * FlowAgent has watched the live system do, which is why they can be asserted
+ * at all — a list of things somebody assumed would prove nothing.
+ */
+const EXPECT_LIVE = [
+  {
+    expected: 'an agent-error-feed edge function',
+    knownFrom: 'FlowAgent pulls it and it answers with real issues',
+    pattern: /agent-error-feed/,
+  },
+  {
+    expected: 'a global ErrorBoundary capturing client errors',
+    knownFrom: 'the POSCHI admin Error Log describes it',
+    pattern: /ErrorBoundary|componentDidCatch|getDerivedStateFromError/,
+  },
+]
+
+export interface StoredAnalyses {
+  root: string
+  analysedAt: string
+  newest: string | null
+  filesScanned: number
+  filesTotal: number
+  stale: boolean
+  product: LocalAnalysis
+  opportunities: Opportunity[]
+  roadmap: Roadmap
+  quality: QualityReport
+  monetization: MonetizationReport
+}
+
+export type RunResult =
+  | { ok: true; stored: StoredAnalyses }
+  | { ok: false; reason: string }
+
+export function runAnalyses(root: string, now: Date = new Date()): RunResult {
+  if (!existsSync(root)) {
+    return {
+      ok: false,
+      reason: `Nothing at ${root}. Point this at the POSCHI checkout — a folder that does not exist `
+        + 'produces an empty analysis, which reads exactly like a product with nothing in it.',
+    }
+  }
+
+  const src = readLocalSource(root)
+  if (src.files.length === 0) {
+    return { ok: false, reason: `No source files under ${root}.` }
+  }
+
+  const pkgPath = join(root, 'package.json')
+  const pkg = existsSync(pkgPath)
+    ? JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>
+    : null
+
+  const product = analyseLocal(root, { now, source: src })
+  const quality = analyseQuality(src.files, {
+    pkg: pkg as never,
+    allPaths: src.files.map((f) => f.path),
+    expectLive: EXPECT_LIVE,
+  })
+  // The staleness verdict is decided once, by the quality pass, and handed to
+  // the others. Three modules deciding it separately is how two reports end up
+  // disagreeing about whether their own findings can be trusted.
+  const monetization = analyseMonetization(src.files, { pkg: pkg as never, stale: quality.stale })
+
+  const routes = product.map.sitemap.map((s) => ({ route: s.route, element: s.name }))
+  const opportunities = sortOpportunities([
+    ...opportunitiesFrom(product.audit, null),
+    ...structuralOpportunities(
+      routes, product.map.roles, product.map.guardsFound,
+      product.routerSources[0]?.path ?? 'the router',
+    ),
+  ])
+
+  return {
+    ok: true,
+    stored: {
+      root,
+      analysedAt: now.toISOString(),
+      newest: src.newest,
+      filesScanned: src.files.length,
+      filesTotal: src.total,
+      stale: quality.stale,
+      product,
+      opportunities,
+      roadmap: buildRoadmap(opportunities),
+      quality,
+      monetization,
+    },
+  }
+}
+
+/** Written through a temp file, so a crash mid-write leaves the last good
+ *  analysis rather than half of the new one. */
+export function writeStoredAnalyses(configDir: string, stored: StoredAnalyses): void {
+  const target = join(configDir, FILE)
+  const tmp = `${target}.tmp`
+  writeFileSync(tmp, JSON.stringify(stored), 'utf8')
+  renameSync(tmp, target)
+}
+
+/** Null when nothing has been run. Not an empty analysis: "nobody has looked"
+ *  and "the product has nothing in it" are opposite findings. */
+export function readStoredAnalyses(configDir: string): StoredAnalyses | null {
+  const p = join(configDir, FILE)
+  if (!existsSync(p)) return null
+  try {
+    const parsed = JSON.parse(readFileSync(p, 'utf8'))
+    return parsed?.product ? parsed as StoredAnalyses : null
+  } catch {
+    return null
+  }
+}

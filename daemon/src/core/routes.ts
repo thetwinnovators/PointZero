@@ -33,6 +33,12 @@ import {
   auditRepo, writeStoredAudit, readStoredAudit, auditSummary,
 } from '../integrations/poschi/instrumentation/fromRepo.js'
 import { renderAuditReportPdf } from '../integrations/poschi/instrumentation/auditPdf.js'
+import {
+  runAnalyses, writeStoredAnalyses, readStoredAnalyses, DEFAULT_ROOT,
+} from '../integrations/poschi/product/runAnalyses.js'
+import { renderProductReportPdf } from '../integrations/poschi/product/productPdf.js'
+import { renderQualityReportPdf } from '../integrations/poschi/quality/qualityPdf.js'
+import { renderMoneyReportPdf } from '../integrations/poschi/monetization/moneyPdf.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
 import {
@@ -1087,6 +1093,86 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     // Null rather than an empty audit: nobody has looked, which is not the same
     // as nothing being instrumented.
     return stored ? { ...stored, summary: auditSummary(stored) } : { audited: false }
+  })
+
+  // ── The three source-derived reviews ────────────────────────────────
+  //
+  // Read once, analysed three ways, stored together. Running them separately
+  // would let two reports disagree about what they had read.
+  app.post<{ Body: { root?: string } }>('/os/poschi/analyses/run', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const root = String(req.body?.root ?? readStoredAnalyses(deps.configDir ?? '')?.root ?? DEFAULT_ROOT)
+    const r = runAnalyses(root)
+    if (!r.ok) {
+      reply.code(400)
+      return { error: 'the checkout could not be analysed', detail: r.reason, root }
+    }
+
+    writeStoredAnalyses(deps.configDir ?? '', r.stored)
+    return {
+      ok: true,
+      root: r.stored.root,
+      analysedAt: r.stored.analysedAt,
+      filesScanned: r.stored.filesScanned,
+      filesTotal: r.stored.filesTotal,
+      stale: r.stored.stale,
+      screens: r.stored.product.map.sitemap.length,
+      opportunities: r.stored.opportunities.length,
+      qualityFindings: r.stored.quality.findings.length,
+      moneyFindings: r.stored.monetization.findings.length,
+    }
+  })
+
+  app.get('/os/poschi/analyses', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    // Null rather than an empty analysis: nobody has looked, which is not the
+    // same as a product with nothing in it.
+    return readStoredAnalyses(deps.configDir ?? '') ?? { analysed: false, defaultRoot: DEFAULT_ROOT }
+  })
+
+  // One PDF route for the three, because they differ only in which renderer
+  // runs and a route per report would be three ways to get the same 404.
+  app.get<{ Params: { kind: string } }>('/os/poschi/analyses/:kind/pdf', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const stored = readStoredAnalyses(deps.configDir ?? '')
+    if (!stored) {
+      reply.code(404)
+      return {
+        error: 'nothing has been analysed',
+        detail: 'Run the analysis first. There is no document until there is something to report, '
+          + 'and an empty one would read as a product with nothing in it.',
+      }
+    }
+
+    const kind = String(req.params.kind)
+    const meta = { root: stored.root, analysedAt: stored.analysedAt }
+
+    const rendered = kind === 'product'
+      ? await renderProductReportPdf(stored.product, stored.opportunities, stored.roadmap)
+      : kind === 'quality'
+        ? await renderQualityReportPdf(stored.quality, { ...meta, newest: stored.newest })
+        : kind === 'monetization'
+          ? await renderMoneyReportPdf(stored.monetization, { ...meta, stale: stored.stale })
+          : null
+
+    if (!rendered) {
+      reply.code(400)
+      return { error: 'unknown report', detail: 'Expected product, quality or monetization.' }
+    }
+    if (!rendered.ok) {
+      reply.code(422)
+      return { error: 'the document was refused', rejections: rendered.rejections }
+    }
+
+    reply.header('Content-Type', 'application/pdf')
+    reply.header(
+      'Content-Disposition',
+      `inline; filename="poschi-${kind}-${stored.analysedAt.slice(0, 10)}.pdf"`,
+    )
+    reply.header('X-Document-Sha256', rendered.sha256)
+    return reply.send(rendered.bytes)
   })
 
   // ── The sitemap and the roles, read out of the router ──────────────────────

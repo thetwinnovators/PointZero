@@ -40,9 +40,11 @@ const NAV_GROUPS = [
   ],
   [
     { to: '/agent-watch',   label: 'Agent Watch',    icon: Radar    },
-    { to: '/poschi/errors', label: 'POSCHI Errors',  icon: Bug,
-      // The count is the point of a worklist: a page you have to open to find
-      // out whether there is anything on it is a page nobody opens.
+    { to: '/poschi/reports', label: 'POSCHI Reports', icon: FileText,
+      // The badge still counts open ERRORS rather than reports. The count is
+      // the point of a worklist — a page you have to open to find out whether
+      // there is anything on it is a page nobody opens — and the error log is
+      // the tab with work in it.
       badgeKey: 'poschiOpen', badgeVariant: 'danger' },
     { to: '/signals',       label: 'Latest Signals', icon: Activity },
   ],
