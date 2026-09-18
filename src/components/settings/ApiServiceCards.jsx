@@ -34,7 +34,13 @@ export function ServiceCard({ service, onOpen }) {
           {checking ? 'Checking…' : ok ? 'Connected' : 'Not connected'}
         </span>
       </div>
-      <div className="mt-3 line-clamp-1 text-[11px] text-white/35">{service.env}</div>
+      {/* The env name, unless the service knows something more useful. A green
+          dot alone cannot distinguish a token that works from one that works
+          and reaches nothing, and that difference is the whole point of the
+          card. */}
+      <div className={`mt-3 line-clamp-1 text-[11px] ${service.detailTone === 'warn' ? 'text-amber-300/70' : 'text-white/35'}`}>
+        {service.detail || service.env}
+      </div>
     </div>
   )
 }

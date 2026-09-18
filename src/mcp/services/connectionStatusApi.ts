@@ -21,6 +21,11 @@ export interface DaemonConnectionStatus {
    *  does not have. */
   authoritative: boolean
   checkedAt: string
+  /** How many repositories the credential can reach. GitHub only — a working
+   *  token that reaches nothing is not a working connection, and the count is
+   *  the only thing that separates the two. Undefined where the idea does not
+   *  apply; null where it applies and could not be established. */
+  reachable?: number | null
 }
 
 async function daemonInfo(): Promise<{ port: number; token: string } | null> {

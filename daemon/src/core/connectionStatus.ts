@@ -35,7 +35,7 @@
 // merely does not know about would be the same defect wearing a new hat.
 
 import { checkGoogleConnection, type StoredGoogleTokens } from '../adapters/googleConnectionHealth.js'
-import { readGithubCredential, checkGithubToken } from '../integrations/github/client.js'
+import { readGithubCredential, checkGithubToken, listAccessibleRepos } from '../integrations/github/client.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -62,6 +62,18 @@ export interface ConnectionStatus {
    *  should keep whatever it already believed. */
   authoritative: boolean
   checkedAt: string
+  /**
+   * How many repositories the credential can actually reach.
+   *
+   * Only GitHub sets this, and it exists because "the credential works" and
+   * "the credential can do the job" turned out to be different answers. A card
+   * showing a green dot over a token that reaches nothing is the failure this
+   * whole file was written to end, one level further in.
+   *
+   * Undefined where the idea does not apply. Null where it applies and the
+   * count could not be established, which is not zero.
+   */
+  reachable?: number | null
 }
 
 export interface ConnectionStatusResult {
@@ -106,6 +118,9 @@ async function githubStatus(
   if (githubCache && now.getTime() - githubCache.at < GITHUB_TTL_MS) return githubCache.value
 
   const check = await checkGithubToken(cred.credential).catch(() => null)
+  const repoList = check?.ok
+    ? await listAccessibleRepos(cred.credential).catch(() => null)
+    : null
   const value: Omit<ConnectionStatus, 'type' | 'checkedAt'> = (() => {
     if (!check) {
       return {
@@ -126,24 +141,71 @@ async function githubStatus(
     }
 
     const { login, scopes, canWrite } = check.identity
-    const reach = cred.credential.repos.length
-      ? ` Recorded for ${cred.credential.repos.join(', ')}.`
-      : ' No repositories recorded, so what it can reach is whatever the token was scoped to.'
 
     // Said, rather than assumed. A fine-grained token does not publish its
     // permissions on this call, and printing "read-only" for one we cannot see
     // would be a guarantee nobody gave.
     const power = scopes === null
-      ? ' Fine-grained token: GitHub does not report its permissions here, so what it can do is '
-        + 'whatever you granted it.'
+      ? ' GitHub does not report a fine-grained token’s permissions, so what it can do is whatever '
+        + 'you granted it.'
       : canWrite
         ? ` Classic token carrying ${scopes.join(', ')} — this one can write.`
         : ` Classic token carrying ${scopes.length ? scopes.join(', ') : 'no scopes'} — read only.`
 
+    // Reach could not be established. Not the same as reaching nothing, so the
+    // state stands and the gap is stated.
+    if (!repoList || !repoList.ok) {
+      return {
+        state: 'connected' as const,
+        detail: `Authenticated as ${login}, but the repository list could not be read, so what it `
+          + `can reach is unknown.${power}`,
+        authoritative: true,
+        reachable: null,
+      }
+    }
+
+    const visible = repoList.repos.map((r) => r.fullName)
+
+    // A token that authenticates and reaches nothing is not a working
+    // connection, whatever the credential check says. Reported as broken,
+    // because leaving it green is exactly how this went unnoticed — every
+    // repository answering 404, which reads as a wrong name rather than as a
+    // token scoped to nothing.
+    if (visible.length === 0) {
+      return {
+        state: 'disconnected' as const,
+        detail: `The token is valid and authenticates as ${login}, so do not replace it — it `
+          + 'reaches no repositories. A fine-grained token grants access to repositories you pick, '
+          + 'and picking none is the default. Add them under Repository access on the token, with '
+          + `Contents: Read-only.${power}`,
+        authoritative: true,
+        reachable: 0,
+      }
+    }
+
+    // Recorded but not reachable. The likeliest real-world case, and the one a
+    // bare count would hide: nine repositories visible, and not the one needed.
+    const missing = cred.credential.repos.filter((r) => !visible.includes(r))
+    if (missing.length > 0) {
+      return {
+        state: 'connected' as const,
+        detail: `Authenticated as ${login}, reaching ${visible.length} repositor`
+          + `${visible.length === 1 ? 'y' : 'ies'} — but not ${missing.join(', ')}, which `
+          + `${missing.length === 1 ? 'is' : 'are'} recorded here. GitHub answers 404 identically for `
+          + 'a repository that does not exist and one the token is not scoped to, so check the '
+          + `spelling and the token's Repository access.${power}`,
+        authoritative: true,
+        reachable: visible.length,
+      }
+    }
+
     return {
       state: 'connected' as const,
-      detail: `Authenticated as ${login}.${reach}${power}`,
+      detail: `Authenticated as ${login}, reaching ${visible.length} repositor`
+        + `${visible.length === 1 ? 'y' : 'ies'}: ${visible.slice(0, 6).join(', ')}`
+        + `${visible.length > 6 ? ` and ${visible.length - 6} more` : ''}.${power}`,
       authoritative: true,
+      reachable: visible.length,
     }
   })()
 

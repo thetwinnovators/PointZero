@@ -8,7 +8,7 @@
 //
 // So the tests that matter here are about which failures become which state.
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -119,5 +119,87 @@ describe('what the daemon will not pretend to know', () => {
   it('gives every status a detail, including the working ones', async () => {
     const r = await connectionStatuses({ configDir: configWith(null), now: NOW })
     for (const s of r.statuses) expect(s.detail.length, s.type).toBeGreaterThan(10)
+  })
+})
+
+describe('GitHub', () => {
+  const configWithToken = (github: Record<string, unknown> | null) => {
+    const dir = mkdtempSync(join(tmpdir(), 'conn-gh-'))
+    writeFileSync(join(dir, 'connections.json'), JSON.stringify(github ? { github } : {}))
+    return dir
+  }
+
+  /** `GET /user` then `GET /user/repos`, answered in that order. */
+  function githubAnswers(user: { status: number; body?: unknown }, repos: unknown[]) {
+    vi.stubGlobal('fetch', vi.fn(async (url: any) => (String(url).includes('/user/repos')
+      ? new Response(JSON.stringify(repos), { status: 200 })
+      : new Response(JSON.stringify(user.body ?? {}), { status: user.status }))))
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is unconfigured when no token is stored', async () => {
+    const r = await connectionStatuses({ configDir: configWithToken(null), now: NOW })
+    expect(stateOf(r, 'github').state).toBe('unconfigured')
+    expect(stateOf(r, 'github').reachable).toBeUndefined()
+  })
+
+  // The bug this change exists for. The token is perfect, the card was green,
+  // and every repository answered 404 — which reads as a wrong name.
+  it('is disconnected when the token works but reaches nothing', async () => {
+    githubAnswers({ status: 200, body: { login: 'octocat' } }, [])
+    const s = stateOf(await connectionStatuses({ configDir: configWithToken({ token: 't' }), now: NOW }), 'github')
+    expect(s.state).toBe('disconnected')
+    expect(s.reachable).toBe(0)
+    // And it must not send somebody to replace a credential that is fine.
+    expect(s.detail).toMatch(/do not replace it/)
+    expect(s.detail).toMatch(/Repository access/)
+  })
+
+  it('reports the count when the token reaches repositories', async () => {
+    githubAnswers({ status: 200, body: { login: 'octocat' } }, [
+      { full_name: 'a/b', permissions: { push: false } },
+      { full_name: 'c/d', permissions: { push: false } },
+    ])
+    const s = stateOf(await connectionStatuses({ configDir: configWithToken({ token: 't' }), now: NOW }), 'github')
+    expect(s.state).toBe('connected')
+    expect(s.reachable).toBe(2)
+  })
+
+  // Nine repositories visible and not the one needed is the case a bare count
+  // hides, so the recorded ones are checked by name.
+  it('names a recorded repository the token cannot reach', async () => {
+    githubAnswers({ status: 200, body: { login: 'octocat' } }, [{ full_name: 'a/b' }])
+    const s = stateOf(
+      await connectionStatuses({ configDir: configWithToken({ token: 't', repos: ['DigitalKEL/houseofstyle'] }), now: NOW }),
+      'github',
+    )
+    expect(s.state).toBe('connected')
+    expect(s.reachable).toBe(1)
+    expect(s.detail).toMatch(/but not DigitalKEL\/houseofstyle/)
+  })
+
+  // The Google lesson again: a refused token is the one case a new token fixes.
+  it('is disconnected on a refused token, and unknown when nothing came back', async () => {
+    githubAnswers({ status: 401 }, [])
+    expect(stateOf(await connectionStatuses({ configDir: configWithToken({ token: 't' }), now: NOW }), 'github').state)
+      .toBe('disconnected')
+
+    resetConnectionStatusCache()
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('fetch failed') }))
+    const s = stateOf(await connectionStatuses({ configDir: configWithToken({ token: 't' }), now: NOW }), 'github')
+    expect(s.state).toBe('unknown')
+  })
+
+  // Could not establish is not zero, and must not be reported as the failure
+  // that zero is.
+  it('keeps the connection when the repository list alone could not be read', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: any) => (String(url).includes('/user/repos')
+      ? new Response('{}', { status: 500 })
+      : new Response(JSON.stringify({ login: 'octocat' }), { status: 200 }))))
+    const s = stateOf(await connectionStatuses({ configDir: configWithToken({ token: 't' }), now: NOW }), 'github')
+    expect(s.state).toBe('connected')
+    expect(s.reachable).toBeNull()
+    expect(s.detail).toMatch(/could not be read/)
   })
 })

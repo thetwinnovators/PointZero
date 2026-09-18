@@ -89,6 +89,26 @@ export function useApiServices() {
     ? null
     : githubState.state === 'connected'
 
+  // A short line for the card; the full sentence lives in the modal. Written
+  // from the count rather than by truncating the prose, because the card clips
+  // to one line and the clipped half is where the problem would have been.
+  const githubDetail = (() => {
+    if (githubState === undefined) return null
+    if (githubState === null) return 'Daemon unreachable — reach unknown'
+    const n = githubState.reachable
+    if (n === undefined) return null
+    if (n === null) return 'Could not list repositories'
+    if (n === 0) return 'Token valid, reaches 0 repositories'
+    return `${n} repositor${n === 1 ? 'y' : 'ies'} reachable`
+  })()
+
+  // Amber when the count itself is the problem, so the line reads as something
+  // to act on rather than as a statistic.
+  const githubTone = githubState && githubState.reachable !== undefined
+    && (githubState.reachable === 0 || githubState.reachable === null)
+    ? 'warn'
+    : undefined
+
   return [
     { id: 'higgsfield', name: 'Higgsfield AI', desc: 'Image & video generation — text-to-video, image-to-video.', env: 'HIGGSFIELD_KEY_ID', iconKey: 'higgsfield', connected: remoteConnected(Boolean(remote?.higgsfield?.keyId && remote?.higgsfield?.keySecret)) },
     { id: 'elevenlabs', name: 'ElevenLabs', desc: 'Voice responses — text-to-speech for Flow.AI replies.', env: 'ELEVENLABS_API_KEY', iconKey: 'elevenlabs', connected: Boolean(ELEVEN_CONFIG.key) },
@@ -103,7 +123,7 @@ export function useApiServices() {
     { id: 'poschi_errors', name: 'Poschi error feed', desc: 'Pull grouped production errors and turn them into a triaged worklist.', env: 'poschi_agent_feed', iconKey: 'poschi_errors', connected: remoteConnected(Boolean(remote?.poschi_agent_feed?.key)) },
     // Verified by using the token, not by its presence. A revoked token still
     // sits in the file, and a card that reads the file would call it Connected.
-    { id: 'github', name: 'GitHub', desc: 'Read-only access to a repository, so error reports can name real code.', env: 'github', iconKey: 'github', connected: githubConnected },
+    { id: 'github', name: 'GitHub', desc: 'Read-only access to a repository, so error reports can name real code.', env: 'github', iconKey: 'github', connected: githubConnected, detail: githubDetail, detailTone: githubTone },
     { id: 'gmail_imap', name: 'Gmail (IMAP)', desc: 'Read inbox and create drafts via an App Password.', env: 'GMAIL_IMAP_USER', iconKey: 'gmail_imap', connected: remoteConnected(Boolean(remote?.gmail_imap?.user)) },
   ]
 }
