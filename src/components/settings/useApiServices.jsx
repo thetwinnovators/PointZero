@@ -21,13 +21,26 @@ export function useApiServices() {
   const [remote, setRemote] = useState(undefined) // /api/connections result
   const [alpacaConnected, setAlpacaConnected] = useState(null)
 
+  // Re-read whenever a credential is saved, and when the tab is focused again.
+  // Reading once on mount meant saving a key left the card showing the state it
+  // had before the save — indistinguishable, on screen, from a key that did not
+  // work.
   useEffect(() => {
     let cancelled = false
-    fetch('/api/connections')
-      .then((r) => (r.ok ? r.json() : {}))
-      .catch(() => ({}))
-      .then((d) => { if (!cancelled) setRemote(d || {}) })
-    return () => { cancelled = true }
+    function load() {
+      fetch('/api/connections')
+        .then((r) => (r.ok ? r.json() : {}))
+        .catch(() => ({}))
+        .then((d) => { if (!cancelled) setRemote(d || {}) })
+    }
+    load()
+    window.addEventListener('fm-connections-changed', load)
+    window.addEventListener('focus', load)
+    return () => {
+      cancelled = true
+      window.removeEventListener('fm-connections-changed', load)
+      window.removeEventListener('focus', load)
+    }
   }, [])
 
   useEffect(() => {

@@ -78,5 +78,20 @@ export async function saveConnectionToServer(provider, creds) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ [provider]: creds }),
     })
+    announceConnectionsChanged()
   } catch { /* silent — localStorage is the fallback */ }
+}
+
+/**
+ * Tell anything showing connection state that the file moved under it.
+ *
+ * The cards read `/api/connections` once when they mount, so without this a
+ * saved key leaves the card reading "Not connected" until a reload — which
+ * looks exactly like a key that did not work, and sends somebody to re-enter
+ * one that is already on disk and already working.
+ */
+export function announceConnectionsChanged() {
+  try {
+    window.dispatchEvent(new CustomEvent('fm-connections-changed'))
+  } catch { /* no window: nothing is listening anyway */ }
 }

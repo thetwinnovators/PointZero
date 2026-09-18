@@ -19,6 +19,7 @@
 
 import { useEffect, useState } from 'react'
 import { Key, ExternalLink } from 'lucide-react'
+import { announceConnectionsChanged } from '../../lib/connectionsSync.js'
 
 const DEFAULT_URL = 'https://lnqkfdrykuhgfgcjahbm.supabase.co/functions/v1/agent-error-feed'
 
@@ -72,6 +73,9 @@ export function PoschiFeedKeyInput({ onSaved }) {
       setHasKey(true)
       setKey('')
       setSaved(true)
+      // The card that opened this modal reads /api/connections; without this it
+      // would still say "Not connected" over a key that works.
+      announceConnectionsChanged()
       setTimeout(() => { setSaved(false); onSaved?.() }, 1500)
     } finally {
       setBusy(false)
