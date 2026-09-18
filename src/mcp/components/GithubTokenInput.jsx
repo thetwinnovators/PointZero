@@ -24,17 +24,57 @@
 // at the time.
 
 import { useEffect, useState } from 'react'
-import { Key, ExternalLink } from 'lucide-react'
+import { Key, ExternalLink, Check, AlertTriangle } from 'lucide-react'
 import { announceConnectionsChanged } from '../../lib/connectionsSync.js'
+import { fetchConnectionStatuses } from '../services/connectionStatusApi.js'
+
+/**
+ * Whether the token even has the right shape.
+ *
+ * Checked before GitHub is asked, because GitHub's answer to a token missing
+ * its last character is 401 - the same answer it gives for a revoked one. A
+ * fine-grained token is 93 characters and a truncated paste is off by one or
+ * two, which is invisible in a password field and indistinguishable from a
+ * credential problem once it reaches the API.
+ *
+ * Warns rather than blocks. GitHub can mint shapes this does not know about,
+ * and refusing to save a token that would have worked is the worse failure.
+ */
+export function shapeWarning(token) {
+  const t = String(token ?? '')
+  if (!t) return null
+  if (t !== t.trim()) return 'There is whitespace around this token; it will be trimmed.'
+
+  const fine = /^github_pat_([A-Za-z0-9]+)_([A-Za-z0-9]+)$/.exec(t)
+  if (fine) {
+    if (fine[1].length === 22 && fine[2].length === 59) return null
+    return 'This looks like a fine-grained token, but GitHub issues them at 93 characters and this '
+      + `is ${t.length}. Copy it again \u2014 the end is the easy part to miss, and a token short by `
+      + 'one character fails exactly like a revoked one.'
+  }
+  if (/^ghp_[A-Za-z0-9]{36}$/.test(t)) return null
+  if (/^ghp_/.test(t)) {
+    return 'This looks like a classic token, but GitHub issues them at 40 characters and this is '
+      + `${t.length}.`
+  }
+  if (/^github_pat_/.test(t)) {
+    return 'This starts like a fine-grained token but is not shaped like one. Check that the whole '
+      + 'value was copied.'
+  }
+  return null
+}
 
 export function GithubTokenInput({ onSaved }) {
   const [token, setToken] = useState('')
   const [repos, setRepos] = useState('')
   const [allowWrite, setAllowWrite] = useState(false)
   const [show, setShow] = useState(false)
-  const [saved, setSaved] = useState(false)
   const [hasToken, setHasToken] = useState(false)
   const [busy, setBusy] = useState(false)
+  /** What GitHub said, after the save. Null until something has been tried. */
+  const [result, setResult] = useState(null)
+
+  const warning = shapeWarning(token)
 
   // The stored token is never read back into the field. GitHub shows it once at
   // creation and stores only a hash; putting a value here would suggest it can
@@ -55,10 +95,19 @@ export function GithubTokenInput({ onSaved }) {
     return () => { alive = false }
   }, [])
 
+  /**
+   * Save, then ask GitHub whether it works, and say which.
+   *
+   * The first version reported "Saved" and closed the modal whatever happened
+   * next, so pasting a token GitHub refuses looked identical to pasting one
+   * that works - from the outside, nothing happened at all. Writing a string to
+   * a file is not the outcome anybody wanted; being able to reach GitHub is.
+   */
   async function save() {
     setBusy(true)
+    setResult(null)
     try {
-      await fetch('/api/connections', {
+      const w = await fetch('/api/connections', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -71,14 +120,37 @@ export function GithubTokenInput({ onSaved }) {
           },
         }),
       })
+      if (!w.ok) {
+        setResult({ ok: false, message: `The credential store refused the write (${w.status}).` })
+        return
+      }
+
       setHasToken(true)
       setToken('')
-      setSaved(true)
       // Without this the card that opened this modal keeps showing the state it
-      // had before the save — on screen, indistinguishable from a token that
+      // had before the save - on screen, indistinguishable from a token that
       // does not work.
       announceConnectionsChanged()
-      setTimeout(() => { setSaved(false); onSaved?.() }, 1500)
+
+      // Fresh, because the daemon caches its checks and a verdict on the token
+      // you just replaced is a verdict on the wrong token.
+      const rows = await fetchConnectionStatuses({ fresh: true })
+      const gh = rows?.find((r) => r.type === 'github')
+      if (!gh) {
+        setResult({
+          ok: false,
+          message: 'Saved, but the daemon could not be asked whether it works. The token is stored; '
+            + 'its state is unknown.',
+        })
+        return
+      }
+
+      setResult({ ok: gh.state === 'connected', message: gh.detail })
+      // Only a working token closes the modal. Closing over a refusal is how
+      // the refusal went unread.
+      if (gh.state === 'connected') setTimeout(() => onSaved?.(), 2200)
+    } catch (e) {
+      setResult({ ok: false, message: `The save itself failed: ${e?.message ?? e}` })
     } finally {
       setBusy(false)
     }
@@ -118,15 +190,40 @@ export function GithubTokenInput({ onSaved }) {
         </div>
         <button
           onClick={save}
-          disabled={busy || saved || (!token.trim() && !hasToken)}
+          disabled={busy || (!token.trim() && !hasToken)}
           className={`flex-shrink-0 rounded-lg border px-4 py-2 text-[12px] font-semibold
-            transition-all disabled:opacity-50 ${saved
+            transition-all disabled:opacity-50 ${result?.ok
               ? 'border-teal-500/40 bg-teal-500/15 text-teal-300'
               : 'border-white/20 bg-white/[0.06] text-white/80 hover:bg-white/[0.12]'}`}
         >
-          {saved ? 'Saved ✓' : 'Save'}
+          {busy ? 'Checking…' : result?.ok ? 'Working ✓' : 'Save and check'}
         </button>
       </div>
+
+      {/* Caught before GitHub is asked, because GitHub's answer to a token
+          missing its last character is the same 401 it gives for a revoked
+          one - and one of those is a thirty-second fix. */}
+      {warning && (
+        <p className="flex items-start gap-2 rounded border border-amber-400/25 bg-amber-400/5
+          px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/80">
+          <AlertTriangle size={12} className="mt-0.5 flex-shrink-0" />
+          <span>{warning}</span>
+        </p>
+      )}
+
+      {/* What GitHub actually said. The point of the button. */}
+      {result && (
+        <div className={`flex items-start gap-2 rounded border px-2.5 py-2 text-[11px]
+          leading-relaxed ${result.ok
+            ? 'border-teal-400/25 bg-teal-400/5 text-teal-200/85'
+            : 'border-amber-400/25 bg-amber-400/5 text-amber-200/85'}`}
+        >
+          {result.ok
+            ? <Check size={12} className="mt-0.5 flex-shrink-0" />
+            : <AlertTriangle size={12} className="mt-0.5 flex-shrink-0" />}
+          <span>{result.message}</span>
+        </div>
+      )}
 
       <label className="block">
         <span className="text-[10px] uppercase tracking-wide text-white/30">
