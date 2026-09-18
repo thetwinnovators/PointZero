@@ -22,6 +22,10 @@ import { PDFDocument } from 'pdf-lib'
 
 let shared: Browser | null = null
 
+/** Whether this process has laid a document out yet. See the note at the
+ *  warm-up below: the first layout of a process came out in a fallback face. */
+let warmed = false
+
 /** One browser for the process. Launching Chromium costs about a second, and a
  *  weekly report that takes a second longer is fine — a batch of twelve that
  *  launches twelve browsers is not. */
@@ -273,6 +277,38 @@ export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer
     // left a fallback face on a client's desk.
     await page.setContent(html, { waitUntil: 'load' })
     await page.emulateMedia({ media: 'print' })
+
+    // ── The first render of a process was a different document ───────────────
+    //
+    // Measured: render one produced 77,240 bytes and every render after it
+    // produced 85,624, from byte-identical HTML. The smaller first file is the
+    // tell — the embedded face is not in it, so that render was laid out and
+    // paginated in a fallback, and `repaginate` decided what fits against
+    // metrics the later renders do not use.
+    //
+    // That matters more here than it would elsewhere: every approval in this
+    // integration binds to a sha256, so a report exported just after a restart
+    // was a different file from the same report exported a minute later, and
+    // could fail its own integrity check.
+    //
+    // Awaiting `document.fonts.ready` did not fix it — `ready` settles loads
+    // that are already pending, and a face nothing has laid out yet is not
+    // pending. Rather than keep guessing at the mechanism, the content is laid
+    // out once and discarded so the face is parsed and cached, then laid out
+    // again for real. The cost is one extra layout on the first export of a
+    // process; the alternative is a document whose bytes depend on how recently
+    // the daemon restarted.
+    if (!warmed) {
+      warmed = true
+      await page.setContent(html, { waitUntil: 'load' })
+      await page.evaluate(async () => {
+        const f = (document as unknown as { fonts?: { ready?: Promise<unknown> } }).fonts
+        if (f?.ready) await f.ready
+      })
+      await page.setContent(html, { waitUntil: 'load' })
+      await page.emulateMedia({ media: 'print' })
+    }
+
     await repaginate(page)
     const raw = await page.pdf({
       width: '297mm',
