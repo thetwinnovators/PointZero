@@ -15,6 +15,7 @@ import { getTickblazeBridgeUrl, setTickblazeBridgeUrl } from '../../components/s
 import { flowTradeApi } from '../../flow-trade/api.js'
 import { PoschiFeedKeyInput } from './PoschiFeedKeyInput.jsx'
 import { GithubTokenInput } from './GithubTokenInput.jsx'
+import { GithubConnectionDetails } from './GithubConnectionDetails.jsx'
 
 function CmdBlock({ cmd }) {
   const [copied, setCopied] = useState(false)
@@ -266,6 +267,17 @@ function AlpacaCredentialsInput({ onSaved }) {
  * connected there was no way to rotate its credential from here — the form was
  * on the one screen you could no longer reach.
  */
+/**
+ * Services that can say something about themselves beyond a dot.
+ *
+ * Shown at the top of the connected view, because somebody opening a card that
+ * already says Connected is there for the detail behind it — who it
+ * authenticated as, what it can reach, and how to take it away again.
+ */
+const CONNECTION_DETAILS = {
+  github: GithubConnectionDetails,
+}
+
 const CREDENTIAL_INPUTS = {
   poschi_errors: PoschiFeedKeyInput,
   github: GithubTokenInput,
@@ -310,6 +322,7 @@ export default function ConnectionModal({ item, onClose }) {
   )
 
   const CredentialInput = CREDENTIAL_INPUTS[item.key]
+  const Details = CONNECTION_DETAILS[item.key]
 
   return (
     <Modal open onClose={onClose} title={title} size="2xl">
@@ -317,7 +330,9 @@ export default function ConnectionModal({ item, onClose }) {
         <p className="-mt-1 mb-5 text-[13px] leading-relaxed text-white/55">{item.description}</p>
       ) : null}
 
-      {/* ── Connected: What Flow AI can do ─────────────────────────────── */}
+      {/* ── Connected: the detail first, then what it enables ──────────── */}
+      {connected && Details ? <Details onDisconnected={onClose} /> : null}
+
       {connected && content ? (
         <div>
           <div className="mb-3 flex items-center gap-2">
