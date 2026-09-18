@@ -48,6 +48,11 @@ export interface FeedCredential {
   allowWrite: boolean
   /** Shown in the admin panel. Set when the key was minted, not by us. */
   agent: string | null
+  /** Whether the timer may pull. A job that reaches out to somebody else's
+   *  service on a schedule is a standing commitment, so it is switchable from
+   *  the same place the key is. Absent means on, because storing a key is the
+   *  deliberate act. */
+  scheduledPull: boolean
 }
 
 export type CredentialRead =
@@ -83,6 +88,7 @@ export function readFeedCredential(configDir: string): CredentialRead {
         key: String(entry.key),
         allowWrite: entry.allowWrite === true,
         agent: entry.agent ? String(entry.agent) : null,
+        scheduledPull: entry.scheduledPull !== false,
       },
     }
   } catch {

@@ -33,6 +33,7 @@ import { autoFile } from './integrations/poschi/reports/autoFile.js'
 import { maySendCopy, sendReportCopy, AUTO_SEND_ACTOR } from './integrations/poschi/reports/autoSend.js'
 import { loadDeliveryConfig } from './integrations/poschi/reports/driveDestination.js'
 import { DurableScheduler } from './producers/schedule.js'
+import { runFeedPull, scheduledPullEnabled } from './integrations/poschi/errors/runFeedPull.js'
 import { ProducerService } from './producers/producerService.js'
 import { ResearchService } from './producers/research.js'
 import { SearxngClient } from './producers/searxng.js'
@@ -990,6 +991,44 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     intervalMs: 6 * 3600_000,
     bootDelayMs: 3 * 60_000,
     run: async () => { await research.runOnce() },
+  })
+
+  // ── The Poschi error feed, every half hour ─────────────────────────────────
+  //
+  // Read only, and silent when it is not configured. It never claims or
+  // resolves: those write to POSCHI's database and appear in their admin panel,
+  // which is a thing a person decides rather than a timer.
+  //
+  // Thirty minutes against a feed whose claims expire in an hour: often enough
+  // that the list is not stale when somebody looks, rare enough that it is not
+  // leaning on somebody else's service. Each pull replaces the last rather than
+  // stacking, so this does not become forty-eight tasks a day.
+  scheduler.register({
+    id: 'poschi-error-feed',
+    intervalMs: 30 * 60_000,
+    // After the rest has settled, and late enough that a machine waking up does
+    // not fire this before its network is up.
+    bootDelayMs: 2 * 60_000,
+    run: async () => {
+      if (!scheduledPullEnabled(CONFIG_DIR)) return
+      const result = await runFeedPull({
+        store: flowOs.store,
+        configDir: CONFIG_DIR,
+        requestedBy: 'schedule',
+      })
+      if (!result.ok) {
+        // Not thrown. An unreachable feed is a normal condition for a laptop,
+        // and a scheduler that treated it as a failure would fill the log with
+        // something nobody needs to act on.
+        if (result.code === 'unreachable') {
+          console.warn('[poschi] scheduled feed pull could not read the feed:', result.detail)
+        }
+        return
+      }
+      if (result.groups > 0) {
+        console.log(`[poschi] feed: ${result.groups} open, ${result.p0} at P0`)
+      }
+    },
   })
 
   // Flow Watch, on the durable scheduler rather than the fast driver tick: it

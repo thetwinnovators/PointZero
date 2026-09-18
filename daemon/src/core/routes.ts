@@ -23,9 +23,7 @@ import { classifyUpload } from '../integrations/poschi/ingest/classify.js'
 import { POSCHI_SCOPE } from '../integrations/poschi/reports/types.js'
 import { checkErrorReportInput } from '../integrations/poschi/ingest/errorSchema.js'
 import { triage } from '../integrations/poschi/errors/triage.js'
-import {
-  readFeedCredential, fetchFeed, feedToReport,
-} from '../integrations/poschi/errors/feedClient.js'
+import { runFeedPull } from '../integrations/poschi/errors/runFeedPull.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
 import {
@@ -920,98 +918,38 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     async (req, reply) => {
       if (!requireAuth(req, reply)) return
 
-      const cred = readFeedCredential(deps.configDir ?? '')
-      if (!cred.ok) {
-        reply.code(400)
-        return { error: 'the agent feed is not configured', detail: cred.reason }
-      }
-
-      const fetched = await fetchFeed(cred.credential, {
-        status: req.body?.status ?? 'open',
-        limit: Math.min(200, Math.max(1, Number(req.body?.limit ?? 50))),
-      })
-      if (!fetched.ok) {
-        reply.code(502)
-        return { error: 'the feed could not be read', status: fetched.status, detail: fetched.reason }
-      }
-
-      const now = new Date()
-      const mapped = feedToReport(fetched.feed, {
-        // Stamped with the pull, because a feed page is a view at a moment
-        // rather than a document somebody published. Two pulls an hour apart
-        // are two different things and must not collide as one id.
-        reportId: `poschi_feed_${now.toISOString().slice(0, 16).replace(/[-:T]/g, '')}`,
-        generatedAt: now.toISOString(),
-      })
-
-      const groups = triage(mapped.report)
-      const blind = groups.filter((g) => !g.actionable).length
-      const p0 = groups.filter((g) => g.rank === 'P0').length
-
-      const task = store.createTask({
-        title: `Poschi errors from the feed, ${mapped.report.period.from} to ${mapped.report.period.to}`,
-        objective: 'triage the poschi agent error feed',
-        type: 'poschi_error_digest',
+      const result = await runFeedPull({
+        store,
+        configDir: deps.configDir ?? '',
         requestedBy: 'user',
-        status: 'completed',
-        inputs: {
-          poschiErrorDigest: {
-            schema_version: mapped.report.schemaVersion,
-            report_type: mapped.report.reportType,
-            report_id: mapped.report.reportId,
-            generated_at: mapped.report.generatedAt,
-            period: mapped.report.period,
-            privacy_level: mapped.report.privacyLevel,
-            source_system: mapped.report.sourceSystem,
-            role_basis: mapped.report.roleBasis,
-            traffic: [],
-            sitemap: [],
-            events: mapped.report.events.map((e) => ({
-              fingerprint: e.fingerprint, name: e.name, message: e.message, route: e.route,
-              role: e.role, surface: e.surface, platform: e.platform, count: e.count,
-              affected_sessions: e.affectedSessions, first_seen: e.firstSeen, last_seen: e.lastSeen,
-              symbolicated: e.symbolicated, note: e.note,
-              stack: e.stack.map((f) => ({ file: f.file, line: f.line, column: f.column, symbol: f.symbol })),
-            })),
-          },
-          domainScope: POSCHI_SCOPE,
-        },
-        outputs: {
-          poschiErrorGroups: groups,
-          poschiErrorSummary: {
-            reportId: mapped.report.reportId,
-            events: mapped.report.events.length,
-            groups: groups.length,
-            p0,
-            notActionable: blind,
-            hasDenominators: false,
-            roleBasis: mapped.report.roleBasis,
-            claimedOnFeed: mapped.claimed,
-            resolvedOnFeed: mapped.resolved,
-          },
-        },
-        statusMessage: `${groups.length} group${groups.length === 1 ? '' : 's'} from the feed`
-          + `${p0 ? `, ${p0} at P0` : ''}. Reach was inferred from the route: the feed carries no role.`,
+        status: req.body?.status,
+        limit: req.body?.limit,
       })
+
+      if (!result.ok) {
+        reply.code(result.code === 'unconfigured' ? 400 : 502)
+        return {
+          error: result.code === 'unconfigured'
+            ? 'the agent feed is not configured'
+            : 'the feed could not be read',
+          status: result.status,
+          detail: result.detail,
+        }
+      }
 
       await os.bus.emit({
         type: 'task_completed',
-        actorType: 'system', actorId: 'poschi-errors', taskId: task.id,
-        title: `Pulled ${fetched.feed.count} issue(s) from the Poschi agent feed`,
-        summary: task.statusMessage ?? '',
-        metadata: { taskId: task.id, groups: groups.length, p0, notActionable: blind },
+        actorType: 'system', actorId: 'poschi-errors', taskId: result.taskId,
+        title: `Pulled the Poschi agent feed: ${result.groups} open`,
+        summary: `${result.p0} at P0, ${result.notActionable} not actionable.`,
+        metadata: { taskId: result.taskId, groups: result.groups, p0: result.p0 },
       })
 
       return {
         accepted: true,
-        task,
-        groups: groups.length,
-        p0,
-        notActionable: blind,
-        claimedOnFeed: mapped.claimed,
-        resolvedOnFeed: mapped.resolved,
+        ...result,
         // Said on every pull, not only in the document: the ordering is weaker
-        // than the one the uploaded digests get.
+        // than the one uploaded digests get.
         note: 'The feed carries no role, so reach was inferred from the route. An anonymous failure on '
           + 'an unrecognised route will not rise as far as it should.',
       }

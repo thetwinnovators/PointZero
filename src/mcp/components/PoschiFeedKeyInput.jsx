@@ -28,6 +28,7 @@ export function PoschiFeedKeyInput({ onSaved }) {
   const [agent, setAgent] = useState('flowagent-local')
   const [url, setUrl] = useState(DEFAULT_URL)
   const [allowWrite, setAllowWrite] = useState(false)
+  const [scheduledPull, setScheduledPull] = useState(true)
   const [show, setShow] = useState(false)
   const [saved, setSaved] = useState(false)
   const [hasKey, setHasKey] = useState(false)
@@ -49,6 +50,7 @@ export function PoschiFeedKeyInput({ onSaved }) {
         if (e.agent) setAgent(e.agent)
         if (e.url) setUrl(e.url)
         setAllowWrite(e.allowWrite === true)
+        setScheduledPull(e.scheduledPull !== false)
       })
     return () => { alive = false }
   }, [])
@@ -67,6 +69,7 @@ export function PoschiFeedKeyInput({ onSaved }) {
             // Written as a real boolean rather than omitted, so turning write
             // access OFF again actually turns it off.
             allowWrite: Boolean(allowWrite),
+            scheduledPull: Boolean(scheduledPull),
           },
         }),
       })
@@ -147,6 +150,22 @@ export function PoschiFeedKeyInput({ onSaved }) {
           />
         </label>
       </div>
+
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          checked={scheduledPull}
+          onChange={(e) => setScheduledPull(e.target.checked)}
+          className="mt-0.5 accent-emerald-500"
+        />
+        <span className="text-[11px] leading-relaxed text-white/45">
+          Pull every 30 minutes.{' '}
+          <span className="text-white/30">
+            The daemon reads the feed on a timer and refreshes the worklist. It only ever reads —
+            claiming and resolving stay manual. Turn this off and the list updates only when you pull.
+          </span>
+        </span>
+      </label>
 
       <label className="flex items-start gap-2">
         <input
