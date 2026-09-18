@@ -20,6 +20,10 @@ import {
 } from '../integrations/poschi/ingest/import.js'
 import { checkReportInput } from '../integrations/poschi/ingest/schema.js'
 import { classifyUpload } from '../integrations/poschi/ingest/classify.js'
+import { POSCHI_SCOPE } from '../integrations/poschi/reports/types.js'
+import { checkErrorReportInput } from '../integrations/poschi/ingest/errorSchema.js'
+import { triage } from '../integrations/poschi/errors/triage.js'
+import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { savePoschiContext } from '../integrations/poschi/decisions/context.js'
 import { exportReportPdf } from '../integrations/poschi/reports/export.js'
 import { loadDeliveryConfig } from '../integrations/poschi/reports/driveDestination.js'
@@ -30,9 +34,10 @@ import {
 import { executeDelivery } from '../integrations/poschi/reports/deliveryExecutor.js'
 import {
   fileReportToDocuments, resolveReportPath, downloadNameFor, POSCHI_FOLDER_NAME,
+  reportsDir, storedPdfName,
   type DocumentStore,
 } from '../integrations/poschi/reports/fileToDocuments.js'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** History returned to the activity and learning feeds. Matches the page's
@@ -623,6 +628,88 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       }
     }
 
+    // ── An error digest ────────────────────────────────────────────────────
+    //
+    // A different document from the weekly report and a different destination,
+    // which is why the classifier had to learn to tell them apart: a digest
+    // carries `report_type`, `report_id` and `source_system` exactly as a
+    // report does, and keying on those sent every digest to the report door to
+    // be refused for having no `metrics`.
+    //
+    // Nothing here is queued for an agent. Triage is deterministic — grouping,
+    // classification and ranking are arithmetic over what arrived — so the
+    // work is done at the door and the task is created complete. Queuing it
+    // would put a spinner in front of a result that already exists.
+    if (kind && kind.kind === 'error_digest') {
+      const check = checkErrorReportInput(parsed, Buffer.byteLength(rawContent, 'utf8'))
+      if (!check.ok) {
+        await os.bus.emit({
+          type: 'task_blocked',
+          actorType: 'system', actorId: 'poschi-errors',
+          title: 'Error digest refused',
+          summary: check.rejections.slice(0, 3).map((r) => `${r.path}: ${r.detail}`).join('; '),
+        })
+        // 200 with a refusal, like the report door: a refused upload is a
+        // recorded outcome somebody needs to read, not a failed request.
+        return { accepted: false, kind: 'error_digest', rejections: check.rejections }
+      }
+
+      // Same rule as the weekly report. A second upload of the same digest
+      // would produce two tasks claiming to be the same window, and nothing
+      // downstream could tell which one anybody had read.
+      const already = store.listTasks({ limit: 500 }).find((t) =>
+        t.type === 'poschi_error_digest'
+        && (t.inputs as any)?.poschiErrorDigest?.report_id === check.report.reportId)
+      if (already) {
+        return {
+          accepted: false, kind: 'error_digest', duplicateOf: already.id,
+          detail: `${check.report.reportId} has already been imported. Send a digest with a new `
+            + 'report_id, or delete the existing one first.',
+        }
+      }
+
+      const groups = triage(check.report)
+      const blind = groups.filter((g) => !g.actionable).length
+      const p0 = groups.filter((g) => g.rank === 'P0').length
+
+      const task = store.createTask({
+        title: `Poschi errors, ${check.report.period.from} to ${check.report.period.to}`,
+        objective: `triage the poschi error digest for ${check.report.period.from} to ${check.report.period.to}`,
+        type: 'poschi_error_digest',
+        requestedBy: 'user',
+        // Complete on arrival: there is no later step that changes the answer.
+        status: 'completed',
+        // The payload is retained so the digest can be re-rendered after the
+        // triage or the document changes, exactly as the weekly report is.
+        inputs: { poschiErrorDigest: parsed, domainScope: POSCHI_SCOPE },
+        outputs: {
+          poschiErrorGroups: groups,
+          poschiErrorSummary: {
+            reportId: check.report.reportId,
+            events: check.report.events.length,
+            groups: groups.length,
+            p0,
+            notActionable: blind,
+            hasDenominators: check.report.traffic.length > 0,
+          },
+        },
+        statusMessage: groups.length === 0
+          ? 'No errors were reported in this window.'
+          : `${groups.length} group${groups.length === 1 ? '' : 's'}${p0 ? `, ${p0} at P0` : ''}`
+            + `${blind ? `, ${blind} not actionable without sourcemaps` : ''}.`,
+      })
+
+      await os.bus.emit({
+        type: 'task_completed',
+        actorType: 'system', actorId: 'poschi-errors', taskId: task.id,
+        title: `Triaged ${check.report.events.length} error event(s) into ${groups.length} group(s)`,
+        summary: task.statusMessage ?? '',
+        metadata: { reportId: check.report.reportId, taskId: task.id, p0, notActionable: blind },
+      })
+
+      return { accepted: true, kind: 'error_digest', task, groups: groups.length, p0, notActionable: blind }
+    }
+
     if (kind && kind.kind === null && kind.code !== 'not_an_object') {
       // Recognised as neither, or as both. Say what each looks like rather than
       // running one schema and reporting its fields as missing.
@@ -805,6 +892,65 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       metadata: { documentId: result.filed.documentId, pdfSha256: result.filed.pdfSha256 },
     })
     return result.filed
+  })
+
+  // ── The error digest as a PDF ──────────────────────────────────────────────
+  //
+  // Written to the same directory the weekly reports use and served by the same
+  // route below, so there is one place these files live and one path that reads
+  // them. The export runs its own PII scan before a byte is written: the groups
+  // and the prompts are assembled from stored parts, so the shape being printed
+  // never passed through the ingest gate in the form it has now.
+  app.post<{ Params: { taskId: string } }>('/os/poschi/errors/:taskId/pdf', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const task = store.getTask(req.params.taskId)
+    if (!task) { reply.code(404); return { error: 'no such task' } }
+    if (task.type !== 'poschi_error_digest') {
+      reply.code(400)
+      return { error: 'that task is not a Poschi error digest' }
+    }
+
+    // Re-validated rather than trusted. It has been in a database since it was
+    // written and the schema has moved on; rendering from something that no
+    // longer parses the way the triage assumes is worse than refusing.
+    const check = checkErrorReportInput((task.inputs as any)?.poschiErrorDigest)
+    if (!check.ok) {
+      reply.code(400)
+      return {
+        error: 'the stored digest no longer validates against the current schema',
+        rejections: check.rejections.slice(0, 5),
+      }
+    }
+
+    const rendered = await renderErrorReportPdf(check.report)
+    if (!rendered.ok) {
+      reply.code(400)
+      return { error: 'the digest could not be exported', rejections: rendered.rejections }
+    }
+
+    const dir = reportsDir(deps.configDir ?? '')
+    mkdirSync(dir, { recursive: true })
+    const delivered = `poschi-error-digest-${check.report.period.from}.pdf`
+    const stored = storedPdfName(check.report.reportId, 1, delivered)
+    writeFileSync(join(dir, stored), rendered.bytes)
+
+    await os.bus.emit({
+      type: 'task_completed',
+      actorType: 'system', actorId: 'poschi-errors', taskId: task.id,
+      title: `Exported ${delivered}`,
+      summary: `${rendered.groups} group(s), ${rendered.prompts} prompt(s).`,
+      metadata: { sha256: rendered.sha256, filename: stored },
+    })
+
+    return {
+      ok: true,
+      filename: stored,
+      url: `/poschi/reports/${encodeURIComponent(stored)}`,
+      sha256: rendered.sha256,
+      groups: rendered.groups,
+      prompts: rendered.prompts,
+    }
   })
 
   // The PDF itself. No bearer auth: the browser follows this as a plain link

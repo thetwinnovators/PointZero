@@ -63,7 +63,7 @@ describe('classifying an upload', () => {
     expect(c.kind).toBeNull()
     if (c.kind) return
     expect(c.code).toBe('ambiguous')
-    expect(c.detail).toContain('two files')
+    expect(c.detail).toContain('separate files')
   })
 
   // A broken report is still a report. Routing it elsewhere would swap one
