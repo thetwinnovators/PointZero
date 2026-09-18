@@ -122,6 +122,7 @@ export function structuralOpportunities(
         + 'stylist profile. Nothing is measurable today, and nothing should be built before the '
         + 'question above is answered.',
       dependencies: ['A product decision', 'The event pipeline, before any of it could be judged'],
+      awaitingDecision: true,
       prompt: null,
     })
   }

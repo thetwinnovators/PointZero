@@ -52,6 +52,27 @@ export interface Opportunity {
   measure: string
   /** Product, technical, data or research dependencies. */
   dependencies: string[]
+  /**
+   * True when a product decision nobody has made blocks this from starting.
+   *
+   * Set deliberately, never inferred from the dependency text. The first
+   * version read the prose and matched the word "decision" — which pushed the
+   * event pipeline, the item five others wait on, into the last phase because
+   * one of its dependencies mentioned "a decision on session identity". That is
+   * a design detail inside the work, not a gate in front of it, and the
+   * resulting roadmap told the team to build the funnels before the thing the
+   * funnels require.
+   */
+  awaitingDecision?: boolean
+  /**
+   * Other opportunities on this list that must land first, by id.
+   *
+   * Structure, not prose. `dependencies` is written for a reader and says
+   * things like "a table to write to" — which is part of doing the work, not a
+   * gate in front of it. Sequencing on that text put the event pipeline behind
+   * the five funnels that require it. What decides a phase is this field.
+   */
+  blockedBy?: string[]
   /** A prompt for Claude Code, where code is the right response. Null where the
    *  next step is research or a decision — handing somebody an implementation
    *  prompt for a question they have not answered is how the wrong thing gets
@@ -138,6 +159,7 @@ export function opportunitiesFrom(
         + 'or none do.',
       measure: `Stage-to-stage conversion across ${stages.length} stages. No baseline exists.`,
       dependencies: noEmitter ? ['The event pipeline above'] : [],
+      blockedBy: noEmitter ? ['event-pipeline'] : [],
       prompt: `Emit analytics events for the ${f.name.toLowerCase()} flow.\n\n`
         + `Add one event at each of these points, using the existing event helper:\n`
         + stages.map((e) => `  ${e.event}  — ${e.stage}`).join('\n')
@@ -197,6 +219,7 @@ export function opportunitiesFrom(
       measure: 'Not applicable until the decision is made. Until then the stage should keep arriving '
         + 'as instrumented:false, which is what makes it visible rather than absent.',
       dependencies: ['A product decision'],
+      awaitingDecision: true,
       prompt: null,
     })
   }

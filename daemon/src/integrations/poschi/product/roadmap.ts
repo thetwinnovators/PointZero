@@ -48,9 +48,6 @@ export function phaseLabel(p: Phase): string {
   return PHASE_LABEL[p]
 }
 
-/** Dependencies that name a decision rather than a task. */
-const NEEDS_DECISION = /decision|decide/i
-
 /**
  * The roadmap.
  *
@@ -68,12 +65,15 @@ export function buildRoadmap(opportunities: Opportunity[]): Roadmap {
     }
   }
   const pipelineWaiters = opportunities.filter(
-    (o) => o.dependencies.some((d) => /pipeline/i.test(d)),
+    (o) => (o.blockedBy ?? []).includes('event-pipeline'),
   ).length
 
   const items: RoadmapItem[] = opportunities.map((o) => {
-    const waitsOnDecision = o.dependencies.some((d) => NEEDS_DECISION.test(d))
-    const waitsOnWork = o.dependencies.some((d) => !NEEDS_DECISION.test(d))
+    // The flag, not the wording. Reading the dependency prose put the event
+    // pipeline last because one of its dependencies contained the word
+    // "decision" — and the five funnels that require it sat above it.
+    const waitsOnDecision = o.awaitingDecision === true
+    const waitsOnWork = !waitsOnDecision && (o.blockedBy ?? []).length > 0
 
     if (waitsOnDecision) {
       return {
@@ -89,8 +89,8 @@ export function buildRoadmap(opportunities: Opportunity[]): Roadmap {
       return {
         phase: 'next',
         opportunity: o,
-        placement: `Ready as soon as ${o.dependencies.join(' and ').toLowerCase()} exists. Starting `
-          + 'it earlier would mean writing calls to something that is not there yet.',
+        placement: `Waits on ${(o.blockedBy ?? []).join(' and ')}. Starting it earlier would mean `
+          + 'writing calls to something that is not there yet.',
       }
     }
 
