@@ -10,7 +10,10 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readGithubCredential, checkGithubToken, type GithubCredential } from '../client.js'
+import {
+  readGithubCredential, checkGithubToken, checkRepoAccess, listAccessibleRepos,
+  type GithubCredential,
+} from '../client.js'
 
 const cred = (over: Partial<GithubCredential> = {}): GithubCredential =>
   ({ token: 't', allowWrite: false, repos: [], ...over })
@@ -115,5 +118,67 @@ describe('what the token can do', () => {
     const r = await checkGithubToken(cred(), { fetchImpl: answering(200, { login: 'a' }) })
     expect(r.ok && r.identity.scopes).toBeNull()
     expect(r.ok && r.identity.canWrite).toBeNull()
+  })
+})
+
+describe('whether it can reach a repository', () => {
+  // The distinction the whole feature turns on. A fine-grained token scoped to
+  // nothing still authenticates, so "connected" says nothing about reach.
+  it('reads the permissions GitHub reports for the repository', async () => {
+    const r = await checkRepoAccess(cred(), 'owner/name', {
+      fetchImpl: answering(200, { permissions: { push: false }, default_branch: 'main', private: true }),
+    })
+    expect(r.readable).toBe(true)
+    expect(r.canPush).toBe(false)
+    expect(r.defaultBranch).toBe('main')
+    expect(r.isPrivate).toBe(true)
+  })
+
+  // Still refused at push time. Being able to is not being allowed to.
+  it('says the default branch stays refused even when the token can push', async () => {
+    const r = await checkRepoAccess(cred(), 'owner/name', {
+      fetchImpl: answering(200, { permissions: { push: true }, default_branch: 'main' }),
+    })
+    expect(r.canPush).toBe(true)
+    expect(r.reason).toMatch(/refuse the default branch/)
+  })
+
+  // The most misleading answer GitHub gives, and the reason the copy spells it
+  // out: somebody chasing a typo when the real cause is token scope.
+  it('explains that a 404 is ambiguous rather than reporting a missing repo', async () => {
+    const r = await checkRepoAccess(cred(), 'owner/name', { fetchImpl: answering(404) })
+    expect(r.readable).toBe(false)
+    expect(r.reason).toMatch(/does not exist or this token/)
+    expect(r.reason).toMatch(/not scoped to it/)
+  })
+
+  it('rejects anything that is not an owner/name pair without calling out', async () => {
+    const called = { n: 0 }
+    const spy = (async () => { called.n += 1; return new Response('{}') }) as unknown as typeof fetch
+    expect((await checkRepoAccess(cred(), 'houseofstyle', { fetchImpl: spy })).readable).toBe(false)
+    expect(called.n).toBe(0)
+  })
+})
+
+describe('what the token can see at all', () => {
+  it('lists the repositories with whether each can be pushed to', async () => {
+    const r = await listAccessibleRepos(cred(), {
+      fetchImpl: answering(200, [
+        { full_name: 'a/b', private: false, permissions: { push: true } },
+        { full_name: 'c/d', private: true, permissions: { push: false } },
+      ]),
+    })
+    expect(r.ok && r.repos).toEqual([
+      { fullName: 'a/b', isPrivate: false, canPush: true },
+      { fullName: 'c/d', isPrivate: true, canPush: false },
+    ])
+  })
+
+  // An empty list is the answer to "why is every repository a 404", so it must
+  // come back as a successful empty list rather than as a failure.
+  it('returns an empty list rather than an error when the token is scoped to nothing', async () => {
+    const r = await listAccessibleRepos(cred(), { fetchImpl: answering(200, []) })
+    expect(r.ok).toBe(true)
+    expect(r.ok && r.repos).toEqual([])
   })
 })

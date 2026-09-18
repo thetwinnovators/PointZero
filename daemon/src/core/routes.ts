@@ -25,6 +25,7 @@ import { checkErrorReportInput } from '../integrations/poschi/ingest/errorSchema
 import { triage } from '../integrations/poschi/errors/triage.js'
 import { runFeedPull, isFeedView } from '../integrations/poschi/errors/runFeedPull.js'
 import { readFeedCredential } from '../integrations/poschi/errors/feedClient.js'
+import { readGithubCredential, checkRepoAccess, listAccessibleRepos } from '../integrations/github/client.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
 import {
@@ -956,6 +957,50 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       }
     },
   )
+
+  // What the token can see at all. The answer to a 404 on the repository you
+  // wanted, which GitHub gives identically for "does not exist" and "your token
+  // is not scoped to it".
+  app.get('/os/github/repos', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const cred = readGithubCredential(deps.configDir ?? '')
+    if (!cred.ok) {
+      reply.code(400)
+      return { error: 'no github token is configured', detail: cred.reason }
+    }
+
+    const list = await listAccessibleRepos(cred.credential)
+    if (!list.ok) {
+      reply.code(502)
+      return { error: 'the repository list could not be read', detail: list.reason }
+    }
+    return { repos: list.repos, count: list.repos.length }
+  })
+
+  // ── Can this token actually see that repository ────────────────────────────
+  //
+  // Separate from the connection check on purpose. `GET /user` succeeds for a
+  // fine-grained token scoped to nothing at all, so "connected" and "can read
+  // the code" are different questions and only the second one is useful to
+  // anything built on top.
+  app.post<{ Body: { repo?: string } }>('/os/github/repo-access', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const cred = readGithubCredential(deps.configDir ?? '')
+    if (!cred.ok) {
+      reply.code(400)
+      return { error: 'no github token is configured', detail: cred.reason }
+    }
+
+    const repo = String(req.body?.repo ?? '').trim()
+    if (!repo) {
+      reply.code(400)
+      return { error: 'repo is required', detail: 'Pass it as owner/name.' }
+    }
+
+    return await checkRepoAccess(cred.credential, repo)
+  })
 
   // ── The working list ───────────────────────────────────────────────────────
   //

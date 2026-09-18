@@ -106,6 +106,108 @@ export type GithubCheck =
 const WRITE_SCOPES = ['repo', 'public_repo', 'write:packages', 'workflow']
 
 /**
+ * Whether the token can actually read one repository.
+ *
+ * ── Why authenticating is not the same as being able to do the job ───────────
+ *
+ * `GET /user` succeeds for a fine-grained token scoped to no repositories at
+ * all. So "the token works" and "the token can see the code you need" are two
+ * questions, and only the second one matters to anything built on top. A card
+ * that answers the first and implies the second is the failure this module
+ * exists to avoid, one level further in.
+ *
+ * This asks the second directly.
+ */
+export interface RepoAccess {
+  repo: string
+  readable: boolean
+  reason: string
+  /** From GitHub's own `permissions` block, which a fine-grained token DOES
+   *  report here even though it reports nothing on `GET /user`. Null when the
+   *  repository could not be read at all. */
+  canPush: boolean | null
+  defaultBranch: string | null
+  isPrivate: boolean | null
+}
+
+export async function checkRepoAccess(
+  credential: GithubCredential,
+  repo: string,
+  opts: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
+): Promise<RepoAccess> {
+  const doFetch = opts.fetchImpl ?? fetch
+  const name = String(repo ?? '').trim().replace(/^\/+|\/+$/g, '')
+  const blank = { canPush: null, defaultBranch: null, isPrivate: null }
+
+  if (!/^[^/\s]+\/[^/\s]+$/.test(name)) {
+    return { repo: name, readable: false, reason: 'Not an owner/name pair.', ...blank }
+  }
+
+  let res: Response
+  try {
+    res = await doFetch(`${GITHUB_API}/repos/${name}`, {
+      headers: {
+        Authorization: `Bearer ${credential.token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'FlowAgent',
+      },
+      signal: opts.signal,
+    })
+  } catch (e: any) {
+    return {
+      repo: name,
+      readable: false,
+      reason: `The request never completed (${e?.message ?? e}). That is this machine's network, `
+        + 'not the token.',
+      ...blank,
+    }
+  }
+
+  if (res.status === 404) {
+    return {
+      repo: name,
+      readable: false,
+      // Said in full, because the obvious reading is wrong half the time.
+      reason: 'GitHub answered 404. That means either the repository does not exist or this token '
+        + 'is not scoped to it — GitHub deliberately returns the same answer for both, so that a '
+        + 'private repository cannot be discovered by guessing. Add it to the token at '
+        + 'github.com/settings/personal-access-tokens if it should be reachable.',
+      ...blank,
+    }
+  }
+  if (res.status === 403) {
+    return {
+      repo: name,
+      readable: false,
+      reason: 'GitHub accepted the token but refused this repository (403). Usually an organisation '
+        + 'requiring SSO authorisation for the token, or a rate limit.',
+      ...blank,
+    }
+  }
+  if (!res.ok) {
+    return { repo: name, readable: false, reason: `GitHub answered ${res.status}.`, ...blank }
+  }
+
+  const body = await res.json().catch(() => ({})) as {
+    permissions?: { push?: boolean }
+    default_branch?: string
+    private?: boolean
+  }
+
+  return {
+    repo: name,
+    readable: true,
+    canPush: body.permissions?.push ?? null,
+    defaultBranch: body.default_branch ?? null,
+    isPrivate: body.private ?? null,
+    reason: body.permissions?.push
+      ? 'Readable, and this token can also push. FlowAgent will still refuse the default branch.'
+      : 'Readable, read-only.',
+  }
+}
+
+/**
  * Who this token is, asked of GitHub.
  *
  * `GET /user` is the cheapest call that every credential type can make, and its
@@ -181,5 +283,67 @@ export async function checkGithubToken(
       scopes,
       canWrite: scopes === null ? null : scopes.some((s) => WRITE_SCOPES.includes(s)),
     },
+  }
+}
+
+/**
+ * Every repository this token can actually see.
+ *
+ * ── Why this is worth a call of its own ──────────────────────────────────────
+ *
+ * A fine-grained token grants access to repositories you pick, and picking none
+ * is the default. Such a token authenticates perfectly and reads nothing — and
+ * the failure it produces is a 404 on the repository you wanted, which is the
+ * same answer GitHub gives for a repository that does not exist. So the obvious
+ * reading of the obvious symptom is "wrong name", and the real cause is
+ * invisible from there.
+ *
+ * Listing what the token CAN see turns that guess into a fact.
+ */
+export interface VisibleRepo {
+  fullName: string
+  isPrivate: boolean
+  canPush: boolean
+}
+
+export type RepoList =
+  | { ok: true; repos: VisibleRepo[] }
+  | { ok: false; reason: string }
+
+export async function listAccessibleRepos(
+  credential: GithubCredential,
+  opts: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
+): Promise<RepoList> {
+  const doFetch = opts.fetchImpl ?? fetch
+  let res: Response
+  try {
+    res = await doFetch(`${GITHUB_API}/user/repos?per_page=100&sort=updated`, {
+      headers: {
+        Authorization: `Bearer ${credential.token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'FlowAgent',
+      },
+      signal: opts.signal,
+    })
+  } catch (e: any) {
+    return { ok: false, reason: `The request never completed (${e?.message ?? e}).` }
+  }
+
+  if (!res.ok) return { ok: false, reason: `GitHub answered ${res.status}.` }
+
+  const body = await res.json().catch(() => []) as Array<{
+    full_name?: string
+    private?: boolean
+    permissions?: { push?: boolean }
+  }>
+
+  return {
+    ok: true,
+    repos: (Array.isArray(body) ? body : []).map((r) => ({
+      fullName: String(r.full_name ?? ''),
+      isPrivate: r.private === true,
+      canPush: r.permissions?.push === true,
+    })).filter((r) => r.fullName),
   }
 }
