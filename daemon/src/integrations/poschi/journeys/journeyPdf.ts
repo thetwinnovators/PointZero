@@ -16,6 +16,9 @@
 import { esc } from '../reports/reportHtml.js'
 import { icon } from '../reports/icons.js'
 import { renderFindingsPdf, type FindingsPdfResult } from '../reports/findingsPdf.js'
+import {
+  renderDocMarkdown, cell, type DocMarkdownResult,
+} from '../reports/findingsMarkdown.js'
 import type { DocSpec } from '../reports/findingsDoc.js'
 import { STAGES, type JourneyReport, type RoleJourney } from './analyse.js'
 
@@ -48,9 +51,7 @@ function chainSvg(j: RoleJourney, width = 690): string {
       + `<text x="${x + boxW / 2}" y="${top + 15}" font-size="7.6" font-weight="600" fill="#2a2a2a" `
       + `text-anchor="middle">${esc(s.name)}</text>`
       + `<text x="${x + boxW / 2}" y="${top + 27}" font-size="6.6" fill="#7a7a7a" `
-      + `text-anchor="middle">${esc(s.missing
-        ? 'nothing'
-        : s.routes.length ? `${s.routes.length} route${s.routes.length === 1 ? '' : 's'}` : 'endpoint')}</text>`
+      + `text-anchor="middle">${esc(stageWord(s))}</text>`
   }).join('')
 
   return `<svg viewBox="0 0 ${width} ${H}" xmlns="http://www.w3.org/2000/svg" role="img">
@@ -61,6 +62,38 @@ function chainSvg(j: RoleJourney, width = 690): string {
         : `${j.steps.length - j.gaps.length} of ${j.steps.length} stages have a surface`}</text>
     ${parts}
   </svg>`
+}
+
+/** What one stage has behind it. Shared with the diagram so a cell and a box
+ *  cannot describe the same stage differently. */
+function stageWord(s: RoleJourney['steps'][number]): string {
+  if (s.missing) return 'nothing'
+  if (s.routes.length > 0) return `${s.routes.length} route${s.routes.length === 1 ? '' : 's'}`
+  return 'endpoint'
+}
+
+/**
+ * Every role against every stage.
+ *
+ * A matrix rather than a list per role, for the same reason the PDF draws the
+ * chains one under another: a column with "nothing" in every row is the thing
+ * worth seeing, and it is invisible when each role is written out separately.
+ * Stages with nothing behind them are cells reading "nothing" — never blanks,
+ * which read as a question nobody asked.
+ */
+function journeyMatrix(report: JourneyReport): string[] {
+  if (report.journeys.length === 0) {
+    return ['_No role was derived from the router, so no journey could be walked. That is a gap in '
+      + 'what could be read, not a product without roles._']
+  }
+
+  return [
+    `| Role | ${STAGES.map((s) => cell(s.name)).join(' | ')} | Stages served |`,
+    `| --- | ${STAGES.map(() => '---').join(' | ')} | --- |`,
+    ...report.journeys.map((j) => `| ${cell(j.role)} | `
+      + `${j.steps.map((s) => stageWord(s)).join(' | ')} | `
+      + `${j.steps.length - j.gaps.length} of ${j.steps.length} |`),
+  ]
 }
 
 export function journeyDocSpec(report: JourneyReport, meta: JourneyPdfMeta): DocSpec {
@@ -100,6 +133,7 @@ export function journeyDocSpec(report: JourneyReport, meta: JourneyPdfMeta): Doc
         h2: roles.length === 1 ? 'One role, end to end.' : `${roles.length} roles, end to end.`,
         deck: 'A stage with nothing behind it is drawn as a hole rather than left out.',
         body: report.journeys.map((j) => chainSvg(j)).join(''),
+        md: journeyMatrix(report),
         band: {
           k: 'Why a shared gap is still several problems', i: 'compass',
           v: 'Three roles missing the same stage looks like one item in a list. It is three '
@@ -113,6 +147,7 @@ export function journeyDocSpec(report: JourneyReport, meta: JourneyPdfMeta): Doc
         body: `<div class="rec-grid">${STAGES.map((s) => `<div class="rec-item">`
           + `<div class="k">${icon('route', 10)} ${esc(s.name)}</div>`
           + `<div class="b"><p>${esc(s.intent)}</p></div></div>`).join('')}</div>`,
+        md: STAGES.map((s) => `- **${s.name}.** ${s.intent}`),
         band: {
           k: 'A gap is a place to look', i: 'info',
           v: 'A screen can serve a stage this analysis does not associate with it, so every gap '
@@ -135,6 +170,7 @@ export function journeyDocSpec(report: JourneyReport, meta: JourneyPdfMeta): Doc
       prompt: f.prompt ?? null,
       tag: f.role,
     })),
+    tagLabel: 'Role',
     findingsDeck: 'Each finding names the role or roles it affects.',
     after: [{
       name: 'What a repository cannot answer',
@@ -152,6 +188,16 @@ export function journeyDocSpec(report: JourneyReport, meta: JourneyPdfMeta): Doc
             response time. Both are operational facts, and knowing which is the first thing to
             establish.</p></div></div>
       </div>`,
+      md: [
+        '- **Where people actually stop.** A stage having a screen says nothing about whether people',
+        '  get through it. That is the instrumentation audit’s question, and this product emits no',
+        '  events to answer it with.',
+        '- **Whether a gap is felt.** No help surface matters if people need help. How often they do',
+        '  is a support inbox and a set of conversations, neither of which is in the code.',
+        '- **What leaving costs today.** If closing an account is done by hand, the cost is a workload',
+        '  and a response time. Both are operational facts, and knowing which is the first thing to',
+        '  establish.',
+      ],
       band: {
         k: 'The cheapest way to check all of this', i: 'compass',
         v: 'Walk each journey as each role, once. Half an hour settles every gap in this report, '
@@ -171,4 +217,11 @@ export async function renderJourneyReportPdf(
     subject: `Role journeys derived from ${meta.root}`,
     what: 'journey report',
   })
+}
+
+export function renderJourneyReportMarkdown(
+  report: JourneyReport,
+  meta: JourneyPdfMeta,
+): DocMarkdownResult {
+  return renderDocMarkdown(journeyDocSpec(report, meta), { what: 'journey report' })
 }

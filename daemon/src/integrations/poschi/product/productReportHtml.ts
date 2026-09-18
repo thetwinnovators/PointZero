@@ -26,6 +26,7 @@ import { icon, type IconName } from '../reports/icons.js'
 import { siteMapSvg, cellsFrom, type SiteCell } from './sitemapSvg.js'
 import { journeySvg } from './journeySvg.js'
 import { phaseLabel, phaseRationale, type Roadmap, type Phase } from './roadmap.js'
+import type { DocCover } from '../reports/findingsMarkdown.js'
 import type { Opportunity } from './opportunities.js'
 import type { LocalAnalysis } from './fromLocal.js'
 
@@ -65,6 +66,40 @@ function briefBlock(o: Opportunity): string {
   </div>`
 }
 
+/**
+ * What this report says about itself, once.
+ *
+ * Read by the HTML builder below and by the Markdown export. Every number in
+ * the standfirst is counted from the analysis rather than restated, so the two
+ * formats cannot report different totals for the same read.
+ */
+export function productCover(
+  analysis: LocalAnalysis,
+  opportunities: Opportunity[],
+): DocCover {
+  const screens = analysis.map.sitemap.length
+  const measurable = analysis.audit.funnels.reduce((n, f) => n + f.measurable, 0)
+  const stages = analysis.audit.funnels.reduce((n, f) => n + f.events.length, 0)
+  const areas = new Set(analysis.map.sitemap.map((s) => s.section ?? '')).size
+
+  return {
+    kicker: 'Product intelligence',
+    title: 'POSCHI product intelligence',
+    handling: 'internal business intelligence · derived from source · no commit',
+    h1: 'What the product is, and what it cannot yet tell you.',
+    period: `${analysis.root} · ${analysis.filesScanned} of ${analysis.filesTotal} source files`
+      + `${analysis.newest ? ` · newest file ${analysis.newest.slice(0, 10)}` : ''}`,
+    standfirst: `${screens} screens read from the router, across ${areas} areas. Of the ${stages} `
+      + `journey stages this product would need to measure itself, ${measurable} emit anything at `
+      + 'all. Every finding below names the file it came from.',
+    meta: [
+      { k: 'Screens', v: `${screens} in the router` },
+      { k: 'Measurable stages', v: `${measurable} of ${stages}` },
+      { k: 'Opportunities', v: `${opportunities.length}, graded by evidence` },
+    ],
+  }
+}
+
 /** A wireframe is a proposal. It is drawn as one — dashed, watermarked, and
  *  captioned with what would have to be true before anybody built it. */
 function conceptSvg(title: string, caption: string, boxes: string[]): string {
@@ -93,9 +128,9 @@ export function buildProductReportHtml(
   opts: { concepts?: Array<{ title: string; caption: string; boxes: string[]; after: string }> } = {},
 ): ProductReportHtmlResult {
   const face = poschiFontFace()
-  const source = `${analysis.root} · ${analysis.filesScanned} of ${analysis.filesTotal} source files`
-    + `${analysis.newest ? ` · newest file ${analysis.newest.slice(0, 10)}` : ''}`
-  const handling = `internal business intelligence · derived from source · no commit`
+  const cover = productCover(analysis, opportunities)
+  const source = cover.period
+  const handling = cover.handling
   const runHead = `POSCHI / Product intelligence · ${esc(dateLabel(analysis.analysedAt))}`
 
   let folio = 1
@@ -126,24 +161,16 @@ export function buildProductReportHtml(
   }
 
   const screens = analysis.map.sitemap.length
-  const measurable = analysis.audit.funnels.reduce((n, f) => n + f.measurable, 0)
-  const stages = analysis.audit.funnels.reduce((n, f) => n + f.events.length, 0)
 
   // ── Cover ──
   pages.push(`<section class="sheet cover">
     <div class="mark">POSCHI</div><div class="mark-rule"></div>
-    <div class="kicker">Product intelligence</div>
-    <h1>What the product is, and what it cannot yet tell you.</h1>
-    <div class="period">${esc(source)}</div>
-    <p class="standfirst">${esc(`${screens} screens read from the router, across `
-      + `${new Set(analysis.map.sitemap.map((s) => s.section ?? '')).size} areas. Of the ${stages} `
-      + `journey stages this product would need to measure itself, ${measurable} emit anything at `
-      + `all. Every finding below names the file it came from.`)}</p>
-    <div class="meta">
-      <div><div class="k">Screens</div><div class="v">${screens} in the router</div></div>
-      <div><div class="k">Measurable stages</div><div class="v">${measurable} of ${stages}</div></div>
-      <div><div class="k">Opportunities</div><div class="v">${opportunities.length}, graded by evidence</div></div>
-    </div>
+    <div class="kicker">${esc(cover.kicker)}</div>
+    <h1>${esc(cover.h1)}</h1>
+    <div class="period">${esc(cover.period)}</div>
+    <p class="standfirst">${esc(cover.standfirst)}</p>
+    <div class="meta">${cover.meta.map((m) => `<div><div class="k">${esc(m.k)}</div>`
+      + `<div class="v">${esc(m.v)}</div></div>`).join('')}</div>
     <div class="byline">
       <span class="who">${boltSvg(11, '#A98BFF')}<span>Prepared by FlowAgent</span></span>
       <span>Prepared ${esc(dateLabel(analysis.analysedAt))} · ${handling} · page 1</span>

@@ -18,6 +18,7 @@ import { structuralOpportunities } from '../structural.js'
 import { buildRoadmap } from '../roadmap.js'
 import { buildProductReportHtml } from '../productReportHtml.js'
 import { renderProductReportPdf, productStrings } from '../productPdf.js'
+import { renderProductReportMarkdown } from '../productMarkdown.js'
 import { siteMapSvg, cellsFrom } from '../sitemapSvg.js'
 import { journeySvg } from '../journeySvg.js'
 import { auditInstrumentation } from '../../instrumentation/audit.js'
@@ -295,5 +296,105 @@ describe('what may be printed', () => {
     expect(r.ok).toBe(false)
     if (r.ok) return
     expect(r.rejections[0]!.detail).toMatch(/passed no ingest gate/)
+  })
+})
+
+// ── The same report, as text ────────────────────────────────────────────────
+//
+// An opportunity is not a finding: it carries an evidence grade and no
+// severity. The risk in a second format is that it acquires one on the way out
+// — a "High" beside something the code merely permits — so that is what most of
+// these check.
+describe('the Markdown export', () => {
+  it('grades opportunities by evidence and never prints a severity', () => {
+    const { a, opps, roadmap } = full()
+    const r = renderProductReportMarkdown(a, opps, roadmap)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.markdown).toMatch(/\*\*Evidence: (Verified|Indicated|Hypothesis)\*\*/)
+    expect(r.markdown).not.toContain('Severity:')
+  })
+
+  it('carries every opportunity, with the grade’s reason beside the grade', () => {
+    const { a, opps, roadmap } = full()
+    const r = renderProductReportMarkdown(a, opps, roadmap)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(opps.length).toBeGreaterThan(0)
+    for (const o of opps) {
+      expect(r.markdown).toContain(o.title)
+      expect(r.markdown).toContain(o.statusBecause)
+    }
+  })
+
+  it('states the provenance before anything it derived from it', () => {
+    const { a, opps, roadmap } = full()
+    const r = renderProductReportMarkdown(a, opps, roadmap)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.markdown.indexOf('## What this was read from'))
+      .toBeLessThan(r.markdown.indexOf('## Opportunities'))
+    expect(r.markdown).toMatch(/a folder, not a clone/)
+  })
+
+  // A router with no guards is the hinge. "unknown" must not read as "public".
+  it('says an unresolved audience is unresolved, not public', () => {
+    const { a, opps, roadmap } = full()
+    const r = renderProductReportMarkdown(a, opps, roadmap)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(a.map.guardsFound).toBe(false)
+    expect(r.markdown).toMatch(/applies no route-level guards/)
+    expect(r.markdown).toMatch(/not that the screen is public/)
+  })
+
+  it('prints the roadmap in phase order with the rule that produced it', () => {
+    const { a, opps, roadmap } = full()
+    const r = renderProductReportMarkdown(a, opps, roadmap)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const now = r.markdown.indexOf('## Roadmap — Now')
+    const later = r.markdown.indexOf('## Roadmap — Later')
+    if (now > -1 && later > -1) expect(now).toBeLessThan(later)
+    expect(r.markdown).toContain(roadmap.rule)
+  })
+
+  // A wireframe IS the proposal. A list of its box labels is a worse proposal,
+  // not the same one in text, so the section says where the drawing is.
+  it('says a concept’s drawing is in the PDF rather than flattening it', () => {
+    const { a, opps, roadmap } = full()
+    const r = renderProductReportMarkdown(a, opps, roadmap, {
+      concepts: [{ title: 'A sketch', caption: 'cap', boxes: ['one', 'two'], after: 'after' }],
+    })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.markdown).toContain('A sketch')
+    expect(r.markdown).toMatch(/wireframe itself is in the PDF/)
+    expect(r.markdown).toMatch(/Read this as a question, not a plan/)
+  })
+
+  it('refuses on the same evidence the PDF refuses on', () => {
+    const a = analyseLocal(checkout({ 'src/app/routes.tsx': ROUTER }), {
+      now: new Date('2026-09-18T09:00:00.000Z'),
+    })
+    const opps = [{
+      id: 'x', title: 't', area: 'a', need: 'n', evidence: 'e',
+      files: ['src/fixtures/sam.brown@example.com.ts'],
+      status: 'verified' as const, statusBecause: 'b', validation: 'v', measure: 'm',
+      dependencies: [], prompt: null,
+    }]
+    const r = renderProductReportMarkdown(a, opps, buildRoadmap(opps))
+    expect(r.ok).toBe(false)
+    if (r.ok) return
+    expect(r.rejections[0]!.detail).toMatch(/passed no ingest gate/)
+  })
+
+  it('renders identical text for one analysis', () => {
+    const { a, opps, roadmap } = full()
+    const one = renderProductReportMarkdown(a, opps, roadmap)
+    const two = renderProductReportMarkdown(a, opps, roadmap)
+    expect(one.ok && two.ok).toBe(true)
+    if (!one.ok || !two.ok) return
+    expect(two.sha256).toBe(one.sha256)
   })
 })

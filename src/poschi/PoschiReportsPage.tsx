@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, AlertTriangle, Share2,
+  FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, FileDown, AlertTriangle, Share2,
   Network, Route as RouteIcon,
   Copy, Check,
 } from 'lucide-react'
@@ -266,7 +266,7 @@ export default function PoschiReportsPage() {
   }
 
   /**
-   * Fetch the PDF and hand it to the browser as a file.
+   * Fetch a report and hand it to the browser as a file.
    *
    * The first version opened the URL in a new tab with the token as a query
    * parameter, which failed twice over: the route reads an Authorization
@@ -274,19 +274,25 @@ export default function PoschiReportsPage() {
    * URL ends up in history, in logs, and in anything that records where a tab
    * went. So it is fetched with the header like every other call, and the bytes
    * become an object URL that never leaves this page.
+   *
+   * One function for both formats. They differ only in the path and the
+   * extension, and two copies would eventually differ in their error handling
+   * instead — which is the part somebody actually reads when it goes wrong.
    */
-  async function download(kind: string) {
-    setDownloading(kind)
+  async function download(kind: string, format: 'pdf' | 'markdown') {
+    const ext = format === 'pdf' ? 'pdf' : 'md'
+    setDownloading(`${kind}:${format}`)
     setError(null)
     try {
-      const r = await call(`/os/poschi/analyses/${kind}/pdf`)
+      const r = await call(`/os/poschi/analyses/${kind}/${format}`)
       if (!r) { setError('The daemon is not answering, so the document could not be fetched.'); return }
       if (!r.ok) {
         const body = await r.json().catch(() => ({}))
         // The remedy travels with the detail where the daemon supplied one:
         // "the renderer could not start" alone leaves somebody looking in the
-        // wrong place, and this particular failure looks like a missing
-        // dependency when the dependency is installed.
+        // wrong place, and that particular failure looks like a missing
+        // dependency when the dependency is installed. It cannot happen on the
+        // Markdown path, which is why that path is worth offering separately.
         setError([body?.detail, body?.remedy]
           .filter(Boolean).join(' ')
           || String(body?.error ?? `The document could not be produced (${r.status}).`))
@@ -297,7 +303,7 @@ export default function PoschiReportsPage() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `poschi-${kind}-${(data as Analyses).analysedAt.slice(0, 10)}.pdf`
+      a.download = `poschi-${kind}-${(data as Analyses).analysedAt.slice(0, 10)}.${ext}`
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -340,18 +346,34 @@ export default function PoschiReportsPage() {
                 <RefreshCw size={13} className={running ? 'animate-spin' : ''} />
                 {running ? 'Reading the checkout…' : analysed ? 'Re-run' : 'Run the analysis'}
               </button>
-              {analysed && (
-                <button
-                  onClick={() => download(PDF_KIND[tab] ?? tab)}
-                  disabled={downloading !== null}
-                  className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
-                    text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
-                    disabled:opacity-50"
-                >
-                  <Download size={13} className={downloading ? 'animate-pulse' : ''} />
-                  {downloading ? 'Rendering…' : 'PDF'}
-                </button>
-              )}
+              {/* Two formats, two buttons. A single button with a dropdown
+                  hides that Markdown is the one that still works when the PDF
+                  renderer will not start — and that is exactly when somebody
+                  needs to find it. */}
+              {analysed && ([
+                { format: 'pdf' as const, label: 'PDF', busy: 'Rendering…', icon: Download },
+                { format: 'markdown' as const, label: 'Markdown', busy: 'Writing…', icon: FileDown },
+              ]).map(({ format, label, busy, icon: ButtonIcon }) => {
+                const kind = PDF_KIND[tab] ?? tab
+                const mine = downloading === `${kind}:${format}`
+                return (
+                  <button
+                    key={format}
+                    onClick={() => download(kind, format)}
+                    disabled={downloading !== null}
+                    title={format === 'markdown'
+                      ? 'The same report as text — searchable, quotable, and the prompts can be '
+                        + 'copied out of it'
+                      : 'The same report as a document to send'}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
+                      text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
+                      disabled:opacity-50"
+                  >
+                    <ButtonIcon size={13} className={mine ? 'animate-pulse' : ''} />
+                    {mine ? busy : label}
+                  </button>
+                )
+              })}
             </div>
             {/* The provenance line, on every tab that has one. Four readings of
                 one moment are only comparable if that moment is stated. */}

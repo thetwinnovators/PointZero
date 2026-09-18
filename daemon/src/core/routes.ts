@@ -39,9 +39,17 @@ import {
 import { renderProductReportPdf } from '../integrations/poschi/product/productPdf.js'
 import { renderQualityReportPdf } from '../integrations/poschi/quality/qualityPdf.js'
 import { renderMoneyReportPdf } from '../integrations/poschi/monetization/moneyPdf.js'
-import { renderSeoReportPdf } from '../integrations/poschi/seo/seoPdf.js'
-import { renderMarketReportPdf } from '../integrations/poschi/marketplace/marketPdf.js'
-import { renderJourneyReportPdf } from '../integrations/poschi/journeys/journeyPdf.js'
+import { renderSeoReportPdf, renderSeoReportMarkdown } from '../integrations/poschi/seo/seoPdf.js'
+import {
+  renderMarketReportPdf, renderMarketReportMarkdown,
+} from '../integrations/poschi/marketplace/marketPdf.js'
+import {
+  renderJourneyReportPdf, renderJourneyReportMarkdown,
+} from '../integrations/poschi/journeys/journeyPdf.js'
+import type { DocMarkdownResult } from '../integrations/poschi/reports/findingsMarkdown.js'
+import { renderProductReportMarkdown } from '../integrations/poschi/product/productMarkdown.js'
+import { renderQualityReportMarkdown } from '../integrations/poschi/quality/qualityMarkdown.js'
+import { renderMoneyReportMarkdown } from '../integrations/poschi/monetization/moneyMarkdown.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
 import {
@@ -1220,6 +1228,64 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     )
     reply.header('X-Document-Sha256', rendered.sha256)
     return reply.send(rendered.bytes)
+  })
+
+  // ── The same six reports, as text ──────────────────────────────────────────
+  //
+  // A separate route rather than a query parameter on the one above, because
+  // the two differ in the way that matters to a caller: this one cannot 503.
+  // It renders in-process with no browser, so the failure that has dogged the
+  // PDFs on this machine does not exist here — which also makes this the
+  // fallback when the renderer will not start.
+  app.get<{ Params: { kind: string } }>('/os/poschi/analyses/:kind/markdown', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const stored = readStoredAnalyses(deps.configDir ?? '')
+    if (!stored) {
+      reply.code(404)
+      return {
+        error: 'nothing has been analysed',
+        detail: 'Run the analysis first. There is no document until there is something to report, '
+          + 'and an empty one would read as a product with nothing in it.',
+      }
+    }
+
+    const kind = String(req.params.kind)
+    const meta = { root: stored.root, analysedAt: stored.analysedAt }
+
+    const renderers: Record<string, () => DocMarkdownResult> = {
+      product: () => renderProductReportMarkdown(
+        stored.product, stored.opportunities, stored.roadmap,
+      ),
+      quality: () => renderQualityReportMarkdown(stored.quality, { ...meta, newest: stored.newest }),
+      monetization: () => renderMoneyReportMarkdown(
+        stored.monetization, { ...meta, stale: stored.stale },
+      ),
+      seo: () => renderSeoReportMarkdown(stored.seo, meta),
+      marketplace: () => renderMarketReportMarkdown(stored.marketplace, meta),
+      journeys: () => renderJourneyReportMarkdown(stored.journeys, meta),
+    }
+
+    const rendered = renderers[kind] ? renderers[kind]!() : null
+    if (!rendered) {
+      reply.code(400)
+      return {
+        error: 'unknown report',
+        detail: 'Expected product, quality, monetization, seo, marketplace or journeys.',
+      }
+    }
+    if (!rendered.ok) {
+      reply.code(422)
+      return { error: 'the document was refused', rejections: rendered.rejections }
+    }
+
+    reply.header('Content-Type', 'text/markdown; charset=utf-8')
+    reply.header(
+      'Content-Disposition',
+      `attachment; filename="poschi-${kind}-${stored.analysedAt.slice(0, 10)}.md"`,
+    )
+    reply.header('X-Document-Sha256', rendered.sha256)
+    return reply.send(rendered.markdown)
   })
 
   // ── The sitemap and the roles, read out of the router ──────────────────────

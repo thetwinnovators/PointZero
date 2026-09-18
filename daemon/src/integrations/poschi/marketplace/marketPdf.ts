@@ -13,6 +13,9 @@
 import { esc } from '../reports/reportHtml.js'
 import { icon } from '../reports/icons.js'
 import { renderFindingsPdf, type FindingsPdfResult } from '../reports/findingsPdf.js'
+import {
+  renderDocMarkdown, cell, type DocMarkdownResult,
+} from '../reports/findingsMarkdown.js'
 import type { DocSpec } from '../reports/findingsDoc.js'
 import type { MarketplaceReport, Side } from './analyse.js'
 
@@ -28,6 +31,20 @@ const SIDES: Array<[Side, string]> = [
   ['transaction', 'Transaction'],
   ['repeat', 'Repeat'],
 ]
+
+type State = 'built' | 'unreached' | 'absent'
+
+/** One place decides the state, so the diagram and the table cannot disagree
+ *  about whether a primitive exists. */
+function stateOf(p: { inApi: boolean; hasRoute?: boolean | null }): State {
+  return !p.inApi ? 'absent' : p.hasRoute === false ? 'unreached' : 'built'
+}
+
+const STATE_WORDS: Record<State, string> = {
+  built: 'built, and something reaches it',
+  unreached: 'built, but no screen reaches it',
+  absent: 'not in the code',
+}
 
 /** Built, reachable; built, unreachable; absent. Three states, three fills, and
  *  the legend names all three so a printed grey copy still reads. */
@@ -51,7 +68,7 @@ function loopSvg(report: MarketplaceReport): string {
       + `${esc(g.label)}</text>`
     const boxes = g.items.map((p, j) => {
       const y = top + j * (rowH + gap)
-      const state = !p.inApi ? 'absent' : p.hasRoute === false ? 'unreached' : 'built'
+      const state = stateOf(p)
       const fill = state === 'built' ? '#E8F0E4' : state === 'unreached' ? '#FBF3E2' : '#FFFFFF'
       const stroke = state === 'built' ? '#7CAF6C' : state === 'unreached' ? '#C8A85A' : '#C88A8A'
       const words = p.name.length > 40 ? `${p.name.slice(0, 39)}…` : p.name
@@ -78,6 +95,30 @@ function loopSvg(report: MarketplaceReport): string {
       reaches it. Amber: built, no screen reaches it. Dashed: not in the code. None of it says how
       much any of it is used.</text>
   </svg>`
+}
+
+/**
+ * The loop as a table, in the order the loop runs.
+ *
+ * Sorted by side rather than by state, because the position is the argument: a
+ * table sorted by "missing first" would read as a list of defects and lose the
+ * thing the diagram says, which is WHERE in the loop the holes are.
+ */
+function loopMarkdown(report: MarketplaceReport): string[] {
+  const rows = SIDES.flatMap(([side, label]) => report.primitives
+    .filter((p) => p.side === side)
+    .map((p) => `| ${cell(label)} | ${cell(p.name)} | ${STATE_WORDS[stateOf(p)]} |`))
+
+  return [
+    '| Side of the loop | Primitive | State |',
+    '| --- | --- | --- |',
+    ...(rows.length > 0
+      ? rows
+      : ['| — | _No primitive was looked for._ | — |']),
+    '',
+    'The order of the rows is the order of the loop: supply, demand, matching, transaction, repeat.',
+    'None of it says how much any of it is used.',
+  ]
 }
 
 export function marketDocSpec(report: MarketplaceReport, meta: MarketPdfMeta): DocSpec {
@@ -120,6 +161,7 @@ export function marketDocSpec(report: MarketplaceReport, meta: MarketPdfMeta): D
       h2: 'Supply, demand, matching, transaction, repeat.',
       deck: 'In that order, because demand that cannot find supply is not a conversion problem.',
       body: loopSvg(report),
+      md: loopMarkdown(report),
       band: {
         k: 'Why the position matters more than the count', i: 'compass',
         v: 'A hole on the supply side caps everything downstream of it. Two findings on the same '
@@ -140,6 +182,7 @@ export function marketDocSpec(report: MarketplaceReport, meta: MarketPdfMeta): D
       prompt: f.prompt ?? null,
       tag: f.side,
     })),
+    tagLabel: 'Side of the loop',
     findingsDeck: 'Each finding names which side of the loop it sits on.',
     after: [{
       name: 'What a repository cannot answer',
@@ -156,6 +199,15 @@ export function marketDocSpec(report: MarketplaceReport, meta: MarketPdfMeta): D
           <div class="b"><p>A ratio of providers to requests, per area and per period. Nothing in a
             repository is a denominator.</p></div></div>
       </div>`,
+      md: [
+        '- **Whether demand finds supply.** How many looked, how many found somebody, how many',
+        '  booked. The code shows which of those are possible and never which happen.',
+        '- **Whether bookings complete.** The outcomes are recorded, so this becomes answerable the',
+        '  moment the status vocabulary is normalised — and not before, because any count today is',
+        '  counting one vocabulary and skipping the other.',
+        '- **Whether supply is enough.** A ratio of providers to requests, per area and per period.',
+        '  Nothing in a repository is a denominator.',
+      ],
       band: {
         k: 'The order to do this in', i: 'compass',
         v: 'Normalise the statuses first. Every marketplace number worth having is derived from '
@@ -175,4 +227,11 @@ export async function renderMarketReportPdf(
     subject: `Marketplace primitives derived from ${meta.root}`,
     what: 'marketplace inventory',
   })
+}
+
+export function renderMarketReportMarkdown(
+  report: MarketplaceReport,
+  meta: MarketPdfMeta,
+): DocMarkdownResult {
+  return renderDocMarkdown(marketDocSpec(report, meta), { what: 'marketplace inventory' })
 }

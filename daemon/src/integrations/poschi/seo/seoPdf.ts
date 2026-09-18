@@ -12,6 +12,9 @@
 import { esc } from '../reports/reportHtml.js'
 import { icon } from '../reports/icons.js'
 import { renderFindingsPdf, type FindingsPdfResult } from '../reports/findingsPdf.js'
+import {
+  renderDocMarkdown, cell, type DocMarkdownResult,
+} from '../reports/findingsMarkdown.js'
 import type { DocSpec } from '../reports/findingsDoc.js'
 import type { SeoReport } from './analyse.js'
 
@@ -20,10 +23,12 @@ export interface SeoPdfMeta {
   analysedAt: string
 }
 
-/** A row per head element, so a reader can check the findings against what was
- *  actually read rather than taking the prose on trust. */
-function headTable(r: SeoReport): string {
-  const rows: Array<[string, string | null, boolean]> = [
+/** What was read, once, for both formats. A second copy of this list is a
+ *  second chance for the table and the prose to disagree about what is in the
+ *  head — and "none" in one and a value in the other is the exact failure this
+ *  report exists to catch in somebody else's code. */
+function headRows(r: SeoReport): Array<[string, string | null, boolean]> {
+  return [
     ['Title', r.facts.title, !!r.facts.title],
     ['Description', r.facts.description, !!r.facts.description],
     ['Language', r.facts.lang, !!r.facts.lang],
@@ -35,12 +40,27 @@ function headTable(r: SeoReport): string {
     ['Title per route', r.facts.perRouteTitles ? 'yes' : null, r.facts.perRouteTitles],
     ['Rendered on the server', r.facts.serverRendered ? 'yes' : null, r.facts.serverRendered],
   ]
+}
+
+/** A row per head element, so a reader can check the findings against what was
+ *  actually read rather than taking the prose on trust. */
+function headTable(r: SeoReport): string {
   return `<table class="aud">
     <thead><tr><th>Read from the entry HTML and the source</th><th>Found</th></tr></thead>
-    <tbody>${rows.map(([k, v, ok]) => `<tr>
+    <tbody>${headRows(r).map(([k, v, ok]) => `<tr>
       <td class="stage">${esc(k)}</td>
       <td><span class="ev ${ok ? 'ok' : 'bad'}">${esc(v ?? 'none')}</span></td>
     </tr>`).join('')}</tbody></table>`
+}
+
+/** The same rows, as text. "none" is written out rather than left blank: an
+ *  empty cell reads as a question nobody asked. */
+function headMarkdown(r: SeoReport): string[] {
+  return [
+    '| Read from the entry HTML and the source | Found |',
+    '| --- | --- |',
+    ...headRows(r).map(([k, v]) => `| ${cell(k)} | ${cell(v ?? 'none')} |`),
+  ]
 }
 
 export function seoDocSpec(report: SeoReport, meta: SeoPdfMeta): DocSpec {
@@ -82,6 +102,7 @@ export function seoDocSpec(report: SeoReport, meta: SeoPdfMeta): DocSpec {
       h2: 'The head, and what is in it.',
       deck: 'Every finding below refers to one of these rows.',
       body: headTable(report),
+      md: headMarkdown(report),
       band: {
         k: nothingIndexable ? 'Why search ranks low here' : 'Two audiences', i: 'compass',
         v: nothingIndexable
@@ -107,6 +128,7 @@ export function seoDocSpec(report: SeoReport, meta: SeoPdfMeta): DocSpec {
       prompt: f.prompt ?? null,
       tag: f.audience,
     })),
+    tagLabel: 'Audience',
     findingsDeck: 'Severity is how much it would matter. Confidence is how sure we are. The third '
       + 'label says which audience the finding serves.',
     findingsBand: {
@@ -134,6 +156,17 @@ export function seoDocSpec(report: SeoReport, meta: SeoPdfMeta): DocSpec {
           <div class="b"><p>That an invitation with a card is accepted more often than one without is
             plausible and unmeasured. It becomes measurable the week events exist.</p></div></div>
       </div>`,
+      md: [
+        '- **What is actually served.** A CDN, a reverse proxy or a prerender service can add, remove',
+        '  or rewrite every tag in this report. The only way to know what a crawler sees is to fetch',
+        '  the deployed page.',
+        '- **Whether anybody searches.** Search volume, impressions and click-through are in a search',
+        '  console, never in a repository. Until this product has public pages there is nothing for',
+        '  one to report on.',
+        '- **Whether previews change behaviour.** That an invitation with a card is accepted more',
+        '  often than one without is plausible and unmeasured. It becomes measurable the week events',
+        '  exist.',
+      ],
       band: {
         k: 'The cheapest next step', i: 'compass',
         v: 'Paste one deployed link into a link-preview debugger. It takes a minute and settles '
@@ -153,4 +186,11 @@ export async function renderSeoReportPdf(
     subject: `SEO and link-preview audit derived from ${meta.root}`,
     what: 'SEO audit',
   })
+}
+
+export function renderSeoReportMarkdown(
+  report: SeoReport,
+  meta: SeoPdfMeta,
+): DocMarkdownResult {
+  return renderDocMarkdown(seoDocSpec(report, meta), { what: 'SEO audit' })
 }

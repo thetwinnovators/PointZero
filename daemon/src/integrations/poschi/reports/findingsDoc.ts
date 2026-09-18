@@ -51,6 +51,17 @@ export interface DocSheet {
   h2: string
   deck?: string
   body: string
+  /**
+   * The same sheet as text, for the Markdown export.
+   *
+   * Supplied rather than derived because most of these bodies are diagrams, and
+   * an SVG stripped of its tags is not a description of itself — it is a pile of
+   * loose words. A sheet that omits this is not silently dropped from the
+   * Markdown: the renderer says the section has no text form, so a reader
+   * comparing the two artefacts can tell a report that HAS no diagram from one
+   * whose diagram was lost on the way out.
+   */
+  md?: string[]
   band?: { k: string; v: string; i?: IconName }
 }
 
@@ -77,6 +88,11 @@ export interface DocSpec {
   /** Printed above the first sheet of findings. */
   findingsDeck?: string
   findingsBand?: { k: string; v: string; i?: IconName }
+  /** What this report's third label IS — "Audience", "Side of the loop",
+   *  "Role". The PDF prints the value alone beside the area, where the deck
+   *  above it says what it means; text has no such adjacency, so the key is
+   *  carried here rather than left for a reader to infer from three examples. */
+  tagLabel?: string
 }
 
 const SEV: Record<Severity, { label: string; cls: string }> = {
@@ -86,9 +102,21 @@ const SEV: Record<Severity, { label: string; cls: string }> = {
   info: { label: 'Context', cls: 'ok' },
 }
 
+// Exported because the Markdown export prints the same two labels. Read from
+// one table in both formats, so a finding cannot be "Context" on paper and
+// "Info" in text — which is the kind of difference nobody notices and everybody
+// argues about later.
+export function severityLabel(s: Severity): string {
+  return (SEV[s] ?? SEV.info).label
+}
+
+export function confidenceLabel(c: string): string {
+  return c.charAt(0).toUpperCase() + c.slice(1)
+}
+
 function findingBlock(f: DocFinding): string {
   const s = SEV[f.severity] ?? SEV.info
-  const conf = f.confidence.charAt(0).toUpperCase() + f.confidence.slice(1)
+  const conf = confidenceLabel(f.confidence)
   return `<div class="brief">
     <div class="brief-h">
       <span class="ev ${s.cls}">${esc(s.label)}</span>

@@ -19,6 +19,7 @@
 import { CSS, esc, dateLabel } from '../reports/reportHtml.js'
 import { poschiFontFace, boltSvg } from '../reports/brand.js'
 import { icon, type IconName } from '../reports/icons.js'
+import type { DocCover } from '../reports/findingsMarkdown.js'
 import type { QualityReport, QualityFinding, Severity } from './analyse.js'
 
 export interface QualityReportMeta {
@@ -60,6 +61,43 @@ function findingBlock(f: QualityFinding): string {
   </div>`
 }
 
+/**
+ * What this review says about itself, once.
+ *
+ * Read by the HTML builder below and by the Markdown export. The cover sentence
+ * counts findings and qualifies them with the staleness — arithmetic and a
+ * caveat, which are exactly the two things that drift when they are written
+ * twice, and this is the sentence a reader quotes.
+ */
+export function qualityCover(report: QualityReport, meta: QualityReportMeta): DocCover {
+  const high = report.findings.filter((f) => f.severity === 'high')
+  const absences = report.findings.filter((f) => f.isAbsence)
+
+  return {
+    kicker: 'Engineering quality',
+    title: 'POSCHI engineering quality',
+    handling: 'internal engineering review · read-only · derived from source',
+    h1: report.stale
+      ? 'What these files show — and why some of it may already be out of date.'
+      : 'What the code shows about changing it safely.',
+    period: `${meta.root}${meta.newest ? ` · newest file ${meta.newest.slice(0, 10)}` : ''}`,
+    standfirst: `${report.metrics.sourceFiles} source files, `
+      + `${report.metrics.sourceLines.toLocaleString('en-US')} lines. `
+      + `${high.length} finding${high.length === 1 ? '' : 's'} rated high`
+      + `${absences.length ? `, of which ${absences.filter((f) => f.severity === 'high').length} rest on `
+        + 'something being absent' : ''}.`
+      + (report.stale
+        ? ' This checkout is provably behind the deployed product, so every absence below is a '
+          + 'question rather than a conclusion.'
+        : ''),
+    meta: [
+      { k: 'Tests', v: report.metrics.testFiles === 0 ? 'none found' : `${report.metrics.testFiles} files` },
+      { k: 'High severity', v: String(high.length) },
+      { k: 'Checkout', v: report.stale ? 'behind deployed' : 'no commit recorded' },
+    ],
+  }
+}
+
 /** The counted facts, as a strip a reader takes in before any prose. */
 function metricStrip(r: QualityReport): string {
   const m = r.metrics
@@ -81,7 +119,8 @@ export function buildQualityReportHtml(
   meta: QualityReportMeta,
 ): { html: string; markAuthentic: boolean } {
   const face = poschiFontFace()
-  const handling = 'internal engineering review · read-only · derived from source'
+  const cover = qualityCover(report, meta)
+  const handling = cover.handling
   const runHead = `POSCHI / Engineering quality · ${esc(dateLabel(meta.analysedAt))}`
 
   let folio = 1
@@ -111,32 +150,15 @@ export function buildQualityReportHtml(
     </section>`
   }
 
-  const high = report.findings.filter((f) => f.severity === 'high')
-  const absences = report.findings.filter((f) => f.isAbsence)
-
   // ── Cover ──
   pages.push(`<section class="sheet cover">
     <div class="mark">POSCHI</div><div class="mark-rule"></div>
-    <div class="kicker">Engineering quality</div>
-    <h1>${esc(report.stale
-      ? 'What these files show — and why some of it may already be out of date.'
-      : 'What the code shows about changing it safely.')}</h1>
-    <div class="period">${esc(meta.root)}${meta.newest ? ` · newest file ${meta.newest.slice(0, 10)}` : ''}</div>
-    <p class="standfirst">${esc(`${report.metrics.sourceFiles} source files, `
-      + `${report.metrics.sourceLines.toLocaleString('en-US')} lines. `
-      + `${high.length} finding${high.length === 1 ? '' : 's'} rated high`
-      + `${absences.length ? `, of which ${absences.filter((f) => f.severity === 'high').length} rest on `
-        + 'something being absent' : ''}.`
-      + (report.stale
-        ? ' This checkout is provably behind the deployed product, so every absence below is a '
-          + 'question rather than a conclusion.'
-        : ''))}</p>
-    <div class="meta">
-      <div><div class="k">Tests</div><div class="v">${report.metrics.testFiles === 0
-        ? 'none found' : `${report.metrics.testFiles} files`}</div></div>
-      <div><div class="k">High severity</div><div class="v">${high.length}</div></div>
-      <div><div class="k">Checkout</div><div class="v">${report.stale ? 'behind deployed' : 'no commit recorded'}</div></div>
-    </div>
+    <div class="kicker">${esc(cover.kicker)}</div>
+    <h1>${esc(cover.h1)}</h1>
+    <div class="period">${esc(cover.period)}</div>
+    <p class="standfirst">${esc(cover.standfirst)}</p>
+    <div class="meta">${cover.meta.map((m) => `<div><div class="k">${esc(m.k)}</div>`
+      + `<div class="v">${esc(m.v)}</div></div>`).join('')}</div>
     <div class="byline">
       <span class="who">${boltSvg(11, '#A98BFF')}<span>Prepared by FlowAgent</span></span>
       <span>Prepared ${esc(dateLabel(meta.analysedAt))} · ${handling} · page 1</span>

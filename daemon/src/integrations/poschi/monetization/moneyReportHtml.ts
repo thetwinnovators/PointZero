@@ -16,6 +16,7 @@
 import { CSS, esc, dateLabel } from '../reports/reportHtml.js'
 import { poschiFontFace, boltSvg } from '../reports/brand.js'
 import { icon, type IconName } from '../reports/icons.js'
+import type { DocCover } from '../reports/findingsMarkdown.js'
 import type { MonetizationReport, MoneyFinding, Severity } from './analyse.js'
 
 export interface MoneyReportMeta {
@@ -56,12 +57,48 @@ function findingBlock(f: MoneyFinding): string {
   </div>`
 }
 
+/**
+ * What this inventory says about itself, once.
+ *
+ * Read by the HTML builder below and by the Markdown export. `h1` is the
+ * sentence the whole report exists to support, and it appears twice inside the
+ * document itself — on the cover and as the heading of the sheet that shows its
+ * evidence. Three copies of one sentence is two too many.
+ */
+export function moneyCover(report: MonetizationReport, meta: MoneyReportMeta): DocCover {
+  const s = report.surfaces
+
+  return {
+    kicker: 'Monetization inventory',
+    title: 'POSCHI monetization inventory',
+    handling: 'internal business intelligence · read-only · derived from source',
+    h1: report.surfaceWithoutCollection
+      ? 'A monetization surface exists. Nothing in these files collects payment.'
+      : s.processors.length || s.chargeSites.length
+        ? 'Payment is wired, and this is what is built around it.'
+        : 'No monetization of any kind appears in these files.',
+    period: meta.root,
+    standfirst: `${s.named.length} paid endpoint(s) or page(s), `
+      + `${s.priceSites.length} file(s) defining a price, ${s.processors.length} payment processor(s) `
+      + `in the manifest, ${s.chargeSites.length} call site(s) that would move money`
+      + `${s.placeholders.length ? `, and ${s.placeholders.length} money path(s) marked unfinished by `
+        + 'their own authors' : ''}. What revenue there is, and whether pricing is right, are not '
+      + 'questions a repository can answer.`,
+    meta: [
+      { k: 'Processors', v: s.processors.length ? s.processors.join(', ') : 'none declared' },
+      { k: 'Charge call sites', v: String(s.chargeSites.length) },
+      { k: 'Webhooks', v: String(s.webhooks.length || 'none') },
+    ],
+  }
+}
+
 export function buildMoneyReportHtml(
   report: MonetizationReport,
   meta: MoneyReportMeta,
 ): { html: string; markAuthentic: boolean } {
   const face = poschiFontFace()
-  const handling = 'internal business intelligence · read-only · derived from source'
+  const cover = moneyCover(report, meta)
+  const handling = cover.handling
   const runHead = `POSCHI / Monetization inventory · ${esc(dateLabel(meta.analysedAt))}`
   const s = report.surfaces
 
@@ -92,30 +129,17 @@ export function buildMoneyReportHtml(
     </section>`
   }
 
-  const answer = report.surfaceWithoutCollection
-    ? 'A monetization surface exists. Nothing in these files collects payment.'
-    : s.processors.length || s.chargeSites.length
-      ? 'Payment is wired, and this is what is built around it.'
-      : 'No monetization of any kind appears in these files.'
+  const answer = cover.h1
 
   // ── Cover ──
   pages.push(`<section class="sheet cover">
     <div class="mark">POSCHI</div><div class="mark-rule"></div>
-    <div class="kicker">Monetization inventory</div>
-    <h1>${esc(answer)}</h1>
-    <div class="period">${esc(meta.root)}</div>
-    <p class="standfirst">${esc(`${s.named.length} paid endpoint(s) or page(s), `
-      + `${s.priceSites.length} file(s) defining a price, ${s.processors.length} payment processor(s) `
-      + `in the manifest, ${s.chargeSites.length} call site(s) that would move money`
-      + `${s.placeholders.length ? `, and ${s.placeholders.length} money path(s) marked unfinished by `
-        + 'their own authors' : ''}. What revenue there is, and whether pricing is right, are not '
-      + 'questions a repository can answer.`)}</p>
-    <div class="meta">
-      <div><div class="k">Processors</div><div class="v">${s.processors.length
-        ? esc(s.processors.join(', ')) : 'none declared'}</div></div>
-      <div><div class="k">Charge call sites</div><div class="v">${s.chargeSites.length}</div></div>
-      <div><div class="k">Webhooks</div><div class="v">${s.webhooks.length || 'none'}</div></div>
-    </div>
+    <div class="kicker">${esc(cover.kicker)}</div>
+    <h1>${esc(cover.h1)}</h1>
+    <div class="period">${esc(cover.period)}</div>
+    <p class="standfirst">${esc(cover.standfirst)}</p>
+    <div class="meta">${cover.meta.map((mm) => `<div><div class="k">${esc(mm.k)}</div>`
+      + `<div class="v">${esc(mm.v)}</div></div>`).join('')}</div>
     <div class="byline">
       <span class="who">${boltSvg(11, '#A98BFF')}<span>Prepared by FlowAgent</span></span>
       <span>Prepared ${esc(dateLabel(meta.analysedAt))} · ${handling} · page 1</span>
