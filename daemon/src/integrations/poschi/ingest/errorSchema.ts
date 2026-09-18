@@ -161,6 +161,16 @@ export interface PoschiErrorReportInput {
   /** The product's own screens. Empty when none were sent — the map is then
    *  drawn from the routes that failed, and says that is all it can show. */
   sitemap: PoschiSiteRouteInput[]
+  /**
+   * Where each event's `role` came from.
+   *
+   * The triage ranks by REACH, and reach is the role. A source that carries no
+   * role — the agent error feed does not — leaves that ordering unavailable,
+   * and the best available substitute is what the route makes unambiguous.
+   * That is weaker, and the report has to say so rather than presenting an
+   * inference as a fact somebody supplied.
+   */
+  roleBasis: 'supplied' | 'inferred_from_route'
 }
 
 export type ErrorSchemaCheck =
@@ -448,6 +458,7 @@ export function checkErrorReportInput(raw: unknown, rawBytes?: number): ErrorSch
       events,
       traffic,
       sitemap,
+      roleBasis: raw.role_basis === 'inferred_from_route' ? 'inferred_from_route' : 'supplied',
     },
   }
 }

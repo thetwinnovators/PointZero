@@ -166,6 +166,13 @@ export function buildErrorReportHtml(report: PoschiErrorReportInput): ErrorRepor
                   most able to report the problem directly.</li>
                 <li>Count is deliberately not the first sort. An admin-only error can fire a thousand
                   times and reach four people who all work here.</li>
+                ${report.roleBasis === 'inferred_from_route'
+                  ? '<li class="more">This source carried no role, so reach was inferred from the route '
+                    + '— <code>/admin/…</code> as internal and <code>cron:</code> as scheduled, and '
+                    + 'everything else left unknown and ranked in the middle. The ordering is weaker '
+                    + 'for it: an anonymous failure on an unrecognised route will not rise as it '
+                    + 'should.</li>'
+                  : ''}
               </ul>
             </div>
           </div>
