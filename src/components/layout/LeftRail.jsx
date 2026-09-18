@@ -40,7 +40,7 @@ const NAV_GROUPS = [
   ],
   [
     { to: '/agent-watch',   label: 'Agent Watch',    icon: Radar    },
-    { to: '/poschi/errors', label: 'Poschi Errors',  icon: Bug,
+    { to: '/poschi/errors', label: 'POSCHI Errors',  icon: Bug,
       // The count is the point of a worklist: a page you have to open to find
       // out whether there is anything on it is a page nobody opens.
       badgeKey: 'poschiOpen', badgeVariant: 'danger' },

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   AlertTriangle, CircleAlert, Info, EyeOff, Check, Copy, ChevronDown, ChevronRight, Bug,
-  RefreshCw,
+  RefreshCw, CircleSlash,
 } from 'lucide-react'
 import { useErrorChecklist, type ErrorRow, type ChecklistState } from './useErrorChecklist.js'
 
@@ -99,6 +99,7 @@ function Row({ row, onSet }: {
   const rank = RANK_STYLE[row.rank] ?? RANK_STYLE.P2
   const RankIcon = rank.icon
   const done = row.checklist.state === 'done' || row.checklist.state === 'wont_fix'
+    || !!row.closedOnFeed
 
   return (
     <div className={`glass-panel rounded-lg p-4 transition-opacity ${done ? 'opacity-55' : ''}`}>
@@ -129,8 +130,18 @@ function Row({ row, onSet }: {
                 <EyeOff size={10} /> can’t act yet
               </span>
             )}
-            {row.digestCount > 1 && (
+            {row.digestCount > 1 && !row.closedOnFeed && (
               <span className="text-[10px] text-white/35">in {row.digestCount} digests</span>
+            )}
+            {/* Said plainly, because the alternative was the row disappearing.
+                "Closed" is what the feed's silence supports — it stopped
+                returning the issue. It is not "fixed", which POSCHI never
+                told us. */}
+            {row.closedOnFeed && (
+              <span className="inline-flex items-center gap-1 rounded border border-white/15
+                px-1.5 py-0.5 text-[10px] text-white/45">
+                <CircleSlash size={10} /> closed on the feed
+              </span>
             )}
           </div>
 
@@ -163,6 +174,22 @@ function Row({ row, onSet }: {
 
           {open && (
             <div className="mt-3 space-y-3 border-t border-white/10 pt-3">
+              {row.closedOnFeed && (
+                <div className="rounded border border-white/10 bg-white/[0.02] px-2.5 py-2">
+                  <p className="text-[12px] leading-relaxed text-white/55">
+                    POSCHI’s feed stopped returning this on{' '}
+                    {new Date(row.closedOnFeed).toLocaleDateString('en-US', {
+                      month: 'short', day: 'numeric',
+                    })}.
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-white/35">
+                    That is the date it left the open set, not a date Poschi gave. The feed says
+                    nothing about why — a fix, a deploy that removed the code, and an issue aged out
+                    of the window all look identical from here.
+                  </p>
+                </div>
+              )}
+
               <div>
                 <div className="text-[10px] uppercase tracking-wide text-white/35">What this supports saying</div>
                 <p className="mt-1 text-[12px] leading-relaxed text-white/60">{row.reading}</p>
@@ -249,7 +276,7 @@ function Row({ row, onSet }: {
 }
 
 export default function ErrorChecklistPage() {
-  const { rows, counts, uploads, feed, loading, reachable, setState, pull, pulling, pullError } =
+  const { rows, counts, uploads, closed, feed, loading, reachable, setState, pull, pulling, pullError } =
     useErrorChecklist()
   const [showDone, setShowDone] = useState(false)
   const [pulled, setPulled] = useState<string | null>(null)
@@ -261,18 +288,22 @@ export default function ErrorChecklistPage() {
     setPulled(r.ok
       ? (r.groups === 0
         ? 'Read the feed. Nothing is open on it right now.'
-        : `Read the feed. It has ${r.groups} open right now${r.p0 ? `, ${r.p0} at P0` : ''} — `
+        : `Read the feed. It has ${r.groups} open right now${r.p0 ? `, ${r.p0} at P0` : ''}`
+          + `${r.closed ? `, and ${r.closed} it has stopped reporting` : ''} — `
           + 'the counts below cover every source, so they can be higher.')
       : null)
     setTimeout(() => setPulled(null), 6000)
   }
 
   const visible = useMemo(
-    () => (showDone ? rows : rows.filter((r) => r.checklist.state !== 'done' && r.checklist.state !== 'wont_fix')),
+    () => (showDone
+      ? rows
+      : rows.filter((r) => !r.closedOnFeed
+        && r.checklist.state !== 'done' && r.checklist.state !== 'wont_fix')),
     [rows, showDone],
   )
 
-  const blocked = rows.filter((r) => !r.actionable).length
+  const blocked = rows.filter((r) => !r.actionable && !r.closedOnFeed).length
 
   return (
     <div className="p-6">
@@ -280,10 +311,11 @@ export default function ErrorChecklistPage() {
         <div>
           <h1 className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
             <Bug size={20} className="text-[color:var(--color-creator)]" />
-            Poschi errors
+            POSCHI.app error log
           </h1>
           <p className="mt-1 text-[13px] text-white/45">
-            One row per bug, ordered by who can reach it rather than by how often it fires.
+            The same errors POSCHI reports, ordered by who can reach them rather than by how often
+            they fire.
           </p>
         </div>
 
@@ -344,7 +376,7 @@ export default function ErrorChecklistPage() {
           <p className="mt-1 text-[12px] text-white/45">
             {feed.configured
               ? 'Pull the feed above, or upload a digest. An empty list means nothing has been read yet — not that nothing is failing.'
-              : 'Connect the Poschi error feed on Connections, then pull. An empty list means nothing has been read yet — not that nothing is failing.'}
+              : 'Connect the POSCHI error feed on Connections, then pull. An empty list means nothing has been read yet — not that nothing is failing.'}
           </p>
         </div>
       )}
@@ -356,6 +388,9 @@ export default function ErrorChecklistPage() {
             <span><span className="text-white/80">{counts.doing}</span> in hand</span>
             <span><span className="text-white/80">{counts.done}</span> done</span>
             {counts.wont_fix > 0 && <span><span className="text-white/80">{counts.wont_fix}</span> won’t fix</span>}
+            {closed > 0 && (
+              <span><span className="text-white/80">{closed}</span> closed on the feed</span>
+            )}
             {blocked > 0 && (
               <span className="text-amber-300/70">
                 {blocked} can’t be acted on until sourcemaps are uploaded

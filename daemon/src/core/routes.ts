@@ -23,7 +23,7 @@ import { classifyUpload } from '../integrations/poschi/ingest/classify.js'
 import { POSCHI_SCOPE } from '../integrations/poschi/reports/types.js'
 import { checkErrorReportInput } from '../integrations/poschi/ingest/errorSchema.js'
 import { triage } from '../integrations/poschi/errors/triage.js'
-import { runFeedPull } from '../integrations/poschi/errors/runFeedPull.js'
+import { runFeedPull, isFeedView } from '../integrations/poschi/errors/runFeedPull.js'
 import { readFeedCredential } from '../integrations/poschi/errors/feedClient.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
@@ -998,6 +998,33 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       }
     }
 
+    // Groups the feed has stopped returning, kept rather than dropped. A row
+    // that silently vanishes gives a reader no way to tell "POSCHI closed this"
+    // from "FlowAgent lost it", and only one of those is good news. They never
+    // override an open group: a fingerprint the feed is serving again is live
+    // work, not history.
+    for (const t of digests) {
+      const closed = ((t.outputs as any)?.poschiErrorClosed ?? []) as any[]
+      const prompts = new Map(
+        buildErrorPrompts(closed.map((c) => c.group) as any).map((x) => [x.fingerprint, x]),
+      )
+      for (const c of closed) {
+        const g = c?.group
+        if (!g?.fingerprint || byFingerprint.has(g.fingerprint)) continue
+        byFingerprint.set(g.fingerprint, {
+          ...g,
+          prompt: prompts.get(g.fingerprint) ?? null,
+          taskId: t.id,
+          digestId: (t.inputs as any)?.poschiErrorDigest?.report_id ?? t.id,
+          firstSeenIn: (t.inputs as any)?.poschiErrorDigest?.report_id ?? t.id,
+          digestCount: 1,
+          // When we noticed it had gone, not when POSCHI closed it. The feed
+          // does not say, and the field name must not claim it does.
+          closedOnFeed: c.closedAt ?? null,
+        })
+      }
+    }
+
     const rows = [...byFingerprint.values()].map((g) => ({
       ...g,
       checklist: entryFor(list, g.fingerprint),
@@ -1009,7 +1036,10 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     const STATE_ORDER: Record<ChecklistState, number> = { doing: 0, open: 1, wont_fix: 2, done: 3 }
     const RANK_ORDER: Record<string, number> = { P0: 0, P1: 1, P2: 2 }
     rows.sort((a, b) =>
-      STATE_ORDER[a.checklist.state as ChecklistState] - STATE_ORDER[b.checklist.state as ChecklistState]
+      // Closed on the feed sinks below everything still live, whatever its rank
+      // was. A P0 POSCHI has stopped reporting is not the top of anyone's day.
+      Number(!!a.closedOnFeed) - Number(!!b.closedOnFeed)
+      || STATE_ORDER[a.checklist.state as ChecklistState] - STATE_ORDER[b.checklist.state as ChecklistState]
       || (RANK_ORDER[a.rank] ?? 9) - (RANK_ORDER[b.rank] ?? 9)
       || (b.failureRate ?? -1) - (a.failureRate ?? -1)
       || (b.count ?? -1) - (a.count ?? -1))
@@ -1022,12 +1052,18 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
 
     return {
       rows,
-      counts: countStates(list, rows.map((r) => r.fingerprint)),
+      // Counted over live rows only. A bug POSCHI has stopped reporting is not
+      // outstanding work, and counting it as open would overstate the backlog.
+      counts: countStates(list, rows.filter((r) => !r.closedOnFeed).map((r) => r.fingerprint)),
+      closed: rows.filter((r) => r.closedOnFeed).length,
       // Counted separately from the feed. A pull is stored as a digest task so
       // it can share the triage, but it is not a document somebody uploaded,
       // and reporting "from 1 digest" when nobody sent one would be a lie about
       // where the rows came from.
-      uploads: digests.filter((t) => !(t.inputs as any)?.feedTask).length,
+      // Identified the same way the pull identifies its own views, so a stray
+      // pull that predates the marker is not counted as a document somebody
+      // sent. Two places deciding this separately is how they drift apart.
+      uploads: digests.filter((t) => !isFeedView(t)).length,
       feed: {
         configured: readFeedCredential(deps.configDir ?? '').ok,
         pulledAt: feedSummary?.pulledAt ?? null,

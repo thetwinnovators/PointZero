@@ -31,6 +31,66 @@ import { POSCHI_SCOPE } from '../reports/types.js'
  *  view rather than stacking beside it. */
 export const FEED_TASK_MARKER = 'poschi_agent_error_feed_live'
 
+/** What `feedToReport` stamps on every digest it produces. Nothing else writes
+ *  it, so it identifies a feed view even without the marker. */
+const FEED_SOURCE = 'poschi-agent-error-feed'
+
+/**
+ * A group the feed used to return and no longer does.
+ *
+ * `closedAt` is when we NOTICED it had gone, not when POSCHI closed it. The
+ * feed does not say — an issue simply stops appearing in the open set — and
+ * naming the field `resolvedAt` would claim a fact nobody supplied.
+ */
+export interface ClosedGroup {
+  group: ErrorGroup
+  closedAt: string
+}
+
+/**
+ * Every task that is a view of the feed, marked or not.
+ *
+ * The marker was added after the first pulls had already been recorded, so the
+ * early ones look like ordinary tasks and the upsert walked straight past them.
+ * They then sat there forever holding issues the feed had long since stopped
+ * returning — which is the whole failure mode this integration exists to avoid:
+ * a worklist that disagrees with the service it claims to mirror.
+ */
+export function isFeedView(t: { inputs?: unknown }): boolean {
+  const ins = t.inputs as any
+  return ins?.feedTask === FEED_TASK_MARKER
+    || ins?.poschiErrorDigest?.source_system === FEED_SOURCE
+}
+
+/**
+ * What has left the open set, carried forward across pulls.
+ *
+ * A row that simply vanishes gives a reader no way to tell "POSCHI closed this"
+ * from "FlowAgent lost it", and only one of those is good news. So a departure
+ * is recorded rather than dropped, and it stays recorded until the fingerprint
+ * comes back — at which point it is open work again, not history.
+ */
+function closedAfter(views: AgentTask[], open: Set<string>, now: string): ClosedGroup[] {
+  const out = new Map<string, ClosedGroup>()
+
+  for (const t of views) {
+    // Departures already recorded keep their original date. Re-stamping them
+    // every pull would make every closed issue look like it closed today.
+    for (const c of ((t.outputs as any)?.poschiErrorClosed ?? []) as ClosedGroup[]) {
+      if (c?.group?.fingerprint && !open.has(c.group.fingerprint)) out.set(c.group.fingerprint, c)
+    }
+  }
+
+  for (const t of views) {
+    for (const g of ((t.outputs as any)?.poschiErrorGroups ?? []) as ErrorGroup[]) {
+      if (!g?.fingerprint || open.has(g.fingerprint) || out.has(g.fingerprint)) continue
+      out.set(g.fingerprint, { group: g, closedAt: now })
+    }
+  }
+
+  return [...out.values()]
+}
+
 export type FeedPullResult =
   | {
     ok: true
@@ -39,6 +99,9 @@ export type FeedPullResult =
     groups: number
     p0: number
     notActionable: number
+    /** Fingerprints the feed has stopped returning. Reported so a pull that
+     *  changes nothing visible can still say what it settled. */
+    closed: number
     claimedOnFeed: number
     resolvedOnFeed: number
     pulledAt: string
@@ -110,8 +173,17 @@ export async function runFeedPull(deps: RunFeedPullDeps): Promise<FeedPullResult
     feedTask: FEED_TASK_MARKER,
   }
 
+  // Every view of the feed, so the one that is kept is the whole picture rather
+  // than the newest slice of it.
+  const views = deps.store.listTasks({ limit: 500 })
+    .filter((t) => t.type === 'poschi_error_digest' && isFeedView(t))
+
+  const open = new Set(groups.map((g) => g.fingerprint))
+  const closed = closedAfter(views, open, now.toISOString())
+
   const outputs = {
     poschiErrorGroups: groups,
+    poschiErrorClosed: closed,
     poschiErrorSummary: {
       reportId: mapped.report.reportId,
       events: mapped.report.events.length,
@@ -133,17 +205,34 @@ export async function runFeedPull(deps: RunFeedPullDeps): Promise<FeedPullResult
       + `${notActionable ? `, ${notActionable} not actionable` : ''}`
       + ` · pulled ${now.toISOString().slice(0, 16).replace('T', ' ')}`
 
-  // Upsert. The marker is on the inputs so an uploaded digest, which has no
-  // marker, can never be overwritten by a pull.
-  const existing = deps.store.listTasks({ limit: 500 })
-    .find((t) => t.type === 'poschi_error_digest'
-      && (t.inputs as any)?.feedTask === FEED_TASK_MARKER)
+  // Upsert. The marked task wins so the id a reader has already seen stays put;
+  // failing that the oldest view is adopted and marked, which is what folds a
+  // pre-marker stray back in instead of leaving it beside the live one.
+  //
+  // Uploaded digests are never candidates: they carry neither the marker nor
+  // the feed's source system, because somebody sent them as a document and a
+  // pull must not overwrite one.
+  const target = views.find((t) => (t.inputs as any)?.feedTask === FEED_TASK_MARKER)
+    ?? [...views].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0]
 
-  if (existing) {
-    deps.store.patchTask(existing.id, { inputs, outputs, statusMessage })
+  if (target) {
+    deps.store.patchTask(target.id, { inputs, outputs, statusMessage })
+
+    // The others are emptied rather than left to contribute rows. Their groups
+    // have already been folded into `closed` above, so nothing is lost — and a
+    // feed pull is a view, not a document, so there is nothing here that was
+    // meant to be kept as a record of a moment.
+    for (const t of views) {
+      if (t.id === target.id) continue
+      deps.store.patchTask(t.id, {
+        outputs: { poschiErrorGroups: [], poschiErrorClosed: [] },
+        statusMessage: `Folded into the rolling feed view on ${now.toISOString().slice(0, 10)}.`,
+      })
+    }
+
     return {
-      ok: true, taskId: existing.id, created: false,
-      groups: groups.length, p0, notActionable,
+      ok: true, taskId: target.id, created: false,
+      groups: groups.length, p0, notActionable, closed: closed.length,
       claimedOnFeed: mapped.claimed, resolvedOnFeed: mapped.resolved,
       pulledAt: now.toISOString(),
     }
@@ -164,7 +253,7 @@ export async function runFeedPull(deps: RunFeedPullDeps): Promise<FeedPullResult
 
   return {
     ok: true, taskId: task.id, created: true,
-    groups: groups.length, p0, notActionable,
+    groups: groups.length, p0, notActionable, closed: closed.length,
     claimedOnFeed: mapped.claimed, resolvedOnFeed: mapped.resolved,
     pulledAt: now.toISOString(),
   }

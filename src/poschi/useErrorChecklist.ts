@@ -51,6 +51,10 @@ export interface ErrorRow {
   /** How many digests have carried this. A bug that has survived four weeks is
    *  a different conversation from one that arrived yesterday. */
   digestCount: number
+  /** When we noticed the feed had stopped returning this, or null while it is
+   *  still open there. Not "when POSCHI resolved it" — the feed does not say,
+   *  it simply stops serving the issue. */
+  closedOnFeed: string | null
   checklist: ChecklistEntry
 }
 
@@ -68,7 +72,7 @@ export interface FeedState {
  *  responses — a missing key and an unreachable service are not the same
  *  problem — so they are not collapsed into one message. */
 export type PullOutcome =
-  | { ok: true; groups: number; p0: number; notActionable: number }
+  | { ok: true; groups: number; p0: number; notActionable: number; closed: number }
   | { ok: false; kind: 'unconfigured' | 'unreachable' | 'no_daemon'; detail: string }
 
 async function daemonInfo(): Promise<{ port: number; token: string } | null> {
@@ -104,6 +108,9 @@ export function useErrorChecklist() {
   /** Uploaded digests only. A feed pull is stored as one but nobody sent it,
    *  and counting it as a digest would misstate where the rows came from. */
   const [uploads, setUploads] = useState(0)
+  /** Rows the feed has stopped returning. Kept visible but out of the counts:
+   *  they are not outstanding work, and they are not nothing either. */
+  const [closed, setClosed] = useState(0)
   const [feed, setFeed] = useState<FeedState>({ configured: false, pulledAt: null, pulledBy: null, open: null })
   const [pulling, setPulling] = useState(false)
   const [pullError, setPullError] = useState<string | null>(null)
@@ -123,6 +130,7 @@ export function useErrorChecklist() {
     setRows(body.rows ?? [])
     setCounts(body.counts ?? { open: 0, doing: 0, done: 0, wont_fix: 0 })
     setUploads(body.uploads ?? 0)
+    setClosed(body.closed ?? 0)
     setFeed(body.feed ?? { configured: false, pulledAt: null, pulledBy: null, open: null })
     setReachable(true)
     setLoading(false)
@@ -197,11 +205,17 @@ export function useErrorChecklist() {
         return { ok: false, kind: r.status === 400 ? 'unconfigured' : 'unreachable', detail }
       }
       await reload()
-      return { ok: true, groups: body.groups ?? 0, p0: body.p0 ?? 0, notActionable: body.notActionable ?? 0 }
+      return {
+        ok: true,
+        groups: body.groups ?? 0,
+        p0: body.p0 ?? 0,
+        notActionable: body.notActionable ?? 0,
+        closed: body.closed ?? 0,
+      }
     } finally {
       setPulling(false)
     }
   }, [reload])
 
-  return { rows, counts, uploads, feed, loading, reachable, reload, setState, pull, pulling, pullError }
+  return { rows, counts, uploads, closed, feed, loading, reachable, reload, setState, pull, pulling, pullError }
 }
