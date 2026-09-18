@@ -112,21 +112,42 @@ async function call(path: string, init: RequestInit = {}): Promise<Response | nu
   } catch { return null }
 }
 
-const TONE: Record<string, string> = {
+/**
+ * Two scales, two palettes.
+ *
+ * Severity is how much it would matter; confidence is how sure we are. They are
+ * different questions and the reports print them as two labels for exactly that
+ * reason — so a reader can see a high-severity finding nobody is sure of.
+ *
+ * One table served both, and MEDIUM and INDICATED came out of it with the same
+ * amber: side by side they read as one repeated badge rather than two answers,
+ * which is the whole distinction collapsing at a glance. LOW and INDICATED were
+ * a shade apart, which is not far enough.
+ *
+ * So the ladders are separate families — severity runs rose to fuchsia,
+ * confidence runs teal to amber — and no value on one can wear the colour of a
+ * value on the other. The words still carry the meaning; the colour only has to
+ * avoid lying about which scale you are reading.
+ */
+const SEVERITY_TONE: Record<string, string> = {
   high: 'border-rose-400/40 text-rose-300',
-  medium: 'border-amber-400/40 text-amber-300',
-  low: 'border-amber-400/30 text-amber-200/70',
+  medium: 'border-fuchsia-400/40 text-fuchsia-300',
+  low: 'border-fuchsia-400/25 text-fuchsia-200/60',
   info: 'border-white/20 text-white/45',
+}
+
+const CONFIDENCE_TONE: Record<string, string> = {
   verified: 'border-teal-400/40 text-teal-300',
   indicated: 'border-amber-400/40 text-amber-300',
   hypothesis: 'border-white/20 text-white/45',
 }
 
-function Chip({ value }: { value?: string }) {
+function Chip({ value, scale }: { value?: string; scale: 'severity' | 'confidence' }) {
   if (!value) return null
+  const tone = scale === 'severity' ? SEVERITY_TONE : CONFIDENCE_TONE
   return (
     <span className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold
-      uppercase tracking-wide ${TONE[value] ?? 'border-white/15 text-white/40'}`}>
+      uppercase tracking-wide ${tone[value] ?? 'border-white/15 text-white/40'}`}>
       {value}
     </span>
   )
@@ -159,8 +180,8 @@ function FindingCard({ f }: { f: Finding }) {
   return (
     <div className="glass-panel rounded-lg p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Chip value={f.severity} />
-        <Chip value={f.confidence ?? f.status} />
+        <Chip value={f.severity} scale="severity" />
+        <Chip value={f.confidence ?? f.status} scale="confidence" />
         <span className="text-[10px] uppercase tracking-wide text-white/35">{f.area}</span>
         {/* Marked so a reader can discount the absences as a group when the
             checkout turns out to be behind. */}
