@@ -18,6 +18,7 @@
 
 import { CSS, esc, dateLabel } from '../reports/reportHtml.js'
 import { poschiFontFace, boltSvg } from '../reports/brand.js'
+import { packFindings } from '../reports/findingsDoc.js'
 import { icon, type IconName } from '../reports/icons.js'
 import type { DocCover } from '../reports/findingsMarkdown.js'
 import type { QualityReport, QualityFinding, Severity } from './analyse.js'
@@ -58,6 +59,8 @@ function findingBlock(f: QualityFinding): string {
       <dt>Why ${esc(CONF[f.confidence].toLowerCase())}</dt><dd>${esc(f.because)}</dd>
       <dt>What to do</dt><dd>${esc(f.next)}</dd>
     </dl>
+    ${f.prompt ? `<div class="prompt"><div class="prompt-k">${icon('wrench', 9)} Claude Code prompt</div>`
+      + `<pre>${esc(f.prompt)}</pre></div>` : ''}
   </div>`
 }
 
@@ -221,23 +224,28 @@ export function buildQualityReportHtml(
   }))
 
   // ── Findings ──
-  const perSheet = 2
-  for (let i = 0; i < report.findings.length; i += perSheet) {
-    const group = report.findings.slice(i, i + perSheet)
+  //
+  // Packed against a height budget rather than counted, now that each one
+  // carries a prompt: the two longest here are 1,178 and 950 characters, and
+  // together they do not fit on a sheet at any size the fitter will scale to.
+  let from = 0
+  for (const [g, group] of packFindings(report.findings).entries()) {
+    const to = from + group.length
     pages.push(sheet({
-      n: secNo(), name: `Findings ${i + 1}–${Math.min(i + perSheet, report.findings.length)}`,
-      h2: i === 0 ? 'What would make this product hard to change safely.' : 'Findings, continued.',
-      deck: i === 0
+      n: secNo(), name: group.length === 1 ? `Finding ${to}` : `Findings ${from + 1}–${to}`,
+      h2: g === 0 ? 'What would make this product hard to change safely.' : 'Findings, continued.',
+      deck: g === 0
         ? 'Severity is how bad it would be. Confidence is how sure we are. They are different.'
         : undefined,
       body: group.map(findingBlock).join(''),
-      band: i === 0
+      band: g === 0
         ? { k: 'Reading the two labels together', i: 'scale',
           v: 'A high-severity absence on a stale checkout may be nothing at all. Marked "absence" '
             + 'means the finding rests on something NOT being in these files — discount those as a '
             + 'group if the checkout turns out to be old.' }
         : undefined,
     }))
+    from = to
   }
 
   // ── What to do ──
@@ -311,6 +319,11 @@ const EXTRA_CSS = `
   text-transform:uppercase; letter-spacing:.03em; padding-top:.3mm; }
 .brief-d dd { margin:0 0 1.4mm 26mm; }
 .src code { font-size:7pt; color:#5A6E4A; }
+.prompt { margin-top:2mm; border-top:.4pt dashed #dcdcdc; padding-top:1.8mm; }
+.prompt-k { font-size:6.8pt; text-transform:uppercase; letter-spacing:.05em; color:#8a8a8a;
+  margin-bottom:1mm; }
+.prompt pre { margin:0; font-size:6.6pt; line-height:1.38; white-space:pre-wrap;
+  background:#FAFAF8; border:.3pt solid #ececec; border-radius:1mm; padding:2mm; color:#3a3a3a; }
 .strip { display:flex; gap:2mm; margin:3mm 0 2mm; }
 .strip-c { flex:1; border:.4pt solid #e2e2e2; border-radius:1.2mm; padding:2.2mm 2mm; }
 .strip-k { font-size:6.6pt; text-transform:uppercase; letter-spacing:.04em; color:#8a8a8a; }

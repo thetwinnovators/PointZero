@@ -64,7 +64,22 @@ describe('the shared conventions', () => {
     }).html
     expect(html).toContain('Contents')
     expect(html).toContain('First')
-    expect(html).toMatch(/Findings 1–1/)
+    // One finding on a sheet is "Finding 1", not the range "1–1".
+    expect(html).toMatch(/Finding 1</)
+  })
+
+  // Findings are packed to a height budget, so how many share a sheet is not
+  // fixed — and a sheet of one must not be labelled as a range.
+  it('names a sheet by what is on it', () => {
+    const light = (id: string) => finding({ id, title: `T${id}` })
+    const html = buildFindingsDoc(spec([light('a'), light('b')])).html
+    expect(html).toMatch(/Findings 1–2/)
+
+    const heavy = (id: string) => finding({ id, title: `T${id}`, prompt: 'x'.repeat(1800) })
+    const split = buildFindingsDoc(spec([heavy('a'), heavy('b')])).html
+    expect(split).toMatch(/Finding 1</)
+    expect(split).toMatch(/Finding 2</)
+    expect(split).not.toMatch(/Findings 1–2/)
   })
 })
 

@@ -229,14 +229,18 @@ describe('the three reports with their own documents', () => {
     expect(buildQualityReportHtml(report, QMETA).html).toContain(cover.h1)
   })
 
-  it('quality: carries the prompts the PDF leaves out', () => {
+  // Both formats, because two artefacts of one review may not disagree about
+  // what it contains. Markdown carried these first; the PDF now prints them.
+  it('quality: carries the prompts, and so does the PDF', () => {
     const report = analyseQuality(QBASE)
     const withPrompt = report.findings.find((f) => f.prompt)
     expect(withPrompt).toBeDefined()
+
     const r = renderQualityReportMarkdown(report, QMETA)
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.markdown).toContain(withPrompt!.prompt!)
+    expect(buildQualityReportHtml(report, QMETA).html).toContain('Claude Code prompt')
   })
 
   it('money: states the answer before the inventory, and both formats state the same one', () => {

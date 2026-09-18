@@ -110,6 +110,73 @@ export function severityLabel(s: Severity): string {
   return (SEV[s] ?? SEV.info).label
 }
 
+/**
+ * How many findings share a sheet.
+ *
+ * ── Measured, because counting them was wrong ────────────────────────────────
+ *
+ * This was "two", on the reasoning that one per sheet wastes paper on short
+ * findings and three pushes the long ones onto a second page. Two does it as
+ * well, whenever both carry a prompt. The SEO audit's first findings sheet held
+ * 871 and 708 characters of prompt, hit the 72% floor the fitter scales down
+ * to, and still ran 54px past the page — so it printed as a second page with no
+ * header and no handling footer, which is the one thing a page separated from
+ * its document must never do. Nobody saw it because no layout test covered
+ * these documents.
+ *
+ * ── The budget counts everything, not just the prompt ───────────────────────
+ *
+ * Counting prompt characters alone was the first attempt and it was wrong for
+ * the two documents that print no prompts: the monetization inventory still had
+ * a findings sheet hanging 65px under its own footer, and the product report's
+ * opportunities — which carry six rows of prose each against a finding's three
+ * — overflowed on a sheet whose prompts were well inside the budget.
+ *
+ * So the weight of a block is every character it will print. Summed over the
+ * object rather than a named list of fields, because a list of fields beside a
+ * document is the thing that has already drifted twice in this integration.
+ *
+ * A block alone on a sheet stays there even if it blows the budget by itself —
+ * there is nowhere smaller to put it, and the fitter's scaling is the right
+ * tool for that one. `poschiLayout.test.ts` is what says whether the number
+ * below is still right.
+ */
+export const PER_SHEET = 2
+export const SHEET_BUDGET = 1900
+
+/** Everything this block will print, in characters. */
+export function weightOf(block: unknown): number {
+  let n = 0
+  for (const v of Object.values(block as Record<string, unknown>)) {
+    if (typeof v === 'string') n += v.length
+    else if (Array.isArray(v)) for (const x of v) if (typeof x === 'string') n += x.length
+  }
+  return n
+}
+
+export function packFindings<T>(
+  findings: readonly T[],
+  budget = SHEET_BUDGET,
+  perSheet = PER_SHEET,
+): T[][] {
+  const sheets: T[][] = []
+  let sheet: T[] = []
+  let cost = 0
+
+  for (const f of findings) {
+    const c = weightOf(f)
+    if (sheet.length > 0 && (sheet.length >= perSheet || cost + c > budget)) {
+      sheets.push(sheet)
+      sheet = []
+      cost = 0
+    }
+    sheet.push(f)
+    cost += c
+  }
+  if (sheet.length > 0) sheets.push(sheet)
+  return sheets
+}
+
 export function confidenceLabel(c: string): string {
   return c.charAt(0).toUpperCase() + c.slice(1)
 }
@@ -187,20 +254,19 @@ export function buildFindingsDoc(spec: DocSpec): { html: string; markAuthentic: 
 
   for (const s of spec.before ?? []) pages.push(sheet({ ...s, n: secNo() }))
 
-  // Two per sheet. One sheet per finding wastes paper on short ones; three
-  // pushes the long ones — the ones carrying a prompt — onto a second page,
-  // where the classification footer does not follow them.
-  const per = 2
-  for (let i = 0; i < spec.findings.length; i += per) {
-    const group = spec.findings.slice(i, i + per)
+  // Packed against a height budget rather than counted — see `packFindings`.
+  let from = 0
+  for (const [g, group] of packFindings(spec.findings).entries()) {
+    const to = from + group.length
     pages.push(sheet({
       n: secNo(),
-      name: `Findings ${i + 1}–${Math.min(i + per, spec.findings.length)}`,
-      h2: i === 0 ? 'What was found.' : 'Findings, continued.',
-      deck: i === 0 ? spec.findingsDeck : undefined,
+      name: group.length === 1 ? `Finding ${to}` : `Findings ${from + 1}–${to}`,
+      h2: g === 0 ? 'What was found.' : 'Findings, continued.',
+      deck: g === 0 ? spec.findingsDeck : undefined,
       body: group.map(findingBlock).join(''),
-      band: i === 0 ? spec.findingsBand : undefined,
+      band: g === 0 ? spec.findingsBand : undefined,
     }))
+    from = to
   }
 
   for (const s of spec.after ?? []) pages.push(sheet({ ...s, n: secNo() }))

@@ -10,12 +10,12 @@
 // who meets the findings before that caveat has already formed the wrong view,
 // and a format that reordered them would be making a different argument.
 //
-// ── Where this is longer than the PDF, and why ───────────────────────────────
+// ── The prompts are in both formats ──────────────────────────────────────────
 //
-// Each finding here carries its Claude Code prompt. The PDF does not print
-// them. That is a gap in the PDF rather than an addition here — the prompts are
-// in the record and on the page, and Markdown is the format somebody actually
-// pastes from.
+// They were in this one first, on the grounds that Markdown is what somebody
+// pastes from. That left the two artefacts disagreeing about what the review
+// contained, which is the thing neither is allowed to do, so the PDF prints
+// them too. What differs between the formats is pagination and nothing else.
 
 import { createHash } from 'node:crypto'
 import {

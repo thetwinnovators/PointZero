@@ -259,8 +259,15 @@ export async function repaginate(page: import('playwright').Page): Promise<void>
         // meant a prompt sheet measured as fitting and printed as two pages —
         // the second carrying no header and no classification footer, which is
         // the one thing a page separated from its document must never do.
+        //
+        // `.brief` is on it for the same reason one level up. A finding is a
+        // bordered box around those children, and its padding and border sit
+        // BELOW the last of them — so measuring only the children stopped the
+        // scaling while the box itself still hung under the footer. Measured:
+        // the engineering review settled at 90% with 9px of a finding hidden,
+        // and the monetization inventory at 96% with 65px hidden.
         for (const child of el.querySelectorAll<HTMLElement>(
-          'h2, p, li, pre, .blk, .chart, .rows, .record, .prios, .phase, svg, table')) {
+          'h2, p, li, pre, .blk, .chart, .rows, .record, .brief, .prios, .phase, svg, table')) {
           if (child.closest('.band') || child.closest('.foot')) continue
           const r = child.getBoundingClientRect()
           if (r.height === 0) continue

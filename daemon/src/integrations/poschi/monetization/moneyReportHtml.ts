@@ -16,6 +16,7 @@
 import { CSS, esc, dateLabel } from '../reports/reportHtml.js'
 import { poschiFontFace, boltSvg } from '../reports/brand.js'
 import { icon, type IconName } from '../reports/icons.js'
+import { packFindings } from '../reports/findingsDoc.js'
 import type { DocCover } from '../reports/findingsMarkdown.js'
 import type { MonetizationReport, MoneyFinding, Severity } from './analyse.js'
 
@@ -181,22 +182,27 @@ export function buildMoneyReportHtml(
   }))
 
   // ── Findings ──
-  const perSheet = 2
-  for (let i = 0; i < report.findings.length; i += perSheet) {
-    const group = report.findings.slice(i, i + perSheet)
+  //
+  // Packed against a height budget rather than counted. This document does not
+  // print its prompts yet, so nothing here is near the budget — it uses the
+  // same rule so that the day it does, the pages do not quietly double up.
+  let from = 0
+  for (const [g, group] of packFindings(report.findings).entries()) {
+    const to = from + group.length
     pages.push(sheet({
-      n: secNo(), name: `Findings ${i + 1}–${Math.min(i + perSheet, report.findings.length)}`,
-      h2: i === 0 ? 'What is built, and what it implies.' : 'Findings, continued.',
-      deck: i === 0
+      n: secNo(), name: group.length === 1 ? `Finding ${to}` : `Findings ${from + 1}–${to}`,
+      h2: g === 0 ? 'What is built, and what it implies.' : 'Findings, continued.',
+      deck: g === 0
         ? 'Severity is how much it would matter. Confidence is how sure we are. They are different.'
         : undefined,
       body: group.map(findingBlock).join(''),
-      band: i === 0 && meta.stale
+      band: g === 0 && meta.stale
         ? { k: 'The checkout is behind the deployed product', i: 'triangleAlert',
           v: 'Findings marked "absence" rest on something not being in these files, and these files '
             + 'are known to be older than what is deployed. Discount those as a group.' }
         : undefined,
     }))
+    from = to
   }
 
   // ── What money data would answer ──

@@ -26,6 +26,7 @@ import { icon, type IconName } from '../reports/icons.js'
 import { siteMapSvg, cellsFrom, type SiteCell } from './sitemapSvg.js'
 import { journeySvg } from './journeySvg.js'
 import { phaseLabel, phaseRationale, type Roadmap, type Phase } from './roadmap.js'
+import { packFindings } from '../reports/findingsDoc.js'
 import type { DocCover } from '../reports/findingsMarkdown.js'
 import type { Opportunity } from './opportunities.js'
 import type { LocalAnalysis } from './fromLocal.js'
@@ -243,23 +244,28 @@ export function buildProductReportHtml(
   }
 
   // ── Opportunities ──
-  const perSheet = 2
-  for (let i = 0; i < opportunities.length; i += perSheet) {
-    const group = opportunities.slice(i, i + perSheet)
+  //
+  // Packed against a height budget rather than counted. Two of these carry 835
+  // and 626 characters of prompt and shared a sheet, which did not fit.
+  let from = 0
+  for (const [g, group] of packFindings(opportunities).entries()) {
+    const to = from + group.length
     pages.push(sheet({
-      n: secNo(), name: `Opportunities ${i + 1}–${Math.min(i + perSheet, opportunities.length)}`,
-      h2: i === 0 ? 'Where value could be created.' : 'Where value could be created, continued.',
-      deck: i === 0
+      n: secNo(),
+      name: group.length === 1 ? `Opportunity ${to}` : `Opportunities ${from + 1}–${to}`,
+      h2: g === 0 ? 'Where value could be created.' : 'Where value could be created, continued.',
+      deck: g === 0
         ? 'Each one names what was found, where, and how strongly it is supported.'
         : undefined,
       body: group.map(briefBlock).join(''),
-      band: i === 0
+      band: g === 0
         ? { k: 'What the grades mean', i: 'scale',
           v: 'Verified — the code says so. Indicated — the code supports it and something outside '
             + 'the code would settle it. Hypothesis — the code is consistent with it and so are '
             + 'other explanations.' }
         : undefined,
     }))
+    from = to
   }
 
   // ── Concepts, where there are any ──
