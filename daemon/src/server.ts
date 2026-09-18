@@ -58,6 +58,7 @@ import { createGmailAdapter } from './adapters/gmailAdapter.js'
 import { registerGoogleOAuthRoutes } from './adapters/googleOAuthRoutes.js'
 import { GlobeService } from './globe/service.js'
 import { registerGlobeRoutes } from './globe/routes.js'
+import { connectionStatuses } from './core/connectionStatus.js'
 import { registerGmailImapRoutes } from './integrations/gmailImapRoutes.js'
 import { LiveSkyService } from './live-sky/service.js'
 import { registerLiveSkyRoutes } from './live-sky/routes.js'
@@ -298,6 +299,25 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
         paramsSchema: t.inputSchema ?? null,
       })))
     return { tools: [...native, ...dockerTools] }
+  })
+
+  // ── What is actually connected ─────────────────────────────────────────────
+  //
+  // Asked, not remembered. The app used to keep this in the browser, so a new
+  // port or a cleared site cache reset every card to "disconnected" while the
+  // credentials sat here untouched — and the only response available was to
+  // reconnect, which rewrote the string that had just been discarded.
+  //
+  // Three of the four states matter as much as `connected`. `unconfigured` is
+  // not a fault. `unknown` means the check could not run — which is what the
+  // Google TLS failure was, and reporting it as "disconnected" sent the user to
+  // reconnect an account that had never stopped working.
+  app.get('/os/connections/status', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return connectionStatuses({
+      configDir: opts.configDir,
+      dockerServers: () => mcpManager.listServers(),
+    })
   })
 
   app.get('/docker-mcp/servers', async (req, reply) => {

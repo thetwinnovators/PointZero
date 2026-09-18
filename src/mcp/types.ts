@@ -14,7 +14,19 @@ export type IntegrationType =
   | 'local'
   | 'docker-mcp'
 
-export type IntegrationStatus = 'connected' | 'disconnected' | 'error' | 'pending'
+/**
+ * Four of these are about the connection; two are about our knowledge of it.
+ *
+ * `unconfigured` — nobody has set it up. Not a fault, and "Connect" is a first
+ * step rather than a repair.
+ * `unknown` — the check could not run, or nothing here can see the credential.
+ * It must never render the same as `disconnected`: the daemon once could not
+ * complete a TLS handshake with Google, every card said disconnected, and the
+ * grant had been valid the whole time. Every reconnect answered a question
+ * nobody had asked.
+ */
+export type IntegrationStatus =
+  | 'connected' | 'disconnected' | 'error' | 'pending' | 'unconfigured' | 'unknown'
 
 export type ToolPermissionMode = 'auto' | 'approval_required' | 'read_only' | 'restricted'
 
