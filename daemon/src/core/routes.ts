@@ -32,6 +32,7 @@ import {
 import {
   auditRepo, writeStoredAudit, readStoredAudit, auditSummary,
 } from '../integrations/poschi/instrumentation/fromRepo.js'
+import { renderAuditReportPdf } from '../integrations/poschi/instrumentation/auditPdf.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
 import {
@@ -1045,6 +1046,40 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       }
     },
   )
+
+  // The audit as its own document. Separate from the weekly report and from the
+  // error digest because it answers a prior question — whether anything can be
+  // measured — and folding it into a report about funnels would bury the finding
+  // that decides whether that report means anything.
+  app.get('/os/poschi/instrumentation/pdf', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const stored = readStoredAudit(deps.configDir ?? '')
+    if (!stored) {
+      reply.code(404)
+      return {
+        error: 'no audit has been run',
+        detail: 'POST /os/poschi/instrumentation/audit first. There is no document until there is '
+          + 'something to report, and an empty one would read as a product with nothing instrumented.',
+      }
+    }
+
+    const r = await renderAuditReportPdf(stored, {
+      repo: stored.repo, ref: stored.ref, auditedAt: stored.auditedAt,
+    })
+    if (!r.ok) {
+      reply.code(422)
+      return { error: 'the document was refused', rejections: r.rejections }
+    }
+
+    reply.header('Content-Type', 'application/pdf')
+    reply.header(
+      'Content-Disposition',
+      `inline; filename="poschi-instrumentation-audit-${stored.auditedAt.slice(0, 10)}.pdf"`,
+    )
+    reply.header('X-Document-Sha256', r.sha256)
+    return reply.send(r.bytes)
+  })
 
   app.get('/os/poschi/instrumentation', async (req, reply) => {
     if (!requireAuth(req, reply)) return
