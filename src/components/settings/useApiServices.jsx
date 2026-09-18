@@ -12,6 +12,7 @@ import { ELEVEN_CONFIG } from '../../lib/voice/elevenLabsConfig.js'
 import { BUFFER_CONFIG } from '../../lib/bufferConfig.js'
 import { getMassiveApiKey } from '../../flow-trade/massiveDataLayer.js'
 import { flowTradeApi } from '../../flow-trade/api.js'
+import { fetchConnectionStatuses } from '../../mcp/services/connectionStatusApi.js'
 
 const TICKBLAZE_LS_KEY = 'fm_tickblaze_bridge_url'
 export function getTickblazeBridgeUrl() { return localStorage.getItem(TICKBLAZE_LS_KEY) ?? '' }
@@ -20,6 +21,10 @@ export function setTickblazeBridgeUrl(url) { localStorage.setItem(TICKBLAZE_LS_K
 export function useApiServices() {
   const [remote, setRemote] = useState(undefined) // /api/connections result
   const [alpacaConnected, setAlpacaConnected] = useState(null)
+  /** The daemon's verdict on GitHub. Undefined until asked, null when the
+   *  daemon could not be reached — which is not the same as "not connected",
+   *  and must not collapse into it. */
+  const [githubState, setGithubState] = useState(undefined)
 
   // Re-read whenever a credential is saved, and when the tab is focused again.
   // Reading once on mount meant saving a key left the card showing the state it
@@ -43,6 +48,30 @@ export function useApiServices() {
     }
   }, [])
 
+  // GitHub is asked rather than assumed. Every other card here reports the
+  // presence of a credential; a token is the one kind that routinely stops
+  // working while still sitting in the file — revoked, expired, or scoped away
+  // from the repository somebody needs — so this one is verified by use.
+  useEffect(() => {
+    let cancelled = false
+    function check() {
+      fetchConnectionStatuses()
+        .then((rows) => {
+          if (cancelled) return
+          setGithubState(rows === null ? null : (rows.find((r) => r.type === 'github') ?? null))
+        })
+        .catch(() => { if (!cancelled) setGithubState(null) })
+    }
+    check()
+    window.addEventListener('fm-connections-changed', check)
+    window.addEventListener('focus', check)
+    return () => {
+      cancelled = true
+      window.removeEventListener('fm-connections-changed', check)
+      window.removeEventListener('focus', check)
+    }
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     flowTradeApi.getCredentials()
@@ -52,6 +81,13 @@ export function useApiServices() {
   }, [])
 
   const remoteConnected = (present) => (remote === undefined ? null : present)
+
+  // Null while the check is running OR when the daemon could not answer. Both
+  // mean "nobody knows yet", and the card renders that as checking rather than
+  // as a failure the person is expected to act on.
+  const githubConnected = githubState === undefined || githubState === null
+    ? null
+    : githubState.state === 'connected'
 
   return [
     { id: 'higgsfield', name: 'Higgsfield AI', desc: 'Image & video generation — text-to-video, image-to-video.', env: 'HIGGSFIELD_KEY_ID', iconKey: 'higgsfield', connected: remoteConnected(Boolean(remote?.higgsfield?.keyId && remote?.higgsfield?.keySecret)) },
@@ -65,6 +101,9 @@ export function useApiServices() {
     // presence of the key in connections.json — the same file the daemon reads.
     // A key held anywhere else would show Connected here and fail every pull.
     { id: 'poschi_errors', name: 'Poschi error feed', desc: 'Pull grouped production errors and turn them into a triaged worklist.', env: 'poschi_agent_feed', iconKey: 'poschi_errors', connected: remoteConnected(Boolean(remote?.poschi_agent_feed?.key)) },
+    // Verified by using the token, not by its presence. A revoked token still
+    // sits in the file, and a card that reads the file would call it Connected.
+    { id: 'github', name: 'GitHub', desc: 'Read-only access to a repository, so error reports can name real code.', env: 'github', iconKey: 'github', connected: githubConnected },
     { id: 'gmail_imap', name: 'Gmail (IMAP)', desc: 'Read inbox and create drafts via an App Password.', env: 'GMAIL_IMAP_USER', iconKey: 'gmail_imap', connected: remoteConnected(Boolean(remote?.gmail_imap?.user)) },
   ]
 }

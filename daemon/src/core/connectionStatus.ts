@@ -35,6 +35,7 @@
 // merely does not know about would be the same defect wearing a new hat.
 
 import { checkGoogleConnection, type StoredGoogleTokens } from '../adapters/googleConnectionHealth.js'
+import { readGithubCredential, checkGithubToken } from '../integrations/github/client.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -75,8 +76,79 @@ export interface ConnectionStatusResult {
 const GOOGLE_TTL_MS = 30_000
 let googleCache: { at: number; value: Awaited<ReturnType<typeof checkGoogleConnection>> } | null = null
 
+/** Same reasoning as Google: one network round trip, and opening the page
+ *  should not spend a rate-limit call every render. */
+const GITHUB_TTL_MS = 30_000
+let githubCache: { at: number; value: Omit<ConnectionStatus, 'type' | 'checkedAt'> } | null = null
+
 export function resetConnectionStatusCache(): void {
   googleCache = null
+  githubCache = null
+}
+
+/**
+ * GitHub health, mapped onto the four states.
+ *
+ * The mapping carries the same distinction Google taught us: a request that
+ * never completed is `unknown`, because the token may be perfectly good and the
+ * fault between this machine and GitHub. Only a credential GitHub actively
+ * refuses is `disconnected`, which is the one case where replacing it helps.
+ */
+async function githubStatus(
+  configDir: string,
+  now: Date,
+): Promise<Omit<ConnectionStatus, 'type' | 'checkedAt'>> {
+  const cred = readGithubCredential(configDir)
+  if (!cred.ok) {
+    return { state: 'unconfigured', detail: cred.reason, authoritative: true }
+  }
+
+  if (githubCache && now.getTime() - githubCache.at < GITHUB_TTL_MS) return githubCache.value
+
+  const check = await checkGithubToken(cred.credential).catch(() => null)
+  const value: Omit<ConnectionStatus, 'type' | 'checkedAt'> = (() => {
+    if (!check) {
+      return {
+        state: 'unknown' as const,
+        detail: 'The check itself failed. This says nothing about the token — look at the daemon log.',
+        authoritative: true,
+      }
+    }
+    if (!check.ok) {
+      return {
+        // 'refused' is the only one a new token fixes. The other two are the
+        // network and GitHub's own gates, and offering "reconnect" for those
+        // sends somebody to replace a credential that was never the problem.
+        state: check.code === 'refused' ? ('disconnected' as const) : ('unknown' as const),
+        detail: check.reason,
+        authoritative: true,
+      }
+    }
+
+    const { login, scopes, canWrite } = check.identity
+    const reach = cred.credential.repos.length
+      ? ` Recorded for ${cred.credential.repos.join(', ')}.`
+      : ' No repositories recorded, so what it can reach is whatever the token was scoped to.'
+
+    // Said, rather than assumed. A fine-grained token does not publish its
+    // permissions on this call, and printing "read-only" for one we cannot see
+    // would be a guarantee nobody gave.
+    const power = scopes === null
+      ? ' Fine-grained token: GitHub does not report its permissions here, so what it can do is '
+        + 'whatever you granted it.'
+      : canWrite
+        ? ` Classic token carrying ${scopes.join(', ')} — this one can write.`
+        : ` Classic token carrying ${scopes.length ? scopes.join(', ') : 'no scopes'} — read only.`
+
+    return {
+      state: 'connected' as const,
+      detail: `Authenticated as ${login}.${reach}${power}`,
+      authoritative: true,
+    }
+  })()
+
+  githubCache = { at: now.getTime(), value }
+  return value
 }
 
 function readGoogleTokens(configDir: string): StoredGoogleTokens | null {
@@ -202,6 +274,7 @@ export async function connectionStatuses(deps: ConnectionStatusDeps): Promise<Co
   const checkedAt = now.toISOString()
 
   const google = await googleStatus(deps.configDir, now)
+  const github = await githubStatus(deps.configDir, now)
   const docker = dockerStatus(deps.dockerServers?.() ?? null, checkedAt)
 
   return {
@@ -209,6 +282,7 @@ export async function connectionStatuses(deps: ConnectionStatusDeps): Promise<Co
     statuses: [
       { type: 'gmail', ...google },
       { type: 'google-drive', ...google },
+      { type: 'github', ...github, checkedAt },
       { type: 'docker-mcp', ...docker },
       {
         // This process answered, which is the whole of what this one means.

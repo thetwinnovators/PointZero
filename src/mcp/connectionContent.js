@@ -240,6 +240,26 @@ export const CONNECTION_CONTENT = {
     },
   },
 
+  github: {
+    connect: {
+      intro: "A read-only token so FlowAgent can look at the code an error points to. Today the error reports name a file and a line and stop there — the reader opens it themselves. With repository access the daemon can confirm the file still exists, read what is around the failure, and say what changed rather than only where to look.",
+      steps: [
+        { title: "Create a fine-grained token", body: "At github.com/settings/personal-access-tokens, choose the repositories you want reachable and grant Contents: Read-only. Use a fine-grained token, not a classic one: classic tokens have no read-only setting for private repositories — their repo scope is read AND write, across everything the account can see." },
+        { title: "Paste it below", body: "It is saved to ~/.flowagent/connections.json, which is where the daemon reads it. The browser never calls GitHub." },
+        { title: "Watch the card verify it", body: "The daemon calls GitHub with the token and reports what came back — who it authenticated as, and what the token carries. It turns green because GitHub answered, not because a value is stored." },
+      ],
+      note: "Nothing in FlowAgent pushes commits, opens pull requests, or changes a repository. This connection stores a credential and checks that it works; anything that acts on code has to be built deliberately.",
+    },
+    capabilities: {
+      intro: "Read access changes what an error report can say. Without it, a report can rank failures and name the file the router resolved. With it, the same report can check whether that file still looks the way the error implies — which is the difference between “look here” and “this is what is wrong.”",
+      useCases: [
+        { title: "Make the error prompts specific", prompts: ["Read the file the top Poschi error points at and tell me what is unguarded", "Does the file this error names still exist?", "Show me the code around the frame in this stack"] },
+        { title: "Explain what closed", prompts: ["Which commit landed between this error appearing and disappearing?", "Did the fix for this error touch the file the stack named?", "Has this fingerprint come back after a commit?"] },
+        { title: "Check somebody else's fix", prompts: ["What did this pull request actually change?", "Does this PR guard the null the error reported?", "Why would the tests be failing on this fix?"] },
+      ],
+    },
+  },
+
   gmail_imap: {
     connect: {
       intro: "Gmail (IMAP) connects with a Google App Password so Flow.AI can read your inbox, draft replies, and send mail from your own account.",

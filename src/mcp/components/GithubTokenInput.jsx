@@ -1,0 +1,183 @@
+// src/mcp/components/GithubTokenInput.jsx
+//
+// Saving the GitHub token.
+//
+// ── Why this writes to connections.json and not to localStorage ──────────────
+//
+// The daemon is what would use this, not the browser. It reads
+// ~/.flowagent/connections.json, so that is where the token has to land — a
+// token saved in the browser would leave this card showing Connected while the
+// daemon reported it unconfigured.
+//
+// ── Fine-grained, not classic, and the difference is not cosmetic ────────────
+//
+// A classic token cannot express "read this private repository and nothing
+// else". Its `repo` scope is read AND write, across every repository the
+// account can see. So a classic token minted for read-only work is, in fact, a
+// token that can push to everything — and the copy below says that rather than
+// leaving somebody to find out.
+//
+// ── What this does not turn on ───────────────────────────────────────────────
+//
+// Nothing in FlowAgent reads or writes a repository today. This stores a
+// credential and lets the daemon verify it. Anything built on top has to say so
+// at the time.
+
+import { useEffect, useState } from 'react'
+import { Key, ExternalLink } from 'lucide-react'
+import { announceConnectionsChanged } from '../../lib/connectionsSync.js'
+
+export function GithubTokenInput({ onSaved }) {
+  const [token, setToken] = useState('')
+  const [repos, setRepos] = useState('')
+  const [allowWrite, setAllowWrite] = useState(false)
+  const [show, setShow] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [hasToken, setHasToken] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  // The stored token is never read back into the field. GitHub shows it once at
+  // creation and stores only a hash; putting a value here would suggest it can
+  // be recovered, and it cannot.
+  useEffect(() => {
+    let alive = true
+    fetch('/api/connections')
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}))
+      .then((d) => {
+        if (!alive) return
+        const e = d?.github
+        if (!e) return
+        setHasToken(Boolean(e.token))
+        if (Array.isArray(e.repos)) setRepos(e.repos.join(', '))
+        setAllowWrite(e.allowWrite === true)
+      })
+    return () => { alive = false }
+  }, [])
+
+  async function save() {
+    setBusy(true)
+    try {
+      await fetch('/api/connections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          github: {
+            token: token.trim(),
+            repos: repos.split(',').map((r) => r.trim()).filter(Boolean),
+            // A real boolean rather than an omission, so turning it back off
+            // actually turns it off.
+            allowWrite: Boolean(allowWrite),
+          },
+        }),
+      })
+      setHasToken(true)
+      setToken('')
+      setSaved(true)
+      // Without this the card that opened this modal keeps showing the state it
+      // had before the save — on screen, indistinguishable from a token that
+      // does not work.
+      announceConnectionsChanged()
+      setTimeout(() => { setSaved(false); onSaved?.() }, 1500)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div
+      className="mt-4 space-y-3 rounded-lg border px-4 py-4"
+      style={{ background: 'rgba(110,118,129,0.08)', borderColor: 'rgba(139,148,158,0.24)' }}
+    >
+      <div className="flex items-center gap-2">
+        <Key size={12} className="flex-shrink-0 text-white/60" />
+        <span className="text-[12px] font-semibold text-white/75">
+          {hasToken ? 'A token is stored — paste a new one to rotate' : 'Paste the access token'}
+        </span>
+      </div>
+
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <input
+            type={show ? 'text' : 'password'}
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            placeholder={hasToken ? 'New token (leave blank to keep the current one)…' : 'github_pat_… or ghp_…'}
+            className="w-full rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-2 pr-10
+              font-mono text-[12px] text-white/75 placeholder-white/20 outline-none
+              transition-colors focus:border-white/30"
+          />
+          <button
+            type="button"
+            onClick={() => setShow((v) => !v)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-white/25
+              transition-colors hover:text-white/55"
+          >
+            {show ? 'hide' : 'show'}
+          </button>
+        </div>
+        <button
+          onClick={save}
+          disabled={busy || saved || (!token.trim() && !hasToken)}
+          className={`flex-shrink-0 rounded-lg border px-4 py-2 text-[12px] font-semibold
+            transition-all disabled:opacity-50 ${saved
+              ? 'border-teal-500/40 bg-teal-500/15 text-teal-300'
+              : 'border-white/20 bg-white/[0.06] text-white/80 hover:bg-white/[0.12]'}`}
+        >
+          {saved ? 'Saved ✓' : 'Save'}
+        </button>
+      </div>
+
+      <label className="block">
+        <span className="text-[10px] uppercase tracking-wide text-white/30">
+          Repositories (optional, comma separated)
+        </span>
+        <input
+          value={repos}
+          onChange={(e) => setRepos(e.target.value)}
+          placeholder="DigitalKEL/houseofstyle, thetwinnovators/FM-AI"
+          className="mt-1 w-full rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-1.5
+            font-mono text-[11px] text-white/70 placeholder-white/20 outline-none focus:border-white/30"
+        />
+        <span className="mt-1 block text-[11px] leading-relaxed text-white/30">
+          A note to yourself, not a restriction. The real boundary is what you scoped the token to at
+          GitHub, and nothing here can widen or narrow it.
+        </span>
+      </label>
+
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          checked={allowWrite}
+          onChange={(e) => setAllowWrite(e.target.checked)}
+          className="mt-0.5 accent-white/60"
+        />
+        <span className="text-[11px] leading-relaxed text-white/45">
+          This token is allowed to write.{' '}
+          <span className="text-white/30">
+            Leave this off. Nothing in FlowAgent pushes commits, opens pull requests, or changes a
+            repository today — this only records what you intended, so anything built later cannot
+            assume it was granted.
+          </span>
+        </span>
+      </label>
+
+      <p className="text-[11px] leading-relaxed text-white/30">
+        Saved to <code className="font-mono text-white/45">~/.flowagent/connections.json</code>, which is
+        where the daemon reads it. The card turns green only once the daemon has used the token and
+        GitHub has answered — not because a value is present.
+      </p>
+
+      <a
+        href="https://github.com/settings/personal-access-tokens"
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 text-[11px] text-white/45 transition-colors
+          hover:text-white/75"
+      >
+        Create a fine-grained token
+        <ExternalLink size={10} />
+      </a>
+    </div>
+  )
+}

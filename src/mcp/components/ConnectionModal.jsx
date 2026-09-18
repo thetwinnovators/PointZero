@@ -14,6 +14,7 @@ import { getMassiveApiKey, setMassiveApiKey } from '../../flow-trade/massiveData
 import { getTickblazeBridgeUrl, setTickblazeBridgeUrl } from '../../components/settings/useApiServices.jsx'
 import { flowTradeApi } from '../../flow-trade/api.js'
 import { PoschiFeedKeyInput } from './PoschiFeedKeyInput.jsx'
+import { GithubTokenInput } from './GithubTokenInput.jsx'
 
 function CmdBlock({ cmd }) {
   const [copied, setCopied] = useState(false)
@@ -359,6 +360,10 @@ export default function ConnectionModal({ item, onClose }) {
           {/* Inline key input for Massive — saves to localStorage, no restart */}
           {item.key === 'poschi_errors' ? (
             <PoschiFeedKeyInput onSaved={onClose} />
+          ) : null}
+
+          {item.key === 'github' ? (
+            <GithubTokenInput onSaved={onClose} />
           ) : null}
 
           {item.key === 'massive' ? (
