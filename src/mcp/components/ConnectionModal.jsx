@@ -13,6 +13,7 @@ import { getConnectionContent } from '../connectionContent.js'
 import { getMassiveApiKey, setMassiveApiKey } from '../../flow-trade/massiveDataLayer.js'
 import { getTickblazeBridgeUrl, setTickblazeBridgeUrl } from '../../components/settings/useApiServices.jsx'
 import { flowTradeApi } from '../../flow-trade/api.js'
+import { PoschiFeedKeyInput } from './PoschiFeedKeyInput.jsx'
 
 function CmdBlock({ cmd }) {
   const [copied, setCopied] = useState(false)
@@ -356,6 +357,10 @@ export default function ConnectionModal({ item, onClose }) {
             ))}
           </ol>
           {/* Inline key input for Massive — saves to localStorage, no restart */}
+          {item.key === 'poschi_errors' ? (
+            <PoschiFeedKeyInput onSaved={onClose} />
+          ) : null}
+
           {item.key === 'massive' ? (
             <MassiveKeyInput onSaved={onClose} />
           ) : null}

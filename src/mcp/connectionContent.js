@@ -220,6 +220,26 @@ export const CONNECTION_CONTENT = {
     },
   },
 
+  poschi_errors: {
+    connect: {
+      intro: "Poschi's agent error feed hands over production errors already grouped — one entry per bug with an occurrence count, not one per error row. FlowAgent pulls it, ranks the groups by who can reach them, and writes a worklist with a Claude Code prompt against each.",
+      steps: [
+        { title: "Mint a key in the Poschi repo", body: "Run node scripts/mint-agent-credential.mjs flowagent-local. Leave off --write: reading the feed needs no write access, and a read-only key gets a 403 on claim and resolve, which is the safe failure. The key prints once and only its hash is stored, so keep it or mint another." },
+        { title: "Paste it below", body: "It is saved to ~/.flowagent/connections.json, which is where the daemon reads it. The browser never calls the feed — a key kept in the browser would show this card as Connected while every pull reported it unconfigured." },
+        { title: "Pull", body: "Open Poschi Errors in the sidebar and pull. Each issue becomes a row you can tick off, and the checklist state is kept against the bug's fingerprint so closing one today does not present it as new work next week." },
+      ],
+      note: "Dev only. poschi.app traffic lands in the prod database and does not appear in this feed until prod is wired deliberately.",
+    },
+    capabilities: {
+      intro: "The feed resolves each issue to a source file from the router, which is what makes these fixable: an error arrives naming a file somebody can open even when its stack is a minified bundle.",
+      useCases: [
+        { title: "See what is actually breaking", prompts: ["Pull the Poschi error feed and show me what is open", "Which Poschi errors reach anonymous visitors?", "What is failing that nobody is watching?"] },
+        { title: "Work through it", prompts: ["Give me the Claude Code prompt for the top Poschi error", "Which Poschi errors cannot be acted on yet, and why?", "Mark the schema drift as done with the PR link"] },
+        { title: "Report on it", prompts: ["Export the Poschi error digest as a PDF", "How many screens reported an error this week?", "Which errors have survived more than one digest?"] },
+      ],
+    },
+  },
+
   gmail_imap: {
     connect: {
       intro: "Gmail (IMAP) connects with a Google App Password so Flow.AI can read your inbox, draft replies, and send mail from your own account.",

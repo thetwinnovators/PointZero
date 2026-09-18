@@ -37,6 +37,17 @@ export const SERVICE_ICONS = {
       <polyline points="5,19 8,19 9,16 11,22 13,14 15,19 19,19" fill="none" stroke="#fff" strokeWidth="1.4" strokeOpacity=".7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ),
+  // Poschi's own mark is typographic — all-caps League Spartan — so this is the
+  // initial on their green rather than a logo they do not have.
+  poschi_errors: (
+    <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+      <rect width="24" height="24" rx="6" fill="#5A6E4A" />
+      <path d="M8 17V7h4.2a3.1 3.1 0 0 1 0 6.2H10.4" stroke="#fff" strokeWidth="1.9"
+            fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="16.4" cy="16.4" r="1.5" fill="#fff" />
+    </svg>
+  ),
+
   massive: (
     <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
       <defs>

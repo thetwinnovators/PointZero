@@ -48,6 +48,10 @@ export function useApiServices() {
     { id: 'tickblaze', name: 'Tickblaze', desc: 'Simulation and execution engine for Flow Trade paper trading.', env: 'TICKBLAZE_BRIDGE_URL', iconKey: 'tickblaze', connected: Boolean(getTickblazeBridgeUrl()) },
     { id: 'alpaca', name: 'Alpaca Markets', desc: 'Real-time IEX market data feed and paper-trading layer for Flow Trade.', env: 'ALPACA_API_KEY', iconKey: 'alpaca', connected: alpacaConnected },
     { id: 'massive', name: 'Massive (Polygon.io)', desc: 'Real-time market data feed for Flow Trade signals and bar data.', env: 'MASSIVE_API_KEY', iconKey: 'massive', connected: Boolean(getMassiveApiKey()) },
+    // Read by the DAEMON, not the browser, so its connected state is the
+    // presence of the key in connections.json — the same file the daemon reads.
+    // A key held anywhere else would show Connected here and fail every pull.
+    { id: 'poschi_errors', name: 'Poschi error feed', desc: 'Pull grouped production errors and turn them into a triaged worklist.', env: 'poschi_agent_feed', iconKey: 'poschi_errors', connected: remoteConnected(Boolean(remote?.poschi_agent_feed?.key)) },
     { id: 'gmail_imap', name: 'Gmail (IMAP)', desc: 'Read inbox and create drafts via an App Password.', env: 'GMAIL_IMAP_USER', iconKey: 'gmail_imap', connected: remoteConnected(Boolean(remote?.gmail_imap?.user)) },
   ]
 }
