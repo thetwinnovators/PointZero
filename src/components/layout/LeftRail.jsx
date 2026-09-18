@@ -10,7 +10,7 @@ import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
   TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, Zap, Map, Wand2, FileEdit,
-  Wallet, Radar,
+  Wallet, Radar, Bug,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -39,8 +39,12 @@ const NAV_GROUPS = [
     { to: '/chat',         label: 'Ask Flow.AI',  icon: Bot           },
   ],
   [
-    { to: '/agent-watch', label: 'Agent Watch',    icon: Radar    },
-    { to: '/signals',     label: 'Latest Signals', icon: Activity },
+    { to: '/agent-watch',   label: 'Agent Watch',    icon: Radar    },
+    { to: '/poschi/errors', label: 'Poschi Errors',  icon: Bug,
+      // The count is the point of a worklist: a page you have to open to find
+      // out whether there is anything on it is a page nobody opens.
+      badgeKey: 'poschiOpen', badgeVariant: 'danger' },
+    { to: '/signals',       label: 'Latest Signals', icon: Activity },
   ],
 ]
 
@@ -178,6 +182,36 @@ export default function LeftRail() {
     return () => { alive = false; clearInterval(id); window.removeEventListener('fm-telegram-inbound', fetchUnread) }
   }, [])
 
+  // ── Poschi errors still open ──
+  //
+  // A worklist you have to open to find out whether there is anything on it is
+  // a worklist nobody opens. The count comes from the daemon, which is where
+  // the checklist lives — the browser holds none of this, so a cleared cache
+  // cannot make finished work look open again.
+  const [navBadges, setNavBadges] = useState({ poschiOpen: 0 })
+  useEffect(() => {
+    let alive = true
+    async function fetchPoschiOpen() {
+      try {
+        const info = await fetch('/api/daemon/info').then((r) => (r.ok ? r.json() : null))
+        if (!info) return
+        const res = await fetch('/api/daemon-proxy/os/poschi/errors', {
+          headers: { Authorization: `Bearer ${info.token}` },
+        })
+        if (!res.ok) return
+        const body = await res.json()
+        // Open and in-hand both count as outstanding. Work somebody started and
+        // did not finish is still work.
+        if (alive) {
+          setNavBadges((b) => ({ ...b, poschiOpen: (body?.counts?.open ?? 0) + (body?.counts?.doing ?? 0) }))
+        }
+      } catch { /* daemon may be offline; the badge simply does not appear */ }
+    }
+    fetchPoschiOpen()
+    const id = setInterval(fetchPoschiOpen, 60_000)
+    return () => { alive = false; clearInterval(id) }
+  }, [])
+
   // Error count — subscribe to errorStore (active errors only, not fixed/rejected)
   const [errorCount, setErrorCount] = useState(() =>
     getErrors().filter(e => e.fixStatus !== 'fixed' && e.fixStatus !== 'rejected').length
@@ -258,8 +292,16 @@ export default function LeftRail() {
               <div className={`my-2 border-t border-[color:var(--color-border-subtle)] ${collapsed ? 'mx-0' : ''}`} />
             )}
             <div className="flex flex-col gap-1">
-              {group.map(({ to, label, icon }) => (
-                <NavItem key={to} to={to} label={label} icon={icon} collapsed={collapsed} />
+              {group.map(({ to, label, icon, badgeKey, badgeVariant }) => (
+                <NavItem
+                  key={to}
+                  to={to}
+                  label={label}
+                  icon={icon}
+                  collapsed={collapsed}
+                  badge={badgeKey ? navBadges[badgeKey] : undefined}
+                  badgeVariant={badgeVariant}
+                />
               ))}
             </div>
           </div>
