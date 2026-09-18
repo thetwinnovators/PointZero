@@ -189,3 +189,43 @@ describe('the document', () => {
     expect(pdf.rejections[0]!.detail).toMatch(/the path is exactly where a name tends to be/)
   })
 })
+
+describe('the prompts', () => {
+  const BEHIND = { expectLive: EXPECT_LIVE }
+
+  it('gives an absence finding a prompt that confirms the absence first', () => {
+    const p = find(analyseQuality(BASE, BEHIND), 'no-tests')?.prompt
+    expect(p).toMatch(/behind the deployed product/)
+    expect(p).toMatch(/confirm the absence still holds/)
+  })
+
+  // A second error boundary would swallow the first one's errors.
+  it('tells the agent to stop if the thing already exists', () => {
+    expect(find(analyseQuality(BASE, BEHIND), 'no-error-capture')?.prompt)
+      .toMatch(/stop and say so rather than adding a second one/)
+  })
+
+  it('gives every prompt an acceptance test', () => {
+    for (const f of analyseQuality(BASE, BEHIND).findings) {
+      if (f.prompt) expect(f.prompt).toMatch(/Acceptance:/)
+    }
+  })
+
+  // Rotating a credential is a human decision, so the prompt audits and stops.
+  it('does not ask an agent to touch a credential', () => {
+    const r = analyseQuality([...BASE, f('src/pay.ts', 'const k = "sk_' + 'live_AAAAAAAAAAAAAAAAAAAAAAAA"')])
+    const p = find(r, 'possible-secrets')?.prompt
+    expect(p).toMatch(/Change nothing in this pass/)
+    expect(p).toMatch(/rotating it is a\s+human decision/)
+    expect(p).toMatch(/report names no secret values/)
+  })
+
+  // A line count is not a defect and a manifest cannot date a dependency.
+  it('offers no prompt where code is not the response', () => {
+    const r = analyseQuality([...BASE, f('src/big.ts', 'x\n'.repeat(900))], {
+      pkg: { dependencies: { react: '^19' } },
+    })
+    expect(find(r, 'size-outliers')?.prompt).toBeNull()
+    expect(find(r, 'dependencies')?.prompt).toBeNull()
+  })
+})

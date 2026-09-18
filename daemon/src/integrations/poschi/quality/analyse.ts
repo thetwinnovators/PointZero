@@ -22,6 +22,8 @@
 // evidence rather than as a disclaimer, every absence is labelled with it, and
 // a caller that can prove the checkout is behind is expected to say so.
 
+import { withPrompts } from './prompts.js'
+
 export interface SourceFile {
   path: string
   text: string
@@ -50,6 +52,9 @@ export interface QualityFinding {
    *  are the ones a stale checkout invalidates, and they are marked so a reader
    *  can discount them as a group rather than one at a time. */
   isAbsence: boolean
+  /** A Claude Code prompt, where code is the right response. Null where the
+   *  next step is to read something, decide something, or rotate a credential. */
+  prompt?: string | null
 }
 
 export interface StalenessEvidence {
@@ -333,10 +338,12 @@ export function analyseQuality(files: SourceFile[], opts: AnalyseOptions = {}): 
   }
 
   return {
-    findings: findings.sort((a, b) => {
+    // Prompts are attached last, so a finding cannot be written to fit a prompt
+    // that already existed.
+    findings: withPrompts(findings.sort((a, b) => {
       const rank: Record<Severity, number> = { high: 0, medium: 1, low: 2, info: 3 }
       return rank[a.severity] - rank[b.severity]
-    }),
+    })),
     metrics: {
       sourceFiles: source.length,
       sourceLines,

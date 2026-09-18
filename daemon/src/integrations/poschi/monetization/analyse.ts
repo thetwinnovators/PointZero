@@ -23,6 +23,8 @@
 // So that question is asked first and answered plainly, and everything else is
 // reported underneath it as surface.
 
+import { withPrompts } from './prompts.js'
+
 export interface SourceFile {
   path: string
   text: string
@@ -43,6 +45,9 @@ export interface MoneyFinding {
   because: string
   next: string
   isAbsence: boolean
+  /** A Claude Code prompt, where code is the right response. Null where the
+   *  next step is to read something, decide something, or rotate a credential. */
+  prompt?: string | null
 }
 
 export interface MonetizationReport {
@@ -300,7 +305,9 @@ export function analyseMonetization(
   findings.sort((a, b) => rank[a.severity] - rank[b.severity])
 
   return {
-    findings,
+    // Attached last, so a finding cannot be written to fit a prompt that
+    // already existed.
+    findings: withPrompts(findings),
     surfaces: {
       named: [...named].sort(),
       processors,

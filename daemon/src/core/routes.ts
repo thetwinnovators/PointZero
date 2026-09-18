@@ -1149,13 +1149,44 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     const kind = String(req.params.kind)
     const meta = { root: stored.root, analysedAt: stored.analysedAt }
 
-    const rendered = kind === 'product'
-      ? await renderProductReportPdf(stored.product, stored.opportunities, stored.roadmap)
-      : kind === 'quality'
-        ? await renderQualityReportPdf(stored.quality, { ...meta, newest: stored.newest })
-        : kind === 'monetization'
-          ? await renderMoneyReportPdf(stored.monetization, { ...meta, stale: stored.stale })
-          : null
+    // ── A launch failure is not a report failure, and must not read as one ──
+    //
+    // Rendering needs Chromium, and this daemon has been unable to launch it
+    // while the same binary runs perfectly from a terminal — an antivirus
+    // blocking a background process from executing a freshly downloaded
+    // 200MB binary is the shape of it, and the antivirus on this machine has
+    // already interfered with this daemon once, over TLS.
+    //
+    // Left to itself the caller gets a 500 carrying a Playwright banner about
+    // running `npx playwright install`, which is the wrong instruction: the
+    // browser IS installed. So it is translated once, here, rather than being
+    // rediscovered by whoever sees it.
+    let rendered
+    try {
+      rendered = kind === 'product'
+        ? await renderProductReportPdf(stored.product, stored.opportunities, stored.roadmap)
+        : kind === 'quality'
+          ? await renderQualityReportPdf(stored.quality, { ...meta, newest: stored.newest })
+          : kind === 'monetization'
+            ? await renderMoneyReportPdf(stored.monetization, { ...meta, stale: stored.stale })
+            : null
+    } catch (err: any) {
+      const message = String(err?.message ?? err)
+      if (/browserType\.launch|Executable doesn't exist/i.test(message)) {
+        reply.code(503)
+        return {
+          error: 'the renderer could not start',
+          detail: 'The daemon could not launch the browser that produces these PDFs. The browser is '
+            + 'installed and runs from a terminal, so this is not a missing dependency — on this '
+            + 'machine it is most likely the antivirus blocking a background process from executing '
+            + 'it. The findings on this page are unaffected; only the PDF is.',
+          remedy: 'Allow the daemon and chrome-headless-shell.exe in the antivirus, or generate the '
+            + 'PDF from a terminal in the daemon directory.',
+          underlying: message.split('\n')[0],
+        }
+      }
+      throw err
+    }
 
     if (!rendered) {
       reply.code(400)

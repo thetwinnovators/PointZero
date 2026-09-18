@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, AlertTriangle,
+  Copy, Check,
 } from 'lucide-react'
 import ErrorChecklistPage from './ErrorChecklistPage.js'
 
@@ -50,6 +51,7 @@ interface Finding {
   validation?: string
   files: string[]
   isAbsence?: boolean
+  prompt?: string | null
 }
 
 interface Analyses {
@@ -110,6 +112,28 @@ function Chip({ value }: { value?: string }) {
   )
 }
 
+/** Copy, with the copied state said rather than animated — a button that only
+ *  flickers leaves somebody unsure whether it worked. */
+function CopyPrompt({ text }: { text: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text)
+          setDone(true)
+          setTimeout(() => setDone(false), 1800)
+        } catch { /* clipboard refused; the prompt is on screen to select */ }
+      }}
+      className="inline-flex items-center gap-1.5 rounded border border-white/15 px-2 py-1
+        text-[11px] text-white/60 transition-colors hover:border-white/30 hover:text-white"
+    >
+      {done ? <Check size={11} /> : <Copy size={11} />}
+      {done ? 'Copied' : 'Copy prompt'}
+    </button>
+  )
+}
+
 function FindingCard({ f }: { f: Finding }) {
   const [open, setOpen] = useState(false)
   return (
@@ -131,7 +155,7 @@ function FindingCard({ f }: { f: Finding }) {
         onClick={() => setOpen((v) => !v)}
         className="mt-2 text-[11px] text-white/35 transition-colors hover:text-white/70"
       >
-        {open ? 'Less' : 'Evidence and what to do'}
+        {open ? 'Less' : f.prompt ? 'Evidence, what to do, and the prompt' : 'Evidence and what to do'}
       </button>
 
       {open && (
@@ -156,6 +180,23 @@ function FindingCard({ f }: { f: Finding }) {
               ))}
             </div>
           )}
+
+          {/* The prompt, where there is one. Findings whose next step is a
+              decision or a credential rotation carry none, deliberately —
+              handing over an implementation prompt for a question nobody has
+              answered is how the wrong thing gets built quickly. */}
+          {f.prompt && (
+            <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-[10px] uppercase tracking-wide text-white/35">
+                  Claude Code prompt
+                </span>
+                <CopyPrompt text={f.prompt} />
+              </div>
+              <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-[10.5px]
+                leading-relaxed text-white/60">{f.prompt}</pre>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -178,6 +219,7 @@ export default function PoschiReportsPage() {
   const [tab, setTab] = useState<TabId>('errors')
   const [data, setData] = useState<Analyses | null | undefined>(undefined)
   const [running, setRunning] = useState(false)
+  const [downloading, setDownloading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -203,12 +245,50 @@ export default function PoschiReportsPage() {
     }
   }
 
-  function download(kind: string) {
-    // Through the proxy, which carries the auth header the daemon needs.
-    daemonInfo().then((info) => {
-      if (!info) return
-      window.open(`/api/daemon-proxy/os/poschi/analyses/${kind}/pdf?token=${info.token}`, '_blank')
-    })
+  /**
+   * Fetch the PDF and hand it to the browser as a file.
+   *
+   * The first version opened the URL in a new tab with the token as a query
+   * parameter, which failed twice over: the route reads an Authorization
+   * header and ignores the query, so every click 401'd — and a credential in a
+   * URL ends up in history, in logs, and in anything that records where a tab
+   * went. So it is fetched with the header like every other call, and the bytes
+   * become an object URL that never leaves this page.
+   */
+  async function download(kind: string) {
+    setDownloading(kind)
+    setError(null)
+    try {
+      const r = await call(`/os/poschi/analyses/${kind}/pdf`)
+      if (!r) { setError('The daemon is not answering, so the document could not be fetched.'); return }
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}))
+        // The remedy travels with the detail where the daemon supplied one:
+        // "the renderer could not start" alone leaves somebody looking in the
+        // wrong place, and this particular failure looks like a missing
+        // dependency when the dependency is installed.
+        setError([body?.detail, body?.remedy]
+          .filter(Boolean).join(' ')
+          || String(body?.error ?? `The document could not be produced (${r.status}).`))
+        return
+      }
+
+      const blob = await r.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `poschi-${kind}-${(data as Analyses).analysedAt.slice(0, 10)}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      // Revoked on a delay: revoking immediately races the download in some
+      // browsers and produces an empty file.
+      setTimeout(() => URL.revokeObjectURL(url), 30_000)
+    } catch (e) {
+      setError(`The download failed: ${(e as Error)?.message ?? e}`)
+    } finally {
+      setDownloading(null)
+    }
   }
 
   const analysed = data && !('analysed' in data && data.analysed === false)
@@ -243,10 +323,13 @@ export default function PoschiReportsPage() {
               {analysed && (
                 <button
                   onClick={() => download(tab === 'money' ? 'monetization' : tab)}
+                  disabled={downloading !== null}
                   className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
-                    text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white"
+                    text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
+                    disabled:opacity-50"
                 >
-                  <Download size={13} /> PDF
+                  <Download size={13} className={downloading ? 'animate-pulse' : ''} />
+                  {downloading ? 'Rendering…' : 'PDF'}
                 </button>
               )}
             </div>

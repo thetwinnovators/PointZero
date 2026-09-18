@@ -159,3 +159,42 @@ describe('what may be printed', () => {
     expect(two.ok && two.sha256).toBe(one.sha256)
   }, 120_000)
 })
+
+describe('the prompts', () => {
+  // The most important finding in this report deliberately has no prompt:
+  // choosing a processor is a business decision, and an agent handed that
+  // prompt would make it on somebody else's behalf.
+  it('gives the headline finding no implementation prompt', () => {
+    expect(find(analyseMonetization(SURFACE), 'surface-without-collection')?.prompt).toBeNull()
+  })
+
+  it('asks for an inventory of the demo paths rather than for payments', () => {
+    const r = analyseMonetization([...SURFACE, f('api/subscription.ts', 'amount: 0, // demo, no charge')])
+    const p = find(r, 'placeholder-money')?.prompt
+    expect(p).toMatch(/Do not implement payments/)
+    expect(p).toMatch(/Change nothing/)
+  })
+
+  it('asks for the revenue figure to be labelled, not hidden', () => {
+    const r = analyseMonetization([
+      ...SURFACE,
+      f('api/admin.ts', 'const revenue = t.reduce((s, x) => s + (x.amount || 0), 0)'),
+    ])
+    const p = find(r, 'revenue-from-records')?.prompt
+    expect(p).toMatch(/do not hide the figure/)
+    expect(p).toMatch(/Do not change the arithmetic/)
+  })
+
+  it('makes the webhook prompt verify the signature before reading the body', () => {
+    const r = analyseMonetization(SURFACE, { pkg: { dependencies: { stripe: '^14' } } })
+    const p = find(r, 'no-webhook')?.prompt
+    expect(p).toMatch(/verifies the processor’s signature before reading the body/)
+    expect(p).toMatch(/idempotent/)
+  })
+
+  it('gives every prompt an acceptance test', () => {
+    for (const x of analyseMonetization(SURFACE).findings) {
+      if (x.prompt) expect(x.prompt).toMatch(/Acceptance:/)
+    }
+  })
+})

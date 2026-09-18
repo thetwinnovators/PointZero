@@ -22,9 +22,50 @@ import { PDFDocument } from 'pdf-lib'
 
 let shared: Browser | null = null
 
-/** Whether this process has laid a document out yet. See the note at the
- *  warm-up below: the first layout of a process came out in a fallback face. */
-let warmed = false
+/**
+ * The first render of a process produced a different document.
+ *
+ * Measured: byte-identical HTML gave 77,240 bytes once and 85,624 every time
+ * after. The smaller first file is the tell — the embedded face is not in it,
+ * so that render was laid out and paginated in a fallback, and `repaginate`
+ * decided what fits against metrics the later renders do not use.
+ *
+ * Every approval in this integration binds to a sha256, so a report exported
+ * just after a restart was a different file from the same report exported a
+ * minute later, and could fail its own integrity check.
+ *
+ * Awaiting `document.fonts.ready` did not fix it — `ready` settles loads
+ * already pending, and a face nothing has laid out yet is not pending. Nor did
+ * laying the content out twice on the same page. What works is a throwaway
+ * render on a page of its OWN, closed before the real one opens: the face ends
+ * up parsed and cached on the browser, and every page after it is warm.
+ *
+ * Held as a promise rather than a flag, so two exports starting at once wait
+ * for the same warm-up instead of racing it.
+ */
+let warming: Promise<void> | null = null
+
+async function warmUp(b: Browser, html: string): Promise<void> {
+  if (warming) return warming
+  warming = (async () => {
+    const page = await b.newPage({
+      viewport: { width: Math.round(297 * (96 / 25.4)), height: Math.round(210 * (96 / 25.4)) },
+    })
+    try {
+      await page.setContent(html, { waitUntil: 'load' })
+      await page.evaluate(async () => {
+        const f = (document as unknown as { fonts?: { ready?: Promise<unknown> } }).fonts
+        if (f?.ready) await f.ready
+      })
+    } catch {
+      // A warm-up that fails must not fail the export. The worst case is the
+      // behaviour this replaced.
+    } finally {
+      await page.close().catch(() => {})
+    }
+  })()
+  return warming
+}
 
 /** One browser for the process. Launching Chromium costs about a second, and a
  *  weekly report that takes a second longer is fine — a batch of twelve that
@@ -37,6 +78,8 @@ async function browser(): Promise<Browser> {
 
 export async function closeHtmlPdfBrowser(): Promise<void> {
   if (shared) { await shared.close().catch(() => {}); shared = null }
+  // A new browser is cold. Forgetting this is how the bug comes back.
+  warming = null
 }
 
 export interface HtmlPdfOptions {
@@ -258,6 +301,8 @@ export async function repaginate(page: import('playwright').Page): Promise<void>
 
 export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer> {
   const b = await browser()
+  // Once per process, on a page of its own, before the real one opens.
+  await warmUp(b, html)
   // ── Measure at the size it prints at ──
   //
   // `page.pdf()` lays the document out against the CSS page box, not against
@@ -277,37 +322,6 @@ export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer
     // left a fallback face on a client's desk.
     await page.setContent(html, { waitUntil: 'load' })
     await page.emulateMedia({ media: 'print' })
-
-    // ── The first render of a process was a different document ───────────────
-    //
-    // Measured: render one produced 77,240 bytes and every render after it
-    // produced 85,624, from byte-identical HTML. The smaller first file is the
-    // tell — the embedded face is not in it, so that render was laid out and
-    // paginated in a fallback, and `repaginate` decided what fits against
-    // metrics the later renders do not use.
-    //
-    // That matters more here than it would elsewhere: every approval in this
-    // integration binds to a sha256, so a report exported just after a restart
-    // was a different file from the same report exported a minute later, and
-    // could fail its own integrity check.
-    //
-    // Awaiting `document.fonts.ready` did not fix it — `ready` settles loads
-    // that are already pending, and a face nothing has laid out yet is not
-    // pending. Rather than keep guessing at the mechanism, the content is laid
-    // out once and discarded so the face is parsed and cached, then laid out
-    // again for real. The cost is one extra layout on the first export of a
-    // process; the alternative is a document whose bytes depend on how recently
-    // the daemon restarted.
-    if (!warmed) {
-      warmed = true
-      await page.setContent(html, { waitUntil: 'load' })
-      await page.evaluate(async () => {
-        const f = (document as unknown as { fonts?: { ready?: Promise<unknown> } }).fonts
-        if (f?.ready) await f.ready
-      })
-      await page.setContent(html, { waitUntil: 'load' })
-      await page.emulateMedia({ media: 'print' })
-    }
 
     await repaginate(page)
     const raw = await page.pdf({
