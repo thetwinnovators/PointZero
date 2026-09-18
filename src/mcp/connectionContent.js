@@ -231,10 +231,10 @@ export const CONNECTION_CONTENT = {
       note: "Dev only. poschi.app traffic lands in the prod database and does not appear in this feed until prod is wired deliberately.",
     },
     capabilities: {
-      intro: "The feed resolves each issue to a source file from the router, which is what makes these fixable: an error arrives naming a file somebody can open even when its stack is a minified bundle.",
+      intro: "FlowAgent triages; it does not fix. It decides what is worth fixing and in what order, and writes the prompt — the fixing happens in Claude Code, in the Poschi repo, because that is where the code is and FlowAgent holds no tools that reach it. The feed resolving each issue to a source file is what makes the handover possible: an error arrives naming a file somebody can open, even when its stack is a minified bundle.",
       useCases: [
         { title: "See what is actually breaking", prompts: ["Pull the Poschi error feed and show me what is open", "Which Poschi errors reach anonymous visitors?", "What is failing that nobody is watching?"] },
-        { title: "Work through it", prompts: ["Give me the Claude Code prompt for the top Poschi error", "Which Poschi errors cannot be acted on yet, and why?", "Mark the schema drift as done with the PR link"] },
+        { title: "Hand one over", prompts: ["Give me the Claude Code prompt for the top Poschi error", "Which Poschi errors cannot be acted on yet, and why?", "Mark the schema drift as done with the PR link"] },
         { title: "Report on it", prompts: ["Export the Poschi error digest as a PDF", "How many screens reported an error this week?", "Which errors have survived more than one digest?"] },
       ],
     },
