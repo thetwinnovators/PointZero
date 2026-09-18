@@ -20,3 +20,7 @@ daemon/dist
 daemon/data
 
 .superpowers/
+
+# Playwright browsers, installed here rather than the AppData cache so the
+# daemon process can see them. ~200MB; never committed.
+daemon/.playwright/

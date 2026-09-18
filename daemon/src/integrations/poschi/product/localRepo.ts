@@ -32,7 +32,12 @@ const SKIP_DIR = new Set([
   '.vercel', '.cache', 'vendor',
 ])
 
-const KEEP = /\.(ts|tsx|js|jsx|mjs|cjs|sql|json)$/i
+// The entry HTML, robots.txt and sitemap.xml are read too. Leaving them out
+// made the SEO pass report every head tag absent — including a title that is
+// plainly there — which is the false-absence this codebase spends most of its
+// care avoiding, produced by a file filter rather than by a bad inference.
+const KEEP = /\.(ts|tsx|js|jsx|mjs|cjs|sql|json|html?|xml)$/i
+const ALWAYS = /(^|\/)(robots\.txt|sitemap\.xml)$/i
 const LOCK = /(package-lock|yarn\.lock|pnpm-lock)/i
 
 /** How much of one file is read. Beyond this a file is a bundle or a fixture
@@ -85,7 +90,7 @@ export function readLocalSource(root: string, opts: { maxFiles?: number } = {}):
         walk(full, depth + 1)
         continue
       }
-      if (!KEEP.test(name) || LOCK.test(name)) continue
+      if ((!KEEP.test(name) && !ALWAYS.test(name)) || LOCK.test(name)) continue
 
       total += 1
       if (files.length >= cap || st.size > MAX_BYTES) continue

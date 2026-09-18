@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, AlertTriangle,
+  FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, AlertTriangle, Share2,
   Copy, Check,
 } from 'lucide-react'
 import ErrorChecklistPage from './ErrorChecklistPage.js'
@@ -26,13 +26,14 @@ import ErrorChecklistPage from './ErrorChecklistPage.js'
  * refresh rather than being folded into the analysis.
  */
 
-type TabId = 'errors' | 'product' | 'quality' | 'money'
+type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo'
 
 const TABS: Array<{ id: TabId; label: string; icon: typeof Bug }> = [
   { id: 'errors', label: 'Error log & reports', icon: Bug },
   { id: 'product', label: 'Product intel', icon: Layers },
   { id: 'quality', label: 'Engineering quality', icon: Wrench },
   { id: 'money', label: 'Monetization', icon: CreditCard },
+  { id: 'seo', label: 'SEO & link previews', icon: Share2 },
 ]
 
 interface Finding {
@@ -68,6 +69,7 @@ interface Analyses {
   roadmap: { items: Array<{ phase: string; opportunity: Finding }> }
   quality: { findings: Finding[]; metrics: Record<string, unknown> }
   monetization: { findings: Finding[]; surfaceWithoutCollection: boolean }
+  seo: { findings: Finding[]; facts: { openGraph: string[]; publicRoutes: number | null } }
 }
 
 async function daemonInfo(): Promise<{ port: number; token: string } | null> {
@@ -415,6 +417,25 @@ export default function PoschiReportsPage() {
       {tab === 'quality' && analysed && (
         <div className="space-y-2.5">
           {(data as Analyses).quality.findings.map((f) => <FindingCard key={f.id} f={f} />)}
+        </div>
+      )}
+
+      {tab === 'seo' && analysed && (
+        <div className="space-y-2.5">
+          {/* The framing, before the list. For this product the two audiences
+              are not equally valuable, and a reader who meets the findings
+              first will weigh them as though they were. */}
+          <div className="glass-panel mb-1 rounded-lg p-4">
+            <p className="text-[13px] leading-relaxed text-white/75">
+              {(data as Analyses).seo.facts.publicRoutes === 0
+                ? 'No route serves anonymous visitors, so search engines have nothing to index. Link '
+                  + 'previews are the half that matters here — they are what a shared invitation looks '
+                  + 'like when it arrives.'
+                : 'Two audiences: what a crawler indexes, and what a link looks like when somebody '
+                  + 'pastes it into a message.'}
+            </p>
+          </div>
+          {(data as Analyses).seo.findings.map((f) => <FindingCard key={f.id} f={f} />)}
         </div>
       )}
 

@@ -28,6 +28,7 @@ import { structuralOpportunities } from './structural.js'
 import { buildRoadmap, type Roadmap } from './roadmap.js'
 import { analyseQuality, type QualityReport } from '../quality/analyse.js'
 import { analyseMonetization, type MonetizationReport } from '../monetization/analyse.js'
+import { analyseSeo, type SeoReport } from '../seo/analyse.js'
 
 const FILE = 'poschi-analyses.json'
 
@@ -66,6 +67,7 @@ export interface StoredAnalyses {
   roadmap: Roadmap
   quality: QualityReport
   monetization: MonetizationReport
+  seo: SeoReport
 }
 
 export type RunResult =
@@ -102,6 +104,15 @@ export function runAnalyses(root: string, now: Date = new Date()): RunResult {
   // disagreeing about whether their own findings can be trusted.
   const monetization = analyseMonetization(src.files, { pkg: pkg as never, stale: quality.stale })
 
+  // How many screens a crawler could reach without an account. Null where no
+  // router was read — unknown is not zero, and treating it as zero would tell a
+  // team their product is unindexable when nobody looked.
+  const publicRoutes = product.routerSources.length === 0
+    ? null
+    : Object.values(product.map.roles).filter((r) => r.role === 'anonymous').length
+
+  const seo = analyseSeo(src.files, { allPaths: src.files.map((f) => f.path), publicRoutes })
+
   const routes = product.map.sitemap.map((s) => ({ route: s.route, element: s.name }))
   const opportunities = sortOpportunities([
     ...opportunitiesFrom(product.audit, null),
@@ -125,6 +136,7 @@ export function runAnalyses(root: string, now: Date = new Date()): RunResult {
       roadmap: buildRoadmap(opportunities),
       quality,
       monetization,
+      seo,
     },
   }
 }

@@ -98,6 +98,15 @@ describe('reading a checkout', () => {
     expect(src.total).toBe(1)
   })
 
+  // The SEO pass reads the entry HTML. Filtering it out made every head tag
+  // report as absent, including a title that was plainly there.
+  it('reads the entry html and robots.txt, not only source', () => {
+    const src = readLocalSource(checkout({
+      'index.html': '<title>T</title>', 'public/robots.txt': 'User-agent: *', 'src/a.ts': 'x',
+    }))
+    expect(src.files.map((f) => f.path).sort()).toEqual(['index.html', 'public/robots.txt', 'src/a.ts'])
+  })
+
   it('skips dependency and build directories', () => {
     const src = readLocalSource(checkout({
       'src/a.ts': 'x', 'node_modules/pkg/index.js': 'y', 'dist/bundle.js': 'z',
