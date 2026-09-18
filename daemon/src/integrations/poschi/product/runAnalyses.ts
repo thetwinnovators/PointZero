@@ -29,6 +29,8 @@ import { buildRoadmap, type Roadmap } from './roadmap.js'
 import { analyseQuality, type QualityReport } from '../quality/analyse.js'
 import { analyseMonetization, type MonetizationReport } from '../monetization/analyse.js'
 import { analyseSeo, type SeoReport } from '../seo/analyse.js'
+import { analyseMarketplace, type MarketplaceReport } from '../marketplace/analyse.js'
+import { analyseJourneys, type JourneyReport } from '../journeys/analyse.js'
 
 const FILE = 'poschi-analyses.json'
 
@@ -68,6 +70,8 @@ export interface StoredAnalyses {
   quality: QualityReport
   monetization: MonetizationReport
   seo: SeoReport
+  marketplace: MarketplaceReport
+  journeys: JourneyReport
 }
 
 export type RunResult =
@@ -113,6 +117,12 @@ export function runAnalyses(root: string, now: Date = new Date()): RunResult {
 
   const seo = analyseSeo(src.files, { allPaths: src.files.map((f) => f.path), publicRoutes })
 
+  // Both read the router's own output rather than re-deriving it, so a screen
+  // named in one report is the same screen in the others.
+  const routePaths = product.map.sitemap.map((s) => s.route)
+  const marketplace = analyseMarketplace(src.files, { routes: routePaths, stale: quality.stale })
+  const journeys = analyseJourneys(src.files, { roles: product.map.roles, stale: quality.stale })
+
   const routes = product.map.sitemap.map((s) => ({ route: s.route, element: s.name }))
   const opportunities = sortOpportunities([
     ...opportunitiesFrom(product.audit, null),
@@ -137,6 +147,8 @@ export function runAnalyses(root: string, now: Date = new Date()): RunResult {
       quality,
       monetization,
       seo,
+      marketplace,
+      journeys,
     },
   }
 }

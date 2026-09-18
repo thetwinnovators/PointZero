@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, AlertTriangle, Share2,
+  Network, Route as RouteIcon,
   Copy, Check,
 } from 'lucide-react'
 import ErrorChecklistPage from './ErrorChecklistPage.js'
@@ -26,7 +27,7 @@ import ErrorChecklistPage from './ErrorChecklistPage.js'
  * refresh rather than being folded into the analysis.
  */
 
-type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo'
+type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys'
 
 const TABS: Array<{ id: TabId; label: string; icon: typeof Bug }> = [
   { id: 'errors', label: 'Error log & reports', icon: Bug },
@@ -34,6 +35,8 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof Bug }> = [
   { id: 'quality', label: 'Engineering quality', icon: Wrench },
   { id: 'money', label: 'Monetization', icon: CreditCard },
   { id: 'seo', label: 'SEO & link previews', icon: Share2 },
+  { id: 'market', label: 'Marketplace health', icon: Network },
+  { id: 'journeys', label: 'Role journeys', icon: RouteIcon },
 ]
 
 interface Finding {
@@ -70,6 +73,14 @@ interface Analyses {
   quality: { findings: Finding[]; metrics: Record<string, unknown> }
   monetization: { findings: Finding[]; surfaceWithoutCollection: boolean }
   seo: { findings: Finding[]; facts: { openGraph: string[]; publicRoutes: number | null } }
+  marketplace: {
+    findings: Finding[]
+    primitives: Array<{ id: string; side: string; name: string; inApi: boolean; hasRoute: boolean | null }>
+  }
+  journeys: {
+    findings: Finding[]
+    journeys: Array<{ role: string; steps: Array<{ stage: string; name: string; routes: string[]; missing: boolean }> }>
+  }
 }
 
 async function daemonInfo(): Promise<{ port: number; token: string } | null> {
@@ -417,6 +428,67 @@ export default function PoschiReportsPage() {
       {tab === 'quality' && analysed && (
         <div className="space-y-2.5">
           {(data as Analyses).quality.findings.map((f) => <FindingCard key={f.id} f={f} />)}
+        </div>
+      )}
+
+      {tab === 'market' && analysed && (
+        <div className="space-y-2.5">
+          {/* The loop as a strip, before the findings. Which primitives exist is
+              the ceiling on liquidity, and a reader should see the shape of it
+              before reading about any one gap. */}
+          <div className="glass-panel mb-1 rounded-lg p-4">
+            <div className="mb-2 text-[11px] uppercase tracking-wide text-white/35">
+              The loop — supply, demand, matching, transaction, repeat
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(data as Analyses).marketplace.primitives.map((p) => (
+                <span
+                  key={p.id}
+                  title={`${p.name} · ${p.side}`}
+                  className={`rounded border px-2 py-1 text-[11px] ${p.inApi
+                    ? p.hasRoute === false
+                      ? 'border-amber-400/40 text-amber-300'
+                      : 'border-teal-400/30 text-teal-200/80'
+                    : 'border-rose-400/30 text-rose-300/80'}`}
+                >
+                  {p.name}
+                </span>
+              ))}
+            </div>
+            <p className="mt-2.5 text-[11px] leading-relaxed text-white/35">
+              Green is built and reachable. Amber is built with no screen reaching it. Red is not in
+              the code. None of it says how much any of it is used — that is behaviour, and
+              behaviour is not in a repository.
+            </p>
+          </div>
+          {(data as Analyses).marketplace.findings.map((f) => <FindingCard key={f.id} f={f} />)}
+        </div>
+      )}
+
+      {tab === 'journeys' && analysed && (
+        <div className="space-y-2.5">
+          {(data as Analyses).journeys.journeys.map((j) => (
+            <div key={j.role} className="glass-panel rounded-lg p-4">
+              <div className="mb-2.5 text-[13px] font-medium text-white/90">{j.role}</div>
+              <div className="flex flex-wrap gap-1.5">
+                {j.steps.map((s) => (
+                  <span
+                    key={s.stage}
+                    title={s.routes.join(', ') || 'no route'}
+                    className={`rounded border px-2 py-1 text-[11px] ${s.missing
+                      ? 'border-rose-400/30 text-rose-300/80'
+                      : 'border-teal-400/30 text-teal-200/80'}`}
+                  >
+                    {s.name}
+                    {!s.missing && s.routes.length > 0 && (
+                      <span className="ml-1 text-white/30">{s.routes.length}</span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+          {(data as Analyses).journeys.findings.map((f) => <FindingCard key={f.id} f={f} />)}
         </div>
       )}
 
