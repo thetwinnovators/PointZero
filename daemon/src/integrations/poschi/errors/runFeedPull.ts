@@ -26,6 +26,7 @@ import type { AgentTask } from '../../../core/contracts/index.js'
 import { readFeedCredential, fetchFeed, feedToReport } from './feedClient.js'
 import { triage, type ErrorGroup } from './triage.js'
 import { POSCHI_SCOPE } from '../reports/types.js'
+import { readStoredSitemap, applyDerived } from '../sitemap/fromRepo.js'
 
 /** The one task every feed pull writes to. Stable, so a pull replaces the last
  *  view rather than stacking beside it. */
@@ -144,6 +145,12 @@ export async function runFeedPull(deps: RunFeedPullDeps): Promise<FeedPullResult
     generatedAt: now.toISOString(),
   })
 
+  // What the router knows, where the feed said nothing. The feed carries no
+  // role at all and no sitemap, so a derived one is the difference between
+  // ranking by reach and ranking by an occurrence count wearing reach's name.
+  // It never overwrites a role the feed supplied.
+  const derived = applyDerived(mapped.report, readStoredSitemap(deps.configDir))
+
   const groups: ErrorGroup[] = triage(mapped.report)
   const notActionable = groups.filter((g) => !g.actionable).length
   const p0 = groups.filter((g) => g.rank === 'P0').length
@@ -196,6 +203,10 @@ export async function runFeedPull(deps: RunFeedPullDeps): Promise<FeedPullResult
       resolvedOnFeed: mapped.resolved,
       pulledAt: now.toISOString(),
       pulledBy: deps.requestedBy ?? 'user',
+      // Recorded so the report can say which rankings rest on a guard read out
+      // of the router rather than on anything POSCHI sent.
+      sitemapFromRepo: derived.sitemapFilled,
+      rolesFromRepo: derived.rolesFilled,
     },
   }
 

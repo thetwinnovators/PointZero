@@ -26,6 +26,9 @@ import { triage } from '../integrations/poschi/errors/triage.js'
 import { runFeedPull, isFeedView } from '../integrations/poschi/errors/runFeedPull.js'
 import { readFeedCredential } from '../integrations/poschi/errors/feedClient.js'
 import { readGithubCredential, checkRepoAccess, listAccessibleRepos } from '../integrations/github/client.js'
+import {
+  deriveFromRepo, writeStoredSitemap, readStoredSitemap,
+} from '../integrations/poschi/sitemap/fromRepo.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
 import {
@@ -976,6 +979,67 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       return { error: 'the repository list could not be read', detail: list.reason }
     }
     return { repos: list.repos, count: list.repos.length }
+  })
+
+  // ── The sitemap and the roles, read out of the router ──────────────────────
+  //
+  // The two things the error pipeline has been guessing at. POSCHI exports no
+  // sitemap, so the error map draws only the screens that broke; and the feed
+  // carries no role, so reach — the thing the whole triage ranks by — is
+  // inferred from path prefixes and lands on `unknown` for most routes.
+  //
+  // Both are sitting in the router. This reads it.
+  app.post<{ Body: { repo?: string; ref?: string } }>('/os/poschi/sitemap/derive', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const cred = readGithubCredential(deps.configDir ?? '')
+    if (!cred.ok) {
+      reply.code(400)
+      return { error: 'no github token is configured', detail: cred.reason }
+    }
+
+    const repo = String(req.body?.repo ?? cred.credential.repos[0] ?? '').trim()
+    if (!repo) {
+      reply.code(400)
+      return {
+        error: 'repo is required',
+        detail: 'Pass it as owner/name, or record one on the GitHub connection.',
+      }
+    }
+
+    const r = await deriveFromRepo(cred.credential, repo, { ref: req.body?.ref })
+    if (!r.ok) {
+      reply.code(502)
+      return { error: 'the router could not be read', detail: r.reason, status: r.status ?? null }
+    }
+
+    writeStoredSitemap(deps.configDir ?? '', r.stored)
+    return {
+      derived: true,
+      repo: r.stored.repo,
+      ref: r.stored.ref,
+      screens: r.stored.sitemap.length,
+      guardsFound: r.stored.guardsFound,
+      unresolved: r.stored.unresolved,
+      files: r.stored.files,
+      treeTruncated: r.stored.treeTruncated,
+      // Said on every derivation, not only in the document. A role read from a
+      // component's name is a convention, not a guarantee.
+      note: r.stored.guardsFound
+        ? 'Roles were read from the guard components wrapping each route. That is a naming '
+          + 'convention rather than a guarantee, and the report says so.'
+        : 'No guard components were recognised, so roles stay unknown rather than every screen '
+          + 'being called public. An app that checks permissions inside its components looks '
+          + 'identical from here to one with no permissions at all.',
+    }
+  })
+
+  app.get('/os/poschi/sitemap', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const stored = readStoredSitemap(deps.configDir ?? '')
+    // Null rather than an empty map: nobody has derived one, which is not the
+    // same as a product with no screens.
+    return stored ?? { derived: false }
   })
 
   // ── Can this token actually see that repository ────────────────────────────
