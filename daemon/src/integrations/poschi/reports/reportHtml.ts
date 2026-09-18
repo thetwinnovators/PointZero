@@ -46,7 +46,7 @@ import { SECTION_TITLE } from '../decisions/render.js'
 import { buildHandoffs, KIND_LABEL } from './handoff.js'
 import type { ChartSpec } from '../charts/eligibility.js'
 
-const esc = (v: unknown): string =>
+export const esc = (v: unknown): string =>
   String(v ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
@@ -138,13 +138,13 @@ function chunkLines(text: string, perPage: number): string[] {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-function dateLabel(iso: string): string {
+export function dateLabel(iso: string): string {
   const d = new Date(Date.parse(iso) || 0)
   if (!d.getTime()) return iso
   return `${String(d.getUTCDate()).padStart(2, '0')} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
 }
 
-const words = (s: string) => esc(String(s ?? '').replace(/_/g, ' '))
+export const words = (s: string) => esc(String(s ?? '').replace(/_/g, ' '))
 
 /** A metric id as a section name: underscores out, first letter up. Metric ids
  *  are lower_snake_case, and left alone they sat in the contents beside
@@ -240,7 +240,7 @@ function firstNumber(s: string): string | null {
   return m ? m[0].trim() : null
 }
 
-const CSS = (fontFace: string) => `
+export const CSS = (fontFace: string) => `
 ${fontFace}
 @page { size: A4 landscape; margin: 0; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

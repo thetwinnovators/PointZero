@@ -86,13 +86,19 @@ export async function repaginate(page: import('playwright').Page): Promise<void>
   await page.evaluate(() => {
     const PX_PER_MM = 96 / 25.4
     const PAGE_H = 210 * PX_PER_MM
-    // Tolerance ABOVE the page height, not below it. Every sheet has
-    // `min-height: 210mm`, so a sheet that fits perfectly measures exactly one
-    // page — and a limit of "page minus two" made every one of them read as
-    // overflowing. The pass then split sheets that were already correct, each
-    // clone measured a full page again, and it made the document longer on
-    // every iteration.
-    const LIMIT = PAGE_H + 2
+    // ── Exactly one rounded pixel of slack, and not two ──
+    //
+    // A page is 793.7px. Every sheet has `min-height: 210mm`, so one that fits
+    // perfectly measures 794 — and a limit below that made all of them read as
+    // overflowing, which split sheets that were already correct and made the
+    // document longer on every pass.
+    //
+    // But the slack has to stop at the rounding. A limit of "page plus two"
+    // accepted a sheet of 795, and the print engine put that single pixel on a
+    // page of its own: a page with no header and no classification footer,
+    // carrying 241 characters of a prompt. `Math.ceil` accepts the artefact and
+    // nothing beyond it.
+    const LIMIT = Math.ceil(PAGE_H)
 
     const fits = (el: HTMLElement) => el.getBoundingClientRect().height <= LIMIT
 
@@ -202,8 +208,12 @@ export async function repaginate(page: import('playwright').Page): Promise<void>
       const spill = (el: HTMLElement) => {
         const ceiling = ceilingOf(el)
         let worst = 0
+        // `pre` is on this list because a prompt is a `pre`, and leaving it off
+        // meant a prompt sheet measured as fitting and printed as two pages —
+        // the second carrying no header and no classification footer, which is
+        // the one thing a page separated from its document must never do.
         for (const child of el.querySelectorAll<HTMLElement>(
-          'h2, p, li, .blk, .chart, .rows, .record, .prios, .phase, svg, table')) {
+          'h2, p, li, pre, .blk, .chart, .rows, .record, .prios, .phase, svg, table')) {
           if (child.closest('.band') || child.closest('.foot')) continue
           const r = child.getBoundingClientRect()
           if (r.height === 0) continue
@@ -244,7 +254,19 @@ export async function repaginate(page: import('playwright').Page): Promise<void>
 
 export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer> {
   const b = await browser()
-  const page = await b.newPage()
+  // ── Measure at the size it prints at ──
+  //
+  // `page.pdf()` lays the document out against the CSS page box, not against
+  // the browser viewport. Measuring at the default 1280px and printing at
+  // 297mm (1122px) meant text wrapped onto more lines in the PDF than in the
+  // measurement — so repagination declared a sheet fitted and the print engine
+  // pushed its tail onto a second page, which carried no header and no
+  // classification footer.
+  //
+  // One viewport, the same one, for both.
+  const page = await b.newPage({
+    viewport: { width: Math.round(297 * (96 / 25.4)), height: Math.round(210 * (96 / 25.4)) },
+  })
   try {
     // `setContent` with no network: everything — font, marks, charts — is
     // inlined, so nothing can be missing because a fetch failed silently and
