@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   AlertTriangle, CircleAlert, Info, EyeOff, Check, Copy, ChevronDown, ChevronRight, Bug,
+  RefreshCw,
 } from 'lucide-react'
 import { useErrorChecklist, type ErrorRow, type ChecklistState } from './useErrorChecklist.js'
 
@@ -44,7 +45,7 @@ function impactText(r: ErrorRow): string {
     parts.push(`${(r.failureRate * 100).toFixed(2)}% of ${r.requests.toLocaleString('en-US')} requests`)
   } else if (r.count !== null) {
     // No denominator was supplied, so this is a count and is not called a rate.
-    parts.push(`${r.count.toLocaleString('en-US')} times`)
+    parts.push(`${r.count.toLocaleString('en-US')} time${r.count === 1 ? '' : 's'}`)
   } else {
     parts.push('not counted')
   }
@@ -52,6 +53,20 @@ function impactText(r: ErrorRow): string {
     parts.push(`${r.affectedSessions.toLocaleString('en-US')} sessions`)
   }
   return parts.join(' · ')
+}
+
+/** How long ago, coarsely. A timestamp makes a reader do arithmetic to answer
+ *  the only question they had: is this current? */
+function ago(iso: string | null): string {
+  if (!iso) return 'never pulled'
+  const ms = Date.now() - Date.parse(iso)
+  if (!Number.isFinite(ms) || ms < 0) return 'just now'
+  const mins = Math.floor(ms / 60_000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h ago`
+  return `${Math.floor(hours / 24)}d ago`
 }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
@@ -234,8 +249,23 @@ function Row({ row, onSet }: {
 }
 
 export default function ErrorChecklistPage() {
-  const { rows, counts, digests, loading, reachable, setState } = useErrorChecklist()
+  const { rows, counts, uploads, feed, loading, reachable, setState, pull, pulling, pullError } =
+    useErrorChecklist()
   const [showDone, setShowDone] = useState(false)
+  const [pulled, setPulled] = useState<string | null>(null)
+
+  async function refresh() {
+    const r = await pull()
+    // Said in the words of what happened. "Refreshed" tells somebody nothing
+    // about whether the list in front of them changed.
+    setPulled(r.ok
+      ? (r.groups === 0
+        ? 'Read the feed. Nothing is open on it right now.'
+        : `Read the feed. It has ${r.groups} open right now${r.p0 ? `, ${r.p0} at P0` : ''} — `
+          + 'the counts below cover every source, so they can be higher.')
+      : null)
+    setTimeout(() => setPulled(null), 6000)
+  }
 
   const visible = useMemo(
     () => (showDone ? rows : rows.filter((r) => r.checklist.state !== 'done' && r.checklist.state !== 'wont_fix')),
@@ -246,15 +276,54 @@ export default function ErrorChecklistPage() {
 
   return (
     <div className="p-6">
-      <div className="mb-6">
-        <h1 className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
-          <Bug size={20} className="text-[color:var(--color-creator)]" />
-          Poschi errors
-        </h1>
-        <p className="mt-1 text-[13px] text-white/45">
-          One row per bug, ordered by who can reach it rather than by how often it fires.
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
+            <Bug size={20} className="text-[color:var(--color-creator)]" />
+            Poschi errors
+          </h1>
+          <p className="mt-1 text-[13px] text-white/45">
+            One row per bug, ordered by who can reach it rather than by how often it fires.
+          </p>
+        </div>
+
+        <div className="flex flex-col items-end gap-1.5">
+          <button
+            onClick={refresh}
+            disabled={pulling}
+            className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
+              text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
+              disabled:opacity-50"
+          >
+            <RefreshCw size={13} className={pulling ? 'animate-spin' : ''} />
+            {pulling ? 'Pulling…' : 'Pull the feed'}
+          </button>
+
+          {/* Freshness beside the button. Without it, pressing it is the only
+              way to find out whether it needed pressing. */}
+          <span className="text-[11px] text-white/35">
+            {feed.configured
+              ? `Feed ${ago(feed.pulledAt)}${feed.pulledBy === 'schedule' ? ' · on schedule' : ''}`
+              : 'Feed not connected'}
+          </span>
+        </div>
       </div>
+
+      {pulled && (
+        <div className="mb-4 rounded-lg border border-teal-400/25 bg-teal-400/5 px-3 py-2
+          text-[12px] text-teal-200/80">
+          {pulled}
+        </div>
+      )}
+
+      {/* The two failures are different problems and are not collapsed into
+          "refresh failed", which would send somebody to check the wrong one. */}
+      {pullError && (
+        <div className="mb-4 rounded-lg border border-amber-400/25 bg-amber-400/5 px-3 py-2">
+          <p className="text-[12px] text-amber-200/85">The feed could not be pulled.</p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-white/50">{pullError}</p>
+        </div>
+      )}
 
       {loading && <p className="text-[13px] text-white/40">Loading…</p>}
 
@@ -273,8 +342,9 @@ export default function ErrorChecklistPage() {
         <div className="glass-panel rounded-lg p-4">
           <p className="text-[13px] text-white/70">No error digests have been imported.</p>
           <p className="mt-1 text-[12px] text-white/45">
-            Upload one on the Poschi upload, and every group in it appears here. An empty list means
-            nothing has been sent — not that nothing is failing.
+            {feed.configured
+              ? 'Pull the feed above, or upload a digest. An empty list means nothing has been read yet — not that nothing is failing.'
+              : 'Connect the Poschi error feed on Connections, then pull. An empty list means nothing has been read yet — not that nothing is failing.'}
           </p>
         </div>
       )}
@@ -291,7 +361,16 @@ export default function ErrorChecklistPage() {
                 {blocked} can’t be acted on until sourcemaps are uploaded
               </span>
             )}
-            <span className="text-white/30">from {digests} digest{digests === 1 ? '' : 's'}</span>
+            {/* Where the rows came from, named rather than totalled. A pull and
+                an uploaded digest carry different things — the feed has no
+                denominators and infers reach — so "3 sources" would hide the
+                difference that decides how far these rankings can be trusted. */}
+            <span className="text-white/30">
+              {[
+                feed.pulledAt ? 'the live feed' : null,
+                uploads > 0 ? `${uploads} uploaded digest${uploads === 1 ? '' : 's'}` : null,
+              ].filter(Boolean).join(' and ') || 'no source recorded'}
+            </span>
             <button
               onClick={() => setShowDone((v) => !v)}
               className="ml-auto rounded border border-white/15 px-2 py-1 text-[11px] text-white/50

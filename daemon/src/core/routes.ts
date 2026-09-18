@@ -24,6 +24,7 @@ import { POSCHI_SCOPE } from '../integrations/poschi/reports/types.js'
 import { checkErrorReportInput } from '../integrations/poschi/ingest/errorSchema.js'
 import { triage } from '../integrations/poschi/errors/triage.js'
 import { runFeedPull } from '../integrations/poschi/errors/runFeedPull.js'
+import { readFeedCredential } from '../integrations/poschi/errors/feedClient.js'
 import { renderErrorReportPdf } from '../integrations/poschi/errors/errorPdf.js'
 import { buildErrorPrompts } from '../integrations/poschi/errors/errorPrompts.js'
 import {
@@ -1013,10 +1014,26 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       || (b.failureRate ?? -1) - (a.failureRate ?? -1)
       || (b.count ?? -1) - (a.count ?? -1))
 
+    // When the live feed was last read, so the page can say how fresh this is.
+    // A refresh button with no indication of freshness leaves somebody pressing
+    // it to find out whether they needed to.
+    const feedTask = digests.find((t) => (t.inputs as any)?.feedTask)
+    const feedSummary = (feedTask?.outputs as any)?.poschiErrorSummary
+
     return {
       rows,
       counts: countStates(list, rows.map((r) => r.fingerprint)),
-      digests: digests.length,
+      // Counted separately from the feed. A pull is stored as a digest task so
+      // it can share the triage, but it is not a document somebody uploaded,
+      // and reporting "from 1 digest" when nobody sent one would be a lie about
+      // where the rows came from.
+      uploads: digests.filter((t) => !(t.inputs as any)?.feedTask).length,
+      feed: {
+        configured: readFeedCredential(deps.configDir ?? '').ok,
+        pulledAt: feedSummary?.pulledAt ?? null,
+        pulledBy: feedSummary?.pulledBy ?? null,
+        open: feedSummary?.groups ?? null,
+      },
     }
   })
 
