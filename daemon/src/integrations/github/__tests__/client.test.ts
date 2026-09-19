@@ -63,13 +63,36 @@ describe('what GitHub answered', () => {
     expect(r.ok && r.identity.login).toBe('octocat')
   })
 
-  // The one failure a new token repairs.
+  // ── A 401 has two causes and they need different repairs ──
+  //
+  // Both were reported as "revoked, expired, or copied incompletely", which
+  // sent somebody to paste a token again that had not been truncated, twice.
+  // The shape distinguishes them from here, so the message does too.
+  const WELL_FORMED = `github_pat_${'A'.repeat(22)}_${'B'.repeat(59)}`
+
   it('calls a refused token refused', async () => {
     const r = await checkGithubToken(cred(), { fetchImpl: answering(401) })
     expect(r.ok).toBe(false)
     if (r.ok) return
     expect(r.code).toBe('refused')
-    expect(r.reason).toMatch(/revoked|expired/)
+  })
+
+  it('tells a truncated paste apart from a revoked token', async () => {
+    const short = await checkGithubToken(cred({ token: 'github_pat_tooshort' }), {
+      fetchImpl: answering(401),
+    })
+    expect(short.ok).toBe(false)
+    if (!short.ok) expect(short.reason).toMatch(/lost part of it|paste it again/)
+
+    const whole = await checkGithubToken(cred({ token: WELL_FORMED }), {
+      fetchImpl: answering(401),
+    })
+    expect(whole.ok).toBe(false)
+    if (whole.ok) return
+    expect(whole.reason).toMatch(/revoked or has expired/)
+    // And it must not send somebody round the paste loop again.
+    expect(whole.reason).not.toMatch(/paste it again/)
+    expect(whole.reason).toMatch(/Last used/)
   })
 
   // Not `refused`. The token is fine and something else is in the way, so the

@@ -245,12 +245,27 @@ export async function checkGithubToken(
   }
 
   if (res.status === 401) {
+    // ── Say which of the two it is, because they need different repairs ──
+    //
+    // "Revoked, expired, or copied incompletely" covers both and helps with
+    // neither. An incomplete copy is visible from here: a fine-grained token is
+    // 93 characters in a fixed shape, so a value that matches it exactly was
+    // not truncated, and telling somebody to paste it again sends them round a
+    // loop they have already been round.
+    const wellFormed = /^github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}$/.test(credential.token)
+      || /^ghp_[A-Za-z0-9]{36}$/.test(credential.token)
     return {
       ok: false,
       code: 'refused',
       status: 401,
-      reason: 'GitHub refused the token (401). It has been revoked, expired, or was copied '
-        + 'incompletely. Generating a new one is the repair.',
+      reason: wellFormed
+        ? 'GitHub refused the token (401), and the value stored is a complete, correctly shaped '
+          + 'token — so this is not a truncated paste. It has been revoked or has expired. Check '
+          + 'the token on GitHub: if its "Last used" still reads never, the value here is not the '
+          + 'one it issued; if it reads just now, it exists and has expired.'
+        : 'GitHub refused the token (401), and the value stored is not shaped like a GitHub token '
+          + '— it is 93 characters for a fine-grained one. The copy lost part of it. Select the '
+          + 'whole value and paste it again.',
     }
   }
   if (res.status === 403) {
