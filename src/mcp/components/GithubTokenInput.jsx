@@ -61,7 +61,46 @@ export function shapeWarning(token) {
     return 'This starts like a fine-grained token but is not shaped like one. Check that the whole '
       + 'value was copied.'
   }
-  return null
+
+  // ── A prefix that is NEARLY right is the one that costs an afternoon ────────
+  //
+  // A real paste arrived as `git_pat_11B…` at 90 characters: the three letters
+  // of "hub" were lost from the front. Nothing above matched it, so it saved
+  // silently over a working credential and GitHub answered 401 — which reads as
+  // "the token you just made was revoked", and sends somebody to make another.
+  //
+  // So a value that is recognisably a mangled GitHub token is named precisely,
+  // and anything unrecognisable is refused rather than passed through as fine.
+  if (/_pat_/.test(t) && !/^github_pat_/.test(t)) {
+    const head = t.slice(0, t.indexOf('_pat_'))
+    const missing = 'github'.startsWith(head) ? 'github'.slice(head.length) : ''
+    const named = missing
+      ? `The characters "${missing}" are missing from the front — `
+      : ''
+    return `This begins "${head}_pat_" and a fine-grained token begins "github_pat_". ${named}`
+      + 'the copy lost part of the start. Select the whole value and paste it again.'
+  }
+  if (/^gh[opsur]_/.test(t)) {
+    return 'This is a GitHub token of a kind this connection does not use. A fine-grained personal '
+      + 'access token, beginning "github_pat_", is what it needs.'
+  }
+  return 'This does not look like a GitHub token. They begin "github_pat_" (fine-grained) or "ghp_" '
+    + '(classic), and this begins something else — so it would be refused, and saving it would '
+    + 'replace whatever is stored now.'
+}
+
+/** Whether the shape is wrong enough to refuse the save.
+ *
+ *  The cost of storing a malformed token is not a failed check — it is that the
+ *  store merges over whatever was there, so a bad paste destroys a working
+ *  credential and the 401 that follows describes the wrong thing. A warning
+ *  that can be clicked past is not enough for that. */
+export function isUnusable(token) {
+  const t = String(token ?? '').trim()
+  if (!t) return false
+  if (/^github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}$/.test(t)) return false
+  if (/^ghp_[A-Za-z0-9]{36}$/.test(t)) return false
+  return true
 }
 
 export function GithubTokenInput({ onSaved }) {
@@ -118,6 +157,18 @@ export function GithubTokenInput({ onSaved }) {
       // So the key is omitted entirely when the box is empty. Omission is the
       // only thing a merge treats as "leave it alone".
       const typed = token.trim()
+
+      // Refused here rather than sent, because sending it replaces whatever is
+      // stored: a mistyped paste would cost the working credential as well as
+      // the attempt.
+      if (typed && isUnusable(typed)) {
+        setResult({
+          ok: false,
+          message: `${shapeWarning(typed)} Nothing was saved, so the stored token is untouched.`,
+        })
+        return
+      }
+
       const w = await fetch('/api/connections', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
