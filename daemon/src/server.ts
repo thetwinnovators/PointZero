@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadOrCreateConfig, saveActualPort, CONFIG_DIR } from './config.js'
+import { uiMode, portConflictMessage, UI_PORT } from './ui/uiConfig.js'
 import { FlowTradeModule } from './flow-trade/index.js'
 import { verifyAuthHeader } from './auth.js'
 import { buildRegistry, ToolRegistry } from './tools/registry.js'
@@ -1152,7 +1153,20 @@ export async function startServer(): Promise<void> {
     mcpRegistryPath: join(CONFIG_DIR, 'docker-mcp-servers.json'),
   })
 
-  const address = await app.listen({ port: cfg.port || 0, host: '127.0.0.1' })
+  // In UI mode the port is the address of the user's data and must not move;
+  // see daemon/src/ui/uiConfig.ts. Otherwise the daemon keeps its sticky port
+  // from daemon.json exactly as before.
+  const mode = uiMode(process.env)
+  let address: string
+  try {
+    address = await app.listen({ port: mode.port ?? cfg.port ?? 0, host: '127.0.0.1' })
+  } catch (err: any) {
+    if (mode.serveUi && err?.code === 'EADDRINUSE') {
+      console.error(portConflictMessage(mode.port ?? UI_PORT))
+      process.exit(1)
+    }
+    throw err
+  }
   const port = (app.server.address() as any).port
   saveActualPort(CONFIG_DIR, port)
   console.log(`flowagent-operator daemon listening on ${address}`)
