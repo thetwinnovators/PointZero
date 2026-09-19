@@ -881,13 +881,13 @@ export default function VentureFlow() {
             <ViewToggle view={view} onChange={changeView} />
           </div>
 
+          {/* The grid below is sized by the space it actually has, not by the
+              viewport. The sm/lg/xl breakpoints measure the window, and this
+              sits inside a sidebar and a chat panel — so a wide screen asked
+              for four columns while the container was 570px, and every card
+              title wrapped one word per line. `auto-fit` with a floor asks the
+              only question that matters: how many 240px cards fit here. */}
           {view === 'card' ? (
-            {/* Sized by the space this grid actually has, not by the viewport.
-                The sm/lg/xl breakpoints measure the window, and this sits
-                inside a sidebar and a chat panel — so a wide screen asked for
-                four columns while the container was 570px, and every card
-                title wrapped one word per line. `auto-fit` with a floor asks
-                the only question that matters: how many 240px cards fit here. */}
             <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
               <SubmitCard onSubmit={() => setTab('submit')} />
               {paged.slice.map((item) => (
